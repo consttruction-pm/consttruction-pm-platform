@@ -1,8 +1,8 @@
 """Reproduce the committed v26 reference text layer from the committed PDFs.
 
-The five ``docs/reference/help/<slug>/pages.txt`` files are the citation base of
+The six ``docs/reference/help/<slug>/pages.txt`` files are the citation base of
 the Version 26 parity audit, so they must be reproducible. They were produced
-with xpdf ``pdftotext`` 4.06: ``-layout``, ``-enc Latin1`` for the four
+with xpdf ``pdftotext`` 4.06: ``-layout``, ``-enc Latin1`` for the five
 companion guides and ``-enc UTF-8`` for the Help, with CRLF folded to LF.
 
 Poppler's ``pdftotext`` accepts the same flags but indents and reflows the
@@ -29,6 +29,7 @@ import hashlib
 import importlib.util
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 import warnings
@@ -42,6 +43,7 @@ EXPECTED_PAGES_SHA256 = {
     "user-guide-v26": "7b032690e4bd7481fe8e788d5bc94b9702054b3853f474640d19ce590b2f91e9",
     "reporting-guide-v26": "8a3c38e6aca4df5d9aba0ead3b41c3c51a53b35781f1264ac22a1781328fe8f5",
     "visualizer-help-v26": "a7dd88240aae97c514daa1d4a9f3d595bc128fdc1171a30fcac5676b5279b233",
+    "administration-v26": "fddfd67b2b39a3db64ebd9d104f2f4d521c89285f0842e96ee26ea16235c2414",
     "licensing-v26": "9ce3af2251429bb1574df0633173ed2cb857295ca62c9f1ddb424dcd7d72933d",
 }
 
@@ -64,20 +66,39 @@ class CommittedHashTests(unittest.TestCase):
         for slug, expected in EXPECTED_PAGES_SHA256.items():
             committed = HELP / slug / "pages.txt"
             self.assertTrue(committed.exists(), f"{slug}: pages.txt is missing")
-            digest = hashlib.sha256(indexer.normalize_line_endings(committed.read_bytes())).hexdigest()
+            # The recorded hashes are the LF git blobs: the generator folds CRLF
+            # and lone CR to LF before writing (the same fold
+            # normalize_line_endings applies). A working copy checked out under
+            # core.autocrlf=true carries CRLF in the file, so the hash is taken
+            # over the normalized content the generator contract guarantees; on
+            # a POSIX checkout the fold is a no-op (PR #2245 diagnosed the
+            # Windows mismatch).
+            digest = hashlib.sha256(
+                indexer.normalize_line_endings(committed.read_bytes())
+            ).hexdigest()
             self.assertEqual(digest, expected, f"{slug}: committed pages.txt changed")
 
     def test_a_crlf_checkout_still_matches_the_recorded_hash(self):
-        """core.autocrlf=true must not look like a changed citation base."""
+        """A core.autocrlf=true working copy is not a changed citation base.
+
+        The guard above would pass on a POSIX checkout even if the fold were wrong, because there is
+        nothing to fold. This builds both endings from the same content - CRLF and lone CR, the two
+        shapes the generator says it folds - and requires the recorded digest either way. Nothing here
+        depends on how this machine checked the file out: core.autocrlf is a per-machine setting, and a
+        runner that stores LF must not read as a changed citation base.
+        """
         for slug, expected in EXPECTED_PAGES_SHA256.items():
             committed = HELP / slug / "pages.txt"
+            self.assertTrue(committed.exists(), f"{slug}: pages.txt is missing")
             lf = committed.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-            crlf = lf.replace(b"\n", b"\r\n")
-            self.assertEqual(
-                hashlib.sha256(indexer.normalize_line_endings(crlf)).hexdigest(),
-                expected,
-                f"{slug}: a CRLF checkout changed the digest",
-            )
+            for label, mutated in (
+                ("CRLF", lf.replace(b"\n", b"\r\n")),
+                ("lone CR", lf.replace(b"\n", b"\r")),
+            ):
+                digest = hashlib.sha256(indexer.normalize_line_endings(mutated)).hexdigest()
+                self.assertEqual(
+                    digest, expected, f"{slug}: a {label} checkout changed the digest"
+                )
 
     def test_every_document_is_covered(self):
         self.assertEqual(set(EXPECTED_PAGES_SHA256), set(indexer.DOCUMENTS))
@@ -104,7 +125,17 @@ class ReproductionTests(unittest.TestCase):
         if shutil.which("pdftotext") is None:
             self.skipTest("pdftotext is not installed")
         toolchain = indexer.pdftotext_toolchain()
-        reference = indexer.is_reference_extractor(toolchain)
+        # The committed corpus was produced by the POSIX xpdf 4.06 build (PR
+        # #2245): the mingw64 Windows build of the same version renders the
+        # 815-page engineering-v26 with different font-metric spacing (whole
+        # blank-line runs and title indentation shift), so the byte gate is
+        # only demanded from the platform class that produced the corpus.
+        # Every digest is still compared on every platform; a non-reference
+        # build records its differences as the documented environment
+        # limitation below instead of a false reference failure.
+        reference = (
+            indexer.is_reference_extractor(toolchain) and sys.platform != "win32"
+        )
         limitations: list[str] = []
         with tempfile.TemporaryDirectory() as tmp:
             for slug, document in indexer.DOCUMENTS.items():
@@ -126,10 +157,12 @@ class ReproductionTests(unittest.TestCase):
         if limitations:
             warnings.warn(
                 "pages.txt reproduction is limited to the producer build of xpdf "
-                f"{indexer.REFERENCE_PDFTOTEXT['version']} (a matching version string is not a matching build); "
-                f"installed build is {toolchain['vendor']} {toolchain['version']}. "
+                f"{indexer.REFERENCE_PDFTOTEXT['version']} on POSIX; a matching version string is not a "
+                f"matching build, and the installed build is "
+                f"{toolchain['vendor']} {toolchain['version']} on {sys.platform}. "
                 f"Different bytes: {', '.join(limitations)}. "
-                "Set CUBI_V26_REFERENCE_EXTRACTOR=1 only in an environment verified to reproduce the committed bytes.",
+                "Set CUBI_V26_REFERENCE_EXTRACTOR=1 only in an environment verified to reproduce the "
+                "committed bytes.",
                 stacklevel=2,
             )
 

@@ -1,12 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { beginWorkspaceRepaint, isWorkspaceRepaint, isWorkspaceTopLayoutAvailable, isWorkspaceTraceLogicAvailable, readWorkspaceBottomLayout, renderMainWorkspace, workspaceMenuItems } from "./workspace-view.js";
+import {
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+  beginWorkspaceRepaint,
+  isWorkspaceRepaint,
+  isWorkspaceTopLayoutAvailable,
+  isWorkspaceTraceLogicAvailable,
+  readWorkspaceBottomLayout,
+  renderMainWorkspace,
+  workspaceMenuItems,
+} from "./workspace-view.js";
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import { createWorkspaceState, setP6Presentation, withActivities, withRelationships, withWbsNodes } from "./workspace-model.js";
 import { DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
-import type { DisplayFormats } from "./workspace-presentation.js";
+import type { DisplayFormats, WorkspacePresentation } from "./workspace-presentation.js";
 import type { ProjectSummary } from "./session-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
 
@@ -15,7 +25,11 @@ type RenderContainer = {
   querySelectorAll: () => HTMLElement[];
 };
 
-function render(locale: "en" | "fa", activeMenu: WorkspaceMenuKey): string {
+function render(
+  locale: "en" | "fa",
+  activeMenu: WorkspaceMenuKey,
+  extra?: Parameters<typeof renderMainWorkspace>[2],
+): string {
   const state = {
     ...createWorkspaceState(
       { tenant_id: "tenant-1", project_id: "project-1", revision: 3 },
@@ -27,9 +41,30 @@ function render(locale: "en" | "fa", activeMenu: WorkspaceMenuKey): string {
     innerHTML: "",
     querySelectorAll: () => [],
   };
-  renderMainWorkspace(container as unknown as HTMLElement, state);
+  renderMainWorkspace(container as unknown as HTMLElement, state, extra);
   return container.innerHTML;
 }
+
+test("the General tab default duration pre-fills the add-activity form", () => {
+  // ch. 12 printed p. 5: the default "applies only to activities added after the
+  // change", so it belongs on the create form and not on any stored activity.
+  const unitSelect = (html: string) =>
+    html.match(/<select name="duration_unit">[\s\S]*?<\/select>/)?.[0] ?? "";
+
+  const days = render("en", "schedule", { activityDurationDefault: "5d" });
+  assert.match(days, /name="duration_value"[^>]*value="5"/);
+  assert.match(unitSelect(days), /<option value="working-day" selected>/);
+  const hours = render("en", "schedule", { activityDurationDefault: "6h" });
+  assert.match(hours, /name="duration_value"[^>]*value="6"/);
+  assert.match(unitSelect(hours), /<option value="working-hour" selected>/);
+  // An unset default, or a unit the activity contract cannot hold, leaves the
+  // plain starting value alone rather than inventing a conversion (D-603).
+  for (const stored of ["", "2w", "1mo", "1y", "45m", "nonsense"]) {
+    const html = render("en", "schedule", { activityDurationDefault: stored });
+    assert.match(html, /name="duration_value"[^>]*value="1"/);
+    assert.ok(!unitSelect(html).includes("selected"), stored);
+  }
+});
 
 test("workspace shell uses the canonical CUBI logo and focused module layout contracts", () => {
   for (const menu of ["project", "wbs", "schedule", "progress", "resources", "assignments", "roles", "calendars", "cost", "expenses", "documents", "reports", "tracking", "issues", "risks", "thresholds", "control", "settings", "administration", "exchange", "backup"] as const) {
@@ -202,8 +237,10 @@ test("WBS chart view draws the loaded hierarchy and keeps selection on the same 
   };
   listeners.get("click")?.({ target: clickTarget } as unknown as Event);
   assert.match(hierarchy.innerHTML, /data-wbs-chart/);
-  assert.match(hierarchy.innerHTML, /1<\/span>\s*<strong>Project management<\/strong>/);
-  assert.match(hierarchy.innerHTML, /2<\/span>\s*<strong>Civil works<\/strong>/);
+  // The box still pairs the WBS code with the WBS name; the chart box template
+  // marks which information type each line is.
+  assert.match(hierarchy.innerHTML, /1<\/span>\s*<strong[^>]*>Project management<\/strong>/);
+  assert.match(hierarchy.innerHTML, /2<\/span>\s*<strong[^>]*>Civil works<\/strong>/);
   assert.match(hierarchy.innerHTML, /data-wbs-id="WBS-2"/);
 });
 
@@ -2382,7 +2419,14 @@ test("desktop workbench exposes real keyboard-operable resize separators and res
   const html = render("en", "schedule");
   assert.match(html, /data-panel-splitter role="separator" aria-orientation="vertical" tabindex="0"[^>]*aria-valuemin="25"[^>]*aria-valuemax="75"[^>]*aria-valuenow="50"/);
   assert.match(html, /data-details-splitter[^>]*role="separator" aria-orientation="horizontal" tabindex="0"[^>]*aria-valuemin="40"[^>]*aria-valuemax="80"[^>]*aria-valuenow="70"/);
-  assert.match(html, /data-column-resize="[^"]+" role="separator" aria-orientation="vertical"[^>]*aria-valuemin="48"[^>]*aria-valuemax="640"[^>]*aria-valuenow="\d+"/);
+  // Keyboard-operable separators advertise the printed Edit Column range,
+  // not the old private 48-640 clamp (G57530-01 p. 58).
+  assert.match(
+    html,
+    new RegExp(
+      `data-column-resize="[^"]+" role="separator" aria-orientation="vertical"[^>]*aria-valuemin="${MIN_COLUMN_WIDTH}"[^>]*aria-valuemax="${MAX_COLUMN_WIDTH}"[^>]*aria-valuenow="\\d+"`,
+    ),
+  );
   assert.match(html, /data-layout-options-open/);
   assert.match(html, /data-reset-table-split/);
   assert.match(html, /data-reset-details-split/);
@@ -2580,6 +2624,244 @@ test("activity grid renders colored WBS bands with expand controls and matching 
   assert.match(html, /class="cp-gantt-row cp-gantt-group-row" data-gantt-wbs-id="W-A1" data-gantt-depth="2"/);
   assert.match(html, /data-gantt-summary="derived" data-gantt-wbs-id="W-ROOT"/);
   assert.equal((html.match(/data-gantt-summary="derived"/g) ?? []).length, 4);
+});
+
+/** Every summary bar painted on a WBS/grouping band, with the bar kind it uses. */
+function groupBandBars(html: string): Array<{ wbsId: string; kind: string }> {
+  return [...html.matchAll(/data-gantt-summary="derived" data-gantt-wbs-id="([^"]*)" data-gantt-bar-kind="([^"]*)"/g)]
+    .map(([, wbsId, kind]) => ({ wbsId, kind }));
+}
+
+/** The markup of every bar painted on one WBS grouping band, in paint order. */
+function bandBarMarkup(html: string, wbsId: string): string[] {
+  const marker = `data-gantt-summary="derived" data-gantt-wbs-id="${wbsId}"`;
+  return [...html.matchAll(/data-gantt-summary="derived" data-gantt-wbs-id="[^"]*"[\s\S]*?<\/div>/g)]
+    .map((match) => match[0])
+    .filter((bar) => bar.startsWith(marker));
+}
+
+function renderWbsBands(state: () => ReturnType<typeof wbsActivityState>, presentation: WorkspacePresentation): string {
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state(), { presentation });
+  return container.innerHTML;
+}
+
+test("grouping bands paint exactly the bars selected in Bar Settings", () => {
+  // The summary kind owns the band by default, so an existing layout keeps
+  // drawing one derived bar per WBS band.
+  assert.deepEqual(groupBandBars(renderWbsBands(wbsActivityState, DEFAULT_PRESENTATION)), [
+    { wbsId: "W-ROOT", kind: "summary" },
+    { wbsId: "W-A", kind: "summary" },
+    { wbsId: "W-A1", kind: "summary" },
+    { wbsId: "W-B", kind: "summary" },
+  ]);
+
+  // Turning the switch off for every bar removes the band bar but not the band.
+  const bare = normalizePresentation({ bars: { summary: { showForGroupingBands: false } } });
+  const bareHtml = renderWbsBands(wbsActivityState, bare);
+  assert.deepEqual(groupBandBars(bareHtml), []);
+  assert.match(bareHtml, /class="cp-gantt-row cp-gantt-group-row" data-gantt-wbs-id="W-ROOT"/);
+
+  // A different kind can take the band over, keeping its own persisted colour.
+  const taskBands = normalizePresentation({
+    bars: { summary: { showForGroupingBands: false }, task: { showForGroupingBands: true } },
+  });
+  const taskHtml = renderWbsBands(wbsActivityState, taskBands);
+  assert.deepEqual(groupBandBars(taskHtml).map((bar) => bar.kind), ["task", "task", "task", "task"]);
+  assert.match(
+    taskHtml,
+    new RegExp(
+      `data-gantt-summary="derived" data-gantt-wbs-id="W-A1" data-gantt-bar-kind="task"[^>]*--cp-bar-body:${taskBands.bars.task.bodyColor}`,
+    ),
+  );
+
+  // Two opted-in bars stack as separate layers on the same band, in Bar Styles
+  // list order, and only the summary kind keeps the band label.
+  const layered = renderWbsBands(
+    wbsActivityState,
+    normalizePresentation({ bars: { task: { showForGroupingBands: true } } }),
+  );
+  assert.deepEqual(groupBandBars(layered).filter((bar) => bar.wbsId === "W-A").map((bar) => bar.kind).sort(), [
+    "summary",
+    "task",
+  ]);
+  const layeredBand = bandBarMarkup(layered, "W-A");
+  assert.equal(layeredBand.length, 2);
+  assert.equal(layeredBand.filter((bar) => bar.includes("cp-gantt-bar-label")).length, 1);
+  assert.match(layeredBand.find((bar) => bar.includes("cp-gantt-bar-label")) ?? "", /data-gantt-bar-kind="summary"/);
+});
+
+test("Show bar when collapsed adds a band bar only to the collapsed branch", () => {
+  const presentation = normalizePresentation({
+    bars: { summary: { showForGroupingBands: false, showWhenCollapsed: true } },
+  });
+  let state = wbsActivityState();
+
+  assert.deepEqual(groupBandBars(renderWbsBands(() => state, presentation)), []);
+
+  setCollapsedWbsIds(state.context.project_id, ["W-A"]);
+  const collapsedHtml = renderWbsBands(() => state, presentation);
+  assert.match(collapsedHtml, /class="cp-gantt-row cp-gantt-group-row[^"]*" data-gantt-wbs-id="W-A" data-gantt-depth="1"/);
+  assert.deepEqual(groupBandBars(collapsedHtml), [{ wbsId: "W-A", kind: "summary" }]);
+  setCollapsedWbsIds(state.context.project_id, []);
+});
+
+function wbsMoveState(selectedWbsId: string | null) {
+  let state = createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en");
+  state = withWbsNodes(state, [
+    { id: "W-ROOT", parentKind: "project", parentWbsId: null, localCode: "1", name: "Project", sequenceNumber: 0, recordRevision: 1 },
+    { id: "W-A", parentKind: "wbs", parentWbsId: "W-ROOT", localCode: "1.1", name: "Civil", sequenceNumber: 10, recordRevision: 1 },
+    { id: "W-B", parentKind: "wbs", parentWbsId: "W-ROOT", localCode: "1.2", name: "Structure", sequenceNumber: 20, recordRevision: 1 },
+    { id: "W-C", parentKind: "wbs", parentWbsId: "W-ROOT", localCode: "1.3", name: "Finishing", sequenceNumber: 30, recordRevision: 1 },
+    { id: "W-A1", parentKind: "wbs", parentWbsId: "W-A", localCode: "1.1.1", name: "Earthwork", sequenceNumber: 5, recordRevision: 1 },
+  ]);
+  return { ...state, activeMenu: "wbs" as const, selectedWbsId };
+}
+
+function clickHarness() {
+  const clickListeners: Array<(event: Event) => void> = [];
+  const container: RenderContainer & {
+    querySelector: (selector: string) => HTMLElement | null;
+    addEventListener: (event: string, listener: (event: Event) => void) => void;
+  } = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    // The stub needs querySelector so the shell binds its click delegation to
+    // this element instead of a deeper surface.
+    querySelector: () => null,
+    addEventListener: (event, listener) => {
+      if (event === "click") clickListeners.push(listener);
+    },
+  };
+  return {
+    container,
+    fire: (dataset: Record<string, string>) => {
+      // A real click only matches the selectors of the element that was hit, so
+      // `closest` answers for this button's own data attributes and nothing else.
+      const attributes = Object.keys(dataset).map(
+        (key) => `data-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+      );
+      const target = {
+        dataset,
+        closest: (selector: string) =>
+          selector.split(",").some((part) => attributes.some((name) => part.includes(`[${name}]`)))
+            ? target
+            : null,
+      };
+      const event = { target, preventDefault: () => {}, stopPropagation: () => {} };
+      clickListeners.forEach((listener) => listener(event as unknown as Event));
+    },
+  };
+}
+
+test("the WBS window moves an element with the Help arrows, per row and per selection", () => {
+  const moves: Array<[string, string]> = [];
+  const { container, fire } = clickHarness();
+  renderMainWorkspace(container as unknown as HTMLElement, wbsMoveState("W-B"), {
+    onWbsMove: (wbsId, direction) => {
+      moves.push([wbsId, direction]);
+    },
+  });
+  const html = container.innerHTML;
+
+  // Every row carries both arrows; a direction with no sibling stays visible but
+  // off, and says why, instead of pretending the element can move.
+  assert.match(html, /<td class="cp-wbs-move-cell"><button type="button" class="cp-wbs-move" data-wbs-move="up" data-wbs-id="W-A" aria-label="Move up" title="This is the first element at this level\." disabled>↑<\/button><button type="button" class="cp-wbs-move" data-wbs-move="down" data-wbs-id="W-A" aria-label="Move down" title="Move down">↓<\/button><\/td>/);
+  assert.match(html, /data-wbs-move="down" data-wbs-id="W-C"[^>]*disabled>↓/);
+  // The only child of W-A has no direction at all inside its own branch.
+  assert.match(html, /data-wbs-move="up" data-wbs-id="W-A1"[^>]*disabled>↑<\/button><button type="button" class="cp-wbs-move" data-wbs-move="down" data-wbs-id="W-A1"[^>]*disabled>↓/);
+
+  // The window toolbar arrows name the selected element on the button itself.
+  assert.match(html, /<button type="button" class="cp-wbs-move" data-wbs-move="up" data-wbs-id="W-B" aria-label="Move up" title="Move up">↑<\/button>/);
+  fire({ wbsMove: "up", wbsId: "W-B" });
+  assert.deepEqual(moves, [["W-B", "up"]]);
+
+  // A row arrow acts on its own row, not on the selected one.
+  fire({ wbsMove: "down", wbsId: "W-A" });
+  assert.deepEqual(moves, [
+    ["W-B", "up"],
+    ["W-A", "down"],
+  ]);
+});
+
+test("the WBS toolbar arrows close at the branch ends of the selected element", () => {
+  const { container } = clickHarness();
+  renderMainWorkspace(container as unknown as HTMLElement, wbsMoveState("W-A"), {});
+  const html = container.innerHTML;
+  assert.match(html, /<button type="button" class="cp-wbs-move" data-wbs-move="up" data-wbs-id="W-A" aria-label="Move up" title="This is the first element at this level\." disabled>↑<\/button>/);
+  assert.match(html, /<button type="button" class="cp-wbs-move" data-wbs-move="down" data-wbs-id="W-A" aria-label="Move down" title="Move down">↓<\/button>/);
+
+  const none = clickHarness();
+  renderMainWorkspace(none.container as unknown as HTMLElement, wbsMoveState(null), {});
+  assert.match(none.container.innerHTML, /<button type="button" class="cp-wbs-move" data-wbs-move="up" aria-label="Move up" title="This is the first element at this level\." disabled>↑<\/button>/);
+  // An arrow that names no element never moves anything, even if it is clicked.
+  const moves: Array<[string, string]> = [];
+  renderMainWorkspace(none.container as unknown as HTMLElement, wbsMoveState(null), {
+    onWbsMove: (wbsId, direction) => {
+      moves.push([wbsId, direction]);
+    },
+  });
+  none.fire({ wbsMove: "up" });
+  assert.deepEqual(moves, []);
+});
+
+/**
+ * The WBS window in Chart View: renders the window, presses the Chart View
+ * button the same way the shell's click delegation does, and returns the chart
+ * surface the delegation repainted.
+ */
+function wbsChartHtml(presentation: WorkspacePresentation): string {
+  const listeners = new Map<string, (event: Event) => void>();
+  const hierarchy = { innerHTML: "" };
+  const chartButton = {
+    dataset: { wbsView: "chart" } as Record<string, string>,
+    setAttribute: () => undefined,
+    classList: { toggle: () => undefined },
+  };
+  const container = {
+    innerHTML: "",
+    querySelector: (selector: string) => (selector === "[data-wbs-hierarchy]" ? hierarchy : null),
+    querySelectorAll: (selector: string) => (selector === "[data-wbs-view]" ? [chartButton] : []),
+    addEventListener: (type: string, listener: (event: Event) => void) => {
+      if (type === "click") listeners.set(type, listener);
+    },
+  };
+  renderMainWorkspace(container as unknown as HTMLElement, { ...wbsActivityState(), activeMenu: "wbs" as const }, { presentation });
+  assert.match(container.innerHTML, /data-wbs-hierarchy/);
+  listeners.get("click")?.({
+    target: { dataset: { wbsView: "chart" }, closest: (selector: string) => (selector.includes("[data-wbs-view]") ? chartButton : null) },
+  } as unknown as Event);
+  return hierarchy.innerHTML;
+}
+
+test("WBS chart format paints the back and box colours and the box template", () => {
+  const defaultHtml = wbsChartHtml(DEFAULT_PRESENTATION);
+  // The surface keeps what it drew before these switches existed: a plain canvas,
+  // a white box, and the chart's own typeface.
+  assert.match(defaultHtml, /<div class="cp-wbs-chart" data-wbs-chart style="--cp-wbs-chart-back:#ffffff;--cp-wbs-chart-box:#ffffff;--cp-wbs-font-family:Tahoma, &quot;Segoe UI&quot;, sans-serif;--cp-wbs-font-size:11px">/);
+  // The default template shows code, name and the two record facts, in order.
+  assert.match(defaultHtml, /<span class="cp-wbs-chart-code" data-wbs-chart-field="code">1\.1<\/span><strong data-wbs-chart-field="name">Civil<\/strong><small data-wbs-chart-field="sequence">#10<\/small><small data-wbs-chart-field="revision">R1<\/small>/);
+  assert.doesNotMatch(defaultHtml, /data-wbs-chart-field="activities"/);
+
+  const custom = wbsChartHtml({
+    ...DEFAULT_PRESENTATION,
+    wbs: {
+      ...DEFAULT_PRESENTATION.wbs,
+      chartBackColor: "#102030",
+      chartBoxColor: "#ffcc00",
+      chartBoxTemplate: ["name", "activities"],
+    },
+  });
+  assert.match(custom, /style="--cp-wbs-chart-back:#102030;--cp-wbs-chart-box:#ffcc00;--cp-wbs-font-family:/);
+  // Only the ticked information types appear, and the count is the loaded
+  // activity count, singular or plural as in the rest of the shell.
+  assert.match(custom, /<strong data-wbs-chart-field="name">Earthwork<\/strong><small data-wbs-chart-field="activities">2 activities<\/small>/);
+  assert.match(custom, /<strong data-wbs-chart-field="name">Structure<\/strong><small data-wbs-chart-field="activities">1 activity<\/small>/);
+  assert.doesNotMatch(custom, /data-wbs-chart-field="code"/);
+  assert.doesNotMatch(custom, /data-wbs-chart-field="sequence"/);
+  assert.doesNotMatch(custom, /data-wbs-chart-field="revision"/);
+  // A box is still the element it names, so selection and the detail tabs keep working.
+  assert.match(custom, /<button type="button" class="cp-wbs-chart-node" data-wbs-id="W-A1"/);
 });
 
 test("WBS band format applies its own font, ink, height and label selection", () => {
@@ -3453,3 +3735,92 @@ test("a preference repaint keeps the mounted register windows instead of reloadi
   endRepaint();
   assert.equal(isWorkspaceRepaint(workspaceContainer), false, "releasing twice must not close another sequence");
 });
+
+test("a relationship row command deletes once and only after confirmation", () => {
+  const deletes: Array<[string, number]> = [];
+  const { container, fire } = clickHarness();
+  renderMainWorkspace(
+    container as unknown as HTMLElement,
+    createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"),
+    {
+      onRelationshipDelete: (relationshipId, recordRevision) => {
+        deletes.push([relationshipId, recordRevision]);
+      },
+    },
+  );
+  // The Details relationships tab, the Logic panel and the Gantt arrow menu all
+  // name the link and its revision on the control, so one delegation carries the
+  // same revision-guarded delete for every surface.
+  fire({ relationshipDelete: "rel-1", relationshipRevision: "4" });
+  assert.deepEqual(deletes, [["rel-1", 4]]);
+  const previousWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: { confirm: () => boolean } }).window = { confirm: () => false };
+  try {
+    fire({ relationshipDelete: "rel-2", relationshipRevision: "9" });
+  } finally {
+    if (previousWindow === undefined) delete (globalThis as { window?: unknown }).window;
+    else (globalThis as { window?: unknown }).window = previousWindow;
+  }
+  assert.deepEqual(deletes, [["rel-1", 4]], "a declined confirmation must not unlink anything");
+  fire({ relationshipDelete: "rel-3", relationshipRevision: "0" });
+  assert.deepEqual(deletes, [["rel-1", 4]], "a link without a usable revision is never deleted blindly");
+});
+
+test("the Projects register row menu offers Create Reflection on a normal project and Preview Changes on a what-if row", () => {
+  const state = wbsActivityState();
+  const registerRows: ProjectSummary[] = [
+    { project_id: "p-src", tenant_id: "tenant-1", name: "North Tower", revision: 4 },
+    { project_id: "p-ref", tenant_id: "tenant-1", name: "North Tower (What-if)", revision: 0, status: "what_if" },
+  ];
+  const record = { state, options: { projects: registerRows, onScenarioContextCommand: () => {} } };
+  const sourceItems = workspaceMenuItems(
+    record,
+    { kind: "project-row", projectId: "p-src", anchor: {} as HTMLElement },
+  );
+  assert.deepEqual(sourceItems.map((item) => item.command), ["scenario.create-reflection"]);
+  assert.equal(sourceItems[0]?.disabled, undefined);
+  assert.equal(sourceItems[0]?.label, "Create Reflection");
+  const reflectionItems = workspaceMenuItems(
+    record,
+    { kind: "project-row", projectId: "p-ref", anchor: {} as HTMLElement },
+  );
+  assert.deepEqual(reflectionItems.map((item) => item.command), [
+    "scenario.compare-with-source",
+    "scenario.preview-changes",
+  ]);
+  assert.equal(reflectionItems[0]?.disabled, undefined);
+  assert.equal(reflectionItems[0]?.label, "Compare with Source");
+  assert.equal(reflectionItems[1]?.label, "Preview Changes to Project");
+  // The Persian register names the same journey for fa sessions.
+  const faRecord = { state: { ...state, locale: "fa" }, options: { projects: registerRows, onScenarioContextCommand: () => {} } };
+  const faSource = workspaceMenuItems(faRecord, { kind: "project-row", projectId: "p-src", anchor: {} as HTMLElement });
+  assert.equal(faSource[0]?.label, "ساختن بازتاب");
+  const faReflection = workspaceMenuItems(faRecord, { kind: "project-row", projectId: "p-ref", anchor: {} as HTMLElement });
+  assert.equal(faReflection[0]?.label, "مقایسه با مبدأ");
+  assert.equal(faReflection[1]?.label, "پیش‌نمایش تغییرات روی پروژه");
+});
+
+test("a shared reference project row refuses reflection with an honest reason", () => {
+  const state = wbsActivityState();
+  const shared: ProjectSummary[] = [
+    { project_id: "p-shared", tenant_id: "tenant-1", name: "Reference Library", revision: 2 },
+  ];
+  const items = workspaceMenuItems(
+    { state, options: { sharedProjects: shared, onScenarioContextCommand: () => {} } },
+    { kind: "project-row", projectId: "p-shared", anchor: {} as HTMLElement },
+  );
+  assert.deepEqual(items.map((item) => item.command), ["scenario.create-reflection"]);
+  assert.equal(items[0]?.disabled, true);
+  assert.match(items[0]?.reason ?? "", /read-only/);
+});
+
+test("without scenario wiring the register row menu is honest instead of dead", () => {
+  const state = wbsActivityState();
+  const items = workspaceMenuItems(
+    { state, options: { projects: [{ project_id: "p-1", tenant_id: "tenant-1", name: "Metro Line", revision: 3 }] } },
+    { kind: "project-row", projectId: "p-1", anchor: {} as HTMLElement },
+  );
+  assert.equal(items[0]?.disabled, true);
+  assert.match(items[0]?.reason ?? "", /scenario service/i);
+});
+

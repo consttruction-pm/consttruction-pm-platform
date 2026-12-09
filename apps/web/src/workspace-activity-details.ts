@@ -22,6 +22,7 @@ import { ISSUE_PRIORITIES, ISSUE_STATUSES, ISSUE_TYPES, loadIssues, saveIssue, t
 import { loadActivitySteps, type ActivityStepRecord } from "./workspace-activity-steps.js";
 import {
   codeCellText,
+  createActivityCodeDefinition,
   loadActivityCodes,
   loadCodeDictionary,
   removeActivityCode,
@@ -632,7 +633,7 @@ function lagText(value: string, unit: string): string {
 function relationshipRows(
   input: ActivityDetailsInput,
   tab: "predecessors" | "successors",
-  rows: Array<{ other: WorkspaceActivityRow | undefined; type: string; lag: string; unit: string }>,
+  rows: Array<{ id: string; recordRevision: number; other: WorkspaceActivityRow | undefined; type: string; lag: string; unit: string }>,
 ): string {
   const locale = input.locale;
   const projectId = input.state?.context.project_id ?? input.projectName;
@@ -641,7 +642,7 @@ function relationshipRows(
     const node = input.state?.wbsNodes.find((item) => item.id === row.wbsId);
     return node?.localCode ?? cell(row, "wbs") ?? row.wbsId;
   };
-  const values = (row: { other: WorkspaceActivityRow | undefined; type: string; lag: string; unit: string }): Record<string, string> => ({
+  const values = (row: { id: string; recordRevision: number; other: WorkspaceActivityRow | undefined; type: string; lag: string; unit: string }): Record<string, string> => ({
     project: projectId || "—",
     wbs: wbsCode(row.other),
     activityId: row.other?.code ?? "—",
@@ -653,20 +654,38 @@ function relationshipRows(
   });
   const visible = new Set(readDetailColumnVisibility(tab));
   const columns = DETAIL_TAB_COLUMNS[tab].filter((column) => visible.has(column.id));
+  // Removal is the shell's own relationship command: the row names the link and
+  // its stored revision, so the delete goes through the same confirmation and
+  // the same `expected_revision` route the Gantt arrow menu and the Logic panel
+  // use, and the workspace reloads afterwards.
+  const removable = (row: { id: string; recordRevision: number }): boolean =>
+    input.canWrite === true && Boolean(row.id) && Number.isSafeInteger(row.recordRevision) && row.recordRevision >= 1;
+  const actionCell = (row: { id: string; recordRevision: number; other: WorkspaceActivityRow | undefined }): string => {
+    const parts = [
+      row.other ? `<button type="button" class="cp-detail-action" data-details-goto="${esc(row.other.id)}">${esc(t(locale, "Go To", "رفتن به"))}</button>` : "",
+      removable(row) ? `<button type="button" class="cp-detail-action" data-relationship-delete="${esc(row.id)}" data-relationship-revision="${row.recordRevision}">${esc(t(locale, "Remove", "حذف"))}</button>` : "",
+    ].filter(Boolean);
+    return parts.length ? parts.join(" ") : "—";
+  };
   const body = rows.length
     ? rows.map((row) => {
       const cells = values(row);
       return `<tr>
         ${columns.map((column) => `<td>${esc(cells[column.id] ?? "—")}</td>`).join("")}
-        <td>${row.other ? `<button type="button" class="cp-detail-action" data-details-goto="${esc(row.other.id)}">${esc(t(locale, "Go To", "رفتن به"))}</button>` : "—"}</td>
+        <td>${actionCell(row)}</td>
       </tr>`;
     }).join("")
     : `<tr><td colspan="${columns.length + 1}" class="cp-detail-none">${esc(t(locale, "No relationships are loaded for this activity.", "برای این فعالیت رابطه‌ای بارگذاری نشده است."))}</td></tr>`;
+  const removeReason = input.canWrite !== true
+    ? t(locale, "This details pane is read-only; the write service is not connected.", "این پنل فقط‌خواندنی است؛ سرویس نوشتن متصل نیست.")
+    : rows.length
+      ? t(locale, "Each relationship row above carries its own Remove, which asks before unlinking the dependency.", "هر سطر رابطه در بالا دکمهٔ حذف خود را دارد که پیش از قطع وابستگی تأیید می‌خواهد.")
+      : t(locale, "No relationship is loaded for this activity, so there is nothing to remove.", "هیچ رابطه‌ای برای این فعالیت بارگذاری نشده است؛ چیزی برای حذف نیست.");
   return `<div class="cp-detail-table-wrap"><table class="cp-detail-table"><thead><tr>
     ${columns.map((column) => `<th>${esc(t(locale, column.en, column.fa))}</th>`).join("")}
     <th>${esc(t(locale, "Action", "کنش"))}</th>
   </tr></thead><tbody>${body}</tbody></table></div>
-  ${controlBar(locale, `${disabledControl(locale, t(locale, "Assign", "تخصیص"), t(locale, "Relationship editing is available from the Relationships view; this details pane is read-only.", "ویرایش روابط از نمای روابط در دسترس است؛ این پنل فقط‌خواندنی است."))}${disabledControl(locale, t(locale, "Remove", "حذف"), t(locale, "Removing relationships from the details pane is not wired to the project service.", "حذف رابطه از پنل جزئیات به سرویس پروژه متصل نیست."))}`)}`;
+  ${controlBar(locale, `${disabledControl(locale, t(locale, "Assign", "تخصیص"), t(locale, "Relationship editing is available from the Relationships view; this details pane is read-only.", "ویرایش روابط از نمای روابط در دسترس است؛ این پنل فقط‌خواندنی است."))}${disabledControl(locale, t(locale, "Remove", "حذف"), removeReason)}`)}`;
 }
 
 function isActivityTab(id: string): id is ActivityDetailsTabId {
@@ -782,10 +801,10 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
   const byId = new Map(activities.map((row) => [row.id, row]));
   const predecessors = relationships
     .filter((link) => link.successorId === selectedActivityId)
-    .map((link) => ({ other: byId.get(link.predecessorId), type: link.type, lag: link.lagValue, unit: link.lagUnit }));
+    .map((link) => ({ id: link.id, recordRevision: link.recordRevision, other: byId.get(link.predecessorId), type: link.type, lag: link.lagValue, unit: link.lagUnit }));
   const successors = relationships
     .filter((link) => link.predecessorId === selectedActivityId)
-    .map((link) => ({ other: byId.get(link.successorId), type: link.type, lag: link.lagValue, unit: link.lagUnit }));
+    .map((link) => ({ id: link.id, recordRevision: link.recordRevision, other: byId.get(link.successorId), type: link.type, lag: link.lagValue, unit: link.lagUnit }));
   const item = (...keys: string[]): string => cell(activity, ...keys);
   const projectId = state?.context.project_id ?? projectName;
   const wbsLabel = activityWbsLabel(input, activity);
@@ -940,6 +959,31 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         t(locale, "This activity has no code value assigned in the project dictionary.", "هیچ مقدار کدی برای این فعالیت در فرهنگ واژگان کد تخصیص نیافته است."))}
       ${notice ?? ""}
       ${removals}
+      ${input.canWrite
+        ? `<form class="cp-detail-form" data-details-form="code-definition" novalidate>
+          <div class="cp-detail-form-grid">
+            <label class="cp-detail-form-field"><span>${esc(t(locale, "Code ID", "شناسهٔ کد"))}</span>
+              <input name="codeId" required autocomplete="off" placeholder="DISCIPLINE">
+            </label>
+            <label class="cp-detail-form-field"><span>${esc(t(locale, "Code name", "نام کد"))}</span>
+              <input name="codeName" required autocomplete="off" placeholder="Discipline">
+            </label>
+            <label class="cp-detail-form-field"><span>${esc(t(locale, "First value ID", "شناسهٔ نخستین مقدار"))}</span>
+              <input name="valueId" required autocomplete="off" placeholder="CW">
+            </label>
+            <label class="cp-detail-form-field"><span>${esc(t(locale, "First value", "نخستین مقدار"))}</span>
+              <input name="value" required autocomplete="off" placeholder="CW">
+            </label>
+            <label class="cp-detail-form-field is-wide"><span>${esc(t(locale, "Value description (optional)", "توضیح مقدار (اختیاری)"))}</span>
+              <input name="valueDescription" autocomplete="off" placeholder="${esc(t(locale, "Civil works", "کارهای عمرانی"))}">
+            </label>
+          </div>
+          <div class="cp-detail-form-actions">
+            <button type="submit" class="cp-detail-action">${esc(t(locale, "Define code", "تعریف کد"))}</button>
+            <span class="cp-detail-form-message" data-details-form-message role="status"></span>
+          </div>
+        </form>`
+        : ""}
       ${input.canWrite && dictionary.records.length
         ? `<form class="cp-detail-form" data-details-form="codes" novalidate>
           <div class="cp-detail-form-grid">
@@ -2237,6 +2281,21 @@ export function enhanceActivityDetails(
           remainingCost: null,
           currency: value("currency"),
           note: optional("note"),
+        });
+        await finish(saved.ok ? null : saved.error.code);
+        return;
+      }
+      if (kind === "code-definition") {
+        // Help pp.23-26: a project activity code starts with its first value.
+        // The service owns uniqueness; the reload below only reports the row
+        // after the dictionary read returns it.
+        const saved = await createActivityCodeDefinition(transport, context, {
+          codeId: value("codeId"),
+          name: value("codeName"),
+          subjectArea: "ACTIVITY",
+          valueId: value("valueId"),
+          value: value("value"),
+          description: value("valueDescription"),
         });
         await finish(saved.ok ? null : saved.error.code);
         return;

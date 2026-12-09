@@ -165,7 +165,9 @@ The 15 permanently disabled rail commands and their disposition: `project.additi
 Activity Details), `edit.dissolve` (GAP, see fix 5), `enterprise.users` (DIVERGENCE: Global Administration owns it,
 §9 blocks platform rights for the Engineering persona), `enterprise.audit` (GAP: `/api/admin/audit` is read by
 Global Administration, no workspace surface), `enterprise.currencies` (GAP: no currency dictionary in
-`DICTIONARY_CODES`), `enterprise.udfs` (PARTIAL: values are read/saved, field definition has no editor),
+`DICTIONARY_CODES`), `enterprise.udfs` (PARTIAL: the Administration User Defined Fields tab defines and updates
+fields for Activity, Project, Resource, Resource Assignment and WBS; Indicator, deletion and the remaining Help
+subject areas have no registry contract),
 `dict.activity-codes`, `dict.resource-codes`, `dict.project-codes` (GAP: no code dictionaries),
 `print.page-setup` (GAP: browser print dialog), `publish.pdf`, `publish.excel`, `publish.web` (ENTERPRISE_SCOPE),
 `reports.wizard` (GAP: no report renderer).
@@ -175,7 +177,7 @@ Global Administration, no workspace surface), `enterprise.currencies` (GAP: no c
 | missing contract | Help rows blocked by it |
 | --- | --- |
 | code dictionaries (activity / resource / project) with value rows | Dictionaries x3, Assign Activity Codes |
-| UDF definition editor over the existing `POST /p6/udfs/{version}` | Dictionaries User Defined Fields |
+| UDF deletion, Indicator data type and the Activity Steps / Expenses / Issues / Work Products subject areas; the definition editor over `POST /p6/udfs/{version}` now ships on the Administration UDF tab | Dictionaries User Defined Fields (row stays PARTIAL) |
 | currency dictionary in `administration_persistence.py` | Action Currencies |
 | resource shifts, step-template browser, resource curves | Dictionaries x3 |
 | report store + renderer + batch scheduler | Reports x3, Edit Spell Check target |

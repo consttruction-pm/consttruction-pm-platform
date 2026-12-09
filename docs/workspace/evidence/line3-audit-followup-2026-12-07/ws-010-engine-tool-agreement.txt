@@ -1,0 +1,143 @@
+# WS-010 independent validation (3 of 3): live Chromium engine vs the stylesheet model
+# generated: 2026-12-07T18:26:26Z  branch=feat/line3-help-parity-2026-12-07  HEAD=2c041cfaa
+# fixture: ../../docs/workspace/evidence/line3-audit-followup-2026-12-07/ws-010-live-engine-scan.json -- raw evaluateScript() output of apps/web/scripts/contrast-engine-scan.js
+#          taken in Qoder's in-app browser on the official loopback preview http://127.0.0.1:4187/app?project=preview-rps-01&view=live
+#          (demo identity 'enterprise' = global_admin, chosen on the preview's own identity page after the server restart; no production session)
+# command (from apps/web): node ./node_modules/tsx/dist/cli.mjs scripts/contrast-engine-check.mts
+
+fixture: ../../docs/workspace/evidence/line3-audit-followup-2026-12-07/ws-010-live-engine-scan.json
+skins: graphite, modern, midnight, classic, copper, arctic | declared by the stylesheet: classic, modern, graphite, arctic, copper, midnight
+
+================ graphite ================
+url=http://127.0.0.1:4187/app?project=preview-rps-01&view=live surface-attr=layered color-scheme=dark (attr dark) table=#ffffff/#000000
+engine: 210 cells (10 translucent papers composited to the table), 0 under 4.5:1, 3 distinct pairs, chrome 3
+  ok cell x8                  #ffff00 on #0000ff engine=8.00 tool=8.00 drift=0.002
+  ok cell x48                 #000000 on #80ff80 engine=16.53 tool=16.53 drift=0.004
+  ok cell x154                #000000 on #ffffff engine=21.00 tool=21.00 drift=0.000
+  ok header th 0              #edf4fb on #2a3d50 engine=10.06 tool=10.06 drift=0.002
+  ok header th 1              #edf4fb on #2a3d50 engine=10.06 tool=10.06 drift=0.002
+  ok chrome .cp-p6 nav        #edf4fb on #1d3043 engine=12.17 tool=12.17 drift=0.002
+  ok chrome .cp-statusbar     #edf4fb on #202f40 engine=12.28 tool=12.28 drift=0.001
+  ok chrome .cp-toolbar       #edf4fb on #202f40 engine=12.28 tool=12.28 drift=0.001
+  ok row plain                #000000 on #ffffff engine=21.00 tool=21.00 drift=0.000
+  ok row is-selected          #000000 on #b9e9f0 engine=16.02 tool=15.98 drift=0.043
+  ok row is-filter-match      #edf4fb on #57431f engine=8.50 tool=8.50 drift=0.001
+  ok row is-filter-match is-selected #f8fdff on #8a6a24 engine=4.92 tool=4.92 drift=0.005
+  => 12 engine pairs re-computed, 0 problems so far
+  match  plain                    predicted #000000/#ffffff (var(--cp-p6-bg-color, var(--skin-surface, #fff)) / var(--cp-p6-text-color, var(--skin-text))) engine #000000/#ffffff
+  match  is-selected              predicted #000000/#b9e9f0 (var(--skin-row-selected) over .cp-p6 tr.is-selected / var(--cp-p6-text-color, var(--skin-selected-text))) engine #000000/#b9e9f0
+  match  is-filter-match          predicted #edf4fb/#57431f (var(--skin-filter-match) / var(--skin-text)) engine #edf4fb/#57431f
+  match  is-filter-match is-selected predicted #f8fdff/#8a6a24 (var(--skin-filter-selected) / var(--skin-selected-text)) engine #f8fdff/#8a6a24
+
+================ modern ================
+url=http://127.0.0.1:4187/app?project=preview-rps-01&view=live surface-attr=layered color-scheme=light (attr light) table=#ffffff/#000000
+engine: 210 cells (0 translucent papers composited to the table), 0 under 4.5:1, 4 distinct pairs, chrome 3
+  ok cell x8                  #ffff00 on #0000ff engine=8.00 tool=8.00 drift=0.002
+  ok cell x48                 #000000 on #80ff80 engine=16.53 tool=16.53 drift=0.004
+  ok cell x10                 #000000 on #f7f9fd engine=19.92 tool=19.92 drift=0.003
+  ok cell x144                #000000 on #ffffff engine=21.00 tool=21.00 drift=0.000
+  ok header th 0              #24354f on #edf3fa engine=11.08 tool=11.08 drift=0.002
+  ok header th 1              #24354f on #edf3fa engine=11.08 tool=11.08 drift=0.002
+  ok chrome .cp-p6 nav        #172033 on #eaf0f8 engine=14.19 tool=14.19 drift=0.001
+  ok chrome .cp-statusbar     #172033 on #f7f9fc engine=15.42 tool=15.42 drift=0.005
+  ok chrome .cp-toolbar       #172033 on #f7f9fc engine=15.42 tool=15.42 drift=0.005
+  ok row plain                #000000 on #ffffff engine=21.00 tool=21.00 drift=0.000
+  ok row is-selected          #000000 on #dcecff engine=17.49 tool=17.49 drift=0.005
+  ok row is-filter-match      #172033 on #fff4c9 engine=14.75 tool=14.75 drift=0.003
+  ok row is-filter-match is-selected #10243f on #e8ab1f engine=7.63 tool=7.63 drift=0.004
+  => 13 engine pairs re-computed, 0 problems so far
+  match  plain                    predicted #000000/#ffffff (var(--cp-p6-bg-color, var(--skin-surface, #fff)) / var(--cp-p6-text-color, var(--skin-text))) engine #000000/#ffffff
+  match  is-selected              predicted #000000/#dcecff (var(--skin-row-selected) over .cp-p6 tr.is-selected / var(--cp-p6-text-color, var(--skin-selected-text))) engine #000000/#dcecff
+  match  is-filter-match          predicted #172033/#fff4c9 (var(--skin-filter-match) / var(--skin-text)) engine #172033/#fff4c9
+  match  is-filter-match is-selected predicted #10243f/#e8ab1f (var(--skin-filter-selected) / var(--skin-selected-text)) engine #10243f/#e8ab1f
+
+================ midnight ================
+url=http://127.0.0.1:4187/app?project=preview-rps-01&view=live surface-attr=layered color-scheme=dark (attr dark) table=#ffffff/#000000
+engine: 210 cells (10 translucent papers composited to the table), 0 under 4.5:1, 3 distinct pairs, chrome 3
+  ok cell x8                  #ffff00 on #0000ff engine=8.00 tool=8.00 drift=0.002
+  ok cell x48                 #000000 on #80ff80 engine=16.53 tool=16.53 drift=0.004
+  ok cell x154                #000000 on #ffffff engine=21.00 tool=21.00 drift=0.000
+  ok header th 0              #eaf4ff on #1b3e5b engine=10.01 tool=10.01 drift=0.002
+  ok header th 1              #eaf4ff on #1b3e5b engine=10.01 tool=10.01 drift=0.002
+  ok chrome .cp-p6 nav        #eaf4ff on #152f49 engine=12.30 tool=12.30 drift=0.004
+  ok chrome .cp-statusbar     #eaf4ff on #142d47 engine=12.62 tool=12.62 drift=0.001
+  ok chrome .cp-toolbar       #eaf4ff on #142d47 engine=12.62 tool=12.62 drift=0.001
+  ok row plain                #000000 on #ffffff engine=21.00 tool=21.00 drift=0.000
+  ok row is-selected          #000000 on #b7d6f3 engine=13.94 tool=13.93 drift=0.014
+  ok row is-filter-match      #eaf4ff on #55431f engine=8.55 tool=8.55 drift=0.002
+  ok row is-filter-match is-selected #f8fcff on #8d6c26 engine=4.73 tool=4.73 drift=0.001
+  => 12 engine pairs re-computed, 0 problems so far
+  match  plain                    predicted #000000/#ffffff (var(--cp-p6-bg-color, var(--skin-surface, #fff)) / var(--cp-p6-text-color, var(--skin-text))) engine #000000/#ffffff
+  match  is-selected              predicted #000000/#b7d6f3 (var(--skin-row-selected) over .cp-p6 tr.is-selected / var(--cp-p6-text-color, var(--skin-selected-text))) engine #000000/#b7d6f3
+  match  is-filter-match          predicted #eaf4ff/#55431f (var(--skin-filter-match) / var(--skin-text)) engine #eaf4ff/#55431f
+  match  is-filter-match is-selected predicted #f8fcff/#8d6c26 (var(--skin-filter-selected) / var(--skin-selected-text)) engine #f8fcff/#8d6c26
+
+================ classic ================
+url=http://127.0.0.1:4187/app?project=preview-rps-01&view=live surface-attr=none color-scheme=normal (attr light) table=#ffffff/#000000
+engine: 210 cells (0 translucent papers composited to the table), 0 under 4.5:1, 4 distinct pairs, chrome 3
+  ok cell x8                  #ffff00 on #0000ff engine=8.00 tool=8.00 drift=0.002
+  ok cell x48                 #000000 on #80ff80 engine=16.53 tool=16.53 drift=0.004
+  ok cell x10                 #000000 on #fafafa engine=20.12 tool=20.12 drift=0.001
+  ok cell x144                #000000 on #ffffff engine=21.00 tool=21.00 drift=0.000
+  ok header th 0              #111111 on #f0f0f0 engine=16.57 tool=16.57 drift=0.000
+  ok header th 1              #111111 on #f0f0f0 engine=16.57 tool=16.57 drift=0.000
+  ok chrome .cp-p6 nav        #17202a on #ededed engine=14.05 tool=14.05 drift=0.002
+  ok chrome .cp-statusbar     #2b3440 on #f0f0f0 engine=11.05 tool=11.05 drift=0.002
+  ok chrome .cp-toolbar       #17202a on #efefef engine=14.31 tool=14.31 drift=0.002
+  ok row plain                #000000 on #ffffff engine=21.00 tool=21.00 drift=0.000
+  ok row is-selected          #ffffff on #0000ff engine=8.59 tool=8.59 drift=0.002
+  ok row is-filter-match      #0e2a46 on #fff3c4 engine=13.12 tool=13.12 drift=0.001
+  ok row is-filter-match is-selected #0e2a46 on #ffe58f engine=11.72 tool=11.72 drift=0.000
+  => 13 engine pairs re-computed, 0 problems so far
+  match  plain                    predicted #000000/#ffffff (var(--cp-p6-bg-color, var(--skin-surface, #fff)) / var(--cp-p6-text-color, #24364b)) engine #000000/#ffffff
+  match  is-selected              predicted #ffffff/#0000ff (#0000ff over .cp-p6 tr.is-selected / #fff) engine #ffffff/#0000ff
+  match  is-filter-match          predicted #0e2a46/#fff3c4 (#fff3c4 / #0e2a46) engine #0e2a46/#fff3c4
+  match  is-filter-match is-selected predicted #0e2a46/#ffe58f (#ffe58f / #0e2a46) engine #0e2a46/#ffe58f
+
+================ copper ================
+url=http://127.0.0.1:4187/app?project=preview-rps-01&view=live surface-attr=layered color-scheme=light (attr light) table=#ffffff/#000000
+engine: 210 cells (0 translucent papers composited to the table), 0 under 4.5:1, 4 distinct pairs, chrome 3
+  ok cell x8                  #ffff00 on #0000ff engine=8.00 tool=8.00 drift=0.002
+  ok cell x48                 #000000 on #80ff80 engine=16.53 tool=16.53 drift=0.004
+  ok cell x10                 #000000 on #fbf6ef engine=19.53 tool=19.53 drift=0.001
+  ok cell x144                #000000 on #ffffff engine=21.00 tool=21.00 drift=0.000
+  ok header th 0              #453126 on #efdfce engine=9.37 tool=9.37 drift=0.002
+  ok header th 1              #453126 on #efdfce engine=9.37 tool=9.37 drift=0.002
+  ok chrome .cp-p6 nav        #392a20 on #eee1d3 engine=10.71 tool=10.71 drift=0.002
+  ok chrome .cp-statusbar     #392a20 on #efe2d4 engine=10.81 tool=10.81 drift=0.002
+  ok chrome .cp-toolbar       #392a20 on #efe2d4 engine=10.81 tool=10.81 drift=0.002
+  ok row plain                #000000 on #ffffff engine=21.00 tool=21.00 drift=0.000
+  ok row is-selected          #000000 on #f1d9c8 engine=15.50 tool=15.50 drift=0.001
+  ok row is-filter-match      #392a20 on #fff1c8 engine=12.23 tool=12.23 drift=0.003
+  ok row is-filter-match is-selected #38261b on #cb8b42 engine=5.00 tool=5.00 drift=0.003
+  => 13 engine pairs re-computed, 0 problems so far
+  match  plain                    predicted #000000/#ffffff (var(--cp-p6-bg-color, var(--skin-surface, #fff)) / var(--cp-p6-text-color, var(--skin-text))) engine #000000/#ffffff
+  match  is-selected              predicted #000000/#f1d9c8 (var(--skin-row-selected) over .cp-p6 tr.is-selected / var(--cp-p6-text-color, var(--skin-selected-text))) engine #000000/#f1d9c8
+  match  is-filter-match          predicted #392a20/#fff1c8 (var(--skin-filter-match) / var(--skin-text)) engine #392a20/#fff1c8
+  match  is-filter-match is-selected predicted #38261b/#cb8b42 (var(--skin-filter-selected) / var(--skin-selected-text)) engine #38261b/#cb8b42
+
+================ arctic ================
+url=http://127.0.0.1:4187/app?project=preview-rps-01&view=live surface-attr=layered color-scheme=light (attr light) table=#ffffff/#000000
+engine: 210 cells (0 translucent papers composited to the table), 0 under 4.5:1, 4 distinct pairs, chrome 3
+  ok cell x8                  #ffff00 on #0000ff engine=8.00 tool=8.00 drift=0.002
+  ok cell x48                 #000000 on #80ff80 engine=16.53 tool=16.53 drift=0.004
+  ok cell x10                 #000000 on #f6fafc engine=20.00 tool=20.00 drift=0.002
+  ok cell x144                #000000 on #ffffff engine=21.00 tool=21.00 drift=0.000
+  ok header th 0              #1a3b4a on #e5f1f4 engine=10.30 tool=10.30 drift=0.003
+  ok header th 1              #1a3b4a on #e5f1f4 engine=10.30 tool=10.30 drift=0.003
+  ok chrome .cp-p6 nav        #173443 on #e4f0f2 engine=11.22 tool=11.22 drift=0.003
+  ok chrome .cp-statusbar     #173443 on #e6f0f3 engine=11.27 tool=11.27 drift=0.004
+  ok chrome .cp-toolbar       #173443 on #e6f0f3 engine=11.27 tool=11.27 drift=0.004
+  ok row plain                #000000 on #ffffff engine=21.00 tool=21.00 drift=0.000
+  ok row is-selected          #000000 on #d5eeee engine=17.29 tool=17.29 drift=0.004
+  ok row is-filter-match      #173443 on #fff3cf engine=11.79 tool=11.79 drift=0.004
+  ok row is-filter-match is-selected #12313d on #e8a52f engine=6.43 tool=6.43 drift=0.000
+  => 13 engine pairs re-computed, 0 problems so far
+  match  plain                    predicted #000000/#ffffff (var(--cp-p6-bg-color, var(--skin-surface, #fff)) / var(--cp-p6-text-color, var(--skin-text))) engine #000000/#ffffff
+  match  is-selected              predicted #000000/#d5eeee (var(--skin-row-selected) over .cp-p6 tr.is-selected / var(--cp-p6-text-color, var(--skin-selected-text))) engine #000000/#d5eeee
+  match  is-filter-match          predicted #173443/#fff3cf (var(--skin-filter-match) / var(--skin-text)) engine #173443/#fff3cf
+  match  is-filter-match is-selected predicted #12313d/#e8a52f (var(--skin-filter-selected) / var(--skin-selected-text)) engine #12313d/#e8a52f
+
+================ verdict ================
+6 skins, 0 disagreements between the engine and the tool
+RESULT: the live engine and the stylesheet model agree on every measured pair, and every pair clears AA

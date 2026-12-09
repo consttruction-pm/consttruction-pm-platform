@@ -3,29 +3,130 @@ import { test } from "node:test";
 
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
+  RESOURCE_DICTIONARY_API_VERSION,
+  type ResourceDictionaryEntry,
+} from "./resource-dictionary.js";
+import {
+  ACTIVITY_DURATION_UNITS,
   ADMIN_API_VERSION,
+  CENTRAL_AUDIT_API_VERSION,
+  CONSENT_STATUS_NOT_RESPONDED,
+  CONSENT_TYPE_LABELS,
+  CONSENT_TYPES,
   PERIOD_API_VERSION,
+  PERIOD_CALENDAR_API_VERSION,
+  RECOMMENDED_INVALID_DOCUMENT_TYPES,
+  WEEK_START_DAYS,
+  activityDurationDefault,
+  assignFinancialPeriodCalendar,
+  autoSelectedPrivileges,
+  assignUserProfile,
+  calendarFailure,
+  consentFailure,
+  consentStatusText,
+  chooseViewCurrency,
+  convertAmount,
   createFinancialPeriod,
+  createFinancialPeriodBatch,
+  createUser,
+  createSecurityProfile,
+  deleteCategoryValue,
+  deleteCurrency,
   deleteDictionary,
+  deleteFinancialPeriod,
+  deleteFinancialPeriodCalendar,
+  deleteFinancialPeriods,
+  deleteUser,
+  deleteSecurityProfile,
+  forgetAllConsentAcceptance,
+  forgetConsentAnswer,
+  loadAdminCategoryGrid,
+  loadCategoryTabs,
+  loadConsentAcceptance,
+  loadConsentNotices,
+  loadConsentStatus,
+  loadCurrencies,
   loadDictionaries,
+  loadFinancialPeriodCalendars,
   loadFinancialPeriods,
   loadPermissionMatrix,
   loadPreferences,
+  loadPrivilegeCatalogue,
+  loadProjectAudit,
+  loadSecurityProfiles,
+  loadUdfDefinitions,
+  loadUsers,
+  loadUserProjectAccess,
+  parseUserProjectAccess,
+  toggleResourceNode,
+  lastPeriodEndDate,
+  loginNameError,
+  missingPrivilegePrerequisites,
   mountWorkspaceAdministrationPage,
+  moveCategoryEntry,
+  nextPeriodDraft,
+  parseCategoryGrid,
+  parseCategoryTabs,
+  parseConsentAcceptanceView,
+  parseConsentNoticeList,
+  parseCurrency,
   parseDictionaryEntry,
   parseDictionaryList,
+  parseDirectoryUser,
+  parseFinancialPeriodCalendar,
   parseFinancialPeriodList,
   parsePermissionMatrix,
   parsePreferences,
+  parsePrivilegeCatalogue,
+  parseSecurityPrivilege,
+  parseSecurityProfile,
+  parseSecurityProfilesView,
+  parseUdfDefinitionList,
+  parseUsersView,
+  projectAccessPath,
+  projectAccessSummary,
+  resourceModeOf,
+  resourceNodeTree,
+  passwordRuleError,
+  passwordsMatch,
+  periodBatchProblem,
+  periodFailure,
+  renameWbsCategory,
+  recordConsentAnswer,
+  saveConsentNotice,
   saveDictionary,
+  saveCurrency,
+  saveFinancialPeriodCalendar,
   savePreferences,
+  saveUdfDefinition,
+  securityFailure,
+  securityProfilesPath,
+  splitActivityDuration,
+  splitInvalidDocumentTypes,
+  setUserModules,
+  setUserPassword,
+  updateUser,
+  updateSecurityProfile,
+  usersFailure,
+  usersListPath,
+  usersPath,
+  UDF_API_VERSION,
+  UDF_REGISTRY_VERSION,
+  unassignFinancialPeriodCalendar,
   type DictionaryDraft,
   type FinancialPeriodDraft,
+  type SecurityProfileDraft,
+  type SecurityPrivilege,
+  type UdfDraft,
+  type UserDraft,
 } from "./workspace-administration.js";
 
 const context: ProjectContext = { tenant_id: "T-1", project_id: "P-1", revision: 3 };
 const BASE = "/api/projects/P-1/administration";
 const PERIOD_BASE = "/api/projects/P-1/p6/financial-periods";
+/** p.21: the organization's register, and Ch.14's assignment for this project. */
+const CALENDAR_BASE = "/api/projects/P-1/p6/financial-period-calendars";
+const CALENDAR_IN_FORCE = "/api/projects/P-1/p6/financial-period-calendar";
 
 type Call = { method: string; path: string; body?: unknown; idempotencyKey?: string };
 
@@ -59,9 +160,73 @@ function preferences(overrides: Record<string, unknown> = {}): Record<string, un
     date_display: "gregorian",
     decimal_places: 2,
     fiscal_year_start_month: 1,
+    password_policy_enabled: false,
     revision: 1,
     updated_at: "2026-11-12T08:00:00+00:00",
     updated_by: "preview-admin",
+    ...overrides,
+  };
+}
+
+/** G57530-01 §6 pp. 52-53: one base row (rate 1.0) and its view currencies. */
+function currencyBase(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    currency_id: "USD",
+    name: "US Dollar",
+    symbol: "$",
+    exchange_rate: "1.0",
+    is_base: true,
+    decimal_separator: ".",
+    thousands_separator: ",",
+    decimal_places: 2,
+    negative_format: "minus",
+    revision: 4,
+    updated_at: "2026-11-12T08:00:00+00:00",
+    updated_by: "preview-admin",
+    ...overrides,
+  };
+}
+
+function currencyRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    currency_id: "EUR",
+    name: "Euro",
+    symbol: "€",
+    exchange_rate: "0.75",
+    is_base: false,
+    decimal_separator: ".",
+    thousands_separator: ",",
+    decimal_places: 2,
+    negative_format: "minus",
+    revision: 1,
+    updated_at: "2026-11-12T08:00:00+00:00",
+    updated_by: "preview-admin",
+    ...overrides,
+  };
+}
+
+function currencyList(rows: Record<string, unknown>[]): Record<string, unknown> {
+  return { contract_version: ADMIN_API_VERSION, currencies: rows };
+}
+
+/** The §6 p.52 example: base USD, view EUR at 0.75, so 10 displays as 7.5. */
+function conversion(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    amount: "10",
+    currency_id: "EUR",
+    currency_name: "Euro",
+    symbol: "€",
+    exchange_rate: "0.75",
+    is_base: false,
+    decimal_places: 2,
+    display_amount: "7.50",
+    display_text: "€7.50",
+    stored_amount: "13.3333333333",
+    base_currency: "USD",
+    view_currency: "EUR",
     ...overrides,
   };
 }
@@ -103,6 +268,51 @@ const dictionaryList = {
   entries: [entry],
 };
 
+const auditList = {
+  contract_version: CENTRAL_AUDIT_API_VERSION,
+  events: [
+    {
+      audit_id: 7,
+      tenant_id: "T-1",
+      project_id: "P-1",
+      actor_user_id: "preview-admin",
+      action: "project.create",
+      entity_kind: "project",
+      entity_id: "P-1",
+      detail: { project_id: "P-1", name: "Project One" },
+      occurred_at: "2026-12-04T08:00:00+00:00",
+    },
+  ],
+};
+
+const udfResponse = {
+  udf_id: "activity.vendor",
+  subject_area: "Activity",
+  display_name: "Vendor",
+  data_type: "string",
+  writable: true,
+  nullable: true,
+  unit: null,
+  allowed_values: [],
+};
+
+const udfList = {
+  contract_version: UDF_API_VERSION,
+  registry_version: UDF_REGISTRY_VERSION,
+  udfs: [udfResponse],
+};
+
+const udfDraft: UdfDraft = {
+  udfId: "activity.vendor",
+  subjectArea: "Activity",
+  displayName: "Vendor",
+  dataType: "string",
+  writable: true,
+  nullable: true,
+  unit: null,
+  allowedValues: [],
+};
+
 const periodList = {
   contract_version: PERIOD_API_VERSION,
   financial_periods: [
@@ -121,6 +331,53 @@ const periodList = {
   ],
 };
 
+/** p.21: one row of Admin, Financial Period Calendars as the versioned contract returns it. */
+function calendarDto(row: { calendar_id: string; name: string; is_default: boolean }) {
+  return {
+    contract_version: PERIOD_CALENDAR_API_VERSION,
+    kind: "p6_financial_period_calendar",
+    tenant_id: "T-1",
+    financial_period_calendar: { ...row },
+  };
+}
+
+function calendarRegisterFixture(
+  rows: Array<{ calendar_id: string; name: string; is_default: boolean }> = [
+    { calendar_id: "FY-2026", name: "Fiscal 2026", is_default: true },
+    { calendar_id: "Q-2026", name: "Quarterly 2026", is_default: false },
+  ],
+) {
+  return {
+    contract_version: PERIOD_CALENDAR_API_VERSION,
+    kind: "p6_financial_period_calendar_list",
+    tenant_id: "T-1",
+    financial_period_calendars: rows.map(calendarDto),
+    default_calendar_id: rows.find((row) => row.is_default)?.calendar_id ?? null,
+  };
+}
+
+function calendarAssignmentFixture(calendar_id: string | null) {
+  return {
+    contract_version: PERIOD_CALENDAR_API_VERSION,
+    kind: "p6_financial_period_calendar_assignment",
+    tenant_id: "T-1",
+    project_id: "P-1",
+    calendar_id,
+    assigned: calendar_id !== null,
+  };
+}
+
+function calendarEffectiveFixture(calendar_id: string | null, assigned: boolean) {
+  return {
+    contract_version: PERIOD_CALENDAR_API_VERSION,
+    kind: "p6_financial_period_calendar_effective",
+    tenant_id: "T-1",
+    project_id: "P-1",
+    calendar_id,
+    assigned,
+  };
+}
+
 const draft: DictionaryDraft = {
   dictionaryCode: "cost_category",
   entryId: "MAT",
@@ -136,6 +393,638 @@ const periodDraft: FinancialPeriodDraft = {
   endDate: "2026-02-28",
   status: "OPEN",
 };
+
+/**
+ * A cut of the global catalogue that keeps both coupling kinds the guide uses:
+ * "This privilege also selects …" (p. 63) and "You must assign … before you can
+ * select this privilege" (p. 69). Written in the server's wire shape, because the
+ * dialog only ever sees the response through the parsers.
+ */
+const securityPrivilegeRows = [
+  {
+    key: "global.add_delete_secure_codes",
+    label_en: "Add/Delete Secure Codes",
+    label_fa: "افزودن/حذف کدهای امنیتی",
+    group: "Secure Codes",
+    page: 63,
+    summary_en: "This privilege also selects Edit, Assign and View Secure Codes.",
+    implies: ["global.edit_secure_codes", "global.assign_secure_codes", "global.view_secure_codes"],
+    requires: [] as string[],
+    also_requires: [] as string[],
+  },
+  {
+    key: "global.edit_secure_codes",
+    label_en: "Edit Secure Codes",
+    label_fa: "ویرایش کدهای امنیتی",
+    group: "Secure Codes",
+    page: 63,
+    summary_en: "Edit secure codes.",
+    implies: ["global.view_secure_codes"],
+    requires: [] as string[],
+    also_requires: [] as string[],
+  },
+  {
+    key: "global.assign_secure_codes",
+    label_en: "Assign Secure Codes",
+    label_fa: "اختصاص کدهای امنیتی",
+    group: "Secure Codes",
+    page: 63,
+    summary_en: "Assign secure codes.",
+    implies: [] as string[],
+    requires: [] as string[],
+    also_requires: [] as string[],
+  },
+  {
+    key: "global.view_secure_codes",
+    label_en: "View Secure Codes",
+    label_fa: "مشاهده کدهای امنیتی",
+    group: "Secure Codes",
+    page: 63,
+    summary_en: "View secure codes.",
+    implies: [] as string[],
+    requires: [] as string[],
+    also_requires: [] as string[],
+  },
+  {
+    key: "global.add_edit_delete_template_documents",
+    label_en: "Add/Edit/Delete Template Documents",
+    label_fa: "افزودن/ویرایش/حذف اسناد الگو",
+    group: "Documents",
+    page: 69,
+    summary_en: "Requires Add/Edit/Delete Documents.",
+    implies: [] as string[],
+    requires: ["global.add_edit_delete_documents"],
+    also_requires: [] as string[],
+  },
+  {
+    key: "global.add_edit_delete_documents",
+    label_en: "Add/Edit/Delete Documents",
+    label_fa: "افزودن/ویرایش/حذف اسناد",
+    group: "Documents",
+    page: 69,
+    summary_en: "Manage project documents.",
+    implies: [] as string[],
+    requires: [] as string[],
+    also_requires: [] as string[],
+  },
+];
+
+/** The parsed half, which is what the coupling helpers take. */
+const securityPrivileges: SecurityPrivilege[] = securityPrivilegeRows.map(parseSecurityPrivilege);
+
+const securityProfileRow = {
+  contract_version: ADMIN_API_VERSION,
+  profile_id: "sp-codes",
+  tenant_id: "T-1",
+  scope: "global" as const,
+  name: "Secure Codes",
+  privileges: [] as string[],
+  is_builtin: false,
+  is_default: false,
+  revision: 3,
+  assigned_users: 0,
+  editable: true,
+};
+
+function securityViewPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    scope: "global",
+    profiles: [
+      {
+        ...securityProfileRow,
+        profile_id: "sp-global-admin-superuser",
+        name: "Admin Superuser",
+        privileges: securityPrivileges.map((privilege) => privilege.key),
+        is_builtin: true,
+        revision: 1,
+        assigned_users: 2,
+        editable: false,
+      },
+      {
+        ...securityProfileRow,
+        profile_id: "sp-global-read-only",
+        name: "Read Only",
+        privileges: ["global.view_secure_codes"],
+        is_default: true,
+        revision: 1,
+        assigned_users: 1,
+      },
+      securityProfileRow,
+    ],
+    privileges: securityPrivilegeRows,
+    groups: ["Secure Codes", "Documents"],
+    can_edit_security_profiles: true,
+    can_edit_users: true,
+    assigned_profile_ids: ["sp-global-read-only"],
+    effective_privileges: ["global.view_secure_codes"],
+    ...overrides,
+  };
+}
+
+function securityProfilePayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    ...securityProfileRow,
+    privileges: [
+      "global.add_delete_secure_codes",
+      "global.assign_secure_codes",
+      "global.edit_secure_codes",
+      "global.view_secure_codes",
+    ],
+    revision: 4,
+    ...overrides,
+  };
+}
+
+const cataloguePayload = {
+  contract_version: ADMIN_API_VERSION,
+  scope: "global",
+  privileges: securityPrivilegeRows,
+  groups: ["Secure Codes", "Documents"],
+  modules: [
+    { key: "engineering", label_en: "Engineering", label_fa: "مهندسی", route: "/app" },
+    { key: "enterprise", label_en: "Enterprise", label_fa: "سازمانی", route: "/enterprise" },
+  ],
+  password_policy: {
+    login_name_max_length: 255,
+    policy_on_min_length: 8,
+    policy_on_max_length: 20,
+    policy_off_max_length: 20,
+  },
+  can_edit_security_profiles: true,
+  can_edit_users: true,
+};
+
+/** One account row, shaped exactly as /administration/users returns it (pp. 73-76). */
+function directoryUserRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: "cubi-user-directory.v1",
+    user_id: "usr-1",
+    login_name: "qa.user",
+    personal_name: "QA User",
+    email: "qa@example.com",
+    status: "active",
+    roles: ["viewer"],
+    office_phone: "555-0134",
+    calendar_resource_id: "R-7",
+    resource_all_access: false,
+    resource_nodes: [],
+    module_access: { engineering: true, enterprise: false },
+    global_profile_id: "sp-global-read-only",
+    project_profiles: [],
+    protected: false,
+    created_at: "2026-12-05T00:45:08+00:00",
+    last_login_at: "",
+    revision: 1,
+    ...overrides,
+  };
+}
+
+function usersViewPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    users: [directoryUserRow()],
+    modules: [
+      {
+        key: "engineering",
+        label: "Engineering",
+        label_fa: "مهندسی",
+        route: "/app",
+        page: 60,
+        summary: "Controls whether the user can attempt to sign into the Engineering environment.",
+      },
+      {
+        key: "enterprise",
+        label: "Enterprise",
+        label_fa: "سازمانی",
+        route: "/enterprise",
+        page: 60,
+        summary: "Controls whether the user can attempt to sign into the Enterprise environment.",
+      },
+    ],
+    counts: {
+      engineering: { total: 1, login_names: ["qa.user"] },
+      enterprise: { total: 0, login_names: [] },
+    },
+    password_policy: { enabled: false, login_name_max_length: 255, resource_node_max: 5 },
+    can_edit_users: true,
+    current_user_id: "usr-1",
+    ...overrides,
+  };
+}
+
+function projectAccessRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    obs_id: "obs-1",
+    element: { obs_id: "obs-1", name: "Civil Division", code: "CIV", manager_user_id: "usr-2" },
+    element_missing: false,
+    responsible_manager: { user_id: "usr-2", personal_name: "Other User" },
+    profile: {
+      profile_id: "sp-project-1",
+      name: "Project Editor",
+      is_builtin: false,
+      is_project_superuser: false,
+    },
+    governs_projects: [{ project_id: "P-1", name: "Tower A" }],
+    page: 75,
+    ...overrides,
+  };
+}
+
+function projectAccessPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    user_id: "usr-1",
+    rows: [projectAccessRow()],
+    project_rows: [],
+    access: {
+      mode: "project-profiles",
+      reason: "assigned-rows",
+      help_page: 60,
+      decision: "",
+      all_projects: false,
+      accessible_projects: ["P-1"],
+      project_count: 1,
+    },
+    elements_without_a_row: [{ obs_id: "obs-2", name: "Building Division" }],
+    global_profile_id: "sp-global-read-only",
+    ...overrides,
+  };
+}
+
+/** p. 77, step 4: the Assign dialog offers "an existing project security profile". */
+
+function projectProfileRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    ...securityProfileRow,
+    profile_id: "sp-project-1",
+    scope: "project",
+    name: "Project Editor",
+    is_default: false,
+    assigned_users: 1,
+    ...overrides,
+  };
+}
+
+/** The resource master the picker draws (p. 79): a root, a branch and a leaf. */
+
+function resourceDictionaryPayload(
+  rows?: Array<Record<string, unknown>>,
+): Record<string, unknown> {
+  return {
+    contract_version: RESOURCE_DICTIONARY_API_VERSION,
+    resources: (
+      rows ?? [
+        { resource_id: "R-ROOT", name: "Construction", resource_type: "labor", is_active: true, parent_resource_id: null },
+        { resource_id: "R-BRANCH", name: "Civil Crew", resource_type: "labor", is_active: true, parent_resource_id: "R-ROOT" },
+        { resource_id: "R-LEAF", name: "Carpenters", resource_type: "labor", is_active: true, parent_resource_id: "R-BRANCH" },
+        { resource_id: "R-ORPHAN", name: "Retired Crew", resource_type: "nonlabor", is_active: true, parent_resource_id: "R-GONE" },
+      ]
+    ).map((resource) => ({
+      contract_version: RESOURCE_DICTIONARY_API_VERSION,
+      kind: "p6_resource",
+      scope: { tenant_id: "T-1", project_id: "P-1" },
+      resource,
+    })),
+  };
+}
+
+type UsersStub = {
+  overrides?: Record<string, unknown>;
+  failure?: { code: string; on: string };
+  /** Stands in for a runtime whose migrations stop before step 32. */
+  unavailable?: boolean;
+  /** Overrides for the Project Access tab of the selected account (pp. 59, 75). */
+  access?: Record<string, unknown>;
+  /** A runtime whose users routes answer the tab with a foreign contract. */
+  accessUnavailable?: boolean;
+  /** Resource rows behind the picker; null stands in for no dictionary at all. */
+  resources?: Array<Record<string, unknown>> | null;
+  /** Project-scope profiles the Assign select lists. */
+  projectProfiles?: Array<Record<string, unknown>>;
+};
+
+/**
+ * Serves the /users routes the way the preview runtime does, so the panel is driven
+ * against the real paths and bodies rather than a paraphrase of them.
+ */
+function usersStub(call: Call, state: UsersStub = {}): ApiResult<unknown> {
+  const overrides = state.overrides ?? {};
+  const suffix = call.path.slice(`${BASE}/users`.length);
+  const accountPath = suffix.split("?")[0];
+  const failed = state.failure && state.failure.on === call.method + accountPath;
+  if (state.unavailable) {
+    return {
+      ok: false,
+      error: {
+        code: "USER_DIRECTORY_UNAVAILABLE",
+        retryable: false,
+        message_key: "error.admin.unavailable",
+        available_actions: [],
+      },
+    };
+  }
+  if (failed) {
+    return {
+      ok: false,
+      error: {
+        code: state.failure?.code ?? "BOOM",
+        retryable: false,
+        message_key: "error.admin.conflict",
+        available_actions: [],
+      },
+    };
+  }
+  if (accountPath.endsWith("/project-access")) {
+    if (state.accessUnavailable) {
+      return { ok: true, data: { contract_version: "some-other-api.v9", rows: [] } };
+    }
+    return { ok: true, data: projectAccessPayload(state.access ?? {}) };
+  }
+  if (call.method === "GET") {
+    return { ok: true, data: usersViewPayload(overrides) };
+  }
+  if (call.method === "POST") {
+    const body = call.body as Record<string, unknown>;
+    return {
+      ok: true,
+      data: {
+        contract_version: "cubi-user-directory.v1",
+        user: directoryUserRow({
+          user_id: "usr-new",
+          login_name: body.login_name,
+          personal_name: body.personal_name,
+          email: body.email,
+          office_phone: body.office_phone,
+          calendar_resource_id: body.calendar_resource_id,
+          global_profile_id: body.global_profile_id,
+          resource_all_access: body.resource_all_access,
+          module_access: {
+            engineering: (body.modules as string[]).includes("engineering"),
+            enterprise: (body.modules as string[]).includes("enterprise"),
+          },
+          revision: 1,
+        }),
+        assigned_default_profile: body.global_profile_id === null,
+      },
+    };
+  }
+  if (call.path.endsWith("/password")) {
+    return {
+      ok: true,
+      data: { user_id: "usr-1", password_changed: true, contract_version: "cubi-user-directory.v1" },
+    };
+  }
+  if (call.path.endsWith("/modules")) {
+    const body = call.body as Record<string, unknown>;
+    const wanted = (body.modules as string[]) ?? [];
+    return {
+      ok: true,
+      data: {
+        user_id: "usr-1",
+        module_access: { engineering: wanted.includes("engineering"), enterprise: wanted.includes("enterprise") },
+      },
+    };
+  }
+  if (call.path.endsWith("/profiles")) {
+    const body = call.body as Record<string, unknown>;
+    return {
+      ok: true,
+      data: {
+        user: directoryUserRow({
+          global_profile_id: body.remove ? "sp-global-read-only" : body.profile_id,
+          revision: 3,
+        }),
+        effective_privileges: body.remove ? [] : ["global.view_secure_codes"],
+        unassigned: body.remove === true,
+      },
+    };
+  }
+  if (call.method === "PUT") {
+    const body = call.body as Record<string, unknown>;
+    return {
+      ok: true,
+      data: {
+        user: directoryUserRow({
+          personal_name: body.personal_name,
+          email: body.email,
+          status: body.status,
+          office_phone: body.office_phone,
+          resource_nodes: body.resource_nodes,
+          resource_all_access: body.resource_all_access,
+          revision: 2,
+        }),
+      },
+    };
+  }
+  const removedId = accountPath.replace(/^\//, "");
+  return {
+    ok: true,
+    data: {
+      deleted: {
+        user_id: removedId,
+        login_name: LOGIN_NAMES_BY_ID[removedId] ?? `user-${removedId}`,
+      },
+    },
+  };
+}
+
+/** The names the stub directory knows, so a delete can report the right one (p. 76). */
+const LOGIN_NAMES_BY_ID: Record<string, string> = {
+  "usr-1": "qa.user",
+  "usr-2": "other.user",
+  GLOBAL_ADMIN: "GLOBAL_ADMIN",
+};
+
+test("security view and profile parsers pin the contract and fail closed", () => {
+  const view = parseSecurityProfilesView(securityViewPayload());
+  assert.equal(view.scope, "global");
+  assert.equal(view.profiles.length, 3);
+  assert.equal(view.canEdit, true);
+  assert.equal(view.canEditUsers, true);
+  assert.deepEqual(view.assigned, ["sp-global-read-only"]);
+  assert.equal(view.profiles[0].isBuiltin, true);
+  assert.equal(view.profiles[0].editable, false);
+  assert.equal(view.profiles[2].revision, 3);
+
+  assert.equal(parseSecurityProfile(securityProfilePayload()).name, "Secure Codes");
+
+  for (const bad of [
+    securityViewPayload({ contract_version: "p6-administration-api.v2" }),
+    securityViewPayload({ scope: "nonsense" }),
+    securityViewPayload({ profiles: "none" }),
+    securityViewPayload({ privileges: [] }),
+    securityViewPayload({ groups: "Secure Codes" }),
+    securityViewPayload({ assigned_profile_ids: undefined }),
+    securityViewPayload({ effective_privileges: "global.view_secure_codes" }),
+  ]) {
+    assert.throws(() => parseSecurityProfilesView(bad));
+  }
+  for (const bad of [
+    { ...securityProfileRow, profile_id: " " },
+    { ...securityProfileRow, scope: "tenant" },
+    { ...securityProfileRow, privileges: undefined },
+    { ...securityProfileRow, revision: "3" },
+    { ...securityProfileRow, name: "" },
+    { ...securityProfileRow, assigned_users: null },
+  ]) {
+    assert.throws(() => parseSecurityProfile(bad));
+  }
+  // Only a real `true` unlocks a row: a stray truthy flag must not make the
+  // shipped superuser profile editable.
+  assert.equal(parseSecurityProfile({ ...securityProfileRow, editable: "yes" }).editable, false);
+
+  const catalogue = parsePrivilegeCatalogue(cataloguePayload);
+  assert.deepEqual(catalogue.modules.map((module) => module.key), ["engineering", "enterprise"]);
+  assert.equal(catalogue.passwordPolicy.policyOnMinLength, 8);
+  assert.equal(catalogue.privileges.length, securityPrivileges.length);
+  assert.throws(() => parsePrivilegeCatalogue({ ...cataloguePayload, modules: [] }));
+  assert.throws(() =>
+    parsePrivilegeCatalogue({
+      ...cataloguePayload,
+      password_policy: { ...cataloguePayload.password_policy, policy_on_min_length: "8" },
+    }),
+  );
+});
+
+test("the privilege grid applies the guide's coupling rules before saving", () => {
+  // p. 63: Add/Delete Secure Codes "also selects" Edit, Assign and View, and the
+  // closure is transitive through Edit -> View.
+  assert.deepEqual(
+    [...autoSelectedPrivileges(securityPrivileges, ["global.add_delete_secure_codes"])].sort(),
+    [
+      "global.add_delete_secure_codes",
+      "global.assign_secure_codes",
+      "global.edit_secure_codes",
+      "global.view_secure_codes",
+    ],
+  );
+  // Unknown keys are never invented, and an already closed set does not grow.
+  assert.deepEqual(
+    [...autoSelectedPrivileges(securityPrivileges, ["global.not_a_privilege"])],
+    [],
+  );
+
+  // p. 69: Template Documents cannot be selected before Documents is.
+  const refused = missingPrivilegePrerequisites(securityPrivileges, [
+    "global.add_edit_delete_template_documents",
+  ]);
+  assert.deepEqual(
+    refused.map((item) => [item.privilege.key, item.requires.map((need) => need.key)]),
+    [["global.add_edit_delete_template_documents", ["global.add_edit_delete_documents"]]],
+  );
+  assert.deepEqual(
+    missingPrivilegePrerequisites(securityPrivileges, [
+      "global.add_edit_delete_template_documents",
+      "global.add_edit_delete_documents",
+    ]),
+    [],
+  );
+  // The implied half of a pair never counts as a missing prerequisite.
+  assert.deepEqual(
+    missingPrivilegePrerequisites(securityPrivileges, ["global.add_delete_secure_codes"]),
+    [],
+  );
+});
+
+test("security reads, writes and deletes use the administration routes", async () => {
+  const stub = transport((call) => {
+    if (call.method === "GET" && call.path.endsWith("/privileges?scope=project")) {
+      return { ok: true, data: { ...cataloguePayload, scope: "project" } };
+    }
+    if (call.method === "GET" && call.path.endsWith("/security-profiles?scope=global")) {
+      return { ok: true, data: securityViewPayload() };
+    }
+    if (call.method === "POST") {
+      assert.equal(call.path, `${BASE}/security-profiles`);
+      assert.deepEqual(call.body, {
+        scope: "global",
+        name: "Secure Codes",
+        privileges: ["global.add_delete_secure_codes"],
+        is_default: false,
+      });
+      return { ok: true, data: { profile: securityProfilePayload() } };
+    }
+    if (call.method === "PUT") {
+      assert.equal(call.path, `${BASE}/security-profiles/sp-codes`);
+      assert.deepEqual(call.body, {
+        expected_revision: 3,
+        name: "Renamed",
+        // An empty selection is a valid save, so the field is never dropped.
+        privileges: [],
+        is_default: false,
+      });
+      return { ok: true, data: { profile: securityProfilePayload({ name: "Renamed" }) } };
+    }
+    assert.equal(call.method, "DELETE");
+    assert.equal(call.path, `${BASE}/security-profiles/sp-codes`);
+    assert.deepEqual(call.body, {});
+    return { ok: true, data: { deleted: "sp-codes" } };
+  });
+
+  assert.equal(securityProfilesPath(context, "global"), `${BASE}/security-profiles?scope=global`);
+  const view = await loadSecurityProfiles(stub.transport, context, "global");
+  assert.equal(view.ok, true);
+  if (view.ok) assert.equal(view.data.profiles[0].name, "Admin Superuser");
+
+  const catalogue = await loadPrivilegeCatalogue(stub.transport, context, "project");
+  assert.equal(catalogue.ok, true);
+  if (catalogue.ok) assert.equal(catalogue.data.scope, "project");
+
+  const created = await createSecurityProfile(stub.transport, context, {
+    profileId: null,
+    scope: "global",
+    name: "Secure Codes",
+    privileges: ["global.add_delete_secure_codes"],
+    isDefault: false,
+    revision: null,
+  });
+  assert.equal(created.ok, true);
+  if (created.ok) assert.equal(created.data.revision, 4);
+
+  const updated = await updateSecurityProfile(stub.transport, context, {
+    profileId: "sp-codes",
+    scope: "global",
+    name: "Renamed",
+    privileges: [],
+    isDefault: false,
+    revision: 3,
+  } satisfies SecurityProfileDraft);
+  assert.equal(updated.ok, true);
+  if (updated.ok) assert.equal(updated.data.name, "Renamed");
+
+  const removed = await deleteSecurityProfile(stub.transport, context, "sp-codes");
+  assert.equal(removed.ok, true);
+  if (removed.ok) assert.equal(removed.data.deleted, "sp-codes");
+
+  // A malformed success answer is refused rather than rendered as a profile.
+  const broken = transport(() => ({ ok: true, data: { profile: { name: "Ghost" } } }));
+  const rejected = await createSecurityProfile(broken.transport, context, {
+    profileId: null,
+    scope: "global",
+    name: "Ghost",
+    privileges: [],
+    isDefault: false,
+    revision: null,
+  });
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_SECURITY_PROFILE");
+});
+
+test("refusals are said in the guide's own terms", () => {
+  const say = (en: string, _fa: string): string => en;
+  assert.match(securityFailure(say, "PROFILE_IS_BUILTIN"), /cannot be edited or deleted/);
+  assert.match(securityFailure(say, "PROFILE_IS_DEFAULT"), /Default checkbox/);
+  assert.match(securityFailure(say, "PROFILE_IN_USE"), /assigned to users/);
+  assert.match(securityFailure(say, "PRIVILEGE_PREREQUISITE_MISSING"), /p\. 69/);
+  assert.match(securityFailure(say, "SUPERUSER_PROFILE_REQUIRES_OWNER"), /Admin Superuser/);
+  assert.match(securityFailure(say, "GLOBAL_ADMIN_PROTECTED"), /platform owner/);
+  assert.match(securityFailure(say, "ADMIN_PERMISSION_DENIED"), /Add\/Edit\/Delete Security Profiles/);
+  assert.equal(
+    securityFailure(say, "SOMETHING_ELSE"),
+    "Security profile was not saved (SOMETHING_ELSE)",
+  );
+});
 
 test("preference parser accepts the administrative defaults and fails closed", () => {
   const parsed = parsePreferences(preferences());
@@ -249,13 +1138,32 @@ test("preferences are read per project and saved with an expected revision", asy
       date_display: "jalali",
       decimal_places: 3,
       fiscal_year_start_month: 4,
+      wbs_category_name: "Project Phase",
+      password_policy_enabled: true,
       expected_revision: 7,
     });
-    return { ok: true, data: preferences({ currency: "EUR", revision: 8 }) };
+    return {
+      ok: true,
+      data: preferences({ currency: "EUR", revision: 8, password_policy_enabled: true }),
+    };
   });
 
   const read = await loadPreferences(stub.transport, context);
   assert.equal(read.ok, true);
+  // A runtime without migration step 33 has no key to read; the panel still loads
+  // and shows the guide's un-checked default (p. 59).
+  const legacy = transport(() => ({
+    ok: true,
+    data: preferences({ password_policy_enabled: undefined }),
+  }));
+  const legacyRead = await loadPreferences(legacy.transport, context);
+  assert.equal(legacyRead.ok, true);
+  assert.equal(legacyRead.data.passwordPolicyEnabled, false);
+  assert.equal(
+    parsePreferences(preferences({ password_policy_enabled: true })).passwordPolicyEnabled,
+    true,
+  );
+  assert.equal(read.data.passwordPolicyEnabled, false);
 
   const saved = await savePreferences(
     stub.transport,
@@ -266,6 +1174,8 @@ test("preferences are read per project and saved with an expected revision", asy
       dateDisplay: "jalali",
       decimalPlaces: 3,
       fiscalYearStartMonth: 4,
+      wbsCategoryName: "Project Phase",
+      passwordPolicyEnabled: true,
     },
     7,
   );
@@ -310,6 +1220,8 @@ test("dictionary writes create with an idempotency key and patch with an expecte
         label: "Materials",
         sequence: 10,
         is_active: true,
+        parent_entry_id: null,
+        attributes: {},
       });
       assert.equal(call.idempotencyKey, "key-1");
       return { ok: true, data: entry };
@@ -320,6 +1232,8 @@ test("dictionary writes create with an idempotency key and patch with an expecte
       label: "Materials and supplies",
       sequence: 11,
       is_active: false,
+      parent_entry_id: null,
+      attributes: {},
       expected_revision: 2,
     });
     return {
@@ -340,12 +1254,47 @@ test("dictionary writes create with an idempotency key and patch with an expecte
   assert.equal(stub.calls[0].idempotencyKey, "key-1");
 });
 
+test("central audit loader reads the project trail and rejects a foreign contract", async () => {
+  const stub = transport((call) => {
+    assert.equal(call.path, "/api/projects/P-1/audit?limit=200");
+    return { ok: true, data: auditList };
+  });
+  const result = await loadProjectAudit(stub.transport, context);
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.data[0].action, "project.create");
+    assert.equal(result.data[0].detail.project_id, "P-1");
+  }
+
+  const bad = transport(() => ({
+    ok: true,
+    data: { contract_version: "other.v1", events: [] },
+  }));
+  const rejected = await loadProjectAudit(bad.transport, context);
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_CENTRAL_AUDIT");
+});
+
 test("dictionary delete carries the read revision and financial periods use the p6 register", async () => {
   const stub = transport((call) => {
     if (call.method === "DELETE") {
       assert.equal(call.path, `${BASE}/dictionaries/cost_category/MAT`);
-      assert.deepEqual(call.body, { expected_revision: 4 });
-      return { ok: true, data: { deleted: true } };
+      assert.deepEqual(call.body, {
+        expected_revision: 4,
+        cascade_children: false,
+        confirm_in_use: true,
+      });
+      return {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          deleted: true,
+          deleted_entries: ["MAT"],
+          children_removed: [],
+          references: { MAT: 2 },
+          detached_assignments: {},
+        },
+      };
     }
     if (call.method === "POST") {
       assert.equal(call.path, PERIOD_BASE);
@@ -362,11 +1311,20 @@ test("dictionary delete carries the read revision and financial periods use the 
     return { ok: true, data: periodList };
   });
 
-  const removed = await deleteDictionary(stub.transport, context, {
-    ...parseDictionaryEntry(entry),
-    revision: 4,
-  });
+  const removed = await deleteDictionary(
+    stub.transport,
+    context,
+    {
+      ...parseDictionaryEntry(entry),
+      revision: 4,
+    },
+    { confirmInUse: true },
+  );
   assert.equal(removed.ok, true);
+  if (removed.ok) {
+    assert.deepEqual(removed.data.deletedEntries, ["MAT"]);
+    assert.deepEqual(removed.data.references, { MAT: 2 });
+  }
 
   const periods = await loadFinancialPeriods(stub.transport, context);
   assert.equal(periods.ok, true);
@@ -376,9 +1334,544 @@ test("dictionary delete carries the read revision and financial periods use the 
   if (created.ok) assert.equal(created.data.periodId, "2026-01");
 });
 
+test("the period delete command reads its acknowledgement and fails closed", async () => {
+  const stub = transport((call) => {
+    assert.equal(call.method, "DELETE");
+    assert.equal(call.path, `${PERIOD_BASE}/2026-01`);
+    assert.deepEqual(call.body, {});
+    return {
+      ok: true,
+      data: {
+        contract_version: PERIOD_API_VERSION,
+        kind: "p6_financial_period_delete",
+        scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+        period_id: "2026-01",
+        deleted: true,
+      },
+    };
+  });
+
+  const removed = await deleteFinancialPeriod(stub.transport, context, "2026-01");
+  assert.equal(removed.ok, true);
+  if (removed.ok) assert.deepEqual(removed.data, { deleted: true, periodId: "2026-01" });
+
+  // p.24 is the server's decision, so a period object instead of the delete
+  // acknowledgement is refused rather than reported as a success.
+  const wrong = transport(() => ({ ok: true, data: periodList.financial_periods[0] }));
+  const rejected = await deleteFinancialPeriod(wrong.transport, context, "2026-01");
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_FINANCIAL_PERIOD_DELETE");
+});
+
+test("the period window says the printed rule for every documented refusal", () => {
+  const say = (en: string): string => en;
+  assert.match(
+    periodFailure(say, "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"),
+    /contains past period actual data cannot be deleted \(p\. 24\)/,
+  );
+  assert.match(
+    periodFailure(say, "P6_FINANCIAL_PERIOD_REQUEST_INVALID"),
+    /cannot overlap an existing period/,
+  );
+  assert.match(periodFailure(say, "REVISION_CONFLICT"), /another project revision/);
+  assert.match(periodFailure(say, "P6_FINANCIAL_PERIOD_NOT_FOUND"), /is stored in this project/);
+  assert.match(periodFailure(say, "AUTHORIZATION_PERMISSION_DENIED"), /write privilege/);
+  assert.match(
+    periodFailure(say, "OVERLAPPING_FINANCIAL_PERIOD"),
+    /cannot overlap existing financial period dates, so none of the batch/,
+  );
+  assert.match(
+    periodFailure(say, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID"),
+    /periods at least one week long/,
+  );
+  assert.equal(periodFailure(say, "SOMETHING_ELSE"), "(SOMETHING_ELSE)");
+});
+
+test("the batch window checks the p.23 fields before asking the server", () => {
+  const say = (en: string): string => en;
+  const weekly = {
+    startDate: "2026-02-02",
+    endDate: "2026-02-27",
+    unit: "WEEK" as const,
+    interval: "1",
+    endsOn: "Friday",
+  };
+  assert.equal(periodBatchProblem(say, weekly), null);
+  assert.match(periodBatchProblem(say, { ...weekly, startDate: "" }) ?? "", /Batch Start Date/);
+  assert.match(
+    periodBatchProblem(say, { ...weekly, endDate: "2026-01-01" }) ?? "",
+    /cannot precede the Batch Start Date/,
+  );
+  // "the financial periods must be at least one week in duration" (p.23).
+  assert.match(
+    periodBatchProblem(say, { ...weekly, endDate: "2026-02-06" }) ?? "",
+    /at least one week in duration \(p\. 23\)/,
+  );
+  assert.match(periodBatchProblem(say, { ...weekly, interval: "0" }) ?? "", /how many weeks/);
+  assert.match(periodBatchProblem(say, { ...weekly, endsOn: "Mondayx" }) ?? "", /weekday/);
+  assert.equal(periodBatchProblem(say, { ...weekly, endsOn: "Monday" }), null);
+  // A yearly batch is one year long and ends on a month, not a weekday.
+  const yearly = { ...weekly, startDate: "2026-07-01", endDate: "2028-06-30", unit: "YEAR" as const };
+  assert.equal(periodBatchProblem(say, { ...yearly, endsOn: "June" }), null);
+  assert.match(
+    periodBatchProblem(say, { ...yearly, endsOn: "Friday" }) ?? "",
+    /the month you want the financial period batch to end on|Choose the month/,
+  );
+  assert.match(
+    periodBatchProblem(say, { ...yearly, interval: "2" }) ?? "",
+    /one year long \(p\. 23\)/,
+  );
+  // Every n Months disables Period Ends On.
+  assert.equal(
+    periodBatchProblem(say, { ...weekly, endDate: "2026-12-31", unit: "MONTH", endsOn: "" }),
+    null,
+  );
+  assert.match(
+    periodBatchProblem(say, { ...weekly, endDate: "2026-12-31", unit: "MONTH", endsOn: "Friday" }) ??
+      "",
+    /ends on the last day of the month/,
+  );
+});
+
+test("batch create posts the p.23 fields and reads back the periods it stored", async () => {
+  const stub = mountTransport();
+  const result = await createFinancialPeriodBatch(stub.transport, context, {
+    startDate: "2026-02-02",
+    endDate: "2026-02-27",
+    unit: "WEEK",
+    interval: "1",
+    endsOn: "Friday",
+  });
+
+  assert.ok(result.ok, JSON.stringify(result));
+  if (result.ok) {
+    assert.equal(result.data.created, 3);
+    assert.deepEqual(
+      result.data.periods.map((period) => [period.periodId, period.startDate, period.endDate]),
+      [
+        ["2026-02-07", "2026-02-07", "2026-02-13"],
+        ["2026-02-14", "2026-02-14", "2026-02-20"],
+        ["2026-02-21", "2026-02-21", "2026-02-27"],
+      ],
+    );
+  }
+  const call = stub.calls.find((item) => item.path === `${PERIOD_BASE}/batch`);
+  assert.ok(call);
+  assert.equal(call?.method, "POST");
+  assert.deepEqual(call?.body, {
+    start_date: "2026-02-02",
+    end_date: "2026-02-27",
+    unit: "WEEK",
+    interval: 1,
+    period_ends_on: "Friday",
+  });
+
+  // Every n Months has no Period Ends On, so the field goes out empty.
+  stub.calls.length = 0;
+  const monthly = await createFinancialPeriodBatch(stub.transport, context, {
+    startDate: "2026-01-01",
+    endDate: "2026-12-31",
+    unit: "MONTH",
+    interval: "3",
+    endsOn: "",
+  });
+  assert.ok(monthly.ok);
+  assert.deepEqual(stub.calls[0]?.body, {
+    start_date: "2026-01-01",
+    end_date: "2026-12-31",
+    unit: "MONTH",
+    interval: 3,
+    period_ends_on: null,
+  });
+});
+
+test("a batch answer that is not the contract's batch shape fails closed", async () => {
+  // The single-period envelope is a valid period response but not a batch one.
+  const single = transport(() => ({ ok: true, data: periodList.financial_periods[0] }));
+  const rejected = await createFinancialPeriodBatch(single.transport, context, {
+    startDate: "2026-02-02",
+    endDate: "2026-02-27",
+    unit: "WEEK",
+    interval: "1",
+    endsOn: "Friday",
+  });
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_FINANCIAL_PERIOD_BATCH");
+
+  // created must count the periods the response actually carries.
+  const miscounted = transport(() => ({
+    ok: true,
+    data: {
+      contract_version: PERIOD_API_VERSION,
+      kind: "p6_financial_period_batch",
+      scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+      batch: {
+        start_date: "2026-02-02",
+        end_date: "2026-02-27",
+        unit: "WEEK",
+        interval: 1,
+        periods_end_on: "Friday",
+      },
+      created: 9,
+      financial_periods: periodList.financial_periods,
+    },
+  }));
+  const wrongCount = await createFinancialPeriodBatch(miscounted.transport, context, {
+    startDate: "2026-02-02",
+    endDate: "2026-02-27",
+    unit: "WEEK",
+    interval: "1",
+    endsOn: "Friday",
+  });
+  assert.equal(wrongCount.ok, false);
+  if (!wrongCount.ok) assert.equal(wrongCount.error.code, "INVALID_FINANCIAL_PERIOD_BATCH");
+});
+
+test("UDF definitions read one subject area and save through the versioned registry", async () => {
+  const stub = transport((call) => {
+    if (call.method === "GET") {
+      assert.equal(
+        call.path,
+        `/api/projects/P-1/p6/udfs/${UDF_REGISTRY_VERSION}?subject_area=Resource+Assignment`,
+      );
+      return { ok: true, data: udfList };
+    }
+    assert.equal(call.path, `/api/projects/P-1/p6/udfs/${UDF_REGISTRY_VERSION}`);
+    assert.deepEqual(call.body, {
+      udf_id: "activity.vendor",
+      subject_area: "Activity",
+      display_name: "Vendor",
+      data_type: "string",
+      writable: true,
+      nullable: true,
+      unit: null,
+      allowed_values: [],
+    });
+    return { ok: true, data: { contract_version: UDF_API_VERSION, ...udfResponse } };
+  });
+
+  const loaded = await loadUdfDefinitions(stub.transport, context, "Resource Assignment");
+  assert.equal(loaded.ok, true);
+  if (loaded.ok) assert.equal(loaded.data[0]?.udfId, "activity.vendor");
+
+  const saved = await saveUdfDefinition(stub.transport, context, udfDraft);
+  assert.equal(saved.ok, true);
+  if (saved.ok) assert.equal(saved.data.displayName, "Vendor");
+});
+
+test("UDF parsing fails closed on contract drift and unknown data types", () => {
+  assert.equal(parseUdfDefinitionList(udfList)[0]?.subjectArea, "Activity");
+  assert.throws(() => parseUdfDefinitionList({ ...udfList, contract_version: "other" }));
+  assert.throws(() =>
+    parseUdfDefinitionList({ ...udfList, udfs: [{ ...udfResponse, data_type: "gantt" }] }),
+  );
+  assert.throws(() =>
+    parseUdfDefinitionList({ ...udfList, udfs: [{ ...udfResponse, allowed_values: "x" }] }),
+  );
+});
+
+/** G57530-01 §5 pp.43-51: the Admin Categories dialog tabs and their commands. */
+const categoryTabsFixture = {
+  contract_version: ADMIN_API_VERSION,
+  tabs: [
+    {
+      code: "unit_of_measure",
+      en: "Units of Measure",
+      fa: "واحدهای اندازه‌گیری",
+      ordering: true,
+      create: true,
+      rename: true,
+      delete: true,
+      in_use_confirm: true,
+      has_references: true,
+    },
+    {
+      code: "risk_category",
+      en: "Risk Categories",
+      fa: "دسته‌های ریسک",
+      ordering: true,
+      hierarchy: true,
+      create: true,
+      rename: true,
+      delete: true,
+      cascade_delete: true,
+      has_references: true,
+    },
+    {
+      code: "wbs_category",
+      en: "Project Phase",
+      fa: "دستهٔ WBS",
+      ordering: true,
+      create: true,
+      rename: true,
+      delete: true,
+      renameable_category: true,
+      has_references: false,
+    },
+    {
+      code: "notebook_topic",
+      en: "Notebook Topics",
+      fa: "موضوعات دفترچه",
+      ordering: true,
+      create: true,
+      rename: true,
+      delete: true,
+      attributes: ["eps", "project", "wbs", "activity"],
+      has_references: false,
+    },
+  ],
+};
+
+function categoryRow(overrides: Record<string, unknown>): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    dictionary_code: "unit_of_measure",
+    entry_id: "KG",
+    label: "Kilogram",
+    sequence: 1,
+    is_active: true,
+    parent_entry_id: null,
+    attributes: {},
+    revision: 2,
+    updated_at: null,
+    updated_by: "preview-admin",
+    depth: 0,
+    child_count: 0,
+    reference_count: 0,
+    references_known: true,
+    ...overrides,
+  };
+}
+
+const unitGridFixture = {
+  contract_version: ADMIN_API_VERSION,
+  dictionary_code: "unit_of_measure",
+  tab: categoryTabsFixture.tabs[0],
+  movable: true,
+  nestable: false,
+  rows: [
+    categoryRow({ entry_id: "KG", label: "Kilogram", reference_count: 3 }),
+    categoryRow({ entry_id: "EA", label: "Each", revision: 1, reference_count: 0 }),
+  ],
+};
+
+const riskGridFixture = {
+  contract_version: ADMIN_API_VERSION,
+  dictionary_code: "risk_category",
+  tab: categoryTabsFixture.tabs[1],
+  movable: true,
+  nestable: true,
+  rows: [
+    categoryRow({
+      dictionary_code: "risk_category",
+      entry_id: "safety",
+      label: "Safety",
+      reference_count: 1,
+      child_count: 1,
+    }),
+    categoryRow({
+      dictionary_code: "risk_category",
+      entry_id: "ppe",
+      label: "PPE shortage",
+      parent_entry_id: "safety",
+      depth: 1,
+      reference_count: null,
+      references_known: false,
+    }),
+  ],
+};
+
+const notebookGridFixture = {
+  contract_version: ADMIN_API_VERSION,
+  dictionary_code: "notebook_topic",
+  tab: categoryTabsFixture.tabs[3],
+  movable: true,
+  nestable: false,
+  rows: [
+    categoryRow({
+      dictionary_code: "notebook_topic",
+      entry_id: "hse",
+      label: "HSE briefings",
+      attributes: { eps: false, project: false, wbs: true, activity: false },
+      references_known: false,
+      reference_count: null,
+    }),
+  ],
+};
+
+const wbsGridFixture = {
+  contract_version: ADMIN_API_VERSION,
+  dictionary_code: "wbs_category",
+  tab: categoryTabsFixture.tabs[2],
+  movable: true,
+  nestable: false,
+  rows: [
+    categoryRow({
+      dictionary_code: "wbs_category",
+      entry_id: "CONC",
+      label: "Concrete",
+      reference_count: 2,
+    }),
+    categoryRow({
+      dictionary_code: "wbs_category",
+      entry_id: "ELEC",
+      label: "Electrical",
+      revision: 1,
+      reference_count: 0,
+    }),
+  ],
+};
+
+function categoryGridFor(path: string): Record<string, unknown> {
+  if (path.includes("risk_category")) return riskGridFixture;
+  if (path.includes("notebook_topic")) return notebookGridFixture;
+  if (path.includes("wbs_category")) return wbsGridFixture;
+  return unitGridFixture;
+}
+
+test("category tabs and grids parse the guide's commands and fail closed on drift", () => {
+  const tabs = parseCategoryTabs(categoryTabsFixture);
+  assert.equal(tabs.length, 4);
+  assert.equal(tabs[0].inUseConfirm, true);
+  assert.equal(tabs[1].cascadeDelete, true);
+  assert.equal(tabs[2].renameableCategory, true);
+  assert.deepEqual(tabs[3].attributes, ["eps", "project", "wbs", "activity"]);
+  assert.throws(() => parseCategoryTabs({ ...categoryTabsFixture, tabs: [] }));
+  assert.throws(() => parseCategoryTabs({ ...categoryTabsFixture, contract_version: "v2" }));
+  assert.throws(() =>
+    parseCategoryTabs({
+      ...categoryTabsFixture,
+      tabs: [categoryTabsFixture.tabs[0], categoryTabsFixture.tabs[0]],
+    }),
+  );
+
+  const grid = parseCategoryGrid(unitGridFixture);
+  assert.equal(grid.movable, true);
+  assert.equal(grid.nestable, false);
+  assert.equal(grid.rows[0].referenceCount, 3);
+  assert.equal(grid.rows[1].referencesKnown, true);
+  assert.equal(parseCategoryGrid(riskGridFixture).rows[1].parentEntryId, "safety");
+  assert.equal(parseCategoryGrid(notebookGridFixture).rows[0].attributes.wbs, true);
+  assert.throws(() => parseCategoryGrid({ ...unitGridFixture, rows: "none" }));
+  assert.throws(() =>
+    parseCategoryGrid({ ...unitGridFixture, tab: { ...unitGridFixture.tab, code: "unknown" } }),
+  );
+  assert.throws(() => parseCategoryGrid({ ...unitGridFixture, dictionary_code: "risk_category" }));
+});
+
+test("category writes move values, confirm an in-use delete and rename the WBS tab", async () => {
+  const stub = transport((call) => {
+    if (call.method === "GET" && call.path === `${BASE}/categories`) {
+      return { ok: true, data: categoryTabsFixture };
+    }
+    if (call.method === "GET") {
+      assert.equal(call.path, `${BASE}/categories/unit_of_measure?search=kg`);
+      return { ok: true, data: unitGridFixture };
+    }
+    if (call.method === "POST" && call.path.endsWith("/move")) {
+      assert.equal(call.path, `${BASE}/dictionaries/unit_of_measure/KG/move`);
+      assert.deepEqual(call.body, { direction: "up" });
+      return {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          direction: "up",
+          entries: unitGridFixture.rows,
+        },
+      };
+    }
+    if (call.method === "DELETE") {
+      assert.deepEqual(call.body, {
+        expected_revision: 2,
+        cascade_children: true,
+        confirm_in_use: true,
+      });
+      return {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          deleted: true,
+          deleted_entries: ["ppe", "KG"],
+          children_removed: ["ppe"],
+          references: { KG: 3 },
+          detached_assignments: { resources: 3 },
+        },
+      };
+    }
+    assert.equal(call.method, "PUT");
+    assert.deepEqual(call.body, {
+      currency: "USD",
+      unit_of_measure: "day",
+      date_display: "gregorian",
+      decimal_places: 2,
+      fiscal_year_start_month: 1,
+      wbs_category_name: "Discipline",
+      // The rename writes the whole preferences row, so it carries the current
+      // view currency instead of resetting amounts to the base (§6 p.52).
+      view_currency: "EUR",
+      // The Users password rule reads this flag, so the panel always sends it
+      // rather than letting an omitted key mean "off" (G57530-01 p. 59).
+      password_policy_enabled: false,
+      // The same rule covers the General tab (G57535-02 ch.12 printed p.5): the
+      // rename carries the three values back as they were read, so a WBS rename
+      // cannot clear the separator, the week start or the default duration. The
+      // fixture row has none of them, so they go out unset. The Options-tab list
+      // (ch.12 printed p.3) travels by the same rule.
+      code_separator: "",
+      week_start_day: "",
+      default_activity_duration: "",
+      invalid_document_types: "",
+      expected_revision: 1,
+    });
+    return { ok: true, data: preferences({ wbs_category_name: "Discipline", revision: 2 }) };
+  });
+
+  const tabs = await loadCategoryTabs(stub.transport, context);
+  assert.equal(tabs.ok, true);
+
+  const grid = await loadAdminCategoryGrid(stub.transport, context, "unit_of_measure", "kg");
+  assert.equal(grid.ok, true);
+  if (grid.ok) assert.equal(grid.data.rows[0].entryId, "KG");
+
+  const moved = await moveCategoryEntry(
+    stub.transport,
+    context,
+    { code: "unit_of_measure", entryId: "KG" },
+    "up",
+  );
+  assert.equal(moved.ok, true);
+  if (moved.ok) assert.equal(moved.data.length, 2);
+
+  const removed = await deleteCategoryValue(
+    stub.transport,
+    context,
+    { dictionaryCode: "unit_of_measure", entryId: "KG", revision: 2 },
+    { cascadeChildren: true, confirmInUse: true },
+  );
+  assert.equal(removed.ok, true);
+  if (removed.ok) {
+    assert.deepEqual(removed.data.childrenRemoved, ["ppe"]);
+    assert.deepEqual(removed.data.detachedAssignments, { resources: 3 });
+  }
+
+  const renamed = await renameWbsCategory(
+    stub.transport,
+    context,
+    parsePreferences(preferences({ view_currency: "EUR" })),
+    "Discipline",
+  );
+  assert.equal(renamed.ok, true);
+  if (renamed.ok) assert.equal(renamed.data.wbsCategoryName, "Discipline");
+});
+
 function mountHost(): {
   host: HTMLElement;
   click: (tab: string) => void;
+  fire: (type: string, target: Record<string, unknown>) => void;
+  element: (selectors: string[], props?: Record<string, unknown>) => Record<string, unknown>;
+  clickAttr: (selector: string, dataset: Record<string, string>) => void;
+  change: (target: Record<string, unknown>) => void;
+  submit: (selector: string) => void;
 } {
   const listeners = new Map<string, (event: Event) => void>();
   const host = {
@@ -390,29 +1883,321 @@ function mountHost(): {
     querySelector: () => null,
     contains: () => true,
   };
-  const click = (tab: string): void => {
-    const target = {
-      dataset: { adminTab: tab },
-      closest: (selector: string) => (selector === "[data-admin-tab]" ? target : null),
+  /** An element that answers the selectors the page handlers look for. */
+  const element = (
+    selectors: string[],
+    props: Record<string, unknown> = {},
+  ): Record<string, unknown> => {
+    const wanted = new Set(selectors);
+    const node: Record<string, unknown> = {
+      dataset: {},
+      name: "",
+      value: "",
+      checked: false,
+      closest: (selector: string) => (wanted.has(selector) ? node : null),
+      matches: (selector: string) => wanted.has(selector),
+      querySelector: () => null,
+      ...props,
     };
-    listeners.get("click")?.({ target } as unknown as Event);
+    return node;
   };
-  return { host: host as unknown as HTMLElement, click };
+  const fire = (type: string, target: Record<string, unknown>): void => {
+    listeners.get(type)?.({ target, preventDefault: () => {} } as unknown as Event);
+  };
+  const click = (tab: string): void => {
+    fire("click", element(["[data-admin-tab]"], { dataset: { adminTab: tab } }));
+  };
+  /** Click a control the page resolves with `closest(selector)`. */
+  const clickAttr = (selector: string, dataset: Record<string, string>): void => {
+    fire("click", element([selector], { dataset }));
+  };
+  const change = (target: Record<string, unknown>): void => {
+    fire("change", target);
+  };
+  const submit = (selector: string): void => {
+    fire("submit", element([selector]));
+  };
+  return { host: host as unknown as HTMLElement, click, clickAttr, change, submit, fire, element };
 }
 
-function mountTransport(): ApiTransport {
-  return transport((call) => {
+function mountTransport(
+  securityOverrides: Record<string, unknown> = {},
+  users: UsersStub = {},
+  periodDelete: ApiResult<unknown> | null = null,
+  periodBatch: ApiResult<unknown> | null = null,
+  periodsFixture: Record<string, unknown> = periodList,
+  periodDeleteBatch: ApiResult<unknown> | null = null,
+  /** p.21 rows the register starts with; null takes the Fiscal/Quarterly pair. */
+  calendars: Array<{ calendar_id: string; name: string; is_default: boolean }> | null = null,
+  /** A canned answer for every calendar write, used to prove a refusal is shown. */
+  calendarWrite: ApiResult<unknown> | null = null,
+  /** A canned answer for the two calendar reads, used to prove the tab fails closed. */
+  calendarRead: ApiResult<unknown> | null = null,
+): { transport: ApiTransport; calls: Call[] } {
+  // The register the fake holds behaves like the server's: rows sorted by ID and one
+  // Default, so a test that marks a second calendar default sees the flag move.
+  let calendarRows = (
+    calendars ?? [
+      { calendar_id: "FY-2026", name: "Fiscal 2026", is_default: true },
+      { calendar_id: "Q-2026", name: "Quarterly 2026", is_default: false },
+    ]
+  ).map((row) => ({ ...row }));
+  let calendarAssigned: string | null = null;
+  const upsertCalendar = (row: {
+    calendar_id: string;
+    name: string;
+    is_default: boolean;
+  }): ReturnType<typeof calendarDto> => {
+    const known = calendarRows.some((item) => item.calendar_id === row.calendar_id);
+    calendarRows = calendarRows
+      .map((item) =>
+        item.calendar_id === row.calendar_id
+          ? row
+          : // p.21 step 4: one default for the organization, so the flag moves.
+            row.is_default
+            ? { ...item, is_default: false }
+            : item,
+      )
+      .concat(known ? [] : [row])
+      .sort((left, right) => left.calendar_id.localeCompare(right.calendar_id));
+    return calendarDto(row);
+  };
+  const stub = transport((call) => {
     if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
+    if (call.path.startsWith(`${BASE}/users`)) return usersStub(call, users);
+    if (
+      call.path.includes("security-profiles?scope=project") &&
+      users.projectProfiles &&
+      call.method === "GET"
+    ) {
+      return {
+        ok: true,
+        data: securityViewPayload({
+          scope: "project",
+          profiles: users.projectProfiles,
+          assigned_profile_ids: [],
+          effective_privileges: [],
+        }),
+      };
+    }
+    if (call.path.endsWith("/p6/resources")) {
+      if (users.resources === null) {
+        return {
+          ok: false,
+          error: {
+            code: "RESOURCE_DIRECTORY_UNAVAILABLE",
+            retryable: false,
+            message_key: "error.admin.unavailable",
+            available_actions: [],
+          },
+        };
+      }
+      return { ok: true, data: resourceDictionaryPayload(users.resources) };
+    }
+    if (call.path.endsWith("/preferences/view-currency")) {
+      return { ok: true, data: preferences({ view_currency: "EUR", revision: 2 }) };
+    }
+    if (call.path.includes("/currencies/convert")) {
+      return { ok: true, data: conversion() };
+    }
+    if (call.path.endsWith("/currencies")) {
+      if (call.method === "POST") return { ok: true, data: currencyRow() };
+      return { ok: true, data: currencyList([currencyBase(), currencyRow()]) };
+    }
+    if (call.path.includes("/currencies/")) {
+      if (call.method === "DELETE") {
+        return {
+          ok: true,
+          data: { deleted: true, currency_id: "EUR", cleared_view_currency: true },
+        };
+      }
+      return { ok: true, data: currencyRow() };
+    }
     if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/privileges")) {
+      return { ok: true, data: cataloguePayload };
+    }
+    if (call.path.includes("/security-profiles/sp-codes") && call.method === "PUT") {
+      return { ok: true, data: { profile: securityProfilePayload() } };
+    }
+    if (call.path.includes("/security-profiles")) {
+      if (call.method === "POST") return { ok: true, data: { profile: securityProfilePayload() } };
+      return { ok: true, data: securityViewPayload(securityOverrides) };
+    }
+    if (call.path.endsWith("/categories")) return { ok: true, data: categoryTabsFixture };
+    if (call.path.includes("/categories/")) {
+      return { ok: true, data: categoryGridFor(call.path) };
+    }
     if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
-    return { ok: true, data: periodList };
-  }).transport;
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    if (call.path === CALENDAR_BASE && call.method === "GET") {
+      if (calendarRead) return calendarRead;
+      return { ok: true, data: calendarRegisterFixture(calendarRows) };
+    }
+    if (call.path === CALENDAR_IN_FORCE && call.method === "GET") {
+      if (calendarRead) return calendarRead;
+      // Ch.14: an unassigned project reads through the default calendar of p.21 step 4.
+      const forced =
+        calendarAssigned ?? calendarRows.find((row) => row.is_default)?.calendar_id ?? null;
+      return { ok: true, data: calendarEffectiveFixture(forced, calendarAssigned !== null) };
+    }
+    if (call.path === CALENDAR_BASE && call.method === "POST") {
+      if (calendarWrite) return calendarWrite;
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      return {
+        ok: true,
+        data: upsertCalendar({
+          calendar_id: String(sent.calendar_id ?? ""),
+          name: String(sent.name ?? ""),
+          is_default: sent.is_default === true,
+        }),
+      };
+    }
+    if (call.path.startsWith(`${CALENDAR_BASE}/`) && call.method === "PUT") {
+      if (calendarWrite) return calendarWrite;
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      const calendar_id = decodeURIComponent(call.path.slice(CALENDAR_BASE.length + 1));
+      const stored = calendarRows.find((row) => row.calendar_id === calendar_id);
+      if (!stored) return httpError("P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND");
+      // p.22 step 2 modifies the selected calendar; a Modify that only marcs Default
+      // carries no name, and the row keeps the one it has.
+      return {
+        ok: true,
+        data: upsertCalendar({
+          calendar_id,
+          name: String(sent.name ?? stored.name),
+          is_default: sent.is_default === true,
+        }),
+      };
+    }
+    if (call.path.startsWith(`${CALENDAR_BASE}/`) && call.method === "DELETE") {
+      if (calendarWrite) return calendarWrite;
+      const calendar_id = decodeURIComponent(call.path.slice(CALENDAR_BASE.length + 1));
+      if (calendarAssigned === calendar_id) {
+        return httpError("FINANCIAL_PERIOD_CALENDAR_IN_USE");
+      }
+      calendarRows = calendarRows.filter((row) => row.calendar_id !== calendar_id);
+      return {
+        ok: true,
+        data: {
+          contract_version: PERIOD_CALENDAR_API_VERSION,
+          kind: "p6_financial_period_calendar_delete",
+          tenant_id: "T-1",
+          calendar_id,
+          deleted: true,
+        },
+      };
+    }
+    if (call.path === CALENDAR_IN_FORCE && call.method === "PUT") {
+      if (calendarWrite) return calendarWrite;
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      const calendar_id = String(sent.calendar_id ?? "");
+      if (!calendarRows.some((row) => row.calendar_id === calendar_id)) {
+        return httpError("P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND");
+      }
+      calendarAssigned = calendar_id;
+      return { ok: true, data: calendarAssignmentFixture(calendar_id) };
+    }
+    if (call.path === CALENDAR_IN_FORCE && call.method === "DELETE") {
+      if (calendarWrite) return calendarWrite;
+      calendarAssigned = null;
+      return { ok: true, data: calendarAssignmentFixture(null) };
+    }
+    if (call.path === PERIOD_BASE && call.method === "POST") {
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      return {
+        ok: true,
+        data: {
+          contract_version: PERIOD_API_VERSION,
+          kind: "p6_financial_period",
+          scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+          financial_period: {
+            period_id: String(sent.period_id ?? ""),
+            name: String(sent.name ?? ""),
+            start_date: String(sent.start_date ?? ""),
+            end_date: String(sent.end_date ?? ""),
+            status: String(sent.status ?? "OPEN"),
+          },
+        },
+      };
+    }
+    if (call.path === `${PERIOD_BASE}/batch` && call.method === "POST") {
+      if (periodBatch) return periodBatch;
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      // The weeks a Monday-start, Friday-end, one-week batch covers Feb 2-27.
+      const weeks: Array<[string, string]> = [
+        ["2026-02-07", "2026-02-13"],
+        ["2026-02-14", "2026-02-20"],
+        ["2026-02-21", "2026-02-27"],
+      ];
+      return {
+        ok: true,
+        data: {
+          contract_version: PERIOD_API_VERSION,
+          kind: "p6_financial_period_batch",
+          scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+          batch: {
+            start_date: String(sent.start_date ?? ""),
+            end_date: String(sent.end_date ?? ""),
+            unit: String(sent.unit ?? ""),
+            interval: sent.interval ?? null,
+            periods_end_on: sent.period_ends_on ?? null,
+          },
+          created: weeks.length,
+          financial_periods: weeks.map(([start, end]) => ({
+            contract_version: PERIOD_API_VERSION,
+            kind: "p6_financial_period",
+            scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+            financial_period: {
+              period_id: start,
+              name: start,
+              start_date: start,
+              end_date: end,
+              status: "OPEN",
+            },
+          })),
+        },
+      };
+    }
+    if (call.path === PERIOD_BASE && call.method === "DELETE") {
+      // p. 24: the collection answers the whole selection, naming what it removed.
+      if (periodDeleteBatch) return periodDeleteBatch;
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      const wanted = Array.isArray(sent.period_ids) ? sent.period_ids.map(String) : [];
+      return {
+        ok: true,
+        data: {
+          contract_version: PERIOD_API_VERSION,
+          kind: "p6_financial_period_delete_batch",
+          scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+          period_ids: wanted,
+          deleted: true,
+        },
+      };
+    }
+    if (call.path.startsWith(`${PERIOD_BASE}/`) && call.method === "DELETE") {
+      if (periodDelete) return periodDelete;
+      return {
+        ok: true,
+        data: {
+          contract_version: PERIOD_API_VERSION,
+          kind: "p6_financial_period_delete",
+          scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+          period_id: decodeURIComponent(call.path.slice(PERIOD_BASE.length + 1)),
+          deleted: true,
+        },
+      };
+    }
+    return { ok: true, data: periodsFixture };
+  });
+  return stub;
 }
 
 test("viewer mode renders the authoritative tabs read-only", async () => {
   const { host, click } = mountHost();
   mountWorkspaceAdministrationPage(host, {
-    transport: mountTransport(),
+    transport: mountTransport().transport,
     context,
     locale: "en",
     canAdmin: false,
@@ -421,11 +2206,19 @@ test("viewer mode renders the authoritative tabs read-only", async () => {
 
   assert.match(host.innerHTML, /data-admin-tab="preferences"/);
   assert.match(host.innerHTML, /data-admin-tab="dictionaries"/);
+  assert.match(host.innerHTML, /data-admin-tab="udfs"/);
   assert.match(host.innerHTML, /data-admin-tab="matrix"/);
   assert.match(host.innerHTML, /data-admin-tab="periods"/);
+  assert.match(host.innerHTML, /data-admin-tab="audit"/);
   assert.match(host.innerHTML, /data-admin-preferences-form/);
   assert.doesNotMatch(host.innerHTML, /Save preferences/);
   assert.match(host.innerHTML, /<input name="admin-currency"[^>]*disabled/);
+
+  click("udfs");
+  assert.match(host.innerHTML, /data-admin-udf-row/);
+  assert.match(host.innerHTML, /activity.vendor/);
+  assert.doesNotMatch(host.innerHTML, /Create field/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-udf-error/);
 
   click("matrix");
   assert.match(host.innerHTML, /data-admin-matrix/);
@@ -435,12 +2228,19 @@ test("viewer mode renders the authoritative tabs read-only", async () => {
   assert.match(host.innerHTML, /data-admin-period-form/);
   assert.match(host.innerHTML, /data-admin-period-row/);
   assert.doesNotMatch(host.innerHTML, /Save period/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-delete/);
+  assert.match(host.innerHTML, /<button type="button" data-admin-period-edit="2026-01" disabled/);
+
+  click("audit");
+  assert.match(host.innerHTML, /data-admin-audit-row/);
+  assert.match(host.innerHTML, /data-audit-action="project.create"/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-audit-error/);
 });
 
 test("administrator mode exposes write controls and the matrix keeps every policy grant", async () => {
   const { host, click } = mountHost();
   mountWorkspaceAdministrationPage(host, {
-    transport: mountTransport(),
+    transport: mountTransport().transport,
     context,
     locale: "fa",
     canAdmin: true,
@@ -456,7 +2256,4397 @@ test("administrator mode exposes write controls and the matrix keeps every polic
   assert.match(host.innerHTML, /data-admin-dict-row/);
   assert.match(host.innerHTML, /ورودی جدید/);
 
+  click("udfs");
+  assert.match(host.innerHTML, /data-admin-udf-form/);
+  assert.match(host.innerHTML, /data-admin-udf-row/);
+  assert.match(host.innerHTML, /ایجاد فیلد/);
+
   click("matrix");
   assert.match(host.innerHTML, /data-admin-permission="project.write"/);
   assert.match(host.innerHTML, /data-admin-grant="viewer"/);
+});
+
+const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("the security tab presents the shipped profiles and the documented grid", async () => {
+  const stub = mountTransport();
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "security",
+  });
+  await tick();
+
+  assert.equal(stub.calls.some((call) => call.path === `${BASE}/security-profiles?scope=global`), true);
+  assert.match(host.innerHTML, /data-admin-tab="security"/);
+  assert.match(host.innerHTML, /data-admin-security-profile="sp-global-admin-superuser"/);
+  assert.match(host.innerHTML, /data-admin-security-profile="sp-codes"/);
+  // p. 61: the shipped superuser profile is listed, marked locked and read-only.
+  assert.match(host.innerHTML, /Admin Superuser <span>locked<\/span>/);
+  assert.match(host.innerHTML, /Read Only <span>default<\/span>/);
+  assert.match(host.innerHTML, /is shipped by the product and cannot be edited/);
+  assert.match(
+    host.innerHTML,
+    /<input type="checkbox" data-admin-privilege="global\.view_secure_codes" checked disabled/,
+  );
+  // The dialog states what is actually applied to the signed-in account, which is
+  // the difference between a stored matrix and an enforced one.
+  assert.match(host.innerHTML, /Applied to your session: 1 privilege\(s\) from the assigned profile/);
+  assert.match(host.innerHTML, /data-admin-privilege-count>6 \/ 6</);
+  assert.match(host.innerHTML, /type="submit" disabled>Save privileges/);
+});
+
+test("ticking a privilege applies the guide's auto-select and prerequisite rules", async () => {
+  const stub = mountTransport();
+  const { host, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "security",
+  });
+  await tick();
+
+  // Move onto the editable "Secure Codes" profile, which stores nothing yet.
+  fire(
+    "click",
+    element(["[data-admin-security-profile]"], {
+      dataset: { adminSecurityProfile: "sp-codes" },
+    }),
+  );
+  // p. 69: Template Documents cannot be held without Documents, so ticking it
+  // alone is refused in the dialog before any request is made.
+  fire(
+    "change",
+    element([], {
+      dataset: { adminPrivilege: "global.add_edit_delete_template_documents" },
+      checked: true,
+    }),
+  );
+  assert.match(
+    host.innerHTML,
+    /You must assign these privileges before you can select the marked ones/,
+  );
+  assert.match(host.innerHTML, /data-admin-priv-blocked="Add\/Edit\/Delete Documents"/);
+  fire(
+    "change",
+    element([], {
+      dataset: { adminPrivilege: "global.add_edit_delete_template_documents" },
+      checked: false,
+    }),
+  );
+  assert.doesNotMatch(host.innerHTML, /data-admin-priv-blocked=/);
+
+  // p. 63: Add/Delete Secure Codes also selects Edit, Assign and View, so the grid
+  // shows the closed set and the save carries it.
+  fire(
+    "change",
+    element([], {
+      dataset: { adminPrivilege: "global.add_delete_secure_codes" },
+      checked: true,
+    }),
+  );
+  assert.match(
+    host.innerHTML,
+    /<input type="checkbox" data-admin-privilege="global\.edit_secure_codes" checked/,
+  );
+  assert.match(host.innerHTML, /data-admin-privilege-count>4 \/ 6</);
+  assert.match(host.innerHTML, /<em>also selected<\/em>/);
+
+  fire("submit", element(["[data-admin-profile-form]"]));
+  await tick();
+  const saved = stub.calls.filter((call) => call.method === "PUT").at(-1);
+  assert.equal(saved?.path, `${BASE}/security-profiles/sp-codes`);
+  assert.deepEqual(saved?.body, {
+    expected_revision: 3,
+    name: "Secure Codes",
+    privileges: [
+      "global.add_delete_secure_codes",
+      "global.assign_secure_codes",
+      "global.edit_secure_codes",
+      "global.view_secure_codes",
+    ],
+    is_default: false,
+  });
+});
+
+test("Add opens an empty draft and posts the new profile", async () => {
+  const stub = mountTransport();
+  const { host, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "security",
+  });
+  await tick();
+
+  fire(
+    "click",
+    element(["[data-admin-action]"], { dataset: { adminAction: "new-profile" } }),
+  );
+  // The create draft is its own profile: the locked shipped row must not bleed
+  // into the new form, and Add waits for a name (p. 76).
+  assert.match(host.innerHTML, /<button type="submit" disabled>Add profile<\/button>/);
+  assert.match(host.innerHTML, /data-admin-action="cancel-profile"/);
+  assert.match(host.innerHTML, /name="admin-profile-name" value="" maxlength="80"/);
+  assert.doesNotMatch(host.innerHTML, /is shipped by the product and cannot be edited/);
+  assert.match(host.innerHTML, /data-admin-privilege-count>0 \/ 6</);
+
+  fire("input", element([], { name: "admin-profile-name", value: "Planner Codes" }));
+  fire(
+    "change",
+    element([], { name: "admin-profile-default", checked: true }),
+  );
+  fire("submit", element(["[data-admin-profile-form]"]));
+  await tick();
+
+  const created = stub.calls.find(
+    (call) => call.method === "POST" && call.path === `${BASE}/security-profiles`,
+  );
+  assert.deepEqual(created?.body, {
+    scope: "global",
+    name: "Planner Codes",
+    privileges: [],
+    is_default: true,
+  });
+});
+
+test("without Add/Edit/Delete Security Profiles the dialog stays read-only", async () => {
+  const stub = mountTransport({ can_edit_security_profiles: false, can_edit_users: false });
+  const { host, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "fa",
+    canAdmin: true,
+    initialTab: "security",
+  });
+  await tick();
+
+  assert.match(host.innerHTML, /data-admin-action="new-profile" disabled/);
+  assert.match(host.innerHTML, /data-admin-privilege="global\.view_secure_codes"[^>]*disabled/);
+  assert.doesNotMatch(host.innerHTML, /type="submit">ذخیرهٔ دسترسی‌ها/);
+  assert.match(host.innerHTML, /type="submit" disabled>ذخیرهٔ دسترسی‌ها/);
+  // Deleting a profile is refused the same way the server would refuse it.
+  fire(
+    "click",
+    element(["[data-admin-security-delete]"], {
+      dataset: { adminSecurityDelete: "sp-codes" },
+    }),
+  );
+  fire("submit", element(["[data-admin-profile-form]"]));
+  await tick();
+  assert.deepEqual(
+    stub.calls.filter((call) => call.method !== "GET").map((call) => call.method),
+    [],
+  );
+
+  // The scope switch is a read, so it still works and asks for the project half.
+  fire(
+    "click",
+    element(["[data-admin-security-scope]"], {
+      dataset: { adminSecurityScope: "project" },
+    }),
+  );
+  await tick();
+  assert.equal(
+    stub.calls.some((call) => call.path === `${BASE}/security-profiles?scope=project`),
+    true,
+  );
+});
+
+
+async function settled(): Promise<void> {
+  for (let round = 0; round < 6; round += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+function categoryStub(overrides: Record<string, unknown> = {}) {
+  return transport((call) => {
+    if (call.method === "GET" && call.path.endsWith("/categories")) {
+      return { ok: true, data: categoryTabsFixture };
+    }
+    if (call.method === "GET" && call.path.includes("/categories/")) {
+      return { ok: true, data: categoryGridFor(call.path) };
+    }
+    if (call.method === "DELETE") {
+      return {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          deleted: true,
+          deleted_entries: ["KG"],
+          children_removed: [],
+          references: { KG: 3 },
+          detached_assignments: { resources: 3 },
+          ...overrides,
+        },
+      };
+    }
+    if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.method === "PATCH") {
+      return {
+        ok: true,
+        data: {
+          ...categoryRow({ dictionary_code: "notebook_topic", entry_id: "hse" }),
+          attributes: { eps: false, project: false, wbs: true, activity: true },
+          revision: 6,
+        },
+      };
+    }
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    return { ok: true, data: periodList };
+  });
+}
+
+test("Admin Categories grid shows the guide's tabs, columns and commands", async () => {
+  const stub = categoryStub();
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await settled();
+  click("categories");
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-category-tabs/);
+  assert.match(host.innerHTML, /data-admin-cat-tab="risk_category"/);
+  assert.match(host.innerHTML, /data-admin-cat-tab="wbs_category"/);
+  assert.match(host.innerHTML, /Unit Abbreviation/);
+  assert.match(host.innerHTML, /Unit Name/);
+  assert.match(host.innerHTML, /data-admin-cat-row data-entry="KG"/);
+  assert.match(host.innerHTML, /data-admin-cat-refs="KG">3/);
+  assert.match(host.innerHTML, /data-admin-cat-move="up"/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-cat-move="right"/);
+  assert.match(host.innerHTML, /Add value/);
+
+  click("preferences");
+  await settled();
+  click("categories");
+  await settled();
+  assert.equal(
+    stub.calls.filter((call) => call.path.endsWith("/categories")).length,
+    1,
+    "the tab list is read once and reused",
+  );
+});
+
+test("nested risk categories indent and cascade delete through the grid", async () => {
+  const stub = categoryStub();
+  const { host, click, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await settled();
+  click("categories");
+  await settled();
+  clickAttr("[data-admin-cat-tab]", { adminCatTab: "risk_category" });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-cat-move="right"/);
+  assert.match(host.innerHTML, /data-admin-cat-move="left"/);
+  assert.match(
+    host.innerHTML,
+    /data-admin-cat-row data-entry="ppe"[^>]*style="padding-inline-start:14px"/,
+  );
+  clickAttr("[data-admin-cat-delete]", { adminCatDelete: "safety" });
+  await settled();
+  assert.match(host.innerHTML, /deletes all its children and their assignments/);
+  assert.match(host.innerHTML, /data-admin-cat-confirm="yes"/);
+  clickAttr("[data-admin-cat-confirm]", { adminCatConfirm: "no" });
+  await settled();
+  assert.doesNotMatch(host.innerHTML, /data-admin-cat-confirm="yes"/);
+  assert.equal(
+    stub.calls.filter((call) => call.method === "DELETE").length,
+    0,
+    "No answers the prompt without writing",
+  );
+  clickAttr("[data-admin-cat-delete]", { adminCatDelete: "safety" });
+  await settled();
+  clickAttr("[data-admin-cat-confirm]", { adminCatConfirm: "yes" });
+  await settled();
+  const deleted = stub.calls.find((call) => call.method === "DELETE");
+  assert.ok(deleted, "Yes deletes the subtree");
+  assert.deepEqual(deleted?.body, {
+    expected_revision: 2,
+    cascade_children: true,
+    confirm_in_use: false,
+  });
+});
+
+test("an in-use unit of measure asks, then reports the detached resources", async () => {
+  const stub = categoryStub();
+  const { host, click, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await settled();
+  click("categories");
+  await settled();
+  clickAttr("[data-admin-cat-delete]", { adminCatDelete: "KG" });
+  await settled();
+  assert.match(host.innerHTML, /Kilogram is still in use/);
+  assert.match(host.innerHTML, /those records remain/);
+  clickAttr("[data-admin-cat-confirm]", { adminCatConfirm: "yes" });
+  await settled();
+  const deleted = stub.calls.find((call) => call.method === "DELETE");
+  assert.deepEqual(deleted?.body, {
+    expected_revision: 2,
+    cascade_children: false,
+    confirm_in_use: true,
+  });
+  assert.match(host.innerHTML, /3 resources detached/);
+});
+
+test("notebook view columns and the WBS category name write through the grid", async () => {
+  const stub = categoryStub();
+  const { host, click, clickAttr, change } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await settled();
+  click("categories");
+  await settled();
+  clickAttr("[data-admin-cat-tab]", { adminCatTab: "notebook_topic" });
+  await settled();
+  assert.match(host.innerHTML, /<th scope="col">EPS<\/th>/);
+  assert.match(host.innerHTML, /data-attr-name="activity"/);
+  change({
+    name: "admin-cat-attr",
+    checked: true,
+    matches: (selector: string) => selector === "[data-admin-cat-attr]",
+    dataset: { adminCatEntry: "hse", attrName: "activity", attrRevision: "2" },
+  });
+  await settled();
+  const patched = stub.calls.find((call) => call.method === "PATCH");
+  assert.ok(patched, "the checkbox writes the entry it belongs to");
+  assert.equal(patched?.path, `${BASE}/dictionaries/notebook_topic/hse`);
+  assert.deepEqual((patched?.body as Record<string, unknown>).attributes, {
+    eps: false,
+    project: false,
+    wbs: true,
+    activity: true,
+  });
+
+  clickAttr("[data-admin-cat-tab]", { adminCatTab: "wbs_category" });
+  await settled();
+  assert.match(host.innerHTML, /data-admin-wbs-form/);
+  assert.match(host.innerHTML, /WBS category name/);
+  assert.match(
+    host.innerHTML,
+    /data-admin-cat-row data-entry="CONC"/,
+    "the WBS grid replaces the units grid",
+  );
+  assert.doesNotMatch(host.innerHTML, /data-admin-cat-row data-entry="KG"/);
+});
+
+test("a grid that answers another category fails closed instead of rendering", async () => {
+  const stub = transport((call) => {
+    if (call.method === "GET" && call.path.endsWith("/categories")) {
+      return { ok: true, data: categoryTabsFixture };
+    }
+    if (call.method === "GET" && call.path.includes("/categories/")) {
+      return { ok: true, data: unitGridFixture };
+    }
+    if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    return { ok: true, data: periodList };
+  });
+  const { host, click, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await settled();
+  click("categories");
+  await settled();
+  clickAttr("[data-admin-cat-tab]", { adminCatTab: "wbs_category" });
+  await settled();
+  assert.match(host.innerHTML, /data-admin-category-error/);
+  assert.match(host.innerHTML, /INVALID_ADMIN_CATEGORY_GRID/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-category-grid/);
+});
+
+test("viewers read the categories grid without a single write control", async () => {
+  const stub = categoryStub();
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "fa",
+    canAdmin: false,
+  });
+  await settled();
+  click("categories");
+  await settled();
+  assert.match(host.innerHTML, /data-admin-category-grid/);
+  assert.match(host.innerHTML, /واحدهای اندازه‌گیری/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-cat-move/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-cat-delete/);
+  assert.doesNotMatch(host.innerHTML, /Add value/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-wbs-form/);
+});
+
+test("an older runtime without the category routes still renders Administration", async () => {
+  const stub = transport((call) => {
+    if (call.path.endsWith("/categories")) {
+      return {
+        ok: false,
+        error: {
+          code: "HTTP_404",
+          retryable: false,
+          message_key: "error.not_found",
+          available_actions: [],
+        },
+      } as ApiResult<unknown>;
+    }
+    if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    return { ok: true, data: periodList };
+  });
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "categories",
+  });
+  await settled();
+  click("preferences");
+  await settled();
+  assert.match(host.innerHTML, /data-admin-preferences-form/);
+  click("categories");
+  await settled();
+  assert.match(host.innerHTML, /data-admin-category-error/);
+  assert.match(host.innerHTML, /Admin Categories are not available \(HTTP_404\)/);
+});
+
+test("the users window parses account rows and fails closed on a broken contract", () => {
+  const view = parseUsersView(usersViewPayload());
+  assert.equal(view.users.length, 1);
+  assert.equal(view.users[0].loginName, "qa.user");
+  assert.equal(view.users[0].moduleAccess.engineering, true);
+  assert.equal(view.users[0].moduleAccess.enterprise, false);
+  assert.equal(view.users[0].globalProfileId, "sp-global-read-only");
+  assert.equal(view.users[0].isProtected, false);
+  assert.equal(view.counts.engineering?.total, 1);
+  assert.deepEqual(view.counts.engineering?.loginNames, ["qa.user"]);
+  assert.equal(view.modules[0].page, 60);
+  assert.equal(view.passwordPolicy.enabled, false);
+  assert.equal(view.passwordPolicy.resourceNodeMax, 5);
+  assert.equal(view.canEditUsers, true);
+  assert.equal(parseDirectoryUser(directoryUserRow({ protected: true })).isProtected, true);
+
+  // An empty module list would silently erase every Module Access checkbox (p. 60),
+  // so it counts as a broken contract rather than an empty window.
+  for (const bad of [
+    {},
+    { ...usersViewPayload(), contract_version: "other" },
+    { ...usersViewPayload(), users: {} },
+    { ...usersViewPayload(), modules: [] },
+    { ...usersViewPayload(), counts: { engineering: { total: 1 } } },
+    null,
+  ]) {
+    assert.throws(() => parseUsersView(bad), /INVALID_USER_LIST/);
+  }
+  for (const bad of [{}, { user_id: "u" }, { ...directoryUserRow(), user_id: 7 }]) {
+    assert.throws(() => parseDirectoryUser(bad), /INVALID_USER/);
+  }
+});
+
+test("the user list is addressed through the documented query parameters", () => {
+  assert.equal(usersPath(context), `${BASE}/users`);
+  assert.equal(usersPath(context, "/usr-1/password"), `${BASE}/users/usr-1/password`);
+  assert.equal(usersListPath(context, { query: "", status: "", module: "" }), `${BASE}/users`);
+  assert.equal(
+    usersListPath(context, { query: "  foroughi ", status: "active", module: "engineering" }),
+    `${BASE}/users?q=foroughi&status=active&module=engineering`,
+  );
+});
+
+test("every account write lands on the route the guide describes", async () => {
+  const stub = transport((call) => usersStub(call));
+
+  const list = await loadUsers(stub.transport, context, { query: "", status: "", module: "" });
+  assert.equal(list.ok, true);
+  assert.equal(stub.calls[0]?.path, `${BASE}/users`);
+
+  const draft: UserDraft = {
+    userId: null,
+    loginName: "  hasan.foroughi  ",
+    personalName: "  Hasan  ",
+    email: " hasan@example.com ",
+    officePhone: "555-0134",
+    calendarResourceId: "R-7",
+    status: "active",
+    modules: ["enterprise", "engineering"],
+    resourceAllAccess: false,
+    resourceNodes: [],
+    resourceMode: "none",
+    globalProfileId: "",
+    revision: null,
+  };
+  const created = await createUser(stub.transport, context, draft, "Passw0rd");
+  assert.equal(created.ok, true);
+  if (created.ok) assert.equal(created.data.loginName, "hasan.foroughi");
+  // The Add User dialog sends the credential with the account, and no confirm field
+  // travels (p. 73).
+  assert.deepEqual(stub.calls.at(-1)?.body, {
+    login_name: "hasan.foroughi",
+    personal_name: "Hasan",
+    password: "Passw0rd",
+    email: "hasan@example.com",
+    office_phone: "555-0134",
+    calendar_resource_id: "R-7",
+    global_profile_id: null,
+    modules: ["engineering", "enterprise"],
+    resource_all_access: false,
+  });
+
+  const edited = await updateUser(stub.transport, context, {
+    ...draft,
+    userId: "usr-1",
+    revision: 1,
+    resourceNodes: ["A", "B"],
+  });
+  assert.equal(edited.ok, true);
+  assert.equal(stub.calls.at(-1)?.path, `${BASE}/users/usr-1`);
+  assert.deepEqual(stub.calls.at(-1)?.body, {
+    expected_revision: 1,
+    personal_name: "Hasan",
+    email: "hasan@example.com",
+    status: "active",
+    office_phone: "555-0134",
+    calendar_resource_id: "R-7",
+    resource_all_access: false,
+    resource_nodes: ["A", "B"],
+  });
+  // Without a revision the optimistic write has no chance, so no request is made.
+  const putsBefore = stub.calls.filter((call) => call.method === "PUT").length;
+  const refused = await updateUser(stub.transport, context, {
+    ...draft,
+    userId: "usr-1",
+    revision: null,
+  });
+  assert.equal(refused.ok, false);
+  if (!refused.ok) assert.equal(refused.error.code, "INVALID_USER");
+  assert.equal(stub.calls.filter((call) => call.method === "PUT").length, putsBefore);
+
+  const password = await setUserPassword(stub.transport, context, "usr 1", "Passw0rd");
+  assert.equal(password.ok, true);
+  assert.equal(stub.calls.at(-1)?.path, `${BASE}/users/usr%201/password`);
+  assert.deepEqual(stub.calls.at(-1)?.body, { password: "Passw0rd" });
+
+  const modules = await setUserModules(stub.transport, context, "usr-1", ["enterprise"]);
+  assert.equal(modules.ok, true);
+  if (modules.ok) assert.deepEqual(modules.data, { engineering: false, enterprise: true });
+
+  const profile = await assignUserProfile(stub.transport, context, {
+    userId: "usr-1",
+    scope: "global",
+    profileId: "sp-resource-manager",
+  });
+  assert.equal(profile.ok, true);
+  if (profile.ok) {
+    assert.equal(profile.data.user.globalProfileId, "sp-resource-manager");
+    assert.deepEqual(profile.data.effective, ["global.view_secure_codes"]);
+  }
+  assert.equal(stub.calls.at(-1)?.path, `${BASE}/users/usr-1/profiles`);
+  assert.deepEqual(stub.calls.at(-1)?.body, {
+    scope: "global",
+    profile_id: "sp-resource-manager",
+    project_id: "",
+    obs_id: "",
+    remove: false,
+  });
+
+  const removed = await deleteUser(stub.transport, context, "usr-1");
+  assert.equal(removed.ok, true);
+  if (removed.ok) assert.equal(removed.data.loginName, "qa.user");
+
+  // A success answer that carries no usable row is refused rather than rendered.
+  const broken = transport(() => ({ ok: true, data: { user: {} } }));
+  const rejected = await createUser(broken.transport, context, draft, "x");
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_USER");
+  const noChange = transport(() => ({ ok: true, data: { user_id: "usr-1" } }));
+  const unreadable = await setUserPassword(noChange.transport, context, "usr-1", "x");
+  assert.equal(unreadable.ok, false);
+});
+
+test("password and login-name rules follow the Admin Preferences checkbox", () => {
+  // p. 59, p. 75: with the policy off a password is simply 1-20 characters.
+  assert.equal(passwordRuleError("", false), "PASSWORD_REQUIRED");
+  assert.equal(passwordRuleError("x", false), null);
+  assert.equal(passwordRuleError("x".repeat(21), false), "PASSWORD_TOO_LONG");
+  // With it on, eight characters including one letter and one numeric are required.
+  assert.equal(passwordRuleError("abc", true), "PASSWORD_POLICY_TOO_SHORT");
+  assert.equal(passwordRuleError("abcdefgh", true), "PASSWORD_POLICY_NEEDS_DIGIT");
+  assert.equal(passwordRuleError("12345678", true), "PASSWORD_POLICY_NEEDS_ALPHA");
+  assert.equal(passwordRuleError("A1".padEnd(21, "b"), true), "PASSWORD_POLICY_TOO_LONG");
+  assert.equal(passwordRuleError("Passw0rd", true), null);
+  assert.equal(passwordRuleError("رمز۱۲۳۴۵۶۷", true), null);
+  assert.equal(passwordsMatch("Passw0rd", "Passw0rd"), true);
+  assert.equal(passwordsMatch("Passw0rd", "passw0rd"), false);
+
+  // p. 59: 1-255 characters, and separators are not allowed.
+  assert.equal(loginNameError(""), "USER_LOGIN_NAME_INVALID");
+  assert.equal(loginNameError("   "), "USER_LOGIN_NAME_INVALID");
+  assert.equal(loginNameError("a".repeat(255)), null);
+  assert.equal(loginNameError("a".repeat(256)), "USER_LOGIN_NAME_INVALID");
+  assert.equal(loginNameError("hasan foroughi"), "USER_LOGIN_NAME_INVALID");
+  assert.equal(loginNameError("hasan@example.com"), "USER_LOGIN_NAME_INVALID");
+  assert.equal(loginNameError(" hasan.foroughi "), null);
+});
+
+test("account refusals are said in the guide's own terms", () => {
+  const en = (_en: string, _fa: string): string => _en;
+  const fa = (_en: string, _fa: string): string => _fa;
+  // The rules the guide states get their page number, so the operator can look it up.
+  for (const code of [
+    "USER_LOGIN_NAME_INVALID",
+    "USER_LOGIN_NAME_TAKEN",
+    "USER_PERSONAL_NAME_INVALID",
+    "USER_EMAIL_INVALID",
+    "USER_PASSWORD_REJECTED",
+    "PASSWORD_POLICY_TOO_SHORT",
+    "PASSWORD_POLICY_NEEDS_ALPHA",
+    "PASSWORD_POLICY_NEEDS_DIGIT",
+    "PASSWORD_TOO_LONG",
+    "PASSWORD_REQUIRED",
+    "USER_RESOURCE_NODES_LIMIT",
+    "SUPERUSER_PROFILE_REQUIRES_OWNER",
+    "PROFILE_NOT_FOUND",
+    "ADMIN_PERMISSION_DENIED",
+  ]) {
+    assert.match(usersFailure(en, code), /p\. \d+/, code);
+    assert.match(usersFailure(fa, code), /ص [۰-۹0-9]+/, code);
+  }
+  // Consequences are still prose, never a bare code dumped at the operator.
+  for (const code of [
+    "USER_EMAIL_TAKEN",
+    "USER_STATUS_INVALID",
+    "USER_NOT_FOUND",
+    "USER_REVISION_CONFLICT",
+    "USER_DELETE_SELF",
+    "GLOBAL_ADMIN_PROTECTED",
+    "USER_DIRECTORY_UNAVAILABLE",
+  ]) {
+    const message = usersFailure(en, code);
+    assert.ok(message.length > 20, code);
+    assert.notEqual(message, code, code);
+    assert.doesNotMatch(message, new RegExp(`\\(${code}\\)`), code);
+    assert.match(usersFailure(fa, code), /[؀-ۿ]/, code);
+  }
+  // An unexpected code is still reported, with the code kept for the log.
+  assert.match(usersFailure(en, "USER_SOMETHING_NEW"), /User was not saved \(USER_SOMETHING_NEW\)/);
+});
+
+test("the users tab renders the directory, module boxes and the count panel", async () => {
+  const stub = mountTransport();
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+
+  click("users");
+  assert.equal(stub.calls.some((call) => call.path === `${BASE}/users`), true);
+  assert.match(host.innerHTML, /data-admin-tab="users"/);
+  assert.match(host.innerHTML, /data-admin-user="usr-1"/);
+  assert.match(host.innerHTML, /QA User <span class="cp-user-login">qa\.user<\/span>/);
+  // The signed-in account is marked, so Remove cannot be pressed by surprise.
+  assert.match(host.innerHTML, /<span>you<\/span>/);
+  // p. 60: each module is a named checkbox carrying the page that documents it.
+  assert.match(host.innerHTML, /data-admin-user-module="engineering" checked/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-user-module="enterprise" checked/);
+  assert.match(host.innerHTML, /Module Access<\/h4>/);
+  // p. 74: the Count figures come from the same window, not a separate report.
+  assert.match(
+    host.innerHTML,
+    /data-admin-user-count="engineering"><strong>Engineering<\/strong>: 1 — qa\.user/,
+  );
+  assert.match(
+    host.innerHTML,
+    /data-admin-user-count="enterprise"><strong>Enterprise<\/strong>: 0/,
+  );
+  // p. 74: the default profile is named in the picker, not applied invisibly.
+  assert.match(host.innerHTML, /<option value="">Default — Read Only<\/option>/);
+  assert.match(host.innerHTML, /data-admin-user-meta>Revision 1/);
+  assert.match(host.innerHTML, /type="submit" >Save user/);
+});
+
+test("Add posts the account with its modules and profile in one write", async () => {
+  const stub = mountTransport();
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  fire("click", element(["[data-admin-action]"], { dataset: { adminAction: "new-user" } }));
+  assert.match(host.innerHTML, /type="submit" >Add user/);
+  assert.match(host.innerHTML, /data-admin-action="cancel-user"/);
+  // p. 59: an account exists before any module is granted, so Add starts unchecked.
+  assert.doesNotMatch(host.innerHTML, /data-admin-user-module="engineering" checked/);
+
+  fire("input", element([], { name: "admin-user-login", value: "hasan.foroughi" }));
+  fire("input", element([], { name: "admin-user-name", value: "Hasan Foroughi" }));
+  fire("input", element([], { name: "admin-user-email", value: "hasan@example.com" }));
+  fire("input", element([], { name: "admin-user-password", value: "Passw0rd" }));
+  fire("input", element([], { name: "admin-user-password-confirm", value: "Passw0rd" }));
+  fire("change", element([], { dataset: { adminUserModule: "enterprise" }, checked: true }));
+  assert.match(host.innerHTML, /data-admin-user-module="enterprise" checked/);
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+
+  const post = stub.calls.find((call) => call.method === "POST");
+  assert.equal(post?.path, `${BASE}/users`);
+  assert.deepEqual(post?.body, {
+    login_name: "hasan.foroughi",
+    personal_name: "Hasan Foroughi",
+    password: "Passw0rd",
+    email: "hasan@example.com",
+    office_phone: "",
+    calendar_resource_id: "",
+    // The empty choice means "let the server apply the default profile" (p. 74).
+    global_profile_id: null,
+    modules: ["enterprise"],
+    resource_all_access: false,
+  });
+  assert.equal(
+    stub.calls.some((call) => call.method === "GET" && call.path === `${BASE}/users`),
+    true,
+  );
+  // The credential is never left in the rendered panel.
+  assert.doesNotMatch(host.innerHTML, /Passw0rd/);
+});
+
+test("a weak or mistyped password never reaches the network", async () => {
+  const stub = mountTransport(
+    {},
+    {
+      overrides: {
+        password_policy: { enabled: true, login_name_max_length: 255, resource_node_max: 5 },
+      },
+    },
+  );
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  fire("click", element(["[data-admin-action]"], { dataset: { adminAction: "new-user" } }));
+  // p. 59: the panel states which regime is in force.
+  assert.match(host.innerHTML, /At least 8 characters, with one letter and one digit \(p\. 59\)/);
+  const posts = (): number => stub.calls.filter((call) => call.method === "POST").length;
+  const before = posts();
+
+  fire("input", element([], { name: "admin-user-login", value: "hasan foroughi" }));
+  fire("input", element([], { name: "admin-user-name", value: "Hasan" }));
+  fire("input", element([], { name: "admin-user-password", value: "Passw0rd" }));
+  fire("input", element([], { name: "admin-user-password-confirm", value: "Passw0rd" }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  assert.equal(posts(), before);
+  assert.match(host.innerHTML, /login name is 1-255 characters/);
+
+  fire("input", element([], { name: "admin-user-login", value: "hasan.foroughi" }));
+  fire("input", element([], { name: "admin-user-password", value: "abcdefgh" }));
+  fire("input", element([], { name: "admin-user-password-confirm", value: "abcdefgh" }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  assert.equal(posts(), before);
+  assert.match(host.innerHTML, /password does not match the rule set in Admin Preferences/);
+
+  // p. 73: the Add dialog asks for the same password twice.
+  fire("input", element([], { name: "admin-user-password", value: "Passw0rd" }));
+  fire("input", element([], { name: "admin-user-password-confirm", value: "Passw0rd!" }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  assert.equal(posts(), before);
+  assert.match(host.innerHTML, /two passwords do not match/);
+
+  // p. 59: more than five resource nodes are refused here as well as by the store.
+  fire("input", element([], { name: "admin-user-password-confirm", value: "Passw0rd" }));
+  fire("input", element([], { name: "admin-user-nodes", value: "a, b, c, d, e, f" }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  assert.equal(posts(), before);
+  assert.match(host.innerHTML, /up to five resource nodes/);
+});
+
+test("saving an account writes module access and the profile separately", async () => {
+  const stub = mountTransport();
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  fire("click", element(["[data-admin-user]"], { dataset: { adminUser: "usr-1" } }));
+  // p. 59: the login name identifies the account, so the field is read-only.
+  assert.match(host.innerHTML, /name="admin-user-login"[^>]*readonly/);
+
+  fire("input", element([], { name: "admin-user-name", value: "Renamed QA" }));
+  fire("change", element([], { dataset: { adminUserModule: "enterprise" }, checked: true }));
+  fire("change", element([], { name: "admin-user-profile", value: "sp-resource-manager" }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+
+  assert.deepEqual(
+    stub.calls
+      .filter((call) => call.method !== "GET")
+      .map((call) => `${call.method} ${call.path}`),
+    [`PUT ${BASE}/users/usr-1`, `PUT ${BASE}/users/usr-1/modules`, `PUT ${BASE}/users/usr-1/profiles`],
+  );
+  const account = stub.calls.find((call) => call.path === `${BASE}/users/usr-1`);
+  assert.deepEqual((account?.body as Record<string, unknown>)?.personal_name, "Renamed QA");
+  assert.deepEqual((account?.body as Record<string, unknown>)?.expected_revision, 1);
+  assert.deepEqual(
+    (stub.calls.find((call) => call.path.endsWith("/modules"))?.body as Record<string, unknown>)
+      ?.modules,
+    ["engineering", "enterprise"],
+  );
+  assert.deepEqual(
+    stub.calls.find((call) => call.path.endsWith("/profiles"))?.body,
+    { scope: "global", profile_id: "sp-resource-manager", project_id: "", obs_id: "", remove: false },
+  );
+});
+
+test("an untouched form writes nothing, so no spurious revision bump is stored", async () => {
+  const stub = mountTransport();
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  fire("click", element(["[data-admin-user]"], { dataset: { adminUser: "usr-1" } }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  // The account write still happens (it carries the revision), but neither the
+  // module nor the profile endpoint is called when nothing moved.
+  assert.deepEqual(
+    stub.calls
+      .filter((call) => call.method !== "GET")
+      .map((call) => call.path.replace(`${BASE}/users/usr-1`, "account")),
+    ["account"],
+  );
+});
+
+test("the Password button changes the credential and then forgets it", async () => {
+  const stub = mountTransport();
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  fire("click", element(["[data-admin-user]"], { dataset: { adminUser: "usr-1" } }));
+  fire("input", element([], { name: "admin-user-password", value: "NewPass1" }));
+  fire("input", element([], { name: "admin-user-password-confirm", value: "NewPass1" }));
+  fire(
+    "click",
+    element(["[data-admin-user-password]"], { dataset: { adminUserPassword: "usr-1" } }),
+  );
+  await tick();
+
+  const call = stub.calls.find((item) => item.path.endsWith("/password"));
+  assert.deepEqual(call?.body, { password: "NewPass1" });
+  // p. 75: the new password is never echoed back into the panel.
+  assert.doesNotMatch(host.innerHTML, /NewPass1/);
+  assert.match(host.innerHTML, /data-admin-notice[^]*Password changed/);
+
+  // An empty field is not sent: the button refuses instead of clearing a password.
+  fire(
+    "click",
+    element(["[data-admin-user-password]"], { dataset: { adminUserPassword: "usr-1" } }),
+  );
+  await tick();
+  assert.equal(stub.calls.filter((item) => item.path.endsWith("/password")).length, 1);
+});
+
+test("a stale account revision reloads the directory instead of saving twice", async () => {
+  const stub = mountTransport({}, { failure: { code: "USER_REVISION_CONFLICT", on: "PUT/usr-1" } });
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  fire("click", element(["[data-admin-user]"], { dataset: { adminUser: "usr-1" } }));
+  fire("input", element([], { name: "admin-user-name", value: "Too Late" }));
+  const putsBefore = stub.calls.filter((call) => call.method === "PUT").length;
+  const readsBefore = stub.calls.filter((call) => call.method === "GET").length;
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  assert.equal(stub.calls.filter((call) => call.method === "PUT").length, putsBefore + 1);
+  assert.match(host.innerHTML, /Someone saved this account first/);
+  // The panel re-read the directory, so the next save carries the stored revision.
+  assert.equal(stub.calls.filter((call) => call.method === "GET").length > readsBefore, true);
+  assert.match(host.innerHTML, /data-admin-user-meta>Revision 1/);
+});
+
+test("the owner account is listed but no control can touch it", async () => {
+  const stub = mountTransport(
+    {},
+    {
+      overrides: {
+        users: [
+          directoryUserRow({
+            user_id: "GLOBAL_ADMIN",
+            login_name: "GLOBAL_ADMIN",
+            personal_name: "Product Owner",
+            protected: true,
+            roles: ["owner"],
+            module_access: { engineering: true, enterprise: true },
+          }),
+        ],
+        current_user_id: "usr-1",
+      },
+    },
+  );
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+
+  assert.match(host.innerHTML, /data-admin-user="GLOBAL_ADMIN"/);
+  assert.match(host.innerHTML, /<span>owner<\/span>/);
+  assert.match(host.innerHTML, /data-admin-user-protected/);
+  assert.match(
+    host.innerHTML,
+    /platform owner[^<]*account is not managed from this window/,
+  );
+  // The whole dialog is locked: password, email, status, modules and profile stay as
+  // the product owner left them.
+  assert.match(host.innerHTML, /type="submit" disabled>Save user/);
+  assert.match(host.innerHTML, /data-admin-user-password="GLOBAL_ADMIN" disabled/);
+  assert.match(host.innerHTML, /data-admin-user-delete="GLOBAL_ADMIN" disabled/);
+  assert.match(host.innerHTML, /data-admin-user-module="engineering"[^>]*disabled/);
+
+  // Even a scripted interaction cannot put a write through.
+  fire(
+    "click",
+    element(["[data-admin-user-delete]"], { dataset: { adminUserDelete: "GLOBAL_ADMIN" } }),
+  );
+  fire(
+    "click",
+    element(["[data-admin-user-password]"], { dataset: { adminUserPassword: "GLOBAL_ADMIN" } }),
+  );
+  fire("change", element([], { dataset: { adminUserModule: "enterprise" }, checked: false }));
+  fire("submit", element(["[data-admin-user-form]"]));
+  await tick();
+  assert.deepEqual(
+    stub.calls.filter((call) => call.method !== "GET").map((call) => call.method),
+    [],
+  );
+});
+
+test("deleting an account is offered for others and refused for the signed-in user", async () => {
+  const stub = mountTransport();
+  const { host, fire, click, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  // The row is the signed-in account (current_user_id is usr-1), so Remove is inert.
+  assert.match(host.innerHTML, /data-admin-user-delete="usr-1" disabled/);
+  fire("click", element(["[data-admin-user-delete]"], { dataset: { adminUserDelete: "usr-1" } }));
+  await tick();
+  assert.equal(
+    stub.calls.some((call) => call.method === "DELETE"),
+    false,
+  );
+
+  // Another account is removable, and the list is re-read afterwards (p. 76).
+  const other = mountTransport(
+    {},
+    {
+      overrides: {
+        users: [directoryUserRow({ user_id: "usr-2", login_name: "other.user" })],
+        current_user_id: "usr-1",
+      },
+    },
+  );
+  const second = mountHost();
+  mountWorkspaceAdministrationPage(second.host, {
+    transport: other.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  second.click("users");
+  second.fire(
+    "click",
+    second.element(["[data-admin-user-delete]"], { dataset: { adminUserDelete: "usr-2" } }),
+  );
+  await tick();
+  const del = other.calls.find((call) => call.method === "DELETE");
+  assert.equal(del?.path, `${BASE}/users/usr-2`);
+  assert.match(second.host.innerHTML, /User other\.user removed/);
+});
+
+test("filters reload the directory through the documented query", async () => {
+  const stub = mountTransport();
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+
+  fire("change", element([], { name: "admin-user-search", value: "foroughi" }));
+  fire("change", element([], { name: "admin-user-status", value: "inactive" }));
+  fire("change", element([], { name: "admin-user-module-filter", value: "enterprise" }));
+  await tick();
+  assert.match(host.innerHTML, /name="admin-user-search" value="foroughi"/);
+  const queries = stub.calls
+    .filter((call) => call.method === "GET" && call.path.startsWith(`${BASE}/users?`))
+    .map((call) => call.path);
+  assert.equal(queries.includes(`${BASE}/users?q=foroughi`), true);
+  assert.equal(queries.includes(`${BASE}/users?q=foroughi&status=inactive`), true);
+  assert.equal(
+    queries.includes(`${BASE}/users?q=foroughi&status=inactive&module=enterprise`),
+    true,
+  );
+});
+
+test("a viewer sees the directory without any write control", async () => {
+  const stub = mountTransport({}, { overrides: { can_edit_users: false } });
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+
+  assert.match(host.innerHTML, /data-admin-user="usr-1"/);
+  assert.match(host.innerHTML, /data-admin-action="new-user" disabled/);
+  assert.match(host.innerHTML, /type="submit" disabled>Save user/);
+  assert.match(host.innerHTML, /data-admin-user-module="engineering"[^>]*disabled/);
+  assert.match(host.innerHTML, /name="admin-user-name"[^>]*disabled/);
+  fire("submit", element(["[data-admin-user-form]"]));
+  fire("click", element(["[data-admin-user-delete]"], { dataset: { adminUserDelete: "usr-1" } }));
+  fire(
+    "click",
+    element(["[data-admin-user-password]"], { dataset: { adminUserPassword: "usr-1" } }),
+  );
+  await tick();
+  assert.deepEqual(
+    stub.calls.filter((call) => call.method !== "GET").map((call) => call.method),
+    [],
+  );
+});
+
+test("the users tab reports a directory the runtime cannot serve", async () => {
+  const stub = mountTransport({}, { unavailable: true });
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "fa",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  assert.match(host.innerHTML, /data-admin-users-error/);
+  assert.match(host.innerHTML, /فهرست کاربران در این محیط در دسترس نیست/);
+});
+
+const httpError = (code: string): ApiResult<unknown> => ({
+  ok: false,
+  error: { code, retryable: false, message_key: "error.not_found", available_actions: [] },
+});
+
+test("the currency table reads a base row and its view currencies, and fails closed", async () => {
+  const stub = transport(() => ({
+    ok: true,
+    data: currencyList([currencyBase(), currencyRow({ negative_format: "parentheses" })]),
+  }));
+  const loaded = await loadCurrencies(stub.transport, context);
+  assert.equal(loaded.ok, true);
+  if (loaded.ok) {
+    assert.deepEqual(
+      loaded.data.map((row) => [
+        row.currencyId,
+        row.isBase,
+        row.exchangeRate,
+        row.decimalPlaces,
+        row.negativeFormat,
+        row.revision,
+      ]),
+      [
+        ["USD", true, "1.0", 2, "minus", 4],
+        ["EUR", false, "0.75", 2, "parentheses", 1],
+      ],
+    );
+  }
+  assert.deepEqual(
+    stub.calls.map((call) => [call.method, call.path]),
+    [["GET", `${BASE}/currencies`]],
+  );
+
+  // A row that repeats an ID cannot be addressed for a revision write.
+  const duplicated = await loadCurrencies(
+    transport(() => ({ ok: true, data: currencyList([currencyRow(), currencyRow()]) })).transport,
+    context,
+  );
+  assert.equal(duplicated.ok, false);
+  if (!duplicated.ok) assert.equal(duplicated.error.code, "INVALID_ADMIN_CURRENCY_LIST");
+
+  // §6 stores the ID as three uppercase characters, so a table that answers with
+  // anything else is a contract break rather than a row to display.
+  assert.throws(() => parseCurrency(currencyRow({ currency_id: "eur" })), /INVALID_ADMIN_CURRENCY_LIST/);
+  assert.throws(() => parseCurrency(currencyRow({ decimal_places: 9 })), /INVALID_ADMIN_CURRENCY_LIST/);
+  assert.throws(() => parseCurrency(currencyRow({ is_base: "true" })), /INVALID_ADMIN_CURRENCY_LIST/);
+});
+
+test("currency writes create by POST, re-key the base row by PATCH and delete with its revision", async () => {
+  const draft = {
+    currencyId: "aed",
+    name: "UAE Dirham",
+    symbol: "AED",
+    exchangeRate: "0.92",
+    isBase: false,
+    decimalSeparator: ",",
+    thousandsSeparator: " ",
+    decimalPlaces: 3,
+    negativeFormat: "trailing_minus" as const,
+  };
+
+  const created = transport((call) => {
+    assert.equal(call.method, "POST");
+    assert.equal(call.path, `${BASE}/currencies`);
+    // The ID is normalised where it is read back, but the separators keep their
+    // meaning: " " is the thousands separator §6 offers, not an accidental space.
+    assert.deepEqual(call.body, {
+      currency_id: "aed",
+      name: "UAE Dirham",
+      symbol: "AED",
+      exchange_rate: "0.92",
+      is_base: false,
+      decimal_separator: ",",
+      thousands_separator: " ",
+      decimal_places: 3,
+      negative_format: "trailing_minus",
+    });
+    assert.match(call.idempotencyKey ?? "", /^admin-cur-/);
+    return {
+      ok: true,
+      data: currencyRow({
+        currency_id: "AED",
+        name: "UAE Dirham",
+        symbol: "AED",
+        exchange_rate: "0.92",
+        decimal_separator: ",",
+        thousands_separator: " ",
+        decimal_places: 3,
+        negative_format: "trailing_minus",
+      }),
+    };
+  });
+
+  const saved = await saveCurrency(created.transport, context, draft, {
+    idempotencyKey: "admin-cur-test",
+  });
+  assert.equal(saved.ok, true);
+
+  // p. 53 changes the base currency by reconfiguring its row, so the write
+  // addresses the ID the row holds today and may store a new one.
+  const rekeyed = transport((call) => {
+    assert.equal(call.method, "PATCH");
+    assert.equal(call.path, `${BASE}/currencies/USD`);
+    const body = call.body as Record<string, unknown>;
+    assert.equal(body.currency_id, "IRR");
+    assert.equal(body.is_base, true);
+    assert.equal(body.expected_revision, 4);
+    return { ok: true, data: currencyBase({ currency_id: "IRR", revision: 5 }) };
+  });
+  const updated = await saveCurrency(
+    rekeyed.transport,
+    context,
+    { ...draft, currencyId: "IRR", exchangeRate: "1", isBase: true },
+    { currentCurrencyId: "USD", expectedRevision: 4 },
+  );
+  assert.equal(updated.ok, true);
+  if (updated.ok) assert.equal(updated.data.currencyId, "IRR");
+
+  const removed = transport((call) => {
+    assert.equal(call.method, "DELETE");
+    assert.equal(call.path, `${BASE}/currencies/EUR`);
+    assert.deepEqual(call.body, { expected_revision: 1 });
+    return {
+      ok: true,
+      data: { deleted: true, currency_id: "EUR", cleared_view_currency: true },
+    };
+  });
+  const row = parseCurrency(currencyRow());
+  const deleted = await deleteCurrency(removed.transport, context, row);
+  assert.equal(deleted.ok, true);
+  if (deleted.ok) {
+    assert.deepEqual(deleted.data, {
+      deleted: true,
+      currencyId: "EUR",
+      clearedViewCurrency: true,
+    });
+  }
+
+  // A reply that does not confirm the deletion is not reported as a success.
+  const unconfirmed = await deleteCurrency(
+    transport(() => ({ ok: true, data: { currency_id: "EUR" } })).transport,
+    context,
+    row,
+  );
+  assert.equal(unconfirmed.ok, false);
+  if (!unconfirmed.ok) assert.equal(unconfirmed.error.code, "INVALID_ADMIN_CURRENCY_DELETE");
+});
+
+test("the display currency saves through preferences and the amount check reads both directions", async () => {
+  const stub = transport((call) => {
+    assert.equal(call.method, "PUT");
+    assert.equal(call.path, `${BASE}/preferences/view-currency`);
+    assert.deepEqual(call.body, { currency_id: "EUR", expected_revision: 1 });
+    return { ok: true, data: preferences({ view_currency: "EUR", revision: 2 }) };
+  });
+  const chosen = await chooseViewCurrency(
+    stub.transport,
+    context,
+    parsePreferences(preferences()),
+    "EUR",
+  );
+  assert.equal(chosen.ok, true);
+  if (chosen.ok) assert.equal(chosen.data.viewCurrency, "EUR");
+
+  const convert = transport((call) => {
+    assert.equal(call.method, "GET");
+    assert.equal(call.path, `${BASE}/currencies/convert?amount=10`);
+    return { ok: true, data: conversion() };
+  });
+  const viewed = await convertAmount(convert.transport, context, "10");
+  assert.equal(viewed.ok, true);
+  if (viewed.ok) {
+    // p. 52's rule read both ways: 10 base displays as 7.50, and 10 entered in
+    // the view currency stores as its base equivalent.
+    assert.deepEqual(
+      [viewed.data.displayText, viewed.data.storedAmount, viewed.data.baseCurrency, viewed.data.viewCurrency],
+      ["€7.50", "13.3333333333", "USD", "EUR"],
+    );
+  }
+
+  assert.equal(
+    (
+      await convertAmount(
+        transport(() => ({ ok: true, data: { contract_version: ADMIN_API_VERSION } })).transport,
+        context,
+        "10",
+      )
+    ).ok,
+    false,
+  );
+});
+
+test("the currencies tab offers the base row for reconfiguring and view rows for editing", async () => {
+  const stub = mountTransport();
+  const { host, click, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "currencies",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-tab="currencies"/);
+  assert.match(host.innerHTML, /data-admin-currency-row data-currency="USD" data-base="1"/);
+  assert.match(host.innerHTML, /data-admin-currency-row data-currency="EUR" data-base=""/);
+  // The base row has no delete control and is labelled the way p. 53 describes it.
+  assert.match(host.innerHTML, /data-admin-currency-edit="USD">Reconfigure</);
+  assert.doesNotMatch(host.innerHTML, /data-admin-currency-delete="USD"/);
+  assert.match(host.innerHTML, /data-admin-currency-delete="EUR">Delete</);
+  assert.match(host.innerHTML, /data-admin-action="new-currency"/);
+  // The stored preference is the base, so the empty choice is the only one that
+  // reads as the display currency.
+  assert.match(host.innerHTML, /<option value="">Base currency \(USD\)<\/option>/);
+  assert.match(host.innerHTML, /<option value="EUR" >EUR — Euro<\/option>/);
+  // The conversion preview is read with the table so the numbers shown are the
+  // server's arithmetic, not a client-side guess.
+  assert.equal(
+    stub.calls.some((call) => call.path.startsWith(`${BASE}/currencies/convert`)),
+    true,
+  );
+  assert.match(host.innerHTML, /data-admin-currency-conversion/);
+  assert.match(
+    host.innerHTML,
+    /10 USD displays as €7\.50\. An amount entered as 10 EUR stores as 13\.3333333333 USD\./,
+  );
+
+  // Reconfiguring fills the dialog from the stored row, including the appearance
+  // fields, and the base box stays what the guide calls it.
+  clickAttr("[data-admin-currency-edit]", { adminCurrencyEdit: "USD" });
+  assert.match(host.innerHTML, /data-admin-currency-form/);
+  assert.match(host.innerHTML, /<input name="admin-cur-id" maxlength="3" value="USD"/);
+  assert.match(host.innerHTML, /<input type="checkbox" name="admin-cur-base" checked disabled/);
+  assert.match(host.innerHTML, /Rate is always 1\.0/);
+  assert.match(host.innerHTML, /type="submit"[^>]*>Save currency</);
+
+  clickAttr("[data-admin-currency-cancel]", {});
+  assert.doesNotMatch(host.innerHTML, /data-admin-currency-form/);
+
+  click("preferences");
+  assert.match(host.innerHTML, /data-admin-preferences-form/);
+});
+
+test("a viewer reads the currency table without any write control", async () => {
+  const stub = mountTransport();
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "fa",
+    canAdmin: false,
+    initialTab: "currencies",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-currency-table/);
+  assert.match(host.innerHTML, /<select name="admin-currency-view" disabled>/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-currency-edit=/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-currency-delete=/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-action="new-currency"/);
+  assert.doesNotMatch(host.innerHTML, /ارز جدید/);
+});
+
+test("a runtime without the currency table says so instead of showing an empty register", async () => {
+  const stub = transport((call) => {
+    if (call.path === `${BASE}/currencies`) return httpError("HTTP_404");
+    if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/privileges")) return { ok: true, data: cataloguePayload };
+    if (call.path.includes("/security-profiles")) return { ok: true, data: securityViewPayload({}) };
+    if (call.path.includes("/categories")) return { ok: true, data: categoryTabsFixture };
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    return { ok: true, data: periodList };
+  });
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "currencies",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-currency-error/);
+  assert.match(host.innerHTML, /The currency table is not available \(HTTP_404\)/);
+  // Preferences stay usable: the missing table is an optional read.
+  assert.equal(stub.calls.some((call) => call.path === `${BASE}/preferences`), true);
+});
+
+test("saving a currency from the dialog posts the drafted row and reloads the table", async () => {
+  const stub = mountTransport();
+  const { host, fire, element, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "currencies",
+  });
+  await settled();
+
+  clickAttr("[data-admin-action]", { adminAction: "new-currency" });
+  assert.match(host.innerHTML, /type="submit"[^>]*>Add currency</);
+
+  const fields: Record<string, string> = {
+    "admin-cur-id": "irr",
+    "admin-cur-name": "  Iranian Rial  ",
+    "admin-cur-symbol": "﷼",
+    "admin-cur-rate": "42000",
+    "admin-cur-decimal-separator": ".",
+    // A space is one of the thousands separators the dialog offers, so the write
+    // must not trim it away.
+    "admin-cur-thousands-separator": " ",
+    "admin-cur-decimals": "0",
+    "admin-cur-format": "parentheses",
+  };
+  const form = element(["[data-admin-currency-form]"], {
+    querySelector: (selector: string) => {
+      const name = /^\[name="(.+)"\]$/.exec(selector)?.[1] ?? "";
+      return { value: fields[name] ?? "" };
+    },
+  });
+  stub.calls.length = 0;
+  fire("submit", form);
+  await settled();
+
+  const post = stub.calls.find((call) => call.method === "POST");
+  assert.ok(post);
+  assert.equal(post?.path, `${BASE}/currencies`);
+  assert.deepEqual(post?.body, {
+    currency_id: "IRR",
+    name: "Iranian Rial",
+    symbol: "﷼",
+    exchange_rate: "42000",
+    is_base: false,
+    decimal_separator: ".",
+    thousands_separator: " ",
+    decimal_places: 0,
+    negative_format: "parentheses",
+  });
+  // The dialog closes and the table is read again, so the row shown carries the
+  // stored revision rather than the drafted one.
+  assert.doesNotMatch(host.innerHTML, /data-admin-currency-form/);
+  assert.equal(
+    stub.calls.some((call) => call.method === "GET" && call.path === `${BASE}/currencies`),
+    true,
+  );
+  assert.match(host.innerHTML, /EUR \(Euro\) saved\./);
+});
+
+test("choosing a display currency saves it and restates the preview amount in it", async () => {
+  const stub = mountTransport();
+  const { host, change, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "currencies",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  change(element([], { name: "admin-currency-view", value: "EUR" }));
+  await settled();
+
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.ok(put);
+  assert.equal(put?.path, `${BASE}/preferences/view-currency`);
+  assert.deepEqual(put?.body, { currency_id: "EUR", expected_revision: 1 });
+  assert.match(host.innerHTML, /Amounts display in EUR\./);
+  assert.equal(
+    stub.calls.filter((call) => call.path.startsWith(`${BASE}/currencies/convert`)).length,
+    1,
+  );
+
+  // An amount typed by the user is checked through the same server arithmetic.
+  stub.calls.length = 0;
+  change(element([], { name: "admin-currency-amount", value: "250" }));
+  await settled();
+  assert.equal(
+    stub.calls.some((call) => call.path === `${BASE}/currencies/convert?amount=250`),
+    true,
+  );
+});
+
+test("deleting a view currency reports the display falling back to the base", async () => {
+  const stub = mountTransport();
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "currencies",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-currency-delete]", { adminCurrencyDelete: "EUR" });
+  await settled();
+
+  const del = stub.calls.find((call) => call.method === "DELETE");
+  assert.ok(del);
+  assert.equal(del?.path, `${BASE}/currencies/EUR`);
+  assert.deepEqual(del?.body, { expected_revision: 1 });
+  assert.match(
+    host.innerHTML,
+    /Currency deleted; amounts display in the base currency again\./,
+  );
+});
+
+test("a stored period opens for its name only, and the rename posts the untouched dates", async () => {
+  const stub = mountTransport();
+  const { host, clickAttr, submit, element, fire } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+  assert.match(host.innerHTML, /data-admin-period-edit="2026-01"/);
+
+  clickAttr("[data-admin-period-edit]", { adminPeriodEdit: "2026-01" });
+  await settled();
+
+  // p.22: clicking the Period Name column opens the row for its name only.
+  assert.match(host.innerHTML, /<input name="admin-period-id"[^>]*disabled/);
+  assert.match(host.innerHTML, /<input name="admin-period-start"[^>]*disabled/);
+  assert.match(host.innerHTML, /<input name="admin-period-end"[^>]*disabled/);
+  assert.doesNotMatch(host.innerHTML, /<input name="admin-period-name"[^>]*disabled/);
+  assert.match(host.innerHTML, /Save period name/);
+  assert.match(
+    host.innerHTML,
+    /the start and end dates of a period cannot change after it is created \(p\. 22\)/,
+  );
+
+  stub.calls.length = 0;
+  // The period fields live on the typed-input path, like the other drafts.
+  fire("input", element([], { name: "admin-period-name", value: "January" }));
+  submit("[data-admin-period-form]");
+  await settled();
+
+  const posted = stub.calls.find((call) => call.method === "POST");
+  assert.ok(posted);
+  assert.equal(posted?.path, PERIOD_BASE);
+  assert.deepEqual(posted?.body, {
+    period_id: "2026-01",
+    name: "January",
+    start_date: "2026-01-01",
+    end_date: "2026-01-31",
+    status: "OPEN",
+  });
+  assert.match(host.innerHTML, /Financial period name saved\. 2026-01/);
+  await settled();
+  // After the save the form is a create form again, not still bound to the row.
+  assert.doesNotMatch(host.innerHTML, /Save period name/);
+});
+
+test("the periods tab deletes a stored period through the versioned contract", async () => {
+  const stub = mountTransport();
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+  assert.match(host.innerHTML, /data-admin-period-delete="2026-01"/);
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-period-delete]", { adminPeriodDelete: "2026-01" });
+  await settled();
+
+  const del = stub.calls.find((call) => call.method === "DELETE");
+  assert.ok(del);
+  assert.equal(del?.path, `${PERIOD_BASE}/2026-01`);
+  assert.match(host.innerHTML, /Financial period deleted\. 2026-01/);
+});
+
+test("a period that holds past period actuals stays and the window repeats p. 24", async () => {
+  const stub = mountTransport({}, {}, httpError("FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"));
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-period-delete]", { adminPeriodDelete: "2026-01" });
+  await settled();
+
+  assert.match(
+    host.innerHTML,
+    /Financial period was not deleted — A financial period that contains past period actual data cannot be deleted \(p\. 24\)\./,
+  );
+  // The register is read back from the server, so the surviving period stays visible.
+  assert.equal(
+    stub.calls.some((call) => call.method === "GET" && call.path === PERIOD_BASE),
+    true,
+  );
+  assert.match(host.innerHTML, /data-admin-period-row/);
+});
+
+test("the periods tab creates a weekly batch through the versioned contract", async () => {
+  const stub = mountTransport();
+  const { host, submit, element, fire } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+
+  // p.23 names the section and its four fields.
+  assert.match(host.innerHTML, /data-admin-period-batch-form/);
+  assert.match(host.innerHTML, /Batch Start Date/);
+  assert.match(host.innerHTML, /Batch End Date/);
+  assert.match(host.innerHTML, /<select name="admin-period-batch-unit"/);
+  assert.match(host.innerHTML, /<select name="admin-period-batch-ends-on"/);
+  assert.match(host.innerHTML, /<option value="Friday" selected>Friday<\/option>/);
+  assert.doesNotMatch(host.innerHTML, /Period Ends On stays disabled/);
+
+  stub.calls.length = 0;
+  fire("input", element([], { name: "admin-period-batch-start", value: "2026-02-02" }));
+  fire("input", element([], { name: "admin-period-batch-end", value: "2026-02-27" }));
+  submit("[data-admin-period-batch-form]");
+  await settled();
+
+  const posted = stub.calls.find((call) => call.method === "POST");
+  assert.ok(posted);
+  assert.equal(posted?.path, `${PERIOD_BASE}/batch`);
+  assert.deepEqual(posted?.body, {
+    start_date: "2026-02-02",
+    end_date: "2026-02-27",
+    unit: "WEEK",
+    interval: 1,
+    period_ends_on: "Friday",
+  });
+  assert.match(host.innerHTML, /Financial periods created in this batch\. 3/);
+  // The register is re-read, so the batch shows the stored rows rather than the echo.
+  assert.equal(
+    stub.calls.some((call) => call.method === "GET" && call.path === PERIOD_BASE),
+    true,
+  );
+  assert.match(host.innerHTML, /data-admin-period-row/);
+});
+
+test("a batch window shorter than one week never reaches the network", async () => {
+  const stub = mountTransport();
+  const { host, submit, element, fire } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  fire("input", element([], { name: "admin-period-batch-start", value: "2026-02-02" }));
+  fire("input", element([], { name: "admin-period-batch-end", value: "2026-02-06" }));
+  submit("[data-admin-period-batch-form]");
+  await settled();
+
+  assert.equal(
+    stub.calls.some((call) => call.method === "POST"),
+    false,
+  );
+  assert.match(
+    host.innerHTML,
+    /Financial periods created in a batch must be at least one week in duration \(p\. 23\)\./,
+  );
+});
+
+test("an overlapping batch repeats the printed rule and keeps the stored register", async () => {
+  const stub = mountTransport({}, {}, null, httpError("OVERLAPPING_FINANCIAL_PERIOD"));
+  const { host, submit, element, fire } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+
+  fire("input", element([], { name: "admin-period-batch-start", value: "2026-01-05" }));
+  fire("input", element([], { name: "admin-period-batch-end", value: "2026-02-01" }));
+  submit("[data-admin-period-batch-form]");
+  await settled();
+
+  assert.match(
+    host.innerHTML,
+    /The batch was not created — The start and end dates of a financial period cannot overlap existing financial period dates, so none of the batch was created \(pp\. 22-23\)\./,
+  );
+  assert.match(host.innerHTML, /data-admin-period-row/);
+});
+
+test("the batch duration choice moves Period Ends On the way the dialog does", async () => {
+  const stub = mountTransport();
+  const { host, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+
+  // Every n Months: "this field is disabled because each financial period will
+  // end on the last day of the month".
+  fire("change", element([], { name: "admin-period-batch-unit", value: "MONTH" }));
+  await settled();
+  assert.match(host.innerHTML, /<select name="admin-period-batch-ends-on"[^>]*disabled/);
+  assert.match(host.innerHTML, /Period Ends On stays disabled/);
+
+  // Every Year is one year long, so the count is fixed and the field lists months.
+  fire("change", element([], { name: "admin-period-batch-unit", value: "YEAR" }));
+  await settled();
+  assert.match(host.innerHTML, /<input name="admin-period-batch-interval"[^>]*disabled/);
+  assert.match(host.innerHTML, /<option value="June"[^>]*>June<\/option>/);
+  assert.doesNotMatch(host.innerHTML, /<option value="Friday"[^>]*>Friday<\/option>/);
+});
+
+test("a viewer reads the batch section without a way to write it", async () => {
+  const stub = mountTransport();
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "periods",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-period-batch-form/);
+  assert.match(host.innerHTML, /<input name="admin-period-batch-start"[^>]*disabled/);
+  assert.match(host.innerHTML, /<input name="admin-period-batch-end"[^>]*disabled/);
+  assert.match(host.innerHTML, /<select name="admin-period-batch-unit"[^>]*disabled/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-batch-create/);
+});
+
+type StoredPeriod = ReturnType<typeof parseFinancialPeriodList>[number];
+
+function storedPeriod(periodId: string, startDate: string, endDate: string): StoredPeriod {
+  return { periodId, name: periodId, startDate, endDate, status: "OPEN" } as StoredPeriod;
+}
+
+test("the calendar's last period end date is read from the register and Add continues from it", () => {
+  assert.equal(lastPeriodEndDate([]), null);
+  // "Displays the latest period end date contained in the calendar" — the newest
+  // end date, whatever order the rows arrive in.
+  assert.equal(
+    lastPeriodEndDate([
+      storedPeriod("2026-03", "2026-03-01", "2026-03-31"),
+      storedPeriod("2026-01", "2026-01-01", "2026-01-31"),
+      storedPeriod("2026-02", "2026-02-01", "2026-02-28"),
+    ]),
+    "2026-03-31",
+  );
+
+  // With no previous period there is nothing to continue from.
+  assert.deepEqual(nextPeriodDraft([]), {
+    periodId: "",
+    name: "",
+    startDate: "",
+    endDate: "",
+    status: "OPEN",
+  });
+
+  // "the default start date is the day after the previous period's end date; the
+  // default end date is seven days later", named by the start date (Ch.14, p. 22).
+  assert.deepEqual(
+    nextPeriodDraft([storedPeriod("2026-01", "2026-01-01", "2026-01-31")]),
+    {
+      periodId: "2026-02-01",
+      name: "2026-02-01",
+      startDate: "2026-02-01",
+      endDate: "2026-02-07",
+      status: "OPEN",
+    },
+  );
+
+  // The seven default days do not break across a month or a year boundary.
+  assert.deepEqual(nextPeriodDraft([storedPeriod("2026-12", "2026-12-01", "2026-12-31")]), {
+    periodId: "2027-01-01",
+    name: "2027-01-01",
+    startDate: "2027-01-01",
+    endDate: "2027-01-07",
+    status: "OPEN",
+  });
+});
+
+test("the periods tab shows the read-only Last Period End Date and opens Add on the next week", async () => {
+  const stub = mountTransport();
+  const { host, clickAttr, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+
+  assert.match(
+    host.innerHTML,
+    /<input name="admin-period-last-end"[^>]*value="2026-01-31"[^>]*readonly/,
+  );
+  assert.match(host.innerHTML, /<input name="admin-period-last-end"[^>]*disabled/);
+
+  // Ch.14 opens the timescale form on the week after the calendar's last period.
+  assert.match(host.innerHTML, /<input name="admin-period-id" value="2026-02-01"/);
+  assert.match(host.innerHTML, /<input name="admin-period-name" value="2026-02-01"/);
+  assert.match(host.innerHTML, /<input name="admin-period-start" type="date" value="2026-02-01"/);
+  assert.match(host.innerHTML, /<input name="admin-period-end" type="date" value="2026-02-07"/);
+  assert.match(host.innerHTML, /Add opens on the day after the last period end date/);
+
+  // Read-only means read-only: typing into the field changes neither the register
+  // nor what the window would send.
+  stub.calls.length = 0;
+  fire("input", element([], { name: "admin-period-last-end", value: "1999-01-01" }));
+  await settled();
+  assert.equal(stub.calls.length, 0);
+  assert.match(
+    host.innerHTML,
+    /<input name="admin-period-last-end"[^>]*value="2026-01-31"/,
+  );
+
+  // Opening a stored period keeps its own dates; cancelling returns to the defaults.
+  clickAttr("[data-admin-period-edit]", { adminPeriodEdit: "2026-01" });
+  await settled();
+  assert.match(host.innerHTML, /<input name="admin-period-start" type="date" value="2026-01-01"/);
+  assert.doesNotMatch(host.innerHTML, /Add opens on the day after the last period end date/);
+  clickAttr("[data-admin-action]", { adminAction: "cancel-period" });
+  await settled();
+  assert.match(host.innerHTML, /<input name="admin-period-start" type="date" value="2026-02-01"/);
+});
+
+test("a calendar with no stored periods has no stop date and leaves Add blank", async () => {
+  const stub = mountTransport({}, {}, null, null, {
+    contract_version: PERIOD_API_VERSION,
+    financial_periods: [],
+  });
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-period-empty/);
+  assert.match(host.innerHTML, /<input name="admin-period-last-end"[^>]*value=""/);
+  assert.match(host.innerHTML, /No periods yet/);
+  assert.match(host.innerHTML, /<input name="admin-period-start" type="date" value=""/);
+  assert.doesNotMatch(host.innerHTML, /Add opens on the day after the last period end date/);
+});
+
+// ------------------------------------------------------------------ p. 24 delete
+// Help G57535-02 printed p. 24: "If you attempt to delete multiple financial periods
+// at the same time, none of the financial periods will be deleted if any period
+// contains past period actual data." The window therefore selects rows and sends one
+// command for the whole selection.
+
+function periodRows(rows: Array<[string, string, string]>): Record<string, unknown> {
+  return {
+    contract_version: PERIOD_API_VERSION,
+    financial_periods: rows.map(([period_id, start_date, end_date]) => ({
+      contract_version: PERIOD_API_VERSION,
+      kind: "p6_financial_period",
+      scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+      financial_period: { period_id, name: period_id, start_date, end_date, status: "OPEN" },
+    })),
+  };
+}
+
+const threePeriods = periodRows([
+  ["2026-01", "2026-01-01", "2026-01-31"],
+  ["2026-02", "2026-02-01", "2026-02-28"],
+  ["2026-03", "2026-03-01", "2026-03-31"],
+]);
+
+test("the batch delete command sends the selection and only reports what came back", async () => {
+  const stub = transport((call) => {
+    assert.equal(call.method, "DELETE");
+    assert.equal(call.path, PERIOD_BASE);
+    assert.deepEqual(call.body, { period_ids: ["2026-01", "2026-03"] });
+    return {
+      ok: true,
+      data: {
+        contract_version: PERIOD_API_VERSION,
+        kind: "p6_financial_period_delete_batch",
+        scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+        period_ids: ["2026-01", "2026-03"],
+        deleted: true,
+      },
+    };
+  });
+
+  const removed = await deleteFinancialPeriods(stub.transport, context, ["2026-01", "2026-03"]);
+  assert.equal(removed.ok, true);
+  if (removed.ok) assert.deepEqual(removed.data, { deleted: true, periodIds: ["2026-01", "2026-03"] });
+
+  // An empty selection is never a request: p. 24 deletes nothing, so nothing is asked.
+  const silent = transport(() => ({ ok: true, data: {} }));
+  const none = await deleteFinancialPeriods(silent.transport, context, []);
+  assert.equal(none.ok, false);
+  if (!none.ok) assert.equal(none.error.code, "FINANCIAL_PERIOD_DELETE_SELECTION_EMPTY");
+  assert.equal(silent.calls.length, 0);
+
+  // An answer that drops a selected period is refused instead of reported as deleted.
+  const partial = transport(() => ({
+    ok: true,
+    data: {
+      contract_version: PERIOD_API_VERSION,
+      kind: "p6_financial_period_delete_batch",
+      scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+      period_ids: ["2026-01"],
+      deleted: true,
+    },
+  }));
+  const rejected = await deleteFinancialPeriods(partial.transport, context, ["2026-01", "2026-03"]);
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "INVALID_FINANCIAL_PERIOD_DELETE_BATCH");
+});
+
+test("the periods list multi-selects rows and one Delete command answers the selection", async () => {
+  const stub = mountTransport({}, {}, null, null, threePeriods);
+  const { host, clickAttr, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+
+  for (const periodId of ["2026-01", "2026-02", "2026-03"]) {
+    assert.match(
+      host.innerHTML,
+      new RegExp(`<input type="checkbox" name="admin-period-select" data-admin-period-select="${periodId}`),
+    );
+  }
+  assert.match(host.innerHTML, /data-admin-period-delete-selected disabled/);
+  assert.match(host.innerHTML, /Delete selected \(0\)/);
+
+  // With nothing selected the window refuses on its own instead of asking the server
+  // to delete an empty selection.
+  stub.calls.length = 0;
+  clickAttr("[data-admin-period-delete-selected]", {});
+  await settled();
+  assert.equal(
+    stub.calls.filter((call) => call.method === "DELETE").length,
+    0,
+    "an empty selection is never sent",
+  );
+  assert.match(
+    host.innerHTML,
+    /Nothing was deleted — Select the financial periods you want to delete \(p\. 24\)\./,
+  );
+
+  const pick = (periodId: string, checked: boolean): void => {
+    fire(
+      "change",
+      element([], {
+        name: "admin-period-select",
+        dataset: { adminPeriodSelect: periodId },
+        checked,
+      }),
+    );
+  };
+  pick("2026-01", true);
+  pick("2026-02", true);
+  pick("2026-02", true);
+  await settled();
+  assert.match(host.innerHTML, /data-admin-period-select="2026-01" checked/);
+  assert.match(host.innerHTML, /data-admin-period-select="2026-02" checked/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-select="2026-03" checked/);
+  assert.match(host.innerHTML, /Delete selected \(2\)/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-delete-selected disabled/);
+
+  pick("2026-02", false);
+  pick("2026-03", true);
+  await settled();
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-select="2026-02" checked/);
+
+  stub.calls.length = 0;
+  clickAttr("[data-admin-period-delete-selected]", {});
+  await settled();
+  const sent = stub.calls.find((call) => call.method === "DELETE");
+  assert.ok(sent, "the selection is deleted through one command");
+  assert.equal(sent?.path, PERIOD_BASE);
+  assert.deepEqual(sent?.body, { period_ids: ["2026-01", "2026-03"] });
+  assert.match(host.innerHTML, /Financial periods deleted\. 2/);
+  assert.equal(
+    stub.calls.some((call) => call.method === "GET" && call.path === PERIOD_BASE),
+    true,
+    "the register is read back from the server",
+  );
+  // A answered selection starts empty again, whatever the reload brought back.
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-select="2026-01" checked/);
+  assert.match(host.innerHTML, /Delete selected \(0\)/);
+});
+
+test("a selected period with past period actuals keeps every period of the selection", async () => {
+  const stub = mountTransport(
+    {},
+    {},
+    null,
+    null,
+    threePeriods,
+    httpError("FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"),
+  );
+  const { host, clickAttr, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "periods",
+  });
+  await settled();
+  fire(
+    "change",
+    element([], {
+      name: "admin-period-select",
+      dataset: { adminPeriodSelect: "2026-01" },
+      checked: true,
+    }),
+  );
+  fire(
+    "change",
+    element([], {
+      name: "admin-period-select",
+      dataset: { adminPeriodSelect: "2026-02" },
+      checked: true,
+    }),
+  );
+  await settled();
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-period-delete-selected]", {});
+  await settled();
+
+  assert.match(
+    host.innerHTML,
+    /Financial periods were not deleted — A financial period that contains past period actual data cannot be deleted \(p\. 24\)\. When several periods are selected, none of them are deleted\./,
+  );
+  // p. 24 keeps the whole selection, so the window shows the server's register again.
+  assert.equal(
+    stub.calls.filter((call) => call.method === "GET" && call.path === PERIOD_BASE).length,
+    1,
+  );
+  assert.match(host.innerHTML, /data-admin-period-row/);
+});
+
+test("a viewer sees no selection and no multi-period delete command", async () => {
+  const stub = mountTransport({}, {}, null, null, threePeriods);
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "periods",
+  });
+  await settled();
+
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-select/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-delete-selected/);
+  assert.doesNotMatch(host.innerHTML, /<th>Select/);
+  assert.match(host.innerHTML, /data-admin-period-row/);
+  assert.equal(stub.calls.some((call) => call.method === "DELETE"), false);
+});
+
+// ---------------------------------------------------------------- p. 21, the register
+// Help G57535-02 printed p. 21: "Choose Admin, Financial Period Calendars … Click Add …
+// In the Financial Period Calendar Name field, type the name for the new calendar … If you
+// want this calendar to be the default financial period calendar to be assigned to new
+// projects and projects imported without a financial period calendar, mar the Default
+// option." Chapter 14 and its Assign Financial Period Calendars dialog decide which one a
+// project uses, and p. 22 is the Modify that renames the selected row.
+
+test("the calendar register reads its rows and the calendar this project uses", async () => {
+  const stub = mountTransport();
+  const loaded = await loadFinancialPeriodCalendars(stub.transport, context);
+  assert.equal(loaded.ok, true);
+  if (!loaded.ok) return;
+  assert.deepEqual(loaded.data.calendars, [
+    { calendarId: "FY-2026", name: "Fiscal 2026", isDefault: true },
+    { calendarId: "Q-2026", name: "Quarterly 2026", isDefault: false },
+  ]);
+  assert.equal(loaded.data.defaultCalendarId, "FY-2026");
+  // Nothing is assigned, so the project reads through the default of p. 21 step 4.
+  assert.equal(loaded.data.assigned, false);
+  assert.equal(loaded.data.inForceCalendarId, "FY-2026");
+  assert.deepEqual(
+    stub.calls.map((call) => [call.method, call.path]),
+    [
+      ["GET", CALENDAR_BASE],
+      ["GET", CALENDAR_IN_FORCE],
+    ],
+  );
+});
+
+test("a register that shows two defaults is refused instead of guessed at", async () => {
+  const doubled = calendarRegisterFixture([
+    { calendar_id: "a", name: "A", is_default: true },
+    { calendar_id: "b", name: "B", is_default: true },
+  ]);
+  const stub = transport(() => ({ ok: true, data: doubled }));
+  const loaded = await loadFinancialPeriodCalendars(stub.transport, context);
+  assert.equal(loaded.ok, false);
+  if (loaded.ok) return;
+  assert.equal(loaded.error.code, "INVALID_FINANCIAL_PERIOD_CALENDAR_LIST");
+  // It stops at the register, so the project is never read a second time.
+  assert.equal(stub.calls.length, 1);
+
+  // The same rows with one default are accepted, so the refusal is about the flag.
+  const singleRows = [
+    { calendar_id: "a", name: "A", is_default: true },
+    { calendar_id: "b", name: "B", is_default: false },
+  ];
+  const single = transport((call) =>
+    call.path === CALENDAR_IN_FORCE
+      ? { ok: true, data: calendarEffectiveFixture("a", false) }
+      : { ok: true, data: calendarRegisterFixture(singleRows) },
+  );
+  const accepted = await loadFinancialPeriodCalendars(single.transport, context);
+  assert.equal(accepted.ok, true);
+
+  // And a stated default the rows disagree with is the same contradiction.
+  const mismatch = transport(() => ({
+    ok: true,
+    data: { ...calendarRegisterFixture(), default_calendar_id: "Q-2026" },
+  }));
+  const refused = await loadFinancialPeriodCalendars(mismatch.transport, context);
+  assert.equal(refused.ok, false);
+  if (refused.ok) return;
+  assert.equal(refused.error.code, "INVALID_FINANCIAL_PERIOD_CALENDAR_LIST");
+});
+
+test("Add posts the p. 21 answers and Modify puts them to the selected calendar", async () => {
+  const stub = mountTransport();
+  const added = await saveFinancialPeriodCalendar(stub.transport, context, {
+    calendarId: " FY-2027 ",
+    name: "Fiscal 2027",
+    isDefault: false,
+    stored: false,
+  });
+  assert.equal(added.ok, true);
+  if (!added.ok) return;
+  assert.deepEqual(added.data, { calendarId: "FY-2027", name: "Fiscal 2027", isDefault: false });
+  const post = stub.calls.find((call) => call.method === "POST");
+  assert.equal(post?.path, CALENDAR_BASE);
+  assert.deepEqual(post?.body, { calendar_id: "FY-2027", name: "Fiscal 2027", is_default: false });
+
+  stub.calls.length = 0;
+  const renamed = await saveFinancialPeriodCalendar(stub.transport, context, {
+    calendarId: "FY-2026",
+    name: "Corporate FY",
+    isDefault: true,
+    stored: true,
+  });
+  assert.equal(renamed.ok, true);
+  if (!renamed.ok) return;
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, `${CALENDAR_BASE}/FY-2026`);
+  assert.deepEqual(put?.body, { calendar_id: "FY-2026", name: "Corporate FY", is_default: true });
+  assert.equal(renamed.data.isDefault, true);
+});
+
+test("assigning answers Ch. 14 and taking it back leaves the project on the default", async () => {
+  const stub = mountTransport();
+  const assigned = await assignFinancialPeriodCalendar(stub.transport, context, "Q-2026");
+  assert.equal(assigned.ok, true);
+  if (!assigned.ok) return;
+  assert.deepEqual(assigned.data, { assigned: true, calendarId: "Q-2026" });
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, CALENDAR_IN_FORCE);
+  assert.deepEqual(put?.body, { calendar_id: "Q-2026" });
+
+  // The window reads the answer back instead of trusting the command it sent.
+  const forced = await loadFinancialPeriodCalendars(stub.transport, context);
+  assert.equal(forced.ok, true);
+  if (!forced.ok) return;
+  assert.equal(forced.data.assigned, true);
+  assert.equal(forced.data.inForceCalendarId, "Q-2026");
+
+  stub.calls.length = 0;
+  const removed = await unassignFinancialPeriodCalendar(stub.transport, context);
+  assert.equal(removed.ok, true);
+  if (!removed.ok) return;
+  assert.deepEqual(removed.data, { assigned: false, calendarId: null });
+  assert.equal(
+    stub.calls.some((call) => call.method === "DELETE" && call.path === CALENDAR_IN_FORCE),
+    true,
+  );
+  const after = await loadFinancialPeriodCalendars(stub.transport, context);
+  assert.equal(after.ok && after.data.inForceCalendarId, "FY-2026");
+  assert.equal(after.ok && after.data.assigned, false);
+});
+
+test("an unknown calendar is refused and an answer that names none fails closed", async () => {
+  const stub = mountTransport();
+  const missing = await assignFinancialPeriodCalendar(stub.transport, context, "nope");
+  assert.equal(missing.ok, false);
+  if (missing.ok) return;
+  assert.equal(missing.error.code, "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND");
+  // The refusal changes nothing: the project still reads through the default.
+  const forced = await loadFinancialPeriodCalendars(stub.transport, context);
+  assert.equal(forced.ok && forced.data.assigned, false);
+  assert.equal(forced.ok && forced.data.inForceCalendarId, "FY-2026");
+
+  const lying = transport(() => ({
+    ok: true,
+    data: {
+      contract_version: PERIOD_CALENDAR_API_VERSION,
+      kind: "p6_financial_period_calendar_assignment",
+      tenant_id: "T-1",
+      project_id: "P-1",
+      calendar_id: null,
+      assigned: true,
+    },
+  }));
+  const claimed = await assignFinancialPeriodCalendar(lying.transport, context, "FY-2026");
+  assert.equal(claimed.ok, false);
+  if (claimed.ok) return;
+  assert.equal(claimed.error.code, "INVALID_FINANCIAL_PERIOD_CALENDAR_ASSIGN");
+});
+
+test("calendarFailure repeats the guide where the register gives only a code", () => {
+  const say = (en: string): string => en;
+  assert.match(calendarFailure(say, "AUTHORIZATION_PERMISSION_DENIED"), /p\. 24/);
+  assert.match(calendarFailure(say, "FINANCIAL_PERIOD_CALENDAR_IN_USE"), /Ch\. 14/);
+  assert.match(calendarFailure(say, "FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS"), /p\. 24/);
+  assert.match(calendarFailure(say, "INVALID_CALENDAR_ID"), /p\. 21/);
+  assert.equal(calendarFailure(say, "SOMETHING_ELSE"), "(SOMETHING_ELSE)");
+});
+
+test("the calendars tab shows the register, its one Default and the calendar in force", async () => {
+  const stub = mountTransport();
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /<th>Financial Period Calendar Name<\/th>/);
+  assert.match(host.innerHTML, /<th>Default<\/th>/);
+  assert.match(host.innerHTML, /data-admin-calendar-edit="FY-2026"/);
+  assert.match(
+    host.innerHTML,
+    /<input type="radio" name="admin-calendar-default" data-admin-calendar-default="FY-2026" checked/,
+  );
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-default="Q-2026"[^>]*checked/);
+  assert.match(host.innerHTML, /data-admin-calendar-in-force/);
+  assert.match(
+    host.innerHTML,
+    /cut along Fiscal 2026, the default calendar, because this project has none assigned/,
+  );
+  // p. 21 steps 2-4 are exactly the three fields the Add form offers.
+  assert.match(host.innerHTML, /<input name="admin-calendar-id"/);
+  assert.match(host.innerHTML, /<input name="admin-calendar-name"/);
+  assert.match(host.innerHTML, /<input name="admin-calendar-is-default" type="checkbox"/);
+  assert.match(host.innerHTML, /Add calendar/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-error/);
+});
+
+test("a viewer reads the calendar register without a single write control", async () => {
+  const stub = mountTransport();
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "calendars",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-calendar-row/);
+  assert.doesNotMatch(host.innerHTML, /Add calendar/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-delete/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-assign/);
+  assert.match(host.innerHTML, /<input name="admin-calendar-name"[^>]*disabled/);
+  assert.match(host.innerHTML, /<input type="radio" name="admin-calendar-default"[^>]*disabled/);
+  assert.equal(
+    stub.calls.some((call) => call.method !== "GET"),
+    false,
+  );
+});
+
+test("the calendars tab adds a calendar and the register shows the moved Default", async () => {
+  const stub = mountTransport();
+  const { host, element, fire, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  fire("input", element([], { name: "admin-calendar-id", value: "fy-2027" }));
+  fire("input", element([], { name: "admin-calendar-name", value: "Fiscal 2027" }));
+  fire("change", element([], { name: "admin-calendar-is-default", checked: true }));
+  submit("[data-admin-calendar-form]");
+  await settled();
+
+  const post = stub.calls.find((call) => call.method === "POST");
+  assert.equal(post?.path, CALENDAR_BASE);
+  assert.deepEqual(post?.body, { calendar_id: "fy-2027", name: "Fiscal 2027", is_default: true });
+  assert.match(host.innerHTML, /Financial period calendar added\. Fiscal 2027/);
+  // p. 21 step 4: one default for the organization, so the other row lost the flag.
+  assert.match(
+    host.innerHTML,
+    /<input type="radio" name="admin-calendar-default" data-admin-calendar-default="fy-2027" checked/,
+  );
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-default="FY-2026"[^>]*checked/);
+  // An unassigned project now reads through the calendar it just gained.
+  assert.match(host.innerHTML, /cut along Fiscal 2027, the default calendar/);
+  // The form is an Add form again, not still bound to the row it stored.
+  assert.doesNotMatch(host.innerHTML, /Save calendar/);
+});
+
+test("Modify keeps the calendar ID and only renames the selected row (p. 22)", async () => {
+  const stub = mountTransport();
+  const { host, clickAttr, element, fire, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+
+  clickAttr("[data-admin-calendar-edit]", { adminCalendarEdit: "Q-2026" });
+  await settled();
+  assert.match(host.innerHTML, /<input name="admin-calendar-id"[^>]*disabled/);
+  assert.match(host.innerHTML, /<input name="admin-calendar-name" value="Quarterly 2026"/);
+  assert.match(host.innerHTML, /Save calendar/);
+  assert.match(host.innerHTML, /data-admin-action="cancel-calendar"/);
+  assert.match(
+    host.innerHTML,
+    /Modify renames the selected calendar and keeps its identity \(p\. 22\)/,
+  );
+
+  stub.calls.length = 0;
+  fire("input", element([], { name: "admin-calendar-name", value: "Quarterly" }));
+  submit("[data-admin-calendar-form]");
+  await settled();
+
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, `${CALENDAR_BASE}/Q-2026`);
+  assert.deepEqual(put?.body, { calendar_id: "Q-2026", name: "Quarterly", is_default: false });
+  assert.match(host.innerHTML, /Financial period calendar saved\. Quarterly/);
+  // Leaving the Default box alone must not clear the flag the other row holds.
+  assert.match(host.innerHTML, /data-admin-calendar-default="FY-2026"[^>]*checked/);
+});
+
+test("the Cancel of a calendar Modify returns the form to Add", async () => {
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: mountTransport().transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+  clickAttr("[data-admin-calendar-edit]", { adminCalendarEdit: "Q-2026" });
+  await settled();
+  assert.match(host.innerHTML, /Save calendar/);
+
+  clickAttr("[data-admin-action]", { adminAction: "cancel-calendar" });
+  await settled();
+  assert.doesNotMatch(host.innerHTML, /Save calendar/);
+  assert.match(host.innerHTML, /Add calendar/);
+  assert.match(host.innerHTML, /<input name="admin-calendar-name" value=""/);
+});
+
+test("marrying the Default box of another row moves the flag the way p. 21 does", async () => {
+  const stub = mountTransport();
+  const { host, change, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  change(
+    element([], {
+      name: "admin-calendar-default",
+      checked: true,
+      dataset: { adminCalendarDefault: "Q-2026" },
+    }),
+  );
+  await settled();
+
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, `${CALENDAR_BASE}/Q-2026`);
+  assert.deepEqual(put?.body, {
+    calendar_id: "Q-2026",
+    name: "Quarterly 2026",
+    is_default: true,
+  });
+  assert.match(host.innerHTML, /Default financial period calendar: Quarterly 2026/);
+  assert.match(host.innerHTML, /data-admin-calendar-default="Q-2026"[^>]*checked/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-default="FY-2026"[^>]*checked/);
+  // Ch. 14: with no assignment of its own the project follows the default it just moved.
+  assert.match(host.innerHTML, /cut along Quarterly 2026, the default calendar/);
+});
+
+test("the Ch. 14 assign command needs a picked row and can be taken back", async () => {
+  const stub = mountTransport();
+  const { host, change, clickAttr, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+
+  // The dialog assigns a selection, so with none picked neither command is offered.
+  assert.match(host.innerHTML, /<button type="button" data-admin-calendar-assign disabled/);
+  assert.match(host.innerHTML, /<button type="button" data-admin-calendar-unassign disabled/);
+  stub.calls.length = 0;
+
+  change(
+    element([], {
+      name: "admin-calendar-pick",
+      checked: true,
+      dataset: { adminCalendarPick: "Q-2026" },
+    }),
+  );
+  await settled();
+  assert.match(
+    host.innerHTML,
+    /data-admin-calendar-row data-calendar-id="Q-2026" data-selected="1"/,
+  );
+  assert.match(host.innerHTML, /<button type="button" data-admin-calendar-assign /);
+
+  clickAttr("[data-admin-calendar-assign]", {});
+  await settled();
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, CALENDAR_IN_FORCE);
+  assert.deepEqual(put?.body, { calendar_id: "Q-2026" });
+  // Ch. 14 names the calendar by its Name column, so the confirmation does too.
+  assert.match(
+    host.innerHTML,
+    /Assigned to this project: Quarterly 2026/,
+  );
+  assert.match(
+    host.innerHTML,
+    /the calendar assigned to it in the Assign Financial Period Calendars dialog/,
+  );
+
+  stub.calls.length = 0;
+  clickAttr("[data-admin-calendar-unassign]", {});
+  await settled();
+  assert.equal(
+    stub.calls.some((call) => call.method === "DELETE" && call.path === CALENDAR_IN_FORCE),
+    true,
+  );
+  assert.match(
+    host.innerHTML,
+    /Assignment removed; this project reads through the default calendar again: Fiscal 2026/,
+  );
+  // The unassigned project is back on the default row in the table too (p. 21 step 4).
+  assert.match(
+    host.innerHTML,
+    /cut along Fiscal 2026, the default calendar, because this project has none assigned/,
+  );
+});
+
+test("a calendar this project uses stays, and the window repeats Ch. 14", async () => {
+  const stub = mountTransport();
+  const { host, change, clickAttr, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+  change(
+    element([], {
+      name: "admin-calendar-pick",
+      checked: true,
+      dataset: { adminCalendarPick: "Q-2026" },
+    }),
+  );
+  await settled();
+  clickAttr("[data-admin-calendar-assign]", {});
+  await settled();
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-calendar-delete]", { adminCalendarDelete: "Q-2026" });
+  await settled();
+
+  assert.equal(
+    stub.calls.some(
+      (call) => call.method === "DELETE" && call.path === `${CALENDAR_BASE}/Q-2026`,
+    ),
+    true,
+  );
+  assert.match(
+    host.innerHTML,
+    /Financial period calendar was not deleted — This project uses that calendar, so removing it would leave its periods without one\. Assign another calendar first \(Ch\. 14\)\./,
+  );
+  // The register is read back, so the surviving row is still on the screen.
+  assert.match(host.innerHTML, /data-admin-calendar-edit="Q-2026"/);
+});
+
+test("a calendar nobody uses deletes and leaves the register", async () => {
+  const stub = mountTransport();
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-calendar-delete]", { adminCalendarDelete: "Q-2026" });
+  await settled();
+
+  assert.match(host.innerHTML, /Financial period calendar deleted\. Q-2026/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-edit="Q-2026"/);
+  assert.match(host.innerHTML, /data-admin-calendar-edit="FY-2026"/);
+});
+
+test("the Add/Edit/Delete Financial Period Calendars privilege is the gate (p. 24)", async () => {
+  const stub = mountTransport(
+    {},
+    {},
+    null,
+    null,
+    periodList,
+    null,
+    null,
+    httpError("AUTHORIZATION_PERMISSION_DENIED"),
+  );
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-calendar-delete]", { adminCalendarDelete: "Q-2026" });
+  await settled();
+
+  assert.match(
+    host.innerHTML,
+    /You must have the Add\/Edit\/Delete Financial Period Calendars global privilege to add or edit data in the Financial Periods dialog box \(p\. 24\)\./,
+  );
+  // The row stays, because the window never claims a write it did not get.
+  assert.match(host.innerHTML, /data-admin-calendar-edit="Q-2026"/);
+});
+
+test("an organization with no calendar says so and lets the first row be added", async () => {
+  const stub = mountTransport({}, {}, null, null, periodList, null, []);
+  const { host, element, fire, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-calendar-empty/);
+  assert.match(host.innerHTML, /No financial period calendars are defined for this organization/);
+  assert.match(host.innerHTML, /This project has no financial period calendar in force/);
+  assert.match(host.innerHTML, /<button type="button" data-admin-calendar-assign disabled/);
+
+  fire("input", element([], { name: "admin-calendar-id", value: "FY" }));
+  fire("input", element([], { name: "admin-calendar-name", value: "Fiscal Year" }));
+  fire("change", element([], { name: "admin-calendar-is-default", checked: true }));
+  submit("[data-admin-calendar-form]");
+  await settled();
+
+  assert.match(host.innerHTML, /Financial period calendar added\. Fiscal Year/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-empty/);
+  assert.match(host.innerHTML, /cut along Fiscal Year, the default calendar/);
+});
+
+test("a register the server will not answer shows its own refusal, not an empty table", async () => {
+  const stub = mountTransport(
+    {},
+    {},
+    null,
+    null,
+    periodList,
+    null,
+    null,
+    null,
+    httpError("HTTP_503"),
+  );
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "calendars",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-calendar-error/);
+  assert.match(
+    host.innerHTML,
+    /The financial period calendar register could not be read — \(HTTP_503\)/,
+  );
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-row/);
+  // Reading the register failed, so no row may be offered for a write.
+  assert.doesNotMatch(host.innerHTML, /data-admin-calendar-delete/);
+});
+
+// ---------------------------------------------------------------- consent notices
+// G57535-02 ch.12 printed pp.2-3 (Configuring and Auditing Consent Notices) and
+// ch.14 printed pp.38, 112, 168 (the tabs themselves). These tests cover the
+// client half of that unit: the payloads the windows send, the contract they
+// refuse, and the two tabs a project administrator opens.
+
+const CONSENT_BASE = `${BASE}/consent`;
+
+/** One row of the Consent Type list, exactly as ConsentNotice.as_dict() returns it. */
+function consentNoticeDto(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    consent_type: "login_page",
+    label: "Login page",
+    message: "P6 records your personal information.",
+    text_hash: "a".repeat(32),
+    is_enabled: true,
+    revision: 1,
+    updated_at: "2026-12-06T12:00:00+00:00",
+    updated_by: "preview-admin",
+    ...overrides,
+  };
+}
+
+/** The five printed types, the unconfigured ones as the revision 0 drafts they are. */
+function consentNoticesDto(): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    notices: CONSENT_TYPES.map((type) =>
+      consentNoticeDto({
+        consent_type: type,
+        label: CONSENT_TYPE_LABELS[type],
+        message: "",
+        text_hash: "",
+        is_enabled: false,
+        revision: 0,
+        updated_at: null,
+        updated_by: null,
+      }),
+    ),
+  };
+}
+
+function consentAcceptanceDto(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    contract_version: ADMIN_API_VERSION,
+    consent_type: "download_data",
+    rows: [
+      {
+        user_id: "U-1",
+        personal_name: "Site Engineer",
+        status: "rejected",
+        responded_at: "2026-12-06T12:00:00+00:00",
+        email: "engineer@site.example",
+        office_phone: "+98 21 8800 1234",
+      },
+      {
+        user_id: "U-2",
+        personal_name: "Planner",
+        status: CONSENT_STATUS_NOT_RESPONDED,
+        responded_at: "",
+        email: "planner@site.example",
+        office_phone: "",
+      },
+    ],
+    counts: { accepted: 0, rejected: 1, [CONSENT_STATUS_NOT_RESPONDED]: 1 },
+    directory_available: true,
+    ...overrides,
+  };
+}
+
+test("the Consent Type list is read in the order p.38 prints it", async () => {
+  const payload = consentNoticesDto();
+  const stub = transport(() => ({ ok: true, data: payload }));
+  const loaded = await loadConsentNotices(stub.transport, context);
+  assert.equal(loaded.ok, true);
+  if (!loaded.ok) return;
+  assert.deepEqual(stub.calls[0], {
+    method: "GET",
+    path: `${CONSENT_BASE}/notices`,
+    body: context,
+    idempotencyKey: undefined,
+  });
+  assert.deepEqual(
+    loaded.data.map((row) => row.consentType),
+    [...CONSENT_TYPES],
+  );
+  // p.2 step 4 edits the message and the box of the selected type, so both belong
+  // to the row the tab holds, and an unconfigured type is a disabled draft.
+  assert.deepEqual(
+    loaded.data.map((row) => [row.label, row.isEnabled, row.revision]),
+    CONSENT_TYPES.map((type) => [CONSENT_TYPE_LABELS[type], false, 0]),
+  );
+});
+
+test("a list missing one of the five printed types is refused", async () => {
+  const rows = (consentNoticesDto().notices as Record<string, unknown>[]).slice(0, 4);
+  // The dialog prints a line for every type, so a short list is a broken reply, not
+  // a shorter list.
+  assert.throws(
+    () => parseConsentNoticeList({ contract_version: ADMIN_API_VERSION, notices: rows }),
+    /INVALID_ADMIN_CONSENT_LIST/,
+  );
+  const stub = transport(() => ({
+    ok: true,
+    data: { contract_version: ADMIN_API_VERSION, notices: rows },
+  }));
+  const loaded = await loadConsentNotices(stub.transport, context);
+  assert.equal(loaded.ok, false);
+  if (loaded.ok) return;
+  assert.equal(loaded.error.code, "INVALID_ADMIN_CONSENT_LIST");
+});
+
+test("saving a notice writes the message and the enable box of one type (p. 2)", async () => {
+  const stub = transport(() => ({
+    ok: true,
+    data: consentNoticeDto({ message: "Accept before you export.", revision: 2 }),
+  }));
+  const saved = await saveConsentNotice(
+    stub.transport,
+    context,
+    { consentType: "download_data", message: "Accept before you export.", isEnabled: true },
+    { expectedRevision: 1 },
+  );
+  assert.equal(saved.ok, true);
+  assert.deepEqual(stub.calls[0], {
+    method: "PUT",
+    path: `${CONSENT_BASE}/download_data`,
+    body: {
+      message: "Accept before you export.",
+      is_enabled: true,
+      expected_revision: 1,
+    },
+    idempotencyKey: undefined,
+  });
+  if (saved.ok) assert.equal(saved.data.revision, 2);
+});
+
+test("the acceptance grid carries the identity columns of p. 168", async () => {
+  const stub = transport(() => ({ ok: true, data: consentAcceptanceDto() }));
+  const loaded = await loadConsentAcceptance(stub.transport, context, "download_data");
+  assert.equal(loaded.ok, true);
+  if (!loaded.ok) return;
+  assert.equal(stub.calls[0].path, `${CONSENT_BASE}/acceptance?consent_type=download_data`);
+  assert.deepEqual(loaded.data.rows[0], {
+    userId: "U-1",
+    personalName: "Site Engineer",
+    status: "rejected",
+    respondedAt: "2026-12-06T12:00:00+00:00",
+    email: "engineer@site.example",
+    officePhone: "+98 21 8800 1234",
+  });
+  // The three states are counted, because the Email button addresses two of them.
+  assert.deepEqual(loaded.data.counts, {
+    accepted: 0,
+    rejected: 1,
+    [CONSENT_STATUS_NOT_RESPONDED]: 1,
+  });
+  assert.equal(loaded.data.directoryAvailable, true);
+  assert.equal(consentStatusText((en: string) => en, CONSENT_STATUS_NOT_RESPONDED), "Not Responded");
+});
+
+test("a status the guide does not print is refused, not counted nowhere", async () => {
+  const broken = consentAcceptanceDto({
+    rows: [
+      {
+        user_id: "U-9",
+        personal_name: "Unknown",
+        status: "maybe",
+        responded_at: "",
+        email: "",
+        office_phone: "",
+      },
+    ],
+  });
+  const stub = transport(() => ({ ok: true, data: broken }));
+  // A status outside Accepted / Rejected / Not Responded would be counted under no
+  // column of the tab, so the whole reply is refused.
+  assert.throws(() => parseConsentAcceptanceView(broken), /INVALID_ADMIN_CONSENT_STATUS_LIST/);
+  const loaded = await loadConsentAcceptance(stub.transport, context, "download_data");
+  assert.equal(loaded.ok, false);
+  if (loaded.ok) return;
+  assert.equal(loaded.error.code, "INVALID_ADMIN_CONSENT_STATUS_LIST");
+});
+
+test("Forget All names the type it resets (p. 168)", async () => {
+  const stub = transport(() => ({
+    ok: true,
+    data: {
+      contract_version: ADMIN_API_VERSION,
+      forgotten: true,
+      consent_type: "add_users",
+      reset_users: 3,
+    },
+  }));
+  const result = await forgetAllConsentAcceptance(stub.transport, context, "add_users", "k-1");
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(stub.calls[0].path, `${CONSENT_BASE}/forget-all`);
+  assert.deepEqual(stub.calls[0].body, { consent_type: "add_users" });
+  assert.deepEqual(result.data, { consentType: "add_users", resetUsers: 3 });
+});
+
+test("the user gate reads, answers and withdraws the way p. 112 words it", async () => {
+  const stub = transport((call) => {
+    if (call.method === "GET") {
+      return {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          consent_type: "visualizer_login",
+          label: "Visualizer login",
+          required: true,
+          status: CONSENT_STATUS_NOT_RESPONDED,
+          accepted: false,
+          message: "Accept before you log into P6 Visualizer.",
+          revision: 1,
+          text_hash: "b".repeat(32),
+        },
+      };
+    }
+    if (call.path === `${CONSENT_BASE}/forget`) {
+      return {
+        ok: true,
+        data: {
+          contract_version: ADMIN_API_VERSION,
+          withdrawn: true,
+          consent_types: ["visualizer_login", "login_page"],
+          scope: "all",
+        },
+      };
+    }
+    return {
+      ok: true,
+      data: {
+        contract_version: ADMIN_API_VERSION,
+        consent_type: "visualizer_login",
+        user_id: "U-1",
+        decision: "accepted",
+        responded_at: "2026-12-06T12:00:00+00:00",
+        responded_by: "U-1",
+        accepted_text_hash: "b".repeat(32),
+      },
+    };
+  });
+
+  const gate = await loadConsentStatus(stub.transport, context, "visualizer_login");
+  assert.equal(gate.ok, true);
+  if (!gate.ok) return;
+  assert.equal(gate.data.required, true);
+  assert.equal(gate.data.status, CONSENT_STATUS_NOT_RESPONDED);
+
+  const answer = await recordConsentAnswer(stub.transport, context, "visualizer_login", "accepted");
+  assert.equal(answer.ok, true);
+  if (!answer.ok) return;
+  assert.deepEqual(answer.data, {
+    decision: "accepted",
+    acceptedTextHash: "b".repeat(32),
+    respondedAt: "2026-12-06T12:00:00+00:00",
+  });
+
+  // "withdraw your previous agreements to consent notices" is plural: no type is
+  // named, so the whole set is withdrawn.
+  const withdrawal = await forgetConsentAnswer(stub.transport, context);
+  assert.equal(withdrawal.ok, true);
+  if (!withdrawal.ok) return;
+  assert.deepEqual(stub.calls.at(-1)?.body, {});
+  assert.deepEqual(withdrawal.data.consentTypes, ["visualizer_login", "login_page"]);
+  assert.equal(withdrawal.data.scope, "all");
+});
+
+test("the refusal messages repeat the printed rule", () => {
+  const say = (en: string): string => en;
+  assert.match(
+    consentFailure(say, "ADMIN_CONSENT_NOTICE_DISABLED"),
+    /Users will not see the consent notices of a type that is not enabled/,
+  );
+  assert.match(
+    consentFailure(say, "ADMIN_CONSENT_MESSAGE_REQUIRED"),
+    /Enable Consent Notice needs a Consent Message/,
+  );
+  assert.match(
+    consentFailure(say, "INVALID_ADMIN_CONSENT_TYPE"),
+    /Add resources, Add users, Download data, Login page and Visualizer login/,
+  );
+});
+
+/** The Administration mount, with a consent register that behaves like the store. */
+function consentMount(
+  options: { consentRead?: ApiResult<unknown>; enabled?: Record<string, string> } = {},
+): {
+  transport: ApiTransport;
+  calls: Call[];
+} {
+  const base = mountTransport();
+  const calls: Call[] = [];
+  let notices: Record<string, unknown>[] = (
+    consentNoticesDto().notices as Record<string, unknown>[]
+  ).map((row) => {
+    const type = String(row.consent_type);
+    const message = options.enabled?.[type];
+    // A configured notice is the revision 1 row the store returns, not a draft.
+    return message === undefined
+      ? { ...row }
+      : {
+          ...row,
+          message,
+          is_enabled: true,
+          text_hash: "d".repeat(32),
+          revision: 1,
+          updated_at: "2026-12-06T12:00:00+00:00",
+          updated_by: "preview-admin",
+        };
+  });
+  let acceptance = consentAcceptanceDto() as Record<string, unknown>;
+  // The logged-in user's own answers, the same two states the store keeps (D-502).
+  const myAnswers: Record<string, string> = {};
+  const noticeOf = (type: string): Record<string, unknown> | undefined =>
+    notices.find((item) => item.consent_type === type);
+  const baseTransport = base.transport as unknown as Record<
+    string,
+    (path: string, body?: unknown, ctx?: ProjectContext, key?: string) => Promise<ApiResult<unknown>>
+  >;
+  const send = (method: string) =>
+    async (path: string, body?: unknown, ctx?: ProjectContext, idempotencyKey?: string) => {
+      calls.push({ method: method.toUpperCase(), path, body, idempotencyKey });
+      if (!path.startsWith(CONSENT_BASE)) {
+        return baseTransport[method](path, body, ctx, idempotencyKey);
+      }
+      if (options.consentRead && method === "get") return options.consentRead;
+      if (method === "get" && path.startsWith(`${CONSENT_BASE}/notices`)) {
+        return { ok: true, data: { contract_version: ADMIN_API_VERSION, notices } };
+      }
+      if (method === "get" && path.startsWith(`${CONSENT_BASE}/acceptance`)) {
+        return { ok: true, data: acceptance };
+      }
+      if (method === "get" && path.startsWith(`${CONSENT_BASE}/status`)) {
+        const type = new URLSearchParams(path.slice(path.indexOf("?") + 1)).get("consent_type");
+        const row = type ? noticeOf(type) : undefined;
+        if (!row) return httpError("INVALID_ADMIN_CONSENT_TYPE");
+        return {
+          ok: true,
+          data: {
+            contract_version: ADMIN_API_VERSION,
+            consent_type: row.consent_type,
+            label: row.label,
+            required: row.is_enabled === true,
+            status: myAnswers[String(row.consent_type)] ?? CONSENT_STATUS_NOT_RESPONDED,
+            accepted: myAnswers[String(row.consent_type)] === "accepted",
+            message: row.message,
+            revision: row.revision,
+            text_hash: row.text_hash,
+          },
+        };
+      }
+      if (method === "post" && path === `${CONSENT_BASE}/answer`) {
+        const payload = (body ?? {}) as Record<string, unknown>;
+        const type = String(payload.consent_type ?? "");
+        const row = noticeOf(type);
+        if (!row) return httpError("INVALID_ADMIN_CONSENT_TYPE");
+        // p.38: only an enabled notice is shown, so a disabled type has no answer.
+        if (row.is_enabled !== true) return httpError("ADMIN_CONSENT_NOTICE_DISABLED");
+        myAnswers[type] = String(payload.decision ?? "");
+        return {
+          ok: true,
+          data: {
+            contract_version: ADMIN_API_VERSION,
+            consent_type: type,
+            user_id: "U-1",
+            decision: payload.decision,
+            responded_at: "2026-12-06T12:00:00+00:00",
+            responded_by: "U-1",
+            accepted_text_hash: row.text_hash,
+          },
+        };
+      }
+      if (method === "post" && path === `${CONSENT_BASE}/forget`) {
+        const types = Object.keys(myAnswers);
+        for (const type of types) delete myAnswers[type];
+        return {
+          ok: true,
+          data: {
+            contract_version: ADMIN_API_VERSION,
+            withdrawn: true,
+            consent_types: types,
+            scope: "all",
+          },
+        };
+      }
+      if (method === "put") {
+        const type = path.slice(`${CONSENT_BASE}/`.length);
+        const payload = (body ?? {}) as Record<string, unknown>;
+        const row = noticeOf(type);
+        if (!row) return httpError("INVALID_ADMIN_CONSENT_TYPE");
+        const stored = {
+          ...row,
+          message: String(payload.message ?? ""),
+          is_enabled: payload.is_enabled === true,
+          text_hash: "c".repeat(32),
+          revision: Number(row.revision) + 1,
+          updated_at: "2026-12-06T12:00:00+00:00",
+          updated_by: "preview-admin",
+        };
+        notices = notices.map((item) => (item.consent_type === type ? stored : item));
+        acceptance = { ...consentAcceptanceDto(), consent_type: type };
+        // Editing the text is what makes an earlier answer lapse (p. 38).
+        if (String(row.message) !== String(stored.message)) delete myAnswers[type];
+        return { ok: true, data: { contract_version: ADMIN_API_VERSION, ...stored } };
+      }
+      if (method === "post" && path === `${CONSENT_BASE}/forget-all`) {
+        const payload = (body ?? {}) as Record<string, unknown>;
+        acceptance = {
+          ...consentAcceptanceDto(),
+          consent_type: String(payload.consent_type ?? ""),
+          rows: (consentAcceptanceDto().rows as Record<string, unknown>[]).map((row) => ({
+            ...row,
+            status: CONSENT_STATUS_NOT_RESPONDED,
+            responded_at: "",
+          })),
+          counts: { accepted: 0, rejected: 0, [CONSENT_STATUS_NOT_RESPONDED]: 2 },
+        };
+        return {
+          ok: true,
+          data: {
+            contract_version: ADMIN_API_VERSION,
+            forgotten: true,
+            consent_type: String(payload.consent_type ?? ""),
+            reset_users: 2,
+          },
+        };
+      }
+      return httpError("ADMIN_REQUEST_INVALID");
+    };
+  return {
+    calls,
+    transport: {
+      get: send("get"),
+      post: send("post"),
+      patch: send("patch"),
+      put: send("put"),
+      delete: send("delete"),
+    } as unknown as ApiTransport,
+  };
+}
+
+test("the Consent Notice tab lists the five types and edits only after Modify", async () => {
+  const stub = consentMount();
+  const { host, clickAttr, change, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "consent",
+  });
+  await settled();
+
+  // p.2 step 3 selects from the list; the five printed names are all there.
+  for (const type of CONSENT_TYPES) {
+    assert.match(host.innerHTML, new RegExp(`data-admin-consent-type="${type}"`));
+  }
+  // The stored text is read-only until the administrator asks to modify it.
+  assert.match(host.innerHTML, /name="admin-consent-message"[^>]*readonly/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-action="cancel-consent"/);
+
+  clickAttr("[data-admin-action]", { adminAction: "modify-consent" });
+  await settled();
+  assert.doesNotMatch(host.innerHTML, /readonly/);
+
+  change({ name: "admin-consent-message", value: "Accept before you log in." });
+  change({ name: "admin-consent-enabled", checked: true });
+  stub.calls.length = 0;
+  submit("[data-admin-consent-form]");
+  await settled();
+
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.ok(put, `no consent save in ${JSON.stringify(stub.calls)}`);
+  assert.equal(put?.path, `${CONSENT_BASE}/add_resources`);
+  // The revision the read reported goes back with the write, so a form built on a
+  // superseded row cannot overwrite the newer one.
+  assert.deepEqual(put?.body, {
+    message: "Accept before you log in.",
+    is_enabled: true,
+    expected_revision: 0,
+  });
+  assert.match(host.innerHTML, /Consent notice saved as revision 1/);
+  // The tab goes back to browse mode, showing the text the register now holds.
+  assert.match(host.innerHTML, /name="admin-consent-message"[^>]*readonly/);
+  assert.match(host.innerHTML, /name="admin-consent-enabled"[^>]*checked/);
+  assert.match(host.innerHTML, /data-admin-consent-type="add_resources"[^>]*checked/);
+  assert.match(host.innerHTML, /Revision 1 · preview-admin/);
+});
+
+test("Status of User Acceptance lists the three states and resets one type", async () => {
+  const stub = consentMount();
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "consent-status",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-user-id="U-1"/);
+  assert.match(host.innerHTML, /Site Engineer/);
+  assert.match(host.innerHTML, /Rejected/);
+  assert.match(host.innerHTML, /Not Responded/);
+  assert.match(host.innerHTML, /engineer@site\.example/);
+  // The three printed states are counted, because the Email button addresses two of them.
+  assert.match(host.innerHTML, /Accepted: 0/);
+  assert.match(host.innerHTML, /Rejected: 1/);
+  assert.match(host.innerHTML, /Not Responded: 1/);
+  stub.calls.length = 0;
+
+  clickAttr("[data-admin-consent-forget-all]", { adminConsentForgetAll: "download_data" });
+  await settled();
+
+  assert.deepEqual(
+    stub.calls
+      .filter((call) => call.method === "POST")
+      .map((call) => [call.path, call.body]),
+    [[`${CONSENT_BASE}/forget-all`, { consent_type: "download_data" }]],
+  );
+  assert.match(host.innerHTML, /Acceptance forgotten for 2 user\(s\)/);
+  // The grid is read back after the reset, so the tab shows the new states.
+  assert.equal(
+    stub.calls.some(
+      (call) => call.method === "GET" && call.path.startsWith(`${CONSENT_BASE}/acceptance`),
+    ),
+    true,
+  );
+  assert.match(host.innerHTML, /Not Responded: 2/);
+  assert.match(host.innerHTML, /Rejected: 0/);
+});
+
+test("a member sees the consent tabs without the write controls", async () => {
+  const stub = consentMount();
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "consent",
+  });
+  await settled();
+  assert.doesNotMatch(host.innerHTML, /data-admin-action="modify-consent"/);
+  click("consent-status");
+  await settled();
+  assert.doesNotMatch(host.innerHTML, /data-admin-consent-forget-all/);
+});
+
+test("a database without the consent register says so and keeps Administration open", async () => {
+  const stub = consentMount({ consentRead: httpError("ADMIN_REQUEST_INVALID") });
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "consent",
+  });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-consent-error/);
+  assert.match(
+    host.innerHTML,
+    /The consent notice register could not be read — \(ADMIN_REQUEST_INVALID\)/,
+  );
+  // An optional read: the rest of the window is still usable.
+  assert.match(host.innerHTML, /data-admin-tab="preferences"/);
+});
+
+test("an enabled notice is the one the user is asked about (p. 38, p. 112)", async () => {
+  const { host, clickAttr, change, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: consentMount().transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "consent",
+  });
+  await settled();
+
+  // Nothing is configured yet, so the panel says the user is not asked and offers no
+  // answer button — p.38 only shows a notice of an enabled type.
+  assert.match(host.innerHTML, /data-admin-consent-mine/);
+  assert.match(host.innerHTML, /you are not asked for this type/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-consent-answer/);
+
+  clickAttr("[data-admin-action]", { adminAction: "modify-consent" });
+  await settled();
+  change({ name: "admin-consent-message", value: "Accept before you add a resource." });
+  change({ name: "admin-consent-enabled", checked: true });
+  submit("[data-admin-consent-form]");
+  await settled();
+
+  // Preview (D-507): the panel repeats the stored text, which is what the user sees.
+  assert.match(host.innerHTML, /data-admin-consent-preview/);
+  assert.match(host.innerHTML, /Accept before you add a resource\./);
+  assert.match(host.innerHTML, /data-admin-consent-answer="add_resources"/);
+  assert.match(host.innerHTML, /data-admin-consent-decision="rejected"/);
+});
+
+test("the user's own answer is recorded, and withdrawn across the types (p. 112)", async () => {
+  const stub = consentMount({ enabled: { add_resources: "Accept before you add a resource." } });
+  const { host, clickAttr } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "consent",
+  });
+  await settled();
+  assert.match(host.innerHTML, /Your status: Not Responded/);
+
+  clickAttr("[data-admin-consent-answer]", {
+    adminConsentAnswer: "add_resources",
+    adminConsentDecision: "accepted",
+  });
+  await settled();
+
+  const answer = stub.calls.find((call) => call.path === `${CONSENT_BASE}/answer`);
+  assert.deepEqual(answer?.body, { consent_type: "add_resources", decision: "accepted" });
+  assert.match(host.innerHTML, /You accepted this consent notice/);
+  assert.match(host.innerHTML, /Your status: Accepted/);
+
+  stub.calls.length = 0;
+  clickAttr("[data-admin-action]", { adminAction: "forget-my-consent" });
+  await settled();
+
+  // p.112 withdraws "your previous agreements to consent notices", so no type is sent.
+  assert.deepEqual(
+    stub.calls
+      .filter((call) => call.method === "POST")
+      .map((call) => [call.path, call.body]),
+    [[`${CONSENT_BASE}/forget`, {}]],
+  );
+  assert.match(host.innerHTML, /withdrawn for 1 consent notice type\(s\)/);
+  assert.match(host.innerHTML, /Your status: Not Responded/);
+  // The panel is read back, so what it shows is the register's answer and not the
+  // click's hope: the withdrawal left the user with no current answer.
+  assert.ok(stub.calls.some((call) => call.path.startsWith(`${CONSENT_BASE}/status`)));
+});
+
+test("a member answers their own notice without any administrator control", async () => {
+  const stub = consentMount({ enabled: { login_page: "Accept before you log in." } });
+  const { host, clickAttr, change, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "consent",
+  });
+  await settled();
+
+  assert.doesNotMatch(host.innerHTML, /data-admin-action="modify-consent"/);
+  // p.2 step 3 selects the type; the user's own answer follows that selection.
+  change(
+    element(["[data-admin-consent-type]"], {
+      name: "admin-consent-type",
+      dataset: { adminConsentType: "login_page" },
+      checked: true,
+    }),
+  );
+  await settled();
+  assert.match(host.innerHTML, /data-admin-consent-answer="login_page"/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-consent-answer="add_resources"/);
+
+  clickAttr("[data-admin-consent-answer]", {
+    adminConsentAnswer: "login_page",
+    adminConsentDecision: "rejected",
+  });
+  await settled();
+
+  const answer = stub.calls.find((call) => call.path === `${CONSENT_BASE}/answer`);
+  assert.deepEqual(answer?.body, { consent_type: "login_page", decision: "rejected" });
+  assert.match(host.innerHTML, /You declined this consent notice/);
+  assert.match(host.innerHTML, /Your status: Rejected/);
+});
+
+// -- Options > General tab (ch.12 printed p.5, ch.14 printed p.71) ----------
+
+test("the General tab offers only the days and units the guide prints", () => {
+  assert.deepEqual(
+    [...WEEK_START_DAYS],
+    [
+      "sunday",
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday",
+    ],
+  );
+  // p.5 types the duration "in minutes, hours, days, weeks, months, or years".
+  assert.deepEqual(
+    ACTIVITY_DURATION_UNITS.map((unit) => unit.value),
+    ["m", "h", "d", "w", "mo", "y"],
+  );
+  assert.deepEqual(splitActivityDuration("5d"), { count: "5", unit: "d" });
+  assert.deepEqual(splitActivityDuration("12mo"), { count: "12", unit: "mo" });
+  // An unset duration still shows a unit so the next typed count keeps the choice.
+  assert.deepEqual(splitActivityDuration(""), { count: "", unit: "d" });
+});
+
+test("only the minutes/hours/days the activity contract can hold become a default", () => {
+  // ch. 12 printed p. 5 offers six units, but src/construction_pm/scheduling/
+  // time_duration.py admits only working-day and working-hour for an activity.
+  assert.deepEqual(activityDurationDefault("5d"), { count: "5", unit: "working-day" });
+  assert.deepEqual(activityDurationDefault("6h"), { count: "6", unit: "working-hour" });
+  assert.deepEqual(activityDurationDefault(" 7D "), { count: "7", unit: "working-day" });
+  // Weeks, months and years need the Time Periods hours-per-period factors, which
+  // the product has not implemented yet, so nothing is adopted for them.
+  assert.equal(activityDurationDefault("2w"), null);
+  assert.equal(activityDurationDefault("1mo"), null);
+  assert.equal(activityDurationDefault("1y"), null);
+  assert.equal(activityDurationDefault("45m"), null);
+  // Unset or malformed values leave the form default alone instead of guessing.
+  assert.equal(activityDurationDefault(""), null);
+  assert.equal(activityDurationDefault("d"), null);
+  assert.equal(activityDurationDefault("5days"), null);
+});
+
+test("the General and Options tabs parse from the row and read unset without their columns", () => {
+  const stored = parsePreferences(
+    preferences({
+      code_separator: "/",
+      week_start_day: "Saturday",
+      default_activity_duration: "5D",
+      invalid_document_types: ".exe, .msi",
+    }),
+  );
+  assert.equal(stored.codeSeparator, "/");
+  assert.equal(stored.weekStartDay, "saturday");
+  assert.equal(stored.defaultActivityDuration, "5d");
+  assert.equal(stored.invalidDocumentTypes, ".exe, .msi");
+
+  const legacy = parsePreferences(preferences());
+  assert.equal(legacy.codeSeparator, "");
+  assert.equal(legacy.weekStartDay, "");
+  assert.equal(legacy.defaultActivityDuration, "");
+  assert.equal(legacy.invalidDocumentTypes, "");
+});
+
+test("saving preferences sends the General keys and omits them for a caller without them", async () => {
+  const withGeneral = transport((call) => {
+    if (call.method === "PUT") {
+      assert.deepEqual(call.body, {
+        currency: "USD",
+        unit_of_measure: "day",
+        date_display: "gregorian",
+        decimal_places: 2,
+        fiscal_year_start_month: 1,
+        wbs_category_name: "Project Phase",
+        password_policy_enabled: false,
+        code_separator: "-",
+        week_start_day: "sunday",
+        default_activity_duration: "12mo",
+        invalid_document_types: ".exe, .js",
+        expected_revision: 7,
+      });
+      return { ok: true, data: preferences({ revision: 8 }) };
+    }
+    return { ok: true, data: preferences() };
+  });
+  const saved = await savePreferences(
+    withGeneral.transport,
+    context,
+    {
+      currency: "USD",
+      unitOfMeasure: "day",
+      dateDisplay: "gregorian",
+      decimalPlaces: 2,
+      fiscalYearStartMonth: 1,
+      wbsCategoryName: "Project Phase",
+      passwordPolicyEnabled: false,
+      codeSeparator: "-",
+      weekStartDay: "sunday",
+      defaultActivityDuration: "12mo",
+      invalidDocumentTypes: ".exe, .js",
+    },
+    7,
+  );
+  assert.equal(saved.ok, true);
+
+  // A body that never mentions the General tab is what the route reads as
+  // "unchanged", so the client must not invent empty values for it.
+  const withoutGeneral = transport((call) => {
+    if (call.method === "PUT") {
+      const body = call.body as Record<string, unknown>;
+      assert.equal("code_separator" in body, false);
+      assert.equal("week_start_day" in body, false);
+      assert.equal("default_activity_duration" in body, false);
+      assert.equal("invalid_document_types" in body, false);
+      return { ok: true, data: preferences({ revision: 8 }) };
+    }
+    return { ok: true, data: preferences() };
+  });
+  const legacy = await savePreferences(
+    withoutGeneral.transport,
+    context,
+    {
+      currency: "USD",
+      unitOfMeasure: "day",
+      dateDisplay: "gregorian",
+      decimalPlaces: 2,
+      fiscalYearStartMonth: 1,
+      wbsCategoryName: "Project Phase",
+      passwordPolicyEnabled: false,
+    },
+    7,
+  );
+  assert.equal(legacy.ok, true);
+});
+
+function generalMount(
+  overrides: Record<string, unknown> = {},
+  write: ApiResult<unknown> | null = null,
+  onSaved?: Parameters<typeof mountWorkspaceAdministrationPage>[1]["onPreferencesSaved"],
+): {
+  host: HTMLElement;
+  calls: Call[];
+  click: (tab: string) => void;
+  fire: (type: string, target: Record<string, unknown>) => void;
+  element: (selectors: string[], props?: Record<string, unknown>) => Record<string, unknown>;
+  submit: (selector: string) => void;
+} {
+  const stub = transport((call) => {
+    if (call.path.endsWith("/preferences")) {
+      if (call.method === "PUT") {
+        if (write) return write;
+        // The server answers with the row it stored, so a test can read the
+        // saved General values back out of the rendered dialog.
+        const sent = (call.body ?? {}) as Record<string, unknown>;
+        return { ok: true, data: { ...preferences(overrides), ...sent, revision: 2 } };
+      }
+      return { ok: true, data: preferences(overrides) };
+    }
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/privileges")) return { ok: true, data: cataloguePayload };
+    if (call.path.includes("/security-profiles")) {
+      return { ok: true, data: securityViewPayload({}) };
+    }
+    if (call.path.includes("/categories")) return { ok: true, data: categoryTabsFixture };
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.endsWith("/currencies")) {
+      return { ok: true, data: currencyList([currencyBase(), currencyRow()]) };
+    }
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    if (call.path.includes("/consent")) return { ok: true, data: consentNoticesDto() };
+    return { ok: true, data: periodList };
+  });
+  const { host, click, fire, element, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "preferences",
+    onPreferencesSaved: onSaved,
+  });
+  return { host, calls: stub.calls, click, fire, element, submit };
+}
+
+test("the Preferences tab shows the three General fields filled from the stored row", async () => {
+  const mounted = generalMount({
+    code_separator: "/",
+    week_start_day: "saturday",
+    default_activity_duration: "5d",
+  });
+  await settled();
+
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-code-separator" maxlength="1" size="3" value="\/"/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /<select name="admin-week-start" ><option value="">Not set<\/option>/,
+  );
+  assert.match(mounted.host.innerHTML, /<option value="saturday" selected>Saturday<\/option>/);
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-activity-duration" type="text" inputmode="numeric" maxlength="5" size="5" value="5"/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /<option value="d" selected>Day<\/option>/,
+  );
+  // ch.14 p.71 and ch.12 p.5 are quoted where the administrator reads them.
+  assert.match(mounted.host.innerHTML, /data-admin-general-hint/);
+  assert.match(mounted.host.innerHTML, /applies to all global, project, and resource calendars/);
+  assert.match(
+    mounted.host.innerHTML,
+    /the default only for activities added after the change/,
+  );
+});
+
+test("the General fields compose one duration and save with the row", async () => {
+  const mounted = generalMount({
+    code_separator: "/",
+    week_start_day: "saturday",
+    default_activity_duration: "5d",
+  });
+  await settled();
+
+  // p.5 step 2 types a single character, so an overtyped value is cut to one.
+  mounted.fire(
+    "input",
+    mounted.element([], { name: "admin-code-separator", value: "--" }),
+  );
+  // p.5 step 3 types the count beside the unit the select holds.
+  mounted.fire(
+    "input",
+    mounted.element([], { name: "admin-activity-duration", value: "12" }),
+  );
+  mounted.fire(
+    "change",
+    mounted.element([], { name: "admin-activity-duration-unit", value: "mo" }),
+  );
+  mounted.fire(
+    "change",
+    mounted.element([], { name: "admin-week-start", value: "sunday" }),
+  );
+  await settled();
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, `${BASE}/preferences`);
+  assert.deepEqual(
+    {
+      code_separator: (put?.body as Record<string, unknown>).code_separator,
+      week_start_day: (put?.body as Record<string, unknown>).week_start_day,
+      default_activity_duration: (
+        put?.body as Record<string, unknown>
+      ).default_activity_duration,
+      expected_revision: (put?.body as Record<string, unknown>).expected_revision,
+    },
+    {
+      code_separator: "-",
+      week_start_day: "sunday",
+      default_activity_duration: "12mo",
+      expected_revision: 1,
+    },
+  );
+  assert.match(mounted.host.innerHTML, /Preferences saved\./);
+  // The saved row comes back into the same controls, so the dialog shows what
+  // the server kept rather than what was typed.
+  assert.match(mounted.host.innerHTML, /value="-"/);
+  assert.match(mounted.host.innerHTML, /<option value="sunday" selected>Sunday<\/option>/);
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-activity-duration" type="text" inputmode="numeric" maxlength="5" size="5" value="12"/,
+  );
+  assert.match(mounted.host.innerHTML, /<option value="mo" selected>Month<\/option>/);
+});
+
+test("a refused General save says which rule the value broke", async () => {
+  const mounted = generalMount({}, httpError("INVALID_ADMIN_ACTIVITY_DURATION"));
+  await settled();
+
+  mounted.fire(
+    "input",
+    mounted.element([], { name: "admin-activity-duration", value: "3" }),
+  );
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+
+  assert.match(
+    mounted.host.innerHTML,
+    /Preferences were not saved \(INVALID_ADMIN_ACTIVITY_DURATION\)/,
+  );
+  // The dialog keeps the typed value so the administrator can correct it.
+  assert.match(mounted.host.innerHTML, /name="admin-activity-duration"[^>]*value="3"/);
+});
+
+test("the shell learns about a saved General tab and nothing about a refused one", async () => {
+  // ch. 12 printed p. 5 makes the stored values the starting point for the rest of
+  // the workspace, so the only writer of the row has to say when it changed.
+  const saved: Array<{ weekStartDay: string; defaultActivityDuration: string }> = [];
+  const mounted = generalMount(
+    { code_separator: "/", week_start_day: "saturday", default_activity_duration: "5d" },
+    null,
+    (preferences) =>
+      saved.push({
+        weekStartDay: preferences.weekStartDay,
+        defaultActivityDuration: preferences.defaultActivityDuration,
+      }),
+  );
+  await settled();
+
+  mounted.fire(
+    "change",
+    mounted.element([], { name: "admin-week-start", value: "sunday" }),
+  );
+  mounted.fire(
+    "input",
+    mounted.element([], { name: "admin-activity-duration", value: "3" }),
+  );
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+
+  assert.deepEqual(saved, [{ weekStartDay: "sunday", defaultActivityDuration: "3d" }]);
+
+  // A save the server refused changed nothing, so the shell keeps its old copy.
+  const refused: Array<{ weekStartDay: string }> = [];
+  const failing = generalMount({}, httpError("INVALID_ADMIN_ACTIVITY_DURATION"), (prefs) =>
+    refused.push({ weekStartDay: prefs.weekStartDay }),
+  );
+  await settled();
+  failing.fire(
+    "input",
+    failing.element([], { name: "admin-activity-duration", value: "3" }),
+  );
+  failing.submit("[data-admin-preferences-form]");
+  await settled();
+  assert.equal(failing.calls.filter((call) => call.method === "PUT").length, 1);
+  assert.deepEqual(refused, []);
+});
+
+test("the Options field prints the recommendation without pre-filling it", async () => {
+  // ch. 12 printed p. 3 recommends the seven types as what "should be entered in this
+  // field"; no printed page makes them the stored value, so an unset tab shows them as
+  // the recommendation and blocks nothing (D-601, D-606).
+  const mounted = generalMount({});
+  await settled();
+
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-invalid-document-types" size="28" placeholder="\.exe, \.com, \.bat, \.cmd, \.vbs, \.js, \.msi" value=""/,
+  );
+  assert.match(mounted.host.innerHTML, /data-admin-document-types-hint/);
+  assert.match(
+    mounted.host.innerHTML,
+    /no file type is listed, so the Options tab blocks no upload/,
+  );
+  assert.match(mounted.host.innerHTML, /it is not a replacement for virus checking/);
+});
+
+test("a stored list comes back into the field and names itself in the note", async () => {
+  const mounted = generalMount({ invalid_document_types: ".csv, .txt" });
+  await settled();
+
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-invalid-document-types"[^>]*value="\.csv, \.txt"/,
+  );
+  // The note states the effect the route has: an upload of a listed type is refused.
+  assert.match(mounted.host.innerHTML, /uploads of \.csv, \.txt are refused \(p\. 3, p\. 108\)/);
+});
+
+test("the recommended button types the list and the save sends it", async () => {
+  const mounted = generalMount({});
+  await settled();
+
+  mounted.fire(
+    "click",
+    mounted.element(["[data-admin-action]"], {
+      dataset: { adminAction: "use-recommended-types" },
+    }),
+  );
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-invalid-document-types"[^>]*value="\.exe, \.com, \.bat, \.cmd, \.vbs, \.js, \.msi"/,
+  );
+  // Accepting the recommendation is still a keystroke, not a write.
+  assert.equal(mounted.calls.filter((call) => call.method === "PUT").length, 0);
+  assert.match(
+    mounted.host.innerHTML,
+    /uploads of \.exe, \.com, \.bat, \.cmd, \.vbs, \.js, \.msi are refused/,
+  );
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.equal(
+    (put?.body as Record<string, unknown>).invalid_document_types,
+    ".exe, .com, .bat, .cmd, .vbs, .js, .msi",
+  );
+});
+
+test("typing a type into the list does not write the row", async () => {
+  const mounted = generalMount({ invalid_document_types: ".csv" });
+  await settled();
+
+  mounted.fire(
+    "input",
+    mounted.element([], { name: "admin-invalid-document-types", value: ".csv, .bak" }),
+  );
+  await settled();
+  assert.equal(mounted.calls.filter((call) => call.method === "PUT").length, 0);
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.equal((put?.body as Record<string, unknown>).invalid_document_types, ".csv, .bak");
+});
+
+test("the field splits the list the way the server stores it", () => {
+  assert.deepEqual(splitInvalidDocumentTypes(".EXE, .js"), [".exe", ".js"]);
+  assert.deepEqual(splitInvalidDocumentTypes(" , ,, "), []);
+  assert.deepEqual(splitInvalidDocumentTypes(""), []);
+  assert.deepEqual(
+    splitInvalidDocumentTypes(RECOMMENDED_INVALID_DOCUMENT_TYPES.join(", ")),
+    [...RECOMMENDED_INVALID_DOCUMENT_TYPES],
+  );
+});
+
+test("a viewer reads the General tab but cannot edit it", async () => {
+  const stub = transport((call) => {
+    if (call.path.endsWith("/preferences")) {
+      return {
+        ok: true,
+        data: preferences({
+          code_separator: ":",
+          week_start_day: "tuesday",
+          default_activity_duration: "8h",
+        }),
+      };
+    }
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/privileges")) return { ok: true, data: cataloguePayload };
+    if (call.path.includes("/security-profiles")) {
+      return { ok: true, data: securityViewPayload({}) };
+    }
+    if (call.path.includes("/categories")) return { ok: true, data: categoryTabsFixture };
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.endsWith("/currencies")) {
+      return { ok: true, data: currencyList([currencyBase(), currencyRow()]) };
+    }
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    if (call.path.includes("/consent")) return { ok: true, data: consentNoticesDto() };
+    return { ok: true, data: periodList };
+  });
+  const { host } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "preferences",
+  });
+  await settled();
+
+  // ch.12 printed p.3: all users can view the preferences.
+  assert.match(host.innerHTML, /value=":"/);
+  assert.match(host.innerHTML, /<option value="tuesday" selected>Tuesday<\/option>/);
+  assert.match(host.innerHTML, /<option value="h" selected>Hour<\/option>/);
+  // …and only the security privilege edits them.
+  assert.doesNotMatch(host.innerHTML, /Save preferences/);
+  assert.match(host.innerHTML, /<select name="admin-week-start" disabled>/);
+  assert.match(
+    host.innerHTML,
+    /<input name="admin-code-separator" maxlength="1" size="3" value=":" disabled>/,
+  );
+});
+
+test("the Project Access tab parses the stored rows and fails closed", async () => {
+  const view = parseUserProjectAccess(projectAccessPayload());
+  assert.equal(view.userId, "usr-1");
+  assert.deepEqual(
+    view.rows.map((row) => [row.obsId, row.elementName, row.managerName, row.profileName, row.page]),
+    [["obs-1", "Civil Division", "Other User", "Project Editor", 75]],
+  );
+  assert.deepEqual(view.rows[0].projects, [{ projectId: "P-1", name: "Tower A" }]);
+  assert.deepEqual(view.elementsWithoutRow, [{ obsId: "obs-2", name: "Building Division" }]);
+  assert.equal(view.access.helpPage, 60);
+  // The route is the one the tab reads, not a paraphrase of it.
+  assert.equal(projectAccessPath(context, "usr-1"), `${BASE}/users/usr-1/project-access`);
+
+  for (const bad of [
+    { ...projectAccessPayload(), contract_version: "p6-administration-api.v2" },
+    { ...projectAccessPayload(), rows: "none" },
+    { ...projectAccessPayload(), project_rows: null },
+    projectAccessPayload({ rows: [{ obs_id: " " }] }),
+    projectAccessPayload({ rows: [{ obs_id: "obs-1", page: "75" }] }),
+  ]) {
+    assert.throws(() => parseUserProjectAccess(bad));
+  }
+  // A row outlives its element only in CUBI; the tab must be able to show that.
+  const missing = parseUserProjectAccess(
+    projectAccessPayload({ rows: [projectAccessRow({ element_missing: true })] }),
+  );
+  assert.equal(missing.rows[0].elementMissing, true);
+
+  const stub = transport((call) =>
+    call.path.endsWith("/project-access")
+      ? { ok: true, data: { contract_version: "other", rows: [] } }
+      : { ok: true, data: {} },
+  );
+  const read = await loadUserProjectAccess(stub.transport, context, "usr-1");
+  assert.equal(read.ok, false);
+  if (!read.ok) assert.equal(read.error.code, "INVALID_PROJECT_ACCESS");
+  assert.deepEqual(stub.calls.map((call) => call.path), [
+    `${BASE}/users/usr-1/project-access`,
+  ]);
+});
+
+test("the summary sentence cites the page that decides it, or a decision id", () => {
+  const assigned = projectAccessSummary({
+    mode: "project-profiles",
+    reason: "assigned-rows",
+    helpPage: 60,
+    decision: "",
+    allProjects: false,
+    accessibleProjects: ["P-1", "P-2"],
+    projectCount: 2,
+  });
+  assert.equal(assigned.citation, "(p. 60)");
+  assert.equal(
+    assigned.en,
+    "Project access follows the profiles listed below (2 projects).",
+  );
+
+  // p. 78's Note is the negative case: no profile, no project information.
+  const none = projectAccessSummary({
+    mode: "no-project-profile",
+    reason: "no-assigned-row",
+    helpPage: 78,
+    decision: "",
+    allProjects: false,
+    accessibleProjects: [],
+    projectCount: 0,
+  });
+  assert.equal(none.citation, "(p. 78)");
+  assert.match(none.en, /cannot access project information/);
+
+  // p. 61 / p. 78 for the Admin Superuser widening.
+  const superuser = projectAccessSummary({
+    mode: "all-projects",
+    reason: "admin-superuser",
+    helpPage: 78,
+    decision: "",
+    allProjects: true,
+    accessibleProjects: ["P-1"],
+    projectCount: 1,
+  });
+  assert.match(superuser.en, /Admin Superuser profile reaches all global information/);
+  assert.equal(superuser.citation, "(p. 78)");
+
+  // D-44: the owner's answer carries a decision because no page states it (p. 0).
+  const owner = projectAccessSummary({
+    mode: "all-projects",
+    reason: "platform-owner",
+    helpPage: 0,
+    decision: "D-44",
+    allProjects: true,
+    accessibleProjects: ["P-1", "P-2"],
+    projectCount: 2,
+  });
+  assert.equal(owner.citation, "(D-44)");
+  assert.match(owner.en, /platform owner is not restricted by a project profile/);
+});
+
+test("the picker keeps p. 59's five nodes and p. 79's hierarchy", () => {
+  // A sixth node is refused here rather than sent and bounced by the store.
+  const full = ["R-1", "R-2", "R-3", "R-4", "R-5"];
+  const sixth = toggleResourceNode(full, "R-6", 5);
+  assert.deepEqual(sixth.nodes, full);
+  assert.equal(sixth.refused, true);
+  const fifth = toggleResourceNode(full.slice(0, 4), "R-5", 5);
+  assert.deepEqual(fifth.nodes, full);
+  assert.equal(fifth.refused, false);
+  // Unticking is never capped, and the list stays sorted for a stable diff.
+  assert.deepEqual(toggleResourceNode(full, "R-3", 5).nodes, ["R-1", "R-2", "R-4", "R-5"]);
+  assert.deepEqual(toggleResourceNode(["b", "a"], "c", 5).nodes, ["a", "b", "c"]);
+
+  const entries: ResourceDictionaryEntry[] = [
+    { resourceId: "R-1", name: "Root", resourceType: "labor", parentResourceId: "", isActive: true },
+    { resourceId: "R-2", name: "Branch", resourceType: "labor", parentResourceId: "R-1", isActive: true },
+    { resourceId: "R-3", name: "Leaf", resourceType: "nonlabor", parentResourceId: "R-2", isActive: true },
+    { resourceId: "R-4", name: "Detached", resourceType: "material", parentResourceId: "R-gone", isActive: true },
+  ];
+  // A parent that is not in the dictionary is treated as a root, so no node is hidden.
+  assert.deepEqual(
+    resourceNodeTree(entries).map((node) => [node.entry.resourceId, node.depth, node.descendants]),
+    [["R-1", 0, 2], ["R-2", 1, 1], ["R-3", 2, 0], ["R-4", 0, 0]],
+  );
+
+  // p. 79's three modes come out of the two stored columns.
+  assert.equal(resourceModeOf(true, []), "all");
+  assert.equal(resourceModeOf(true, ["R-2"]), "all");
+  assert.equal(resourceModeOf(false, ["R-2"]), "selected");
+  assert.equal(resourceModeOf(false, []), "none");
+});
+
+test("the Project Access tab renders the rows and their two commands", async () => {
+  const stub = mountTransport({}, { projectProfiles: [projectProfileRow()] });
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+
+  assert.equal(
+    stub.calls.some((call) => call.path === `${BASE}/users/usr-1/project-access`),
+    true,
+  );
+  assert.match(
+    host.innerHTML,
+    /Project access follows the profiles listed below \(1 project\)\. \(p\. 60\)/,
+  );
+  assert.match(host.innerHTML, /data-admin-access-row="obs-1"/);
+  assert.match(host.innerHTML, /Civil Division <code>CIV<\/code>/);
+  assert.match(host.innerHTML, /Other User/);
+  assert.match(host.innerHTML, /Project Editor/);
+  assert.match(host.innerHTML, /data-admin-access-remove="obs-1"/);
+  assert.match(host.innerHTML, /data-admin-access-assign\s*>Assign<\/button>/);
+  // The element's own citation travels with the row (p. 75 for Assign/Remove).
+  assert.match(host.innerHTML, /data-admin-access-row="obs-1"[\s\S]*?<code>p\. 75<\/code>/);
+});
+
+test("an account with no row is told what p. 78 makes of it", async () => {
+  const stub = mountTransport(
+    {},
+    {
+      projectProfiles: [projectProfileRow()],
+      access: projectAccessPayload({
+        rows: [],
+        elements_without_a_row: [{ obs_id: "obs-2", name: "Building Division" }],
+        access: {
+          mode: "no-project-profile",
+          reason: "no-assigned-row",
+          help_page: 78,
+          decision: "",
+          all_projects: false,
+          accessible_projects: [],
+          project_count: 0,
+        },
+      }),
+    },
+  );
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+  assert.match(
+    host.innerHTML,
+    /Without a project profile this account cannot access project information\. \(p\. 78\)/,
+  );
+  assert.match(host.innerHTML, /No project access row is assigned \(p\. 78\)/);
+});
+
+test("the owner account shows the exemption instead of controls (D-44)", async () => {
+  const stub = mountTransport(
+    {},
+    {
+      overrides: {
+        users: [
+          directoryUserRow({ user_id: "GLOBAL_ADMIN", login_name: "GLOBAL_ADMIN", protected: true }),
+        ],
+        current_user_id: "GLOBAL_ADMIN",
+      },
+      access: projectAccessPayload({
+        user_id: "GLOBAL_ADMIN",
+        rows: [],
+        access: {
+          mode: "all-projects",
+          reason: "platform-owner",
+          help_page: 0,
+          decision: "D-44",
+          all_projects: true,
+          accessible_projects: ["P-1", "P-2"],
+          project_count: 2,
+        },
+      }),
+    },
+  );
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+
+  // The exemption is stated, and no filter control is offered for it to contradict.
+  assert.match(host.innerHTML, /data-admin-access-owner/);
+  assert.match(host.innerHTML, /exempt from project profiles, resource filters and menu limits \(D-44\)/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-access-table/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-access-assign/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-access-remove=/);
+  assert.match(host.innerHTML, /data-admin-resource-owner/);
+  // Every project still reads through the exemption, so nothing is refused in the panel.
+  assert.match(host.innerHTML, /data-admin-access-summary[^>]*>The platform owner is not restricted[^<]*\(D-44\)/);
+});
+
+test("Assign writes the element row and Remove takes it off again", async () => {
+  const stub = mountTransport({}, { projectProfiles: [projectProfileRow()] });
+  const { host, click, clickAttr, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+
+  clickAttr("[data-admin-access-assign]", { adminAccessAssign: "" });
+  await settled();
+  assert.match(host.innerHTML, /data-admin-access-assign-panel/);
+  assert.match(host.innerHTML, /name="admin-project-access-profile"/);
+  // The Assign list is the complement, not a demand that every element hold a row (p. 78).
+  assert.match(host.innerHTML, /data-admin-access-element="obs-2"/);
+
+  stub.calls.length = 0;
+  clickAttr("[data-admin-access-element]", { adminAccessElement: "obs-2" });
+  await settled();
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.equal(put?.path, `${BASE}/users/usr-1/profiles`);
+  assert.deepEqual(put?.body, {
+    scope: "project",
+    profile_id: "sp-project-1",
+    project_id: "",
+    obs_id: "obs-2",
+    remove: false,
+  });
+  assert.match(host.innerHTML, /Project profile assigned to the OBS element \(p\. 77\)/);
+
+  stub.calls.length = 0;
+  clickAttr("[data-admin-access-remove]", { adminAccessRemove: "obs-1" });
+  await settled();
+  const removed = stub.calls.find((call) => call.method === "PUT");
+  assert.deepEqual(removed?.body, {
+    scope: "project",
+    profile_id: "",
+    project_id: "",
+    obs_id: "obs-1",
+    remove: true,
+  });
+  assert.match(
+    host.innerHTML,
+    /Project access for that OBS element was removed \(p\. 75\)/,
+  );
+
+  // A refusal on the element is reported, not swallowed.
+  const refused = mountTransport(
+    {},
+    {
+      failure: { on: "PUT/usr-1/profiles", code: "OBS_ELEMENT_NOT_FOUND" },
+      projectProfiles: [projectProfileRow()],
+    },
+  );
+  const second = mountHost();
+  mountWorkspaceAdministrationPage(second.host, {
+    transport: refused.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  second.click("users");
+  await settled();
+  second.clickAttr("[data-admin-access-assign]", { adminAccessAssign: "" });
+  await settled();
+  second.clickAttr("[data-admin-access-element]", { adminAccessElement: "obs-2" });
+  await settled();
+  assert.match(second.host.innerHTML, /That OBS element no longer exists \(p\. 60\)/);
+  void fire;
+  void element;
+});
+
+test("the resource picker offers p. 79's three modes and the hierarchy behind one", async () => {
+  const stub = mountTransport(
+    {},
+    {
+      overrides: { users: [directoryUserRow({ resource_nodes: ["R-BRANCH"] })] },
+      projectProfiles: [projectProfileRow()],
+    },
+  );
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+
+  // The three modes are radio choices, and the stored pair reads back as one of them.
+  assert.match(host.innerHTML, /name="admin-user-resource-mode" value="all"/);
+  assert.match(host.innerHTML, /name="admin-user-resource-mode" value="none"/);
+  assert.match(host.innerHTML, /name="admin-user-resource-mode" value="selected" checked/);
+  assert.equal(
+    stub.calls.some((call) => call.path === "/api/projects/P-1/p6/resources"),
+    true,
+  );
+  // The branch is listed under its root and says how many children a tick carries (p. 79).
+  assert.match(host.innerHTML, /data-admin-user-node="R-ROOT"/);
+  assert.match(host.innerHTML, /data-admin-user-node="R-BRANCH" checked/);
+  assert.match(host.innerHTML, /2 children \(p\. 79\)/);
+  // A node outside the dictionary is kept and ticked, so a save cannot drop it quietly.
+  assert.match(host.innerHTML, /data-admin-resource-count>1 \/ 5 nodes \(p\. 59/);
+
+  // p. 59, step 4: switching to All Resources empties the node list, and No Resources
+  // is the same pair with the flag cleared.
+  fire("change", element([], { name: "admin-user-resource-mode", value: "all" }));
+  await tick();
+  assert.match(host.innerHTML, /value="all" checked/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-resource-tree/);
+  fire("change", element([], { name: "admin-user-resource-mode", value: "none" }));
+  await tick();
+  assert.match(host.innerHTML, /value="none" checked/);
+
+  fire("change", element([], { name: "admin-user-resource-mode", value: "selected" }));
+  await tick();
+  assert.match(host.innerHTML, /data-admin-resource-tree/);
+});
+
+test("a sixth resource node is refused in the panel before it can be saved", async () => {
+  const five = ["R-1", "R-2", "R-3", "R-4", "R-5"];
+  const stub = mountTransport(
+    {},
+    {
+      overrides: { users: [directoryUserRow({ resource_nodes: five })] },
+      resources: [
+        ...five.map((id) => ({
+          resource_id: id,
+          name: `Node ${id}`,
+          resource_type: "labor",
+          is_active: true,
+          parent_resource_id: null,
+        })),
+        { resource_id: "R-6", name: "Node R-6", resource_type: "labor", is_active: true, parent_resource_id: null },
+      ],
+    },
+  );
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-resource-count>5 \/ 5 nodes/);
+  fire("change", element([], { dataset: { adminUserNode: "R-6" }, checked: true }));
+  await tick();
+  // The panel says why, and the sixth node is not rendered as selected.
+  assert.match(host.innerHTML, /Select up to five resource nodes for this user \(p\. 59\)/);
+  assert.match(host.innerHTML, /data-admin-user-node="R-6"(?! checked)/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-user-node="R-6" checked/);
+
+  fire("change", element([], { dataset: { adminUserNode: "R-1" }, checked: false }));
+  await tick();
+  assert.match(host.innerHTML, /data-admin-resource-count>4 \/ 5 nodes/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-user-node="R-1" checked/);
+});
+
+test("an Admin Superuser is told the resource settings are ignored (p. 79)", async () => {
+  const stub = mountTransport(
+    {},
+    {
+      access: projectAccessPayload({
+        rows: [],
+        access: {
+          mode: "all-projects",
+          reason: "admin-superuser",
+          help_page: 78,
+          decision: "",
+          all_projects: true,
+          accessible_projects: ["P-1", "P-2"],
+          project_count: 2,
+        },
+      }),
+    },
+  );
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+  assert.match(host.innerHTML, /data-admin-resource-superuser/);
+  assert.match(
+    host.innerHTML,
+    /An Admin Superuser is always granted All Resources; these settings are ignored \(p\. 79\)/,
+  );
+  assert.match(
+    host.innerHTML,
+    /The Admin Superuser profile reaches all global information and all projects\. \(p\. 78\)/,
+  );
+});
+
+test("Resource nodes opens the picker before a node is ticked (p. 79)", async () => {
+  const stub = mountTransport({}, { projectProfiles: [projectProfileRow()] });
+  const { host, click, fire, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+  // The stored pair reads as No Resources, so that is the mode shown (p. 79).
+  assert.match(host.innerHTML, /value="none" checked/);
+  assert.doesNotMatch(host.innerHTML, /data-admin-resource-tree/);
+
+  fire("change", element([], { name: "admin-user-resource-mode", value: "selected" }));
+  await tick();
+  // The picker opens on the hierarchy with nothing chosen yet, which is the screen
+  // p. 59, step 4 describes before the operator has picked any of the five nodes.
+  assert.match(host.innerHTML, /data-admin-resource-tree/);
+  assert.match(host.innerHTML, /data-admin-resource-count>0 \/ 5 nodes/);
+  assert.match(host.innerHTML, /data-admin-user-node="R-ROOT"  >/);
+});
+
+test("a directory without the tab still renders the users window", async () => {
+  const stub = mountTransport({}, { accessUnavailable: true });
+  const { host, click } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+  click("users");
+  await settled();
+  // Fails closed with the code, and the rest of the form is untouched.
+  assert.match(host.innerHTML, /data-admin-access-summary[^>]*>Project access is not available in this workspace \(INVALID_PROJECT_ACCESS\)/);
+  assert.match(host.innerHTML, /data-admin-user="usr-1"/);
+  assert.match(host.innerHTML, /Module Access<\/h4>/);
 });

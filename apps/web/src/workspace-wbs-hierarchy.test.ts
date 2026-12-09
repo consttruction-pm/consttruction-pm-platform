@@ -5,6 +5,8 @@ import type { WorkspaceWbsNode } from "./workspace-model.js";
 import {
   buildWbsHierarchy,
   wbsActivityCounts,
+  wbsMoveAvailability,
+  wbsMovePlan,
   wbsSubtreeIds,
 } from "./workspace-wbs-hierarchy.js";
 
@@ -70,6 +72,51 @@ test("activity counts ignore unknown WBS references and count repeats", () => {
   assert.equal(counts.get("a"), 2);
   assert.equal(counts.get("b"), 1);
   assert.equal(counts.get("missing"), undefined);
+});
+
+test("a move swaps the persisted sequence with the sibling in that direction", () => {
+  const nodes = [node("a", null, 10), node("b", null, 20), node("c", null, 30)];
+  assert.deepEqual(wbsMovePlan(nodes, "b", "up"), [
+    { id: "b", localCode: "b", name: "Name b", sequenceNumber: 10, recordRevision: 1, parentKind: "project", parentWbsId: null },
+    { id: "a", localCode: "a", name: "Name a", sequenceNumber: 20, recordRevision: 1, parentKind: "project", parentWbsId: null },
+  ]);
+  assert.deepEqual(wbsMovePlan(nodes, "b", "down")?.map((write) => [write.id, write.sequenceNumber]), [
+    ["b", 30],
+    ["c", 20],
+  ]);
+  // The first and the last sibling have nowhere to go, so no write is planned.
+  assert.equal(wbsMovePlan(nodes, "a", "up"), null);
+  assert.equal(wbsMovePlan(nodes, "c", "down"), null);
+  assert.equal(wbsMovePlan(nodes, "missing", "up"), null);
+});
+
+test("a move stays inside the branch and steps past a tied sequence", () => {
+  const nodes = [node("p", null, 1), node("q", null, 2), node("c1", "p", 5), node("c2", "p", 5)];
+  // c1 and c2 share a sequence, so display order falls back to the code and a
+  // swap would change nothing; the moved element takes one step instead.
+  const plan = wbsMovePlan(nodes, "c2", "up");
+  assert.deepEqual(plan, [
+    { id: "c2", localCode: "c2", name: "Name c2", sequenceNumber: 4, recordRevision: 1, parentKind: "wbs", parentWbsId: "p" },
+  ]);
+  assert.deepEqual(
+    buildWbsHierarchy(nodes.map((item) => (item.id === "c2" ? { ...item, sequenceNumber: 4 } : item)))
+      .map((row) => row.node.id),
+    ["p", "c2", "c1", "q"],
+  );
+  // c1 is already the first element of p's branch, so it has no sibling above
+  // it; roots and children never mix.
+  assert.equal(wbsMovePlan(nodes, "c1", "up"), null);
+  assert.deepEqual(wbsMovePlan(nodes, "p", "down")?.map((write) => [write.id, write.sequenceNumber]), [
+    ["p", 2],
+    ["q", 1],
+  ]);
+});
+
+test("move availability is decided per branch, not across the whole WBS", () => {
+  const map = wbsMoveAvailability([node("a", null, 10), node("b", null, 20), node("only", "a", 3)]);
+  assert.deepEqual(map.get("a"), { up: false, down: true });
+  assert.deepEqual(map.get("b"), { up: true, down: false });
+  assert.deepEqual(map.get("only"), { up: false, down: false });
 });
 
 test("subtree ids cover the node and every descendant only", () => {

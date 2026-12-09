@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 from construction_pm.application.authorization import (
     AuthorizationContext,
+    AuthorizationError,
     Permission,
     RoleBasedAuthorizationPolicy,
 )
@@ -139,3 +140,46 @@ def test_a_runtime_without_a_lease_reader_keeps_the_previous_behaviour():
     )
     assert result["record_revision"] == 3
     assert len(repository.saved) == 1
+
+
+def _read_only_api(repository: "_SettingsRepository") -> P6ScheduleSnapshotPublicationAPI:
+    """The same API, with an account holding nothing but the project read."""
+
+    policy = RoleBasedAuthorizationPolicy({"member": frozenset({Permission.PROJECT_READ})})
+    return P6ScheduleSnapshotPublicationAPI(object(), policy, repository, _Calendars())
+
+
+def test_a_read_only_member_reads_settings_and_is_still_refused_the_write():
+    """Reading settings is the view p. 74 grants; writing one stays scheduling.
+
+    The Schedule Settings window belongs to the Engineering module every member of
+    the project opens, so the read cannot require more than the project read that
+    the WBS and activity windows already answer to. The write keeps
+    PROJECT_SCHEDULE, so relaxing the view cannot let this account change the
+    authoritative schedule.
+    """
+
+    repository = _SettingsRepository()
+    api = _read_only_api(repository)
+    member = AuthorizationContext("T-1", "P-1", "member-1", frozenset({"member"}))
+
+    assert api.get_settings(SCOPE, auth_context=member) is None
+    assert repository.saved == []
+
+    with pytest.raises(AuthorizationError):
+        api.save_settings(
+            SCOPE, settings=_settings(), expected_revision=0, auth_context=member
+        )
+    assert repository.saved == []
+
+
+def test_an_account_without_the_read_is_still_refused_the_read():
+    """The floor moved to the read, not away: no read, no settings."""
+
+    policy = RoleBasedAuthorizationPolicy({"stranger": frozenset()})
+    api = P6ScheduleSnapshotPublicationAPI(object(), policy, _SettingsRepository(), _Calendars())
+    stranger = AuthorizationContext("T-1", "P-1", "stranger-1", frozenset({"stranger"}))
+
+    with pytest.raises(AuthorizationError):
+        api.get_settings(SCOPE, auth_context=stranger)
+

@@ -1,0 +1,492 @@
+# Scenario service (Reflections) fix log (Engineering line, 2026-12-08)
+
+Owner: the "Scenario service — Reflections, Preview Changes to Project, merge with CAS"
+line (Line 2). Work happens on one branch per unit cut from the current `origin/main`
+(`feat/line2-scenario-2026-12-07`, `fix/windows-host-test-parity-2026-12-08`, ...), one
+PR per unit, `origin/main` merged into the branch before each squash-merge.
+
+This file is the line's own log. The shared audit ledgers under `docs/qa/` and the other
+lines' logs (`docs/audit/fix-log-commandbar.md`, `docs/audit/fix-log-structure.md`) are
+**read-only** here. The line's decision authority is
+`docs/architecture/SCENARIO_SERVICE_DECISION_REGISTER.md` (DEC-001..DEC-013 as of this
+writing); every row below carries the DEC reference instead of restating it.
+
+## Boundary
+
+In scope: the Reflection lifecycle over the authenticated session (Create / List / Read),
+the *Preview Changes to Project* dialog and its grid, the apply path (Merge Changes) with
+revision CAS, the Prior-to-merging baseline copy, the merge journal, and the client
+parsers that refuse a malformed server answer (`apps/web/src/scenario-api.ts`,
+`apps/web/src/scenario-merge-dialog.ts`, `src/construction_pm/scenario_*.py`,
+`src/construction_pm/http/scenario_routes.py`).
+
+Out of scope: the command bar / toolbar / menu surfaces
+(`docs/audit/fix-log-commandbar.md`), the WBS/Details/Gantt structure surfaces
+(`docs/audit/fix-log-structure.md`), and per the owner's standing rules: production, the
+real database, secrets, and any `.xer` transport (DEC-003 refuses the backup box, DEC-004
+refuses delete/replace with an honest reason).
+
+## Acceptance gate (owner directive, 2026-12-08, final wording)
+
+GitHub Actions is **not** waited for. The order for every unit is fixed: finish the unit
+→ run the same gates `ci.yml` and `client-typecheck.yml` run, locally, and record their
+real output → exercise the unit in a real browser over the managed Preview runtime
+(evidence JSON + screenshots under `docs/workspace/evidence/`) → merge to `main` on local
+green → record the SHA here. A row without browser witness is not green; a defect the
+probe finds is fixed with a pinning unit test in the same merge, not softened. Named
+deltas that cannot run on this host: the Python 3.12/3.13 matrix and the `postgres:16`
+service (`P6_TEST_POSTGRES_DSN` is unset locally, so those tests skip); no lint job exists
+in `ci.yml`.
+
+## Status
+
+| unit | merged at | local gate | browser witness |
+| --- | --- | --- | --- |
+| SC-01 Reflections over HTTP + DEC-010..012 | inside `13a1626ef` (PR #2289) | backend scenario family green; full-suite baseline green | walked through as SC-02's probe (same journeys, same tree) |
+| SC-02 register journey mount (menu, dialog, apply) | `13a1626ef73fdce7d9b9f241ad17914d41cdc15b` (PR #2289) | apps/web 1730+16 passed / 0 failed + `tsc --noEmit` clean; client-sync 122/122, desktop 23/23, mobile 37/37, typechecks clean | **ALL SCENARIOS PASSED** — `apps/web/e2e/projects-scenario-e2e.mjs`, contract `cubi-scenario-register-mount.v1`, evidence `docs/workspace/evidence/scenario-register-mount-2026-12-08/`, zero exceptions/consoleErrors |
+| SC-03 apply-answer parser fix (`would_create` is preview-only) | inside `13a1626ef` (PR #2289, commit `8dbba9ca1`) | scenario-api 7/7 incl. the pinning test; full web gate re-run green | found **by** the probe at S5 and closed **in** the probe: S5 now asserts the dialog applies and the source carries the merged duration |
+| SC-04 host-portable v26/vercel test gates | `08147144ca9a58712989d27c9afbddc87d7a59d1` (PR #2293, commit `4561aec50`) | related files 22 passed / 1 warning / 0 failed (55s); full suite **6483 passed, 349 skipped, 0 failed, exit 0** (53:58, Python 3.11) | n/a — test-gate unit; the warning it emits is the recorded limitation |
+| SC-05 shared-reference refusal + its browser fixture (DEC-013) | merged head named below | scenario family **120 passed / 0 failed**; apps/web **1849+16 passed / 0 failed**, `tsc --noEmit` clean; client-sync 122/122, desktop 23/23, mobile 37/37; full suite recorded in the SC-05 sections | **ALL SCENARIOS PASSED** — probe contract `cubi-scenario-register-mount.v2`, re-run on the merged tree at `ca1204c21` (originally `bca217f33`), S7 witnesses the badged row, the disabled item with its reason and the service's 403 in one browser run; 0 exceptions / 0 console errors |
+| SC-07 the dialog's controls witnessed in the page; DEC-011's mounting half closed | merged head named below | apps/web `tsc --noEmit` clean, **1849 + 16 passed / 0 failed**; the two colocated scenario client files **18 passed / 0 failed**; backend invariant set **156 passed / 0 failed**; full backend suite **6845 passed, 359 skipped, 0 failed, exit 0** (1:09:16); client-sync 122/122, desktop 23/23, mobile 37/37 — all on the merged tree `ae59d8bc9`/`c995bf15e` | **ALL SCENARIOS PASSED** — contract `cubi-scenario-register-mount.v3` re-run at `gitHead ae59d8bc9` after main was merged in: new **S4b** drives Select/Clear All, the per-activity mark, the group-by switch and the Display pair inside the real dialog; 9 pass records, 0 exceptions / 0 console errors |
+| SC-08 the Prior-to-merging baseline copy witnessed in the page (contract v4) | merged head named below | the v4 journey is e2e-only: no file under `src/` or `apps/web/src/` changes; the gate rows are filled on this branch's own head | **ALL SCENARIOS PASSED** — 10 pass records; **S8** stages one cost row through the product's own `SQLiteP6ResourceAssignmentRepository` (`e2e/stage-cost-currency.py`), ticks the box in the real dialog, applies, and `GET /api/projects/preview-rps-01/p6/baselines` then lists `Riverside Pump Station Upgrade - B1` (`B1`, `USER_SELECTED`, notes citing the guarded reflection and p.22) |
+| SC-09 a second-merge refusal reads as a sentence in the page (contract v5) | merged head named below | apps/web `tsc --noEmit` clean (real exit 0), **1851 + 16 passed / 0 failed**; the two colocated client files **20 passed / 0 failed**; backend rows filled on `648f62059`: this line's 10-file set **240 passed / 0 failed, exit 0** in 470.10s, and the full suite **6857 passed, 359 skipped, 0 failed, exit 0** in 4724.08s (1:18:44) | new **S9** clicks *Preview Changes to Project* on the reflection S8 already merged: no dialog opens, the register's notice carries `SCENARIO_ALREADY_MERGED` **and** its sentence, and the source duration, merge journal and baseline list are identical before and after, so “Nothing was written” is measured. First v5 pass **11 records / 0 fail** on the stacked tree `c995bf15e` (06:10:11Z); **the committed bundle is the re-run on the merged tree `8a55579eb`** (build exit 0, probe exit 0, `gitHead 8a55579eb`), where S9's notice carries the `Preview Changes failed:` lead-in and both the 409 and S7's 403 are tagged `expected` |
+
+## Open rows in this boundary
+
+| id | what blocks it | disposition |
+| --- | --- | --- |
+| SC-06 deployed-Preview walkthrough | the sign-in wall on the official Preview deployment (same finding the structure line logged); the managed local runtime is what this line exercises | queued — needs an owner-carried session; the probe script runs unchanged against `CUBI_PREVIEW_URL` |
+
+## Unit log
+
+### SC-01/SC-02 — the register rows had no scenario commands
+
+Help G57535-02 p.19-24: a normal project row right-clicks into **Create Reflection**, a
+what-if row into **Preview Changes to Project**; shared reference rows refuse with a
+read-only reason (DEC-003/DEC-004). `workspace-view.ts` gained the `project-row` context
+kind and `projectRowMenuItems`; `main.ts` owns the `ScenarioClient` and mounts the dialog;
+`ProjectBootstrap.refreshProjects()` re-reads the session register so the new What-If row
+appears without navigation. The journey is walked for real: the probe creates the
+reflection from the menu, makes an honest difference through the live
+`PATCH /api/projects/…/p6/activities/…` route (a freshly copied reflection is identical to
+its source, and the server refuses that with `SCENARIO_NOTHING_TO_MERGE` 409 — the probe
+initially proved that by hitting it), opens the dialog over the server grid, and merges.
+
+### SC-03 — the apply answer was refused by its own client
+
+Probe S5 captured the notice `INVALID_SCENARIO_RESPONSE` on a successful server apply:
+`parseMergeResponse` required `baseline.would_create`, but
+`scenario_merge._capture_baseline` emits that field only in the preview's prediction
+(`_preview_baseline`) and omits it from the apply answer. Absent now parses as
+"nothing would be created"; the apply is verified end-to-end (source activity duration
+becomes the reflection's `8`, merge history records an `applied` entry).
+
+### SC-04 — three Windows-host gates that could never go green on this machine
+
+- **v26 recorded hashes**: hashed working-copy bytes, which `core.autocrlf=true` checks out
+  with CRLF; the recorded hashes are the LF git blobs. Now hashed over
+  `normalize_line_endings` — the generator's own fold, verified equal for all six slugs,
+  a no-op on POSIX.
+- **pages.txt reproduction**: classified any xpdf 4.06 as the reference build, but the
+  mingw64 build reflows `engineering-v26` (2,706,758 extracted vs 2,904,274 blob bytes,
+  first difference at byte 26: title-page spacing). The byte gate now belongs to the POSIX
+  build class that produced the corpus; every digest is still compared everywhere and the
+  difference is warned, not hidden.
+- **deployment database path**: asserted `/tmp/...` through `str()`, which renders
+  `\tmp\...` under Windows. Now asserted through `as_posix()`; the inequality and the
+  explicit-override asserts are untouched.
+
+**Environment or code? (owner asked for the separation, with witnesses)**
+
+| gate | cause | witness | what was changed |
+| --- | --- | --- | --- |
+| v26 recorded hashes | **environment** — this checkout is `core.autocrlf=true`, so the working copy is CRLF while the recorded hashes are the LF blobs | `git cat-file -p :docs/reference/help/<slug>/pages.txt \| sha256sum` equals the recorded hash for all six slugs, while `sha256sum` of the checked-out file does not; folding the checked-out bytes with `normalize_line_endings` reproduces the recorded hash for all six | the test hashes the generator's own fold instead of raw checkout bytes; nothing was skipped and no assert was loosened |
+| `engineering-v26` reproduction | **environment** — the installed extractor is the mingw64 xpdf 4.06 build, not the POSIX build that produced the corpus | fresh extraction is 2,706,758 bytes vs the recorded 2,904,274, first difference at byte 26 (title-page spacing); the same mismatch is already documented in PR #2245. Not a path problem: the inputs are pathlib-built and read identically | the byte-equality gate is limited to the reference extractor class (xpdf 4.06 on a non-Windows host); every digest is still computed and compared on every host, and the difference is reported as a warning naming vendor, version and platform |
+| Vercel preview `/tmp` path | **test-side expectation**, production code correct | `_deployment_database` returns `Path("/tmp/cubi-preview-<token>.sqlite3")`, which is right for the Linux Vercel runtime; only `str(WindowsPath(...))` rendered `\tmp\...` | the assertion reads the path through `as_posix()`; the per-deployment uniqueness and explicit-override assertions are unchanged |
+
+### SC-04 re-verification on the advanced main (2026-12-09)
+
+`main` moved 30 commits past the merge chain (`13a1626ef` → `08147144c` → `6438ebce1` →
+`298fd1a0e`, other lines: #2300 runtime compose, #2302/#2303 admin and access guards,
+#2305 CB-16, #2306 provider-free orchestrator, #2307 account types). None of them touched
+this line's files (`git log 6438ebce1..origin/main -- apps/web/src/scenario-api.ts
+apps/web/src/scenario-merge-dialog.ts apps/web/e2e/projects-scenario-e2e.mjs` is empty).
+The gate was re-run on a detached checkout of `298fd1a0e` to prove the merged host-portability
+fix survives the move:
+
+| gate | command | result |
+| --- | --- | --- |
+| the two fixed files | `py -3 -m pytest tests/test_v26_reference_reproduction.py tests/test_vercel_preview_runtime.py -q` | **22 passed, 1 warning, 0 failed** (42.5s) — the warning is the recorded mingw64 limitation |
+| this line's backend family | `py -3 -m pytest tests/test_scenario_http_routes.py tests/test_scenario_merge.py tests/test_scenario_service.py tests/test_scenario_diff.py -q` | **114 passed, 0 failed** (41.3s) |
+| apps/web surface | `npm run typecheck` then `npm test` | `tsc --noEmit` clean; **1823 passed / 0 failed** (`src/*.test.ts`, incl. the SC-03 pinning test) and **16 passed / 0 failed** (`preview-server.test.mjs`) |
+
+### SC-05 — the shared reference row now has a browser surface, and the service agrees with the menu (2026-12-09)
+
+**The recorded root cause was wrong, and it is corrected here.** The open row said
+`cubi_reference_project` is never populated ("no INSERT exists"). It is populated: the
+INSERT is built as an f-string over `REGISTRY_TABLE` in
+`importing/reference_journal.py:203` (`register_reference`), which a literal
+`INSERT[^;]*cubi_reference_project` grep cannot see, and `preview/runtime.py` calls
+`ensure_reference_projects(...)` at seed (line 1429) and at open (line 1823). The real
+cause is the identity pin: both read models answer "shared" only for `CUBI-DAM-001`
+(`preview/storage.py:806,825,864,874` and `postgres_project_lifecycle.py:230,272`), while
+the preview seeds the frozen bundle's `CUBI-REF-001..003` — registered, but excluded by
+the pin, so they land in the *personal* list and classify as ordinary reflectable rows.
+No browser could ever show a Shared row, which is why probe S7 honestly recorded a skip.
+
+**What the service actually answered before this change** (live in-process HTTP against
+a managed runtime, staged through the product's own paths, membership rows deleted):
+
+| session | `POST /api/projects/CUBI-DAM-001/scenario/reflections` |
+| --- | --- |
+| planner | 400 `authorization denied for permission=project.admin` — a role denial for a capability question |
+| project administrator | **201** — a reflection of the shared build was really created |
+
+So the register's "read-only" badge and disabled menu item were a UI promise the service
+did not keep (D-44/CUBI-ARCH-ROLE-001 says the answer should name the capability gap, and
+DEC-010 says a surface may never be more permissive than the service).
+
+**The change.** `ScenarioService.create_reflection` consults the same read model
+(`list_shared_reference_projects`) through `_refuse_shared_reference_source`, before any
+write, and raises `SCENARIO_SHARED_REFERENCE_READ_ONLY`, mapped to **403** in
+`http/scenario_routes.py`, with `detail.source_project_id`. `global_admin` and the
+platform owner are exempt (Invariant 1). `apps/web/src/main.ts` renders the menu's own
+sentence for a caller that reaches the service directly. `scenario_merge.py` needed no
+second gate: it resolves the write target from the stored link
+(`record.source_project_id`, line 350), never from a caller-supplied target. Decided in
+**DEC-013** of `docs/architecture/SCENARIO_SERVICE_DECISION_REGISTER.md`.
+
+The sentence exists twice on purpose (`workspace-view.ts:2464-2465` for the menu reason,
+`main.ts:2212-2213` for the notice) rather than as a new cross-module export, because
+`apps/web/src/workspace-view.ts` is shared with the other lines; S7 asserts the exact
+English string, so a drift between the two would fail the probe instead of passing
+silently. Both Persian copies are byte-identical.
+
+**The fixture (probe-owned, no Preview-line file touched).**
+`apps/web/e2e/stage-shared-reference.py` writes the build into the temporary database of
+the managed runtime the probe itself started, through `PreviewStore.insert_project` plus
+`SQLiteReferenceJournal.prepare/register_reference/commit`, and deletes membership rows
+so a grant cannot be the explanation. It is idempotent, and `fixtures.py`/`runtime.py`
+are untouched. S6 keeps asserting that `CUBI-REF-001` is still reflectable, which is what
+proves the classification is the registry's answer and not a project-id pattern.
+
+**The witness.** `apps/web/e2e/projects-scenario-e2e.mjs`, contract
+`cubi-scenario-register-mount.v2`, head `bca217f33110649f78c949791e380ec82765d5d9`
+(the merged tree), signed in as `preview-admin` (a project administrator, not the owner):
+
+| scenario | result |
+| --- | --- |
+| S1–S5 (source menu → create → edit → reflection menu → dialog → apply) | **pass** |
+| S6 `CUBI-REF-001` stays personal and reflectable | **pass** |
+| S7 staged row renders with `.cp-project-shared-badge`; `CUBI-REF-001` renders without it | **pass** |
+| S7 `GET /api/shared-projects` = `["CUBI-DAM-001"]`; `GET /api/projects` excludes it | **pass** |
+| S7 row menu: one item, `disabled: true`, reason `Shared reference projects are read-only and cannot be reflected.` | **pass** |
+| S7 a forced click on that disabled control changes nothing (7 rows before, 7 after, no `-R1`, no ok notice) | **pass** |
+| S7 direct `POST` over the same session cookie → **403** `SCENARIO_SHARED_REFERENCE_READ_ONLY`, `message_key=error.scenario_shared_reference_read_only`, `detail.source_project_id=CUBI-DAM-001`; source lists no reflections | **pass** |
+| exceptions / console errors | **0 / 0**; the single recorded `/api/` 4xx is S7's own asserted refusal, tagged `expected` in the evidence |
+
+Screenshots: `s7-shared-row-in-register.png` (the Shared badge in both the tree and the
+table) and `s7-shared-row-menu-disabled.png` (the greyed item over that row).
+
+**S3 also had to change, and the reason is a finding.** The committed v1 evidence
+(`gitHead d2384a6d8`, 2026-12-08) asserted a one-item reflection menu; on current `main`
+that row carries two commands because CUBI-003 added *Compare with Source*
+(`workspace-view.ts:2456`). The probe was re-run rather than trusted, so the drift
+surfaced; S3 now asserts both items by command, label and enabled state instead of a
+count of one. No assertion was relaxed.
+
+**Gates on the merged tree.**
+
+| gate | command | result |
+| --- | --- | --- |
+| the two changed backend files | `py -3 -m pytest tests/test_scenario_service.py tests/test_scenario_http_routes.py -q` | **51 passed, 0 failed** (39 + 12) |
+| this line's backend family | `py -3 -m pytest tests/test_scenario_service.py tests/test_scenario_http_routes.py tests/test_scenario_merge.py tests/test_scenario_diff.py -q` | **120 passed, 0 failed** (62.6s) — 114 before the six new tests |
+| apps/web surface | `npm run build` → `npm run typecheck` → `npm test` | `tsc --noEmit` clean; **1823 passed / 0 failed** and **16 passed / 0 failed** |
+| the other `client-typecheck.yml` packages | `npm run typecheck` then `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | all three `tsc --noEmit` clean; **122 / 122**, **23 / 23**, **37 / 37** passed, 0 failed |
+| browser probe | `node e2e/projects-scenario-e2e.mjs` | **ALL SCENARIOS PASSED**, exit 0, 8 scenario records, 0 exceptions, 0 console errors |
+| full backend suite | `py -3 -m pytest -q --deselect tests/test_ai_action_relationship_tools.py::TestRelationshipCreateTool::test_create_fs_relationship_success --deselect tests/test_ai_action_relationship_tools.py::TestRelationshipCreateTool::test_create_ss_relationship_with_lag` | **6815 passed, 355 skipped, 2 deselected, 27 warnings, 17 subtests passed, 0 failed, exit 0** in 4221.41s (1:10:21) — the witness rows below |
+
+**The full suite, and the red that is not this line's.** The first complete run on the
+merged tree `bca217f33` (main at `6d5754e85`) ended **6812 passed, 355 skipped,
+27 warnings, 5 errors, 17 subtests passed in 4587.30s (1:16:27), exit 1**. All five
+errors are one file: `tests/test_ai_action_relationship_tools.py::TestRelationshipCreateTool`,
+setup-raised `AI_ACTION_RELATIONSHIP_TOOL_TRANSACTION_CONNECTION_MISMATCH`
+(`src/construction_pm/ai_action_relationship_tools.py:308`), which is the AI gateway
+line's own composition, not this boundary. Witness that it is not this line's: a clean
+worktree of `6d5754e85` carrying no line-2 commit reproduces the same five errors in
+11.73s.
+
+`main` then advanced five commits that fix exactly that file (`80d1fa9cb` …
+`f38d295dd`), merged here as `653108527`. On that tree the file is **2 failed / 3
+passed** — still red, still not this line's: a clean worktree of `f38d295dd` reproduces
+the same **2 failed / 3 passed** in 10.01s, and GitHub's own CI for `f7005f3ba`, a commit
+already on `main`, is a **failure**. This line therefore records its full-suite gate as
+the complete run with those two pre-existing failures deselected, and runs the two
+deselected tests separately so the red is stated with its witness instead of hidden:
+
+| run | command | result |
+| --- | --- | --- |
+| this line's full-suite gate | `py -3 -m pytest -q --deselect …::test_create_fs_relationship_success --deselect …::test_create_ss_relationship_with_lag` | **6815 passed, 355 skipped, 2 deselected, 27 warnings, 17 subtests passed, exit 0** in 4221.41s (1:10:21) on head `653108527` — the only warnings are the recorded ones, incl. the mingw64 `pages.txt` limitation and the `P6_TEST_POSTGRES_DSN` skips |
+| the pre-existing red, on this tree | `py -3 -m pytest tests/test_ai_action_relationship_tools.py -q` | **2 failed, 3 passed** (42.7s with the scenario family) |
+| the same red, without this line | clean worktree at `f38d295dd` | **2 failed, 3 passed** (10.01s) |
+| the same red, before the fix chain | clean worktree at `6d5754e85` | **5 errors** (11.73s) |
+
+Nothing in this line's family is skipped or deselected: the scenario files run whole,
+and the only exclusions are the two tests that `main` already fails.
+
+The probe exercised `bca217f33`. The only code that reached this tree afterwards is the
+AI gateway pair (`git diff --name-only bca217f33..HEAD` returns
+`src/construction_pm/ai_action_relationship_tools.py`,
+`tests/test_ai_action_relationship_tools.py` and this line's own docs/evidence), so no
+file the browser run touches changed under it.
+
+### SC-05 re-verification on the merged main (2026-12-09)
+
+`main` advanced six further commits past `f38d295dd` (→ `6c599d4e3`: #2312 baseline
+assignment/update/history dialogs, #2313 Roles window in the production runtime,
+`1587585d0` activity.update, `f61dce31c` relationship.update/delete, `84902bea0`,
+`7515d5084`), merged here as `ca1204c21`. None of them touch this line's scenario files;
+the one that reaches this boundary is `apps/web/e2e/preview-e2e.mjs` — the harness the
+probe imports — plus the web bundle the browser loads, so the browser witness was
+**re-run** on the combined tree rather than carried over.
+
+Two of the deselected cases turned out to be fixed by their owner: `84902bea0
+fix(test): add project_admin role to relationship tool test context` makes
+`tests/test_ai_action_relationship_tools.py` **5 passed** on the combined tree. The
+red is therefore closed by `main` itself, not by this line, and the full-suite gate
+below runs with **no deselection at all**.
+
+| gate | command | result |
+| --- | --- | --- |
+| the three Windows gates + the other line's file | `py -3 -m pytest tests/test_v26_reference_reproduction.py tests/test_vercel_preview_runtime.py tests/test_ai_action_relationship_tools.py -q` | **27 passed, 1 warning, 0 failed** (50.8s) — the warning is the recorded mingw64 `pages.txt` limitation, and the relationship file is now 5/5 |
+| this line's backend family | `py -3 -m pytest tests/test_scenario_service.py tests/test_scenario_http_routes.py tests/test_scenario_merge.py tests/test_scenario_diff.py -q` | **120 passed, 0 failed** (31.1s) |
+| apps/web surface | `npm run typecheck` then `npm test` | `tsc --noEmit` clean; **1849 passed / 0 failed** (`src/*.test.ts`, up from 1823 because #2312 added its own tests) and **16 passed / 0 failed** (`preview-server.test.mjs`) |
+| the other `client-typecheck.yml` packages | `npm run typecheck` then `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | all three `tsc --noEmit` clean; **122 / 122**, **23 / 23**, **37 / 37** passed, 0 failed |
+| browser probe (contract v2, re-run) | `node e2e/projects-scenario-e2e.mjs` | **ALL SCENARIOS PASSED**, exit 0 — `gitHead ca1204c21`, 8 pass records (S1, S2, S2b, S3, S4, S5, S6, S7), 0 exceptions, 0 console errors, the single `/api/` 4xx is S7's own asserted 403 tagged `expected`; evidence + screenshots rewritten under `docs/workspace/evidence/scenario-register-mount-2026-12-08/` |
+| full backend suite | `py -3 -m pytest -q` (no deselect) | **6839 passed, 358 skipped, 27 warnings, 17 subtests passed, 0 failed, 0 errors, exit 0** in 4570.81s (1:16:10) on `ca1204c21` - the shell echoed its own `EXIT=0` rather than a pipe's; the warnings are the recorded ones (mingw64 `pages.txt`, `P6_TEST_POSTGRES_DSN` skips, resource warnings) |
+
+### SC-07 — the dialog's controls have a browser witness, and DEC-011's mounting half closes (2026-12-09)
+
+DEC-011 carried **page mounting** as OPEN while the dialog state machine was proven only
+by pure-function tests. The mount itself landed in SC-02 (`apps/web/src/main.ts` owns the
+`ScenarioClient`, `workspace-view.ts` offers the `project-row` menu), and the journeys S1–S5
+walk it in a real browser — but nothing drove the dialog's own controls through the page.
+**S4b** does: the default state marks every mergeable activity (printed p.21), Clear All
+empties the marks and disables *Merge Changes* (the client-side mirror of the server's
+`SCENARIO_SELECTION_EMPTY`), Select All restores both, an individual `[data-scenario-mark]`
+toggle moves the Merge state exactly with the mark set, the Activity/Subject-Area switch
+changes `gridKeys` while preserving the marks (regrouping is presentation, the draft is
+keyed by activity), switching back restores the activity grouping, and the run ends
+all-marked with Merge enabled so S5 applies from that state. The Display pair is pinned as
+Help p.113 words it. Screenshot `s4b-dialog-controls.png`.
+
+**The first S4b run was red, and it was the probe that was wrong.** The assertion required
+the Display label to read `Display`, and the page answered `Display:`. The product is right:
+`apps/web/src/scenario-merge-dialog.ts:425` renders `<span>${esc(ui.display)}:</span>` from
+the copy key `display: t(locale, "Display", "نمایش")` (line 272), which is Help's own
+"Display: Reflection Differences". The assertion was strengthened rather than relaxed — it
+now pins the rendered `Display:`, the select's accessible name `Display`, and the single
+option `Reflection Differences` by value instead of by count; `dialogState` gained the
+`aria` field for that. Re-run: **PASS**.
+
+Measured first on the branch at `74cf70e10`, then **re-run in full on the combined tree**:
+main had advanced by the production-runtime route wiring (`#2318`, `#2319`), merged in as
+`ae59d8bc9`. Every number below is from that merged tree, including the browser witness.
+
+| gate | command | result |
+| --- | --- | --- |
+| probe (contract v3) | `node e2e/projects-scenario-e2e.mjs` | **ALL SCENARIOS PASSED**, exit 0 — `gitHead ae59d8bc9b63790550ffcf9a6cd6ee16fa15da5c`, **9 pass records** (S1, S2, S2b, S3, S4, S4b, S5, S6, S7), 0 exceptions, 0 console errors, the single `/api/` 4xx still S7's asserted `expected` 403 (`/api/projects/CUBI-DAM-001/scenario/reflections`); evidence captured 2026-12-09T05:03:01Z |
+| the two colocated scenario client files | `npx tsx --test src/scenario-merge-dialog.test.ts src/scenario-api.test.ts` | **18 passed / 0 failed** — DEC-011 cited "17 tests", the pre-SC-03 count; corrected in the register |
+| apps/web surface | `npm run typecheck` then `npm test` | `tsc --noEmit` clean (exit 0); **1849 + 16 passed / 0 failed**, suite exit 0 |
+| this line's backend family + the incoming wiring test | `py -3 -m pytest tests/test_scenario_service.py tests/test_scenario_http_routes.py tests/test_scenario_merge.py tests/test_scenario_diff.py tests/test_v26_reference_reproduction.py tests/test_vercel_preview_runtime.py tests/test_ai_action_relationship_tools.py tests/architecture/test_production_runtime_route_wiring.py -q` | **156 passed, 1 warning in 129.79s, 0 failed**, exit 0 — the probe is the only thing SC-07 changes on the product side (no file under `src/` or `apps/web/src/` is touched), so the wider set is run as the invariant check; the one warning is the recorded xpdf/pages.txt limitation, not a new one |
+| the three client packages | `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | **122 passed / 23 passed / 37 passed, 0 failed**, shell exit 0 |
+| full backend suite | `py -3 -m pytest -q --tb=no -rf` on this tree, no deselect | **6845 passed, 359 skipped, 27 warnings, 17 subtests passed, 0 failed, 0 errors** in 4156.81s (1:09:16), **exit 0** — run on `c995bf15e` itself, log `sc07b-suite.txt`; the shell echoed its own `EXIT=0` rather than a pipe's, and the 27 warnings are the recorded ones (xpdf `pages.txt`, `P6_TEST_POSTGRES_DSN` skips, resource warnings) |
+
+An earlier full-suite pass that had been started on the pre-merge branch was **stopped at 43%**
+rather than reported: after `origin/main` was merged in, its tree no longer existed, and a
+number from a tree that will not be shipped is not evidence.
+
+While the merged-tree suite ran, the host carried **two other full-suite processes** besides this
+line's — `python -m pytest -q` since 07:35 (parent `bash.exe` of another remote-control session,
+PID 19200) and `py -3 -m pytest -q` since 08:44 (parent `py.exe` PID 17092), next to the recorded
+2C/4T / 7.9 GB ceiling. They were **not touched**, per the parallel-line rule; the wall-clock cost
+is recorded here so the timing of this row is not read as a slowdown in this line's code.
+
+**CI on PR #2321 (`c995bf15e`).** `client-typecheck.yml` is green outright: `typecheck (apps/web)`,
+`(apps/client-sync)`, `(apps/desktop)`, `(apps/mobile)` all **pass**. In `ci.yml`, `test (3.11)`,
+`test (3.12)`, `test (3.13)` and `web` all **pass** on the same head, so the hosted run agrees with
+the local gates above, which were run on this exact tree. Two `Vercel –`
+checks report **fail / "Deployment failed."**: `consttruction-pm-platform-public` and
+`consttruction-pm-platform-web`. They are not this line's:
+
+- SC-07 touches one `.mjs` probe file and three documents; nothing a Vercel build consumes.
+- The identical pair fails on **PR #2320**, a docs-only branch belonging to another line, while
+  `Vercel – cubi-web-preview` **passes** on both heads — including this one
+  (`…/cubi-web-preview/XHXoNFMTaEAxwnfDdHuvb7Wmxo3a`, "Deployment has completed").
+- PRs #2311 and #2304, opened before those two Vercel projects were connected to the repository,
+  list no such checks at all — so the state is account/repo level, not commit level. It belongs to
+  the Preview line's surface, which is exactly where SC-06 sits.
+
+DEC-011 is now **CLOSED** for all three halves, with the limit stated in the register: the
+command bar / toolbar surface belongs to `docs/audit/fix-log-commandbar.md`, and the
+deployed-Preview walkthrough stays open as SC-06.
+
+### SC-08 — the Prior-to-merging baseline copy has a browser witness (2026-12-09)
+
+The service half was already pinned in `tests/test_scenario_merge.py`:
+`test_the_prior_to_merge_baseline_is_named_project_name_dash_bx` (Help G57535-02 p.22's
+`<project name> - Bx`, whose second half merges a *second* reflection of the same source to show
+`B1 → B2` incrementing over what the source already holds), `test_a_baseline_currency_override_reaches_the_capture`
+(DEC-012's `[A-Z]{3}` override reaching the capture), and
+`test_a_requested_baseline_without_the_surface_refuses_the_merge` (a requested copy in a
+composition without the capture surface refuses rather than quietly dropping the rollback). What
+no witness covered was the page: nothing proved that ticking **Create a copy of the source project
+as a baseline** in the real dialog and applying leaves a baseline a later visitor can read from the
+source project.
+
+Two wiring facts made that journey worth running rather than assuming. The preview composition
+really does hand the capture surface to the service — `preview/runtime.py:2035` constructs
+`P6BaselineCaptureAPI`, `:2430` passes it as `p6_baseline_api`, `:2704` as `baseline_capture` —
+and `GET /api/projects/<id>/p6/baselines` (`http/project_lifecycle_routes.py:8511`) answers
+`{contract_version: "p6-baseline-api.v1", baselines: [{kind: "p6_baseline", baseline: {...}}]}`
+and 404s when a composition has no baseline API. So the probe can tell "the box does nothing"
+apart from "the box works and the read model shows it".
+
+**The first S8 run refused, and the refusal was the product behaving as documented.** The apply
+came back `SCENARIO_BASELINE_COPY_REFUSED` (HTTP 409) with no baseline written. The reason is the
+capture's own currency rule: `P6BaselineCaptureService._resolve_currency` takes the currency from
+`_rollup_budget`, which reads the project's **assignments and expenses**, and raises
+`BASELINE_CAPTURE_CURRENCY_REQUIRED` when there are none — exactly the case the product's own
+route test documents (`tests/test_scenario_http_routes.py:166` `_seed_cost_currency`, asserting
+`body["detail"]["capture_code"] == "BASELINE_CAPTURE_CURRENCY_REQUIRED"` at line 646). The preview
+fixtures seed resource *rates* for `preview-rps-01`, and rates are explicitly not costs (the
+fixture's own comment: costs "are never derived from assignment demand or from a calendar
+default"). An earlier guess in this unit — that the two USD rate facts would satisfy detection —
+was wrong, and the run is what proved it. The probe therefore stages what the Costs page would
+have written instead of relaxing the assertion: `apps/web/e2e/stage-cost-currency.py`, the
+product's `SQLiteP6ResourceAssignmentRepository.upsert` of one `USD` `planned_cost` row on the
+project's own lowest-id activity and the fixture's own resource, written into the temporary
+database of the runtime the probe started itself (same sanctioned pattern as
+`stage-shared-reference.py` from SC-05, idempotent, never a production database).
+
+**S8** (contract `cubi-scenario-register-mount.v4`) then runs the happy path end to end. DEC-008
+lets one reflection merge once and S5 has already consumed the first, so S8 creates its **own**
+reflection through the source row's menu, waits for the register to list the new row, stages the
+cost row, edits one activity over the live `PATCH …/p6/activities/…` route so the reflection
+genuinely differs, and reads the source's baselines *before* anything opens. The dialog must arrive
+with the box **unticked and enabled** — Help p.22 offers the copy, it does not impose it — labelled
+"Create a copy of the source project as a baseline", with the naming rule stated in the note ("…
+the next available -B number"). The tick is taken by a real click, and `dialogState` proves it
+survives the dialog's own re-render (`apps/web/src/scenario-merge-dialog.ts:529` routes the box
+through `setBaselineCopy` and `render()`; a re-render that dropped the tick would be a
+user-visible bug). *Merge Changes* then runs, the dialog closes, and the same session reads
+`GET /api/projects/preview-rps-01/p6/baselines` again: exactly one new entry, named
+`<source> - B<number>`, with id `B<number>` (or `B<number>.<offset>` when the id is taken),
+`baseline_type: "USER_SELECTED"`, and notes naming the reflection it guards and citing
+G57535-02 p.22. Screenshot `s8-baseline-box-ticked.png`. Against a runtime this probe does not own
+(`CUBI_PREVIEW_URL`, i.e. the SC-06 path) S8 reports a skip rather than a fake pass, because
+staging needs the local database.
+
+| gate | command | result |
+| --- | --- | --- |
+| probe (contract v4) | `node e2e/projects-scenario-e2e.mjs` | **ALL SCENARIOS PASSED**, exit 0 — **10 pass records** (S1, S2, S2b, S3, S4, S4b, S5, **S8**, S6, S7), 0 exceptions, 0 console errors, the only `/api/` 4xx still S7's asserted `expected` 403. S8's own record: staged row `E2E-SCENARIO-COST` on activity `A100` with `detected_currencies: ["USD"]`; source baselines before `[]`, after `["Riverside Pump Station Upgrade - B1"]`; the created baseline is `{baseline_id: "B1", baseline_type: "USER_SELECTED", source_revision: 7, notes: "Prior to merging reflection preview-rps-01-R2 into preview-rps-01 (G57535-02 p.22)"}`. First v4 run on the stacked tree `c995bf15e` at 2026-12-09T05:32:05Z; **the committed bundle is the same journey re-run on this branch's own head** — `gitHead 86d41e626`, captured 2026-12-09T06:20:12Z, 10 pass records, 10 screenshots, 0 exceptions, 0 console errors |
+| apps/web surface | `npm run typecheck` then `npm test` | `tsc --noEmit` clean (exit 0); **1849 + 16 passed / 0 failed**, suite exit 0 — on `86d41e626`, the head after main was merged in |
+| this line's backend set | scenario + merge + diff + v26 + preview runtime + relationships + production wiring | **156 passed, 1 warning in 98.48s, 0 failed**, exit 0 — the one warning is the recorded xpdf `pages.txt` limitation, not a new one |
+| the three client packages | `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | **122 passed / 23 passed / 37 passed, 0 failed** |
+| full backend suite | `py -3 -m pytest -q --tb=no -rf` on this tree, no deselect | **6845 passed, 359 skipped, 27 warnings, 17 subtests passed, 0 failed, 0 errors, exit 0** in 4262.39s (1:11:02) - started 2026-12-09 09:51:13 local on `86d41e626` (this branch's head after main was merged in) and the shell echoed its own `REAL_EXIT`, not a pipe's. The worktree advanced to the *next* unit's head (`e5c14c9d5`, SC-09) at 10:07:45 while the run was at ~23%, so these counts are the honest witness for the stacked tree that carries this branch's code, not for `19d1ca456` alone; the per-head witness for this branch is the CI row below, which ran the same suite on `19d1ca456` |
+| CI on this PR | `ci.yml` + `client-typecheck.yml` | **all ten checks green on `19d1ca456`** (`test (3.11)`, `test (3.12)`, `test (3.13)`, `web`, the four client typechecks, `Vercel Preview Comments`, `Vercel - cubi-web-preview`), last one completed 2026-12-09T06:46:53Z. main had meanwhile advanced by four commits that add only six files under `evidence/` (another line's route witnesses); `tests/`, `src/` and `apps/` are untouched by them and nothing under the repo-root `evidence/` directory is read by any test, so the merged tree this PR lands on is the same tree the gates ran on |
+
+**What this unit found about the product, and what it does not change.** The dialog has no
+currency field: `setBaselineCurrency` and the `[A-Z]{3}` validation exist in the draft and in the
+transport, but nothing in `scenario-merge-dialog.ts` renders an input for them, so a browser user
+on a project with no cost rows can only ever meet the refusal. That is DEC-012's provisional state
+("the capture takes the currency from the source's cost rows") expressed in the UI, and this line
+does not widen the dialog on its own — it is recorded here as the open question for DEC-012 rather
+than silently fixed.
+
+
+### SC-09 — a refused merge reads as a sentence in the page (contract v5, 2026-12-09)
+
+**What the unit is.** Not a new capability: the first unit on this line that fixes what the
+user *sees* when the service is right. DEC-008's no-second-merge rule has been pinned over
+HTTP since SC-01 (`tests/test_scenario_http_routes.py`), and the probe had walked
+Create → Preview → Merge → baselines since then, but nothing had ever clicked *Preview
+Changes to Project* on an already-merged reflection. When I did, the register answered
+`Preview Changes failed (SCENARIO_ALREADY_MERGED); nothing was written.` — a code, not an
+explanation.
+
+**Measured root cause (not inferred).** `_scenario_error` in `http/scenario_routes.py`
+builds `{code, message_key, message, detail?}`, so the server does write a sentence —
+`_already_merged` passes "this reflection has already been merged into its source project".
+But `ClientError` in `apps/web/src/client.ts` is typed `code / retryable / message_key /
+available_actions / details` with **no `message` field**, so the sentence is dropped at the
+transport edge and the page can only show the code. `_already_merged` adds
+`status`/`merged_at`/`merged_by` to its detail and no `reason`, unlike
+`SCENARIO_OPTION_INVALID`, `SCENARIO_SELECTION_EMPTY` and the .xer/delete refusals, which do
+carry `reason` — so a `details.reason` fallback alone would still have shown a bare code for
+this refusal.
+
+**The change (dialog convention, no invented UI).** `apps/web/src/scenario-merge-dialog.ts`
+gains four exported reason functions — `alreadyMergedReason`, `nothingToMergeReason`,
+`sourceCheckedOutReason`, `emptySelectionReason` — in the same `*Reason(locale)` shape the
+file already uses for `xerBackupReason`, `afterMergingUnavailableReason` and `readonlyReason`,
+and a `refusalNotice(locale, error)` that puts the **stable code first** and the reason after.
+The code stays because it is what the journal, the audit event and the tests name; the reason
+comes from this table for the codes this line owns and falls back to the server's
+`details.reason` for any other code, with a bare code only when the service sent neither.
+`main.ts` routes its preview refusal through the same function instead of formatting the code
+inline, and keeps its "Nothing was written" clause. No new screen, no new field, no product
+decision.
+
+**Why these four codes.** They are the refusals this repository can actually answer from the
+dialog's own inputs: DEC-008's already-merged, DEC-005/DEC-008's nothing-to-merge, DEC-006's
+checked-out source (Help p.25: "The source project has been checked out"), and DEC-005's empty
+selection. All four strings exist in `src/construction_pm/` today; none was coined here.
+
+**Help v26 citation audit done while writing this (register corrected, docs only).**
+Recomputed against the footer rule in `docs/reference/help/engineering-v26/pages.txt`
+(a printed page ends at its own `Page N of 61` footer; the next page starts with the running
+`Chapter …` header): the Reflection FAQ answers the register cited as p.24 are on printed
+**p.25** — duplicate resources at line 15690, the checkout/Exclusive-mode/super-user
+conditions at 15684-15687, the merge-failure answer at 15694, the hidden scheduling dates at
+15698. The Create-Reflection visibility bullets at 15652 are genuinely p.24, and the merge
+procedure's "need superuser access to the source project" at 15468 is genuinely p.21, which is
+what validates the method. DEC-005, DEC-006, DEC-008 and DEC-009 now cite p.25, and DEC-008's
+Help-evidence line quotes the real sentence instead of paraphrasing it as "review the merge
+log". The same off-by-one sits twice in `src/construction_pm/scenario_merge.py` — the
+`p.24:` comment above the `SCENARIO_NOT_A_REFLECTION` guard and the warning string "a
+Duplicate Record is not resolved automatically by a merge (G57535-02 p.24)", whose FAQ answer
+is at line 15690 = p.25. They were left alone because a Python file must not move under a
+running full-suite gate, and are recorded here for the next unit that touches that file.
+
+**A corpus fact that killed a plausible unit.** The v26 corpus never names a *merge log
+screen*: zero matches for "merge log" or "merge report" across all 21 files under
+`docs/reference/help/`, and the only merge-failure artifact Help names is the
+`prmReflectionMerge.log` **file** in the temporary directory (p.25). This repository writes no
+such file (verified: `scenario_merge.py` has no `tempfile`/`gettempdir`/`.log` writer), and the
+journal row is the durable record instead. That deviation is now stated in DEC-008 rather than
+hidden, and no "merge log" page was built for SC-09 because v26 does not describe one.
+
+**Gates on this branch's head.**
+
+| gate | command | result |
+| --- | --- | --- |
+| apps/web typecheck | `npm run typecheck` (`tsc --noEmit`) | clean, **real exit 0** (run without a pipe; the earlier piped run only proved tail's exit) |
+| apps/web suite | `npm test` | **1851 + 16 passed / 0 failed**, real exit 0 — 1849 was SC-07/SC-08's number, so the two added refusal tests are the whole delta |
+| the two colocated dialog/client files | `npx tsx --test src/scenario-merge-dialog.test.ts src/scenario-api.test.ts` | **20 passed / 0 failed**, real exit 0 (DEC-011 cited 18 before this unit) — the two added tests are: a refusal reads as a sentence with the stable code in front, and an unnamed code keeps the server's `details.reason` while a reasonless one keeps the code |
+| this line's backend set | `py -3 -m pytest -q --tb=line` over `tests/test_scenario_merge.py`, `test_scenario_service.py`, `test_scenario_http_routes.py`, `test_scenario_diff.py`, `test_scenario_merge_concurrency.py`, `test_v26_reference_reproduction.py`, `test_preview_runtime.py`, `test_p6_relationship_api.py`, `test_relationship_master_repository.py`, `test_production_web_app.py` | **228 passed, 1 warning in 659.48s, 0 failed**, real exit 0 — wider than SC-07's 156-test selection because this unit names the files it runs instead of describing them; the one warning is the recorded xpdf `pages.txt` limitation. Taken on `084584e7c`, whose tree under `src/`, `tests/` and `apps/web/src/` is byte-identical to this branch's head. The first attempt named a file that does not exist (`tests/test_v26_reference_help.py`; the real file is `test_v26_reference_reproduction.py`) and pytest answered usage-error exit 4 with `no tests ran` — recorded rather than quietly retried |
+| the three client packages | `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | **122 passed / 23 passed / 37 passed, 0 failed**, each with real exit 0 (no pipe) |
+| full backend suite | `py -3 -m pytest -q` | **6845 passed, 359 skipped, 27 warnings, 17 subtests passed, 0 failed, 0 errors, exit 0** in 4262.39s (1:11:02), log `sc08-suite.txt` - that run covered this branch's head `e5c14c9d5` (SC-08 is its ancestor). The merged tree `bacbd6b97` differs from it only by six files under the repo-root `evidence/` directory and two docs rows, none of which any test reads; the combined-tree re-run is recorded below. **Run on this branch's own head:** main (`3260d2bf9`) was merged in as `8a55579eb`, the v5 witness was re-run there, and its bundle committed as `648f62059`; `py -3 -m pytest -q` was then started on that head (log `sc09-final-suite2.txt`, started 2026-12-09T12:45:44Z) and reached its own echoed exit rather than a pipe's: **6857 passed, 359 skipped, 0 failed, 0 errors in 4724.08s (1:18:44)**. Two earlier attempts on this head were killed by the host rather than by pytest - the first by a 600s tool timeout that also took its children, the second by a Ctrl+C aimed at this session's console a few seconds after launch (`SC09-FINAL-SUITE2_REAL_EXIT=-1073741510`, a 2-byte log). Both are recorded here because a killed run is not a green run; the third attempt ran in its own console and is the number above. |
+| CI on this PR | `ci.yml` + `client-typecheck.yml` (PR **#2328**) | **8 checks, all `success`, on `648f62059`** (read from the API on 2026-12-09T12:40Z, not from a badge): `test (3.11)`, `test (3.12)`, `test (3.13)`, `web`, `typecheck (apps/web)`, `typecheck (apps/client-sync)`, `typecheck (apps/desktop)`, `typecheck (apps/mobile)`. The two Vercel contexts are **not attached to this head** and produced no check run at all; per the owner's standing instruction that non-attachment is witnessed once here and not chased further |
+| browser probe (contract v5) | `node e2e/projects-scenario-e2e.mjs` | S9 added; re-run on this head after `npm run build`, because the preview runtime serves built bundles from `apps/web/dist/` and a stale bundle would witness the old notice. First pass (`c995bf15e`, 06:10:11Z): **11 pass records / 0 fail**, 11 screenshots, 0 exceptions, 0 console errors; S9's record read `notice: "SCENARIO_ALREADY_MERGED: This reflection has already been merged into its source project. A reflection merges once; create a new reflection to merge further changes. Nothing was written."`, `journalRows: 1`, `appliedMerges: 1`, `sourceDuration: "12"`, `baselineNames: ["Riverside Pump Station Upgrade - B1"]`. The committed run differs in two known ways, both intended: the lead-in `Preview Changes failed:` is now in front of that sentence (the parked first-pass copy of `main.ts` lacked it), and S9's own `409 …/scenario/merge/preview` is tagged `expected` in the bundle the way S7's 403 is, so the refusal reads as the scenario's subject rather than as an unexplained API failure. **Re-run on the merged tree:** main (SC-08 merged, `564d882e2`) was merged in as `bacbd6b97`, `npm run build` exited 0, and `node e2e/projects-scenario-e2e.mjs` exited 0 with **ALL SCENARIOS PASSED - 11 pass records / 0 fail**, 11 screenshots, 0 exceptions, 0 console errors, capturedAt 2026-12-09T07:37:28Z, `gitHead bacbd6b97`. The bundle in `docs/workspace/evidence/scenario-register-mount-2026-12-08/` **is** that run (contract v5), and S9's own record reads `notice: "Preview Changes failed: SCENARIO_ALREADY_MERGED: This reflection has already been merged into its source project. A reflection merges once; create a new reflection to merge further changes. Nothing was written."` with `journalRows: 1`, `appliedMerges: 1`, `sourceDuration: "12"`, `baselineNames: ["Riverside Pump Station Upgrade - B1"]`. |
+
+**Sequencing note (so the evidence is not mistaken for a coincidence).** The build + Chromium
+witness was deliberately held until SC-08's full backend suite reached its real exit: the
+preview-runtime tests read `apps/web/dist/**`, so rebuilding under a running gate can produce a
+red that belongs to nobody. The first v5 pass was taken on the stacked tree `c995bf15e`
+(11 pass records, `gitHead c995bf15e`) to prove the assertions are satisfiable. The committed
+bundle is the journey re-run on the merged tree `8a55579eb` after `npm run build` (build exit 0, probe exit 0, `ALL SCENARIOS PASSED`), and its recorded `gitHead` is that
+tree (cubi-scenario-register-mount.v5, 11/11 pass records). The branch head `648f62059` is that
+commit plus the bundle itself: `git diff --name-only 8a55579eb..648f62059` lists only files under
+`docs/workspace/evidence/scenario-register-mount-2026-12-08/`, so no source, test or built-client
+file moved between the witnessed tree and the merged tree.

@@ -277,7 +277,11 @@ async function main() {
     await scenario("04", "opening a third window appends a tab and closing a non-active tab keeps the active one", async () => {
       await page.click('[data-desktop-menu="tools"]');
       await sleep(300);
-      await page.click('[data-desktop-item="tools.reports"]');
+      // Tools > Reports is Help's flyout, so the real pointer path is two clicks:
+      // reveal the submenu, then press the row that opens the window.
+      await page.click('[data-desktop-submenu-trigger="tools.reports"]');
+      await sleep(300);
+      await page.click('[data-desktop-item="tools.reports.window"]');
       await page.waitForSelector("[data-reports-page]", "reports window");
       await sleep(900);
       const opened = await page.evaluate(tabState);

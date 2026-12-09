@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { defaultLayoutPatch, filterCriterionRowMarkup, filterValueControlMarkup, readLayoutPatch, renderLayoutDialogs, syncRowHeightInput, type DialogOptions } from "./workspace-dialogs.js";
 import { DEFAULT_PRESENTATION, normalizePresentation } from "./workspace-presentation.js";
+import type { ReportWizardCatalogue } from "./workspace-report-wizard.js";
 
 function form(entries: Record<string, string | string[]>): FormData {
   const data = new FormData();
@@ -245,6 +246,41 @@ test("WBS band format reads its own font, ink, height and label flags", () => {
   assert.equal(patch.presentation?.table.fontFamily, DEFAULT_PRESENTATION.table.fontFamily);
 });
 
+test("WBS chart colours and box template are read from the chart fieldset", () => {
+  const patch = readLayoutPatch(form({
+    wbsChartFields: "1",
+    "wbs.chartBackColor": "#0a1a2a",
+    "wbs.chartBoxColor": "#f0f0f0",
+    "wbs.chartField.code": "on",
+    "wbs.chartField.name": "on",
+    "wbs.chartField.revision": "on",
+    // Activities and Sequence are unticked, so they are absent from FormData.
+  }), DEFAULT_PRESENTATION);
+  const wbs = patch.presentation?.wbs;
+  assert.equal(wbs?.chartBackColor, "#0a1a2a");
+  assert.equal(wbs?.chartBoxColor, "#f0f0f0");
+  // The stored order is the vocabulary order, so the box stays predictable.
+  assert.deepEqual(wbs?.chartBoxTemplate, ["code", "name", "revision"]);
+  // A chart-only change leaves the band format and the table alone.
+  assert.deepEqual(wbs?.labels, DEFAULT_PRESENTATION.wbs.labels);
+  assert.deepEqual(wbs?.levelColors, DEFAULT_PRESENTATION.wbs.levelColors);
+  assert.equal(patch.presentation?.table.fontFamily, DEFAULT_PRESENTATION.table.fontFamily);
+
+  // Unchecking every information type cannot blank the box: the stored template
+  // survives, because a chart with no content is not a layout P6 can show.
+  const emptied = readLayoutPatch(form({ wbsChartFields: "1" }), {
+    ...DEFAULT_PRESENTATION,
+    wbs: { ...DEFAULT_PRESENTATION.wbs, chartBoxTemplate: ["activities", "code"] },
+  });
+  assert.deepEqual(emptied.presentation?.wbs.chartBoxTemplate, ["code", "activities"]);
+
+  // A colour submitted without its fieldset still writes, and the template keeps
+  // the stored value because no checkbox was reported.
+  const colourOnly = readLayoutPatch(form({ "wbs.chartBoxColor": "#123456" }), DEFAULT_PRESENTATION);
+  assert.equal(colourOnly.presentation?.wbs.chartBoxColor, "#123456");
+  assert.deepEqual(colourOnly.presentation?.wbs.chartBoxTemplate, DEFAULT_PRESENTATION.wbs.chartBoxTemplate);
+});
+
 test("WBS band reset restores only the band format", () => {
   const patch = readLayoutPatch(form({
     wbsFields: "1",
@@ -291,6 +327,41 @@ test("Timescale and User Preferences dialogs expose the persisted controls", () 
   assert.match(html, /Fiscal year, shift and hour intervals are not rendered/);
 });
 
+test("the WBS chart fieldset renders the colours and the box template P6 offers", () => {
+  const html = renderLayoutDialogs(dialogOptions());
+  assert.match(html, /<legend>WBS chart format<\/legend>/);
+  assert.match(html, /name="wbsChartFields" value="1"/);
+  assert.match(html, /name="wbs\.chartBackColor" value="#ffffff"/);
+  assert.match(html, /name="wbs\.chartBoxColor" value="#ffffff"/);
+  // Every information type is offered; the ones in the default template arrive ticked.
+  for (const field of ["code", "name", "activities", "sequence", "revision"]) {
+    assert.match(html, new RegExp(`name="wbs\\.chartField\\.${field}"`));
+  }
+  assert.match(html, /name="wbs\.chartField\.code" checked/);
+  assert.match(html, /name="wbs\.chartField\.name" checked/);
+  assert.match(html, /name="wbs\.chartField\.sequence" checked/);
+  assert.match(html, /name="wbs\.chartField\.revision" checked/);
+  assert.match(html, /name="wbs\.chartField\.activities"(?! checked)/);
+
+  // A stored layout drives the controls instead of the defaults.
+  const stored = renderLayoutDialogs(dialogOptions({
+    presentation: {
+      ...DEFAULT_PRESENTATION,
+      wbs: {
+        ...DEFAULT_PRESENTATION.wbs,
+        chartBackColor: "#102030",
+        chartBoxColor: "#abcdef",
+        chartBoxTemplate: ["name", "activities"],
+      },
+    },
+  }));
+  assert.match(stored, /name="wbs\.chartBackColor" value="#102030"/);
+  assert.match(stored, /name="wbs\.chartBoxColor" value="#abcdef"/);
+  assert.match(stored, /name="wbs\.chartField\.name" checked/);
+  assert.match(stored, /name="wbs\.chartField\.activities" checked/);
+  assert.match(stored, /name="wbs\.chartField\.code"(?! checked)/);
+});
+
 
 test("Bar Styles exposes an independent editor for every bar kind", () => {
   const html = renderLayoutDialogs(dialogOptions());
@@ -302,6 +373,8 @@ test("Bar Styles exposes an independent editor for every bar kind", () => {
     assert.match(html, new RegExp(`name="bar\\.${kind}\\.row"`));
     assert.match(html, new RegExp(`name="bar\\.${kind}\\.labelField"`));
     assert.match(html, new RegExp(`name="bar\\.${kind}\\.labelPosition"`));
+    assert.match(html, new RegExp(`name="bar\\.${kind}\\.showWhenCollapsed"`));
+    assert.match(html, new RegExp(`name="bar\\.${kind}\\.showForGroupingBands"`));
   }
   // Baseline dates are absent in this fixture, so that editor is explicitly
   // unavailable instead of pretending to draw a bar without data.
@@ -341,6 +414,26 @@ test("Bar Settings reads the calendar nonwork necking toggle per bar", () => {
   assert.equal(off.presentation?.bars.task.necking, false);
   const on = readLayoutPatch(form({ "bar.critical.filter": "critical", "bar.critical.necking": "on" }), DEFAULT_PRESENTATION);
   assert.equal(on.presentation?.bars.critical.necking, true);
+});
+
+test("Bar Settings persists the collapsed and grouping-band toggles per bar", () => {
+  const patch = readLayoutPatch(form({
+    "bar.task.filter": "task",
+    "bar.task.showWhenCollapsed": "on",
+    "bar.task.showForGroupingBands": "on",
+  }), DEFAULT_PRESENTATION);
+  assert.equal(patch.presentation?.bars.task.showWhenCollapsed, true);
+  assert.equal(patch.presentation?.bars.task.showForGroupingBands, true);
+  // Other kinds keep their previous flags; the form only owns the kinds it posts.
+  assert.equal(patch.presentation?.bars.summary.showForGroupingBands, true);
+  assert.equal(patch.presentation?.bars.critical.showWhenCollapsed, false);
+
+  // Unchecking the summary flag is an explicit product choice, not a fall-back.
+  const cleared = readLayoutPatch(form({
+    "bar.summary.filter": "summary",
+    "bar.summary.bodyColor": "#000000",
+  }), DEFAULT_PRESENTATION);
+  assert.equal(cleared.presentation?.bars.summary.showForGroupingBands, false);
 });
 
 test("Gantt chart options persist labels, legend, sight lines and lines", () => {
@@ -1045,4 +1138,161 @@ test("Group and Sort edits an ordered multi-level group plan", () => {
   const junk = readLayoutPatch(form({ "group.field.0": "not_a_field", "group.direction.0": "asc" }));
   assert.deepEqual(junk.groupLevels, []);
   assert.equal(junk.groupBy, "none");
+});
+
+test("Tools > Check Schedule renders Help's parameter sheet and its results", async () => {
+  const { defaultScheduleCheckSettings, evaluateScheduleCheck } = await import("./workspace-schedule-check.js");
+  const settings = defaultScheduleCheckSettings();
+  const report = evaluateScheduleCheck({
+    contractVersion: "p6-schedule-check.v1",
+    snapshotId: "S-9",
+    snapshotHash: "h".repeat(64),
+    calculationRunIdentity: "r".repeat(64),
+    scope: { projectId: "P1", projectRevision: 3 },
+    population: { activities: 40, relationships: 10 },
+    populationExposed: true,
+    total: 2,
+    counts: { error: 0, warning: 2, info: 0 },
+    rules: [
+      { ruleId: "OPEN_START", severity: "WARNING", count: 2 },
+      { ruleId: "OPEN_FINISH", severity: "WARNING", count: 0 },
+    ],
+    findings: [],
+  }, settings);
+
+  const html = renderLayoutDialogs(dialogOptions({
+    scheduleCheck: {
+      tab: "dates",
+      settings,
+      projects: [{ id: "P1", label: "Harbour upgrade" }],
+      copyFromProjectId: "P1",
+      reportFileName: "check.csv",
+      report,
+      running: false,
+      error: null,
+    },
+  }));
+
+  assert.match(html, /data-desktop-dialog="check-schedule"/);
+  for (const tab of ["relationships", "dates", "constraints"]) {
+    assert.match(html, new RegExp(`data-schedule-check-tab="${tab}"`));
+    assert.match(html, new RegExp(`data-schedule-check-panel="${tab}"`));
+  }
+  // The active tab is the one the caller asked for.
+  assert.match(html, /data-schedule-check-panel="dates">/);
+  assert.match(html, /data-schedule-check-panel="relationships" hidden/);
+  for (const rule of ["OPEN_START", "OPEN_FINISH", "NEGATIVE_LAG", "NEGATIVE_FLOAT", "MANDATORY_CONSTRAINT", "ACTIVITY_CONSTRAINT"]) {
+    assert.match(html, new RegExp(`name="checkEnabled${rule}"`));
+    assert.match(html, new RegExp(`name="checkTarget${rule}"`));
+  }
+  assert.match(html, /Use Check Schedule parameters from/);
+  assert.match(html, /name="scheduleCheckCopyFrom"/);
+  assert.match(html, /Harbour upgrade/);
+  assert.match(html, /name="scheduleCheckReportName"[^>]*value="check\.csv"/);
+  assert.match(html, /name="scheduleCheckOverwrite"/);
+  assert.match(html, /name="scheduleCheckAction" value="run"/);
+  assert.match(html, /name="scheduleCheckAction" value="save"/);
+  assert.match(html, /data-status="pass"[^>]*>[\s\S]*?Pass/);
+  assert.match(html, /40 activities \/ 10 relationships/);
+  // The report download is only offered once a report exists.
+  const withoutReport = renderLayoutDialogs(dialogOptions({
+    scheduleCheck: {
+      tab: "relationships",
+      settings,
+      projects: [],
+      copyFromProjectId: "",
+      reportFileName: "check.csv",
+      report: null,
+      running: false,
+      error: null,
+    },
+  }));
+  assert.match(withoutReport, /data-schedule-check-report-save disabled/);
+  assert.match(withoutReport, /No report yet/);
+});
+
+/**
+ * CB-15 - Tools > Report Wizard (Help p.16 Alt-T, W). The markup is driven by the
+ * report catalogue, so these tests pin the promise the dialog makes: only a
+ * declared subject, only declared fields, and an honest block for what the
+ * contract cannot carry.
+ */
+const wizardCatalogue: ReportWizardCatalogue = {
+  subjects: [
+    { subject: "activities", label: "Activities", fields: [{ key: "activity_name", label: "Activity Name", dataType: "string" }, { key: "status", label: "Status", dataType: "string" }] },
+    { subject: "resources", label: "Resources", fields: [{ key: "resource_name", label: "Resource Name", dataType: "string" }] },
+  ],
+  parameters: [
+    { subject: "activities", parameters: [{ key: "status", label: "Status", dataType: "string", choices: ["Not Started", "In Progress"] }, { key: "actual_start_from", label: "Actual start from", dataType: "date", choices: [] }] },
+    { subject: "resources", parameters: [] },
+  ],
+};
+
+const wizardDraft = {
+  step: "finish" as const,
+  modifyReportId: null,
+  modifyRevision: null,
+  reportId: "wizard-activities-1",
+  name: "Open work",
+  description: "",
+  subject: "activities" as const,
+  columns: ["activity_name", "status"],
+  bindings: [{ key: "status", required: false, defaultValue: "In Progress" }],
+};
+
+test("the Report Wizard renders Help's four prompts over the declared catalogue", () => {
+  const html = renderLayoutDialogs(dialogOptions({
+    reportWizard: { step: "finish", draft: wizardDraft, catalogue: wizardCatalogue, reports: [{ reportId: "wizard-activities-1", name: "Open work", subject: "activities", columns: ["activity_name"], bindings: [], revision: 2 }], preview: null, busy: false, error: null },
+  }));
+  assert.match(html, /data-desktop-dialog="report-wizard"/);
+  for (const step of ["subject", "fields", "filter", "finish"]) {
+    assert.match(html, new RegExp(`data-report-wizard-step="${step}"`));
+    assert.match(html, new RegExp(`data-report-wizard-panel="${step}"`));
+  }
+  assert.match(html, /data-report-wizard-panel="finish">/);
+  // Subject and field lists come from the catalogue, not from a hard-coded table.
+  assert.match(html, /<option value="resources"/);
+  // Only the current subject's fields are offered: a resources field belongs to
+  // another subject and must not leak into the Activities column list.
+  assert.doesNotMatch(html, /data-report-wizard-available="resource_name"/);
+  assert.match(html, /data-report-wizard-chosen="activity_name"/);
+  // A field of the same subject that is not chosen yet stays addable.
+  const oneColumn = renderLayoutDialogs(dialogOptions({
+    reportWizard: { step: "fields", draft: { ...wizardDraft, columns: ["activity_name"] }, catalogue: wizardCatalogue, reports: [], preview: null, busy: false, error: null },
+  }));
+  assert.match(oneColumn, /data-report-wizard-available="status"/);
+  assert.match(oneColumn, /data-report-wizard-panel="fields">/);
+  assert.match(html, /<input type="date" name="reportWizardParamactual_start_from"/);
+  assert.match(html, /<option value="Not Started"/);
+  // A stored report's revision travels with the draft so a concurrent edit conflicts.
+  assert.match(html, /name="reportWizardTarget"/);
+  assert.match(html, /Open work · wizard-activities-1/);
+  assert.match(html, /name="reportWizardColumns" value="activity_name,status"/);
+  // Help's prompts that this contract cannot serve are stated, not rendered dead.
+  assert.match(html, /Not offered/);
+  assert.match(html, /Group and Sort/);
+});
+
+test("the Report Wizard refuses to offer anything before the catalogue loads", () => {
+  const html = renderLayoutDialogs(dialogOptions({ reportWizard: { ...currentReportWizardFixture(), catalogue: null } }));
+  assert.match(html, /data-report-wizard-error/);
+  assert.match(html, /name="reportWizardSubject"[^>]*disabled/);
+  assert.match(html, /data-report-wizard-finish[^>]*disabled|disabled aria-disabled="true"[^>]*data-report-wizard-finish/);
+});
+
+function currentReportWizardFixture() {
+  return { step: "subject" as const, draft: { ...wizardDraft, subject: "" as const, columns: [] as string[], bindings: [] }, reports: [], preview: null, busy: false, error: null };
+}
+
+test("the Report Wizard run preview renders real rows and caps what it prints", () => {
+  const rows = Array.from({ length: 30 }, (_, index) => ({ activity_name: `A-${index}`, status: "In Progress" }));
+  const html = renderLayoutDialogs(dialogOptions({
+    reportWizard: { step: "finish", draft: wizardDraft, catalogue: wizardCatalogue, reports: [{ reportId: wizardDraft.reportId, name: "Open work", subject: "activities", columns: ["activity_name", "status"], bindings: [], revision: 4 }], preview: { kind: "run", reportId: wizardDraft.reportId, runId: "run-9", columns: ["activity_name", "status"], rows, rowCount: rows.length, revision: 4 }, busy: false, error: null },
+  }));
+  assert.match(html, /data-report-wizard-run/);
+  assert.match(html, /data-report-wizard-run-count/);
+  assert.match(html, /30 rows from run run-9 on report revision 4/);
+  assert.equal((html.match(/<td>A-/g) ?? []).length, 25, "the preview prints at most 25 rows");
+  // A stored report makes Run live; an unsaved draft does not.
+  assert.match(html, /data-report-wizard-run-submit[^>]*>/);
 });

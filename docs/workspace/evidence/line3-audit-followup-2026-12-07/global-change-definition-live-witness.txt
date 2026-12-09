@@ -1,0 +1,309 @@
+==============================================================================
+CUBI Line 3 — Global Change specifications register: live witness
+timestamp: 2026-12-08T12:48:32.330009+00:00
+repo: C:\Users\SAAM FF\Documents\GitHub\cubi-line3-impl
+branch: feat/line3-help-parity-2026-12-07  head: b98ce3de22906f4405901e3b176a0d29d246fe18
+python: 3.11.4  untracked-or-modified paths at run time: 22
+app: construction_pm.preview.runtime.open_preview_runtime (the deployed composition)
+==============================================================================
+
+--- 0. GET /p6/global-change-definitions (mounted in production, not a test router)
+{
+  "count": 0,
+  "kind": "global_change_definition_list",
+  "status": 200
+}
+
+--- 0b. GET .../catalogue (what the engine says it can do, from the engine)
+{
+  "assignment_fields": [
+    "activity_type",
+    "actual_finish",
+    "actual_start",
+    "duration_unit",
+    "duration_value",
+    "expected_finish",
+    "leveling_priority",
+    "name",
+    "original_duration",
+    "percent_complete",
+    "percent_complete_type",
+    "planned_finish",
+    "remaining_duration",
+    "remaining_start",
+    "short_name",
+    "status",
+    "status_code",
+    "wbs_id"
+  ],
+  "available_to": [
+    "current-user",
+    "all-users",
+    "another-user"
+  ],
+  "filterable_fields": 20,
+  "max_name_chars": 64,
+  "max_statements": 20,
+  "not_supported": {
+    "blank_field_search": "chunk 442's \" \" operand; a literal empty string is expressible",
+    "else_assignments": "p6-global-change-api.v1 carries one action per statement",
+    "functions": [
+      "SubString",
+      "RightString",
+      "LeftString",
+      "DayOfWeek"
+    ],
+    "row_selection_in_apply": "chunk 443 selects preview rows; v1 apply is all-or-nothing",
+    "text_concatenation": "the \"&\" concatenation operator of chunk 443 has no v1 operator"
+  },
+  "status": 200,
+  "subjects": [
+    "activities"
+  ],
+  "subjects_named_in_help": [
+    "activities",
+    "activity-resource-assignments",
+    "project-expenses"
+  ]
+}
+
+--- 1. POST /p6/global-change-definitions (two statements)
+{
+  "definition_id": "gcd-64dc2e0ee6af23bf",
+  "digests": [
+    "4930b5298d69e988dddea66c1ff189704207990a8dc95bb7ce52169eb805594e",
+    "671e28ffc04a09cd00ac32095cc2311317b44b4ddd9b094d8001b38fd6137776"
+  ],
+  "revision": 1,
+  "statement_count": 2,
+  "status": 201
+}
+
+--- 2. POST .../run-plan (the envelope the window has to carry)
+{
+  "caveats": [
+    "applies one statement at a time; the v1 contract has no whole-program transaction",
+    "expected_revision is the project revision the plan was issued against: applying a statement moves each touched activity's record revision, not the project revision, so one plan can be driven statement by statement",
+    "if the project revision moves between a preview and its apply, v1 answers GLOBAL_CHANGE_PREVIEW_STALE rather than writing a row nobody previewed",
+    "a failure midway leaves earlier statements applied; see the run register for their before/after rows",
+    "no Else section: p6-global-change-api.v1 carries one action per statement",
+    "every statement needs at least one condition: the v1 contract refuses an unfiltered plan",
+    "a statement whose filter matches nothing is refused with GLOBAL_CHANGE_NO_MATCHES, so replaying a drive is not a no-op: the second pass changes what the later filters see"
+  ],
+  "plan_id": "gcp-47d0283992e2fac7",
+  "project_revision": 7,
+  "status": 200,
+  "steps": [
+    {
+      "apply_path": "/api/projects/preview-rps-01/p6/global-changes",
+      "digest": "4930b5298d69",
+      "idempotency_key": "gcp-47d0283992e2fac7:0",
+      "position": 0,
+      "preview_path": "/api/projects/preview-rps-01/p6/global-changes/preview"
+    },
+    {
+      "apply_path": "/api/projects/preview-rps-01/p6/global-changes",
+      "digest": "671e28ffc04a",
+      "idempotency_key": "gcp-47d0283992e2fac7:1",
+      "position": 1,
+      "preview_path": "/api/projects/preview-rps-01/p6/global-changes/preview"
+    }
+  ]
+}
+
+--- 3. preview statement 1 (as the plan names it)
+{
+  "matched_count": 1,
+  "project_revision": 7,
+  "rows": [
+    {
+      "activity_id": "A140",
+      "after": {
+        "duration_value": "12"
+      },
+      "before": {
+        "duration_value": "10"
+      },
+      "label": "Piling and foundations",
+      "record_revision": 1
+    }
+  ],
+  "status": 200
+}
+
+--- 4. preview statement 2 BEFORE statement 1 applied (chunk 442 made visible)
+{
+  "code": "GLOBAL_CHANGE_NO_MATCHES",
+  "status": 404
+}
+
+--- 5. apply statement 1, then re-read the activity over HTTP
+{
+  "entries": [
+    {
+      "activity_id": "A140",
+      "after": {
+        "duration_value": "12"
+      },
+      "before": {
+        "duration_value": "10"
+      },
+      "new_record_revision": 2,
+      "previous_record_revision": 1
+    }
+  ],
+  "project_revision_after": 7,
+  "project_revision_before": 7,
+  "run_id": "GCH-1",
+  "run_status": "applied",
+  "status": 200,
+  "stored_duration_before": "10",
+  "stored_duration_value": "12"
+}
+
+--- 6. preview statement 2 AFTER statement 1, on the same project revision
+{
+  "matched_count": 1,
+  "project_revision": 7,
+  "rows": [
+    {
+      "activity_id": "A140",
+      "after": {
+        "percent_complete": "50"
+      },
+      "before": {
+        "percent_complete": null
+      },
+      "label": "Piling and foundations",
+      "record_revision": 2
+    }
+  ],
+  "status": 200
+}
+
+--- 7. apply statement 2, then re-read the activity (percent_complete stored as a float)
+{
+  "entries": [
+    {
+      "activity_id": "A140",
+      "after": {
+        "percent_complete": "50.0"
+      },
+      "before": {
+        "percent_complete": null
+      },
+      "new_record_revision": 3,
+      "previous_record_revision": 2
+    }
+  ],
+  "run_id": "GCH-2",
+  "status": 200,
+  "stored_duration_value": "12",
+  "stored_percent_complete": 50.0,
+  "stored_percent_python_type": "float"
+}
+
+--- 8. same specification planned against a revision the project does not have
+{
+  "code": "GLOBAL_CHANGE_REVISION_CONFLICT",
+  "digest_reproduced": true,
+  "plan_status": 200,
+  "preview_status": 409
+}
+
+--- 9. POST .../run-record (the specification is associated with the runs it produced)
+{
+  "both_runs_in_v1_register": true,
+  "receipt": {
+    "applied": 2,
+    "contract_version": "p6-global-change-definitions.v1",
+    "definition_id": "gcd-64dc2e0ee6af23bf",
+    "failed": 0,
+    "kind": "global_change_definition_run_receipt",
+    "plan_id": "gcp-47d0283992e2fac7",
+    "project_id": "preview-rps-01",
+    "reported": 2,
+    "run_ids": [
+      "GCH-1",
+      "GCH-2"
+    ],
+    "skipped": 0
+  },
+  "status": 201,
+  "v1_run_count": 2
+}
+
+--- 10. member with no security profile: the list reads, the save does not
+{
+  "definitions_visible": 0,
+  "list_status": 200,
+  "save_code": "PRIVILEGE_DENIED",
+  "save_details": "project.run_global_change",
+  "save_status": 403
+}
+
+--- 11. project.run_global_change granted, then a publish to all users
+{
+  "availability_code": "PRIVILEGE_DENIED",
+  "availability_details": {
+    "help_document": "G57530-01",
+    "help_page": 61,
+    "privilege": "global.edit_global_change_definitions",
+    "privilege_label": "Edit Global Change Definitions",
+    "reason": "profile-denied",
+    "route": "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/global-change-definitions[/…] (available_to=all-users falls to global.edit_global_change_definitions)",
+    "scope": "global",
+    "v26_help_document": "G57535-02",
+    "v26_page": 482
+  },
+  "availability_status": 403,
+  "create_definition_id": "gcd-e711c145a1ca31db",
+  "create_status": 201,
+  "row_still_private": "current-user"
+}
+
+--- 12. register and audit trail after the drive
+{
+  "audit_status": 200,
+  "definitions": [
+    "Witness drive"
+  ],
+  "global_change_definition_actions": [
+    "global_change.definition.plan_issued",
+    "global_change.definition.run_recorded",
+    "global_change.definition.save"
+  ],
+  "list_status": 200,
+  "witness_definition_present": true
+}
+
+--- 13. schema the register added (additive; no run-history table)
+{
+  "definition_rows": 2,
+  "global_change_tables": [
+    "global_change_definition",
+    "global_change_idempotency",
+    "global_change_preview",
+    "global_change_project_token",
+    "global_change_run",
+    "global_change_run_entry"
+  ],
+  "run_rows": 2
+}
+
+bodies written for the web check: C:\Users\SAAM FF\AppData\Roaming\com.qoder.app.stable\remote-control\sessions\ab035c3893eaa42ed689ffd7eed8f502\10aea2de1b73362993a64764\gcd-bodies.json
+
+==============================================================================
+MEASURED, NOT ASSERTED:
+ - the register answers inside the deployed composition over plain WSGI.
+ - a saved specification expands into v1 preview/apply requests that change a stored activity.
+ - statement 2 matched only after statement 1 applied; before it, the engine answered
+   GLOBAL_CHANGE_NO_MATCHES (404), so a drive is not idempotent.
+ - applying statements moved record revisions, not the project revision; a plan issued
+   against a moved revision is refused with GLOBAL_CHANGE_REVISION_CONFLICT (409).
+ - percent_complete is stored as a float by the apply path (see step 7); a Decimal there
+   was refused by Activity Master validate() and rolled the batch back as
+   GLOBAL_CHANGE_APPLY_FAILED -- fixed in src/construction_pm/global_change_api.py.
+ - publishing to all-users needs global.edit_global_change_definitions; without it the row
+   stays private and the refusal names the privilege.
+==============================================================================

@@ -1,0 +1,245 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { ScenarioMergeResponse } from "./scenario-api.js";
+import {
+  afterMergingUnavailableReason,
+  alreadyMergedReason,
+  canMerge,
+  emptySelectionReason,
+  clearAllActivities,
+  createScenarioMergeDraft,
+  markedActivities,
+  mergeRequest,
+  nothingToMergeReason,
+  readonlyReason,
+  refusalNotice,
+  selectableActivities,
+  selectAllActivities,
+  sourceCheckedOutReason,
+  setAfterMerging,
+  setBaselineCopy,
+  setBaselineCurrency,
+  setGroupBy,
+  toggleActivityMark,
+  xerBackupReason,
+} from "./scenario-merge-dialog.js";
+
+function gridRow(overrides: Partial<ScenarioMergeResponse["grid"][number]> = {}): ScenarioMergeResponse["grid"][number] {
+  return {
+    domain: "activities",
+    subject_area: "Activity",
+    band: "Excavation",
+    activity_id: "A-1",
+    entity_id: "A-1",
+    status: "Updated",
+    classification: "schedule",
+    field: "duration_value",
+    label: "Duration",
+    value_before_merging: "21",
+    value_after_merging: "8",
+    merge_selectable: true,
+    marked: true,
+    will_apply: true,
+    operation: "activity.update",
+    not_applied_reason: "",
+    ...overrides,
+  };
+}
+
+function response(grid: ScenarioMergeResponse["grid"], runId = "run-1"): ScenarioMergeResponse {
+  return {
+    contract_version: "scenario-merge.v1",
+    kind: "scenario_merge",
+    merge_id: "M-1",
+    outcome: "preview",
+    dry_run: true,
+    applied: false,
+    run_id: runId,
+    applied_run_id: "",
+    scenario: {
+      tenant_id: "tenant-1",
+      project_id: "preview-rps-01-R1",
+      source_tenant_id: "tenant-1",
+      source_project_id: "preview-rps-01",
+      source_revision: 7,
+      created_by: "scenario-owner",
+      created_at: "2026-12-08T00:00:00+00:00",
+      status: "open",
+    },
+    source: { project_id: "preview-rps-01", revision: 7, status: "open" },
+    reflection: { project_id: "preview-rps-01-R1", revision: 8, status: "open" },
+    grid,
+    counts: { operations: 1 },
+    scheduling_fields_applied: [],
+    baseline: {
+      requested: false,
+      created: false,
+      would_create: true,
+      baseline_id: "B1",
+      name: "Seeded Schedule - B1",
+      reason: "",
+    },
+    after_merging: { requested: "keep", applied: "keep" },
+    warnings: [],
+    next_actions: [],
+  };
+}
+
+// Two activities with editable fields, one informational row that the Merge
+// column refuses (e.g. a subject-area-only band), matching the reference grid.
+const grid = [
+  gridRow({ activity_id: "A-1", field: "duration_value", value_before_merging: "21", value_after_merging: "8" }),
+  gridRow({ activity_id: "A-1", field: "name", value_before_merging: "Excavation", value_after_merging: "Excavation II" }),
+  gridRow({ activity_id: "A-2", band: "Foundations", field: "duration_value", value_before_merging: "10", value_after_merging: "5" }),
+  gridRow({ activity_id: "", entity_id: "E-9", field: "calendar_id", merge_selectable: false, marked: false, will_apply: false, status: "Not in Reflection" }),
+];
+
+test("p.21 default: every mergeable activity check box is marked", () => {
+  const draft = createScenarioMergeDraft(response(grid));
+
+  assert.equal(draft.group_by, "activity");
+  assert.deepEqual(markedActivities(response(grid), draft), ["A-1", "A-2"]);
+  assert.equal(draft.baseline_copy, false);
+  assert.equal(draft.after_merging, "keep");
+  assert.equal(selectableActivities(response(grid)).join(","), "A-1,A-2");
+  assert.equal(canMerge(response(grid), draft), true);
+});
+
+test("toggling a non-selectable activity is a no-op", () => {
+  const draft = createScenarioMergeDraft(response(grid));
+
+  // The informational row has no activity id; the Merge column never offers it.
+  const unchanged = toggleActivityMark(response(grid), draft, "");
+  assert.deepEqual(unchanged.marked, draft.marked);
+  assert.equal(canMerge(response(grid), unchanged), true);
+});
+
+test("toggling and clearing follow the check boxes the dialog shows", () => {
+  const draft = createScenarioMergeDraft(response(grid));
+  const afterToggle = toggleActivityMark(response(grid), draft, "A-1");
+
+  assert.deepEqual(markedActivities(response(grid), afterToggle), ["A-2"]);
+  const cleared = clearAllActivities(afterToggle);
+  assert.deepEqual(markedActivities(response(grid), cleared), []);
+  assert.equal(canMerge(response(grid), cleared), false);
+  const restored = selectAllActivities(response(grid), cleared);
+  assert.deepEqual(markedActivities(response(grid), restored), ["A-1", "A-2"]);
+});
+
+test("the merge request omits the selection when everything is marked", () => {
+  const draft = createScenarioMergeDraft(response(grid));
+  const request = mergeRequest(response(grid), draft);
+
+  assert.equal(request.selection, undefined);
+  assert.equal(request.run_id, "run-1");
+  assert.deepEqual(request.options, { baseline_copy: false });
+});
+
+test("a partially cleared grid sends exactly the marked activity ids", () => {
+  const draft = toggleActivityMark(response(grid), createScenarioMergeDraft(response(grid)), "A-1");
+  const request = mergeRequest(response(grid), draft);
+
+  assert.deepEqual(request.selection, { activity_ids: ["A-2"] });
+});
+
+test("the baseline copy answer and the currency override travel as options", () => {
+  let draft = setBaselineCopy(createScenarioMergeDraft(response(grid)), true);
+  draft = setBaselineCurrency(draft, "USD");
+
+  assert.deepEqual(mergeRequest(response(grid), draft).options, {
+    baseline_copy: true,
+    baseline_currency: "USD",
+  });
+});
+
+test("the currency override accepts only ISO-4217 three-letter codes (DEC-012)", () => {
+  const draft = createScenarioMergeDraft(response(grid));
+
+  assert.equal(setBaselineCurrency(draft, "  IRR ").baseline_currency, "IRR");
+  assert.equal(setBaselineCurrency(draft, "").baseline_currency, "");
+  assert.throws(() => setBaselineCurrency(draft, "usd"), /BASELINE_CURRENCY_INVALID/);
+  assert.throws(() => setBaselineCurrency(draft, "US"), /BASELINE_CURRENCY_INVALID/);
+  assert.throws(() => setBaselineCurrency(draft, "USDD"), /BASELINE_CURRENCY_INVALID/);
+});
+
+test("delete and replace are refused in state, not remembered (DEC-003)", () => {
+  const draft = createScenarioMergeDraft(response(grid));
+
+  assert.equal(setAfterMerging(draft, "keep").after_merging, "keep");
+  assert.throws(() => setAfterMerging(draft, "delete"), /AFTER_MERGING_UNAVAILABLE/);
+  assert.throws(() => setAfterMerging(draft, "replace"), /AFTER_MERGING_UNAVAILABLE/);
+});
+
+test("grouping switches between the reference dialog's two orders", () => {
+  const draft = setGroupBy(createScenarioMergeDraft(response(grid)), "subject_area");
+
+  assert.equal(draft.group_by, "subject_area");
+  // The selection is about activities, not display order; grouping never
+  // changes what a merge would apply.
+  assert.deepEqual(markedActivities(response(grid), draft), ["A-1", "A-2"]);
+});
+
+test("the disabled boxes carry their real reasons in both languages", () => {
+  const enXer = xerBackupReason("en");
+  const faXer = xerBackupReason("fa");
+  const enAfter = afterMergingUnavailableReason("en");
+  const faAfter = afterMergingUnavailableReason("fa");
+  const enRead = readonlyReason("en");
+  const faRead = readonlyReason("fa");
+
+  assert.match(enXer, /no Primavera \.xer export surface/);
+  assert.match(faXer, /\.xer ندارد/);
+  assert.match(enAfter, /project-delete path/);
+  assert.match(faAfter, /مسیر حذف پروژه/);
+  assert.match(enRead, /project superuser/);
+  assert.match(faRead, /کاربر ارشد پروژه/);
+});
+
+test("an empty grid cannot merge and Select All has nothing to mark", () => {
+  const empty = response([]);
+  const draft = createScenarioMergeDraft(empty);
+
+  assert.deepEqual(selectableActivities(empty), []);
+  assert.deepEqual(markedActivities(empty, draft), []);
+  assert.equal(canMerge(empty, draft), false);
+  assert.deepEqual(mergeRequest(empty, draft).selection, { activity_ids: [] });
+});
+
+test("a refused merge reads as a sentence, with the stable code in front of it (DEC-008)", () => {
+  // The route answers SCENARIO_ALREADY_MERGED with its own sentence, but ClientError
+  // carries code/message_key/available_actions/details and no message, so without this
+  // table the dialog showed a bare code (apps/web/src/client.ts).
+  const en = refusalNotice("en", { code: "SCENARIO_ALREADY_MERGED", details: { status: "merged" } });
+  const fa = refusalNotice("fa", { code: "SCENARIO_ALREADY_MERGED", details: { status: "merged" } });
+
+  assert.match(en, /^SCENARIO_ALREADY_MERGED: /);
+  assert.match(en, /already been merged into its source project/);
+  assert.match(en, /merges once/);
+  assert.match(fa, /^SCENARIO_ALREADY_MERGED: /);
+  assert.match(fa, /پیش‌تر در پروژهٔ مبدأ ادغام شده/);
+  assert.match(alreadyMergedReason("en"), /new reflection/);
+  assert.match(alreadyMergedReason("fa"), /بازتاب تازه/);
+  assert.match(nothingToMergeReason("en"), /no change against the source project/);
+  assert.match(nothingToMergeReason("fa"), /تغییری ندارد/);
+});
+
+test("an unnamed code keeps the server's own reason, and a reasonless one keeps the code", () => {
+  // The notice must never invent a reason for a code this line does not own, and it must
+  // never drop the one the service sent. SCENARIO_SELECTION_EMPTY carries a detail
+  // "reason" in the default and all branches of scenario_merge._resolve_selection and is
+  // also in this table, so its own interface sentence is what the reader gets.
+  const server = refusalNotice("en", { code: "SCENARIO_OPTION_INVALID", details: { reason: "after_merging must be keep" } });
+  const bare = refusalNotice("en", { code: "SCENARIO_BASELINE_COPY_FAILED", details: { merge_id: "M-1" } });
+  const noDetails = refusalNotice("en", { code: "SESSION_REQUIRED" });
+  const empty = refusalNotice("en", { code: "SCENARIO_SELECTION_EMPTY", details: { reason: "no merge-selectable row was found" } });
+
+  assert.equal(server, "SCENARIO_OPTION_INVALID: after_merging must be keep");
+  assert.equal(bare, "SCENARIO_BASELINE_COPY_FAILED");
+  assert.equal(noDetails, "SESSION_REQUIRED");
+  assert.equal(empty, "SCENARIO_SELECTION_EMPTY: " + emptySelectionReason("en"));
+  assert.match(emptySelectionReason("fa"), /قابل ادغام نیست/);
+  assert.match(sourceCheckedOutReason("en"), /checked out/);
+  assert.match(sourceCheckedOutReason("fa"), /وارسی/);
+  // A named code wins over a detail reason, because the table is the interface language.
+  assert.match(refusalNotice("fa", { code: "SCENARIO_ALREADY_MERGED", details: { reason: "already merged" } }), /ادغام شده است/);
+});

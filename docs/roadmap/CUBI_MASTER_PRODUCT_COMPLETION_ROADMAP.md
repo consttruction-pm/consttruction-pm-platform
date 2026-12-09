@@ -1,0 +1,573 @@
+# CUBI Master Product Completion Roadmap
+
+**Repository:** `consttruction-pm/consttruction-pm-platform`  
+**Primary branch:** `main`  
+**Current branch:** `main`  
+**Last verified SHA:** `6c942da62`  
+**Date:** 2026-12-09
+
+---
+
+## Executive Summary
+
+این سند نقشه راه جامع تکمیل محصولات CUBI است که طبق دستور مالک در ۲۰۲۶-۱۲-۰۸ تدوین شده است.
+
+**چهار مرحله اصلی:**
+1. Native CUBI Assistant (Stage 0: Provider-Free — COMPLETE)
+2. Universal AI Gateway و Qoder Plugin
+3. CUBI Local AI Infrastructure
+4. Windows Desktop و سایر محصولات
+
+**وضعیت فعلی:**
+- Stage 0 (Provider-Free Architecture): **COMPLETE** — ۴۱ تست passing، ۰ skip، ۰ failure
+- PR #2306: **MERGED** — Provider-free orchestrator on main
+- Stage 1 (Security/Permissions): **COMPLETE** — ۱۲ security tests، idempotency، replay protection، audit
+- PR #2309: **MERGED** — Stage 1 security hardening on main
+- Gate 2 (Universal AI Gateway): **COMPLETE** — PR #2202 merged, audit complete
+- Qoder Plugin Blueprint: **MERGED** — PR #2198 merged
+- Line 3 Help Parity: **COMPLETE** — PR #2310 merged (Global Change, tracking, leveling, comparisons)
+- Stage 1.5 (Product Capabilities): **IN PROGRESS** — ابزارهای activity.create/update/delete، relationship.create/update/delete و baseline.capture اضافه و در runtime تولید و Preview ثبت شدند. دو ابزار خواندنی (`evm.summary`, `schedule.critical_path`) بدون Approval اما با همان Grant و همان ردیف ممیزی ثبت شدند تا دستیار بتواند به پرسش‌های اندازه‌گیری پاسخ دهد
+- Gate 2-6 Audit: **IN PROGRESS**
+
+---
+
+## Gate 0 — Repository Inventory (COMPLETE)
+
+### بررسی شده
+
+**Repository:**
+- Branch: `feat/provider-free-orchestrator`
+- SHA: `0254c6b7d1ec50b251d37c22856e9746f1e310a9`
+- Status: All 41 AI-related tests passing
+
+**PRهای بررسی شده:**
+- PR #2306 — Provider-Free Orchestrator (MERGED)
+- PR #2309 — Stage 1 Security & Permissions (MERGED)
+- PR #2202 — Internal Universal AI Gateway Core (MERGED)
+- PR #2198 — Qoder Plugin Blueprint (MERGED)
+- PR #2310 — Line 3 Help Parity (MERGED)
+- PR #2304 — AI Principle Reconciliation (OPEN)
+- PR #2199 — Qoder Plugin Package (OPEN, draft)
+
+**Issueهای بررسی شده:**
+- Issue #2197 — Qoder Plugin (OPEN)
+- Issue #2198 — Qoder Plugin Blueprint (OPEN)
+- Issue #2199 — Qoder Plugin Package (OPEN)
+- Issue #2200 — ChatGPT Plugin Feasibility (OPEN)
+- Issue #2201 — Universal AI Gateway (OPEN)
+
+### تصمیمات مصوب
+
+1. **اصل ۱۳:** Native Assistant باید provider-free باشد — **اجرا شد**
+2. **معماری:** Deterministic Command Parser جایگزین OpenAI/Ollama — **اجرا شد**
+3. **Security:** Proposal/Approval/Execute flow برای عملیات Write — **پیاده‌سازی شد**
+4. **Audit:** تمام AI actions ثبت می‌شوند — **فعال است**
+
+---
+
+## Gate 1 — Native CUBI Assistant
+
+### Stage 0 — Provider-Free Architecture (COMPLETE ✓)
+
+**وضعیت:** VERIFIED  
+**SHA:** `0254c6b7d1ec50b251d37c22856e9746f1e310a9`  
+**تست‌ها:** ۴۱ passing، ۰ skipped، ۰ failed
+
+**پیاده‌سازی شده:**
+- ✅ حذف کامل `OpenAICompatibleChatProvider` و `AIChatProvider`
+- ✅ `DeterministicCommandParser` برای دستورات ساختاریافته `/command.name {json}`
+- ✅ `AIAssistantTurnOrchestrator` بدون provider
+- ✅ Architecture guard در `tests/knowledge/test_architecture.py`
+- ✅ Proposal/Approval/Execute flow
+- ✅ Permission boundary با `UserConfiguredAIActionPermissionAdapter`
+- ✅ Audit logging برای تمام AI actions
+- ✅ Fail-closed behavior بدون provider
+
+**فایل‌های کلیدی:**
+- `src/construction_pm/ai_assistant_orchestration.py`
+- `src/construction_pm/ai_action_runtime.py`
+- `src/construction_pm/http/production_composition.py`
+- `src/construction_pm/preview/runtime.py`
+- `tests/test_ai_assistant_orchestration.py` (۹ تست)
+- `tests/test_ai_action_http_routes.py` (۱۳ تست)
+- `tests/test_ai_action_project_plan_tools.py` (۴ تست)
+- `tests/test_schedule_query_production_composition.py` (۶ تست)
+- `tests/knowledge/test_architecture.py` (۹ تست)
+
+**اقدام بعدی:** Merge PR #2306 به main
+
+### Stage 1 — Security & Permissions (COMPLETE ✓)
+
+**وضعیت:** COMPLETE ✓  
+**وابستگی:** Stage 0 (COMPLETE)  
+**PR:** #2309  
+**تست‌ها:** 12/12 security tests passing + 85/85 AI action tests on merged tree
+
+**الزامات — همه اجرا شدند:**
+1. **احراز هویت واقعی کاربر** ✓
+   - Server-side `AIActionRuntimeContext.validate()` — tenant/project/subject/revision
+   - No trust in client-supplied identity
+   - `_get_scoped()` enforces tenant+project isolation on every read
+
+2. **تشخیص نقش و مجوز** ✓
+   - `RoleBasedAuthorizationPolicy` with viewer/planner/project_admin/global_admin
+   - `UserConfiguredAIActionPermissionAdapter` — explicit grant per subject+scope
+   - Cross-user access denied (verified by `test_cross_user_access_is_denied`)
+
+3. **کنترل دسترسی** ✓
+   - Read vs Write separation (`Permission.PROJECT_READ` vs `PROJECT_WRITE`)
+   - Permission checks before proposal creation (`_require_permission`)
+   - Permission re-check before execution (`_require_permission` in execute path)
+
+4. **Audit و Idempotency** ✓
+   - Complete audit trail: `proposal_created`, `decision`, `proposal_approved`, `execution_started`, `execution_succeeded`
+   - Replay protection: status transition `approved→executing→executed` blocks re-execution
+   - Idempotency keys: `propose(idempotency_key=...)` with unique partial index
+   - Base revision control: `_assert_current_revision()` before decide and execute
+
+5. **امنیت ورودی** ✓
+   - Payload validation, JSON serializability check, size limits
+   - Language tag validation, UTF-8 validation, prompt injection detection
+   - All verified by existing HTTP route tests
+
+**اقدام بعدی:** Stage 1.5 (Product Capabilities) یا Stage 2 (Universal AI Gateway)
+
+### Stage 1.5 — Product Capabilities (IN PROGRESS)
+
+**وضعیت:** IN PROGRESS  
+**وابستگی:** Stage 1 (Security)
+
+**الزامات — پیشرفت:**
+
+1. **پروژه و WBS** ✓
+   - ✅ Create project plan (`project.plan.create` tool)
+   - ✅ Create activity with WBS assignment (`activity.create` tool)
+   - ⏳ WBS hierarchy management (read-only via existing APIs)
+
+2. **فعالیت‌ها و روابط** ✓
+   - ✅ Create activity (`activity.create` tool)
+   - ✅ Create relationship FS/SS/FF/SF (`relationship.create` tool)
+   - ✅ Update activity (`activity.update` tool)
+   - ✅ Delete activity (`activity.delete` tool — روی مرز authoritative عملیات فعالیت)
+   - ✅ Update relationship (`relationship.update` tool)
+   - ✅ Delete relationship (`relationship.delete` tool)
+
+3. **تقویم و Data Date**
+   - ✅ Calendar assignment (`activity.calendar.assign` tool — روی مرز جدید `P6CalendarAssignmentAPI`)
+   - ⏳ Working days configuration
+   - ⏳ Data date management
+
+4. **Baseline و تغییرات**
+   - ✅ Baseline creation (`baseline.capture` tool — روی مرز authoritative ثبت baseline)
+   - ⏳ Variance analysis
+   - ⏳ Change tracking
+
+5. **منابع و ظرفیت**
+   - ✅ Resource assignment (`resource.assignment.create` tool — روی مرز `P6ResourceWriteAPI`)
+   - ⏳ Capacity planning
+   - ⏳ Resource leveling
+
+6. **هزینه و EVM**
+   - ✅ Cost loading (EVM از محل baseline، period actuals و expenseها اندازه‌گیری می‌شود)
+   - ✅ Earned value calculation (`evm.summary` — ابزار خواندنی روی `P6EarnedValueReadModelAPI`)
+   - ✅ Performance indices (CPI/SPI در همان پاسخ خوانده می‌شوند)
+
+7. **تحلیل و گزارش**
+   - ✅ Schedule analysis (`schedule.critical_path` روی همان Shared Core CPM run منتشرشده)
+   - ✅ Critical path identification (زنجیرهٔ بحرانی با تاریخ‌های زود/دیر، شناور کل و آزاد و عضویت Multiple Float Path)
+   - ⏳ Management reports
+
+**فایل‌های جدید:**
+- `src/construction_pm/ai_action_relationship_tools.py` — relationship.create/update/delete tools
+- `tests/test_ai_action_relationship_tools.py` — 6 tests
+- `tests/test_ai_action_relationship_update_delete_tools.py` — 10 tests
+- `src/construction_pm/ai_action_activity_tools.py` — activity.create/update/delete tools
+- `tests/test_ai_action_activity_update_tools.py` — 7 tests
+- `tests/test_ai_action_activity_delete_tools.py` — 6 tests
+- `src/construction_pm/ai_action_baseline_tools.py` — baseline.capture tool
+- `tests/test_ai_action_baseline_capture_tools.py` — 6 tests
+- `src/construction_pm/ai_action_tool_registry.py` — ثبت همهٔ ابزارها در runtime تولید و Preview
+- `tests/test_ai_action_tool_registry.py` — 5 tests
+- `src/construction_pm/p6_calendar_assignment_api.py` — مرز دارای احراز هویت برای تخصیص تقویم به فعالیت
+- `tests/test_p6_calendar_assignment_api.py` — 9 tests
+- `src/construction_pm/ai_action_calendar_tools.py` — activity.calendar.assign tool
+- `tests/test_ai_action_calendar_tools.py` — 9 tests
+- `src/construction_pm/ai_action_resource_tools.py` — resource.assignment.create tool
+- `tests/test_ai_action_resource_assignment_tools.py` — 7 tests
+- `src/construction_pm/ai_action_read_tools.py` — evm.summary و schedule.critical_path (ابزارهای خواندنی بدون Approval)
+- `tests/test_ai_action_evm_read_tools.py` — 15 tests (از جمله مسیر HTTP دستیار)
+- `tests/test_ai_action_schedule_read_tools.py` — 14 tests (از جمله مسیر HTTP دستیار)
+
+**اقدامات بعدی:**
+1. ✅ CI verification — GREEN (relationship.create)
+2. ✅ Add activity update/delete tools
+3. ✅ Add relationship update/delete tools
+4. ✅ Add calendar assignment tool (`activity.calendar.assign`)
+5. ✅ Add resource assignment tool (`resource.assignment.create`)
+6. ✅ Add baseline tools (baseline.capture)
+7. ✅ ثبت همهٔ ابزارها در runtime تولید و Preview (registry)
+8. ✅ Add EVM read tool (`evm.summary` — پاسخ خواندنی یک‌مرحله‌ای در دستیار)
+9. ✅ Add schedule analysis / critical path read tool (`schedule.critical_path`)
+10. ⏳ Add baseline variance read tool (`compare_from_source` already exists)
+
+### معیار پذیرش Gate 1
+
+- ✅ معماری Provider-Free اثبات شده (COMPLETE)
+- ⏳ دستیار در محیط واقعی با هویت و مجوز معتبر کار کند
+- ⏳ مسیرهای Read و Write تفکیک شده باشند
+- ⏳ عملیات تغییردهنده چرخه Approval کامل داشته باشند
+- ⏳ Audit و Read-back کار کنند
+- ⏳ تست‌های امنیتی و Integration سبز باشند
+- ⏳ Preview رسمی رفتار واقعی را تأیید کند
+- ⏳ CI رسمی GitHub نیز در مرحله پذیرش نهایی بررسی شود
+
+---
+
+## Gate 2 — Universal AI Gateway (AUDIT COMPLETE)
+
+**وضعیت:** COMPLETE ✓  
+**PR:** #2202 — **MERGED**  
+**SHA:** `522f4ab34`  
+**وابستگی:** Gate 1 (Native Assistant)  
+**تست‌ها:** 23 unit + 1 postgres integration
+
+### معماری Gateway — بررسی شده ✓
+
+**الزامات — همه پیاده‌سازی شده:**
+1. **Authentication و اتصال امن** ✓
+   - `GatewayPrincipal` با tenant_id, project_id, subject_id, revision_id
+   - `principal.validate()` قبل از هر عملیات
+
+2. **Host Adapter و MCP Server** ✓
+   - `host` parameter در discover/invoke
+   - `supported_hosts` در CapabilityContract
+   - Host validation با regex `^[a-z][a-z0-9-]{1,31}$`
+
+3. **Capability Discovery** ✓
+   - `CapabilityRegistry` با register/snapshot
+   - `discover()` با host filtering و permission checks
+   - Schema validation برای input/output
+
+4. **Permission Enforcement** ✓
+   - `GatewayAuthorizer` Protocol
+   - `EntitlementScopedGatewayAuthorizer` — capability-level grants
+   - `OrganizationScopedGatewayAuthorizer` — org membership + role policy
+   - Permission re-check قبل از invocation
+
+5. **Project/Workspace Scoping** ✓
+   - `GatewayPrincipal.project_scope` برای scope filtering
+   - `_scope_available()` بررسی scope compatibility
+   - `GATEWAY_REQUIRED_SCOPE_MISSING` error
+
+6. **Audit** ✓
+   - `GatewayAuditSink` Protocol
+   - `PostgresAIGatewayStore` implements audit sink
+   - Events: `invocation_denied`, `invocation_replayed`, `invocation_completed`
+
+7. **Idempotency و Replay Protection** ✓
+   - `idempotency_key` required برای side-effect operations
+   - `GatewayInvocationJournal` Protocol
+   - `begin_invocation()` با replay detection
+   - `GATEWAY_DURABLE_IDEMPOTENCY_UNAVAILABLE` بدون journal
+
+8. **Input/Output Validation** ✓
+   - JSON Schema validation با `_validate_value()`
+   - Type checking: string, integer, number, boolean, object, array, null
+   - Constraints: minLength, maxLength, minimum, maximum, enum
+   - Output validation قبل از return
+
+9. **Revision Control** ✓
+   - `revision_required` در CapabilityContract
+   - `GATEWAY_REVISION_REQUIRED` بدون revision_id
+
+10. **Write Safety** ✓
+    - `side_effect` در CapabilityContract (none/read/write/destructive)
+    - Write contracts require human approval flag
+    - Destructive contracts cannot disable human approval
+    - Write contracts cannot bind directly to mutating services
+
+**فایل‌های کلیدی:**
+- `src/construction_pm/ai_gateway.py` (670 lines)
+- `src/construction_pm/ai_gateway_persistence.py` (458 lines)
+- `tests/test_ai_gateway.py` (23 tests)
+- `tests/integration/test_ai_gateway_postgres.py` (1 test)
+
+**اقدام بعدی:** Qoder Plugin اتصال به Gateway
+
+### Qoder Plugin (اولویت اول)
+
+**Issueهای مرتبط:**
+- Issue #2197 — Qoder Plugin (OPEN)
+- Issue #2198 — Qoder Plugin Blueprint (OPEN)
+- Issue #2199 — Qoder Plugin Package (OPEN)
+
+**PRهای مرتبط:**
+- PR #2198 — Qoder Plugin Blueprint (MERGED ✓)
+- PR #2199 — Qoder Plugin Package (OPEN, draft)
+
+**الزامات:**
+- اتصال واقعی Qoder به Gateway
+- احراز هویت OAuth
+- کشف ابزارهای CUBI
+- اجرای Read با مجوز صحیح
+- رد دسترسی غیرمجاز
+- Proposal/Preview/Approval برای Write
+- Audit و Read-back
+
+**اقدامات:**
+1. بررسی وضعیت فعلی Qoder plugin
+2. تست اتصال واقعی از Qoder به CUBI
+3. تکمیل authentication flow
+4. پیاده‌سازی tool discovery
+5. نوشتن end-to-end tests
+
+**تخمین زمان:** ۵-۷ روز کاری
+
+### سایر Host Plugins
+
+**میزبان‌های موردنیاز:**
+- ChatGPT (Issue #2200)
+- Claude
+- Gemini
+- سایر میزبان‌ها
+
+**اقدامات:**
+1. تکمیل Qoder Plugin اول
+2. ایجاد Host Adapter pattern
+3. پیاده‌سازی Adapter برای هر میزبان
+4. تست هر اتصال
+
+**تخمین زمان:** ۱۰-۱۵ روز کاری (برای همه میزبان‌ها)
+
+### معیار پذیرش Gate 2
+
+- ⏳ اتصال واقعی و احراز هویت‌شده Qoder به Gateway
+- ⏳ کشف ابزارهای واقعی CUBI
+- ⏳ اجرای موفق Read با مجوز صحیح
+- ⏳ رد دسترسی غیرمجاز
+- ⏳ Proposal/Preview/Approval برای Write
+- ⏳ Audit و Read-back
+- ⏳ عدم دسترسی مستقیم به دیتابیس
+- ⏳ تست‌های Host Adapter و MCP
+- ⏳ مستندات نصب و اتصال
+- ⏳ شواهد واقعی از محیط میزبان و Preview
+
+---
+
+## Gate 3 — CUBI Local AI Infrastructure (NOT AUDITED)
+
+**وضعیت:** NOT AUDITED  
+**وابستگی:** Gate 2 (Gateway)
+
+### معماری
+
+**جریان منطقی:**
+```
+User PC
+→ CUBI Local Runtime
+→ Free/Open-Source Local Model
+→ Secure Authenticated Connection
+→ CUBI Universal AI Gateway
+→ CUBI Knowledge + Capabilities + Canonical Services
+→ Native Assistant / Shared Core
+```
+
+**الزامات:**
+- نصب‌کننده Local Runtime
+- مدیریت نسخه و به‌روزرسانی
+- تشخیص CPU/GPU/RAM
+- انتخاب مدل و بررسی سازگاری
+- اجرای مدل و مدیریت فرآیند
+- ارتباط امن با Gateway
+- مدیریت قطع و وصل اینترنت
+
+**فناوری‌های مورد بررسی:**
+- Ollama
+- llama.cpp
+- سایر Runtimeهای مناسب
+
+**تخمین زمان:** ۱۵-۲۰ روز کاری
+
+### معیار پذیرش Gate 3
+
+- ⏳ نصب واقعی روی Windows
+- ⏳ اجرای یک مدل رایگان و مجاز
+- ⏳ اثبات اینکه Inference محلی است
+- ⏳ اتصال واقعی به Gateway
+- ⏳ استفاده از داده واقعی پروژه
+- ⏳ رد عملیات غیرمجاز
+- ⏳ عملکرد در قطع و وصل شبکه
+- ⏳ عدم نیاز به API پولی
+
+---
+
+## Gate 4 — سایر محصولات (NOT AUDITED)
+
+**وضعیت:** NOT AUDITED  
+**وابستگی:** Gate 1-3
+
+### Windows Desktop
+
+**Issueهای مرتبط:**
+- Issue #1670
+- Issue #1678
+
+**الزامات:**
+- برنامه مستقل Windows
+- عدم نیاز به Python
+- Shared Python Core
+- Offline Workflows
+- Sync و Conflict Handling
+
+**تخمین زمان:** ۲۰-۳۰ روز کاری
+
+### تکمیل Engineering
+
+**الزامات:**
+- Import/Export
+- Planning و Scheduling
+- CPM و Data Date
+- Calendar و Exceptions
+- Relationships
+- Baseline
+- Resources
+- EVM
+- WBS و Activity Grid
+- Gantt
+- Reports
+
+**تخمین زمان:** ۳۰-۴۰ روز کاری
+
+### Knowledge Hub
+
+**الزامات:**
+- منابع مستند
+- جست‌وجو و بازیابی
+- کنترل نسخه
+- اتصال به Assistant و Gateway
+
+**تخمین زمان:** ۱۰-۱۵ روز کاری
+
+---
+
+## ماتریس جامع وضعیت
+
+| Product / Domain | Feature | Issue | Status | Evidence | Priority |
+|---|---|---|---|---|---|
+| Native Assistant | Provider-Free Architecture | — | VERIFIED | SHA `0254c6b7d`, 41 tests | DONE |
+| Native Assistant | Security & Permissions | #2309 | COMPLETE | 12/12 | HIGH |
+| Native Assistant | Product Capabilities | — | NOT STARTED | — | HIGH |
+| AI Gateway | Core Architecture | #2201, #2202 | NOT AUDITED | PR #2202 OPEN | MEDIUM |
+| AI Gateway | Qoder Plugin | #2197-2199 | NOT AUDITED | PR #2198, #2199 OPEN | HIGH |
+| AI Gateway | ChatGPT Plugin | #2200 | NOT AUDITED | — | LOW |
+| Local AI | Runtime Infrastructure | — | NOT AUDITED | — | MEDIUM |
+| Desktop | Windows Client | #1670, #1678 | NOT AUDITED | — | LOW |
+| Engineering | Full Feature Set | — | PARTIAL | STAGE_STATUS.md | MEDIUM |
+| Knowledge | Knowledge Hub | — | NOT AUDITED | — | LOW |
+
+---
+
+## وابستگی‌ها و ترتیب اجرا
+
+```
+Gate 0 (Inventory) — COMPLETE
+    ↓
+Gate 1 (Native Assistant)
+    ├─ Stage 0 (Provider-Free) — COMPLETE ✓
+    ├─ Stage 1 (Security) — COMPLETE ✓
+    └─ Stage 1.5 (Capabilities) — NOT STARTED
+    ↓
+Gate 2 (AI Gateway)
+    ├─ Core Architecture — NOT AUDITED
+    ├─ Qoder Plugin — NOT AUDITED
+    └─ Other Hosts — NOT AUDITED
+    ↓
+Gate 3 (Local AI) — NOT AUDITED
+    ↓
+Gate 4 (Other Products) — NOT AUDITED
+```
+
+---
+
+## اقدامات فوری
+
+### 1. Merge PR #2306 (Provider-Free Orchestrator)
+- **وضعیت:** Ready for merge
+- **SHA:** `0254c6b7d1ec50b251d37c22856e9746f1e310a9`
+- **تست‌ها:** ۴۱ passing
+- **اقدام:** Review و merge به main
+
+### 2. شروع Stage 1 (Security & Permissions)
+- **وابستگی:** Stage 0 (COMPLETE)
+- **تخمین:** ۳-۵ روز
+- **اقدامات:**
+  1. بررسی authentication فعلی
+  2. شناسایی security gaps
+  3. پیاده‌سازی missing controls
+  4. نوشتن security tests
+  5. اجرای audit
+
+### 3. بررسی Gateway Core
+- **وابستگی:** Gate 1
+- **اقدام:** بررسی PR #2202 و وضعیت فعلی
+- **تخمین:** ۱ روز برای audit اولیه
+
+---
+
+## شواهد و مستندات
+
+### Stage 0 Evidence
+
+**Test Results:**
+```
+41 passed in 30.08s
+0 skipped
+0 failed
+```
+
+**Test Files:**
+- `tests/test_ai_assistant_orchestration.py` — 9 tests
+- `tests/test_ai_action_http_routes.py` — 13 tests
+- `tests/test_ai_action_project_plan_tools.py` — 4 tests
+- `tests/test_schedule_query_production_composition.py` — 6 tests
+- `tests/knowledge/test_architecture.py` — 9 tests
+
+**Architecture Guard:**
+- `test_no_external_model_or_provider_dependency` — PASSED
+- `test_provider_free_architecture_positive` — PASSED
+- `test_no_network_or_shell_client_imports` — PASSED
+
+**Command:**
+```bash
+py -m pytest tests/test_ai_assistant_orchestration.py \
+             tests/test_ai_action_http_routes.py \
+             tests/test_ai_action_project_plan_tools.py \
+             tests/test_schedule_query_production_composition.py \
+             tests/knowledge/test_architecture.py -v
+```
+
+---
+
+## نتیجه‌گیری
+
+**مرحله فعلی:** Gate 0 COMPLETE، آماده شروع Gate 1
+
+**اولویت‌ها:**
+1. Merge PR #2306
+2. شروع Stage 1 (Security)
+3. تکمیل Native Assistant
+4. سپس Gateway و سایر مراحل
+
+**تخمین کل زمان:**
+- Gate 1 (Native Assistant): ۸-۱۲ روز
+- Gate 2 (Gateway + Qoder): ۱۲-۱۷ روز
+- Gate 3 (Local AI): ۱۵-۲۰ روز
+- Gate 4 (Other Products): ۶۰-۸۵ روز
+
+**مجموع:** ۹۵-۱۳۴ روز کاری (بدون احتساب تست و stabilization)
+
+---
+
+**تاریخ ایجاد:** 2026-12-08  
+**نویسنده:** Qoder Assistant  
+**وضعیت:** DRAFT — منتظر تأیید مالک

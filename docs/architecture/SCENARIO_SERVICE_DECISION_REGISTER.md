@@ -1,0 +1,549 @@
+# Scenario Service Decision Register (Line 2)
+
+Owner: Line 2 (`feat/line2-scenario-2026-12-07`). Purpose: record the decisions the
+Scenario Service had to make where **official Help G57535-02 (v26) is silent**, so
+that no behaviour in `scenario_api.py`, `scenario_diff.py`, `scenario_merge.py` or the
+transaction fix in `relationship_master_repository.py` is mistaken for a documented
+product rule.
+
+Authority: `docs/reference/help/engineering-v26/` (printed page numbers decided by
+the `Page N of M` footer, per the corpus rule). The single-author audit matrix is not
+edited here and is not affected by this file.
+
+Status vocabulary: **CLOSED** = decided and implemented; **OPEN** = decided
+provisionally, the product behaviour is not claimed to match a Help rule;
+**BLOCKED** = cannot be implemented in this repository as it stands.
+
+Nothing in this register is VERIFIED unless the linked test file was actually run.
+Test evidence at the time of writing (serial local runs, 2026-12-08):
+`tests/test_scenario_http_routes.py` (11 passed) and the family
+`tests/test_scenario_merge.py` + `tests/test_scenario_service.py` +
+`tests/test_scenario_postgres_runs.py` together with it (84 passed total). The
+earlier serial runs of 2026-12-07 that pinned DEC-001..009 remain on record:
+`tests/test_scenario_service.py` (34), `tests/test_scenario_diff.py` (34),
+`tests/test_scenario_postgres_runs.py` (4), `tests/test_preview_platform_owner_writes.py`
+(5), the P3 merge set (33) and the transaction-fix regression set (96 + 74).
+The PostgreSQL parity set that needs a live server is proven in CI, not locally: the
+P4 handoff for this line ran the full matrix green on real PostgreSQL
+(PR #2287, squash commit `9c947991a`, CI run 47933563030, Python 3.11/3.12/3.13).
+The client half (`apps/web/src/scenario-api.ts`,
+`apps/web/src/scenario-merge-dialog.ts` and their tests: 17 tests) passes inside the
+web suite run of 2026-12-08 (1601 + 16 tests, `tsc` clean). The full backend suite
+was deliberately not run while Line 3 works on WS-010; the scoped families above are
+the evidence cited here.
+Refreshed for DEC-013 on 2026-12-09, on a tree that carries current `main`:
+`tests/test_scenario_http_routes.py` 12 passed, `tests/test_scenario_service.py`
+39 passed, and the four-file scenario family 120 passed / 0 failed. The browser
+half of DEC-013 is scenario **S7** of `apps/web/e2e/projects-scenario-e2e.mjs`; its
+numbers and screenshots are recorded in `docs/audit/fix-log-scenario.md`.
+Also refreshed on 2026-12-09 for DEC-011: the two colocated client test files are
+**18 tests, 18 passed / 0 failed** (the "17 tests" above is the pre-SC-03 count), and
+the probe contract is `cubi-scenario-register-mount.v4`, whose scenarios **S4b** and
+**S8** drive the dialog's controls and its Prior-to-merging baseline copy in the page
+rather than only through the pure functions; the contract is **v5** from SC-09 onward, and
+its **S9** is listed below.
+Refreshed again the same day for DEC-008: the contract is
+`cubi-scenario-register-mount.v5`, whose **S9** is the first witness that the
+no-second-merge refusal is *readable* in the page and not only correct over HTTP.
+
+---
+
+## DEC-001 — does a schedule write raise `project_revision`?
+
+**Question.** `scenario_diff.py` binds a difference run to a `(project, revision)`
+pair on each side, per CMP-01 §4. To say *why* a source-only row exists (Help p.113
+of 187 gives two causes: "deleted from the reflection" or "added to the source
+project after the reflection was created"), the engine would have to know whether the
+source moved after the copy.
+
+**Help evidence.** The Reflection chapter (printed p.19-24 of 61, corpus lines
+15347-15700) does not use the word "revision" at all — zero matches. Across the whole
+v26 engineering corpus "revision" appears seven times only, and none of them is a
+system-maintained project counter: a project-template form field ("Revision: The
+revision of the project", printed p.119 of 187), document/work-product "revision
+date" columns, and the word "revision" inside an example activity-step list (printed
+p.65 of 68). **Help v26 therefore has no explicit rule about an auto-incrementing
+project revision, and none is implemented here.**
+
+**Repository evidence.** `src/construction_pm/preview/storage.py` increments only
+`settings_revision`, at three sites: metadata update (line 897), status change
+(line 986), checkout/in (line 1071). No schedule repository touches
+`preview_project.revision`. Confirmed by execution: creating a reflection and then
+editing its activities leaves both projects at the revision the copy started from
+(`tests/test_scenario_service.py::test_reflection_edit_never_touches_the_source`, and
+`tests/test_scenario_diff.py::test_a_record_added_to_the_source_afterwards_is_not_in_reflection`,
+which pins `provenance.source_moved_after_reflection is False` after a real source
+write).
+
+**Decision (OPEN, provisional).** Do not invent a counter. The pinned
+`source_revision` in `scenario_reflection` stays what it provably is — the snapshot
+the copy was taken from — and is reported as such. Because drift cannot be observed,
+a *Not in Reflection* row states **both** documented causes and cites p.113 instead of
+choosing one, and `provenance.source_moved_after_reflection` is emitted as the narrow
+signal it really is (set only by metadata/status writes). Making schedule writes bump
+`project_revision` would be a cross-cutting change to every project store for a rule
+the Help does not state, and is out of Line 2 scope.
+
+**What would settle it.** A canonical-database or product statement that a project
+revision increments on data change, or an explicit decision to introduce a
+change-counter column owned by the project store. Until then the merged wording is the
+non-misleading form, and CMP-01 §29's "say what you did not compare" is satisfied by
+`coverage.not_compared` plus the row note.
+
+---
+
+## DEC-002 — the reflection's own name and default cost account
+
+**Question.** Help p.112 says project changes appear in their own banding. Two
+columns always differ on a freshly created reflection for reasons that are not user
+edits.
+
+**Decision (CLOSED).**
+- `name` is excluded from the Project band: the service derives
+  `<source> - Reflection N` at creation, so reporting it would make every clean
+  reflection look edited, and a merge that honoured it would rename the source
+  project. Pinned by
+  `tests/test_scenario_diff.py::test_the_derived_reflection_name_is_not_reported_as_a_change`.
+- `default_cost_account_id` is excluded and the reflection is created with an empty
+  one (`scenario_api.py`, comment at the create call): cost accounts belong to the
+  source project's hierarchy and the lifecycle service rejects a reference the new
+  project does not own. Every other Project Summary column **is** copied at creation,
+  so a Project-band difference is a real edit.
+- `status` (source `active` vs reflection `what_if`) and the checkout columns are
+  excluded as identity, not content.
+
+---
+
+## DEC-003 — deleting a reflection after a merge
+
+**Question.** Help's merge dialog offers "Delete the current reflection project" and
+"Replace the current reflection project with the source project" as two radio answers
+of the *After merging* group (dialog reference, printed p.113-114 of 187; the same
+three answers — Keep / Delete / Replace — appear in the chapter's procedure, printed
+p.21-22 of 61).
+
+**Decision (BLOCKED, re-checked 2026-12-08).** There is still no project-delete path
+anywhere in `src/construction_pm`: a fresh search for `delete_project`,
+`remove_project` and a `DELETE FROM` against the project store returns nothing
+(re-verified against the current worktree). A reflection that must not be deleted can
+still be *kept*, and the merged state is recorded on the link (`SCENARIO_MERGED`,
+guarded by `expected_status`), but "Delete reflection" cannot be offered until the
+project store gains a delete. This is disclosed rather than faked by leaving the
+project row orphaned.
+
+Where the decision becomes visible: the merge service answers `after_merging` with
+`requested` plus `applied = keep` and names `delete`/`replace`
+"unavailable (DEC-003)" (`scenario_merge.py`, `_response`), and the web dialog renders
+the Delete/Replace radios disabled with that reason
+(`apps/web/src/scenario-merge-dialog.ts`, whose state function refuses a non-keep
+answer instead of remembering one the service would refuse). Over HTTP an explicit
+refusal exists only for the merge options; the radio itself is a dialog-side
+representation, so no extra status code is invented for it.
+
+---
+
+## DEC-004 — ".xer backup of the source project" before merging
+
+**Question.** Help p.113 lets the user create a rollback baseline copy and/or an .xer
+backup inside the merge dialog ("Prior to merging: Create a copy of source project (x)
+as a baseline" with the `-Bx` name, and "Create a backup file (.xer)" with a desktop
+location chooser).
+
+**Decision (PARTIALLY CLOSED / OPEN; re-checked 2026-12-08).** The baseline half is
+available: the baseline surface (`p6_baseline`, `p6_baseline_activity`,
+`p6_baseline_role_assignment`) is already wired into reflection creation and a
+pre-merge baseline copy is a normal capture, reached from the dialog through the
+`baseline_copy` merge option (preview reports `requested`/`would_create`/`name`, the
+apply reports `created`; pinned by `tests/test_scenario_http_routes.py`). The .xer
+half is **not** one-call, re-verified against the current worktree:
+`P6InterchangeAPI.export_document` still takes caller-supplied `values` (and optional
+`extensions`) rather than reading a project from the store, so the service cannot
+produce a backup file from a project id alone. The merge package must either assemble
+those rows explicitly or refuse the option with a clear error; it must not mark the
+option as satisfied. The current answer is the refusal by name: the merge option
+`xer_backup` raises `SCENARIO_OPTION_UNSUPPORTED` with a reason (pinned over HTTP by
+`tests/test_scenario_http_routes.py::test_an_unsupported_dialog_option_is_refused_with_its_reason`),
+and the web dialog renders the box disabled with the same disclosure
+(`apps/web/src/scenario-merge-dialog.ts::xerBackupReason`) instead of hiding it. The
+location chooser is desktop-side state this repository cannot represent, which is part
+of why the box stays a refusal rather than a stub.
+
+---
+
+## DEC-005 — duplicate records and merge selectability
+
+**Question.** Help p.113 lists "Duplicate Record" as a status, and p.25 states that
+duplicates are not resolved automatically by a merge (and that resources will not be
+updated for a duplicate activity id).
+
+**Decision (CLOSED).** The engine never picks a winner: `_unique_by` keeps one
+deterministic row per identity for value comparison and an additional
+*Duplicate Record* row is emitted for the collision. CMP-01 §5's richer vocabulary
+rides on the row as `classification` (`added`/`removed`/`changed`/`moved`/`renamed`/
+`ambiguous`), so the grid keeps exactly Help's four statuses. A duplicate row, and any
+row without an activity (Project band), has `merge_selectable = false`; the activity
+selection default is every changed activity, per Help p.20 ("all check boxes are
+selected by default").
+
+---
+
+## DEC-006 — "project superuser" and "opened in Exclusive mode" in the unified model
+
+**Question.** The merge procedure says "You will also need superuser access to the
+source project" (printed p.21 of 61) and the FAQ disables *Merge Reflection Changes*
+when "You do not have super user privileges to both the source project and the
+reflection", plus two state conditions: "The source project has been checked out" and
+"The reflection project has been opened in Exclusive mode by another user" (printed
+p.25 of 61).
+
+**Decision (CLOSED for the permission half, OPEN for the mode half).**
+
+- A project superuser is expressed as `Permission.PROJECT_ADMIN` granted on **both**
+  scopes through the unified Engineering model (`RoleBasedAuthorizationPolicy`), because
+  `project_admin` is the role that carries every project permission in
+  `security_privileges.py` and no separate "superuser" privilege exists in this
+  repository. `global_admin` expands to `{"planner", "project_admin"}` through
+  `effective_project_roles()`, so the platform owner is never narrowed (Invariant 1) —
+  pinned by `tests/test_scenario_merge.py::test_the_platform_owner_may_merge_a_reflection_they_do_not_author`
+  and the refusal path by `...::test_a_planner_without_project_superuser_is_refused`
+  (which also asserts the `scenario.merge.refused` audit event, not just the error).
+- The checkout gate keeps Help's asymmetry: **any** lease on the source blocks the merge,
+  including the actor's own (p.25 states the condition without a qualifier), while the
+  reflection blocks only when the holder is another user (p.25 says "by another user").
+  Pinned by `...::test_a_checked_out_source_blocks_the_merge_even_for_its_holder` and
+  `...::test_a_reflection_held_by_another_user_blocks_and_the_actors_own_does_not`.
+- **Disclosed gap:** this repository models an open project only as
+  `ProjectCheckoutLease` (checkout in/put). There is no state that corresponds to
+  "opened in Read mode" versus "opened in Exclusive mode" by another user, so the lease
+  is the closest observable proxy and nothing finer is claimed. Refusing on a lease the
+  actor holds on the reflection is therefore *not* the documented Exclusive-mode rule;
+  it is the nearest thing this stack can see.
+
+**What would settle it.** A product or canonical-database statement mapping the P6
+Professional open modes (Read / Exclusive / Shared) onto a stored state, so the gate can
+name the mode instead of the lease.
+
+---
+
+## DEC-007 — a merge removes logic links but never the listed record kinds
+
+**Question.** Help p.113 (printed p.113 of 187) lists what a merge does not remove from
+the source project when the item is missing from the reflection: activities, WBS
+elements, milestones and the other named elements — "you will have to manually delete
+them from the source project". Logic links are not in that list, and the Help never says
+what happens to a relationship the reflection removed.
+
+**Decision (OPEN, provisional).** A *Not in Reflection* row in a protected domain is
+reported in `manual_deletion_required` with the p.113 sentence as its reason and is
+**not** applied; a *Not in Reflection* relationship row **is** applied as a delete,
+because the what-if's logic is the point of the reflection and the Help's protected list
+does not name it. Every such removal carries a warning that names DEC-001 — the engine
+cannot distinguish "deleted from the reflection" from "added to the source after the
+copy" — and points at the Prior-to-merging baseline as the reversible path.
+
+Pinned by `tests/test_scenario_merge.py::test_an_activity_deleted_in_the_reflection_survives_in_the_source`,
+`...::test_a_relationship_removed_in_the_reflection_is_removed_from_the_source`, and
+`...::test_a_marked_band_holding_only_a_protected_deletion_is_refused` (a merge that can
+only report manual deletions is refused with `SCENARIO_NOTHING_TO_APPLY` rather than
+reported as a success).
+
+**What would settle it.** A statement that source-side relationships added after the
+reflection was created survive a merge. Until then the removal is disclosed instead of
+silently applied, and a merge with the baseline option marked is the documented
+mitigation.
+
+---
+
+## DEC-008 — one atomic apply, a journal row for both outcomes, no second merge
+
+**Question.** What happens when a merge write fails part-way through, and what happens
+when the user merges the same reflection again?
+
+**Help evidence.** p.25 answers a failed merge with "the system responds with a message
+that the merge process failed, creating the prmReflectionMerge.log file in the temporary
+directory, and notifying of log file's location"; nowhere does the corpus describe a
+partially merged source project. Nothing in the Reflection chapter describes merging the
+same reflection twice.
+
+**Decision (CLOSED for this repository).** Every record write of one merge, plus the
+link-status change, runs inside a single `TransactionManager.transaction()`
+(`SQLiteTransactionManager`: `BEGIN IMMEDIATE` outer, `SAVEPOINT` nested). On failure the
+transaction is rolled back and an append-only `scenario_merge` journal row with
+`outcome = "failed"` is written **outside** it — that row is the merge log — before the
+error surfaces as `SCENARIO_MERGE_APPLY_FAILED` with `source_changed: false`. A merge of
+a link already `SCENARIO_MERGED` is refused (`SCENARIO_ALREADY_MERGED`) rather than
+re-derived, so the journal stays the record of what was applied instead of being
+overwritten by a second interpretation. All-or-nothing is the closest implementable
+reading of the Help wording, not a documented rule.
+
+**Disclosed deviation (verified 2026-12-09, not fixed here).** Help's failure answer names
+a file — `prmReflectionMerge.log` written to the temporary directory, whose location the
+message announces. This repository has no such writer: `scenario_merge.py` opens no
+temporary file (no `tempfile`, no `gettempdir`, no `.log` writer), so the durable record of
+an attempt is the append-only `scenario_merge` journal row, reachable through
+`GET /api/projects/<id>/scenario/merge/history`, and the refusal message names the code
+instead of a path. The behaviour is Help-*equivalent* in what it guarantees (nothing
+half-applied, the attempt recorded, the user told where to look) but it is not Help-*literal*
+in the artifact. Inventing a `.log` file to match the sentence would add a second, weaker
+copy of the same truth, so the deviation is recorded rather than papered over.
+
+**The refusal is now readable, not just correct (SC-09, 2026-12-09).** The second-merge
+refusal was pinned over HTTP (`tests/test_scenario_http_routes.py`) long before anything
+showed what a user sees, and what they saw was the bare code: `ClientError`
+(`apps/web/src/client.ts`) carries `code`, `retryable`, `message_key`, `available_actions`
+and `details` but **no `message`**, so the sentence the route writes never arrives, and
+`_already_merged` puts `status`/`merged_at`/`merged_by` in its detail without a `reason`.
+`refusalNotice` in `apps/web/src/scenario-merge-dialog.ts` closes that gap in the dialog's
+existing `*Reason(locale)` convention: the stable code stays in front (it is what the
+journal, the audit event and the tests name) and a localized sentence follows, falling back
+to the server's own `detail.reason` for codes this line does not own. Scenario **S9** of
+the v5 probe witnesses it in Chromium and proves the "nothing was written" half by
+comparison rather than by wording — the source activity's duration, the merge journal and
+the baseline list are identical before and after the refused preview, and no dialog opens.
+
+**Repository defect found while pinning this (fixed here, in line with the activity
+repository).** `SQLiteRelationshipMasterRepository.save`/`delete` called
+`self.connection.commit()` unconditionally, which ended the *caller's* transaction: a
+merge that wrote an activity and then a relationship committed the activity mid-way, so a
+later failure left the source half-changed — and the next savepoint release died with
+`sqlite3.OperationalError: no such savepoint`. Both methods now capture
+`was_in_transaction` on entry and only commit or roll back when the caller did not open
+the transaction, exactly as `SQLiteActivityMasterRepository` already does. A single-write
+caller sees identical behaviour (it still commits); `tests/test_relationship_master_repository.py`,
+`tests/test_p6_relationship_api.py` and `tests/test_project_checkout.py` (96 passed with
+the scenario suites) pin that no existing caller depended on the old commit. The atomic
+outcome itself is pinned by
+`tests/test_scenario_merge.py::test_a_failed_write_leaves_no_partial_change_and_journals_the_attempt`.
+
+**What the page said about the refusal (SC-09, 2026-12-09).** The refusal was always
+correct over HTTP and always silent on screen. `_scenario_error` in
+`http/scenario_routes.py` writes `{code, message_key, message, detail}`, but
+`ClientError` in `apps/web/src/client.ts` keeps `code`, `retryable`, `message_key`,
+`available_actions` and `details` — there is no `message` field, so the server's sentence
+could not reach the browser, and `_already_merged` sends no `reason` in its detail either.
+The register therefore answered *Preview Changes failed (SCENARIO_ALREADY_MERGED)*, a bare
+code. `refusalNotice` in `apps/web/src/scenario-merge-dialog.ts` now keys the codes this
+line owns to a localized sentence in the same `*Reason(locale)` convention as the dialog's
+other disclosures, keeps the stable code in front of the sentence, and falls back to the
+server's own `detail.reason` for a code it does not own. **S9** of the v5 probe witnesses
+the whole claim in Chromium: the refused preview opens no dialog, the notice carries both
+the code and the sentence, and the source activity's duration, the merge journal and the
+baseline list are identical before and after the attempt — so "Nothing was written" is
+measured, not asserted in prose.
+
+---
+
+## DEC-009 — hidden scheduling date fields are applied and named
+
+**Question.** p.25 states "Scheduling related date fields are not shown in the preview
+but may be updated upon merging changes". "May" is not "must", and the user cannot see
+the values being merged.
+
+**Decision (CLOSED, with a transparency addition).** The merge applies them: the value in
+the reflection is the value the user edited, and refusing to write it would silently
+discard a real edit from the only surface that can carry it. Because the grid hides the
+change, the merge does not — each applied field is listed in `scheduling_fields_applied`
+(e.g. `A100.planned_finish`), repeated in the journal detail, and called out in
+`warnings` with the p.25 sentence. Pinned by
+`tests/test_scenario_merge.py::test_scheduling_dates_hidden_from_the_grid_are_applied_and_recorded`.
+
+Identity is the other half of the same question: a changed **Activity ID** cannot be an
+update, because the id is the match key. Help p.21 answers it directly — the source then
+holds "two activities, A1000 and A1005, which are identical except for the Activity ID" —
+so the merge creates the reflection's id and leaves the old source record for manual
+deletion. Pinned by `...::test_a_renamed_activity_id_becomes_a_new_source_record`.
+
+---
+
+## DEC-010 — what transport carries the scenario surfaces
+
+**Question.** Help G57535-02 describes Reflection as a desktop command set (Projects
+view context menus, p.19-24 of 61; the *Preview Changes to Project* dialog,
+p.112-114 of 187). It never names a transport. What carries the journey in this
+repository — and is that a documented rule or a local choice?
+
+**Help evidence.** The word "HTTP" has **zero matches** across the whole v26
+engineering corpus (`docs/reference/help/engineering-v26/pages.txt`, re-grepped
+2026-12-08); the Reflection chapter speaks only of commands and dialogs. **Help v26
+therefore states no transport rule; the choice below is a repository decision, not a
+Help reading.**
+
+**Decision (CLOSED for this repository).** The scenario surfaces ride the product's
+existing authenticated HTTP layer, exactly like the rest of the workspace: one
+middleware (`src/construction_pm/http/scenario_routes.py`) serves
+`/api/projects/{id}/scenario` (the stored link, p.24-25's visibility rule: the Create
+Reflection conditions are printed on p.24, the Merge Reflection ones on p.25),
+`.../scenario/reflections` (the source-scoped Create/List of p.19-20, POST answered
+201) and `.../scenario/merge[/preview|/history]` (the dialog of p.21-22/p.112-114).
+The middleware is mounted inside the *deployed* preview composition
+(`preview/runtime.py`, ahead of the app it wraps) and every session goes through the
+same lifecycle identity path as the rest of the product; the stable error codes are
+mapped to HTTP statuses in one table so a client never guesses from message text
+(`_STATUS_BY_CODE`, with the product's no-existence-leak 403 for
+`PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED`, matching `project_lifecycle_routes.py`).
+Evidence: `tests/test_scenario_http_routes.py` drives every route through
+`open_preview_runtime`'s real composition (11 passed, 2026-12-08), including 401 for
+no/invalid cookie, 403 for the planner, and the 201/409/400 create paths.
+
+---
+
+## DEC-011 — how much of the dialog's UI is wired, and what remains
+
+**Question.** Help gives the dialog a concrete contract (pp.112-114): group changes by
+Activity (default) or Subject Area; the four grid columns plus the Merge check box on
+activity rows only; Select All / Clear All; the Prior-to-merging baseline copy and
+.xer box; the After-merging Keep/Delete/Replace radio group; Merge Changes; the
+Display: Reflection Differences menu. How far is this line's wiring, and where is the
+boundary drawn honestly?
+
+**Decision (CLOSED — server half, dialog contract, and page mounting).**
+
+- **Server half (CLOSED).** The routes above answer the whole contract: the grid rows
+  carry Help's own columns and statuses (`_grid` in `scenario_merge.py`, cited to
+  printed p.112-113), the selection default marks every mergeable activity (p.21),
+  and the refusals are by name (DEC-003/DEC-004).
+- **Dialog contract (CLOSED).** `apps/web/src/scenario-api.ts` shape-checks every
+  response before a caller sees it; `apps/web/src/scenario-merge-dialog.ts` implements
+  the state machine with pure functions — group-by switch, per-activity marking,
+  Select/Clear All, the baseline answer, the `[A-Z]{3}` currency override (DEC-012),
+  Merge Changes disabled while nothing is marked (mirroring the server's
+  `SCENARIO_SELECTION_EMPTY`), and the disabled .xer box and Delete/Replace radios
+  carrying their real DEC-003/DEC-004 reasons in both UI languages. Evidence: the two
+  colocated test files, 18 tests (`npx tsx --test src/scenario-merge-dialog.test.ts
+  src/scenario-api.test.ts` → **18 passed / 0 failed** on the 2026-12-09 merged tree),
+  inside the web suite (**1849 + 16 passed, `tsc` clean**).
+- **Page mounting (CLOSED, 2026-12-09).** `apps/web/src/main.ts` owns the single
+  `ScenarioClient` and mounts `mountScenarioMergeDialog` from the Projects-register row
+  menu that `apps/web/src/workspace-view.ts` supplies through the `project-row` context
+  kind and `projectRowMenuItems`; `ProjectBootstrap.refreshProjects()` re-reads the
+  session register so the new What-If row appears without navigation. That is exactly
+  the mounting surface Help describes (printed p.19-24), and it is witnessed in a real
+  Chromium over the managed preview runtime, not only in unit tests:
+  `apps/web/e2e/projects-scenario-e2e.mjs`, contract `cubi-scenario-register-mount.v5`
+  — S1 the source row's **Create Reflection**, S2/S2b the reflection row in the register
+  and made genuinely different through the live `PATCH …/p6/activities/…` route, S3 the
+  What-If row's **Preview Changes to Project**, S4 the dialog opened over the server grid,
+  S4b the controls behaving in the page (default marks every mergeable activity, Clear All
+  → Merge Changes disabled, Select All → enabled again, an individual mark moving the
+  Merge state, the Activity/Subject-Area switch changing the grid keys while preserving the
+  marks, and the Display pair rendering Help's own "Display: Reflection Differences"),
+  S5 Merge Changes applied to the source, S6/S7 the shared/personal classification, and S8 the
+  **baseline copy the dialog promises actually landing in the source project**: the box arrives
+  unticked and enabled, a real click survives the dialog's re-render, the apply closes the
+  dialog, and `GET /api/projects/preview-rps-01/p6/baselines` afterwards lists exactly one new
+  baseline named `<source> - B<number>` with id `B<number>`, `baseline_type: "USER_SELECTED"`
+  and notes citing the reflection it guards (G57535-02 p.22), and S9 the refusal of a
+  second merge on that same merged reflection: the row menu opens no dialog, the register's
+  own notice line carries `SCENARIO_ALREADY_MERGED` *and* its sentence, and the source
+  activity's duration, the merge journal and the baseline list are identical before and
+  after the attempt.
+  Evidence: `docs/workspace/evidence/scenario-register-mount-2026-12-08/` (contract
+  `cubi-scenario-register-mount.v5`, re-run at `gitHead bacbd6b97` after main was merged in,
+  11 pass records, 0 exceptions, 0 console errors).
+- **What DEC-011 does not claim.** The command bar / toolbar / menu surfaces belong to
+  the command bar line (`docs/audit/fix-log-commandbar.md`), and the deployed-Preview
+  walkthrough is the open SC-06 row in `docs/audit/fix-log-scenario.md`; the mounting
+  closure above is the register journey on the managed runtime.
+
+---
+
+## DEC-012 — the baseline's currency
+
+**Question.** Help p.113's *Prior to merging* baseline copy says nothing about money:
+no currency field, no currency rule. Yet the baseline surface stores amounts that need
+one (`p6_baseline_role_assignment.currency`). Where does the currency come from, and
+may the user override it?
+
+**Help evidence.** The Reflection chapter (printed p.19-24 of 61) has **zero matches**
+for "currency" (re-grepped 2026-12-08); the dialog reference's baseline block
+(printed p.113 of 187) names only the copy and the .xer file. **Help v26 states no
+currency rule; what follows is a repository decision.**
+
+**Decision (OPEN, provisional).** The capture takes the currency from the source
+project's own cost rows and refuses `BASELINE_CAPTURE_CURRENCY_REQUIRED` when they
+carry none — the capture boundary's documented rule — rather than guessing a default.
+The dialog may pass an explicit `baseline_currency` override, validated as a
+three-letter uppercase ISO-4217-style code (`_CURRENCY_CODE` in `scenario_merge.py`;
+anything else is `SCENARIO_OPTION_INVALID` with the expectation named). The merge
+never invents a currency: no source cost rows and no override is a 409 refusal the
+user can act on, not a silent default. Evidence over HTTP:
+`tests/test_scenario_http_routes.py::test_the_dialogs_currency_option_reaches_the_preview_and_a_refused_capture_is_409`
+(echo on preview, lowercase rejected 400, missing-rows apply refused 409 with no
+baseline, no journal entry and no source write), and on the client:
+`apps/web/src/scenario-merge-dialog.test.ts` (the override accepts only the
+three-letter form; DEC-012 in the test name).
+
+**What would settle it.** A product or canonical-database statement about the
+baseline's currency — either that it inherits the source project's cost currency
+(the current provisional reading) or that a currency choice belongs in the dialog.
+Until then the refusal-with-reason is the honest form.
+
+---
+
+## DEC-013 — a shared reference project is not a reflection source
+
+**Question.** The Projects register lists the session's own builds and the tenant's
+shared reference builds in one table. What happens when the *source* of Create
+Reflection is one of those shared builds — may a user copy another team's read-only
+reference project into a what-if and merge into it?
+
+**Help evidence.** The Reflection chapter (printed p.19-24 of 61, engineering-v26 pdf
+pages 281-287) has **zero matches** for "reference" or "read-only" (re-grepped
+2026-12-09 through `tools/help_pdf_lookup.py`). Help describes the reflection as a copy
+of the planner's own build that later merges back, and never contemplates a shared
+source. **Help v26 states no rule for this case; what follows is a repository
+decision.** The deciding fact is the merge half of the feature: a reflection exists to
+apply its differences to a project someone owns, and a shared reference build is the
+canonical data other teams read. Allowing it would turn a read-only reference into a
+write target two steps away.
+
+**Decision.** A shared reference project is never reflected, and the refusal is about
+the data's nature, not a missing grant:
+
+- One read model decides what "shared" means. `GET /api/shared-projects` answers from
+  the `cubi_reference_project` registry (both `preview/storage.py` and
+  `postgres_project_lifecycle.py` pin the DAM identity `CUBI-DAM-001`), and both doors
+  consult it: `projectRowMenuItems` disables the row's Create Reflection when the id is
+  absent from the personal list and present in the shared one, and
+  `ScenarioService.create_reflection` refuses the same set through
+  `list_shared_reference_projects`. A project-id pattern is never the test: the seeded
+  `CUBI-REF-001..003` bundle projects stay personal and stay reflectable.
+- The service answers `SCENARIO_SHARED_REFERENCE_READ_ONLY`, which routes to **403**
+  (`_STATUS_BY_CODE`), with `detail.source_project_id` naming the source. That closes
+  the DEC-010 rule from the other side: a surface can no longer be more permissive
+  than the service, and a caller that bypasses the menu hears the sentence the menu
+  shows (`main.ts` renders the same text in both UI languages).
+- The gate is read before any write, so a refused create leaves no half-created
+  reflection project, no source link, and no `-R1` row in the register.
+- The merge side needs no second gate: `scenario_merge.py` resolves the project it
+  writes from the stored link (`record.source_project_id`, line 350), never from a
+  caller-supplied target, so a shared build can only be reached through the create
+  this decision closes.
+- No grant on that project unlocks it. Per CUBI-ARCH-ROLE-001/D-44 the answer is a
+  capability refusal rather than a role denial: the planner, the project administrator
+  and the enterprise persona all receive the same code, and the message never names a
+  permission.
+- **Invariant 1 is untouched.** `global_admin` / the platform owner bypasses the gate,
+  because the owner's reach is not capped by a data-classification rule; the exemption
+  is checked against the session's roles and account type, not against a demo persona.
+
+**Evidence.** `tests/test_scenario_service.py` (five tests: the shared build is listed
+apart and absent from the personal list, the create refuses with the code and writes
+nothing, project authority does not unlock it, the global administrator still reflects
+it, a personal build stays reflectable beside it) and
+`tests/test_scenario_http_routes.py::test_a_shared_reference_source_is_refused_with_the_read_only_code`
+(403 + envelope + empty list for two roles, 201 for the owner). The staging recipe both
+tests share is the product's own path — `PreviewStore.insert_project` plus
+`SQLiteReferenceJournal.prepare/register_reference/commit` — not hand-written rows, and
+membership rows are deleted so a grant cannot be the explanation. Browser witness:
+`apps/web/e2e/projects-scenario-e2e.mjs` scenario **S7**, staged through
+`apps/web/e2e/stage-shared-reference.py` into the probe's own temporary database,
+asserting the badged row, the disabled menu item with its reason, that a forced click on
+that disabled control changes nothing, and the service's 403 over the same session
+cookie (evidence contract `cubi-scenario-register-mount.v2`).
+
+**What would settle it.** A product statement about shared reference builds: either
+that they are strictly canonical and never reflected (the reading here, which keeps the
+merge path pointed at owned data), or that a read-only *copy* of one is allowed — in
+which case the register needs a distinct command for it, not the existing Create
+Reflection, and the 403 becomes a different code with its own reason.

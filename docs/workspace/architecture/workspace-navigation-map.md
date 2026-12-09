@@ -101,7 +101,7 @@ Companion to `workspace-information-architecture.md`. This file defines where ev
 | Item | Target | Shortcut | Notes |
 | --- | --- | --- | --- |
 | Schedule | `dialog:schedule` | F9 | Reuses existing schedule options + run |
-| Level Resources | `dialog:level-resources` | Shift+F9 | Disabled until leveling UI is wired |
+| Level Resources | `dialog:level-resources` | Shift+F9 | Implemented (CB-16); the chord is Help's own and is bound in CB-18 (ENG-KEY-K133) |
 | Apply Actuals | `dialog:apply-actuals` | — | Backend exists; UI pending |
 | Update Progress | `dialog:update-progress` | — | Disabled until progress dialog exists |
 | Recalculate Assignment Costs | `action:recalculate-costs` | — | Backend dependent |

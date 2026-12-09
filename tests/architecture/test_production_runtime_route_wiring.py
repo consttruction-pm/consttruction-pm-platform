@@ -32,6 +32,14 @@ ROUTES = ROOT / "src" / "construction_pm" / "http" / "project_lifecycle_routes.p
 REQUIRED_COMPOSITION_KEYWORDS = {
     "administration_api": "project Administration (matrix, preferences, dictionary, audit)",
     "p6_financial_period_api": "financial-period register (Administration Periods tab)",
+    # Printed p.21 of G57535-02 gives the Financial Period Calendars register its
+    # own dialog box and Ch.14 assigns one to a project. Both were composed only
+    # in the preview runtime, so the deployed app answered ROUTE_NOT_FOUND for
+    # every /p6/financial-period-calendar* route while the Administration window
+    # showed the tab.
+    "p6_financial_period_calendar_api": (
+        "financial period calendar register (Administration Calendars tab)"
+    ),
     "p6_formula_authority_api": "Formula editor validation authority",
     "p6_formula_column_api": "persisted formula columns",
     # Project exchange is a persisted product surface: its catalogue, CSV/xlsx
@@ -40,6 +48,51 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     # answered ROUTE_NOT_FOUND for every /exchange route.
     "exchange_api": "project exchange (dataset catalogue, export, import, run history)",
     "p6_activity_period_actual_api": "activity period actuals (Progress entry / EVM source)",
+    # G57535-02 prints the Assign Baselines dialog box (p.535) with the project,
+    # primary, secondary and tertiary roles, the Maintain Baselines dialog with its
+    # copy/restore path (pp.266-269) and the Baseline Update procedures with their own
+    # privilege (p.490). All three APIs were composed only in the preview runtime, so
+    # the deployed app answered ROUTE_NOT_FOUND for /p6/baselines/summary, the
+    # assign/history routes, /p6/baselines/convert and the update
+    # preview/compare/apply trio even for an account holding those privileges.
+    "p6_baseline_assignment_api": (
+        "baseline role assignment (Assign Baselines dialog, summary and history)"
+    ),
+    "p6_baseline_conversion_api": "baseline copy/convert (Maintain Baselines dialog)",
+    "p6_baseline_update_api": "baseline update workbook (preview, compare, apply)",
+    # The Roles window (Help G57535-02 pp. 182-186) keeps four kinds of facts:
+    # the role definition, resource-proficiency assignments, effective-dated
+    # price/unit rates and effective-dated role limits. Both APIs were composed
+    # only in the preview runtime, so the deployed app answered ROUTE_NOT_FOUND
+    # for every /p6/roles route even though the handler and repositories exist.
+    "p6_role_api": "role register maintenance (Help G57535-02 pp. 182-186)",
+    "p6_role_details_api": "role details (rates, limits, resource assignments)",
+    # UDF values are typed activity-level facts validated against the stored
+    # definition. The Postgres repository, application service and API all
+    # existed but the API was never passed to the composition, so every
+    # /p6/udf-values route answered ROUTE_NOT_FOUND in the deployed app.
+    "p6_udf_value_api": "user-defined-field value read/write (activity UDF tab)",
+    # Activity codes and code assignments are persisted product surfaces
+    # (Help G57535-02 pp. 566-567). Both APIs were composed only in the
+    # preview runtime, so the deployed app answered ROUTE_NOT_FOUND for
+    # every /p6/codes and /p6/code-assignments route.
+    "p6_code_api": "activity-code dictionary (Help G57535-02 pp. 566-567)",
+    "p6_code_assignment_api": "activity-code assignment sync",
+    # Activity steps are persisted facts attached to activities (Help
+    # G57535-02 Ch. 6 user guide, Ch. 5 engineering guide). The Postgres
+    # repository, application service and API all exist but the API was
+    # never passed to the composition, so the activity steps route
+    # answered ROUTE_NOT_FOUND in the deployed app.
+    "p6_activity_step_api": "activity step read (Help G57535-02 Ch. 6)",
+    # Calendar usage aggregates four reference kinds to report which
+    # activities, relationships, resources and resource assignments use
+    # one exact calendar version. The Postgres repositories all existed
+    # but the API was never passed to the composition.
+    "p6_calendar_usage_api": "calendar usage report (calendar uses route)",
+    # Interchange import/export is documented in Help G57535-02 (XER/XML/MPX
+    # formats). The Postgres mapping registry repository, application service
+    # and API all existed but the API was never passed to the composition.
+    "p6_interchange_api": "interchange import/export (Help G57535-02 XER/XML/MPX)",
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -86,21 +139,21 @@ NO_COMPOSITION_KEYWORD = frozenset(
 # a documented gap, not an accident: mounting one of these is a product change
 # and must remove its entry here in the same PR.
 KNOWN_UNMOUNTED_SURFACES = {
-    "backend_p0_api": "legacy backend P0 surface; production serves the P6 routes",
-    "backup_api": "project backup/restore is preview-only",
-    "p6_activity_step_api": "activity step templates are preview-only",
-    "p6_baseline_assignment_api": "baseline assignment inspection is preview-only",
-    "p6_baseline_conversion_api": "baseline conversion is preview-only",
-    "p6_baseline_update_api": "baseline update workbook is preview-only",
-    "p6_calendar_usage_api": "calendar usage report is preview-only",
-    "p6_code_api": "activity-code dictionary maintenance is preview-only",
-    "p6_code_assignment_api": "activity-code assignment sync is preview-only",
-    "p6_interchange_api": "P6 interchange import/export is preview-only",
-    "p6_role_api": "role register maintenance is preview-only",
-    "p6_role_details_api": "role details/rate maintenance is preview-only",
-    "p6_udf_value_api": "user-defined-field values are preview-only",
+    # BackendP0API has no Postgres repository (only InMemory and SQLite).
+    # Help v26 search (2026-12-09): "backend" → 0 hits across all 6 bundles;
+    # "control room" / "controlroom" → 0 hits; "workspace" appears only in
+    # the generic P6 sense (workspace layout), not as a CUBI API surface.
+    # The v2 workspace route uses a separate service; only the v1
+    # control-room read hangs off this API.
+    "backend_p0_api": "no Postgres repo; Help v26: 'backend'=0 hits, 'control room'=0 hits",
+    # BackupAPI has no Postgres repository (only SQLiteBackupStore).
+    # Help v26 search (2026-12-09): "backup" → 10 hits, all generic
+    # (legal disclaimers, "Create a backup file (.xer)" during export,
+    # config file backup); "restore" → 20+ hits, all about baseline
+    # restore, toolbar restore, layout restore. Zero hits for CUBI's
+    # project snapshot/restore endpoints.
+    "backup_api": "no Postgres repo; Help v26: 'backup'=10 generic hits, 'restore'=20+ baseline hits, 0 CUBI snapshot/restore",
 }
-
 
 def _called_keywords(path: Path, function: str) -> dict[str, ast.expr]:
     """Return {keyword: value expression} for the call to ``function``."""
@@ -118,6 +171,25 @@ def _called_keywords(path: Path, function: str) -> dict[str, ast.expr]:
 
 def _composition_keywords() -> set[str]:
     return set(_called_keywords(RUNTIME, "build_project_lifecycle_wsgi_app"))
+
+
+def _assigned_call(path: Path, name: str, constructor: str) -> ast.Call:
+    """Return the ``name = constructor(...)`` assignment inside ``path``."""
+
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Assign):
+            continue
+        targets = [
+            target.id for target in node.targets if isinstance(target, ast.Name)
+        ]
+        if name not in targets or not isinstance(node.value, ast.Call):
+            continue
+        func = node.value.func
+        called = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+        if called == constructor:
+            return node.value
+    raise AssertionError(f"{path.name} never builds {constructor} into {name}")
 
 
 def _composition_parameters() -> set[str]:
@@ -220,6 +292,33 @@ def test_financial_period_routes_are_wired_in_production() -> None:
     assert "p6_financial_period_api" in keywords
 
 
+def test_financial_period_calendar_routes_are_wired_with_the_named_privilege() -> None:
+    """The deployed Calendars tab reads the Postgres register and gates writes by p.24.
+
+    Two halves, both of which a keyword check alone cannot see: the API must be
+    built over the Postgres repository (a SQLite register in the deployed app would
+    answer an empty table), and the third positional argument must be the security-
+    profile question printed p.24 names, not ``None``. With ``privilege_check``
+    omitted any project writer could delete the organization's calendar register.
+    """
+
+    keywords = _called_keywords(RUNTIME, "build_project_lifecycle_wsgi_app")
+    value = keywords["p6_financial_period_calendar_api"]
+    assert isinstance(value, ast.Name), "the calendar API is not a built object"
+    built = _assigned_call(RUNTIME, value.id, "P6FinancialPeriodCalendarAPI")
+    assert len(built.args) == 3, (
+        "the calendar API is composed without the p.24 privilege check: "
+        f"{ast.dump(built)}"
+    )
+    source = ast.dump(built.args[2])
+    assert "security_write_allowed" in source, source
+    assert "Actor" in source, source
+    repository = ast.dump(built)
+    assert "PostgresP6FinancialPeriodCalendarRepository" in repository, (
+        "the deployed calendar register must be the Postgres one, not the preview's"
+    )
+
+
 def test_exchange_routes_are_wired_in_production() -> None:
     # The dataset catalogue, CSV/xlsx export, import preview/apply and run
     # history all hang off this single keyword. Without it the deployed app
@@ -239,3 +338,91 @@ def test_activity_period_actual_routes_are_wired_in_production() -> None:
     # ROUTE_NOT_FOUND even though the handler and repository exist.
     keywords = _composition_keywords()
     assert "p6_activity_period_actual_api" in keywords
+
+
+def test_baseline_maintain_assign_update_routes_are_wired_in_production() -> None:
+    """The deployed Baselines window reads the Postgres registers, over one current source.
+
+    A keyword check alone cannot see the two ways this was broken before: an API
+    composed over the preview's SQLite register answers an empty list in the
+    deployed app, and an update or conversion service without a ``current_source``
+    answers BASELINE_UPDATE_CURRENT_SOURCE_REQUIRED (503) for every preview. Both
+    halves are pinned here, along with the requirement that the current state come
+    from the same capture service the stored window was written from, so the
+    comparison cannot disagree with the baseline it was captured against.
+    """
+
+    passed = _called_keywords(RUNTIME, "build_project_lifecycle_wsgi_app")
+    for keyword in (
+        "p6_baseline_assignment_api",
+        "p6_baseline_conversion_api",
+        "p6_baseline_update_api",
+    ):
+        value = passed[keyword]
+        assert isinstance(value, ast.Name), f"{keyword} is not a built object"
+        assert value.id == keyword, f"{keyword} is passed from {value.id}"
+
+    assignment_call = _assigned_call(
+        RUNTIME, "p6_baseline_assignment_api", "P6BaselineAssignmentAPI"
+    )
+    assignment_dump = ast.dump(assignment_call)
+    assert "P6BaselineAssignmentService" in assignment_dump, assignment_dump
+    service = assignment_call.args[0]
+    assert isinstance(service, ast.Call), "the assignment API has no built service"
+    bound = {kw.arg: kw.value for kw in service.keywords if kw.arg}
+    role_repository = bound.get("repository")
+    assert isinstance(role_repository, ast.Name), (
+        "the deployed role register is not a named repository: "
+        f"{ast.dump(service)}"
+    )
+    # Raises unless the bound name is assigned from the Postgres role register.
+    try:
+        _assigned_call(
+            RUNTIME, role_repository.id, "PostgresP6BaselineRoleAssignmentRepository"
+        )
+    except AssertionError as error:
+        raise AssertionError(
+            "the deployed role register must be the Postgres one, not the preview's "
+            f"SQLite table (bound name: {role_repository.id})"
+        ) from error
+
+    for name in ("baseline_repository", "baseline_activity_repository"):
+        assert isinstance(bound.get(name), ast.Name) and bound[name].id == name, (
+            f"the assignment service does not reuse the stored-baseline register: {name}"
+        )
+
+    capture_service = _assigned_call(
+        RUNTIME, "baseline_capture_service", "P6BaselineCaptureService"
+    )
+    assert capture_service.args, "the capture service is built without its repositories"
+    capture_api = ast.dump(
+        _assigned_call(RUNTIME, "baseline_capture_api", "P6BaselineCaptureAPI")
+    )
+    assert "baseline_capture_service" in capture_api, (
+        "the capture route must serve the same service the current source reads"
+    )
+    current_source = _assigned_call(
+        RUNTIME, "baseline_current_source", "CapturedStateBaselineCurrentSource"
+    )
+    assert [arg.id for arg in current_source.args] == ["baseline_capture_service"], (
+        "the current-state source must wrap the very capture service that stores "
+        "the baseline it is compared against"
+    )
+
+    for keyword, constructor in (
+        ("p6_baseline_update_api", "P6BaselineUpdateAPI"),
+        ("p6_baseline_conversion_api", "P6BaselineConversionAPI"),
+    ):
+        call = _assigned_call(RUNTIME, keyword, constructor)
+        service = call.args[0]
+        assert isinstance(service, ast.Call), f"{keyword} has no built service"
+        kwargs = {kw.arg: kw.value for kw in service.keywords if kw.arg}
+        current = kwargs.get("current_source")
+        assert isinstance(current, ast.Name) and current.id == "baseline_current_source", (
+            f"{keyword} composes without the captured-state current source: "
+            f"{ast.dump(service)}"
+        )
+        dumped = ast.dump(service)
+        assert "baseline_activity_repository" in dumped, dumped
+        assert "transaction_manager" in dumped, dumped
+

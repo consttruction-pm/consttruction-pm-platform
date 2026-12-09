@@ -135,6 +135,34 @@ test("parses a server-created approval-gated proposal returned by the assistant"
   }
 });
 
+test("parses an executed read record returned as an assistant answer", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push({ ok: true, data: {
+    contract_version: "ai-assistant-turn.v1",
+    kind: "answer",
+    message: "evm.summary: earned value measured for BL-1.",
+    proposal: {
+      ...validProposal,
+      tool_name: "evm.summary", action: "read", status: "executed",
+      requires_human_approval: false, resource_domain: "earned_value",
+      payload: { baseline_id: "BL-1", data_date: "2026-11-06", currency: "USD" },
+      result: { earned_value: { cost_performance_index: "20" } },
+      decided_by: null,
+    },
+  }});
+  const result = await new AIActionClient(transport).sendAssistantTurn(
+    context, "/evm.summary {}", "en",
+  );
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.data.kind, "answer");
+    assert.equal(result.data.proposal?.status, "executed");
+    assert.deepEqual(result.data.proposal?.result, {
+      earned_value: { cost_performance_index: "20" },
+    });
+  }
+});
+
 test("rejects mismatched assistant turn kind and proposal state", async () => {
   const transport = new FakeTransport();
   transport.responses.push({ ok: true, data: {

@@ -1,0 +1,90 @@
+generated: py -3 docs/workspace/evidence/line3-audit-followup-2026-12-07/modal-register-css-reach.py   (2026-12-09, after the .cp-modal-register migration)
+
+stylesheet: apps/web/styles.css (pristine copy of the branch head, before the migration)
+copies checked: <pristine apps/web/styles.css, branch head b447a8e0c>  identical=True  rules=3995
+
+== global-change register  (workspace-global-changes.ts: 16 classes emitted, scope .cp-modal-register)
+   .cp-admin-body              rules   8  reachable-as-modal   0  unreachable-as-modal
+   .cp-calendar-empty          rules   1  reachable-as-modal   0  unreachable-as-modal
+   .cp-calendar-notice         rules   4  reachable-as-modal   0  unreachable-as-modal
+   .cp-desktop-dialog          rules  33  reachable-as-modal  15  partly reachable
+   .cp-dialog-buttons          rules  12  reachable-as-modal   4  partly reachable
+   .cp-gchange-dialog          rules   0  reachable-as-modal   0  no rule
+   .cp-gchange-row             rules   0  reachable-as-modal   0  no rule
+   .cp-gchange-rows            rules   0  reachable-as-modal   0  no rule
+   .cp-gchange-statement       rules   0  reachable-as-modal   0  no rule
+   .cp-modal-register          rules   0  reachable-as-modal   0  no rule
+   .cp-register-filters        rules  16  reachable-as-modal   0  unreachable-as-modal
+   .cp-register-notice         rules   3  reachable-as-modal   0  unreachable-as-modal
+   .cp-register-table          rules  23  reachable-as-modal   0  unreachable-as-modal
+   .cp-register-tabs           rules   3  reachable-as-modal   0  unreachable-as-modal
+   .cp-register-toolbar        rules   4  reachable-as-modal   0  unreachable-as-modal
+   .cp-table-scroll            rules   4  reachable-as-modal   0  unreachable-as-modal
+   rules naming these classes: 111  reachable as a modal: 19  classes with no reachable rule: 9
+   still without modal styling: .cp-admin-body, .cp-calendar-empty, .cp-calendar-notice, .cp-desktop-dialog (partial), .cp-dialog-buttons (partial), .cp-register-filters, .cp-register-notice, .cp-register-table, .cp-register-tabs, .cp-register-toolbar, .cp-table-scroll
+
+== comparisons window  (workspace-comparisons.ts: 14 classes emitted, scope .cp-modal-register)
+   .cp-admin-body              rules   8  reachable-as-modal   0  unreachable-as-modal
+   .cp-calendar-empty          rules   1  reachable-as-modal   0  unreachable-as-modal
+   .cp-calendar-notice         rules   4  reachable-as-modal   0  unreachable-as-modal
+   .cp-comparisons-dialog      rules   0  reachable-as-modal   0  no rule
+   .cp-comparisons-summary     rules   0  reachable-as-modal   0  no rule
+   .cp-desktop-dialog          rules  33  reachable-as-modal  15  partly reachable
+   .cp-dialog-buttons          rules  12  reachable-as-modal   4  partly reachable
+   .cp-modal-register          rules   0  reachable-as-modal   0  no rule
+   .cp-register-filters        rules  16  reachable-as-modal   0  unreachable-as-modal
+   .cp-register-notice         rules   3  reachable-as-modal   0  unreachable-as-modal
+   .cp-register-table          rules  23  reachable-as-modal   0  unreachable-as-modal
+   .cp-register-tabs           rules   3  reachable-as-modal   0  unreachable-as-modal
+   .cp-register-toolbar        rules   4  reachable-as-modal   0  unreachable-as-modal
+   .cp-table-scroll            rules   4  reachable-as-modal   0  unreachable-as-modal
+   rules naming these classes: 111  reachable as a modal: 19  classes with no reachable rule: 9
+   still without modal styling: .cp-admin-body, .cp-calendar-empty, .cp-calendar-notice, .cp-desktop-dialog (partial), .cp-dialog-buttons (partial), .cp-register-filters, .cp-register-notice, .cp-register-table, .cp-register-tabs, .cp-register-toolbar, .cp-table-scroll
+
+== apply-actuals window  (workspace-apply-actuals.ts: 11 classes emitted, scope .cp-modal-register)
+   .cp-admin-body              rules   8  reachable-as-modal   0  unreachable-as-modal
+   .cp-admin-table             rules   4  reachable-as-modal   4  reachable
+   .cp-apply-actuals-dialog    rules   0  reachable-as-modal   0  no rule
+   .cp-calendar-empty          rules   1  reachable-as-modal   0  unreachable-as-modal
+   .cp-calendar-notice         rules   4  reachable-as-modal   0  unreachable-as-modal
+   .cp-desktop-dialog          rules  33  reachable-as-modal  12  partly reachable
+   .cp-dialog-buttons          rules  12  reachable-as-modal   4  partly reachable
+   .cp-modal-register          rules   0  reachable-as-modal   0  no rule
+   .cp-register-notice         rules   3  reachable-as-modal   0  unreachable-as-modal
+   .cp-register-tabs           rules   3  reachable-as-modal   0  unreachable-as-modal
+   .cp-register-toolbar        rules   4  reachable-as-modal   0  unreachable-as-modal
+   rules naming these classes: 72  reachable as a modal: 20  classes with no reachable rule: 6
+   still without modal styling: .cp-admin-body, .cp-calendar-empty, .cp-calendar-notice, .cp-desktop-dialog (partial), .cp-dialog-buttons (partial), .cp-register-notice, .cp-register-tabs, .cp-register-toolbar
+
+== scenario merge dialog (line 2, byte-identical)  (scenario-merge-dialog.ts: 21 classes emitted, scope .cp-scenario-dialog)
+   .cp-desktop-dialog          rules  33  reachable-as-modal  12  partly reachable
+   .cp-dialog-buttons          rules  12  reachable-as-modal   5  partly reachable
+   .cp-dialog-note             rules   3  reachable-as-modal   1  partly reachable
+   .cp-dialog-primary          rules   3  reachable-as-modal   1  partly reachable
+   .cp-scenario-after          rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-dialog         rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-display        rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-grid           rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-grid-actions   rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-grid-empty     rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-grid-wrap      rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-group          rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-group-option   rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-merge-cell     rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-not-applied    rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-notice         rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-parties        rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-prior          rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-prior-option   rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-readonly       rules   0  reachable-as-modal   0  no rule
+   .cp-scenario-scheduling     rules   0  reachable-as-modal   0  no rule
+   rules naming these classes: 51  reachable as a modal: 19  classes with no reachable rule: 0
+   still without modal styling: .cp-desktop-dialog (partial), .cp-dialog-buttons (partial), .cp-dialog-note (partial), .cp-dialog-primary (partial)
+
+== rules carrying .cp-modal-register: 0
+
+== rules carrying .cp-scenario-dialog: 0
+
+== bare .cp-p6 rules (why the scope class is not simply added to a dialog): 2
+   line 5213: { display: flex; flex-direction: column; height: 100vh; min-height: 0; overflow: hidden; background: var(--cp-ui-window); font-size: 11px; }
+   line 6766: { height: auto; overflow: visible; }

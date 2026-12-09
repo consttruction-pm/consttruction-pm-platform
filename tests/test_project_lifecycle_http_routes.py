@@ -2442,6 +2442,48 @@ def test_p6_udf_write_route_rejects_invalid_payload():
     assert json.loads(body)["code"] == "P6_UDF_REQUEST_INVALID"
 
 
+def test_p6_udf_list_route_filters_by_subject_area_and_defaults_to_activity():
+    r, _, _ = p6_routes()
+    for udf_id, subject_area, display_name in (
+        ("activity.status", "Activity", "Status"),
+        ("project.phase", "Project", "Phase"),
+        ("resource.vendor", "Resource", "Vendor"),
+    ):
+        status, _, body = r.handle(
+            "POST",
+            "/api/projects/p1/p6/udfs/p6-field-registry.v1",
+            cookies={"cp_session": "s1"},
+            body=json.dumps({
+                "udf_id": udf_id,
+                "subject_area": subject_area,
+                "display_name": display_name,
+                "data_type": "string",
+            }).encode("utf-8"),
+        )
+        assert status == 200, body
+
+    status, _, body = r.handle(
+        "GET", "/api/projects/p1/p6/udfs/p6-field-registry.v1",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 200
+    assert [item["udf_id"] for item in json.loads(body)["udfs"]] == ["activity.status"]
+
+    status, _, body = r.handle(
+        "GET", "/api/projects/p1/p6/udfs/p6-field-registry.v1?subject_area=Project",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 200
+    assert [item["udf_id"] for item in json.loads(body)["udfs"]] == ["project.phase"]
+
+    status, _, body = r.handle(
+        "GET", "/api/projects/p1/p6/udfs/p6-field-registry.v1?subject_area=Resource",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 200
+    assert [item["udf_id"] for item in json.loads(body)["udfs"]] == ["resource.vendor"]
+
+
 def test_p6_udf_write_route_requires_session_cookie():
     r, _, _ = p6_routes()
     status, _, body = r.handle(
@@ -3778,3 +3820,94 @@ def test_relationship_http_write_reports_checkout_conflict_as_409():
     )
     assert status == 409
     assert json.loads(raw)["code"] == "PROJECT_CHECKED_OUT_BY_OTHER"
+def test_a_saved_grid_geometry_survives_a_logout_and_relogin():
+    """Column order, width, show/hide, title and alignment outlive the session.
+
+    This is the grid half of the "stable after refresh and re-login"
+    acceptance point. The layout is stored against tenant/project/revision, so
+    signing out (the session id stops resolving) and signing back in as a new
+    session for the same user has to return the same geometry. Widths here use
+    the printed Edit Column bounds of 10 to 1000 pixels (Help p.58).
+    """
+
+    r, _, _ = p6_routes()
+    columns = [
+        {
+            "field_id": "activity.name",
+            "visible": True,
+            "order": 0,
+            "label": "Activity",
+            "width": 1000.0,
+            "alignment": "center",
+            "pinned": False,
+            "frozen": True,
+        },
+        {
+            "field_id": "activity.id",
+            "visible": False,
+            "order": 1,
+            "label": None,
+            "width": 10.0,
+            "alignment": "start",
+            "pinned": False,
+            "frozen": False,
+        },
+    ]
+    status, _, body = r.handle(
+        "POST",
+        "/api/projects/p1/p6/layouts/project/activity",
+        cookies={"cp_session": "s1"},
+        body=json.dumps({"revision": 1, "columns": columns, "metadata": {}}).encode(
+            "utf-8"
+        ),
+    )
+    assert status == 200, body
+
+    # Log out and sign back in: the store only knows a brand new id for the
+    # same user now, so the old cookie must stop resolving.
+    sessions = r._api._service._sessions
+    sessions.session = AuthenticatedSession(
+        "s2", "u1", "t1", frozenset({"project_admin"}),
+        datetime(2026, 9, 30, 2, tzinfo=timezone.utc),
+    )
+    status, _, body = r.handle(
+        "GET",
+        "/api/projects/p1/p6/layouts/project/activity",
+        cookies={"cp_session": "s1"},
+    )
+    assert status == 401
+    # A cookie that carries a revoked id is refused as an unknown session,
+    # which is distinct from the missing-cookie path (SESSION_REQUIRED).
+    assert json.loads(body)["code"] == "SESSION_NOT_FOUND"
+
+    # Re-login as the same user with that new session id.
+    status, _, body = r.handle(
+        "GET",
+        "/api/projects/p1/p6/layouts/project/activity",
+        cookies={"cp_session": "s2"},
+    )
+    assert status == 200, body
+    restored = json.loads(body)
+    assert restored["revision"] == 1
+    assert restored["columns"] == [
+        {
+            "field_id": "activity.name",
+            "visible": True,
+            "order": 0,
+            "label": "Activity",
+            "width": 1000.0,
+            "alignment": "center",
+            "pinned": False,
+            "frozen": True,
+        },
+        {
+            "field_id": "activity.id",
+            "visible": False,
+            "order": 1,
+            "label": None,
+            "width": 10.0,
+            "alignment": "start",
+            "pinned": False,
+            "frozen": False,
+        },
+    ]

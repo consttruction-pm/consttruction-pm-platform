@@ -2116,3 +2116,205 @@ Recommendation: **(A)** for this slice, delivered as a presentation over the exi
 - **Docs:** `docs/engineering/COST_DATA_INTEGRITY.md` now records migration steps 24–25, production composition, the Postgres account store and the two-dialect delete fix; `WEB_SURFACE_TRACEABILITY_MATRIX.md` marks the production mount of GAP-COST-02 resolved while keeping the incomplete-row counter open, and adds the account live test to the `cost` row evidence.
 - **Honest limits:** the incomplete-row counter for P6-native rows outside the strict Cost contract is **not** implemented (GAP-COST-02 stays open for that sub-gap). Forecast/Variance (step 8) is still absent. Production and Preview now read the same store, but browser E2E against the official Preview has not yet been run for this increment. No production data, user, permission or legacy `project_expense` row was changed.
 - **Status:** implementation complete on this branch; full Python and Web suites green; pending commit/push/PR/CI. Exact continuation point: Stage 2 PR/CI, then Stage 3 (Forecast/Variance option A over the existing EVM engine).
+
+## 2026-12-06 — Two Administration lines: topology, the released hold, and verdict rule V-1
+
+**Branch / base:** this line is `main` in `C:/Users/SAAM FF/Documents/consttruction-pm-eng-admin` at `b53c192fc`, 27 ahead of `origin/main` (`551f8a3d3`), working tree clean. The active Administration line is a **separate clone with its own object store** — `C:/Users/SAAM FF/Documents/GitHub/cubi-eng-admin`, branch `feat/eng-admin-module-access-enterprise`, `git rev-parse --git-common-dir` = `…/Documents/GitHub/consttruction-pm-platform/.git` versus `…/Documents/consttruction-pm-platform/.git` here; same remote URL, so the two lines share history only through `origin` and nothing is shared on disk. That branch was at `79353b4a2`, 13 ahead of `origin/main`. No push, merge, force-push, reset or deploy in either clone.
+
+- **Hold released by owner instruction.** `src/construction_pm/administration_persistence.py` and `src/construction_pm/administration_application.py` were uncommitted on the other line for the whole of Unit 6 and blocked D-605 rows 1-2 and the D-607 site list. They are committed there as **`4b24e8f85`** with a message naming the content (General tab of G57530-01 §4 pp. 37-38 on the preferences row). `src/construction_pm/p6_general_settings.py` (535 lines, stdlib-only imports) had to join that commit because both files import it; committing the two alone would have left that tree unimportable. No file content of the other line was edited, and `p6_code_api.py`, `p6_data_limits.py`, `tracking_read_model.py`, `tests/test_tracking_read_model.py` stay dirty there, untouched.
+- **Suite evidence on that commit (15 security/user/administration files, 263.22s): 2 failed / 162 passed / 2 skipped.** Both failures are the predicted one: the new `general_settings` cell is written before the CAS parameter, so `tests/test_postgres_administration_store.py::test_write_preferences_sends_the_tab_as_one_json_cell` reads `params[16]` as the JSON blob instead of the revision, and `::test_update_currency_rekeys_the_preferences_alongside_the_row` reads the same shifted index. Per instruction these were **not** touched — the fix belongs to that line's own index expectations. Everything else (security profiles, resource security, user directory, global administration, identity sessions, administration API/composition) is green on that line.
+- **Representation divergence to resolve at merge, recorded here because it is not a textual conflict:** that line stores the General tab as one `general_settings` JSON cell (`{"code_separator": "", "week_start_day": "monday", "default_activity_duration": null, "default_activity_duration_unit": "day", "finish_date_filters_use_start": false}`), while this line's step 37 added three real columns (`code_separator`, `week_start_day`, `default_activity_duration`) and step 38 one more (`invalid_document_types`). The same three printed fields, two shapes. That line's cell already carries `finish_date_filters_use_start` — D-605 row 1's storage — while its `default_activity_duration_unit` splits duration into value+unit where this line stores the printed `5d` string. A merge must pick one shape per field, not one side wholesale.
+- **V-1 recorded** in `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md` (new *Standing verdict rules* section): the `GLOBAL_ADMIN` owner-account exception — an evaluation account with no filter — is never counted as a Help mismatch, and no row may become `PARTIAL`/`GAP` for that reason. Applying it re-graded nothing today: every `PARTIAL`/`GAP` reason in the Chapter 12 rows of `CUBI_V26_HELP_CAPABILITY_INVENTORY_2026-12-04.md`, in `CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md` and in the cycle checklist names missing behaviour, a missing source document, or missing live data, never the account used.
+- **D-605 also corrected the citation** its rows rested on: the General-tab definitions are ch.14 printed **p.72** (the block runs after the `Page 71 of 187` footer at `pages.txt:31725` and closes at `:31778`), and reading the full Password Policy paragraph narrows row 2 to the checkbox default alone, since 8/alpha+digit/up-to-20 are already implemented in `security_privileges.py` and pinned by `tests/test_security_profiles_v26.py` (**27 passed**).
+- **Status:** this line at `b53c192fc` + the pending docs commit for this entry. Rows 1-2 of D-605 and the D-607 site list are unblocked here. Preview still untouched: cycle «معلق تا اتصال تب», migration steps 35-38 unapplied there, no test account created. Exact continuation point: the p. 84 EPS-activity-code row, which the other line has already taken at `79353b4a2`, so this line must verify it from the Help and move to the next non-overlapping row instead of duplicating it.
+
+## 2026-12-06 — Exception Site List storage (D-607 step 39) and the p. 84 row verified by reference (D-608)
+
+**Branch / base:** this line is `main` in `C:/Users/SAAM FF/Documents/consttruction-pm-eng-admin`, on top of `ff0869e84`; the other line is `feat/eng-admin-module-access-enterprise` in `C:/Users/SAAM FF/Documents/GitHub/cubi-eng-admin` at `4b24e8f85`. No push, merge, force-push, reset or deploy; no new branch or Issue; the other line's dirty files (`p6_code_api.py`, `p6_data_limits.py`, `tracking_read_model.py`, `tests/test_tracking_read_model.py`, `apps/web/src/resource-dictionary.ts`, `apps/web/src/workspace-administration.ts`) were not touched.
+
+- **The p. 84 row was taken, not duplicated.** `79353b4a2` on the other line implements "The EPS-level activity codes that a user has access to is based on their project access" on the read paths (`project_access_for`, `project_access_route`, `evaluate_project_access_gate`, `project_access_gate`) with `tests/test_privilege_gates_v26.py`, `tests/test_privilege_gates_http.py` and `tests/test_project_access_tab_v26.py` as witnesses. This line read the passage straight off `be65569c2:docs/reference/help/administration-v26/pages.txt` (chapter 10, printed p. 84 — the guide's corpus exists only on that branch, so the read was `git show`, not a checkout) and recorded the rule, the printed privilege pairs, and the still-open "secure" EPS-dictionary half as **D-608**. V-1 is applied to that row as well: its untouched-account precedence is the owner-account exception, so it is not a Help mismatch and its grading is the restricted-session tests.
+- **D-607 storage and endpoint landed here as migration step 39** `project-administration-exception-sites`: one `exception_sites TEXT NOT NULL DEFAULT '[]'` column on `project_administration_preferences`, added to both store DDLs, to the SQLite converge pass (its own ALTER, because the array default is `[]` and not `''`), to both SELECTs and both INSERTs, plus the two keep-current sites (`rename_wbs_category`, `set_view_currency`) and the `_kept("exception_sites", …)` pass-through in the preferences PUT. Rows are stored in the tab's own order as `[{"template": …, "is_launchable": …}]`; a submitted list whose row breaks a printed rule of ch. 12 p. 4 (no scheme from the six, a literal space, a blank template, or a payload that is not a list of rows) is refused with `INVALID_ADMIN_SITE_TEMPLATE` rather than silently shortened.
+- **Two defects were fixed in the same pass, one shipped and one introduced here.** `exception_sites.__all__` exported a `SiteTemplateError` that no code ever defined (committed in `ca3473cb4`; a star-import or `from … import SiteTemplateError` would have failed), and the new `parse_exception_sites` caught that nonexistent name instead of honouring `normalize_site_template`'s documented `None` return, which would have stored a rejected template as `ExceptionSite(template=None)`. The module now refuses the list on `None` and exports only defined names.
+- **Tests: 70 passed on the fast group** (`test_exception_sites_v26.py` 42 — the printed cases plus the storage round-trip, the bare-template-as-unmarked-row reading, the four refusals and the "old cell reads back as no list" degradation; `test_postgres_administration_store.py`, and the three migration-registry tests, whose pending tails are now `[32…39]`, `[35…39]`, `[36…39]`) and **114 passed in 667.58s on the route group** (`test_admin_general_options_v26.py` 66, `test_security_profiles_v26.py` 27, `test_administration_api.py`, `test_admin_currencies_v26.py`) — no failures, so the site list is proven through the same HTTP surface the dialog uses. **132 passed in 291.05s on the adjacent group** (`tests/architecture/test_production_runtime_route_wiring.py`, `test_administration_production_composition.py`, `test_admin_categories_v26.py`, `test_enterprise_dashboard.py`, `test_enterprise_dashboard_repository.py`, `test_user_directory_http.py`, `tests/knowledge/test_assistant.py`, `tests/knowledge/test_corpus_retrieval.py`, `test_database_migration_parity.py`) — the files that read the same preferences row or the same route wiring, so the new column is proven not to shift anything outside Unit 6.
+- **What the row still does not have, and why:** the Add/Delete list UI (`apps/web/src/workspace-administration.ts` is that line's dirty file) and the double-click Launch affordance in UDFs, project websites and Notebook topics. `resolve_site_launchable` therefore has no product caller yet, only its unit tests — recorded in D-607 rather than shipped as a decorative control. Re-checked at the end of this slice: that line advanced to **`43fecd467`** ("render the Project Access tab and p. 79's resource modes in the Users window", 1,286 insertions across `workspace-administration.ts/.test.ts` and `resource-dictionary.ts/.test.ts`), so the web file is no longer dirty but is now theirs by commit — the reason the site-list UI stays held here changed from "uncommitted over there" to "same file, real conflict", and its dirty set is back to `p6_code_api.py`, `p6_data_limits.py`, `tracking_read_model.py`, `tests/test_tracking_read_model.py`.
+- **Files this line touched (for the cross-line merge):** `src/construction_pm/exception_sites.py`, `src/construction_pm/administration_persistence.py`, `src/construction_pm/administration_application.py`, `src/construction_pm/http/project_lifecycle_routes.py`, `src/construction_pm/deployment/migrations.py`, `tests/test_exception_sites_v26.py`, `tests/test_admin_general_options_v26.py`, `tests/test_postgres_administration_store.py`, `tests/test_migrations_admin_categories.py`, `tests/test_migrations_consent_notices.py`, `tests/test_migrations_financial_periods.py`, `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md`, `docs/qa/CUBI_V26_PREVIEW_CURRENCY_CYCLE_CHECKLIST_2026-12-05.md`, `docs/governance/PROJECT_STATE_LEDGER.md`. Overlap with the other line's committed work is limited to `administration_persistence.py`, `administration_application.py`, `http/project_lifecycle_routes.py` and the two test files — that line's `general_settings` JSON cell versus this line's real columns is the merge decision already recorded above; its dirty files are untouched here.
+- **Status / next:** Preview untouched (steps 35-39 unapplied there, cycle «معلق تا اتصال تب»). Next non-overlapping rows on this line are D-605 row 1 (a Current Day/Week/Month finish-date filter surface, which has none yet) and D-605 row 2 (the printed Password Policy checkbox default, its own migration step), then the Unit 6 rows this line owns: ID lengths, Time Periods, abbreviations, Online Help URL, Industry Type. Data Limits stays on the other line — `p6_data_limits.py` is dirty there — and its `resource-dictionary.ts` half too.
+
+## 2026-12-06 — The printed Password Policy default (D-605 row 2, step 40) and the savepoint that faked a 400
+
+**Branch / base:** this line is `main` in `C:/Users/SAAM FF/Documents/consttruction-pm-eng-admin` on top of `89153863a`. The other line is unchanged from the last checkpoint — `feat/eng-admin-module-access-enterprise` at `43fecd467`, still dirty in `p6_code_api.py`, `p6_data_limits.py`, `tracking_read_model.py`, `tests/test_tracking_read_model.py`. No push, merge, force-push, reset or deploy; no new branch, Issue or Workstream; no file of the other line touched; `apps/web/src/workspace-administration.ts` was not needed and not edited.
+
+- **Row 2 of D-605 landed as its own migration step, and the Help conflict this row recorded never existed.** `PREFERENCE_DEFAULTS["password_policy_enabled"]` is now `True`, both `CREATE TABLE project_administration_preferences` DDLs and the SQLite converge ALTER carry `password_policy_enabled INTEGER NOT NULL DEFAULT 1`, the preferences route keeps `True` when a body omits the field, and `administration_api._password_policy_enabled()` falls back to `True` instead of `False`. Re-reading `be65569c2:docs/reference/help/administration-v26/pages.txt` chapter 8 (printed p. 59) showed why this is a Help correction rather than a judgement call: that page prints the rule only conditionally — "If the Enable Password Policy check box is cleared in the Admin Preferences dialog box, passwords must be between 1 and 20 characters long. If the Enable password policy check box is selected …, passwords must be at least 8 characters long and must contains at least one alpha and one numeric character." — and never states a starting state. The shipped `False` was a product choice, so G57535-02 ch. 14 printed p. 72 ("The Enable password policy checkbox is marked by default") is the only printed default in either corpus. D-605 now says that in those words.
+- **Migration step 40 `project-administration-password-policy-default` moves the column default and nothing else:** `ALTER TABLE project_administration_preferences ALTER COLUMN password_policy_enabled SET DEFAULT 1`, with no `UPDATE`. Step 33 created the column with `DEFAULT 0`, so a stored `0` is indistinguishable from an administrator who cleared the box, and p. 72 prints no rule for retro-fitting a decision nobody recorded. Pinned in `tests/test_migrations_admin_categories.py` (the step runs, and `"UPDATE project_administration_preferences" not in sql`) and in `tests/test_admin_general_options_v26.py::test_a_stored_cleared_row_is_not_retro_fitted` (a pre-existing row at `0` still reads back `False` after `initialize()`). Witnesses for the marked default itself: `::test_the_password_policy_checkbox_starts_marked` (a fresh project reports `password_policy_enabled: true` while the four fields with no printed default stay blank per D-601), `::test_an_unrelated_write_keeps_a_cleared_checkbox_cleared`, and `tests/test_user_directory_http.py::test_users_window_lists_accounts_modules_and_counts` / `::test_full_account_cycle_through_the_window`, which now see `password_policy.enabled: true` from the first boot. The two password tests that had relied on the unprinted off-by-default state clear the checkbox explicitly before submitting a 7-character password, which is the honest reading of p. 72's "If this checkbox is not marked, passwords can be up to 20 characters".
+- **A real defect was found while proving it, in `src/construction_pm/backend_p0/transactions.py`.** The cycle test's `PUT /preferences` returned **400 `ADMIN_REQUEST_INVALID`** *after* the row had been written. Root cause: several stores answer a rejected write with `connection.rollback()` / `commit()` on the shared connection, which ends the request transaction and destroys every `SAVEPOINT` inside it; the frame that only opened a savepoint then raised `OperationalError: no such savepoint: backend_p0_sp_1` on exit, and `http/project_lifecycle_routes.py` maps any `ValueError`/`TypeError` to that generic 400. So an accepted write was reported as a malformed request, and a failing frame could have kept half its work. Reproduced deterministically (create → edit → stale-revision 409 → preferences PUT). The manager now treats a savepoint that is already gone as finished: quiet exit when the frame succeeded, whole-transaction rollback when it failed, and an unrelated `OperationalError` still propagates. Six new tests in `tests/backend_p0/test_sqlite_transactions.py` pin those paths plus the untouched nested-savepoint isolation. No store, route or file of the other line was changed for this.
+- **Tests on this exact head:** **70 passed in 1.57s** (fast group: `test_exception_sites_v26.py`, `test_postgres_administration_store.py`, the three migration-registry files), **143 passed in 703.70s** (route group: `test_admin_general_options_v26.py`, `test_security_profiles_v26.py`, `test_administration_api.py`, `test_admin_currencies_v26.py`, `test_user_directory_http.py`, `test_user_directory_v26.py` — the three earlier failures in that group were the flipped defaults this step intends, not regressions), **122 passed in 123.13s** (wiring group: `tests/backend_p0/**` including the six new transaction tests, `tests/architecture/test_production_runtime_route_wiring.py`, `test_administration_production_composition.py`, `test_database_migration_parity.py`, `test_admin_categories_v26.py`). Zero failures, zero skips.
+- **The queue was re-checked against the other line before writing any code, and three of its five rows are already taken there:** `9dc5fed84` "store and enforce the ID Lengths tab" (`p6_id_lengths.py` + `tests/test_p6_id_lengths_v26.py`, 605 lines, enforced in the activity/cost-account/resource/role/WBS APIs), `030a443d5` "store and apply the Time Periods tab" (`p6_time_periods.py`, which also carries the five Time Period Abbreviations and `resolve_hours_per_day`), and `4a674bcb9` "store and enforce the Data Limits tab". Per the no-parallel-code rule this line writes none of those a second time; it records them in the Decision Register by reference with the pages this line verified in its own corpus (ID Lengths: ch. 12 printed p. 6 "Valid values are 1-40" plus ch. 14 printed p. 87 for the six fields; Time Periods and its abbreviations: ch. 12 printed p. 7 plus ch. 14 printed p. 173 — that commit cites p. 607/p. 694, which are not this corpus's printed numbers for those definitions). What is left for this line is **Online Help URL** (ch. 12 printed p. 8, ch. 14 printed p. 108) and **Industry Type** (ch. 12 printed pp. 9-10), which no commit of either line has taken.
+- **Files this line touched (for the cross-line merge):** `src/construction_pm/administration_persistence.py`, `src/construction_pm/administration_api.py`, `src/construction_pm/http/project_lifecycle_routes.py`, `src/construction_pm/deployment/migrations.py`, `src/construction_pm/backend_p0/transactions.py`, `tests/test_admin_general_options_v26.py`, `tests/test_user_directory_http.py`, `tests/test_user_directory_v26.py`, `tests/test_admin_currencies_v26.py`, `tests/test_postgres_administration_store.py`, `tests/test_migrations_admin_categories.py`, `tests/test_migrations_consent_notices.py`, `tests/test_migrations_financial_periods.py`, `tests/backend_p0/test_sqlite_transactions.py` (new), `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md`, `docs/qa/CUBI_V26_PREVIEW_CURRENCY_CYCLE_CHECKLIST_2026-12-05.md`, `docs/governance/PROJECT_STATE_LEDGER.md`. Overlap with the other line is still `administration_persistence.py` (their `general_settings` JSON cell versus this line's real columns — the merge decision recorded above), `administration_api.py`, `http/project_lifecycle_routes.py`, `tests/test_postgres_administration_store.py` and `tests/test_migrations_*`. `backend_p0/transactions.py` is clean on their side, so this fix should merge without conflict.
+- **Commits (local `main` only — no push, no merge):** `e61636cc7` "fix(admin): let a transaction frame survive a connection it no longer owns" carries `backend_p0/transactions.py` and its six tests on their own, so the integrator can take the defect fix into the other line without the preferences work; `ae4031987` "feat(admin): ship the printed Password Policy default on its own step (D-605 row 2, step 40)" carries the four remaining source files and the eight test files; the register entries **D-609** (the three rows the other line already took, recorded by reference) and **D-610** (the savepoint diagnosis, explicitly a non-Help entry) ride the `docs(qa)` commit after these two.
+- **Status / next:** Preview untouched — cycle «معلق تا اتصال تب», migration steps 35-40 unapplied there, no test account created or deleted. Next: D-605 row 1 stays a settled rule only (no Current Day/Week/Month finish-date filter surface exists), then Online Help URL storage + endpoint on this line, then the Industry Type row checked against the terminology the product actually renders.
+
+## 2026-12-07 — The Industry tab's stored choice (D-612, step 42), stacked on the Online Help pair
+
+**Branch / base:** the deliverable is one commit in the detached verify worktree
+`C:/Users/SAAM FF/Documents/GitHub/pref-verify`; its parent is a throwaway copy
+(`08b66651a`) of the in-flight Online Help working tree (9 files, step 41, D-611), taken only
+so the owner's migration number and column order stay theirs. `pref-next` points at the
+deliverable. No push, merge, force, reset or deploy; no new branch or Issue; the owner's
+working trees were not edited.
+
+- **D-612 landed as migration step 42** `project-administration-industry-type`: one
+  `industry_type TEXT NOT NULL DEFAULT ''` column, added to the SQLite fresh DDL, the SQLite
+  converge pass, both stores' SELECTs and INSERTs, and the Postgres step. `""` means no choice
+  because neither ch. 12 printed p. 9 nor ch. 14 printed p. 91 prints a starting industry;
+  `INVALID_ADMIN_INDUSTRY_TYPE` refuses anything outside the four keys. `as_dict()` derives
+  `industry_terminology` and `industry_startup_window` from the p. 9 table and nothing else.
+  The choice is carried by `rename_wbs_category`, `set_view_currency` and the preferences
+  PUT's `_kept("industry_type", "")`, so a General-tab save cannot clear it.
+- **The corpus' row name varies:** p. 9 prints "High-Technology, Manufacturing" while p. 10
+  and p. 91 print "High-Technology, Manufacturing, and Others"; they are one choice, and the
+  p. 91 field definition (the dialog's own wording) supplies the stored key.
+- **Held, with its reason:** the Industry tab control is in
+  `apps/web/src/workspace-administration.ts`, the parallel Administration line's file, and the
+  terminology sweep would replace CUBI's single neutral "Budgeted or Planned" label
+  (`apps/web/src/workspace-activity-details.ts`) with one printed set per industry — a surface
+  decision, not a decorative control, so neither is half-applied here.
+- **Tests:** 22 passed in 21.98s (the four mappings, unset, refused value, the HTTP round-trip
+  and keep-current write, the Postgres twin, the currency re-key, and the three registry
+  tails), 1 passed in 7.86s for the placeholder-count twin, **119 passed in 571.16s** on the
+  regression group (`test_admin_general_options_v26.py`, `test_postgres_administration_store.py`,
+  the three migration-registry files, `test_administration_api.py`,
+  `tests/architecture/test_production_runtime_route_wiring.py`,
+  `test_administration_production_composition.py`) and 3 passed in 0.48s on
+  `test_database_migration_parity.py`.
+- **Files:** `src/construction_pm/administration_persistence.py`,
+  `src/construction_pm/administration_application.py`,
+  `src/construction_pm/http/project_lifecycle_routes.py`,
+  `src/construction_pm/deployment/migrations.py`, `tests/test_admin_general_options_v26.py`,
+  `tests/test_postgres_administration_store.py`,
+  `tests/test_migrations_admin_categories.py`,
+  `tests/test_migrations_consent_notices.py`,
+  `tests/test_migrations_financial_periods.py`,
+  `docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md` (D-612), this ledger.
+- **Integration note:** step 41 stays the Online Help WIP's; this commit is step 42 and appends
+  `industry_type` after `online_help_f1_enabled`, so cherry-pick it onto the owner's Online
+  Help commit rather than merging it into `main` first.
+
+## 2026-12-09 — CB-18: Help's `Shift+F9` returns to Level Resources (ENG-KEY-K133 closed)
+
+**Branch / base:** `feat/eng-cb18-key-k133`, cut from `main` at `da262d05c`; `origin/main` was merged into
+the branch each time it moved (`2b0cd4160` (main `84902bea0`), `c09ad9f27` (main `614575d3b`),
+`909499d03` (main `ee3caee30`),
+`1879156c1` (main `3eafbad8d`), `8af17c94b` (main `f37d1042c`), `d095323e4` (main `689f84ded`) and `a30e2f8a7` (main `00a30a479`)), so the code tree under review is
+`a30e2f8a7` - everything this branch adds after that merge is documentation, this ledger and the fix log included - CB-18 on top of current main;
+the docs commits after it touch no code. Code commit `0186e7a25`, register commit `9a0b1017b`, PR #2311. No force-push, no reset, no deploy,
+no production or Global Administration touch, no automatic login; the witness ran against the local
+full-stack preview started from this worktree with `PYTHONPATH` pinned to its `src/` (`http://127.0.0.1:4216`, health reports
+`"database": "...\cubi-cb16-level\.preview\cubi-preview.sqlite3"`), never a Vercel deployment.
+
+- **The blocker was CUBI's chord table, not a missing Help reference.** Help v26 gives `<Shift>+<F9>` to
+  Tools > Level Resources in three places of the served corpus:
+  `docs/reference/help/engineering-v26/pages.txt:2261-2263` (Tools Menu block), the same block at
+  `docs/reference/help/user-guide-v26/pages.txt:2083-2084`, and the Tools toolbar table at
+  `docs/reference/help/engineering-v26/pages.txt:5743` ("Opens the Level Resources dialog box... `Shift+F9`
+  ... Tools > Level Resources"). No corpus line pairs "Schedule options" with any chord, so
+  `shortcut.schedule-options` was an invented binding that shadowed the documented key (`KEY_REASSIGNED`)
+  and the leveling row sat on `F7`, which Help owns for Spell Check (`K130`).
+- **Shipped:** `shortcut.leveling` now binds `Shift+F9` -> `dialog.level-resources` with the same
+  `caps.hasActivities` gate as the Tools rail (`workspace-desktop-shell.ts:1708`); the invented
+  `shortcut.schedule-options` catalogue row is deleted (a `"—"` placeholder would collide with
+  `shortcut.about` under `shortcutConflicts`); `F7` is left unclaimed; `REASONS.leveling` is retired from
+  both menu rows (`:1247`, `:1289`) and annotated in place because the seven translation catalogues still
+  carry its strings; `project.schedule-options` keeps its menu row (`:1234`) and the schedule window's
+  Options toolbar button (`:1476`); `dialog.level-resources` gets its Help topic `ENG-WS-LEVELING`.
+- **Tests:** `apps/web/src/workspace-desktop-shell.test.ts` pins the F9 family to exactly
+  `F9 -> tools.run-schedule`, `Shift+F9 -> dialog.level-resources`, asserts no `shortcut.schedule-options`
+  row survives, that `matchDesktopShortcut({key:"F7"})` is null and that the catalogue is conflict-free; a
+  second test dispatches a real keydown against a fake host and requires the dialog to open plus the
+  catalogue read to be requested. Teeth check (chord pointed back at `project.schedule-options`): 70 pass /
+  2 fail — "Help's Shift+F9 opens the Level Resources dialog instead of Schedule options" with
+  `each F9 chord has exactly one owner, and <Shift>+<F9> is Help's Level Resources`, and "pressing Shift+F9
+  opens the Level Resources dialog and asks the host for its catalogue" with `the host is told to read the
+  leveling catalogue`; the file is back to 72/72 after restoring.
+- **Operational witness on `a30e2f8a7`:** (Four earlier attempts are superseded by this run: `8af17c94b`, taken while two processes held 127.0.0.1:4216; the docs-only head `d21c76c69`; the solo run on `d095323e4`; and every run before it whose preview server was started without a `PYTHONPATH` pin - `py -3 -m construction_pm.preview` then imports `construction_pm` from the machine's editable install at `C:\Users\SAAM FF\Documents\GitHub\consttruction-pm-platform\src\construction_pm\preview\server.py` (`3260d2bf9`) instead of from this branch. This run pins the interpreter to the reviewed tree, and `cb18-close-gates.log` prints `pinned_module=C:\Users\SAAM FF\Documents\cubi-cb16-level\src\construction_pm\preview\server.py` next to the unpinned resolution to prove it. It is the close-out on the merged tree, with `listeners_before=0`, `listeners_after_start=1` and `listeners_after_kill=0`.) `apps/web/e2e/level-resources-v26.mjs` scenario S5 sends the chord
+  as a real CDP key event (`Input.dispatchKeyEvent`, `keyCode 120`, Shift bitmask 8) and requires the dialog
+  to open from nothing, titled "Level Resources", with a `/p6/level-resources` catalogue read (measured `4 ->
+  5`). **5/5 scenarios pass, 0 exceptions, 0 console errors, 0 API failures**, 32
+  tracked API calls (25 `p6/schedule/settings`, 5 `p6/level-resources`, 1 `/api/v1/schedule/query`, 1 `p6/leveling-log/by-run/fa9dee9a...`), `capturedAt 2026-12-09T08:51:40Z` on `a30e2f8a7`; the leveled run moved no activities and reported no conflicts
+  on this dataset. Web suite **1851 / 1851 pass** (136.0 s), `node --test
+  preview-server.test.mjs` **16 / 16 pass** (1.1 s), `npm run build` exit 0 (92 s) - all four taken on `a30e2f8a7` (`cb18-close-gates.log`). Two attempts on the merged
+  tree failed on fixed sleeps under a second line's load (S5 read the dialog reopened by a reload still in
+  flight; S3 pressed Run while `busy` was held), so the harness (stabilized in `f75886351`) now waits for the
+  settled state with every assertion kept, and those two logs plus `failure-from-earlier-attempt.png` stay in
+  the witness directory.
+  Witness JSON + five screenshots + logs live outside the repository in
+  `…\ee9c41d79577471e912998db\cb18-witness-a30e2f8a7\`; `apps/web/e2e/artifacts/` is gitignored.
+**Determination (CB-18):** CLOSED - VERIFIED with witness, not BLOCKED. Help's `<Shift>+<F9>` chord is implemented, unit-tested and observed opening the real Level Resources dialog on `a30e2f8a7` with the backend resolved from this branch and exactly one process holding the port: build exit 0, web suite 1851/1851, preview-server suite 16/16 and 5/5 witness scenarios, all in `cb18-close-gates.log` and `cb18-witness-a30e2f8a7`.
+- **No in-app Browser panel screenshot, verbatim reason:**
+  `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE: In-app Browser did not provide a visible surface with a positive
+  viewport within 1000ms (operation=screenshot, viewport=0x0, visible=false, attached=false,
+  cdpAttached=true, visibilityState=hidden).` Structural evaluation of the same tab returns
+  `{w:0,h:0,hidden:true}`. The scratch tab used for that probe was closed; no other chat tab was touched.
+- **Registers:** `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv/.md` — K133 VERIFIED (basis `PROBED (this
+  chord, e2e S5; the chord ships in 0186e7a25)`, divergence `RESOLVED_BY_CB18`); K130 moves DOCUMENTED DIVERGENCE -> BLOCKED /
+  `BLOCKED_MISSING_SURFACE` because its old text ("CUBI binds `<F7>` to `shortcut.leveling`") stopped
+  describing the source once the F7 row was deleted, while the stage-2 measurement (keydown reaches the page,
+  nothing consumes it, no visible effect) still holds. Tally over 136 rows: **VERIFIED 85, BLOCKED 22,
+  DOCUMENTED DIVERGENCE 29**. `help-coverage-matrix.tsv` rows 485/486/489 read
+  `keyboard:ENG-KEY-K133=VERIFIED`; `help-toolbar-parity.tsv:120` and `toolbar-verdicts.tsv:120` record the
+  chord; `workspace-dialog-inventory.md:57`, `workspace-navigation-map.md` Tools table and
+  `workspace-toolbar-inventory.md` Level-resources row leave their stale "Missing"/"disabled until leveling
+  UI is wired" wording, and the toolbar row's command id is corrected to `tools.level-resources`.
+- **Two gaps recorded instead of quietly fixed.** (1)
+  `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv` is a stale stage-2
+  snapshot: `scan-shortcut-catalogue.mjs --check` on this head reports **CHECK FAILED with 26 differing
+  rows** - including source `shortcut.leveling 1708 Shift+F9 -> dialog.level-resources` against snapshot
+  `shortcut.schedule-options 1312 Shift+F9 -> project.schedule-options`, and
+  `shortcut.new` source `1672` vs snapshot line `1291`. And
+  `DRY=1 node build-key-matrix.mjs` classifies all 136 rows as FAILED 73 / BLOCKED 27 / DIVERGENCE 30 /
+  PARTIAL 5 / VERIFIED 1 because the join reads that snapshot and only the newest cascade evidence.
+  Regenerating it re-baselines every row against probes from a different build — a separate matrix re-audit.
+  `build-key-matrix.mjs` therefore carries the two F9-family dispositions plus a one-line change that lets a
+disposition name its evidence basis, so a future run cannot label a probed chord `STATIC`. (2) CI:
+  `ConstructionPM Web CI` failed on this PR's first head (`593767c49`) with
+  `ASSERTION_FAILED: the login page must offer exactly the demo personas ["admin","enterprise","newcomer","planner","viewer"], got ["admin","enterprise","free","newcomer","planner","viewer"]`:
+  the sixth persona came from main's `8c5267082` ("Account types: backend-enforced Free User forms…")
+  while `apps/web/e2e/preview-e2e.mjs` still expected five. `main` corrected that list in `4006136e7`, which
+  the `c09ad9f27` merge carries, so the delivered head feeds that job the six-persona expectation, and CB-18
+  adds no edit to `preview-e2e.mjs`. The job runs only `node e2e/preview-e2e.mjs`; it never runs the CB-18
+  harness, and `level-resources-v26.mjs` is wired into no workflow
+  (`grep -rn level-resources-v26 .github/workflows/` is empty), so S5's witness is local-only by design.
+  `ConstructionPM CI`'s `test (3.11/3.12/3.13)` jobs have been red on `main` itself since `5a99b1819`
+  (`6d5754e85`, `80d1fa9cb`, `f7005f3ba`, `f38d295dd` all failure), so no PR of this week could show an
+  all-green CI until main repaired it in `84902bea0` ("fix(test): add project_admin role to relationship
+  tool test context"), which this branch merged at `2b0cd4160`. Locally the same two tests failed on
+  `f1f205431` and pass on the merged tree (`5 passed in 9.58s`).
+  Repeating the web job locally needs the runner language pinned: this host's headless Chrome reports
+  `navigator.language === "fa"` (`cb18-lang-probe.js` measures `fa | fa,en-US,en`), so
+  `readLocalePreference()` (`apps/web/src/enterprise/i18n.ts:1139-1147`) renders the Enterprise document in
+  Persian and `preview-e2e.mjs:1303` (`the register must report the server total`) reads the Persian
+  "5 از 5 پروژه" instead of the English copy the assertion names. CI's runner is `en-US`, which is why the
+  same job is green there. `cb18-chrome-lang.cjs` (kept outside the repository) appends `--lang=en-US` to the
+  harness's Chrome launches and nothing else, and the probe confirms it returns `en-US | en-US`; no
+  assertion was edited, narrowed or skipped for this.
+  With the language pinned the job clears the register assertion and stops at
+  `preview-e2e.mjs:7393` (`WAIT_TIMEOUT: activity edit form`), twice on this tree, in the persisted-WBS
+  scenario after `NEW-100` is already rendered in the grid (`12c-admin-wbs-activity-reload.png`): the
+  harness's programmatic click on `button[data-activity-edit="NEW-100"]` dispatches and
+  `form[data-activity-update-form="NEW-100"]` never mounts within the 20 s wait. CB-18 builds no part of
+  that editor - the branch's client diff is `workspace-desktop-shell.ts` plus its test, the leveling
+  harness, the audit tooling and the registers, while the editor comes from `workspace-view.ts:5398` and
+  `main.ts` - and PR #2311's `ConstructionPM Web CI` check carries CI's own result for the delivered head.
+  Attribution is now measured, not assumed: the identical pinned run on a clean `origin/main` checkout
+  (`614575d3b`, `cb18-main-attribution-e2e.log`) is red on this host too - 77 `ok` steps in, past the
+  register step, stopping earlier at `preview-e2e.mjs:4416` (`ASSERTION_FAILED: pane splitter preferences
+  must be stored per project and workspace window`, where the details drag leaves only the
+  `...:schedule:table-gantt` key in `localStorage`). `main` is therefore green in CI and red here without
+  CB-18, so the local stop is not this branch's regression; which assertion trips first under this host's
+  load is left open, and both stops sit outside the branch's diff.
+  - **Python inputs of the last merge:** the whole-suite number is measured on `1879156c1`. Since that run `git diff --name-only 1879156c1 a30e2f8a7` is 29 files and 3 of them sit under `src/` or `tests/` (`src/construction_pm/ai_action_activity_tools.py`, `src/construction_pm/p6_activity_operations.py`, `tests/test_ai_action_activity_delete_tools.py`). All 3 are main's own commits, each merged with its own green CI, and none of them is touched by this branch, so this is no longer a byte-identity claim: the full Python suite on the combined tree is what `ConstructionPM CI`'s `test (3.11)`, `test (3.12)` and `test (3.13)` jobs run on this PR's head, and those jobs are a gate CB-18 merges on.
+  - **Full local `pytest`:** **6845 passed, 359 skipped, 27 warnings, 17 subtests passed in 4209.79s (1:10:09)**, measured on `1879156c1` (`cb18-combined-gates.log`, exit
+    0 - the `PYTEST_EXIT=` marker line is missing because the driver script was edited while it was running, and the summary line above reports no failed and no error test) - the whole-suite run on `f1f205431` showed 2 failed / 6809 passed in
+    `tests/test_ai_action_relationship_tools.py` (`AIActionRuntime.execute() got an unexpected keyword
+    argument 'auth'`), repaired on `main` by `84902bea0`; this run was restarted when `origin/main` moved
+    again (`a6661f02e`, a backend route mount), because a suite that does not contain the tree being merged
+    is not a gate. `ConstructionPM CI` runs the whole suite again on the delivered head

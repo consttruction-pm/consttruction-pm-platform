@@ -26,6 +26,7 @@ class ProjectLifecycleWsgiApp:
         self,
         routes: ProjectLifecycleHttpRoutes,
         *,
+        extra_routes: Iterable[object] = (),
         default_body_limit: int = DEFAULT_BODY_LIMIT,
         p6_import_body_limit: int = DEFAULT_P6_IMPORT_BODY_LIMIT,
         form_asset_body_limit: int = DEFAULT_FORM_ASSET_BODY_LIMIT,
@@ -40,6 +41,7 @@ class ProjectLifecycleWsgiApp:
         if document_content_body_limit < default_body_limit:
             raise ValueError("document content body limit must not be smaller than default limit")
         self._routes = routes
+        self._extra_routes = tuple(extra_routes)
         self._default_body_limit = default_body_limit
         self._p6_import_body_limit = p6_import_body_limit
         self._form_asset_body_limit = form_asset_body_limit
@@ -70,6 +72,19 @@ class ProjectLifecycleWsgiApp:
             or (path.startswith("/api/projects/") and "/closeout" in path)
             or (path.startswith("/api/projects/") and path.endswith("/p6/code-assignments"))
             or (path.startswith("/api/projects/") and path.endswith("/tracking/read"))
+            or (path.startswith("/api/projects/") and "/p6/global-changes" in path)
+            or (path.startswith("/api/projects/") and "/p6/tracking-layouts" in path)
+            # The saved Global Change specifications register pages its list and takes
+            # the delete guard as ?revision=, both from the query string.
+            or (path.startswith("/api/projects/") and "/p6/global-change-definitions" in path)
+            # The leveling log lists by verdict and page size.
+            or (path.startswith("/api/projects/") and "/p6/leveling-log" in path)
+            # The comparisons window groups by activity or subject area, and pages its
+            # recorded runs.
+            or (path.startswith("/api/projects/") and "/p6/comparisons" in path)
+            # The Apply Actuals dialog pages its runs register and names the row it shows
+            # from the project list, both through the query string.
+            or (path.startswith("/api/projects/") and "/p6/apply-actuals" in path)
             or (path.startswith("/api/projects/") and "/administration" in path)
             or (path.startswith("/api/projects/") and "/exchange" in path)
             or (path.startswith("/api/projects/") and "/backup" in path)
@@ -102,7 +117,7 @@ class ProjectLifecycleWsgiApp:
                 # A short read is a truncated request, never a complete body.
                 status, headers, body = self._error(400, "REQUEST_BODY_INCOMPLETE")
             else:
-                status, headers, body = self._routes.handle(
+                status, headers, body = self._dispatch(
                     method, path, cookies=cookie_values, body=body, headers=request_headers
                 )
         reason = {200: "OK", 201: "Created", 202: "Accepted", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 409: "Conflict", 413: "Payload Too Large", 415: "Unsupported Media Type", 502: "Bad Gateway", 503: "Service Unavailable"}.get(status, "Internal Server Error")
@@ -111,6 +126,34 @@ class ProjectLifecycleWsgiApp:
         start_response(f"{status} {reason}", response_headers)
         return [body]
 
+    def _dispatch(
+        self,
+        method: str,
+        path: str,
+        *,
+        cookies: dict[str, str],
+        body: bytes,
+        headers: dict[str, str],
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Ask the additively mounted route families first, then the lifecycle router.
+
+        An extra route returns ``None`` for a path it does not own, so mounting a
+        new family cannot shadow an existing lifecycle route: the lifecycle
+        application still answers every path it answered before.
+        """
+
+        for routes in self._extra_routes:
+            owns = getattr(routes, "owns", None)
+            if callable(owns) and not owns(path):
+                continue
+            response = routes.handle(
+                method, path, cookies=cookies, body=body, headers=headers
+            )
+            if response is not None:
+                return response
+        return self._routes.handle(
+            method, path, cookies=cookies, body=body, headers=headers
+        )
 
     def _body_limit(self, method: str, path: str) -> int:
         path = urlsplit(path).path

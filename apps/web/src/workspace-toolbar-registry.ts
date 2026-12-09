@@ -136,15 +136,15 @@ const R = {
   // capability actually lives. A blanket "not available yet" is only allowed when no
   // shipped surface provides the behaviour, so each reason below names the surface or
   // the missing server contract the audit found.
-  users: reason("User administration is owned by Global Administration; open that environment from the Personal Workbench", "مدیریت کاربران متعلق به محیط مدیریت جهانی است؛ همان محیط را از میز کار شخصی باز کنید"),
   currencies: reason("CUBI reads currencies from stored expenses and baselines; a currency dictionary has no server contract", "CUBI ارزها را از هزینه‌ها و مبناهای ذخیره‌شده می‌خواند؛ واژه‌نامهٔ ارز قرارداد سمت سرور ندارد"),
-  audit: reason("The audit log is read by Global Administration (/api/admin/audit); the workspace renders no audit surface", "گزارش عملیات توسط مدیریت جهانی خوانده می‌شود؛ محیط کار سطح نمایش ممیزی ندارد"),
-  udfs: reason("Activity Details reads and saves the project's user-defined field values; defining new field columns has no workspace contract", "جزئیات فعالیت مقادیر فیلدهای سفارشی پروژه را می‌خواند و ذخیره می‌کند؛ تعریف ستون جدید قرارداد محیط کار ندارد"),
   resourceCodes: reason("Activity codes are served by the project code dictionary; a resource code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد منابع هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
   projectCodes: reason("Activity codes are served by the project code dictionary; a project-level code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد سطح پروژه هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
-  reports: reason("Report generation is not available in this workspace yet", "ساخت گزارش هنوز در این محیط کار در دسترس نیست"),
-  publish: reason("Publishing requires the report renderer, which is not connected", "انتشار به موتور گزارش نیاز دارد که متصل نیست"),
-  pageSetup: reason("Printing uses the browser print dialog; a separate page-setup surface is not implemented", "چاپ از دیالوگ چاپ مرورگر استفاده می‌کند؛ سطح تنظیم صفحه جداگانه پیاده‌سازی نشده است"),
+  // CB-15: report generation itself is served (`p6-report-api.v1` stores
+  // definitions, runs them and exports the result), so the blanket "reports are
+  // not available" reason would contradict the product. The organising half
+  // shipped too - Report Groups and Batch Reports hold stored contracts and
+  // their rows run dialogs - so their reasons are gone with the dead rows.
+  publish: reason("Publishing writes to an external target; this deployment exposes no publishing endpoint", "انتشار به مقصدی بیرونی می‌نویسد؛ این محیط پایانهٔ انتشار ارائه نمی‌دهد"),
   findNext: reason("Find Next needs the current result set; use Find in the activity table", "یافتن مورد بعدی به نتیجهٔ فیلتر جاری نیاز دارد؛ از یافتن در جدول فعالیت استفاده کنید"),
   admin: reason("Requires the project administrator role", "به نقش مدیر پروژه نیاز دارد"),
   activitiesWindow: reason("Switch to the Activities window to use this command", "برای استفاده از این فرمان به پنجرهٔ فعالیت‌ها بروید"),
@@ -218,6 +218,12 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
 
   // Left rail — project and planning actions.
   cmd("project.properties", { en: "Project Properties", fa: "مشخصات پروژه" }, "project", ["project"], run("project.settings")),
+  // Help p.68 Project > Set Default Project. The platform has no session-default
+  // field, so the command writes the same browser-local, per-user register the
+  // recent projects use, and bootstrap still re-checks the stored id against the
+  // projects this session is authorized to open. That is a real effect, so the
+  // rail button runs it instead of sitting disabled.
+  cmd("project.set-default", { en: "Set Default Project", fa: "تنظیم پروژهٔ پیش‌فرض" }, "project", ["project"], run("project.set-default"), { tooltip: { en: "Open this project first in this browser", fa: "این پروژه را نخستین بازشدنی در همین مرورگر می‌کند" } }),
   cmd("project.interchange", { en: "Import / Export", fa: "ورود / خروجی" }, "exchange", ["project-tools", "tools", "project"], run("project.interchange")),
   // Help chapter 2 puts "Baselines" on the Project Toolbar and in the Project
   // menu. The baseline surface is real: workspace-cost.ts renders the stored
@@ -273,11 +279,16 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("layout.font-row", { en: "Table Font", fa: "قلم جدول" }, "font", ["layout"], run("dialog.font-row"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly) }),
   cmd("prefs.user", { en: "User Preferences", fa: "ترجیحات کاربر" }, "settings", ["layout", "administrator", "administration"], run("dialog.user-preferences")),
 
-  // Right rail — Administrator. These commands remain placeholders without a
-  // server contract, but they belong to the role-gated Administrator group:
-  // the Engineering workspace never presents an Environment-wide "Enterprise"
+  // Right rail — Administrator. The commands that still have no server contract
+  // remain placeholders there, and they belong to the role-gated Administrator
+  // group: the Engineering workspace never presents an Environment-wide "Enterprise"
   // toolbar, because environment selection happens in the Personal Workbench.
-  cmd("enterprise.users", { en: "Users", fa: "کاربران" }, "roles", ["administrator"], run("admin.language"), { disabledReason: always(R.users), adminOnly: true }),
+  // G57530-01 pp. 73-76 give Users its own Admin window. CUBI ships that account
+  // dialog as the Administration window's Users tab (apps/web/src/
+  // workspace-administration.ts renderUsers over the /p6/users directory), so the
+  // rail button runs the same command the Admin menu row and Alt+A, U use instead of
+  // deferring to Global Administration, which never served these accounts.
+  cmd("enterprise.users", { en: "Users", fa: "کاربران" }, "roles", ["administrator"], run("admin.users"), { adminOnly: true, tooltip: { en: "Open the user accounts window", fa: "بازکردن پنجرهٔ حساب‌های کاربران" } }),
   // Help's "Security Profiles" is the surface that says what a role may do. CUBI
   // answers that with the Administration window's Permission Matrix tab, which is read
   // from the same authorization policy every API call is enforced against
@@ -286,12 +297,28 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // menu row, not by a dead toolbar button.
   cmd("enterprise.security", { en: "Security Profiles", fa: "پروفایل‌های امنیتی" }, "lock", ["administrator"], run("admin.permissions"), { adminOnly: true, tooltip: { en: "Open the role and permission matrix", fa: "بازکردن ماتریس نقش و دسترسی" } }),
   cmd("enterprise.currencies", { en: "Currencies", fa: "ارزها" }, "money", ["administrator"], run("admin.language"), { disabledReason: always(R.currencies), adminOnly: true }),
-  cmd("enterprise.audit", { en: "Audit History", fa: "تاریخچهٔ ممیزی" }, "book", ["administrator"], run("admin.language"), { disabledReason: always(R.audit), adminOnly: true }),
-  cmd("enterprise.udfs", { en: "User-Defined Fields", fa: "فیلدهای سفارشی" }, "columns", ["dictionaries"], run("admin.language"), { disabledReason: always(R.udfs), adminOnly: true }),
+  // Help's "Audit History" answers "what changed in this project". CUBI ships that
+  // answer as the Administration window's Audit tab, which reads the project trail
+  // from GET /api/projects/<id>/audit (apps/web/src/workspace-administration.ts
+  // loadProjectAudit, asserted by workspace-administration.test.ts). The rail button
+  // runs the same command the Admin menu row uses instead of claiming no surface.
+  cmd("enterprise.audit", { en: "Audit History", fa: "تاریخچهٔ ممیزی" }, "book", ["administrator"], run("admin.audit"), { adminOnly: true, tooltip: { en: "Open the project audit history", fa: "بازکردن تاریخچهٔ ممیزی پروژه" } }),
+  // The UDF definition editor is the Administration window's User Defined Fields
+  // tab over the versioned /p6/udfs route; values remain editable in Activity
+  // Details. The rail opens that one canonical surface.
+  cmd("enterprise.udfs", { en: "User-Defined Fields", fa: "فیلدهای سفارشی" }, "columns", ["dictionaries"], run("admin.udfs"), { adminOnly: true, tooltip: { en: "Define user-defined fields", fa: "تعریف فیلدهای سفارشی" } }),
 
   // Right rail — Print.
   cmd("print.print", { en: "Print", fa: "چاپ" }, "print", ["print", "standard-reports"], run("file.print")),
-  cmd("print.page-setup", { en: "Page Setup", fa: "تنظیم صفحه" }, "file", ["print"], run("file.print"), { disabledReason: always(R.pageSetup) }),
+  // Help's Page Setup writes the printed page. The dialog stores paper, orientation
+  // and margins per user and project and applies them as the @page rules the
+  // browser's print pass reads, so the button runs that command instead of being
+  // disabled with "a separate page-setup surface is not implemented".
+  cmd("print.page-setup", { en: "Page Setup", fa: "تنظیم صفحه" }, "print", ["print"], run("dialog.page-setup"), { tooltip: { en: "Set the paper, orientation and margins used for printing", fa: "تعیین کاغذ، جهت و حاشیه‌های چاپ" } }),
+  // Help p.66 also lists File > Print Setup on this toolbar. P6 opens the operating
+  // system's printer dialog there; the browser's print sheet - which `file.print`
+  // already opens - is that dialog, so the rail runs the existing path.
+  cmd("print.print-setup", { en: "Print Setup", fa: "تنظیمات چاپ" }, "print", ["print"], run("file.print"), { tooltip: { en: "Choose the printer in the browser's print sheet", fa: "انتخاب چاپگر در برگهٔ چاپ مرورگر" } }),
 
   // Right rail — Action.
   cmd("action.comments", { en: "Comments", fa: "نظرات" }, "comment", ["action"], rail("comments")),
@@ -306,6 +333,9 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("admin.calendar", { en: "Calendar Display", fa: "نمایش تقویم" }, "calendar", ["administrator"], run("admin.calendar")),
   cmd("admin.permissions", { en: "Permission Matrix", fa: "ماتریس دسترسی" }, "lock", ["administrator", "administration"], run("admin.permissions"), { adminOnly: true }),
   cmd("admin.categories", { en: "Categories", fa: "دسته‌ها" }, "group", ["administrator"], run("admin.categories"), { adminOnly: true }),
+  // G57530-01 §6 pp. 52-53: the Currencies dialog gets the same rail entry as the
+  // other administration windows the Admin menu names.
+  cmd("admin.currencies", { en: "Currencies", fa: "ارزها" }, "money", ["administrator"], run("admin.currencies"), { adminOnly: true }),
   cmd("admin.settings", { en: "Administration", fa: "مدیریت" }, "administration", ["administrator"], win("settings"), { adminOnly: true }),
 
   // Right rail — Bottom Layout.
@@ -350,13 +380,44 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // Right rail — Standard Reports.
   cmd("reports.open", { en: "Reports", fa: "گزارش‌ها" }, "reports", ["standard-reports"], win("reports")),
   cmd("reports.tracking", { en: "Tracking", fa: "رهگیری" }, "tracking", ["standard-reports"], win("tracking")),
-  cmd("reports.wizard", { en: "Report Wizard", fa: "جادوگر گزارش" }, "file", ["standard-reports", "information"], run("admin.language"), { disabledReason: always(R.reports) }),
+  // CB-15: the wizard row used to run `admin.language` while carrying a
+  // "not available" reason, which was both dead and misleading. It now opens the
+  // Report Wizard dialog, whose subject, field and parameter lists come from the
+  // report catalogue the server declares.
+  cmd("reports.wizard", { en: "Report Wizard", fa: "جادوگر گزارش" }, "file", ["standard-reports", "information"], run("dialog.report-wizard")),
+  // Help's Reports toolbar also lists Report Groups and Batch Reports. Both
+  // now hold stored contracts (the report API serves the outline and the
+  // batch registry), so the rows open the real dialogs instead of stating a
+  // missing symbol.
+  cmd("reports.groups", { en: "Report Groups", fa: "گروه‌های گزارش" }, "group", ["standard-reports"], run("dialog.report-groups")),
+  cmd("reports.batch", { en: "Batch Reports", fa: "گزارش‌های دسته‌ای" }, "reports", ["standard-reports"], run("dialog.report-batches")),
 
   // Right rail — Tools.
   cmd("tools.schedule", { en: "Schedule", fa: "زمان‌بندی" }, "calendar", ["tools", "critical-check", "schedule", "planning"], run("tools.run-schedule"), { tooltip: { en: "Run the schedule (F9)", fa: "اجرای زمان‌بندی (F9)" } }),
+  // Help's Tools toolbar row: Check Schedule analyses the saved activities and
+  // reports the ones failing Help's quality checks. Enabled on the Activities
+  // window, exactly as Help states ("enabled when you display an Activity table
+  // or Gantt Chart in the active window").
+  cmd("tools.check-schedule", { en: "Check Schedule", fa: "بررسی زمان‌بندی" }, "check", ["tools", "schedule", "planning"], run("dialog.check-schedule"), { windows: scheduleOnly, tooltip: { en: "Run Help's schedule-quality checks against this project's saved activities", fa: "اجرای بررسی‌های کیفیت زمان‌بندی Help روی فعالیت‌های ذخیره‌شدهٔ این پروژه" }, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
+  // Help v26 ch.6 "Level Resources" (printed p.37): the dialog edits the eight
+  // stored leveling controls and Run executes the authoritative leveled calc.
+  cmd("tools.level-resources", { en: "Level Resources", fa: "ترازبندی منابع" }, "calendar", ["tools", "schedule", "planning"], run("dialog.level-resources"), { windows: scheduleOnly, tooltip: { en: "Level resources through the authoritative calculation", fa: "ترازبندی منابع از طریق محاسبهٔ معتبر" }, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
   cmd("tools.options", { en: "Schedule Options", fa: "تنظیمات زمان‌بندی" }, "settings", ["tools", "schedule"], run("project.schedule-options")),
   cmd("tools.formula", { en: "Formula Editor", fa: "ویرایشگر فرمول" }, "font", ["tools", "schedule"], run("tools.formula")),
   cmd("tools.reference", { en: "Scheduling Reference", fa: "مرجع زمان‌بندی" }, "book", ["tools", "schedule"], run("tools.reference")),
+  // Help v26's Tools toolbar row "Global Change" (the toolbar table names it, Ch.11 opens it
+  // with Tools > Global Change). The v1 engine's catalogue serves one subject — activities —
+  // so the button belongs on the Activities window, where those rows are the ones a
+  // statement can match; on any other window it is absent rather than promising a
+  // resource or expense drive the register would refuse.
+  cmd("tools.global-change", { en: "Global Change", fa: "تغییر سراسری" }, "tools", ["tools", "schedule"], run("tools.global-change"), { windows: scheduleOnly, tooltip: { en: "Open the Global Change specification register", fa: "بازکردن دفترچهٔ مشخصات تغییر سراسری" }, disabledReason: whenWindow(scheduleOnly) }),
+
+  // Help v26 Ch.6 (printed "Page 16 of 61"): Tools > Apply Actuals updates progress for every
+  // activity and assignment between the current and the new data date. The dialog reads each
+  // project's own dates from /p6/apply-actuals, so the button sits where a data date exists —
+  // the schedule windows — and a reader of a project without schedule settings is refused by
+  // the server, not by a guess here.
+  cmd("tools.apply-actuals", { en: "Apply Actuals", fa: "ثبت عملکرد" }, "tracking", ["tools", "schedule"], run("tools.apply-actuals"), { windows: scheduleOnly, tooltip: { en: "Apply actuals up to a new data date", fa: "ثبت عملکرد تا تاریخ دادهٔ جدید" }, disabledReason: whenWindow(scheduleOnly) }),
 
   // Right rail — Activity.
   cmd("activity.edit", { en: "Edit Activity", fa: "ویرایش فعالیت" }, "edit", ["activity"], run("project.edit-activity"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),

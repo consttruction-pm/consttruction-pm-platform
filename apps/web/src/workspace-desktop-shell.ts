@@ -2,7 +2,53 @@ import type { WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceMenuKey, Wor
 import type { CalendarFactorSet } from "./workspace-calendars.js";
 import type { WorkspaceTheme } from "./workspace-theme.js";
 import { renderTitleBar, type ChromeLayoutState, type ChromeProjectContext } from "./workspace-chrome.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncRowHeightInput, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import {
+  DEFAULT_PAGE_SETUP,
+  readPageSetupForm,
+  type PageSetup,
+} from "./workspace-page-setup.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import {
+  defaultScheduleCheckSettings,
+  isScheduleCheckTab,
+  readScheduleCheckAction,
+  readScheduleCheckForm,
+  type ScheduleCheckAction,
+  type ScheduleCheckDialogState,
+  type ScheduleCheckSettings,
+  type ScheduleCheckTab,
+} from "./workspace-schedule-check.js";
+import {
+  REPORT_WIZARD_STEPS,
+  defaultReportWizardDraft,
+  isReportWizardStep,
+  readReportWizardAction,
+  readReportWizardForm,
+  type ReportWizardAction,
+  type ReportWizardDialogState,
+  type ReportWizardDraft,
+  type ReportWizardStep,
+} from "./workspace-report-wizard.js";
+import {
+  defaultReportBatchesDraft,
+  defaultReportGroupsDraft,
+  readReportBatchesAction,
+  readReportBatchesForm,
+  readReportGroupsAction,
+  readReportGroupsForm,
+  type ReportBatchesAction,
+  type ReportBatchesDraft,
+  type ReportBatchesDialogState,
+  type ReportGroupsAction,
+  type ReportGroupsDraft,
+  type ReportGroupsDialogState,
+} from "./workspace-report-organizations.js";
+import {
+  readLevelResourcesForm,
+  type LevelResourcesAction,
+  type LevelResourcesActionPayload,
+  type LevelResourcesDialogState,
+} from "./workspace-level-resources.js";
 import { createActivityFilterDateContext, findActivityFilter, normalizeActivityFilter, optimizeActivityFilterCriteria, previewActivityFilter, type ActivityFilterCriterion, type ActivityFilterDefinition } from "./workspace-activity-filters.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
@@ -36,7 +82,10 @@ export type DesktopCommand =
   | "workbench.open"
   | "project.settings"
   | "project.close"
+  | "project.close-all"
   | "project.interchange"
+  /** Help p.68 Project > Set Default Project: remembers this project for the user's next open. */
+  | "project.set-default"
   | "file.print"
   | "file.exit"
   | "edit.undo"
@@ -110,6 +159,18 @@ export type DesktopCommand =
   // opens that canonical surface and moves focus into its period form instead of
   // standing up a second period dialog.
   | "tools.period-performance"
+  // Help v26 Ch.6 gives Tools > Apply Actuals its own dialog box (Alt-T, A on the hot-key
+  // page; printed "Page 16 of 61" lists each project with its current data date and planned
+  // start). CUBI ships that dialog over the p6-apply-actuals.v1 family, so the row runs this
+  // command instead of parking the user on the Tracking window that stood in for it while no
+  // such surface existed.
+  | "tools.apply-actuals"
+  // Help v26 Ch.11 ("Choose Tools, Global Change"; Alt-T, G on the hot-key page) opens the
+  // specification register. CUBI's register is the server family mounted at
+  // /p6/global-change-definitions, so this command opens that window rather than a one-shot
+  // preview dialog: the saved specification, its ordered statements and the runs they produced
+  // are the object Help describes.
+  | "tools.global-change"
   // Help's right-rail dictionary button. CUBI reads the activity code dictionary
   // from the project code service and presents it in the Details pane, so this
   // command moves that pane to its Codes tab instead of staying permanently
@@ -118,13 +179,28 @@ export type DesktopCommand =
   | "admin.language"
   | "admin.calendar"
   | "admin.dictionaries"
-  // Help's Admin menu names four administration windows. CUBI keeps one
-  // canonical Administration window with four tabs, so each command opens that
-  // window on its own tab instead of shipping a second copy of the page.
+  // Help's Enterprise menu opens the User Defined Fields dictionary. CUBI keeps
+  // one Administration window, so this command selects its UDF tab.
+  | "admin.udfs"
+  // Help's Admin menu names several administration surfaces. CUBI keeps one
+  // canonical Administration window with one tab per surface, so each command
+  // opens that window on its own tab instead of shipping a second copy of the
+  // page.
   | "admin.preferences"
   | "admin.permissions"
+  // G57530-01 pp. 73-76: Admin > Users is the account dialog (General, Contact,
+  // Global Access, Module Access, Resource Access), served by the users tab of the
+  // same Administration window.
+  | "admin.users"
+  // G57530-01 pp. 76-78: Admin > Security Profiles is the profile dialog, served
+  // by the security tab of the same Administration window.
+  | "admin.security"
   | "admin.categories"
+  // G57530-01 §6 pp. 52-53: Admin > Currencies is the currency dialog, served by
+  // the currencies tab of the same Administration window.
+  | "admin.currencies"
   | "admin.periods"
+  | "admin.audit"
   | "workspace.refresh"
   | "dialog.group-sort"
   | "dialog.filters"
@@ -132,6 +208,25 @@ export type DesktopCommand =
   | "dialog.bars"
   | "dialog.font-row"
   | "dialog.user-preferences"
+  // Help p.66: File > Page Setup opens the page-setup dialog, which decides the
+  // paper the printed layout goes on.
+  | "dialog.page-setup"
+  // Help p.34 + the Tools toolbar row: Tools > Check Schedule opens the Check
+  // Schedule parameter sheet, whose Check Schedule button runs the analysis.
+  | "dialog.check-schedule"
+  // Help p.16 Alt-T, W: Tools > Report Wizard walks the report contract's own
+  // catalogue - subject, fields, filter, title - and stores the definition.
+  | "dialog.report-wizard"
+  // Help p.16 Tools > Reports flyout: the two organising rows now hold the
+  // stored group outline and batch registry contracts.
+  | "dialog.report-groups"
+  | "dialog.report-batches"
+  // Help v26 chapter 6: Tools > Level Resources reads the catalogue contract
+  // and runs the authoritative leveled calculation through the settings CAS.
+  | "dialog.level-resources"
+  // Help p.16 Tools > Publish rows announce the EPPM web-site snapshot writer;
+  // this deployment implements no publishing endpoint, so the dialog says so.
+  | "dialog.publish-announcement"
   | "help.shortcuts"
   | "help.about"
   // Help p.85: F1 opens the topic for the window that is currently active.
@@ -278,12 +373,39 @@ export type DesktopShellState = {
    */
   recentProjects?: readonly { id: string; name: string }[];
   /**
+   * The project Help p.68's Set Default Project marked for this user on this
+   * browser. The Project menu row checks itself against it so the command shows
+   * its own result; `null` means no default was ever chosen.
+   */
+  defaultProjectId?: string | null;
+  /**
    * Calendar context for Edit > User Preferences: the project's date system and
    * the Hours per Time Period its calendar snapshot declares. The preferences
    * dialog previews its Example and Sample values from these.
    */
   calendarMode?: WorkspaceCalendarMode;
   calendarFactors?: CalendarFactorSet | null;
+  /**
+   * Printed page contract for the current user and project (Help p.66 Page Setup).
+   * The shell renders it into the dialog; the host owns persistence and the
+   * `@page` style the browser print pass reads.
+   */
+  pageSetup?: PageSetup;
+  /**
+   * Tools > Check Schedule sheet state (Help p.34): the parameters the user
+   * configured, the projects usable as a source, and the last report the host
+   * produced. The shell only renders it; the host owns the analysis.
+   */
+  scheduleCheck?: ScheduleCheckDialogState | null;
+  /** Report Wizard dialog state; the host owns the catalogue load and the store. */
+  reportWizard?: ReportWizardDialogState | null;
+  /**
+   * Report Groups and Batch Reports dialog states over the stored organization
+   * contract; the host owns every fetch and write, the shell only renders.
+   */
+  reportGroups?: ReportGroupsDialogState | null;
+  reportBatches?: ReportBatchesDialogState | null;
+  levelResources?: LevelResourcesDialogState | null;
 };
 
 export type DesktopShellHandlers = {
@@ -294,6 +416,56 @@ export type DesktopShellHandlers = {
   onProjectTabClose?: (projectId: string) => void;
   onCommand: (command: DesktopCommand) => void;
   onLayoutOptions?: (patch: DesktopLayoutPatch) => void;
+  /** Page Setup form applied: the host stores it and re-applies the print rules. */
+  onPageSetup?: (setup: PageSetup) => void;
+  /**
+   * Check Schedule submit. `action` is the pressed button's value: "run" runs
+   * the analysis, "save" stores the sheet, "default" resets it, "copy" loads
+   * the source project's sheet and "report" downloads the produced report.
+   */
+  onScheduleCheck?: (
+    action: ScheduleCheckAction,
+    payload: {
+      settings: ScheduleCheckSettings;
+      tab: ScheduleCheckTab;
+      copyFromProjectId: string;
+      reportFileName: string;
+      overwrite: boolean;
+    },
+  ) => void;
+  /**
+   * Report Wizard submit or in-dialog edit. `action` is the pressed control:
+   * "step" moves between the Help prompts, "column-*" edits the ordered field
+   * list, "modify" loads a stored report, "run" reads real rows back, "finish"
+   * stores the definition. `draft` is always the form read back against the
+   * declared catalogue, so a typed title is never lost by a re-render.
+   */
+  onReportWizard?: (
+    action: ReportWizardAction,
+    payload: { draft: ReportWizardDraft; step?: ReportWizardStep; column?: string; targetReportId?: string },
+  ) => void;
+  /**
+   * Report Groups submit or row action. `action` is the pressed control:
+   * "reload" re-reads the outline, "create"/"update" write the draft through
+   * the group contract, "delete"/"move-up"/"move-down" act on `groupId` and
+   * "rename"/"cancel-edit" switch the editor on and off. `draft` is always the
+   * form read back, so a typed name survives a re-render.
+   */
+  onReportGroups?: (action: ReportGroupsAction, draft: ReportGroupsDraft, groupId?: string) => void;
+  /**
+   * Batch Reports submit or row action. "create"/"save" write the draft batch,
+   * "run" executes every member through the report engine, "delete" removes
+   * the batch and the member-* actions edit the ordered draft members.
+   */
+  onReportBatches?: (action: ReportBatchesAction, draft: ReportBatchesDraft, batchId?: string) => void;
+  /**
+   * Level Resources submit or editor action. "reload" re-reads the catalogue,
+   * "run" writes the draft through the settings CAS then executes the leveled
+   * calculation, and the priority-* actions edit the draft's row list.
+   */
+  onLevelResources?: (action: LevelResourcesAction, payload: LevelResourcesActionPayload) => void;
+  /** A dialog is about to be shown; the host uses this to fetch what it renders. */
+  onDialogOpen?: (name: DesktopDialogName) => void;
   onLocaleChange?: (locale: string) => void;
   onHome?: () => void;
   /** Persisted catalog overrides; the shell never writes browser storage itself. */
@@ -359,6 +531,7 @@ const REASONS = {
   noWbs: { en: "Create a WBS element before adding activities", fa: "پیش از افزودن فعالیت، یک عنصر WBS بسازید" },
   noWbsGroup: { en: "Group the activity table by WBS to use hierarchy commands", fa: "برای فرمان‌های سلسله‌مراتب، جدول فعالیت را بر اساس WBS گروه‌بندی کنید" },
   noSelection: { en: "Select an activity in the grid first", fa: "ابتدا یک فعالیت را در جدول انتخاب کنید" },
+  activities: { en: "Check Schedule analyses the Activities window's saved activities; load them first", fa: "بررسی زمان‌بندی فعالیت‌های ذخیره‌شدهٔ پنجرهٔ فعالیت‌ها را تحلیل می‌کند؛ ابتدا آن‌ها را بارگذاری کنید" },
   noActivities: { en: "Load activities in the Activities window first", fa: "ابتدا فعالیت‌ها را در پنجرهٔ فعالیت‌ها بارگذاری کنید" },
   noMultiSelection: { en: "Select at least two activities to unlink", fa: "برای قطع پیوند، دست‌کم دو فعالیت را انتخاب کنید" },
   noRelationships: { en: "This project has no persisted relationships to draw", fa: "این پروژه رابطهٔ ذخیره‌شده‌ای برای ترسیم ندارد" },
@@ -378,26 +551,38 @@ const REASONS = {
   browserReload: { en: "Ctrl+R is reserved by the browser for reload; use F5 or the Refresh command", fa: "Ctrl+R در مرورگر برای بارگذاری دوباره رزرو شده است؛ از F5 یا فرمان به‌روزرسانی استفاده کنید" },
   commit: { en: "There is no staged edit to commit", fa: "ویرایش آماده‌ای برای ثبت وجود ندارد" },
   replace: { en: "Replace is not available in this workspace yet", fa: "جایگزینی هنوز در این محیط کار در دسترس نیست" },
+  // Retired by CB-18 (ENG-KEY-K133): the Level Resources dialog shipped with CB-16, so no
+  // surface may still claim leveling is unavailable. The entry stays only because the seven
+  // translation catalogs carry its strings; nothing in the shell renders it.
   leveling: { en: "Resource leveling is not available in this workspace yet", fa: "تسطیح منابع هنوز در این محیط کار در دسترس نیست" },
   autoReorg: { en: "Automatic WBS reorganization is not available in this workspace yet", fa: "بازآرایی خودکار ساختار شکست هنوز در این محیط کار در دسترس نیست" },
   fillDown: { en: "Fill Down needs editable table cells; CUBI edits each activity in Activity Details", fa: "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرایش می‌کند" },
   dissolve: { en: "Dissolving a WBS band while keeping its activities has no server contract; move its activities and delete the band instead", fa: "انحلال یک باند WBS با نگه‌داشتن فعالیت‌های آن قرارداد سمت سرور ندارد؛ فعالیت‌ها را منتقل و باند را حذف کنید" },
   additionalActivities: { en: "CUBI keeps one canonical Activities window per project; use the window tabs instead of a second synchronized table", fa: "CUBI برای هر پروژه یک پنجرهٔ فعالیت متعارف نگه می‌دارد؛ به‌جای جدول همگام دوم از زبانه‌های پنجره استفاده کنید" },
-  udfs: { en: "Enterprise user-defined fields are not available in this workspace yet", fa: "فیلدهای سفارشی سازمانی هنوز در این محیط کار در دسترس نیست" },
+  // Chapter 2 follow-up: reasons for the UDF, categories, financial-period, audit,
+  // recovery and security-profile rows were dropped once those commands and
+  // Administration tabs shipped. Nothing renders these strings any more, and a
+  // "not available yet" reason the product contradicts is worse than no reason at all.
+  // Unit B (G57530-01 pp. 73-76): the Users reason went the same way once Admin >
+  // Users shipped as the users tab of this same window, so the Engineering
+  // environment no longer defers account administration to Global Administration.
   // Chapter 2 audit: Baselines and Update Progress are no longer reported as missing.
   // Both commands exist on canonical pages - the Cost page lists stored baselines and
   // captures a new one through /p6/baselines/capture, and the Progress window is the
   // progress-entry surface - so their rows open those pages instead of carrying a
   // reason the product contradicts.
   compare: { en: "Baseline comparison is not available in this workspace yet", fa: "مقایسهٔ خط مبنا هنوز در این محیط کار در دسترس نیست" },
-  reports: { en: "Report generation is not available in this workspace yet", fa: "ساخت گزارش هنوز در این محیط کار در دسترس نیست" },
-  users: { en: "User administration is owned by Global Administration; open that environment from the Personal Workbench", fa: "مدیریت کاربران متعلق به محیط مدیریت جهانی است؛ همان محیط را از میز کار شخصی باز کنید" },
-  security: { en: "Security profiles are not available in this workspace yet", fa: "پروفایل‌های امنیتی هنوز در این محیط کار در دسترس نیستند" },
-  categories: { en: "Administration categories are not available in this workspace yet", fa: "دسته‌های مدیریتی هنوز در این محیط کار در دسترس نیستند" },
-  currencies: { en: "Currency administration is not available in this workspace yet", fa: "مدیریت ارزها هنوز در این محیط کار در دسترس نیست" },
-  periods: { en: "Financial periods are not available in this workspace yet", fa: "دوره‌های مالی هنوز در این محیط کار در دسترس نیستند" },
-  audit: { en: "The audit history is not available in this workspace yet", fa: "تاریخچهٔ ممیزی هنوز در این محیط کار در دسترس نیست" },
-  recovery: { en: "Recovery administration is not available in this workspace yet", fa: "مدیریت بازیابی هنوز در این محیط کار در دسترس نیست" },
+  // CB-15 and this unit: the report reasons left one by one as the contracts
+  // shipped. The wizard went first (definitions, runs, export through
+  // `p6-report-api.v1`), then Report Groups and Batch Reports - both now hold
+  // stored contracts served by the report API, so their rows open dialogs and
+  // the reasons below are gone. The Publish rows stay, but as a live
+  // announcement dialog rather than a dead row: Help's publishing writes
+  // layout snapshots to an EPPM project web site, which this deployment does
+  // not expose, and the dialog states exactly that instead of disabling the
+  // menu the user is looking for.
+  // G57530-01 §6 pp. 52-53 shipped as the currencies tab of this same window, so
+  // the Currencies reason left the table the way the Categories and Users rows did.
 } satisfies Record<string, LocalizedLabel>;
 
 /**
@@ -422,10 +607,19 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "file.recent": "j", // Help: Alt+F, J - lists the last four projects opened
   "file.interchange": "i", // Help: Import (CUBI merges Import and Export)
   "file.print": "p", // Help: Print
+  // Help v26 (p.66, Using Hot Keys) binds Alt+F, U to File > Page Setup, and no
+  // other File row uses U, so the row takes Help's letter exactly.
+  "file.page-setup": "u", // Help: Alt+F, U Page Setup
+  // Help v26 (p.66) binds Alt+F, S to File > Print Setup. S had been given to
+  // CUBI's own Save Layout row, which is not a Help row at all, so Help's letter
+  // now goes back to the row Help documents and Save Layout takes Y, the next
+  // free letter of its own label. Ctrl+S is untouched: that shortcut stays on
+  // Save Layout, which is what CUBI bound it to.
+  "file.print-setup": "s", // Help: Alt+F, S Print Setup
   "file.refresh": "r", // Help: Refresh Data
-  "workspace.close": "c", // Help: Close All
+  "workspace.close-all": "c", // Help: Close All
   "file.open-layout": "l", // CUBI: Layout commands are not in Help's File menu
-  "file.save-layout": "s", // CUBI
+  "file.save-layout": "y", // CUBI: Help's S belongs to Print Setup
   "file.save-layout-as": "a", // CUBI
   "file.settings": "e", // CUBI
   // Help v26 lists Print Preview under File (Alt+F, V). CUBI's only print path is
@@ -490,18 +684,31 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "project.thresholds": "t", // Help: Alt+P, T opens the Thresholds window
   "project.issues-window": "i", // Help: Alt+P, I opens the Issues window
   "project.risks-window": "r", // Help: Alt+P, R opens the Risks window
-  // CUBI's own Project rows (add WBS, relationships, assign resources, successors)
-  // used to hold the letters Help gives to those window rows. They keep their
-  // place in the menu and fall through to the free-letter scheme instead, so no
-  // documented row is silently denied its mnemonic. Help's Alt+P, P is Set Default
-  // Project, which CUBI does not model, so Project properties keeps 'p' rather than
-  // leaving the popup one letter short.
-  "project.settings": "p", // CUBI
+  // Help p.44 binds Alt+P, P to Project > Set Default Project. CUBI did not have
+  // that command when the letters were handed out, so P was spent on CUBI's own
+  // Properties row; now that the command ships (CB-03) the documented row takes
+  // its letter back and Properties moves to J, the next free letter of "Project".
+  // CUBI's other own rows (add WBS, relationships, assign resources, successors)
+  // keep their place in the menu and fall through to the free-letter scheme
+  // instead, so no documented row is silently denied its mnemonic.
+  "project.set-default": "p", // Help: Alt+P, P Set Default Project
+  "project.settings": "j", // CUBI: Help's P belongs to Set Default Project
   "project.schedule": "h", // CUBI: Help puts Schedule under Tools
   "project.formula": "f", // CUBI
   "project.predecessors": "o", // CUBI
   // Tools (Alt+T)
   "tools.reports": "p", // Help: Reports
+  // Help p.16 gives the Reports flyout its own letters (Alt-T, P then P/G/B) and
+  // reuses Alt-T, P for Publish, whose children are P/A/T. The collision is in
+  // the source, so the second parent keeps its declared letter and the shell's
+  // first-free-label-letter fallback only moves rows that would truly clash.
+  "tools.reports.window": "p", // Help: Alt-T, P, P
+  "tools.reports.groups": "g", // Help: Alt-T, P, G
+  "tools.reports.batch": "b", // Help: Alt-T, P, B
+  "tools.publish": "u", // CUBI: Help gives Publish the same p as Reports
+  "tools.publish.site": "p", // Help: Alt-T, P, P under Publish
+  "tools.publish.activity-layouts": "a", // Help: Alt-T, P, A
+  "tools.publish.tracking-layouts": "t", // Help: Alt-T, P, T
   "tools.generate-report": "w", // Help: Report Wizard
   "tools.schedule": "s", // Help: Alt+T, S runs the scheduler
   "tools.apply-actuals": "a", // Help: Alt+T, A
@@ -509,6 +716,10 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "tools.period-performance": "o", // Help: Alt+T, O
   "tools.monitor-thresholds": "m", // Help: Alt+T, M
   "tools.issue-navigation": "i", // Help: Alt+T, I
+  // Help's hot-key page binds Alt-T, G to Tools > Global Change; the letter sits under the
+  // Tools parent, so it does not clash with the Reports flyout's own 'g' child.
+  "tools.global-change": "g", // Help: Alt+T, G
+  "tools.check-schedule": "h", // CUBI: Help's hot-key table lists no Tools letter for Check Schedule; 'c' belongs to Backup, and CUBI's Help row sits on 'k'
   "tools.forms": "f", // CUBI
   "tools.search": "e", // CUBI: Help reserves 's' for Schedule
   "tools.preferences": "r", // CUBI: Help reserves 'u' for Update Progress
@@ -532,6 +743,7 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "admin.calendar": "a", // CUBI
   // Help (Alt+H)
   "help.local": "l", // Help: Alt+H, L Local Help
+  "help.online": "o", // Help: Alt+H, O Online Help
   "help.about": "a", // Help: About Primavera P6 Professional
 };
 
@@ -613,6 +825,9 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
   // uses, so opening one goes through the server-side open rather than a second
   // selection path.
   const activeProjectTab = (state.projectTabs ?? []).find((tab) => tab.active)?.id ?? null;
+  // Project > Set Default Project states its own result: the open project is
+  // either the one this browser opens next, or it is not.
+  const isOpenProjectDefault = Boolean(activeProjectTab && state.defaultProjectId === activeProjectTab);
   const recentProjects = state.recentProjects ?? [];
   const recentProjectsItem: DesktopMenuItem = recentProjects.length
     ? {
@@ -664,6 +879,26 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "file.interchange", label: { en: "Import / Export…", fa: "ورود / خروجی…" }, command: "project.interchange" },
         separator("workspace.sep3"),
         { id: "file.print", label: { en: "Print…", fa: "چاپ…" }, command: "file.print", shortcut: "Ctrl+P" },
+        {
+          // Help p.66 binds Alt+F, U to File > Page Setup. CUBI has the same
+          // contract: the dialog writes the @page rules the print pass reads.
+          id: "file.page-setup",
+          label: { en: "Page Setup…", fa: "تنظیم صفحه…" },
+          command: "dialog.page-setup",
+          shortcut: "Alt+F, U",
+        },
+        {
+          // Help p.66 binds Alt+F, S to File > Print Setup. In P6 Professional that
+          // row opens the operating system's print dialog - printer, paper source,
+          // quality - and printing itself stays under File > Print. The browser's
+          // print sheet is that same dialog, and `file.print` is the command that
+          // already opens it, so this row runs it rather than adding a second print
+          // path CUBI would have to keep in step with the first.
+          id: "file.print-setup",
+          label: { en: "Print Setup…", fa: "تنظیمات چاپ…" },
+          command: "file.print",
+          shortcut: "Alt+F, S",
+        },
         // Help v26 documents Print (Alt+F, P) and Print Preview (Alt+F, V) as two
         // rows. CUBI has one print path - the browser's print preview, which shows
         // the page as it will print and then prints it - so both rows dispatch that
@@ -671,10 +906,19 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "file.print-preview", label: { en: "Print preview", fa: "پیش‌نمایش چاپ" }, command: "file.print" },
         { id: "file.refresh", label: { en: "Refresh data", fa: "به‌روزرسانی داده" }, command: "workspace.refresh", shortcut: "F5" },
         {
+          // Help v26 (File menu, Ctrl+W): Close All closes every open project and
+          // the project-specific windows with it. CUBI keeps one active project
+          // context per workspace, so the command clears the open project tabs
+          // and returns to the session-authorized project register.
+          id: "workspace.close-all",
+          label: { en: "Close All", fa: "بستن همه" },
+          command: "project.close-all",
+          shortcut: "Ctrl+W",
+        },
+        {
           id: "workspace.close",
           label: { en: "Close window", fa: "بستن پنجره" },
           command: "project.close",
-          shortcut: "Ctrl+W",
           disabledReason: caps.hasMultipleWindows ? undefined : unavailable(REASONS.singleWindow, locale),
         },
         separator("workspace.sep4"),
@@ -960,6 +1204,17 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "project.issues-window", label: WINDOW_TITLES.issues, window: "issues", shortcut: windowShortcut("issues") },
         { id: "project.risks-window", label: WINDOW_TITLES.risks, window: "risks", shortcut: windowShortcut("risks") },
         { id: "project.settings", label: { en: "Project properties…", fa: "مشخصات پروژه…" }, command: "project.settings" },
+        {
+          // Help p.68 Project > Set Default Project, hot key Alt+P, P (p.44). CUBI has
+          // no server field for a session default, so the row writes the same
+          // browser-local, per-user register the recent projects use; bootstrap still
+          // re-checks the id against the projects this session is authorized to open.
+          id: "project.set-default",
+          label: { en: "Set Default Project", fa: "تنظیم پروژهٔ پیش‌فرض" },
+          command: "project.set-default",
+          shortcut: "Alt+P, P",
+          checked: isOpenProjectDefault,
+        },
         { id: "project.add-wbs", label: { en: "Add WBS element", fa: "افزودن عنصر WBS" }, command: "project.add-wbs" },
         {
           id: "project.add-activity",
@@ -989,7 +1244,13 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "project.assign-resources", label: { en: "Assign resources…", fa: "تخصیص منابع…" }, command: "activity.assign-resources" },
         { id: "project.predecessors", label: { en: "Assign predecessors…", fa: "تخصیص پیش‌نیاز…" }, command: "activity.predecessors" },
         { id: "project.successors", label: { en: "Assign successors…", fa: "تخصیص پس‌نیاز…" }, command: "activity.successors" },
-        { id: "project.level", label: { en: "Level resources…", fa: "تسطیح منابع…" }, disabledReason: unavailable(REASONS.leveling, locale) },
+        // This row used to be parked with REASONS.leveling ("not available in this
+        // workspace yet"). CB-16 shipped the dialog, so the reason contradicted the
+        // product and made the Help chord look unbindable; the row now runs the same
+        // command as Tools > Level Resources and is disabled only for what really
+        // blocks it - a project whose activities have not loaded. The documented chord
+        // stays on the Tools row (Help binds <Shift>+<F9> under Tools, not Project).
+        { id: "project.level", label: { en: "Level resources…", fa: "تسطیح منابع…" }, command: "dialog.level-resources", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.noActivities, locale) },
         // Baselines and Update Progress ship on canonical pages (the Cost page holds
         // the stored baselines plus the capture form; the Progress window holds the
         // progress entry), so these rows open those pages instead of sitting disabled.
@@ -1023,19 +1284,65 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // runs an existing command or opens an existing canonical window; no
         // second scheduler or progress screen is introduced.
         { id: "tools.schedule", label: { en: "Schedule…", fa: "زمان‌بندی…" }, command: "tools.run-schedule", shortcut: "F9" },
-        { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "اعمال واقعی‌ها…" }, window: "tracking" },
+        // Help p.34 and the Tools toolbar row: Check Schedule opens the parameter
+        // sheet whose Check Schedule button runs the analysis over the saved
+        // activities. Enabled whenever the workspace has activities loaded, which
+        // is the same state that makes the Activities window the active window.
+        { id: "tools.check-schedule", label: { en: "Check Schedule…", fa: "بررسی زمان‌بندی…" }, command: "dialog.check-schedule", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.activities, locale) },
+        // Help v26 chapter 6 (Tools menu): Level Resources opens the leveling
+        // dialog over the catalogue contract and runs the leveled calculation.
+        // The chord is Help's own (Using Shortcut Keys, PDF p.46): <Shift>+<F9>.
+        { id: "tools.level-resources", label: { en: "Level Resources…", fa: "ترازبندی منابع…" }, command: "dialog.level-resources", shortcut: "Shift+F9", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.noActivities, locale) },
+        // Help v26 Ch.6: Tools > Apply Actuals. The dialog lists the session's projects with
+        // their own data dates and applies the periods up to the new one, so this row opens
+        // that window (workspace-apply-actuals.ts over p6-apply-actuals.v1) rather than
+        // switching to the Tracking window that stood in for it before the surface existed.
+        // The Persian row matches the dialog's own heading.
+        { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "ثبت عملکرد…" }, command: "tools.apply-actuals" },
         { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, window: "progress" },
         { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
+        // Help v26 Ch.11: Tools > Global Change. The register's own read of the catalogue
+        // decides which fields, operators and audiences the window offers, and a member
+        // without project.run_global_change sees the writes disabled with that privilege
+        // named, so this row opens for everyone the way chunk 482 describes.
+        { id: "tools.global-change", label: { en: "Global Change…", fa: "تغییر سراسری…" }, command: "tools.global-change" },
         { id: "tools.monitor-thresholds", label: { en: "Monitor Thresholds…", fa: "پایش آستانه‌ها…" }, window: "thresholds" },
         { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, window: "issues" },
         separator("tools.sep1"),
         { id: "tools.forms", label: { en: "Forms & Workflows…", fa: "فرم‌ها و گردش‌کار…" }, command: "forms.open" },
         { id: "tools.search", label: { en: "Search activities", fa: "جست‌وجوی فعالیت‌ها" }, command: "edit.find", shortcut: "Ctrl+F" },
         { id: "tools.preferences", label: { en: "User Preferences…", fa: "ترجیحات کاربر…" }, command: "dialog.user-preferences" },
-        { id: "tools.reports", label: WINDOW_TITLES.reports, window: "reports" },
+        // Help p.16 makes Tools > Reports a flyout with three real rows: Reports
+        // (the stored-definition window), Report Groups and Batch Reports. All
+        // three are live: the window row opens the register, and the two
+        // organising rows open dialogs over the stored group/batch contracts
+        // (report API routes under /reports/groups and /reports/batches).
+        {
+          id: "tools.reports",
+          label: WINDOW_TITLES.reports,
+          submenu: [
+            { id: "tools.reports.window", label: WINDOW_TITLES.reports, window: "reports" },
+            { id: "tools.reports.groups", label: { en: "Report Groups…", fa: "گروه‌های گزارش…" }, command: "dialog.report-groups" },
+            { id: "tools.reports.batch", label: { en: "Batch Reports…", fa: "گزارش‌های دسته‌ای…" }, command: "dialog.report-batches" },
+          ],
+        },
         { id: "tools.import-export", label: { en: "Project CSV Import / Export…", fa: "ورود / خروجی CSV پروژه…" }, window: "exchange" },
         { id: "tools.backup", label: { en: "Project Backup / Recovery…", fa: "پشتیبان‌گیری / بازیابی پروژه…" }, window: "backup" },
-        { id: "tools.generate-report", label: { en: "Report wizard…", fa: "جادوگر گزارش…" }, disabledReason: unavailable(REASONS.reports, locale) },
+        { id: "tools.generate-report", label: { en: "Report Wizard…", fa: "جادوگر گزارش…" }, command: "dialog.report-wizard" },
+        // Help p.16 also lists Tools > Publish with Project Web Site, Activity
+        // Layouts and Tracking Layouts. All three write layout snapshots to an
+        // EPPM project web site this deployment does not expose, so the rows
+        // open one announcement dialog that names what Help promises and what
+        // is genuinely absent — coarse announcement only, no publish write.
+        {
+          id: "tools.publish",
+          label: { en: "Publish", fa: "انتشار" },
+          submenu: [
+            { id: "tools.publish.site", label: { en: "Project Web Site", fa: "وب‌سایت پروژه" }, command: "dialog.publish-announcement" },
+            { id: "tools.publish.activity-layouts", label: { en: "Activity Layouts", fa: "چیدمان فعالیت‌ها" }, command: "dialog.publish-announcement" },
+            { id: "tools.publish.tracking-layouts", label: { en: "Tracking Layouts", fa: "چیدمان رهگیری" }, command: "dialog.publish-announcement" },
+          ],
+        },
         { id: "tools.language", label: { en: "Switch language", fa: "تغییر زبان" }, command: "admin.language" },
         { id: "tools.help", label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, command: "help.shortcuts" },
       ],
@@ -1055,13 +1362,14 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "admin.language", label: { en: "Language", fa: "زبان" }, command: "admin.language" },
         { id: "admin.calendar", label: { en: "Calendar display", fa: "نمایش تقویم" }, command: "admin.calendar" },
         separator("admin.sep1"),
-        { id: "admin.users", label: { en: "Users…", fa: "کاربران…" }, disabledReason: unavailable(REASONS.users, locale) },
-        { id: "admin.security", label: { en: "Security profiles…", fa: "پروفایل‌های امنیتی…" }, disabledReason: unavailable(REASONS.security, locale) },
+        { id: "admin.users", label: { en: "Users…", fa: "کاربران…" }, command: "admin.users" },
+        { id: "admin.security", label: { en: "Security profiles…", fa: "پروفایل‌های امنیتی…" }, command: "admin.security" },
         { id: "admin.permissions", label: { en: "Permission matrix…", fa: "ماتریس دسترسی…" }, command: "admin.permissions" },
         { id: "admin.categories", label: { en: "Categories…", fa: "دسته‌ها…" }, command: "admin.categories" },
-        { id: "admin.currencies", label: { en: "Currencies…", fa: "ارزها…" }, disabledReason: unavailable(REASONS.currencies, locale) },
+        { id: "admin.udfs", label: { en: "User Defined Fields…", fa: "فیلدهای سفارشی…" }, command: "admin.udfs" },
+        { id: "admin.currencies", label: { en: "Currencies…", fa: "ارزها…" }, command: "admin.currencies" },
         { id: "admin.periods", label: { en: "Financial period calendars…", fa: "تقویم دوره‌های مالی…" }, command: "admin.periods" },
-        { id: "admin.audit", label: { en: "Audit history…", fa: "تاریخچهٔ ممیزی…" }, disabledReason: unavailable(REASONS.audit, locale) },
+        { id: "admin.audit", label: { en: "Audit history…", fa: "تاریخچهٔ ممیزی…" }, command: "admin.audit" },
         { id: "admin.recovery", label: { en: "Recovery…", fa: "بازیابی…" }, window: "backup" },
       ],
     });
@@ -1072,11 +1380,16 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
     label: { en: "Help", fa: "راهنما" },
     items: [
       { id: "help.shortcuts", label: { en: "Keyboard shortcuts", fa: "کلیدهای میانبر" }, command: "help.shortcuts" },
-      // Help v26 documents Local Help (Alt+H, L) and Online Help (Alt+H, O). CUBI
-      // ships one documentation surface, served by this build for every interface
-      // language, so the documented Alt+H, L opens it; Alt+H, O is recorded as a
-      // divergence rather than a second row pointing at the same page.
+      // Help v26 documents Local Help (Alt+H, L, Ctrl+F1) and Online Help
+      // (Alt+H, O, Ctrl+Alt+F1). CUBI ships one documentation surface, served by
+      // this build for every interface language, so Alt+H, L opens it. Online Help
+      // is the other half and it has a real target: the command palette row F1
+      // already runs (help.context) resolves the active window's official P6 V26
+      // HTML Help topic through the traceability registry and opens that page, so
+      // the documented row and chord run the same command instead of adding a
+      // second help path to keep in step.
       { id: "help.local", label: { en: "Local Help (documentation)", fa: "راهنمای محلی (مستندات)" }, command: "help.documentation", shortcut: "Ctrl+F1" },
+      { id: "help.online", label: { en: "Online Help (this window's P6 topic)", fa: "راهنمای آنلاین (موضوع این پنجره در P6)" }, command: "help.context", shortcut: "Ctrl+Alt+F1" },
       { id: "help.about", label: { en: "About CUBI Workspace", fa: "دربارهٔ محیط کار CUBI" }, command: "help.about" },
     ],
   });
@@ -1111,7 +1424,9 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     // Standard: file and session commands that apply to the whole workspace.
     { id: "toolbar.new", label: { en: "New", fa: "جدید" }, title: { en: "New project", fa: "پروژهٔ جدید" }, window: "project", shortcut: "Ctrl+N", icon: "plus", group: "workspace" },
     { id: "toolbar.open", label: { en: "Open", fa: "بازکردن" }, title: { en: "Open project", fa: "بازکردن پروژه" }, window: "project", shortcut: "Ctrl+O", icon: "open", group: "workspace" },
-    { id: "toolbar.close-window", label: { en: "Close Window", fa: "بستن پنجره" }, title: { en: "Close the current window", fa: "بستن پنجرهٔ جاری" }, command: "project.close", shortcut: "Ctrl+W", disabledReason: caps.hasMultipleWindows ? undefined : why(REASONS.singleWindow), icon: "close", group: "workspace" },
+    // Help v26 prints Close All on the Standard toolbar with Ctrl+W; the
+    // current-window close stays on the window tab strip and the View menu.
+    { id: "toolbar.close-window", label: { en: "Close All", fa: "بستن همه" }, title: { en: "Close all open projects", fa: "بستن همهٔ پروژه‌های باز" }, command: "project.close-all", shortcut: "Ctrl+W", icon: "close", group: "workspace" },
     { id: "toolbar.refresh", label: { en: "Refresh", fa: "به‌روزرسانی" }, title: { en: "Refresh project data", fa: "به‌روزرسانی داده‌های پروژه" }, command: "workspace.refresh", shortcut: "F5", icon: "refresh", group: "workspace" },
 
     // Edit: direct manipulation of the selected activity rows.
@@ -1367,7 +1682,9 @@ export type DesktopShortcut = {
 const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   { id: "shortcut.new", label: { en: "New project", fa: "پروژهٔ جدید" }, keys: "Ctrl+N", chord: { key: "n", ctrlOrMeta: true }, window: "project" },
   { id: "shortcut.open", label: { en: "Open project", fa: "بازکردن پروژه" }, keys: "Ctrl+O", chord: { key: "o", ctrlOrMeta: true }, window: "project" },
-  { id: "shortcut.close-window", label: { en: "Close window", fa: "بستن پنجره" }, keys: "Ctrl+W", chord: { key: "w", ctrlOrMeta: true }, command: "project.close", requires: { test: (caps) => caps.hasMultipleWindows, reason: REASONS.singleWindow } },
+  // Help v26 binds Ctrl+W to File > Close All, not to closing one window. The
+  // single-window close keeps its tab-strip button and View menu row.
+  { id: "shortcut.close-window", label: { en: "Close All", fa: "بستن همه" }, keys: "Ctrl+W", chord: { key: "w", ctrlOrMeta: true }, command: "project.close-all" },
   { id: "shortcut.print", label: { en: "Print", fa: "چاپ" }, keys: "Ctrl+P", chord: { key: "p", ctrlOrMeta: true }, command: "file.print" },
   { id: "shortcut.save-layout", label: { en: "Save layout", fa: "ذخیرهٔ چیدمان" }, keys: "Ctrl+S", chord: { key: "s", ctrlOrMeta: true }, command: "layout.save", requires: { test: (caps) => caps.hasLayout, reason: REASONS.noLayout } },
   { id: "shortcut.undo", label: { en: "Undo layout change", fa: "بازگردانی تغییر چیدمان" }, keys: "Ctrl+Z", chord: { key: "z", ctrlOrMeta: true }, command: "edit.undo", requires: { test: (caps) => caps.canUndoLayout, reason: REASONS.undo } },
@@ -1386,8 +1703,20 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   // instead of silently hijacking the user's reload.
   { id: "shortcut.refresh-ctrl-r", label: { en: "Refresh project data (Ctrl+R)", fa: "به‌روزرسانی داده‌های پروژه (Ctrl+R)" }, keys: "Ctrl+R", chord: { key: "r", ctrlOrMeta: true }, unavailable: REASONS.browserReload },
   { id: "shortcut.schedule", label: { en: "Schedule activities", fa: "زمان‌بندی فعالیت‌ها" }, keys: "F9", chord: { key: "F9" }, command: "tools.run-schedule" },
-  { id: "shortcut.schedule-options", label: { en: "Schedule options", fa: "تنظیمات زمان‌بندی" }, keys: "Shift+F9", chord: { key: "F9", shift: true }, command: "project.schedule-options" },
-  { id: "shortcut.leveling", label: { en: "Level resources", fa: "تسطیح منابع" }, keys: "F7", chord: { key: "F7" }, unavailable: REASONS.leveling },
+  // Help v26 (Using Shortcut Keys, PDF p.46 / printed p.17) lists exactly three Tools
+  // chords - <F9> Schedule, <Shift>+<F9> Level Resources, <Shift>+<F12> Disable
+  // Auto-Reorganization - and gives Schedule options no key at all (no register row in
+  // help-key-register.tsv and no line in the corpus pairs "Options" with a chord). The
+  // Shift+F9 row below was CUBI's own invention and shadowed Help's documented chord
+  // (ENG-KEY-K133 reported it as KEY_REASSIGNED). Schedule options keeps its Project menu
+  // row and the schedule window's Options toolbar button, so dropping the invented key
+  // strands no command.
+  //
+  // F7 went the same way: Help binds <F7> to Spell Check, so CUBI must not answer it with
+  // a different window. The catalog keeps no F7 row; the leveling command lives on the
+  // chord Help documents, and since CB-16 shipped the dialog that chord has a real target
+  // (the earlier "leveling is not available yet" reason is gone with the row).
+  { id: "shortcut.leveling", label: { en: "Level Resources", fa: "ترازبندی منابع" }, keys: "Shift+F9", chord: { key: "F9", shift: true }, command: "dialog.level-resources", requires: { test: (caps) => caps.hasActivities, reason: REASONS.noActivities } },
   { id: "shortcut.commit", label: { en: "Commit changes", fa: "ثبت تغییرات" }, keys: "F10", chord: { key: "F10" }, unavailable: REASONS.commit },
   { id: "shortcut.expand-all", label: { en: "Expand all WBS bands", fa: "بازکردن همهٔ باندهای WBS" }, keys: "Ctrl+Num +", chord: { code: "NumpadAdd", ctrlOrMeta: true }, command: "view.expand-all", requires: { test: (caps) => caps.hasWbs && caps.groupByWbs, reason: REASONS.noWbsGroup } },
   { id: "shortcut.collapse-all", label: { en: "Collapse all WBS bands", fa: "بستن همهٔ باندهای WBS" }, keys: "Ctrl+Num -", chord: { code: "NumpadSubtract", ctrlOrMeta: true }, command: "view.collapse-all", requires: { test: (caps) => caps.hasWbs && caps.groupByWbs, reason: REASONS.noWbsGroup } },
@@ -1395,6 +1724,10 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   // Help v26 binds Ctrl+F1 to Local Help. CUBI's documentation page answers it, so
   // the chord is real rather than reserved.
   { id: "shortcut.documentation", label: { en: "Local Help (documentation)", fa: "راهنمای محلی (مستندات)" }, keys: "Ctrl+F1", chord: { key: "F1", ctrlOrMeta: true }, command: "help.documentation" },
+  // Help v26 (Using Shortcut Keys, PDF p.46) binds Ctrl+Alt+F1 to Online Help. The
+  // shell already has the command that opens the active window's official P6 V26
+  // topic, so the documented chord runs it instead of being recorded as reserved.
+  { id: "shortcut.online-help", label: { en: "Online Help (this window's P6 topic)", fa: "راهنمای آنلاین (موضوع این پنجره در P6)" }, keys: "Ctrl+Alt+F1", chord: { key: "F1", ctrlOrMeta: true, alt: true }, command: "help.context" },
   // Shift+F12 belonged here until the parity audit: Help v26 documents that chord
   // as Tools > Disable Auto-Reorganization, so the shell must not answer it with a
   // different window. About stays reachable from its own menu row (Alt+H, A).
@@ -1522,7 +1855,7 @@ function renderShortcutsDialog(state: DesktopShellState): string {
   ];
   const bucket = (shortcut: DesktopShortcut): number => {
     if (shortcut.id.startsWith("shortcut.window.")) return 0;
-    if (/^shortcut\.(new|open|close-window|print|save-layout|help|about|refresh)$/.test(shortcut.id)) return 0;
+    if (/^shortcut\.(new|open|close-window|print|save-layout|help|documentation|online-help|about|refresh)$/.test(shortcut.id)) return 0;
     if (/^shortcut\.(undo|redo|cut|copy|paste|delete|insert|find|select-all)$/.test(shortcut.id)) return 1;
     return 2;
   };
@@ -1652,6 +1985,14 @@ export function renderDesktopShell(
     dataDate: state.dataDate ?? null,
     calendarMode: state.calendarMode ?? "gregorian",
     calendarFactors: state.calendarFactors ?? null,
+    // Page Setup reopened after Apply must show the values it stored, not the
+    // shipped defaults; the host owns the register but the shell renders it.
+    pageSetup: state.pageSetup ?? DEFAULT_PAGE_SETUP,
+    scheduleCheck: state.scheduleCheck ?? null,
+    reportWizard: state.reportWizard ?? null,
+    reportGroups: state.reportGroups ?? null,
+    reportBatches: state.reportBatches ?? null,
+    levelResources: state.levelResources ?? null,
   })}
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
@@ -1817,7 +2158,7 @@ function toggleSubmenu(host: HTMLElement, submenuId: string, open?: boolean): vo
   popup.querySelector<HTMLElement>("button:not([disabled])")?.focus();
 }
 
-export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences";
+export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort" | "timescale" | "bars" | "font-row" | "user-preferences" | "page-setup" | "check-schedule" | "report-wizard" | "report-groups" | "report-batches" | "level-resources" | "publish-announcement";
 
 type FilterDialogSnapshot = {
   builder: {
@@ -2012,10 +2353,58 @@ function syncFilterRowActions(dialog: HTMLDialogElement, locale: string): void {
   }
 }
 
-function openDialog(host: HTMLElement, name: DesktopDialogName): void {
+/**
+ * Read the Report Wizard form the clicked control belongs to. The draft comes
+ * from the DOM plus the catalogue the server declared, never from stored state
+ * alone, so an in-place edit that did not re-render still reaches the host.
+ */
+function readWizardFormFrom(from: Element, state: DesktopShellState): ReportWizardDraft {
+  const dialog = from.closest<HTMLDialogElement>('dialog[data-desktop-dialog="report-wizard"]');
+  const form = dialog?.querySelector<HTMLFormElement>('form[data-dialog-form="report-wizard"]');
+  const wizard = state.reportWizard ?? null;
+  if (!form) return wizard?.draft ?? defaultReportWizardDraft();
+  return readReportWizardForm(new FormData(form), wizard?.draft ?? defaultReportWizardDraft(), wizard?.catalogue ?? null);
+}
+
+function readGroupsFormFrom(from: Element, state: DesktopShellState): ReportGroupsDraft {
+  const dialog = from.closest<HTMLDialogElement>('dialog[data-desktop-dialog="report-groups"]');
+  const form = dialog?.querySelector<HTMLFormElement>('form[data-dialog-form="report-groups"]');
+  const groups = state.reportGroups ?? null;
+  if (!form) return groups?.draft ?? defaultReportGroupsDraft();
+  return readReportGroupsForm(new FormData(form), groups?.draft ?? defaultReportGroupsDraft());
+}
+
+function readBatchesFormFrom(from: Element, state: DesktopShellState): ReportBatchesDraft {
+  const dialog = from.closest<HTMLDialogElement>('dialog[data-desktop-dialog="report-batches"]');
+  const form = dialog?.querySelector<HTMLFormElement>('form[data-dialog-form="report-batches"]');
+  const batches = state.reportBatches ?? null;
+  if (!form) return batches?.draft ?? defaultReportBatchesDraft();
+  return readReportBatchesForm(new FormData(form), batches?.draft ?? defaultReportBatchesDraft());
+}
+
+function openDialog(
+  host: HTMLElement,
+  name: DesktopDialogName,
+  options: { notify?: boolean } = {},
+): void {
+  if (!host.querySelector(`[data-desktop-dialog="${name}"]`)) return;
+  closeMenus(host);
+  // The host owns every server read a dialog needs (the Report Wizard cannot
+  // render a subject list it has not fetched), so opening is reported before the
+  // dialog is shown. The shell itself never fetches.
+  //
+  // A re-render that only has to put the same dialog back on screen passes
+  // notify: false. Without that boundary the wizard's own reopen would report an
+  // open, the host would reload the catalogue, and the reload would reopen -
+  // recursing until the page stops responding.
+  if (options.notify !== false) {
+    runtimeByHost.get(host)?.handlers.onDialogOpen?.(name);
+  }
+  // The handler may re-render the shell, and a render replaces every dialog node
+  // it held. Showing the node looked up before the handler ran would throw
+  // "The element is not in a Document", so the dialog is resolved again here.
   const dialog = host.querySelector<HTMLDialogElement>(`[data-desktop-dialog="${name}"]`);
   if (!dialog) return;
-  closeMenus(host);
   if (typeof dialog.showModal === "function") dialog.showModal();
   else dialog.setAttribute("open", "");
   // The preferences dialog previews its Examples and Samples live, so it has to
@@ -2024,8 +2413,12 @@ function openDialog(host: HTMLElement, name: DesktopDialogName): void {
 }
 
 /** Opens a layout dialog from another region (for example the Gantt command bar). */
-export function openDesktopDialog(host: HTMLElement, name: DesktopDialogName): void {
-  openDialog(host, name);
+export function openDesktopDialog(
+  host: HTMLElement,
+  name: DesktopDialogName,
+  options: { notify?: boolean } = {},
+): void {
+  openDialog(host, name, options);
 }
 
 /**
@@ -2054,6 +2447,13 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.bars": return "bars";
     case "dialog.font-row": return "font-row";
     case "dialog.user-preferences": return "user-preferences";
+    case "dialog.page-setup": return "page-setup";
+    case "dialog.check-schedule": return "check-schedule";
+    case "dialog.report-wizard": return "report-wizard";
+    case "dialog.report-groups": return "report-groups";
+    case "dialog.report-batches": return "report-batches";
+    case "dialog.level-resources": return "level-resources";
+    case "dialog.publish-announcement": return "publish-announcement";
     default: return null;
   }
 }
@@ -2301,7 +2701,29 @@ function bindHost(host: HTMLElement): void {
     }
     const reset = target.closest<HTMLElement>("[data-dialog-default]");
     if (reset) {
-      reset.closest<HTMLDialogElement>("dialog")?.close();
+      const resetDialog = reset.closest<HTMLDialogElement>("dialog");
+      const resetName = resetDialog?.dataset.desktopDialog;
+      // Help p.34: Default in Check Schedule returns every check to its shipped
+      // value. It must not fall through to the layout defaults.
+      if (resetName === "check-schedule") {
+        resetDialog?.close();
+        runtime.handlers.onScheduleCheck?.("default", {
+          settings: defaultScheduleCheckSettings(),
+          tab: runtime.state.scheduleCheck?.tab ?? "relationships",
+          copyFromProjectId: "",
+          reportFileName: "",
+          overwrite: false,
+        });
+        return;
+      }
+      // Help p.66: Default in Page Setup restores the default paper, not the
+      // layout's default table/gantt presentation.
+      if (resetName === "page-setup") {
+        resetDialog?.close();
+        runtime.handlers.onPageSetup?.({ ...DEFAULT_PAGE_SETUP, margins: { ...DEFAULT_PAGE_SETUP.margins } });
+        return;
+      }
+      resetDialog?.close();
       runtime.handlers.onLayoutOptions?.(defaultLayoutPatch());
       return;
     }
@@ -2309,6 +2731,198 @@ function bindHost(host: HTMLElement): void {
     if (help) {
       help.closest<HTMLDialogElement>("dialog")?.close();
       openDialog(host, "shortcuts");
+      return;
+    }
+
+    // Check Schedule tabs (Help p.34): switching a tab is display only, so the
+    // sheet's values are untouched and the hidden tab field follows the strip.
+    const checkTab = target.closest<HTMLElement>("[data-schedule-check-tab]");
+    if (checkTab) {
+      const checkDialog = checkTab.closest<HTMLDialogElement>('dialog[data-desktop-dialog="check-schedule"]');
+      const tabName = checkTab.dataset.scheduleCheckTab;
+      if (checkDialog && isScheduleCheckTab(tabName)) syncScheduleCheckTab(checkDialog, tabName);
+      return;
+    }
+
+    // Report Wizard (Help p.16 Alt-T, W): step tabs and Back/Next are display
+    // moves over the same draft, and the field-list buttons edit the ordered
+    // column list. All three read the form first so a typed title or a changed
+    // subject survives the re-render instead of reverting to stored state.
+    const wizardStep = target.closest<HTMLElement>("[data-report-wizard-step]");
+    if (wizardStep) {
+      const name = wizardStep.dataset.reportWizardStep;
+      if (isReportWizardStep(name)) {
+        syncReportWizardStep(wizardStep.closest<HTMLDialogElement>('dialog[data-desktop-dialog="report-wizard"]'), name);
+        runtime.handlers.onReportWizard?.("step", { step: name, draft: readWizardFormFrom(wizardStep, runtime.state) });
+      }
+      return;
+    }
+    const wizardGoto = target.closest<HTMLElement>("[data-report-wizard-goto]");
+    if (wizardGoto) {
+      const order = REPORT_WIZARD_STEPS.map((entry) => entry.id);
+      const dialog = wizardGoto.closest<HTMLDialogElement>('dialog[data-desktop-dialog="report-wizard"]');
+      const current = dialog?.querySelector<HTMLInputElement>('input[name="reportWizardStep"]')?.value;
+      const index = order.indexOf(isReportWizardStep(current) ? current : "subject");
+      const next = wizardGoto.dataset.reportWizardGoto === "prev" ? index - 1 : index + 1;
+      const step = order[next];
+      if (step) {
+        syncReportWizardStep(dialog, step);
+        runtime.handlers.onReportWizard?.("step", { step, draft: readWizardFormFrom(wizardGoto, runtime.state) });
+      }
+      return;
+    }
+    const wizardEdit = target.closest<HTMLElement>("[data-report-wizard-edit]");
+    if (wizardEdit) {
+      const kind = wizardEdit.dataset.reportWizardEdit;
+      const column = wizardEdit.dataset.reportWizardColumn ?? "";
+      const editAction =
+        kind === "add" || kind === "remove" || kind === "up" || kind === "down" ? `column-${kind}` : kind === "all" || kind === "none" ? `column-${kind}` : null;
+      if (editAction) {
+        runtime.handlers.onReportWizard?.(editAction as ReportWizardAction, {
+          column,
+          draft: readWizardFormFrom(wizardEdit, runtime.state),
+        });
+      }
+      return;
+    }
+    // Report Groups row actions: rename prefills the editor from the stored
+    // record; move and delete carry the group id through to the host.
+    const groupRename = target.closest<HTMLElement>("[data-report-group-edit]");
+    if (groupRename?.dataset.reportGroupEdit) {
+      const groupId = groupRename.dataset.reportGroupEdit;
+      const stored = runtime.state.reportGroups?.groups.find((item) => item.groupId === groupId);
+      runtime.handlers.onReportGroups?.("rename", {
+        groupId,
+        name: stored?.name ?? "",
+        parentId: stored?.parentId ?? "",
+        position: stored?.position ?? 0,
+        editing: groupId,
+      });
+      return;
+    }
+    const groupCancel = target.closest<HTMLElement>("[data-report-group-cancel-edit]");
+    if (groupCancel) {
+      const draft = readGroupsFormFrom(groupCancel, runtime.state);
+      runtime.handlers.onReportGroups?.("cancel-edit", { ...draft, editing: "" });
+      return;
+    }
+    const groupMove = target.closest<HTMLElement>("[data-report-group-move]");
+    if (groupMove?.dataset.reportGroupMove) {
+      const direction: ReportGroupsAction = groupMove.dataset.direction === "down" ? "move-down" : "move-up";
+      runtime.handlers.onReportGroups?.(
+        direction,
+        readGroupsFormFrom(groupMove, runtime.state),
+        groupMove.dataset.reportGroupMove,
+      );
+      return;
+    }
+    const groupDelete = target.closest<HTMLElement>("[data-report-group-delete]");
+    if (groupDelete?.dataset.reportGroupDelete) {
+      runtime.handlers.onReportGroups?.(
+        "delete",
+        readGroupsFormFrom(groupDelete, runtime.state),
+        groupDelete.dataset.reportGroupDelete,
+      );
+      return;
+    }
+    // Leveling Priorities editor: add reads the dialog's own vocabulary and
+    // sort-order selects, remove/move carry the row index. Nothing is invented
+    // outside the rendered controls.
+    const lrAdd = target.closest<HTMLElement>("[data-lr-priority-add]");
+    if (lrAdd) {
+      const form = lrAdd.closest("form");
+      const field = form?.querySelector<HTMLSelectElement>("[data-lr-priority-select]");
+      const order = form?.querySelector<HTMLSelectElement>("[data-lr-priority-order]");
+      runtime.handlers.onLevelResources?.("priority-add", {
+        fieldName: field?.value ?? "",
+        sortOrder: order?.value ?? "ASCENDING",
+      });
+      return;
+    }
+    const lrMove = target.closest<HTMLElement>("[data-lr-priority-move]");
+    if (lrMove && typeof lrMove.dataset.lrPriorityMove === "string" && lrMove.dataset.lrPriorityMove !== "") {
+      runtime.handlers.onLevelResources?.("priority-move", {
+        index: Number(lrMove.dataset.lrPriorityMove),
+        direction: lrMove.dataset.direction === "down" ? "down" : "up",
+      });
+      return;
+    }
+    const lrRemove = target.closest<HTMLElement>("[data-lr-priority-remove]");
+    if (lrRemove && typeof lrRemove.dataset.lrPriorityRemove === "string" && lrRemove.dataset.lrPriorityRemove !== "") {
+      runtime.handlers.onLevelResources?.("priority-remove", {
+        index: Number(lrRemove.dataset.lrPriorityRemove),
+      });
+      return;
+    }
+    // Batch Reports row and member actions; member add/remove edit the ordered
+    // draft list in place, the rest act on a stored batch id.
+    const batchEdit = target.closest<HTMLElement>("[data-report-batch-edit]");
+    if (batchEdit?.dataset.reportBatchEdit) {
+      const batchId = batchEdit.dataset.reportBatchEdit;
+      const stored = runtime.state.reportBatches?.batches.find((item) => item.batchId === batchId);
+      runtime.handlers.onReportBatches?.("rename", {
+        batchId,
+        name: stored?.name ?? "",
+        reportIds: stored?.reportIds ?? [],
+        editing: batchId,
+      });
+      return;
+    }
+    const batchRun = target.closest<HTMLElement>("[data-report-batch-run]");
+    if (batchRun?.dataset.reportBatchRun) {
+      runtime.handlers.onReportBatches?.(
+        "run",
+        readBatchesFormFrom(batchRun, runtime.state),
+        batchRun.dataset.reportBatchRun,
+      );
+      return;
+    }
+    const batchDelete = target.closest<HTMLElement>("[data-report-batch-delete]");
+    if (batchDelete?.dataset.reportBatchDelete) {
+      runtime.handlers.onReportBatches?.(
+        "delete",
+        readBatchesFormFrom(batchDelete, runtime.state),
+        batchDelete.dataset.reportBatchDelete,
+      );
+      return;
+    }
+    const batchCancel = target.closest<HTMLElement>("[data-report-batch-cancel-edit]");
+    if (batchCancel) {
+      const draft = readBatchesFormFrom(batchCancel, runtime.state);
+      runtime.handlers.onReportBatches?.("cancel-edit", { ...draft, editing: "" });
+      return;
+    }
+    const memberAdd = target.closest<HTMLElement>("[data-report-batch-member-add]");
+    if (memberAdd?.dataset.reportBatchMemberAdd) {
+      const draft = readBatchesFormFrom(memberAdd, runtime.state);
+      runtime.handlers.onReportBatches?.("member-add", {
+        ...draft,
+        reportIds: draft.reportIds.includes(memberAdd.dataset.reportBatchMemberAdd)
+          ? draft.reportIds
+          : [...draft.reportIds, memberAdd.dataset.reportBatchMemberAdd],
+      });
+      return;
+    }
+    const memberRemove = target.closest<HTMLElement>("[data-report-batch-member-remove]");
+    if (memberRemove?.dataset.reportBatchMemberRemove) {
+      const draft = readBatchesFormFrom(memberRemove, runtime.state);
+      runtime.handlers.onReportBatches?.("member-remove", {
+        ...draft,
+        reportIds: draft.reportIds.filter((id) => id !== memberRemove.dataset.reportBatchMemberRemove),
+      });
+      return;
+    }
+    const memberMove = target.closest<HTMLElement>("[data-report-batch-member-move]");
+    if (memberMove?.dataset.reportBatchMemberMove) {
+      const direction: ReportBatchesAction = memberMove.dataset.direction === "down" ? "member-down" : "member-up";
+      const draft = readBatchesFormFrom(memberMove, runtime.state);
+      const index = draft.reportIds.indexOf(memberMove.dataset.reportBatchMemberMove);
+      const swapWith = direction === "member-up" ? index - 1 : index + 1;
+      if (index >= 0 && swapWith >= 0 && swapWith < draft.reportIds.length) {
+        const reportIds = [...draft.reportIds];
+        [reportIds[index], reportIds[swapWith]] = [reportIds[swapWith], reportIds[index]];
+        runtime.handlers.onReportBatches?.(direction, { ...draft, reportIds });
+      }
       return;
     }
 
@@ -2483,6 +3097,90 @@ function bindHost(host: HTMLElement): void {
     // dialog that was open when it rendered, so a dialog left open here would
     // be snapshotted and shown again after OK, making OK look ineffective.
     if (!keepOpen) dialog?.close();
+    // Page Setup owns its own contract: it writes the printed page, not the layout
+    // patch, so it must not be folded into onLayoutOptions.
+    if (dialogName === "page-setup") {
+      runtime?.handlers.onPageSetup?.(
+        readPageSetupForm(data, runtime.state.pageSetup ?? DEFAULT_PAGE_SETUP),
+      );
+      return;
+    }
+    // Tools > Check Schedule (Help p.34) owns its own contract as well: the
+    // sheet is a per-project preference and the analysis is the schedule
+    // engine's, so it must not become a layout patch either. Every button keeps
+    // the dialog open so the result table stays readable.
+    if (dialogName === "check-schedule") {
+      const previous = runtime?.state.scheduleCheck ?? null;
+      const tabValue = data.get("scheduleCheckTab");
+      runtime?.handlers.onScheduleCheck?.(readScheduleCheckAction(data.get("scheduleCheckAction")) ?? "run", {
+        settings: readScheduleCheckForm(
+          data,
+          previous?.settings ?? defaultScheduleCheckSettings(),
+        ),
+        tab: isScheduleCheckTab(tabValue) ? tabValue : previous?.tab ?? "relationships",
+        copyFromProjectId: String(data.get("scheduleCheckCopyFrom") ?? ""),
+        reportFileName: String(data.get("scheduleCheckReportName") ?? ""),
+        overwrite: data.get("scheduleCheckOverwrite") === "1",
+      });
+      return;
+    }
+    // Tools > Report Wizard (Help p.16) owns the report contract, not the layout
+    // patch: Finish stores a definition through POST/PUT, Run reads rows back and
+    // Load prefills from a stored report. The shell never renders a wizard answer
+    // itself; the host re-renders and reopens this dialog in the same task, so the
+    // produced rows or the validation message stay on the surface the user is on.
+    if (dialogName === "report-wizard") {
+      const previous = runtime?.state.reportWizard ?? null;
+      const draft = readReportWizardForm(
+        data,
+        previous?.draft ?? defaultReportWizardDraft(),
+        previous?.catalogue ?? null,
+      );
+      const action = readReportWizardAction(data.get("reportWizardAction")) ?? "finish";
+      runtime?.handlers.onReportWizard?.(action, {
+        draft,
+        step: draft.step,
+        targetReportId: String(data.get("reportWizardTarget") ?? "").trim() || undefined,
+      });
+      return;
+    }
+    // Tools > Report Groups / Batch Reports own the stored organization
+    // contract, not the layout patch: every button writes or reads through the
+    // report API's group/batch routes. The shell never renders a contract
+    // answer itself; the host re-renders and reopens this dialog in the same
+    // task, so the stored outline or the validation message stays on the
+    // surface the user is on. Tools > Publish announces the EPPM snapshot
+    // writer and closes; it has no form of its own.
+    if (dialogName === "publish-announcement") {
+      return;
+    }
+    if (dialogName === "level-resources") {
+      const previous = runtime?.state.levelResources ?? null;
+      const draft = readLevelResourcesForm(
+        data,
+        previous?.draft ?? { levelAllResources: false, levelWithinFloat: false, preserveScheduledEarlyAndLateDates: false, minFloatToPreserve: "", overAllocationPercentage: "", externalProjectPriorityLimit: "0", resourceIds: [], priorityRows: [] },
+      );
+      const action = String(data.get("levelResourcesAction") ?? "reload");
+      runtime?.handlers.onLevelResources?.(
+        action === "run" ? "run" : "reload",
+        { draft },
+      );
+      return;
+    }
+    if (dialogName === "report-groups") {
+      const previous = runtime?.state.reportGroups ?? null;
+      const draft = readReportGroupsForm(data, previous?.draft ?? defaultReportGroupsDraft());
+      const action = readReportGroupsAction(data.get("reportGroupsAction")) ?? "reload";
+      runtime?.handlers.onReportGroups?.(action, draft);
+      return;
+    }
+    if (dialogName === "report-batches") {
+      const previous = runtime?.state.reportBatches ?? null;
+      const draft = readReportBatchesForm(data, previous?.draft ?? defaultReportBatchesDraft());
+      const action = readReportBatchesAction(data.get("reportBatchesAction")) ?? "reload";
+      runtime?.handlers.onReportBatches?.(action, draft);
+      return;
+    }
     runtime?.handlers.onLayoutOptions?.(readLayoutPatch(data, runtime.state.presentation ?? DEFAULT_PRESENTATION));
     filterListFromState = false;
     clearFilterBuilderAfterRender = false;

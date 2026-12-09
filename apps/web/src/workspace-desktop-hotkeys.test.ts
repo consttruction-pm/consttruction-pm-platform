@@ -52,8 +52,13 @@ const HELP_HOT_KEYS: Record<string, string> = {
   "file.recent": "j",
   "file.interchange": "i",
   "file.print": "p",
+  // Help p.43 and p.66 bind Alt+F, U to File > Page Setup.
+  "file.page-setup": "u",
+  // Help p.43 and p.66 bind Alt+F, S to File > Print Setup. The letter used to be
+  // spent on CUBI's own Save Layout row; Save Layout now answers to Y.
+  "file.print-setup": "s",
   "file.refresh": "r",
-  "workspace.close": "c",
+  "workspace.close-all": "c",
   "file.exit": "x",
   "edit.cut": "t",
   "edit.copy": "c",
@@ -83,6 +88,10 @@ const HELP_HOT_KEYS: Record<string, string> = {
   "project.documents-window": "d",
   "project.issues-window": "i",
   "project.risks-window": "r",
+  // Help p.44 prints Alt+P, P for Project > Set Default Project. The letter had been
+  // given to CUBI's own Properties row while the command did not exist; Properties
+  // now answers to J.
+  "project.set-default": "p",
   "tools.reports": "p",
   "tools.generate-report": "w",
   // Help p.45 binds Alt+T, O to Tools > Store Period Performance.
@@ -93,6 +102,9 @@ const HELP_HOT_KEYS: Record<string, string> = {
   "admin.categories": "c",
   "admin.periods": "f",
   "help.about": "a",
+  // Help p.44 documents Alt+H, O for Online Help; the letter had been recorded as a
+  // divergence while no row carried it.
+  "help.online": "o",
 };
 
 function rowsOf(items: readonly DesktopMenuItem[]): DesktopMenuItem[] {

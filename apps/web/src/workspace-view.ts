@@ -67,7 +67,7 @@ import { contextAddCommands, type ContextAddItem } from "./workspace-context-add
 import type { DesktopCommand } from "./workspace-desktop-shell.js";
 import { defaultToolbarConfig, type ToolbarWorkspaceConfig } from "./workspace-toolbar-config.js";
 import { renderToolbarRails, closeToolbarSurfaces, type ToolbarRailSession } from "./workspace-toolbar-view.js";
-import { buildWbsHierarchy, wbsActivityCounts } from "./workspace-wbs-hierarchy.js";
+import { buildWbsHierarchy, wbsActivityCounts, wbsMoveAvailability } from "./workspace-wbs-hierarchy.js";
 import { weightedPercentComplete, wbsStatusLabel, wbsTechniqueLabel } from "./workspace-wbs-milestones.js";
 import {
   nextWbsCopyCode,
@@ -94,6 +94,7 @@ import {
   type ProfileOptions,
 } from "./workspace-profile-options.js";
 import type { EarnedValuePeriodSeriesSource } from "./workspace-evm-period-series.js";
+import { activityDurationDefault } from "./workspace-administration.js";
 import {
   DEFAULT_PRESENTATION,
   GANTT_BAR_KINDS,
@@ -255,8 +256,15 @@ const MIN_TABLE_SPLIT = 25;
 const MAX_TABLE_SPLIT = 75;
 const MIN_DETAILS_SPLIT = 40;
 const MAX_DETAILS_SPLIT = 80;
-const MIN_COLUMN_WIDTH = 48;
-const MAX_COLUMN_WIDTH = 640;
+// Help G57530-01, Edit Column dialog box, printed page 58: "Change the width by
+// choosing a number from 10 to 1000." The pointer and keyboard resize paths
+// share those bounds so a width chosen in the dialog is not snapped back by
+// the next drag. FallbackWidth is the contract default (120) used only when a
+// header carries no recorded width yet.
+// Exported so the resize tests assert the printed bound itself, not a copy of it.
+export const MIN_COLUMN_WIDTH = 10;
+export const MAX_COLUMN_WIDTH = 1000;
+const UNMEASURED_COLUMN_WIDTH = 120;
 
 function splitStorageKey(kind: "table-gantt" | "details", state: WorkspaceState): string {
   // Presentation-only preference: scoped to tenant, project, workspace window
@@ -586,7 +594,7 @@ function applyActivityColumnWidth(container: HTMLElement, columnId: string, widt
   const cells = activityColumnCells(container, columnId);
   const header = cells.find((element) => element.tagName === "TH");
   if (!header) return 0;
-  const current = Number.parseFloat(header.style.width) || header.getBoundingClientRect?.().width || MIN_COLUMN_WIDTH;
+  const current = Number.parseFloat(header.style.width) || header.getBoundingClientRect?.().width || UNMEASURED_COLUMN_WIDTH;
   const next = Math.round(Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width)));
   const table = header.closest("table");
   if (table) {
@@ -611,7 +619,7 @@ function startColumnResize(container: HTMLElement, handle: HTMLElement, event: P
   event.stopPropagation();
   const rtl = isRtlElement(container);
   const startX = event.clientX;
-  const startWidth = Number.parseFloat(handle.closest<HTMLElement>("th")?.style.width ?? "") || handle.closest<HTMLElement>("th")?.getBoundingClientRect?.().width || MIN_COLUMN_WIDTH;
+  const startWidth = Number.parseFloat(handle.closest<HTMLElement>("th")?.style.width ?? "") || handle.closest<HTMLElement>("th")?.getBoundingClientRect?.().width || UNMEASURED_COLUMN_WIDTH;
   let next = startWidth;
   try { handle.setPointerCapture?.(event.pointerId); } catch { /* optional pointer capture */ }
   const move = (moveEvent: PointerEvent): void => {
@@ -1190,7 +1198,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
   });
   container.addEventListener("click", (event) => {
-    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
+    const target = event.target && typeof (event.target as { closest?: unknown }).closest === "function" ? (event.target as HTMLElement).closest<HTMLElement>("[data-project-settings],[data-desktop-command],[data-desktop-window],[data-context-add] summary,[data-register-tab],[data-calendar-editor-tab],[data-wbs-detail-tab],[data-project-detail-tab],[data-activity-details-options-open],[data-activity-details-options-close],[data-activity-details-apply],[data-activity-detail-tab],[data-window-close],[data-shell-command],[data-layout-options-open],[data-layout-options-close],[data-menu],[data-rail-action],[data-tools-open],[data-tools-close],[data-wbs-drawer-close],[data-wbs-view],[data-wbs-id],[data-wbs-cut],[data-wbs-copy],[data-wbs-paste],[data-wbs-move],[data-wbs-delete],[data-wbs-delete-reassign],[data-wbs-milestone-add],[data-wbs-milestone-remove],[data-document-row],[data-document-detail-tab],[data-relationship-delete],[data-p6-field-add],[data-p6-field-add-all],[data-p6-field-remove],[data-p6-field-visibility],[data-p6-field-width],[data-p6-field-alignment],[data-p6-field-pin],[data-p6-field-freeze],[data-p6-field-move],[data-p6-layout-undo],[data-p6-layout-redo],[data-p6-layout-restore],[data-gantt-scale],[data-network-zoom],[data-gantt-relationships-toggle],[data-gantt-activity-id],[data-band-toggle],[data-wbs-toggle],[data-wbs-expand-all],[data-wbs-collapse-all],[data-wbs-collapse-to],[data-collapse-to-apply],[data-collapse-to-cancel],[data-wbs-row],[data-trace-goto],[data-usage-refresh],[data-activity-id],[data-activity-edit],[data-activity-sort-direction],[data-reset-table-split],[data-reset-details-split],[data-reset-column-widths],[data-activity-create-open],[data-columns-open],[data-project-open],[data-project-row],[data-project-select],[data-project-domain-toggle],[data-project-filter-reset],[data-activity-select-all],[data-activity-export-open],[data-activity-export-cancel],[data-activity-export-scope],[data-activity-export-download]") : null;
     if (!target) return;
     const record = workspaceRenderRecords.get(container);
     if (!record) return;
@@ -1259,7 +1267,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       if (hierarchy) {
         const labels = getWorkspaceLabels(state.locale);
         hierarchy.innerHTML = view === "chart"
-          ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, labels)
+          ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, labels, options.presentation ?? DEFAULT_PRESENTATION, state.activities)
           : renderWbsTable(state.wbsNodes, state.activities, state.selectedWbsId, state.locale, labels);
       }
       return;
@@ -1446,6 +1454,12 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     }
     if (target.dataset.activityEdit) return void options.onActivityEdit?.(target.dataset.activityEdit);
     if (target.dataset.activitySortDirection !== undefined) return void options.onActivitySortDirectionToggle?.();
+    if ((target.dataset.wbsMove === "up" || target.dataset.wbsMove === "down") && target.dataset.wbsId) {
+      // Both the row arrows and the window toolbar arrows name the element they
+      // move, so the command never depends on a selection the click missed.
+      void options.onWbsMove?.(target.dataset.wbsId, target.dataset.wbsMove);
+      return;
+    }
     if (target.dataset.wbsId) return void options.onWbsSelect?.(target.dataset.wbsId);
     if ("wbsDelete" in target.dataset) { const selectedId = state.selectedWbsId ?? ""; if (selectedId && window.confirm(getWorkspaceLabels(state.locale).wbsDeleteConfirm)) void options.onWbsDelete?.(selectedId); return; }
     if ("wbsDeleteReassign" in target.dataset) { const selectedId = state.selectedWbsId ?? ""; if (selectedId) void options.onWbsReassignDelete?.(selectedId); return; }
@@ -1862,7 +1876,7 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       if (!columnId) return;
       event.preventDefault();
       const header = columnHandle.closest<HTMLElement>("th");
-      const current = Number.parseFloat(header?.style.width ?? "") || MIN_COLUMN_WIDTH;
+      const current = Number.parseFloat(header?.style.width ?? "") || UNMEASURED_COLUMN_WIDTH;
       const step = event.shiftKey ? 40 : 10;
       const delta = (event.key === "ArrowRight" ? step : -step) * (isRtlElement(container) ? -1 : 1);
       applyActivityColumnWidth(container, columnId, current + delta, true);
@@ -2052,7 +2066,8 @@ export type WorkspaceContextKind =
   | "gantt-empty"
   | "gantt-timescale"
   | "network-activity"
-  | "network-link";
+  | "network-link"
+  | "project-row";
 
 export type WorkspaceContextTarget = {
   kind: WorkspaceContextKind;
@@ -2061,7 +2076,15 @@ export type WorkspaceContextTarget = {
   wbsId?: string;
   relationshipId?: string;
   columnId?: string;
+  /** The Projects-register row under the pointer (Help v26 p.19-24). */
+  projectId?: string;
 };
+
+/** The Projects register's scenario commands, dispatched to main.ts's ScenarioClient. */
+export type ScenarioContextCommand =
+  | "scenario.create-reflection"
+  | "scenario.compare-with-source"
+  | "scenario.preview-changes";
 
 /** Classify the object under the pointer. Each Gantt object owns its menu. */
 function workspaceContextAt(target: HTMLElement): WorkspaceContextTarget | null {
@@ -2134,6 +2157,13 @@ function workspaceContextAt(target: HTMLElement): WorkspaceContextTarget | null 
   if (gantt) return { kind: "gantt-empty", anchor: gantt };
   const grid = closest<HTMLElement>("#cp-activity-grid");
   if (grid) return { kind: "table-empty", anchor: grid };
+  // The Projects register rows sit outside the schedule surfaces, so they are
+  // classified last. The scenario journey starts here (Help v26 p.19-24):
+  // a normal row offers Create Reflection, a what-if row Preview Changes.
+  const projectRow = closest<HTMLElement>("tr[data-project-row]");
+  if (projectRow?.dataset.projectRow) {
+    return { kind: "project-row", projectId: projectRow.dataset.projectRow, anchor: projectRow };
+  }
   return null;
 }
 
@@ -2392,6 +2422,53 @@ function ganttLinkMenuItems(state: WorkspaceState, relationshipId: string | unde
   ];
 }
 
+const SCENARIO_CREATE_REFLECTION_LABEL = { en: "Create Reflection", fa: "ساختن بازتاب" };
+const SCENARIO_PREVIEW_CHANGES_LABEL = { en: "Preview Changes to Project", fa: "پیش‌نمایش تغییرات روی پروژه" };
+const SCENARIO_COMPARE_WITH_SOURCE_LABEL = { en: "Compare with Source", fa: "مقایسه با مبدأ" };
+
+/**
+ * The Projects register's right-click (Help v26 p.19-24). A normal project row
+ * offers Create Reflection; a what-if row is itself a reflection and offers
+ * Preview Changes to Project. Shared reference projects are read-only and are
+ * not reflected. main.ts owns the ScenarioClient and the merge dialog; this
+ * view only classifies the row and dispatches the stable command id.
+ */
+function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): ContextMenuItem[] {
+  const { state, options } = record;
+  const summary = (options.projects ?? []).find((project) => project.project_id === projectId);
+  const shared = summary
+    ? undefined
+    : (options.sharedProjects ?? []).find((project) => project.project_id === projectId);
+  if (!options.onScenarioContextCommand) {
+    // Without the wiring there is nothing honest to promise the user.
+    return [contextItem(state, "scenario.unavailable", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
+      disabled: true,
+      reason: {
+        en: "The scenario service is not wired into this surface.",
+        fa: "سرویس سناریو به این سطح متصل نیست.",
+      },
+    })];
+  }
+  if (summary?.status === "what_if") {
+    // CUBI-003: the difference is read here (Help v26 G57535-02, printed "Page 2 of 79"),
+    // applying it is line 2's dialog — the window links to it, it does not own it.
+    return [
+      contextItem(state, "scenario.compare-with-source", SCENARIO_COMPARE_WITH_SOURCE_LABEL, "compare"),
+      contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare"),
+    ];
+  }
+  if (shared) {
+    return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
+      disabled: true,
+      reason: {
+        en: "Shared reference projects are read-only and cannot be reflected.",
+        fa: "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند.",
+      },
+    })];
+  }
+  return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy")];
+}
+
 export function workspaceMenuItems(record: WorkspaceRenderRecord, context: WorkspaceContextTarget): ContextMenuItem[] {
   const { state, options } = record;
   const lineNumbers = (record.options.presentation ?? DEFAULT_PRESENTATION).table.lineNumbers;
@@ -2413,6 +2490,7 @@ export function workspaceMenuItems(record: WorkspaceRenderRecord, context: Works
     }
     case "gantt-timescale": return ganttTimescaleMenuItems(state);
     case "gantt-empty": return ganttEmptyMenuItems(state);
+    case "project-row": return projectRowMenuItems(record, context.projectId ?? "");
   }
 }
 
@@ -2428,6 +2506,7 @@ const CONTEXT_MENU_LABELS: Record<WorkspaceContextKind, { en: string; fa: string
   "gantt-timescale": { en: "Timescale", fa: "مقیاس زمانی" },
   "network-activity": { en: "Network Activity", fa: "فعالیت شبکه" },
   "network-link": { en: "Relationship", fa: "رابطه" },
+  "project-row": { en: "Project", fa: "پروژه" },
 };
 
 function openWorkspaceContextMenu(
@@ -2532,6 +2611,17 @@ function runWorkspaceMenuCommand(
     case "edit.export-excel":
     case "activity.assign-resources":
       options.onActivityContextCommand?.(command as ActivityContextCommand, activityId);
+      return;
+    case "scenario.create-reflection":
+    case "scenario.compare-with-source":
+    case "scenario.preview-changes":
+      /* Help v26 p.19-24: the Projects register's scenario journey. main.ts owns
+         the ScenarioClient and the merge dialog; the view only hands over the
+         row identity, so a right-click and the menu item cannot diverge. */
+      options.onScenarioContextCommand?.(
+        command as ScenarioContextCommand,
+        context.projectId ?? "",
+      );
       return;
     case "edit.cut":
     case "edit.copy":
@@ -2659,6 +2749,27 @@ function runWorkspaceMenuCommand(
   }
 }
 
+/**
+ * Help v26 p.128 moves a WBS element with the up/down arrows. A direction the
+ * element has no sibling in stays visible but off, with the reason in its
+ * tooltip, so the control never claims a move it cannot do.
+ */
+function wbsMoveButtons(wbsId: string, move: { up: boolean; down: boolean }, locale: string): string {
+  const label = (direction: "up" | "down"): string => uiText(
+    locale,
+    direction === "up" ? "Move up" : "Move down",
+    direction === "up" ? "انتقال به بالا" : "انتقال به پایین",
+  );
+  const reason = (direction: "up" | "down"): string => uiText(
+    locale,
+    direction === "up" ? "This is the first element at this level." : "This is the last element at this level.",
+    direction === "up" ? "این نخستین عنصر در این سطح است." : "این آخرین عنصر در این سطح است.",
+  );
+  const button = (direction: "up" | "down", enabled: boolean): string =>
+    `<button type="button" class="cp-wbs-move" data-wbs-move="${direction}"${wbsId ? ` data-wbs-id="${escapeAttribute(wbsId)}"` : ""} aria-label="${escapeAttribute(label(direction))}" title="${escapeAttribute(enabled ? label(direction) : reason(direction))}"${enabled ? "" : " disabled"}>${direction === "up" ? "↑" : "↓"}</button>`;
+  return `${button("up", move.up)}${button("down", move.down)}`;
+}
+
 function renderWbsTable(
   nodes: WorkspaceState["wbsNodes"],
   activities: WorkspaceState["activities"],
@@ -2669,16 +2780,19 @@ function renderWbsTable(
   if (!nodes.length) return `<div class="cp-empty">${escapeHtml(labels.noWbs)}</div>`;
   const rows = buildWbsHierarchy(nodes);
   const counts = wbsActivityCounts(activities);
+  const movable = wbsMoveAvailability(nodes);
   const indent = (depth: number): string => `style="padding-inline-start:${(depth - 1) * 18}px"`;
   const body = rows.map(({ node, depth, orphan }) => {
     const selected = selectedWbsId === node.id;
     const activityCount = counts.get(node.id) ?? 0;
+    const move = movable.get(node.id) ?? { up: false, down: false };
     return `<tr class="cp-wbs-row${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" aria-level="${depth}" aria-selected="${selected}">
       <td class="cp-wbs-code-cell"><span class="cp-wbs-indent" ${indent(depth)}>${escapeHtml(node.localCode)}</span></td>
       <td class="cp-wbs-name-cell"><button type="button" class="cp-wbs-node${selected ? " is-selected" : ""}" data-wbs-id="${escapeAttribute(node.id)}" aria-current="${selected ? "true" : "false"}">${escapeHtml(node.name)}</button>${orphan ? `<small class="cp-wbs-orphan-note">${escapeHtml(uiText(locale, "Parent not loaded", "والد بارگذاری نشده"))}</small>` : ""}</td>
       <td class="cp-wbs-count-cell">${activityCount}</td>
       <td class="cp-wbs-sequence-cell">${node.sequenceNumber}</td>
       <td class="cp-wbs-revision-cell">R${node.recordRevision}</td>
+      <td class="cp-wbs-move-cell">${wbsMoveButtons(node.id, move, locale)}</td>
     </tr>`;
   }).join("");
   return `<div class="cp-wbs-table-wrap"><table class="cp-wbs-table" data-wbs-table role="treegrid" aria-label="${escapeAttribute(labels.wbs)}">
@@ -2688,6 +2802,7 @@ function renderWbsTable(
       <th scope="col">${escapeHtml(uiText(locale, "Activities", "فعالیت‌ها"))}</th>
       <th scope="col">${escapeHtml(uiText(locale, "Sequence", "ترتیب"))}</th>
       <th scope="col">${escapeHtml(uiText(locale, "Rev", "ویرایش"))}</th>
+      <th scope="col">${escapeHtml(uiText(locale, "Move", "جابه‌جایی"))}</th>
     </tr></thead>
     <tbody>${body}</tbody>
   </table></div>`;
@@ -2698,20 +2813,46 @@ function renderWbsChart(
   selectedWbsId: string | null,
   locale: WorkspaceState["locale"],
   labels: WorkspaceLabels,
+  presentation: WorkspacePresentation,
+  activities: WorkspaceState["activities"],
 ): string {
   if (!nodes.length) return `<div class="cp-empty">${escapeHtml(labels.noWbs)}</div>`;
+  const wbs = presentation.wbs;
+  const counts = wbsActivityCounts(activities);
   const rows = buildWbsHierarchy(nodes);
+  // Help v26 p.129: Back Color paints the chart surface, Box Color the fill of
+  // each box, and Chart Box Template decides which stored WBS fields a box shows.
+  const surface = [
+    `--cp-wbs-chart-back:${presentationColor(wbs.chartBackColor)}`,
+    `--cp-wbs-chart-box:${presentationColor(wbs.chartBoxColor)}`,
+    `--cp-wbs-font-family:${presentationFontFamily(wbs.fontFamily)}`,
+    `--cp-wbs-font-size:${wbs.fontSize}px`,
+  ].join(";");
   const cards = rows.map(({ node, depth, hasChildren, orphan }) => {
     const selected = selectedWbsId === node.id;
+    const lines = wbs.chartBoxTemplate.map((field) => {
+      switch (field) {
+        case "code":
+          return `<span class="cp-wbs-chart-code" data-wbs-chart-field="code">${escapeHtml(node.localCode)}</span>`;
+        case "name":
+          return `<strong data-wbs-chart-field="name">${escapeHtml(node.name)}</strong>`;
+        case "activities": {
+          const count = counts.get(node.id) ?? 0;
+          return `<small data-wbs-chart-field="activities">${count} ${escapeHtml(uiText(locale, count === 1 ? "activity" : "activities", "فعالیت"))}</small>`;
+        }
+        case "sequence":
+          return `<small data-wbs-chart-field="sequence">#${node.sequenceNumber}</small>`;
+        case "revision":
+          return `<small data-wbs-chart-field="revision">R${node.recordRevision}</small>`;
+        default:
+          return "";
+      }
+    }).join("");
     return `<li class="cp-wbs-chart-item" role="treeitem" aria-level="${depth}" aria-selected="${selected}"${hasChildren ? ' aria-expanded="true"' : ""}>
-      <button type="button" class="cp-wbs-chart-node${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" aria-current="${selected ? "true" : "false"}" style="margin-inline-start:${(depth - 1) * 22}px">
-        <span class="cp-wbs-chart-code">${escapeHtml(node.localCode)}</span>
-        <strong>${escapeHtml(node.name)}</strong>
-        <small>R${node.recordRevision} · #${node.sequenceNumber}</small>
-      </button>
+      <button type="button" class="cp-wbs-chart-node${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" aria-current="${selected ? "true" : "false"}" style="margin-inline-start:${(depth - 1) * 22}px">${lines}</button>
     </li>`;
   }).join("");
-  return `<div class="cp-wbs-chart" data-wbs-chart><ul class="cp-wbs-chart-list" role="tree" aria-label="${escapeAttribute(uiText(locale, "WBS chart", "نمودار WBS"))}">${cards}</ul></div>`;
+  return `<div class="cp-wbs-chart" data-wbs-chart style="${escapeAttribute(surface)}"><ul class="cp-wbs-chart-list" role="tree" aria-label="${escapeAttribute(uiText(locale, "WBS chart", "نمودار WBS"))}">${cards}</ul></div>`;
 }
 
 function canIncrementallyUpdate(previous: WorkspaceState, next: WorkspaceState): boolean {
@@ -2956,6 +3097,7 @@ export type WorkspaceRendererOptions = {
   onWbsSelect?: (wbsId: string) => void;
   onWbsCreate?: (input: { code: string; name: string; sequenceNumber: number; parentWbsId: string | null }) => void | Promise<void>;
   onWbsUpdate?: (wbsId: string, input: { code: string; name: string; sequenceNumber: number; status?: "planned" | "active" | "inactive" | "what_if"; percentCompleteTechnique?: "activities" | "milestones"; parentKind?: "project" | "wbs"; parentWbsId?: string | null }) => void | Promise<void>;
+  onWbsMove?: (wbsId: string, direction: "up" | "down") => void | Promise<void>;
   onWbsCopy?: (wbsId: string, targetParentWbsId: string, rootCode: string) => void | Promise<void>;
   onWbsMilestonesUpdate?: (wbsId: string, milestones: readonly WorkspaceWbsMilestone[], expectedRevision: number) => void | Promise<void>;
   onWbsDelete?: (wbsId: string) => void | Promise<void>;
@@ -3006,6 +3148,13 @@ export type WorkspaceRendererOptions = {
   sharedProjects?: readonly ProjectSummary[];
   /** Switches the open project from the Projects window. */
   onProjectOpen?: (projectId: string) => void;
+  /**
+   * The Projects register's scenario commands (Help v26 p.19-24): Create
+   * Reflection on a normal row, Preview Changes to Project on a what-if row.
+   * main.ts owns the ScenarioClient, the merge dialog and the register
+   * refresh; the view only classifies the row.
+   */
+  onScenarioContextCommand?: (command: ScenarioContextCommand, projectId: string) => void;
   onActivityFilterChange?: (filterText: string) => void;
   /** Selects every activity in the current filter/search scope, not just painted rows. */
   onSelectAll?: () => void;
@@ -3059,6 +3208,12 @@ export type WorkspaceRendererOptions = {
   presentation?: WorkspacePresentation;
   /** Authoritative project Data Date; null when the read model exposes none. */
   dataDate?: string | null;
+  /**
+   * The Admin Preferences General tab default activity duration, stored as
+   * "<count><unit>" (ch. 12 printed p. 5). "" or an absent read leaves the Add
+   * Activity form on its own starting value.
+   */
+  activityDurationDefault?: string;
   /** Persisted dual-rail toolbar configuration for the signed-in user. */
   toolbarConfig?: ToolbarWorkspaceConfig;
   /** Persists a toolbar customization and repaints the workspace. */
@@ -3138,6 +3293,12 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
     percentCompleteType: percentTypeValues.has(storedPercentType.toUpperCase()) ? storedPercentType.toUpperCase() : undefined,
     durationType: durationTypeValues.has(storedDurationType) ? storedDurationType : undefined,
   };
+  // ch. 12 printed p. 5 types "a default activity duration for new activities
+  // added in all projects" on the Admin Preferences General tab, so a new activity
+  // starts from that stored value. Only days and hours are held here; anything the
+  // Time Periods factors would have to convert keeps the form's own 1-day start
+  // (Decision Register D-603).
+  const durationDefault = activityDurationDefault(options.activityDurationDefault ?? "");
   const costAccounts = options.costAccounts ?? [];
   const storedCostAccountId = projectSummary?.default_cost_account_id ?? "";
   let costAccountOptions = [
@@ -3489,8 +3650,8 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
               <h3>${escapeHtml(t.activityCreate)}</h3>
               <label>${escapeHtml(t.activityId)} <input name="activity_id" required maxlength="80" autocomplete="off" value="${escapeAttribute(activityIdSuggestion)}"><small class="cp-form-hint" data-activity-id-suggestion>${escapeHtml(activityIdSuggestionHint)}</small></label>
               <label>${escapeHtml(t.activityName)} <input name="name" required maxlength="180" autocomplete="off"></label>
-              <label>${escapeHtml(t.activityDuration)} <input name="duration_value" type="number" min="0" step="any" value="1" required></label>
-              <label>${escapeHtml(t.activityDurationUnit)} <select name="duration_unit"><option value="working-day">${escapeHtml(t.workingDay)}</option><option value="working-hour">${escapeHtml(t.workingHour)}</option></select></label>
+              <label>${escapeHtml(t.activityDuration)} <input name="duration_value" type="number" min="0" step="any" value="${escapeAttribute(durationDefault?.count ?? "1")}" required></label>
+              <label>${escapeHtml(t.activityDurationUnit)} <select name="duration_unit"><option value="working-day"${durationDefault?.unit === "working-day" ? " selected" : ""}>${escapeHtml(t.workingDay)}</option><option value="working-hour"${durationDefault?.unit === "working-hour" ? " selected" : ""}>${escapeHtml(t.workingHour)}</option></select></label>
               <label>${escapeHtml(t.activityWbs)} <select name="wbs_id" required ${state.wbsNodes.length ? "" : "disabled"}>${state.wbsNodes.map((node) => `<option value="${escapeAttribute(node.id)}" ${node.id === state.selectedWbsId ? "selected" : ""}>${escapeHtml(node.localCode)} — ${escapeHtml(node.name)}</option>`).join("")}</select></label>
               <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "activity_type"))} <select name="activity_type">${renderActivityCreateOptions(state.locale, "activity_type", activityDefaults.activityType)}</select></label>
               <label>${escapeHtml(getActivityCreateFieldLabel(state.locale, "status"))} <select name="status">${renderActivityCreateOptions(state.locale, "status")}</select></label>
@@ -3912,7 +4073,8 @@ function renderP6ModuleStage(container: HTMLElement, state: WorkspaceState, t: W
       const clip = wbsClipboardLabels(state.locale);
       const clipEntry = wbsClipboardByContainer.get(container) ?? null;
       const hasSelection = Boolean(state.selectedWbsId);
-      body = `<div class="cp-wbs-window"><div class="cp-register-toolbar"><strong>${escapeHtml(uiText(state.locale, "Work Breakdown Structure", "ساختار شکست کار"))}</strong><div><button type="button" data-rail-action="wbs">${escapeHtml(uiText(state.locale, "Add WBS", "افزودن WBS"))}</button><button type="button" data-wbs-cut ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.cut)}</button><button type="button" data-wbs-copy ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.copy)}</button><button type="button" data-wbs-paste ${hasSelection && clipEntry ? "" : "disabled"}>${escapeHtml(clip.paste)}</button><button type="button" data-wbs-delete ${hasSelection ? "" : "disabled"}>${escapeHtml(uiText(state.locale, "Delete", "حذف"))}</button><span data-wbs-clipboard class="cp-wbs-clipboard">${escapeHtml(wbsClipboardText(state.locale, clipEntry))}</span><p class="cp-wbs-clipboard-error" data-wbs-clipboard-error role="alert" hidden></p><span class="cp-wbs-view-toggle" role="group" aria-label="${escapeAttribute(uiText(state.locale, "WBS view", "نمای WBS"))}"><button type="button" data-wbs-view="table" aria-pressed="${wbsView === "table"}" class="${wbsView === "table" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Table View", "نمای جدولی"))}</button><button type="button" data-wbs-view="chart" aria-pressed="${wbsView === "chart"}" class="${wbsView === "chart" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Chart View", "نمای نمودار"))}</button></span></div></div><div class="cp-wbs-window-layout"><section><h3>${escapeHtml(uiText(state.locale, "WBS Hierarchy", "سلسله‌مراتب WBS"))}</h3><div data-wbs-hierarchy>${wbsView === "chart" ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, t) : renderWbsTable(state.wbsNodes, state.activities, state.selectedWbsId, state.locale, t)}</div></section><section>${renderWbsDetails(state, wbsDetailsTabByContainer.get(container) ?? "general")}</section></div><div class="cp-wbs-delete-guidance" data-wbs-delete-guidance role="note" hidden><p data-wbs-delete-guidance-text></p><button type="button" data-wbs-delete-reassign hidden>${escapeHtml(t.wbsReassignDelete)}</button></div><p class="cp-register-notice">${escapeHtml(uiText(state.locale, "The table and chart are generated from one ordered projection of the loaded WBS hierarchy, so both show the same persisted nodes in the same order. Selecting a row or card reads the same authoritative WBS record; detail tabs show only fields the WBS core returns.", "جدول و نمودار از یک نمای مرتب واحد از سلسله‌مراتب WBS بارگذاری‌شده ساخته می‌شوند؛ بنابراین هر دو همان گره‌های ذخیره‌شده را با همان ترتیب نشان می‌دهند. انتخاب هر سطر یا کارت همان رکورد مرجع WBS را می‌خواند و زبانه‌های جزئیات فقط فیلدهای برگشتی هستهٔ WBS را نمایش می‌دهند."))}</p></div>`;
+      const selectedMove = state.selectedWbsId ? wbsMoveAvailability(state.wbsNodes).get(state.selectedWbsId) ?? { up: false, down: false } : { up: false, down: false };
+      body = `<div class="cp-wbs-window"><div class="cp-register-toolbar"><strong>${escapeHtml(uiText(state.locale, "Work Breakdown Structure", "ساختار شکست کار"))}</strong><div><button type="button" data-rail-action="wbs">${escapeHtml(uiText(state.locale, "Add WBS", "افزودن WBS"))}</button><button type="button" data-wbs-cut ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.cut)}</button><button type="button" data-wbs-copy ${hasSelection ? "" : "disabled"}>${escapeHtml(clip.copy)}</button><button type="button" data-wbs-paste ${hasSelection && clipEntry ? "" : "disabled"}>${escapeHtml(clip.paste)}</button><button type="button" data-wbs-delete ${hasSelection ? "" : "disabled"}>${escapeHtml(uiText(state.locale, "Delete", "حذف"))}</button>${wbsMoveButtons(state.selectedWbsId ?? "", selectedMove, state.locale)}<span data-wbs-clipboard class="cp-wbs-clipboard">${escapeHtml(wbsClipboardText(state.locale, clipEntry))}</span><p class="cp-wbs-clipboard-error" data-wbs-clipboard-error role="alert" hidden></p><span class="cp-wbs-view-toggle" role="group" aria-label="${escapeAttribute(uiText(state.locale, "WBS view", "نمای WBS"))}"><button type="button" data-wbs-view="table" aria-pressed="${wbsView === "table"}" class="${wbsView === "table" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Table View", "نمای جدولی"))}</button><button type="button" data-wbs-view="chart" aria-pressed="${wbsView === "chart"}" class="${wbsView === "chart" ? "is-active" : ""}">${escapeHtml(uiText(state.locale, "Chart View", "نمای نمودار"))}</button></span></div></div><div class="cp-wbs-window-layout"><section><h3>${escapeHtml(uiText(state.locale, "WBS Hierarchy", "سلسله‌مراتب WBS"))}</h3><div data-wbs-hierarchy>${wbsView === "chart" ? renderWbsChart(state.wbsNodes, state.selectedWbsId, state.locale, t, options.presentation ?? DEFAULT_PRESENTATION, state.activities) : renderWbsTable(state.wbsNodes, state.activities, state.selectedWbsId, state.locale, t)}</div></section><section>${renderWbsDetails(state, wbsDetailsTabByContainer.get(container) ?? "general")}</section></div><div class="cp-wbs-delete-guidance" data-wbs-delete-guidance role="note" hidden><p data-wbs-delete-guidance-text></p><button type="button" data-wbs-delete-reassign hidden>${escapeHtml(t.wbsReassignDelete)}</button></div><p class="cp-register-notice">${escapeHtml(uiText(state.locale, "The table and chart are generated from one ordered projection of the loaded WBS hierarchy, so both show the same persisted nodes in the same order. Selecting a row or card reads the same authoritative WBS record; detail tabs show only fields the WBS core returns.", "جدول و نمودار از یک نمای مرتب واحد از سلسله‌مراتب WBS بارگذاری‌شده ساخته می‌شوند؛ بنابراین هر دو همان گره‌های ذخیره‌شده را با همان ترتیب نشان می‌دهند. انتخاب هر سطر یا کارت همان رکورد مرجع WBS را می‌خواند و زبانه‌های جزئیات فقط فیلدهای برگشتی هستهٔ WBS را نمایش می‌دهند."))}</p></div>`;
       break;
     }
     case "calendars":
@@ -5948,6 +6110,57 @@ function bandLabelDuration(summary: WorkspaceWbsGroupSummary, format: GanttLabel
   return formatted ?? String(summary.duration);
 }
 
+type GroupBandBarLayer = { kind: GanttBarKind; style: GanttBarStyle };
+
+/**
+ * Bar Styles > Bar Settings selects which bars paint a WBS/grouping band.
+ * A bar with "Show bar for grouping bands" always paints the band; a bar with
+ * "Show bar when collapsed" joins only when the band is collapsed. The summary
+ * kind keeps its historical role as the default band bar.
+ */
+function groupBandBarLayers(presentation: WorkspacePresentation, collapsed: boolean): GroupBandBarLayer[] {
+  return GANTT_BAR_KINDS
+    .filter((kind) => {
+      const style = presentation.bars[kind];
+      if (!style.visible) return false;
+      return style.showForGroupingBands || (collapsed && style.showWhenCollapsed);
+    })
+    .map((kind) => ({ kind, style: presentation.bars[kind] }));
+}
+
+function renderGroupBandBars(
+  layers: readonly GroupBandBarLayer[],
+  summary: WorkspaceWbsGroupSummary,
+  primaryKind: GanttBarKind | null,
+  labelText: (kind: GanttBarKind) => string,
+  identityAttributes: string,
+  scale: GanttScale,
+  title: string,
+): string {
+  const hasSpan = summary.startMs !== null && summary.finishMs !== null && summary.finishMs >= summary.startMs;
+  if (!hasSpan) return "";
+  const geometry = ganttPercent(summary.startMs as number, summary.finishMs as number, scale);
+  const endpoint = (shape: GanttBarStyle["startShape"], color: string, edge: "start" | "finish"): string =>
+    shape !== "none" && shape !== "bar"
+      ? `<span class="cp-gantt-endpoint is-${edge} is-${shape}" style="--cp-gantt-endpoint:${color}"></span>`
+      : "";
+  return layers.map(({ kind, style }) => {
+    const height = Math.max(3, Math.min(24, style.height));
+    const caps = style.startShape === "bar" && style.finishShape === "bar"
+      ? `<span class="cp-gantt-summary-cap is-start" aria-hidden="true"></span><span class="cp-gantt-summary-cap is-finish" aria-hidden="true"></span>`
+      : `${endpoint(style.startShape, style.startColor, "start")}${endpoint(style.finishShape, style.finishColor, "finish")}`;
+    const labelPosition = resolveGanttLabelPosition(style.labelPosition, geometry);
+    const text = kind === primaryKind ? labelText(kind).trim() : "";
+    const label = text
+      ? `<span dir="ltr" class="cp-gantt-bar-label is-${labelPosition}" data-gantt-label-position="${labelPosition}">${escapeHtml(text)}</span>`
+      : "";
+    // Row 1 is the default band lane; rows 2 and 3 offset downward so several
+    // grouping bars stay distinguishable on the same band.
+    const rowOffset = style.row > 1 ? `;top:calc(50% + ${(style.row - 1) * 8}px)` : "";
+    return `<div class="cp-gantt-summary-bar is-body-${style.bodyShape} is-pattern-${style.pattern}" data-gantt-summary="derived" ${identityAttributes} data-gantt-bar-kind="${kind}" data-gantt-bar-row="${style.row}" data-gantt-bar-shape="${style.bodyShape}" data-gantt-bar-pattern="${style.pattern}" style="left:${ganttRound(geometry.leftPercent)}%;width:${ganttRound(geometry.widthPercent)}%;height:${height}px;--cp-bar-body:${style.bodyColor};--cp-bar-border:${style.borderColor}${rowOffset}" title="${escapeAttribute(title)}">${caps}${label}</div>`;
+  }).join("");
+}
+
 function renderGanttWbsRow(
   row: WorkspaceWbsGroupRow,
   presentation: WorkspacePresentation,
@@ -5959,32 +6172,24 @@ function renderGanttWbsRow(
   rowHeight: number,
   labelFormat: GanttLabelFormat = {},
 ): string {
-  const style = presentation.bars.summary;
-  const hasSpan = row.summary.startMs !== null && row.summary.finishMs !== null && row.summary.finishMs >= row.summary.startMs;
-  const geometry = style.visible && hasSpan ? ganttPercent(row.summary.startMs as number, row.summary.finishMs as number, scale) : null;
   const title = uiText(
     locale,
     `WBS ${row.node.localCode}: summary derived from ${row.summary.activityCount} persisted activities`,
     `WBS ${row.node.localCode}: خلاصهٔ مشتق‌شده از ${row.summary.activityCount} فعالیت ذخیره‌شده`,
   );
-  // The summary bar is configured by the same Bar Styles editor as task bars:
-  // height, fill pattern, end shapes and label are read from the persisted style.
-  const height = Math.max(3, Math.min(24, style.height));
-  const endpoint = (shape: GanttBarStyle["startShape"], color: string, edge: "start" | "finish"): string =>
-    shape !== "none" && shape !== "bar"
-      ? `<span class="cp-gantt-endpoint is-${edge} is-${shape}" style="--cp-gantt-endpoint:${color}"></span>`
-      : "";
-  const caps = style.startShape === "bar" && style.finishShape === "bar"
-    ? `<span class="cp-gantt-summary-cap is-start" aria-hidden="true"></span><span class="cp-gantt-summary-cap is-finish" aria-hidden="true"></span>`
-    : `${endpoint(style.startShape, style.startColor, "start")}${endpoint(style.finishShape, style.finishColor, "finish")}`;
-  const labelText = summaryLabelText(style.labelField, row, labelFormat);
-  const labelPosition = resolveGanttLabelPosition(style.labelPosition, geometry ?? { leftPercent: 0, widthPercent: 0 });
-  const label = labelText
-    ? `<span dir="ltr" class="cp-gantt-bar-label is-${labelPosition}" data-gantt-label-position="${labelPosition}">${escapeHtml(labelText)}</span>`
-    : "";
-  const bar = geometry
-    ? `<div class="cp-gantt-summary-bar is-body-${style.bodyShape} is-pattern-${style.pattern}" data-gantt-summary="derived" data-gantt-wbs-id="${escapeAttribute(row.wbsId)}" data-gantt-bar-shape="${style.bodyShape}" data-gantt-bar-pattern="${style.pattern}" style="left:${ganttRound(geometry.leftPercent)}%;width:${ganttRound(geometry.widthPercent)}%;height:${height}px;--cp-bar-body:${style.bodyColor};--cp-bar-border:${style.borderColor}" title="${escapeAttribute(title)}">${caps}${label}</div>`
-    : "";
+  const layers = groupBandBarLayers(presentation, row.collapsed);
+  const primaryKind = layers.some((layer) => layer.kind === "summary")
+    ? "summary"
+    : layers[0]?.kind ?? null;
+  const bar = renderGroupBandBars(
+    layers,
+    row.summary,
+    primaryKind,
+    (kind) => summaryLabelText(presentation.bars[kind].labelField, row, labelFormat),
+    `data-gantt-wbs-id="${escapeAttribute(row.wbsId)}"`,
+    scale,
+    title,
+  );
   const color = wbsLevelColor(presentation.wbs, row.depth);
   // The group row uses the band height, so it stays level with the table band
   // even when the band typography needs a taller row.
@@ -6020,29 +6225,23 @@ function renderGanttFieldGroupRow(
   rowHeight: number,
   labelFormat: GanttLabelFormat = {},
 ): string {
-  const style = presentation.bars.summary;
-  const hasSpan = row.summary.startMs !== null && row.summary.finishMs !== null && row.summary.finishMs >= row.summary.startMs;
-  const geometry = style.visible && hasSpan ? ganttPercent(row.summary.startMs as number, row.summary.finishMs as number, scale) : null;
   const fieldLabel = groupFieldLabel(row.fieldId, locale);
   const title = `${fieldLabel}: ${row.label} — ` + (locale.toLowerCase().startsWith("fa")
     ? `خلاصهٔ مشتق‌شده از ${row.summary.activityCount} فعالیت ذخیره‌شده`
     : `summary derived from ${row.summary.activityCount} persisted activities`);
-  const height = Math.max(3, Math.min(24, style.height));
-  const endpoint = (shape: GanttBarStyle["startShape"], color: string, edge: "start" | "finish"): string =>
-    shape !== "none" && shape !== "bar"
-      ? `<span class="cp-gantt-endpoint is-${edge} is-${shape}" style="--cp-gantt-endpoint:${color}"></span>`
-      : "";
-  const caps = style.startShape === "bar" && style.finishShape === "bar"
-    ? `<span class="cp-gantt-summary-cap is-start" aria-hidden="true"></span><span class="cp-gantt-summary-cap is-finish" aria-hidden="true"></span>`
-    : `${endpoint(style.startShape, style.startColor, "start")}${endpoint(style.finishShape, style.finishColor, "finish")}`;
-  const labelText = fieldGroupSummaryLabelText(style.labelField, row, { calendarMode, locale });
-  const labelPosition = resolveGanttLabelPosition(style.labelPosition, geometry ?? { leftPercent: 0, widthPercent: 0 });
-  const label = labelText
-    ? `<span dir="ltr" class="cp-gantt-bar-label is-${labelPosition}" data-gantt-label-position="${labelPosition}">${escapeHtml(labelText)}</span>`
-    : "";
-  const bar = geometry
-    ? `<div class="cp-gantt-summary-bar is-body-${style.bodyShape} is-pattern-${style.pattern}" data-gantt-summary="derived" data-gantt-field-band="${escapeAttribute(row.bandKey)}" data-gantt-bar-shape="${style.bodyShape}" data-gantt-bar-pattern="${style.pattern}" style="left:${ganttRound(geometry.leftPercent)}%;width:${ganttRound(geometry.widthPercent)}%;height:${height}px;--cp-bar-body:${style.bodyColor};--cp-bar-border:${style.borderColor}" title="${escapeAttribute(title)}">${caps}${label}</div>`
-    : "";
+  const layers = groupBandBarLayers(presentation, row.collapsed);
+  const primaryKind = layers.some((layer) => layer.kind === "summary")
+    ? "summary"
+    : layers[0]?.kind ?? null;
+  const bar = renderGroupBandBars(
+    layers,
+    row.summary,
+    primaryKind,
+    (kind) => fieldGroupSummaryLabelText(presentation.bars[kind].labelField, row, { calendarMode, locale }),
+    `data-gantt-field-band="${escapeAttribute(row.bandKey)}"`,
+    scale,
+    title,
+  );
   const color = wbsLevelColor(presentation.wbs, row.depth);
   return `<div class="cp-gantt-row cp-gantt-group-row cp-gantt-field-group-row${groupEnd ? " is-group-end" : ""}" data-gantt-field-group="${escapeAttribute(row.bandKey)}" data-group-field="${escapeAttribute(row.fieldId)}" data-gantt-depth="${row.depth}" tabindex="-1" data-wbs-level="${Math.min(6, row.depth + 1)}" style="--cp-wbs-level:${color};--cp-gantt-row-height:${rowHeight}px" aria-label="${escapeAttribute(title)}"><div class="cp-gantt-track">${bar}</div></div>`;
 }

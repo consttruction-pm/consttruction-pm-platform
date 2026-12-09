@@ -5,6 +5,7 @@ import { readLayoutPatch } from "./workspace-dialogs.js";
 import { DEFAULT_PRESENTATION, DEFAULT_FORMATS, CODE_DISPLAYS, normalizeFormats } from "./workspace-presentation.js";
 import {
   codeCellText,
+  createActivityCodeDefinition,
   joinActivityCodes,
   loadActivityCodes,
   parseP6CodeAssignments,
@@ -112,6 +113,17 @@ function writeTransport(response: unknown) {
   };
 }
 
+function postTransport(response: unknown) {
+  const writes: { method: string; path: string; body: unknown; key: string }[] = [];
+  return {
+    writes,
+    async post<T>(path: string, body: unknown, _context: unknown, key: string): Promise<{ ok: true; data: T }> {
+      writes.push({ method: "POST", path, body, key });
+      return { ok: true, data: response as T };
+    },
+  };
+}
+
 function form(entries: Record<string, string>): FormData {
   const data = new FormData();
   for (const [key, value] of Object.entries(entries)) data.append(key, value);
@@ -204,6 +216,50 @@ test("the Codes tab prints the stored value or its description according to the 
   assert.match(byDescription, />Civil works</);
 });
 
+test("createActivityCodeDefinition posts one project-scoped code and refuses incomplete input", async () => {
+  const response = {
+    contract_version: "p6-code-api.v1",
+    kind: "p6_code",
+    code: { code_id: "DISCIPLINE", name: "Discipline" },
+  };
+  const writer = postTransport(response);
+  const created = await createActivityCodeDefinition(
+    writer as never,
+    { project_id: "preview-rps-01" } as never,
+    {
+      codeId: " DISCIPLINE ",
+      name: " Discipline ",
+      valueId: "CW",
+      value: "Civil works",
+      description: "Site civil works",
+    },
+  );
+  assert.ok(created.ok);
+  assert.equal(writer.writes.length, 1);
+  const write = writer.writes[0];
+  assert.equal(write?.method, "POST");
+  assert.equal(write?.path, "/api/projects/preview-rps-01/p6/codes");
+  assert.equal(write?.key.length, 36);
+  assert.deepEqual(write?.body, {
+    code_id: "DISCIPLINE",
+    name: "Discipline",
+    subject_area: "ACTIVITY",
+    scope_kind: "PROJECT",
+    scope_key: "preview-rps-01",
+    values: [{ value_id: "CW", value: "Civil works", description: "Site civil works" }],
+  });
+
+  const incomplete = postTransport(response);
+  const rejected = await createActivityCodeDefinition(
+    incomplete as never,
+    { project_id: "p1" } as never,
+    { codeId: "D", name: "Discipline", valueId: " ", value: "Civil" },
+  );
+  assert.equal(rejected.ok, false);
+  if (!rejected.ok) assert.equal(rejected.error.code, "P6_CODE_DEFINITION_FIELDS_REQUIRED");
+  assert.deepEqual(incomplete.writes, []);
+});
+
 test("the Codes tab separates unread, empty and assigned, and only writable sessions get the editor", () => {
   const base = {
     locale: "en",
@@ -230,6 +286,7 @@ test("the Codes tab separates unread, empty and assigned, and only writable sess
     },
   });
   assert.doesNotMatch(readOnly, /data-details-form="codes"/);
+  assert.doesNotMatch(readOnly, /data-details-form="code-definition"/);
   assert.match(readOnly, /data-details-refresh="codes"/);
   const dictionary = parseP6CodeDefinitions(CODES_PAYLOAD);
   const writable = renderActivityDetailsPanel({
@@ -243,6 +300,8 @@ test("the Codes tab separates unread, empty and assigned, and only writable sess
   assert.match(writable, /data-details-form="codes"/);
   assert.match(writable, /name="codeValue"/);
   assert.match(writable, /<option value="ACTIVITY_STATUS::IP">Activity Status — IP \(In Progress\)<\/option>/);
+  assert.match(writable, /data-details-form="code-definition"/);
+  assert.match(writable, /name="codeId"/);
 });
 
 test("loadActivityCodes reads both endpoints and reports a failed read instead of an empty table", async () => {

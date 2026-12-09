@@ -1,0 +1,154 @@
+==============================================================================
+PRO-002 Apply Actuals - gates round 2 on the second combined tree
+branch: feat/line3-pro002-apply-actuals  head: be038583f245a32039edfe20ec38effdfe86e926
+merged origin/main: 3260d2bf9fea4f2d5e2ec7a36147e1389a7c5d83
+node: v26.10.0  python: Python 3.13.9  pytest: pytest 9.2.0
+start: 2026-12-09T08:57:19Z   host: 2 cores / 4 threads, suites run one at a time
+==============================================================================
+
+### 17. what this merge brought (git diff --stat, first parent to second parent)
+ 52 files changed, 1245 insertions(+), 14085 deletions(-)
+files of it under src/ or apps/web/src/: 24
+  apps/web/public/styles.css
+  apps/web/src/apply-actuals-api.test.ts
+  apps/web/src/apply-actuals-api.ts
+  apps/web/src/main.ts
+  apps/web/src/workspace-apply-actuals.test.ts
+  apps/web/src/workspace-apply-actuals.ts
+  apps/web/src/workspace-command-help.ts
+  apps/web/src/workspace-comparisons.ts
+  apps/web/src/workspace-desktop-shell.test.ts
+  apps/web/src/workspace-desktop-shell.ts
+  apps/web/src/workspace-global-changes.ts
+  apps/web/src/workspace-modal-register-css.test.ts
+  apps/web/src/workspace-toolbar-registry.ts
+  apps/web/styles.css
+  docs/roadmap/CUBI_MASTER_PRODUCT_COMPLETION_ROADMAP.md
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-combined-tree.txt
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-final-gates.txt
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-gates.txt
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-live-witness-combined.txt
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-live-witness.py
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-live-witness.txt
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-register.md
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-socket-witness-combined.txt
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-socket-witness.py
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-socket-witness.txt
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-web-parse.mts
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-web-witness-combined.txt
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-web-witness.txt
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/modal-register-css-migrate.py
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/modal-register-css-reach-after.txt
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/modal-register-css-reach-before.txt
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/modal-register-css-reach-final-gates.txt
+  docs/workspace/evidence/line3-audit-followup-2026-12-07/modal-register-css-reach.py
+  evidence/roles-local-functional-witness-2026-12-09.md
+  src/construction_pm/ai_action_activity_tools.py
+  src/construction_pm/ai_action_baseline_tools.py
+  src/construction_pm/apply_actuals.py
+  src/construction_pm/apply_actuals_api.py
+  src/construction_pm/apply_actuals_persistence.py
+  src/construction_pm/deployment/production_runtime.py
+  src/construction_pm/http/apply_actuals_routes.py
+  src/construction_pm/http/production_composition.py
+  src/construction_pm/http/wsgi.py
+  src/construction_pm/p6_activity_operations.py
+  src/construction_pm/preview/runtime.py
+  src/construction_pm/privilege_gates.py
+  tests/test_ai_action_activity_delete_tools.py
+  tests/test_ai_action_baseline_capture_tools.py
+  tests/test_apply_actuals.py
+  tests/test_apply_actuals_persistence.py
+  tests/test_apply_actuals_production_composition.py
+  tests/test_apply_actuals_routes.py
+
+### 18. which construction_pm the interpreter loads for this tree (PYTHONPATH=src)
+  construction_pm: None
+
+### 19. apps/web type-checks
+npx tsc --noEmit -> exit 0
+npx tsc -p tsconfig.test.json --noEmit -> exit 0
+npx tsc -p tsconfig.build.json --noEmit -> exit 0
+
+### 20. CUBI-003: the seven frozen blobs vs origin/main, blob for blob
+src/construction_pm/scenario_diff.py       head:9a464bead origin/main:9a464bead  identical
+src/construction_pm/scenario_merge.py      head:18c492eb6 origin/main:18c492eb6  identical
+src/construction_pm/scenario_api.py        head:4eec3539c origin/main:4eec3539c  identical
+src/construction_pm/scenario_repository.py head:3b1544bd6 origin/main:3b1544bd6  identical
+src/construction_pm/http/scenario_routes.py head:6b666acad origin/main:6b666acad  identical
+apps/web/src/scenario-api.ts               head:325becfa4 origin/main:325becfa4  identical
+apps/web/src/scenario-merge-dialog.ts      head:7ca201cbd origin/main:7ca201cbd  identical
+CUBI-003 differences on this tree: 0
+
+### 21. python suites on this tree, one at a time
+$ PYTHONPATH=src py -3 -m pytest tests/test_apply_actuals.py -q -> exit 0  26 passed in 15.31s
+$ PYTHONPATH=src py -3 -m pytest tests/test_apply_actuals_persistence.py -q -> exit 0  13 passed in 10.09s
+$ PYTHONPATH=src py -3 -m pytest tests/test_apply_actuals_routes.py -q -> exit 0  31 passed in 25.54s
+$ PYTHONPATH=src py -3 -m pytest tests/test_apply_actuals_production_composition.py -q -> exit 0  16 passed in 16.64s
+$ PYTHONPATH=src py -3 -m pytest tests/test_privilege_gates_v26.py -q -> exit 0  93 passed in 2.03s
+$ PYTHONPATH=src py -3 -m pytest tests/test_global_change_definition_routes.py -q -> exit 0  67 passed in 8.61s
+$ PYTHONPATH=src py -3 -m pytest tests/test_global_change_api.py -q -> exit 0  35 passed, 9 warnings in 7.34s
+$ PYTHONPATH=src py -3 -m pytest tests/test_scenario_merge.py -q -> exit 0  35 passed in 20.95s
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_activity_delete_tools.py -q -> exit 0  6 passed in 9.72s
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_baseline_capture_tools.py -q -> exit 0  6 passed in 6.86s
+
+### 22. the family's web test files on this tree, one at a time
+$ npx tsx --test src/apply-actuals-api.test.ts -> exit 0    
+$ npx tsx --test src/workspace-apply-actuals.test.ts -> exit 0    
+$ npx tsx --test src/workspace-modal-register-css.test.ts -> exit 0    
+$ npx tsx --test src/workspace-global-changes.test.ts -> exit 0    
+$ npx tsx --test src/workspace-comparisons.test.ts -> exit 0    
+$ npx tsx --test src/workspace-desktop-shell.test.ts -> exit 0    
+$ npx tsx --test src/workspace-toolbar-rails.test.ts -> exit 0    
+$ npx tsx --test src/scenario-merge-dialog.test.ts -> exit 0    
+
+### 23. the witnesses re-run on this tree
+live witness -> exit 0, transcript 908 lines, blocks 13, bodies 33523 bytes, red lines 0
+live witness module path used: 
+web witness -> exit 0, PASS lines 90, FAIL lines 0, verdict: ALL WEB-CLIENT CHECKS PASSED against the bodies the composition served
+preview server up on 4182: 1 (pid 82215, fresh db .preview/aa-socket4.sqlite3)
+socket witness -> exit 0, recorded lines 48, head be038583f
+  7 POST plan (revision far ahead)             409 code=APPLY_ACTUALS_SETTINGS_STALE
+  7b POST plan (the revision the row reports)  200 kind=p6_apply_actuals_plan
+  7c POST plan (revision as text)              400 code=APPLY_ACTUALS_SETTINGS_REVISION_INVALID
+  19 POST run                                  200 kind=p6_apply_actuals_run run_id=aa-6575b3c5fb89a0ebd4b9bc7d
+  20 GET row (after the run)                   200 data date=2026-10-31 revision=2 candidates=[] last_run=aa-6575b3c5fb89a0ebd4b9bc7d
+  21 GET runs?limit=50                         200 count=1 contains the run=True
+  22 GET runs/<id>                             200 hash listed=50b098246e3c1692 hash on the receipt=50b098246e3c1692 agree=True
+  23 POST run (same window again)              400 code=APPLY_ACTUALS_DATA_DATE_NOT_FORWARD data date still 2026-10-31
+
+### 24. full web suite (npm test) on this tree
+$ npm test   # tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs
+npm exit: 0 (npm ERR lines 0, 'not ok' lines 0 in 1943 lines of output)
+
+### 25. self-check over this transcript
+non-zero exits recorded: 0
+CUBI-003 differences: 0
+finished: 2026-12-09T09:15:21Z
+
+### 26. corrections to sections 17, 18 and 22 (measured after the run, same tree be038583f)
+section 17 measured the wrong delta: 'HEAD^1..HEAD^2' compares this branch's own tip to main, so it listed this unit's files as deletions.
+  what the merge actually brought (git diff --stat b16400972 origin/main): 11 files changed, 1585 insertions(+), 40 deletions(-)
+  files of it under src/ or apps/web/src/: 6 (ai_action_activity_tools.py, ai_action_baseline_tools.py, ai_action_tool_registry.py, p6_activity_operations.py, deployment/production_runtime.py, preview/runtime.py)
+  overlap with this unit's files: 0 - but p6_activity_operations.py, production_runtime.py and preview/runtime.py are files this unit's composition tests and the preview server load, which is why the gates were re-run here
+section 18 printed 'construction_pm: None' because construction_pm is a namespace package (no __init__.py). The real loaded paths, with PYTHONPATH=src:
+  construction_pm.__path__ = ['...\cubi-line3-pro002\src\construction_pm', '...\consttruction-pm-platform\src\construction_pm']  (this worktree first)
+  construction_pm.apply_actuals_api -> C:\Users\SAAM FF\Documents\GitHub\cubi-line3-pro002\src\construction_pm\apply_actuals_api.py
+  construction_pm.p6_activity_operations -> C:\Users\SAAM FF\Documents\GitHub\cubi-line3-pro002\src\construction_pm\p6_activity_operations.py
+  construction_pm.preview.server -> C:\Users\SAAM FF\Documents\GitHub\cubi-line3-pro002\src\construction_pm\preview\server.py
+  construction_pm.privilege_gates -> C:\Users\SAAM FF\Documents\GitHub\cubi-line3-pro002\src\construction_pm\privilege_gates.py
+  the other clone has no apply_actuals module at all (0 files matching apply_actuals* in its src/construction_pm), so nothing this unit measures can come from there
+section 22 captured exit codes but no counts: node's spec reporter prefixes its summary lines with the 'info' glyph, not '#', so the grep missed them. The three unit-critical files, re-measured on the same tree:
+  apply-actuals-api.test.ts -> exit 0  tests 16 pass 16 fail 0
+  workspace-apply-actuals.test.ts -> exit 0  tests 13 pass 13 fail 0
+  workspace-modal-register-css.test.ts -> exit 0  tests 7 pass 7 fail 0
+  the other five files keep their exit 0 here and their counts are inside section 24's aggregate (tests 1885 / pass 1885 / fail 0 / cancelled 0 / skipped 0, plus preview-server.test.mjs tests 16 / pass 16 / fail 0).
+
+### 27. round-2 verdict
+gate head: be038583f245a32039edfe20ec38effdfe86e926 (branch + origin/main at 3260d2bf9)
+type-checks 3/3 exit 0; CUBI-003 differences 0; python 26+13+31+16+93+67+35+35+6+6 = 328 passed, 0 failed over ten suites (the two AI suites main just added are the last 6+6);
+witnesses on this tree: live exit 0 (908 lines, 13 blocks, 0 red), web exit 0 (90 PASS, 0 FAIL), socket exit 0 (head be038583f, port 4182, fresh .preview/aa-socket4.sqlite3;
+  steps 7/7b/7c = 409 APPLY_ACTUALS_SETTINGS_STALE / 200 plan / 400 APPLY_ACTUALS_SETTINGS_REVISION_INVALID; run banked aa-6575b3c5fb89a0ebd4b9bc7d; data date 2026-10-12 -> 2026-10-31, revision 2;
+  register count=1 and contains the run; receipt hash 50b098246e3c1692 == the listed hash; 11 activities moved; plan-vs-rows 8 agree / 0 drift; repeat window 400 APPLY_ACTUALS_DATA_DATE_NOT_FORWARD);
+npm test exit 0. non-zero exits over sections 19-24: 0.
+closed: 2026-12-09T09:21:45Z

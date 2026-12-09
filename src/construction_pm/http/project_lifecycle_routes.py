@@ -10,14 +10,37 @@ from dataclasses import asdict, fields as dataclass_fields, replace as dataclass
 from datetime import date, datetime, time, timezone
 from typing import Callable, Mapping, Protocol
 
-from ..application.authorization import AuthorizationContext, AuthorizationError, Permission
+from ..application.authorization import (
+    ACCOUNT_FREE_USER,
+    ACCOUNT_PRO_USER,
+    AuthorizationContext,
+    AuthorizationError,
+    Permission,
+    is_platform_owner,
+)
+from ..form_builder_templates import ORGANIZATION_LIBRARY_PROJECT
+from ..privilege_gates import (
+    ENGINEERING_MODULE,
+    MODULE_DENIED,
+    PRIVILEGE_DENIED,
+    denial_detail,
+    is_engineering_path,
+    module_denial_detail,
+    matrix_role_tokens,
+    route_privilege,
+    project_access_route,
+)
 from ..change_claim_api import (
     ChangeClaimAPI, ChangeClaimCreateRequest, ChangeClaimReadRequest,
     P0_CHANGE_CLAIM_API_VERSION,
 )
 from ..change_claims import ChangeClaimStatus, ChangeClaimType
-from ..application.project_lifecycle import ProjectLifecycleError, SessionError
-from ..application.project_lifecycle_api import ProjectLifecycleAPI
+from ..application.project_lifecycle import (
+    ProjectContext,
+    ProjectLifecycleError,
+    SessionError,
+)
+from ..application.project_lifecycle_api import ProjectLifecycleAPI, SessionResponse
 from ..ai_action_runtime import AIActionRuntime, AIActionRuntimeContext, AIActionRuntimeError
 from ..ai_assistant_orchestration import (
     AIAssistantProviderError,
@@ -155,6 +178,14 @@ from ..p6_formula_column import (
     P6FormulaColumnError,
 )
 from ..p6_financial_period_api import P6FinancialPeriodAPI, P6_FINANCIAL_PERIOD_API_VERSION
+from ..p6_data_limits import DataLimits, P6DataLimitError
+from ..p6_id_lengths import IdLengths, P6IdLengthError
+from ..p6_time_periods import P6TimePeriodError, TimePeriods
+from ..p6_financial_period_calendar_api import P6FinancialPeriodCalendarAPI
+from ..p6_financial_period_calendar_repository import (
+    P6FinancialPeriodCalendar,
+    P6FinancialPeriodCalendarError,
+)
 from ..p6_expense_api import P6ExpenseAPI, P6_EXPENSE_API_VERSION
 from ..p6_issue_api import P6IssueAPI, P6_ISSUE_API_VERSION
 from ..p6_activity_step_api import P6ActivityStepReadAPI
@@ -174,11 +205,24 @@ from ..report_api import ReportAPI
 from ..report_parameters import ReportParameterError, bindings_from_payload
 from ..report_persistence import ReportDefinition
 from ..report_schedules import ReportSchedule, ReportScheduleError
+from ..report_organizations import ReportBatch, ReportGroup
 from ..project_closeout import ProjectCloseoutAPI
-from ..administration_api import AdministrationAPI
+from ..administration_api import AdministrationAPI, password_confirm_field
 from ..exchange_api import ExchangeAPI
+from ..central_audit import CentralAuditAPI, CentralAuditRecorder
 from ..backup_api import BackupAPI
-from ..administration_persistence import AdministrationPreferences, DictionaryEntry
+from ..administration_persistence import (
+    AdminCurrency,
+    AdministrationPreferences,
+    ConsentNotice,
+    DictionaryEntry,
+    ONLINE_HELP_DEFAULT_URL,
+    parse_invalid_document_types,
+    split_activity_duration,
+)
+from ..p6_data_limits import DataLimits, P6DataLimitError
+from ..p6_id_lengths import IdLengths, P6IdLengthError
+from ..p6_time_periods import P6TimePeriodError, TimePeriods
 from ..threshold_api import ThresholdAPI
 from ..threshold_persistence import Threshold, parse_threshold_number
 from ..cost_persistence import (
@@ -221,6 +265,7 @@ from ..activity_master_repository import ActivityMaster, ActivityPersistenceErro
 from ..authoritative_schedule_input_composer import (
     ScheduleInputCompositionError,
 )
+from ..level_resources import build_level_resources_catalogue
 from ..p6_schedule_snapshot_publication_api import (
     P6_PROJECT_SCHEDULE_SETTINGS_API_VERSION,
     P6_SCHEDULE_SNAPSHOT_API_VERSION,
@@ -241,7 +286,11 @@ from ..p6_role_api import P6RoleAPI, P6_ROLE_API_VERSION
 from ..p6_role_details_api import P6RoleDetailsAPI
 from ..p6_resource_master_api import P6ResourceAPI, P6_RESOURCE_API_VERSION
 from ..p6_expense_repository import P6Expense
-from ..p6_financial_period_repository import P6FinancialPeriod
+from ..p6_financial_period_repository import (
+    P6FinancialPeriod,
+    P6FinancialPeriodPersistenceError,
+)
+from ..p6_financial_period_batch import P6FinancialPeriodBatchRequest
 from ..p6_mapping_api import P6MappingAPI, P6_MAPPING_API_VERSION
 from ..p6_interchange_api import P6InterchangeAPI, P6_INTERCHANGE_API_VERSION
 from .form_builder_routes import FormBuilderHttpRoutes, ORGANIZATION_ROUTE
@@ -302,6 +351,20 @@ _PERMISSION_DENIED_PREFIX = "authorization denied for permission="
 _AUTHORIZATION_CONTEXT_PREFIX = "INVALID_AUTHORIZATION_"
 
 
+def _is_form_path(path: str) -> bool:
+    """Whether this request is the form surface a Free User account exists for.
+
+    Only the form family of a project, never the project itself: the workspace
+    read, the schedule and every /p6 namespace stay inside the Engineering
+    environment the account type excludes.
+    """
+
+    clean = urlsplit(path).path
+    if clean.startswith("/api/forms/"):
+        return True
+    return clean.startswith("/api/projects/") and "forms" in clean.split("/")
+
+
 def _stable_error_code(exc: BaseException, fallback: str) -> str:
     """Map an internal exception to a client-safe error code.
 
@@ -331,6 +394,18 @@ def _stable_error_code(exc: BaseException, fallback: str) -> str:
         exc_info=exc,
     )
     return fallback
+
+
+def _parse_audit_limit(raw: str | None) -> int:
+    """Clamp the ``?limit=`` query to the central-audit read bound."""
+
+    if raw is None or raw == "":
+        return 50
+    try:
+        value = int(raw, 10)
+    except (TypeError, ValueError):
+        return 50
+    return max(1, min(500, value))
 
 
 class Clock(Protocol):
@@ -378,6 +453,7 @@ class ProjectLifecycleHttpRoutes:
         p6_cash_flow_api: P6CashFlowAPI | None = None,
         change_claim_api: ChangeClaimAPI | None = None,
         p6_financial_period_api: P6FinancialPeriodAPI | None = None,
+        p6_financial_period_calendar_api: P6FinancialPeriodCalendarAPI | None = None,
         p6_expense_api: P6ExpenseAPI | None = None,
         p6_cost_account_api: P6CostAccountAPI | None = None,
         p6_obs_node_api: P6OBSNodeAPI | None = None,
@@ -393,6 +469,8 @@ class ProjectLifecycleHttpRoutes:
         closeout_api: ProjectCloseoutAPI | None = None,
         administration_api: AdministrationAPI | None = None,
         exchange_api: ExchangeAPI | None = None,
+        central_audit_api: CentralAuditAPI | None = None,
+        central_audit_recorder: CentralAuditRecorder | None = None,
         backup_api: BackupAPI | None = None,
         p6_activity_period_actual_api: P6ActivityPeriodActualAPI | None = None,
         p6_activity_master_api: P6ActivityMasterAPI | None = None,
@@ -448,6 +526,7 @@ class ProjectLifecycleHttpRoutes:
         self._p6_cash_flow_api = p6_cash_flow_api
         self._change_claim_api = change_claim_api
         self._p6_financial_period_api = p6_financial_period_api
+        self._p6_financial_period_calendar_api = p6_financial_period_calendar_api
         self._p6_expense_api = p6_expense_api
         self._p6_cost_account_api = p6_cost_account_api
         self._p6_obs_node_api = p6_obs_node_api
@@ -463,6 +542,8 @@ class ProjectLifecycleHttpRoutes:
         self._closeout_api = closeout_api
         self._administration_api = administration_api
         self._exchange_api = exchange_api
+        self._central_audit_api = central_audit_api
+        self._central_audit_recorder = central_audit_recorder
         self._backup_api = backup_api
         self._p6_activity_period_actual_api = p6_activity_period_actual_api
         self._p6_activity_master_api = p6_activity_master_api
@@ -500,6 +581,238 @@ class ProjectLifecycleHttpRoutes:
             else None
         )
 
+    def _check_module_gate(
+        self,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+    ) -> tuple[int, dict[str, str], bytes] | None:
+        """Refuse the Engineering environment to an account the tab excluded.
+
+        G57530-01 p. 60 (committed as G57535-02 p. 480): "On the Module Access
+        tab, mark the checkbox for P6 Professional. This enables the user to
+        access the application." CUBI's equivalent checkbox is the Module Access
+        row Admin > Users writes, so an explicit cleared row stops the request
+        before any command is examined. Reads are inside this gate even though
+        the privilege matrix only covers mutations: entry is what the box
+        governs here, not a command.
+
+        An account with no stored row, an unreadable session or a missing
+        administration API returns ``None``, so nothing about the shipped
+        personas or the pre-tab identities changes.
+        """
+
+        if self._administration_api is None:
+            return None
+        if not is_engineering_path(path):
+            return None
+        try:
+            session = self._api.get_session(session_id, now=now)
+        except SessionError:
+            return None
+        if session.account_type == ACCOUNT_FREE_USER and not _is_form_path(path):
+            # The account type is the entry rule, checked in the backend before
+            # any project data is read: a Free User has no Engineering
+            # environment, no Workbench and no project, only the form surface it
+            # was created for. Returning the same module refusal the checkbox
+            # produces keeps one client contract for "you may not enter".
+            detail = dict(module_denial_detail(ENGINEERING_MODULE))
+            detail["reason"] = "account_type_free_user"
+            segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+            self._record_audit(
+                tenant_id=session.tenant_id,
+                project_id=(
+                    segments[2]
+                    if segments[:2] == ["api", "projects"] and len(segments) > 2
+                    else None
+                ),
+                actor_user_id=session.user_id,
+                action="module.denied",
+                entity_kind="security",
+                entity_id=ENGINEERING_MODULE,
+                detail=detail,
+            )
+            return self._error(403, MODULE_DENIED, "error.module.denied", detail)
+        decision = self._administration_api.module_gate(
+            user_id=session.user_id,
+            tenant_id=session.tenant_id,
+            roles=session.roles,
+        )
+        if decision.allowed:
+            return None
+        detail = dict(module_denial_detail(ENGINEERING_MODULE, decision))
+        segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+        # Audit the refusal against the project the request aimed at, so the
+        # central audit window shows it beside the privilege denials; a path with
+        # no project scope is recorded at tenant level.
+        project_id = segments[2] if segments[:2] == ["api", "projects"] and len(segments) > 2 else None
+        self._record_audit(
+            tenant_id=session.tenant_id,
+            project_id=project_id,
+            actor_user_id=session.user_id,
+            action="module.denied",
+            entity_kind="security",
+            entity_id=ENGINEERING_MODULE,
+            detail=detail,
+        )
+        return self._error(403, MODULE_DENIED, "error.module.denied", detail)
+
+    def _check_privilege_gate(
+        self,
+        method: str,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+        body: bytes,
+    ) -> tuple[int, dict[str, str], bytes] | None:
+        """Refuse a mutation whose privilege the account's profile lacks.
+
+        Administration Guide G57530-01 Chapter 8 (PDF pp. 61-73) pairs each box
+        of the privilege matrix with a command; ``privilege_gates.GATE_RULES``
+        holds the pairs, and this is where a request meets them. Everything else
+        about the request is untouched: a route with no pair, an unresolvable
+        scope or a missing administration API returns ``None`` so the handler
+        below answers exactly as it did before.
+        """
+
+        if self._administration_api is None:
+            return None
+        verb = (method or "").upper()
+        if verb not in {"POST", "PUT", "PATCH", "DELETE"}:
+            return None
+        segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+        if segments[:2] != ["api", "projects"] or len(segments) < 3:
+            return None
+        route = route_privilege(verb, path, body, project_id=segments[2])
+        if route is None:
+            return None
+        try:
+            session = self._api.get_session(session_id, now=now)
+            context = self._api.open_project(session_id, segments[2], now=now).context
+        except (ProjectLifecycleError, SessionError):
+            # Unknown project, no membership, expired session: the route that is
+            # about to run reports its own scope failure with its own code.
+            return None
+        decision = self._administration_api.mutation_gate(
+            context.authorization_context(session.roles), route=route
+        )
+        # Only a matrix refusal is reported here. When the coarse role policy is
+        # the one that says no — a viewer, or an account with no profile at all —
+        # the route below answers with the code it has always answered with, so
+        # switching the matrix on adds enforcement without re-labelling anything.
+        if decision.reason != "profile-denied":
+            return None
+        self._record_audit(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            actor_user_id=session.user_id,
+            action="privilege.denied",
+            entity_kind="security",
+            entity_id=decision.route.key if decision.route else None,
+            detail=dict(denial_detail(decision)),
+        )
+        return self._error(
+            403, PRIVILEGE_DENIED, "error.privilege.denied", dict(denial_detail(decision))
+        )
+
+    def _check_project_access_gate(
+        self,
+        method: str,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+    ) -> tuple[int, dict[str, str], bytes] | None:
+        """Refuse an activity-code read whose project the account cannot reach.
+
+        G57530-01 chapter 10, p. 84: "The EPS-level activity codes that a user
+        has access to is based on their project access", and step 3 of the same
+        page: "Assign a project profile to the user. The project profile
+        determines the privileges for all aspects of a project." The dictionary
+        read is the surface that sentence governs, so it is asked here - through
+        :meth:`AdministrationApi.project_access_gate`, which answers from the
+        same rows the Users dialog's Project Access tab lists.
+
+        Like the mutation gate this only ever reports a matrix refusal. A route
+        outside the activity-code namespace, an administration API that is not
+        composed, a scope this session cannot open and an account the matrix has
+        never touched all return ``None``, so the handler below answers exactly as
+        it did before.
+        """
+
+        if self._administration_api is None:
+            return None
+        segments = [segment for segment in urlsplit(path).path.split("/") if segment]
+        if segments[:2] != ["api", "projects"] or len(segments) < 3:
+            return None
+        route = project_access_route(method, path, project_id=segments[2])
+        if route is None:
+            return None
+        try:
+            session = self._api.get_session(session_id, now=now)
+            context = self._api.open_project(session_id, segments[2], now=now).context
+        except (ProjectLifecycleError, SessionError):
+            return None
+        decision = self._administration_api.project_access_gate(
+            context.authorization_context(session.roles), route=route
+        )
+        if decision.reason != "no-assigned-row":
+            return None
+        self._record_audit(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            actor_user_id=session.user_id,
+            action="project.access.denied",
+            entity_kind="security",
+            entity_id=decision.route.key if decision.route else None,
+            detail=dict(denial_detail(decision)),
+        )
+        return self._error(
+            403, PRIVILEGE_DENIED, "error.privilege.denied", dict(denial_detail(decision))
+        )
+
+    def _matrix_authorized_context(
+        self,
+        context: ProjectContext,
+        session: SessionResponse,
+        *,
+        method: str,
+        path: str,
+        body: bytes,
+    ) -> AuthorizationContext:
+        """The coarse authorization context, opened on the matrix answer.
+
+        Chapter 8 (G57530-01 pp. 61-73) lets the assigned security profiles
+        decide a command, and :meth:`_check_privilege_gate` refuses a profile that
+        lacks the box. The application service behind a governed route still
+        answers from the coarse Engineering role tokens, and an account created in
+        the Users window carries nothing but ``viewer`` because the guide gives it
+        a profile instead of a role. Without this the matrix grant is subtracted a
+        few lines later: a Project Superuser's baseline capture answers 403 while
+        its own privilege list says the box is held.
+
+        The bridge is as wide as the command it serves and no wider. The token it
+        adds is the coarse family of the granted privilege, it is added only while
+        the matrix grants this route, an account no profile has touched keeps the
+        answer it always had (``legacy-role-bridge``), and a profile that lacks the
+        box is refused by the gate before this context is ever built.
+        """
+
+        auth = context.authorization_context(session.roles)
+        if self._administration_api is None:
+            return auth
+        route = route_privilege(method, path, body, project_id=context.project_id)
+        if route is None:
+            return auth
+        decision = self._administration_api.mutation_gate(auth, route=route)
+        if decision.reason != "profile-granted":
+            return auth
+        return context.authorization_context(
+            frozenset(session.roles) | matrix_role_tokens(route)
+        )
+
     def handle(
         self,
         method: str,
@@ -523,6 +836,26 @@ class ProjectLifecycleHttpRoutes:
 
         try:
             now = self._clock.now()
+            module_response = self._check_module_gate(
+                path, session_id=session_id, now=now
+            )
+            if module_response is not None:
+                return module_response
+            gate_response = self._check_privilege_gate(
+                method, path, session_id=session_id, now=now, body=body
+            )
+            if gate_response is not None:
+                return gate_response
+            access_response = self._check_project_access_gate(
+                method, path, session_id=session_id, now=now
+            )
+            if access_response is not None:
+                return access_response
+            collaboration_response = self._handle_project_collaboration_route(
+                method, path, session_id=session_id, now=now, body=body
+            )
+            if collaboration_response is not None:
+                return collaboration_response
             if self._form_builder_routes is not None:
                 form_path = urlsplit(path).path
                 if form_path.startswith(ORGANIZATION_ROUTE) or (
@@ -575,6 +908,93 @@ class ProjectLifecycleHttpRoutes:
                     "roles": sorted(response.roles),
                     "expires_at": response.expires_at.isoformat(),
                 })
+            if method == "GET" and urlsplit(path).path == "/api/audit":
+                # Tenant-wide central audit, platform owner only (the "global"
+                # audit view). Project-scoped readers use the project endpoint.
+                if self._central_audit_api is None:
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                audit_session = self._api.get_session(session_id, now=now)
+                if not is_platform_owner(audit_session.roles):
+                    return self._error(
+                        403, "AUTHORIZATION_DENIED", "error.authorization.denied"
+                    )
+                audit_query = {
+                    key: values[-1]
+                    for key, values in parse_qs(
+                        urlsplit(path).query, keep_blank_values=True
+                    ).items()
+                }
+                audit_limit = _parse_audit_limit(audit_query.get("limit"))
+                return self._json(
+                    200,
+                    {
+                        "contract_version": "cubi-central-audit.v1",
+                        "events": list(
+                            self._central_audit_api.list_tenant(
+                                audit_session.tenant_id, limit=audit_limit
+                            )
+                        ),
+                    },
+                )
+            if (
+                method == "GET"
+                and path.startswith("/api/projects/")
+                and urlsplit(path).path.endswith("/audit")
+            ):
+                audit_project_id = urlsplit(path).path[
+                    len("/api/projects/") : -len("/audit")
+                ].rstrip("/")
+                if audit_project_id and "/" not in audit_project_id:
+                    if self._central_audit_api is None:
+                        return self._error(
+                            404, "ROUTE_NOT_FOUND", "error.route.not_found"
+                        )
+                    try:
+                        audit_context = self._api.open_project(
+                            session_id, audit_project_id, now=now
+                        ).context
+                    except ProjectLifecycleError as exc:
+                        if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                            return self._error(
+                                403,
+                                _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                                "error.authorization.denied",
+                            )
+                        raise
+                    audit_session = self._api.get_session(session_id, now=now)
+                    audit_auth = audit_context.authorization_context(
+                        audit_session.roles
+                    )
+                    audit_query = {
+                        key: values[-1]
+                        for key, values in parse_qs(
+                            urlsplit(path).query, keep_blank_values=True
+                        ).items()
+                    }
+                    audit_limit = _parse_audit_limit(audit_query.get("limit"))
+                    try:
+                        events = self._central_audit_api.list_project(
+                            BackendScope(
+                                audit_context.tenant_id,
+                                audit_context.project_id,
+                                audit_context.revision,
+                            ),
+                            auth_context=audit_auth,
+                            limit=audit_limit,
+                        )
+                    except AuthorizationError as exc:
+                        return self._error(
+                            403,
+                            _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                            "error.authorization.denied",
+                        )
+                    return self._json(
+                        200,
+                        {
+                            "contract_version": "cubi-central-audit.v1",
+                            "events": list(events),
+                        },
+                    )
             if method == "GET" and path == "/api/projects":
                 response = self._api.list_projects(session_id, now=now)
                 return self._json(200, {
@@ -1354,9 +1774,378 @@ class ProjectLifecycleHttpRoutes:
                 )
                 try:
                     result = self._p6_financial_period_api.create(period, auth_context=auth)
+                except P6FinancialPeriodPersistenceError as exc:
+                    # G57530-01 p. 56: "The start and end dates of a financial
+                    # period cannot overlap existing financial period dates."
+                    if str(exc) == "OVERLAPPING_FINANCIAL_PERIOD":
+                        return self._error(
+                            409, str(exc), "error.p6.financial_period.overlaps"
+                        )
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid"
+                    )
                 except (TypeError, ValueError):
                     return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
                 return self._json(200, result)
+            if (
+                method == "POST"
+                and path.startswith("/api/projects/")
+                and path.endswith("/p6/financial-periods/batch")
+                and self._p6_financial_period_api is not None
+            ):
+                # Admin, Financial Periods -> Batch Create (Help printed p.23).
+                suffix = "/p6/financial-periods/batch"
+                project_id = path[len("/api/projects/") : -len(suffix)].rstrip("/")
+                if not project_id:
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                try:
+                    payload = json.loads(body.decode("utf-8") or "{}")
+                except json.JSONDecodeError:
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
+                if not isinstance(payload, dict):
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
+                request = P6FinancialPeriodBatchRequest(
+                    start_date=payload.get("start_date", ""),
+                    end_date=payload.get("end_date", ""),
+                    unit=payload.get("unit", ""),
+                    interval=payload.get("interval", 1),
+                    ends_on=payload.get("period_ends_on"),
+                )
+                try:
+                    result = self._p6_financial_period_api.batch_create(
+                        BackendScope(context.tenant_id, context.project_id, context.revision),
+                        request,
+                        auth_context=auth,
+                    )
+                except AuthorizationError as exc:
+                    return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6FinancialPeriodPersistenceError as exc:
+                    code = str(exc)
+                    if code == "REVISION_CONFLICT":
+                        return self._error(409, code, "error.p6.financial_period.revision_conflict")
+                    if code == "OVERLAPPING_FINANCIAL_PERIOD":
+                        # p.23 repeats the p.22 range rule, and a clash refuses the
+                        # whole batch, so the window needs the conflict itself.
+                        return self._error(
+                            409, code, "error.p6.financial_period.overlapping"
+                        )
+                    # The Batch Create section names one field per refusal (p.23), so
+                    # the collapsed request-invalid answer still carries which field
+                    # the dialog has to mark.
+                    return self._error(
+                        400,
+                        "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID",
+                        "error.request.invalid",
+                        {"reason": code},
+                    )
+                except (TypeError, ValueError):
+                    return self._error(
+                        400, "P6_FINANCIAL_PERIOD_BATCH_REQUEST_INVALID", "error.request.invalid"
+                    )
+                return self._json(200, result)
+            if (
+                method == "DELETE"
+                and path.startswith("/api/projects/")
+                and "/p6/financial-periods/" in path
+                and self._p6_financial_period_api is not None
+            ):
+                # Admin, Financial Periods -> Delete (Help printed p.24).
+                if self._p6_activity_period_actual_api is None:
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                prefix, period_id = path.split("/p6/financial-periods/", 1)
+                project_id = prefix[len("/api/projects/") :].rstrip("/")
+                period_id = unquote(period_id).strip()
+                if not project_id or not period_id:
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                scope = BackendScope(context.tenant_id, context.project_id, context.revision)
+
+                def period_holds_actuals(requested: BackendScope, wanted: str) -> bool:
+                    # p.24 refuses the delete while the period carries past period
+                    # actuals, so an unreadable actuals store must not let the row go.
+                    rows = self._p6_activity_period_actual_api.list(
+                        requested, period_id=wanted, auth_context=auth
+                    )
+                    return bool(rows)
+
+                try:
+                    result = self._p6_financial_period_api.delete(
+                        scope,
+                        period_id,
+                        auth_context=auth,
+                        contains_actuals=period_holds_actuals,
+                    )
+                except AuthorizationError as exc:
+                    return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6FinancialPeriodPersistenceError as exc:
+                    code = str(exc)
+                    if code == "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS":
+                        # G57530-01 p. 57 refuses one named period, so the answer
+                        # carries which row the dialog has to leave selected.
+                        return self._error(
+                            409,
+                            code,
+                            "error.p6.financial_period.has_period_actuals",
+                            {"period_id": period_id},
+                        )
+                    if code == "REVISION_CONFLICT":
+                        return self._error(409, code, "error.p6.financial_period.revision_conflict")
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                except (TypeError, ValueError):
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                if not result["deleted"]:
+                    return self._error(404, "P6_FINANCIAL_PERIOD_NOT_FOUND", "error.p6.financial_period.not_found")
+                return self._json(200, result)
+            if (
+                method == "DELETE"
+                and path.startswith("/api/projects/")
+                and path.endswith("/p6/financial-periods")
+                and self._p6_financial_period_api is not None
+            ):
+                # Admin, Financial Periods → several periods selected, then Delete
+                # (Help printed p.24): "none of the financial periods will be deleted
+                # if any period contains past period actual data", so the answer is
+                # the whole selection or nothing, never a surviving half.
+                if self._p6_activity_period_actual_api is None:
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                project_id = path[len("/api/projects/") : -len("/p6/financial-periods")].rstrip("/")
+                if not project_id:
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                try:
+                    payload = json.loads(body.decode("utf-8") or "{}")
+                except json.JSONDecodeError:
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                wanted = payload.get("period_ids") if isinstance(payload, dict) else None
+                if not isinstance(wanted, list) or not wanted or not all(
+                    isinstance(item, str) and item.strip() for item in wanted
+                ):
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                scope = BackendScope(context.tenant_id, context.project_id, context.revision)
+
+                def selected_holds_actuals(requested: BackendScope, period_id: str) -> bool:
+                    # Same guard the single delete runs: an unreadable actuals store
+                    # must not let a period go.
+                    rows = self._p6_activity_period_actual_api.list(
+                        requested, period_id=period_id, auth_context=auth
+                    )
+                    return bool(rows)
+
+                try:
+                    result = self._p6_financial_period_api.delete_batch(
+                        scope,
+                        [str(item).strip() for item in wanted],
+                        auth_context=auth,
+                        contains_actuals=selected_holds_actuals,
+                    )
+                except AuthorizationError as exc:
+                    return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6FinancialPeriodPersistenceError as exc:
+                    code = str(exc)
+                    if code == "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS":
+                        return self._error(409, code, "error.p6.financial_period.has_period_actuals")
+                    if code == "REVISION_CONFLICT":
+                        return self._error(409, code, "error.p6.financial_period.revision_conflict")
+                    if code == "P6_FINANCIAL_PERIOD_NOT_FOUND":
+                        return self._error(404, code, "error.p6.financial_period.not_found")
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                except (TypeError, ValueError):
+                    return self._error(400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid")
+                return self._json(200, result)
+            if (
+                path.startswith("/api/projects/")
+                and "/p6/financial-period-calendar" in path
+                and self._p6_financial_period_calendar_api is not None
+            ):
+                # Admin, Financial Period Calendars (Help printed p.21: Add, a
+                # Financial Period Calendar Name field, the Default option) plus the
+                # Ch.14 Assign Financial Period Calendars dialog box. The register
+                # belongs to the organization, so it is reached through the project
+                # the Administration window is open on but keyed by tenant; the
+                # singular path is the one calendar a given project uses.
+                register_path = "/p6/financial-period-calendars"
+                in_force_path = "/p6/financial-period-calendar"
+                route_path = urlsplit(path).path
+                rest = route_path[len("/api/projects/") :]
+                project_id = unquote(
+                    rest.split("/p6/financial-period-calendar", 1)[0]
+                ).rstrip("/")
+                suffix_path = rest[len(project_id) :]
+                if not project_id or not suffix_path.startswith(in_force_path):
+                    return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+                is_register = suffix_path.startswith(register_path)
+                try:
+                    context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = context.authorization_context(session.roles)
+                tail = suffix_path[len(register_path if is_register else in_force_path) :]
+                parts = [unquote(part) for part in tail.strip("/").split("/") if part]
+                try:
+                    payload = json.loads(body.decode("utf-8") or "{}") if body else {}
+                    if not isinstance(payload, dict):
+                        raise ValueError("invalid payload")
+                except json.JSONDecodeError:
+                    return self._error(
+                        400,
+                        "P6_FINANCIAL_PERIOD_CALENDAR_REQUEST_INVALID",
+                        "error.request.invalid",
+                    )
+                calendar_api = self._p6_financial_period_calendar_api
+                tenant_id = context.tenant_id
+
+                def calendar_holds_periods(requested_tenant: str, requested_calendar: str) -> bool:
+                    # A calendar is the thing the project's periods are cut along
+                    # (p.24 sends the user to "the financial period calendar containing
+                    # the period you want to delete"). While the window's project still
+                    # lists periods, the calendar behind them is not disposable.
+                    return bool(
+                        self._p6_financial_period_api is not None
+                        and self._p6_financial_period_api.list(
+                            BackendScope(tenant_id, context.project_id, context.revision),
+                            auth_context=auth,
+                        )
+                    )
+
+                def calendar_error(exc: Exception) -> tuple[int, dict[str, object], bytes]:
+                    code = str(exc)
+                    if code == "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND":
+                        return self._error(
+                            404, code, "error.p6.financial_period_calendar.not_found"
+                        )
+                    if code in {
+                        "FINANCIAL_PERIOD_CALENDAR_IN_USE",
+                        "FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS",
+                    }:
+                        return self._error(
+                            409, code, "error.p6.financial_period_calendar.in_use"
+                        )
+                    return self._error(
+                        400,
+                        "P6_FINANCIAL_PERIOD_CALENDAR_REQUEST_INVALID",
+                        "error.request.invalid",
+                    )
+
+                try:
+                    if is_register and method == "GET" and not parts:
+                        return self._json(
+                            200, calendar_api.list(tenant_id, auth_context=auth)
+                        )
+                    if is_register and method == "GET" and len(parts) == 1:
+                        result = calendar_api.get(
+                            tenant_id, parts[0], auth_context=auth
+                        )
+                        if result is None:
+                            return self._error(
+                                404,
+                                "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND",
+                                "error.p6.financial_period_calendar.not_found",
+                            )
+                        return self._json(200, result)
+                    if is_register and method in {"POST", "PUT"} and len(parts) <= 1:
+                        calendar_id = str(
+                            (parts[0] if parts else payload.get("calendar_id", ""))
+                        ).strip()
+                        if "is_default" in payload:
+                            is_default = payload["is_default"]
+                            if not isinstance(is_default, bool):
+                                raise ValueError("INVALID_DEFAULT_FLAG")
+                        else:
+                            # p.22 step 2 is a Modify of the selected row: a body that
+                            # names only a new title leaves its Default box alone.
+                            stored = calendar_api.get(tenant_id, calendar_id, auth_context=auth)
+                            is_default = bool(
+                                stored and stored["financial_period_calendar"]["is_default"]
+                            )
+                        return self._json(
+                            200,
+                            calendar_api.save(
+                                P6FinancialPeriodCalendar(
+                                    tenant_id, calendar_id, str(payload.get("name", "")), is_default
+                                ),
+                                auth_context=auth,
+                            ),
+                        )
+                    if is_register and method == "DELETE" and len(parts) == 1:
+                        result = calendar_api.delete(
+                            tenant_id,
+                            parts[0],
+                            auth_context=auth,
+                            has_periods=calendar_holds_periods,
+                        )
+                        if not result["deleted"]:
+                            return self._error(
+                                404,
+                                "P6_FINANCIAL_PERIOD_CALENDAR_NOT_FOUND",
+                                "error.p6.financial_period_calendar.not_found",
+                            )
+                        return self._json(200, result)
+                    if not is_register and method == "GET" and not parts:
+                        return self._json(
+                            200,
+                            calendar_api.effective(
+                                tenant_id, context.project_id, auth_context=auth
+                            ),
+                        )
+                    if not is_register and method in {"PUT", "POST"} and not parts:
+                        return self._json(
+                            200,
+                            calendar_api.assign(
+                                tenant_id,
+                                context.project_id,
+                                str(payload.get("calendar_id", "")).strip(),
+                                auth_context=auth,
+                            ),
+                        )
+                    if not is_register and method == "DELETE" and not parts:
+                        return self._json(
+                            200,
+                            calendar_api.unassign(
+                                tenant_id, context.project_id, auth_context=auth
+                            ),
+                        )
+                except AuthorizationError as exc:
+                    return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6FinancialPeriodCalendarError as exc:
+                    return calendar_error(exc)
+                except (TypeError, ValueError):
+                    return self._error(
+                        400,
+                        "P6_FINANCIAL_PERIOD_CALENDAR_REQUEST_INVALID",
+                        "error.request.invalid",
+                    )
+                return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
             if path.startswith("/api/projects/") and "/p6/roles" in path and self._p6_role_api is not None:
                 prefix = "/p6/roles"
                 project_id = path[len("/api/projects/"):].split(prefix, 1)[0].rstrip("/")
@@ -1701,6 +2490,34 @@ class ProjectLifecycleHttpRoutes:
                     return self._error(
                         409, exc.code, "error.project.checkout_conflict"
                     )
+                except P6DataLimitError as exc:
+                    # G57530-01 §4 p. 38: the Cost Account tree ceiling refused this
+                    # add. Collapsing it into P6_COST_ACCOUNT_REQUEST_INVALID would
+                    # hide which of the two limits the operator has to work with.
+                    return self._error(
+                        400,
+                        exc.code,
+                        "error.request.invalid",
+                        {
+                            "kind": exc.kind,
+                            "limit": exc.limit,
+                            "value": exc.value,
+                        },
+                    )
+                except P6IdLengthError as exc:
+                    # G57530-01 §4 p. 39: the Cost Account ID maximum refused
+                    # this add, which is a different answer from a malformed
+                    # form and names the field that has to change.
+                    return self._error(
+                        400,
+                        exc.code,
+                        "error.request.invalid",
+                        {
+                            "kind": exc.kind,
+                            "limit": exc.limit,
+                            "length": exc.length,
+                        },
+                    )
                 except ValueError:
                     return self._error(400, "P6_COST_ACCOUNT_REQUEST_INVALID", "error.request.invalid")
             if path.startswith("/api/projects/") and "/p6/obs-nodes" in path and self._p6_obs_node_api is not None:
@@ -1753,6 +2570,20 @@ class ProjectLifecycleHttpRoutes:
                         )
                 except AuthorizationError as exc:
                     return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                except P6DataLimitError as exc:
+                    # G57530-01 §4 p. 38: the OBS tree ceiling refused this node. The
+                    # collapse below would call a documented limit a malformed request,
+                    # so the ceiling answers with its own code and names its field.
+                    return self._error(
+                        400,
+                        exc.code,
+                        "error.request.invalid",
+                        {
+                            "kind": exc.kind,
+                            "limit": exc.limit,
+                            "value": exc.value,
+                        },
+                    )
                 except (TypeError, KeyError):
                     return self._error(500, "INTERNAL_ERROR", "error.internal")
                 except ValueError as exc:
@@ -1764,6 +2595,38 @@ class ProjectLifecycleHttpRoutes:
                     }:
                         return self._error(400, code, "error.request.invalid")
                     return self._error(400, "P6_OBS_NODE_REQUEST_INVALID", "error.request.invalid")
+            if (
+                path.startswith("/api/projects/")
+                and "/p6/level-resources" in path
+                and self._p6_schedule_snapshot_api is not None
+                and self._p6_resource_api is not None
+            ):
+                prefix = "/p6/level-resources"
+                project_id = path[len("/api/projects/"):].split(prefix, 1)[0].rstrip("/")
+                suffix = path[len("/api/projects/") + len(project_id) + len(prefix):]
+                if not project_id:
+                    return self._error(400, "LEVEL_RESOURCES_REQUEST_INVALID", "error.request.invalid")
+                if suffix.strip("/") or method != "GET":
+                    return self._error(405, "LEVEL_RESOURCES_METHOD_NOT_ALLOWED", "error.request.invalid")
+                try:
+                    project_context = self._api.open_project(session_id, project_id, now=now).context
+                except ProjectLifecycleError as exc:
+                    if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    raise
+                session = self._api.get_session(session_id, now=now)
+                auth = project_context.authorization_context(session.roles)
+                catalogue = build_level_resources_catalogue(
+                    scope=BackendScope(
+                        project_context.tenant_id,
+                        project_context.project_id,
+                        project_context.revision,
+                    ),
+                    auth_context=auth,
+                    settings_api=self._p6_schedule_snapshot_api,
+                    resource_api=self._p6_resource_api,
+                )
+                return self._json(200, catalogue)
             if path.startswith("/api/projects/") and "/p6/schedule/settings" in path and self._p6_schedule_snapshot_api is not None:
                 prefix = "/p6/schedule/settings"
                 project_id = path[len("/api/projects/"):].split(prefix, 1)[0].rstrip("/")
@@ -2085,6 +2948,19 @@ class ProjectLifecycleHttpRoutes:
                             expected_revisions=None,
                             now=now,
                         )
+                        self._record_audit(
+                            tenant_id=delete_context.tenant_id,
+                            project_id=delete_context.project_id,
+                            actor_user_id=delete_session.user_id,
+                            action="activity.delete",
+                            entity_kind="activity",
+                            entity_id=delete_activity_id,
+                            detail={
+                                "project_id": delete_context.project_id,
+                                "activity_id": delete_activity_id,
+                                "operation": "delete",
+                            },
+                        )
                         return self._json(200, delete_result)
                     except AuthorizationError as exc:
                         return self._error(
@@ -2181,20 +3057,64 @@ class ProjectLifecycleHttpRoutes:
                     except ValueError as exc:
                         raise ValueError("INVALID_" + field_name.upper()) from exc
 
+                def administration_default_duration() -> tuple[str, str] | None:
+                    # ch. 12 printed p.5 types "a default activity duration" on the
+                    # General tab and its note says the new default "applies only to
+                    # activities added after the change; existing activities are not
+                    # affected", so this is read when a request adds an activity and
+                    # typed no duration at all — never back-filled on a stored row.
+                    # An unset preference (the empty string, D-601) and a failed read
+                    # both return None, which keeps the existing refusal.
+                    if self._administration_api is None:
+                        return None
+                    stored = self._administration_api.preferences(
+                        tenant_id=context.tenant_id,
+                        project_id=context.project_id,
+                        context=auth,
+                    ).get("default_activity_duration", "")
+                    parts = split_activity_duration(stored)
+                    if parts is None:
+                        return None
+                    count, unit = parts
+                    # The activity contract holds a duration as working days or working
+                    # hours only. A week, month, year or minute default would have to be
+                    # converted through the Hours per Time Period factors (ch. 12, Time
+                    # Periods tab), which this step does not read, so it stays unapplied
+                    # rather than being converted with an invented factor.
+                    mapped = {"d": "working-day", "h": "working-hour"}.get(unit)
+                    if mapped is None:
+                        return None
+                    return count, mapped
+
                 def build_activity(
                     activity_id: str,
                     existing: ActivityMaster | None = None,
                 ) -> ActivityMaster:
+                    admin_default = (
+                        administration_default_duration()
+                        if existing is None
+                        and "duration_value" not in payload
+                        and "duration_unit" not in payload
+                        else None
+                    )
                     duration_raw = payload.get(
                         "duration_value",
-                        existing.duration_value if existing is not None else None,
+                        admin_default[0]
+                        if admin_default is not None
+                        else existing.duration_value
+                        if existing is not None
+                        else None,
                     )
                     if isinstance(duration_raw, bool) or duration_raw is None:
                         raise ValueError("INVALID_DURATION_VALUE")
                     duration_value = Decimal(str(duration_raw))
                     duration_unit_raw = payload.get(
                         "duration_unit",
-                        existing.duration_unit.value if existing is not None else None,
+                        admin_default[1]
+                        if admin_default is not None
+                        else existing.duration_unit.value
+                        if existing is not None
+                        else None,
                     )
                     duration_unit = P6ActivityDurationUnit(duration_unit_raw)
                     raw_remaining_duration = payload.get(
@@ -2413,6 +3333,18 @@ class ProjectLifecycleHttpRoutes:
                                 now=now,
                                 **applied_defaults,
                             )
+                        self._record_audit(
+                            tenant_id=context.tenant_id,
+                            project_id=context.project_id,
+                            actor_user_id=session.user_id,
+                            action="activity.create",
+                            entity_kind="activity",
+                            entity_id=activity_id,
+                            detail={
+                                "project_id": context.project_id,
+                                "activity_id": activity_id,
+                            },
+                        )
                         return self._json(201, result)
                     if (
                         method == "GET"
@@ -2477,6 +3409,19 @@ class ProjectLifecycleHttpRoutes:
                                 expected_revision=expected_revision,
                                 auth_context=auth,
                             )
+                        self._record_audit(
+                            tenant_id=context.tenant_id,
+                            project_id=context.project_id,
+                            actor_user_id=session.user_id,
+                            action="activity.update",
+                            entity_kind="activity",
+                            entity_id=parts[0],
+                            detail={
+                                "project_id": context.project_id,
+                                "activity_id": parts[0],
+                                "revision": expected_revision,
+                            },
+                        )
                         return self._json(200, result)
                 except AuthorizationError as exc:
                     return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
@@ -2564,6 +3509,25 @@ class ProjectLifecycleHttpRoutes:
                         confirm_dependencies=confirm_dependencies,
                         expected_revisions=payload.get("expected_revisions"),
                         now=now,
+                    )
+                    self._record_audit(
+                        tenant_id=context.tenant_id,
+                        project_id=context.project_id,
+                        actor_user_id=session.user_id,
+                        action=f"activity.{payload.get('operation', 'operation')}",
+                        entity_kind="activity",
+                        entity_id=(
+                            str(activity_ids[0])
+                            if isinstance(activity_ids, list) and activity_ids
+                            else None
+                        ),
+                        detail={
+                            "project_id": context.project_id,
+                            "activity_ids": list(activity_ids)
+                            if isinstance(activity_ids, list)
+                            else [],
+                            "operation": payload.get("operation", ""),
+                        },
                     )
                     return self._json(200, result)
                 except AuthorizationError as exc:
@@ -3192,6 +4156,22 @@ class ProjectLifecycleHttpRoutes:
                                 )
                             return self._error(400, code, "error.request.invalid")
 
+                        def administration_invalid_document_types() -> frozenset[str]:
+                            # ch. 12 printed p. 3 and ch. 14 printed p. 108 make the
+                            # Options-tab list the set of types an upload "should not
+                            # accept". A preferences read that is unavailable, or a
+                            # stored list this field would not have accepted, blocks
+                            # nothing: the shipped accept-list decides on its own, the
+                            # same fail-soft shape as the General-tab duration above.
+                            if self._administration_api is None:
+                                return frozenset()
+                            stored = self._administration_api.preferences(
+                                tenant_id=context.tenant_id,
+                                project_id=context.project_id,
+                                context=auth,
+                            ).get("invalid_document_types", "")
+                            return parse_invalid_document_types(stored) or frozenset()
+
                         is_content_upload = (
                             method == "POST"
                             and len(parts) == 2
@@ -3239,6 +4219,10 @@ class ProjectLifecycleHttpRoutes:
                                     context=auth,
                                     actor_id=session.user_id,
                                     occurred_at=now,
+                                    # Admin Preferences > Options > Document Security.
+                                    invalid_extensions=(
+                                        administration_invalid_document_types()
+                                    ),
                                 )
                                 if "content" in result:
                                     return self._json(
@@ -4580,6 +5564,45 @@ class ProjectLifecycleHttpRoutes:
                                 enabled=payload.get("enabled", True),
                             )
 
+                        def _group_from_payload(group_id: str) -> ReportGroup:
+                            body_id = payload.get("group_id")
+                            if body_id not in (None, "") and str(body_id) != group_id:
+                                raise ValueError("REPORT_GROUP_ID_MISMATCH")
+                            raw_parent = payload.get("parent_id")
+                            parent_id = (
+                                None if raw_parent in (None, "") else str(raw_parent)
+                            )
+                            raw_position = payload.get("position", 0)
+                            if isinstance(raw_position, bool) or not isinstance(
+                                raw_position, int
+                            ):
+                                raise ValueError("REPORT_GROUP_POSITION_INVALID")
+                            return ReportGroup(
+                                tenant_id=context.tenant_id,
+                                project_id=context.project_id,
+                                group_id=group_id,
+                                name=str(payload.get("name", "")),
+                                parent_id=parent_id,
+                                position=raw_position,
+                            )
+
+                        def _batch_from_payload(batch_id: str) -> ReportBatch:
+                            body_id = payload.get("batch_id")
+                            if body_id not in (None, "") and str(body_id) != batch_id:
+                                raise ValueError("REPORT_BATCH_ID_MISMATCH")
+                            raw_members = payload.get("report_ids")
+                            if not isinstance(raw_members, list):
+                                raise ValueError("REPORT_BATCH_MEMBERS_REQUIRED")
+                            return ReportBatch(
+                                tenant_id=context.tenant_id,
+                                project_id=context.project_id,
+                                batch_id=batch_id,
+                                name=str(payload.get("name", "")),
+                                report_ids=tuple(
+                                    str(member) for member in raw_members
+                                ),
+                            )
+
                         try:
                             payload = (
                                 json.loads(body.decode("utf-8") or "{}") if body else {}
@@ -4608,6 +5631,46 @@ class ProjectLifecycleHttpRoutes:
                                             request_headers.get("Idempotency-Key")
                                             or payload.get("idempotency_key")
                                             or ""
+                                        ),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            # -- report groups/batches: list + create must be
+                            # matched before the single-part report-id handlers --
+                            if method == "GET" and parts == ["groups"]:
+                                return _report_reply(
+                                    self._report_api.list_groups(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if method == "POST" and parts == ["groups"]:
+                                return _report_reply(
+                                    self._report_api.create_group(
+                                        _group_from_payload(
+                                            str(payload.get("group_id", ""))
+                                        ),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if method == "GET" and parts == ["batches"]:
+                                return _report_reply(
+                                    self._report_api.list_batches(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if method == "POST" and parts == ["batches"]:
+                                return _report_reply(
+                                    self._report_api.create_batch(
+                                        _batch_from_payload(
+                                            str(payload.get("batch_id", ""))
                                         ),
                                         context=auth,
                                         actor_id=session.user_id,
@@ -4868,6 +5931,145 @@ class ProjectLifecycleHttpRoutes:
                                         context=auth,
                                     )
                                 )
+                            # -- report groups (detail routes) --
+                            if method == "GET" and len(parts) == 2 and parts[0] == "groups":
+                                return _report_reply(
+                                    self._report_api.read_group(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        group_id=parts[1],
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and len(parts) == 2
+                                and parts[0] == "groups"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError(
+                                        "INVALID_EXPECTED_REPORT_GROUP_REVISION"
+                                    )
+                                return _report_reply(
+                                    self._report_api.update_group(
+                                        _group_from_payload(parts[1]),
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method == "DELETE"
+                                and len(parts) == 2
+                                and parts[0] == "groups"
+                            ):
+                                expected = payload.get(
+                                    "expected_revision"
+                                ) or query.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    if isinstance(expected, str) and expected.isdigit():
+                                        expected = int(expected)
+                                    else:
+                                        raise ValueError(
+                                            "INVALID_EXPECTED_REPORT_GROUP_REVISION"
+                                        )
+                                return _report_reply(
+                                    self._report_api.delete_group(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        group_id=parts[1],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            # -- report batches (detail routes) --
+                            if (
+                                method == "GET"
+                                and len(parts) == 2
+                                and parts[0] == "batches"
+                            ):
+                                return _report_reply(
+                                    self._report_api.read_batch(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        batch_id=parts[1],
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and len(parts) == 2
+                                and parts[0] == "batches"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError(
+                                        "INVALID_EXPECTED_REPORT_BATCH_REVISION"
+                                    )
+                                return _report_reply(
+                                    self._report_api.update_batch(
+                                        _batch_from_payload(parts[1]),
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method == "DELETE"
+                                and len(parts) == 2
+                                and parts[0] == "batches"
+                            ):
+                                expected = payload.get(
+                                    "expected_revision"
+                                ) or query.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    if isinstance(expected, str) and expected.isdigit():
+                                        expected = int(expected)
+                                    else:
+                                        raise ValueError(
+                                            "INVALID_EXPECTED_REPORT_BATCH_REVISION"
+                                        )
+                                return _report_reply(
+                                    self._report_api.delete_batch(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        batch_id=parts[1],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method == "POST"
+                                and len(parts) == 3
+                                and parts[0] == "batches"
+                                and parts[2] == "run"
+                            ):
+                                return _report_reply(
+                                    self._report_api.run_batch(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        project_revision=context.revision,
+                                        batch_id=parts[1],
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
                             return self._error(
                                 400, "REPORT_REQUEST_INVALID", "error.request.invalid"
                             )
@@ -5026,17 +6228,48 @@ class ProjectLifecycleHttpRoutes:
                                 return self._json(200, result)
                             code = str(result["code"])
                             category = str(result["category"])
+                            # A refusal that names the offending rows (a missing
+                            # prerequisite, a profile still assigned to users)
+                            # carries them so the dialog can say what to fix.
+                            specifics = result.get("detail")
+                            detail = specifics if isinstance(specifics, dict) else None
                             if category == "authorization":
-                                return self._error(403, code, "error.authorization.denied")
+                                return self._error(
+                                    403,
+                                    code,
+                                    "error.authorization.denied",
+                                    detail,
+                                )
                             if code.endswith("_NOT_FOUND"):
-                                return self._error(404, code, "error.admin.not_found")
+                                return self._error(404, code, "error.admin.not_found", detail)
                             if category == "conflict":
-                                return self._error(409, code, "error.admin.conflict")
-                            return self._error(400, code, "error.request.invalid")
+                                return self._error(409, code, "error.admin.conflict", detail)
+                            return self._error(400, code, "error.request.invalid", detail)
+
+                        def _admin_flag(
+                            payload_values: dict[str, object],
+                            query_values: dict[str, str],
+                            body_key: str,
+                            query_key: str,
+                        ) -> bool:
+                            """Read a confirm flag from either the body or query."""
+                            value: object = payload_values.get(body_key)
+                            if value is None:
+                                value = query_values.get(query_key)
+                            if isinstance(value, str):
+                                return value.strip().lower() in {
+                                    "1",
+                                    "true",
+                                    "yes",
+                                    "on",
+                                }
+                            return bool(value)
 
                         def _entry_from_payload(
                             dictionary_code: str, entry_id: str, revision: int = 1
                         ) -> DictionaryEntry:
+                            parent = payload.get("parent_entry_id")
+                            attributes = payload.get("attributes")
                             return DictionaryEntry(
                                 tenant_id=context.tenant_id,
                                 project_id=context.project_id,
@@ -5046,6 +6279,16 @@ class ProjectLifecycleHttpRoutes:
                                 sequence=payload.get("sequence", 0),
                                 is_active=payload.get("is_active", True),
                                 revision=revision,
+                                parent_entry_id=(
+                                    None
+                                    if parent is None or str(parent).strip() == ""
+                                    else str(parent)
+                                ),
+                                attributes=(
+                                    dict(attributes)
+                                    if isinstance(attributes, dict)
+                                    else {}
+                                ),
                             )
 
                         try:
@@ -5058,6 +6301,299 @@ class ProjectLifecycleHttpRoutes:
                                 return self._json(
                                     200, self._administration_api.permission_matrix()
                                 )
+                            # Security profiles (Administration Guide G57530-01
+                            # Chapter 8, PDF pp. 58-78): the editable privilege
+                            # matrix behind Admin > Security Profiles.
+                            if method == "GET" and parts == ["privileges"]:
+                                return _admin_reply(
+                                    self._administration_api.privilege_catalogue(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                        scope=str(query.get("scope", "global")),
+                                    )
+                                )
+                            if method == "GET" and parts == ["security", "effective"]:
+                                return _admin_reply(
+                                    self._administration_api.effective_security(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if parts[:1] == ["security-profiles"]:
+                                if len(parts) == 1:
+                                    if method == "GET":
+                                        return _admin_reply(
+                                            self._administration_api.security_profiles_view(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                scope=str(query.get("scope", "global")),
+                                            )
+                                        )
+                                    if method == "POST":
+                                        grants = payload.get("privileges", [])
+                                        if not isinstance(grants, list) or any(
+                                            not isinstance(item, str) for item in grants
+                                        ):
+                                            raise ValueError("INVALID_PRIVILEGE_LIST")
+                                        return _admin_reply(
+                                            self._administration_api.create_security_profile(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                scope=str(payload.get("scope", "global")),
+                                                name=str(payload.get("name", "")),
+                                                privileges=[str(g) for g in grants],
+                                                is_default=bool(
+                                                    payload.get("is_default", False)
+                                                ),
+                                            )
+                                        )
+                                elif len(parts) == 2:
+                                    profile_id = parts[1]
+                                    if method in {"PUT", "PATCH"}:
+                                        expected = payload.get("expected_revision")
+                                        if isinstance(expected, bool) or not isinstance(
+                                            expected, int
+                                        ):
+                                            raise ValueError("INVALID_ADMIN_REVISION")
+                                        grants = payload.get("privileges")
+                                        if grants is not None and (
+                                            not isinstance(grants, list)
+                                            or any(
+                                                not isinstance(item, str)
+                                                for item in grants
+                                            )
+                                        ):
+                                            raise ValueError("INVALID_PRIVILEGE_LIST")
+                                        is_default = payload.get("is_default")
+                                        if is_default is not None and not isinstance(
+                                            is_default, bool
+                                        ):
+                                            raise ValueError("INVALID_DEFAULT_FLAG")
+                                        return _admin_reply(
+                                            self._administration_api.update_security_profile(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                profile_id=profile_id,
+                                                expected_revision=expected,
+                                                name=(
+                                                    str(payload["name"])
+                                                    if "name" in payload
+                                                    else None
+                                                ),
+                                                privileges=(
+                                                    [str(g) for g in grants]
+                                                    if grants is not None
+                                                    else None
+                                                ),
+                                                is_default=is_default,
+                                            )
+                                        )
+                                    if method == "DELETE":
+                                        return _admin_reply(
+                                            self._administration_api.delete_security_profile(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                profile_id=profile_id,
+                                            )
+                                        )
+                            # Users (Administration Guide G57530-01 Chapter 8, PDF
+                            # pp. 58-78): the Admin > Users window, its General /
+                            # Contact / Global Access / Project Access / Module
+                            # Access tabs, the Password button and the Count dialog.
+                            if parts[:1] == ["users"]:
+                                def _body_list(key: str) -> list[str]:
+                                    value = payload.get(key, [])
+                                    if not isinstance(value, list) or any(
+                                        not isinstance(item, str) for item in value
+                                    ):
+                                        raise ValueError(f"INVALID_{key.upper()}")
+                                    return [str(item) for item in value]
+
+                                if len(parts) == 1:
+                                    if method == "GET":
+                                        return _admin_reply(
+                                            self._administration_api.users_view(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                query=str(query.get("q", "")),
+                                                status=str(query.get("status", "")),
+                                                module_key=str(query.get("module", "")),
+                                            )
+                                        )
+                                    if method == "POST":
+                                        # The password in the body is carried
+                                        # straight to the store, which hashes it; it
+                                        # is never echoed back or logged.
+                                        return _admin_reply(
+                                            self._administration_api.create_user(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                payload={
+                                                    **payload,
+                                                    "modules": _body_list("modules"),
+                                                },
+                                            )
+                                        )
+                                elif len(parts) == 2:
+                                    user_id = parts[1]
+                                    if method in {"PUT", "PATCH"}:
+                                        return _admin_reply(
+                                            self._administration_api.update_user(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=user_id,
+                                                payload=payload,
+                                            )
+                                        )
+                                    if method == "DELETE":
+                                        return _admin_reply(
+                                            self._administration_api.delete_user(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=user_id,
+                                            )
+                                        )
+                                elif len(parts) == 3 and parts[2] == "project-access":
+                                    if method == "GET":
+                                        # The Project Access tab itself (G57530-01
+                                        # pp. 59, 75, 77): one row per OBS element
+                                        # with its project profile, the projects that
+                                        # element governs, and the elements still free
+                                        # for the Assign button.
+                                        return _admin_reply(
+                                            self._administration_api.user_project_access(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                            )
+                                        )
+                                    if method in {"PUT", "PATCH", "POST"}:
+                                        # The same tab's Assign and Remove buttons
+                                        # (G57530-01 pp. 75-78). Until now the tab was
+                                        # read-only in the product: nothing over HTTP
+                                        # wrote the membership row that chapter 10 makes
+                                        # the project-access gate, so granting a project
+                                        # to an account took a direct store call from the
+                                        # harness. The row names the project, not an
+                                        # organization, which is what lets a user manage
+                                        # their own Engineering projects.
+                                        return _admin_reply(
+                                            self._administration_api.assign_user_project(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                target_project_id=str(
+                                                    payload.get("project_id", "")
+                                                ),
+                                                remove=bool(payload.get("remove", False)),
+                                            )
+                                        )
+                                    if method == "DELETE":
+                                        return _admin_reply(
+                                            self._administration_api.assign_user_project(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                target_project_id=str(
+                                                    payload.get("project_id", "")
+                                                ),
+                                                remove=True,
+                                            )
+                                        )
+                                elif len(parts) == 3 and parts[2] == "free-forms":
+                                    # Admin > Users for a Free User account: the form
+                                    # selection that is the whole of its access. It is
+                                    # deliberately not the Project Access tab - the
+                                    # decision says completing a form does not make
+                                    # anyone a team member - and it is written here, in
+                                    # the backend, so the client never decides which
+                                    # forms an account may open.
+                                    if method == "GET":
+                                        return _admin_reply(
+                                            self._administration_api.user_free_forms(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                            )
+                                        )
+                                    if method in {"PUT", "PATCH", "POST"}:
+                                        return _admin_reply(
+                                            self._administration_api.set_user_free_forms(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                template_ids=_body_list("template_ids"),
+                                                target_project_id=str(
+                                                    payload.get("project_id", "")
+                                                ),
+                                            )
+                                        )
+                                elif len(parts) == 3 and parts[2] == "password":
+                                    if method in {"PUT", "PATCH"}:
+                                        return _admin_reply(
+                                            self._administration_api.set_user_password(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                password=str(payload.get("password", "")),
+                                                # G57535-02 p. 495: the Password dialog
+                                                # types the credential twice, so the
+                                                # second entry rides with the first.
+                                                password_confirm=password_confirm_field(
+                                                    payload
+                                                ),
+                                            )
+                                        )
+                                elif len(parts) == 3 and parts[2] == "modules":
+                                    if method in {"PUT", "PATCH"}:
+                                        return _admin_reply(
+                                            self._administration_api.set_user_modules(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                modules=_body_list("modules"),
+                                            )
+                                        )
+                                elif len(parts) == 3 and parts[2] == "profiles":
+                                    if method in {"PUT", "PATCH"}:
+                                        return _admin_reply(
+                                            self._administration_api.assign_user_profile(
+                                                tenant_id=context.tenant_id,
+                                                project_id=context.project_id,
+                                                context=auth,
+                                                user_id=parts[1],
+                                                scope=str(payload.get("scope", "global")),
+                                                profile_id=str(
+                                                    payload.get("profile_id", "")
+                                                ),
+                                                assignment_project_id=str(
+                                                    payload.get("project_id", "")
+                                                ),
+                                                # G57530-01 pp. 60, 77: the Project
+                                                # Access row is keyed on the OBS
+                                                # element/responsible manager the tab
+                                                # picks, so the payload names it.
+                                                obs_id=str(payload.get("obs_id", "")),
+                                                remove=bool(payload.get("remove", False)),
+                                            )
+                                        )
                             if method == "GET" and parts == ["preferences"]:
                                 return _admin_reply(
                                     self._administration_api.preferences(
@@ -5072,6 +6608,23 @@ class ProjectLifecycleHttpRoutes:
                                     expected, int
                                 ):
                                     raise ValueError("INVALID_ADMIN_REVISION")
+                                # A key the body never mentions comes from a dialog
+                                # without that control, so it keeps the stored value
+                                # instead of wiping it: "Enable Password Policy"
+                                # (G57530-01 p. 59), the view currency (§6 p. 52),
+                                # and the three General-tab fields (G57535-02 ch. 12
+                                # p. 5) all follow that rule.
+                                current = self._administration_api.preferences(
+                                    tenant_id=context.tenant_id,
+                                    project_id=context.project_id,
+                                    context=auth,
+                                )
+
+                                def _kept(key: str, fallback: object) -> object:
+                                    if key in payload:
+                                        return payload[key]
+                                    return current.get(key, fallback)
+
                                 preferences = AdministrationPreferences(
                                     tenant_id=context.tenant_id,
                                     project_id=context.project_id,
@@ -5084,6 +6637,91 @@ class ProjectLifecycleHttpRoutes:
                                     fiscal_year_start_month=payload.get(
                                         "fiscal_year_start_month"
                                     ),
+                                    wbs_category_name=str(
+                                        payload.get("wbs_category_name", "")
+                                    )
+                                    or "Project Phase",
+                                    password_policy_enabled=bool(
+                                        # ch.14 printed p.72: "The Enable password policy
+                                        # checkbox is marked by default", so a body from a
+                                        # dialog that has no such control keeps the marked
+                                        # state rather than relaxing the rule.
+                                        _kept("password_policy_enabled", True)
+                                    ),
+                                    # §6 view currency; an empty choice means the
+                                    # base currency, which is the shipped default.
+                                    view_currency=(
+                                        str(payload["view_currency"]).strip().upper()
+                                        if "view_currency" in payload
+                                        else str(
+                                            current.get("view_currency", "")
+                                        ).strip().upper()
+                                    ),
+                                    # General tab, ch. 12 p. 5: "/" splits the
+                                    # category from the number in an ID, the week
+                                    # start applies to every calendar, and the
+                                    # duration only seeds activities added later.
+                                    code_separator=str(
+                                        _kept("code_separator", "")
+                                    ).strip(),
+                                    week_start_day=str(
+                                        _kept("week_start_day", "")
+                                    ).strip().lower(),
+                                    default_activity_duration=str(
+                                        _kept("default_activity_duration", "")
+                                    ).strip().lower(),
+                                    # Options tab, ch. 12 p. 3: the list is typed
+                                    # comma-separated, so the stored text keeps its
+                                    # commas and only loses the surrounding space.
+                                    invalid_document_types=str(
+                                        _kept("invalid_document_types", "")
+                                    ).strip(),
+                                    # The Exception Site List of the same tab (ch. 12
+                                    # printed p. 4, ch. 14 printed p. 62) is a list of
+                                    # rows, not a string, so the kept value is passed
+                                    # through as it is: either the tab's own
+                                    # [{"template", "is_launchable"}] payload or the list
+                                    # this dialog read on GET. validate() refuses a
+                                    # template that breaks a printed rule.
+                                    exception_sites=_kept("exception_sites", []),
+                                    id_lengths=IdLengths.merged(
+                                        IdLengths.defaults(), _kept("id_lengths", {})
+                                    ),
+                                    data_limits=DataLimits.merged(
+                                        DataLimits.defaults(), _kept("data_limits", {})
+                                    ),
+                                    time_periods=TimePeriods.merged(
+                                        TimePeriods.defaults(), _kept("time_periods", {})
+                                    ),
+                                    # Options tab, Online Help section. ch. 14 printed p. 108
+                                    # gives the URL a shipped value ("populated with the version
+                                    # hosted by Oracle, http://docs.oracle.com/cd/E63417_01_01/
+                                    # client_help/"), so a body from a dialog with no such field
+                                    # keeps the stored one and, before any row exists, the
+                                    # printed default. An empty string is kept as the empty
+                                    # string: ch. 12 printed p. 8 makes removing the URL the way
+                                    # "to disable the Online Help option from the Help menu for
+                                    # all users", so blank is a decision, not a gap.
+                                    online_help_url=str(
+                                        _kept("online_help_url", ONLINE_HELP_DEFAULT_URL)
+                                    ).strip(),
+                                    # "The Always launch Online Help for the F1 shortcut key
+                                    # and context-sensitive help option is not selected by
+                                    # default" (ch. 14 printed p. 108), so the fallback is
+                                    # unmarked. validate() refuses the one combination the
+                                    # dialog cannot show: marked checkbox, blank URL.
+                                    online_help_f1_enabled=bool(
+                                        _kept("online_help_f1_enabled", False)
+                                    ),
+                                    # Industry tab (ch. 12 printed p. 9, ch. 14 printed
+                                    # p. 91): one of the four printed keys. A body from a
+                                    # dialog with no Industry control keeps the stored
+                                    # choice; before any choice was made the fallback is
+                                    # the empty string, because neither page prints a
+                                    # starting industry.
+                                    industry_type=str(
+                                        _kept("industry_type", "")
+                                    ).strip(),
                                     revision=expected,
                                 )
                                 return _admin_reply(
@@ -5093,6 +6731,239 @@ class ProjectLifecycleHttpRoutes:
                                         context=auth,
                                         actor_id=session.user_id,
                                         occurred_at=now,
+                                    )
+                                )
+                            # G57530-01 §6 (printed pp. 52-53): Admin, Currencies
+                            # holds the one base currency plus its view
+                            # currencies. The base row is reconfigured in place,
+                            # so a save may also rename it.
+                            def _currency_from_body(currency_id: str) -> AdminCurrency:
+                                rate = payload.get("exchange_rate", "")
+                                return AdminCurrency(
+                                    tenant_id=context.tenant_id,
+                                    project_id=context.project_id,
+                                    currency_id=str(
+                                        payload.get("currency_id", currency_id)
+                                    ).strip().upper(),
+                                    name=str(payload.get("name", "")),
+                                    symbol=str(payload.get("symbol", "")),
+                                    exchange_rate=Decimal(str(rate).strip() or "0"),
+                                    is_base=bool(payload.get("is_base", False)),
+                                    decimal_separator=str(
+                                        payload.get("decimal_separator", ".")
+                                    ),
+                                    thousands_separator=str(
+                                        payload.get("thousands_separator", ",")
+                                    ),
+                                    decimal_places=payload.get("decimal_places", 2),
+                                    negative_format=str(
+                                        payload.get("negative_format", "minus")
+                                    ),
+                                    revision=1,
+                                )
+
+                            if method == "GET" and parts == ["currencies"]:
+                                return _admin_reply(
+                                    self._administration_api.currencies(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method == "GET"
+                                and parts == ["currencies", "convert"]
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.convert_amount(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        amount=str(query.get("amount", "")),
+                                        context=auth,
+                                    )
+                                )
+                            if method == "POST" and parts == ["currencies"]:
+                                idempotency_key = (
+                                    request_headers.get("Idempotency-Key")
+                                    or payload.get("idempotency_key")
+                                    or ""
+                                )
+                                return _admin_reply(
+                                    self._administration_api.create_currency(
+                                        _currency_from_body(""),
+                                        idempotency_key=str(idempotency_key),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and len(parts) == 2
+                                and parts[0] == "currencies"
+                                and parts[1] != "convert"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                return _admin_reply(
+                                    self._administration_api.update_currency(
+                                        _currency_from_body(parts[1]),
+                                        current_currency_id=parts[1],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method == "DELETE"
+                                and len(parts) == 2
+                                and parts[0] == "currencies"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if expected is None:
+                                    expected = query.get("expected_revision")
+                                if isinstance(expected, str):
+                                    expected = int(expected) if expected.isdigit() else -1
+                                return _admin_reply(
+                                    self._administration_api.delete_currency(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        currency_id=parts[1],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and parts == ["preferences", "view-currency"]
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                return _admin_reply(
+                                    self._administration_api.set_view_currency(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        currency_id=str(
+                                            payload.get("currency_id", "")
+                                        ),
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            # ------------------------------------------------ consent
+                            # Admin, Admin Preferences, Consent Notice tab and the
+                            # Status of User Acceptance tab above it (G57535-02 ch.12
+                            # printed pp.2-3, ch.14 printed pp.38, 112, 168).
+                            if method == "GET" and parts == ["consent", "notices"]:
+                                return _admin_reply(
+                                    self._administration_api.consent_notices(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if method == "GET" and parts == ["consent", "status"]:
+                                return _admin_reply(
+                                    self._administration_api.consent_status(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            query.get("consent_type", "")
+                                        ),
+                                        context=auth,
+                                    )
+                                )
+                            if method == "GET" and parts == ["consent", "acceptance"]:
+                                return _admin_reply(
+                                    self._administration_api.consent_acceptance_grid(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            query.get("consent_type", "")
+                                        ),
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and len(parts) == 2
+                                and parts[0] == "consent"
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                return _admin_reply(
+                                    self._administration_api.save_consent_notice(
+                                        ConsentNotice(
+                                            tenant_id=context.tenant_id,
+                                            project_id=context.project_id,
+                                            consent_type=parts[1],
+                                            message=str(payload.get("message", "")),
+                                            is_enabled=bool(
+                                                payload.get("is_enabled", False)
+                                            ),
+                                            revision=expected,
+                                        ),
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if method == "POST" and parts == ["consent", "answer"]:
+                                return _admin_reply(
+                                    self._administration_api.record_consent_answer(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            payload.get("consent_type", "")
+                                        ),
+                                        decision=str(payload.get("decision", "")),
+                                        context=auth,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method == "POST"
+                                and parts == ["consent", "forget-all"]
+                            ):
+                                api = self._administration_api
+                                return _admin_reply(
+                                    api.forget_all_consent_acceptance(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        consent_type=str(
+                                            payload.get("consent_type", "")
+                                        ),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if method == "POST" and parts == ["consent", "forget"]:
+                                wanted = payload.get("consent_type")
+                                return _admin_reply(
+                                    self._administration_api.forget_consent_answer(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                        occurred_at=now,
+                                        consent_type=(
+                                            str(wanted) if wanted else None
+                                        ),
                                     )
                                 )
                             if parts == ["dictionaries"]:
@@ -5126,6 +6997,46 @@ class ProjectLifecycleHttpRoutes:
                                             occurred_at=now,
                                         )
                                     )
+                            if method == "GET" and parts == ["categories"]:
+                                return _admin_reply(
+                                    self._administration_api.category_tabs(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method == "GET"
+                                and len(parts) == 2
+                                and parts[0] == "categories"
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.dictionary_grid(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        dictionary_code=parts[1],
+                                        context=auth,
+                                        search=query.get("search"),
+                                    )
+                                )
+                            if (
+                                method == "POST"
+                                and len(parts) == 4
+                                and parts[0] == "dictionaries"
+                                and parts[3] == "move"
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.move_dictionary_entry(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        dictionary_code=parts[1],
+                                        entry_id=parts[2],
+                                        direction=str(payload.get("direction", "")),
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
                             if len(parts) == 3 and parts[0] == "dictionaries":
                                 dictionary_code, entry_id = parts[1], parts[2]
                                 if method == "GET":
@@ -5170,6 +7081,12 @@ class ProjectLifecycleHttpRoutes:
                                             context=auth,
                                             actor_id=session.user_id,
                                             occurred_at=now,
+                                            cascade_children=_admin_flag(
+                                                payload, query, "cascade_children", "cascade"
+                                            ),
+                                            confirm_in_use=_admin_flag(
+                                                payload, query, "confirm_in_use", "confirm_in_use"
+                                            ),
                                         )
                                     )
                             if method == "GET" and parts == ["history"]:
@@ -5182,6 +7099,47 @@ class ProjectLifecycleHttpRoutes:
                                 )
                             return self._error(
                                 400, "ADMIN_REQUEST_INVALID", "error.request.invalid"
+                            )
+                        except P6DataLimitError as exc:
+                            # Same rule as the ID Lengths tab below: the refused ceiling
+                            # names the field and the number, so the dialog can mark the
+                            # box instead of reporting a malformed request.
+                            return self._error(
+                                400,
+                                exc.code,
+                                "error.request.invalid",
+                                {
+                                    "kind": exc.kind,
+                                    "limit": exc.limit,
+                                    "value": exc.value,
+                                },
+                            )
+                        except P6IdLengthError as exc:
+                            # The tab names the field it refused, so the answer
+                            # carries the field instead of a form-level code.
+                            return self._error(
+                                400,
+                                exc.code,
+                                "error.request.invalid",
+                                {
+                                    "kind": exc.kind,
+                                    "limit": exc.limit,
+                                    "length": exc.length,
+                                },
+                            )
+                        except P6TimePeriodError as exc:
+                            # Same rule for the Time Periods tab: the refused factor
+                            # names its field and its bound, and this clause has to
+                            # stay above the ValueError collapse below it.
+                            return self._error(
+                                400,
+                                exc.code,
+                                "error.request.invalid",
+                                {
+                                    "kind": exc.kind,
+                                    "limit": exc.limit,
+                                    "value": exc.value,
+                                },
                             )
                         except (TypeError, ValueError, ArithmeticError):
                             return self._error(
@@ -6668,6 +8626,20 @@ class ProjectLifecycleHttpRoutes:
                 )
                 try:
                     result = self._p6_baseline_api.create(baseline, auth_context=auth)
+                except P6DataLimitError as exc:
+                    # G57530-01 §4 p. 39: the project already holds the number of
+                    # baselines the tab allows, which the operator can read off the
+                    # code rather than guess from a form error.
+                    return self._error(
+                        400,
+                        exc.code,
+                        "error.request.invalid",
+                        {
+                            "kind": exc.kind,
+                            "limit": exc.limit,
+                            "value": exc.value,
+                        },
+                    )
                 except (TypeError, ValueError):
                     return self._error(400, "P6_BASELINE_REQUEST_INVALID", "error.request.invalid")
                 return self._json(200, result)
@@ -6860,9 +8832,20 @@ class ProjectLifecycleHttpRoutes:
             if method == "GET" and path.startswith("/api/projects/") and "/p6/udfs/" in path:
                 if self._p6_field_registry_api is None:
                     return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
-                prefix, registry_version = path.split("/p6/udfs/", 1)
+                # The definition editor asks for one subject area at a time. The
+                # Help topic's list covers Activity, Project, Resource, Resource
+                # Assignment and WBS, so the filter is a query parameter; without
+                # it the route keeps the Activity default the Details pane uses.
+                split = urlsplit(path)
+                prefix, registry_version = split.path.split("/p6/udfs/", 1)
                 project_id = prefix[len("/api/projects/"):]
                 if not project_id or not registry_version or "/" in registry_version:
+                    return self._error(400, "P6_UDF_REQUEST_INVALID", "error.request.invalid")
+                subject_area = (
+                    parse_qs(split.query, keep_blank_values=True).get("subject_area", [""])[0]
+                    or "Activity"
+                )
+                if len(subject_area) > 80 or "\x00" in subject_area:
                     return self._error(400, "P6_UDF_REQUEST_INVALID", "error.request.invalid")
                 try:
                     context = self._api.open_project(session_id, project_id, now=now).context
@@ -6875,7 +8858,7 @@ class ProjectLifecycleHttpRoutes:
                 udfs = self._p6_field_registry_api.list_udfs(
                     BackendScope(context.tenant_id, context.project_id, context.revision),
                     registry_version,
-                    "Activity",
+                    subject_area,
                     auth_context=auth,
                 )
                 return self._json(200, {
@@ -7159,6 +9142,10 @@ class ProjectLifecycleHttpRoutes:
                     if len(values) != len(raw_values): raise ValueError
                     definition = P6CodeDefinition(BackendScope(context.tenant_id, context.project_id, context.revision), payload.get("code_id", ""), payload.get("name", ""), payload.get("subject_area", ""), payload.get("scope_kind", ""), payload.get("scope_key", ""), values)
                     result = self._p6_code_api.create(definition, auth_context=auth)
+                # G57530-01 §4 p. 39: "Maximum activity codes per project ... Valid
+                # values are 0-500" (G57535-02 p. 566). A documented administrative
+                # ceiling is not a malformed form, so it keeps its own code.
+                except P6DataLimitError as exc: return self._error(400, exc.code, "error.request.invalid", {"kind": exc.kind, "limit": exc.limit, "value": exc.value})
                 except (TypeError, ValueError): return self._error(400, "P6_CODE_REQUEST_INVALID", "error.request.invalid")
                 return self._json(200, result)
             if method == "GET" and path.startswith("/api/projects/") and "/p6/code-assignments" in urlsplit(path).path:
@@ -7608,7 +9595,7 @@ class ProjectLifecycleHttpRoutes:
                 if not project_id:
                     return self._error(400, "PROJECT_ID_REQUIRED", "error.project.id_required")
                 response = self._api.open_project(session_id, project_id, now=now)
-                return self._json(200, {"context": asdict(response.context)})
+                return self._json(200, {"context": response.context.document()})
             if method == "POST" and path.startswith("/api/projects/") and path.endswith("/checkout"):
                 project_id = path[len("/api/projects/"):-len("/checkout")].rstrip("/")
                 if not project_id or "/" in project_id:
@@ -7739,7 +9726,19 @@ class ProjectLifecycleHttpRoutes:
                     increment_activity_id=payload.get("increment_activity_id", False),
                     now=now,
                 )
-                return self._json(201, {"context": asdict(response.context)})
+                self._record_audit(
+                    tenant_id=response.context.tenant_id,
+                    project_id=response.context.project_id,
+                    actor_user_id=response.context.user_id,
+                    action="project.create",
+                    entity_kind="project",
+                    entity_id=response.context.project_id,
+                    detail={
+                        "project_id": response.context.project_id,
+                        "name": str(payload.get("name", "")),
+                    },
+                )
+                return self._json(201, {"context": response.context.document()})
             if method == "PATCH" and path.startswith("/api/projects/") and path.count("/") == 3:
                 project_id = path[len("/api/projects/"):]
                 if not project_id:
@@ -7814,6 +9813,20 @@ class ProjectLifecycleHttpRoutes:
                     expected_revision=payload.get("expected_revision"),
                     now=now,
                 )
+                self._record_audit(
+                    tenant_id=project.tenant_id,
+                    project_id=project.project_id,
+                    actor_user_id=self._api.get_session(
+                        session_id, now=now
+                    ).user_id,
+                    action="project.update",
+                    entity_kind="project",
+                    entity_id=project.project_id,
+                    detail={
+                        "project_id": project.project_id,
+                        "revision": project.revision,
+                    },
+                )
                 return self._json(200, {"project": asdict(project)})
             return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
         except SessionError as exc:
@@ -7884,6 +9897,269 @@ class ProjectLifecycleHttpRoutes:
             )
         except TypeError:
             return self._error(500, "INTERNAL_ERROR", "error.internal")
+
+    # The owner-facing project-collaboration contract. One membership row is the
+    # whole answer to "who is on this project and at which level", so this family
+    # writes that row and never a role.
+    PROJECT_COLLABORATION_CONTRACT_VERSION = "project-collaboration-http.v1"
+    _COLLABORATION_REQUEST_CODES = (
+        "PROJECT_MEMBER_TARGET_REQUIRED",
+        "PROJECT_ACCESS_LEVEL_INVALID",
+        "PROJECT_ACCESS_LEVEL_REQUIRED",
+        "PROJECT_WBS_SCOPE_INVALID",
+        "ACCOUNT_TYPE_INVALID",
+    )
+
+    def _handle_project_collaboration_route(
+        self,
+        method: str,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+        body: bytes,
+    ) -> tuple[int, dict[str, object], bytes] | None:
+        """Route the project owner\'s collaboration surface over HTTP.
+
+        Three account types decide *who you are*; the routes here decide what one
+        Pro User may do inside one project: Read, Write or Limited WBS Read, plus
+        the two independent management flags and the WBS branch roots that narrow
+        a Limited WBS Read. Every call is re-authorized from the stored
+        membership row on the way in - never from a flag in the request - so
+        hiding this panel in the browser is not what protects a project, and a
+        revoked collaborator is out on the very next request.
+
+        A path outside ``/collaboration/members`` returns ``None``, which keeps
+        every other route family answering exactly as it did before.
+        """
+
+        if not path.startswith("/api/projects/") or "/collaboration/members" not in path:
+            return None
+        head, _, tail = path.partition("/collaboration/members")
+        project_id = head[len("/api/projects/"):]
+        if not project_id or "/" in project_id:
+            return self._collaboration_request_invalid()
+        try:
+            payload = json.loads(body.decode("utf-8") or "{}") if body else {}
+        except (UnicodeDecodeError, ValueError):
+            return self._collaboration_request_invalid()
+        if not isinstance(payload, dict):
+            return self._collaboration_request_invalid()
+        if (
+            payload.get("contract_version", self.PROJECT_COLLABORATION_CONTRACT_VERSION)
+            != self.PROJECT_COLLABORATION_CONTRACT_VERSION
+        ):
+            return self._error(
+                400,
+                "PROJECT_COLLABORATION_CONTRACT_UNSUPPORTED",
+                "error.request.invalid",
+            )
+        parts = [segment for segment in tail.strip("/").split("/") if segment]
+        if len(parts) > 1 and parts[1] != "wbs-scope":
+            return self._collaboration_request_invalid()
+        session = self._api.get_session(session_id, now=now)
+
+        def document(kind: str, **fields: object) -> tuple[int, dict[str, object], bytes]:
+            return self._json(
+                200,
+                {
+                    "contract_version": self.PROJECT_COLLABORATION_CONTRACT_VERSION,
+                    "kind": kind,
+                    "project_id": project_id,
+                    **fields,
+                },
+            )
+
+        def collaboration_roots(default: object = None) -> tuple[str, ...]:
+            """The branch list as the owner stated it, never as a split string.
+
+            A JSON body should carry a list. A comma-separated string is accepted
+            because the dialog posts one; anything else is a request error rather
+            than a grant over someone\'s project data.
+            """
+
+            raw_roots = payload.get("wbs_roots", default)
+            if raw_roots is None:
+                return ()
+            if isinstance(raw_roots, str):
+                return tuple(
+                    part.strip()
+                    for part in raw_roots.replace(";", ",").split(",")
+                    if part.strip()
+                )
+            if isinstance(raw_roots, (list, tuple)):
+                return tuple(str(part) for part in raw_roots if str(part).strip())
+            raise ValueError("PROJECT_WBS_SCOPE_INVALID")
+
+        try:
+            if method == "GET" and not parts:
+                members = self._api.list_project_members(session_id, project_id, now=now)
+                return document("project_collaboration_members", members=list(members))
+            if method == "POST" and not parts:
+                target_user_id = str(payload.get("target_user_id") or "").strip()
+                grant = self._api.invite_project_member(
+                    session_id,
+                    project_id,
+                    target_user_id=target_user_id,
+                    level=str(payload.get("level") or ""),
+                    can_manage_members=bool(payload.get("can_manage_members", False)),
+                    can_manage_settings=bool(payload.get("can_manage_settings", False)),
+                    wbs_roots=collaboration_roots(),
+                    now=now,
+                )
+                self._record_audit(
+                    tenant_id=session.tenant_id,
+                    project_id=project_id,
+                    actor_user_id=session.user_id,
+                    action="project.member.grant",
+                    entity_kind="collaboration",
+                    entity_id=target_user_id,
+                    detail={"level": grant.get("level"), "wbs_roots": list(grant.get("wbs_roots") or ())},
+                )
+                status, headers, raw = document(
+                    "project_collaboration_grant", grant=grant
+                )
+                return (201, headers, raw)
+            if method == "PATCH" and len(parts) == 1:
+                target_user_id = parts[0]
+                current = self._collaboration_grant(
+                    session_id, project_id, target_user_id, now=now
+                )
+                if current is None:
+                    return self._error(
+                        404,
+                        "PROJECT_COLLABORATION_MEMBER_NOT_FOUND",
+                        "error.resource.not_found",
+                    )
+                level = payload.get("level")
+                if level is None:
+                    level = current.get("level") or ""
+                    if not level:
+                        # The row predates the decision, so no level is implied by
+                        # an edit of the flags alone: the owner has to state one.
+                        return self._error(
+                            400,
+                            "PROJECT_ACCESS_LEVEL_REQUIRED",
+                            "error.request.invalid",
+                        )
+                grant = self._api.invite_project_member(
+                    session_id,
+                    project_id,
+                    target_user_id=target_user_id,
+                    level=str(level),
+                    can_manage_members=(
+                        bool(payload["can_manage_members"])
+                        if "can_manage_members" in payload
+                        else bool(current.get("can_manage_members"))
+                    ),
+                    can_manage_settings=(
+                        bool(payload["can_manage_settings"])
+                        if "can_manage_settings" in payload
+                        else bool(current.get("can_manage_settings"))
+                    ),
+                    wbs_roots=collaboration_roots(tuple(current.get("wbs_roots") or ())),
+                    now=now,
+                )
+                self._record_audit(
+                    tenant_id=session.tenant_id,
+                    project_id=project_id,
+                    actor_user_id=session.user_id,
+                    action="project.member.update",
+                    entity_kind="collaboration",
+                    entity_id=target_user_id,
+                    detail={"level": grant.get("level"), "wbs_roots": list(grant.get("wbs_roots") or ())},
+                )
+                return document("project_collaboration_grant", grant=grant)
+            if method == "DELETE" and len(parts) == 1:
+                revocation = self._api.revoke_project_member(
+                    session_id, project_id, target_user_id=parts[0], now=now
+                )
+                self._record_audit(
+                    tenant_id=session.tenant_id,
+                    project_id=project_id,
+                    actor_user_id=session.user_id,
+                    action="project.member.revoke",
+                    entity_kind="collaboration",
+                    entity_id=parts[0],
+                    detail={"revoked": bool(revocation.get("revoked"))},
+                )
+                return document("project_collaboration_revocation", revocation=revocation)
+            if method == "PUT" and len(parts) == 2 and parts[1] == "wbs-scope":
+                if "wbs_roots" not in payload:
+                    return self._collaboration_request_invalid()
+                grant = self._api.set_project_member_wbs_scope(
+                    session_id,
+                    project_id,
+                    target_user_id=parts[0],
+                    wbs_roots=collaboration_roots(),
+                    now=now,
+                )
+                self._record_audit(
+                    tenant_id=session.tenant_id,
+                    project_id=project_id,
+                    actor_user_id=session.user_id,
+                    action="project.member.wbs_scope",
+                    entity_kind="collaboration",
+                    entity_id=parts[0],
+                    detail={"wbs_roots": list(grant.get("wbs_roots") or ())},
+                )
+                return document("project_collaboration_grant", grant=grant)
+        except AuthorizationError as exc:
+            code = _stable_error_code(exc, "AUTHORIZATION_DENIED")
+            if code in self._COLLABORATION_REQUEST_CODES:
+                return self._error(400, code, "error.request.invalid")
+            self._record_audit(
+                tenant_id=session.tenant_id,
+                project_id=project_id,
+                actor_user_id=session.user_id,
+                action="project.collaboration.denied",
+                entity_kind="security",
+                entity_id=code,
+                detail={"project_id": project_id},
+            )
+            return self._error(403, code, "error.authorization.denied")
+        except ProjectLifecycleError as exc:
+            code = str(exc)
+            if code == "PROJECT_COLLABORATION_UNAVAILABLE":
+                return self._error(503, code, "error.resource.unavailable")
+            if code == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                return self._error(
+                    403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied"
+                )
+            return self._error(
+                400,
+                _stable_error_code(exc, "PROJECT_COLLABORATION_REQUEST_INVALID"),
+                "error.request.invalid",
+            )
+        except (TypeError, KeyError):
+            return self._error(500, "INTERNAL_ERROR", "error.internal")
+        return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+
+    def _collaboration_request_invalid(self) -> tuple[int, dict[str, object], bytes]:
+        return self._error(
+            400, "PROJECT_COLLABORATION_REQUEST_INVALID", "error.request.invalid"
+        )
+
+    def _collaboration_grant(
+        self,
+        session_id: str,
+        project_id: str,
+        target_user_id: str,
+        *,
+        now: datetime,
+    ) -> dict[str, object] | None:
+        """The stored row for one collaborator, read through the same authorization.
+
+        :meth:`ProjectLifecycleService.project_members` already refuses a caller
+        without the member-management grant, so a PATCH cannot be used to probe a
+        row the actor may not list.
+        """
+
+        for grant in self._api.list_project_members(session_id, project_id, now=now):
+            if grant.get("user_id") == target_user_id:
+                return dict(grant)
+        return None
+
 
     def _handle_earned_value_route(
         self,
@@ -8478,7 +10754,9 @@ class ProjectLifecycleHttpRoutes:
                 return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
             raise
         session = self._api.get_session(session_id, now=now)
-        auth = context.authorization_context(session.roles)
+        auth = self._matrix_authorized_context(
+            context, session, method=method, path=path, body=body
+        )
         scope = BackendScope(context.tenant_id, context.project_id, context.revision)
         try:
             payload = json.loads(body.decode("utf-8") or "{}")
@@ -8538,6 +10816,22 @@ class ProjectLifecycleHttpRoutes:
             }:
                 return self._error(409, code, "error.p6.baseline.capture.conflict")
             return self._error(400, code, "error.p6.baseline.capture.invalid")
+        self._record_audit(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            actor_user_id=session.user_id,
+            action="baseline.capture",
+            entity_kind="baseline",
+            entity_id=str(result.get("baseline_id", payload.get("baseline_id", ""))),
+            detail={
+                "project_id": context.project_id,
+                "baseline_id": result.get(
+                    "baseline_id", payload.get("baseline_id", "")
+                ),
+                "name": payload.get("name", ""),
+                "replayed": bool(result.get("replayed", False)),
+            },
+        )
         return self._json(200 if result["replayed"] else 201, result)
 
     @classmethod
@@ -9039,6 +11333,32 @@ class ProjectLifecycleHttpRoutes:
             for key, values in parse_qs(split.query, keep_blank_values=True).items()
         }
         session = self._api.get_session(session_id, now=now)
+        if getattr(session, "account_type", ACCOUNT_PRO_USER) == ACCOUNT_FREE_USER:
+            # A Free User is not a project member, so the ordinary path here - open
+            # the project and take the collaboration grant its owner recorded - does
+            # not apply to it. The account carries its own grant instead: the context
+            # is built from the identity with no roles at all, and both the request
+            # shapes and the per-form selection are narrowed in the backend, so the
+            # account reaches its chosen form and nothing else.
+            marker = route_path.find("/forms")
+            free_project = ""
+            if route_path.startswith("/api/projects/") and marker > 0:
+                free_project = unquote(route_path[len("/api/projects/"):marker].strip("/"))
+            free_auth = AuthorizationContext(
+                tenant_id=session.tenant_id,
+                project_id=free_project or ORGANIZATION_LIBRARY_PROJECT,
+                user_id=session.user_id,
+                roles=frozenset(),
+                account_type=ACCOUNT_FREE_USER,
+            )
+            return self._form_builder_routes.handle(
+                method,
+                route_path,
+                auth=free_auth,
+                body=body,
+                headers=headers,
+                query=query,
+            )
         if route_path.startswith(ORGANIZATION_ROUTE):
             auth = AuthorizationContext(
                 tenant_id=session.tenant_id,
@@ -9225,6 +11545,32 @@ class ProjectLifecycleHttpRoutes:
             status,
             {"Content-Type": "application/json; charset=utf-8"},
             json.dumps(payload, separators=(",", ":"), default=str).encode("utf-8"),
+        )
+
+    def _record_audit(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str | None,
+        actor_user_id: str,
+        action: str,
+        entity_kind: str,
+        entity_id: str | None = None,
+        detail: dict[str, object] | None = None,
+    ) -> None:
+        """Best-effort central audit emission; never fails the mutation."""
+
+        recorder = self._central_audit_recorder
+        if recorder is None:
+            return
+        recorder.record(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            actor_user_id=actor_user_id,
+            action=action,
+            entity_kind=entity_kind,
+            entity_id=entity_id,
+            detail=detail,
         )
 
     @classmethod

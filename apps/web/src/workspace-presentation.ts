@@ -55,6 +55,16 @@ export type GanttBarStyle = {
   labelPosition: GanttBarLabelPosition;
   /** Bar Settings > "Calendar nonwork time": neck the bar at nonwork weeks. */
   necking: boolean;
+  /**
+   * Bar Settings > "Show bar when collapsed": draw this bar on a collapsed
+   * WBS/grouping band using the band's derived start and finish.
+   */
+  showWhenCollapsed: boolean;
+  /**
+   * Bar Settings > "Show bar for grouping bands": draw this bar as a summary
+   * bar only, spanning the derived dates of a WBS/grouping band.
+   */
+  showForGroupingBands: boolean;
 };
 
 export type GanttSightLines = {
@@ -161,6 +171,15 @@ export type WbsBandLabels = {
   name: boolean;
 };
 
+/**
+ * The information types View > Chart Box Template offers for a WBS chart box
+ * (Help v26 p.129: "To change the displayed information, choose View, Chart Box
+ * Template, then an information type"). Every entry reads a field the WBS core
+ * already returns, so a template can never ask for data the product does not have.
+ */
+export const WBS_CHART_BOX_FIELDS = ["code", "name", "activities", "sequence", "revision"] as const;
+export type WbsChartBoxField = (typeof WBS_CHART_BOX_FIELDS)[number];
+
 export type WbsPresentation = {
   /** One colour per WBS depth, level 1 first. The last entry applies to deeper levels. */
   levelColors: string[];
@@ -174,6 +193,12 @@ export type WbsPresentation = {
   /** Minimum band row height in CSS pixels. */
   rowHeight: number;
   labels: WbsBandLabels;
+  /** Chart View > Chart Font and Colors > Back Color: the chart surface behind the boxes. */
+  chartBackColor: string;
+  /** Chart View > Chart Font and Colors > Box Color: the fill of each WBS chart box. */
+  chartBoxColor: string;
+  /** Chart View > Chart Box Template: the information types drawn in a box, in order. */
+  chartBoxTemplate: WbsChartBoxField[];
 };
 
 export type ChromeVisibility = {
@@ -345,6 +370,11 @@ const DEFAULT_WBS: WbsPresentation = {
   textColor: "#000000",
   rowHeight: 22,
   labels: { title: false, code: true, name: true },
+  // Chart View defaults to what the surface already painted: a plain canvas, a
+  // white box, and the code, name and record facts the WBS core returns.
+  chartBackColor: "#ffffff",
+  chartBoxColor: "#ffffff",
+  chartBoxTemplate: [...WBS_CHART_BOX_FIELDS].filter((field) => field !== "activities"),
 };
 
 const DEFAULT_TIMESCALE: GanttTimescale = {
@@ -375,6 +405,8 @@ function bar(style: Partial<GanttBarStyle> & Pick<GanttBarStyle, "bodyColor">): 
     labelField: "none",
     labelPosition: "right",
     necking: true,
+    showWhenCollapsed: false,
+    showForGroupingBands: false,
     ...style,
   };
 }
@@ -418,7 +450,12 @@ export const DEFAULT_PRESENTATION: WorkspacePresentation = {
   chrome: { ...DEFAULT_CHROME },
   filters: EMPTY_ACTIVITY_FILTERS,
   timescale: { ...DEFAULT_TIMESCALE },
-  wbs: { ...DEFAULT_WBS, levelColors: [...DEFAULT_WBS_LEVEL_COLORS], labels: { ...DEFAULT_WBS.labels } },
+  wbs: {
+    ...DEFAULT_WBS,
+    levelColors: [...DEFAULT_WBS_LEVEL_COLORS],
+    labels: { ...DEFAULT_WBS.labels },
+    chartBoxTemplate: [...DEFAULT_WBS.chartBoxTemplate],
+  },
   formats: {
     ...DEFAULT_FORMATS,
     units: { ...DEFAULT_FORMATS.units },
@@ -439,7 +476,7 @@ export const DEFAULT_PRESENTATION: WorkspacePresentation = {
     // every bar, and draws the milestone as a black down triangle.
     task: bar({ bodyColor: "#0000ff", borderColor: "#000000", filter: "task", height: 9, labelField: "finish-id-name" }),
     critical: bar({ bodyColor: "#ff0000", borderColor: "#000000", filter: "critical", height: 9, labelField: "finish-id-name" }),
-    summary: bar({ bodyColor: "#000000", borderColor: "#000000", filter: "summary", height: 5, startShape: "triangle-down", finishShape: "triangle-down", labelField: "finish-id-name" }),
+    summary: bar({ bodyColor: "#000000", borderColor: "#000000", filter: "summary", height: 5, startShape: "triangle-down", finishShape: "triangle-down", labelField: "finish-id-name", showForGroupingBands: true }),
     milestone: bar({ bodyColor: "#000000", borderColor: "#000000", filter: "milestone", bodyShape: "triangle-down", height: 9, labelField: "finish-id-name" }),
     progress: bar({ bodyColor: "#17365d", borderColor: "#17365d", filter: "all", height: 4 }),
     actual: bar({ bodyColor: "#008000", borderColor: "#004d00", filter: "all", row: 2, height: 4 }),
@@ -495,6 +532,8 @@ export function normalizeBarStyle(value: unknown, fallback: GanttBarStyle): Gant
     labelField: oneOf(GANTT_LABEL_FIELDS, input.labelField, fallback.labelField),
     labelPosition: oneOf(GANTT_LABEL_POSITIONS, input.labelPosition, fallback.labelPosition),
     necking: boolean(input.necking, fallback.necking),
+    showWhenCollapsed: boolean(input.showWhenCollapsed, fallback.showWhenCollapsed),
+    showForGroupingBands: boolean(input.showForGroupingBands, fallback.showForGroupingBands),
   };
 }
 
@@ -575,7 +614,25 @@ export function normalizeWbs(value: unknown, fallback: WbsPresentation = DEFAULT
       code: boolean(labelsInput.code, fallback.labels.code),
       name: boolean(labelsInput.name, fallback.labels.name),
     },
+    chartBackColor: color(input.chartBackColor, fallback.chartBackColor),
+    chartBoxColor: color(input.chartBoxColor, fallback.chartBoxColor),
+    chartBoxTemplate: normalizeChartBoxTemplate(input.chartBoxTemplate, fallback.chartBoxTemplate),
   };
+}
+
+/**
+ * The template keeps the vocabulary order so two layouts that tick the same
+ * information types draw the same box, whatever order they were saved in. An
+ * empty selection falls back to the default field list: a chart with no content
+ * is never a valid layout.
+ */
+function normalizeChartBoxTemplate(value: unknown, fallback: readonly WbsChartBoxField[]): WbsChartBoxField[] {
+  const source = Array.isArray(value) ? value.filter((item): item is WbsChartBoxField =>
+    WBS_CHART_BOX_FIELDS.includes(item as WbsChartBoxField),
+  ) : [];
+  const unique = WBS_CHART_BOX_FIELDS.filter((field) => source.includes(field));
+  if (unique.length) return unique;
+  return WBS_CHART_BOX_FIELDS.filter((field) => fallback.includes(field));
 }
 
 /** Colour for a zero-based WBS depth; deeper levels reuse the last colour. */

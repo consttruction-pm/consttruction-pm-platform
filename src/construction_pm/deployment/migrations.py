@@ -193,6 +193,44 @@ def _initialize_exchange(connection: Any) -> None:
     )
 
 
+def _initialize_central_audit(connection: Any) -> None:
+    """Create the append-only central audit register.
+
+    Project creation, activity mutations and baseline capture write a bounded
+    event here so the global audit is no longer empty. The table is additive,
+    append-only (trigger-enforced) and gets the standard Revoke + RLS hardening.
+    """
+
+    from ..central_audit import PostgresCentralAuditStore
+
+    PostgresCentralAuditStore(connection).initialize()
+    _harden_tables(connection, ("cubi_audit_event",))
+
+
+def _initialize_security_profiles(connection: Any) -> None:
+    """Create the durable store behind Security Profiles and Module Access.
+
+    G57530-01 pp. 58-78 makes the global and project security profiles, plus the
+    per-user module access flags, the source of a user's privileges. The
+    Administration surface could not offer an editable privilege matrix until
+    these tables existed. Seeding one tenant's starter profiles happens on first
+    use rather than here, because a migration runs before any tenant is known.
+    """
+
+    from ..security_profiles import SecurityProfileStore
+
+    SecurityProfileStore(connection, dialect="postgres").initialize()
+    _harden_tables(
+        connection,
+        (
+            "security_profiles",
+            "security_profile_privileges",
+            "user_module_access",
+            "user_security_profiles",
+        ),
+    )
+
+
 def _initialize_scheduling_state(connection: Any) -> None:
     from ..project_schedule_settings_repository import (
         PostgresProjectScheduleSettingsRepository,
@@ -216,6 +254,33 @@ def _initialize_risk(connection: Any) -> None:
     from ..risk_persistence import PostgresRiskStore
 
     PostgresRiskStore(connection).initialize()
+
+
+def _initialize_user_directory(connection: Any) -> None:
+    """Create the durable store behind Admin > Users (step 33).
+
+    G57530-01 pp. 58-78 makes the Users window the place where an account is given
+    its module access, its security profiles and its password, and p. 59 makes the
+    Admin Preferences "Enable Password Policy" checkbox the rule that password has
+    to satisfy. The accounts themselves already live in ``identity_users``, created
+    with the identity store; this step adds only what Administration owns on top of
+    them: the Contact-tab office phone, the personal-calendar resource link and the
+    resource-node selection, plus the preferences column the policy flag needs.
+    """
+
+    from ..user_directory import UserDirectoryStore
+
+    UserDirectoryStore(connection, dialect="postgres").initialize()
+    # ``identity_users`` is already locked by step 16; only the new table needs it.
+    _harden_tables(connection, ("user_directory_extras",))
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT EXISTS "
+            "password_policy_enabled INTEGER NOT NULL DEFAULT 0"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
 
 
 def _harden_tables(connection: Any, tables: tuple[str, ...]) -> None:
@@ -403,6 +468,100 @@ def _initialize_reports(connection: Any) -> None:
     )
 
 
+def _apply_account_types_and_collaboration(connection: Any) -> None:
+    """Land the three-account-type decision on an existing production database.
+
+    The decision is that an account says *who* a person is (Pro User, Global Admin,
+    Free User) and a project membership row says *what* they may do in that project.
+    Nothing here deletes a row, so an account that could reach a project before this
+    step can still reach it afterwards:
+
+    * ``identity_users.account_type`` is filled where it is empty, from the role
+      tokens the account already carries. ``global_admin`` stays the owner's
+      exclusive type, ``free_user`` stays form-only, and every legacy Engineering or
+      Enterprise project token - ``viewer``, ``planner``, ``project_admin``,
+      ``enterprise_*`` - describes an account *inside* the product, so it classifies
+      as a Pro User whose project authority now comes from membership;
+    * the membership grant columns (``access_level``, ``can_manage_members``,
+      ``can_manage_settings``, ``wbs_roots``, ``granted_by``, ``granted_at``) and the
+      project ``owner_user_id`` are added in place by the collaboration store;
+    * ``access_level`` is deliberately **not** backfilled. An empty level means the
+      row is unclassified, and the policy then keeps honouring the account's legacy
+      role tokens for that project until the owner states a level in the members
+      window. Guessing a level here would be the one way to silently drop access a
+      live collaborator has today, so the migration records no level and the owner
+      decides it;
+    * ``free_user_form_access`` is created empty. A Free User with no selected form
+      therefore sees nothing, which is the safe reading of the decision, rather than
+      inheriting the whole project's form library.
+    """
+
+    from ..free_user_forms import FREE_USER_FORM_TABLE, SqlFreeUserFormStore
+    from ..project_collaboration import SqlProjectAccessStore
+
+    # The caller owns the surrounding transaction: ``initialize_production_schema``
+    # says so, and its advisory lock is transaction-scoped. A store's own flush
+    # commits the connection it was handed, which would end the bootstrap in the
+    # middle of this step and release that lock - the second cold start would then
+    # run the same DDL at the same time, and PostgreSQL reports the collision later
+    # as ``InFailedSqlTransaction`` from whatever statement happens next. So both
+    # stores are handed a no-op flush here.
+    def _keep_transaction_open() -> None:
+        return None
+
+    SqlProjectAccessStore.for_postgres(
+        connection, commit=_keep_transaction_open
+    ).ensure_schema()
+    SqlFreeUserFormStore.for_postgres(
+        connection, commit=_keep_transaction_open
+    ).ensure_schema()
+    _harden_tables(connection, (FREE_USER_FORM_TABLE,))
+    # The classification belongs to the identity table, so it runs only when that
+    # table really carries the column. Step 1 creates it, but a database restored
+    # from an older dump does not have it yet, and a failed statement here would
+    # abort the whole migration transaction for the reason described above. Such a
+    # database is classified by the identity store that adds the column, and its
+    # accounts keep the role-token authority the policy already honours.
+    columns = {
+        str(row[0])
+        for row in connection.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'identity_users'"
+        ).fetchall()
+    }
+    if {"account_type", "roles_json"} <= columns:
+        connection.execute(
+            """
+            UPDATE identity_users
+               SET account_type = CASE
+                     WHEN roles_json LIKE '%"global_admin%' THEN 'global_admin'
+                     WHEN roles_json LIKE '%"free_user%' THEN 'free_user'
+                     ELSE 'pro_user'
+                   END
+             WHERE account_type IS NULL OR account_type = ''
+            """
+        )
+
+
+def _initialize_report_organizations(connection: Any) -> None:
+    """Create the report groups and batch reports over the stored register.
+
+    CB-15 first wrote this DDL into step 21, which every deployed database had
+    already recorded: ``apply_migrations`` skips a recorded version, so the two
+    new tables were never created there. A step's checksum hashes its identity
+    rather than its DDL, so the ledger reported nothing; only the structural
+    fingerprint flagged the gap as ``structure`` drift on an idle boot. It rides
+    on its own version instead, so an existing database reaches the same shape as
+    a fresh one without replaying recorded DDL. The same lock step 16 applies to
+    every other table covers the new rows here.
+    """
+
+    from ..report_organizations import PostgresReportOrganizationStore
+
+    PostgresReportOrganizationStore(connection).initialize()
+    _harden_tables(connection, ("project_report_group", "project_report_batch"))
+
+
 def _initialize_project_closeout(connection: Any) -> None:
     """Create the closeout record and its append-only event log.
 
@@ -417,6 +576,21 @@ def _initialize_project_closeout(connection: Any) -> None:
     PostgresProjectCloseoutStore(connection).initialize()
     _harden_tables(
         connection, ("project_closeout", "project_closeout_event")
+    )
+
+
+def _initialize_ai_gateway(connection: Any) -> None:
+    """Create the durable capability catalogue, invocation journal and audit log."""
+    from ..ai_gateway_persistence import PostgresAIGatewayStore
+
+    PostgresAIGatewayStore(connection).initialize()
+    _harden_tables(
+        connection,
+        (
+            "ai_gateway_capability_registry",
+            "ai_gateway_invocation_idempotency",
+            "ai_gateway_audit_event",
+        ),
     )
 
 
@@ -488,6 +662,379 @@ def _initialize_project_administration(connection: Any) -> None:
             "project_administration_idempotency",
         ),
     )
+
+
+def _initialize_administration_categories(connection: Any) -> None:
+    """Converge an existing database on the Admin Categories columns.
+
+    G57530-01 §5 keeps the category hierarchy (``parent_entry_id``), the per-tab
+    view columns (``attributes``) and the WBS category name
+    (``wbs_category_name``) beside the dictionary and preference rows. That DDL
+    lives in the store's idempotent ``initialize()``, which step 27 already
+    recorded on every deployed database: a recorded step is never re-run, and a
+    step's checksum only covers its version, name, revision and qualname, so
+    widening the body cannot ask the ledger to replay it. Without this step an
+    older deployment answers every preferences, dictionary and ``/categories``
+    read with a database error, while a freshly created database passes.
+    """
+
+    from ..administration_persistence import PostgresAdministrationStore
+
+    PostgresAdministrationStore(connection).initialize()
+
+
+def _initialize_administration_currencies(connection: Any) -> None:
+    """Converge an existing database on the Admin Currencies store.
+
+    G57530-01 §6 (printed pp. 52-53) puts the base currency, its view currencies
+    and the view-currency selection beside the preference rows this ledger
+    already owns. That DDL lives in the administration store's idempotent
+    ``initialize()`` again, so the same reason step 32 existed applies: a
+    recorded step is never replayed, so the currency table needs its own.
+    Without it an older deployment answers ``/administration/currencies`` with a
+    database error, which the service reports as a 400.
+    """
+
+    from ..administration_persistence import PostgresAdministrationStore
+
+    PostgresAdministrationStore(connection).initialize()
+
+
+def _initialize_financial_period_calendars(connection: Any) -> None:
+    """Create the financial period register and the calendar register it hangs on.
+
+    G57535-02 puts both in the same Administration dialog box: Financial Periods
+    (printed pp. 23-24) lists the periods a project is cut into, and Financial
+    Period Calendars (printed p. 21) names the calendar those periods are cut
+    along, one of them Default for the organization. Their DDL lives in the two
+    repositories' idempotent ``initialize()``, and no recorded step ever called
+    them, so a deployed database has neither table: the window lists an empty
+    register instead of the stored rows and every write fails on a missing
+    relation. The period register rides in the same step because a calendar the
+    project's periods do not live in cannot be read back by that dialog.
+    """
+
+    from ..p6_financial_period_calendar_repository import (
+        PostgresP6FinancialPeriodCalendarRepository,
+    )
+    from ..p6_financial_period_repository import PostgresP6FinancialPeriodRepository
+
+    PostgresP6FinancialPeriodRepository(connection).initialize()
+    PostgresP6FinancialPeriodCalendarRepository(connection).initialize()
+
+
+def _initialize_baseline_registers(connection: Any) -> None:
+    """Create the stored-baseline window: the register, its activity rows and the summary-role table.
+
+    G57535-02 Ch.6 (printed pp. 266-269) treats a baseline as a stored object the
+    Maintain Baselines dialog lists, copies and assigns, and printed p. 535 gives
+    the Assign Baselines dialog its own project/primary/secondary/tertiary roles.
+    The DDL lives in the three repositories' idempotent ``initialize()`` and no
+    recorded step ever called them, so a database brought up from this registry
+    has none of the four tables: capture fails on a missing relation instead of
+    storing the window, and the role table's foreign key to ``p6_baseline``
+    requires that register to be created first.
+    """
+
+    from ..p6_baseline_activity_repository import PostgresP6BaselineActivityRepository
+    from ..p6_baseline_assignment import PostgresP6BaselineRoleAssignmentRepository
+    from ..p6_baseline_repository import PostgresP6BaselineRepository
+
+    PostgresP6BaselineRepository(connection).initialize()
+    PostgresP6BaselineActivityRepository(connection).initialize()
+    PostgresP6BaselineRoleAssignmentRepository(connection).initialize()
+
+
+# -- identity account-type columns (step 47) --------------------------------
+_IDENTITY_ACCOUNT_TYPE_CASE = """CASE
+                     WHEN roles_json LIKE '%"global_admin%' THEN 'global_admin'
+                     WHEN roles_json LIKE '%"free_user%' THEN 'free_user'
+                     ELSE 'pro_user'
+                   END"""
+# A ``roles_json`` that actually carries a token: ``[]`` (or NULL/empty) must stay
+# unclassified, because ``account_type_for_roles`` returns "" for an account with
+# no role token and inventing ``pro_user`` there would be a claim the code does not
+# make. ``left(...) = '['`` keeps a malformed value out of the sweep too.
+_IDENTITY_HAS_ROLE_TOKEN = (
+    "left(btrim(coalesce(roles_json, '')), 1) = '[' "
+    "AND length(btrim(coalesce(roles_json, ''))) > 2"
+)
+
+
+def _table_present(connection: Any, table: str) -> bool:
+    """True when ``table`` exists in the current schema (read-only catalog probe)."""
+
+    row = connection.execute(
+        "SELECT to_regclass(current_schema() || '.' || %s)", (table,)
+    ).fetchone()
+    return bool(row and row[0])
+
+
+def _initialize_identity_account_columns(connection: Any) -> None:
+    """Give a deployed database the ``account_type`` columns the login path reads.
+
+    What Version 26 requires of an account and a login, and what it stays silent
+    about:
+
+    * G57530-01 ch.8 "Managing User Security (P6 Professional Only)", printed
+      pp. 1-3 of 21: an account exists so a person can sign in, but "a user
+      account alone isn't sufficient" - it needs module access and a security
+      profile, login names are 1-255 characters, and "Only an Admin Superuser can
+      add, edit, or delete Admin Superusers". G57535-02 ch.12 "Setting up user
+      security", printed p. 25 of 49, and ch.14 "Login to Primavera P6
+      Professional dialog box", printed p. 97 of 187, add the login behaviour
+      itself: the login name and password are entered at every sign-in and are
+      case-sensitive, up to 255 characters.
+    * No v26 document names a database column, a session token, or a session
+      expiry; the licensing manual (G57533-01, printed p. 1 of 1) is entitled
+      identity only. So the *behaviour* - sign in with a case-sensitive login
+      name, keep the sign-in durable, decide as Pro User / Global Admin / Free
+      User - is the Help requirement, and the columns are the technical shape the
+      product's own decision takes: the account-type decision in
+      ``docs/audits/ACCOUNT_TYPES_PROJECT_COLLABORATION_2026-12-08.md`` ("Session
+      و احراز هویت: ``SessionUser.account_type`` + ستون ``identity_sessions.account_type``")
+      and ``docs/architecture/CUBI_CANONICAL_DATABASE.md`` ("The versioned
+      registry in ``src/construction_pm/deployment/migrations.py`` is the
+      application schema authority").
+
+    Why it has to be a new step instead of a repaired one: ``identity_users`` and
+    ``identity_sessions`` were created by ``PostgresIdentityStore.initialize()``
+    before the registry existed, and step 44 only *classifies* behind
+    ``if {"account_type", "roles_json"} <= columns:`` - on a database without the
+    column it records success and changes nothing, and ``apply_migrations`` never
+    replays a recorded version. ``identity_sessions`` was in that state on
+    Production, so ``PostgresIdentityStore.load_session`` raised
+    ``column "account_type" does not exist`` and every authenticated call -
+    ``GET /api/session``, ``GET /api/projects`` - answered 500 while readiness
+    reported ``ready``. Step 44's own comment defers exactly this: "Such a
+    database is classified by the identity store that adds the column."
+
+    Everything here is additive and idempotent, matching the shape of
+    ``PostgresIdentityStore.initialize()`` column-for-column: no ``DROP``, no
+    rewrite, and the classification sweeps only rows that carry no account type
+    yet, so an owner's stated classification is never overwritten. A row that
+    stays empty is also safe by construction: ``AuthorizationContext`` and
+    ``ProjectContext`` both fall back to ``account_type_for_roles(roles)``, which
+    is the same mapping this CASE implements.
+    """
+
+    connection.execute(
+        "ALTER TABLE IF EXISTS identity_users ADD COLUMN IF NOT EXISTS "
+        "account_type TEXT NOT NULL DEFAULT ''"
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS identity_sessions (
+            token_hash TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            tenant_id TEXT NOT NULL,
+            roles_json TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL,
+            last_seen_at TIMESTAMPTZ NOT NULL,
+            expires_at TIMESTAMPTZ NOT NULL,
+            revoked_at TIMESTAMPTZ,
+            account_type TEXT NOT NULL DEFAULT ''
+        )
+        """
+    )
+    connection.execute(
+        "ALTER TABLE IF EXISTS identity_sessions ADD COLUMN IF NOT EXISTS "
+        "account_type TEXT NOT NULL DEFAULT ''"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS identity_sessions_user "
+        "ON identity_sessions (user_id)"
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS identity_sessions_expiry "
+        "ON identity_sessions (expires_at)"
+    )
+    # A session register created here is created after step 16 ran, so it needs
+    # the same direct-API lock every later table gets.
+    _harden_tables(connection, ("identity_sessions",))
+    if _table_present(connection, "identity_users"):
+        connection.execute(
+            "UPDATE identity_users SET account_type = "
+            + _IDENTITY_ACCOUNT_TYPE_CASE
+            + " WHERE (account_type IS NULL OR account_type = '') AND "
+            + _IDENTITY_HAS_ROLE_TOKEN
+        )
+    # ``identity_sessions`` cannot be missing here: this step just created it.
+    connection.execute(
+        "UPDATE identity_sessions SET account_type = "
+        + _IDENTITY_ACCOUNT_TYPE_CASE
+        + " WHERE (account_type IS NULL OR account_type = '') AND "
+        + _IDENTITY_HAS_ROLE_TOKEN
+    )
+
+
+def _initialize_consent_notices(connection: Any) -> None:
+    """Create the consent notice register and the acceptance rows above it.
+
+    G57535-02 keeps both halves in one dialog box: the Consent Notice tab stores
+    the message and the Enable Consent Notice flag of each type (ch.12 printed
+    p.2, ch.14 printed p.38) and the Status of User Acceptance tab reads the
+    answers back, per consent notice type (ch.12 printed p.3, ch.14 printed
+    p.168). Their DDL is the administration store's idempotent ``initialize()``,
+    which no recorded step has called since the acceptance register existed, so a
+    deployed database would answer ``/administration/consent/notices`` with a
+    missing-relation error instead of the five printed types.
+    """
+
+    from ..administration_persistence import PostgresAdministrationStore
+
+    PostgresAdministrationStore(connection).initialize()
+
+
+def _initialize_general_options(connection: Any) -> None:
+    """Add the Admin Options General columns to a deployed preferences row.
+
+    G57535-02 ch. 12 printed p. 5 lists the General tab fields ("Global Code
+    Separator", "Starting Day of Week", "Activity Duration") and ch. 14 printed
+    pp. 71-72 defines them. Their DDL sits in the administration store's
+    ``initialize()``, which step 36 recorded before these columns existed, and a
+    recorded step is never replayed, so a deployed database would answer
+    ``/administration/preferences`` with a missing-column error. Same shape as the
+    step-33 password-policy column: additive, idempotent, no data loss.
+    """
+
+    for column in ("code_separator", "week_start_day", "default_activity_duration"):
+        try:
+            connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                f" ADD COLUMN IF NOT EXISTS {column} TEXT NOT NULL DEFAULT ''"
+            )
+        except Exception as error:
+            if "already exists" not in str(error).lower():
+                raise
+
+
+def _initialize_document_security(connection: Any) -> None:
+    """Add the Options-tab invalid document type list to a deployed preferences row.
+
+    G57535-02 ch. 12 printed p. 3 tells the administrator to "type a comma-separated
+    list of file types in the Invalid document types field" on the Options tab, and
+    ch. 14 printed p. 108 defines the same field. The column is absent from every
+    recorded step up to 37, and a recorded step is never replayed, so a deployed
+    database would answer ``/administration/preferences`` with a missing-column
+    error. Same shape as step 37: additive, idempotent, no data loss.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS invalid_document_types TEXT NOT NULL DEFAULT ''"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
+def _initialize_exception_sites(connection: Any) -> None:
+    """Add the Options-tab Exception Site List to a deployed preferences row.
+
+    G57535-02 ch. 12 printed p. 4 gives the tab its list ("Marked websites are
+    launchable by users"), and ch. 14 printed p. 62 repeats the same field
+    definitions. The rows are a list of templates rather than one scalar, so the
+    column holds the tab's order as a JSON array with "[]" for the administrator who
+    has no list at all - the state that launches nothing. Every recorded step up to 38
+    predates the column, and a recorded step is never replayed, so a deployed database
+    would answer ``/administration/preferences`` with a missing-column error. Same
+    shape as step 38: additive, idempotent, no data loss.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS exception_sites TEXT NOT NULL DEFAULT '[]'"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
+def _set_password_policy_default(connection: Any) -> None:
+    """Give the preferences row the printed default of the Password Policy checkbox.
+
+    G57535-02 ch. 14 printed p. 72 is the only page that prints a starting value for a
+    General/Options control: "The Enable password policy checkbox is marked by
+    default… password limitations are not put into effect until this checkbox is
+    marked." Step 33 created the column with DEFAULT 0, and a recorded step is never
+    replayed, so this step moves the default only. It deliberately does not touch
+    stored rows: a row already holding 0 is indistinguishable from an administrator
+    who cleared the checkbox - which p. 72 makes an explicit act - and the page prints
+    no rule for retro-fitting a decision nobody was asked to make. New projects have no
+    preferences row at all until they are saved, so they already read the marked
+    default from ``PREFERENCE_DEFAULTS``.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ALTER COLUMN password_policy_enabled SET DEFAULT 1"
+        )
+    except Exception as error:
+        text = str(error).lower()
+        # SQLite has no ALTER COLUMN; its preferences rows always arrive with an
+        # explicit value, so the column default there is only a seed for the converge
+        # path in administration_persistence.py, which this step does not own.
+        if "alter column" not in text and "unrecognized" not in text:
+            raise
+
+
+def _initialize_online_help(connection: Any) -> None:
+    """Give a deployed preferences row the Options tab's Online Help pair.
+
+    G57535-02 ch. 12 printed p. 8 tells the administrator what the field is for ("In the P6
+    Professional Online Help URL field: Leave the default URL to launch the version of the
+    Help hosted by Oracle… Remove the URL to disable the Online Help option from the Help
+    menu for all users"), and ch. 14 printed p. 108 prints both the default value,
+    http://docs.oracle.com/cd/E63417_01_01/client_help/, and the checkbox's opposite
+    starting state ("not selected by default"). Neither column exists in any recorded step
+    up to 40, and a recorded step is never replayed, so a deployed database would answer
+    ``/administration/preferences`` with a missing-column error. Same shape as steps 37-39:
+    additive, idempotent, no data loss, and the URL column arrives with the printed value so
+    a project that never opened the tab still points at the hosted Help.
+    """
+
+    # Imported here for the same reason step 36 imports the store inside its body: the
+    # registry is loaded by tooling that does not need the administration modules.
+    from ..administration_persistence import ONLINE_HELP_DEFAULT_URL
+
+    for clause in (
+        "online_help_url TEXT NOT NULL DEFAULT"
+        f" '{ONLINE_HELP_DEFAULT_URL}'",
+        "online_help_f1_enabled INTEGER NOT NULL DEFAULT 0",
+    ):
+        try:
+            connection.execute(
+                "ALTER TABLE project_administration_preferences"
+                f" ADD COLUMN IF NOT EXISTS {clause}"
+            )
+        except Exception as error:
+            if "already exists" not in str(error).lower():
+                raise
+
+
+def _initialize_industry_type(connection: Any) -> None:
+    """Give a deployed preferences row the Industry tab's stored choice.
+
+    G57535-02 ch. 12 printed p. 9 (procedure) and ch. 14 printed p. 91 (field definition)
+    give the Admin Preferences Industry tab its four choices. No recorded step up to 41
+    creates a column for the choice, and a recorded step is never replayed, so a deployed
+    database would answer ``/administration/preferences`` with a missing-column error. The
+    step is additive and idempotent like steps 37-41; the column arrives empty because
+    neither page prints a starting industry (D-612).
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS industry_type TEXT NOT NULL DEFAULT ''"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
 
 
 def _initialize_knowledge(connection: Any) -> None:
@@ -674,6 +1221,89 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     ),
     MigrationStep(28, "project-documents", 1, _initialize_documents),
     MigrationStep(29, "project-exchange", 1, _initialize_exchange),
+    MigrationStep(30, "central-audit-register", 1, _initialize_central_audit),
+    MigrationStep(31, "security-profiles", 1, _initialize_security_profiles),
+    MigrationStep(
+        32,
+        "project-administration-categories",
+        1,
+        _initialize_administration_categories,
+    ),
+    MigrationStep(33, "user-directory", 1, _initialize_user_directory),
+    MigrationStep(
+        34,
+        "project-administration-currencies",
+        1,
+        _initialize_administration_currencies,
+    ),
+    MigrationStep(
+        35,
+        "project-administration-financial-periods",
+        1,
+        _initialize_financial_period_calendars,
+    ),
+    MigrationStep(
+        36,
+        "project-administration-consent-notices",
+        1,
+        _initialize_consent_notices,
+    ),
+    MigrationStep(
+        37,
+        "project-administration-general-options",
+        1,
+        _initialize_general_options,
+    ),
+    MigrationStep(
+        38,
+        "project-administration-document-security",
+        1,
+        _initialize_document_security,
+    ),
+    MigrationStep(
+        39,
+        "project-administration-exception-sites",
+        1,
+        _initialize_exception_sites,
+    ),
+    MigrationStep(
+        40,
+        "project-administration-password-policy-default",
+        1,
+        _set_password_policy_default,
+    ),
+    MigrationStep(
+        41,
+        "project-administration-online-help",
+        1,
+        _initialize_online_help,
+    ),
+    MigrationStep(
+        42,
+        "project-administration-industry-type",
+        1,
+        _initialize_industry_type,
+    ),
+    MigrationStep(
+        43,
+        "report-groups-and-batches",
+        1,
+        _initialize_report_organizations,
+    ),
+    MigrationStep(
+        44,
+        "account-types-and-project-collaboration",
+        1,
+        _apply_account_types_and_collaboration,
+    ),
+    MigrationStep(45, "universal-ai-gateway-registry", 1, _initialize_ai_gateway),
+    MigrationStep(46, "baseline-registers", 1, _initialize_baseline_registers),
+    MigrationStep(
+        47,
+        "identity-account-type-columns",
+        1,
+        _initialize_identity_account_columns,
+    ),
 )
 
 

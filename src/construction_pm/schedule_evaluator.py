@@ -6,8 +6,13 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Mapping
+from typing import Any, Callable, Mapping
 
+from .leveling_log import (
+    LevelingRunFacts,
+    conflicts_before_leveling,
+    residual_conflicts_after_leveling,
+)
 from .schedule_input_snapshot_repository import ScheduleInputSnapshot
 from .schedule_snapshot_materializer import MaterializedScheduleInput, materialize_schedule_snapshot
 from .scheduling.calendar_context import CalendarResolverRegistry
@@ -61,6 +66,11 @@ class ScheduleEvaluationResult:
     resource_dependent_placement: ResourceDependentPlacementResult | None = None
     # Explicit schedule-quality findings derived from this exact input/result.
     schedule_check_findings: tuple[ScheduleCheckFinding, ...] = ()
+    # Denominators the Check Schedule report divides its counts by (Help p.34:
+    # targets are percentages of activities or relationships). Counted from the
+    # same immutable input the findings came from, so the report never has to
+    # invent a population in the browser.
+    schedule_check_population: Mapping[str, int] | None = None
 
     @property
     def diagnostics(self) -> tuple[ScheduleDiagnostic, ...]:
@@ -86,6 +96,7 @@ def evaluate_schedule_snapshot(
     leveling_input: SchedulerLevelingInput | None = None,
     cost_inputs: LevelingCostInputs | None = None,
     float_execution: FloatExecutionPolicy | None = None,
+    leveling_recorder: Callable[[LevelingRunFacts], None] | None = None,
 ) -> ScheduleEvaluationResult:
     """Materialize and evaluate one immutable snapshot.
 
@@ -131,6 +142,7 @@ def evaluate_schedule_snapshot(
         leveling_input=leveling_input,
         cost_inputs=cost_inputs,
         float_execution=float_execution,
+        leveling_recorder=leveling_recorder,
     )
 
 
@@ -142,6 +154,7 @@ def _evaluate_materialized(
     leveling_input: SchedulerLevelingInput | None = None,
     cost_inputs: LevelingCostInputs | None = None,
     float_execution: FloatExecutionPolicy | None = None,
+    leveling_recorder: Callable[[LevelingRunFacts], None] | None = None,
 ) -> ScheduleEvaluationResult:
     source = materialized.schedule_input
     try:
@@ -158,31 +171,73 @@ def _evaluate_materialized(
             }
             leveling_requested = _resource_leveling_requested(source.schedule_options)
             placement_required = bool(source.resource_dependent_assignment_facts)
+            leveling_facts: tuple[Any, Any, Any, Any] | None = None
             if leveling_requested:
                 if leveling_input is None:
                     raise ScheduleEvaluationError("SCHEDULE_LEVELING_INPUT_REQUIRED")
-                result, _, _ = schedule_with_resource_leveling(
-                    activities=source.activities,
-                    relationships=source.relationships,
-                    project_start=source.project_start,
-                    resolver=resolver,
-                    leveling_input=leveling_input,
-                    project_finish=source.project_finish,
-                    constraints=source.constraints,
-                    options=source.schedule_options,
-                    calculation_context=calculation_context,
-                    relationship_lag_resolvers=relationship_lag_resolvers,
-                    activity_resolvers=activity_resolvers,
-                    cost_assignments=(
-                        () if cost_inputs is None else cost_inputs.assignments
-                    ),
-                    cost_resources=(
-                        None if cost_inputs is None else cost_inputs.resources
-                    ),
-                    cost_project_currency=(
-                        None if cost_inputs is None else cost_inputs.project_currency
-                    ),
+                # Conflicts are counted only when someone will read them: the
+                # ledger walk is O(demands) and the default path must stay as
+                # cheap as it was before the leveling log existed. When the count
+                # itself cannot be taken, the run is not logged at all -- a row
+                # asserting "no conflicts" would be a claim, not an observation.
+                conflicts_before = (
+                    None
+                    if leveling_recorder is None
+                    else _observe(lambda: conflicts_before_leveling(leveling_input))
                 )
+                try:
+                    result, forward_shifts, backward_shifts = schedule_with_resource_leveling(
+                        activities=source.activities,
+                        relationships=source.relationships,
+                        project_start=source.project_start,
+                        resolver=resolver,
+                        leveling_input=leveling_input,
+                        project_finish=source.project_finish,
+                        constraints=source.constraints,
+                        options=source.schedule_options,
+                        calculation_context=calculation_context,
+                        relationship_lag_resolvers=relationship_lag_resolvers,
+                        activity_resolvers=activity_resolvers,
+                        cost_assignments=(
+                            () if cost_inputs is None else cost_inputs.assignments
+                        ),
+                        cost_resources=(
+                            None if cost_inputs is None else cost_inputs.resources
+                        ),
+                        cost_project_currency=(
+                            None if cost_inputs is None else cost_inputs.project_currency
+                        ),
+                    )
+                except Exception as exc:
+                    if leveling_recorder is not None:
+                        _record_failed_leveling(
+                            leveling_recorder,
+                            snapshot=snapshot,
+                            calculation_context=calculation_context,
+                            source=source,
+                            leveling_input=leveling_input,
+                            conflicts_before=(
+                                () if conflicts_before is None else conflicts_before
+                            ),
+                            error=exc,
+                        )
+                    raise
+                if leveling_recorder is not None and conflicts_before is not None:
+                    residuals = _observe(
+                        lambda: residual_conflicts_after_leveling(
+                            leveling_input,
+                            final_activities=result.activities,
+                            resolver=resolver,
+                            activity_resolvers=activity_resolvers,
+                        )
+                    )
+                    if residuals is not None:
+                        leveling_facts = (
+                            forward_shifts,
+                            backward_shifts,
+                            conflicts_before,
+                            residuals,
+                        )
             else:
                 if placement_required and leveling_input is None:
                     raise ScheduleEvaluationError("SCHEDULE_RESOURCE_INPUT_REQUIRED")
@@ -254,6 +309,26 @@ def _evaluate_materialized(
                     None if placement is None else placement.to_payload()
                 ),
             )
+            if leveling_facts is not None and leveling_recorder is not None:
+                forward_shifts, backward_shifts, conflicts_before, residuals = leveling_facts
+                _record_leveling(
+                    leveling_recorder,
+                    LevelingRunFacts(
+                        outcome="recorded",
+                        snapshot_id=snapshot.snapshot_id,
+                        snapshot_hash=snapshot.snapshot_hash,
+                        calculation_identity=calculation_context.calculation_identity,
+                        calculation_run_identity=run_identity,
+                        project_id=source.project_id,
+                        project_revision=source.project_revision,
+                        mode=source.mode.value,
+                        leveling_input=leveling_input,
+                        forward_shifts=tuple(forward_shifts),
+                        backward_shifts=tuple(backward_shifts),
+                        conflicts_before=tuple(conflicts_before),
+                        residual_over_allocations=tuple(residuals),
+                    ),
+                )
             return ScheduleEvaluationResult(
                 snapshot_id=snapshot.snapshot_id,
                 snapshot_hash=snapshot.snapshot_hash,
@@ -267,6 +342,10 @@ def _evaluate_materialized(
                 schedule_check_findings=evaluate_schedule_checks(
                     source, date_result=result
                 ),
+                schedule_check_population={
+                    "activities": len(source.activities),
+                    "relationships": len(source.relationships),
+                },
             )
 
         activities = source.activities
@@ -312,6 +391,10 @@ def _evaluate_materialized(
             schedule_check_findings=evaluate_schedule_checks(
                 source, time_result=timed_result
             ),
+            schedule_check_population={
+                "activities": len(source.activities),
+                "relationships": len(source.relationships),
+            },
         )
     except ScheduleEvaluationError:
         raise
@@ -324,6 +407,85 @@ def _evaluate_materialized(
         ) from exc
     except (KeyError, TypeError, ValueError) as exc:
         raise ScheduleEvaluationError("SCHEDULE_EVALUATION_FAILED") from exc
+
+
+def _observe(observe: Callable[[], Any]) -> Any | None:
+    """Take one measurement for the leveling log, or ``None`` when it cannot be taken.
+
+    ``None`` means "unknown", and the caller logs nothing rather than logging a zero.
+    The leveling log is a register *about* a calculation; it must not be able to change
+    the answer the calculation gives, so an observer's own failure stops here.
+    """
+
+    try:
+        return observe()
+    except Exception:  # noqa: BLE001 - a broken observer never fails a schedule run
+        return None
+
+
+def _record_leveling(
+    recorder: Callable[[LevelingRunFacts], None], facts: LevelingRunFacts
+) -> None:
+    """Hand one completed run to the register, best-effort.
+
+    The leveled result is already computed and is what the caller receives; a register
+    that cannot accept the row loses the row, not the request.
+    """
+
+    try:
+        recorder(facts)
+    except Exception:  # noqa: BLE001 - the schedule answer outranks the log write
+        return
+
+
+def _record_failed_leveling(
+    recorder: Callable[[LevelingRunFacts], None],
+    *,
+    snapshot: ScheduleInputSnapshot,
+    calculation_context: CalculationContext,
+    source: object,
+    leveling_input: SchedulerLevelingInput,
+    conflicts_before: tuple[Any, ...],
+    error: BaseException,
+) -> None:
+    """Record the attempt the scheduler refused to return.
+
+    A leveled run that ends in ``FINAL_RESOURCE_OVERALLOCATION`` has no result, but
+    the unresolved conflicts are exactly what the log is for: "if any resource
+    assignment fails leveling, it is noted in the leveling report" (Ch.6 index 302).
+    The residual ledger is therefore the pre-run conflicts -- nothing was accepted --
+    and the run identity is derived from the failure text, so the same refusal
+    replays to the same row instead of accumulating one row per retry.
+
+    Recording here is best-effort: the scheduling error is the authoritative outcome
+    of the call and must never be replaced by a logging error.
+    """
+
+    try:
+        error_text = f"{type(error).__name__}:{error}"[:512]
+        recorder(
+            LevelingRunFacts(
+                outcome="failed",
+                snapshot_id=snapshot.snapshot_id,
+                snapshot_hash=snapshot.snapshot_hash,
+                calculation_identity=calculation_context.calculation_identity,
+                calculation_run_identity=_run_identity(
+                    snapshot.snapshot_hash,
+                    calculation_context.calculation_identity,
+                    {"leveling_failure": error_text},
+                    leveling_input_identity=_leveling_input_identity(leveling_input),
+                ),
+                project_id=source.project_id,
+                project_revision=source.project_revision,
+                mode=source.mode.value,
+                leveling_input=leveling_input,
+                conflicts_before=tuple(conflicts_before),
+                residual_over_allocations=tuple(conflicts_before),
+                error=error_text,
+            )
+        )
+    except Exception:  # noqa: BLE001 - the scheduling error outranks a log failure
+        return
 
 
 def _resource_leveling_requested(options: object) -> bool:
