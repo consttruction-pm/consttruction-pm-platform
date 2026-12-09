@@ -19,7 +19,7 @@
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/summarize-v26.mjs
  */
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
@@ -28,6 +28,10 @@ const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4216";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const outDir = join(artifactsDir, "summarize-v26");
 mkdirSync(outDir, { recursive: true });
+// failure.png is only written from the catch below, so a clean run would otherwise inherit the
+// previous run's failure screenshot; the gate script copies this whole directory into the witness
+// evidence, where a stale failure.png would read as a scenario that did not pass.
+rmSync(join(outDir, "failure.png"), { force: true });
 
 const exceptions = [];
 const consoleErrors = [];
