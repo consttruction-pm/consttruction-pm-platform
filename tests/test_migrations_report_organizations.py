@@ -53,8 +53,8 @@ def test_the_step_is_registered_once_as_the_current_version() -> None:
     assert len(matches) == 1
     step = matches[0]
     assert step.version == 43
-    # Step 45 (the universal AI gateway registry) now closes the registry.
-    assert len(PRODUCTION_STEPS) == 45
+    # Step 46 (the stored-baseline registers) now closes the registry.
+    assert len(PRODUCTION_STEPS) == 46
     assert step.revision == 1
     assert step.run is _initialize_report_organizations
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
@@ -74,7 +74,7 @@ def test_a_database_recorded_through_step_42_applies_the_new_registers() -> None
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [43, 44, 45]
+    assert [step["version"] for step in report.applied] == [43, 44, 45, 46]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 43))
     sql = connection.statements()

@@ -723,6 +723,28 @@ def _initialize_financial_period_calendars(connection: Any) -> None:
     PostgresP6FinancialPeriodCalendarRepository(connection).initialize()
 
 
+def _initialize_baseline_registers(connection: Any) -> None:
+    """Create the stored-baseline window: the register, its activity rows and the summary-role table.
+
+    G57535-02 Ch.6 (printed pp. 266-269) treats a baseline as a stored object the
+    Maintain Baselines dialog lists, copies and assigns, and printed p. 535 gives
+    the Assign Baselines dialog its own project/primary/secondary/tertiary roles.
+    The DDL lives in the three repositories' idempotent ``initialize()`` and no
+    recorded step ever called them, so a database brought up from this registry
+    has none of the four tables: capture fails on a missing relation instead of
+    storing the window, and the role table's foreign key to ``p6_baseline``
+    requires that register to be created first.
+    """
+
+    from ..p6_baseline_activity_repository import PostgresP6BaselineActivityRepository
+    from ..p6_baseline_assignment import PostgresP6BaselineRoleAssignmentRepository
+    from ..p6_baseline_repository import PostgresP6BaselineRepository
+
+    PostgresP6BaselineRepository(connection).initialize()
+    PostgresP6BaselineActivityRepository(connection).initialize()
+    PostgresP6BaselineRoleAssignmentRepository(connection).initialize()
+
+
 def _initialize_consent_notices(connection: Any) -> None:
     """Create the consent notice register and the acceptance rows above it.
 
@@ -1152,6 +1174,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         _apply_account_types_and_collaboration,
     ),
     MigrationStep(45, "universal-ai-gateway-registry", 1, _initialize_ai_gateway),
+    MigrationStep(46, "baseline-registers", 1, _initialize_baseline_registers),
 )
 
 

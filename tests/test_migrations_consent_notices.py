@@ -75,8 +75,8 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
     # Policy default), 41 (the Options-tab Online Help pair), 42 (the Industry-tab
     # choice), 43 (the report group and batch registers), 44 (the account types
     # and the collaboration grant columns) and 45 (the universal AI gateway
-    # registry) follow the consent register, so a database recorded through step 35
-    # now applies all ten of them.
+    # registry) and 46 (the stored-baseline registers) follow the consent register,
+    # so a database recorded through step 35 now applies all eleven of them.
     assert [step["version"] for step in report.applied] == [
         36,
         37,
@@ -88,6 +88,7 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
         43,
         44,
         45,
+        46,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 36))
