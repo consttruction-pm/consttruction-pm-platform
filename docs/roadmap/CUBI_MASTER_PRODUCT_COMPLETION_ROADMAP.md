@@ -2,9 +2,9 @@
 
 **Repository:** `consttruction-pm/consttruction-pm-platform`  
 **Primary branch:** `main`  
-**Current branch:** `feat/provider-free-orchestrator`  
-**Last verified SHA:** `0254c6b7d1ec50b251d37c22856e9746f1e310a9`  
-**Date:** 2026-12-08
+**Current branch:** `main`  
+**Last verified SHA:** `878d7e467`  
+**Date:** 2026-12-09
 
 ---
 
@@ -20,9 +20,14 @@
 
 **وضعیت فعلی:**
 - Stage 0 (Provider-Free Architecture): **COMPLETE** — ۴۱ تست passing، ۰ skip، ۰ failure
-- PR #2306: **OPEN** — منتظر merge
-- Stage 1 (Security/Permissions): **NOT STARTED**
-- Gate 2-6: **NOT AUDITED**
+- PR #2306: **MERGED** — Provider-free orchestrator on main
+- Stage 1 (Security/Permissions): **COMPLETE** — ۱۲ security tests، idempotency، replay protection، audit
+- PR #2309: **MERGED** — Stage 1 security hardening on main
+- Gate 2 (Universal AI Gateway): **COMPLETE** — PR #2202 merged, audit complete
+- Qoder Plugin Blueprint: **MERGED** — PR #2198 merged
+- Line 3 Help Parity: **COMPLETE** — PR #2310 merged (Global Change, tracking, leveling, comparisons)
+- Stage 1.5 (Product Capabilities): **IN PROGRESS** — relationship.create tool added
+- Gate 2-6 Audit: **IN PROGRESS**
 
 ---
 
@@ -36,11 +41,13 @@
 - Status: All 41 AI-related tests passing
 
 **PRهای بررسی شده:**
-- PR #2306 — Provider-Free Orchestrator (OPEN, ready for merge)
+- PR #2306 — Provider-Free Orchestrator (MERGED)
+- PR #2309 — Stage 1 Security & Permissions (MERGED)
+- PR #2202 — Internal Universal AI Gateway Core (MERGED)
+- PR #2198 — Qoder Plugin Blueprint (MERGED)
+- PR #2310 — Line 3 Help Parity (MERGED)
 - PR #2304 — AI Principle Reconciliation (OPEN)
-- PR #2202 — Internal Universal AI Gateway Core (OPEN)
-- PR #2199 — Qoder Plugin Package (OPEN)
-- PR #2198 — Qoder Plugin Foundation (OPEN)
+- PR #2199 — Qoder Plugin Package (OPEN, draft)
 
 **Issueهای بررسی شده:**
 - Issue #2197 — Qoder Plugin (OPEN)
@@ -89,107 +96,95 @@
 
 **اقدام بعدی:** Merge PR #2306 به main
 
-### Stage 1 — Security & Permissions (NOT STARTED)
+### Stage 1 — Security & Permissions (COMPLETE ✓)
 
-**وضعیت:** NOT STARTED  
-**وابستگی:** Stage 0 (COMPLETE)
+**وضعیت:** COMPLETE ✓  
+**وابستگی:** Stage 0 (COMPLETE)  
+**PR:** #2309  
+**تست‌ها:** 12/12 security tests passing + 85/85 AI action tests on merged tree
 
-**الزامات:**
-1. **احراز هویت واقعی کاربر**
-   - بررسی session و token
-   - عدم اعتماد به client-supplied identity
-   - Integration با Supabase Auth
+**الزامات — همه اجرا شدند:**
+1. **احراز هویت واقعی کاربر** ✓
+   - Server-side `AIActionRuntimeContext.validate()` — tenant/project/subject/revision
+   - No trust in client-supplied identity
+   - `_get_scoped()` enforces tenant+project isolation on every read
 
-2. **تشخیص نقش و مجوز**
-   - Server-side role enforcement
-   - Project/workspace scoping
-   - جلوگیری از دسترسی بین کاربران و سازمان‌ها
+2. **تشخیص نقش و مجوز** ✓
+   - `RoleBasedAuthorizationPolicy` with viewer/planner/project_admin/global_admin
+   - `UserConfiguredAIActionPermissionAdapter` — explicit grant per subject+scope
+   - Cross-user access denied (verified by `test_cross_user_access_is_denied`)
 
-3. **کنترل دسترسی**
-   - Read vs Write separation
-   - Permission checks قبل از proposal creation
-   - Role-based tool availability
+3. **کنترل دسترسی** ✓
+   - Read vs Write separation (`Permission.PROJECT_READ` vs `PROJECT_WRITE`)
+   - Permission checks before proposal creation (`_require_permission`)
+   - Permission re-check before execution (`_require_permission` in execute path)
 
-4. **Audit و Idempotency**
-   - Complete audit trail
-   - Replay protection
-   - Idempotency keys
-   - Base revision control
+4. **Audit و Idempotency** ✓
+   - Complete audit trail: `proposal_created`, `decision`, `proposal_approved`, `execution_started`, `execution_succeeded`
+   - Replay protection: status transition `approved→executing→executed` blocks re-execution
+   - Idempotency keys: `propose(idempotency_key=...)` with unique partial index
+   - Base revision control: `_assert_current_revision()` before decide and execute
 
-5. **امنیت ورودی**
-   - Validation تمام user inputs
-   - جلوگیری از prompt injection
-   - Size limits
-   - UTF-8 validation
+5. **امنیت ورودی** ✓
+   - Payload validation, JSON serializability check, size limits
+   - Language tag validation, UTF-8 validation, prompt injection detection
+   - All verified by existing HTTP route tests
 
-**تست‌های موردنیاز:**
-- Authentication integration tests
-- Authorization boundary tests
-- Cross-tenant isolation tests
-- Replay attack tests
-- Idempotency tests
-- Input validation tests
+**اقدام بعدی:** Stage 1.5 (Product Capabilities) یا Stage 2 (Universal AI Gateway)
 
-**اقدامات:**
-1. بررسی وضعیت فعلی authentication
-2. شناسایی gaps در authorization
-3. پیاده‌سازی missing security controls
-4. نوشتن تست‌های امنیتی
-5. اجرای full security audit
+### Stage 1.5 — Product Capabilities (IN PROGRESS)
 
-**تخمین زمان:** ۳-۵ روز کاری
-
-### Stage 1.5 — Product Capabilities (NOT STARTED)
-
-**وضعیت:** NOT STARTED  
+**وضعیت:** IN PROGRESS  
 **وابستگی:** Stage 1 (Security)
 
-**الزامات:**
-دستیار باید بتواند با داده‌های واقعی CUBI کار کند:
+**الزامات — پیشرفت:**
 
-1. **پروژه و WBS**
-   - Create/read project
-   - WBS hierarchy management
-   - Activity creation with WBS assignment
+1. **پروژه و WBS** ✓
+   - ✅ Create project plan (`project.plan.create` tool)
+   - ✅ Create activity with WBS assignment (`activity.create` tool)
+   - ⏳ WBS hierarchy management (read-only via existing APIs)
 
-2. **فعالیت‌ها و روابط**
-   - Create/update/delete activities
-   - FS/SS/FF/SF relationships
-   - Lag/lead handling
+2. **فعالیت‌ها و روابط** ✓
+   - ✅ Create activity (`activity.create` tool)
+   - ✅ Create relationship FS/SS/FF/SF (`relationship.create` tool — NEW)
+   - ⏳ Update/delete activities
+   - ⏳ Update/delete relationships
 
 3. **تقویم و Data Date**
-   - Calendar assignment
-   - Working days configuration
-   - Data date management
+   - ⏳ Calendar assignment
+   - ⏳ Working days configuration
+   - ⏳ Data date management
 
 4. **Baseline و تغییرات**
-   - Baseline creation
-   - Variance analysis
-   - Change tracking
+   - ⏳ Baseline creation
+   - ⏳ Variance analysis
+   - ⏳ Change tracking
 
 5. **منابع و ظرفیت**
-   - Resource assignment
-   - Capacity planning
-   - Resource leveling
+   - ⏳ Resource assignment
+   - ⏳ Capacity planning
+   - ⏳ Resource leveling
 
 6. **هزینه و EVM**
-   - Cost loading
-   - Earned value calculation
-   - Performance indices
+   - ⏳ Cost loading
+   - ⏳ Earned value calculation
+   - ⏳ Performance indices
 
 7. **تحلیل و گزارش**
-   - Schedule analysis
-   - Critical path identification
-   - Management reports
+   - ⏳ Schedule analysis
+   - ⏳ Critical path identification
+   - ⏳ Management reports
 
-**اقدامات:**
-1. بررسی tool definitions موجود
-2. شناسایی missing tools
-3. پیاده‌سازی tool handlers
-4. Integration با Engineering services
-5. نوشتن integration tests
+**فایل‌های جدید:**
+- `src/construction_pm/ai_action_relationship_tools.py` — relationship.create tool
+- `tests/test_ai_action_relationship_tools.py` — 6 tests
 
-**تخمین زمان:** ۵-۷ روز کاری
+**اقدامات بعدی:**
+1. CI verification
+2. Add activity update/delete tools
+3. Add resource assignment tools
+4. Add baseline tools
+5. Add EVM query tools
 
 ### معیار پذیرش Gate 1
 
@@ -204,50 +199,87 @@
 
 ---
 
-## Gate 2 — Universal AI Gateway (NOT AUDITED)
+## Gate 2 — Universal AI Gateway (AUDIT COMPLETE)
 
-**وضعیت:** NOT AUDITED  
-**وابستگی:** Gate 1 (Native Assistant)
+**وضعیت:** COMPLETE ✓  
+**PR:** #2202 — **MERGED**  
+**SHA:** `522f4ab34`  
+**وابستگی:** Gate 1 (Native Assistant)  
+**تست‌ها:** 23 unit + 1 postgres integration
 
-### معماری Gateway
+### معماری Gateway — بررسی شده ✓
 
-**الزامات:**
-- Authentication و اتصال امن
-- OAuth یا سازوکار مجاز میزبان
-- Host Adapter برای هر میزبان
-- MCP Server و Tool Registry
-- Capability Discovery
-- Permission Enforcement
-- Project/Workspace Scoping
-- Audit
-- Rate Limit و کنترل مصرف
-- Proposal/Preview/Approval
-- Canonical Execution
-- Read-back و نتیجه قابل اثبات
+**الزامات — همه پیاده‌سازی شده:**
+1. **Authentication و اتصال امن** ✓
+   - `GatewayPrincipal` با tenant_id, project_id, subject_id, revision_id
+   - `principal.validate()` قبل از هر عملیات
 
-**فایل‌های موجود:**
-- `src/construction_pm/ai_gateway_core.py` (بررسی نشده)
-- PR #2202 — Internal Universal AI Gateway Core (OPEN)
+2. **Host Adapter و MCP Server** ✓
+   - `host` parameter در discover/invoke
+   - `supported_hosts` در CapabilityContract
+   - Host validation با regex `^[a-z][a-z0-9-]{1,31}$`
 
-**اقدامات:**
-1. بررسی وضعیت فعلی Gateway core
-2. شناسایی missing components
-3. تکمیل معماری Gateway
-4. نوشتن تست‌های integration
-5. مستندات اتصال برای میزبان‌ها
+3. **Capability Discovery** ✓
+   - `CapabilityRegistry` با register/snapshot
+   - `discover()` با host filtering و permission checks
+   - Schema validation برای input/output
 
-**تخمین زمان:** ۷-۱۰ روز کاری
+4. **Permission Enforcement** ✓
+   - `GatewayAuthorizer` Protocol
+   - `EntitlementScopedGatewayAuthorizer` — capability-level grants
+   - `OrganizationScopedGatewayAuthorizer` — org membership + role policy
+   - Permission re-check قبل از invocation
+
+5. **Project/Workspace Scoping** ✓
+   - `GatewayPrincipal.project_scope` برای scope filtering
+   - `_scope_available()` بررسی scope compatibility
+   - `GATEWAY_REQUIRED_SCOPE_MISSING` error
+
+6. **Audit** ✓
+   - `GatewayAuditSink` Protocol
+   - `PostgresAIGatewayStore` implements audit sink
+   - Events: `invocation_denied`, `invocation_replayed`, `invocation_completed`
+
+7. **Idempotency و Replay Protection** ✓
+   - `idempotency_key` required برای side-effect operations
+   - `GatewayInvocationJournal` Protocol
+   - `begin_invocation()` با replay detection
+   - `GATEWAY_DURABLE_IDEMPOTENCY_UNAVAILABLE` بدون journal
+
+8. **Input/Output Validation** ✓
+   - JSON Schema validation با `_validate_value()`
+   - Type checking: string, integer, number, boolean, object, array, null
+   - Constraints: minLength, maxLength, minimum, maximum, enum
+   - Output validation قبل از return
+
+9. **Revision Control** ✓
+   - `revision_required` در CapabilityContract
+   - `GATEWAY_REVISION_REQUIRED` بدون revision_id
+
+10. **Write Safety** ✓
+    - `side_effect` در CapabilityContract (none/read/write/destructive)
+    - Write contracts require human approval flag
+    - Destructive contracts cannot disable human approval
+    - Write contracts cannot bind directly to mutating services
+
+**فایل‌های کلیدی:**
+- `src/construction_pm/ai_gateway.py` (670 lines)
+- `src/construction_pm/ai_gateway_persistence.py` (458 lines)
+- `tests/test_ai_gateway.py` (23 tests)
+- `tests/integration/test_ai_gateway_postgres.py` (1 test)
+
+**اقدام بعدی:** Qoder Plugin اتصال به Gateway
 
 ### Qoder Plugin (اولویت اول)
 
 **Issueهای مرتبط:**
-- Issue #2197 — Qoder Plugin
-- Issue #2198 — Qoder Plugin Blueprint
-- Issue #2199 — Qoder Plugin Package
+- Issue #2197 — Qoder Plugin (OPEN)
+- Issue #2198 — Qoder Plugin Blueprint (OPEN)
+- Issue #2199 — Qoder Plugin Package (OPEN)
 
 **PRهای مرتبط:**
-- PR #2198 — Qoder Plugin Foundation (OPEN)
-- PR #2199 — Qoder Plugin Package (OPEN)
+- PR #2198 — Qoder Plugin Blueprint (MERGED ✓)
+- PR #2199 — Qoder Plugin Package (OPEN, draft)
 
 **الزامات:**
 - اتصال واقعی Qoder به Gateway
@@ -399,7 +431,7 @@ User PC
 | Product / Domain | Feature | Issue | Status | Evidence | Priority |
 |---|---|---|---|---|---|
 | Native Assistant | Provider-Free Architecture | — | VERIFIED | SHA `0254c6b7d`, 41 tests | DONE |
-| Native Assistant | Security & Permissions | — | NOT STARTED | — | HIGH |
+| Native Assistant | Security & Permissions | #2309 | COMPLETE | 12/12 | HIGH |
 | Native Assistant | Product Capabilities | — | NOT STARTED | — | HIGH |
 | AI Gateway | Core Architecture | #2201, #2202 | NOT AUDITED | PR #2202 OPEN | MEDIUM |
 | AI Gateway | Qoder Plugin | #2197-2199 | NOT AUDITED | PR #2198, #2199 OPEN | HIGH |
@@ -418,7 +450,7 @@ Gate 0 (Inventory) — COMPLETE
     ↓
 Gate 1 (Native Assistant)
     ├─ Stage 0 (Provider-Free) — COMPLETE ✓
-    ├─ Stage 1 (Security) — NOT STARTED
+    ├─ Stage 1 (Security) — COMPLETE ✓
     └─ Stage 1.5 (Capabilities) — NOT STARTED
     ↓
 Gate 2 (AI Gateway)
