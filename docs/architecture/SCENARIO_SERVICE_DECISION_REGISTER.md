@@ -36,6 +36,11 @@ Refreshed for DEC-013 on 2026-12-09, on a tree that carries current `main`:
 39 passed, and the four-file scenario family 120 passed / 0 failed. The browser
 half of DEC-013 is scenario **S7** of `apps/web/e2e/projects-scenario-e2e.mjs`; its
 numbers and screenshots are recorded in `docs/audit/fix-log-scenario.md`.
+Also refreshed on 2026-12-09 for DEC-011: the two colocated client test files are
+**18 tests, 18 passed / 0 failed** (the "17 tests" above is the pre-SC-03 count), and
+the probe contract is `cubi-scenario-register-mount.v4`, whose scenarios **S4b** and
+**S8** drive the dialog's controls and its Prior-to-merging baseline copy in the page
+rather than only through the pure functions.
 
 ---
 
@@ -344,8 +349,7 @@ activity rows only; Select All / Clear All; the Prior-to-merging baseline copy a
 Display: Reflection Differences menu. How far is this line's wiring, and where is the
 boundary drawn honestly?
 
-**Decision (PARTIALLY CLOSED — server and dialog contract CLOSED; page mounting
-OPEN).**
+**Decision (CLOSED — server half, dialog contract, and page mounting).**
 
 - **Server half (CLOSED).** The routes above answer the whole contract: the grid rows
   carry Help's own columns and statuses (`_grid` in `scenario_merge.py`, cited to
@@ -358,15 +362,36 @@ OPEN).**
   Merge Changes disabled while nothing is marked (mirroring the server's
   `SCENARIO_SELECTION_EMPTY`), and the disabled .xer box and Delete/Replace radios
   carrying their real DEC-003/DEC-004 reasons in both UI languages. Evidence: the two
-  colocated test files (17 tests) inside the web suite run of 2026-12-08 (1601 + 16
-  passed, `tsc` clean).
-- **Page mounting (OPEN).** No workspace page or register view constructs
-  `ScenarioClient`/`mountScenarioMergeDialog` yet — the mounting point belongs to the
-  web lane's page work, and this line does not claim an integration it has not
-  demonstrated end-to-end in the browser. The mounting surface is the Projects view's
-  Create Reflection command and the reflection's *Preview Changes to Project* entry
-  (p.19-24). What would settle it: a workspace page that opens the dialog through the
-  client, with a browser-level acceptance run as evidence.
+  colocated test files, 18 tests (`npx tsx --test src/scenario-merge-dialog.test.ts
+  src/scenario-api.test.ts` → **18 passed / 0 failed** on the 2026-12-09 merged tree),
+  inside the web suite (**1849 + 16 passed, `tsc` clean**).
+- **Page mounting (CLOSED, 2026-12-09).** `apps/web/src/main.ts` owns the single
+  `ScenarioClient` and mounts `mountScenarioMergeDialog` from the Projects-register row
+  menu that `apps/web/src/workspace-view.ts` supplies through the `project-row` context
+  kind and `projectRowMenuItems`; `ProjectBootstrap.refreshProjects()` re-reads the
+  session register so the new What-If row appears without navigation. That is exactly
+  the mounting surface Help describes (printed p.19-24), and it is witnessed in a real
+  Chromium over the managed preview runtime, not only in unit tests:
+  `apps/web/e2e/projects-scenario-e2e.mjs`, contract `cubi-scenario-register-mount.v4`
+  — S1 the source row's **Create Reflection**, S2/S2b the reflection row in the register
+  and made genuinely different through the live `PATCH …/p6/activities/…` route, S3 the
+  What-If row's **Preview Changes to Project**, S4 the dialog opened over the server grid,
+  S4b the controls behaving in the page (default marks every mergeable activity, Clear All
+  → Merge Changes disabled, Select All → enabled again, an individual mark moving the
+  Merge state, the Activity/Subject-Area switch changing the grid keys while preserving the
+  marks, and the Display pair rendering Help's own "Display: Reflection Differences"),
+  S5 Merge Changes applied to the source, S6/S7 the shared/personal classification, and S8 the
+  **baseline copy the dialog promises actually landing in the source project**: the box arrives
+  unticked and enabled, a real click survives the dialog's re-render, the apply closes the
+  dialog, and `GET /api/projects/preview-rps-01/p6/baselines` afterwards lists exactly one new
+  baseline named `<source> - B<number>` with id `B<number>`, `baseline_type: "USER_SELECTED"`
+  and notes citing the reflection it guards (G57535-02 p.22).
+  Evidence: `docs/workspace/evidence/scenario-register-mount-2026-12-08/` (10 pass records,
+  0 exceptions, 0 console errors).
+- **What DEC-011 does not claim.** The command bar / toolbar / menu surfaces belong to
+  the command bar line (`docs/audit/fix-log-commandbar.md`), and the deployed-Preview
+  walkthrough is the open SC-06 row in `docs/audit/fix-log-scenario.md`; the mounting
+  closure above is the register journey on the managed runtime.
 
 ---
 

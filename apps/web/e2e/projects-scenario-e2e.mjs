@@ -9,6 +9,18 @@
  * and the merge dialog must present the server's preview grid with the honest
  * disabled controls (.xer backup, Delete/Replace). Nothing is mocked.
  *
+ * S4b drives the dialog's own controls through the real page — Select All / Clear
+ * All, the per-activity Merge checkbox, the group-by switch and the Display menu —
+ * so DEC-011's page-mounting half is witnessed rather than claimed, and S5 applies
+ * from the state S4b leaves behind.
+ *
+ * S8 closes the other open half of DEC-011 in the page: a fresh reflection, the
+ * Prior-to-merging baseline box ticked (it arrives unticked, Help p.22), Merge
+ * Changes, and then the source project's own /p6/baselines read must show the
+ * baseline the box promised — next -B name, USER_SELECTED, notes naming the
+ * reflection it guards. The service half is pinned in tests/test_scenario_merge.py;
+ * this is the transport and the read model agreeing with it.
+ *
  * S7 needs a row the register classifies as Shared, and the preview seeds no such
  * build (its reference bundle projects stay personal), so the probe stages one
  * into its own temporary database through e2e/stage-shared-reference.py — the
@@ -165,6 +177,23 @@ function pythonCommand() {
 }
 
 /**
+ * Give the source project the one cost row the baseline capture needs to detect a currency
+ * (e2e/stage-cost-currency.py, the product's SQLiteP6ResourceAssignmentRepository). Idempotent.
+ */
+function stageCostCurrency(database) {
+  const command = pythonCommand();
+  const run = spawnSync(
+    command.executable,
+    [...command.prefix, join(here, "stage-cost-currency.py"), "--database", database],
+    { encoding: "utf8", env: { ...process.env, PYTHONIOENCODING: "utf-8" } },
+  );
+  const stdout = (run.stdout ?? "").trim();
+  const stderr = (run.stderr ?? "").trim();
+  assert(run.status === 0, `staging the cost row failed: ${stderr || stdout}`);
+  return JSON.parse(stdout.split(/\r?\n/).filter(Boolean).pop());
+}
+
+/**
  * Stage the shared reference build in the runtime's own temporary database through
  * the product's store and SQLite reference journal (e2e/stage-shared-reference.py).
  * Idempotent, so a re-run of this probe never fails on an existing registry row.
@@ -237,15 +266,45 @@ const dialogState = `(() => {
     groupBy: radios("group-by"),
     gridRows: [...dialog.querySelectorAll("[data-scenario-grid] tr")].map((row) =>
       [...row.querySelectorAll("th,td")].map((cell) => (cell.textContent || "").trim())),
+    // S4b reads the grid's grouping and the Merge column itself: which activity each
+    // group is keyed by, and which marks exist, are checked and are disabled.
+    gridKeys: [...dialog.querySelectorAll("[data-scenario-grid] tr")].map((row) => row.dataset.scenarioRow ?? null),
+    marks: [...form.querySelectorAll("[data-scenario-mark]")].map((input) => ({
+      activityId: input.dataset.scenarioMark ?? null,
+      checked: input.checked,
+      disabled: input.disabled,
+    })),
+    actions: {
+      selectAll: {
+        disabled: form.querySelector('[data-scenario-action="select-all"]')?.disabled ?? null,
+        text: form.querySelector('[data-scenario-action="select-all"]')?.textContent?.trim() ?? null,
+      },
+      clearAll: {
+        disabled: form.querySelector('[data-scenario-action="clear-all"]')?.disabled ?? null,
+        text: form.querySelector('[data-scenario-action="clear-all"]')?.textContent?.trim() ?? null,
+      },
+    },
+    display: {
+      label: (dialog.querySelector(".cp-scenario-display span")?.textContent || "").trim(),
+      aria: dialog.querySelector("[data-scenario-display]")?.getAttribute("aria-label") ?? null,
+      value: dialog.querySelector("[data-scenario-display]")?.value ?? null,
+      options: [...(dialog.querySelectorAll("[data-scenario-display] option") ?? [])].map((option) => option.textContent.trim()),
+    },
     gridEmpty: Boolean(dialog.querySelector(".cp-scenario-grid-empty")),
     xer: {
       disabled: Boolean(form.querySelector(".cp-scenario-prior-option.is-disabled input[disabled]")),
       reason: form.querySelector(".cp-scenario-prior-option.is-disabled")?.getAttribute("title") ?? null,
     },
-    baseline: {
-      checked: form.querySelector("[data-scenario-baseline-copy]")?.checked ?? null,
-      disabled: form.querySelector("[data-scenario-baseline-copy]")?.disabled ?? null,
-    },
+    baseline: (() => {
+      const box = form.querySelector("[data-scenario-baseline-copy]");
+      const wrap = box ? box.closest("label") : null;
+      return {
+        checked: box ? box.checked : null,
+        disabled: box ? Boolean(box.disabled) : null,
+        label: ((wrap && wrap.querySelector("span") ? wrap.querySelector("span").textContent : "") || "").trim(),
+        note: ((wrap && wrap.querySelector("small") ? wrap.querySelector("small").textContent : "") || "").trim(),
+      };
+    })(),
     afterMerging: radios("after-merging"),
     merge: {
       disabled: form.querySelector("[data-scenario-merge]")?.hasAttribute("disabled") ?? null,
@@ -290,13 +349,16 @@ async function main() {
     });
 
     report = {
-      contract: "cubi-scenario-register-mount.v2",
+      contract: "cubi-scenario-register-mount.v4",
       baseUrl: url,
       gitHead: gitHead(),
       capturedAt: new Date().toISOString(),
       // v2 adds S7's staged shared reference fixture: the project row and its
       // cubi_reference_project registry row are written into this runtime's own
       // temporary database through the product's store and SQLite journal.
+      // v3 adds S4b, which drives the dialog's own controls — Select/Clear All, the
+      // per-activity Merge mark, the group-by switch, the Display select and the
+      // Merge-enabled invariant — through the real page, not only the unit tests.
       fixtures: {
         sharedReference: { script: "apps/web/e2e/stage-shared-reference.py", projectId: SHARED_PROJECT },
       },
@@ -442,6 +504,107 @@ async function main() {
       return { merge: state.merge, gridRowCount: state.gridRows.length - 1, xer: state.xer };
     });
 
+    await scenario("S4b", "the dialog's controls behave in the browser: Select/Clear All, the per-activity mark, the group-by switch", async () => {
+      // The dialog's state machine is unit-tested; this is the same machine driven
+      // through the real page, because the acceptance gate for this line is a
+      // browser witness and not a test count (DEC-011's remaining half).
+      const read = () => page.evaluate(dialogState);
+      const clickAction = async (action) => {
+        const clicked = await page.evaluate(`(() => {
+          const button = document.querySelector('[data-scenario-merge-dialog] [data-scenario-action="${action}"]');
+          if (!button || button.disabled) return false;
+          button.click();
+          return true;
+        })()`);
+        assert(clicked, `${action} was not clickable`);
+        await sleep(400);
+        return read();
+      };
+      const toggleMark = async (activityId) => {
+        const toggled = await page.evaluate(`(() => {
+          const input = document.querySelector('[data-scenario-merge-dialog] [data-scenario-mark=${JSON.stringify(activityId)}]');
+          if (!input || input.disabled) return false;
+          input.click();
+          return true;
+        })()`);
+        assert(toggled, `mark for ${activityId} was not clickable`);
+        await sleep(400);
+        return read();
+      };
+      const setGroupBy = async (value) => {
+        const switched = await page.evaluate(`(() => {
+          const input = document.querySelector('[data-scenario-merge-dialog] input[name="group-by"][value="${value}"]');
+          if (!input || input.disabled) return false;
+          input.click();
+          return true;
+        })()`);
+        assert(switched, `group-by ${value} was not selectable`);
+        await sleep(400);
+        return read();
+      };
+
+      const initial = await read();
+      assert(initial.marks.length >= 1, `the grid carries no Merge checkboxes: ${JSON.stringify(initial.marks)}`);
+      assert(initial.marks.every((mark) => mark.checked && !mark.disabled),
+        `Help p.21 marks every mergeable activity by default: ${JSON.stringify(initial.marks)}`);
+      assert(initial.merge.disabled === false, "Merge Changes must be enabled while activities are marked");
+      assert(initial.actions.selectAll.disabled === false && initial.actions.clearAll.disabled === false,
+        `Select/Clear All availability: ${JSON.stringify(initial.actions)}`);
+      assert(initial.actions.selectAll.text === "Select All" && initial.actions.clearAll.text === "Clear All",
+        `grid action labels: ${JSON.stringify(initial.actions)}`);
+      // Help p.113 renders the pair as "Display: Reflection Differences": the span
+      // carries the sentence's colon, the select's accessible name is the bare label.
+      assert(initial.display.label === "Display:" && initial.display.aria === "Display"
+        && initial.display.value === "Reflection Differences",
+        `Display menu: ${JSON.stringify(initial.display)}`);
+      assert(initial.display.options.length === 1 && initial.display.options[0] === "Reflection Differences",
+        `Display options: ${JSON.stringify(initial.display.options)}`);
+
+      const cleared = await clickAction("clear-all");
+      assert(cleared.marks.every((mark) => !mark.checked), `Clear All left marks checked: ${JSON.stringify(cleared.marks)}`);
+      assert(cleared.merge.disabled === true,
+        "Merge Changes must go disabled while nothing is marked, mirroring the server's SCENARIO_SELECTION_EMPTY");
+
+      const selected = await clickAction("select-all");
+      assert(selected.marks.every((mark) => mark.checked), `Select All did not re-mark every activity: ${JSON.stringify(selected.marks)}`);
+      assert(selected.merge.disabled === false, "Merge Changes must return once something is marked");
+
+      const target = initial.marks[0].activityId;
+      const unmarked = await toggleMark(target);
+      assert(unmarked.marks.find((mark) => mark.activityId === target)?.checked === false,
+        `the individual mark for ${target} stayed checked: ${JSON.stringify(unmarked.marks)}`);
+      assert(unmarked.merge.disabled === (unmarked.marks.every((mark) => !mark.checked)),
+        `Merge enabled/disabled must follow the mark set exactly: ${JSON.stringify(unmarked.marks)} / ${JSON.stringify(unmarked.merge)}`);
+      const remarked = await toggleMark(target);
+      assert(remarked.marks.every((mark) => mark.checked) && remarked.merge.disabled === false,
+        `re-marking ${target} did not restore the default: ${JSON.stringify(remarked.marks)}`);
+
+      const byActivity = await read();
+      const bySubject = await setGroupBy("subject_area");
+      assert(bySubject.groupBy.find((radio) => radio.value === "subject_area")?.checked === true,
+        `the subject-area radio did not take: ${JSON.stringify(bySubject.groupBy)}`);
+      assert(bySubject.gridKeys[0] && bySubject.gridKeys[0] !== byActivity.gridKeys[0],
+        `grouping did not change the grid keys: ${JSON.stringify(byActivity.gridKeys)} -> ${JSON.stringify(bySubject.gridKeys)}`);
+      // Regrouping is a presentation change: the draft is keyed by activity, so the
+      // same marks must survive it.
+      assert(JSON.stringify(bySubject.marks) === JSON.stringify(byActivity.marks),
+        `the marks changed when the grouping changed: ${JSON.stringify(byActivity.marks)} -> ${JSON.stringify(bySubject.marks)}`);
+      const backToActivity = await setGroupBy("activity");
+      assert(JSON.stringify(backToActivity.gridKeys) === JSON.stringify(byActivity.gridKeys),
+        `switching back did not restore the activity grouping: ${JSON.stringify(backToActivity.gridKeys)}`);
+      assert(backToActivity.marks.every((mark) => mark.checked) && backToActivity.merge.disabled === false,
+        "the dialog must end where S5 needs it: everything marked, Merge enabled");
+      await capture(page, "s4b-dialog-controls");
+      return {
+        marks: initial.marks,
+        afterClearAll: cleared.marks.map((mark) => mark.checked),
+        afterToggle: unmarked.marks.map((mark) => mark.checked),
+        mergeDisabledWhenEmpty: cleared.merge.disabled,
+        gridKeys: { activity: byActivity.gridKeys, subjectArea: bySubject.gridKeys },
+        display: initial.display,
+      };
+    });
+
     await scenario("S5", "Merge Changes applies the marked changes to the source project", async () => {
       assert(!dialog.merge.disabled, `Merge Changes unexpectedly disabled (canWrite=false): ${JSON.stringify(dialog.merge)}`);
       await page.evaluate(`(() => {
@@ -481,6 +644,135 @@ async function main() {
       await closeMenu(page);
       await capture(page, "s5-merge-outcome");
       return { dialogApplied: true, sourceDuration: witness.duration, appliedMerges: applied.length };
+    });
+
+    await scenario("S8", "the Prior-to-merging baseline box leaves a real baseline in the source project", async () => {
+      // DEC-008 lets one reflection merge once, and S5 has already merged the first,
+      // so the baseline journey needs its own reflection and its own difference.
+      await openRowMenu(page, "preview-rps-01");
+      await clickMenuItem(page, "scenario.create-reflection");
+      let secondId = null;
+      for (let attempt = 0; attempt < 24 && !secondId; attempt += 1) {
+        await sleep(500);
+        const ids = (await page.evaluate(registerState)).rows.map((row) => row.id);
+        secondId = ids.find((id) => !seededIds.includes(id) && id !== "preview-rps-01" && id !== reflectionId) ?? null;
+      }
+      assert(secondId, "no second reflection row appeared in the register");
+
+      let staged = null;
+      if (!managed?.database) {
+        // Staging writes a cost row into the runtime's SQLite database, which only exists
+        // when this probe owns the runtime it started.
+        return { __skipped: "CUBI_PREVIEW_URL points at a runtime this probe does not own, so no cost row could be staged" };
+      }
+      staged = stageCostCurrency(managed.database);
+      assert(staged.detected_currencies.length === 1 && staged.detected_currencies[0] === "USD",
+        `the staged cost row must leave exactly one currency for the capture: ${JSON.stringify(staged)}`);
+
+      const edited = await page.evaluate(`(async () => {
+        const reflection = ${JSON.stringify(secondId)};
+        const list = await fetch("/api/projects/" + encodeURIComponent(reflection) + "/p6/activities").then((r) => r.json());
+        const items = (list.activities ?? []).map((item) => item.activity).filter(Boolean);
+        items.sort((a, b) => String(a.activity_id).localeCompare(String(b.activity_id)));
+        const activity = items[0];
+        if (!activity) return { ok: false, reason: "no activities on the reflection" };
+        const response = await fetch(
+          "/api/projects/" + encodeURIComponent(reflection) + "/p6/activities/" + encodeURIComponent(activity.activity_id),
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contract_version: "p6-activity-master-api.v1",
+              expected_revision: activity.record_revision,
+              name: activity.name,
+              duration_value: 12,
+              duration_unit: activity.duration_unit ?? "d",
+              wbs_id: activity.wbs_id,
+              duration_type: activity.duration_type ?? "fixed",
+              cost_account_id: activity.cost_account_id ?? null,
+            }),
+          },
+        );
+        return { ok: response.status === 200 || response.status === 201, status: response.status, activityId: activity.activity_id };
+      })()`, { awaitPromise: true });
+      assert(edited.ok, `second reflection activity PATCH failed: ${JSON.stringify(edited)}`);
+
+      // The capture reads its currency from the project's own cost rows and refuses
+      // BASELINE_CAPTURE_CURRENCY_REQUIRED when there are none (p6_baseline_capture's documented
+      // rule, mirrored by tests/test_scenario_http_routes.py). The dialog renders no currency
+      // field — setBaselineCurrency is reached only by the unit tests — so the witness stages the
+      // cost row itself, through the product's assignment repository, in the runtime's own
+      // temporary database.
+      const before = await page.evaluate(`(async () => {
+        const response = await fetch("/api/projects/preview-rps-01/p6/baselines");
+        const body = await response.json().catch(() => ({}));
+        return { status: response.status, names: (body.baselines ?? []).map((entry) => entry.baseline?.name ?? null) };
+      })()`, { awaitPromise: true });
+      assert(before.status === 200, `the source's baseline list could not be read: ${JSON.stringify(before)}`);
+
+      await openRowMenu(page, secondId);
+      await clickMenuItem(page, "scenario.preview-changes");
+      await page.waitFor(
+        `Boolean(document.querySelector("[data-scenario-merge-dialog][open]"))`,
+        "baseline merge dialog",
+        20000,
+      );
+      await sleep(700);
+      const opened = await page.evaluate(dialogState);
+      // Help p.22: the box is offered, unticked, and the naming rule is stated.
+      assert(opened.baseline.checked === false && opened.baseline.disabled === false,
+        `the baseline box must arrive unticked and usable: ${JSON.stringify(opened.baseline)}`);
+      assert(opened.baseline.label === "Create a copy of the source project as a baseline",
+        `baseline option label: ${JSON.stringify(opened.baseline.label)}`);
+      assert(opened.baseline.note.includes("next available -B number"),
+        `baseline naming note: ${JSON.stringify(opened.baseline.note)}`);
+
+      const ticked = await page.evaluate(`(() => {
+        const box = document.querySelector("[data-scenario-merge-dialog] [data-scenario-baseline-copy]");
+        if (!box) return null;
+        box.click();
+        return box.checked;
+      })()`);
+      assert(ticked === true, `the baseline check box did not take the click: ${JSON.stringify(ticked)}`);
+      await sleep(300);
+      const shown = await page.evaluate(dialogState);
+      assert(shown.baseline.checked === true, "the tick must survive the dialog's own re-render");
+      await capture(page, "s8-baseline-box-ticked");
+
+      const ending = await page.evaluate(`(async () => {
+        document.querySelector("[data-scenario-merge-dialog] [data-scenario-merge]")?.click();
+        const deadline = Date.now() + 30000;
+        while (Date.now() < deadline) {
+          const dialog = document.querySelector("[data-scenario-merge-dialog]");
+          if (!dialog || !dialog.open) return { applied: true, notice: null };
+          const notice = dialog.querySelector("[data-scenario-notice]")?.textContent?.trim() ?? "";
+          if (notice && notice !== "Merging changes…") return { applied: false, notice };
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+        return { applied: null, notice: null };
+      })()`, { awaitPromise: true });
+      assert(ending.applied === true,
+        `the baseline-bearing merge neither applied nor refused: ${JSON.stringify(ending)}`);
+
+      const after = await page.evaluate(`(async () => {
+        const response = await fetch("/api/projects/preview-rps-01/p6/baselines");
+        const body = await response.json().catch(() => ({}));
+        return { status: response.status, baselines: body.baselines ?? [] };
+      })()`, { awaitPromise: true });
+      assert(after.status === 200, `baselines read failed: ${JSON.stringify(after)}`);
+      const names = after.baselines.map((entry) => entry.baseline?.name ?? null);
+      const created = after.baselines
+        .map((entry) => entry.baseline)
+        .find((baseline) => baseline && !before.names.includes(baseline.name));
+      // What the box promises is the product's: a baseline in the source project,
+      // named after it with the next -B number, noting the reflection it guards.
+      assert(created, `the apply created no readable baseline: before=${JSON.stringify(before.names)} after=${JSON.stringify(names)}`);
+      assert(/ - B\d+$/.test(String(created.name)), `baseline name is not "<project> - Bx": ${JSON.stringify(created)}`);
+      assert(/^B\d+(\.\d+)?$/.test(String(created.baseline_id)), `baseline id: ${JSON.stringify(created.baseline_id)}`);
+      assert(created.baseline_type === "USER_SELECTED", `baseline type: ${JSON.stringify(created.baseline_type)}`);
+      assert(String(created.notes ?? "").includes(secondId) && String(created.notes ?? "").includes("p.22"),
+        `the baseline must name the reflection it was taken for: ${JSON.stringify(created.notes)}`);
+      return { secondId, staged, baseline: created, namesBefore: before.names, namesAfter: names };
     });
 
     await scenario("S6", "a reference-bundle row that stays personal still offers Create Reflection", async () => {
