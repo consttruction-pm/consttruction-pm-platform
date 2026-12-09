@@ -1197,7 +1197,7 @@ def test_menu_state_hides_the_merge_entry_for_the_row_shapes_p25_names(
     )
 
 
-def test_menu_state_disables_the_merge_entry_for_the_authority_rules_p24_names(
+def test_menu_state_disables_the_merge_entry_for_the_authority_rules_p25_names(
     stack: Harness,
 ) -> None:
     """The three disable rules answer with the service's own codes, read through the same
