@@ -14,6 +14,13 @@
  * so DEC-011's page-mounting half is witnessed rather than claimed, and S5 applies
  * from the state S4b leaves behind.
  *
+ * S8 closes the other open half of DEC-011 in the page: a fresh reflection, the
+ * Prior-to-merging baseline box ticked (it arrives unticked, Help p.22), Merge
+ * Changes, and then the source project's own /p6/baselines read must show the
+ * baseline the box promised — next -B name, USER_SELECTED, notes naming the
+ * reflection it guards. The service half is pinned in tests/test_scenario_merge.py;
+ * this is the transport and the read model agreeing with it.
+ *
  * S7 needs a row the register classifies as Shared, and the preview seeds no such
  * build (its reference bundle projects stay personal), so the probe stages one
  * into its own temporary database through e2e/stage-shared-reference.py — the
@@ -170,6 +177,23 @@ function pythonCommand() {
 }
 
 /**
+ * Give the source project the one cost row the baseline capture needs to detect a currency
+ * (e2e/stage-cost-currency.py, the product's SQLiteP6ResourceAssignmentRepository). Idempotent.
+ */
+function stageCostCurrency(database) {
+  const command = pythonCommand();
+  const run = spawnSync(
+    command.executable,
+    [...command.prefix, join(here, "stage-cost-currency.py"), "--database", database],
+    { encoding: "utf8", env: { ...process.env, PYTHONIOENCODING: "utf-8" } },
+  );
+  const stdout = (run.stdout ?? "").trim();
+  const stderr = (run.stderr ?? "").trim();
+  assert(run.status === 0, `staging the cost row failed: ${stderr || stdout}`);
+  return JSON.parse(stdout.split(/\r?\n/).filter(Boolean).pop());
+}
+
+/**
  * Stage the shared reference build in the runtime's own temporary database through
  * the product's store and SQLite reference journal (e2e/stage-shared-reference.py).
  * Idempotent, so a re-run of this probe never fails on an existing registry row.
@@ -271,10 +295,16 @@ const dialogState = `(() => {
       disabled: Boolean(form.querySelector(".cp-scenario-prior-option.is-disabled input[disabled]")),
       reason: form.querySelector(".cp-scenario-prior-option.is-disabled")?.getAttribute("title") ?? null,
     },
-    baseline: {
-      checked: form.querySelector("[data-scenario-baseline-copy]")?.checked ?? null,
-      disabled: form.querySelector("[data-scenario-baseline-copy]")?.disabled ?? null,
-    },
+    baseline: (() => {
+      const box = form.querySelector("[data-scenario-baseline-copy]");
+      const wrap = box ? box.closest("label") : null;
+      return {
+        checked: box ? box.checked : null,
+        disabled: box ? Boolean(box.disabled) : null,
+        label: ((wrap && wrap.querySelector("span") ? wrap.querySelector("span").textContent : "") || "").trim(),
+        note: ((wrap && wrap.querySelector("small") ? wrap.querySelector("small").textContent : "") || "").trim(),
+      };
+    })(),
     afterMerging: radios("after-merging"),
     merge: {
       disabled: form.querySelector("[data-scenario-merge]")?.hasAttribute("disabled") ?? null,
@@ -319,7 +349,7 @@ async function main() {
     });
 
     report = {
-      contract: "cubi-scenario-register-mount.v3",
+      contract: "cubi-scenario-register-mount.v4",
       baseUrl: url,
       gitHead: gitHead(),
       capturedAt: new Date().toISOString(),
@@ -614,6 +644,135 @@ async function main() {
       await closeMenu(page);
       await capture(page, "s5-merge-outcome");
       return { dialogApplied: true, sourceDuration: witness.duration, appliedMerges: applied.length };
+    });
+
+    await scenario("S8", "the Prior-to-merging baseline box leaves a real baseline in the source project", async () => {
+      // DEC-008 lets one reflection merge once, and S5 has already merged the first,
+      // so the baseline journey needs its own reflection and its own difference.
+      await openRowMenu(page, "preview-rps-01");
+      await clickMenuItem(page, "scenario.create-reflection");
+      let secondId = null;
+      for (let attempt = 0; attempt < 24 && !secondId; attempt += 1) {
+        await sleep(500);
+        const ids = (await page.evaluate(registerState)).rows.map((row) => row.id);
+        secondId = ids.find((id) => !seededIds.includes(id) && id !== "preview-rps-01" && id !== reflectionId) ?? null;
+      }
+      assert(secondId, "no second reflection row appeared in the register");
+
+      let staged = null;
+      if (!managed?.database) {
+        // Staging writes a cost row into the runtime's SQLite database, which only exists
+        // when this probe owns the runtime it started.
+        return { __skipped: "CUBI_PREVIEW_URL points at a runtime this probe does not own, so no cost row could be staged" };
+      }
+      staged = stageCostCurrency(managed.database);
+      assert(staged.detected_currencies.length === 1 && staged.detected_currencies[0] === "USD",
+        `the staged cost row must leave exactly one currency for the capture: ${JSON.stringify(staged)}`);
+
+      const edited = await page.evaluate(`(async () => {
+        const reflection = ${JSON.stringify(secondId)};
+        const list = await fetch("/api/projects/" + encodeURIComponent(reflection) + "/p6/activities").then((r) => r.json());
+        const items = (list.activities ?? []).map((item) => item.activity).filter(Boolean);
+        items.sort((a, b) => String(a.activity_id).localeCompare(String(b.activity_id)));
+        const activity = items[0];
+        if (!activity) return { ok: false, reason: "no activities on the reflection" };
+        const response = await fetch(
+          "/api/projects/" + encodeURIComponent(reflection) + "/p6/activities/" + encodeURIComponent(activity.activity_id),
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contract_version: "p6-activity-master-api.v1",
+              expected_revision: activity.record_revision,
+              name: activity.name,
+              duration_value: 12,
+              duration_unit: activity.duration_unit ?? "d",
+              wbs_id: activity.wbs_id,
+              duration_type: activity.duration_type ?? "fixed",
+              cost_account_id: activity.cost_account_id ?? null,
+            }),
+          },
+        );
+        return { ok: response.status === 200 || response.status === 201, status: response.status, activityId: activity.activity_id };
+      })()`, { awaitPromise: true });
+      assert(edited.ok, `second reflection activity PATCH failed: ${JSON.stringify(edited)}`);
+
+      // The capture reads its currency from the project's own cost rows and refuses
+      // BASELINE_CAPTURE_CURRENCY_REQUIRED when there are none (p6_baseline_capture's documented
+      // rule, mirrored by tests/test_scenario_http_routes.py). The dialog renders no currency
+      // field — setBaselineCurrency is reached only by the unit tests — so the witness stages the
+      // cost row itself, through the product's assignment repository, in the runtime's own
+      // temporary database.
+      const before = await page.evaluate(`(async () => {
+        const response = await fetch("/api/projects/preview-rps-01/p6/baselines");
+        const body = await response.json().catch(() => ({}));
+        return { status: response.status, names: (body.baselines ?? []).map((entry) => entry.baseline?.name ?? null) };
+      })()`, { awaitPromise: true });
+      assert(before.status === 200, `the source's baseline list could not be read: ${JSON.stringify(before)}`);
+
+      await openRowMenu(page, secondId);
+      await clickMenuItem(page, "scenario.preview-changes");
+      await page.waitFor(
+        `Boolean(document.querySelector("[data-scenario-merge-dialog][open]"))`,
+        "baseline merge dialog",
+        20000,
+      );
+      await sleep(700);
+      const opened = await page.evaluate(dialogState);
+      // Help p.22: the box is offered, unticked, and the naming rule is stated.
+      assert(opened.baseline.checked === false && opened.baseline.disabled === false,
+        `the baseline box must arrive unticked and usable: ${JSON.stringify(opened.baseline)}`);
+      assert(opened.baseline.label === "Create a copy of the source project as a baseline",
+        `baseline option label: ${JSON.stringify(opened.baseline.label)}`);
+      assert(opened.baseline.note.includes("next available -B number"),
+        `baseline naming note: ${JSON.stringify(opened.baseline.note)}`);
+
+      const ticked = await page.evaluate(`(() => {
+        const box = document.querySelector("[data-scenario-merge-dialog] [data-scenario-baseline-copy]");
+        if (!box) return null;
+        box.click();
+        return box.checked;
+      })()`);
+      assert(ticked === true, `the baseline check box did not take the click: ${JSON.stringify(ticked)}`);
+      await sleep(300);
+      const shown = await page.evaluate(dialogState);
+      assert(shown.baseline.checked === true, "the tick must survive the dialog's own re-render");
+      await capture(page, "s8-baseline-box-ticked");
+
+      const ending = await page.evaluate(`(async () => {
+        document.querySelector("[data-scenario-merge-dialog] [data-scenario-merge]")?.click();
+        const deadline = Date.now() + 30000;
+        while (Date.now() < deadline) {
+          const dialog = document.querySelector("[data-scenario-merge-dialog]");
+          if (!dialog || !dialog.open) return { applied: true, notice: null };
+          const notice = dialog.querySelector("[data-scenario-notice]")?.textContent?.trim() ?? "";
+          if (notice && notice !== "Merging changes…") return { applied: false, notice };
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+        return { applied: null, notice: null };
+      })()`, { awaitPromise: true });
+      assert(ending.applied === true,
+        `the baseline-bearing merge neither applied nor refused: ${JSON.stringify(ending)}`);
+
+      const after = await page.evaluate(`(async () => {
+        const response = await fetch("/api/projects/preview-rps-01/p6/baselines");
+        const body = await response.json().catch(() => ({}));
+        return { status: response.status, baselines: body.baselines ?? [] };
+      })()`, { awaitPromise: true });
+      assert(after.status === 200, `baselines read failed: ${JSON.stringify(after)}`);
+      const names = after.baselines.map((entry) => entry.baseline?.name ?? null);
+      const created = after.baselines
+        .map((entry) => entry.baseline)
+        .find((baseline) => baseline && !before.names.includes(baseline.name));
+      // What the box promises is the product's: a baseline in the source project,
+      // named after it with the next -B number, noting the reflection it guards.
+      assert(created, `the apply created no readable baseline: before=${JSON.stringify(before.names)} after=${JSON.stringify(names)}`);
+      assert(/ - B\d+$/.test(String(created.name)), `baseline name is not "<project> - Bx": ${JSON.stringify(created)}`);
+      assert(/^B\d+(\.\d+)?$/.test(String(created.baseline_id)), `baseline id: ${JSON.stringify(created.baseline_id)}`);
+      assert(created.baseline_type === "USER_SELECTED", `baseline type: ${JSON.stringify(created.baseline_type)}`);
+      assert(String(created.notes ?? "").includes(secondId) && String(created.notes ?? "").includes("p.22"),
+        `the baseline must name the reflection it was taken for: ${JSON.stringify(created.notes)}`);
+      return { secondId, staged, baseline: created, namesBefore: before.names, namesAfter: names };
     });
 
     await scenario("S6", "a reference-bundle row that stays personal still offers Create Reflection", async () => {
