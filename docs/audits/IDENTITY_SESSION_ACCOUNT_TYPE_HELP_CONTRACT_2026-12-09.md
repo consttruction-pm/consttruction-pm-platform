@@ -123,6 +123,84 @@ UPDATE identity_sessions  -- و likewise identity_users
 
 ## ۷. گیت‌ها و دیپلوی
 
-- سوئیت کامل `python -m pytest -q` محلی با PostgreSQL واقعی: (پس از تکمیل در همین‌جا ثبت می‌شود)
-- گیت CI و Vercel روی PR: (ثبت می‌شود)
-- دیپلوی Production و هم‌گرایی ledger تا ۴۷: (ثبت می‌شود)
+درخت ترکیبی (merge با `origin/main` که به #2314 رسیده بود؛ آن PR `migrations.py` را دست نزده بود، پس تصادم شمارهٔ قدم نیست و درخت merge‌شده دقیقاً ۴۷ قدم دارد):
+
+| گیت | نتیجه |
+|---|---|
+| سوئیت کامل محلی `python -m pytest -q` با PostgreSQL زنده | **7224 passed, 33 skipped, 17 subtests passed in 5330.06s (1:28:50)** — بدون هیچ FAILED/ERROR |
+| زیرمجموعۀ هدفمند روی درخت merge‌شده (۹ فایل migration/identity/runtime + route wiring) | 66 passed in 73.99s |
+| CI: ConstructionPM CI (3.11 / 3.12 / 3.13) | هر سه success |
+| CI: PostgreSQL Integration · Client Typecheck | success |
+| `gh pr checks 2316` | ده check، همه pass · `mergeStateStatus = CLEAN` |
+
+**نکتۀ زیست‌محیطی که در طول کار واقعی شد:** اجرای هم‌زمان دو سوئیت روی یک دیتابیس PostgreSQL باعث `psycopg.errors.DeadlockDetected` در تست live شد (تست انباشته، نه کد محصول). با دیتابیس جدا برای هر اجرا برطرف شد. روی این میزبان سوئیت‌های موازی خط‌های دیگر هم اجرا می‌شوند، پس مدت سوئیت (۱:۲۸:۵۰) با حالت تکی (~۴۰ دقیقه) قابل‌مقایسه نیست.
+
+دیپلوی: پس از merge، Vercel یک deployment production جدید ساخت و در نخستین درخواست، `apply_migrations()` همان قدم ۴۷ را روی دیتابیس مستقر اجرا کرد (تأیید از ledger همان دیتابیس، نه از حدس).
+
+## ۸. شواهد production (بدون هیچ مقدار secret)
+
+| شاهد | مقدار |
+|---|---|
+| `/api/health/ready` | 200 · `schema.version = 47` (پیش از آن ۴۶) · `tables = 141` · `structural = []` · drift checksum همان موردِ از قبل موجودِ version 5 (`project-lifecycle`) · `policy = report` |
+| `GET /api/session` با توکن نامعتبر | **401** `{"code":"SESSION_NOT_FOUND"}` — پیش از رفع: 500 با `UndefinedColumn` |
+| `GET /api/projects` با توکن نامعتبر | **401** `SESSION_NOT_FOUND` — پیش از رفع: 500 |
+| خط لاگ همان deployment | `cubi: schema drift {… "current_hash": "3033b2e33fef22cd" …}` در زمان بوت، و `"GET /api/session… HTTP/1.1" 401` / `"GET /api/projects… HTTP/1.1" 401` — هیچ `UndefinedColumn` و هیچ ۵xx در لاگ نیست |
+| تطبیق خواندنی `identity_sessions` | ۹ ستون، شامل `account_type` (پیش از رفع: ۸ ستون) · توزیع: `84/84 = global_admin` · `0` نشست بدون نوع حساب |
+| تطبیق خواندنی `identity_users` | ۱۹ ستون، شامل `account_type` · `total_users = 1` · کاربر مالک: `account_type = global_admin` |
+| ledger همان دیتابیس | ردیف ۴۷ با `applied_at = 2026-12-09T04:37:09Z` و همان checksum محاسبه‌شده در registry · `ledger_max_version = 47` · `ledger_rows = 47` |
+
+### ۸-۱) نشستِ واقعیِ مالک، با ۲۰۰ (۲۰۲۶-۱۲-۰۹ ساعت ۰۸:۳۰ و ۰۸:۴۸ UTC)
+
+پس از انقضای نشستِ پیشین در `2026-12-09T06:56:41Z`، مالک یک بار در همان تبِ مرورگر دسکتاپ وارد شد و همان نشست فقط‌خوانده شد (هیچ لاگ‌اوت/تغییر صفحه‌ای از طرف من انجام نشد):
+
+```
+POST /api/session  08:30:49Z → 200    (خط لاگ deployment dpl_CP6F2UmiA2WV96DUxvVVRtqVmzE7، main @ b16400972f)
+GET  /api/session  08:48:04Z → 200
+{"user_id":"user-foroughichamshir","tenant_id":"platform-owner","roles":["global_admin"],
+ "expires_at":"2026-12-09T20:30:49.377968+00:00"}
+GET  /api/projects 08:48:30Z → 200    (سه پروژه، همه با tenant = platform-owner)
+expires_at − زمانِ ورود = ۱۲ ساعت → همان رکوردِ تازه، نه میراث دیروز
+کوکی: نام‌ها فقط — cp_session (HttpOnly) و cubi_csrf (طول ۴۳)؛ هیچ مقداری چاپ نشده
+```
+
+### ۸-۲) اکانت تستِ اختصاصی از مسیر Admin خودِ محصول (به مجوز صریح مالک)
+
+`POST /api/admin/users` در `2026-12-09T08:56:32.956Z` → **201**:
+
+| فیلد | مقدار |
+|---|---|
+| user_id | `usr-61d0068c347d6097` |
+| شناسهٔ ورود | `cubi-e2e-20261209@cubi.test` |
+| tenant_id | `test-e2e-20261209` (قید سرویس: اکانت تست باید با پیشوند `test-` باشد) |
+| role_keys | `engineering_planner` + `test_user` → توکن‌های `planner/test_user/viewer` |
+| نوع حساب مؤثر | `pro_user` (`account_type_for_roles` در `authorization.py:108`) |
+| is_test_user / expires_at | `true` / `2026-12-16T12:00:00Z` (قید سرویس: اکانت تست باید انقضا داشته باشد) |
+| must_change_password | `true` — رمزِ موقت را خودِ `global_administration._temporary_password()` می‌سازد |
+
+رمز فقط در یک فایل بیرون از ریپو نگهداری می‌شود (`cubi-e2e-secrets` کنار home)؛ در این سند، در لاگ‌ها و در هیچ خروجی ابزاری مقدار رمز/توکن/کوکی چاپ نشده است. تصمیم نقش: `global_admin` لازم و ممکن نبود — D-59 در کد ساختِ دومین global_admin را رد می‌کند؛ نقش `engineering_planner` (توکن `planner`) برای چک‌های نوشتنیِ E2E و `test_user` برای دامنهٔ test انتخاب شد.
+
+```
+POST /api/session (همان اکانت، از بیرون مرورگر تا نشستِ مالک جابه‌جا نشود) → 200  08:57:15Z
+GET  /api/session  → 200 {"user_id":"usr-61d0068c347d6097","tenant_id":"test-e2e-20261209",
+                          "roles":["planner","test_user","viewer"],
+                          "expires_at":"2026-12-09T20:57:15.157119+00:00"}
+GET  /api/projects → 200 {"projects": []}   (پروژه‌های platform-owner به این tenant دیده نشد)
+GET  /api/admin/users/usr-61d0068c347d6097/sessions → 200
+     [{"session_ref":"f16e90078e0a","created_at":"2026-12-09T08:57:15.157119+00:00",
+       "last_seen_at":"2026-12-09T08:57:15.157119+00:00",
+       "expires_at":"2026-12-09T20:57:15.157119+00:00","revoked":false}]
+GET  /api/admin/audit?target_user_id=… → 200  audit_id=1 · action=user.create ·
+       actor = user-foroughichamshir / platform-owner
+خط لاگ همان deployment (dpl_Dk8TyX4WRKX3L2jpp2ASdSwRFyyz، main @ c93c213bf1):
+08:57:15 POST /api/session 200 · 08:57:16 GET /api/session 200 · 08:57:17 GET /api/projects 200 ·
+08:58:04 GET /api/admin/users/… 200 · 08:58:05 GET …/sessions 200 · 08:58:05 GET /api/admin/audit 200
+هیچ «cubi: request failed» و هیچ ۵xx در این پنجره نیست.
+```
+
+این شاهدها هر دو مسیرِ ستون را روی production باز نشان می‌دهند: `save_session` (همان INSERT با `account_type` که پیش‌تر ۵۰۰ `UndefinedColumn` می‌داد) رکورد نشست ساخت، و `load_session` (SELECT همان ستون) با ۲۰۰ پاسخ داد. `create_user` هم موفق شد، چون قدم ۴۷ ستون را با `DEFAULT ''` افزوده و نوع مؤثر از نقش‌ها مشتق می‌شود. مقدارِ خامِ `account_type` برای این رکورد تازه از هیچ‌یک از این پاسخ‌ها بیرون نمی‌آید، پس عددِ ذخیره‌شده‌اش در این سند ادعا نشده است.
+
+### ۸-۳) نکته‌ای که در همان پنجره واقعی شد (مورد باز، جدا از این رفع)
+
+بین `08:32:11Z` و `08:37:27Z` بیست‌وشش درخواست روی آلیاس production با **503** `{"code":"SERVICE_UNAVAILABLE","status":"not_ready"}` پاسخ دادند و به ازای هر کدام یک خط `cubi: request failed (OperationalError)` در لاگ همان deploymentها (`…RtqVmzE7` و `…yETynLyg`) ثبت است. این همان catch-all مرز درخواست است (`production_runtime.py:1693-1708`)؛ خطا از نوع اتصال (OperationalError) است نه `UndefinedColumn`، و هیچ «database initialization failed» در لاگ نیست. پنجره خودبه‌خود بسته شد: از ۰۸:۳۷:۲۷Z تا ۰۹:۰۰Z هیچ ۵۰۳/OperationalError نیست، و `/api/health/ready` در هر دو خوانش (۰۸:۴۷:۲۲Z و ۰۹:۰۰:۳۲Z) همان `version = 47 · tables = 141 · structural = [] · database healthy` را داد. در ۲۵ دقیقه آلیاس سه بار جابه‌جا شد (`b16400972f` → `64785c4228` → `c93c213bf1`)، پس هر شاهدی id deployment و commit خودش را ثبت می‌کند. تشخیص علتِ نوسان اتصال (سقف اتصال/pooler در cold-start) کار باقی‌مانده است و به این مهاجرت ربط داده نمی‌شود.
+
+**هیچ الزامی از Help نسخهٔ ۲۶ در این مسیر فدا نشد:** رفتار نشست/ورود همان است که فصل ۸ (چاپی ص۱-۳ از ۲۱) می‌خواهد، شاهد ۲۰۰ با کاربر/tenant/نقش‌ها/انقضا گرفته شد، رکورد نشستِ تازه در `identity_sessions` تطبیق داده شد، و DDL همچنان فقط در `apply_migrations()` (مسیر درخواست) است، نه در build.
