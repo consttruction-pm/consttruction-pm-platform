@@ -370,6 +370,13 @@ async function main() {
     }
     if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
   });
+  // Applying a portfolio runs `project.close-all`, and that command confirms when a project still
+  // holds unsaved edits. An unhandled modal blocks the CDP calls that follow it, so the dialog is
+  // answered here and recorded - S4 has to be able to say whether the browser actually asked.
+  page.cdp.on("Page.javascriptDialogOpening", (params) => {
+    confirmPrompts.push({ at: new Date().toISOString(), type: params.type, message: String(params.message ?? "").slice(0, 240) });
+    page.cdp.send("Page.handleJavaScriptDialog", { accept: true }).catch(() => undefined);
+  });
 
   const report = {
     contract: "cubi-portfolio-selection.v1",
@@ -383,6 +390,7 @@ async function main() {
     consoleErrors,
     apiFailures,
     apiCalls,
+    confirmPrompts,
   };
 
   function writeReport() {
@@ -516,6 +524,7 @@ async function main() {
         writes: [writesBefore, writesAfter],
         registerRows: rows.length,
         serverRows: fresh.rows.length,
+        confirmPrompts: confirmPrompts.length,
       };
     });
 
@@ -550,6 +559,7 @@ async function main() {
         writes: [writesBefore, writesAfter],
         registerRows: rows.length,
         serverRows: fresh.rows.length,
+        confirmPrompts: confirmPrompts.length,
       };
     });
 
