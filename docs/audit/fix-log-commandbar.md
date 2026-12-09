@@ -748,28 +748,32 @@ Help's Level Resources`, and "pressing Shift+F9 opens the Level Resources dialog
 catalogue" with `the host is told to read the leveling catalogue`. The file returns to 72 pass / 0 fail once
 the source is restored.
 
-**Operational witness (delivered head `c09ad9f27`).** `apps/web/e2e/level-resources-v26.mjs` gained scenario
+**Determination (CB-18):** CLOSED - VERIFIED with witness, not BLOCKED. Help's `<Shift>+<F9>` chord is implemented, unit-tested and observed opening the real Level Resources dialog on `a30e2f8a7` with the backend resolved from this branch and exactly one process holding the port: build exit 0, web suite 1851/1851, preview-server suite 16/16 and 5/5 witness scenarios, all in `cb18-close-gates.log` and `cb18-witness-a30e2f8a7`.
+
+**Operational witness (code tree under review, `a30e2f8a7`).** (Four earlier attempts are superseded by this run: `8af17c94b`, taken while two processes held 127.0.0.1:4216; the docs-only head `d21c76c69`; the solo run on `d095323e4`; and every run before it whose preview server was started without a `PYTHONPATH` pin - `py -3 -m construction_pm.preview` then imports `construction_pm` from the machine's editable install at `C:\Users\SAAM FF\Documents\GitHub\consttruction-pm-platform\src\construction_pm\preview\server.py` (`3260d2bf9`) instead of from this branch. This run pins the interpreter to the reviewed tree, and `cb18-close-gates.log` prints `pinned_module=C:\Users\SAAM FF\Documents\cubi-cb16-level\src\construction_pm\preview\server.py` next to the unpinned resolution to prove it. It is the close-out on the merged tree, with `listeners_before=0`, `listeners_after_start=1` and `listeners_after_kill=0`.) `apps/web/e2e/level-resources-v26.mjs` gained scenario
 S5, which sends the chord as a genuine browser key event over CDP (`Input.dispatchKeyEvent`, `keyCode 120`,
 Shift bitmask 8) - not a synthetic `KeyboardEvent` - to the local full-stack preview started from this
 worktree (`http://127.0.0.1:4216`, health reports
 `"database": "...\cubi-cb16-level\.preview\cubi-preview.sqlite3"`, `mode: local-full-stack-preview`), and
 requires the dialog to open from nothing, to be titled "Level Resources", and to raise a
 `/p6/level-resources` catalogue read (measured `catalogueReadsBefore 4 -> catalogueReadsAfter 5`). Result:
-**5 scenarios / 5 pass, 0 exceptions, 0 console errors, 0 API failures**, 64 tracked API calls (50
-`p6/schedule/settings`, 10 `p6/level-resources`, 2 `/api/v1/schedule/query`, 2
-`p6/leveling-log/by-run/916de107...`), `capturedAt 2026-12-09T03:55:29Z`, `testedCodeSha c09ad9f27`; on this
-dataset the leveled run moved no activities and reported no conflicts (`moveRows 0` beside the "The run moved
-no activities" note). Gates on the same tree: `npm run build` exit 0, web suite **1851 pass / 0 fail**
-(208.8 s), `node --test preview-server.test.mjs` **16 pass / 0 fail**, and the full local suite:
-**2 failed, 6809 passed, 355 skipped, 12 warnings, 17 subtests passed in 4274.43s (1:11:14)**, measured on `f1f205431` — the two failures are main's `tests/test_ai_action_relationship_tools.py` (`AIActionRuntime.execute() got an unexpected keyword argument 'auth'`), repaired on `main` by `84902bea0` and green on the merged tree as a targeted run (`5 passed in 9.58s`); `ConstructionPM CI` runs the whole suite again on the delivered head. Two earlier
+**5 scenarios / 5 pass, 0 exceptions, 0 console errors, 0 API failures**, 32 tracked API calls
+(25 `p6/schedule/settings`, 5 `p6/level-resources`, 1 `/api/v1/schedule/query`, 1 `p6/leveling-log/by-run/fa9dee9a...`), `capturedAt 2026-12-09T08:51:40Z`, `testedCodeSha a30e2f8a7`; on this
+dataset the leveled run moved no activities and reported no conflicts
+(`moveRows 0`, `conflictRows 0`). Gates on `a30e2f8a7` (`cb18-close-gates.log`): `npm run build` exit 0 (92 s), web suite **1851 / 1851 pass** (136.0 s),
+`node --test preview-server.test.mjs` **16 / 16 pass** (1.1 s), witness run 63 s, and the full local suite:
+**6845 passed, 359 skipped, 27 warnings, 17 subtests passed in 4209.79s (1:10:09)**, measured on `1879156c1` and carried to `d095323e4` by the proof below; on `a30e2f8a7` the tree is main plus this branch - `cb18-close-gates.log`; the `PYTEST_EXIT=` marker line is missing because the driver script
+was edited while it was running, and that summary line reports no failed and no error test) - the red
+`f1f205431` run is the tree-before-`84902bea0` artifact described in the attribution above, not a finding
+about this branch. The whole-suite number is measured on `1879156c1`: `git diff --name-only 1879156c1 d095323e4` was 23 files and none of them under `src/` or `tests/`, so that tree reused the run unchanged. `a30e2f8a7` then merged main, whose 3 `src/`/`tests/` files (`src/construction_pm/ai_action_activity_tools.py`, `src/construction_pm/p6_activity_operations.py`, `tests/test_ai_action_activity_delete_tools.py`) are main's own already-green commits rather than anything this branch writes, so the combined tree's full Python suite is proven by `ConstructionPM CI`'s three `test` jobs on this head instead of by byte identity. Two earlier
 attempts on this tree failed while a second line's test suite was loading the host: S5 read the dialog open
 again because a reload still in flight reopens it through `main.ts`'s reopen path, and S3 pressed Run while
-the catalogue load still held `busy`. The harness (stabilized in `f75886351`, carried by `c09ad9f27`) waits for
+the catalogue load still held `busy`. The harness (stabilized in `f75886351`, carried by `8af17c94b`, by `d095323e4` and by this branch's head `a30e2f8a7`) waits for
 the settled state instead of sleeping - close until the surface stays closed, wait for the enabled Run control
 - and no assertion was relaxed; both failing logs and that run's
 `failure-from-earlier-attempt.png` are kept in the witness directory. Screenshots
 s1-dialog, s3-priority-added, s3-run-result, s4-reload, s5-shift-f9 plus the JSON report and the logs are
-stored outside the repository (`cb18-witness-c09ad9f27/`); `apps/web/e2e/artifacts/` is gitignored. No Qoder
+stored outside the repository (`cb18-witness-a30e2f8a7/`); `apps/web/e2e/artifacts/` is gitignored. No Qoder
 in-app Browser panel screenshot exists for the same reason as CB-16 - the panel gives no visible surface:
 `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE: In-app Browser did not provide a visible surface with a positive
 viewport within 1000ms (operation=screenshot, viewport=0x0, visible=false, attached=false,

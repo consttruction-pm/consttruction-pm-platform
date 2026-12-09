@@ -31,7 +31,11 @@ from ..activity_master_repository import PostgresActivityMasterRepository
 from ..activity_progress_history import PostgresActivityProgressHistoryRepository
 from ..ai_action_activity_tools import (
     AIActionExecutionIdempotencyStore,
-    build_activity_create_tool,
+)
+from ..ai_action_tool_registry import (
+    ActivityDeleteDependencies,
+    ResourceAssignmentDependencies,
+    build_ai_action_tools,
 )
 from ..ai_action_boundary import AIActionApprovalPolicy, AIActionProposal
 from ..ai_action_runtime import AIActionRuntime, PostgresAIActionRuntimeStore
@@ -97,6 +101,7 @@ from ..knowledge.runtime import build_knowledge_runtime
 from ..p6_activity_master_api import P6ActivityMasterAPI
 from ..p6_wbs_master_api import P6WBSMasterAPI
 from ..p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
+from ..p6_relationship_api import P6RelationshipAPI
 from ..p6_baseline_activity_api import P6BaselineActivityAPI
 from ..p6_baseline_activity_repository import PostgresP6BaselineActivityRepository
 from ..p6_baseline_api import P6BaselineAPI
@@ -120,6 +125,7 @@ from ..p6_baseline_repository import (
 from ..p6_baseline_update import P6BaselineUpdateService
 from ..p6_baseline_update_api import P6BaselineUpdateAPI
 from ..p6_calendar_api import P6CalendarAPI
+from ..p6_calendar_assignment_api import P6CalendarAssignmentAPI
 from ..p6_calendar_day_facts_api import P6CalendarDayFactsAPI
 from ..p6_calendar_read_api import P6CalendarReadAPI
 from ..p6_issue_api import P6IssueAPI
@@ -1163,11 +1169,40 @@ class ProductionRuntime:
             store=ai_action_store,
             permission_adapter=ai_permission_adapter,
             audit_sink=ai_action_store,
-            tools=(
-                build_activity_create_tool(
-                    activity_api=activity_api,
-                    idempotency_store=ai_idempotency_store,
-                    transaction_manager=transaction_manager,
+            tools=build_ai_action_tools(
+                idempotency_store=ai_idempotency_store,
+                transaction_manager=transaction_manager,
+                activity_api=activity_api,
+                activity_delete=ActivityDeleteDependencies(
+                    activity_repository=activity_repository,
+                    wbs_repository=wbs_repository,
+                    store=ActivityOperationStore(connection, placeholder="%s"),
+                    authorization_policy=policy,
+                    checkout_lease=checkout_lease,
+                ),
+                relationship_api=P6RelationshipAPI(
+                    relationship_repository,
+                    policy,
+                    activity_repository,
+                    checkout_lease=checkout_lease,
+                ),
+                baseline_capture_api=baseline_capture_api,
+                resource_assignment=ResourceAssignmentDependencies(
+                    activity_repository=activity_repository,
+                    assignment_repository=resource_assignment_repository,
+                    period_service=resource_period_service,
+                    resource_repository=resource_repository,
+                    authorization_policy=policy,
+                ),
+                calendar_assignment=P6CalendarAssignmentAPI(
+                    assignment_repository=calendar_assignment_repository,
+                    calendar_repository=calendar_master_repository,
+                    snapshot_repository=calendar_snapshot_repository,
+                    activity_repository=activity_repository,
+                    authorization_policy=policy,
+                    # The AI runtime owns the execution transaction; the
+                    # assignment repository commits only outside one.
+                    transaction_manager=None,
                 ),
             ),
             clock=lambda: datetime.now(timezone.utc),
