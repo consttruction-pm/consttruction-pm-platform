@@ -54,7 +54,7 @@ Rule: a dialog may be built before its backend, but it must state its implementa
 | Dialog | Controls | Status |
 | --- | --- | --- |
 | Schedule | Data date, project scope, options (existing schedule-cycle fields: leveling priority, level all, within float) | Implemented (options + run) |
-| Level Resources | Leveling options, resources, priority, float limit, preview | Missing |
+| Level Resources | Leveling options (Help's eight controls), resource list, leveling priority order (thirteen Help rows, eight the engine applies), float limit, last run read back from the leveling log | Implemented (CB-16) - Tools > Level Resources, the rail button and Help's `Shift+F9` chord (ENG-KEY-K133) all open this dialog |
 | Apply Actuals | Data date, project scope | Missing |
 | Update Progress | Scope, percent/actual entry | Missing |
 | Recalculate Assignment Costs | Scope, confirmation | Missing |
