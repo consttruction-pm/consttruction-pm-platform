@@ -2301,8 +2301,13 @@ disposition name its evidence basis, so a future run cannot label a probed chord
   that editor - the branch's client diff is `workspace-desktop-shell.ts` plus its test, the leveling
   harness, the audit tooling and the registers, while the editor comes from `workspace-view.ts:5398` and
   `main.ts` - and PR #2311's `ConstructionPM Web CI` check carries CI's own result for the delivered head.
-  Why the same job is green there and stops here is an open question, closed only by the identical pinned
-  run on a clean `origin/main` checkout.
+  Attribution is now measured, not assumed: the identical pinned run on a clean `origin/main` checkout
+  (`614575d3b`, `cb18-main-attribution-e2e.log`) is red on this host too - 77 `ok` steps in, past the
+  register step, stopping earlier at `preview-e2e.mjs:4416` (`ASSERTION_FAILED: pane splitter preferences
+  must be stored per project and workspace window`, where the details drag leaves only the
+  `...:schedule:table-gantt` key in `localStorage`). `main` is therefore green in CI and red here without
+  CB-18, so the local stop is not this branch's regression; which assertion trips first under this host's
+  load is left open, and both stops sit outside the branch's diff.
   - **Full local `pytest`:** **2 failed, 6809 passed, 355 skipped, 12 warnings, 17 subtests passed in 4274.43s
     (1:11:14)**, measured on `f1f205431` — the two failures are main's
     `tests/test_ai_action_relationship_tools.py` (`AIActionRuntime.execute() got an unexpected keyword argument

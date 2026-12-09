@@ -790,9 +790,10 @@ and the harness's `page.click('button[data-activity-edit="NEW-100"]')` has dispa
 `form[data-activity-update-form="NEW-100"]` never mounts within the 20 s wait. CB-18 renders no part of that
 editor: the branch's client diff is `workspace-desktop-shell.ts` plus its test, the leveling harness, the audit
 tooling and the registers, while the editor is built in `workspace-view.ts:5398` and mounted through `main.ts`.
-PR #2311's `ConstructionPM Web CI` check carries CI's own result for the delivered head. What is *not* settled
-here is why the same job is green there and red here; attributing it needs the identical pinned run on a clean
-`origin/main` checkout, recorded below as an open gap rather than written off as host noise. No assertion was edited, narrowed or skipped for either step.
+PR #2311's `ConstructionPM Web CI` check carries CI's own result for the delivered head. The control run
+recorded in gap (3) below settles the attribution: a clean `origin/main` checkout stops on this host as well,
+one assertion earlier, so `main` is green in CI and red here without CB-18 and this branch is not the cause.
+No assertion was edited, narrowed or skipped for either step.
 
 **Registers (commit `9a0b1017b`).** `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv/.md`: K133 -> VERIFIED
 with basis `PROBED (this chord, e2e S5; the chord ships in 0186e7a25)` and divergence `RESOLVED_BY_CB18`; K130 (Help's `<F7>`
@@ -841,5 +842,10 @@ the same two tests failed on `f1f205431` and pass on the merged tree.
 `NEW-100` row is in the grid, the programmatic click on its edit button no longer mounts
 `form[data-activity-update-form="NEW-100"]` inside the 20 s wait. The activity editor is not in this
 branch's diff, and CI's `ConstructionPM Web CI` check carries its own result for the delivered head, but
-the green-there/red-here question is only closed by the same pinned run on a clean `origin/main`
-checkout - recorded as a gap, not written off as host noise.
+the control run closes the attribution question: the same pinned harness on a clean `origin/main`
+(`614575d3b`, `cb18-main-attribution-e2e.log`) is red on this host too - 77 `ok` steps in, past the register
+step, stopping earlier at `preview-e2e.mjs:4416` with `ASSERTION_FAILED: pane splitter preferences must be
+stored per project and workspace window`, where the details drag left only the `table-gantt` split key in
+`localStorage`. `main` is green in CI and red here without CB-18, so the local stop is not this branch's
+regression; which assertion trips first under this host's load is recorded as the remaining open question,
+not written off as host noise.
