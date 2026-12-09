@@ -168,6 +168,7 @@ from ..p6_role_api import P6RoleAPI
 from ..p6_role_details_api import P6RoleDetailsAPI
 from ..p6_role_dictionary_repository import PostgresP6RoleDictionaryRepository
 from ..p6_role_repository import PostgresP6RoleRepository
+from ..p6_calendar_usage_api import P6CalendarUsageAPI
 from ..p6_activity_step_api import P6ActivityStepReadAPI
 from ..p6_activity_step_repository import (
     PostgresP6ActivityStepRepository,
@@ -932,6 +933,16 @@ class ProductionRuntime:
             activity_step_repository, transaction_manager
         )
         p6_activity_step_api = P6ActivityStepReadAPI(activity_step_service, policy)
+        # Calendar usage aggregates four reference kinds to report which
+        # activities, relationships, resources and resource assignments
+        # reference one exact calendar version.
+        p6_calendar_usage_api = P6CalendarUsageAPI(
+            calendar_master_repository,
+            calendar_assignment_repository,
+            resource_repository,
+            resource_assignment_repository,
+            policy,
+        )
         # One registry builder for the query and the publisher: the evaluator
         # and the workspace projection must read the same durable calendars.
         calendar_registry_factory = lambda: build_postgres_calendar_registry(
@@ -1431,6 +1442,11 @@ class ProductionRuntime:
             # Ch. 6). Without this kwarg the activity steps route answers
             # ROUTE_NOT_FOUND even though the Postgres repository exists.
             p6_activity_step_api=p6_activity_step_api,
+            # Calendar usage reports which activities, relationships,
+            # resources and resource assignments reference one calendar
+            # version. Without this kwarg the calendar uses route answers
+            # ROUTE_NOT_FOUND even though all Postgres repositories exist.
+            p6_calendar_usage_api=p6_calendar_usage_api,
             # The formula editor validates against the shared authority and
             # reads/writes persisted columns; both routers stay unreachable in
             # production without these two kwargs.
