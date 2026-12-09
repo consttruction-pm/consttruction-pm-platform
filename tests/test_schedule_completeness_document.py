@@ -9,8 +9,10 @@ population above the thresholds §5 forbids (180, 200) so a cap cannot hide insi
 this module unnoticed.
 """
 
+import json
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -381,6 +383,154 @@ def source_reference() -> SourceReference:
         revision=11,
         content_hash="0" * 64,
     )
+
+
+# --------------------------------------------------------------------------- #
+# line 1's activity-scale bundle: cited and extended, never rebuilt
+# --------------------------------------------------------------------------- #
+
+BUNDLE_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "docs"
+    / "workspace"
+    / "evidence"
+    / "activity-scale-v26-2026-11-12"
+    / "activity-scale-v26.json"
+)
+
+
+def line_one_bundle() -> dict:
+    """Line 1's own witness, read from this repository — never re-run and never rewritten."""
+    assert "cubi-line3-sch006" in str(BUNDLE_PATH).replace("\\", "/"), BUNDLE_PATH
+    return json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
+
+
+def persisted_population() -> int:
+    """The single row count line 1 measured across all eight display scenarios."""
+    values = {
+        value
+        for scenario in line_one_bundle()["scenarios"]
+        for key, value in scenario.items()
+        if key in {"total", "snapshotCount"}
+    }
+    assert len(values) == 1, values
+    return values.pop()
+
+
+def test_line_1_measured_the_populations_and_never_the_output_count():
+    """Read the other line's bundle instead of re-running it; name the quantity it lacks."""
+    bundle = line_one_bundle()
+    assert bundle["contract"] == "cubi-activity-scale-v26.v1"
+    assert len(bundle["scenarios"]) == 8
+    assert all(item["status"] == "pass" for item in bundle["scenarios"])
+    assert (bundle["exceptions"], bundle["consoleErrors"], bundle["apiFailures"]) == ([], [], [])
+
+    assert persisted_population() == 254
+    seeded = [
+        (scenario["baseline"], scenario["seeded"])
+        for scenario in bundle["scenarios"]
+        if "seeded" in scenario
+    ]
+    assert seeded == [(14, 240)]
+    assert 14 + 240 == 254
+    # What line 1 never compared, and what this unit exists to compare: no scenario
+    # in that bundle records the evaluator's own output count.
+    assert not any(
+        "activity_count" in scenario or "outputCount" in scenario
+        for scenario in bundle["scenarios"]
+    )
+
+
+def test_nothing_is_lost_at_the_population_line_one_measured():
+    """254 rows survive every display state; the calculation must keep the same 254."""
+    total = persisted_population()
+
+    activity_ids = [f"A{index:03d}" for index in range(1, total + 1)]
+    activities = [
+        Activity(
+            activity_id,
+            0 if index % 10 == 0 else 2,
+            wbs_id="W-1",
+            activity_type=(
+                ActivityType.WBS_SUMMARY
+                if index % 50 == 0
+                else ActivityType.START_MILESTONE
+                if index % 10 == 0
+                else ActivityType.TASK_DEPENDENT
+            ),
+        )
+        for index, activity_id in enumerate(activity_ids, start=1)
+    ]
+    driving = [
+        activity_id
+        for index, activity_id in enumerate(activity_ids, start=1)
+        if index % 50 != 0
+    ]
+    source = AuthoritativeScheduleInput(
+        snapshot_id="S-SCALE-254",
+        tenant_id="T-1",
+        project_id="P-1",
+        project_revision=26,
+        mode=AuthoritativeScheduleMode.DATE_BASED,
+        project_calendar=CalendarReference("CAL-1", "1"),
+        activities=tuple(activities),
+        relationships=tuple(
+            Relationship(driving[index - 1], driving[index]) for index in range(1, len(driving))
+        ),
+        activity_calendar_assignments=(),
+        schedule_options=ScheduleOptions(),
+        project_start=date(2026, 9, 21),
+    )
+    context = CalculationContext(
+        project_id="P-1",
+        project_version=26,
+        calendar_id="CAL-1",
+        calendar_version="1",
+        rules_version="rules-1",
+        engine_version="engine-1",
+        timezone="UTC",
+        calculation_timestamp="2026-09-30T00:00:00+00:00",
+        input_snapshot_id="S-SCALE-254",
+        tenant_id="T-1",
+    )
+    snapshot = build_snapshot(source, context, datetime(2026, 9, 30, tzinfo=timezone.utc))
+
+    result = evaluate_schedule_snapshot(snapshot, context, registry())
+
+    document = result.schedule_completeness
+    assert result.evaluated_activity_count == total
+    assert document["counts"]["snapshot"] == total
+    assert document["counts"]["output"] == total
+    assert document["counts"]["stored"] is None
+    assert document["equality"]["snapshot_equals_output"] is True
+    # The 254 rows the browser drew are the same 254 the core dated; the summary rows
+    # are inside the answer and named out of the predecessor-driven network.
+    assert document["excluded"] == []
+    assert document["consistent"] is True
+    assert document["counts"]["cpm_network_excluded"] == len(
+        document["cpm_network_excluded_activity_ids"]
+    )
+    assert document["cpm_network_excluded_activity_ids"] == [
+        activity_id
+        for index, activity_id in enumerate(activity_ids, start=1)
+        if index % 50 == 0
+    ]
+    require_explained(document)
+
+    # The stored number only has to be handed in for the chain to close, and line 1's
+    # bundle is where that number came from: 240 seeded + 14 baseline = 254 persisted.
+    closed = build_completeness_document(
+        snapshot_ids=result.evaluated_activity_ids,
+        output_ids=result.evaluated_activity_ids,
+        stored_count=total,
+        stored_count_source="line1-activity-scale-v26-bundle/total",
+        activities=activities,
+        identity=dict(document["identity"]),
+    )
+    assert closed["counts"]["stored"] == total
+    assert closed["equality"]["stored_equals_snapshot"] is True
+    assert closed["unnamed_stored_shortfall"] == 0
+    require_explained(closed)
 
 
 def test_the_served_fact_count_is_the_same_number_the_completeness_block_counts():

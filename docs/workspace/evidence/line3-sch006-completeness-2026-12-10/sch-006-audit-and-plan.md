@@ -157,7 +157,7 @@ Branch base: `origin/main` at `18f32bd14`.
   time-based envelopes serve `schedule_completeness` beside `activity_count`; the FILTER envelope serves a
   selection-aware block that keeps `output` at the full calculated population, reports `requested` apart,
   and adds `requested_not_calculated` for ids the request named that the calculation does not have.
-- `tests/test_schedule_completeness_document.py` — 17 tests: the equal chain, an unexplained drop refused by
+- `tests/test_schedule_completeness_document.py` — 19 tests: the equal chain, an unexplained drop refused by
   id, a WBS-Summary-typed drop explained by the network rule, a caller-stated exclusion kept verbatim, an
   invented output id refused, a selection reported apart from a loss, `returned_facts` as its own stage, the
   stored-count-without-ids shortfall, stored ids closing the chain, a **1200-id** chain that stays intact
@@ -166,17 +166,27 @@ Branch base: `origin/main` at `18f32bd14`.
   summary, start milestone): `evaluated_activity_ids == ("A","B","M","S")`, `counts.output ==
   schedule_check_population["activities"]`, two evaluations agreeing on the digest, and the served
   `activity_count` equal to the block's own number.
+- The last two tests carry this unit's relation to line 1's witness. `test_line_1_measured_the_populations_
+  and_never_the_output_count` reads `docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json`
+  (contract `cubi-activity-scale-v26.v1`, 8/8 pass, zero exceptions/consoleErrors/apiFailures, the persisted
+  population a single value 254 across the display scenarios, 14 baseline + 240 seeded) and asserts that no
+  scenario in it records an evaluator output count — the gap this unit fills, quoted rather than re-measured.
+  `test_nothing_is_lost_at_the_population_line_one_measured` then runs the real evaluator at that same
+  population read out of the bundle (254 activities, five of them WBS Summary) and requires
+  `snapshot == output == 254`, `consistent`, and the five summary ids named out of the CPM network; a
+  second block hands the bundle's 254 in as the stored count and shows `stored_equals_snapshot` with
+  `unnamed_stored_shortfall == 0`.
 
 Measured runs on this head (worktree `cubi-line3-sch006`, `PYTHONPATH=src`, import provenance asserted to
 this worktree in the suite itself):
 
 | Suite | Result |
 | --- | --- |
-| `tests/test_schedule_completeness_document.py` | 17 passed |
+| `tests/test_schedule_completeness_document.py` | 19 passed |
 | `tests/test_schedule_evaluator.py` + `tests/test_authoritative_schedule_query.py` | 35 passed |
 | scale + composer + materializer + persisted-leveling-resolver | 113 passed |
 | ai schedule tools + tool registry + scheduling-job HTTP + p6 code reference | 50 passed |
-| **branch total so far** | **215 passed, 0 failed** |
+| **branch total so far** | **217 passed, 0 failed** |
 
 Remaining for this unit, in order: the repository-side stored count that does not list rows; the
 `require_explained` call at the HTTP read boundary so a real shortfall cannot be served; the ≥2000-activity
