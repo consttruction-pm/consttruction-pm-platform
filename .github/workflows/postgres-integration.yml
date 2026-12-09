@@ -116,6 +116,12 @@ on:
       - "src/construction_pm/ai_gateway.py"
       - "src/construction_pm/ai_gateway_persistence.py"
       - "tests/integration/test_ai_gateway_postgres.py"
+      # SCH-006: the snapshot publication chain and the reference-project parity
+      # it is proven on. Without these lines a change to the published-input
+      # counts would be gated only on SQLite.
+      - "src/construction_pm/p6_schedule_snapshot_publication_api.py"
+      - "src/construction_pm/schedule_snapshot_publisher.py"
+      - "tests/integration/test_postgres_reference_projects_live.py"
 
   pull_request:
     paths:
@@ -222,6 +228,10 @@ on:
       - "src/construction_pm/portfolio_control_persistence.py"
       - "tests/test_portfolio_control_persistence.py"
       - "tests/integration/test_portfolio_control_persistence_postgres_live.py"
+      # SCH-006: same three entries as the push trigger above.
+      - "src/construction_pm/p6_schedule_snapshot_publication_api.py"
+      - "src/construction_pm/schedule_snapshot_publisher.py"
+      - "tests/integration/test_postgres_reference_projects_live.py"
 jobs:
   postgres:
     runs-on: ubuntu-latest

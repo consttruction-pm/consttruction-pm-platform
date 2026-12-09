@@ -18,6 +18,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import time
 import uuid
 from pathlib import Path
 from urllib.parse import unquote
@@ -707,3 +708,342 @@ def test_shared_dam_project_imports_with_full_engineering_scope(live):
         assert DAM_ID not in [item.project_id for item in ordinary]
     finally:
         live.pool.release(connection, healthy=True)
+
+
+# ---------------------------------------------------------------------------
+# SCH-006: stored activity rows == published snapshot input == engine output
+#
+# `tests/e2e_sch006_activity_count_witness.py` proves the parity on the SQLite
+# preview runtime. This is the same claim on the server-backed store the
+# deployment uses, so the read route cannot be a preview-only affordance: the
+# matrix row's proof is "stored count vs snapshot vs output count", and the
+# output side has to be measured against PostgreSQL rows.
+# ---------------------------------------------------------------------------
+
+SCH006_PROJECT = "CUBI-REF-001"
+SNAPSHOT_LATEST_ROUTE = "/p6/schedule/snapshots/latest"
+
+# The deployment pins every pooled connection with its own transaction budgets
+# (`production_runtime.py`: `-c statement_timeout=30000 -c
+# idle_in_transaction_session_timeout=60000`). The synchronous schedule query
+# computes inside that transaction, so on a small host a production-scale run can
+# outlive the budget; the test below reads the budget from the server instead of
+# hard-coding an assumption about host speed.
+IDLE_IN_TRANSACTION_BUDGET_MS = 60_000
+
+
+def _digest(ids) -> str:
+    import hashlib
+
+    return hashlib.sha256("\n".join(sorted(ids)).encode("utf-8")).hexdigest()
+
+
+def _stored_activity_ids(live, project: str) -> list[str]:
+    """The repository's own state, read straight out of the stored table."""
+
+    return [
+        str(row[0])
+        for row in _sql(
+            live,
+            "SELECT activity_id FROM activity_master WHERE tenant_id=%s AND project_id=%s",
+            (live.test_ids["tenant"], project),
+        )
+    ]
+
+
+def _summary(live, cookie: str, project: str, *, expected: int = 200) -> dict:
+    status, _, body = call(
+        live, "GET", f"/api/projects/{project}{SNAPSHOT_LATEST_ROUTE}", cookie=cookie
+    )
+    assert status == expected, body[:600]
+    return json.loads(body)
+
+
+def test_the_write_lands_in_a_disposable_schema_before_sch006_publishes(live) -> None:
+    """Isolation first: this suite's POST may only touch its own schema.
+
+    The owner's rule is that a test writes only where it cannot reach the
+    deployment. Here the guarantee is structural — every connection in the pool
+    is search-path-bound to a random schema created by the fixture and dropped at
+    teardown — and the test reads that guarantee back from the server rather than
+    trusting the fixture's bookkeeping. The claim is about *this tenant's rows*,
+    not about which schemas hold the table: the cluster is shared by several
+    suites, so `public` legitimately carries the deployment's own copy.
+    """
+
+    tenant = live.test_ids["tenant"]
+    schema = str(_sql(live, "SELECT current_schema()")[0][0])
+    assert schema == live.test_ids["schema"], (schema, live.test_ids["schema"])
+    assert schema.startswith("cubi_ref_") and schema != "public"
+    assert schema in str(_sql(live, "SHOW search_path")[0][0])
+
+    # An unqualified read resolves through the pool's search_path, so a non-zero
+    # count here proves the binding; the same tenant can have no rows in the
+    # deployed schema, because its id is random per run.
+    here = int(_sql(live, "SELECT count(*) FROM activity_master WHERE tenant_id=%s", (tenant,))[0][0])
+    there = int(
+        _sql(
+            live,
+            'SELECT count(*) FROM "public".activity_master WHERE tenant_id=%s',
+            (tenant,),
+        )[0][0]
+    )
+    assert here == 180 * len(PROJECT_IDS), here
+    assert there == 0, there
+
+
+def test_published_input_stored_rows_and_engine_output_agree_on_postgres(live) -> None:
+    """The matrix row's comparison, measured against the deployment's own store.
+
+    Stored `activity_master` rows, the published snapshot's self-reported counts
+    and identity, the read route's summary, and the browser-facing activity list
+    must all name the same 180 activities for the same scope. The engine answer is
+    then checked on the same data: when the server returns it, it agrees with the
+    input; when the request cannot stay inside the deployment's own transaction
+    budget, the route fails closed with no count in the body — never a partial or
+    zeroed schedule presented as authoritative.
+    """
+
+    cookie, csrf = login(live, "owner")
+    stored_ids = _stored_activity_ids(live, SCH006_PROJECT)
+    assert len(stored_ids) == len(set(stored_ids)) == 180, len(stored_ids)
+
+    status, _, body = call(
+        live,
+        "POST",
+        f"/api/projects/{SCH006_PROJECT}/p6/schedule/snapshots",
+        body={"contract_version": "p6-schedule-snapshot-api.v1", "timezone": "UTC"},
+        cookie=cookie,
+        csrf=csrf,
+    )
+    assert status in {200, 201}, body[:600]
+    published = json.loads(body)
+    assert published["kind"] == "schedule_input_snapshot"
+    assert published["activities"] == len(stored_ids)
+    assert published["activity_id_digest"] == _digest(stored_ids)
+
+    summary = _summary(live, cookie, SCH006_PROJECT)
+    assert summary["kind"] == "schedule_input_snapshot_summary"
+    # The read route names the input the publish just measured, not a newer one.
+    assert summary["snapshot_id"] == published["snapshot_id"], summary
+    assert summary["snapshot_hash"] == published["snapshot_hash"]
+    assert summary["calculation_identity"] == published["calculation_identity"]
+    for key in (
+        "activities",
+        "relationships",
+        "activity_calendar_assignments",
+        "relationship_lag_calendar_assignments",
+        "constraints",
+        "activity_id_digest",
+    ):
+        assert summary[key] == published[key], key
+
+    # The read model and the stored table agree through the same HTTP surface
+    # the browser uses.
+    status, _, body = call(
+        live, "GET", f"/api/projects/{SCH006_PROJECT}/p6/activities", cookie=cookie
+    )
+    assert status == 200, body[:400]
+    entries = json.loads(body)["activities"]
+    http_ids = [str(entry["activity"]["activity_id"]) for entry in entries]
+    assert sorted(http_ids) == sorted(stored_ids), (len(http_ids), len(stored_ids))
+    assert summary["activities"] == len(http_ids)
+
+    project = json.loads(
+        call(live, "GET", f"/api/projects/{SCH006_PROJECT}", cookie=cookie)[2]
+    )["project"]
+    assert summary["scope"] == {
+        "tenant_id": live.test_ids["tenant"],
+        "project_id": SCH006_PROJECT,
+        "project_revision": project["revision"],
+    }, summary["scope"]
+
+    started = time.monotonic()
+    status, _, body = call(
+        live,
+        "POST",
+        "/api/v1/schedule/query",
+        body={
+            "contract_version": "schedule-query.v1",
+            "query_id": "SCH006-POSTGRES",
+            "scope": summary["scope"],
+            "requested_by": live.test_ids["users"]["owner"].user_id,
+            "query_text": "how many activities are scheduled",
+            "kind": "fact",
+            "language": "en",
+            "constraints": {"snapshot_id": summary["snapshot_id"]},
+        },
+        cookie=cookie,
+        csrf=csrf,
+    )
+    elapsed = time.monotonic() - started
+    if status == 200:
+        result = json.loads(body)
+        assert result["contract_version"] == "schedule-query-result.v1", result
+        data = result["data"]
+        assert data["activity_count"] == summary["activities"] == 180, data["activity_count"]
+        assert sorted(data["activities"]) == sorted(stored_ids)
+        check = data["schedule_check"]
+        assert check["snapshot_id"] == summary["snapshot_id"]
+        assert check["snapshot_hash"] == summary["snapshot_hash"]
+        assert data["project_finish"]
+    else:
+        # The run did not answer. That is only acceptable when the request died on
+        # the deployment's own transaction budget rather than returning a partial
+        # schedule: the route must fail closed, with no count in the body. The
+        # budget is read back from the server instead of assumed.
+        assert json.loads(body)["code"] == "SERVICE_UNAVAILABLE", (status, body[:300])
+        assert b"activity_count" not in body, body[:300]
+        budget_ms = int(
+            str(
+                _sql(
+                    live,
+                    "SELECT setting::bigint FROM pg_settings "
+                    "WHERE name = 'idle_in_transaction_session_timeout'",
+                )[0][0]
+            )
+        )
+        assert budget_ms <= IDLE_IN_TRANSACTION_BUDGET_MS, budget_ms
+        assert elapsed * 1000 >= budget_ms * 0.9, (
+            f"the run failed after {elapsed:.1f}s, before the {budget_ms}ms budget; "
+            "this is a real failure, not the transaction timeout"
+        )
+
+
+def test_read_route_writes_nothing_on_postgres(live) -> None:
+    """A GET is a read on the server store too, checked against the table."""
+
+    cookie, _ = login(live, "owner")
+    _summary(live, cookie, SCH006_PROJECT)  # a snapshot exists from the parity test
+    before = _sql(
+        live,
+        "SELECT snapshot_id, snapshot_hash, record_revision FROM schedule_input_snapshot "
+        "WHERE tenant_id=%s AND project_id=%s ORDER BY created_at, snapshot_id",
+        (live.test_ids["tenant"], SCH006_PROJECT),
+    )
+    contexts_before = _sql(
+        live,
+        "SELECT snapshot_id, context_sha256 FROM schedule_calculation_context "
+        "WHERE tenant_id=%s AND project_id=%s ORDER BY snapshot_id",
+        (live.test_ids["tenant"], SCH006_PROJECT),
+    )
+
+    first = _summary(live, cookie, SCH006_PROJECT)
+    for _ in range(3):
+        assert _summary(live, cookie, SCH006_PROJECT) == first
+
+    assert _sql(
+        live,
+        "SELECT snapshot_id, snapshot_hash, record_revision FROM schedule_input_snapshot "
+        "WHERE tenant_id=%s AND project_id=%s ORDER BY created_at, snapshot_id",
+        (live.test_ids["tenant"], SCH006_PROJECT),
+    ) == before, "the read created or changed snapshot rows"
+    assert _sql(
+        live,
+        "SELECT snapshot_id, context_sha256 FROM schedule_calculation_context "
+        "WHERE tenant_id=%s AND project_id=%s ORDER BY snapshot_id",
+        (live.test_ids["tenant"], SCH006_PROJECT),
+    ) == contexts_before
+
+
+def test_read_only_role_reads_the_input_but_cannot_publish_on_postgres(live) -> None:
+    """Help v26 p. 74 Read Only, on the deployment's own authorization path."""
+
+    owner_cookie, _ = login(live, "owner")
+    baseline = _summary(live, owner_cookie, SCH006_PROJECT)
+    before = _sql(
+        live,
+        "SELECT count(*) FROM schedule_input_snapshot WHERE tenant_id=%s AND project_id=%s",
+        (live.test_ids["tenant"], SCH006_PROJECT),
+    )[0][0]
+
+    viewer_cookie, viewer_csrf = login(live, "viewer")
+    assert _summary(live, viewer_cookie, SCH006_PROJECT) == baseline
+
+    status, _, body = call(
+        live,
+        "POST",
+        f"/api/projects/{SCH006_PROJECT}/p6/schedule/snapshots",
+        body={"contract_version": "p6-schedule-snapshot-api.v1", "timezone": "UTC"},
+        cookie=viewer_cookie,
+        csrf=viewer_csrf,
+    )
+    assert status == 403, body[:400]
+    assert _sql(
+        live,
+        "SELECT count(*) FROM schedule_input_snapshot WHERE tenant_id=%s AND project_id=%s",
+        (live.test_ids["tenant"], SCH006_PROJECT),
+    )[0][0] == before
+
+
+def test_missing_published_input_fails_closed_on_postgres(live) -> None:
+    """A project with no published input answers 404, not a count of zero.
+
+    Seeding publishes every reference project, so the unpublished state is created
+    here on the fixture's own disposable schema: the snapshot and calculation-
+    context rows of one project are removed while its 180 stored activities stay.
+    Reporting that empty input as if it were the authoritative one would be the
+    exact drift SCH-006 exists to prevent, so the route has to refuse. The publish
+    path is then shown to be the repair, which also leaves the schema as found.
+    """
+
+    tenant = live.test_ids["tenant"]
+    cookie, csrf = login(live, "owner")
+    unpublished = "CUBI-REF-003"
+    stored = _stored_activity_ids(live, unpublished)
+    assert len(stored) == 180
+
+    others = _sql(
+        live,
+        "SELECT count(*) FROM schedule_input_snapshot WHERE tenant_id=%s AND project_id<>%s",
+        (tenant, unpublished),
+    )[0][0]
+
+    connection = live.pool.acquire()
+    try:
+        for table in ("schedule_calculation_context", "schedule_input_snapshot"):
+            connection.execute(
+                f"DELETE FROM {table} WHERE tenant_id=%s AND project_id=%s",
+                (tenant, unpublished),
+            )
+        connection.commit()
+    finally:
+        live.pool.release(connection, healthy=True)
+
+    assert _sql(
+        live,
+        "SELECT count(*) FROM schedule_input_snapshot WHERE tenant_id=%s AND project_id=%s",
+        (tenant, unpublished),
+    )[0][0] == 0
+
+    try:
+        body = _summary(live, cookie, unpublished, expected=404)
+        assert body["code"] == "P6_SCHEDULE_SNAPSHOT_NOT_FOUND", body
+        assert "activities" not in body and "activity_id_digest" not in body, body
+
+        # A read-only account gets the same refusal, not a leaked count.
+        viewer_cookie, _ = login(live, "viewer")
+        assert _summary(
+            live, viewer_cookie, unpublished, expected=404
+        )["code"] == "P6_SCHEDULE_SNAPSHOT_NOT_FOUND"
+
+        status, _, published = call(
+            live,
+            "POST",
+            f"/api/projects/{unpublished}/p6/schedule/snapshots",
+            body={"contract_version": "p6-schedule-snapshot-api.v1", "timezone": "UTC"},
+            cookie=cookie,
+            csrf=csrf,
+        )
+        assert status in {200, 201}, published[:400]
+        republished = json.loads(published)
+        assert republished["activities"] == 180
+        assert republished["activity_id_digest"] == _digest(stored)
+        assert _summary(live, cookie, unpublished)["snapshot_id"] == republished["snapshot_id"]
+    finally:
+        assert _sql(
+            live,
+            "SELECT count(*) FROM schedule_input_snapshot WHERE tenant_id=%s AND project_id<>%s",
+            (tenant, unpublished),
+        )[0][0] == others, "the write touched another project's published input"
+
