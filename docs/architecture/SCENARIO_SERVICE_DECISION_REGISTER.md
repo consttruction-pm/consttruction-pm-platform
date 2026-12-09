@@ -640,6 +640,7 @@ follows is a repository decision.**
   prefixed with the stable code (DEC-008).
 
 **Evidence.** `tests/test_scenario_merge.py` (the menu-state family, including
+`test_menu_state_disables_the_merge_entry_for_the_authority_rules_p25_names`,
 `test_menu_state_hides_the_merge_entry_for_the_row_shapes_p25_names` and
 `test_menu_state_names_the_help_rules_this_product_cannot_observe`, which now asserts the
 printed page per divergence code) and
