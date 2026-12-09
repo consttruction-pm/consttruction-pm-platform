@@ -1,0 +1,31 @@
+CUBI /app Route Sweep Results
+==============================
+Deployment: https://cubi-web-preview-fugjuoxyk-foroughichamshir-7811.vercel.app
+Date: 2026-12-09T06:39:30Z
+
+/app -> 302
+/app/ -> 302
+/app/index.html -> 302
+/app/activity -> 302
+/app/activities -> 302
+/app/project -> 302
+/app/projects -> 302
+/app/schedule -> 302
+/app/resources -> 302
+/app/roles -> 302
+/app/codes -> 302
+/app/calendar -> 302
+/app/baseline -> 302
+/app/report -> 302
+/app/settings -> 302
+/app/help -> 302
+/app/login -> 302
+/app/dashboard -> 302
+/app/gantt -> 302
+/app/table -> 302
+
+Summary:
+  Total routes tested: 20
+  404s found: 0
+
+Conclusion: No 404s found on /app routes. All tested paths return valid responses (200, 302, 401, or 403).

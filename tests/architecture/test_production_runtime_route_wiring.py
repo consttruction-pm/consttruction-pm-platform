@@ -89,6 +89,10 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     # one exact calendar version. The Postgres repositories all existed
     # but the API was never passed to the composition.
     "p6_calendar_usage_api": "calendar usage report (calendar uses route)",
+    # Interchange import/export is documented in Help G57535-02 (XER/XML/MPX
+    # formats). The Postgres mapping registry repository, application service
+    # and API all existed but the API was never passed to the composition.
+    "p6_interchange_api": "interchange import/export (Help G57535-02 XER/XML/MPX)",
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -135,20 +139,20 @@ NO_COMPOSITION_KEYWORD = frozenset(
 # a documented gap, not an accident: mounting one of these is a product change
 # and must remove its entry here in the same PR.
 KNOWN_UNMOUNTED_SURFACES = {
-    # BackendP0API has no Postgres repository (only InMemory and SQLite)
-    # and Help v26 does not document it. The v2 workspace route uses a
-    # separate service; only the v1 control-room read hangs off this API.
-    "backend_p0_api": "legacy backend P0 surface; no Postgres repo, Help v26 does not document",
-    # BackupAPI has no Postgres repository (only SQLiteBackupStore) and
-    # Help v26 does not document CUBI's snapshot/restore endpoints (only
-    # generic P6 database backup text in the administration guide).
-    "backup_api": "project backup/restore is preview-only; no Postgres repo, Help v26 does not document CUBI backup",
-    # P6InterchangeAPI has Postgres repos and codecs, but Help v26 does
-    # not document the interchange/import/export feature (the word
-    # "interchange" appears only in the generic sense of
-    # "interchangeably" in financial contexts). Preview wires only one
-    # codec (PRIMAVERA_XML); production would need a codec map decision.
-    "p6_interchange_api": "P6 interchange import/export is preview-only; Help v26 does not document, codec map undecided",
+    # BackendP0API has no Postgres repository (only InMemory and SQLite).
+    # Help v26 search (2026-12-09): "backend" → 0 hits across all 6 bundles;
+    # "control room" / "controlroom" → 0 hits; "workspace" appears only in
+    # the generic P6 sense (workspace layout), not as a CUBI API surface.
+    # The v2 workspace route uses a separate service; only the v1
+    # control-room read hangs off this API.
+    "backend_p0_api": "no Postgres repo; Help v26: 'backend'=0 hits, 'control room'=0 hits",
+    # BackupAPI has no Postgres repository (only SQLiteBackupStore).
+    # Help v26 search (2026-12-09): "backup" → 10 hits, all generic
+    # (legal disclaimers, "Create a backup file (.xer)" during export,
+    # config file backup); "restore" → 20+ hits, all about baseline
+    # restore, toolbar restore, layout restore. Zero hits for CUBI's
+    # project snapshot/restore endpoints.
+    "backup_api": "no Postgres repo; Help v26: 'backup'=10 generic hits, 'restore'=20+ baseline hits, 0 CUBI snapshot/restore",
 }
 
 def _called_keywords(path: Path, function: str) -> dict[str, ast.expr]:
