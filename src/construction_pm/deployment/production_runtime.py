@@ -169,6 +169,11 @@ from ..p6_role_details_api import P6RoleDetailsAPI
 from ..p6_role_dictionary_repository import PostgresP6RoleDictionaryRepository
 from ..p6_role_repository import PostgresP6RoleRepository
 from ..p6_calendar_usage_api import P6CalendarUsageAPI
+from ..p6_activity_step_api import P6ActivityStepReadAPI
+from ..p6_activity_step_repository import (
+    PostgresP6ActivityStepRepository,
+    P6ActivityStepApplicationService,
+)
 from ..resource_security import resource_security_from_connection
 from ..p6_resource_master_repository import PostgresP6ResourceRepository
 from ..p6_resource_rate_read_api import P6ResourceRateReadAPI
@@ -738,6 +743,10 @@ class ProductionRuntime:
         # ROUTE_NOT_FOUND for every /p6/codes and /p6/code-assignments route.
         code_repository = PostgresP6CodeRepository(connection)
         code_assignment_repository = PostgresP6CodeAssignmentRepository(connection)
+        # Activity steps are read-only persisted facts (Help G57535-02 Ch. 6).
+        # Without this kwarg the router answers ROUTE_NOT_FOUND for the
+        # activity steps route even though the Postgres repository exists.
+        activity_step_repository = PostgresP6ActivityStepRepository(connection)
         constraint_repository = PostgresConstraintMasterRepository(connection)
         calendar_assignment_repository = PostgresCalendarAssignmentRepository(connection)
         resource_assignment_repository = PostgresP6ResourceAssignmentRepository(connection)
@@ -920,6 +929,10 @@ class ProductionRuntime:
         )
         p6_code_api = P6CodeAPI(code_service, policy, data_limits=data_limits_policy)
         p6_code_assignment_api = P6CodeAssignmentAPI(code_assignment_service, policy)
+        activity_step_service = P6ActivityStepApplicationService(
+            activity_step_repository, transaction_manager
+        )
+        p6_activity_step_api = P6ActivityStepReadAPI(activity_step_service, policy)
         # Calendar usage aggregates four reference kinds to report which
         # activities, relationships, resources and resource assignments
         # reference one exact calendar version.
@@ -1425,6 +1438,10 @@ class ProductionRuntime:
             # /p6/code-assignments route answers ROUTE_NOT_FOUND.
             p6_code_api=p6_code_api,
             p6_code_assignment_api=p6_code_assignment_api,
+            # Activity steps are read-only persisted facts (Help G57535-02
+            # Ch. 6). Without this kwarg the activity steps route answers
+            # ROUTE_NOT_FOUND even though the Postgres repository exists.
+            p6_activity_step_api=p6_activity_step_api,
             # Calendar usage reports which activities, relationships,
             # resources and resource assignments reference one calendar
             # version. Without this kwarg the calendar uses route answers

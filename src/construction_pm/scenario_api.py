@@ -29,6 +29,10 @@ Boundaries this module keeps:
   strongest thing a difference run does; only :class:`~construction_pm.scenario_merge`
   writes to an existing project, and it writes through the same P6 APIs the browser
   uses so checkout, coarse permission and the privilege matrix still apply.
+* **A shared reference build is not reflected.** The Projects register lists it
+  apart and read-only, and :meth:`ScenarioService.create_reflection` refuses it with
+  ``SCENARIO_SHARED_REFERENCE_READ_ONLY`` from the same read model, so the disabled
+  menu and the service answer agree (DEC-013).
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ from .activity_master_repository import (
     ActivityMasterRepository,
     ActivityPersistenceError,
 )
+from .application.authorization import ACCOUNT_GLOBAL_ADMIN, is_platform_owner
 from .application.project_lifecycle import ProjectLifecycleService, ProjectSummary
 from .backend_p0.models import BackendScope
 from .p6_baseline_activity_repository import (
@@ -256,6 +261,9 @@ class ScenarioService:
         options = dict(options or {})
         self._reject_unsupported_options(options)
         source = self._readable_project(session_id, source_project_id, now=moment)
+        # Read before any write: the shared-reference answer has to come first, so a
+        # refused request never leaves a half-created reflection behind.
+        self._refuse_shared_reference_source(session_id, source, now=moment)
         tenant_id = source.tenant_id
         source_scope = BackendScope(tenant_id, source.project_id, source.revision)
         # The Copy Baselines answer is resolved before anything is written,
@@ -460,6 +468,58 @@ class ScenarioService:
             if key in SUPPORTED_COPY_OPTIONS:
                 continue
             raise ScenarioError("SCENARIO_OPTION_UNKNOWN").with_detail(option=key)
+
+    def _refuse_shared_reference_source(
+        self, session_id: str, source: ProjectSummary, *, now: datetime
+    ) -> None:
+        """A shared reference project is not reflected (DEC-013).
+
+        Help G57535-02 prints *Create Reflection* for a normal register row
+        (p.19-20); a shared reference build is listed apart from the personal
+        projects and opens read-only, so the register disables the command on it.
+        This service has to answer the same way, or the menu becomes the only
+        thing standing between a caller and a copy of data the tenant does not own
+        (DEC-010: a dialog is never more permissive than the service).
+
+        One source of truth decides it: the lifecycle's own shared-reference list,
+        which is the read model behind ``GET /api/shared-projects`` and behind the
+        register's ``Shared`` badge. The refusal names the data's nature rather
+        than a missing role — no grant unlocks a read-only reference build — so it
+        is not ``PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED`` (CUBI-ARCH-ROLE-001, D-44).
+
+        The single account the authorization model never caps keeps its reach: a
+        global administrator (the platform owner, which holds that role) reflects
+        a reference build on purpose, and the copy is still a read of the source
+        plus a write to a new project it owns.
+        """
+
+        list_shared = getattr(self._lifecycle, "list_shared_reference_projects", None)
+        if not callable(list_shared):
+            # A composition with no shared read model has no shared projects.
+            # Inventing a refusal here would gate on a store that cannot answer.
+            return
+        try:
+            listed = list_shared(session_id, now=now)
+        except ScenarioError:
+            raise
+        except Exception as exc:  # the session lookup is the lifecycle's own
+            raise ScenarioError(str(exc)) from exc
+        rows = getattr(listed, "projects", listed)
+        if not any(str(getattr(row, "project_id", "")) == source.project_id for row in rows):
+            return
+        session = session_of(self._lifecycle, session_id, now=now)
+        roles = frozenset(getattr(session, "roles", ()) or ())
+        if ACCOUNT_GLOBAL_ADMIN in roles or is_platform_owner(roles):
+            return
+        if str(getattr(session, "account_type", "") or "") == ACCOUNT_GLOBAL_ADMIN:
+            return
+        raise ScenarioError(
+            "SCENARIO_SHARED_REFERENCE_READ_ONLY",
+            "shared reference projects are read-only and cannot be reflected",
+        ).with_detail(
+            source_tenant_id=source.tenant_id,
+            source_project_id=source.project_id,
+        )
 
     def _readable_project(
         self, session_id: str, project_id: str, *, now: datetime

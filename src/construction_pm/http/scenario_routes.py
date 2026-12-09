@@ -69,6 +69,9 @@ _STATUS_BY_CODE = {
     "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED": 403,
     "SCENARIO_SUPERUSER_REQUIRED": 403,
     "SCENARIO_MERGE_WRITE_DENIED": 403,
+    # The create refuses a shared reference source by the data's nature, not by a
+    # missing grant: no role on that project unlocks it (DEC-013).
+    "SCENARIO_SHARED_REFERENCE_READ_ONLY": 403,
     "SCENARIO_BASELINE_SURFACE_UNAVAILABLE": 503,
     "SCENARIO_LIFECYCLE_BOUNDARY_UNAVAILABLE": 503,
     "SCENARIO_BASELINE_COPY_REFUSED": 409,

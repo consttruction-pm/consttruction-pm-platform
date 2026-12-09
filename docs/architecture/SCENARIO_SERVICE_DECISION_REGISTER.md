@@ -31,6 +31,11 @@ The client half (`apps/web/src/scenario-api.ts`,
 web suite run of 2026-12-08 (1601 + 16 tests, `tsc` clean). The full backend suite
 was deliberately not run while Line 3 works on WS-010; the scoped families above are
 the evidence cited here.
+Refreshed for DEC-013 on 2026-12-09, on a tree that carries current `main`:
+`tests/test_scenario_http_routes.py` 12 passed, `tests/test_scenario_service.py`
+39 passed, and the four-file scenario family 120 passed / 0 failed. The browser
+half of DEC-013 is scenario **S7** of `apps/web/e2e/projects-scenario-e2e.mjs`; its
+numbers and screenshots are recorded in `docs/audit/fix-log-scenario.md`.
 
 ---
 
@@ -395,3 +400,73 @@ three-letter form; DEC-012 in the test name).
 baseline's currency — either that it inherits the source project's cost currency
 (the current provisional reading) or that a currency choice belongs in the dialog.
 Until then the refusal-with-reason is the honest form.
+
+---
+
+## DEC-013 — a shared reference project is not a reflection source
+
+**Question.** The Projects register lists the session's own builds and the tenant's
+shared reference builds in one table. What happens when the *source* of Create
+Reflection is one of those shared builds — may a user copy another team's read-only
+reference project into a what-if and merge into it?
+
+**Help evidence.** The Reflection chapter (printed p.19-24 of 61, engineering-v26 pdf
+pages 281-287) has **zero matches** for "reference" or "read-only" (re-grepped
+2026-12-09 through `tools/help_pdf_lookup.py`). Help describes the reflection as a copy
+of the planner's own build that later merges back, and never contemplates a shared
+source. **Help v26 states no rule for this case; what follows is a repository
+decision.** The deciding fact is the merge half of the feature: a reflection exists to
+apply its differences to a project someone owns, and a shared reference build is the
+canonical data other teams read. Allowing it would turn a read-only reference into a
+write target two steps away.
+
+**Decision.** A shared reference project is never reflected, and the refusal is about
+the data's nature, not a missing grant:
+
+- One read model decides what "shared" means. `GET /api/shared-projects` answers from
+  the `cubi_reference_project` registry (both `preview/storage.py` and
+  `postgres_project_lifecycle.py` pin the DAM identity `CUBI-DAM-001`), and both doors
+  consult it: `projectRowMenuItems` disables the row's Create Reflection when the id is
+  absent from the personal list and present in the shared one, and
+  `ScenarioService.create_reflection` refuses the same set through
+  `list_shared_reference_projects`. A project-id pattern is never the test: the seeded
+  `CUBI-REF-001..003` bundle projects stay personal and stay reflectable.
+- The service answers `SCENARIO_SHARED_REFERENCE_READ_ONLY`, which routes to **403**
+  (`_STATUS_BY_CODE`), with `detail.source_project_id` naming the source. That closes
+  the DEC-010 rule from the other side: a surface can no longer be more permissive
+  than the service, and a caller that bypasses the menu hears the sentence the menu
+  shows (`main.ts` renders the same text in both UI languages).
+- The gate is read before any write, so a refused create leaves no half-created
+  reflection project, no source link, and no `-R1` row in the register.
+- The merge side needs no second gate: `scenario_merge.py` resolves the project it
+  writes from the stored link (`record.source_project_id`, line 350), never from a
+  caller-supplied target, so a shared build can only be reached through the create
+  this decision closes.
+- No grant on that project unlocks it. Per CUBI-ARCH-ROLE-001/D-44 the answer is a
+  capability refusal rather than a role denial: the planner, the project administrator
+  and the enterprise persona all receive the same code, and the message never names a
+  permission.
+- **Invariant 1 is untouched.** `global_admin` / the platform owner bypasses the gate,
+  because the owner's reach is not capped by a data-classification rule; the exemption
+  is checked against the session's roles and account type, not against a demo persona.
+
+**Evidence.** `tests/test_scenario_service.py` (five tests: the shared build is listed
+apart and absent from the personal list, the create refuses with the code and writes
+nothing, project authority does not unlock it, the global administrator still reflects
+it, a personal build stays reflectable beside it) and
+`tests/test_scenario_http_routes.py::test_a_shared_reference_source_is_refused_with_the_read_only_code`
+(403 + envelope + empty list for two roles, 201 for the owner). The staging recipe both
+tests share is the product's own path — `PreviewStore.insert_project` plus
+`SQLiteReferenceJournal.prepare/register_reference/commit` — not hand-written rows, and
+membership rows are deleted so a grant cannot be the explanation. Browser witness:
+`apps/web/e2e/projects-scenario-e2e.mjs` scenario **S7**, staged through
+`apps/web/e2e/stage-shared-reference.py` into the probe's own temporary database,
+asserting the badged row, the disabled menu item with its reason, that a forced click on
+that disabled control changes nothing, and the service's 403 over the same session
+cookie (evidence contract `cubi-scenario-register-mount.v2`).
+
+**What would settle it.** A product statement about shared reference builds: either
+that they are strictly canonical and never reflected (the reading here, which keeps the
+merge path pointed at owned data), or that a read-only *copy* of one is allowed — in
+which case the register needs a distinct command for it, not the existing Create
+Reflection, and the 403 becomes a different code with its own reason.

@@ -78,6 +78,12 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     # every /p6/codes and /p6/code-assignments route.
     "p6_code_api": "activity-code dictionary (Help G57535-02 pp. 566-567)",
     "p6_code_assignment_api": "activity-code assignment sync",
+    # Activity steps are persisted facts attached to activities (Help
+    # G57535-02 Ch. 6 user guide, Ch. 5 engineering guide). The Postgres
+    # repository, application service and API all exist but the API was
+    # never passed to the composition, so the activity steps route
+    # answered ROUTE_NOT_FOUND in the deployed app.
+    "p6_activity_step_api": "activity step read (Help G57535-02 Ch. 6)",
     # Calendar usage aggregates four reference kinds to report which
     # activities, relationships, resources and resource assignments use
     # one exact calendar version. The Postgres repositories all existed
@@ -131,7 +137,6 @@ NO_COMPOSITION_KEYWORD = frozenset(
 KNOWN_UNMOUNTED_SURFACES = {
     "backend_p0_api": "legacy backend P0 surface; production serves the P6 routes",
     "backup_api": "project backup/restore is preview-only",
-    "p6_activity_step_api": "activity step templates are preview-only",
     "p6_interchange_api": "P6 interchange import/export is preview-only",
 }
 
