@@ -47,7 +47,7 @@ in `ci.yml`.
 | SC-03 apply-answer parser fix (`would_create` is preview-only) | inside `13a1626ef` (PR #2289, commit `8dbba9ca1`) | scenario-api 7/7 incl. the pinning test; full web gate re-run green | found **by** the probe at S5 and closed **in** the probe: S5 now asserts the dialog applies and the source carries the merged duration |
 | SC-04 host-portable v26/vercel test gates | `08147144ca9a58712989d27c9afbddc87d7a59d1` (PR #2293, commit `4561aec50`) | related files 22 passed / 1 warning / 0 failed (55s); full suite **6483 passed, 349 skipped, 0 failed, exit 0** (53:58, Python 3.11) | n/a — test-gate unit; the warning it emits is the recorded limitation |
 | SC-05 shared-reference refusal + its browser fixture (DEC-013) | merged head named below | scenario family **120 passed / 0 failed**; apps/web **1849+16 passed / 0 failed**, `tsc --noEmit` clean; client-sync 122/122, desktop 23/23, mobile 37/37; full suite recorded in the SC-05 sections | **ALL SCENARIOS PASSED** — probe contract `cubi-scenario-register-mount.v2`, re-run on the merged tree at `ca1204c21` (originally `bca217f33`), S7 witnesses the badged row, the disabled item with its reason and the service's 403 in one browser run; 0 exceptions / 0 console errors |
-| SC-07 the dialog's controls witnessed in the page; DEC-011's mounting half closed | merged head named below | apps/web `tsc --noEmit` clean, **1849 + 16 passed / 0 failed**; the two colocated scenario client files **18 passed / 0 failed**; backend invariant set **147 passed / 0 failed**; client-sync 122/122, desktop 23/23, mobile 37/37 | **ALL SCENARIOS PASSED** — contract `cubi-scenario-register-mount.v3` re-run at `gitHead 74cf70e10`: new **S4b** drives Select/Clear All, the per-activity mark, the group-by switch and the Display pair inside the real dialog; 9 pass records, 0 exceptions / 0 console errors |
+| SC-07 the dialog's controls witnessed in the page; DEC-011's mounting half closed | merged head named below | apps/web `tsc --noEmit` clean, **1849 + 16 passed / 0 failed**; the two colocated scenario client files **18 passed / 0 failed**; backend invariant set **156 passed / 0 failed**; client-sync 122/122, desktop 23/23, mobile 37/37 — all on the merged tree `ae59d8bc9` | **ALL SCENARIOS PASSED** — contract `cubi-scenario-register-mount.v3` re-run at `gitHead ae59d8bc9` after main was merged in: new **S4b** drives Select/Clear All, the per-activity mark, the group-by switch and the Display pair inside the real dialog; 9 pass records, 0 exceptions / 0 console errors |
 
 ## Open rows in this boundary
 
@@ -287,14 +287,22 @@ now pins the rendered `Display:`, the select's accessible name `Display`, and th
 option `Reflection Differences` by value instead of by count; `dialogState` gained the
 `aria` field for that. Re-run: **PASS**.
 
+Measured first on the branch at `74cf70e10`, then **re-run in full on the combined tree**:
+main had advanced by the production-runtime route wiring (`#2318`, `#2319`), merged in as
+`ae59d8bc9`. Every number below is from that merged tree, including the browser witness.
+
 | gate | command | result |
 | --- | --- | --- |
-| probe (contract v3) | `node e2e/projects-scenario-e2e.mjs` | **ALL SCENARIOS PASSED**, exit 0 — re-run on this branch, `gitHead 74cf70e1083c51bc9b74c3741b3ba0b53b201a92`, **9 pass records** (S1, S2, S2b, S3, S4, S4b, S5, S6, S7), 0 exceptions, 0 console errors, the single `/api/` 4xx still S7's asserted `expected` 403; evidence captured 2026-12-09T04:47:21Z |
+| probe (contract v3) | `node e2e/projects-scenario-e2e.mjs` | **ALL SCENARIOS PASSED**, exit 0 — `gitHead ae59d8bc9b63790550ffcf9a6cd6ee16fa15da5c`, **9 pass records** (S1, S2, S2b, S3, S4, S4b, S5, S6, S7), 0 exceptions, 0 console errors, the single `/api/` 4xx still S7's asserted `expected` 403 (`/api/projects/CUBI-DAM-001/scenario/reflections`); evidence captured 2026-12-09T05:03:01Z |
 | the two colocated scenario client files | `npx tsx --test src/scenario-merge-dialog.test.ts src/scenario-api.test.ts` | **18 passed / 0 failed** — DEC-011 cited "17 tests", the pre-SC-03 count; corrected in the register |
-| apps/web surface | `npm run typecheck` then `npm test` | `tsc --noEmit` clean; **1849 + 16 passed / 0 failed** measured on this tree |
-| this line's backend family | `py -3 -m pytest tests/test_scenario_service.py tests/test_scenario_http_routes.py tests/test_scenario_merge.py tests/test_scenario_diff.py tests/test_v26_reference_reproduction.py tests/test_vercel_preview_runtime.py tests/test_ai_action_relationship_tools.py -q` | **147 passed, 1 warning in 138.01s, 0 failed** — the probe is the only thing SC-07 changes on the product side: no file under `src/` or `apps/web/src/` is touched, so the wider family (merge + diff + the v26 reference reproduction + the preview runtime + the relationship file that SC-05 re-verified) is run as the invariant check |
+| apps/web surface | `npm run typecheck` then `npm test` | `tsc --noEmit` clean (exit 0); **1849 + 16 passed / 0 failed**, suite exit 0 |
+| this line's backend family + the incoming wiring test | `py -3 -m pytest tests/test_scenario_service.py tests/test_scenario_http_routes.py tests/test_scenario_merge.py tests/test_scenario_diff.py tests/test_v26_reference_reproduction.py tests/test_vercel_preview_runtime.py tests/test_ai_action_relationship_tools.py tests/architecture/test_production_runtime_route_wiring.py -q` | **156 passed, 1 warning in 129.79s, 0 failed**, exit 0 — the probe is the only thing SC-07 changes on the product side (no file under `src/` or `apps/web/src/` is touched), so the wider set is run as the invariant check; the one warning is the recorded xpdf/pages.txt limitation, not a new one |
 | the three client packages | `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | **122 passed / 23 passed / 37 passed, 0 failed**, shell exit 0 |
 | full backend suite | `py -3 -m pytest -q` on this tree | running as of this commit; the count lands in the follow-up commit **on this same PR** before merge, per the merge-gate rule |
+
+An earlier full-suite pass that had been started on the pre-merge branch was **stopped at 43%**
+rather than reported: after `origin/main` was merged in, its tree no longer existed, and a
+number from a tree that will not be shipped is not evidence.
 
 DEC-011 is now **CLOSED** for all three halves, with the limit stated in the register: the
 command bar / toolbar surface belongs to `docs/audit/fix-log-commandbar.md`, and the
