@@ -72,6 +72,12 @@ REQUIRED_COMPOSITION_KEYWORDS = {
     # existed but the API was never passed to the composition, so every
     # /p6/udf-values route answered ROUTE_NOT_FOUND in the deployed app.
     "p6_udf_value_api": "user-defined-field value read/write (activity UDF tab)",
+    # Activity codes and code assignments are persisted product surfaces
+    # (Help G57535-02 pp. 566-567). Both APIs were composed only in the
+    # preview runtime, so the deployed app answered ROUTE_NOT_FOUND for
+    # every /p6/codes and /p6/code-assignments route.
+    "p6_code_api": "activity-code dictionary (Help G57535-02 pp. 566-567)",
+    "p6_code_assignment_api": "activity-code assignment sync",
 }
 
 # Router guard attribute -> composition keyword when the two names differ.
@@ -122,8 +128,6 @@ KNOWN_UNMOUNTED_SURFACES = {
     "backup_api": "project backup/restore is preview-only",
     "p6_activity_step_api": "activity step templates are preview-only",
     "p6_calendar_usage_api": "calendar usage report is preview-only",
-    "p6_code_api": "activity-code dictionary maintenance is preview-only",
-    "p6_code_assignment_api": "activity-code assignment sync is preview-only",
     "p6_interchange_api": "P6 interchange import/export is preview-only",
 }
 
