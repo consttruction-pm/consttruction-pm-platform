@@ -18,6 +18,7 @@ import { createWorkspaceState, setP6Presentation, withActivities, withRelationsh
 import { DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
 import type { DisplayFormats, WorkspacePresentation } from "./workspace-presentation.js";
 import type { ProjectSummary } from "./session-api.js";
+import type { ScenarioMenuState } from "./scenario-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
 
 type RenderContainer = {
@@ -3822,5 +3823,170 @@ test("without scenario wiring the register row menu is honest instead of dead", 
   );
   assert.equal(items[0]?.disabled, true);
   assert.match(items[0]?.reason ?? "", /scenario service/i);
+});
+
+/**
+ * One register row's answer from the scenario service (Help v26 p.24, SC-12), varied by
+ * each test below. Defaults are the enabled shape: an entry is present and clickable.
+ */
+function menuAnswer(
+  overrides: {
+    what_if?: boolean;
+    merge?: Partial<ScenarioMenuState["merge_reflection"]>;
+    create?: Partial<ScenarioMenuState["create_reflection"]>;
+  } = {},
+): ScenarioMenuState {
+  const whatIf = Boolean(overrides.what_if);
+  return {
+    contract_version: "cubi-scenario-menu-state.v1",
+    kind: "scenario_menu_state",
+    tenant_id: "tenant-1",
+    project_id: whatIf ? "p-ref" : "p-src",
+    what_if_status: whatIf,
+    has_source_link: whatIf,
+    source_project_id: whatIf ? "p-src" : "",
+    link_status: whatIf ? "open" : "",
+    create_reflection: { visible: true, enabled: true, reason_code: "", ...overrides.create },
+    merge_reflection: {
+      visible: true,
+      enabled: true,
+      hidden_reason: "",
+      blockers: [],
+      source: { project_id: "p-src", name: "North Tower", status: "active", checkout_state: "none" },
+      ...overrides.merge,
+    },
+    divergences: [],
+  };
+}
+
+const registerRows: ProjectSummary[] = [
+  { project_id: "p-src", tenant_id: "tenant-1", name: "North Tower", revision: 4 },
+  { project_id: "p-ref", tenant_id: "tenant-1", name: "North Tower (What-if)", revision: 0, status: "what_if" },
+];
+
+function registerMenu(
+  projectId: string,
+  answer: ScenarioMenuState | undefined,
+  locale: "en" | "fa" = "en",
+) {
+  const state = { ...wbsActivityState(), locale };
+  return workspaceMenuItems(
+    {
+      state,
+      options: {
+        projects: registerRows,
+        onScenarioContextCommand: () => {},
+        scenarioMenuState: () => answer,
+      },
+    },
+    { kind: "project-row", projectId, anchor: {} as HTMLElement },
+  );
+}
+
+test("the register hides Preview Changes when the service says the row has no source", () => {
+  // p.24: "hidden when ... a what-if status but no source project field value". The row is
+  // still a reflection the user can compare, so only the merge entry disappears.
+  const hidden = menuAnswer({
+    what_if: true,
+    merge: {
+      visible: false,
+      enabled: false,
+      hidden_reason: "MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE",
+    },
+  });
+  const items = registerMenu("p-ref", hidden);
+  assert.deepEqual(items.map((item) => item.command), ["scenario.compare-with-source"]);
+  assert.equal(items.some((item) => item.disabled), false);
+});
+
+test("a disabled merge entry carries the code the write refuses with, in both languages", () => {
+  const blocked = menuAnswer({
+    what_if: true,
+    merge: {
+      enabled: false,
+      blockers: [{
+        code: "SCENARIO_SUPERUSER_REQUIRED",
+        on: ["reflection"],
+        detail: { missing_on: ["reflection"] },
+      }],
+    },
+  });
+  const english = registerMenu("p-ref", blocked);
+  const preview = english.find((item) => item.command === "scenario.preview-changes");
+  assert.equal(preview?.disabled, true);
+  assert.match(preview?.reason ?? "", /superuser/);
+  const persian = registerMenu("p-ref", blocked, "fa");
+  const persianPreview = persian.find((item) => item.command === "scenario.preview-changes");
+  assert.equal(persianPreview?.disabled, true);
+  assert.match(persianPreview?.reason ?? "", /کاربر ارشد/);
+  // Compare stays clickable: the refusal is about applying, not about reading.
+  assert.equal(english[0]?.command, "scenario.compare-with-source");
+  assert.equal(english[0]?.disabled, undefined);
+});
+
+test("a create entry the account cannot use is disabled with the service's reason", () => {
+  // p.24: "The Create Reflection menu option is disabled when you do not have access to
+  // create projects". The words come from the same code the create route would answer.
+  const denied = menuAnswer({ what_if: false, create: { enabled: false, reason_code: "MENU_CREATE_DENIED_PRIVILEGE" } });
+  const items = registerMenu("p-src", denied);
+  assert.deepEqual(items.map((item) => item.command), ["scenario.create-reflection"]);
+  assert.equal(items[0]?.disabled, true);
+  assert.match(items[0]?.reason ?? "", /create projects/i);
+  const persian = registerMenu("p-src", denied, "fa");
+  assert.match(persian[0]?.reason ?? "", /ساختن پروژه/);
+});
+
+test("the menu answer can never widen the register's own classification", () => {
+  // The service answers for both entries on every row. A normal project row is not a
+  // reflection, so its row's menu must stay Create Reflection even if a cached answer
+  // claims a merge entry: the cache takes entries away and never adds one.
+  const widened = menuAnswer({
+    what_if: false,
+    merge: { visible: true, enabled: true },
+  });
+  const items = registerMenu("p-src", widened);
+  assert.deepEqual(items.map((item) => item.command), ["scenario.create-reflection"]);
+});
+
+test("an enabled answer leaves the register's journey exactly as it was", () => {
+  const allowed = menuAnswer({ what_if: true });
+  const items = registerMenu("p-ref", allowed);
+  assert.deepEqual(items.map((item) => item.command), [
+    "scenario.compare-with-source",
+    "scenario.preview-changes",
+  ]);
+  assert.equal(items[1]?.disabled, undefined);
+});
+
+test("right-clicking a register row asks the service for that row's answer", () => {
+  const listeners = new Map<string, (event: Event) => void>();
+  const container = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+  };
+  const probed: string[] = [];
+  const state = {
+    ...createWorkspaceState({ tenant_id: "tenant-1", project_id: "p-src", revision: 4 }, "en"),
+    activeMenu: "project" as const,
+  };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    projects: registerRows,
+    onScenarioContextCommand: () => {},
+    onScenarioMenuProbe: (projectId) => { probed.push(projectId); },
+  });
+  const row = {
+    dataset: { projectRow: "p-src" },
+    getBoundingClientRect: () => ({ left: 8, top: 8, right: 8, bottom: 8, width: 0, height: 0, x: 8, y: 8, toJSON: () => ({}) }),
+    closest: (selector: string) => (selector === "tr[data-project-row]" ? row : null),
+  };
+  listeners.get("contextmenu")?.({
+    target: row,
+    preventDefault: () => {},
+    clientX: 40,
+    clientY: 30,
+  } as unknown as Event);
+  assert.deepEqual(probed, ["p-src"]);
 });
 

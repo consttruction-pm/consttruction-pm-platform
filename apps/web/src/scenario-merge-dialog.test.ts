@@ -7,10 +7,12 @@ import {
   alreadyMergedReason,
   canMerge,
   emptySelectionReason,
+  failureLogNotice,
   clearAllActivities,
   createScenarioMergeDraft,
   markedActivities,
   mergeRequest,
+  menuEntryReason,
   nothingToMergeReason,
   readonlyReason,
   refusalNotice,
@@ -287,4 +289,68 @@ test("subject-area grouping gives every activity in the group its own box", () =
   // The marked set the dialog can reach is the set the plan carries: no band is displayable but
   // unmarkable, which is the class of bug that let a merge drop a record nobody could see.
   assert.deepEqual([...boxed].sort(), ["A-1", "A-2", "A-4"]);
+});
+
+test("a failed merge notice names the location of prmReflectionMerge.log (p.24)", () => {
+  const details = {
+    failure_log: {
+      name: "prmReflectionMerge.log",
+      path: "/tmp/cubi/prmReflectionMerge.log",
+      written: true,
+      reason: "",
+    },
+  };
+  const english = refusalNotice("en", { code: "SCENARIO_MERGE_APPLY_FAILED", details });
+  assert.match(english, /^SCENARIO_MERGE_APPLY_FAILED/);
+  assert.ok(english.includes("/tmp/cubi/prmReflectionMerge.log"), english);
+  const persian = refusalNotice("fa", { code: "SCENARIO_MERGE_APPLY_FAILED", details });
+  assert.ok(persian.includes("prmReflectionMerge.log"), persian);
+  assert.notEqual(persian, english, "the notice must be written in the interface language");
+  // A refusal that never reached the write has no log to point at, and says so by itself.
+  assert.equal(
+    refusalNotice("en", { code: "SCENARIO_ALREADY_MERGED", details: { status: "merged" } }),
+    `SCENARIO_ALREADY_MERGED: ${alreadyMergedReason("en")}`,
+  );
+  // An unwritable temporary directory is reported, never papered over with a path that
+  // does not exist: the notification is about a file the operator can actually open.
+  const unwritable = refusalNotice("en", {
+    code: "SCENARIO_MERGE_APPLY_FAILED",
+    details: {
+      failure_log: {
+        name: "prmReflectionMerge.log",
+        path: "/protected/prmReflectionMerge.log",
+        written: false,
+        reason: "PermissionError: Permission denied",
+      },
+    },
+  });
+  assert.match(unwritable, /could not be written/);
+  assert.ok(unwritable.includes("Permission denied"), unwritable);
+  assert.ok(!unwritable.includes("/protected/"), unwritable);
+  assert.equal(failureLogNotice("en", {}), "");
+  assert.equal(failureLogNotice("en", undefined), "");
+});
+
+test("the register's disabled scenario entries carry the service's own reason (p.24)", () => {
+  // Every code menu_state can report has a sentence in both interface languages, so a
+  // disabled item is never a silent one.
+  for (const code of [
+    "SCENARIO_SUPERUSER_REQUIRED",
+    "SCENARIO_SOURCE_CHECKED_OUT",
+    "SCENARIO_ALREADY_MERGED",
+    "SCENARIO_CROSS_TENANT_LINK",
+    "SCENARIO_NOT_FOUND_OR_NOT_AUTHORIZED",
+    "MENU_CREATE_DENIED_ACCOUNT",
+    "MENU_CREATE_DENIED_PRIVILEGE",
+  ]) {
+    const english = menuEntryReason("en", code);
+    const persian = menuEntryReason("fa", code);
+    assert.ok(english.length > 20, `${code} has no English sentence`);
+    assert.ok(persian.length > 20, `${code} has no Persian sentence`);
+    assert.notEqual(english, persian, `${code} is not localized`);
+  }
+  assert.match(menuEntryReason("en", "SCENARIO_SUPERUSER_REQUIRED"), /superuser/);
+  assert.match(menuEntryReason("fa", "SCENARIO_SOURCE_CHECKED_OUT"), /وارسی/);
+  // An unknown code is reported as itself rather than dressed up in an invented sentence.
+  assert.equal(menuEntryReason("en", "SCENARIO_SOMETHING_NEW"), "");
 });

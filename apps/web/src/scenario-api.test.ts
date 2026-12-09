@@ -325,3 +325,67 @@ test("the apply answer without the preview-only would_create field parses", asyn
   assert.equal(result.data.baseline.would_create, false);
   assert.equal(result.data.baseline.requested, false);
 });
+
+/**
+ * One register row as the service answers for it (Help v26 p.24, SC-12): the merge entry
+ * visible but disabled, with the same code the write refuses with.
+ */
+const menuState = {
+  contract_version: "cubi-scenario-menu-state.v1",
+  kind: "scenario_menu_state",
+  tenant_id: "tenant-1",
+  project_id: "preview-rps-01-R1",
+  what_if_status: true,
+  has_source_link: true,
+  source_project_id: "preview-rps-01",
+  link_status: "open",
+  create_reflection: { visible: true, enabled: true, reason_code: "" },
+  merge_reflection: {
+    visible: true,
+    enabled: false,
+    hidden_reason: "",
+    blockers: [{ code: "SCENARIO_SOURCE_CHECKED_OUT", on: ["source"], detail: { holders: { source: "u-2" } } }],
+    source: { project_id: "preview-rps-01", name: "Seeded Schedule", status: "active", checkout_state: "checked_out" },
+  },
+  divergences: [{
+    code: "MENU_DISABLE_EXCLUSIVE_OPEN",
+    clause: "G57535-02 p.24: disabled when the source is opened in Exclusive mode by another user",
+    note: "DEC-006: the lease holder is reported in its place.",
+  }],
+};
+
+test("the menu-state read is checked against its contract before a menu is painted", async () => {
+  const transport = new FakeTransport();
+  transport.responses = [
+    { ok: true, data: menuState },
+    // A different contract version is not the same answer; the register must not read it.
+    { ok: true, data: { ...menuState, contract_version: "cubi-scenario-menu-state.v0" } },
+    // A blocker list that arrived as prose cannot be trusted to be empty-or-authoritative.
+    { ok: true, data: { ...menuState, merge_reflection: { ...menuState.merge_reflection, blockers: "checked out" } } },
+    // A create entry with no reason code would leave a disabled item that says nothing.
+    { ok: true, data: { ...menuState, create_reflection: { visible: true, enabled: false } } },
+  ];
+  const client = new ScenarioClient(transport);
+
+  const answered = await client.getMenuState(context, "preview-rps-01-R1");
+  assert.equal(answered.ok, true);
+  if (answered.ok) {
+    assert.equal(answered.data.merge_reflection.visible, true);
+    assert.equal(answered.data.merge_reflection.enabled, false);
+    assert.deepEqual(answered.data.merge_reflection.blockers.map((item) => item.code), ["SCENARIO_SOURCE_CHECKED_OUT"]);
+    assert.deepEqual(answered.data.merge_reflection.blockers[0]?.on, ["source"]);
+    assert.equal(answered.data.merge_reflection.source.status, "active");
+    assert.deepEqual(answered.data.divergences[0]?.code, "MENU_DISABLE_EXCLUSIVE_OPEN");
+    assert.equal(Object.isFrozen(answered.data), true);
+  }
+  assert.deepEqual(transport.calls[0], {
+    method: "GET",
+    path: "/api/projects/preview-rps-01-R1/scenario/menu-state",
+  });
+
+  for (const label of ["contract version", "blocker shape", "create reason"]) {
+    const refused = await client.getMenuState(context, "preview-rps-01-R1");
+    assert.equal(refused.ok, false, `${label} must not reach the register as a menu answer`);
+    if (!refused.ok) assert.equal(refused.error.code, "INVALID_SCENARIO_RESPONSE");
+  }
+});

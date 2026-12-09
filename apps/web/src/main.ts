@@ -13,7 +13,7 @@ import {
 import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
-import { ScenarioClient } from "./scenario-api.js";
+import { ScenarioClient, type ScenarioMenuState } from "./scenario-api.js";
 import { mountScenarioMergeDialog, refusalNotice } from "./scenario-merge-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import { WebSyncRuntime } from "./sync-runtime.js";
@@ -296,6 +296,39 @@ function getDetailsTransport(): FetchApiTransport {
 }
 let currentWorkspaceState: WorkspaceState | null = null;
 let currentBootstrap: ProjectBootstrap | null = null;
+/**
+ * The Projects register's scenario menu answers (Help v26 p.24, SC-12).
+ *
+ * A context menu is built synchronously, so the answer cannot be awaited at the click;
+ * main.ts reads it when the register loads and again on every right-click, and the view
+ * renders only what is cached here. A row with no answer yet keeps the shape it always
+ * had, which is the one direction a stale read is allowed to be wrong in: the cache can
+ * take an entry away, and can never grant one the service would refuse (DEC-010).
+ */
+const scenarioMenuStates = new Map<string, ScenarioMenuState>();
+const scenarioMenuPending = new Set<string>();
+let scenarioMenuClient: ScenarioClient | null = null;
+
+async function prefetchScenarioMenuStates(only?: string): Promise<void> {
+  const bootstrap = currentBootstrap;
+  if (!bootstrap) return;
+  scenarioMenuClient ??= new ScenarioClient(new FetchApiTransport(window.location.origin));
+  const client = scenarioMenuClient;
+  const rows = bootstrap.openableProjects().filter((project) => !only || project.project_id === only);
+  await Promise.all(rows.slice(0, 24).map(async (project) => {
+    if (scenarioMenuPending.has(project.project_id)) return;
+    scenarioMenuPending.add(project.project_id);
+    try {
+      const result = await client.getMenuState(
+        { tenant_id: project.tenant_id, project_id: project.project_id, revision: project.revision },
+        project.project_id,
+      );
+      if (result.ok) scenarioMenuStates.set(project.project_id, result.data);
+    } finally {
+      scenarioMenuPending.delete(project.project_id);
+    }
+  }));
+}
 /** Authoritative metadata of the open project, read from the session service. */
 let activeProjectSummary: ProjectSummary | null = null;
 let activeProjectSummaryProjectId: string | null = null;
@@ -2222,6 +2255,9 @@ function renderApp(
       // The register renders the session's own list: re-read it so the new
       // what-if row is visible, then repaint without disturbing open dialogs.
       await currentBootstrap?.refreshProjects();
+      // The new row has no menu answer yet, and its source's link did not change; ask for
+      // both so the first right-click on either row is the service's own answer (p.24).
+      void prefetchScenarioMenuStates();
       const current = currentWorkspaceState;
       if (current) renderAppPreservingDrafts(container, current, persistence);
       scenarioOperationNotice(translateWorkspaceUiText(state.locale,
@@ -2249,6 +2285,9 @@ function renderApp(
         if (after && after.context.project_id === previewed.data.source.project_id) {
           void refreshWorkspaceAfterWbsMutation(null);
         }
+        // DEC-008: this reflection merges once, so its own row's merge entry has to go
+        // disabled on the register without the user reloading the page (p.24).
+        void prefetchScenarioMenuStates();
       },
     });
   };
@@ -4804,6 +4843,13 @@ function renderApp(
     onScenarioContextCommand: (command, projectId) => {
       void runScenarioContextCommand(command, projectId);
     },
+    // The p.24 menu states: the view reads the cached answer for the row it is painting,
+    // and a right-click asks for a fresh one so the next menu is current (the merge that
+    // just landed, the checkout that just happened) without a page reload.
+    scenarioMenuState: (projectId) => scenarioMenuStates.get(projectId),
+    onScenarioMenuProbe: (projectId) => {
+      void prefetchScenarioMenuStates(projectId);
+    },
     // The interactive Details surface may only replace the pane while it is
     // actually showing Details; Trace Logic and a hidden pane are untouched.
     enhanceActivityDetails: (host, detailsState) => {
@@ -6274,6 +6320,9 @@ function renderBootstrapState(
     // The server confirmed this context, so it is safe to remember it and to
     // reopen the same project and menu after a refresh.
     currentBootstrap = bootstrap;
+    // The Projects register can be right-clicked before anything else in the session
+    // happens, so p.24's menu answers are read as soon as the server confirms the context.
+    void prefetchScenarioMenuStates();
     activeWorkspaceUserId = state.userId;
     activeWorkspaceRoles = state.roles;
     if (!state.sharedReference) {

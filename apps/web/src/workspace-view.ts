@@ -2,6 +2,8 @@ import type { WorkspaceActivityGroupLevel, WorkspaceActivityRow, WorkspaceCalend
 import { computeNextActivityId } from "./activity-id.js";
 import { selectedActivityIdList, toWorkspaceColumnDataType } from "./workspace-model.js";
 import type { ProjectSummary } from "./session-api.js";
+import type { ScenarioMenuState } from "./scenario-api.js";
+import { menuEntryReason } from "./scenario-merge-dialog.js";
 import { GANTT_CONTENT_WIDTH, createGanttAxisTicks, createGanttBarGeometry, createGanttLinkGeometry, createGanttNonWorkingBands, createGanttPeriodGroups, createGanttScale, ganttDisplayMetrics, ganttRowPitch, isoWeekNumber, ordinalNumberAt, progressPointRelation, relationshipTypeFromEdges, resolveGanttLabelPosition, timescaleMajorUnit, type GanttBarGeometry, type GanttLinkEdge, type GanttPeriodGroup, type GanttRowMetric, type GanttScale } from "./workspace-gantt.js";
 import { filterAndSortActivities } from "./workspace-filter-sort.js";
 import {
@@ -2432,6 +2434,14 @@ const SCENARIO_COMPARE_WITH_SOURCE_LABEL = { en: "Compare with Source", fa: "م�
  * Preview Changes to Project. Shared reference projects are read-only and are
  * not reflected. main.ts owns the ScenarioClient and the merge dialog; this
  * view only classifies the row and dispatches the stable command id.
+ *
+ * SC-12 adds the p.24 states to the same classification: the merge entry is
+ * hidden for the row shapes the FAQ names and disabled for the authority rules,
+ * and both halves arrive from the service as one read (`scenarioMenuState`)
+ * rather than being re-derived here — a menu that computes permission on its own
+ * is a menu that can disagree with the write it launches (DEC-010). With no
+ * answer cached yet the row keeps the shape it always had: the cache can only
+ * take an entry away, and the service still refuses by name.
  */
 function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): ContextMenuItem[] {
   const { state, options } = record;
@@ -2439,6 +2449,13 @@ function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): 
   const shared = summary
     ? undefined
     : (options.sharedProjects ?? []).find((project) => project.project_id === projectId);
+  const menu = options.scenarioMenuState?.(projectId);
+  const mergeEntry = menu?.merge_reflection;
+  const createEntry = menu?.create_reflection;
+  const reasonFor = (code: string): { en: string; fa: string } => ({
+    en: menuEntryReason("en", code) || code,
+    fa: menuEntryReason("fa", code) || code,
+  });
   if (!options.onScenarioContextCommand) {
     // Without the wiring there is nothing honest to promise the user.
     return [contextItem(state, "scenario.unavailable", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
@@ -2452,10 +2469,22 @@ function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): 
   if (summary?.status === "what_if") {
     // CUBI-003: the difference is read here (Help v26 G57535-02, printed "Page 2 of 79"),
     // applying it is line 2's dialog — the window links to it, it does not own it.
-    return [
+    const items = [
       contextItem(state, "scenario.compare-with-source", SCENARIO_COMPARE_WITH_SOURCE_LABEL, "compare"),
-      contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare"),
     ];
+    if (mergeEntry && !mergeEntry.visible) {
+      // p.24's hidden shapes: a what-if row with no source link has nothing to merge.
+      return items;
+    }
+    if (mergeEntry && !mergeEntry.enabled) {
+      items.push(contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare", {
+        disabled: true,
+        reason: reasonFor(mergeEntry.blockers[0]?.code ?? ""),
+      }));
+      return items;
+    }
+    items.push(contextItem(state, "scenario.preview-changes", SCENARIO_PREVIEW_CHANGES_LABEL, "compare"));
+    return items;
   }
   if (shared) {
     return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
@@ -2464,6 +2493,14 @@ function projectRowMenuItems(record: WorkspaceRenderRecord, projectId: string): 
         en: "Shared reference projects are read-only and cannot be reflected.",
         fa: "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند.",
       },
+    })];
+  }
+  if (createEntry && !createEntry.enabled) {
+    // p.24: "The Create Reflection menu option is disabled when you do not have access to
+    // create projects"; the account rule behind that sentence is the service's, not ours.
+    return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy", {
+      disabled: true,
+      reason: reasonFor(createEntry.reason_code),
     })];
   }
   return [contextItem(state, "scenario.create-reflection", SCENARIO_CREATE_REFLECTION_LABEL, "copy")];
@@ -2519,6 +2556,13 @@ function openWorkspaceContextMenu(
 ): void {
   const record = workspaceRenderRecords.get(container);
   if (!record) return;
+  if (context.kind === "project-row" && context.projectId) {
+    // The p.24 answer this menu is built from is a read of the service: taken when the
+    // register rendered and refreshed on every right-click, so the row that just merged
+    // is disabled the next time without anyone reloading the page. The menu itself stays
+    // synchronous and shows the answer it has.
+    record.options.onScenarioMenuProbe?.(context.projectId);
+  }
   const items = workspaceMenuItems(record, context);
   if (!items.length) return;
   const label = CONTEXT_MENU_LABELS[context.kind];
@@ -3155,6 +3199,15 @@ export type WorkspaceRendererOptions = {
    * refresh; the view only classifies the row.
    */
   onScenarioContextCommand?: (command: ScenarioContextCommand, projectId: string) => void;
+  /**
+   * The service's answer for one register row (Help v26 p.24, SC-12), read from the
+   * cache main.ts keeps: which scenario entries are visible, which are disabled, and the
+   * code the write would refuse with. Synchronous on purpose — building a context menu
+   * cannot await — and one-directional: a cached answer can only take an entry away.
+   */
+  scenarioMenuState?: (projectId: string) => ScenarioMenuState | undefined;
+  /** Ask main.ts to refresh that answer, because the row was just right-clicked. */
+  onScenarioMenuProbe?: (projectId: string) => void;
   onActivityFilterChange?: (filterText: string) => void;
   /** Selects every activity in the current filter/search scope, not just painted rows. */
   onSelectAll?: () => void;

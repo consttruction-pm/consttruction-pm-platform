@@ -277,7 +277,89 @@ export function refusalNotice(locale: string, error: { code: string; details?: u
       ? String((detail as Record<string, unknown>).reason)
       : "";
   const reason = localized ?? (serverReason || "");
-  return reason ? `${error.code}: ${reason}` : error.code;
+  const base = reason ? `${error.code}: ${reason}` : error.code;
+  // p.24 does not let a failed merge end as a bare sentence: the notification carries the
+  // log file too, and the service put that file's location in the same detail object.
+  const log = failureLogNotice(locale, detail);
+  return log ? `${base} ${log}` : base;
+}
+
+/**
+ * p.24: "If the merge fails, P6 displays a message and writes prmReflectionMerge.log in
+ * the temporary directory, notifying of the log file's location." The service returns the
+ * descriptor its own write produced (`details.failure_log`), so this sentence names the
+ * path the operator is meant to open — and says plainly when nothing was written, because
+ * a notification that invents a path is worse than no notification at all.
+ */
+export function failureLogNotice(locale: string, details: unknown): string {
+  const log = (details as { failure_log?: unknown } | null | undefined)?.failure_log;
+  if (typeof log !== "object" || log === null) return "";
+  const row = log as Record<string, unknown>;
+  const name = typeof row.name === "string" && row.name ? row.name : "prmReflectionMerge.log";
+  const path = typeof row.path === "string" ? row.path : "";
+  if (row.written === false) {
+    const why = typeof row.reason === "string" && row.reason ? ` (${row.reason})` : "";
+    return t(
+      locale,
+      `The failure log ${name} could not be written in the temporary directory${why}.`,
+      `ژورنال خطا ${name} در پوشهٔ موقت نوشته نشد${why}.`,
+    );
+  }
+  if (!path) return "";
+  return t(
+    locale,
+    `The failure is written to ${path}.`,
+    `جزئیات این خطا در ${path} نوشته شده است.`,
+  );
+}
+
+/**
+ * The sentence a disabled register menu item carries (Help v26 p.24: the entry is
+ * *disabled* when the source is checked out, when a side is opened by another user, or
+ * when the account lacks the privilege). One table for both surfaces on purpose: the
+ * menu and the dialog must never tell the user two different things about the same rule,
+ * and the code itself is what the service refused with (DEC-010).
+ */
+export function menuEntryReason(locale: string, code: string): string {
+  switch (code) {
+    case "SCENARIO_SUPERUSER_REQUIRED":
+      return t(
+        locale,
+        "Merging needs the project superuser on both the source project and the reflection.",
+        "ادغام به کاربر ارشد پروژه هم روی پروژهٔ مبدأ و هم روی بازتاب نیاز دارد.",
+      );
+    case "SCENARIO_SOURCE_CHECKED_OUT":
+      return sourceCheckedOutReason(locale);
+    case "SCENARIO_ALREADY_MERGED":
+      return alreadyMergedReason(locale);
+    case "SCENARIO_CROSS_TENANT_LINK":
+      return t(
+        locale,
+        "The source project belongs to another tenant, so this reflection cannot be merged here.",
+        "پروژهٔ مبدأ به مستأجر دیگری تعلق دارد، بنابراین این بازتاب در این جا ادغام نمی‌شود.",
+      );
+    case "SCENARIO_NOT_FOUND_OR_NOT_AUTHORIZED":
+    case "PROJECT_NOT_FOUND":
+      return t(
+        locale,
+        "The source project is no longer readable, so the reflection has nothing to merge into.",
+        "پروژهٔ مبدأ دیگر خوانده نمی‌شود، بنابراین بازتاب چیزی برای ادغام ندارد.",
+      );
+    case "MENU_CREATE_DENIED_ACCOUNT":
+      return t(
+        locale,
+        "This account cannot create projects, so it cannot create a reflection either.",
+        "این حساب اجازهٔ ساختن پروژه ندارد، بنابراین بازتاب هم نمی‌تواند بسازد.",
+      );
+    case "MENU_CREATE_DENIED_PRIVILEGE":
+      return t(
+        locale,
+        "You do not have access to create projects in this tenant.",
+        "شما دسترسی به ساختن پروژه در این مستأجر ندارید.",
+      );
+    default:
+      return "";
+  }
 }
 
 type DialogUi = {

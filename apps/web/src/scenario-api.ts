@@ -137,6 +137,47 @@ export type ScenarioMergeHistory = Readonly<{
   merges: readonly ScenarioMergeJournalEntry[];
 }>;
 
+/**
+ * The Projects register's right-click answer for one row (p.24 of 61). The codes are
+ * menu reasons, never HTTP statuses: `hidden_reason` names the row shape p.24 hides the
+ * merge entry for, `blockers` carry the service's own refusal codes for the rules a
+ * client must not evaluate for itself, and `divergences` state the p.24 clauses this
+ * product cannot observe instead of dropping them.
+ */
+export const SCENARIO_MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1" as const;
+
+export type ScenarioMenuBlocker = Readonly<{
+  code: string;
+  on: readonly string[];
+  detail: Readonly<Record<string, unknown>>;
+}>;
+
+export type ScenarioMenuDivergence = Readonly<{
+  code: string;
+  clause: string;
+  note: string;
+}>;
+
+export type ScenarioMenuState = Readonly<{
+  contract_version: typeof SCENARIO_MENU_STATE_CONTRACT_VERSION;
+  kind: "scenario_menu_state";
+  tenant_id: string;
+  project_id: string;
+  what_if_status: boolean;
+  has_source_link: boolean;
+  source_project_id: string;
+  link_status: string;
+  create_reflection: Readonly<{ visible: boolean; enabled: boolean; reason_code: string }>;
+  merge_reflection: Readonly<{
+    visible: boolean;
+    enabled: boolean;
+    hidden_reason: string;
+    blockers: readonly ScenarioMenuBlocker[];
+    source: Readonly<Record<string, unknown>>;
+  }>;
+  divergences: readonly ScenarioMenuDivergence[];
+}>;
+
 export type ScenarioCreateReflectionRequest = Readonly<{
   name?: string;
   reflection_project_id?: string;
@@ -394,6 +435,93 @@ function parseHistory(value: unknown): ScenarioMergeHistory | null {
   });
 }
 
+/**
+ * A text field the service is allowed to leave empty, checked for being a string rather
+ * than for carrying words: `source_project_id` and `link_status` are "" on a row that has
+ * no source link, and `reason_code` / `hidden_reason` are "" when there is nothing to
+ * refuse. Requiring non-empty text there would reject the honest answer for every row
+ * whose entry is enabled, which is the opposite of what a shape check is for.
+ */
+function optionalText(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function parseMenuState(value: unknown): ScenarioMenuState | null {
+  if (!isRecord(value)) return null;
+  if (value.contract_version !== SCENARIO_MENU_STATE_CONTRACT_VERSION) return null;
+  if (value.kind !== "scenario_menu_state") return null;
+  const heads = ["tenant_id", "project_id"] as const;
+  if (heads.some((key) => requireText(value[key]) === null)) return null;
+  const emptiable = ["source_project_id", "link_status"] as const;
+  if (emptiable.some((key) => optionalText(value[key]) === null)) return null;
+  const flags = [value.what_if_status, value.has_source_link];
+  if (flags.some((flag) => parseBoolean(flag) === null)) return null;
+
+  const create = value.create_reflection;
+  if (!isRecord(create)) return null;
+  const createFlags = [create.visible, create.enabled];
+  if (createFlags.some((flag) => parseBoolean(flag) === null)) return null;
+  if (optionalText(create.reason_code) === null) return null;
+
+  const merge = value.merge_reflection;
+  if (!isRecord(merge)) return null;
+  const mergeFlags = [merge.visible, merge.enabled];
+  if (mergeFlags.some((flag) => parseBoolean(flag) === null)) return null;
+  if (optionalText(merge.hidden_reason) === null) return null;
+  if (!Array.isArray(merge.blockers) || !isRecord(merge.source)) return null;
+  const blockers: ScenarioMenuBlocker[] = [];
+  for (const item of merge.blockers) {
+    if (!isRecord(item) || requireText(item.code) === null) return null;
+    if (!Array.isArray(item.on) || item.on.some((entry) => typeof entry !== "string")) return null;
+    blockers.push(
+      Object.freeze({
+        code: item.code as string,
+        on: Object.freeze([...(item.on as string[])]),
+        detail: Object.freeze(isRecord(item.detail) ? { ...item.detail } : {}),
+      }),
+    );
+  }
+
+  const divergences: ScenarioMenuDivergence[] = [];
+  if (!Array.isArray(value.divergences)) return null;
+  for (const item of value.divergences) {
+    if (!isRecord(item)) return null;
+    const fields = ["code", "clause", "note"] as const;
+    if (fields.some((key) => requireText(item[key]) === null)) return null;
+    divergences.push(
+      Object.freeze({
+        code: item.code as string,
+        clause: item.clause as string,
+        note: item.note as string,
+      }),
+    );
+  }
+
+  return Object.freeze({
+    contract_version: SCENARIO_MENU_STATE_CONTRACT_VERSION,
+    kind: "scenario_menu_state",
+    tenant_id: value.tenant_id as string,
+    project_id: value.project_id as string,
+    what_if_status: value.what_if_status as boolean,
+    has_source_link: value.has_source_link as boolean,
+    source_project_id: value.source_project_id as string,
+    link_status: value.link_status as string,
+    create_reflection: Object.freeze({
+      visible: create.visible as boolean,
+      enabled: create.enabled as boolean,
+      reason_code: create.reason_code as string,
+    }),
+    merge_reflection: Object.freeze({
+      visible: merge.visible as boolean,
+      enabled: merge.enabled as boolean,
+      hidden_reason: merge.hidden_reason as string,
+      blockers: Object.freeze(blockers),
+      source: Object.freeze({ ...merge.source }),
+    }),
+    divergences: Object.freeze(divergences),
+  });
+}
+
 function projectScenarioPath(projectId: string, tail = ""): string {
   const base = `/api/projects/${encodeURIComponent(projectId)}/scenario`;
   return tail ? `${base}/${tail}` : base;
@@ -438,6 +566,20 @@ export class ScenarioClient {
     if (!result.ok) return result;
     const parsed = parseReflection(result.data, false);
     return parsed ? { ok: true, data: parsed } : invalidResponse<ScenarioReflection>();
+  }
+
+  /**
+   * p.24: the row's own menu answer. The register reads it instead of judging authority
+   * itself, so a greyed-out entry and a refused merge always say the same thing.
+   */
+  async getMenuState(context: ProjectContext, projectId: string): Promise<ApiResult<ScenarioMenuState>> {
+    const result = await this.transport.get<unknown>(
+      projectScenarioPath(projectId, "menu-state"),
+      context,
+    );
+    if (!result.ok) return result;
+    const parsed = parseMenuState(result.data);
+    return parsed ? { ok: true, data: parsed } : invalidResponse<ScenarioMenuState>();
   }
 
   /** p.21/p.112: preview the grid; the server writes nothing in this call. */
