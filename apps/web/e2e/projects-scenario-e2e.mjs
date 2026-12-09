@@ -1208,7 +1208,11 @@ async function main() {
         const activities = await (await fetch("/api/projects/" + encodeURIComponent(project) + "/p6/activities")).json();
         const items = (activities.activities ?? []).map((item) => item.activity).filter(Boolean);
         const links = await (await fetch("/api/projects/" + encodeURIComponent(project) + "/p6/relationships")).json();
-        const relationships = links.relationships ?? [];
+        // The list route answers with the API's own DTO wrapper (p6_relationship_api.py:_dto), so the
+        // id, the pair and the revision live under .relationship, exactly as an activity row's fields
+        // live under .activity. Reading them off the wrapper is what made this delete aim at
+        // /p6/relationships/undefined.
+        const relationships = (links.relationships ?? []).map((entry) => entry.relationship ?? entry).filter((rel) => rel && rel.relationship_id);
         const touched = new Set();
         for (const rel of relationships) {
           touched.add(rel.predecessor_id);
@@ -1347,7 +1351,7 @@ async function main() {
         const activities = await (await fetch("/api/projects/preview-rps-01/p6/activities")).json();
         const links = await (await fetch("/api/projects/preview-rps-01/p6/relationships")).json();
         const items = (activities.activities ?? []).map((item) => item.activity).filter(Boolean);
-        const relationships = links.relationships ?? [];
+        const relationships = (links.relationships ?? []).map((entry) => entry.relationship ?? entry).filter((rel) => rel && rel.relationship_id);
         return {
           activityStillInSource: items.some((item) => item.activity_id === want.activityId),
           pairStillInSource: relationships.some((rel) => rel.predecessor_id === want.pair[0] && rel.successor_id === want.pair[1]),
