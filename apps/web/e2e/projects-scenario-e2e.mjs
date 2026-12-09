@@ -9,15 +9,26 @@
  * and the merge dialog must present the server's preview grid with the honest
  * disabled controls (.xer backup, Delete/Replace). Nothing is mocked.
  *
+ * S7 needs a row the register classifies as Shared, and the preview seeds no such
+ * build (its reference bundle projects stay personal), so the probe stages one
+ * into its own temporary database through e2e/stage-shared-reference.py — the
+ * product's PreviewStore plus SQLiteReferenceJournal — and then witnesses the
+ * badged row, the disabled menu item, and the service's 403 refusal (SC-05,
+ * DEC-013).
+ *
  * Usage:
  *   node e2e/projects-scenario-e2e.mjs            # starts its own runtime
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4174 node e2e/projects-scenario-e2e.mjs
  */
 
+import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime } from "./preview-e2e.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || null;
 const outDir = join(artifactsDir, "projects-scenario");
@@ -48,6 +59,12 @@ async function scenario(id, name, body) {
   log(`\n[${id}] ${name}`);
   try {
     const details = (await body()) ?? {};
+    // A body that had no surface to witness reports it through this sentinel, so an
+    // untested branch is recorded as a skip and never dressed up as a pass.
+    if (details.__skipped) {
+      record(id, name, "skipped", { reason: details.__skipped });
+      return { skipped: true };
+    }
     record(id, name, "pass", details);
     return details;
   } catch (error) {
@@ -135,6 +152,74 @@ async function clickMenuItem(page, command) {
   assert(clicked, `menu item ${command} not clickable`);
 }
 
+const SHARED_PROJECT = "CUBI-DAM-001";
+const SHARED_READ_ONLY_REASON = "Shared reference projects are read-only and cannot be reflected.";
+
+// Same rule the managed runtime uses to pick the interpreter, so the staging step
+// runs under the Python that the repository's own probes already trust.
+function pythonCommand() {
+  const configured = process.env.CUBI_PYTHON?.trim();
+  if (configured) return { executable: configured, prefix: [] };
+  if (process.platform === "win32") return { executable: "py", prefix: ["-3"] };
+  return { executable: "python3", prefix: [] };
+}
+
+/**
+ * Stage the shared reference build in the runtime's own temporary database through
+ * the product's store and SQLite reference journal (e2e/stage-shared-reference.py).
+ * Idempotent, so a re-run of this probe never fails on an existing registry row.
+ */
+function stageSharedReference(database) {
+  const command = pythonCommand();
+  const run = spawnSync(
+    command.executable,
+    [...command.prefix, join(here, "stage-shared-reference.py"), "--database", database],
+    { encoding: "utf8", env: { ...process.env, PYTHONIOENCODING: "utf-8" } },
+  );
+  const stdout = (run.stdout ?? "").trim();
+  const stderr = (run.stderr ?? "").trim();
+  assert(
+    run.status === 0,
+    `shared reference staging failed (exit ${run.status}): ${stdout || stderr || command.executable} ${JSON.stringify([...command.prefix, "e2e/stage-shared-reference.py"])}`,
+  );
+  return stdout;
+}
+
+/**
+ * Select a project, force the English workspace, and open the Projects register.
+ * Used by the first load and again by S7 after staging, so both witness the same
+ * navigation path rather than a probe-only shortcut.
+ */
+async function openRegister(page, projectId = "preview-rps-01") {
+  await page.waitForSelector(`[data-project-id="${projectId}"]`, "project selection");
+  await page.click(`[data-project-id="${projectId}"]`);
+  await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
+  await sleep(1200);
+  await page.evaluate(`(() => {
+    const select = document.querySelector("[data-workspace-language]");
+    if (!select) return false;
+    select.value = "en";
+    if (select.value !== "en") return false;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  await sleep(1200);
+  await page.evaluate(`(() => {
+    const buttons = [...document.querySelectorAll('[data-menu="project"]')];
+    const button = buttons.find((entry) => entry.getClientRects().length > 0) ?? buttons[0];
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  await page.waitFor(
+    `!document.querySelector("[data-project-metadata-pending]") && document.querySelectorAll("[data-project-row]").length > 0`,
+    "projects register rows",
+    15000,
+  );
+  await sleep(600);
+  return page.evaluate(registerState);
+}
+
 const dialogState = `(() => {
   const dialog = document.querySelector("[data-scenario-merge-dialog]");
   if (!dialog) return null;
@@ -205,10 +290,16 @@ async function main() {
     });
 
     report = {
-      contract: "cubi-scenario-register-mount.v1",
+      contract: "cubi-scenario-register-mount.v2",
       baseUrl: url,
       gitHead: gitHead(),
       capturedAt: new Date().toISOString(),
+      // v2 adds S7's staged shared reference fixture: the project row and its
+      // cubi_reference_project registry row are written into this runtime's own
+      // temporary database through the product's store and SQLite journal.
+      fixtures: {
+        sharedReference: { script: "apps/web/e2e/stage-shared-reference.py", projectId: SHARED_PROJECT },
+      },
       scenarios,
       screenshots,
       exceptions,
@@ -227,35 +318,7 @@ async function main() {
       button.click();
       return true;
     })()`);
-    await page.waitForSelector('[data-project-id="preview-rps-01"]', "project selection");
-    await page.click('[data-project-id="preview-rps-01"]');
-    await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
-    await sleep(1200);
-    // The preview may start in the user's preferred locale; the journey's
-    // English labels are asserted against an explicit English workspace.
-    await page.evaluate(`(() => {
-      const select = document.querySelector("[data-workspace-language]");
-      if (!select) return false;
-      select.value = "en";
-      if (select.value !== "en") return false;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-      return true;
-    })()`);
-    await sleep(1200);
-    await page.evaluate(`(() => {
-      const buttons = [...document.querySelectorAll('[data-menu="project"]')];
-      const button = buttons.find((entry) => entry.getClientRects().length > 0) ?? buttons[0];
-      if (!button) return false;
-      button.click();
-      return true;
-    })()`);
-    await page.waitFor(
-      `!document.querySelector("[data-project-metadata-pending]") && document.querySelectorAll("[data-project-row]").length > 0`,
-      "projects register rows",
-      15000,
-    );
-    await sleep(600);
-
+    await openRegister(page);
     const before = await page.evaluate(registerState);
     assert(before.rows.some((row) => row.id === "preview-rps-01"), "source project row preview-rps-01 in the register");
 
@@ -333,11 +396,17 @@ async function main() {
 
     await scenario("S3", "the What-If row's context menu offers Preview Changes to Project", async () => {
       const menu = await openRowMenu(page, reflectionId);
+      // A reflection row carries exactly the two scenario commands the mount knows:
+      // Compare with Source (CUBI-003) and Preview Changes to Project. The source
+      // row keeps only Create Reflection, which S1 asserts, so the two menus cannot
+      // be swapped by accident.
       assert(
-        menu.items.length === 1
-        && menu.items[0].command === "scenario.preview-changes"
-        && menu.items[0].text === "Preview Changes to Project"
-        && menu.items[0].disabled === false,
+        menu.items.length === 2
+        && menu.items.every((entry) => entry.disabled === false && entry.reason === null)
+        && menu.items[0].command === "scenario.compare-with-source"
+        && menu.items[0].text === "Compare with Source"
+        && menu.items[1].command === "scenario.preview-changes"
+        && menu.items[1].text === "Preview Changes to Project",
         `unexpected reflection menu items: ${JSON.stringify(menu.items)}`,
       );
       await capture(page, "s3-reflection-row-menu");
@@ -414,7 +483,7 @@ async function main() {
       return { dialogApplied: true, sourceDuration: witness.duration, appliedMerges: applied.length };
     });
 
-    await scenario("S6", "another owned row still offers Create Reflection; the shared refusal is noted honestly", async () => {
+    await scenario("S6", "a reference-bundle row that stays personal still offers Create Reflection", async () => {
       await page.evaluate(`(() => {
         const dialog = document.querySelector("[data-scenario-merge-dialog]");
         if (dialog) dialog.querySelector("[data-scenario-cancel]")?.click();
@@ -424,23 +493,113 @@ async function main() {
       const menu = await openRowMenu(page, "CUBI-REF-001");
       const item = menu.items.find((entry) => entry.command === "scenario.create-reflection");
       assert(item, `no scenario item on the row: ${JSON.stringify(menu.items)}`);
+      // CUBI-REF-001 is seeded by the reference import bundle but never registered
+      // in cubi_reference_project, so it is an ordinary personal row. The shared
+      // classification is the registry's answer, not a project-id pattern (SC-05).
       assert(item.disabled === false, "CUBI-REF-001 is an owned project: its Create Reflection must be enabled");
       await capture(page, "s6-second-owned-row-menu");
       await closeMenu(page);
-      // The read-only refusal branch is unit-tested
-      // (workspace-view.test.ts: a shared reference project row refuses with an
-      // honest reason). The preview runtime seeds no shared reference project
-      // (cubi_reference_project is never inserted by fixtures), so that branch
-      // has no browser surface to witness here; recording that fact instead of
-      // pretending a browser witness exists.
-      scenarios.push({
-        id: "S7",
-        name: "a shared reference row refuses reflection with the read-only reason",
-        status: "skipped",
-        at: new Date().toISOString(),
-        reason: "the preview runtime seeds no shared reference project (cubi_reference_project is never populated), so the branch is covered by the unit test, not by a browser witness",
-      });
       return { item };
+    });
+
+    await scenario("S7", "a staged shared reference row is listed apart and refuses reflection read-only", async () => {
+      if (!managed?.database) {
+        // Staging writes the registry row into the runtime's SQLite database, which
+        // only exists when this probe started its own managed runtime. Against an
+        // external CUBI_PREVIEW_URL there is nothing to stage into.
+        return { __skipped: "CUBI_PREVIEW_URL points at a runtime this probe does not own, so no local database could be staged" };
+      }
+      const staged = stageSharedReference(managed.database);
+      // The register reads its shared rows at bootstrap, so re-enter the workspace
+      // through the same navigation the journey already uses.
+      await page.navigate(`${url}/app?view=live`);
+      const reloaded = await openRegister(page);
+      const sharedRow = reloaded.rows.find((row) => row.id === SHARED_PROJECT);
+      assert(sharedRow, `staged shared row missing from the register: ${JSON.stringify(reloaded.rows.map((row) => row.id))}`);
+      assert(sharedRow.sharedBadge, `the ${SHARED_PROJECT} row renders without .cp-project-shared-badge: ${JSON.stringify(sharedRow.cells)}`);
+      const personalRow = reloaded.rows.find((row) => row.id === "CUBI-REF-001");
+      assert(personalRow && personalRow.sharedBadge === false, "CUBI-REF-001 must stay an unbadged personal row");
+      // The two lists the register merges, read from the same session the browser
+      // holds: the shared build is listed apart and absent from the personal list.
+      const lists = await page.evaluate(`(async () => {
+        const ids = async (path) => {
+          const payload = await fetch(path).then((response) => response.json());
+          return (payload.projects ?? payload).map((row) => row.project_id ?? row.id ?? String(row));
+        };
+        return { shared: await ids("/api/shared-projects"), personal: await ids("/api/projects") };
+      })()`, { awaitPromise: true });
+      assert(lists.shared.includes(SHARED_PROJECT), `GET /api/shared-projects: ${JSON.stringify(lists.shared)}`);
+      assert(!lists.personal.includes(SHARED_PROJECT), `GET /api/projects must not list the shared build: ${JSON.stringify(lists.personal)}`);
+      await capture(page, "s7-shared-row-in-register");
+
+      const menu = await openRowMenu(page, SHARED_PROJECT);
+      const item = menu.items.find((entry) => entry.command === "scenario.create-reflection");
+      assert(item, `no scenario item on the shared row: ${JSON.stringify(menu.items)}`);
+      assert(item.disabled === true, `Create Reflection on a shared row must be disabled: ${JSON.stringify(item)}`);
+      assert(item.reason === SHARED_READ_ONLY_REASON, `disabled reason: ${item.reason}`);
+      await capture(page, "s7-shared-row-menu-disabled");
+      const rowsBefore = reloaded.rows.length;
+      // Even a forced click on the disabled control must not reach the create path.
+      const forced = await page.evaluate(`(() => {
+        const button = document.querySelector('.cp-context-menu-portal[data-context-menu-kind="project-row"] [data-activity-menu-command="scenario.create-reflection"]');
+        if (!button) return "missing";
+        button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+        return Boolean(button.hasAttribute("disabled"));
+      })()`);
+      await sleep(1500);
+      const afterForced = await page.evaluate(registerState);
+      assert(forced === true, `the shared row's Create Reflection was not a disabled control: ${forced}`);
+      assert(!afterForced.rows.find((row) => row.id === `${SHARED_PROJECT}-R1`), "a forced click created a reflection row");
+      assert(afterForced.notice?.state !== "ok", `a forced click produced a success notice: ${JSON.stringify(afterForced.notice)}`);
+      assert(afterForced.rows.length === rowsBefore, `register row count changed after the forced click: ${rowsBefore} -> ${afterForced.rows.length}`);
+      await closeMenu(page);
+
+      // The menu is not the only door: the service itself refuses the same source,
+      // with the capability answer rather than a role denial (DEC-013). This session
+      // signs in as the project-administrator persona, so a project grant exists.
+      const refusal = await page.evaluate(`(async () => {
+        const created = await fetch("/api/projects/${SHARED_PROJECT}/scenario/reflections", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          // Exactly the body the workspace's own ScenarioClient sends (DEC-011).
+          body: JSON.stringify({}),
+        });
+        const payload = await created.json();
+        const listed = await fetch("/api/projects/${SHARED_PROJECT}/scenario/reflections");
+        const list = await listed.json();
+        const personal = await fetch("/api/projects").then((response) => response.json());
+        return {
+          status: created.status,
+          payload,
+          listStatus: listed.status,
+          reflections: Array.isArray(list.reflections) ? list.reflections : null,
+          personalIds: (personal.projects ?? personal).map((row) => row.project_id ?? row.id ?? String(row)),
+        };
+      })()`, { awaitPromise: true });
+      assert(refusal.status === 403, `service status for a shared source: ${refusal.status} ${JSON.stringify(refusal.payload)}`);
+      assert(refusal.payload.code === "SCENARIO_SHARED_REFERENCE_READ_ONLY", `service code: ${JSON.stringify(refusal.payload)}`);
+      assert(refusal.payload.message_key === "error.scenario_shared_reference_read_only", `message_key: ${refusal.payload.message_key}`);
+      assert(refusal.payload.detail?.source_project_id === SHARED_PROJECT, `detail: ${JSON.stringify(refusal.payload.detail)}`);
+      assert(!/project\.admin|permission/i.test(refusal.payload.message ?? ""), `the answer must not read as a role denial: ${refusal.payload.message}`);
+      assert(refusal.listStatus !== 200 || (refusal.reflections ?? []).length === 0,
+        `the refused source lists reflections: ${JSON.stringify(refusal.reflections)}`);
+      assert(!refusal.personalIds.includes(`${SHARED_PROJECT}-R1`),
+        "the refusal left a half-created reflection behind in the personal list");
+      // The deliberate refusal is part of this scenario, not a regression.
+      for (const failure of apiFailures) {
+        if (failure.url.includes(`/${SHARED_PROJECT}/scenario/reflections`)) {
+          failure.expected = "S7: the shared reference refusal is asserted, not a regression";
+        }
+      }
+      return {
+        staged,
+        database: managed.database,
+        sharedList: lists.shared,
+        menuItems: menu.items,
+        service: { status: refusal.status, code: refusal.payload.code, message: refusal.payload.message, detail: refusal.payload.detail },
+        reflectionsAfter: refusal.reflections,
+        registerRows: { before: rowsBefore, after: afterForced.rows.length },
+      };
     });
   } catch (error) {
     threw = error;
