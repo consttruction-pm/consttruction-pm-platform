@@ -46,7 +46,7 @@ in `ci.yml`.
 | SC-02 register journey mount (menu, dialog, apply) | `13a1626ef73fdce7d9b9f241ad17914d41cdc15b` (PR #2289) | apps/web 1730+16 passed / 0 failed + `tsc --noEmit` clean; client-sync 122/122, desktop 23/23, mobile 37/37, typechecks clean | **ALL SCENARIOS PASSED** — `apps/web/e2e/projects-scenario-e2e.mjs`, contract `cubi-scenario-register-mount.v1`, evidence `docs/workspace/evidence/scenario-register-mount-2026-12-08/`, zero exceptions/consoleErrors |
 | SC-03 apply-answer parser fix (`would_create` is preview-only) | inside `13a1626ef` (PR #2289, commit `8dbba9ca1`) | scenario-api 7/7 incl. the pinning test; full web gate re-run green | found **by** the probe at S5 and closed **in** the probe: S5 now asserts the dialog applies and the source carries the merged duration |
 | SC-04 host-portable v26/vercel test gates | `08147144ca9a58712989d27c9afbddc87d7a59d1` (PR #2293, commit `4561aec50`) | related files 22 passed / 1 warning / 0 failed (55s); full suite **6483 passed, 349 skipped, 0 failed, exit 0** (53:58, Python 3.11) | n/a — test-gate unit; the warning it emits is the recorded limitation |
-| SC-05 shared-reference refusal + its browser fixture (DEC-013) | merged head named below | scenario family **120 passed / 0 failed**; apps/web **1823+16 passed / 0 failed**, `tsc --noEmit` clean; full suite recorded in the SC-05 section | **ALL SCENARIOS PASSED** — probe contract `cubi-scenario-register-mount.v2` at head `bca217f33`, S7 witnesses the badged row, the disabled item with its reason and the service's 403 in one browser run; 0 exceptions / 0 console errors |
+| SC-05 shared-reference refusal + its browser fixture (DEC-013) | merged head named below | scenario family **120 passed / 0 failed**; apps/web **1849+16 passed / 0 failed**, `tsc --noEmit` clean; client-sync 122/122, desktop 23/23, mobile 37/37; full suite recorded in the SC-05 sections | **ALL SCENARIOS PASSED** — probe contract `cubi-scenario-register-mount.v2`, re-run on the merged tree at `ca1204c21` (originally `bca217f33`), S7 witnesses the badged row, the disabled item with its reason and the service's 403 in one browser run; 0 exceptions / 0 console errors |
 
 ## Open rows in this boundary
 
@@ -235,5 +235,29 @@ The probe exercised `bca217f33`. The only code that reached this tree afterwards
 AI gateway pair (`git diff --name-only bca217f33..HEAD` returns
 `src/construction_pm/ai_action_relationship_tools.py`,
 `tests/test_ai_action_relationship_tools.py` and this line's own docs/evidence), so no
-file the browser run touches changed under it; SC-07 re-runs the probe on the final
-tree and its witness is recorded there.
+file the browser run touches changed under it.
+
+### SC-05 re-verification on the merged main (2026-12-09)
+
+`main` advanced six further commits past `f38d295dd` (→ `6c599d4e3`: #2312 baseline
+assignment/update/history dialogs, #2313 Roles window in the production runtime,
+`1587585d0` activity.update, `f61dce31c` relationship.update/delete, `84902bea0`,
+`7515d5084`), merged here as `ca1204c21`. None of them touch this line's scenario files;
+the one that reaches this boundary is `apps/web/e2e/preview-e2e.mjs` — the harness the
+probe imports — plus the web bundle the browser loads, so the browser witness was
+**re-run** on the combined tree rather than carried over.
+
+Two of the deselected cases turned out to be fixed by their owner: `84902bea0
+fix(test): add project_admin role to relationship tool test context` makes
+`tests/test_ai_action_relationship_tools.py` **5 passed** on the combined tree. The
+red is therefore closed by `main` itself, not by this line, and the full-suite gate
+below runs with **no deselection at all**.
+
+| gate | command | result |
+| --- | --- | --- |
+| the three Windows gates + the other line's file | `py -3 -m pytest tests/test_v26_reference_reproduction.py tests/test_vercel_preview_runtime.py tests/test_ai_action_relationship_tools.py -q` | **27 passed, 1 warning, 0 failed** (50.8s) — the warning is the recorded mingw64 `pages.txt` limitation, and the relationship file is now 5/5 |
+| this line's backend family | `py -3 -m pytest tests/test_scenario_service.py tests/test_scenario_http_routes.py tests/test_scenario_merge.py tests/test_scenario_diff.py -q` | **120 passed, 0 failed** (31.1s) |
+| apps/web surface | `npm run typecheck` then `npm test` | `tsc --noEmit` clean; **1849 passed / 0 failed** (`src/*.test.ts`, up from 1823 because #2312 added its own tests) and **16 passed / 0 failed** (`preview-server.test.mjs`) |
+| the other `client-typecheck.yml` packages | `npm run typecheck` then `npm test` in `apps/client-sync`, `apps/desktop`, `apps/mobile` | all three `tsc --noEmit` clean; **122 / 122**, **23 / 23**, **37 / 37** passed, 0 failed |
+| browser probe (contract v2, re-run) | `node e2e/projects-scenario-e2e.mjs` | **ALL SCENARIOS PASSED**, exit 0 — `gitHead ca1204c21`, 8 pass records (S1, S2, S2b, S3, S4, S5, S6, S7), 0 exceptions, 0 console errors, the single `/api/` 4xx is S7's own asserted 403 tagged `expected`; evidence + screenshots rewritten under `docs/workspace/evidence/scenario-register-mount-2026-12-08/` |
+| full backend suite | `py -3 -m pytest -q` (no deselect) | recorded below when it finishes |
