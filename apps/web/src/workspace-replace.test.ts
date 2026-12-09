@@ -94,6 +94,12 @@ test("the dialog shows Help's Find/Replace pair and the field it searches", () =
   assert.equal(replaceText("fa", "apply"), "جایگزینی همه");
 });
 
+test("the Replace window is titled the way Help names the command", () => {
+  const base = { draft: { find: "a", replace: "b", fields: ["name"] }, fields: ["name"] };
+  assert.match(replaceDialogMarkup({ ...base, locale: "en" }), /<h2 class="cp-replace-title" data-replace-title>Replace<\/h2>/u);
+  assert.match(replaceDialogMarkup({ ...base, locale: "fa" }), /<h2 class="cp-replace-title" data-replace-title>جایگزینی<\/h2>/u);
+});
+
 test("the preview region reports the engine's three counts and its rows", () => {
   const preview = {
     contract_version: GLOBAL_CHANGE_ENGINE_API_VERSION,

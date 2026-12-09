@@ -244,7 +244,10 @@ export function replaceDialogMarkup(input: {
   const result = input.preview
     ? replacePreviewMarkup(input.preview, locale)
     : `<p class="cp-replace-note" data-replace-note="awaiting">${esc(replaceText(locale, "noPreviewYet"))}</p>`;
-  return `${replaceFormMarkup(draft, fields, locale)}
+  // Help names the window ("Replace", pages.txt:5074-5076), so the modal carries that name rather
+  // than opening as an anonymous dialog.
+  return `<h2 class="cp-replace-title" data-replace-title>${esc(replaceText(locale, "title"))}</h2>
+    ${replaceFormMarkup(draft, fields, locale)}
     ${replaceBlockMarkup(input.block ?? null, locale)}${notice}${applied}${result}`;
 }
 
@@ -279,6 +282,7 @@ export function mountWorkspaceReplaceDialog(options: WorkspaceReplaceOptions): v
   dialog.className = "cp-desktop-dialog cp-replace-dialog cp-modal-register";
   dialog.dataset.replaceDialog = "";
   dialog.setAttribute("dir", getWorkspaceLocaleDirection(options.locale));
+  dialog.setAttribute("aria-label", replaceText(options.locale, "title"));
   const body = document.createElement("div");
   body.dataset.replaceHost = "";
   const footer = document.createElement("div");

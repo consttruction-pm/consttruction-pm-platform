@@ -10851,6 +10851,7 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
    beside the Global Change register, so its rules sit with the other modal-register styles instead
    of under .cp-p6; the fieldset holds the fields the published catalogue says accept contains and
    replace_text, and the row table is the engine's own preview, never a client-side guess. */
+.cp-replace-title { margin: 0; padding: 10px 12px 0; font-size: 14px; font-weight: 600; color: var(--cp-text, #1f2937); }
 .cp-replace-form { display: grid; gap: 8px; padding: 10px 12px; }
 .cp-replace-form > label { display: grid; gap: 4px; font-size: 12px; color: var(--cp-text, #1f2937); }
 .cp-replace-form input[type="text"] { min-width: 260px; padding: 4px 6px; border: 1px solid var(--cp-border, #cbd5e1); border-radius: 4px; }
