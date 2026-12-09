@@ -89,6 +89,11 @@ class ActivityDissolveAPI:
             RelationshipPersistenceError: revision conflict or duplicate relationship.
             ActivityOperationError: the delete fails (blocked dependencies, etc.).
         """
+        # Check if the activity exists first
+        activity = self.activity_operation_api.activity_repository.get(scope, activity_id)
+        if activity is None:
+            raise ActivityNotFoundError(activity_id)
+
         # Read all relationships involving this activity from the repository directly.
         predecessors = self._predecessors(scope, activity_id)
         successors = self._successors(scope, activity_id)

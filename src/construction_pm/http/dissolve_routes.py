@@ -15,6 +15,7 @@ from ..activity_dissolve_api import (
     ActivityDissolveAPI,
     ActivityDissolveRequiresLinksError,
     ActivityDissolveError,
+    ActivityNotFoundError,
 )
 from ..application.authorization import AuthorizationContext, AuthorizationError
 from ..backend_p0.models import BackendScope
@@ -26,10 +27,10 @@ class DissolveHttpRoutes:
     def __init__(
         self,
         *,
-        lifecycle_api: Any,
+        dissolve_api: ActivityDissolveAPI,
         authorization_policy: Any | None = None,
     ) -> None:
-        self._lifecycle_api = lifecycle_api
+        self._dissolve_api = dissolve_api
         self._authorization_policy = authorization_policy
 
     def owns(self, path: str) -> bool:
@@ -53,11 +54,13 @@ class DissolveHttpRoutes:
             return self._error(405, "METHOD_NOT_ALLOWED", "error.method.not_allowed")
 
         # Parse the activity ID from the path.
+        # Expected format: /p6/activities/<activity_id>/dissolve
         parsed = urlsplit(path).path
         parts = parsed.strip("/").split("/")
-        if len(parts) != 3 or parts[2] != "dissolve":
+        # parts should be ["p6", "activities", "<activity_id>", "dissolve"]
+        if len(parts) != 4 or parts[0] != "p6" or parts[1] != "activities" or parts[3] != "dissolve":
             return self._error(404, "NOT_FOUND", "error.route.not_found")
-        activity_id = parts[1]
+        activity_id = parts[2]
 
         # Parse the request body.
         try:
@@ -65,20 +68,43 @@ class DissolveHttpRoutes:
         except json.JSONDecodeError:
             return self._error(400, "INVALID_JSON", "error.body.invalid_json")
 
-        # Extract scope from headers or context (simplified for now).
+        # Extract scope and auth from headers or context (simplified for now).
         # In a real implementation, this would come from the session/cookies.
-        scope = BackendScope("default", "default", 1)
+        tenant_id = body_dict.get("tenant_id", "default")
+        project_id = body_dict.get("project_id", "default")
+        project_revision = body_dict.get("project_revision", 1)
+        user_id = body_dict.get("user_id", "anonymous")
+        
+        scope = BackendScope(tenant_id, project_id, project_revision)
         auth_context = AuthorizationContext(
-            tenant_id="default",
-            project_id="default",
-            user_id="anonymous",
+            tenant_id=tenant_id,
+            project_id=project_id,
+            user_id=user_id,
             roles=frozenset({"planner"}),
         )
+        
+        idempotency_key = body_dict.get("idempotency_key", f"dissolve-{activity_id}")
+        expected_revision = body_dict.get("expected_revision", 1)
 
         try:
-            # Build the dissolve API from lifecycle services.
-            # This is a simplified version; real implementation would get APIs from lifecycle.
-            return self._error(501, "NOT_IMPLEMENTED", "error.dissolve.not_implemented")
+            result = self._dissolve_api.dissolve(
+                scope,
+                activity_id,
+                auth_context=auth_context,
+                idempotency_key=idempotency_key,
+                expected_revision=expected_revision,
+            )
+            
+            response = {
+                "activity_id": result.activity_id,
+                "created_relationships": list(result.created_relationships),
+                "removed_relationships": list(result.removed_relationships),
+                "project_revision": result.project_revision,
+            }
+            return self._json(200, response)
+            
+        except ActivityNotFoundError as e:
+            return self._error(404, e.code, str(e))
         except ActivityDissolveRequiresLinksError as e:
             return self._error(422, e.code, str(e))
         except ActivityDissolveError as e:
@@ -88,6 +114,11 @@ class DissolveHttpRoutes:
         except Exception as e:
             return self._error(500, "INTERNAL_ERROR", str(e))
 
+    def _json(self, status: int, data: Any) -> tuple[int, dict[str, str], bytes]:
+        """Return a JSON response."""
+        body = json.dumps(data).encode("utf-8")
+        return status, {"Content-Type": "application/json"}, body
+
     def _error(self, status: int, code: str, message: str) -> tuple[int, dict[str, str], bytes]:
         """Return an error response."""
         body = json.dumps({"error": code, "message": message}).encode("utf-8")
@@ -96,7 +127,7 @@ class DissolveHttpRoutes:
 
 def build_dissolve_routes(
     *,
-    lifecycle_api: Any,
+    dissolve_api: ActivityDissolveAPI,
     authorization_policy: Any | None = None,
 ) -> DissolveHttpRoutes | None:
     """
@@ -104,11 +135,11 @@ def build_dissolve_routes(
 
     Returns None fail-closed if dependencies are missing.
     """
-    if lifecycle_api is None:
+    if dissolve_api is None:
         return None
 
     return DissolveHttpRoutes(
-        lifecycle_api=lifecycle_api,
+        dissolve_api=dissolve_api,
         authorization_policy=authorization_policy,
     )
 

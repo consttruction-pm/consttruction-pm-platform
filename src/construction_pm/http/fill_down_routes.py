@@ -27,10 +27,10 @@ class FillDownHttpRoutes:
     def __init__(
         self,
         *,
-        lifecycle_api: Any,
+        fill_down_api: ActivityFillDownAPI,
         authorization_policy: Any | None = None,
     ) -> None:
-        self._lifecycle_api = lifecycle_api
+        self._fill_down_api = fill_down_api
         self._authorization_policy = authorization_policy
 
     def owns(self, path: str) -> bool:
@@ -59,20 +59,49 @@ class FillDownHttpRoutes:
         except json.JSONDecodeError:
             return self._error(400, "INVALID_JSON", "error.body.invalid_json")
 
-        # Extract scope from headers or context (simplified for now).
+        # Extract scope and auth from headers or context (simplified for now).
         # In a real implementation, this would come from the session/cookies.
-        scope = BackendScope("default", "default", 1)
+        tenant_id = body_dict.get("tenant_id", "default")
+        project_id = body_dict.get("project_id", "default")
+        project_revision = body_dict.get("project_revision", 1)
+        user_id = body_dict.get("user_id", "anonymous")
+        
+        scope = BackendScope(tenant_id, project_id, project_revision)
         auth_context = AuthorizationContext(
-            tenant_id="default",
-            project_id="default",
-            user_id="anonymous",
+            tenant_id=tenant_id,
+            project_id=project_id,
+            user_id=user_id,
             roles=frozenset({"planner"}),
         )
+        
+        source_activity_id = body_dict.get("source_activity_id")
+        target_activity_ids = body_dict.get("target_activity_ids", [])
+        field_name = body_dict.get("field_name")
+        idempotency_key = body_dict.get("idempotency_key", f"fill-down-{source_activity_id}")
+        expected_revision = body_dict.get("expected_revision", 1)
+        
+        if not source_activity_id or not field_name:
+            return self._error(400, "MISSING_REQUIRED_FIELD", "error.request.missing_field")
 
         try:
-            # Build the fill down API from lifecycle services.
-            # This is a simplified version; real implementation would get APIs from lifecycle.
-            return self._error(501, "NOT_IMPLEMENTED", "error.fill_down.not_implemented")
+            result = self._fill_down_api.fill_down(
+                scope,
+                source_activity_id=source_activity_id,
+                target_activity_ids=target_activity_ids,
+                field_name=field_name,
+                auth_context=auth_context,
+                idempotency_key=idempotency_key,
+                expected_revision=expected_revision,
+            )
+            
+            response = {
+                "source_activity_id": result.source_activity_id,
+                "target_activity_ids": list(result.target_activity_ids),
+                "field_name": result.field_name,
+                "project_revision": result.project_revision,
+            }
+            return self._json(200, response)
+            
         except ActivityFillDownFieldNotWritableError as e:
             return self._error(422, e.code, str(e))
         except ActivityFillDownSourceNotFoundError as e:
@@ -84,6 +113,11 @@ class FillDownHttpRoutes:
         except Exception as e:
             return self._error(500, "INTERNAL_ERROR", str(e))
 
+    def _json(self, status: int, data: Any) -> tuple[int, dict[str, str], bytes]:
+        """Return a JSON response."""
+        body = json.dumps(data).encode("utf-8")
+        return status, {"Content-Type": "application/json"}, body
+
     def _error(self, status: int, code: str, message: str) -> tuple[int, dict[str, str], bytes]:
         """Return an error response."""
         body = json.dumps({"error": code, "message": message}).encode("utf-8")
@@ -92,7 +126,7 @@ class FillDownHttpRoutes:
 
 def build_fill_down_routes(
     *,
-    lifecycle_api: Any,
+    fill_down_api: ActivityFillDownAPI,
     authorization_policy: Any | None = None,
 ) -> FillDownHttpRoutes | None:
     """
@@ -100,11 +134,11 @@ def build_fill_down_routes(
 
     Returns None fail-closed if dependencies are missing.
     """
-    if lifecycle_api is None:
+    if fill_down_api is None:
         return None
 
     return FillDownHttpRoutes(
-        lifecycle_api=lifecycle_api,
+        fill_down_api=fill_down_api,
         authorization_policy=authorization_policy,
     )
 

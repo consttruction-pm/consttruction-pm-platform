@@ -982,13 +982,39 @@ def build_project_lifecycle_wsgi_app(
     # Builders return None fail-closed if dependencies are missing.
     from .dissolve_routes import build_dissolve_routes
     from .fill_down_routes import build_fill_down_routes
+    from ..activity_dissolve_api import ActivityDissolveAPI
+    from ..activity_fill_down_api import ActivityFillDownAPI
+
+    # Build dissolve service if dependencies are available
+    dissolve_api = None
+    if (
+        relationship_api is not None
+        and activity_operation_api is not None
+        and relationship_master_repository is not None
+    ):
+        dissolve_api = ActivityDissolveAPI(
+            relationship_api=relationship_api,
+            activity_operation_api=activity_operation_api,
+            relationship_repository=relationship_master_repository,
+        )
+
+    # Build fill down service if dependencies are available
+    fill_down_api = None
+    if (
+        activity_master_api is not None
+        and activity_master_repository is not None
+    ):
+        fill_down_api = ActivityFillDownAPI(
+            activity_api=activity_master_api,
+            activity_repository=activity_master_repository,
+        )
 
     dissolve_routes = build_dissolve_routes(
-        lifecycle_api=lifecycle_api,
+        dissolve_api=dissolve_api,
         authorization_policy=authorization_policy,
     )
     fill_down_routes = build_fill_down_routes(
-        lifecycle_api=lifecycle_api,
+        fill_down_api=fill_down_api,
         authorization_policy=authorization_policy,
     )
 
