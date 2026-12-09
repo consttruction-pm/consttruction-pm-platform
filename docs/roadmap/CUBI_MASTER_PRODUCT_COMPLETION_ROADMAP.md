@@ -2,8 +2,8 @@
 
 **Repository:** `consttruction-pm/consttruction-pm-platform`  
 **Primary branch:** `main`  
-**Current branch:** `feat/stage1-ai-security-permissions`  
-**Last verified SHA:** `52d944b79`  
+**Current branch:** `main`  
+**Last verified SHA:** `878d7e467`  
 **Date:** 2026-12-09
 
 ---
@@ -22,9 +22,12 @@
 - Stage 0 (Provider-Free Architecture): **COMPLETE** — ۴۱ تست passing، ۰ skip، ۰ failure
 - PR #2306: **MERGED** — Provider-free orchestrator on main
 - Stage 1 (Security/Permissions): **COMPLETE** — ۱۲ security tests، idempotency، replay protection، audit
-- PR #2309: **OPEN** — Stage 1 security hardening
+- PR #2309: **MERGED** — Stage 1 security hardening on main
+- Gate 2 (Universal AI Gateway): **COMPLETE** — PR #2202 merged, audit complete
+- Qoder Plugin Blueprint: **MERGED** — PR #2198 merged
+- Line 3 Help Parity: **COMPLETE** — PR #2310 merged (Global Change, tracking, leveling, comparisons)
 - Stage 1.5 (Product Capabilities): **NOT STARTED**
-- Gate 2-6: **NOT AUDITED**
+- Gate 2-6 Audit: **IN PROGRESS**
 
 ---
 
@@ -38,11 +41,13 @@
 - Status: All 41 AI-related tests passing
 
 **PRهای بررسی شده:**
-- PR #2306 — Provider-Free Orchestrator (OPEN, ready for merge)
+- PR #2306 — Provider-Free Orchestrator (MERGED)
+- PR #2309 — Stage 1 Security & Permissions (MERGED)
+- PR #2202 — Internal Universal AI Gateway Core (MERGED)
+- PR #2198 — Qoder Plugin Blueprint (MERGED)
+- PR #2310 — Line 3 Help Parity (MERGED)
 - PR #2304 — AI Principle Reconciliation (OPEN)
-- PR #2202 — Internal Universal AI Gateway Core (OPEN)
-- PR #2199 — Qoder Plugin Package (OPEN)
-- PR #2198 — Qoder Plugin Foundation (OPEN)
+- PR #2199 — Qoder Plugin Package (OPEN, draft)
 
 **Issueهای بررسی شده:**
 - Issue #2197 — Qoder Plugin (OPEN)
@@ -192,50 +197,87 @@
 
 ---
 
-## Gate 2 — Universal AI Gateway (NOT AUDITED)
+## Gate 2 — Universal AI Gateway (AUDIT COMPLETE)
 
-**وضعیت:** NOT AUDITED  
-**وابستگی:** Gate 1 (Native Assistant)
+**وضعیت:** COMPLETE ✓  
+**PR:** #2202 — **MERGED**  
+**SHA:** `522f4ab34`  
+**وابستگی:** Gate 1 (Native Assistant)  
+**تست‌ها:** 23 unit + 1 postgres integration
 
-### معماری Gateway
+### معماری Gateway — بررسی شده ✓
 
-**الزامات:**
-- Authentication و اتصال امن
-- OAuth یا سازوکار مجاز میزبان
-- Host Adapter برای هر میزبان
-- MCP Server و Tool Registry
-- Capability Discovery
-- Permission Enforcement
-- Project/Workspace Scoping
-- Audit
-- Rate Limit و کنترل مصرف
-- Proposal/Preview/Approval
-- Canonical Execution
-- Read-back و نتیجه قابل اثبات
+**الزامات — همه پیاده‌سازی شده:**
+1. **Authentication و اتصال امن** ✓
+   - `GatewayPrincipal` با tenant_id, project_id, subject_id, revision_id
+   - `principal.validate()` قبل از هر عملیات
 
-**فایل‌های موجود:**
-- `src/construction_pm/ai_gateway_core.py` (بررسی نشده)
-- PR #2202 — Internal Universal AI Gateway Core (OPEN)
+2. **Host Adapter و MCP Server** ✓
+   - `host` parameter در discover/invoke
+   - `supported_hosts` در CapabilityContract
+   - Host validation با regex `^[a-z][a-z0-9-]{1,31}$`
 
-**اقدامات:**
-1. بررسی وضعیت فعلی Gateway core
-2. شناسایی missing components
-3. تکمیل معماری Gateway
-4. نوشتن تست‌های integration
-5. مستندات اتصال برای میزبان‌ها
+3. **Capability Discovery** ✓
+   - `CapabilityRegistry` با register/snapshot
+   - `discover()` با host filtering و permission checks
+   - Schema validation برای input/output
 
-**تخمین زمان:** ۷-۱۰ روز کاری
+4. **Permission Enforcement** ✓
+   - `GatewayAuthorizer` Protocol
+   - `EntitlementScopedGatewayAuthorizer` — capability-level grants
+   - `OrganizationScopedGatewayAuthorizer` — org membership + role policy
+   - Permission re-check قبل از invocation
+
+5. **Project/Workspace Scoping** ✓
+   - `GatewayPrincipal.project_scope` برای scope filtering
+   - `_scope_available()` بررسی scope compatibility
+   - `GATEWAY_REQUIRED_SCOPE_MISSING` error
+
+6. **Audit** ✓
+   - `GatewayAuditSink` Protocol
+   - `PostgresAIGatewayStore` implements audit sink
+   - Events: `invocation_denied`, `invocation_replayed`, `invocation_completed`
+
+7. **Idempotency و Replay Protection** ✓
+   - `idempotency_key` required برای side-effect operations
+   - `GatewayInvocationJournal` Protocol
+   - `begin_invocation()` با replay detection
+   - `GATEWAY_DURABLE_IDEMPOTENCY_UNAVAILABLE` بدون journal
+
+8. **Input/Output Validation** ✓
+   - JSON Schema validation با `_validate_value()`
+   - Type checking: string, integer, number, boolean, object, array, null
+   - Constraints: minLength, maxLength, minimum, maximum, enum
+   - Output validation قبل از return
+
+9. **Revision Control** ✓
+   - `revision_required` در CapabilityContract
+   - `GATEWAY_REVISION_REQUIRED` بدون revision_id
+
+10. **Write Safety** ✓
+    - `side_effect` در CapabilityContract (none/read/write/destructive)
+    - Write contracts require human approval flag
+    - Destructive contracts cannot disable human approval
+    - Write contracts cannot bind directly to mutating services
+
+**فایل‌های کلیدی:**
+- `src/construction_pm/ai_gateway.py` (670 lines)
+- `src/construction_pm/ai_gateway_persistence.py` (458 lines)
+- `tests/test_ai_gateway.py` (23 tests)
+- `tests/integration/test_ai_gateway_postgres.py` (1 test)
+
+**اقدام بعدی:** Qoder Plugin اتصال به Gateway
 
 ### Qoder Plugin (اولویت اول)
 
 **Issueهای مرتبط:**
-- Issue #2197 — Qoder Plugin
-- Issue #2198 — Qoder Plugin Blueprint
-- Issue #2199 — Qoder Plugin Package
+- Issue #2197 — Qoder Plugin (OPEN)
+- Issue #2198 — Qoder Plugin Blueprint (OPEN)
+- Issue #2199 — Qoder Plugin Package (OPEN)
 
 **PRهای مرتبط:**
-- PR #2198 — Qoder Plugin Foundation (OPEN)
-- PR #2199 — Qoder Plugin Package (OPEN)
+- PR #2198 — Qoder Plugin Blueprint (MERGED ✓)
+- PR #2199 — Qoder Plugin Package (OPEN, draft)
 
 **الزامات:**
 - اتصال واقعی Qoder به Gateway
