@@ -1,0 +1,54 @@
+==============================================================================
+PRO-001 Update Progress - the routes over a socket (preview server, 127.0.0.1)
+generated: 2026-12-09 23:54   base: http://127.0.0.1:4185
+branch head: c055bdb8e
+namespace: /api/projects/preview-rps-01/p6/update-progress   project: preview-rps-01
+==============================================================================
+1 unauthenticated GET row                      401 code=SESSION_REQUIRED
+2 POST /login role=admin                       303 cookie=True
+3 GET row                                      200 kind=p6_update_progress_row contract=p6-update-progress.v1
+  current / planned dates                      2026-10-12 / None
+  settings present / revision                  True / 1
+  activity count / last run                    14 / None
+  scope / recalculate modes                    ['all_highlighted', 'selected'] / ['by_duration_type', 'always']
+  help citations the row carries               ['at_complete_units', 'dialog', 'procedure', 'promise', 'shortcut', 'spotlight', 'toolbar']
+4 GET catalogue                                200 kind=p6_update_progress_catalogue scope=['all_highlighted', 'selected'] recalc=['by_duration_type', 'always']
+  catalogue help keys                          ['at_complete_units', 'dialog', 'procedure', 'promise', 'shortcut', 'spotlight', 'toolbar']
+5 GET counts (no new_data_date)                400 code=UPDATE_PROGRESS_NEW_DATA_DATE_MISSING
+5b GET counts (date as dd/mm/yyyy)             200 error=UPDATE_PROGRESS_NEW_DATA_DATE_MISSING facts=14 (advisory, not a 400)
+5c GET counts?new_data_date=2026-10-13         200 body={"facts": 14, "facts_source": "published-schedule-facts", "highlighted": 1, "refused": 13}
+6 POST plan (date as dd/mm/yyyy)               400 code=UPDATE_PROGRESS_NEW_DATA_DATE_MISSING
+6b POST plan (mode named after the checkbox)   400 code=UPDATE_PROGRESS_RECALCULATE_MODE_INVALID
+6c POST plan (selected ids as text)            400 code=UPDATE_PROGRESS_SELECTED_IDS_INVALID
+7 POST plan (revision far ahead)               409 code=UPDATE_PROGRESS_SETTINGS_STALE
+7b POST plan (revision as text)                400 code=UPDATE_PROGRESS_SETTINGS_REVISION_INVALID
+7c POST plan (the revision the row reports)    200 kind=p6_update_progress_plan writes=False hash=2e1971926e39ae5e
+8 POST plan (no revision named)                200 kind=p6_update_progress_plan writes=False counts={'considered': 14, 'in_scope': 1, 'changed': 1, 'refused': 13}
+9 GET runs?limit=50                            200 kind=p6_update_progress_run_list count=0 code=None
+10 GET runs?limit=5000                         400 code=UPDATE_PROGRESS_LIMIT_INVALID rows=0
+11 GET runs/<unknown id>                       404 code=UPDATE_PROGRESS_RUN_NOT_FOUND
+12 POST runs (wrong method for the tail)       405 code=METHOD_NOT_ALLOWED
+12b PATCH row (the family has no patch verb)   405 code=METHOD_NOT_ALLOWED
+13 POST run                                    200 kind=p6_update_progress_run run_id=up-4be432c03bfa7623f5d9996d
+   the receipt names its writes                hash=a9d68fddde35dce0 updated=['A130'] events=['A130@2']
+   the receipt moves the date                  2026-10-12 -> 2026-10-13 applied={'activities_updated': 1, 'assignment_units_updated': 0, 'progress_events_recorded': 1, 'data_date_moved_to': '2026-10-13', 'settings_revision': 2}
+14 GET row (after the run)                     200 data date=2026-10-13 revision=2 last_run=up-4be432c03bfa7623f5d9996d
+15 GET runs?limit=50                           200 count=1 contains the run=True
+16 GET runs/<id>                               200 kind=p6_update_progress_run verified=True hash listed=a9d68fddde35dce0 hash receipt=a9d68fddde35dce0 agree=True
+   the listing keeps the plan out              plan_payload in listing=['run_id', 'requested_at', 'scope_mode', 'recalculate_mode', 'previous_data_date', 'new_data_date', 'settings_revision', 'considered_count', 'changed_count', 'refused_count', 'content_sha256', 'actor_user_id']
+17 GET p6/activities (after the run)           1 activities read differently: ['A130']
+   rows the plan promised                      1 of 14 rows (counts={'considered': 14, 'in_scope': 1, 'changed': 1, 'refused': 13})
+   plan equals the rows over HTTP              1 agree, 0 drift on actual_start, actual_finish, remaining_duration, percent_complete, expected_finish, planned_finish, original_duration
+   stored after A130                           status=In Progress/Active revision=2 (was 1)
+18 GET progress-history A130                   200 events=1 names the receipt event=True
+19 POST run (same window again)                409 code=UPDATE_PROGRESS_SETTINGS_STALE data date still 2026-10-13
+20 POST /login role=viewer                     303 cookie=True
+   GET row as viewer                           200 kind=p6_update_progress_row
+   GET runs as viewer                          200 kind=p6_update_progress_run_list
+   POST plan as viewer                         403 code=UPDATE_PROGRESS_WRITE_NOT_AUTHORIZED
+   POST run as viewer                          403 code=UPDATE_PROGRESS_WRITE_NOT_AUTHORIZED
+   the reader moved nothing                    data date after the reader's attempts=2026-10-13 (the writer left it at 2026-10-13)
+
+==============================================================================
+recorded lines: 44
+==============================================================================

@@ -123,18 +123,23 @@ def first_date(value: object, fallback: str) -> str:
 
 
 # The fields Update Progress promises to write (Help v26 Ch.14, printed "Page 181 of 187"), read
-# back through the activity route the browser itself fetches. ``record_revision`` is carried for the
-# "the store stamped a new revision" check but excluded from the promise comparison.
+# back through the activity route the browser fetches. These are exactly the keys the plan's own
+# ``after`` snapshot carries — the plan documents no status change, so ``status``/``status_code`` are
+# recorded separately below rather than asserted here. ``record_revision`` is carried for the "the
+# store stamped a new revision" check and excluded from the promise comparison.
 PROGRESS_FIELDS = (
     "actual_start",
     "actual_finish",
     "remaining_duration",
     "percent_complete",
+    "expected_finish",
+    "planned_finish",
+    "original_duration",
     "status",
     "status_code",
     "record_revision",
 )
-PLAN_FIELDS = PROGRESS_FIELDS[:-1]
+PLAN_FIELDS = PROGRESS_FIELDS[:7]
 
 
 def activities(payload: dict) -> dict[str, dict[str, str]]:
@@ -199,16 +204,22 @@ def main() -> int:
                               f"recalc={cat.get('recalculate_modes')}")
     record("  catalogue help keys", f"{sorted((cat.get('help') or {}).keys())}")
 
-    # 5. counts: the bare answer, and the two refusals around it
+    # 5. counts: the bare answer, and the two refusals around it. A date the window is still typing
+    #    is NOT an HTTP error — counts answers 200 with the code in its body and the facts it could
+    #    still count, because the dialog refreshes these numbers as the New Data Date is edited
+    #    (pinned by tests/test_update_progress_routes.py and the client's own parse of the shape).
     asked = first_date(row.get("current_data_date"), "2099-01-01")
     status, payload, _ = call("GET", f"{UP}/counts")
     record("5 GET counts (no new_data_date)", f"{status} code={code_of(payload)}")
     status, payload, _ = call("GET", f"{UP}/counts?new_data_date=30%2F11%2F2026")
-    record("5b GET counts (date as dd/mm/yyyy)", f"{status} code={code_of(payload)}")
+    record("5b GET counts (date as dd/mm/yyyy)", f"{status} error={(payload or {}).get('error')} "
+                                                 f"facts={(payload or {}).get('facts')} (advisory, not a 400)")
     status, payload, _ = call("GET", f"{UP}/counts?new_data_date={asked}")
     record(f"5c GET counts?new_data_date={asked}", f"{status} body={json.dumps(payload, sort_keys=True)[:120]}")
 
-    # 6. a body the contract cannot accept stays refused across HTTP
+    # 6. a body the contract cannot accept stays refused across HTTP. The plan is strict where the
+    #    counts line is advisory: the same dd/mm/yyyy date that counts tolerates is a 400 here,
+    #    because a preview is the document the Apply is later compared against.
     bad = {"new_data_date": "30/11/2026", "scope_mode": "all_highlighted", "recalculate_mode": "by_duration_type"}
     status, payload, _ = call("POST", f"{UP}/plan", body=bad)
     record("6 POST plan (date as dd/mm/yyyy)", f"{status} code={code_of(payload)}")
@@ -297,11 +308,16 @@ def main() -> int:
     after = activities(call("GET", f"{P6}/activities")[1] or {})
     moved = [k for k, v in after.items() if before.get(k) != v]
     record("17 GET p6/activities (after the run)", f"{len(moved)} activities read differently: {sorted(moved)[:6]}")
+    # A refused row carries ``after: {}`` and promises nothing, so it is excluded rather than
+    # counted as drift; the counts line says how many rows were promised in the first place.
     promised = {
         str(entry.get("activity_id")): (entry.get("after") or {})
         for entry in (planned.get("rows") or [])
         if isinstance(entry, dict) and entry.get("activity_id")
+        and entry.get("in_scope") and (entry.get("after") or {})
     }
+    record("   rows the plan promised", f"{len(promised)} of {len(planned.get('rows') or [])} rows "
+                                       f"(counts={planned.get('counts')})")
     agree = drift = 0
     for activity_id, want in list(promised.items())[:8]:
         stored = after.get(activity_id)
@@ -313,8 +329,13 @@ def main() -> int:
         else:
             drift += 1
             record(f"   drift on {activity_id}", f"planned {pick(wanted, PLAN_FIELDS)} stored {pick(stored, PLAN_FIELDS)}")
-    record("   plan equals the rows over HTTP", f"{agree} agree, {drift} drift "
-                                                f"(the repository's revision counter is not compared)")
+    record("   plan equals the rows over HTTP", f"{agree} agree, {drift} drift on "
+                                                f"{', '.join(PLAN_FIELDS)}")
+    for activity_id in sorted(moved)[:4]:
+        record(f"   stored after {activity_id}", f"status={after[activity_id].get('status')}/"
+                                                 f"{after[activity_id].get('status_code')} "
+                                                 f"revision={after[activity_id].get('record_revision')} "
+                                                 f"(was {before.get(activity_id, {}).get('record_revision')})")
 
     # 18. the progress events the receipt claims, read through the route that shows them
     for event_id in list(receipt.get("progress_event_ids") or [])[:3]:
