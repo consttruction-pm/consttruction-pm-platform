@@ -21,11 +21,8 @@ from construction_pm.application.authorization import (
     default_project_policy,
 )
 from construction_pm.backend_p0.models import BackendScope
-from construction_pm.p6_relationship_api import P6RelationshipAPI
-from construction_pm.relationship_master_repository import (
-    RelationshipMaster,
-    SQLiteRelationshipMasterRepository,
-)
+from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+from construction_pm.relationship_master_repository import SQLiteRelationshipMasterRepository
 from construction_pm.activity_master_repository import (
     ActivityMaster,
     SQLiteActivityMasterRepository,
@@ -93,6 +90,7 @@ class TestRelationshipCreateTool:
         db_path = tmp_path / "test.db"
         conn = sqlite3.connect(str(db_path))
         conn.execute("PRAGMA foreign_keys = ON")
+        transaction_manager = SQLiteTransactionManager(conn)
 
         tenant_id = "tenant-1"
         project_id = "project-1"
@@ -107,10 +105,6 @@ class TestRelationshipCreateTool:
         # Build APIs
         rel_repo = SQLiteRelationshipMasterRepository(conn)
         policy = default_project_policy()
-        rel_api = P6RelationshipAPI(
-            repository=rel_repo,
-            authorization_policy=policy,
-        )
 
         # Build runtime with relationship tool
         grants = [
@@ -130,7 +124,7 @@ class TestRelationshipCreateTool:
             relationship_repository=rel_repo,
             authorization_policy=policy,
             permission_adapter=UserConfiguredAIActionPermissionAdapter(lambda: tuple(grants)),
-            transaction_manager=conn,
+            transaction_manager=transaction_manager,
         )
 
         context = AIActionRuntimeContext(
