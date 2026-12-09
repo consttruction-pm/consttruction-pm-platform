@@ -66,7 +66,7 @@ def test_a_database_recorded_through_step_42_applies_the_new_registers() -> None
     # This is the deployed-database case: every recorded step, including step 21
     # with the report tables missing from it, followed by the one new version.
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
         if entry.version < 43
     ]
@@ -84,7 +84,7 @@ def test_a_database_recorded_through_step_42_applies_the_new_registers() -> None
 
 def test_a_converged_database_does_not_replay_the_organization_registers() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
     ]
     connection = _LedgerConnection(recorded)
