@@ -88,8 +88,12 @@ class SQLiteGatewayAuditSink(GatewayAuditSink):
         if not isinstance(metadata, Mapping):
             raise AIGatewayError("GATEWAY_AUDIT_METADATA_INVALID")
         try:
+            # ``allow_nan`` off is the platform-wide convention: an audit row must
+            # stay parseable by a strict JSON reader, so a non-finite number is
+            # refused here rather than written as a token no other tool accepts.
             payload = json.dumps(
-                dict(metadata), ensure_ascii=False, sort_keys=True, default=str
+                dict(metadata), ensure_ascii=False, sort_keys=True,
+                allow_nan=False, default=str,
             )
         except (TypeError, ValueError) as exc:
             raise AIGatewayError("GATEWAY_AUDIT_METADATA_INVALID") from exc
@@ -122,13 +126,20 @@ class SQLiteGatewayAuditSink(GatewayAuditSink):
         self,
         *,
         tenant_id: str,
+        organization_id: str | None,
         subject_id: str,
         capability_id: str,
         project_id: str | None = None,
-        organization_id: str | None = None,
         limit: int = 100,
     ) -> tuple[dict[str, Any], ...]:
-        """Read the recorded events back for one scope, oldest first."""
+        """Read the recorded events back for one exact scope, oldest first.
+
+        The signature and the null-safe scope match
+        :meth:`construction_pm.ai_gateway_persistence.PostgresAIGatewayStore.read_audit`,
+        so a deployment that moves between the two backends asks the same question
+        and gets the same rows. ``organization_id=None`` therefore means "an event
+        recorded outside any organization", not "any organization".
+        """
 
         for name, value in (
             ("tenant_id", tenant_id),
