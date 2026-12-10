@@ -28,7 +28,10 @@ from pathlib import Path
 from typing import Any, Iterator, Mapping
 from urllib.parse import parse_qs, quote, urlsplit, urlunsplit
 
-from ..activity_master_repository import PostgresActivityMasterRepository
+from ..activity_master_repository import (
+    PostgresActivityMasterRepository,
+    persisted_activity_count,
+)
 from ..activity_progress_history import PostgresActivityProgressHistoryRepository
 from ..ai_action_activity_tools import (
     AIActionExecutionIdempotencyStore,
@@ -1271,6 +1274,12 @@ class ProductionRuntime:
             calendar_registry_factory=calendar_registry_factory,
             calculation_context_repository=calculation_context_repository,
             leveling_input_resolver=resource_leveling_input_resolver,
+            # SCH-006's stored half, measured by COUNT over the same predicate the
+            # snapshot composer reads. One aggregate per answered query; the
+            # calculation itself still reads only the immutable snapshot.
+            stored_activity_counter=lambda scope: persisted_activity_count(
+                activity_repository, scope
+            ),
         )
         # One newest-snapshot projection shared by the workspace read, baseline
         # capture and the assistant's read tools, so no consumer re-resolves the
@@ -2187,6 +2196,23 @@ class ProductionRuntime:
                 )
             self._initialized = True
 
+    def _pool_counters(self) -> dict[str, int]:
+        """Connection-pool pressure, as four integers and nothing else.
+
+        During 08:32-08:37Z the only sign of a connection ceiling was a runtime log
+        line, and Vercel's hobby retention drops those within ~40 minutes, so the
+        window could be counted afterwards but never attributed. Readiness answers
+        while requests fail, and it is polled from outside, so ``live`` pinned at
+        ``max`` with ``idle=0`` becomes the ceiling signature - and a small
+        ``live`` with failures points at reaped sockets instead. No DSN, host, user
+        or query ever joins this payload.
+        """
+
+        try:
+            return self.pool.stats()
+        except Exception:  # pragma: no cover - diagnostics never mask readiness
+            return {}
+
     def _readiness(self) -> dict[str, object]:
         # A successful TCP/SELECT 1 probe is not sufficient readiness for this
         # application: its API repositories depend on the versioned production
@@ -2204,32 +2230,45 @@ class ProductionRuntime:
                 "status": "not_ready",
                 "components": [{"name": "database", "healthy": False}],
                 "schema": {"version": None, "tables": None, "drift": None},
+                "pool": self._pool_counters(),
             }
         try:
             connection = self.pool.acquire()
         except Exception as error:
             # Silent not_ready made the 08:32-08:37Z window unattributable from
             # the logs: readiness was failing for the same connection reason as
-            # the API, and nothing said so.
+            # the API, and nothing said so. The counters go out in the body as
+            # well, because retention drops the log line long after the outage.
+            counters = self._pool_counters()
             print(
                 f"cubi: readiness acquire failed "
                 f"({type(error).__name__}) signature={_error_signature(error)} "
-                f"stats={self.pool.stats()}",
+                f"stats={counters}",
                 file=sys.stderr,
             )
-            return {"status": "not_ready", "components": [{"name": "database", "healthy": False}]}
+            return {
+                "status": "not_ready",
+                "components": [{"name": "database", "healthy": False}],
+                "pool": counters,
+            }
         try:
             row = connection.execute("SELECT 1").fetchone()
             connection.rollback()
             healthy = bool(row and row[0] == 1)
         except Exception as error:
+            counters = self._pool_counters()
             print(
                 f"cubi: readiness probe failed "
-                f"({type(error).__name__}) signature={_error_signature(error)}",
+                f"({type(error).__name__}) signature={_error_signature(error)} "
+                f"stats={counters}",
                 file=sys.stderr,
             )
             self.pool.release(connection, healthy=False)
-            return {"status": "not_ready", "components": [{"name": "database", "healthy": False}]}
+            return {
+                "status": "not_ready",
+                "components": [{"name": "database", "healthy": False}],
+                "pool": counters,
+            }
         self.pool.release(connection, healthy=True)
         report = getattr(self, "migration_report", None)
         return {
@@ -2240,6 +2279,7 @@ class ProductionRuntime:
                 "tables": None if report is None else report.table_count,
                 "drift": None if report is None else report.drift,
             },
+            "pool": self._pool_counters(),
         }
 
     @contextmanager

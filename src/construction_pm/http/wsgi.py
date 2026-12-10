@@ -89,6 +89,10 @@ class ProjectLifecycleWsgiApp:
             # challenge and callback state - from the query string.
             or path.startswith("/api/oauth/")
             or path == "/.well-known/oauth-authorization-server"
+            # The Update Progress dialog asks for its counts and its plan against a New Data
+            # Date it has not committed to yet, and pages its receipts register, both through the
+            # query string.
+            or (path.startswith("/api/projects/") and "/p6/update-progress" in path)
             or (path.startswith("/api/projects/") and "/administration" in path)
             or (path.startswith("/api/projects/") and "/exchange" in path)
             or (path.startswith("/api/projects/") and "/backup" in path)

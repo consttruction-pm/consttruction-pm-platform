@@ -46,6 +46,17 @@ Refreshed again the same day for DEC-008: the contract is
 `cubi-scenario-register-mount.v5`, whose **S9** is the first witness that the
 no-second-merge refusal is *readable* in the page and not only correct over HTTP.
 
+Refreshed on 2026-12-10 for DEC-017: the contract is
+`cubi-scenario-register-mount.v7` from SC-11 onward, and the client evidence for the Display menu
+and the print pass is **34 tests, 34 passed / 0 failed** (`scenario-difference-report.test.ts` plus
+`scenario-merge-dialog.test.ts`) on the head that merges `origin/main` = `6ce5e8c65`, with CI's own
+`test (3.11)` 13m21s, `test (3.12)` 13m0s, `test (3.13)` 11m10s, four typecheck legs and the `web`
+leg green on the same combined head (merged as `437a46e29`). Re-measured after `origin/main` was merged
+in again for SC-16 (`294dba37d`), the same two files still answer **34 tests / 34 pass / 0 fail**, which
+is the number DEC-017's witness block quotes. The page-level witness for the preview
+surface (probe **S13**/**S14**) is queued behind this host's resource gate and is recorded in the
+fix log when it runs, not before.
+
 ---
 
 ## DEC-001 — does a schedule write raise `project_revision`?
@@ -588,3 +599,323 @@ that they are strictly canonical and never reflected (the reading here, which ke
 merge path pointed at owned data), or that a read-only *copy* of one is allowed — in
 which case the register needs a distinct command for it, not the existing Create
 Reflection, and the 403 becomes a different code with its own reason.
+
+---
+
+## DEC-014 — the register's scenario menu is the merge service's own answer, not a second opinion
+
+**Question.** Help G57535-02 prints the conditions a row's right-click must respect —
+Create Reflection hidden for a group band node or a multi-selection and disabled without
+access to create projects within the EPS node (printed **p.24** of 61, corpus lines
+15651-15658), Merge Reflection into Source Project hidden for five row shapes and
+disabled for three (printed **p.25**, corpus lines 15671-15687). It never says *which
+layer* evaluates them. Should the web client derive the state from the row data it
+already has, or ask the service?
+
+**Help evidence.** The FAQ states conditions, not architecture: "The right click option is
+hidden when any of the following is true" and "The right click option is disabled when any
+of the following is true" (p.24/p.25). The three disable reasons on p.25 are the *same*
+facts the merge itself refuses on (p.21's superuser requirement, the checkout, the
+exclusive open), which means a client-side copy would be a second implementation of a
+guard that already exists. **Help v26 states no rule about which layer decides; what
+follows is a repository decision.**
+
+**Decision (CLOSED — one authority, read-only, widening forbidden).**
+
+- `ScenarioService.menu_state()` in `src/construction_pm/scenario_merge.py` is the only
+  place a scenario menu state is computed. It reports the merge service's *own*
+  predicates — `_superuser_missing` (the guard `_require_superuser_on_both` raises
+  with), the checkout holders, the stored link's status — instead of a paraphrase of them,
+  so a menu and the merge it previews cannot disagree. Contract
+  `cubi-scenario-menu-state.v1`, carried over HTTP by `GET
+  /api/projects/{id}/scenario/menu-state` (DEC-010's transport).
+- **The read is an observation.** The route is GET-only, the service writes nothing on
+  this path, and the tests assert `stack.audit.events == []` after a hidden, a blocked and
+  an enabled read. Opening a right-click never journals a refusal, because a refusal the
+  user never attempted is not an event.
+- **The client may be stale, never wider.** `apps/web/src/main.ts` prefetches the answer
+  per row and `projectRowMenuItems` in `apps/web/src/workspace-view.ts` renders from that
+  payload only; it can hide or disable an entry, and it can never add one the service did
+  not confirm. After an apply the row's answer is re-read, so the merged reflection's merge
+  entry goes disabled without a page reload.
+- **Unobservable clauses stay visible.** `menu_state` returns `divergences`:
+  the band-node and multi-selection hides (`MENU_HIDE_GROUP_BAND_NODE`,
+  `MENU_HIDE_MULTI_PROJECT_SELECTION`, listed on both pages, cited `pp.24-25`), the EPS-node
+  create scope (`MENU_CREATE_EPS_NODE_SCOPE`, p.24) and the exclusive open
+  (`MENU_DISABLE_EXCLUSIVE_OPEN`, p.25), each with its clause text and the DEC that explains
+  why CUBI has no state for it. A rule that cannot be implemented is accounted for, not
+  dropped.
+- **Reasons come from the same table as the dialog's notices.** The disabled entry's sentence
+  and the refused merge's sentence are produced from one code-keyed table
+  (`refusalReasons` in `apps/web/src/scenario-merge-dialog.ts`), in both interface languages,
+  prefixed with the stable code (DEC-008).
+
+**Evidence.** `tests/test_scenario_merge.py` (the menu-state family, including
+`test_menu_state_disables_the_merge_entry_for_the_authority_rules_p25_names`,
+`test_menu_state_hides_the_merge_entry_for_the_row_shapes_p25_names` and
+`test_menu_state_names_the_help_rules_this_product_cannot_observe`, which now asserts the
+printed page per divergence code) and
+`tests/test_scenario_http_routes.py::test_the_menu_state_route_agrees_with_what_the_routes_actually_do`
+("The menu may never be more permissive than the merge itself", checked against the write
+each claim predicts rather than against a second copy of the rule). Client half:
+`npx tsx --test src/scenario-merge-dialog.test.ts
+src/scenario-api.test.ts` — **25 tests, 25 passed / 0 failed** at `677b76c8e` (17 dialog,
+8 api). The browser witness is its own probe,
+`apps/web/e2e/projects-scenario-menu-state-e2e.mjs` (contract
+`cubi-scenario-register-menu-state.v1`, P1 route-vs-DOM agreement, P2 the created
+reflection's row, P3 a real checkout through `POST /api/projects/{id}/checkout`, P4 the
+merged row, P5 the shared reference), whose pass counts and screenshots are recorded in
+the SC-12 row of `docs/audit/fix-log-scenario.md`.
+
+**What would settle it.** A product statement that the menu may be computed locally from
+row state. If that is the intended design, this read becomes an optimisation the client
+may skip — and the no-widening rule above is the only thing keeping the two surfaces in
+agreement, so it would need its own guard instead.
+
+---
+
+## DEC-015 — the register's Source Project column is answered by the scenario service; the Columns ▸ Customize dialog is not this line's surface
+
+**Status: DOCUMENTED DIVERGENCE — Option A is the recorded path, with witness (Line 2, 2026-12-10).**
+The owner's ruling of 2026-12-10 retires the wait: Help v26 is the authority, and where Help is not
+explicit the divergence is *recorded* rather than left BLOCKED for a decision nobody is holding. This
+row does not retire the clause — the visibility half stays a documented debt, stated below with its
+cost — but it stops presenting an open question to the owner. Both readings stay costed here because
+the rejection of Option B is a measurement, not a preference:
+
+- **Option A — the column stays always-present and the dialog is another line's work.** Nothing further
+  lands in this unit; p.24's procedure (15636-15641) stays unexecutable for a real user, and the row in
+  the audit matrix (Line 3's file, not edited by this line) keeps its open status until the
+  command-bar line lists `Source Project` in *Customize*. Cost: zero additional code here, one permanent documentation debt, and the visibility
+  half of the clause is covered by no test.
+- **Option B — Line 2 also implements the Customize entry for this one field.** Cost: it crosses the
+  DEC-011 ownership boundary into the column-editor surface (`apps/web/src/workspace-view.ts` plus the
+  view-preference storage its dialog reads/writes and their tests), needs a per-user column preference
+  that does not exist yet, and collides with the command-bar line's files — so it is a second unit with
+  a coordinated single PR, not an amendment to this one. It also makes this column's visibility a
+  special case of a dialog that has no other scenario field in it.
+
+This line has implemented only the value half (the batch read and the read-only cell). The visibility
+half is recorded as divergent, not as absent by accident, and the measurement below is what that
+recording rests on.
+
+**Witness (measured on `c1c5e5b57`, 2026-12-10).**
+
+| check | result |
+| --- | --- |
+| Projects register header | `apps/web/src/workspace-view.ts:4072-4073` — one fixed `<thead>`, **9 `<th>` cells**, derived from no stored preference; the only place a row carries the link is `workspace-view.ts:4017`, as `<code data-project-source-link=…>` (an element, not an input, which is how p.24's "this field is read-only" is honoured) |
+| what the Columns dialog actually edits | `apps/web/src/main.ts:4933` opens `openP6ColumnsDialog` with `state.p6FieldRegistry` and reads its catalog through `loadLayoutCatalog(…, "activity")`; the registry read is `src/construction_pm/backend_p0/workspace_read_provider.py:322` → `list_fields(scope, registry_version, "Activity")` |
+| is `source_project` a registry field? | `grep -c "source_project" src/construction_pm/p6_field_registry_repository.py` → **0**; the field registry is per-project/revision but its subject areas are the activity table's |
+| the value half that *is* pinned | `tests/test_scenario_source_links.py` — 8 column tests (`:57`, `:82`, `:109`, `:126`, `:143`, `:167`, `:192`, `:213`) over the batch route, plus the browser witness `apps/web/e2e/projects-scenario-menu-state-e2e.mjs` and the p.24 row of `docs/audit/fix-log-scenario.md` |
+| consequence, stated plainly | p.24's procedure (15636-15641) is **not executable in CUBI**: there is no project-register column chooser to move the field into, and the field cannot be hidden either. The visible outcome the FAQ promises is served, the route to it is not. |
+
+Option B stays rejected for the recorded reason, not because nobody priced it: it enters the
+column-editor surface (DEC-011), needs a per-user project-register preference that does not exist, and
+collides with the command-bar line's files, which this line does not edit.
+
+**Question.** Help G57535-02 (printed **p.24** of 61, corpus lines 15633-15643) answers
+"Can I view the link in the reflection to the source project?" with a five-step procedure whose
+payload sentence is: "Click OK. The system responds by displaying the name of the Project ID in the
+Source Project field of reflection projects. Note that this field is read-only." Two surfaces are
+involved: the dialog that decides which fields the register shows, and the register that shows the
+value. Which one does Line 2 own?
+
+**Help evidence.** The procedure routes the *visibility* through the View menu — "From the View menu,
+select Columns, then select Customize" (15636), "In the General section of the Available Options
+column, select Source Project and click to move the Source Project field into the Selected Options
+column" (15638-15639), "Use the ... buttons to move the field's position" (15641) — and the *value*
+through the row (15642-15643). The same FAQ adds the two facts that govern the value: several
+reflections may point at one source (15645-15646), and "What happens to the reflection when I delete
+the source project? A. The link is deleted from the source project field in the reflection."
+(15648-15649).
+
+**Decision.**
+
+- **The value is this line's.** `ScenarioService.source_links()` answers a page of rows from
+  `ScenarioRepository.list_for_tenant()` — the repository `require_reflection()` consults when a
+  merge resolves its source — so there is one authority for the link (DEC-014) and no new store
+  method was invented for a column. `GET /api/scenario/source-links` is a read: it audits nothing,
+  accepts no write, and returns the stored link verbatim.
+- **The field is read-only in the strict sense.** `apps/web/src/workspace-view.ts` renders it as a
+  `<code>` label (`data-project-source-link`), never a control, and `workspace-view.test.ts` asserts
+  that no `input`/`select`/`button`/`textarea`/`contenteditable` appears inside the cell. A row the
+  service did not name renders an empty field (`data-project-source-link-empty`), so a stale or
+  missing read can remove the value but can never supply one.
+- **The visibility dialog is a DOCUMENTED DIVERGENCE.** Per **DEC-011**, the command bar, toolbar and
+  menu surfaces — including *View ▸ Columns ▸ Customize* with its Available/Selected Options lists
+  and its field-ordering buttons (15636-15641) — belong to the command-bar line, not here. This unit
+  therefore ships the column **always present** in the Projects register's fixed table and records
+  the divergence as *column visibility is not user-customisable yet*: no user can move or hide the
+  field, and no per-user column preference is stored.
+- **Deleting the source has no product surface yet**, so p.24's delete answer is implemented as the
+  observable half: a stored link whose source no longer resolves for the session is returned in
+  `orphaned` and the cell is emptied, which is what "the link is deleted from the source project
+  field" means to a reader. When a delete-project surface lands, it has to leave this column empty
+  through the same read — not by clearing the link row, which the merge history still needs.
+
+**Evidence.** `tests/test_scenario_source_links.py` — **10 passed / 0 failed** at `5a44d9a55`,
+including `test_the_column_answers_a_whole_page_from_one_store_read`,
+`test_the_column_is_one_batched_read_per_tenant_not_one_per_row` (one tenant read for a four-row
+page), `test_the_column_never_names_a_source_the_merge_would_not_resolve`,
+`test_a_row_the_session_cannot_read_gets_no_answer`, `test_a_link_that_crosses_tenants_is_not_served`,
+`test_deleting_the_source_project_empties_the_field`,
+`test_reading_the_column_writes_nothing_and_audits_nothing`.
+Route half: `tests/test_scenario_http_routes.py -k source_links` — **6 passed / 0 failed** (14
+deselected), including
+`test_the_source_links_route_applies_the_row_authority_to_the_page` (the page never answers a row the
+per-row read refuses, checked for a member and for an outsider) and
+`test_the_source_links_route_is_read_only` (POST → 405, and an invented sibling path is not owned).
+Client half: `npx tsx --test src/scenario-api.test.ts src/workspace-view.test.ts` — **148 passed / 0
+failed** (10 api, 138 view) with `npx tsc --noEmit` clean at the same head.
+
+**What would settle it.** A product statement that the Projects register's columns are user-variant.
+That moves the divergence out of this unit and into the columns surface, and this line's answer
+shrinks to the batch route plus a column id the dialog can list.
+
+---
+
+## DEC-016 — p.24's Contributor module note has no module to gate against (DOCUMENTED DIVERGENCE), and the reflection's OBS is the source's own assignment
+
+**Status: DOCUMENTED DIVERGENCE — Option A is the recorded path, with witness (Line 2, 2026-12-10).**
+The owner's ruling of 2026-12-10 retires the wait. Help v26 states no rule about which module keys an
+installation has — the row's own evidence paragraph says so — so this is the case the ruling names:
+where Help is not explicit, the divergence is recorded with a witness rather than held open. Both
+readings stay costed, and the enforcement half is not a claim: the pin test deliberately fails the
+moment a Contributor module appears, so the clause has to be re-read instead of quietly dropped.
+
+- **Option A — record the clause as unobservable.** Keep `MODULE_KEYS == ("engineering", "enterprise")`
+  pinned and the divergence BLOCKED in the matrix. Cost: no code, no migration, but p.24's Contributor
+  sentence remains enforced only indirectly by the membership and privilege gates, and the audit matrix
+  carries an open row for it.
+- **Option B — add a Contributor module and enforce the sentence.** Cost: `MODULES` is the account's
+  right-to-enter-an-environment list, so a new key changes login-time entitlements for every existing
+  tenant, needs a data migration for stored module lists, and puts a scenario clause into the security
+  surface that this line does not own; the WBS/activity restriction would then also need its own gates
+  and tests outside `scenario/*`. That is a security change with an owner decision and a review in front
+  of it, not a scenario unit.
+
+Line 2 implemented the OBS half (the reflection inherits the source's `obs_id`) and recorded the
+Contributor half as unobservable.
+
+**Witness (measured on `c1c5e5b57`, 2026-12-10).** `construction_pm.security_privileges.MODULES`
+(`security_privileges.py:1036`) defines exactly `engineering` and `enterprise`, `MODULE_KEYS` is
+derived from it at `:1055`, and the pin at `tests/test_scenario_source_links.py:274-277` —
+`test_the_contributor_module_note_has_no_module_to_gate_yet`, defined at `:258` — asserts that derived
+inventory, so
+adding a Contributor module without reading p.24's sentence (corpus 15624-15629, printed under the
+`Page 24 of 61` footer at 15665) fails the suite. The OBS half has its own pin at
+`tests/test_scenario_source_links.py:224`
+(`test_the_reflection_is_created_assigned_to_the_sources_obs`). Every WBS/activity write a reflection
+makes is governed by the gates the product does have (`privilege_gates.py`), which is what the
+sentence's *effect* reduces to in CUBI today.
+
+**Question.** The same printed page carries two sentences that name surfaces outside the scenario
+journey: "Regardless of security privilege settings, users with Contributor module access (assigned
+using P6) can not add, delete, or edit WBS elements and they can not add or delete activities or
+delete resource assignments." (corpus lines 15624-15629) and the create-procedure bullet "Create the
+Reflection project, assigning it to the appropriate OBS." (15621). Does CUBI enforce the first, and
+what is "the appropriate OBS" for a copy?
+
+**Help evidence.** Both sentences are printed on p.24 (footer at corpus line 15665), inside the
+reflection FAQ's lead-in, and neither names a CUBI object. **Help v26 states no rule about which
+module keys an installation has; what follows is a repository decision grounded in the code.**
+
+**Decision.**
+
+- **Contributor module access — DOCUMENTED DIVERGENCE.** CUBI's module inventory is the account's
+  right to enter an environment: `construction_pm.security_privileges.MODULES` defines exactly
+  `engineering` and `enterprise`, and `MODULE_KEYS` is derived from it. There is no Contributor
+  module, so the sentence's precondition cannot be evaluated, and the restriction it states is
+  enforced today only through the gates the product does have — project membership and the privilege
+  matrix (`privilege_gates.py`), which already govern every WBS/activity write a reflection makes.
+  This register records the clause as unobservable-rather-than-unimplemented, and
+  `tests/test_scenario_source_links.py::test_the_contributor_module_note_has_no_module_to_gate_yet`
+  pins `MODULE_KEYS == ("engineering", "enterprise")` so that adding a Contributor module fails the
+  suite and forces p.24's sentence to be read again instead of quietly going unenforced.
+- **The appropriate OBS is the source's own assignment.** `ProjectSummary.obs_id` is a validated node
+  (`normalize_obs_id` and `obs_node_exists` in `application/project_lifecycle.py`), and
+  `create_reflection` passes `obs_id=source.obs_id` through `create_project` rather than writing the
+  column afterwards, so the reflection is assigned to an OBS the tenant actually has and the node
+  check still applies. CUBI asks the user for no OBS during Create Reflection — the Help's own create
+  dialog (p.19-20) has no OBS field — so inheriting the source is the only assignment the documented
+  flow can mean. `test_the_reflection_is_created_assigned_to_the_sources_obs` proves it against a real
+  `p6_obs_node` row and the stored project record.
+
+**Evidence.** `tests/test_scenario_source_links.py` (the OBS and Contributor cases named above) and
+`tests/test_scenario_service.py::test_copied_records_keep_every_schedule_field` for the copy itself.
+Pass counts are as recorded in DEC-015's evidence block, all at head `5a44d9a55`.
+
+**What would settle it.** An enterprise module list that includes a Contributor (or Team Member)
+module key. Then p.24's sentence becomes enforceable per module, this divergence closes, and the pin
+test turns into a real gate on the WBS and activity routes.
+
+## DEC-017 — the Print Preview dialog pages a sheet the application never paginates (DOCUMENTED DIVERGENCE)
+
+**Status: DOCUMENTED DIVERGENCE — Option A is the recorded path, with witness (Line 2, 2026-12-10).**
+The owner's ruling of 2026-12-10 retires the wait. p.114 lists the reference dialog's controls;
+it states no rule that a continuous sheet breaks — Help is describing a pager, not requiring one —
+so this is the case the ruling names: the divergence is recorded with a witness rather than held
+BLOCKED. SC-11 ships the Print Preview surface with the controls that act on something in this code
+base and leaves the six page-stepping controls out, said out loud in the surface itself. Both
+readings stay costed, because the rejection of Option B is a measurement and not a preference:
+
+- **Option A — keep the continuous sheet.** The preview carries print, output to an HTML file,
+  magnify/reduce and close. Cost: nothing beyond this register row and the sentence already written in
+  the module header; the audit matrix keeps an open clause for p.114's paging buttons.
+- **Option B — add page stepping.** Cost: the reference text conditions those buttons on "if multiple
+  pages are printed horizontally/vertically", and page breaks here are the browser's — there is no
+  page breaker to step, so a pager has to invent one (a viewport-height scroller plus a computed page
+  count) that the browser may contradict when the sheet is actually printed. Roughly a page-break
+  calculator, its tests, and a preview that can disagree with its own printout.
+
+**Question.** Does CUBI reproduce p.114's paging controls as a simulated breaker, or is the continuous
+sheet the product's answer?
+
+**Help evidence.** "Display: Reflection Differences: Displays a menu that permits you to perform the
+following operations: copy, select all, find, find next, print preview. expand all, and collapse all."
+(corpus lines 33859-33860, sheet footer `Page 113 of 187` at 33896) and the Print Preview dialog box
+control list (33905-33956, sheet footer `Page 114 of 187` at 33964), which names first page, next page
+to the left, next page to the right, previous page back, next page forward, last page, magnify, reduce,
+Help and Close next to print and output-to-HTML.
+
+**Decision.** Option A, recorded: the preview ships the controls that change something and the sheet
+they act on. `renderPreviewSurface`
+(`apps/web/src/scenario-difference-report.ts:658-678`, measured on this head — the row quoted
+`:657-676` until now, and this sweep corrected its own line reference the same way it corrected the
+citations) carries the four actions plus the percentage readout; `scenario-merge-dialog.ts:957` prints
+through the frame's own `view.print()`, which hands the default-printer, paper-size and orientation
+choices to the browser dialog the user already has (p.20's step 6).
+
+**Consequence.** p.114's six paging controls and its Help button stay unimplemented, stated in the
+module header, in the preview surface's own note, and in the SC-11 row of
+`docs/audit/fix-log-scenario.md` rather than covered by dead markup. Line 3's audit matrix keeps the
+clause as its own row — that file is Line 3's to edit, and this row is the answer Line 2 records
+for it, which is what closes the owner-ruling half of it.
+
+**Witness (measured on the combined head `294dba37d`, 2026-12-10).**
+
+| check | result |
+| --- | --- |
+| what the preview bar offers | `apps/web/src/scenario-difference-report.ts:658` `renderPreviewSurface`, buttons at `:667-673` — print, output to an HTML file, magnify, reduce, close — plus the percentage readout at `:671`; every control in the bar changes something |
+| is the gap stated to the user? | `previewNote` at `:448-452`, in both locales: "The sheet below is continuous: the browser breaks it into pages in its own print dialog, and the paper is the one Page Setup sets. The reference dialog's page-by-page buttons belong to a pager this application does not have, so they are not offered here." |
+| is there a pager to step? | `grep -in -e "first page" -e "last page" -e "next page" -e "previous page" apps/web/src/scenario-difference-report.ts apps/web/src/scenario-merge-dialog.ts` → **0 hits**; the module carries no page model, so a stepping control has nothing to move |
+| where pagination actually lives | the report document's own `@page` rule — `reportPageCss` at `:475`, read back by `pageSetupFromDocument` at `:519` — printed through the frame: `apps/web/src/scenario-merge-dialog.ts:957` `view.print()`. Paper and orientation are the browser dialog's, which is p.20 step 6's own surface |
+| what is pinned | `apps/web/src/scenario-difference-report.test.ts:283` (file name, document, controls and the named gap in one assertion) and `:299` (magnify/reduce cannot be clicked out of a usable range); the two scenario client files measure **34 tests / 34 pass / 0 fail** on this head |
+
+Option B stays rejected for that recorded reason: a breaker would have to invent page geometry the
+browser may contradict at print time — a preview that disagrees with its own printout — and it would
+add dead controls to a bar whose every button is live. What the sheet's paging *would* need is a
+page-break model owned by the print surface, which is a Line-3-scale change, not a scenario one.
+
+**Page-level witness (executed).** The same controls were exercised in the browser by probe scenarios
+**S13/S14** of `apps/web/e2e/projects-scenario-e2e.mjs` on contract `cubi-scenario-register-mount.v7`, on
+`fb60749c1` after `npm run build`: probe exit 0, **16 pass records** (S1, S2, S2b, S3, S4, S4b, S5, S8, S9, S10, S11, S12, S13, S14, S6, S7),
+0 fail, 0 exceptions, 0 console errors, captured 2026-12-10T19:22:18.154Z. S14's own record is the one DEC-017
+is about: on `preview-rps-01-R6` it closes the band `A100`, opens the preview, and
+reads the document inside the frame - the paper carries 1 row against 1 row visible
+in the grid, the closed node arrives as a node with zero rows and the note "Collapsed node: 1 difference (1 marked for merge) are not printed.",
+1 merge mark survives, the HTML command writes 2538 bytes as `difference-report-preview-rps-01-R6-diff-cubi-pr...`,
+and the print button reaches the report document's own print pass once on the sheet
+`size: A4 landscape; margin: 10mm 10mm 10mm 10mm;` (application rule). No page-stepping control exists to click, which is the divergence
+this row records rather than a gap the operator has to discover; the two probe repairs the run itself
+demanded are recorded in the SC-11 fix-log row, not hidden by it.

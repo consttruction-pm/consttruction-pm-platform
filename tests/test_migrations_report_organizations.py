@@ -53,8 +53,9 @@ def test_the_step_is_registered_once_as_the_current_version() -> None:
     assert len(matches) == 1
     step = matches[0]
     assert step.version == 43
-    # Step 49 (the OAuth grant relations) now closes the registry.
-    assert len(PRODUCTION_STEPS) == 49
+    # Steps 48 to 51 (the global change, tracking-layout, leveling-log and OAuth
+    # authorization server registers) now close the registry.
+    assert len(PRODUCTION_STEPS) == 51
     assert step.revision == 1
     assert step.run is _initialize_report_organizations
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
@@ -82,6 +83,8 @@ def test_a_database_recorded_through_step_42_applies_the_new_registers() -> None
         47,
         48,
         49,
+        50,
+        51,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 43))

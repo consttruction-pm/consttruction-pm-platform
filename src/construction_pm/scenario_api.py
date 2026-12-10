@@ -33,6 +33,13 @@ Boundaries this module keeps:
   apart and read-only, and :meth:`ScenarioService.create_reflection` refuses it with
   ``SCENARIO_SHARED_REFERENCE_READ_ONLY`` from the same read model, so the disabled
   menu and the service answer agree (DEC-013).
+* **The register's Source Project column is a read of this link, not a second one.**
+  p.24's FAQ makes it a read-only field of the reflection's row, so
+  :meth:`ScenarioService.source_links` answers a whole page from
+  ``list_for_tenant`` — the repository :meth:`require_reflection` already consults —
+  and the client renders exactly what it returns. The cell is never editable, and no
+  surface may write the link except ``create_reflection`` and the merge's own
+  ``mark_merged`` stamp (DEC-014).
 """
 
 from __future__ import annotations
@@ -45,7 +52,11 @@ from .activity_master_repository import (
     ActivityMasterRepository,
     ActivityPersistenceError,
 )
-from .application.authorization import ACCOUNT_GLOBAL_ADMIN, is_platform_owner
+from .application.authorization import (
+    ACCOUNT_GLOBAL_ADMIN,
+    AuthorizationError,
+    is_platform_owner,
+)
 from .application.project_lifecycle import ProjectLifecycleService, ProjectSummary
 from .backend_p0.models import BackendScope
 from .p6_baseline_activity_repository import (
@@ -74,6 +85,12 @@ from .wbs_master_repository import (
 
 
 SCENARIO_SERVICE_VERSION = "scenario-service.v1"
+
+# The payload version of the register-wide Source Project read (p.24). It is a
+# separate constant from ``SCENARIO_SERVICE_VERSION`` because the create/read cycle
+# predates the column and a client has to be able to tell a service that answers the
+# batch from one that 404s on it.
+SCENARIO_SOURCE_LINKS_VERSION = "cubi-scenario-source-links.v1"
 
 # The only dialog field this release acts on. ``copy_baselines`` is the Copy
 # column of the Copy Baselines dialog (G57535-02 p.19), so it is accepted here;
@@ -251,6 +268,13 @@ class ScenarioService:
     ) -> dict[str, Any]:
         """Copy ``source_project_id`` into a new ``what_if`` project and link it.
 
+        This method *is* G57535-02 printed p.88 of 93 (corpus 6531-6542, the sheet's own
+        footer at 6565): you copy a project before changing its status to What-If, so the
+        change cannot reach the other projects in the EPS. Help gets there through four
+        steps and ends at Select What-If in the Status field; CUBI answers the page with
+        one command, in the page's own order -- the copy exists first, the status second,
+        so the source is only ever read.
+
         The source is only read. Every write lands in the new project, which is
         created through the same ``ProjectLifecycleService`` path the Projects
         register uses, so membership, the coarse permission model and the audited
@@ -303,6 +327,10 @@ class ScenarioService:
                 # hierarchy; the new project has no cost accounts yet, so the
                 # lifecycle service would reject the reference.
                 default_cost_account_id="",
+                # p.24's create procedure says the reflection is made "assigning it to
+                # the appropriate OBS". CUBI has no dialog that picks an OBS node for a
+                # copy, so the appropriate one is the source's own assignment, carried
+                # through the lifecycle service so the OBS node is still validated.
                 obs_id=source.obs_id,
                 activity_id_prefix=source.activity_id_prefix,
                 activity_id_suffix=source.activity_id_suffix,
@@ -318,9 +346,12 @@ class ScenarioService:
             # carried out unchanged instead of being masked by a copy error.
             raise ScenarioError(str(exc)) from exc
         actor_user_id = actor_of(created)
-        # The what-if status goes through the lifecycle service rather than a
-        # column write, so the Projects register shows the same audited status
-        # event a manual change would have produced.
+        # p.88's step 4 changes the status in Project Details and its Note (6541-6542)
+        # says the change needs the appropriate access rights. So the what-if status goes
+        # through the lifecycle service rather than a column write: the Projects register
+        # shows the same audited status event a manual change would have produced, and the
+        # same policy decides it. _status_failure keeps the Note's refusal apart from a
+        # storage failure, because they are different answers to the user.
         reflection = self._readable_project(session_id, reflection_id, now=moment)
         try:
             reflection = self._lifecycle.set_project_status(
@@ -432,6 +463,83 @@ class ScenarioService:
             "kind": "scenario_reflection_list",
             "source": self._project_dto(source),
             "reflections": tuple(visible),
+        }
+
+    def source_links(
+        self, session_id: str, project_ids: Iterable[str], *, now: datetime | None = None
+    ) -> dict[str, Any]:
+        """The Source Project answer for a whole page of register rows.
+
+        G57535-02 p.24's FAQ makes the link a field of the reflection's own row:
+        "The system responds by displaying the name of the Project ID in the Source
+        Project field of reflection projects. Note that this field is read-only."
+        The register paints many rows at once, so the column is answered in one
+        round: :meth:`ScenarioRepository.list_for_tenant` is read once per tenant the
+        caller asked about, through the same repository :meth:`require_reflection`
+        uses when the merge resolves its source. Nothing here keeps a second copy of
+        the link, and no store method is invented for a column (DEC-014).
+        """
+
+        moment = self._now(now)
+        asked: list[str] = []
+        for raw in project_ids:
+            project_id = str(raw or "").strip()
+            if project_id and project_id not in asked:
+                asked.append(project_id)
+        readable: dict[str, str] = {}
+        for project_id in asked:
+            try:
+                project = self._readable_project(session_id, project_id, now=moment)
+            except ScenarioError:
+                # A row this session may not read gets no answer, and no refusal
+                # either: the column is a read, and an empty cell is what the register
+                # already shows for a row that is not there. Deciding this row is the
+                # menu's job, not the column's (DEC-014).
+                continue
+            readable[project_id] = project.tenant_id
+        links: dict[str, dict[str, Any]] = {}
+        orphaned: list[str] = []
+        resolves: dict[str, bool] = {}
+        for tenant_id in sorted(set(readable.values())):
+            for record in self._scenarios.list_for_tenant(tenant_id):
+                if readable.get(record.project_id) != tenant_id:
+                    # Not one of the rows on this page, so it is not this read's
+                    # business. The register is a projection of the same store the
+                    # merge writes, so a link can never be wider than the list.
+                    continue
+                if record.tenant_id != tenant_id or record.source_tenant_id != tenant_id:
+                    # The rule :meth:`list_for_source` states: a link must never cross
+                    # tenants, and a stored one that does is hidden from the caller
+                    # rather than served.
+                    continue
+                source_id = record.source_project_id
+                if source_id not in resolves:
+                    # p.24's FAQ: deleting the source project takes the value out of the
+                    # field. CUBI has no delete-project surface yet, so what this column
+                    # can observe is the source no longer resolving for this session,
+                    # decided by the same read the reflection list applies (DEC-014).
+                    resolves[source_id] = self._project_exists(
+                        session_id, source_id, now=moment
+                    )
+                if resolves[source_id]:
+                    links[record.project_id] = record.as_dict()
+                else:
+                    orphaned.append(record.project_id)
+        return {
+            "contract_version": SCENARIO_SOURCE_LINKS_VERSION,
+            "kind": "scenario_source_links",
+            "requested": len(asked),
+            # Readable rows that are not reflections. The cell is empty for them, which
+            # is a different statement from "no answer was read" (p.24: the field
+            # belongs to reflection projects).
+            "unlinked": tuple(
+                pid for pid in asked if pid in readable and pid not in links and pid not in orphaned
+            ),
+            # Rows whose stored link names a source this session can no longer resolve:
+            # the field is empty for the same documented reason, and the code keeps the
+            # two apart so a divergence is auditable instead of looking like a gap.
+            "orphaned": tuple(orphaned),
+            "links": links,
         }
 
     def require_reflection(
@@ -573,10 +681,36 @@ class ScenarioService:
         )
 
     def _status_failure(self, exc: Exception, *, reflection_id: str) -> ScenarioError:
+        """Answer p.88's Note as the refusal it is, not as a broken write.
+
+        "Changing a project's status requires the appropriate access rights." When that is
+        what refused the mark, the caller is told the grant is missing (403, the same
+        convention ``SCENARIO_MERGE_WRITE_DENIED`` uses) instead of being sent a 500 for a
+        storage problem it cannot diagnose. A real write failure keeps the old code.
+
+        Both answers name the reflection project that was left behind: a reflection is a
+        project, and this repository does not delete projects (DEC-003/DEC-004), so the
+        honest sentence says what exists rather than pretending nothing was created.
+        """
+        denied = isinstance(exc, AuthorizationError) or "authorization denied" in str(exc)
+        if denied:
+            return ScenarioError(
+                "SCENARIO_STATUS_WRITE_DENIED",
+                "the reflection project was created but was not marked what-if: changing"
+                " a project's status requires the appropriate access rights",
+            ).with_detail(
+                reflection_project_id=reflection_id,
+                reason=str(exc),
+                access_rights_required=True,
+            )
         return ScenarioError(
             "SCENARIO_STATUS_WRITE_FAILED",
             "the reflection project was created but was not marked what-if",
-        ).with_detail(reflection_project_id=reflection_id, reason=str(exc))
+        ).with_detail(
+            reflection_project_id=reflection_id,
+            reason=str(exc),
+            access_rights_required=False,
+        )
 
     def _resolve_baseline_selection(
         self, source_scope: BackendScope, options: Mapping[str, Any]
@@ -828,6 +962,7 @@ class ScenarioService:
 
 __all__ = [
     "SCENARIO_SERVICE_VERSION",
+    "SCENARIO_SOURCE_LINKS_VERSION",
     "UNSUPPORTED_COPY_OPTIONS",
     "ScenarioCopyReport",
     "ScenarioError",

@@ -167,6 +167,11 @@ class ActivityMasterRepository(Protocol):
     def save(self, activity: ActivityMaster, expected_revision: int | None = None) -> ActivityMaster: ...
     def get(self, scope: BackendScope, activity_id: str) -> ActivityMaster | None: ...
     def list(self, scope: BackendScope) -> tuple[ActivityMaster, ...]: ...
+    # ``count`` is deliberately optional for implementors: SCH-006 needs the size of
+    # the persisted population without materialising it, and a repository that cannot
+    # answer must leave the stored side unreported rather than guessed. Callers use
+    # ``persisted_activity_count`` below instead of assuming the method exists.
+    def count(self, scope: BackendScope) -> int: ...
 
 
 def _decode_actual_start(value: object) -> date | datetime | None:
@@ -538,6 +543,21 @@ class SQLiteActivityMasterRepository:
             self._validate_wbs_assignment(scope, item.wbs_id, require_assignment=False)
         return result
 
+    def count(self, scope: BackendScope) -> int:
+        """Size of exactly the population ``list`` returns, without reading its rows.
+
+        The WHERE clause is the one above, character for character in meaning: a
+        count taken over a different predicate is not comparable to a snapshot, and
+        the whole point of the number is that it can be subtracted from one. No
+        constant caps it and nothing is materialised, so a project with thousands of
+        activities costs one aggregate row here instead of one object each.
+        """
+        scope.validate()
+        row = self.connection.execute(
+            "SELECT COUNT(*) FROM activity_master WHERE tenant_id=? AND project_id=? AND project_revision=?",
+            (scope.tenant_id, scope.project_id, scope.project_revision)).fetchone()
+        return int(row[0])
+
 
 class PostgresActivityMasterRepository:
     def __init__(self, connection: object) -> None:
@@ -700,3 +720,48 @@ class PostgresActivityMasterRepository:
         for item in result:
             self._validate_wbs_assignment(scope, item.wbs_id, require_assignment=False)
         return result
+
+    def count(self, scope: BackendScope) -> int:
+        """Same predicate as ``list``; see the SQLite implementation for why that parity is required."""
+        scope.validate()
+        row = self.connection.execute(
+            "SELECT COUNT(*) FROM activity_master WHERE tenant_id=%s AND project_id=%s AND project_revision=%s",
+            (scope.tenant_id, scope.project_id, scope.project_revision)).fetchone()
+        return int(row[0])
+
+
+def persisted_activity_count(
+    repository: object, scope: BackendScope
+) -> tuple[int | None, str]:
+    """Read the stored population size from a repository that can report it.
+
+    Returns ``(None, reason)`` when the repository exposes no count, so SCH-006's
+    completeness document records the stored side as unreported instead of silently
+    treating an unknown as zero. ``list`` is never used as a fallback: a caller that
+    wanted the count by loading rows already has the population, and falling back
+    would hide the difference between "counted" and "counted by materialising".
+    """
+    counter = getattr(repository, "count", None)
+    if not callable(counter):
+        return None, "repository_without_count"
+    try:
+        value = counter(scope)
+    except TypeError:
+        return None, "repository_count_signature_mismatch"
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None, "repository_count_not_an_integer"
+    if value < 0:
+        return None, "repository_count_negative"
+    return value, "activity_master_count"
+
+
+def persisted_activity_ids(repository: object, scope: BackendScope) -> tuple[str, ...] | None:
+    """The stored ids, for the case where naming which activities left matters more than cost.
+
+    ``count`` proves a shortfall has a size; only ids prove which activities it has.
+    Callers that must attribute the difference use this and accept the read cost.
+    """
+    lister = getattr(repository, "list", None)
+    if not callable(lister):
+        return None
+    return tuple(str(item.activity_id) for item in lister(scope))

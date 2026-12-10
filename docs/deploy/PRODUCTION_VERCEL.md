@@ -317,3 +317,826 @@ Remediation is a dashboard action, not a code change, and was **not executed**:
    `/api/health/ready`; the old build's `{"status":"ok"}` response is itself
    evidence of the stale deployment.
 
+
+
+## 2026-12-10 — boot-time DDL made every `/api/*` route answer 503 (PR #2362, merge `4739a6ff7`)
+
+Captured by the deployment-guardian line with read-only GETs and platform log reads. No
+environment variable, secret, Vercel setting, domain or production row was created, changed,
+renamed or deleted at any point in this investigation; only repository code changed.
+
+**Symptom.** From 2026-12-09 23:03:59Z the main alias answered
+`{"status":"not_ready","code":"CONFIGURATION_REQUIRED"}` with **503** on `/api/health/ready`,
+`/api/session` and `/api/projects`, while `/api/health/live` kept returning 200. The function log
+carried `cubi: runtime configuration failed (RuntimeError)`. A live-looking `/api/health/live`
+besides dead `/api/*` routes is the signature of this class: the WSGI application is never built,
+so every route handler is unreachable while the health shim still answers.
+
+**Root cause — two statements inside `ProductionRuntime._build()`.** `_build()` runs once per warm
+instance, outside any request, and the repositories it composes hold the `RequestConnection` proxy
+whose statements only reach a socket after `_request()` binds a pooled connection.
+
+1. `global_change_store.initialize()` created the global-change register tables at composition
+   time. Against the unbound proxy this raises `RuntimeError("REQUEST_CONNECTION_MISSING")`
+   (`src/construction_pm/deployment/production_runtime.py:484`), which aborts construction and
+   produces the 503 above. The same five tables are owned by registry step 48
+   `MigrationStep(48, "global-change-registers", 1, _initialize_global_change_registers)` in
+   `PRODUCTION_STEPS`, and `global_change_postgres` / `global_change_persistence` create identical
+   table sets, so removing the boot call deletes no capability — the schema arrives through the
+   migration path that production already runs.
+2. Two keyword sites referenced `calendar_work_hour_repository`, a name bound nowhere in `_build()`,
+   giving `NameError` as soon as statement 1 stopped aborting first. They now pass
+   `work_hours_repository=calendar_work_hours_repository`, the name the composition actually binds.
+
+**Guards now in the suite** (`tests/test_production_runtime_boot_ddl.py`): the proxy contract
+(reading any attribute of an unbound `RequestConnection` raises, and `hasattr` does not silence
+`RuntimeError`); every relation store that runs boot DDL inside `_build()` must also be owned by a
+registry step; step 48 exists with revision 1 and the registry's own initializer; and an AST scan
+forbids any argument-less `.initialize()` call inside `ProductionRuntime._build`. A companion
+scanner lists names `_build()` reads that are bound nowhere — zero on the healthy build
+`18f32bd14`, one on `b05a76455`, zero on the fix.
+
+**Measurement.** On `b05a76455` the PostgreSQL Integration job failed with
+`1 failed, 183 passed, 51 errors in 11.74s`, all errors traceable to the composition abort. On the
+fix head `66df83f6a` every check-run is green, including `postgres` and the three full-suite matrix
+jobs; the authoritative suite line from the `test (3.12)` job log is
+`7590 passed, 17 skipped, 31 warnings, 17 subtests passed in 892.52s`. Targeted local witness on the
+fix branch: `27 passed in 13.87s` across the four deployment files and `48 passed in 36.18s` across
+the suites that own the rewired tools, including `tests/test_migrations_global_change_registers.py`,
+which is the registry-side proof that the tables still arrive.
+
+**Deployment status at the time of writing: the fix is in `main`, not in service.** The squash merge
+`4739a6ff7` landed at 2026-12-10 00:15Z, and the platform status for both that commit and the then
+tip reads `Vercel – cubi-web-preview | failure | Deployment rate limited — retry in 24 hours.`
+(measured 00:36Z). The alias therefore still serves `4e325ce27` (built 00:06:07Z, before the fix) and
+still answers 503 on the three routes; nine read-only duty rounds between 00:22Z and 00:40Z recorded
+the same deployment id with `contains_fix=no`. The last build observed healthy is
+`dpl_3B5irWZR8RAiXAM7Mwp5cL3CKELd` (commit `e068f0d7b`, built 2026-12-09 19:32:09Z, readiness `ready`
+with `401` on `/api/session` and `/api/projects`). Re-promoting that existing build needs no quota,
+but it would take 17 commits of `main` out of service, so it is recorded here as an owner decision and
+was not performed. Recovery of the served build is re-measured against
+`served_build.commit_sha` containing `4739a6ff7`; until then this row states a blocked deployment,
+not a verified recovery.
+
+**Recovery measured, without a production write.** The account build quota reopened on its own and
+the platform built again: production served `dpl_3qrFbxNk2qjRFSJNET1hRXs4Uzrd` (commit `24710e9ad`,
+created 01:48:37Z, ready 01:49:58Z), and `git merge-base --is-ancestor 4739a6ff7 24710e9ad` is true, so
+the served build contains the fix. Read-only duty round at 01:52:03Z: `/api/health/ready` = `ready`
+with `version=48`, `tables=147`; `/api/projects` and `/api/session` = 401 to a cookie-less round (the
+correct answer for an unauthenticated request, not a health claim); `/login` = 200; `five_xx = []`.
+A second build (`728e6fcd4`) was still `READY`/`no-5xx` at 02:05Z, and an active GET-only sweep of
+1500 s over the same alias recorded 172 requests, 0 failures and zero 5xx
+(`probe-loop-recovery.json`), so recovery is not a single sample. The outage length is bounded only by
+my own rounds: broken at 00:07:07Z through 01:41:58Z, healthy from 01:52:03Z, i.e. at most 1 h 43 m.
+No promotion, rollback, redeploy or production setting change was performed at any point; the
+promotion option above stayed an owner decision and was not exercised.
+
+## 2026-12-10 — migration drift split into explained revisions (PR #2345, merge `d9dc1cf1f`)
+
+**What the drift report distinguishes now.** A step whose `name` and `version` match the ledger but
+whose `revision` moved is reported under `schema.drift.revision` with both sides (`recorded_revision`,
+`registry_revision`, `recorded_name`, `registry_name`), because a revision bump is how the registry
+declares that a step's body changed while its identity did not. Only a digest that no revision of the
+recorded step can produce stays under `schema.drift.checksum`, which remains the "unexplained" bucket.
+`policy=report` still keeps readiness `ready`; the split makes the two cases separable in one response
+instead of both appearing as a hash mismatch.
+
+**Ledger shape.** The history table is widened to five columns
+(`version, name, checksum, structure_hash, step_revision`) through an idempotent
+`ALTER TABLE … ADD COLUMN IF NOT EXISTS`, so an existing production ledger upgrades in place and a
+re-run is a no-op. Old rows keep their recorded checksum; `step_revision` is what lets the reporter
+recompute the digest for every revision the registry now declares.
+
+**The live case this fixes.** Production's ledger records `5|project-lifecycle|…|fd930754ba53`; the
+registry declares `MigrationStep(5, "project-lifecycle", 2, _initialize_project_lifecycle)`. Recomputing
+the step digest with the registry's own formula over
+`5|project-lifecycle|1|construction_pm.deployment.migrations._initialize_project_lifecycle` yields
+exactly `fd930754ba53`, and the same string with revision `2` yields `31e9fec9fa71` — the two halves of
+the recorded/registry pair that readiness reports. The divergence is therefore the intentional revision
+bump from PR #2129, and no other identity could have produced `fd930754ba53`.
+
+**Gate on the served head.** Full suite on `00c665cf6` ran as two consecutive halves (host RAM ceiling,
+no parallelization, no `--deselect`, no extra skip, same head and same manifests): half A
+`3525 passed, 199 skipped, 9 warnings in 1469.65s` and half B
+`3596 passed, 128 skipped, 3 warnings, 17 subtests passed in 3206.08s`, both `exit=0`. Union proof from
+the split: A = 372 files/3724 tests, B = 373 files/3724 tests, zero overlap, sum 745 files/7448 tests,
+and each half reproduced its own manifest count exactly. Half A was re-run once on the same head after a
+host-memory artifact (`1 failed, 3524 passed, 199 skipped in 2386.70s`, `MemoryError` in
+`_compression.py:121`); the re-run was 39% faster and green. CI on that head is eight check-runs green
+(`test 3.11/3.12/3.13`, four typechecks, `postgres`) with the authoritative suite line
+`7530 passed, 17 skipped, 28 warnings, 17 subtests passed in 625.53s`; the only red check is the
+platform one (`Vercel – cubi-web-preview`, deployment rate limit), which is not a code signal.
+
+**Deployed-behavior witness (production alias, 02:22:42Z).** Served build `d9dc1cf1f` = the merge SHA,
+on deployment `dpl_GeMrM9yS2Jq2aZ1NpjJDc6bMzGEH` (created 02:18:25Z, ready 02:19:25Z — five seconds after
+the merge). Observed mechanically: `drift_keys` contains `revision`; `checksum_items = 0`; exactly one
+revision item — `version=5`, `recorded_name=registry_name=project-lifecycle`, `recorded_revision=1`,
+`registry_revision=2`, `recorded_checksum=fd930754ba53`, `registry_checksum=31e9fec9fa71` — which is the
+arithmetic prediction, not a post-hoc reading; readiness `ready` with `version=48`, `tables=147`;
+`five_xx = []` with `/api/projects` and `/api/session` answering 401 to a cookie-less round and `/login`
+200; `no_connection_secret_in_body = true` on every API path. Zero 503 is additionally claimed across an
+active read-only sweep of 1500 s on this build (`probe-loop-2345.json`: 36 rounds, 144 GETs,
+`request_failed=0`, `five_xx={}`, per-path histogram 200/200/401/401 × 36), not from a passive log
+window. Baseline this replaces (build `e068f0d7b`, and still the 01:52Z round):
+`drift_keys = checksum, current_hash, policy, recorded_hash, structural`, `checksum_items = 1`,
+`revision_items = []`. The mechanical judge over that artifact set reports 8/9 criteria holding; the one
+unmet criterion is the optional passive 503 log window, which this register deliberately does not treat
+as proof. `pool` is absent from this build because PR #2343 is not in it; the combined judgement is
+recorded with that unit.
+
+## 2026-12-10 — readiness pool counters and the login identifier (PR #2343, merge `f7a30883b`)
+
+**What the runtime now returns.** `GET /api/health/ready` carries a `pool` object on every
+return path of `_readiness()` — not-ready before initialization, acquire failure, probe
+failure, and success — with exactly the four integers the pool class publishes:
+`max`, `pooled`, `live`, `idle` (`src/construction_pm/deployment/production_runtime.py`).
+When `stats()` itself raises, the key is `{}` and readiness still answers, because
+observability must never mask the readiness verdict. The body has no connection string: the
+witness asserts `no_connection_secret_in_body=true` by searching the raw response for
+`postgres://`, `postgresql://`, `password=`, `dbname=`, `user=`, `host=` and `dsn`.
+
+**What changed for login.** `POST /api/session` accepts either `username` or `email` as the
+identifier, so a provisioned account whose `username` is null can sign in with its email.
+`Origin` must equal `public_origin` (otherwise `403 ORIGIN_NOT_ALLOWED`), and
+`DELETE /api/session` requires the `X-CSRF-Token` double-submit header read back from the
+non-`HttpOnly` `cubi_csrf` cookie (otherwise `403 CSRF_TOKEN_INVALID`). A failed credential
+attempt throttles with `AUTHENTICATION_THROTTLED` and `Retry-After: 900`.
+
+**Head history.** `076ca5159` and `5a7bdf118` are retired as gate references: each later merge
+into `main` touched `production_runtime.py`, so the gate had to run on the landing tree. The
+current head is `5f8cb84927516090e21d3752beef598352c91ccb`, which contains #2362 (the boot-DDL
+and NameError fix) and keeps the four `"pool"` sites.
+
+**Local gate on the served head.** Two consecutive halves on `5f8cb8492`, one manifest, no
+`--deselect`, no extra skip, no parallelization: half A `exit=0` →
+`3614 passed, 150 skipped, 11 warnings, 17 subtests passed in 1481.84s (0:24:41)` (finished 02:48:22Z)
+and half B `exit=0` → `3586 passed, 177 skipped, 1 warning in 1691.62s (0:28:11)` (finished 03:16:59Z).
+Union proof measured from the split (`collected: tests=7527 files=754`): A = 377 files/3764 tests,
+B = 377 files/3763 tests, `comm -12` overlap = 0 files, sum = 754 files/7527 tests; each half returned
+exactly its own manifest total (3614+150 and 3586+177). CI on the same head: eight check-runs green
+(`test 3.11/3.12/3.13`, four typechecks, `postgres`), and the authoritative suite line from the
+`test (3.12)` job log is `7609 passed, 17 skipped, 31 warnings, 17 subtests passed in 519.91s`.
+Targeted local witness on `5f8cb8492`: **73 passed in 58.42s** across
+`tests/test_production_runtime_construction.py`, `tests/test_production_runtime_boot_ddl.py`,
+`tests/test_production_runtime_readiness_counters.py` and `tests/test_production_web_app.py`
+(the same four files measured 3 failures one head earlier). Landing-tree check at merge time
+(`check-intersection.sh`, 02:27Z): `base=4739a6ff7`, `tip=2b44469e2`, main's delta = 51 files,
+intersection with the unit's four files = **0**, so the gate transferred and no re-head was needed;
+after the squash, all four unit files are identical between the gated tree and `f7a30883b`.
+
+**Post-deploy witness (production alias, 2026-12-10 03:19:04Z).** Served build
+`f7a30883b7997b96550711dd21fd6ce347e932a2` = the merge SHA, on deployment
+`dpl_GoWG5ouJ4aExxX9AwgpHvw7gbcSX` (created 03:17:52Z, ready 03:18:55Z — 83 seconds after the merge), so
+the witness is attributable. `GET /api/health/ready` answered `status=ready` with keys
+`components, pool, schema, status` and `pool = {"idle": 1, "live": 1, "max": 2, "pooled": 1}`
+(`pool_shape_ok=true`, computed independently by the judge); `/api/session` and `/api/projects` answered
+`401 SESSION_REQUIRED` to a cookie-less round, `/login` 200, `five_xx = []`, and
+`no_connection_secret_in_body=true` on every API path. The same body also still carries unit 3's split:
+`drift_keys` includes `revision`, `checksum_items=0`, one revision item
+(`version=5 recorded_revision=1→registry_revision=2`, `fd930754ba53`→`31e9fec9fa71`) — that is the `both`
+judgement, one build proving both registers. Baseline for comparison: on build `e068f0d7b` (2026-12-09
+19:32:09Z) the same readiness body had keys `components, schema, status` and no `pool`.
+Duration coverage is the active read-only sweep of 1500 s on this build (`probe-loop-both.json`,
+03:19:58Z → 03:44:58Z, GET only, no login): 36 rounds, 144 requests, `request_failed=0`, `five_xx={}`,
+per-path histogram 200/200/401/401 × 36. A passive 40-minute log window over the same deployment id
+(`watch-503-duty-f7a30883b-0319.json`) reports every failure counter at zero (`status_503=0`,
+`status_500=0`, `status_5xx_other=0`, `operational_error=0`, `undefined_column=0`) but contains
+`window=[]` / `span_s=None` — no records at all, because this deployment serves no organic traffic — so it
+is reported as corroboration, not as a duration claim, and no login cycle was exercised or claimed
+because the brief for this round excluded production writes. That exclusion is now historical:
+the login cycle is witnessed end-to-end in the 2026-12-10 section “the login cycle witnessed
+end-to-end on production” of this same file, owner-authorized 2026-12-10.
+
+**Deployed-behavior claim status: WITNESSED on the attributable build, 13/13 criteria.** `check-witness.py
+witness-post-both.json both f7a30883b watch-503-duty-f7a30883b-0319.json probe-loop-both.json` exits 0 with
+every pre-declared criterion holding: attributable build, readiness `ready`, `pool` present, `pool` shape,
+both API routes free of 5xx, the `drift.revision` bucket and the explained v5 item, no unexplained
+checksum drift, no connection secret in any body, the active ≥20-minute sweep with zero 5xx, and schema
+`version=48 tables=147`. Because the same build also carries unit 3, that single round is the `both`
+judgement. The earlier blocked state of this row — the account build quota refusing new production
+builds, measured 00:36Z — no longer applies: the platform built the merge commit on its own, 83 seconds
+after the squash.
+
+**Re-verified on the build that serves today (2026-12-10 04:26Z).** The merge of this register itself
+produced a new production build — `dpl_7f5QN6zUtErgUavUphAtKxiiVTCY`, commit `c3c7eb2f53a13c6208349624918daa99cf4a0099`,
+ready 03:57:22Z — and the same two claims were re-measured against it, with artifacts taken on that build
+and no others: `GET /api/health/ready` answers `status=ready` carrying
+`pool = {"idle": 1, "live": 1, "max": 2, "pooled": 1}`, `schema.drift.revision` still holds exactly one
+explained item (step 5, `fd930754ba53` → `31e9fec9fa71`) with `checksum_items = 0`, `version=48`,
+`tables=147`, `/api/session` and `/api/projects` answer `401 SESSION_REQUIRED` to a cookie-less round,
+`/login` answers 200, `five_xx = []`, and no body contains a connection secret. Duration coverage is an
+active read-only sweep on this build (`probe-loop.py 1500 30`): 04:01:24Z → 04:26:24Z, `span_s=1500`,
+47 rounds, 188 GETs, `request_failed=0`, `five_xx={}`. The matching 40-minute log window
+(`watch-503-post-docs.json`) is no longer empty — it spans 03:57:28Z → 04:09:08Z (`span_s=700`) with every
+failure counter at zero — because the sweep's own requests are what this traffic-less deployment logs; it
+corroborates, and the active sweep remains the duration proof. The mechanical judge over that artifact set
+(`check-witness.py witness-post-docs.json both c3c7eb2f5 watch-503-post-docs.json probe-loop-docs.json`)
+exits 0 with **13/13** criteria holding. Post-merge CI on the same tip: eight check-runs, all
+`completed success`, zero red (04:14:09Z). No production write, promotion, rollback or redeploy was
+performed in this re-verification; each build was produced by the platform from its own merge.
+
+Method note kept deliberately visible: an earlier judge run at 04:00Z scored 12/13 against this build by
+reusing the sweep artifact of the previous build (`probe-loop-both.json`, taken on `f7a30883b`). That PASS
+was not attributable, so the claim was not reported until the sweep and log window were retaken on the
+served build. Rule recorded: any criterion tied to a build must be judged with artifacts from that build.
+
+## 2026-12-10 — the login cycle witnessed end-to-end on production (build `5102a4e7f`)
+
+**What was exercised.** Through the product's own endpoints only, on the git-main alias, with credentials
+read from a local secret file and never printed: `GET /api/health/ready` 200 → `POST /api/session` **200** →
+`GET /api/session` **200** → `GET /api/projects` **200** → `DELETE /api/session` **204** with the
+`X-CSRF-Token` header replayed from the non-`HttpOnly` `cubi_csrf` cookie → `GET /api/session` **401** →
+token replay after logout **401**, i.e. `revocation_proved = true`. The 401 after logout is credited to
+revocation, not to an emptied cookie jar, precisely because the token was replayed explicitly.
+
+**Hygiene.** No password, token or email address was typed into a prompt or written to any report: the
+artifact records cookie *names*, `http_only`, lengths (43) and sha256 prefixes only (`cp_session` `65a5c187`
+HttpOnly, `cubi_csrf` `0a46d5bf` not HttpOnly), the temporary jar is emptied by logout and
+`jar_removed = true`. Identity recorded as identifiers, not credentials: `user_id=usr-b2f8488a1dbf6b36`,
+`tenant_id=test-e2e-20261209b`, roles `planner/test_user/viewer`, `is_test_user=true`,
+`must_change_password=false`. The wrong-password probe (`--with-negative`) was deliberately **not** run, so
+`AUTHENTICATION_THROTTLED` with `Retry-After: 900` was not activated on a shared test account; the throttle
+branch itself remains witnessed by the local suite, not by production.
+
+**Attribution.** The run started 2026-12-10T04:43:45Z and finished 04:44:20Z against served build
+`5102a4e7fea65e6119e7281de6e2b69d79b9fc56` / `dpl_CJkpCfTWNKe7WnQh93Hmdpo6Ntds` (created 04:42:09Z, ready
+04:43:08Z, state READY) — not the build its run label assumed (`c3c7eb2f5`), because PRs #2364 and #2366
+landed in between. The artifact was renamed to `e2e-login-5102a4e7f-1796877860.json` so a retired label
+cannot be quoted as the current one. A read-only duty round on that same build at 04:46:35Z
+(`duty-round-5102a4e7-0445.json`) reports `duty_ok=true`, `five_xx = []`, statuses 200/401/401/200,
+`pool` with the correct four-integer shape, the `revision` drift bucket holding the one explained
+`project-lifecycle` item, `checksum_items = 0`, `version=48`, `tables=147`, and no connection secret in any
+body — so the two scenario-line merges introduced no regression in the surfaces this register claims.
+
+**Deployed-behavior claim status: WITNESSED on the attributable build, full cycle including revocation.**
+
+
+## 2026-12-10 — the quota-blocked post-deploy rows converted on build `437a46e29`
+
+**What was held.** Six merges landed on `main` without the platform producing a production build for them:
+`6ce5e8c65` (#2359), `b43788187` (#2367, this register), `7559057bf` (#2368), `73686162a` (#2348),
+`803b4b52c` (#2371) and `437a46e29` (#2369). Their post-deploy witnesses were recorded as
+BLOCKED-BY-QUOTA, with the runner's own blocker line (`NO PRODUCTION BUILD for 803b4b52c after 30min —
+witness stays unattributable`, 06:57:49Z) rather than asserted, and the alias kept serving the healthy
+previous build `5102a4e7f`. No promotion, rollback or environment touch was used to force that: the only
+no-build recovery — promoting the last healthy deployment, which would have un-served 17 commits of `main` —
+stayed costed and waiting for the owner.
+
+**What changed.** At 08:56:24Z the platform built the current tip on its own: deployment
+`dpl_2gfb6ij2smr4fw1vh2XkrZN9PtZg`, `commit_sha=437a46e292e603203a057deae0b31f48b01b614e`,
+`commit_ref=main`, state READY since 08:57:32Z. Attribution was proven by ancestry, not by a label:
+`git merge-base --is-ancestor <merge> 437a46e29` returns `yes` for all six rows above and also for
+`f7a30883b` (#2343), `c3c7eb2f5` (#2365) and `5102a4e7f` (#2366) — artifact `ancestry-437a.txt`. One
+read-only round on this build therefore attributes all of them at once.
+
+**Numbers (read-only, cookie-less, `witness-post-437a-0902.json`, 09:02:56Z).** `GET /api/health/ready`
+answers `status=ready` in 4.38 s carrying `pool = {"idle": 1, "live": 1, "max": 2, "pooled": 1}`,
+`schema.version = 48`, `tables = 147`, `checksum_items = 0`, and exactly one explained `revision` item
+(step 5, `project-lifecycle` `fd930754ba53` → `31e9fec9fa71`); `/api/session` and `/api/projects` answer
+`401 SESSION_REQUIRED`, `/login` answers 200, `five_xx = []`, and no body contains a connection secret.
+The artifact was copied out of `quota-round.json` before judging, because the watcher rewrites that file
+every round and a judged number must not be able to change afterwards.
+
+**Pre-declared criteria, scored before the outcome was known.** Section 38 of the witness document
+(`cb15-503-fix-verification.md`) records five expectations written at 07:12Z, from the delta read alone —
+`5102a4e7f..origin/main` = 56 files, zero hits on `src/construction_pm/deployment/*` or
+`production_runtime.py`, and no change under `src/construction_pm/migrations` and no new
+`CREATE TABLE`/`ALTER TABLE`/migration step. `predict-next-build.py witness-post-437a-0902.json 437a46e29` reports **5/5 PASS** with exit code 0. The
+watched risk surface was `http/production_composition.py` and `http/wsgi.py`
+(`calendar_registry_factory` entered the composition there), i.e. the same boot-wiring class that produced
+the original 503 incident, so criterion 2 is specifically the absence of `runtime_config_failed` and
+`database initialization failed` at startup; neither marker appears.
+
+**Duration coverage and the mechanical judge.** The active read-only sweep on this build
+(`probe-loop.py 1500 30` → `probe-loop-437a.json`) ran 09:05:35Z → 09:30:35Z: `span_s=1500`, 41 rounds,
+164 GETs, `request_failed = 0`, `five_xx = {}`, with a uniform per-path histogram (41× `200` ready, 41×
+`200` login, 41× `401` session, 41× `401` projects). The matching 40-minute log window on the same
+deployment (`watch-503-437a.json`) spans 09:03:37.132Z → 09:30:34.706Z (`span_s=1617`) with 152 runtime
+records — the sweep's own requests, this deployment carrying no organic traffic — and every failure counter
+at zero (`status_503`, `status_500`, `status_5xx_other`, `request_failed`, `runtime_config_failed`,
+`database_init_failed`, `operational_error`, `undefined_column`, `pool_signature`). The mechanical judge over
+the same artifact set (`check-witness.py witness-post-437a-0902.json both 437a46e29
+watch-503-437a.json probe-loop-437a.json`) exits 0 with **13/13** criteria holding, including the
+`attributable build` line, which now matches the served SHA rather than relying on indirect ancestry.
+
+**Claim status.** All six post-deploy witnesses are WITNESSED on the attributable build `437a46e29`; no
+regression appeared in the surfaces this register claims (`/api/session`, `/api/projects`,
+`/api/health/ready`, 5xx count, pool counters, drift bucket identity). Nothing in this round changed a
+production setting, promoted or rolled back a deployment, or wrote data.
+
+## 2026-12-10 — reconciling the 2026-11-26 canonical-alias record with the build witnessed today
+
+**Why this section exists.** Item 4 of the 2026-11-26 remediation list instructs a future reader to re-verify
+`/api/health/ready` "at version 22 / 109 tables with structural drift empty". Read literally today that target
+is unreachable: the schema is at `version=48`, `tables=147` on the build the alias serves, and the drift shape
+moved from a checksum entry to an explained `revision` entry. The 2026-11-26 numbers are deliberately left
+untouched as the dated record they are; this section supersedes them for re-verification purposes only.
+
+**Re-confirmed by measurement (15:32Z, anonymous GETs only, `alias-recon-1532.json`).** Root cause #1 still
+holds. `cubi-web-preview.vercel.app` answers `200` with a 3,847-byte static page on `/` and **404** on `/login`,
+`/api/health/live`, `/api/health/ready` and `/api/projects` — the same byte size recorded on 2026-11-26, i.e.
+the short domain is still assigned to a static public-site deployment carrying no application routes. The
+git-main witness origin answers `200 /` (5,063 B), `200 /login` (22,054 B), `200 /api/health/live`
+(`{"status":…}`, 15 B), `200 /api/health/ready` with keys `components`/`pool`/`schema`/`status`, and
+`401 SESSION_REQUIRED` on `/api/projects`. Root cause #2's deployment identifier (`2y8d6xaco`) was **not**
+re-read: `vercel alias ls` returned no usable rows in this session, so no claim is made about which deployment
+the short domain points at — only about what it serves.
+
+**The witness target as of today.** `version=48`, `tables=147`, `checksum_items=0`, exactly one `revision`
+drift item (`project-lifecycle` `fd930754ba53` → `31e9fec9fa71`, step 5), `pool = {"idle":1,"live":1,"max":2,
+"pooled":1}`, `/api/session` and `/api/projects` answering 401 without a cookie, `/login` 200, and no 5xx.
+**Verification of this target, and how it is bound to a build.** The figures above were taken again
+independently at 15:40:16Z by `verify-round.py` (anonymous GETs only, artifact `verify-recon-1541.json`):
+`status=ready`, `version=48`, `tables=147`, `checksum_items=0`, `structural_items=0`, one `revision` item
+(`project-lifecycle` `fd930754ba53` → `31e9fec9fa71`, step 5), `pool = {"idle":1,"live":1,"max":2,"pooled":1}`,
+and per route `/` 200 (5,063 B), `/login` 200 (22,054 B), `/api/health/live` 200 (15 B), `/api/health/ready`
+200 (491 B), `/api/session` 401 (107 B), `/api/projects` 401 (107 B), `five_xx = []`, `any_secret_in_body =
+false`. Two rounds 20 minutes apart agree item for item. The deployment binding was read from one source rather
+than inferred: `vercel ls -p cubi-web-preview --json` at 15:42:26Z shows the row
+`dpl_Bz3bPiPAXMiPgaU9M9fm5vWmtnUT`, `target=production`, `state=READY`, `meta.githubCommitSha=c1c5e5b57…` — the
+same row carries the deployment id and the commit it was built from, so the 15:19:51Z round (`witness-post-c1c5e5b57-1519.json`,
+scored 5/5 with `predict-next-build.py`, exit 0) is attributed to `c1c5e5b57` on `state=READY` plus ancestry.
+Between the two rounds main took one more merge: `139144231` (PR #2346, CB-20 portfolio selection), built as
+`dpl_3eskAuNhUGtxcojvjuaNHPQzfDSE` and READY at 15:38:31Z; `git merge-base --is-ancestor c1c5e5b57 139144231`
+→ yes, measured 15:42:26Z. Its delta from `c1c5e5b57` is 15 files, **0** under `src/construction_pm/migrations`
+and **0** matching `^src/construction_pm/(deployment/|production_runtime\.py)`, which is why the schema figures
+did not move. The 15:40:16Z round falls after that alias switch, so it is recorded here as corroboration of
+stability across the switch and not as a fresh measurement of `c1c5e5b57`; the attributable post-deploy witness
+for `139144231` is a standing-duty round, which was already armed when it landed.
+
+**Status of this section: DOCUMENTED DIVERGENCE, recorded with its date and build — not a silent edit and not
+a defect claim.** Help v26 is the authority for product behavior a user can see and exercise; it carries no
+clause about how many migrations or tables the platform keeps. That was checked rather than assumed: across
+`origin/main`, the figure "22 / 109 tables" appears only in internal records — this file (lines 299 and 313),
+`docs/governance/PROJECT_STATE_LEDGER.md` (lines 1693, 1764, 1774) and the 2026-11-26 probe JSON — and never in
+Help-derived acceptance text. With the authority silent, the divergence path applies: the schema state witnessed
+today (`version=48`, `tables=147`, one explained `revision` item, `checksum_items=0`, build `c1c5e5b57`,
+measured 2026-12-10 15:19:51Z) is recorded as the re-verification target, the 2026-11-26 numbers stay in place as
+their own dated record, and no capability was removed, simplified or re-specified by this section.
+
+**Follow-up owned elsewhere, flagged here.** `docs/governance/PROJECT_STATE_LEDGER.md` still states in the
+present tense that "the current main deployment reports schema 22 / 109 tables" (lines 1764 and 1774). That file
+is outside this line's scope (`deployment/*`, `production_runtime.py`), so its lines are deliberately not
+rewritten here; the correction belongs to a sweep by that file's own unit, and the numbers to use are the ones
+witnessed above.
+
+**LIF-06: recorded as a registered divergence, with both readings costed.** The 2026-11-26 text conditions
+LIF-06 on a real login succeeding "on the Vercel domain". On 2026-12-10 a full cycle — `POST /api/session` 200 →
+`GET /api/session` 200 → `GET /api/projects` 200 → `DELETE /api/session` 204 with the CSRF header replayed from
+the non-`HttpOnly` cookie → `GET /api/session` 401 → token replay 401 (`revocation_proved = true`) — succeeded on
+a Vercel origin (the git-main alias, served build `5102a4e7f`, owner-authorized, artifact
+`e2e-login-5102a4e7f-1796877860.json`). Readings, both priced: (a) if "the Vercel domain" means any
+Vercel-served origin that follows main, the acceptance evidence already exists and the only cost is editing one
+row from `BLOCKED_EXTERNAL` to `VERIFIED`, which is what the witness above supports; (b) if it means specifically
+`cubi-web-preview.vercel.app`, or a host equal to `CONSTRUCTION_PM_PUBLIC_ORIGIN`, then no amount of further
+probing changes the state — the blocker is a dashboard action (reassign the short domain, or declare exactly one
+canonical origin and set the variable), which is a production setting change and therefore stays with the owner.
+This section registers the divergence and the evidence dated 2026-12-10; it does not flip the row, because
+choosing between (a) and (b) is a definition decision, not a measurement one.
+
+**No production change was made for this section.** Nothing was promoted, rolled back, renamed or reconfigured;
+no credential was typed or printed; all reads above are anonymous and GET-only.
+
+## 2026-12-10 (16:28Z–16:47Z) — the owner selects the LIF-06 reading, and the alias topology behind root cause #2 is measured
+
+**The definition decision, taken by the owner.** Reading **(a)** of the 2026-11-26 condition quoted
+above is selected: **any Vercel-served origin that follows `main` is valid acceptance evidence for a
+login cycle.** This arrived as the owner's brief on 2026-12-10, after the 16:19:14Z standing-duty
+round; the reads in this section were taken 16:28Z–16:47Z in the same session. It is a decision about
+what counts as evidence, so it belongs to the owner and not to a measurement — which is why the
+previous paragraph registered both readings instead of picking one.
+
+**The witness that reading (a) selects, with its build and time.** `POST /api/session` 200 →
+`GET /api/session` 200 → `GET /api/projects` 200 → `DELETE /api/session` 204 (CSRF header replayed
+from the non-`HttpOnly` cookie) → `GET /api/session` 401 → replayed token 401
+(`revocation_proved = true`), executed on `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`
+against served build `5102a4e7f` between 04:43:45Z and 04:44:20Z; artifact
+`e2e-login-5102a4e7f-1796877860.json`. That origin is *proven* to follow `main` by two independent
+reads taken for this section: `vercel inspect` on the origin returned `dpl_95LcYCPx84J4A3M95ysAyPB5tafm`
+(hostname `…-dhnbzvgs3-…`, `target=production`, status Ready, created 16:15:17Z) at 16:44:36Z, and the
+standing watcher's frozen round `witness-quota-1647.json` (`checked_utc=2026-12-10T16:38:03Z`, read-only,
+no credential file, no cookie) independently records `served_build = {commit_ref: main,
+commit_sha: 556fb675d9…, deployment_id: dpl_95LcYCPx84…}` with `/api/health/ready` 200, `/login` 200,
+`/api/session` 401, `/api/projects` 401, `five_xx = []`, `duty_ok = true`. `git ls-remote origin
+refs/heads/main` at 16:40:42Z is `556fb675d91226c2e9e78d2fb1962d2045290b71` — the same SHA the origin
+serves, i.e. production on this origin equals tip.
+
+**What this decision deliberately does not change.** The matrix row LIF-06 stays
+`BLOCKED_EXTERNAL`; flipping it to `VERIFIED` is a separate status edit the owner did not ask for, and
+the row's own remaining external inputs are untouched (`docs/governance/PROJECT_STATE_LEDGER.md`
+lines 966 and 975). `docs/governance/PROJECT_STATE_LEDGER.md` lines 1764 and 1774 also stay
+**flagged, not edited** — that file is outside this line's scope. Reading **(b)** and its cost remain
+written in the paragraph above so the owner can revert this choice without re-deriving it: under (b) no
+probe changes anything, because the blocker is a dashboard action, and it is now costed precisely below.
+
+**Root cause #2 re-read and confirmed, with the identifiers the 2026-11-26 record could not bind.** Each
+origin was resolved anonymously and the answer corroborated by an exact body match on `200 /`
+(`sha256` prefix, artifacts `alias-deployment-probe.txt`, `origin-fingerprint-probe.txt`,
+`probe-hosts-real.txt`, `probe-project-domain.txt`, 16:28Z–16:47Z):
+
+| Origin | Serving deployment | `target` | created | What it serves today |
+| --- | --- | --- | --- | --- |
+| `cubi-web-preview.vercel.app` | `dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` (`…-qkm0lkylp-…`) | production | 2026-11-13T15:44:27Z | 200 `/` 3,847 B (sha `60c7f262fb28`, byte-identical to the deployment hostname), **404** on `/api/health/ready` — no application routes |
+| `cubi-web-preview-foroughichamshir-7811.vercel.app` (project domain) | `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` (`…-2y8d6xaco-…`) | **preview** | 2026-11-22T05:19:08Z | 200 `/` 5,197 B (sha `968ce45ce5f7`), `/api/health/ready` 200 117 B with `version=13`, `tables=59` and top-level keys `components`/`schema`/`status` only |
+| `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` | `dpl_95LcYCPx84J4A3M95ysAyPB5tafm` (`…-dhnbzvgs3-…`) | production | 2026-12-10T16:15:17Z | 200 `/` 5,063 B (sha `402d79a94894`), `/api/health/ready` 200 491 B with `version=48`, `tables=147` and a `pool` key present |
+
+So root cause #2 still holds unchanged fourteen days later: the project's production domain is pinned to
+deployment `2y8d6xaco` and was never promoted, and the short domain is pinned to an even older static
+deployment. The stale build gives itself away independently of the alias read — its readiness payload has
+no `pool` object, a key that has been present on `main` since merge `f7a30883b` (PR #2343), while the
+current build carries it (`probe-hosts-real.txt`: `components`/`pool`/`schema`/`status`).
+
+**One sentence of the section above is superseded by this measurement, not deleted.** The 15:32Z
+paragraph states that the deployment behind the short domain "was **not** re-read … so no claim is made".
+It has now been re-read twice (alias resolution and body hash), and the identifier named in root cause #2
+is real and reachable — `vercel alias ls` gave no row only because it was run without `--scope` and
+because its first page (20 rows, cursor `1796860173223`) carries no assignment to either stale domain.
+Nothing about the 2026-11-26 numbers is rewritten; they stay as their own dated record.
+
+**Method, so a later reader does not repeat the dead ends.** `x-vercel-id` on this plan carries a region
+plus one 32-character request id and **no `dpl_` token** (measured on all four probes: two segments,
+`fra1::<32 chars>`), so the serving deployment cannot be read from headers. `vercel inspect <origin-url>`
+does resolve an origin to its deployment, and is the authoritative read here. `vercel inspect`'s
+**Aliases block is not** — it lists the branch-derived hostname
+`cubi-web-preview-git-main-…` under every `main` deployment, including `dpl_9F2AwKvF9…` (16:31:27Z) and
+the superseded `dpl_FD2eezQaZMEJ78UrgtjJWhvyDdDP` (16:43:37Z), so it reports branch metadata rather than
+who currently answers a request. Deployment hostnames must also be taken from the `url` field, not derived
+from the deployment id: guessing `…-95LcYCPx8-…` returns a 107-byte 404, which is a bad host and not
+product behavior.
+`vercel ls` needs `--json` (not `--output json`), and `--limit 100` (max) covers only today's builds —
+2026-11-13 and 2026-11-22 fall outside that window (`found=[]`), which is why `vercel inspect` was used
+for them.
+
+**The production write that remains with the owner, now costed exactly.** Two independent dashboard
+actions, neither executed and neither needed under reading (a): reassign the project domain
+`cubi-web-preview-foroughichamshir-7811.vercel.app` from `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` to the current
+production deployment, and either reassign `cubi-web-preview.vercel.app` from
+`dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` to the same build or retire it and declare one canonical origin (then
+set `CONSTRUCTION_PM_PUBLIC_ORIGIN` to that exact host, since login, logout and mutations reject any
+other). Both change what users reach, so they wait for an explicit instruction.
+
+**No production change was made for this section.** Nothing was promoted, rolled back, re-aliased, renamed
+or reconfigured; no variable was read or printed; every read above is anonymous (GET only) or a
+read-only CLI listing.
+
+## 2026-12-10 (17:30Z) — Tools > Summarize cannot save on the Postgres deployment: divergence registered, production witness left BLOCKED-BY-AUTHORIZATION
+
+**What Help requires, quoted rather than paraphrased.** `docs/reference/help/engineering-v26/pages.txt`
+lines 23396–23420, under the heading *"Rolling up data with the summary service"*: "You can roll up data
+using the Tools, Summarize command. P6 Professional considers the summary settings for each project
+before including it in the rollup. When you roll up data, P6 Professional saves the new summary values to
+the project database, overwriting any previously calculated summary values." Persisting the rollup is the
+clause's point, so computing values and discarding them would not satisfy it.
+
+**What the shipped code does, cited at `origin/main` (all repository reads; no request was sent).**
+
+- `src/construction_pm/summarize_persistence.py:141` declares the `ProjectSummaryStore` protocol and
+  `:171` the only class in `src` whose name matches a summary-store implementation,
+  `SQLiteProjectSummaryStore`. There is no Postgres implementation to fall back to.
+- `src/construction_pm/http/production_composition.py:374-395` builds the register only when a wired
+  repository carries an actual `sqlite3.Connection` (`:391`), otherwise returns `None` (`:395`). The
+  docstring at `:385` states the consequence: the route refuses a run instead of showing values nothing
+  saved. The identical gate is repeated in the module that owns the protocol
+  (`summarize_persistence.py:383-384`: `if connection is None or not isinstance(connection,
+  sqlite3.Connection): return None`), so both the factory and the composition refuse a non-SQLite store.
+  Production runs on Postgres, so the store is `None` there by construction.
+- `src/construction_pm/http/project_lifecycle_routes.py` treats that `None` as a first-class answer:
+  `:940` reads the store, `:943` guards the read of persisted state with `if store is not None`, `:989`
+  publishes `"store_available": store is not None` in the dialog catalogue, and `:1010-1014` answers the
+  run with `503 SUMMARIZE_STORE_UNAVAILABLE` **before** `_summarize_targets(...)` is called at `:1019` —
+  a refused run writes nothing. The refusal is deliberate and quotes Help inside the code at
+  `:1011-1013`; the constructor comment at `:575-578` states the rule outright — "`None` is a deployment
+  without SQLite, and the route then answers the run with SUMMARIZE_STORE_UNAVAILABLE instead of pretending
+  the rollup was saved."
+- The two tables the feature names exist only as lazy DDL: `summarize_persistence.py:49`
+  (`CREATE TABLE IF NOT EXISTS project_summary_rollup`) and `:70` (`… project_summarize_state`), plus the
+  index at `:82-83`. `git grep -in "summary_rollup\|summarize_state" origin/main -- src` returns hits from
+  that one file only — **no step in `src/construction_pm/deployment/migrations.py`**, so nothing in the migration
+  registry guarantees those tables on any backend.
+- The refusal has almost no automated witness: `tests/test_summarize.py` carries **33** `def test_`
+  functions, and `git grep -n "SUMMARIZE_STORE_UNAVAILABLE\|store_available" origin/main -- tests` returns
+  **one line** — `tests/test_summarize.py:568`, `assert catalogue["store_available"] is True`. The suite
+  asserts the present-store case only; nothing asserts `store_available is False` or the 503 code, so the
+  absent-store path production takes is unwitnessed by tests as well as by endpoints.
+- What is and is not already registered, stated precisely rather than as a blanket "nowhere".
+  `docs/qa/CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` — the register this line owns — contains
+**no** case-insensitive match for `summarize`, and `git grep -in "SUMMARIZE_STORE_UNAVAILABLE\|store_available"
+origin/main -- docs` returns **zero files**, so the persistence gap itself is unrecorded. The *command* is
+recorded, but for a different reason and with a status that reads as complete: `docs/audit/fix-log-commandbar.md:36`
+holds CB-06 "Tools > Summarize, Open Projects, All Projects … BLOCKED | needs the enterprise multi-project
+summarize scope decision", repeated at `:240` and `:287-288`, and
+`docs/workspace/architecture/workspace-toolbar-inventory.md:83` grades the row "Implemented (dialog + scope
+CB-17 / ENG-KEY-K089-K091)". Both are about *which projects* a rollup covers; neither is about *whether the
+rollup is saved*, which is Help's clause. So this row registers a distinct gap and changes no other row's
+verdict — the scope decision stays with its owning audit, and CB-17's "Implemented" is left for that line to
+re-visit against the evidence below.
+
+**Why this is registered here and not fixed here.** The material change is a Postgres implementation of the
+`ProjectSummaryStore` protocol plus migration steps for both tables — files under
+`src/construction_pm/summarize_persistence.py`, `src/construction_pm/deployment/migrations.py` and
+`src/construction_pm/http/`, none of which this line owns (`deployment/*`, `production_runtime.py`).
+Nothing was removed, simplified or re-specified: the code refuses loudly and reports `store_available:
+false` rather than pretending, so the product behavior a user sees is a clear error, and the divergence is
+between Help's "saves … to the project database" and a deployment that cannot save.
+
+**The witness that would close this row — one read, and its exact cost.** `GET
+/api/projects/<project_id>/p6/summarize` on the git-main witness origin answers 200 with a catalogue whose
+`store_available` field is this divergence made visible; observing `store_available = false` on production
+would turn this row from code-cited to witnessed, with zero writes by the summarize command itself. The
+route is session-gated, so reaching it needs one login: `POST /api/session` then `DELETE /api/session`.
+The owner's instruction for this unit was explicitly **no POST against production**, and the earlier grant
+for the login cycle was scoped to session create + revoke on build `5102a4e7f` — it is not extended here
+by inference. So the row is recorded as **BLOCKED-BY-AUTHORIZATION**, with that single costed path
+written out, and the register states the finding on code evidence alone.
+
+**Status.** DOCUMENTED DIVERGENCE dated 2026-12-10, cited to Help `docs/reference/help/engineering-v26/pages.txt:23396-23420`
+and to the code lines above; production witness **BLOCKED-BY-AUTHORIZATION** (owner decision pending: one
+session create + revoke plus a GET). Fix owner for the implementation half is the line that owns
+`summarize_persistence.py`/`migrations.py`; this line owes the post-deploy witness once such a merge lands.
+
+**No production request was made for this section.** Every read above is a `git show` / `git grep` at
+`origin/main`; no endpoint was called, no session created, no setting touched, and no value of any
+variable was read or printed.
+
+## 2026-12-10 (17:35Z) — Throttle branch: the local witness the register relied on is now named, and the production witness stays BLOCKED-BY-AUTHORIZATION
+
+**What this section is for.** The login/E2E section ends with the sentence "the throttle branch itself
+remains witnessed by the local suite, not by production" (`docs/deploy/PRODUCTION_VERCEL.md:558-559`).
+That sentence was true but unnamed: it did not say which test, against which backend, or whether CI runs
+it. Naming it is the whole content of this section — no product behavior changed, and no claim is upgraded
+from local to production.
+
+**The contract being witnessed, as the register states it.** `docs/deploy/PRODUCTION_VERCEL.md:170-175`:
+login failures are generic `401 AUTHENTICATION_FAILED`, "throttled per email (5) and per hashed IP (20) in
+15 minutes, and return `429` with `Retry-After`", with the client address taken from Vercel's single-value
+`x-real-ip` so a client cannot rotate the forwarded header to escape the limit.
+
+**Where those numbers live in code, cited at `origin/main` tip `7ba38d5f1` (repository reads only).**
+
+- `src/construction_pm/identity_session.py:48-50` — `DEFAULT_MAX_EMAIL_FAILURES = 5`,
+  `DEFAULT_MAX_IP_FAILURES = 20`, `DEFAULT_FAILURE_WINDOW = timedelta(minutes=15)`.
+- Same file, login path: guard at `:355` (`email_failures >= self._max_email_failures or ip_failures >=
+  self._max_ip_failures`) raising `IdentityError("AUTHENTICATION_THROTTLED")` at `:356`; the signup path
+  guards on IP count alone at `:414` and raises at `:415`.
+- HTTP mapping in the deployed app: `src/construction_pm/deployment/production_web.py:545-551` returns
+  `429` for `AUTHENTICATION_THROTTLED` with `extra=[("Retry-After", "900")]` on `POST /api/session`, and
+  `:602-604` does the same on the signup route. Any other `IdentityError` on login falls through to
+  `401 AUTHENTICATION_FAILED` at `:552`, so the generic-failure promise and the throttle promise are
+  separate branches of one handler.
+
+**The witness itself, in two layers.** The unit layer is
+`tests/test_production_identity_session.py:176` `test_login_is_throttled_after_repeated_failures`, which
+injects `max_email_failures=3` at `:178` and asserts the code at `:186`, plus
+`:189` `test_ip_throttle_is_independent_of_email` asserting at `:199`; that file holds 26 `def test_`
+functions. Because the unit layer *lowers* the limit, it proves the branch exists — not the shipped number.
+The number comes from the live layer:
+`tests/integration/test_production_login_postgres_live.py:471` `test_login_rate_limit_returns_429` sends
+six real `POST /api/session` requests with a wrong password through the deployed WSGI app against a
+Postgres database and asserts `statuses[:5] == [401] * 5` at `:477`, `statuses[5] == 429` at `:478`, then a
+seventh call still `429` at `:480` with `headers["retry-after"] == ["900"]` at `:481`. Five accepted
+failures and a sixth refusal is exactly `DEFAULT_MAX_EMAIL_FAILURES = 5`, and the header value is exactly
+the 900 seconds the register promises — so this one test covers the counter, the threshold, the status, and
+the header.
+
+**CI does run it, which is the part that was previously only implied.** The file is gated by
+`pytestmark = pytest.mark.skipif(not os.getenv("CONSTRUCTION_PM_POSTGRES_DSN"), …)`
+(`tests/integration/test_production_login_postgres_live.py:29-32`), so without a DSN the test *skips green*
+— the file's existence is not evidence, the invocation is. `.github/workflows/postgres-integration.yml`
+provides a real server (`:230` service image `postgres:16`), exports the DSN (`:251`), and lists this exact
+file in its pytest command (`:252`). Recorded execution: workflow run `48484487257` (run number 4362, event
+`push`, head `73686162a`, created 2026-12-10T06:05:04Z), job `postgres` completed **success**
+06:05:08Z→06:06:40Z, step 6 "Run live PostgreSQL integration" conclusion success. What that CI read does
+*not* include: the job's log body came back empty through the API from this host, so no per-test `passed`
+line is quoted here — the claim rests on the step conclusion plus the run command that names the file.
+
+**Why the production row still reads BLOCKED, and its exact cost.** Observing `429` on the live deployment
+means deliberately failing `POST /api/session` at least six times inside 15 minutes from one identity. The
+only principal this line may use is the shared test account `test-e2e-20261209b`, and a trip locks that
+account for the remainder of the window, which would stall any other line's login witness in the same
+period; that is why `--with-negative` stayed off during the 04:43:45Z→04:44:20Z cycle, and it is the reason
+this section adds no production request. The owner's standing instruction for today's units is explicitly
+**no POST against production**, so the row stays **BLOCKED-BY-AUTHORIZATION** rather than being closed by
+inference from CI. A single decision — six wrong-password POSTs plus one lockout window on the shared test
+account — is the whole cost of converting it.
+
+**Status.** Register sentence at `:558-559` stands verbatim; this section supplies its citations and grades
+them (unit layer = branch, integration layer = shipped thresholds and header, CI = executed against
+Postgres 16). Throttling is **not** claimed as production-witnessed. No endpoint was called, no session was
+created, no production setting, alias, deployment or env value was read or changed, and no secret value
+appears above.
+
+## 2026-12-10 (18:05Z) — Register citation integrity: line-bearing citations re-resolved mechanically, two wrong paths in this line's own section corrected
+
+**Why this row exists.** `main` moved four times today (`556fb675d` → `7ba38d5f1` → `eb7c21238` →
+`a299eea14`), and in a document whose claims are mostly `path:line` citations, silent citation drift is the
+failure mode that makes every earlier witness unfalsifiable. So the register was audited against itself
+rather than trusted: `audit-citations.py <rev>` parses every `` `path.ext:NNN` `` and every bare `` `:NNN` ``
+(attributed to the last file named in the same paragraph), then asks `git show <rev>:<path>` whether the
+file exists and whether the line number is within it. Read-only by construction.
+
+**The numbers, parsed from this row's own text and resolved against base `a299eea14` (the repository
+files are doc-unchanged by this unit).** 21 fully-qualified and 32 abbreviated line-bearing citations =
+**53 references**; **0 of them point outside their file's range**, and 47 resolve to a repository file
+exactly as written. Re-resolved at main tip `a1d79e80f` — two merges after this branch was cut — the same
+text gives the same 21/32/47/0, because main's delta since `a299eea14` touches no file this row cites.
+The remaining 6 are two different things and are listed separately rather than averaged. Four are the short form `summarize_persistence.py:NNN`, used inside this line's own sections
+after the full path was given earlier in the same paragraph; `git ls-tree -r --name-only origin/main`
+shows exactly one file with that basename, `src/construction_pm/summarize_persistence.py`, so each
+expands uniquely and verifiably. The other two are mentions of one and the same stdlib frame — the
+original at line 425 (another unit's gate section) and this row's own quotation of it — and
+`_compression.py:121` names **no repository file at all**: it is the CPython standard-library module
+`Lib/_compression.py`, present in both interpreters this host runs, quoted there as a traceback frame
+from a `MemoryError`. That line is flagged in this row and not edited: the citation is not false, it is
+ambiguous in a document otherwise written in repository paths, and the owner of that section decides
+whether to qualify it.
+
+**What was corrected, and only in this line's own lines.** Two sentences of the Summarize section published
+earlier today named `src/construction_pm/migrations.py`, which does not exist at `origin/main`; the
+migration registry is `src/construction_pm/deployment/migrations.py`, the form this same document already
+uses at its line 107. Both occurrences were fixed, and the *substance* they carry was re-verified after the
+fix rather than assumed: `git grep -in "summary_rollup\|summarize_state" origin/main -- src` returns hits
+from `src/construction_pm/summarize_persistence.py` only, and the same grep inside
+`src/construction_pm/deployment/migrations.py` returns **0** — the "no migration step guarantees these
+tables" claim stands. One further precision was added in the same section: the `sqlite3.Connection`
+isinstance gate is not only in the composition (`src/construction_pm/http/production_composition.py:391`)
+but also in the module that owns the protocol (`src/construction_pm/summarize_persistence.py:383-384`), so
+both the factory and the composition refuse a non-SQLite store. The Status paragraph's Help reference is now
+written in full (`docs/reference/help/engineering-v26/pages.txt:23396-23420`) so it resolves mechanically,
+and the quoted sentence itself was re-read inside that range at this revision (the rollup paragraph sits at
+lines 23407-23409 of a 43,089-line file).
+
+**Scope and honesty limits of this row.** The audit covers citations that carry a line number; the 91
+path-only backticks (a count that includes the evidence-file names this row itself uses) were deliberately
+excluded from the verdict because most name evidence artifacts that
+live outside the repository (`cb15-503-fix-verification.md`, `alias-recon-1532.json`, `ancestry-437a.txt`,
+the e2e JSONs) and are not claims about `src`. A citation resolving to a real line proves the reference is
+not broken, not that the sentence about it is correct — that remains the job of the witnesses quoted in
+each section. No endpoint was called, no production setting, alias, deployment or env value was read or
+changed, and nothing was written outside this document.
+
+## 2026-12-10 (18:24Z–18:52Z) — the deployment rate limit marks main red without touching code, and blob identity is how a doc landing still proves it is served
+
+**What triggered this row.** The 1500-second sweep ended at 18:10:24Z and the alias had served
+`86d3218b0` since 18:02:13Z, yet two merges that landed *before* it — `eb7c21238` (this line's own
+#2385) and `a299eea14` — had no deployment at all. A missing build is a deployment-gate fact, so it was
+read from the platform rather than inferred. `vercel-status.py` asks GitHub for each SHA's commit status
+and prints only the Vercel context's description.
+
+**The six landings, read at 18:44Z.** `gh api repos/…/commits/<sha>/status`:
+
+| merge | landed (UTC) | Vercel status | description |
+| --- | --- | --- | --- |
+| `7ba38d5f1` (#2384) | 17:22:08 | `state=success` | Deployment has completed |
+| `e069e732e` (#2377) | 17:45:55 | `state=success` | Deployment has completed |
+| `eb7c21238` (#2385) | 17:51:03 | **`state=failure`** | **Deployment rate limited — retry in 24 hours.** |
+| `a299eea14` (#2378) | 17:52:17 | **`state=failure`** | **Deployment rate limited — retry in 24 hours.** |
+| `86d3218b0` (#2358) | 18:02:07 | `state=success` | Deployment has completed |
+| `a1d79e80f` (#2382) | 18:11:02 | **`state=failure`** | **Deployment rate limited — retry in 24 hours.** |
+
+`vercel ls cubi-web-preview --json --limit 60` at 18:24Z agrees: 60 rows, every one `READY`, newest
+created 18:02:13Z. There is **no row for `eb7c21238` or `a299eea14` at any state** — not canceled, not
+errored, never created. For the three that built, creation followed the merge by six seconds each
+(17:22:08→17:22:14, 17:45:55→17:46:00, 18:02:07→18:02:13), so nothing was queued and forgotten.
+
+**CI is not the discriminator, and cannot be.** No file in `.github/workflows` mentions Vercel at all
+(`git grep -in vercel origin/main -- .github/workflows/` returns nothing), so no workflow is responsible
+for creating or skipping these deployments — the decision belongs to Vercel's own Git integration. Path
+filters do exist, but only for the repository's own jobs: `.github/workflows/ci.yml:7-8` has none
+(`push.branches: ["main"]`), which is why a documentation-only unit still runs the full seven-row matrix,
+while `.github/workflows/web.yml:9-11`, `.github/workflows/deploy-pages.yml:8-10`,
+`.github/workflows/postgres-integration.yml:10-14`, `.github/workflows/postgres-sync-state.yml:8-11` and
+`.github/workflows/runner-diagnostic.yml:8-9` are restricted by `paths:`. A rate limit is
+not a path filter: it arrives as a commit status from Vercel.
+
+**Three consequences for the gate this line owns.** First, a red `Vercel – cubi-web-preview` status on
+main's tip can be quota rather than code, so it is not a reason to hold an unrelated merge and re-running
+suites cannot clear it. Second, that status is per-SHA and immutable: `eb7c21238` will read `failure`
+forever even though main moved on and the alias is healthy, which is precisely the situation the duty
+watcher reported at 18:32:41Z — `NO PRODUCTION BUILD for a299eea14 after 30min — witness stays
+unattributable; reported as blocker`. Third, and this is the useful part: **for a document, deploy
+attribution belongs to the blob, not to the commit.**
+
+**The witness that survives the limit.** The duty round at 18:19:35Z recorded served build `86d3218b0`
+with `state=READY`, four cookie-less GETs answering `200/401/401/200`, `five_xx=[]`, and readiness
+`version=48`, `tables=147`, `pool` present. Against that same revision,
+`git diff --name-only eb7c21238 86d3218b0 -- docs/deploy/PRODUCTION_VERCEL.md` is empty and both
+revisions carry blob `35cdb370c0b5144865bfdc4721a57b147ea98cfb`; `git merge-base --is-ancestor` is yes for
+both `eb7c21238` and `a299eea14`. So the Summarize divergence and the throttle citations published in
+#2385 **are live on the deployment answering production right now**, even though their own commit status
+says rate limited — content identity plus ancestry, no timestamp reasoning involved.
+
+**What stays BLOCKED-BY-QUOTA.** Any claim that needs a build *named* `eb7c21238`, `a299eea14` or
+`a1d79e80f`: the duration witness and the post-deploy attribution for those SHAs. `watch-quota.sh` (detached) polls the Vercel status on the current tip, and the witness is taken the
+moment that description stops saying rate limited. Its consolidated log `quota-watch-2026-12-10.log`
+holds 13 rounds from 16:27:51Z to 18:41:45Z, and the alternation inside it — `17:56:45Z rate limited`,
+`18:08:40Z Deployment has completed`, then `18:19:53Z`, `18:31:16Z` and `18:41:45Z` rate limited again — is
+what shows the refusal is attached to the individual SHA rather than being a genuine 24-hour freeze on the
+account: the merge that landed at 18:02:07Z, ten minutes after `a299eea14` (17:52:17Z) was refused, still
+built. Until the poller
+sees a non-limited status, this line writes no duration number and no "deployed as <sha>" sentence for
+those three commits.
+
+**A proposal, not a decision.** Line 4's remaining register units are documentation-only, and while the
+limit is active each merge to main spends one deployment slot and leaves a permanent red status on itself.
+Batching them (one PR per two or three rows instead of one per row) would cut that, at the cost of larger
+review units and a slower per-row trail. The default stays one row per PR until the owner says otherwise.
+
+**One number in the row above needed the parser widened.** Its path pattern started at an alphanumeric
+character, so a citation beginning with a dot was invisible to the audit;
+`.github/workflows/postgres-integration.yml` — path-only, and therefore outside the verdict regardless — was
+the only such reference in the register. With the character class widened to allow a leading dot,
+re-running at the merge of #2389 (`9c5e69442`, register 976 lines) gives full=21, abbreviated=32,
+resolve=47 and out-of-range=0, all unchanged, and path-only **92** where that row prints 91. The workflow
+citations added by this row are written fully qualified from the first character, and were checked against
+`origin/main` before splicing.
+
+**Scope.** Read-only toward everything: `gh api` status reads, `vercel ls`, `vercel logs`, four anonymous
+GETs, and local `git diff` / `git merge-base`. No production setting, alias, deployment, env value or
+Secret was read for content or changed; nothing was redeployed; every writable production path in this
+register remains BLOCKED-BY-AUTHORIZATION.
+
+## 2026-12-10 (19:01Z–19:16Z) — the blob rule is exercised: two documentation landings are served while their own commit statuses stay red
+
+**What this row adds to the one before it.** The previous row stated, as a rule, that a document's deploy
+attribution belongs to the file's blob rather than to the commit that landed it. That rule was written while
+no evidence yet existed of it *converting* a blocked row. It now has one: `docs/deploy/PRODUCTION_VERCEL.md`
+is being served by a build that is not the build of either #2385 or #2389, and both of those rows are provably
+inside it.
+
+**The round that shows it.** A read-only duty round at 19:14:46Z against the git-main origin found the served
+build to be `fb82f62d2` (deployment `dpl_ALmzhbAgETygq8AwPM5gvKaLqHYW`, created 19:03:36Z, ready 19:04:47Z,
+`state=READY`) — line 2's merge of #2387, not a line-4 commit. Four cookie-less GETs answered
+`/api/health/ready` 200, `/api/session` 401, `/api/projects` 401, `/login` 200, with `five_xx = []`. Readiness
+carried `version=48`, `tables=147`, the `pool` key with its expected shape, `checksum_items = 0` and exactly
+one `project-lifecycle` revision item (`version=5`, `recorded_revision=1` → `registry_revision=2`). Frozen
+artifact: `duty-round-1915-fb82f62d2.frozen.json`, kept outside the repository.
+
+**The blob comparison that converts #2389.** Against that served revision,
+`git diff --name-only 9c5e69442 fb82f62d2 -- docs/deploy/PRODUCTION_VERCEL.md` is empty and both revisions
+resolve to blob `832ec74e84392a7db8f8df66246886259c7ef071` (976 lines); `git merge-base --is-ancestor 9c5e69442 fb82f62d2`
+is yes. `9c5e69442` is the landing of #2389 — the citation-integrity sweep — and its own Vercel status still
+reads `Deployment rate limited — retry in 24 hours.`. So the sweep is **live on the deployment answering
+production right now**, and the inference that Section 45 of the witness document could only make from
+`35cdb370c` is now a demonstrated procedure: same-diff-empty + same-blob + ancestry, read against the *served* sha.
+
+**Ten landings, read at 19:15Z.** Success / "Deployment has completed": `7ba38d5f1`, `e069e732e`,
+`86d3218b0`, `268e7734b`, `fb82f62d2`. Failure / "Deployment rate limited": `eb7c21238`, `a299eea14`,
+`a1d79e80f`, `5131a92dc`, and main's new tip `d9f59895a`. The pattern through the afternoon is that whichever
+landing gets a build moves the alias, and the red status stays on the tip until the next landing builds.
+That is also why #2390's own merge shows as `merge_state=unstable` in the PR read while `mergeable=true`:
+the instability comes from non-required red commit statuses, not from a content conflict.
+
+**The gate that merged #2390 anyway — correctly.** Landing `d9f59895a` at 19:13:11Z, transfer proof
+`same: docs/deploy/PRODUCTION_VERCEL.md` between the gated head `9e3bc09fc` and the landed tree. Evidence was
+the CI watcher's `ALL-DONE rows=7 completed=7 tests_done=3 red=0` plus a direct read of
+`commits/9e3bc09fc/check-runs`, which lists seven completed check runs with `success` (four `typecheck` rows
+for `apps/web`, `apps/desktop`, `apps/client-sync`, `apps/mobile` and three `test` rows for Python 3.11,
+3.12, 3.13). The same head's combined *status* endpoint said `failure` for all three Vercel contexts at that
+moment. Both readings are recorded here so a later reader cannot mistake the second one for a failed suite:
+for this line's gate, check runs decide and commit statuses inform.
+
+**What this row does not claim.** No duration number is written here, and no "deployed as <sha>" sentence for
+any SHA whose status reads rate limited. #2390's own text — blob `e7ac30d007326cdf9cc134e70bc75ff0845779ef`,
+1057 lines at `d9f59895a` — is on `main` but **not yet served**, so that row stays BLOCKED-BY-QUOTA until a
+served build carries the same blob; the quota poller is detached and takes the round the moment it does.
+Production login paths, the Summarize store, and every other writable path remain BLOCKED-BY-AUTHORIZATION.
+
+**Operational form of the rule, for the next reader.** "Is this register row served?" is answered by
+comparing the file's blob between the landing revision and `served_build.commit_sha` — not by the merge
+timestamp, and not by the landing's own Vercel status. "Is this code behavior live?" keeps the stricter form:
+`served_build.commit_sha` must descend from the landed merge and the deployment must be `READY`. The two
+questions have different evidence because a documentation landing changes no runtime, and the platform can
+refuse its build while happily serving a later build that contains it.
+
+**A watcher line that no direct read reproduced.** At 19:18:41Z the quota watcher's output stream
+carried a round saying tip `d9f59895a` had "Deployment has completed" with the alias on that sha.
+Three reads taken afterwards disagree with it: `vercel ls cubi-web-preview --json --limit 6` at
+19:25Z has no production-target row for `d9f59895a` at all (the newest production row is still
+`fb82f62d2` / `dpl_ALmzhbAgETygq8AwPM5gvKaLqHYW`, created 19:03:36Z, with `fb60749c1` listed as a
+non-production build from 19:21:30Z), a duty round at 19:26:06Z measures `fb82f62d2` serving with
+`five_xx = []`, and `gh api repos/…/commits/d9f59895a/status` at 19:26:19Z still prints the
+rate-limited description. The line is also absent from the log the watcher appends to
+(`quota-nohup.log` holds 19:03:12Z, 19:13:59Z and 19:24:27Z). A second event, at 19:30:58Z, named
+tip `4640e70b9` — a revision that exists in no clone of this repository (`git cat-file -e
+4640e70b9^{commit}` fails in both the line-4 clone and the merge clone, and `gh api
+repos/…/commits/4640e70b9/status` answers `Ref not found`) and appears in no log file in the
+evidence directory. The duty watcher's own line from 19:31:06Z is the direct counter-evidence:
+`waiting for a production build of d9f59895a (3/12)`. A third, at 19:34:46Z, reported `ALL-DONE …
+red=0` for a pull request #2391 that `gh api repos/…/pulls/2391` answered 404 Not Found for at that
+timestamp, while the newest pulls were #2390 (closed), #2389 (closed) and #2388 (open), and no
+`ci-2391.log` existed on disk. #2391 is this row's own pull request, opened at 19:40Z — six minutes
+after the event named it, which is why that event cannot have measured it and why the number
+matching is a coincidence to be read as one. Provenance is missing for all three: the monitor
+watching the quota log expired after its 25-minute deadline reporting **zero events delivered**,
+and the monitor before it had been reported expired with no events minutes before the 19:18:41Z
+line appeared. No claim in this register rests on any of these three events. The rule they re-prove
+is the one this line already carries: a watcher's completion line is a trigger to measure, never
+the measurement — the post-deploy witness for #2390 will be written from a duty round plus a
+deployment census on a build whose `commit_sha` is the landing, and every verdict quoted in this
+register comes from a read this line performed itself.
+
+**Scope.** Reads only: `gh api` for check runs and commit statuses, local `git diff` / `git rev-parse` /
+`git merge-base`, four anonymous GETs, and `vercel ls` to name the served deployment. Nothing was POSTed, no
+session was created, no cookie was read, and no alias, deployment, env value or Secret was inspected for
+content or changed; nothing was promoted or redeployed.
+
