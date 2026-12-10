@@ -177,6 +177,12 @@ export type DesktopCommand =
   // command instead of parking the user on the Tracking window that stood in for it while no
   // such surface existed.
   | "tools.apply-actuals"
+  // Help v26 Ch.14 (printed "Page 181 of 187" and "Page 182 of 187") gives Update Progress its
+  // own dialog: the New Data Date field, the "Update Progress For" rules, the recalculation
+  // switch, and the Apply step that moves the data date. CUBI ships that dialog over
+  // p6-update-progress.v1 (workspace-update-progress.ts), so the chord Alt-T, U runs this command
+  // rather than opening the window that stood in for the surface before it existed.
+  | "tools.update-progress"
   // Help v26 Ch.11 ("Choose Tools, Global Change"; Alt-T, G on the hot-key page) opens the
   // specification register. CUBI's register is the server family mounted at
   // /p6/global-change-definitions, so this command opens that window rather than a one-shot
@@ -1353,7 +1359,12 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // switching to the Tracking window that stood in for it before the surface existed.
         // The Persian row matches the dialog's own heading.
         { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "ثبت عملکرد…" }, command: "tools.apply-actuals" },
-        { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, window: "progress" },
+        // Help v26 Ch.3 names Update Progress in the toolbar sentence and Ch.14 (printed "Page
+        // 181 of 187") gives it a dialog of its own with the New Data Date, the three "Update
+        // Progress For" rules and the recalculation switch. CUBI mounts that dialog over the
+        // p6-update-progress.v1 family (workspace-update-progress.ts), so the row runs the
+        // command instead of dropping the user on the Progress window that stood in for it.
+        { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, command: "tools.update-progress" },
         { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
         // Help v26 (pages.txt:2179-2181 and the Tools toolbar table at
         // pages.txt:5855-5882) gives Tools > Summarize a hot key of its own,

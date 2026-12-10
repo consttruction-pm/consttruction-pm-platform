@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Protocol
 
@@ -100,6 +100,14 @@ class P6ResourceAssignment:
 
 class P6ResourceAssignmentRepository(Protocol):
     def upsert(self, assignment: P6ResourceAssignment) -> P6ResourceAssignment: ...
+    def record_progress_units(
+        self,
+        scope: BackendScope,
+        assignment_id: str,
+        *,
+        actual_units: Decimal | None = None,
+        remaining_units: Decimal | None = None,
+    ) -> P6ResourceAssignment: ...
     def get(self, scope: BackendScope, assignment_id: str) -> P6ResourceAssignment | None: ...
     def list(
         self,
@@ -107,6 +115,37 @@ class P6ResourceAssignmentRepository(Protocol):
         activity_id: str | None = None,
         resource_id: str | None = None,
     ) -> tuple[P6ResourceAssignment, ...]: ...
+
+
+def _progress_units_update(
+    current: P6ResourceAssignment,
+    actual_units: Decimal | None,
+    remaining_units: Decimal | None,
+) -> P6ResourceAssignment:
+    """Build the row a progress write is allowed to store, or refuse.
+
+    Only the two progress numbers move. Planned units, cost, identity and calendar fields come
+    from the stored row unchanged, so a caller cannot widen this into a general update, and the
+    rebuilt row goes through the same ``validate`` every stored row must satisfy.
+    """
+
+    if actual_units is None and remaining_units is None:
+        raise P6ResourceAssignmentPersistenceError("INVALID_PROGRESS_UNITS")
+    for value, code in (
+        (actual_units, "ACTUAL_UNITS"),
+        (remaining_units, "REMAINING_UNITS"),
+    ):
+        if value is None:
+            continue
+        if not isinstance(value, Decimal) or not value.is_finite() or value < 0:
+            raise P6ResourceAssignmentPersistenceError(f"INVALID_{code}")
+    rebuilt = replace(
+        current,
+        actual_units=current.actual_units if actual_units is None else actual_units,
+        remaining_units=current.remaining_units if remaining_units is None else remaining_units,
+    )
+    rebuilt.validate()
+    return rebuilt
 
 
 def _payload(a: P6ResourceAssignment) -> tuple[object, ...]:
@@ -241,6 +280,40 @@ class SQLiteP6ResourceAssignmentRepository:
             ),
         )
         return assignment
+
+    def record_progress_units(
+        self,
+        scope: BackendScope,
+        assignment_id: str,
+        *,
+        actual_units: Decimal | None = None,
+        remaining_units: Decimal | None = None,
+    ) -> P6ResourceAssignment:
+        """Move only Actual Units / Remaining Units onto a stored assignment.
+
+        ``upsert`` above keeps an existing assignment byte-identical, which is right for the plan
+        side of the row and wrong for progress: Tools > Update Progress has to move these two
+        numbers. The caller owns the transaction, exactly as with ``upsert``.
+        """
+
+        current = self.get(scope, assignment_id)
+        if current is None:
+            raise P6ResourceAssignmentPersistenceError("RESOURCE_ASSIGNMENT_NOT_FOUND")
+        rebuilt = _progress_units_update(current, actual_units, remaining_units)
+        cursor = self.connection.execute(
+            "UPDATE p6_resource_assignment SET actual_units=?, remaining_units=? "
+            "WHERE tenant_id=? AND project_id=? AND assignment_id=?",
+            (
+                None if rebuilt.actual_units is None else str(rebuilt.actual_units),
+                None if rebuilt.remaining_units is None else str(rebuilt.remaining_units),
+                scope.tenant_id,
+                scope.project_id,
+                assignment_id,
+            ),
+        )
+        if cursor.rowcount != 1:
+            raise P6ResourceAssignmentPersistenceError("RESOURCE_ASSIGNMENT_UPDATE_FAILED")
+        return rebuilt
 
     def get(self, scope: BackendScope, assignment_id: str) -> P6ResourceAssignment | None:
         scope.validate()
@@ -402,6 +475,35 @@ class PostgresP6ResourceAssignmentRepository:
         if tuple(row[1:]) != _payload(assignment):
             raise P6ResourceAssignmentPersistenceError("IMMUTABLE_RESOURCE_ASSIGNMENT")
         return assignment
+
+    def record_progress_units(
+        self,
+        scope: BackendScope,
+        assignment_id: str,
+        *,
+        actual_units: Decimal | None = None,
+        remaining_units: Decimal | None = None,
+    ) -> P6ResourceAssignment:
+        """The same narrow progress write as the SQLite side, placeholders aside."""
+
+        current = self.get(scope, assignment_id)
+        if current is None:
+            raise P6ResourceAssignmentPersistenceError("RESOURCE_ASSIGNMENT_NOT_FOUND")
+        rebuilt = _progress_units_update(current, actual_units, remaining_units)
+        cursor = self.connection.execute(
+            "UPDATE p6_resource_assignment SET actual_units=%s, remaining_units=%s "
+            "WHERE tenant_id=%s AND project_id=%s AND assignment_id=%s",
+            (
+                None if rebuilt.actual_units is None else str(rebuilt.actual_units),
+                None if rebuilt.remaining_units is None else str(rebuilt.remaining_units),
+                scope.tenant_id,
+                scope.project_id,
+                assignment_id,
+            ),
+        )
+        if getattr(cursor, "rowcount", 1) != 1:
+            raise P6ResourceAssignmentPersistenceError("RESOURCE_ASSIGNMENT_UPDATE_FAILED")
+        return rebuilt
 
     def get(self, scope: BackendScope, assignment_id: str) -> P6ResourceAssignment | None:
         scope.validate()

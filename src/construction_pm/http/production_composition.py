@@ -156,6 +156,9 @@ from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 from construction_pm.apply_actuals_api import ApplyActualsService
 from construction_pm.apply_actuals_persistence import SQLiteApplyActualsRunStore
 from construction_pm.http.apply_actuals_routes import ApplyActualsHttpRoutes
+from construction_pm.http.update_progress_routes import UpdateProgressHttpRoutes
+from construction_pm.update_progress_api import UpdateProgressService, facts_from_schedule_data
+from construction_pm.update_progress_persistence import SQLiteUpdateProgressRunStore
 from construction_pm.project_schedule_settings_repository import (
     ProjectScheduleSettingsRepository,
 )
@@ -442,6 +445,81 @@ def _build_apply_actuals_routes(
             actuals=period_actuals,
             assignments=assignments,
             runs=store,
+            clock=None if clock is None else clock.now,
+            connection=connection,
+            day_resolver=_day_resolver,
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_update_progress_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    settings_repository: ProjectScheduleSettingsRepository | None,
+    assignments: P6ResourceAssignmentRepository | None,
+    progress_api: P6ActivityProgressAPI | None,
+    schedule_facts_provider: Callable[[Any, Any], Any] | None,
+    calendar_registry_factory: Callable[[], CalendarResolverRegistry] | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+    authorization_policy: Any | None = None,
+) -> UpdateProgressHttpRoutes | None:
+    """Mount Update Progress, or not at all.
+
+    Apply writes activity rows, may write assignment unit rows, moves the data date and
+    records an immutable receipt on one connection, so the family needs the same SQLite
+    connection the Activity Master uses. It also needs the *early dates*, which no activity row
+    carries: :class:`ActivityMaster` has no ``planned_start`` and no ``early_finish`` column, so
+    the window reads them from the published schedule FACT projection the Gantt already uses.
+    Without that provider every candidate row is refused with
+    UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING, which is the honest answer -- the alternative is a
+    dialog that invents a CPM result.
+
+    ``progress_api`` is optional on purpose: a composition without the progress-history stores
+    still has an Activity Master, and the family then writes the rows directly instead of
+    claiming events it cannot append.
+    """
+
+    if activities is None or settings_repository is None:
+        return None
+    if schedule_facts_provider is None:
+        return None
+    connection = getattr(activities, "connection", None)
+    if not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteUpdateProgressRunStore(connection)
+    store.initialize()
+
+    def _day_resolver(scope, settings):  # type: ignore[no-untyped-def]
+        if calendar_registry_factory is None:
+            return None
+        try:
+            return calendar_registry_factory().resolve(settings.project_calendar)
+        except Exception:  # noqa: BLE001 - an unbound calendar is a stated limitation
+            return None
+
+    def _facts(scope, auth_context):  # type: ignore[no-untyped-def]
+        try:
+            data = schedule_facts_provider(scope, auth_context)
+        except Exception:  # noqa: BLE001 - an unreadable projection is a stated refusal
+            return {}
+        return facts_from_schedule_data(data)
+
+    return UpdateProgressHttpRoutes(
+        service=UpdateProgressService(
+            settings=settings_repository,
+            activities=activities,
+            assignments=assignments,
+            progress_api=progress_api,
+            runs=store,
+            facts=_facts,
+            authorization_policy=authorization_policy,
             clock=None if clock is None else clock.now,
             connection=connection,
             day_resolver=_day_resolver,
@@ -892,6 +970,21 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    update_progress_routes = _build_update_progress_routes(
+        activities=activity_master_repository,
+        settings_repository=project_schedule_settings_repository,
+        assignments=tracking_resource_assignment_repository,
+        progress_api=activity_progress_api,
+        schedule_facts_provider=PublishedScheduleFactsProvider(
+            snapshot_repository, provider
+        ),
+        calendar_registry_factory=calendar_registry_factory,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+        authorization_policy=authorization_policy,
+    )
     comparisons_routes = _build_comparisons_routes(
         activities=activity_master_repository,
         wbs=wbs_master_repository,
@@ -1004,6 +1097,7 @@ def build_project_lifecycle_wsgi_app(
                 tracking_layout_routes,
                 leveling_log_routes,
                 apply_actuals_routes,
+                update_progress_routes,
                 comparisons_routes,
                 dissolve_routes,
                 fill_down_routes,

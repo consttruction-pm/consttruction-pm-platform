@@ -214,6 +214,7 @@ import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-acti
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
+import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceReplaceDialog } from "./workspace-replace.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
@@ -3501,6 +3502,28 @@ function renderApp(
           projects: currentBootstrap?.openableProjects() ?? [],
           locale: state.locale,
           canRecord: canWriteProject(activeWorkspaceRoles),
+          onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.update-progress": {
+        // Help v26 Ch.14 (printed "Page 181 of 187"): Update Progress is a dialog of its own on
+        // the open project — a New Data Date field, the three "Update Progress For" rules, and
+        // the recalculation switch — and its Apply "changes Current Data date to the New Data
+        // Date you specify" (printed "Page 182 of 187"). So the window takes this project's
+        // context and the layout's selection, and reads every date, label and count from
+        // /p6/update-progress rather than guessing them here. `canRecord` mirrors the Admin >
+        // Project "Apply Actuals" box (G57530-01, chunk 489) that both writes bind to; the server
+        // stays the authority. A run rewrites activity rows and moves the data date, so the
+        // workspace is re-read when the run is applied and again when the dialog closes.
+        mountWorkspaceUpdateProgressDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          selectedActivityIds: selectedActivityIdList(state),
+          projectName: activeProjectLabel(state.context.project_id),
           onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
           onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
         });
