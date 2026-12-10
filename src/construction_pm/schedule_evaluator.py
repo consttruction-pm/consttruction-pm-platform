@@ -348,6 +348,10 @@ def _evaluate_materialized(
                         backward_shifts=tuple(backward_shifts),
                         conflicts_before=tuple(conflicts_before),
                         residual_over_allocations=tuple(residuals),
+                        # The same run's assignment ledger: a nondriving placement that
+                        # failed while the activity moved is a leveling failure the
+                        # activity-level conflicts cannot report (Ch.6 index 302).
+                        resource_dependent_placement=placement,
                     ),
                 )
             return ScheduleEvaluationResult(
