@@ -360,6 +360,8 @@ test("the menu markup is a menu, and each item names its command and reason", ()
   assert.ok(markup.includes("position:absolute;left:12px;top:30px"), "the right-click path anchors to the pointer");
   assert.ok(markup.includes('data-scenario-display-item="expand-all" disabled title="Every node is already expanded."'));
   assert.equal(renderDisplayMenu(ui, { ...shown, menuOpen: false }), "");
+});
+
 
 test("a failed merge notice names the location of prmReflectionMerge.log (p.25)", () => {
   const details = {

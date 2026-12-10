@@ -568,20 +568,6 @@ function labels(locale: string): DialogUi {
  */
 export { carriesCheckBox, groupRows, type GridGroup } from "./scenario-difference-report.js";
 
-/**
- * Whether this grid row is the one that carries its band's Merge check box (p.20, p.24).
- *
- * `boxed` holds the activities that already have a box in the group being rendered, so the
- * answer is yes for the first selectable row of each activity and no for the rest. A row the
- * plan cannot write (a Duplicate Record, or a project/WBS band the Merge column refuses) never
- * takes the box, which is the point: it is still displayed, with its own refusal sentence.
- */
-export function carriesCheckBox(
-  row: ScenarioMergeResponse["grid"][number],
-  boxed: ReadonlySet<string>,
-): boolean {
-  return row.merge_selectable && Boolean(row.activity_id) && !boxed.has(row.activity_id);
-}
 
 function renderGridBody(
   response: ScenarioMergeResponse,
