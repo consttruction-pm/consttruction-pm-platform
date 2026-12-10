@@ -10,6 +10,7 @@ It does not modify the original tool definitions or the AI action runtime.
 from __future__ import annotations
 
 from typing import Mapping
+from uuid import uuid4
 
 from .ai_action_runtime import AIActionToolDefinition
 from .ai_action_tool_registry import build_ai_action_tools
@@ -22,11 +23,114 @@ from .ai_gateway import (
 from .qoder_host_adapter import QODER_HOST_ID
 
 
+# A tool's own verb describes the operation; the Gateway's side-effect class
+# decides how it is guarded. ``create``, ``update`` and ``delete`` are therefore
+# mutations, not a fourth class of their own: left unmapped they defaulted to
+# ``"none"``, which advertised a mutating capability as side-effect-free - no
+# revision requirement and a read service binding. A verb absent from this table
+# fails at registration instead of inheriting the harmless reading.
 _SIDE_EFFECT_MAP = {
     "read": "none",
+    "create": "write",
+    "update": "write",
     "write": "write",
+    "execute": "write",
+    "delete": "destructive",
     "destructive": "destructive",
 }
+
+
+# Every capability is bound to one canonical Engineering permission. The
+# ``{domain}.{action}`` spelling the tool metadata carries is a description of
+# the operation, not a grant: "form.write" and "activities.create" name nothing
+# the account model can decide, so a contract built from them would authorize
+# nothing or everything depending on who read it next. A tool missing from this
+# table fails at registration instead of inheriting an invented permission.
+CANONICAL_CAPABILITY_PERMISSIONS = {
+    "activity.calendar.assign": "project.schedule",
+    "activity.create": "project.write",
+    "activity.delete": "project.write",
+    "activity.update": "project.write",
+    "baseline.capture": "project.write",
+    "baseline.variance": "project.read",
+    # The legacy schedule tools are mapped to the permission their own service
+    # checks, so the Gateway grant and the service decision cannot drift:
+    # P6CalendarAPI and GlobalChangeService gate a read on project.read and a
+    # mutation on project.write, while the project data date goes through
+    # P6ScheduleSnapshotPublicationAPI.save_settings, whose minimum is
+    # project.schedule.
+    "calendar.read": "project.read",
+    "calendar.working_days.update": "project.write",
+    "change.history.read": "project.read",
+    "evm.summary": "project.read",
+    "form_approval_status": "form.read",
+    "form_clone": "form.create",
+    "form_compare_versions": "form.read",
+    "form_create": "form.create",
+    # Version history, formula testing and the assignee directory are read paths
+    # in FormBuilderAPI, which gates each one on FORM_READ itself.
+    "form_get_version": "form.read",
+    "form_library_search": "form.read",
+    "form_list": "form.read",
+    "form_list_assignees": "form.read",
+    "form_list_versions": "form.read",
+    "form_preview": "form.read",
+    "form_publish": "form.publish",
+    "form_read": "form.read",
+    "form_report_analyze": "form.read",
+    "form_report_compare": "form.read",
+    "form_report_export": "form.export",
+    "form_report_provenance": "form.read",
+    "form_report_summarize": "form.read",
+    "form_submission_list": "form.read",
+    "form_submission_read": "form.read",
+    "form_submission_search": "form.read",
+    "form_submission_validate": "form.read",
+    "form_submission_write": "form.fill",
+    "form_test_formula": "form.read",
+    "form_update": "form.design",
+    "form_validate": "form.read",
+    "form_workflow": "form.review",
+    "global_change.execute": "project.write",
+    "global_change.preview": "project.read",
+    "management.report": "project.read",
+    "project.comparison": "project.read",
+    "project.data_date.read": "project.read",
+    "project.data_date.update": "project.schedule",
+    "project.plan.create": "project.write",
+    "qoder.agent.connection.disconnect": "assistant.action",
+    "qoder.agent.connection.reconnect": "assistant.action",
+    "qoder.agent.reply.read": "assistant.action",
+    "qoder.agent.session.start": "assistant.action",
+    "qoder.agent.turn.send": "assistant.action",
+    # Every report tool is bound to the permission the report service checks itself:
+    # ReportApplicationService._allow* requires PROJECT_READ for the catalogue-shaped
+    # reads and for ``run_report`` too - generating a report reads the authoritative
+    # dataset and appends an immutable run, it does not change the schedule. The write
+    # class in the contract comes from that stored run, not from the permission.
+    "report.catalogue": "project.read",
+    "report.export_run": "project.read",
+    "report.list_definitions": "project.read",
+    "report.list_runs": "project.read",
+    "report.read_definition": "project.read",
+    "report.read_run": "project.read",
+    "report.run": "project.read",
+    "relationship.create": "project.write",
+    "relationship.delete": "project.write",
+    "relationship.update": "project.write",
+    "resource.assignment.create": "project.write",
+    "resource.capacity": "project.read",
+    "resource.leveling": "project.schedule",
+    "schedule.critical_path": "project.read",
+    "wbs.tree": "project.read",
+}
+
+
+def canonical_permission_for(tool_name: str) -> str:
+    permission = CANONICAL_CAPABILITY_PERMISSIONS.get(tool_name)
+    if permission is None:
+        raise ValueError(f"CUBI_CAPABILITY_PERMISSION_UNMAPPED:{tool_name}")
+    return permission
 
 
 def _tool_to_contract(
@@ -34,14 +138,26 @@ def _tool_to_contract(
     *,
     version: str = "1.0",
     extra_hosts: tuple[str, ...] = (),
+    hosts: tuple[str, ...] | None = None,
 ) -> CapabilityContract:
     """Convert an AI action tool definition to a Gateway capability contract."""
-    side_effect = _SIDE_EFFECT_MAP.get(tool.action, "none")
+    try:
+        side_effect = _SIDE_EFFECT_MAP[tool.action]
+    except KeyError:
+        raise ValueError(
+            f"CUBI_CAPABILITY_SIDE_EFFECT_UNMAPPED:{tool.tool_name}:{tool.action}"
+        ) from None
     approval_mode = "human" if tool.requires_human_approval else "none"
 
-    hosts = (QODER_HOST_ID, "internal")
-    if extra_hosts:
-        hosts = tuple(dict.fromkeys(hosts + extra_hosts))
+    # ``hosts`` replaces the default pair outright. The reverse direction uses it
+    # to stay internal-only, so a Qoder connector cannot ask CUBI to drive a
+    # Qoder agent on the user's behalf.
+    if hosts is not None:
+        resolved_hosts = tuple(dict.fromkeys(hosts))
+    else:
+        resolved_hosts = (QODER_HOST_ID, "internal")
+        if extra_hosts:
+            resolved_hosts = tuple(dict.fromkeys(resolved_hosts + extra_hosts))
 
     service_binding = (
         f"ai_action_runtime.propose:{tool.tool_name}"
@@ -50,16 +166,22 @@ def _tool_to_contract(
     )
 
     scope = "tenant/project"
-    revision_required = tool.action in ("write", "destructive")
+    # The side-effect class, not the verb, decides the ordering requirement: a
+    # mutation that does not name a revision cannot be serialised against the
+    # project state it claims to change.
+    revision_required = side_effect != "none"
 
-    capability_id = tool.tool_name.replace("_", "-")
+    # The tool name is the contract id, verbatim: Workstream A fixes the tool
+    # identifiers (``form_create`` ... ``form_report_provenance``) and an agent
+    # must see in ``tools/list`` exactly the id the Registry documents.
+    capability_id = tool.tool_name
 
     return CapabilityContract(
         capability_id=capability_id,
         version=version,
-        title=capability_id.replace(".", " ").replace("-", " ").title(),
+        title=capability_id.replace(".", " ").replace("-", " ").replace("_", " ").title(),
         description=tool.description or f"CUBI capability: {capability_id}",
-        permission=f"{tool.resource_domain}.{tool.action}",
+        permission=canonical_permission_for(tool.tool_name),
         scope=scope,
         service_binding=service_binding,
         side_effect=side_effect,
@@ -68,7 +190,7 @@ def _tool_to_contract(
         revision_required=revision_required,
         input_schema=tool.input_schema,
         output_schema={"type": "object", "additionalProperties": True},
-        supported_hosts=hosts,
+        supported_hosts=resolved_hosts,
     )
 
 
@@ -78,6 +200,7 @@ def register_tools_as_capabilities(
     *,
     version: str = "1.0",
     executor_factory=None,
+    hosts: tuple[str, ...] | None = None,
 ) -> tuple[CapabilityContract, ...]:
     """Register AI action tools as Gateway capabilities.
 
@@ -89,7 +212,7 @@ def register_tools_as_capabilities(
     contracts: list[CapabilityContract] = []
 
     for tool in tools:
-        contract = _tool_to_contract(tool, version=version)
+        contract = _tool_to_contract(tool, version=version, hosts=hosts)
         executor = _make_executor(tool) if executor_factory is None else executor_factory(tool)
         registry.register(contract, executor)
         contracts.append(contract)
@@ -109,24 +232,35 @@ def _make_executor(tool: AIActionToolDefinition) -> CapabilityExecutor:
         from .ai_action_boundary import AIActionProposal
         from .ai_action_runtime import AIActionRuntimeContext
 
+        revision_id = principal.revision_id or "0"
         context = AIActionRuntimeContext(
             tenant_id=principal.tenant_id,
             project_id=principal.project_id or "",
-            project_revision_id=principal.revision_id or "0",
+            project_revision_id=revision_id,
             subject_id=principal.subject_id,
             roles=frozenset(principal.roles),
+            account_type=principal.account_type,
         )
-
+        # The Gateway checks the JSON shape; the tool's own validator and scope
+        # check are what turn that shape into an authoritative request. Skipping
+        # them would let a connector reference a foreign record that the web
+        # surface refuses, because the assistant path runs both before mutating.
+        validated = dict(tool.validate_payload(payload))
+        if tool.validate_scope is not None:
+            tool.validate_scope(validated, context)
         proposal = AIActionProposal(
             tenant_id=principal.tenant_id,
             project_id=principal.project_id or "",
-            project_revision_id=principal.revision_id or "0",
-            requested_by=principal.subject_id,
+            proposal_id=idempotency_key or str(uuid4()),
             tool_name=tool.tool_name,
-            payload=dict(payload),
+            action=tool.action,
+            requires_human_approval=tool.requires_human_approval,
+            requested_by=principal.subject_id,
+            project_revision_id=revision_id,
+            resource_domain=tool.resource_domain,
         )
-
-        result = tool.execute(payload, proposal, idempotency_key or "", context)
+        proposal.validate()
+        result = tool.execute(validated, proposal, proposal.proposal_id, context)
         return dict(result)
 
     return execute
@@ -150,7 +284,32 @@ def register_all_tools_for_qoder(
     return register_tools_as_capabilities(registry, tools, version=version)
 
 
+def register_qoder_agent_capabilities(
+    registry: CapabilityRegistry,
+    *,
+    client: object | None,
+    version: str = "1.0",
+) -> tuple[CapabilityContract, ...]:
+    """Register the reverse direction, and only when a credential is deployed.
+
+    ``client=None`` is the disabled state: the registry gains nothing, so there
+    is nothing to discover, nothing to invoke, and no path to the platform. The
+    contracts are internal-only, so a Qoder connector can never use CUBI to
+    drive another Qoder agent.
+    """
+
+    if client is None:
+        return ()
+    from .qoder_agent_bridge import build_qoder_agent_tools
+
+    tools = build_qoder_agent_tools(client)
+    return register_tools_as_capabilities(
+        registry, tools, version=version, hosts=("internal",)
+    )
+
+
 __all__ = [
     "register_all_tools_for_qoder",
+    "register_qoder_agent_capabilities",
     "register_tools_as_capabilities",
 ]

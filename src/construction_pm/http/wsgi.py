@@ -85,6 +85,10 @@ class ProjectLifecycleWsgiApp:
             # The Apply Actuals dialog pages its runs register and names the row it shows
             # from the project list, both through the query string.
             or (path.startswith("/api/projects/") and "/p6/apply-actuals" in path)
+            # The authorization server reads its request - client, scope, PKCE
+            # challenge and callback state - from the query string.
+            or path.startswith("/api/oauth/")
+            or path == "/.well-known/oauth-authorization-server"
             # The Update Progress dialog asks for its counts and its plan against a New Data
             # Date it has not committed to yet, and pages its receipts register, both through the
             # query string.

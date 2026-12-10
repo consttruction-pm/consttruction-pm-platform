@@ -1,3 +1,8 @@
+---
+name: cubi-engineering-lifecycle
+description: Run the CUBI Engineering project lifecycle through the canonical tools - plan, calendar, resources, baseline, progress, analysis, report register, global changes. Use when the user wants to create or drive a project, asks how the steps sequence, or requests a report, export, or bulk schedule change.
+---
+
 # CUBI Engineering Lifecycle
 
 Use this skill to guide users through the complete CUBI Engineering project lifecycle, from project creation to management reporting.
@@ -86,6 +91,23 @@ Use this skill to guide users through the complete CUBI Engineering project life
     - Health indicators (on_track, slightly_over, over_budget)
     - No approval required
 
+14b. **Use the report register** (`report.catalogue`, `report.list_definitions`,
+     `report.read_definition`, `report.run`, `report.list_runs`, `report.read_run`,
+     `report.export_run`)
+    - `report.catalogue` first: it is the only source of the supported subjects,
+      parameter keys, export formats and locales. A subject or filter it does not
+      list cannot be requested.
+    - `report.run` generates a run from a *stored* definition and the project's own
+      registers. It declares a human approval because it stores an immutable run and
+      its audit event; an empty register answers with an empty table, never with
+      invented figures.
+    - `report.export_run` returns base64 with `filename`, `content_type`,
+      `byte_length` and `content_sha256` for `csv`, `xlsx` or `pdf`. It reports
+      `charts = UNSUPPORTED_IN_REPORT_PIPELINE`: the pipeline renders tables, not
+      charts, so a chart claim would be a fabrication.
+    - These ids are composed into both the native assistant and the MCP connector;
+      `management.report` is the assistant-side aggregate and stays separate.
+
 ### Phase 6: Global Changes
 15. **Preview change** (`global_change.preview`)
     - Preview impact of bulk changes
@@ -115,12 +137,26 @@ All write operations follow this sequence:
 
 ## Permission model
 
-| Role | Read | Write | Admin |
+Authorization is decided per invoke from the account's membership row, not from the
+role name in a token. `default_project_policy` reads `access_level` for the project:
+
+| Grant | Read | Write | Manage members/settings |
 |------|------|-------|-------|
-| `viewer` | ✓ | ✗ | ✗ |
-| `planner` | ✓ | ✓ (own projects) | ✗ |
-| `project_admin` | ✓ | ✓ (own projects) | ✓ (own projects) |
-| `global_admin` | ✓ | ✓ (all) | ✓ (all) |
+| `read` level | yes | no | no |
+| `write` level | yes | yes | only if the row says so |
+| project owner | yes | yes | yes |
+| `global_admin` | yes | yes | yes |
+
+A Pro User account with no membership row in the project holds nothing there, even
+with a stale role token, so a refusal after a revoked grant is the expected result and
+must be reported as such rather than retried through another tool.
+
+The two tool surfaces differ, and a claim of availability must say which one:
+
+| Surface | Composed tools |
+|---|---|
+| CUBI native assistant (preview/production app) | schedule, calendar, change, `management.report`, `report.*` |
+| MCP connector (`construction_pm.mcp_server_cli`) | `form_*`, `project.comparison`, `report.*` |
 
 ## Error handling
 
@@ -129,6 +165,13 @@ All write operations follow this sequence:
 - `AI_ACTION_PERMISSION_DENIED` — Insufficient permissions
 - `AI_ACTION_PAYLOAD_INVALID` — Payload validation failed
 - `AI_ACTION_TOOL_UNKNOWN` — Tool name not recognized
+
+## Safety rules before any write
+
+Read [rules/safety-and-authorization.md](${QODER_PLUGIN_ROOT}/rules/safety-and-authorization.md)
+from the plugin root. It is not loaded by the plugin host on its own, so this skill
+must open it: no fixed principal, no permission bypass, scope never taken from the
+model's payload, and a PARTIAL/BLOCKED capability is never reported as working.
 
 ## Evidence requirements
 

@@ -104,9 +104,26 @@
     {
       "source": "/api/:path*",
       "destination": "/api?__path=:path*"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api?__path=.well-known/oauth-authorization-server"
     }
   ],
   "headers": [
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    },
     {
       "source": "/api/(.*)",
       "headers": [

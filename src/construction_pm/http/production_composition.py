@@ -781,6 +781,16 @@ def build_project_lifecycle_wsgi_app(
     metrics_export: MetricsExportService | None = None,
     environment: Mapping[str, str] | None = None,
     operational_endpoints: bool = True,
+    # The authorization server needs the identity service that owns the session
+    # behind the cookie, so a deployment that has no identity gets no OAuth surface
+    # rather than one that answers every request with a refusal.
+    identity_service: object | None = None,
+    oauth_service: object | None = None,
+    # The hosted MCP connector needs the Gateway the deployment composed, because a
+    # session must invoke the same capabilities the native assistant does. With no
+    # gateway there is no /api/mcp at all rather than one that refuses every request.
+    mcp_gateway: object | None = None,
+    mcp_project_access: object | None = None,
 ) -> ProjectLifecycleWsgiApp:
     """Compose the production-facing lifecycle WSGI seam.
 
@@ -1173,6 +1183,34 @@ def build_project_lifecycle_wsgi_app(
         lifecycle_api=lifecycle_api,
         authorization_policy=authorization_policy,
     )
+    # Zero-intersection mount: the CUBI authorization server (§9). Dynamic
+    # registration stays closed unless the deployment opens it explicitly.
+    from .oauth_routes import build_oauth_routes
+
+    # The Streamable-HTTP MCP transport (§11): one endpoint, the bearer in the
+    # Authorization header, and no password path at all. It is mounted only with an
+    # authorization server behind it, so a session cannot be opened anonymously.
+    mcp_routes = None
+    if mcp_gateway is not None and identity_service is not None and oauth_service is not None:
+        from .mcp_http_routes import build_mcp_http_routes
+        from construction_pm.mcp_authentication import MCPAuthenticator
+
+        mcp_routes = build_mcp_http_routes(
+            gateway=mcp_gateway,
+            authenticator=MCPAuthenticator(identity_service, oauth_service=oauth_service),
+            project_access=mcp_project_access,
+        )
+
+    oauth_routes = build_oauth_routes(
+        service=oauth_service,
+        identity=identity_service,
+        allow_dynamic_registration=str(
+            (os.environ if environment is None else environment).get(
+                "CUBI_OAUTH_DYNAMIC_REGISTRATION", ""
+            )
+        ).strip().lower()
+        in {"1", "true", "yes", "on"},
+    )
 
     app: object = ProjectLifecycleWsgiApp(
         routes,
@@ -1190,6 +1228,8 @@ def build_project_lifecycle_wsgi_app(
                 comparisons_routes,
                 dissolve_routes,
                 fill_down_routes,
+                oauth_routes,
+                mcp_routes,
             )
             if family is not None
         ),

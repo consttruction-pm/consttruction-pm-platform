@@ -126,6 +126,22 @@ def build_calendar_read_tool(
         "requires_human_approval": False,
         "validate_payload": validate_payload,
         "execute": execute,
+        "description": (
+            "Read one calendar definition of the project: its kind, name, base "
+            "calendar, calendar type and record revision. Answers "
+            "``found: false`` when the identifier and version do not exist, so a "
+            "missing calendar is reported instead of invented. Needs the "
+            "project read permission."
+        ),
+        "input_schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["calendar_id"],
+            "properties": {
+                "calendar_id": {"type": "string", "minLength": 1},
+                "calendar_version": {"type": "string", "minLength": 1},
+            },
+        },
     }
 
 
@@ -219,11 +235,55 @@ def build_calendar_working_days_update_tool(
 
     return {
         "tool_name": "calendar.working_days.update",
-        "action": "update",
+        "action": "write",
         "resource_domain": "calendar",
         "requires_human_approval": True,
         "validate_payload": validate_payload,
         "execute": execute,
+        "description": (
+            "Change which days a project calendar counts as working: the weekday "
+            "pattern, holidays and single-day exceptions. At least one of "
+            "working_weekdays, holidays or exceptions must be given, and only "
+            "the listed fields are rewritten. Guarded by the calendar record "
+            "revision and the project write permission, and it needs human "
+            "approval because durations depend on the result."
+        ),
+        "input_schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["calendar_id"],
+            "properties": {
+                "calendar_id": {"type": "string", "minLength": 1},
+                "calendar_version": {"type": "string", "minLength": 1},
+                "expected_revision": {"type": "integer", "minimum": 0},
+                "working_weekdays": {
+                    "type": "array",
+                    "minItems": 0,
+                    "maxItems": 7,
+                    "items": {"type": "integer", "minimum": 0, "maximum": 6},
+                },
+                "holidays": {
+                    "type": "array",
+                    "maxItems": 3660,
+                    "items": {"type": "string", "minLength": 10, "maxLength": 10},
+                },
+                "exceptions": {
+                    "type": "array",
+                    "maxItems": 3660,
+                    "items": {"type": "object", "additionalProperties": True},
+                },
+                "daily_intervals": {
+                    "type": "array",
+                    "maxItems": 240,
+                    "items": {"type": "object", "additionalProperties": True},
+                },
+                "time_period_factors": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {"type": "object", "additionalProperties": True},
+                },
+            },
+        },
     }
 
 
