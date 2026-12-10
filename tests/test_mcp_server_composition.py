@@ -9,6 +9,7 @@ happens when the deployment names no issuer.
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
@@ -128,13 +129,17 @@ def _captured(monkeypatch):
     return captured
 
 
-def _boot(db: str, monkeypatch, *, issuer: str | None) -> None:
+def _boot(db: str, monkeypatch, *, issuer: str | None, credential: str | None = None) -> None:
     monkeypatch.setenv("CUBI_MCP_DB", db)
+    if credential is None:
+        monkeypatch.delenv("CUBI_MCP_CREDENTIAL", raising=False)
     monkeypatch.setenv("CUBI_MCP_PROJECT", "project-cli")
     if issuer is None:
         monkeypatch.delenv("CUBI_PUBLIC_ORIGIN", raising=False)
     else:
         monkeypatch.setenv("CUBI_PUBLIC_ORIGIN", issuer)
+    if credential is not None:
+        monkeypatch.setenv("CUBI_MCP_CREDENTIAL", credential)
     mcp_server_cli.main()
 
 
@@ -188,7 +193,9 @@ class TestComposeTheStdioConnector:
 
     def test_the_entry_point_registers_the_part_i_tools(self, db, monkeypatch, captured):
         _boot(db, monkeypatch, issuer=ORIGIN)
-        registered = {contract.capability_id for contract in captured["gateway"].registry.snapshot()}
+        registered = {
+            contract.capability_id for contract in captured["gateway"].registry.snapshot()
+        }
         assert {
             "form_create",
             "form_read",
@@ -248,3 +255,37 @@ class TestComposeTheStdioConnector:
         )
         assert anonymous["error"]["message"] == "MCP_AUTHENTICATION_REQUIRED"
         assert "tools" not in anonymous
+
+
+class TestProvisionTheConnector:
+    def test_the_environment_bearer_becomes_the_connectors_own(self, db, monkeypatch, captured):
+        """This is how the Qoder plugin connects: no password in the chat.
+
+        The connector is launched with the bearer the account approved on the CUBI
+        consent screen, and an unqualified request is answered as that account.
+        """
+
+        token = _mint_bearer(db)
+        _boot(db, monkeypatch, issuer=ORIGIN, credential=token)
+        assert captured["config"].credential == token
+        server = MCPServer(
+            gateway=captured["gateway"],
+            config=captured["config"],
+            authenticator=captured["authenticator"],
+            project_access=captured["project_access"],
+        )
+        server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        status = server.handle_request(
+            {"jsonrpc": "2.0", "id": 2, "method": "auth/status", "params": {}}
+        )
+        assert status["result"]["via"] == "oauth_bearer"
+        assert status["result"]["user_id"] == "u-cli"
+        assert token not in json.dumps(status, default=str)
+
+    def test_a_non_bearer_credential_refuses_to_boot(self, db, monkeypatch, captured):
+        """A session token stands for the whole account, so it is not a connector key."""
+
+        with pytest.raises(ValueError) as excinfo:
+            _boot(db, monkeypatch, issuer=ORIGIN, credential="cp_not_a_bearer")
+        assert str(excinfo.value) == "MCP_CREDENTIAL_MUST_BE_A_BEARER_TOKEN"
+        assert captured == {}

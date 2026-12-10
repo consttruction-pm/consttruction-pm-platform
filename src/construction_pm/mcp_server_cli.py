@@ -128,9 +128,12 @@ def main() -> None:
 
     # An operator may pin the deployment to one project. With nothing pinned, a
     # session discovers nothing until cubi/project_select authorizes a membership.
+    # A connector that finished the §9 browser flow can also be given its bearer in
+    # the environment, so no password ever passes through Qoder or this process.
     config = MCPServerConfig(
         project_id=(os.environ.get("CUBI_MCP_PROJECT") or "").strip() or None,
         revision_id=(os.environ.get("CUBI_MCP_REVISION") or "").strip() or None,
+        credential=(os.environ.get("CUBI_MCP_CREDENTIAL") or "").strip() or None,
     )
 
     run_mcp_server(

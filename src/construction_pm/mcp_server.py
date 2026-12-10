@@ -42,6 +42,7 @@ from .mcp_authentication import (
     MCPAuthenticator,
     extract_token,
 )
+from .oauth_authorization import ACCESS_TOKEN_PREFIX
 from .qoder_host_adapter import QODER_HOST_ID, QoderHostAdapter, QoderSession
 
 
@@ -82,10 +83,20 @@ class MCPServerConfig:
     moves to another project only through ``cubi/project_select``, which reads the
     membership row before pinning it. A model or a Qoder prompt cannot name a
     project the account is not a member of.
+
+    ``credential`` is the connector's own OAuth access token, provisioned by the
+    deployment after the §9 browser flow. A Qoder prompt is never asked for a
+    password, so the process holds a limited bearer instead - and nothing else:
+    a session token or a password is refused at construction.
     """
 
     project_id: str | None = None
     revision_id: str | None = None
+    credential: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.credential and not self.credential.startswith(ACCESS_TOKEN_PREFIX):
+            raise ValueError("MCP_CREDENTIAL_MUST_BE_A_BEARER_TOKEN")
 
 
 @dataclass
@@ -96,10 +107,10 @@ class MCPServer:
     QoderHostAdapter. The server does not access canonical services
     directly.
 
-    When an authenticator is supplied, tools/list and tools/call require a
-    valid CUBI session token and the principal is resolved from the real
-    identity store. Without an authenticator the server refuses every
-    protected operation.
+    Every protected operation requires a valid CUBI credential, resolved from the
+    real identity store on each request: a session token from ``auth/login``, or
+    the OAuth bearer the deployment provisioned in ``MCPServerConfig.credential``.
+    Without an authenticator the server refuses every protected operation.
     """
 
     gateway: UniversalCapabilityGateway
@@ -133,6 +144,11 @@ class MCPServer:
             session_id=f"mcp-{uuid.uuid4().hex[:12]}",
         )
 
+    def _credential(self, params: Any) -> str | None:
+        """The request's own credential, else the bearer the deployment provisioned."""
+
+        return extract_token(params) or self.config.credential
+
     def _require_identity(
         self, params: Any, scope: str | None = None
     ) -> MCPAuthenticatedIdentity:
@@ -141,7 +157,7 @@ class MCPServer:
                 INVALID_REQUEST,
                 "MCP_AUTHENTICATION_NOT_CONFIGURED",
             )
-        token = extract_token(params)
+        token = self._credential(params)
         try:
             identity = self.authenticator.resolve(token)
             if scope is not None:
@@ -240,7 +256,9 @@ class MCPServer:
     def _handle_auth_logout(self, params: Any) -> dict[str, Any]:
         if self.authenticator is None:
             raise MCPError(INVALID_REQUEST, "MCP_AUTHENTICATION_NOT_CONFIGURED")
-        token = extract_token(params)
+        # A connector that was given its own bearer may disconnect with no argument
+        # at all; it is revoking the credential the deployment already holds.
+        token = self._credential(params)
         if not token:
             raise MCPError(INVALID_PARAMS, "Session token is required")
         pinned_key: str | None = None
@@ -256,7 +274,7 @@ class MCPServer:
     def _handle_auth_status(self, params: Any) -> dict[str, Any]:
         if self.authenticator is None:
             return {"authenticated": False}
-        token = extract_token(params)
+        token = self._credential(params)
         identity: MCPAuthenticatedIdentity | None = None
         try:
             identity = self.authenticator.resolve(token)

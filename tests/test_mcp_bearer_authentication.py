@@ -191,7 +191,7 @@ def _bearer(world, *, scopes: tuple[str, ...] = OAUTH_SCOPES, session: str | Non
     ).access_token
 
 
-def _server(world, *, members=None, with_oauth: bool = True) -> dict:
+def _server(world, *, members=None, with_oauth: bool = True, credential: str | None = None) -> dict:
     """An MCP server wired exactly like the deployed one, minus the stdio loop."""
 
     authenticator = MCPAuthenticator(
@@ -206,7 +206,7 @@ def _server(world, *, members=None, with_oauth: bool = True) -> dict:
     access = _StubProjectAccess(set(members or set()))
     server = MCPServer(
         gateway=gateway,
-        config=MCPServerConfig(project_id="project-default"),
+        config=MCPServerConfig(project_id="project-default", credential=credential),
         authenticator=authenticator,
         project_access=access,
     )
@@ -430,3 +430,63 @@ class TestStatusSurface:
         assert PASSWORD not in body
         assert token not in body
         assert VERIFIER not in body
+
+
+class TestProvisionedConnectorCredential:
+    """How the Qoder plugin is meant to connect: a bearer in the connector config.
+
+    No password is ever typed into a chat, pasted into MCP, or stored by the
+    connector. The deployment holds the limited credential the account approved on
+    the CUBI consent screen, and every request is still checked live.
+    """
+
+    def test_the_connector_works_with_no_credential_in_the_request(self, world):
+        token = _bearer(world)
+        env = _server(world, members={("t-1", "project-a", "u-1")}, credential=token)
+        listed = _call(env, "tools/list")
+        assert _tool_names(listed) == [CAPABILITY]
+        status = _call(env, "auth/status")
+        assert status["result"]["via"] == "oauth_bearer"
+        assert status["result"]["user_id"] == "u-1"
+        selected = _call(env, "cubi/project_select", {"project_id": "project-a"})
+        assert selected["result"]["selected"] is True
+        _call(env, "tools/list")
+        assert env["authorizer"].principals[-1].project_id == "project-a"
+
+    def test_a_request_credential_outranks_the_provisioned_one(self, world):
+        env = _server(world, members={("t-1", "project-a", "u-1")})
+        other = _bearer(world)
+        refused = _call(env, "cubi/project_select", {"project_id": "project-a"}, token=other)
+        assert refused["result"]["selected"] is True
+        pinned = _call(env, "auth/status", token=other)
+        assert pinned["result"]["scope_source"] == "selected"
+        # The connector's own credential never moved with it.
+        provisioned = _server(world, members={("t-1", "project-a", "u-1")}, credential=_bearer(world))
+        untouched = _call(provisioned, "auth/status")
+        assert untouched["result"]["scope_source"] == "deployment_default"
+
+    def test_only_a_bearer_may_be_provisioned(self, world):
+        session = _session(world)
+        with pytest.raises(ValueError) as bearer:
+            MCPServerConfig(credential=session)
+        assert str(bearer.value) == "MCP_CREDENTIAL_MUST_BE_A_BEARER_TOKEN"
+        with pytest.raises(ValueError):
+            MCPServerConfig(credential=PASSWORD)
+
+    def test_a_revoked_provisioned_bearer_stops_mid_session(self, world):
+        token = _bearer(world)
+        env = _server(world, credential=token)
+        assert _tool_names(_call(env, "tools/list")) == [CAPABILITY]
+        assert _call(env, "auth/logout")["result"] == {"revoked": True}
+        assert _refusal_code(_call(env, "tools/list")) == AUTH_INVALID_TOKEN
+        assert env["authorizer"].capabilities == [CAPABILITY]
+
+    def test_the_provisioned_bearer_is_never_echoed(self, world):
+        token = _bearer(world, scopes=(SCOPE_IDENTITY,))
+        env = _server(world, credential=token)
+        _call(env, "auth/status")
+        _call(env, "tools/list")
+        _call(env, "cubi/project_select", {"project_id": "project-a"})
+        body = json.dumps(env["responses"], default=str)
+        assert token not in body
+        assert PASSWORD not in body
