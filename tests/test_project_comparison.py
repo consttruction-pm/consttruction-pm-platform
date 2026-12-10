@@ -276,19 +276,90 @@ class TestProjectComparisonService:
         assert result.baseline_id == "BL-001"
     
     def test_compare_revisions_raises_not_implemented(self):
-        """Revision comparison is not yet implemented."""
+        """Revision comparison requires snapshot repository."""
         service = ProjectComparisonService(
             baseline_service=MagicMock(),
             activity_repository=MagicMock(),
+            snapshot_repository=None,
         )
         
-        with pytest.raises(NotImplementedError, match="REVISION_COMPARISON_NOT_IMPLEMENTED"):
+        with pytest.raises(NotImplementedError, match="REVISION_COMPPARISON_REQUIRES_SNAPSHOT_REPOSITORY"):
             service.compare_revisions(
                 project_id="PROJ-001",
                 source_revision=0,
                 target_revision=1,
                 tenant_id="TENANT-001",
             )
+    
+    def test_compare_revisions_with_snapshots(self):
+        """Revision comparison works with snapshot repository."""
+        from datetime import datetime
+        from construction_pm.schedule_input_snapshot_repository import ScheduleInputSnapshot
+        from construction_pm.backend_p0.models import BackendScope
+        
+        baseline_service = MagicMock()
+        activity_repository = MagicMock()
+        snapshot_repository = MagicMock()
+        
+        # Create mock snapshots
+        source_scope = BackendScope(
+            tenant_id="TENANT-001",
+            project_id="PROJ-001",
+            project_revision=0,
+        )
+        target_scope = BackendScope(
+            tenant_id="TENANT-001",
+            project_id="PROJ-001",
+            project_revision=1,
+        )
+        
+        source_snapshot = ScheduleInputSnapshot(
+            scope=source_scope,
+            snapshot_id="snap-001",
+            snapshot_hash="hash-001",
+            canonical_payload='{"activities": [{"activity_id": "A001", "planned_start": "2026-01-01", "planned_finish": "2026-01-10", "budgeted_cost": "1000", "wbs_id": "WBS-001"}]}',
+            calculation_identity="calc-001",
+            created_at=datetime(2026, 1, 1),
+            record_revision=0,
+            calculation_identity_version=2,
+        )
+        
+        target_snapshot = ScheduleInputSnapshot(
+            scope=target_scope,
+            snapshot_id="snap-002",
+            snapshot_hash="hash-002",
+            canonical_payload='{"activities": [{"activity_id": "A001", "planned_start": "2026-01-05", "planned_finish": "2026-01-15", "budgeted_cost": "1200", "wbs_id": "WBS-001"}]}',
+            calculation_identity="calc-002",
+            created_at=datetime(2026, 1, 2),
+            record_revision=0,
+            calculation_identity_version=2,
+        )
+        
+        snapshot_repository.list.side_effect = [
+            [source_snapshot],
+            [target_snapshot],
+        ]
+        
+        service = ProjectComparisonService(
+            baseline_service=baseline_service,
+            activity_repository=activity_repository,
+            snapshot_repository=snapshot_repository,
+        )
+        
+        result = service.compare_revisions(
+            project_id="PROJ-001",
+            source_revision=0,
+            target_revision=1,
+            tenant_id="TENANT-001",
+        )
+        
+        assert result.mode == "revision_vs_revision"
+        assert result.source_revision == 0
+        assert result.target_revision == 1
+        assert len(result.rows) == 1
+        assert result.rows[0].status == "updated"
+        assert result.rows[0].start_variance_days == 4
+        assert result.rows[0].cost_variance == Decimal("200")
     
     def test_compare_projects_raises_not_implemented(self):
         """Project comparison is not yet implemented."""
