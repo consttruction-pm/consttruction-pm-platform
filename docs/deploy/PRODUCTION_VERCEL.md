@@ -696,3 +696,229 @@ choosing between (a) and (b) is a definition decision, not a measurement one.
 
 **No production change was made for this section.** Nothing was promoted, rolled back, renamed or reconfigured;
 no credential was typed or printed; all reads above are anonymous and GET-only.
+
+## 2026-12-10 (16:28Z–16:47Z) — the owner selects the LIF-06 reading, and the alias topology behind root cause #2 is measured
+
+**The definition decision, taken by the owner.** Reading **(a)** of the 2026-11-26 condition quoted
+above is selected: **any Vercel-served origin that follows `main` is valid acceptance evidence for a
+login cycle.** This arrived as the owner's brief on 2026-12-10, after the 16:19:14Z standing-duty
+round; the reads in this section were taken 16:28Z–16:47Z in the same session. It is a decision about
+what counts as evidence, so it belongs to the owner and not to a measurement — which is why the
+previous paragraph registered both readings instead of picking one.
+
+**The witness that reading (a) selects, with its build and time.** `POST /api/session` 200 →
+`GET /api/session` 200 → `GET /api/projects` 200 → `DELETE /api/session` 204 (CSRF header replayed
+from the non-`HttpOnly` cookie) → `GET /api/session` 401 → replayed token 401
+(`revocation_proved = true`), executed on `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`
+against served build `5102a4e7f` between 04:43:45Z and 04:44:20Z; artifact
+`e2e-login-5102a4e7f-1796877860.json`. That origin is *proven* to follow `main` by two independent
+reads taken for this section: `vercel inspect` on the origin returned `dpl_95LcYCPx84J4A3M95ysAyPB5tafm`
+(hostname `…-dhnbzvgs3-…`, `target=production`, status Ready, created 16:15:17Z) at 16:44:36Z, and the
+standing watcher's frozen round `witness-quota-1647.json` (`checked_utc=2026-12-10T16:38:03Z`, read-only,
+no credential file, no cookie) independently records `served_build = {commit_ref: main,
+commit_sha: 556fb675d9…, deployment_id: dpl_95LcYCPx84…}` with `/api/health/ready` 200, `/login` 200,
+`/api/session` 401, `/api/projects` 401, `five_xx = []`, `duty_ok = true`. `git ls-remote origin
+refs/heads/main` at 16:40:42Z is `556fb675d91226c2e9e78d2fb1962d2045290b71` — the same SHA the origin
+serves, i.e. production on this origin equals tip.
+
+**What this decision deliberately does not change.** The matrix row LIF-06 stays
+`BLOCKED_EXTERNAL`; flipping it to `VERIFIED` is a separate status edit the owner did not ask for, and
+the row's own remaining external inputs are untouched (`docs/governance/PROJECT_STATE_LEDGER.md`
+lines 966 and 975). `docs/governance/PROJECT_STATE_LEDGER.md` lines 1764 and 1774 also stay
+**flagged, not edited** — that file is outside this line's scope. Reading **(b)** and its cost remain
+written in the paragraph above so the owner can revert this choice without re-deriving it: under (b) no
+probe changes anything, because the blocker is a dashboard action, and it is now costed precisely below.
+
+**Root cause #2 re-read and confirmed, with the identifiers the 2026-11-26 record could not bind.** Each
+origin was resolved anonymously and the answer corroborated by an exact body match on `200 /`
+(`sha256` prefix, artifacts `alias-deployment-probe.txt`, `origin-fingerprint-probe.txt`,
+`probe-hosts-real.txt`, `probe-project-domain.txt`, 16:28Z–16:47Z):
+
+| Origin | Serving deployment | `target` | created | What it serves today |
+| --- | --- | --- | --- | --- |
+| `cubi-web-preview.vercel.app` | `dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` (`…-qkm0lkylp-…`) | production | 2026-11-13T15:44:27Z | 200 `/` 3,847 B (sha `60c7f262fb28`, byte-identical to the deployment hostname), **404** on `/api/health/ready` — no application routes |
+| `cubi-web-preview-foroughichamshir-7811.vercel.app` (project domain) | `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` (`…-2y8d6xaco-…`) | **preview** | 2026-11-22T05:19:08Z | 200 `/` 5,197 B (sha `968ce45ce5f7`), `/api/health/ready` 200 117 B with `version=13`, `tables=59` and top-level keys `components`/`schema`/`status` only |
+| `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` | `dpl_95LcYCPx84J4A3M95ysAyPB5tafm` (`…-dhnbzvgs3-…`) | production | 2026-12-10T16:15:17Z | 200 `/` 5,063 B (sha `402d79a94894`), `/api/health/ready` 200 491 B with `version=48`, `tables=147` and a `pool` key present |
+
+So root cause #2 still holds unchanged fourteen days later: the project's production domain is pinned to
+deployment `2y8d6xaco` and was never promoted, and the short domain is pinned to an even older static
+deployment. The stale build gives itself away independently of the alias read — its readiness payload has
+no `pool` object, a key that has been present on `main` since merge `f7a30883b` (PR #2343), while the
+current build carries it (`probe-hosts-real.txt`: `components`/`pool`/`schema`/`status`).
+
+**One sentence of the section above is superseded by this measurement, not deleted.** The 15:32Z
+paragraph states that the deployment behind the short domain "was **not** re-read … so no claim is made".
+It has now been re-read twice (alias resolution and body hash), and the identifier named in root cause #2
+is real and reachable — `vercel alias ls` gave no row only because it was run without `--scope` and
+because its first page (20 rows, cursor `1796860173223`) carries no assignment to either stale domain.
+Nothing about the 2026-11-26 numbers is rewritten; they stay as their own dated record.
+
+**Method, so a later reader does not repeat the dead ends.** `x-vercel-id` on this plan carries a region
+plus one 32-character request id and **no `dpl_` token** (measured on all four probes: two segments,
+`fra1::<32 chars>`), so the serving deployment cannot be read from headers. `vercel inspect <origin-url>`
+does resolve an origin to its deployment, and is the authoritative read here. `vercel inspect`'s
+**Aliases block is not** — it lists the branch-derived hostname
+`cubi-web-preview-git-main-…` under every `main` deployment, including `dpl_9F2AwKvF9…` (16:31:27Z) and
+the superseded `dpl_FD2eezQaZMEJ78UrgtjJWhvyDdDP` (16:43:37Z), so it reports branch metadata rather than
+who currently answers a request. Deployment hostnames must also be taken from the `url` field, not derived
+from the deployment id: guessing `…-95LcYCPx8-…` returns a 107-byte 404, which is a bad host and not
+product behavior.
+`vercel ls` needs `--json` (not `--output json`), and `--limit 100` (max) covers only today's builds —
+2026-11-13 and 2026-11-22 fall outside that window (`found=[]`), which is why `vercel inspect` was used
+for them.
+
+**The production write that remains with the owner, now costed exactly.** Two independent dashboard
+actions, neither executed and neither needed under reading (a): reassign the project domain
+`cubi-web-preview-foroughichamshir-7811.vercel.app` from `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` to the current
+production deployment, and either reassign `cubi-web-preview.vercel.app` from
+`dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` to the same build or retire it and declare one canonical origin (then
+set `CONSTRUCTION_PM_PUBLIC_ORIGIN` to that exact host, since login, logout and mutations reject any
+other). Both change what users reach, so they wait for an explicit instruction.
+
+**No production change was made for this section.** Nothing was promoted, rolled back, re-aliased, renamed
+or reconfigured; no variable was read or printed; every read above is anonymous (GET only) or a
+read-only CLI listing.
+
+## 2026-12-10 (17:30Z) — Tools > Summarize cannot save on the Postgres deployment: divergence registered, production witness left BLOCKED-BY-AUTHORIZATION
+
+**What Help requires, quoted rather than paraphrased.** `docs/reference/help/engineering-v26/pages.txt`
+lines 23396–23420, under the heading *"Rolling up data with the summary service"*: "You can roll up data
+using the Tools, Summarize command. P6 Professional considers the summary settings for each project
+before including it in the rollup. When you roll up data, P6 Professional saves the new summary values to
+the project database, overwriting any previously calculated summary values." Persisting the rollup is the
+clause's point, so computing values and discarding them would not satisfy it.
+
+**What the shipped code does, cited at `origin/main` (all repository reads; no request was sent).**
+
+- `src/construction_pm/summarize_persistence.py:141` declares the `ProjectSummaryStore` protocol and
+  `:171` the only class in `src` whose name matches a summary-store implementation,
+  `SQLiteProjectSummaryStore`. There is no Postgres implementation to fall back to.
+- `src/construction_pm/http/production_composition.py:374-395` builds the register only when a wired
+  repository carries an actual `sqlite3.Connection` (`:391`), otherwise returns `None` (`:395`). The
+  docstring at `:385` states the consequence: the route refuses a run instead of showing values nothing
+  saved. Production runs on Postgres, so the store is `None` there by construction.
+- `src/construction_pm/http/project_lifecycle_routes.py` treats that `None` as a first-class answer:
+  `:940` reads the store, `:943` guards the read of persisted state with `if store is not None`, `:989`
+  publishes `"store_available": store is not None` in the dialog catalogue, and `:1010-1014` answers the
+  run with `503 SUMMARIZE_STORE_UNAVAILABLE` **before** `_summarize_targets(...)` is called at `:1019` —
+  a refused run writes nothing. The refusal is deliberate and quotes Help inside the code at
+  `:1011-1013`; the constructor comment at `:575-578` states the rule outright — "`None` is a deployment
+  without SQLite, and the route then answers the run with SUMMARIZE_STORE_UNAVAILABLE instead of pretending
+  the rollup was saved."
+- The two tables the feature names exist only as lazy DDL: `summarize_persistence.py:49`
+  (`CREATE TABLE IF NOT EXISTS project_summary_rollup`) and `:70` (`… project_summarize_state`), plus the
+  index at `:82-83`. `git grep -in "summary_rollup\|summarize_state" origin/main -- src` returns hits from
+  that one file only — **no step in `src/construction_pm/migrations.py`**, so nothing in the migration
+  registry guarantees those tables on any backend.
+- The refusal has almost no automated witness: `tests/test_summarize.py` carries **33** `def test_`
+  functions, and `git grep -n "SUMMARIZE_STORE_UNAVAILABLE\|store_available" origin/main -- tests` returns
+  **one line** — `tests/test_summarize.py:568`, `assert catalogue["store_available"] is True`. The suite
+  asserts the present-store case only; nothing asserts `store_available is False` or the 503 code, so the
+  absent-store path production takes is unwitnessed by tests as well as by endpoints.
+- What is and is not already registered, stated precisely rather than as a blanket "nowhere".
+  `docs/qa/CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` — the register this line owns — contains
+**no** case-insensitive match for `summarize`, and `git grep -in "SUMMARIZE_STORE_UNAVAILABLE\|store_available"
+origin/main -- docs` returns **zero files**, so the persistence gap itself is unrecorded. The *command* is
+recorded, but for a different reason and with a status that reads as complete: `docs/audit/fix-log-commandbar.md:36`
+holds CB-06 "Tools > Summarize, Open Projects, All Projects … BLOCKED | needs the enterprise multi-project
+summarize scope decision", repeated at `:240` and `:287-288`, and
+`docs/workspace/architecture/workspace-toolbar-inventory.md:83` grades the row "Implemented (dialog + scope
+CB-17 / ENG-KEY-K089-K091)". Both are about *which projects* a rollup covers; neither is about *whether the
+rollup is saved*, which is Help's clause. So this row registers a distinct gap and changes no other row's
+verdict — the scope decision stays with its owning audit, and CB-17's "Implemented" is left for that line to
+re-visit against the evidence below.
+
+**Why this is registered here and not fixed here.** The material change is a Postgres implementation of the
+`ProjectSummaryStore` protocol plus migration steps for both tables — files under
+`src/construction_pm/summarize_persistence.py`, `src/construction_pm/migrations.py` and
+`src/construction_pm/http/`, none of which this line owns (`deployment/*`, `production_runtime.py`).
+Nothing was removed, simplified or re-specified: the code refuses loudly and reports `store_available:
+false` rather than pretending, so the product behavior a user sees is a clear error, and the divergence is
+between Help's "saves … to the project database" and a deployment that cannot save.
+
+**The witness that would close this row — one read, and its exact cost.** `GET
+/api/projects/<project_id>/p6/summarize` on the git-main witness origin answers 200 with a catalogue whose
+`store_available` field is this divergence made visible; observing `store_available = false` on production
+would turn this row from code-cited to witnessed, with zero writes by the summarize command itself. The
+route is session-gated, so reaching it needs one login: `POST /api/session` then `DELETE /api/session`.
+The owner's instruction for this unit was explicitly **no POST against production**, and the earlier grant
+for the login cycle was scoped to session create + revoke on build `5102a4e7f` — it is not extended here
+by inference. So the row is recorded as **BLOCKED-BY-AUTHORIZATION**, with that single costed path
+written out, and the register states the finding on code evidence alone.
+
+**Status.** DOCUMENTED DIVERGENCE dated 2026-12-10, cited to Help `engineering-v26/pages.txt:23396-23420`
+and to the code lines above; production witness **BLOCKED-BY-AUTHORIZATION** (owner decision pending: one
+session create + revoke plus a GET). Fix owner for the implementation half is the line that owns
+`summarize_persistence.py`/`migrations.py`; this line owes the post-deploy witness once such a merge lands.
+
+**No production request was made for this section.** Every read above is a `git show` / `git grep` at
+`origin/main`; no endpoint was called, no session created, no setting touched, and no value of any
+variable was read or printed.
+
+## 2026-12-10 (17:35Z) — Throttle branch: the local witness the register relied on is now named, and the production witness stays BLOCKED-BY-AUTHORIZATION
+
+**What this section is for.** The login/E2E section ends with the sentence "the throttle branch itself
+remains witnessed by the local suite, not by production" (`docs/deploy/PRODUCTION_VERCEL.md:558-559`).
+That sentence was true but unnamed: it did not say which test, against which backend, or whether CI runs
+it. Naming it is the whole content of this section — no product behavior changed, and no claim is upgraded
+from local to production.
+
+**The contract being witnessed, as the register states it.** `docs/deploy/PRODUCTION_VERCEL.md:170-175`:
+login failures are generic `401 AUTHENTICATION_FAILED`, "throttled per email (5) and per hashed IP (20) in
+15 minutes, and return `429` with `Retry-After`", with the client address taken from Vercel's single-value
+`x-real-ip` so a client cannot rotate the forwarded header to escape the limit.
+
+**Where those numbers live in code, cited at `origin/main` tip `7ba38d5f1` (repository reads only).**
+
+- `src/construction_pm/identity_session.py:48-50` — `DEFAULT_MAX_EMAIL_FAILURES = 5`,
+  `DEFAULT_MAX_IP_FAILURES = 20`, `DEFAULT_FAILURE_WINDOW = timedelta(minutes=15)`.
+- Same file, login path: guard at `:355` (`email_failures >= self._max_email_failures or ip_failures >=
+  self._max_ip_failures`) raising `IdentityError("AUTHENTICATION_THROTTLED")` at `:356`; the signup path
+  guards on IP count alone at `:414` and raises at `:415`.
+- HTTP mapping in the deployed app: `src/construction_pm/deployment/production_web.py:545-551` returns
+  `429` for `AUTHENTICATION_THROTTLED` with `extra=[("Retry-After", "900")]` on `POST /api/session`, and
+  `:602-604` does the same on the signup route. Any other `IdentityError` on login falls through to
+  `401 AUTHENTICATION_FAILED` at `:552`, so the generic-failure promise and the throttle promise are
+  separate branches of one handler.
+
+**The witness itself, in two layers.** The unit layer is
+`tests/test_production_identity_session.py:176` `test_login_is_throttled_after_repeated_failures`, which
+injects `max_email_failures=3` at `:178` and asserts the code at `:186`, plus
+`:189` `test_ip_throttle_is_independent_of_email` asserting at `:199`; that file holds 26 `def test_`
+functions. Because the unit layer *lowers* the limit, it proves the branch exists — not the shipped number.
+The number comes from the live layer:
+`tests/integration/test_production_login_postgres_live.py:471` `test_login_rate_limit_returns_429` sends
+six real `POST /api/session` requests with a wrong password through the deployed WSGI app against a
+Postgres database and asserts `statuses[:5] == [401] * 5` at `:477`, `statuses[5] == 429` at `:478`, then a
+seventh call still `429` at `:480` with `headers["retry-after"] == ["900"]` at `:481`. Five accepted
+failures and a sixth refusal is exactly `DEFAULT_MAX_EMAIL_FAILURES = 5`, and the header value is exactly
+the 900 seconds the register promises — so this one test covers the counter, the threshold, the status, and
+the header.
+
+**CI does run it, which is the part that was previously only implied.** The file is gated by
+`pytestmark = pytest.mark.skipif(not os.getenv("CONSTRUCTION_PM_POSTGRES_DSN"), …)`
+(`tests/integration/test_production_login_postgres_live.py:29-32`), so without a DSN the test *skips green*
+— the file's existence is not evidence, the invocation is. `.github/workflows/postgres-integration.yml`
+provides a real server (`:230` service image `postgres:16`), exports the DSN (`:251`), and lists this exact
+file in its pytest command (`:252`). Recorded execution: workflow run `48484487257` (run number 4362, event
+`push`, head `73686162a`, created 2026-12-10T06:05:04Z), job `postgres` completed **success**
+06:05:08Z→06:06:40Z, step 6 "Run live PostgreSQL integration" conclusion success. What that CI read does
+*not* include: the job's log body came back empty through the API from this host, so no per-test `passed`
+line is quoted here — the claim rests on the step conclusion plus the run command that names the file.
+
+**Why the production row still reads BLOCKED, and its exact cost.** Observing `429` on the live deployment
+means deliberately failing `POST /api/session` at least six times inside 15 minutes from one identity. The
+only principal this line may use is the shared test account `test-e2e-20261209b`, and a trip locks that
+account for the remainder of the window, which would stall any other line's login witness in the same
+period; that is why `--with-negative` stayed off during the 04:43:45Z→04:44:20Z cycle, and it is the reason
+this section adds no production request. The owner's standing instruction for today's units is explicitly
+**no POST against production**, so the row stays **BLOCKED-BY-AUTHORIZATION** rather than being closed by
+inference from CI. A single decision — six wrong-password POSTs plus one lockout window on the shared test
+account — is the whole cost of converting it.
+
+**Status.** Register sentence at `:558-559` stands verbatim; this section supplies its citations and grades
+them (unit layer = branch, integration layer = shipped thresholds and header, CI = executed against
+Postgres 16). Throttling is **not** claimed as production-witnessed. No endpoint was called, no session was
+created, no production setting, alias, deployment or env value was read or changed, and no secret value
+appears above.
+
