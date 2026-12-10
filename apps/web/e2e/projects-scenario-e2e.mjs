@@ -1628,7 +1628,11 @@ async function main() {
       const copyIdle = idle.displayMenu.items.find((item) => item.command === "copy");
       const printIdle = idle.displayMenu.items.find((item) => item.command === "print-preview");
       assert(copyIdle?.disabled === true && (copyIdle?.reason ?? "").length > 0, `copy with nothing visible: ${JSON.stringify(copyIdle)}`);
-      assert(printIdle?.disabled === true && (printIdle?.reason ?? "").length > 0, `print preview with nothing visible: ${JSON.stringify(printIdle)}`);
+      // Print preview is not copy's question. p.20 steps 3-5 collapse the nodes that must not
+      // reach the printout and only then ask for the preview, so the command has to survive a fully
+      // collapsed grid; what it produces there is S14's document, not an empty clipboard.
+      assert(printIdle?.disabled === false && (printIdle?.reason ?? "") === "",
+        `a collapsed grid must still reach the print preview: ${JSON.stringify(printIdle)}`);
       await capture(page, "s13-all-nodes-collapsed", reportEvidenceDir);
 
       const expanded = await runDisplayCommand(page, "expand-all");
@@ -1729,8 +1733,42 @@ async function main() {
       // magnify/reduce pair. The preview is a document of its own, so every claim here is measured
       // inside that document rather than in the dialog behind it.
       assert(s13 && s13.reflectionId, "S13 must leave a reflection with differences to preview");
+      // One difference under the default "Group changes by: Activity" is one band node, and a single
+      // node cannot show the split the reference describes: collapsing it collapses everything. The
+      // second difference is made the way S2b and S13 make one -- a real PATCH on the reflection over
+      // the API the grid reads -- with the duration taken from the activity's own value so the edit is
+      // never a no-op that leaves the grid unchanged.
+      const second = await page.evaluate(`(async () => {
+        const reflection = ${JSON.stringify(s13.reflectionId)};
+        const list = await fetch("/api/projects/" + encodeURIComponent(reflection) + "/p6/activities").then((r) => r.json());
+        const items = (list.activities ?? []).map((item) => item.activity).filter(Boolean);
+        items.sort((a, b) => String(a.activity_id).localeCompare(String(b.activity_id)));
+        const activity = items[1];
+        if (!activity) return { ok: false, reason: "the reflection has a single activity to group" };
+        const base = Number(activity.duration_value);
+        const response = await fetch(
+          "/api/projects/" + encodeURIComponent(reflection) + "/p6/activities/" + encodeURIComponent(activity.activity_id),
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contract_version: "p6-activity-master-api.v1",
+              expected_revision: activity.record_revision,
+              name: activity.name,
+              duration_value: (Number.isFinite(base) ? base : 1) + 3,
+              duration_unit: activity.duration_unit ?? "d",
+              wbs_id: activity.wbs_id,
+              duration_type: activity.duration_type ?? "fixed",
+              cost_account_id: activity.cost_account_id ?? null,
+            }),
+          },
+        );
+        return { ok: response.status === 200 || response.status === 201, status: response.status, id: activity.activity_id };
+      })()`, { awaitPromise: true });
+      assert(second.ok, `the second band could not be created on the reflection: ${JSON.stringify(second)}`);
       const state = await openMergeDialog(page, s13.reflectionId);
       assert(state.gridKeys.length >= 1, `the previewed reflection shows no differences: ${JSON.stringify(state.gridKeys)}`);
+      assert(state.bandNodes.length >= 2, `S14 needs two band nodes to split: ${JSON.stringify(state.bandNodes)}`);
 
       const toggled = await page.evaluate(`(() => {
         const button = document.querySelector('[data-scenario-merge-dialog] [data-scenario-band-node] [data-scenario-action="toggle-band"]');
