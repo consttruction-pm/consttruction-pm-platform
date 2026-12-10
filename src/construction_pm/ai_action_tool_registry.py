@@ -8,6 +8,7 @@ below still enforces its own single-connection contract; this module only
 decides which tools the deployment actually exposes.
 """
 
+import inspect
 from dataclasses import dataclass
 
 from .activity_master_repository import ActivityMasterRepository
@@ -72,9 +73,17 @@ from .ai_action_resource_tools import (
     build_resource_assignment_create_tool,
     build_resource_assignment_write_api,
 )
-from .ai_action_runtime import AIActionRuntimeError, AIActionToolDefinition
-from .application.authorization import AuthorizationPolicy
+from .ai_action_runtime import (
+    AIActionRuntimeContext,
+    AIActionRuntimeError,
+    AIActionToolDefinition,
+)
+from .application.authorization import (
+    AuthorizationContext,
+    AuthorizationPolicy,
+)
 from .backend_p0.authoritative_schedule_facts import PublishedScheduleFactsProvider
+from .backend_p0.models import BackendScope
 from .p6_activity_master_api import P6ActivityMasterAPI
 from .p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
 from .p6_baseline_capture_api import P6BaselineCaptureAPI
@@ -109,6 +118,102 @@ class ResourceAssignmentDependencies:
     period_service: P6ResourceAssignmentPeriodApplicationService
     resource_repository: P6ResourceRepository
     authorization_policy: AuthorizationPolicy
+
+
+_LEGACY_WRITE_ACTIONS = {"update": "write", "execute": "write"}
+
+
+def _uses_legacy_handler_shape(execute) -> bool:
+    """True for the pre-runtime calling convention: keyword-only scope arguments."""
+
+    try:
+        parameters = inspect.signature(execute).parameters
+    except (TypeError, ValueError):
+        return False
+    return {"scope", "auth_context", "payload"} <= set(parameters) and all(
+        parameter.kind is inspect.Parameter.KEYWORD_ONLY
+        for parameter in parameters.values()
+    )
+
+
+def _bridge_legacy_tool(tool: dict) -> AIActionToolDefinition:
+    """Put a dict-style tool onto the calling convention the runtime uses.
+
+    The legacy factories receive a ``BackendScope`` and an ``AuthorizationContext``
+    from whoever calls them, while the runtime gives an executor only the
+    authenticated :class:`AIActionRuntimeContext`. Deriving both objects here, in
+    one place, keeps each service in charge of its own permission check instead of
+    rewriting eight tools, and refuses a proposal whose scope no longer matches the
+    context that authorised it. The legacy ``"update"``/``"execute"`` action words
+    become ``"write"`` because a contract that mutates must not be advertised as a
+    read.
+    """
+
+    tool_name = str(tool["tool_name"])
+    legacy_validate = tool["validate_payload"]
+    legacy_execute = tool["execute"]
+    action = _LEGACY_WRITE_ACTIONS.get(str(tool["action"]), str(tool["action"]))
+
+    def code(verdict: object) -> str:
+        return f"AI_ACTION_TOOL_PAYLOAD_INVALID:{tool_name}:{verdict}"
+
+    def validate_payload(payload):
+        # An absent payload and an empty object are the same request here, and the
+        # field-level verdict ("calendar_id_required") is the useful answer.
+        verdict, _ = legacy_validate(dict(payload or {}))
+        if verdict:
+            raise AIActionRuntimeError(code(verdict))
+        return dict(payload or {})
+
+    def execute(payload, proposal, idempotency_key, context):
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError(
+                f"AI_ACTION_TOOL_SCOPE_MISMATCH:{tool_name}"
+            )
+        scope, auth = _legacy_arguments(context)
+        return legacy_execute(
+            scope=scope, auth_context=auth, payload=dict(payload or {})
+        )
+
+    return AIActionToolDefinition(
+        tool_name=tool_name,
+        action=action,
+        resource_domain=str(tool["resource_domain"]),
+        requires_human_approval=bool(tool["requires_human_approval"]),
+        validate_payload=validate_payload,
+        execute=execute,
+        description=str(tool.get("description", "")),
+        input_schema=tool.get("input_schema"),
+    )
+
+
+def _legacy_arguments(
+    context: AIActionRuntimeContext,
+) -> tuple[BackendScope, AuthorizationContext]:
+    context.validate()
+    revision = context.project_revision_id
+    try:
+        number = int(revision, 10)
+    except (TypeError, ValueError) as exc:
+        raise AIActionRuntimeError("AI_ACTION_TOOL_PROJECT_REVISION_INVALID") from exc
+    if number < 0 or str(number) != revision.strip():
+        raise AIActionRuntimeError("AI_ACTION_TOOL_PROJECT_REVISION_INVALID")
+    scope = BackendScope(context.tenant_id, context.project_id, number)
+    scope.validate()
+    auth = AuthorizationContext(
+        tenant_id=context.tenant_id,
+        project_id=context.project_id,
+        user_id=context.subject_id,
+        roles=context.roles,
+        account_type=context.account_type,
+    )
+    auth.validate()
+    return scope, auth
 
 
 def build_ai_action_tools(
@@ -375,6 +480,8 @@ def build_ai_action_tools(
     for tool in tools:
         if isinstance(tool, AIActionToolDefinition):
             converted.append(tool)
+        elif isinstance(tool, dict) and _uses_legacy_handler_shape(tool["execute"]):
+            converted.append(_bridge_legacy_tool(tool))
         elif isinstance(tool, dict):
             converted.append(AIActionToolDefinition(**tool))
         else:

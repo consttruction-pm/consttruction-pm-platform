@@ -52,7 +52,12 @@ from construction_pm.ai_action_global_change_tools import (
 from construction_pm.ai_action_management_report_tools import ManagementReportDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
-from construction_pm.ai_action_runtime import AIActionProposal, AIActionRuntime, SQLiteAIActionRuntimeStore
+from construction_pm.ai_action_runtime import (
+    AIActionProposal,
+    AIActionRuntime,
+    AIActionToolDefinition,
+    SQLiteAIActionRuntimeStore,
+)
 from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrator
 from construction_pm.application.authorization import (
     AuthorizationContext,
@@ -1759,6 +1764,9 @@ class PreviewRuntime:
     ai_assistant_enabled: bool = False
     ai_actions_enabled: bool = False
     ai_tool_names: tuple[str, ...] = ()
+    # The definitions the composition actually handed the runtime, not a copy of
+    # the factory list: a tool built but never registered is invisible here too.
+    ai_action_tools: tuple[AIActionToolDefinition, ...] = ()
     # The scenario services are carried so a caller (test or UI probe) reaches the same
     # objects the mounted routes call, never a second instance over the same store.
     scenario_service: object | None = None
@@ -2167,6 +2175,7 @@ def open_preview_runtime(
     ).strip().lower() in {"1", "true", "yes"}
     ai_action_runtime = None
     ai_tool_names: tuple[str, ...] = ()
+    ai_action_tools: tuple[AIActionToolDefinition, ...] = ()
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2321,6 +2330,7 @@ def open_preview_runtime(
             ),
         )
         ai_tool_names = tuple(ai_action_runtime.tools)
+        ai_action_tools = tuple(ai_action_runtime.tools.values())
 
     issue_api = P6IssueAPI(repositories.issues, policy, repositories.transaction_manager)
 
@@ -2878,6 +2888,7 @@ def open_preview_runtime(
         ai_assistant_enabled=ai_assistant_enabled,
         ai_actions_enabled=ai_actions_enabled,
         ai_tool_names=ai_tool_names,
+        ai_action_tools=ai_action_tools,
         scenario_service=scenario_service,
         scenario_differences=scenario_differences,
         scenario_merge=scenario_merge,
