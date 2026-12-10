@@ -569,3 +569,57 @@ cannot be quoted as the current one. A read-only duty round on that same build a
 body — so the two scenario-line merges introduced no regression in the surfaces this register claims.
 
 **Deployed-behavior claim status: WITNESSED on the attributable build, full cycle including revocation.**
+
+
+## 2026-12-10 — the quota-blocked post-deploy rows converted on build `437a46e29`
+
+**What was held.** Six merges landed on `main` without the platform producing a production build for them:
+`6ce5e8c65` (#2359), `b43788187` (#2367, this register), `7559057bf` (#2368), `73686162a` (#2348),
+`803b4b52c` (#2371) and `437a46e29` (#2369). Their post-deploy witnesses were recorded as
+BLOCKED-BY-QUOTA, with the runner's own blocker line (`NO PRODUCTION BUILD for 803b4b52c after 30min —
+witness stays unattributable`, 06:57:49Z) rather than asserted, and the alias kept serving the healthy
+previous build `5102a4e7f`. No promotion, rollback or environment touch was used to force that: the only
+no-build recovery — promoting the last healthy deployment, which would have un-served 17 commits of `main` —
+stayed costed and waiting for the owner.
+
+**What changed.** At 08:56:24Z the platform built the current tip on its own: deployment
+`dpl_2gfb6ij2smr4fw1vh2XkrZN9PtZg`, `commit_sha=437a46e292e603203a057deae0b31f48b01b614e`,
+`commit_ref=main`, state READY since 08:57:32Z. Attribution was proven by ancestry, not by a label:
+`git merge-base --is-ancestor <merge> 437a46e29` returns `yes` for all six rows above and also for
+`f7a30883b` (#2343), `c3c7eb2f5` (#2365) and `5102a4e7f` (#2366) — artifact `ancestry-437a.txt`. One
+read-only round on this build therefore attributes all of them at once.
+
+**Numbers (read-only, cookie-less, `witness-post-437a-0902.json`, 09:02:56Z).** `GET /api/health/ready`
+answers `status=ready` in 4.38 s carrying `pool = {"idle": 1, "live": 1, "max": 2, "pooled": 1}`,
+`schema.version = 48`, `tables = 147`, `checksum_items = 0`, and exactly one explained `revision` item
+(step 5, `project-lifecycle` `fd930754ba53` → `31e9fec9fa71`); `/api/session` and `/api/projects` answer
+`401 SESSION_REQUIRED`, `/login` answers 200, `five_xx = []`, and no body contains a connection secret.
+The artifact was copied out of `quota-round.json` before judging, because the watcher rewrites that file
+every round and a judged number must not be able to change afterwards.
+
+**Pre-declared criteria, scored before the outcome was known.** Section 38 of the witness document
+(`cb15-503-fix-verification.md`) records five expectations written at 07:12Z, from the delta read alone —
+`5102a4e7f..origin/main` = 56 files, zero hits on `src/construction_pm/deployment/*` or
+`production_runtime.py`, and no change under `src/construction_pm/migrations` and no new
+`CREATE TABLE`/`ALTER TABLE`/migration step. `predict-next-build.py witness-post-437a-0902.json 437a46e29` reports **5/5 PASS** with exit code 0. The
+watched risk surface was `http/production_composition.py` and `http/wsgi.py`
+(`calendar_registry_factory` entered the composition there), i.e. the same boot-wiring class that produced
+the original 503 incident, so criterion 2 is specifically the absence of `runtime_config_failed` and
+`database initialization failed` at startup; neither marker appears.
+
+**Duration coverage and the mechanical judge.** The active read-only sweep on this build
+(`probe-loop.py 1500 30` → `probe-loop-437a.json`) ran 09:05:35Z → 09:30:35Z: `span_s=1500`, 41 rounds,
+164 GETs, `request_failed = 0`, `five_xx = {}`, with a uniform per-path histogram (41× `200` ready, 41×
+`200` login, 41× `401` session, 41× `401` projects). The matching 40-minute log window on the same
+deployment (`watch-503-437a.json`) spans 09:03:37.132Z → 09:30:34.706Z (`span_s=1617`) with 152 runtime
+records — the sweep's own requests, this deployment carrying no organic traffic — and every failure counter
+at zero (`status_503`, `status_500`, `status_5xx_other`, `request_failed`, `runtime_config_failed`,
+`database_init_failed`, `operational_error`, `undefined_column`, `pool_signature`). The mechanical judge over
+the same artifact set (`check-witness.py witness-post-437a-0902.json both 437a46e29
+watch-503-437a.json probe-loop-437a.json`) exits 0 with **13/13** criteria holding, including the
+`attributable build` line, which now matches the served SHA rather than relying on indirect ancestry.
+
+**Claim status.** All six post-deploy witnesses are WITNESSED on the attributable build `437a46e29`; no
+regression appeared in the surfaces this register claims (`/api/session`, `/api/projects`,
+`/api/health/ready`, 5xx count, pool counters, drift bucket identity). Nothing in this round changed a
+production setting, promoted or rolled back a deployment, or wrote data.
