@@ -1,8 +1,8 @@
 {
-  "contract": "cubi-scenario-register-mount.v6",
-  "baseUrl": "http://127.0.0.1:53192",
-  "gitHead": "58489bbb8f2b73229e32c8a71b33af1903476487",
-  "capturedAt": "2026-12-09T20:26:06.380Z",
+  "contract": "cubi-scenario-register-mount.v7",
+  "baseUrl": "http://127.0.0.1:60408",
+  "gitHead": "fb60749c1703992f5f37643301be136609937372",
+  "capturedAt": "2026-12-10T19:22:18.154Z",
   "fixtures": {
     "sharedReference": {
       "script": "apps/web/e2e/stage-shared-reference.py",
@@ -14,7 +14,7 @@
       "id": "S1",
       "name": "a normal project row's context menu offers Create Reflection",
       "status": "pass",
-      "at": "2026-12-09T20:26:18.137Z",
+      "at": "2026-12-10T19:22:37.988Z",
       "items": [
         {
           "command": "scenario.create-reflection",
@@ -28,7 +28,7 @@
       "id": "S2",
       "name": "Create Reflection copies the source and the register shows the What-If row",
       "status": "pass",
-      "at": "2026-12-09T20:26:23.128Z",
+      "at": "2026-12-10T19:22:43.748Z",
       "notice": {
         "state": "ok",
         "text": "Reflection created: Riverside Pump Station Upgrade - Reflection 1 (preview-rps-01-R1)."
@@ -40,7 +40,7 @@
       "id": "S2b",
       "name": "the reflection's activity is edited over the real PATCH route so it differs from the source",
       "status": "pass",
-      "at": "2026-12-09T20:26:23.267Z",
+      "at": "2026-12-10T19:22:45.240Z",
       "activityId": "A100",
       "durationBefore": "1",
       "durationAfter": 8
@@ -49,7 +49,7 @@
       "id": "S3",
       "name": "the What-If row's context menu offers Preview Changes to Project",
       "status": "pass",
-      "at": "2026-12-09T20:26:23.769Z",
+      "at": "2026-12-10T19:22:45.791Z",
       "items": [
         {
           "command": "scenario.compare-with-source",
@@ -69,7 +69,7 @@
       "id": "S4",
       "name": "Preview Changes opens the merge dialog over the server grid",
       "status": "pass",
-      "at": "2026-12-09T20:26:24.973Z",
+      "at": "2026-12-10T19:22:47.838Z",
       "merge": {
         "disabled": false,
         "text": "Merge Changes"
@@ -84,7 +84,7 @@
       "id": "S4b",
       "name": "the dialog's controls behave in the browser: Select/Clear All, the per-activity mark, the group-by switch",
       "status": "pass",
-      "at": "2026-12-09T20:26:28.950Z",
+      "at": "2026-12-10T19:22:51.800Z",
       "marks": [
         {
           "activityId": "A100",
@@ -120,7 +120,7 @@
       "id": "S5",
       "name": "Merge Changes applies the marked changes to the source project",
       "status": "pass",
-      "at": "2026-12-09T20:26:29.933Z",
+      "at": "2026-12-10T19:22:53.575Z",
       "dialogApplied": true,
       "sourceDuration": "8",
       "appliedMerges": 1
@@ -129,7 +129,7 @@
       "id": "S8",
       "name": "the Prior-to-merging baseline box leaves a real baseline in the source project",
       "status": "pass",
-      "at": "2026-12-09T20:27:01.754Z",
+      "at": "2026-12-10T19:23:07.309Z",
       "secondId": "preview-rps-01-R2",
       "staged": {
         "project_id": "preview-rps-01",
@@ -145,7 +145,7 @@
         "name": "Riverside Pump Station Upgrade - B1",
         "baseline_type": "USER_SELECTED",
         "source_revision": 7,
-        "created_at": "2026-12-09T23:57:01.070569+03:30",
+        "created_at": "2026-12-10T22:53:04.955930+03:30",
         "notes": "Prior to merging reflection preview-rps-01-R2 into preview-rps-01 (G57535-02 p.22)"
       },
       "editedActivityId": "A100",
@@ -158,8 +158,13 @@
       "id": "S9",
       "name": "a merged reflection refuses a second merge, and the page says so in words",
       "status": "pass",
-      "at": "2026-12-09T20:27:04.318Z",
-      "notice": "Preview Changes failed: SCENARIO_ALREADY_MERGED: This reflection has already been merged into its source project. A reflection merges once; create a new reflection to merge further changes. Nothing was written.",
+      "at": "2026-12-10T19:23:11.344Z",
+      "entryReason": "This reflection has already been merged into its source project. A reflection merges once; create a new reflection to merge further changes.",
+      "refusal": {
+        "status": 409,
+        "code": "SCENARIO_ALREADY_MERGED",
+        "message": "this reflection has already been merged into its source project"
+      },
       "journalRows": 1,
       "appliedMerges": 1,
       "sourceDuration": "12",
@@ -171,7 +176,7 @@
       "id": "S10",
       "name": "Help's whole-record statuses reach the grid, and a duplicate is never applied",
       "status": "pass",
-      "at": "2026-12-09T20:27:43.175Z",
+      "at": "2026-12-10T19:23:33.413Z",
       "thirdId": "preview-rps-01-R3",
       "pair": "A100~A110~RelationshipType.FS",
       "stagedRows": 16,
@@ -179,7 +184,7 @@
         "entity_id": "A100~A110~RelationshipType.FS",
         "status": "Duplicate Record",
         "classification": "ambiguous",
-        "not_applied_reason": "a Duplicate Record is not resolved automatically by a merge (G57535-02 p.24)"
+        "not_applied_reason": "a Duplicate Record is not resolved automatically by a merge (G57535-02 p.25)"
       },
       "added": {
         "entity_id": "E2E-SCENARIO-DUP",
@@ -188,7 +193,7 @@
       "planNotApplied": [
         {
           "entity_id": "A100~A110~RelationshipType.FS",
-          "reason": "a Duplicate Record is not resolved automatically by a merge (G57535-02 p.24)",
+          "reason": "a Duplicate Record is not resolved automatically by a merge (G57535-02 p.25)",
           "help_status": "Duplicate Record"
         }
       ],
@@ -208,7 +213,7 @@
       "id": "S11",
       "name": "an activity added on the reflection is shown as Added, offered a live check box, and lands in the source",
       "status": "pass",
-      "at": "2026-12-09T20:27:48.669Z",
+      "at": "2026-12-10T19:23:39.434Z",
       "fourthId": "preview-rps-01-R4",
       "addedId": "SC11-ADDED",
       "gridRow": {
@@ -243,7 +248,7 @@
       "id": "S12",
       "name": "a record deleted from the reflection shows as Not in Reflection: the relationship delete applies, the activity delete is refused in words",
       "status": "pass",
-      "at": "2026-12-09T20:27:52.897Z",
+      "at": "2026-12-10T19:23:50.334Z",
       "fifthId": "preview-rps-01-R5",
       "removed": {
         "activityId": "SC11-ADDED",
@@ -288,10 +293,52 @@
       }
     },
     {
+      "id": "S13",
+      "name": "the Display menu over the real grid: node rows, collapse, copy and find",
+      "status": "pass",
+      "at": "2026-12-10T19:24:02.593Z",
+      "reflectionId": "preview-rps-01-R6",
+      "activityId": "A100",
+      "bands": [
+        "A100"
+      ],
+      "commands": [
+        "copy",
+        "select-all",
+        "find",
+        "find-next",
+        "print-preview",
+        "expand-all",
+        "collapse-all"
+      ],
+      "findCount": "1 of 1",
+      "copiedLines": 1,
+      "copyNotice": "1 row copied.",
+      "clipboardCaptured": "page-side clipboard sink (the command and its filtering are the product's)"
+    },
+    {
+      "id": "S14",
+      "name": "print preview: the report document carries the paper, the collapsed node and the merge marks",
+      "status": "pass",
+      "at": "2026-12-10T19:24:07.779Z",
+      "reflectionId": "preview-rps-01-R6",
+      "paperSource": "application rule",
+      "paper": "size: A4 landscape; margin: 10mm 10mm 10mm 10mm;",
+      "collapsedNode": "A100",
+      "collapsedNote": "Collapsed node: 1 difference (1 marked for merge) are not printed.",
+      "printedRows": 1,
+      "visibleRows": 1,
+      "mergeMarks": 1,
+      "htmlFile": "difference-report-preview-rps-01-R6-diff-cubi-preview-tenant-preview-rps-01-R6-efae004cfdd6494a.html",
+      "htmlBytes": 2538,
+      "printPassCalls": 1,
+      "reportContract": "cubi-scenario-difference-report.v1"
+    },
+    {
       "id": "S6",
       "name": "a reference-bundle row that stays personal still offers Create Reflection",
       "status": "pass",
-      "at": "2026-12-09T20:27:54.067Z",
+      "at": "2026-12-10T19:24:09.009Z",
       "item": {
         "command": "scenario.create-reflection",
         "text": "Create Reflection",
@@ -303,9 +350,9 @@
       "id": "S7",
       "name": "a staged shared reference row is listed apart and refuses reflection read-only",
       "status": "pass",
-      "at": "2026-12-09T20:28:39.928Z",
+      "at": "2026-12-10T19:24:31.903Z",
       "staged": "shared-reference: CUBI-DAM-001 staged as shared (no membership rows)",
-      "database": "C:\\Users\\SAAMFF~1\\AppData\\Local\\Temp\\cubi-preview-e2e-tcSyZX\\preview-e2e.sqlite3",
+      "database": "C:\\Users\\SAAMFF~1\\AppData\\Local\\Temp\\cubi-preview-e2e-Dy1t8N\\preview-e2e.sqlite3",
       "sharedList": [
         "CUBI-DAM-001"
       ],
@@ -328,8 +375,8 @@
       },
       "reflectionsAfter": [],
       "registerRows": {
-        "before": 11,
-        "after": 11
+        "before": 12,
+        "after": 12
       }
     }
   ],
@@ -341,12 +388,19 @@
     "s4b-dialog-controls.png",
     "s5-merge-outcome.png",
     "s8-baseline-box-ticked.png",
+    "s9-merged-entry-disabled.png",
     "s9-second-merge-refused.png",
     "s10-help-statuses-in-the-grid.png",
     "s11-added-activity-is-markable.png",
     "s11-added-activity-in-the-source.png",
     "s12-not-in-reflection-in-the-grid.png",
     "s12-source-after-the-removals.png",
+    "s13-display-menu.png",
+    "s13-all-nodes-collapsed.png",
+    "s13-find-on-the-grid.png",
+    "s13-copied-and-found.png",
+    "s14-one-node-collapsed.png",
+    "s14-print-preview.png",
     "s6-second-owned-row-menu.png",
     "s7-shared-row-in-register.png",
     "s7-shared-row-menu-disabled.png"
@@ -356,12 +410,12 @@
   "apiFailures": [
     {
       "status": 409,
-      "url": "http://127.0.0.1:53192/api/projects/preview-rps-01-R2/scenario/merge/preview",
+      "url": "http://127.0.0.1:60408/api/projects/preview-rps-01-R2/scenario/merge/preview",
       "expected": "S9: the no-second-merge refusal (DEC-008) is asserted, not a regression"
     },
     {
       "status": 403,
-      "url": "http://127.0.0.1:53192/api/projects/CUBI-DAM-001/scenario/reflections",
+      "url": "http://127.0.0.1:60408/api/projects/CUBI-DAM-001/scenario/reflections",
       "expected": "S7: the shared reference refusal is asserted, not a regression"
     }
   ]

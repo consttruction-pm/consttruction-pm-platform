@@ -46,6 +46,17 @@ Refreshed again the same day for DEC-008: the contract is
 `cubi-scenario-register-mount.v5`, whose **S9** is the first witness that the
 no-second-merge refusal is *readable* in the page and not only correct over HTTP.
 
+Refreshed on 2026-12-10 for DEC-017: the contract is
+`cubi-scenario-register-mount.v7` from SC-11 onward, and the client evidence for the Display menu
+and the print pass is **34 tests, 34 passed / 0 failed** (`scenario-difference-report.test.ts` plus
+`scenario-merge-dialog.test.ts`) on the head that merges `origin/main` = `6ce5e8c65`, with CI's own
+`test (3.11)` 13m21s, `test (3.12)` 13m0s, `test (3.13)` 11m10s, four typecheck legs and the `web`
+leg green on the same combined head (merged as `437a46e29`). Re-measured after `origin/main` was merged
+in again for SC-16 (`294dba37d`), the same two files still answer **34 tests / 34 pass / 0 fail**, which
+is the number DEC-017's witness block quotes. The page-level witness for the preview
+surface (probe **S13**/**S14**) is queued behind this host's resource gate and is recorded in the
+fix log when it runs, not before.
+
 ---
 
 ## DEC-001 — does a schedule write raise `project_revision`?
@@ -837,3 +848,74 @@ Pass counts are as recorded in DEC-015's evidence block, all at head `5a44d9a55`
 **What would settle it.** An enterprise module list that includes a Contributor (or Team Member)
 module key. Then p.24's sentence becomes enforceable per module, this divergence closes, and the pin
 test turns into a real gate on the WBS and activity routes.
+
+## DEC-017 — the Print Preview dialog pages a sheet the application never paginates (DOCUMENTED DIVERGENCE)
+
+**Status: DOCUMENTED DIVERGENCE — Option A is the recorded path, with witness (Line 2, 2026-12-10).**
+The owner's ruling of 2026-12-10 retires the wait. p.114 lists the reference dialog's controls;
+it states no rule that a continuous sheet breaks — Help is describing a pager, not requiring one —
+so this is the case the ruling names: the divergence is recorded with a witness rather than held
+BLOCKED. SC-11 ships the Print Preview surface with the controls that act on something in this code
+base and leaves the six page-stepping controls out, said out loud in the surface itself. Both
+readings stay costed, because the rejection of Option B is a measurement and not a preference:
+
+- **Option A — keep the continuous sheet.** The preview carries print, output to an HTML file,
+  magnify/reduce and close. Cost: nothing beyond this register row and the sentence already written in
+  the module header; the audit matrix keeps an open clause for p.114's paging buttons.
+- **Option B — add page stepping.** Cost: the reference text conditions those buttons on "if multiple
+  pages are printed horizontally/vertically", and page breaks here are the browser's — there is no
+  page breaker to step, so a pager has to invent one (a viewport-height scroller plus a computed page
+  count) that the browser may contradict when the sheet is actually printed. Roughly a page-break
+  calculator, its tests, and a preview that can disagree with its own printout.
+
+**Question.** Does CUBI reproduce p.114's paging controls as a simulated breaker, or is the continuous
+sheet the product's answer?
+
+**Help evidence.** "Display: Reflection Differences: Displays a menu that permits you to perform the
+following operations: copy, select all, find, find next, print preview. expand all, and collapse all."
+(corpus lines 33859-33860, sheet footer `Page 113 of 187` at 33896) and the Print Preview dialog box
+control list (33905-33956, sheet footer `Page 114 of 187` at 33964), which names first page, next page
+to the left, next page to the right, previous page back, next page forward, last page, magnify, reduce,
+Help and Close next to print and output-to-HTML.
+
+**Decision.** Option A, recorded: the preview ships the controls that change something and the sheet
+they act on. `renderPreviewSurface`
+(`apps/web/src/scenario-difference-report.ts:658-678`, measured on this head — the row quoted
+`:657-676` until now, and this sweep corrected its own line reference the same way it corrected the
+citations) carries the four actions plus the percentage readout; `scenario-merge-dialog.ts:957` prints
+through the frame's own `view.print()`, which hands the default-printer, paper-size and orientation
+choices to the browser dialog the user already has (p.20's step 6).
+
+**Consequence.** p.114's six paging controls and its Help button stay unimplemented, stated in the
+module header, in the preview surface's own note, and in the SC-11 row of
+`docs/audit/fix-log-scenario.md` rather than covered by dead markup. Line 3's audit matrix keeps the
+clause as its own row — that file is Line 3's to edit, and this row is the answer Line 2 records
+for it, which is what closes the owner-ruling half of it.
+
+**Witness (measured on the combined head `294dba37d`, 2026-12-10).**
+
+| check | result |
+| --- | --- |
+| what the preview bar offers | `apps/web/src/scenario-difference-report.ts:658` `renderPreviewSurface`, buttons at `:667-673` — print, output to an HTML file, magnify, reduce, close — plus the percentage readout at `:671`; every control in the bar changes something |
+| is the gap stated to the user? | `previewNote` at `:448-452`, in both locales: "The sheet below is continuous: the browser breaks it into pages in its own print dialog, and the paper is the one Page Setup sets. The reference dialog's page-by-page buttons belong to a pager this application does not have, so they are not offered here." |
+| is there a pager to step? | `grep -in -e "first page" -e "last page" -e "next page" -e "previous page" apps/web/src/scenario-difference-report.ts apps/web/src/scenario-merge-dialog.ts` → **0 hits**; the module carries no page model, so a stepping control has nothing to move |
+| where pagination actually lives | the report document's own `@page` rule — `reportPageCss` at `:475`, read back by `pageSetupFromDocument` at `:519` — printed through the frame: `apps/web/src/scenario-merge-dialog.ts:957` `view.print()`. Paper and orientation are the browser dialog's, which is p.20 step 6's own surface |
+| what is pinned | `apps/web/src/scenario-difference-report.test.ts:283` (file name, document, controls and the named gap in one assertion) and `:299` (magnify/reduce cannot be clicked out of a usable range); the two scenario client files measure **34 tests / 34 pass / 0 fail** on this head |
+
+Option B stays rejected for that recorded reason: a breaker would have to invent page geometry the
+browser may contradict at print time — a preview that disagrees with its own printout — and it would
+add dead controls to a bar whose every button is live. What the sheet's paging *would* need is a
+page-break model owned by the print surface, which is a Line-3-scale change, not a scenario one.
+
+**Page-level witness (executed).** The same controls were exercised in the browser by probe scenarios
+**S13/S14** of `apps/web/e2e/projects-scenario-e2e.mjs` on contract `cubi-scenario-register-mount.v7`, on
+`fb60749c1` after `npm run build`: probe exit 0, **16 pass records** (S1, S2, S2b, S3, S4, S4b, S5, S8, S9, S10, S11, S12, S13, S14, S6, S7),
+0 fail, 0 exceptions, 0 console errors, captured 2026-12-10T19:22:18.154Z. S14's own record is the one DEC-017
+is about: on `preview-rps-01-R6` it closes the band `A100`, opens the preview, and
+reads the document inside the frame - the paper carries 1 row against 1 row visible
+in the grid, the closed node arrives as a node with zero rows and the note "Collapsed node: 1 difference (1 marked for merge) are not printed.",
+1 merge mark survives, the HTML command writes 2538 bytes as `difference-report-preview-rps-01-R6-diff-cubi-pr...`,
+and the print button reaches the report document's own print pass once on the sheet
+`size: A4 landscape; margin: 10mm 10mm 10mm 10mm;` (application rule). No page-stepping control exists to click, which is the divergence
+this row records rather than a gap the operator has to discover; the two probe repairs the run itself
+demanded are recorded in the SC-11 fix-log row, not hidden by it.

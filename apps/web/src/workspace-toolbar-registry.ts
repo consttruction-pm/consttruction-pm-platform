@@ -267,6 +267,12 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
 
   // Right rail — Layout.
   cmd("layout.open", { en: "Open Layout", fa: "بازکردن چیدمان" }, "folder", ["layout"], run("layout.open"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.canOpenFieldChooser ? null : R.fields)) }),
+  // Help Ch.9 reaches the register the same way from the other side: "click the Display Options bar
+  // in the Layout window and choose Layout, Open". CUBI has one Display Options rail per window, so
+  // the row sits there over the served p6-tracking-layout.v1 register. The schedule window is the
+  // only one whose layout the register can describe, hence the same window list as Open Layout, and
+  // no capability gates it further: reading the register is what any project member may do.
+  cmd("view.tracking-layouts", { en: "Tracking Layouts", fa: "چیدمان‌های رهگیری" }, "panels", ["layout"], run("view.tracking-layouts"), { windows: scheduleOnly, tooltip: { en: "Open the tracking layout register", fa: "بازکردن دفترچهٔ چیدمان‌های رهگیری" }, disabledReason: whenWindow(scheduleOnly) }),
   cmd("layout.save", { en: "Save Layout", fa: "ذخیرهٔ چیدمان" }, "save", ["layout"], run("layout.save"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasLayout ? null : R.layout)) }),
   cmd("layout.save-as", { en: "Save Layout As", fa: "ذخیرهٔ چیدمان با نام" }, "saveAs", ["layout"], run("layout.save-as"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasLayout ? null : R.layout)) }),
   cmd("layout.bars", { en: "Bars", fa: "میله‌ها" }, "bars", ["layout"], run("dialog.bars"), { windows: chartWindows, disabledReason: whenWindow(chartWindows) }),

@@ -38,3 +38,22 @@ because no Preview browser session and no dev server run was part of this pass. 
 "gap" columns above are the actionable findings: a missing contrast test (WS-010), a missing
 leveling log/window (SCH-005), a missing server-side tracking-layout model (TRK-002), and a
 missing comparisons capability (CUBI-003).
+
+## Follow-up (2026-12-10): the TRK-002 row is re-opened and closed
+
+This pass left TRK-002 at PARTIAL with the gap "there is no tracking-layout model, store or route
+in `src/construction_pm`". That gap has since closed, and the row's other half -- the window -- has
+too, so this section records the drift rather than rewriting the table above.
+
+- **Server half.** `src/construction_pm/tracking_layout.py` (the document model, `p6-tracking-layout.v1`,
+  every refusal this file said did not exist), `tracking_layout_persistence.py` (append-only revisions,
+  per-owner names, audience), `tracking_layout_api.py` and `http/tracking_layout_routes.py` are in the
+  tree and mounted through `_build_tracking_layout_routes` in `http/production_composition.py`;
+  `trk-002-tracking-layout-register.md` in this directory is that evidence.
+- **Window half.** The register now has a surface that calls those routes: the Tracking Layouts window
+  in `apps/web/src/workspace-tracking-layouts.ts`, reached from Help's `View > Layout > Open` row and the
+  Layout rail, with the real-browser witness `apps/web/e2e/tracking-layouts-v26.mjs`. See
+  `docs/workspace/evidence/trk-002-tracking-layout-window-2026-12-10/summary.md` for the scenario table,
+  the tested SHA and the limits.
+- **Nothing in this table is called VERIFIED by this section.** That judgement stays with the matrix
+  owner; the window package states what it proved and what it did not.
