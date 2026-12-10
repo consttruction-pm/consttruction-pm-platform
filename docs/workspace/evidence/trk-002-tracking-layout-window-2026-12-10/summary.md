@@ -311,6 +311,34 @@ CI on `c77b35149`: **9/9 check-runs green** (`test (3.11)`, `test (3.12)`, `test
 claim in this bundle depends on it, because the browser exercised the locally built bundle from the
 committed tree.
 
+## The fourth merge, and the fifth witness run
+
+Main moved a fourth time while the closing suite ran, and again the merge carries code: 6 commits
+(SCH-006 schedule completeness, SC-16/17/18, two docs units), `+4415/-27` across `src tests apps`. It was
+merged (`2e77c3c5d`) rather than reasoned around.
+
+The only conflict was this repository's parity-matrix change-log, where both sides appended a row at the
+same position; it resolved as the union, so this unit's `TRK-001 / TRK-002` row and their `SCH-006` row
+both survive and no marker was left behind. Unlike the previous merge, **neither generated artifact needed
+regenerating** this time: `scan-shortcut-catalogue.mjs --check` prints `CHECK OK: 26 shortcut rows` and
+`build-toolbar-parity.mjs --check` prints `toolbar parity matches the register: 139 Help rows, 139
+verdicts` on the combined tree, and `production_composition.py` auto-merged with `_register_backend` and
+both Postgres stores intact. That is the check to run after any merge that touches `apps/web/src`.
+
+Gates on `2e77c3c5d`: `npm run typecheck` exit 0 with 0 TS errors (`sch006-typecheck.log`); `npm test`
+**2054 + 16 pass / 0 fail** (`sch006-npmtest.log` -- 14 more tsx tests than the previous merged tree, all
+main's); `npm run build` exit 0 with `main.bundle.js` = 5,104,571 bytes, md5 `09c754985b78…`
+(`sch006-build.log`). The preview was stopped by its own command line (only the `--port 4299` servers, the
+sibling line's servers untouched), restarted from that build, `/preview/health` 200 after 3 polls, and
+browser **witness run 25** was stamped with the commit: **8/8 scenarios**, `capturedAt`
+2026-12-10T18:47:44Z, `gitHead` = `testedCodeSha` = `2e77c3c5d`, 118 register-call records, 0 exceptions, 0
+console errors, 0 API failures (`gate-run25-sch006-tree.log`, and the JSON + screenshots in this folder are
+from this run, superseding run 24).
+
+CI on the same head is **9/9 green** (`test (3.11)`, `test (3.12)`, `test (3.13)`, `postgres`, four
+`typecheck` jobs, `web`). The full local Python suite re-runs on this tree as well; its verdict is recorded
+in `pytest-close-2e77c3c5d.log` once it finishes, and the merged-tree statement above does not depend on it.
+
 ## What this bundle does not claim
 
 The witness ran against the local full-stack preview with its own SQLite file and the preview's demo
