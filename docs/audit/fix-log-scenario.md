@@ -938,3 +938,68 @@ re-chased. Merge state was `MERGEABLE`, and the only red was that Vercel leg.
 **What would close the gap.** A diff fixture that carries two activity rows with one id. Then the note gets a
 real assertion on both clauses, and the second sentence of 15690 stops being prose that only a human reading
 the file can confirm.
+
+### SC-16 — p.23's risk answer is cited on the page that prints it (note text, 2026-12-10)
+
+**Why this unit existed.** `NOT_COMPARED_DOMAINS["risks"]` said only that the risk register is not merged, and it
+cited **p.22**. Measured by footer rather than remembered: the Keep/Delete check boxes are printed on p.22 (corpus
+15542, 15544, under the `Page 22 of 61` footer at 15554), while the risk sentence itself is the bullet at corpus
+**15563-15566** — "Mark the Keep reflection checkbox if you want to keep a record of Risk data. Otherwise, Risk
+data for the Reflection project will be lost since Risks data is not merged (the source project's Risk data
+remains unchanged)" — which sits above the `Page 23 of 61` footer at 15610. So the note both cited the wrong page
+and served only one of the two answers that page gives: the second clause, that the reflection's own risk record
+is lost unless the reflection is kept, was nowhere in the product. SC-16 is that correction and that clause, on
+`line2/scenario-risk-record-p23-2026-12-10`, squash-merged as `c1c5e5b57`.
+
+**What changed.** The `risks` entry of `NOT_COMPARED_DOMAINS` (`src/construction_pm/scenario_diff.py:111-116`) now
+carries both halves and names p.23, with the measurement written next to it so the next sweep does not re-drift
+it; the module-level bullet list in `src/construction_pm/scenario_merge.py:43` gained p.23 among the pages that
+answer "what a merge does not do". No mechanism was added or removed: the note is still produced by the same
+unsupported-domain walk, so a merge of a reflection that carries no risk data still says nothing about risks.
+
+**What is pinned.** `tests/test_scenario_diff.py:812` asserts the note's wording *and* its page, so the citation
+is enforced rather than trusted, and `tests/test_scenario_http_routes.py:549` is the served answer: the
+`merge/preview` payload on the deployed composition has to carry the note with p.23 in it, because the preview is
+where the operator reads it.
+
+**Ownership boundary held.** `NOT_COMPARED_DOMAINS["resources"]` and the Comparisons grid's own claims were left
+alone, as in SC-15. `docs/workspace/evidence/line3-audit-followup-2026-12-07/comparisons-live-witness.txt:40`
+records the old string with the p.22 citation because that is what a live transcript on 2026-12-07 actually
+showed; it is another line's evidence artifact and a record of a moment, so it stays as measured and this unit's
+HTTP test is the fresh record. `grep -rn "risk register is not merged" tests/ apps/ src/ docs/` matched only
+`scenario_diff.py`, that transcript, and a stale `__pycache__/*.pyc`.
+
+**p.23's other clauses, stated rather than silently skipped.**
+
+* "If you choose the Replace reflection option, the new reflection will be created with the same baselines that
+  were in the original reflection" (15561-15562): Replace is refused in CUBI (DEC-003, pinned by
+  `tests/test_scenario_merge.py:862`), so the clause has no reachable surface. It stays a refusal with a reason
+  instead of an invented baseline copy.
+* The XLSX cost-account display rule (15578-15586) belongs to the export surface, not to the scenario service;
+  handed to the line that owns Comparisons, the way the p.24→p.25 drift was.
+* "We suggest opening and scheduling the source project after merging changes into it" (15576-15577) is advice to
+  the user, not a system rule. Serving it as a post-merge instruction the way SC-15 serves p.25's resource answer
+  is a small follow-up row and needs the owner's ruling, so it was not folded in here.
+* The Activity Owner / OBS-access flow (15590-15606) is the Contributor-module question already BLOCKED as
+  DEC-016 awaiting the owner's A/B ruling; its OBS half is implemented and pinned by SC-13.
+
+**Numbers.** Taken on the branch head (`bbc86334f`, after main `79b29e75d` was merged in — the shared file was
+`tests/test_scenario_http_routes.py` only, and the merge was clean): `tests/test_scenario_diff.py` 35 passed in
+5.34s; the p.23 HTTP witness 1 passed in 14.88s; `tests/test_scenario_merge.py tests/test_comparisons_api.py
+tests/test_comparisons_production_composition.py -k "coverage or journal or catalogue or risk or preview or
+unsupported or not_compared"` 8 passed / 91 deselected in 13.31s; `py_compile` clean on all four files; the 3.11
+f-string hazard scan over `src/` and `tests/` returned 0 hits; bare LF = 0 in all four files (CRLF preserved
+through the scripted edit). Total targeted: 44 passed / 0 failed.
+
+CI on that same head: 8 check runs — `test (3.11)`, `test (3.12)`, `test (3.13)`, `typecheck (apps/web)`,
+`typecheck (apps/client-sync)`, `typecheck (apps/desktop)`, `typecheck (apps/mobile)` and
+`Vercel Preview Comments` — all **completed/success**. Unlike SC-15's run, the Vercel
+leg was not rate-limited, and the production deployment reached Ready after the merge.
+
+**Local numbers on the merged head (`c1c5e5b57`, 2026-12-10).**
+
+| gate | result |
+| --- | --- |
+| `py -3 -m pytest tests/test_scenario_diff.py tests/test_scenario_http_routes.py::test_the_served_preview_answers_the_risk_question_from_printed_p23` | **36 passed / 0 failed** in 30.46s (`PYTHONPATH=src`, so this tree's `construction_pm` is the one loaded) |
+| citations in `scenario_diff.py` | `G57535-02 p.23` × 1 (the served note), `p.23` × 2, `p.22` × 2 — both p.22 mentions are inside the measurement comment that explains why the note does **not** cite p.22 |
+| line endings | bare LF = 0 |
