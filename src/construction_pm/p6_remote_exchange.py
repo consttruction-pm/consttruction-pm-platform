@@ -1,0 +1,317 @@
+"""Help v26 ch.13 remote-project exchange contract (`p6-remote-exchange.v1`).
+
+Help v26 (G57535-02) "Working with remote projects" documents check-out and check-in as *wizard
+windows* navigated by Prev/Next, not as a status field. The printed pages of chapter 13 are derived
+from the corpus chunk index by ``printed = index - 502`` (chunk 503 carries the footer
+``Page 1 of 18``), so every clause cited below names its printed page as Help prints it.
+
+This module is the domain contract only: the ordered windows, the selection rules, and the data
+semantics Help states. It deliberately does not serialise anything - the check-out payload is
+produced by the existing :class:`~construction_pm.p6_primavera_xml_codec.P6PrimaveraXmlCodec`, and
+the write fence stays :func:`construction_pm.project_checkout.require_project_write_ownership`, so a
+check-out conflict keeps answering 409 ``error.project.checkout_conflict``.
+
+Server-side scope note, stated rather than silent: printed pp.7-15 of the same chapter document the
+Oracle Primavera Cloud / Primavera Cache Service / Primavera Unifier connectors, which Help itself
+titles "P6 EPPM only". Those are server-side connectors and are out of scope for this contract.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+
+CONTRACT_ID = "p6-remote-exchange.v1"
+
+#: Help p.3: "Changing the status of a project to Checked Out or Checked In, in the General tab, does
+#: not export project information or import updated project information."
+STATUS_CHANGE_EXCHANGES_DATA = False
+
+#: Help p.4: the local database is "named as the database you are checking out from, with
+#: '_Local' added to the end".
+LOCAL_DATABASE_SUFFIX = "_Local"
+
+#: Help p.3: the Delete checkbox "applies only to relationships to external projects, thresholds,
+#: activities, activity relationships, and activity resource assignments. Global data types are not
+#: affected by this setting."
+DELETE_UNREFERENCED_SCOPE: tuple[str, ...] = (
+    "external_project_relationships",
+    "thresholds",
+    "activities",
+    "activity_relationships",
+    "activity_resource_assignments",
+)
+
+#: Help p.3/p.4: global data is explicitly outside the Delete rule, and a local-database check-in
+#: does not refresh global data the project already uses.
+GLOBAL_DATA_TYPES: tuple[str, ...] = (
+    "calendars",
+    "activity_codes",
+    "resource_assignments_global",
+    "user_defined_fields",
+    "obs",
+)
+
+
+class ExchangeError(ValueError):
+    """Raised when a wizard document violates a rule Help states in ch.13."""
+
+
+class Procedure(str, Enum):
+    """The four procedures Help orders as separate wizard flows (printed pp.2-4)."""
+
+    CHECK_OUT_XML = "check-out-xml"
+    CHECK_OUT_LOCAL_DATABASE = "check-out-local-database"
+    CHECK_IN_XML = "check-in-xml"
+    CHECK_IN_LOCAL_DATABASE = "check-in-local-database"
+
+
+class ImportAction(str, Enum):
+    """Help p.3, the values of the Import Action field: "Update Existing Project" /
+    "Replace Existing Project" / "Ignore this Project"."""
+
+    UPDATE_EXISTING = "update-existing"
+    REPLACE_EXISTING = "replace-existing"
+    IGNORE = "ignore"
+
+
+class Target(str, Enum):
+    XML = "xml"
+    LOCAL_DATABASE = "p6-pro-local-database"
+
+
+#: The windows, in the order Help numbers them, navigated with Prev/Next (the note appears on both
+#: printed p.2 and printed p.4: "To move between different wizard windows, click Prev or Next.").
+_WIZARD_STEPS: dict[Procedure, tuple[str, ...]] = {
+    Procedure.CHECK_OUT_XML: (
+        "open-projects",
+        "file-check-out",
+        "project-selection",
+        "baselines-to-export",
+        "target",
+        "finish",
+    ),
+    Procedure.CHECK_OUT_LOCAL_DATABASE: (
+        "open-projects",
+        "file-check-out",
+        "project-selection",
+        "baselines-to-export",
+        "target",
+        "local-database-credentials",
+        "finish",
+    ),
+    Procedure.CHECK_IN_XML: (
+        "open-projects",
+        "file-check-in",
+        "source-file",
+        "import-action",
+        "baselines-to-import",
+        "update-project-options",
+        "currency-type",
+        "finish",
+    ),
+    Procedure.CHECK_IN_LOCAL_DATABASE: (
+        "login-eppm-database",
+        "open-projects",
+        "file-check-in",
+        "source-database",
+        "local-database-credentials",
+        "project-selection",
+        "baselines-to-export",
+        "finish",
+    ),
+}
+
+
+@dataclass(frozen=True)
+class WizardSteps:
+    """Ordered windows for one procedure, with Help's Prev/Next navigation."""
+
+    procedure: Procedure
+    index: int = 0
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        return _WIZARD_STEPS[self.procedure]
+
+    @property
+    def current(self) -> str:
+        return self.names[self.index]
+
+    @property
+    def can_advance(self) -> bool:
+        return self.index < len(self.names) - 1
+
+    @property
+    def at_finish(self) -> bool:
+        return self.index == len(self.names) - 1
+
+    def next(self) -> "WizardSteps":
+        if not self.can_advance:
+            raise ExchangeError("NO_NEXT_WINDOW")
+        return WizardSteps(procedure=self.procedure, index=self.index + 1)
+
+    def prev(self) -> "WizardSteps":
+        if self.index == 0:
+            raise ExchangeError("NO_PREVIOUS_WINDOW")
+        return WizardSteps(procedure=self.procedure, index=self.index - 1)
+
+
+@dataclass(frozen=True)
+class ProjectSelection:
+    """Help p.2: "To check out a project, it must be open.""
+
+    The flag is not decoration: Help's own procedure says the wizard has to be restarted when a
+    closed project is picked, so the contract refuses it instead of queuing it.
+    """
+
+    project_ids: tuple[str, ...] = ()
+    open_project_ids: frozenset[str] = frozenset()
+    checked_out_ids: frozenset[str] = frozenset()
+
+    def validate_for_check_out(self) -> None:
+        if not self.project_ids:
+            raise ExchangeError("NO_PROJECTS_SELECTED")
+        closed = sorted(set(self.project_ids) - set(self.open_project_ids))
+        if closed:
+            raise ExchangeError(f"PROJECT_NOT_OPEN:{','.join(closed)}")
+
+    def validate_for_check_in(self) -> None:
+        if not self.project_ids:
+            raise ExchangeError("NO_PROJECTS_SELECTED")
+        not_out = sorted(set(self.project_ids) - set(self.checked_out_ids))
+        if not_out:
+            raise ExchangeError(f"PROJECT_NOT_CHECKED_OUT:{','.join(not_out)}")
+
+
+@dataclass(frozen=True)
+class LocalDatabaseCredential:
+    """Help p.2: "Enter a password in the Enter new password and Confirm new password boxes"."""
+
+    new_password: str = ""
+    confirm_password: str = ""
+
+    def validate(self) -> None:
+        if not self.new_password:
+            raise ExchangeError("LOCAL_DATABASE_PASSWORD_REQUIRED")
+        if self.new_password != self.confirm_password:
+            raise ExchangeError("LOCAL_DATABASE_PASSWORD_MISMATCH")
+
+
+def local_database_name(source_database: str) -> str:
+    """Help p.2: the file is the source database's name with ``_Local`` appended."""
+
+    if not source_database.strip():
+        raise ExchangeError("SOURCE_DATABASE_REQUIRED")
+    return f"{source_database}{LOCAL_DATABASE_SUFFIX}"
+
+
+@dataclass(frozen=True)
+class RemoteExchangeDocument:
+    """The whole wizard state as one document, so a route can round-trip it in a single call."""
+
+    procedure: Procedure
+    contract: str = CONTRACT_ID
+    selection: ProjectSelection = field(default_factory=ProjectSelection)
+    target: Target | None = None
+    import_action: ImportAction | None = None
+    baselines_to_export: tuple[str, ...] = ()
+    delete_unreferenced: bool = False
+    delete_data_types: tuple[str, ...] = ()
+    credential: LocalDatabaseCredential | None = None
+    connected_to_eppm: bool = False
+    step_index: int = 0
+
+    def steps(self) -> WizardSteps:
+        return WizardSteps(procedure=self.procedure, index=self.step_index)
+
+    @property
+    def requires_target(self) -> bool:
+        return self.procedure in (Procedure.CHECK_OUT_XML, Procedure.CHECK_OUT_LOCAL_DATABASE)
+
+    @property
+    def requires_import_action(self) -> bool:
+        return self.procedure in (Procedure.CHECK_IN_XML, Procedure.CHECK_IN_LOCAL_DATABASE)
+
+    def validate(self) -> None:
+        if self.contract != CONTRACT_ID:
+            raise ExchangeError(f"UNSUPPORTED_CONTRACT:{self.contract}")
+
+        if self.procedure in (Procedure.CHECK_OUT_XML, Procedure.CHECK_OUT_LOCAL_DATABASE):
+            self.selection.validate_for_check_out()
+        else:
+            self.selection.validate_for_check_in()
+
+        if self.requires_target:
+            expected = {
+                Procedure.CHECK_OUT_XML: Target.XML,
+                Procedure.CHECK_OUT_LOCAL_DATABASE: Target.LOCAL_DATABASE,
+            }[self.procedure]
+            if self.target is not expected:
+                raise ExchangeError(f"TARGET_MISMATCH:{self.procedure.value}:{expected.value}")
+
+        if self.procedure is Procedure.CHECK_OUT_LOCAL_DATABASE:
+            if self.credential is None:
+                raise ExchangeError("LOCAL_DATABASE_PASSWORD_REQUIRED")
+            self.credential.validate()
+
+        if self.procedure is Procedure.CHECK_IN_XML and self.import_action is None:
+            raise ExchangeError("IMPORT_ACTION_REQUIRED")
+
+        # Help p.4: a local-database check-in "uses Update Existing rules at the project level";
+        # XML is the only route that can pick another rule.
+        if self.procedure is Procedure.CHECK_IN_LOCAL_DATABASE and self.import_action not in (
+            None,
+            ImportAction.UPDATE_EXISTING,
+        ):
+            raise ExchangeError(f"LOCAL_DATABASE_CHECK_IN_IS_UPDATE_EXISTING:{self.import_action.value}")
+
+        # Help p.3: the Delete checkbox touches five named data types and no global data type. The
+        # global case is checked first so a caller that names `calendars` gets the sentence that
+        # explains its own mistake, not the generic scope refusal.
+        if self.delete_unreferenced:
+            global_hit = sorted(set(self.delete_data_types) & set(GLOBAL_DATA_TYPES))
+            if global_hit:
+                raise ExchangeError(f"DELETE_MUST_NOT_TOUCH_GLOBAL_DATA:{','.join(global_hit)}")
+            outside = sorted(set(self.delete_data_types) - set(DELETE_UNREFERENCED_SCOPE))
+            if outside:
+                raise ExchangeError(f"DELETE_OUTSIDE_HELP_SCOPE:{','.join(outside)}")
+
+        # Help p.3: the Currency Type dialog appears only when connected to a P6 EPPM database. The
+        # rule is about the window the wizard is standing on, not about the procedure containing it -
+        # a document parked at the source-file step is still a legal check-in.
+        if self.steps().current == "currency-type" and not self.connected_to_eppm:
+            raise ExchangeError("CURRENCY_WINDOW_REQUIRES_EPPM_CONNECTION")
+
+    def status_fields(self, *, checked_out_by: str = "", date_checked_out: str = "") -> dict[str, str]:
+        """Help p.3: the Checked Out By and Date Checked Out fields are blank while the Check Out
+        Status reads Checked In.
+        """
+
+        checked_out = self.procedure in (Procedure.CHECK_OUT_XML, Procedure.CHECK_OUT_LOCAL_DATABASE)
+        return {
+            "check_out_status": "Checked Out" if checked_out else "Checked In",
+            "checked_out_by": checked_out_by if checked_out else "",
+            "date_checked_out": date_checked_out if checked_out else "",
+            # The sentence the UI has to carry, because Help says the status field lies: it does not
+            # exchange data on its own (printed p.3).
+            "exchanges_data": str(STATUS_CHANGE_EXCHANGES_DATA).lower(),
+        }
+
+    def global_data_effect(self) -> dict[str, bool]:
+        """Help p.4: "Existing global data which is used in the project is not updated ... New global
+        data ... is added"."""
+
+        return {"existing_global_data_updated": False, "new_global_data_added": True}
+
+
+@dataclass(frozen=True)
+class CheckOutConsequence:
+    """Help p.1: once checked out the project "can no longer be modified until it has been checked
+    in", and other users "will be able to open the projects ... but will not be able to modify them"."""
+
+    project_modifiable_by_owner: bool = False
+    project_readable_by_others: bool = True
+    project_modifiable_by_others: bool = False
+    local_database_overwritten_each_check_out: bool = True
+    separate_local_database_per_eppm_database: bool = True
