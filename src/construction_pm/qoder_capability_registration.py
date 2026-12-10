@@ -67,9 +67,13 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "form_clone": "form.create",
     "form_compare_versions": "form.read",
     "form_create": "form.create",
-    "form_report_export": "form.export",
+    # Version history, formula testing and the assignee directory are read paths
+    # in FormBuilderAPI, which gates each one on FORM_READ itself.
+    "form_get_version": "form.read",
     "form_library_search": "form.read",
     "form_list": "form.read",
+    "form_list_assignees": "form.read",
+    "form_list_versions": "form.read",
     "form_preview": "form.read",
     "form_publish": "form.publish",
     "form_read": "form.read",
@@ -83,6 +87,7 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "form_submission_search": "form.read",
     "form_submission_validate": "form.read",
     "form_submission_write": "form.fill",
+    "form_test_formula": "form.read",
     "form_update": "form.design",
     "form_validate": "form.read",
     "form_workflow": "form.review",

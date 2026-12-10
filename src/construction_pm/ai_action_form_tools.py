@@ -800,6 +800,128 @@ form_compare_versions = _ToolSpec(
     ),
 )
 
+form_test_formula = _ToolSpec(
+    tool_name="form_test_formula",
+    action="read",
+    description=(
+        "Evaluate one candidate formula against a stored form draft through the "
+        "shared Formula Core, with sample values supplied. Nothing is written: the "
+        "draft's own fields decide what the expression may reference, so a formula "
+        "that reads a field the form does not have comes back as an error rather "
+        "than a number. Needs the form read permission."
+    ),
+    input_schema={
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["template_id", "formula_id", "expression"],
+        "properties": {
+            "template_id": _TEMPLATE_ID,
+            "formula_id": {"type": "string", "minLength": 1, "maxLength": 200},
+            "expression": {"type": "string", "minLength": 1, "maxLength": 2000},
+            "result_type": {"type": "string", "minLength": 1, "maxLength": 32},
+            "sample_values": {"type": "object", "additionalProperties": True},
+            "library": _LIBRARY_PROP,
+        },
+    },
+    validate=lambda p: {
+        "template_id": _text(p, "template_id", required=True),
+        "formula_id": _text(p, "formula_id", required=True),
+        "expression": _text(p, "expression", required=True, max_len=2000),
+        "result_type": _text(p, "result_type", required=False, max_len=32),
+        "sample_values": _mapping(p, "sample_values", required=False),
+        "library": _library(p),
+    },
+    run=lambda api, auth, project_id, v: api.test_formula(
+        auth,
+        library=str(v["library"]),
+        project_id=project_id,
+        template_id=str(v["template_id"]),
+        formula_id=str(v["formula_id"]),
+        expression=str(v["expression"]),
+        result_type=str(v["result_type"] or "number"),
+        sample_values=dict(v["sample_values"]),
+    ),
+)
+
+form_list_versions = _ToolSpec(
+    tool_name="form_list_versions",
+    action="read",
+    description=(
+        "List the published versions of one form with the schema hash, publisher "
+        "and change reason recorded for each. The draft is not a version and is not "
+        "listed here. Needs the form read permission."
+    ),
+    input_schema={
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["template_id"],
+        "properties": {"template_id": _TEMPLATE_ID, "library": _LIBRARY_PROP},
+    },
+    validate=lambda p: {
+        "template_id": _text(p, "template_id", required=True),
+        "library": _library(p),
+    },
+    run=lambda api, auth, project_id, v: api.list_versions(
+        auth,
+        library=str(v["library"]),
+        project_id=project_id,
+        template_id=str(v["template_id"]),
+    ),
+)
+
+form_get_version = _ToolSpec(
+    tool_name="form_get_version",
+    action="read",
+    description=(
+        "Read one immutable published version of a form: its full schema payload "
+        "plus the hash, publisher, timestamp and change reason stored with it. A "
+        "version that was never published is refused rather than answered with the "
+        "draft. Needs the form read permission."
+    ),
+    input_schema={
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["template_id", "version"],
+        "properties": {
+            "template_id": _TEMPLATE_ID,
+            "version": _VERSION,
+            "library": _LIBRARY_PROP,
+        },
+    },
+    validate=lambda p: {
+        "template_id": _text(p, "template_id", required=True),
+        "version": _integer(p, "version", required=True),
+        "library": _library(p),
+    },
+    run=lambda api, auth, project_id, v: api.get_version(
+        auth,
+        library=str(v["library"]),
+        project_id=project_id,
+        template_id=str(v["template_id"]),
+        version=int(v["version"] or 0),
+    ),
+)
+
+form_list_assignees = _ToolSpec(
+    tool_name="form_list_assignees",
+    action="read",
+    description=(
+        "List the project members the approval workflow may assign work to, as the "
+        "directory resolves them for this project. The project comes from the "
+        "authenticated session, so the payload carries nothing. Needs the form read "
+        "permission."
+    ),
+    input_schema={
+        "type": "object",
+        "additionalProperties": False,
+        "required": [],
+        "properties": {},
+    },
+    validate=lambda p: {},
+    run=lambda api, auth, project_id, v: api.list_assignees(auth, project_id),
+)
+
+
 def _run_form_publish(
     api: FormBuilderAPI,
     auth: AuthorizationContext,
@@ -1768,6 +1890,10 @@ FORM_TOOL_SPECS: tuple[_ToolSpec, ...] = (
     form_preview,
     form_clone,
     form_compare_versions,
+    form_list_versions,
+    form_get_version,
+    form_test_formula,
+    form_list_assignees,
     form_publish,
     form_list,
     form_library_search,
@@ -1832,6 +1958,10 @@ build_form_validate_tool = _build(form_validate)
 build_form_preview_tool = _build(form_preview)
 build_form_clone_tool = _build(form_clone)
 build_form_compare_versions_tool = _build(form_compare_versions)
+build_form_list_versions_tool = _build(form_list_versions)
+build_form_get_version_tool = _build(form_get_version)
+build_form_test_formula_tool = _build(form_test_formula)
+build_form_list_assignees_tool = _build(form_list_assignees)
 build_form_publish_tool = _build(form_publish)
 build_form_list_tool = _build(form_list)
 build_form_library_search_tool = _build(form_library_search)

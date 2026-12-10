@@ -709,3 +709,173 @@ def test_tools_never_read_project_scope_from_the_payload(env):
     listing = invoke(env["tools"], "form_list", {}, elsewhere)
     assert listing["kind"] == "form_template_list"
     assert "daily-scope" not in {item["template_id"] for item in listing["templates"]}
+
+
+# ---------------------------------------------------------------------------
+# Version history, formula testing and the assignee directory
+# ---------------------------------------------------------------------------
+
+def _release_twice(env, template_id: str) -> None:
+    """A form with two immutable releases, the second one wider by a field."""
+
+    publish_daily(env, template_id)
+    current = env["api"].get_template(
+        auth(), library="project", project_id=PROJECT, template_id=template_id
+    )
+    payload = dict(current["payload"])
+    payload["fields"].append(
+        {"field_id": "extra_note", "type": "text", "label": {"en": "Extra", "fa": "اضافی"}}
+    )
+    saved = env["api"].save_template(
+        auth(), library="project", project_id=PROJECT, template_id=template_id,
+        expected_revision=int(current["record_revision"]), payload=payload,
+    )
+    env["api"].publish_template(
+        auth(), library="project", project_id=PROJECT, template_id=template_id,
+        expected_revision=int(saved["record_revision"]), change_reason="second release",
+    )
+
+
+def test_the_version_and_formula_capabilities_reach_the_registry(env):
+    extended = {"form_list_versions", "form_get_version", "form_test_formula",
+                "form_list_assignees"}
+    assert extended <= set(FORM_TOOL_NAMES)
+    assert extended <= set(env["tools"])
+    for name in extended:
+        assert env["tools"][name].action == "read", name
+
+
+def test_form_test_formula_evaluates_the_draft_with_sample_values(env):
+    _release_twice(env, "daily-calc")
+    before = env["api"].get_template(
+        auth(), library="project", project_id=PROJECT, template_id="daily-calc"
+    )["record_revision"]
+
+    result = invoke(
+        env["tools"], "form_test_formula",
+        {
+            "template_id": "daily-calc",
+            "formula_id": "candidate_hours",
+            "expression": "[workforce] * [hours_worked]",
+            "result_type": "number",
+            "sample_values": {"workforce": 12, "hours_worked": 8},
+        },
+    )
+    assert result["kind"] == "form_formula_test"
+    assert result["valid"] is True
+    assert float(result["result"]["value"]) == 96.0
+    assert sorted(result["result"]["dependencies"]) == ["hours_worked", "workforce"]
+    # The draft's configured formula runs in the same pass, so the candidate is
+    # compared against what the form already computes rather than a second engine.
+    assert float(result["calculated"]["man_hours"]["value"]) == 96.0
+    after = env["api"].get_template(
+        auth(), library="project", project_id=PROJECT, template_id="daily-calc"
+    )["record_revision"]
+    assert after == before, "a formula test must not touch the stored draft"
+
+
+def test_a_formula_naming_a_field_the_form_lacks_refuses_with_an_error(env):
+    _release_twice(env, "daily-phantom")
+    result = invoke(
+        env["tools"], "form_test_formula",
+        {
+            "template_id": "daily-phantom",
+            "formula_id": "candidate_phantom",
+            "expression": "[not_a_field] * 2",
+            "result_type": "number",
+            "sample_values": {"workforce": 12, "hours_worked": 8},
+        },
+    )
+    # A number invented from an unknown reference would be the worse answer: the
+    # model would report a computed progress figure that no field supports.
+    assert result["valid"] is False
+    assert result["result"] is None
+    assert result["errors"][0]["code"] == "FORMULA_INVALID"
+    assert "FIELD_NOT_FOUND:not_a_field" in result["errors"][0]["detail"]
+
+
+def test_form_version_tools_read_releases_not_the_live_draft(env):
+    _release_twice(env, "daily-history")
+    listing = invoke(env["tools"], "form_list_versions", {"template_id": "daily-history"})
+    assert listing["kind"] == "form_template_version_list"
+    assert [row["version"] for row in listing["versions"]] == [2, 1]
+    assert [row["change_reason"] for row in listing["versions"]] == [
+        "second release",
+        "test publish",
+    ]
+
+    first = invoke(
+        env["tools"], "form_get_version",
+        {"template_id": "daily-history", "version": 1},
+    )
+    assert first["kind"] == "form_template_version"
+    assert first["version"] == 1
+    assert "extra_note" not in {
+        field["field_id"] for field in first["payload"]["fields"]
+    }, "version 1 predates the field added for release 2"
+
+    with pytest.raises(Exception, match="FORM_TEMPLATE_VERSION_NOT_FOUND"):
+        invoke(env["tools"], "form_get_version", {"template_id": "daily-history", "version": 9})
+
+
+class _ProjectScopedDirectory:
+    """One implementation of the product's ``FormDirectoryProvider`` seam.
+
+    It answers from the ``AuthorizationContext`` the API hands it and records those
+    contexts, which is how a test can see whether the tool smuggled a project
+    claim or inherited the session's.
+    """
+
+    def __init__(self) -> None:
+        self.seen: list[AuthorizationContext] = []
+
+    def members(self, auth_context: AuthorizationContext) -> list[dict]:
+        self.seen.append(auth_context)
+        if auth_context.project_id != PROJECT:
+            return []
+        return [
+            {"user_id": "crew-1", "label": "Crew One", "label_fa": "یکم", "roles": ["author"]},
+            {"user_id": "crew-2", "label": "Crew Two", "label_fa": "دوم", "roles": ["reviewer"]},
+        ]
+
+
+def test_form_list_assignees_uses_the_session_project_as_its_only_scope():
+    connection = sqlite3.connect(":memory:")
+    try:
+        repository = SQLiteFormBuilderRepository(connection)
+        seed_organization_library(repository, TENANT, "seed-admin")
+        directory = _ProjectScopedDirectory()
+        api = FormBuilderAPI(repository, POLICY, directory_provider=directory)
+        tools = {
+            tool.tool_name: tool
+            for tool in build_form_tools(
+                dependencies=FormToolDependencies(
+                    form_api=api, authorization_policy=POLICY
+                ),
+                idempotency_store=None,
+                transaction_manager=None,
+            )
+        }
+
+        result = invoke(tools, "form_list_assignees", {})
+        assert result["kind"] == "form_assignee_directory"
+        assert result["project_id"] == PROJECT
+        assert [member["user_id"] for member in result["assignees"]] == [
+            "crew-1",
+            "crew-2",
+        ]
+        assert [seen.project_id for seen in directory.seen] == [PROJECT]
+
+        # An empty payload is the whole request, so a project or role named by the
+        # model is refused rather than consulted.
+        with pytest.raises(AIActionRuntimeError, match="FORM_TOOL_PAYLOAD_UNDECLARED"):
+            invoke(tools, "form_list_assignees", {"project_id": "project-other"})
+
+        elsewhere = invoke(
+            tools, "form_list_assignees", {},
+            context("manager-1", "form_manager", "project-other"),
+        )
+        assert elsewhere["project_id"] == "project-other"
+        assert elsewhere["assignees"] == []
+    finally:
+        connection.close()
