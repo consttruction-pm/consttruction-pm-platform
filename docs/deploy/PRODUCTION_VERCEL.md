@@ -796,7 +796,10 @@ clause's point, so computing values and discarding them would not satisfy it.
 - `src/construction_pm/http/production_composition.py:374-395` builds the register only when a wired
   repository carries an actual `sqlite3.Connection` (`:391`), otherwise returns `None` (`:395`). The
   docstring at `:385` states the consequence: the route refuses a run instead of showing values nothing
-  saved. Production runs on Postgres, so the store is `None` there by construction.
+  saved. The identical gate is repeated in the module that owns the protocol
+  (`summarize_persistence.py:383-384`: `if connection is None or not isinstance(connection,
+  sqlite3.Connection): return None`), so both the factory and the composition refuse a non-SQLite store.
+  Production runs on Postgres, so the store is `None` there by construction.
 - `src/construction_pm/http/project_lifecycle_routes.py` treats that `None` as a first-class answer:
   `:940` reads the store, `:943` guards the read of persisted state with `if store is not None`, `:989`
   publishes `"store_available": store is not None` in the dialog catalogue, and `:1010-1014` answers the
@@ -808,7 +811,7 @@ clause's point, so computing values and discarding them would not satisfy it.
 - The two tables the feature names exist only as lazy DDL: `summarize_persistence.py:49`
   (`CREATE TABLE IF NOT EXISTS project_summary_rollup`) and `:70` (`… project_summarize_state`), plus the
   index at `:82-83`. `git grep -in "summary_rollup\|summarize_state" origin/main -- src` returns hits from
-  that one file only — **no step in `src/construction_pm/migrations.py`**, so nothing in the migration
+  that one file only — **no step in `src/construction_pm/deployment/migrations.py`**, so nothing in the migration
   registry guarantees those tables on any backend.
 - The refusal has almost no automated witness: `tests/test_summarize.py` carries **33** `def test_`
   functions, and `git grep -n "SUMMARIZE_STORE_UNAVAILABLE\|store_available" origin/main -- tests` returns
@@ -830,7 +833,7 @@ re-visit against the evidence below.
 
 **Why this is registered here and not fixed here.** The material change is a Postgres implementation of the
 `ProjectSummaryStore` protocol plus migration steps for both tables — files under
-`src/construction_pm/summarize_persistence.py`, `src/construction_pm/migrations.py` and
+`src/construction_pm/summarize_persistence.py`, `src/construction_pm/deployment/migrations.py` and
 `src/construction_pm/http/`, none of which this line owns (`deployment/*`, `production_runtime.py`).
 Nothing was removed, simplified or re-specified: the code refuses loudly and reports `store_available:
 false` rather than pretending, so the product behavior a user sees is a clear error, and the divergence is
@@ -846,7 +849,7 @@ for the login cycle was scoped to session create + revoke on build `5102a4e7f` �
 by inference. So the row is recorded as **BLOCKED-BY-AUTHORIZATION**, with that single costed path
 written out, and the register states the finding on code evidence alone.
 
-**Status.** DOCUMENTED DIVERGENCE dated 2026-12-10, cited to Help `engineering-v26/pages.txt:23396-23420`
+**Status.** DOCUMENTED DIVERGENCE dated 2026-12-10, cited to Help `docs/reference/help/engineering-v26/pages.txt:23396-23420`
 and to the code lines above; production witness **BLOCKED-BY-AUTHORIZATION** (owner decision pending: one
 session create + revoke plus a GET). Fix owner for the implementation half is the line that owns
 `summarize_persistence.py`/`migrations.py`; this line owes the post-deploy witness once such a merge lands.
@@ -921,4 +924,53 @@ them (unit layer = branch, integration layer = shipped thresholds and header, CI
 Postgres 16). Throttling is **not** claimed as production-witnessed. No endpoint was called, no session was
 created, no production setting, alias, deployment or env value was read or changed, and no secret value
 appears above.
+
+## 2026-12-10 (18:05Z) — Register citation integrity: line-bearing citations re-resolved mechanically, two wrong paths in this line's own section corrected
+
+**Why this row exists.** `main` moved four times today (`556fb675d` → `7ba38d5f1` → `eb7c21238` →
+`a299eea14`), and in a document whose claims are mostly `path:line` citations, silent citation drift is the
+failure mode that makes every earlier witness unfalsifiable. So the register was audited against itself
+rather than trusted: `audit-citations.py <rev>` parses every `` `path.ext:NNN` `` and every bare `` `:NNN` ``
+(attributed to the last file named in the same paragraph), then asks `git show <rev>:<path>` whether the
+file exists and whether the line number is within it. Read-only by construction.
+
+**The numbers, parsed from this row's own text and resolved against base `a299eea14` (the repository
+files are doc-unchanged by this unit).** 21 fully-qualified and 32 abbreviated line-bearing citations =
+**53 references**; **0 of them point outside their file's range**, and 47 resolve to a repository file
+exactly as written. Re-resolved at main tip `a1d79e80f` — two merges after this branch was cut — the same
+text gives the same 21/32/47/0, because main's delta since `a299eea14` touches no file this row cites.
+The remaining 6 are two different things and are listed separately rather than averaged. Four are the short form `summarize_persistence.py:NNN`, used inside this line's own sections
+after the full path was given earlier in the same paragraph; `git ls-tree -r --name-only origin/main`
+shows exactly one file with that basename, `src/construction_pm/summarize_persistence.py`, so each
+expands uniquely and verifiably. The other two are mentions of one and the same stdlib frame — the
+original at line 425 (another unit's gate section) and this row's own quotation of it — and
+`_compression.py:121` names **no repository file at all**: it is the CPython standard-library module
+`Lib/_compression.py`, present in both interpreters this host runs, quoted there as a traceback frame
+from a `MemoryError`. That line is flagged in this row and not edited: the citation is not false, it is
+ambiguous in a document otherwise written in repository paths, and the owner of that section decides
+whether to qualify it.
+
+**What was corrected, and only in this line's own lines.** Two sentences of the Summarize section published
+earlier today named `src/construction_pm/migrations.py`, which does not exist at `origin/main`; the
+migration registry is `src/construction_pm/deployment/migrations.py`, the form this same document already
+uses at its line 107. Both occurrences were fixed, and the *substance* they carry was re-verified after the
+fix rather than assumed: `git grep -in "summary_rollup\|summarize_state" origin/main -- src` returns hits
+from `src/construction_pm/summarize_persistence.py` only, and the same grep inside
+`src/construction_pm/deployment/migrations.py` returns **0** — the "no migration step guarantees these
+tables" claim stands. One further precision was added in the same section: the `sqlite3.Connection`
+isinstance gate is not only in the composition (`src/construction_pm/http/production_composition.py:391`)
+but also in the module that owns the protocol (`src/construction_pm/summarize_persistence.py:383-384`), so
+both the factory and the composition refuse a non-SQLite store. The Status paragraph's Help reference is now
+written in full (`docs/reference/help/engineering-v26/pages.txt:23396-23420`) so it resolves mechanically,
+and the quoted sentence itself was re-read inside that range at this revision (the rollup paragraph sits at
+lines 23407-23409 of a 43,089-line file).
+
+**Scope and honesty limits of this row.** The audit covers citations that carry a line number; the 91
+path-only backticks (a count that includes the evidence-file names this row itself uses) were deliberately
+excluded from the verdict because most name evidence artifacts that
+live outside the repository (`cb15-503-fix-verification.md`, `alias-recon-1532.json`, `ancestry-437a.txt`,
+the e2e JSONs) and are not claims about `src`. A citation resolving to a real line proves the reference is
+not broken, not that the sentence about it is correct — that remains the job of the witnesses quoted in
+each section. No endpoint was called, no production setting, alias, deployment or env value was read or
+changed, and nothing was written outside this document.
 
