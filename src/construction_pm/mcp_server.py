@@ -13,6 +13,11 @@ Supported methods:
 - tools/list: discover CUBI capabilities via Gateway
 - tools/call: invoke a CUBI capability via Gateway
 - shutdown: graceful termination
+
+Credentials are either a CUBI session token or an OAuth 2.1 access token issued
+by the CUBI authorization server (§9). A bearer is checked against the scope the
+account approved, on every request, in addition to the Gateway's own permission
+check.
 """
 from __future__ import annotations
 
@@ -28,6 +33,10 @@ from .application.authorization import (
     account_type_for_roles,
 )
 from .mcp_authentication import (
+    SCOPE_IDENTITY,
+    SCOPE_PROJECT_SELECT,
+    SCOPE_TOOLS_DISCOVER,
+    SCOPE_TOOLS_INVOKE,
     MCPAuthenticatedIdentity,
     MCPAuthenticationError,
     MCPAuthenticator,
@@ -104,7 +113,7 @@ class MCPServer:
 
     def _get_session(self, identity: MCPAuthenticatedIdentity) -> QoderSession:
         project_id, revision_id = self._project_scope.get(
-            identity.session_token_hash,
+            identity.scope_key,
             (self.config.project_id, self.config.revision_id),
         )
         principal = GatewayPrincipal(
@@ -124,7 +133,9 @@ class MCPServer:
             session_id=f"mcp-{uuid.uuid4().hex[:12]}",
         )
 
-    def _require_identity(self, params: Any) -> MCPAuthenticatedIdentity:
+    def _require_identity(
+        self, params: Any, scope: str | None = None
+    ) -> MCPAuthenticatedIdentity:
         if self.authenticator is None:
             raise MCPError(
                 INVALID_REQUEST,
@@ -132,7 +143,10 @@ class MCPServer:
             )
         token = extract_token(params)
         try:
-            return self.authenticator.resolve(token)
+            identity = self.authenticator.resolve(token)
+            if scope is not None:
+                self.authenticator.require_scope(identity, scope)
+            return identity
         except MCPAuthenticationError as exc:
             raise MCPError(INVALID_REQUEST, exc.code) from exc
 
@@ -229,29 +243,34 @@ class MCPServer:
         token = extract_token(params)
         if not token:
             raise MCPError(INVALID_PARAMS, "Session token is required")
-        pinned_hash: str | None = None
+        pinned_key: str | None = None
         try:
-            pinned_hash = self.authenticator.resolve(token).session_token_hash
+            pinned_key = self.authenticator.resolve(token).scope_key
         except MCPAuthenticationError:
-            pinned_hash = None
+            pinned_key = None
         result = self.authenticator.logout(token)
-        if pinned_hash is not None:
-            self._project_scope.pop(pinned_hash, None)
+        if pinned_key is not None:
+            self._project_scope.pop(pinned_key, None)
         return result
 
     def _handle_auth_status(self, params: Any) -> dict[str, Any]:
         if self.authenticator is None:
             return {"authenticated": False}
-        status = self.authenticator.status(extract_token(params))
+        token = extract_token(params)
         identity: MCPAuthenticatedIdentity | None = None
         try:
-            identity = self.authenticator.resolve(extract_token(params))
+            identity = self.authenticator.resolve(token)
         except MCPAuthenticationError:
             identity = None
         if identity is None:
-            return status
-        if identity.session_token_hash in self._project_scope:
-            project_id, revision_id = self._project_scope[identity.session_token_hash]
+            return self.authenticator.status(token)
+        if not identity.has_scope(SCOPE_IDENTITY):
+            # A grant that was never allowed to say who it connects as does not get
+            # to learn the deployment's project either.
+            return {"authenticated": True, "via": "oauth_bearer", "scopes": list(identity.scopes)}
+        status = self.authenticator.status(token)
+        if identity.scope_key in self._project_scope:
+            project_id, revision_id = self._project_scope[identity.scope_key]
             status["project_id"] = project_id
             status["revision_id"] = revision_id
             status["scope_source"] = "selected"
@@ -270,7 +289,7 @@ class MCPServer:
 
         if not isinstance(params, Mapping):
             raise MCPError(INVALID_PARAMS, "Params must be an object")
-        identity = self._require_identity(params)
+        identity = self._require_identity(params, SCOPE_PROJECT_SELECT)
         if self.project_access is None:
             raise MCPError(INVALID_REQUEST, "MCP_PROJECT_ACCESS_NOT_CONFIGURED")
         raw_project = params.get("project_id")
@@ -286,7 +305,7 @@ class MCPServer:
             )
             if grant is None:
                 raise MCPError(INVALID_REQUEST, "MCP_PROJECT_NOT_AUTHORIZED")
-        self._project_scope[identity.session_token_hash] = (project_id, revision_id)
+        self._project_scope[identity.scope_key] = (project_id, revision_id)
         return {
             "selected": True,
             "project_id": project_id,
@@ -317,7 +336,7 @@ class MCPServer:
         if not self._initialized:
             raise MCPError(INTERNAL_ERROR, "Server not initialized")
 
-        identity = self._require_identity(params)
+        identity = self._require_identity(params, SCOPE_TOOLS_DISCOVER)
 
         adapter = QoderHostAdapter(self.gateway)
         session = self._get_session(identity)
@@ -344,7 +363,7 @@ class MCPServer:
         if not isinstance(params, Mapping):
             raise MCPError(INVALID_PARAMS, "Params must be an object")
 
-        identity = self._require_identity(params)
+        identity = self._require_identity(params, SCOPE_TOOLS_INVOKE)
 
         name = params.get("name")
         if not isinstance(name, str) or not name.strip():

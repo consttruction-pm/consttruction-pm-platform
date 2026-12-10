@@ -1,0 +1,250 @@
+"""How the MCP server is composed, rather than how it dispatches.
+
+test_mcp_server.py and test_mcp_bearer_authentication.py drive a server that a test
+built. This file drives the one the product builds: ``mcp_server_cli.main()`` opens
+the shared CUBI store and wires the authenticator itself, so the question is whether
+a bearer minted against that store - by the hosted authorization server, in another
+process - is accepted by the connector the Qoder plugin actually launches, and what
+happens when the deployment names no issuer.
+"""
+from __future__ import annotations
+
+import sqlite3
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from construction_pm import mcp_server_cli
+from construction_pm.identity_session import (
+    IdentityService,
+    IdentityUser,
+    SQLiteIdentityStore,
+    hash_password,
+)
+from construction_pm.mcp_authentication import (
+    AUTH_BEARER_UNCONFIGURED,
+    AUTH_INVALID_TOKEN,
+    AUTH_REQUIRED,
+    MCPAuthenticationError,
+)
+from construction_pm.mcp_server import MCPServer
+from construction_pm.oauth_authorization import OAUTH_SCOPES, OAuthAuthorizationService
+from construction_pm.oauth_store import SQLiteOAuthStore
+from construction_pm.preview.storage import PreviewStore
+
+
+PASSWORD = "correct-horse-battery-staple"
+ORIGIN = "https://cubi.test"
+CLIENT_ID = "qoder-desktop-client"
+REDIRECT_URI = "http://127.0.0.1:53124/callback"
+VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+
+
+def _mint_bearer(db_path: str) -> str:
+    """Run §9 steps 2-6 against the store the connector will open next."""
+
+    conn = sqlite3.connect(db_path)
+    # The connector opens a database the platform already bootstrapped; it is not a
+    # migration runner, so the base schema is created here the way a deployment has
+    # it before the MCP command is launched.
+    PreviewStore(conn)
+    identity_store = SQLiteIdentityStore(conn)
+    identity_store.initialize()
+    identity_store.upsert_user(
+        IdentityUser(
+            user_id="u-cli",
+            tenant_id="t-cli",
+            email="hasan@cubi.test",
+            display_name="Hasan",
+            roles=frozenset({"planner"}),
+            password_hash=hash_password(PASSWORD),
+            username="hasan",
+            account_type="pro_user",
+        )
+    )
+    grants = SQLiteOAuthStore(conn)
+    grants.initialize()
+    identity = IdentityService(identity_store, csrf_secret="c" * 40)
+    service = OAuthAuthorizationService(grants, identity, issuer=ORIGIN)
+    service.register_client(
+        client_name="Qoder Desktop",
+        redirect_uris=[REDIRECT_URI],
+        scopes=OAUTH_SCOPES,
+        client_id=CLIENT_ID,
+    )
+    session = identity.login("hasan", PASSWORD).token
+    outcome = service.authorize(
+        session_token=session,
+        client_id=CLIENT_ID,
+        redirect_uri=REDIRECT_URI,
+        response_type="code",
+        scope=" ".join(OAUTH_SCOPES),
+        state="st-1",
+        code_challenge=CHALLENGE,
+        code_challenge_method="S256",
+        consent="allow",
+    )
+    code = (parse_qs(urlsplit(outcome.redirect_url or "").query).get("code") or [""])[0]
+    assert code.startswith("cac_"), outcome.redirect_url
+    token = service.exchange_code(
+        client_id=CLIENT_ID,
+        code=code,
+        redirect_uri=REDIRECT_URI,
+        code_verifier=VERIFIER,
+    ).access_token
+    conn.close()
+    return token
+
+
+@pytest.fixture(name="db")
+def _db(tmp_path):
+    """A CUBI database as a deployment has it before the MCP command is launched.
+
+    The connector is not a migration runner: it opens the store the platform already
+    bootstrapped, so the base schema is created here first.
+    """
+
+    path = tmp_path / "cubi-mcp.db"
+    conn = sqlite3.connect(str(path))
+    PreviewStore(conn)
+    conn.close()
+    return str(path)
+
+
+@pytest.fixture(name="captured")
+def _captured(monkeypatch):
+    """Call the real entry point, but keep the objects it composed."""
+
+    captured: dict[str, object] = {}
+
+    def _capture(gateway, config, *, authenticator, project_access, **kwargs):
+        captured["gateway"] = gateway
+        captured["config"] = config
+        captured["authenticator"] = authenticator
+        captured["project_access"] = project_access
+
+    monkeypatch.setattr(mcp_server_cli, "run_mcp_server", _capture)
+    return captured
+
+
+def _boot(db: str, monkeypatch, *, issuer: str | None) -> None:
+    monkeypatch.setenv("CUBI_MCP_DB", db)
+    monkeypatch.setenv("CUBI_MCP_PROJECT", "project-cli")
+    if issuer is None:
+        monkeypatch.delenv("CUBI_PUBLIC_ORIGIN", raising=False)
+    else:
+        monkeypatch.setenv("CUBI_PUBLIC_ORIGIN", issuer)
+    mcp_server_cli.main()
+
+
+class TestComposeTheStdioConnector:
+    def test_a_bearer_minted_elsewhere_works_here(self, db, monkeypatch, captured):
+        token = _mint_bearer(db)
+        _boot(db, monkeypatch, issuer=ORIGIN)
+        identity = captured["authenticator"].resolve(token)
+        assert identity.bearer is True
+        assert identity.user_id == "u-cli"
+        assert set(identity.scopes) == set(OAUTH_SCOPES)
+
+    def test_the_composed_server_answers_the_bearer(self, db, monkeypatch, captured):
+        token = _mint_bearer(db)
+        _boot(db, monkeypatch, issuer=ORIGIN)
+        server = MCPServer(
+            gateway=captured["gateway"],
+            config=captured["config"],
+            authenticator=captured["authenticator"],
+            project_access=captured["project_access"],
+        )
+        server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        listed = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/list",
+                "params": {"_cubi_token": token},
+            }
+        )
+        names = [tool["name"] for tool in listed["result"]["tools"]]
+        # A scope is not an entitlement. This account holds cubi.tools.discover, and
+        # the Engineering authorizer still decides, project row by project row: with
+        # no membership in the pinned deployment project the bearer sees nothing.
+        assert names == []
+        assert captured["project_access"].grant_for("t-cli", "project-cli", "u-cli") is None
+        refused = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "form_create",
+                    "arguments": {},
+                    "_cubi_token": token,
+                },
+            }
+        )
+        assert refused["result"]["isError"] is True
+        assert "GATEWAY" in refused["result"]["content"][0]["text"]
+
+    def test_the_entry_point_registers_the_part_i_tools(self, db, monkeypatch, captured):
+        _boot(db, monkeypatch, issuer=ORIGIN)
+        registered = {contract.capability_id for contract in captured["gateway"].registry.snapshot()}
+        assert {
+            "form_create",
+            "form_read",
+            "form_update",
+            "form_validate",
+            "form_preview",
+            "form_clone",
+            "form_compare_versions",
+            "form_publish",
+            "form_list",
+            "form_library_search",
+            "form_submission_list",
+            "form_submission_read",
+            "form_submission_search",
+            "form_submission_validate",
+            "form_report_summarize",
+            "form_report_analyze",
+            "form_report_compare",
+            "form_approval_status",
+            "form_report_export",
+            "form_report_provenance",
+        }.issubset(registered)
+
+    def test_an_unnamed_issuer_refuses_every_bearer(self, db, monkeypatch, captured):
+        token = _mint_bearer(db)
+        _boot(db, monkeypatch, issuer=None)
+        with pytest.raises(MCPAuthenticationError) as exc:
+            captured["authenticator"].resolve(token)
+        assert exc.value.code == AUTH_BEARER_UNCONFIGURED
+
+    def test_the_deployment_project_pins_without_a_credential(self, db, monkeypatch, captured):
+        _boot(db, monkeypatch, issuer=ORIGIN)
+        assert captured["config"].project_id == "project-cli"
+        # The composition carries no principal of its own: no default user, no
+        # anonymous pass, and a token that was never minted resolves to nothing.
+        authenticator = captured["authenticator"]
+        with pytest.raises(MCPAuthenticationError) as missing:
+            authenticator.resolve(None)
+        assert missing.value.code == AUTH_REQUIRED
+        with pytest.raises(MCPAuthenticationError) as bogus:
+            authenticator.resolve("not-a-token")
+        assert bogus.value.code == AUTH_INVALID_TOKEN
+
+    def test_a_credential_only_server_still_refuses_anonymous_work(
+        self, db, monkeypatch, captured
+    ):
+        _boot(db, monkeypatch, issuer=ORIGIN)
+        server = MCPServer(
+            gateway=captured["gateway"],
+            config=captured["config"],
+            authenticator=captured["authenticator"],
+            project_access=captured["project_access"],
+        )
+        server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        anonymous = server.handle_request(
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}
+        )
+        assert anonymous["error"]["message"] == "MCP_AUTHENTICATION_REQUIRED"
+        assert "tools" not in anonymous

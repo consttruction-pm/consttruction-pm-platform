@@ -938,6 +938,23 @@ class OAuthAuthorizationService:
             return {"revoked": True}
         return {"revoked": False}
 
+    def revoke_own_token(self, token: object) -> dict[str, bool]:
+        """RFC 7009 self-revocation: a bearer credential ends its own family.
+
+        A connector holding only its access token can disconnect itself. Nothing
+        else is reachable through this path: the family is found by the hash of the
+        presented token, so it cannot revoke another credential, and the CUBI
+        session that authorized the grant survives.
+        """
+
+        if not isinstance(token, str) or not token.startswith(ACCESS_TOKEN_PREFIX):
+            return {"revoked": False}
+        row = self._store.find_token(kind="access", token_hash_value=hash_credential(token))
+        if row is None:
+            return {"revoked": False}
+        self._store.revoke_family(family_id=str(row["family_id"]), now=self._now())
+        return {"revoked": True}
+
     def drop_consent(self, *, session_token: str | None, client_id: object) -> dict[str, bool]:
         """Withdraw the standing consent one account gave one connector.
 

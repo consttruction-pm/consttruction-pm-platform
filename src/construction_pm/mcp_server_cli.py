@@ -30,6 +30,8 @@ from .gateway_engineering_authorization import EngineeringGatewayAuthorizer
 from .identity_session import IdentityService, SQLiteIdentityStore
 from .mcp_authentication import MCPAuthenticator
 from .mcp_server import MCPServerConfig, run_mcp_server
+from .oauth_authorization import OAuthAuthorizationService
+from .oauth_store import SQLiteOAuthStore
 from .p6_baseline_activity_repository import SQLiteP6BaselineActivityRepository
 from .p6_baseline_repository import SQLiteP6BaselineRepository
 from .p6_baseline_update import P6BaselineUpdateService
@@ -109,7 +111,20 @@ def main() -> None:
     identity_store.initialize()
     csrf_secret = os.environ.get("CUBI_MCP_CSRF_SECRET") or secrets.token_hex(32)
     identity_service = IdentityService(identity_store, csrf_secret=csrf_secret)
-    authenticator = MCPAuthenticator(identity_service)
+
+    # §9 step 7: a connector may present an OAuth access token instead of a
+    # password. The grant rows live in this same store, so a bearer is resolved
+    # against the live account here rather than trusted. A deployment that names no
+    # public origin has no authorization server to check against, so this server
+    # refuses every bearer (MCP_AUTHENTICATION_BEARER_UNCONFIGURED) instead of
+    # guessing which grants are real.
+    issuer = (os.environ.get("CUBI_PUBLIC_ORIGIN") or "").strip()
+    oauth_service: OAuthAuthorizationService | None = None
+    if issuer:
+        grants = SQLiteOAuthStore(conn)
+        grants.initialize()
+        oauth_service = OAuthAuthorizationService(grants, identity_service, issuer=issuer)
+    authenticator = MCPAuthenticator(identity_service, oauth_service=oauth_service)
 
     # An operator may pin the deployment to one project. With nothing pinned, a
     # session discovers nothing until cubi/project_select authorizes a membership.
