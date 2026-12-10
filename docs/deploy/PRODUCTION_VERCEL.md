@@ -503,7 +503,9 @@ per-path histogram 200/200/401/401 × 36. A passive 40-minute log window over th
 `status_500=0`, `status_5xx_other=0`, `operational_error=0`, `undefined_column=0`) but contains
 `window=[]` / `span_s=None` — no records at all, because this deployment serves no organic traffic — so it
 is reported as corroboration, not as a duration claim, and no login cycle was exercised or claimed
-because the brief for this round excluded production writes.
+because the brief for this round excluded production writes. That exclusion is now historical:
+the login cycle is witnessed end-to-end in the 2026-12-10 section “the login cycle witnessed
+end-to-end on production” of this same file, owner-authorized 2026-12-10.
 
 **Deployed-behavior claim status: WITNESSED on the attributable build, 13/13 criteria.** `check-witness.py
 witness-post-both.json both f7a30883b watch-503-duty-f7a30883b-0319.json probe-loop-both.json` exits 0 with
@@ -514,3 +516,56 @@ checksum drift, no connection secret in any body, the active ≥20-minute sweep 
 judgement. The earlier blocked state of this row — the account build quota refusing new production
 builds, measured 00:36Z — no longer applies: the platform built the merge commit on its own, 83 seconds
 after the squash.
+
+**Re-verified on the build that serves today (2026-12-10 04:26Z).** The merge of this register itself
+produced a new production build — `dpl_7f5QN6zUtErgUavUphAtKxiiVTCY`, commit `c3c7eb2f53a13c6208349624918daa99cf4a0099`,
+ready 03:57:22Z — and the same two claims were re-measured against it, with artifacts taken on that build
+and no others: `GET /api/health/ready` answers `status=ready` carrying
+`pool = {"idle": 1, "live": 1, "max": 2, "pooled": 1}`, `schema.drift.revision` still holds exactly one
+explained item (step 5, `fd930754ba53` → `31e9fec9fa71`) with `checksum_items = 0`, `version=48`,
+`tables=147`, `/api/session` and `/api/projects` answer `401 SESSION_REQUIRED` to a cookie-less round,
+`/login` answers 200, `five_xx = []`, and no body contains a connection secret. Duration coverage is an
+active read-only sweep on this build (`probe-loop.py 1500 30`): 04:01:24Z → 04:26:24Z, `span_s=1500`,
+47 rounds, 188 GETs, `request_failed=0`, `five_xx={}`. The matching 40-minute log window
+(`watch-503-post-docs.json`) is no longer empty — it spans 03:57:28Z → 04:09:08Z (`span_s=700`) with every
+failure counter at zero — because the sweep's own requests are what this traffic-less deployment logs; it
+corroborates, and the active sweep remains the duration proof. The mechanical judge over that artifact set
+(`check-witness.py witness-post-docs.json both c3c7eb2f5 watch-503-post-docs.json probe-loop-docs.json`)
+exits 0 with **13/13** criteria holding. Post-merge CI on the same tip: eight check-runs, all
+`completed success`, zero red (04:14:09Z). No production write, promotion, rollback or redeploy was
+performed in this re-verification; each build was produced by the platform from its own merge.
+
+Method note kept deliberately visible: an earlier judge run at 04:00Z scored 12/13 against this build by
+reusing the sweep artifact of the previous build (`probe-loop-both.json`, taken on `f7a30883b`). That PASS
+was not attributable, so the claim was not reported until the sweep and log window were retaken on the
+served build. Rule recorded: any criterion tied to a build must be judged with artifacts from that build.
+
+## 2026-12-10 — the login cycle witnessed end-to-end on production (build `5102a4e7f`)
+
+**What was exercised.** Through the product's own endpoints only, on the git-main alias, with credentials
+read from a local secret file and never printed: `GET /api/health/ready` 200 → `POST /api/session` **200** →
+`GET /api/session` **200** → `GET /api/projects` **200** → `DELETE /api/session` **204** with the
+`X-CSRF-Token` header replayed from the non-`HttpOnly` `cubi_csrf` cookie → `GET /api/session` **401** →
+token replay after logout **401**, i.e. `revocation_proved = true`. The 401 after logout is credited to
+revocation, not to an emptied cookie jar, precisely because the token was replayed explicitly.
+
+**Hygiene.** No password, token or email address was typed into a prompt or written to any report: the
+artifact records cookie *names*, `http_only`, lengths (43) and sha256 prefixes only (`cp_session` `65a5c187`
+HttpOnly, `cubi_csrf` `0a46d5bf` not HttpOnly), the temporary jar is emptied by logout and
+`jar_removed = true`. Identity recorded as identifiers, not credentials: `user_id=usr-b2f8488a1dbf6b36`,
+`tenant_id=test-e2e-20261209b`, roles `planner/test_user/viewer`, `is_test_user=true`,
+`must_change_password=false`. The wrong-password probe (`--with-negative`) was deliberately **not** run, so
+`AUTHENTICATION_THROTTLED` with `Retry-After: 900` was not activated on a shared test account; the throttle
+branch itself remains witnessed by the local suite, not by production.
+
+**Attribution.** The run started 2026-12-10T04:43:45Z and finished 04:44:20Z against served build
+`5102a4e7fea65e6119e7281de6e2b69d79b9fc56` / `dpl_CJkpCfTWNKe7WnQh93Hmdpo6Ntds` (created 04:42:09Z, ready
+04:43:08Z, state READY) — not the build its run label assumed (`c3c7eb2f5`), because PRs #2364 and #2366
+landed in between. The artifact was renamed to `e2e-login-5102a4e7f-1796877860.json` so a retired label
+cannot be quoted as the current one. A read-only duty round on that same build at 04:46:35Z
+(`duty-round-5102a4e7-0445.json`) reports `duty_ok=true`, `five_xx = []`, statuses 200/401/401/200,
+`pool` with the correct four-integer shape, the `revision` drift bucket holding the one explained
+`project-lifecycle` item, `checksum_items = 0`, `version=48`, `tables=147`, and no connection secret in any
+body — so the two scenario-line merges introduced no regression in the surfaces this register claims.
+
+**Deployed-behavior claim status: WITNESSED on the attributable build, full cycle including revocation.**
