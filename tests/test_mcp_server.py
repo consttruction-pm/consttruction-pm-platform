@@ -25,6 +25,8 @@ from construction_pm.ai_gateway import (
     GatewayPrincipal,
     UniversalCapabilityGateway,
 )
+from construction_pm.identity_session import IdentityService, SQLiteIdentityStore
+from construction_pm.mcp_authentication import MCPAuthenticator
 from construction_pm.mcp_server import (
     INTERNAL_ERROR,
     METHOD_NOT_FOUND,
@@ -129,6 +131,30 @@ def _notification(method: str, params: dict | None = None) -> dict:
     return _request(method, params, id=None)
 
 
+def _make_authenticator():
+    """Real CUBI identity backed MCP authenticator with one registered user."""
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    store = SQLiteIdentityStore(conn)
+    store.initialize()
+    service = IdentityService(store, csrf_secret="x" * 64)
+    authenticator = MCPAuthenticator(service)
+    service.register("testuser", "TestPassword123")
+    login = authenticator.login(username="testuser", password="TestPassword123")
+    return authenticator, login["token"]
+
+
+_AUTHENTICATOR, _TOKEN = _make_authenticator()
+
+
+def _auth_request(method: str, params: dict | None = None, *, id: int | str | None = 1) -> dict:
+    """Request carrying a valid CUBI session token."""
+    merged = dict(params or {})
+    merged["_cubi_token"] = _TOKEN
+    return _request(method, merged, id=id)
+
+
 @pytest.fixture()
 def config():
     return MCPServerConfig(
@@ -140,12 +166,34 @@ def config():
     )
 
 
+@pytest.fixture()
+def auth_token():
+    """Create a real CUBI identity session and return its MCP token."""
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    store = SQLiteIdentityStore(conn)
+    store.initialize()
+    service = IdentityService(store, csrf_secret="x" * 64)
+    authenticator = MCPAuthenticator(service)
+    service.register("testuser", "TestPassword123")
+    login = authenticator.login(username="testuser", password="TestPassword123")
+    return login["token"], authenticator
+
+
+def _auth_params(params: dict | None, token: str) -> dict:
+    """Attach the CUBI session token to request params."""
+    merged = dict(params or {})
+    merged["_cubi_token"] = token
+    return merged
+
+
 class TestMCPProtocolHandshake:
     """Test MCP initialize handshake."""
 
     def test_initialize_returns_protocol_version(self, config):
         gateway, _, _ = _make_gateway()
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
 
         result = server.handle_request(_request("initialize", {
             "protocolVersion": MCP_PROTOCOL_VERSION,
@@ -158,7 +206,7 @@ class TestMCPProtocolHandshake:
 
     def test_initialized_notification_returns_no_response(self, config):
         gateway, _, _ = _make_gateway()
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
 
         server.handle_request(_request("initialize", {}))
         response = server.handle_request(_notification("initialized"))
@@ -167,7 +215,7 @@ class TestMCPProtocolHandshake:
 
     def test_ping_returns_empty_result(self, config):
         gateway, _, _ = _make_gateway()
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
 
         result = server.handle_request(_request("ping"))
         assert result["result"] == {}
@@ -179,10 +227,10 @@ class TestMCPToolDiscovery:
     def test_tools_list_returns_gateway_capabilities(self, config):
         contract = _make_contract(capability_id="evm-summary")
         gateway, _, _ = _make_gateway(contracts=[contract])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/list"))
+        result = server.handle_request(_auth_request("tools/list"))
 
         tools = result["result"]["tools"]
         assert len(tools) == 1
@@ -197,10 +245,10 @@ class TestMCPToolDiscovery:
             _make_contract(capability_id="project-comparison"),
         ]
         gateway, _, _ = _make_gateway(contracts=contracts)
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/list"))
+        result = server.handle_request(_auth_request("tools/list"))
 
         tools = result["result"]["tools"]
         assert len(tools) == 3
@@ -211,9 +259,9 @@ class TestMCPToolDiscovery:
 
     def test_tools_list_requires_initialization(self, config):
         gateway, _, _ = _make_gateway(contracts=[_make_contract()])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
 
-        result = server.handle_request(_request("tools/list"))
+        result = server.handle_request(_auth_request("tools/list"))
 
         assert "error" in result
         assert result["error"]["code"] == INTERNAL_ERROR
@@ -228,10 +276,10 @@ class TestMCPToolDiscovery:
             supported_hosts=("internal",),
         )
         gateway, _, _ = _make_gateway(contracts=[qoder_contract, internal_contract])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/list"))
+        result = server.handle_request(_auth_request("tools/list"))
 
         tools = result["result"]["tools"]
         names = {t["name"] for t in tools}
@@ -245,10 +293,10 @@ class TestMCPToolInvocation:
     def test_tools_call_invokes_through_gateway(self, config):
         contract = _make_contract(capability_id="evm-summary")
         gateway, auth, audit = _make_gateway(contracts=[contract])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/call", {
+        result = server.handle_request(_auth_request("tools/call", {
             "name": "evm-summary",
             "arguments": {"baseline_id": "BL-001"},
         }))
@@ -262,10 +310,10 @@ class TestMCPToolInvocation:
     def test_tools_call_records_audit_events(self, config):
         contract = _make_contract(capability_id="evm-summary")
         gateway, _, audit = _make_gateway(contracts=[contract])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        server.handle_request(_request("tools/call", {
+        server.handle_request(_auth_request("tools/call", {
             "name": "evm-summary",
             "arguments": {},
         }))
@@ -275,10 +323,10 @@ class TestMCPToolInvocation:
 
     def test_tools_call_returns_error_for_unknown_tool(self, config):
         gateway, _, _ = _make_gateway()
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/call", {
+        result = server.handle_request(_auth_request("tools/call", {
             "name": "nonexistent-tool",
             "arguments": {},
         }))
@@ -287,9 +335,9 @@ class TestMCPToolInvocation:
 
     def test_tools_call_requires_initialization(self, config):
         gateway, _, _ = _make_gateway(contracts=[_make_contract()])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
 
-        result = server.handle_request(_request("tools/call", {
+        result = server.handle_request(_auth_request("tools/call", {
             "name": "evm-summary",
             "arguments": {},
         }))
@@ -298,10 +346,10 @@ class TestMCPToolInvocation:
 
     def test_tools_call_missing_name_returns_error(self, config):
         gateway, _, _ = _make_gateway()
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/call", {
+        result = server.handle_request(_auth_request("tools/call", {
             "arguments": {},
         }))
 
@@ -315,10 +363,10 @@ class TestMCPAuthorization:
         contract = _make_contract(capability_id="evm-summary")
         authorizer = _RecordingAuthorizer(allow=False)
         gateway, _, _ = _make_gateway(contracts=[contract], authorizer=authorizer)
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/call", {
+        result = server.handle_request(_auth_request("tools/call", {
             "name": "evm-summary",
             "arguments": {},
         }))
@@ -330,16 +378,18 @@ class TestMCPAuthorization:
         contract = _make_contract(capability_id="evm-summary")
         authorizer = _RecordingAuthorizer(allow=True)
         gateway, _, _ = _make_gateway(contracts=[contract], authorizer=authorizer)
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        server.handle_request(_request("tools/call", {
+        server.handle_request(_auth_request("tools/call", {
             "name": "evm-summary",
             "arguments": {},
         }))
 
+        identity = _AUTHENTICATOR.resolve(_TOKEN)
         assert len(authorizer.calls) > 0
-        assert authorizer.calls[0][0] == "user-1"
+        assert authorizer.calls[0][0] == identity.user_id
+        assert authorizer.calls[0][0] != config.subject_id
 
 
 class TestMCPMethodNotFound:
@@ -347,7 +397,7 @@ class TestMCPMethodNotFound:
 
     def test_unknown_method_returns_error(self, config):
         gateway, _, _ = _make_gateway()
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
         result = server.handle_request(_request("unknown/method"))
@@ -412,16 +462,16 @@ class TestMCPReconnect:
     def test_shutdown_and_reinitialize(self, config):
         contract = _make_contract(capability_id="evm-summary")
         gateway, _, _ = _make_gateway(contracts=[contract])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
 
         server.handle_request(_request("initialize", {}))
-        result1 = server.handle_request(_request("tools/list"))
+        result1 = server.handle_request(_auth_request("tools/list"))
         assert len(result1["result"]["tools"]) == 1
 
         server.handle_request(_request("shutdown"))
 
         server.handle_request(_request("initialize", {}))
-        result2 = server.handle_request(_request("tools/list"))
+        result2 = server.handle_request(_auth_request("tools/list"))
         assert len(result2["result"]["tools"]) == 1
 
     def test_gateway_survives_multiple_sessions(self, config):
@@ -429,9 +479,9 @@ class TestMCPReconnect:
         gateway, _, audit = _make_gateway(contracts=[contract])
 
         for i in range(3):
-            server = MCPServer(gateway=gateway, config=config)
+            server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
             server.handle_request(_request("initialize", {}))
-            result = server.handle_request(_request("tools/call", {
+            result = server.handle_request(_auth_request("tools/call", {
                 "name": "evm-summary",
                 "arguments": {},
             }))
@@ -451,14 +501,14 @@ class TestMCPEndToEnd:
         messages = [
             _request("initialize", {"protocolVersion": MCP_PROTOCOL_VERSION}),
             _notification("initialized"),
-            _request("tools/list"),
-            _request("tools/call", {"name": "project-comparison", "arguments": {"baseline_id": "BL-001"}}),
+            _auth_request("tools/list"),
+            _auth_request("tools/call", {"name": "project-comparison", "arguments": {"baseline_id": "BL-001"}}),
         ]
         for msg in messages:
             _write_message(buf, msg)
 
         buf.seek(0)
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         responses = []
         while True:
             req = _read_message(buf)

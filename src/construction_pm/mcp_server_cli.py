@@ -25,6 +25,8 @@ from .application.authorization import default_project_policy
 from .backend_p0.transactions import SQLiteTransactionManager
 from .form_builder_api import FormBuilderAPI
 from .form_builder_repository import SQLiteFormBuilderRepository
+from .identity_session import IdentityService, SQLiteIdentityStore
+from .mcp_authentication import MCPAuthenticator
 from .mcp_server import MCPServerConfig, run_mcp_server
 from .project_comparison import ProjectComparisonService
 from .qoder_capability_registration import register_tools_as_capabilities
@@ -62,6 +64,8 @@ class _InMemoryAuditSink:
 def main() -> None:
     """Run the CUBI MCP Server."""
     import os
+    import secrets
+
     db_path = os.environ.get("CUBI_MCP_DB", ":memory:")
     conn = sqlite3.connect(db_path)
     conn.execute("PRAGMA foreign_keys = ON")
@@ -112,6 +116,13 @@ def main() -> None:
     )
     register_tools_as_capabilities(registry, tools)
 
+    # Real CUBI identity — no hardcoded principal, no AllowAll on the MCP path.
+    identity_store = SQLiteIdentityStore(conn)
+    identity_store.initialize()
+    csrf_secret = os.environ.get("CUBI_MCP_CSRF_SECRET") or secrets.token_hex(32)
+    identity_service = IdentityService(identity_store, csrf_secret=csrf_secret)
+    authenticator = MCPAuthenticator(identity_service)
+
     config = MCPServerConfig(
         tenant_id="default",
         subject_id="mcp-user",
@@ -120,7 +131,7 @@ def main() -> None:
         roles=("project_manager",),
     )
 
-    run_mcp_server(gateway, config)
+    run_mcp_server(gateway, config, authenticator=authenticator)
 
 
 if __name__ == "__main__":

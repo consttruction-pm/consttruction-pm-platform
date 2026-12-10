@@ -21,6 +21,12 @@ from dataclasses import dataclass, field
 from typing import IO, Any, Mapping
 
 from .ai_gateway import CapabilityRegistry, GatewayPrincipal, UniversalCapabilityGateway
+from .mcp_authentication import (
+    MCPAuthenticatedIdentity,
+    MCPAuthenticationError,
+    MCPAuthenticator,
+    extract_token,
+)
 from .qoder_host_adapter import QODER_HOST_ID, QoderHostAdapter, QoderSession
 
 
@@ -70,14 +76,33 @@ class MCPServer:
     All tool discovery and invocation goes through the Gateway via
     QoderHostAdapter. The server does not access canonical services
     directly.
+
+    When an authenticator is supplied, tools/list and tools/call require a
+    valid CUBI session token and the principal is resolved from the real
+    identity store. Without an authenticator the server refuses every
+    protected operation.
     """
 
     gateway: UniversalCapabilityGateway
     config: MCPServerConfig = field(default_factory=MCPServerConfig)
+    authenticator: MCPAuthenticator | None = None
     _session: QoderSession | None = field(default=None, init=False, repr=False)
     _initialized: bool = field(default=False, init=False, repr=False)
 
-    def _get_session(self) -> QoderSession:
+    def _get_session(self, identity: MCPAuthenticatedIdentity | None = None) -> QoderSession:
+        if identity is not None:
+            principal = GatewayPrincipal(
+                subject_id=identity.user_id,
+                tenant_id=identity.tenant_id,
+                roles=tuple(sorted(identity.roles)),
+                active_context="personal",
+                project_id=self.config.project_id,
+                revision_id=self.config.revision_id,
+            )
+            return QoderSession(
+                principal=principal,
+                session_id=f"mcp-{uuid.uuid4().hex[:12]}",
+            )
         if self._session is None:
             principal = GatewayPrincipal(
                 subject_id=self.config.subject_id,
@@ -92,6 +117,18 @@ class MCPServer:
                 session_id=f"mcp-{uuid.uuid4().hex[:12]}",
             )
         return self._session
+
+    def _require_identity(self, params: Any) -> MCPAuthenticatedIdentity:
+        if self.authenticator is None:
+            raise MCPError(
+                INVALID_REQUEST,
+                "MCP_AUTHENTICATION_NOT_CONFIGURED",
+            )
+        token = extract_token(params)
+        try:
+            return self.authenticator.resolve(token)
+        except MCPAuthenticationError as exc:
+            raise MCPError(INVALID_REQUEST, exc.code) from exc
 
     def handle_request(self, request: dict[str, Any]) -> dict[str, Any] | None:
         """Handle a single JSON-RPC request. Returns response dict or None for notifications."""
@@ -145,6 +182,12 @@ class MCPServer:
             return self._handle_shutdown()
         if method == "exit":
             sys.exit(0)
+        if method == "auth/login":
+            return self._handle_auth_login(params)
+        if method == "auth/logout":
+            return self._handle_auth_logout(params)
+        if method == "auth/status":
+            return self._handle_auth_status(params)
         if method == "tools/list":
             return self._handle_tools_list(params)
         if method == "tools/call":
@@ -152,6 +195,38 @@ class MCPServer:
         if method == "ping":
             return {}
         raise MCPError(METHOD_NOT_FOUND, f"Method not found: {method}")
+
+    def _handle_auth_login(self, params: Any) -> dict[str, Any]:
+        if self.authenticator is None:
+            raise MCPError(INVALID_REQUEST, "MCP_AUTHENTICATION_NOT_CONFIGURED")
+        if not isinstance(params, Mapping):
+            raise MCPError(INVALID_PARAMS, "Params must be an object")
+        username = params.get("username")
+        password = params.get("password")
+        if not isinstance(username, str) or not isinstance(password, str):
+            raise MCPError(INVALID_PARAMS, "Username and password are required")
+        client_ip = params.get("client_ip", "")
+        try:
+            return self.authenticator.login(
+                username=username,
+                password=password,
+                client_ip=str(client_ip),
+            )
+        except MCPAuthenticationError as exc:
+            raise MCPError(INVALID_REQUEST, exc.code) from exc
+
+    def _handle_auth_logout(self, params: Any) -> dict[str, Any]:
+        if self.authenticator is None:
+            raise MCPError(INVALID_REQUEST, "MCP_AUTHENTICATION_NOT_CONFIGURED")
+        token = extract_token(params)
+        if not token:
+            raise MCPError(INVALID_PARAMS, "Session token is required")
+        return self.authenticator.logout(token)
+
+    def _handle_auth_status(self, params: Any) -> dict[str, Any]:
+        if self.authenticator is None:
+            return {"authenticated": False}
+        return self.authenticator.status(extract_token(params))
 
     def _handle_initialize(self, params: Any) -> dict[str, Any]:
         self._initialized = True
@@ -173,8 +248,10 @@ class MCPServer:
         if not self._initialized:
             raise MCPError(INTERNAL_ERROR, "Server not initialized")
 
+        identity = self._require_identity(params)
+
         adapter = QoderHostAdapter(self.gateway)
-        session = self._get_session()
+        session = self._get_session(identity)
         contracts = adapter.discover(session, include_schemas=True)
 
         tools = []
@@ -198,6 +275,8 @@ class MCPServer:
         if not isinstance(params, Mapping):
             raise MCPError(INVALID_PARAMS, "Params must be an object")
 
+        identity = self._require_identity(params)
+
         name = params.get("name")
         if not isinstance(name, str) or not name.strip():
             raise MCPError(INVALID_PARAMS, "Missing tool name")
@@ -207,7 +286,7 @@ class MCPServer:
             raise MCPError(INVALID_PARAMS, "Arguments must be an object")
 
         adapter = QoderHostAdapter(self.gateway)
-        session = self._get_session()
+        session = self._get_session(identity)
 
         idempotency_key = f"mcp-{uuid.uuid4().hex}"
 
@@ -308,13 +387,18 @@ def run_mcp_server(
     gateway: UniversalCapabilityGateway,
     config: MCPServerConfig | None = None,
     *,
+    authenticator: MCPAuthenticator | None = None,
     stdin: IO[bytes] | None = None,
     stdout: IO[bytes] | None = None,
 ) -> None:
     """Run the MCP server loop reading from stdin and writing to stdout."""
     in_stream = stdin or sys.stdin.buffer
     out_stream = stdout or sys.stdout.buffer
-    server = MCPServer(gateway=gateway, config=config or MCPServerConfig())
+    server = MCPServer(
+        gateway=gateway,
+        config=config or MCPServerConfig(),
+        authenticator=authenticator,
+    )
 
     while True:
         request = _read_message(in_stream)
