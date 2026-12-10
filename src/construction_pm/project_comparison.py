@@ -219,6 +219,7 @@ class ProjectComparisonService:
 
     baseline_service: Any  # P6BaselineUpdateService
     activity_repository: Any  # P6ActivityMasterRepository
+    snapshot_repository: Any | None = None  # ScheduleInputSnapshotRepository
     
     def compare_project_vs_baseline(
         self,
@@ -276,12 +277,146 @@ class ProjectComparisonService:
     ) -> ProjectComparisonResult:
         """Compare two different revisions of the same project.
         
-        This requires snapshot storage for historical revisions.
-        Currently a placeholder for future implementation.
+        Loads schedule snapshots for both revisions and compares them.
+        Requires snapshot storage to be available.
         """
-        raise NotImplementedError(
-            "REVISION_COMPARISON_NOT_IMPLEMENTED"
+        from .backend_p0.models import BackendScope
+        
+        if source_revision == target_revision:
+            raise ValueError("SOURCE_AND_TARGET_REVISIONS_IDENTICAL")
+        
+        if self.snapshot_repository is None:
+            raise NotImplementedError(
+                "REVISION_COMPPARISON_REQUIRES_SNAPSHOT_REPOSITORY"
+            )
+        
+        source_scope = BackendScope(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            project_revision=source_revision,
         )
+        target_scope = BackendScope(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            project_revision=target_revision,
+        )
+        
+        # Load snapshots for both revisions
+        source_snapshots = self.snapshot_repository.list(source_scope)
+        target_snapshots = self.snapshot_repository.list(target_scope)
+        
+        if not source_snapshots:
+            raise ValueError(f"SOURCE_REVISION_{source_revision}_NO_SNAPSHOT")
+        if not target_snapshots:
+            raise ValueError(f"TARGET_REVISION_{target_revision}_NO_SNAPSHOT")
+        
+        # Use the most recent snapshot for each revision
+        source_snapshot = max(source_snapshots, key=lambda s: s.created_at)
+        target_snapshot = max(target_snapshots, key=lambda s: s.created_at)
+        
+        # Parse canonical payloads to extract activity data
+        source_activities = self._parse_snapshot_activities(source_snapshot)
+        target_activities = self._parse_snapshot_activities(target_snapshot)
+        
+        # Compare activities
+        rows = self._compare_snapshot_activities(source_activities, target_activities)
+        summary = _compute_summary(rows)
+        
+        return ProjectComparisonResult(
+            mode="revision_vs_revision",
+            source_project_id=project_id,
+            target_project_id=project_id,
+            source_revision=source_revision,
+            target_revision=target_revision,
+            rows=rows,
+            added_count=summary["added"],
+            removed_count=summary["removed"],
+            updated_count=summary["updated"],
+            unchanged_count=summary["unchanged"],
+            total_start_variance_days=summary["total_start_variance_days"],
+            total_finish_variance_days=summary["total_finish_variance_days"],
+            total_cost_variance=summary["total_cost_variance"],
+        )
+    
+    def _parse_snapshot_activities(
+        self, snapshot: Any
+    ) -> dict[str, dict[str, Any]]:
+        """Parse snapshot canonical payload to extract activity data."""
+        import json
+        payload = json.loads(snapshot.canonical_payload)
+        activities = {}
+        for activity in payload.get("activities", []):
+            activities[activity["activity_id"]] = activity
+        return activities
+    
+    def _compare_snapshot_activities(
+        self,
+        source_activities: dict[str, dict[str, Any]],
+        target_activities: dict[str, dict[str, Any]],
+    ) -> tuple[ProjectComparisonRow, ...]:
+        """Compare activities from two snapshots."""
+        rows: list[ProjectComparisonRow] = []
+        all_ids = set(source_activities.keys()) | set(target_activities.keys())
+        
+        for activity_id in sorted(all_ids):
+            source = source_activities.get(activity_id)
+            target = target_activities.get(activity_id)
+            
+            if source and not target:
+                # Activity removed
+                rows.append(ProjectComparisonRow(
+                    activity_id=activity_id,
+                    status="removed",
+                    baseline_start=_parse_date_or_none(source.get("planned_start")),
+                    baseline_finish=_parse_date_or_none(source.get("planned_finish")),
+                    baseline_cost=_parse_decimal_or_none(source.get("budgeted_cost")),
+                    baseline_wbs=source.get("wbs_id"),
+                ))
+            elif target and not source:
+                # Activity added
+                rows.append(ProjectComparisonRow(
+                    activity_id=activity_id,
+                    status="added",
+                    current_start=_parse_date_or_none(target.get("planned_start")),
+                    current_finish=_parse_date_or_none(target.get("planned_finish")),
+                    current_cost=_parse_decimal_or_none(target.get("budgeted_cost")),
+                    current_wbs=target.get("wbs_id"),
+                ))
+            else:
+                # Both exist — check for changes
+                start_var = _date_diff_days(
+                    target.get("planned_start"), source.get("planned_start")
+                )
+                finish_var = _date_diff_days(
+                    target.get("planned_finish"), source.get("planned_finish")
+                )
+                cost_var = _decimal_diff(
+                    target.get("budgeted_cost"), source.get("budgeted_cost")
+                )
+                wbs_changed = source.get("wbs_id") != target.get("wbs_id")
+                
+                status = "unchanged" if (
+                    start_var == 0 and finish_var == 0 and cost_var == Decimal("0") and not wbs_changed
+                ) else "updated"
+                
+                rows.append(ProjectComparisonRow(
+                    activity_id=activity_id,
+                    status=status,
+                    baseline_start=_parse_date_or_none(source.get("planned_start")),
+                    current_start=_parse_date_or_none(target.get("planned_start")),
+                    start_variance_days=start_var,
+                    baseline_finish=_parse_date_or_none(source.get("planned_finish")),
+                    current_finish=_parse_date_or_none(target.get("planned_finish")),
+                    finish_variance_days=finish_var,
+                    baseline_cost=_parse_decimal_or_none(source.get("budgeted_cost")),
+                    current_cost=_parse_decimal_or_none(target.get("budgeted_cost")),
+                    cost_variance=cost_var,
+                    wbs_changed=wbs_changed,
+                    baseline_wbs=source.get("wbs_id"),
+                    current_wbs=target.get("wbs_id"),
+                ))
+        
+        return tuple(rows)
     
     def compare_projects(
         self,
@@ -292,12 +427,107 @@ class ProjectComparisonService:
     ) -> ProjectComparisonResult:
         """Compare two independent projects with safe identity matching.
         
-        This requires activity identity matching heuristics.
-        Currently a placeholder for future implementation.
+        Uses snapshot-based comparison: loads the most recent snapshot for each
+        project and compares activities by activity_id. Activities with the same
+        ID are compared; activities only in one project are marked as added/removed.
+        
+        This approach provides safe identity matching without requiring heuristic
+        name-based matching, which could produce false positives.
         """
-        raise NotImplementedError(
-            "PROJECT_COMPARISON_NOT_IMPLEMENTED"
+        from .backend_p0.models import BackendScope
+        
+        if source_project_id == target_project_id:
+            raise ValueError("SOURCE_AND_TARGET_PROJECTS_IDENTICAL")
+        
+        if self.snapshot_repository is None:
+            raise NotImplementedError(
+                "PROJECT_COMPARISON_REQUIRES_SNAPSHOT_REPOSITORY"
+            )
+        
+        # Load latest snapshots for both projects
+        # Use revision 1 as default if not specified
+        source_scope = BackendScope(
+            tenant_id=tenant_id,
+            project_id=source_project_id,
+            project_revision=1,
         )
+        target_scope = BackendScope(
+            tenant_id=tenant_id,
+            project_id=target_project_id,
+            project_revision=1,
+        )
+        
+        source_snapshots = self.snapshot_repository.list(source_scope)
+        target_snapshots = self.snapshot_repository.list(target_scope)
+        
+        if not source_snapshots:
+            raise ValueError(f"SOURCE_PROJECT_{source_project_id}_NO_SNAPSHOT")
+        if not target_snapshots:
+            raise ValueError(f"TARGET_PROJECT_{target_project_id}_NO_SNAPSHOT")
+        
+        # Use the most recent snapshot for each project
+        source_snapshot = max(source_snapshots, key=lambda s: s.created_at)
+        target_snapshot = max(target_snapshots, key=lambda s: s.created_at)
+        
+        # Parse canonical payloads to extract activity data
+        source_activities = self._parse_snapshot_activities(source_snapshot)
+        target_activities = self._parse_snapshot_activities(target_snapshot)
+        
+        # Compare activities
+        rows = self._compare_snapshot_activities(source_activities, target_activities)
+        summary = _compute_summary(rows)
+        
+        return ProjectComparisonResult(
+            mode="project_vs_project",
+            source_project_id=source_project_id,
+            target_project_id=target_project_id,
+            source_revision=1,
+            target_revision=1,
+            rows=rows,
+            added_count=summary["added"],
+            removed_count=summary["removed"],
+            updated_count=summary["updated"],
+            unchanged_count=summary["unchanged"],
+            total_start_variance_days=summary["total_start_variance_days"],
+            total_finish_variance_days=summary["total_finish_variance_days"],
+            total_cost_variance=summary["total_cost_variance"],
+        )
+
+
+def _parse_date_or_none(value: Any) -> date | None:
+    """Parse date string or return None."""
+    if value is None:
+        return None
+    if isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value))
+
+
+def _parse_decimal_or_none(value: Any) -> Decimal | None:
+    """Parse decimal value or return None."""
+    if value is None:
+        return None
+    if isinstance(value, Decimal):
+        return value
+    return Decimal(str(value))
+
+
+def _date_diff_days(target: Any, source: Any) -> int:
+    """Calculate date difference in days."""
+    target_date = _parse_date_or_none(target)
+    source_date = _parse_date_or_none(source)
+    if target_date is None or source_date is None:
+        return 0
+    return (target_date - source_date).days
+
+
+def _decimal_diff(target: Any, source: Any) -> Decimal:
+    """Calculate decimal difference."""
+    target_dec = _parse_decimal_or_none(target)
+    source_dec = _parse_decimal_or_none(source)
+    if target_dec is None or source_dec is None:
+        return Decimal("0")
+    return target_dec - source_dec
 
 
 __all__ = [

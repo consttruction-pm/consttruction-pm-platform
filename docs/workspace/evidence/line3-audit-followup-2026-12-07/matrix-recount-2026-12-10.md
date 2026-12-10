@@ -64,7 +64,7 @@ exists but the row's Required-proof text does not name it.
 | 6 Managing Projects | Tracking and analyzing budgets | pdf 263 | printed page 1 | COVERED → COST-003 | same row; variance proof is also BASE-002 |
 | 6 Managing Projects | Compare budgets and variances | pdf 265 | printed page 3 | COVERED → COST-003 | with BASE-002 for the baseline/variance half |
 | 6 Managing Projects | Progress Spotlight | pdf 275 | printed page 13 | COVERED → PRO-001 | the spotlight window is the subject of #2348 (not yet merged) |
-| 6 Managing Projects | Suspend or resume an activity's progress | pdf 278 | printed page 16 | NEW ROW → PRO-003 | ActivityStatus has three values, no Suspended (scheduling/activity.py:15) |
+| 6 Managing Projects | Suspend or resume an activity's progress | pdf 278 | printed page 16 | NEW ROW → PRO-004 | ActivityStatus has three values, no Suspended (scheduling/activity.py:15) |
 | 6 Managing Projects | Scheduling "nondriving" resource assignments | pdf 288 | printed page 26 | NEW ROW → SCH-007 | forward_pass.py excludes LOE/WBS Summary from the driving network |
 | 6 Managing Projects | Use the issue navigator | pdf 305 | printed page 43 | NEW ROW → ISSUE-002 | no navigator surface exists |
 | 6 Managing Projects | Disable or enable a threshold | pdf 309 | printed page 47 | NEW ROW → THR-002 | THR-001 covers definitions, monitoring and issue linkage |
@@ -115,7 +115,7 @@ the chapter-relative printed page, and the source pointer that decided the statu
 
 | Status | Count | Rows |
 | --- | --- | --- |
-| MISSING | 11 | TOOLS-001, TOOLS-003, TOOLS-006, TOOLS-007, PRO-003, ISSUE-002, DOC-002, RES-007, TRK-003, WS-011, ADM-005 |
+| MISSING | 11 | TOOLS-001, TOOLS-003, TOOLS-006, TOOLS-007, PRO-004, ISSUE-002, DOC-002, RES-007, TRK-003, WS-011, ADM-005 |
 | SHELL_ONLY | 2 | TOOLS-002 (the menu answers with its own unavailability sentence), PUB-001 (Tools > Project Web Site opens an announcement dialog) |
 | NOT_AUDITED | 8 | TOOLS-004, TOOLS-005, THR-002, RES-006, SCH-007, AUTH-001, ADM-004, ADM-006 |
 | NOT_APPLICABLE | 3 | EPPM-001, EPPM-002, LEGAL-001 — the owner's standing rule keeps Enterprise/EPPM capability announced and unimplemented; the rows exist so the Help clauses carry a final status instead of being invisible |
@@ -123,7 +123,7 @@ the chapter-relative printed page, and the source pointer that decided the statu
 Three findings in that list are worth stating plainly because they change what "wired" means elsewhere in the
 matrix:
 
-- **PRO-003 is a vocabulary hole, not a missing button.** `src/construction_pm/scheduling/activity.py:15`
+- **PRO-004 is a vocabulary hole, not a missing button.** `src/construction_pm/scheduling/activity.py:15`
   declares Not Started, In Progress and Completed and nothing else, while
   `apps/web/src/workspace-activity-details.ts:859` already renders a `suspend_date` cell. The product shows a
   field whose producing operation does not exist, so every schedule answer involving a suspended activity is
@@ -160,10 +160,21 @@ deliberate scope line for this pass, not an oversight: those levels are per-fiel
 matrix is written at window/command granularity. Where a depth-3 clause contradicts a row (as the Reflection
 page did), it will be found by the per-window audits rather than by this sweep.
 
+## Identifier correction, same day
+
+The sweep above checked the residual sections against the matrix text but did not check the *identifiers* it
+was minting against the identifiers already in the file, and one collision slipped through with PR #2360: the
+suspend/resume row was opened as PRO-003, which this matrix has used for earned value and cost analysis since
+2026-11-12. It is renumbered **PRO-004** in the follow-up docs PR, together with the four mentions in this
+document and the §2.1 entry that lists the opened rows. A duplicate sweep over the whole file after the
+correction gives 104 row identifiers, 104 distinct (80 before this pass, 24 added), so no other new row shares
+an identifier with a pre-existing one. The earned-value row and the 2026-11-12 history entry that names it are
+not touched — the collision was introduced here, so the correction is scoped to the lines introduced here.
+
 ## Next
 
 1. Queue the new rows the way the charter's queue works: TOOLS-001 (Project Checker), TOOLS-002
-   (Auto-Reorganization), PRO-003 (suspend/resume, which needs a status vocabulary change in the scheduling
+   (Auto-Reorganization), PRO-004 (suspend/resume, which needs a status vocabulary change in the scheduling
    core), RES-007 (future-period buckets) and TRK-003 (Resource Explorer) are server-measurable and buildable
    without an owner login; WS-009, WS-010, CUBI-001 and CUBI-002 still need live Preview runs, and TRK-002
    stays with the line that owns the tracking registers.
