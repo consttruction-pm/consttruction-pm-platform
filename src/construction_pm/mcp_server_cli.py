@@ -13,6 +13,7 @@ import sys
 
 from .ai_action_activity_tools import SQLiteAIActionExecutionIdempotencyStore
 from .ai_action_comparison_tools import ProjectComparisonDependencies, build_project_comparison_tool
+from .ai_action_form_tools import FormToolDependencies
 from .ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     build_baseline_variance_tool,
@@ -20,7 +21,10 @@ from .ai_action_read_tools import (
 from .ai_action_runtime import AIActionRuntimeError
 from .ai_action_tool_registry import build_ai_action_tools
 from .ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
+from .application.authorization import default_project_policy
 from .backend_p0.transactions import SQLiteTransactionManager
+from .form_builder_api import FormBuilderAPI
+from .form_builder_repository import SQLiteFormBuilderRepository
 from .mcp_server import MCPServerConfig, run_mcp_server
 from .project_comparison import ProjectComparisonService
 from .qoder_capability_registration import register_tools_as_capabilities
@@ -90,10 +94,21 @@ def main() -> None:
         comparison_service=comparison_service,
     )
 
+    form_repository = SQLiteFormBuilderRepository(conn)
+    form_api = FormBuilderAPI(
+        form_repository,
+        default_project_policy(),
+    )
+    form_deps = FormToolDependencies(
+        form_api=form_api,
+        authorization_policy=default_project_policy(),
+    )
+
     tools = build_ai_action_tools(
         idempotency_store=idempotency_store,
         transaction_manager=transaction_manager,
         project_comparison=comparison_deps,
+        form_tools=form_deps,
     )
     register_tools_as_capabilities(registry, tools)
 
