@@ -3,7 +3,7 @@
 **Repository:** `consttruction-pm/consttruction-pm-platform`  
 **Primary branch:** `main`  
 **Current branch:** `main`  
-**Last verified SHA:** `bb75995a0`  
+**Last verified SHA:** `6b3c552e4`  
 **Date:** 2026-12-10
 
 ---
@@ -270,14 +270,23 @@
 
 **فایل‌های کلیدی:**
 - `src/construction_pm/project_comparison.py` — سرویس مقایسه و ساختار داده‌ها
-- `tests/test_project_comparison.py` — 15 تست کامل
+- `src/construction_pm/ai_action_comparison_tools.py` — ابزار دستیار `project.comparison`
+- `src/construction_pm/ai_action_tool_registry.py` — ثبت ابزار در registry
+- `tests/test_project_comparison.py` — 15 تست سرویس
+- `tests/test_ai_action_comparison_tools.py` — 12 تست ابزار دستیار
+
+**ابزار دستیار:**
+- `project.comparison` — ابزار خواندنی بدون نیاز به تأیید انسانی
+- سه حالت: `project_vs_baseline`، `revision_vs_revision`، `project_vs_project`
+- اعتبارسنجی payload، بررسی scope، و audit trail کامل
 
 **معیار پذیرش:**
 - ✅ هر سه حالت مقایسه پیاده‌سازی شده
 - ✅ محاسبه انحراف تاریخ (روز)، هزینه و WBS
 - ✅ گزارش summary با تعداد added/removed/updated/unchanged
 - ✅ aggregate variance برای start، finish و cost
-- ✅ 15 تست passing
+- ✅ ابزار دستیار `project.comparison` ثبت شده در Gateway
+- ✅ 27 تست passing (15 سرویس + 12 ابزار دستیار)
 
 ### معیار پذیرش Gate 1
 
