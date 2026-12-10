@@ -427,11 +427,70 @@ class ProjectComparisonService:
     ) -> ProjectComparisonResult:
         """Compare two independent projects with safe identity matching.
         
-        This requires activity identity matching heuristics.
-        Currently a placeholder for future implementation.
+        Uses snapshot-based comparison: loads the most recent snapshot for each
+        project and compares activities by activity_id. Activities with the same
+        ID are compared; activities only in one project are marked as added/removed.
+        
+        This approach provides safe identity matching without requiring heuristic
+        name-based matching, which could produce false positives.
         """
-        raise NotImplementedError(
-            "PROJECT_COMPARISON_NOT_IMPLEMENTED"
+        from .backend_p0.models import BackendScope
+        
+        if source_project_id == target_project_id:
+            raise ValueError("SOURCE_AND_TARGET_PROJECTS_IDENTICAL")
+        
+        if self.snapshot_repository is None:
+            raise NotImplementedError(
+                "PROJECT_COMPARISON_REQUIRES_SNAPSHOT_REPOSITORY"
+            )
+        
+        # Load latest snapshots for both projects
+        # Use revision 1 as default if not specified
+        source_scope = BackendScope(
+            tenant_id=tenant_id,
+            project_id=source_project_id,
+            project_revision=1,
+        )
+        target_scope = BackendScope(
+            tenant_id=tenant_id,
+            project_id=target_project_id,
+            project_revision=1,
+        )
+        
+        source_snapshots = self.snapshot_repository.list(source_scope)
+        target_snapshots = self.snapshot_repository.list(target_scope)
+        
+        if not source_snapshots:
+            raise ValueError(f"SOURCE_PROJECT_{source_project_id}_NO_SNAPSHOT")
+        if not target_snapshots:
+            raise ValueError(f"TARGET_PROJECT_{target_project_id}_NO_SNAPSHOT")
+        
+        # Use the most recent snapshot for each project
+        source_snapshot = max(source_snapshots, key=lambda s: s.created_at)
+        target_snapshot = max(target_snapshots, key=lambda s: s.created_at)
+        
+        # Parse canonical payloads to extract activity data
+        source_activities = self._parse_snapshot_activities(source_snapshot)
+        target_activities = self._parse_snapshot_activities(target_snapshot)
+        
+        # Compare activities
+        rows = self._compare_snapshot_activities(source_activities, target_activities)
+        summary = _compute_summary(rows)
+        
+        return ProjectComparisonResult(
+            mode="project_vs_project",
+            source_project_id=source_project_id,
+            target_project_id=target_project_id,
+            source_revision=1,
+            target_revision=1,
+            rows=rows,
+            added_count=summary["added"],
+            removed_count=summary["removed"],
+            updated_count=summary["updated"],
+            unchanged_count=summary["unchanged"],
+            total_start_variance_days=summary["total_start_variance_days"],
+            total_finish_variance_days=summary["total_finish_variance_days"],
+            total_cost_variance=summary["total_cost_variance"],
         )
 
 
