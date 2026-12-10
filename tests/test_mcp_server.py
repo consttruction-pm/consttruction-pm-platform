@@ -1,0 +1,470 @@
+"""End-to-end tests for the CUBI MCP Server transport layer.
+
+Proves:
+- MCP protocol handshake (initialize)
+- Tool discovery through Gateway
+- Tool invocation through Gateway
+- Authorization enforcement
+- Audit trail recording
+- Disconnect/reconnect resilience
+"""
+from __future__ import annotations
+
+import io
+import json
+from decimal import Decimal
+from unittest.mock import MagicMock
+
+import pytest
+
+from construction_pm.ai_gateway import (
+    CapabilityContract,
+    CapabilityRegistry,
+    GatewayAuthorizer,
+    GatewayAuditSink,
+    GatewayPrincipal,
+    UniversalCapabilityGateway,
+)
+from construction_pm.mcp_server import (
+    INTERNAL_ERROR,
+    METHOD_NOT_FOUND,
+    MCP_PROTOCOL_VERSION,
+    MCPServer,
+    MCPServerConfig,
+    _read_message,
+    _write_message,
+)
+from construction_pm.qoder_host_adapter import QODER_HOST_ID
+
+
+class _RecordingAuthorizer:
+    """Authorizer that records calls and can be toggled."""
+
+    def __init__(self, allow: bool = True) -> None:
+        self.allow = allow
+        self.calls: list[tuple[str, str]] = []
+
+    def allowed(self, principal: GatewayPrincipal, contract: CapabilityContract) -> bool:
+        self.calls.append((principal.subject_id, contract.capability_id))
+        return self.allow
+
+
+class _RecordingAuditSink:
+    """Audit sink that records all events."""
+
+    def __init__(self) -> None:
+        self.events: list[dict] = []
+
+    def record(self, *, principal, capability_id, version, event_type, metadata) -> None:
+        self.events.append({
+            "subject_id": principal.subject_id,
+            "capability_id": capability_id,
+            "version": version,
+            "event_type": event_type,
+            "metadata": dict(metadata),
+        })
+
+
+def _make_contract(
+    *,
+    capability_id: str = "evm-summary",
+    side_effect: str = "none",
+    approval_mode: str = "none",
+    supported_hosts: tuple[str, ...] = (QODER_HOST_ID, "internal"),
+) -> CapabilityContract:
+    return CapabilityContract(
+        capability_id=capability_id,
+        version="1.0",
+        title=capability_id.replace("-", " ").title(),
+        description=f"Test: {capability_id}",
+        permission="evm.read",
+        scope="tenant/project",
+        service_binding=f"ai_action_runtime.read:{capability_id}",
+        side_effect=side_effect,
+        approval_mode=approval_mode,
+        idempotent=True,
+        revision_required=False,
+        input_schema={"type": "object", "properties": {"baseline_id": {"type": "string"}}, "additionalProperties": False},
+        output_schema={"type": "object", "properties": {"result": {"type": "string"}}, "additionalProperties": True},
+        supported_hosts=supported_hosts,
+    )
+
+
+def _make_gateway(
+    *,
+    contracts: list[CapabilityContract] | None = None,
+    authorizer: GatewayAuthorizer | None = None,
+    audit_sink: GatewayAuditSink | None = None,
+    executors: dict[str, object] | None = None,
+) -> tuple[UniversalCapabilityGateway, _RecordingAuthorizer, _RecordingAuditSink]:
+    registry = CapabilityRegistry()
+    auth = authorizer or _RecordingAuthorizer()
+    audit = audit_sink or _RecordingAuditSink()
+
+    gateway = UniversalCapabilityGateway(
+        registry,
+        authorizer=auth,
+        audit_sink=audit,
+    )
+
+    for contract in contracts or []:
+        executor = executors.get(contract.capability_id) if executors else None
+        if executor is None:
+            executor = lambda c, p, payload, ik: {"result": "ok", "capability": c.capability_id}
+        registry.register(contract, executor)
+
+    return gateway, auth, audit
+
+
+def _request(method: str, params: dict | None = None, *, id: int | str | None = 1) -> dict:
+    req: dict = {"jsonrpc": "2.0", "method": method}
+    if params is not None:
+        req["params"] = params
+    if id is not None:
+        req["id"] = id
+    return req
+
+
+def _notification(method: str, params: dict | None = None) -> dict:
+    return _request(method, params, id=None)
+
+
+@pytest.fixture()
+def config():
+    return MCPServerConfig(
+        tenant_id="tenant-1",
+        subject_id="user-1",
+        project_id="project-1",
+        revision_id="1",
+        roles=("project_manager",),
+    )
+
+
+class TestMCPProtocolHandshake:
+    """Test MCP initialize handshake."""
+
+    def test_initialize_returns_protocol_version(self, config):
+        gateway, _, _ = _make_gateway()
+        server = MCPServer(gateway=gateway, config=config)
+
+        result = server.handle_request(_request("initialize", {
+            "protocolVersion": MCP_PROTOCOL_VERSION,
+            "clientInfo": {"name": "test", "version": "0.1"},
+        }))
+
+        assert result["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
+        assert result["result"]["serverInfo"]["name"] == "cubi-gateway"
+        assert "tools" in result["result"]["capabilities"]
+
+    def test_initialized_notification_returns_no_response(self, config):
+        gateway, _, _ = _make_gateway()
+        server = MCPServer(gateway=gateway, config=config)
+
+        server.handle_request(_request("initialize", {}))
+        response = server.handle_request(_notification("initialized"))
+
+        assert response is None
+
+    def test_ping_returns_empty_result(self, config):
+        gateway, _, _ = _make_gateway()
+        server = MCPServer(gateway=gateway, config=config)
+
+        result = server.handle_request(_request("ping"))
+        assert result["result"] == {}
+
+
+class TestMCPToolDiscovery:
+    """Test tool discovery through Gateway."""
+
+    def test_tools_list_returns_gateway_capabilities(self, config):
+        contract = _make_contract(capability_id="evm-summary")
+        gateway, _, _ = _make_gateway(contracts=[contract])
+        server = MCPServer(gateway=gateway, config=config)
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(_request("tools/list"))
+
+        tools = result["result"]["tools"]
+        assert len(tools) == 1
+        assert tools[0]["name"] == "evm-summary"
+        assert "description" in tools[0]
+        assert "inputSchema" in tools[0]
+
+    def test_tools_list_returns_multiple_capabilities(self, config):
+        contracts = [
+            _make_contract(capability_id="evm-summary"),
+            _make_contract(capability_id="schedule-critical-path"),
+            _make_contract(capability_id="project-comparison"),
+        ]
+        gateway, _, _ = _make_gateway(contracts=contracts)
+        server = MCPServer(gateway=gateway, config=config)
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(_request("tools/list"))
+
+        tools = result["result"]["tools"]
+        assert len(tools) == 3
+        names = {t["name"] for t in tools}
+        assert "evm-summary" in names
+        assert "schedule-critical-path" in names
+        assert "project-comparison" in names
+
+    def test_tools_list_requires_initialization(self, config):
+        gateway, _, _ = _make_gateway(contracts=[_make_contract()])
+        server = MCPServer(gateway=gateway, config=config)
+
+        result = server.handle_request(_request("tools/list"))
+
+        assert "error" in result
+        assert result["error"]["code"] == INTERNAL_ERROR
+
+    def test_tools_list_filters_by_qoder_host(self, config):
+        qoder_contract = _make_contract(
+            capability_id="evm-summary",
+            supported_hosts=(QODER_HOST_ID,),
+        )
+        internal_contract = _make_contract(
+            capability_id="internal-only",
+            supported_hosts=("internal",),
+        )
+        gateway, _, _ = _make_gateway(contracts=[qoder_contract, internal_contract])
+        server = MCPServer(gateway=gateway, config=config)
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(_request("tools/list"))
+
+        tools = result["result"]["tools"]
+        names = {t["name"] for t in tools}
+        assert "evm-summary" in names
+        assert "internal-only" not in names
+
+
+class TestMCPToolInvocation:
+    """Test tool invocation through Gateway."""
+
+    def test_tools_call_invokes_through_gateway(self, config):
+        contract = _make_contract(capability_id="evm-summary")
+        gateway, auth, audit = _make_gateway(contracts=[contract])
+        server = MCPServer(gateway=gateway, config=config)
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(_request("tools/call", {
+            "name": "evm-summary",
+            "arguments": {"baseline_id": "BL-001"},
+        }))
+
+        content = result["result"]["content"]
+        assert len(content) == 1
+        assert content[0]["type"] == "text"
+        parsed = json.loads(content[0]["text"])
+        assert parsed["result"] == "ok"
+
+    def test_tools_call_records_audit_events(self, config):
+        contract = _make_contract(capability_id="evm-summary")
+        gateway, _, audit = _make_gateway(contracts=[contract])
+        server = MCPServer(gateway=gateway, config=config)
+        server.handle_request(_request("initialize", {}))
+
+        server.handle_request(_request("tools/call", {
+            "name": "evm-summary",
+            "arguments": {},
+        }))
+
+        event_types = [e["event_type"] for e in audit.events]
+        assert "invocation_started" in event_types or "invocation_succeeded" in event_types
+
+    def test_tools_call_returns_error_for_unknown_tool(self, config):
+        gateway, _, _ = _make_gateway()
+        server = MCPServer(gateway=gateway, config=config)
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(_request("tools/call", {
+            "name": "nonexistent-tool",
+            "arguments": {},
+        }))
+
+        assert result["result"]["isError"] is True
+
+    def test_tools_call_requires_initialization(self, config):
+        gateway, _, _ = _make_gateway(contracts=[_make_contract()])
+        server = MCPServer(gateway=gateway, config=config)
+
+        result = server.handle_request(_request("tools/call", {
+            "name": "evm-summary",
+            "arguments": {},
+        }))
+
+        assert "error" in result
+
+    def test_tools_call_missing_name_returns_error(self, config):
+        gateway, _, _ = _make_gateway()
+        server = MCPServer(gateway=gateway, config=config)
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(_request("tools/call", {
+            "arguments": {},
+        }))
+
+        assert "error" in result
+
+
+class TestMCPAuthorization:
+    """Test authorization enforcement through Gateway."""
+
+    def test_denied_invocation_returns_error(self, config):
+        contract = _make_contract(capability_id="evm-summary")
+        authorizer = _RecordingAuthorizer(allow=False)
+        gateway, _, _ = _make_gateway(contracts=[contract], authorizer=authorizer)
+        server = MCPServer(gateway=gateway, config=config)
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(_request("tools/call", {
+            "name": "evm-summary",
+            "arguments": {},
+        }))
+
+        assert result["result"]["isError"] is True
+        assert "Error" in result["result"]["content"][0]["text"]
+
+    def test_authorizer_is_called_for_invocation(self, config):
+        contract = _make_contract(capability_id="evm-summary")
+        authorizer = _RecordingAuthorizer(allow=True)
+        gateway, _, _ = _make_gateway(contracts=[contract], authorizer=authorizer)
+        server = MCPServer(gateway=gateway, config=config)
+        server.handle_request(_request("initialize", {}))
+
+        server.handle_request(_request("tools/call", {
+            "name": "evm-summary",
+            "arguments": {},
+        }))
+
+        assert len(authorizer.calls) > 0
+        assert authorizer.calls[0][0] == "user-1"
+
+
+class TestMCPMethodNotFound:
+    """Test unknown method handling."""
+
+    def test_unknown_method_returns_error(self, config):
+        gateway, _, _ = _make_gateway()
+        server = MCPServer(gateway=gateway, config=config)
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(_request("unknown/method"))
+
+        assert "error" in result
+        assert result["error"]["code"] == METHOD_NOT_FOUND
+
+
+class TestMCPSTDIOTransport:
+    """Test STDIO transport encoding/decoding."""
+
+    def test_write_and_read_round_trip(self):
+        buf = io.BytesIO()
+        message = {"jsonrpc": "2.0", "id": 1, "result": {"tools": []}}
+
+        _write_message(buf, message)
+
+        buf.seek(0)
+        decoded = _read_message(buf)
+
+        assert decoded == message
+
+    def test_multiple_messages_round_trip(self):
+        buf = io.BytesIO()
+        messages = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            {"jsonrpc": "2.0", "method": "initialized"},
+        ]
+
+        for msg in messages:
+            _write_message(buf, msg)
+
+        buf.seek(0)
+        decoded = []
+        while True:
+            msg = _read_message(buf)
+            if msg is None:
+                break
+            decoded.append(msg)
+
+        assert len(decoded) == 3
+        assert decoded[0]["id"] == 1
+        assert decoded[1]["id"] == 2
+        assert "id" not in decoded[2]
+
+
+class TestMCPReconnect:
+    """Test disconnect/reconnect resilience."""
+
+    def test_shutdown_and_reinitialize(self, config):
+        contract = _make_contract(capability_id="evm-summary")
+        gateway, _, _ = _make_gateway(contracts=[contract])
+        server = MCPServer(gateway=gateway, config=config)
+
+        server.handle_request(_request("initialize", {}))
+        result1 = server.handle_request(_request("tools/list"))
+        assert len(result1["result"]["tools"]) == 1
+
+        server.handle_request(_request("shutdown"))
+
+        server.handle_request(_request("initialize", {}))
+        result2 = server.handle_request(_request("tools/list"))
+        assert len(result2["result"]["tools"]) == 1
+
+    def test_gateway_survives_multiple_sessions(self, config):
+        contract = _make_contract(capability_id="evm-summary")
+        gateway, _, audit = _make_gateway(contracts=[contract])
+
+        for i in range(3):
+            server = MCPServer(gateway=gateway, config=config)
+            server.handle_request(_request("initialize", {}))
+            result = server.handle_request(_request("tools/call", {
+                "name": "evm-summary",
+                "arguments": {},
+            }))
+            assert "error" not in result
+
+        assert len(audit.events) >= 3
+
+
+class TestMCPEndToEnd:
+    """Full end-to-end flow through STDIO transport."""
+
+    def test_full_flow_via_stdio(self, config):
+        contract = _make_contract(capability_id="project-comparison")
+        gateway, _, audit = _make_gateway(contracts=[contract])
+
+        buf = io.BytesIO()
+        messages = [
+            _request("initialize", {"protocolVersion": MCP_PROTOCOL_VERSION}),
+            _notification("initialized"),
+            _request("tools/list"),
+            _request("tools/call", {"name": "project-comparison", "arguments": {"baseline_id": "BL-001"}}),
+        ]
+        for msg in messages:
+            _write_message(buf, msg)
+
+        buf.seek(0)
+        server = MCPServer(gateway=gateway, config=config)
+        responses = []
+        while True:
+            req = _read_message(buf)
+            if req is None:
+                break
+            resp = server.handle_request(req)
+            if resp is not None:
+                responses.append(resp)
+
+        assert len(responses) == 3
+        assert responses[0]["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
+        assert len(responses[1]["result"]["tools"]) == 1
+        assert responses[1]["result"]["tools"][0]["name"] == "project-comparison"
+        content = responses[2]["result"]["content"]
+        assert content[0]["type"] == "text"
+        parsed = json.loads(content[0]["text"])
+        assert parsed["capability"] == "project-comparison"
+
+        event_types = [e["event_type"] for e in audit.events]
+        assert any("succeeded" in et or "started" in et for et in event_types)
