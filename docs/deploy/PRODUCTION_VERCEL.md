@@ -796,7 +796,10 @@ clause's point, so computing values and discarding them would not satisfy it.
 - `src/construction_pm/http/production_composition.py:374-395` builds the register only when a wired
   repository carries an actual `sqlite3.Connection` (`:391`), otherwise returns `None` (`:395`). The
   docstring at `:385` states the consequence: the route refuses a run instead of showing values nothing
-  saved. Production runs on Postgres, so the store is `None` there by construction.
+  saved. The identical gate is repeated in the module that owns the protocol
+  (`summarize_persistence.py:383-384`: `if connection is None or not isinstance(connection,
+  sqlite3.Connection): return None`), so both the factory and the composition refuse a non-SQLite store.
+  Production runs on Postgres, so the store is `None` there by construction.
 - `src/construction_pm/http/project_lifecycle_routes.py` treats that `None` as a first-class answer:
   `:940` reads the store, `:943` guards the read of persisted state with `if store is not None`, `:989`
   publishes `"store_available": store is not None` in the dialog catalogue, and `:1010-1014` answers the
@@ -808,7 +811,7 @@ clause's point, so computing values and discarding them would not satisfy it.
 - The two tables the feature names exist only as lazy DDL: `summarize_persistence.py:49`
   (`CREATE TABLE IF NOT EXISTS project_summary_rollup`) and `:70` (`… project_summarize_state`), plus the
   index at `:82-83`. `git grep -in "summary_rollup\|summarize_state" origin/main -- src` returns hits from
-  that one file only — **no step in `src/construction_pm/migrations.py`**, so nothing in the migration
+  that one file only — **no step in `src/construction_pm/deployment/migrations.py`**, so nothing in the migration
   registry guarantees those tables on any backend.
 - The refusal has almost no automated witness: `tests/test_summarize.py` carries **33** `def test_`
   functions, and `git grep -n "SUMMARIZE_STORE_UNAVAILABLE\|store_available" origin/main -- tests` returns
@@ -830,7 +833,7 @@ re-visit against the evidence below.
 
 **Why this is registered here and not fixed here.** The material change is a Postgres implementation of the
 `ProjectSummaryStore` protocol plus migration steps for both tables — files under
-`src/construction_pm/summarize_persistence.py`, `src/construction_pm/migrations.py` and
+`src/construction_pm/summarize_persistence.py`, `src/construction_pm/deployment/migrations.py` and
 `src/construction_pm/http/`, none of which this line owns (`deployment/*`, `production_runtime.py`).
 Nothing was removed, simplified or re-specified: the code refuses loudly and reports `store_available:
 false` rather than pretending, so the product behavior a user sees is a clear error, and the divergence is
@@ -846,7 +849,7 @@ for the login cycle was scoped to session create + revoke on build `5102a4e7f` �
 by inference. So the row is recorded as **BLOCKED-BY-AUTHORIZATION**, with that single costed path
 written out, and the register states the finding on code evidence alone.
 
-**Status.** DOCUMENTED DIVERGENCE dated 2026-12-10, cited to Help `engineering-v26/pages.txt:23396-23420`
+**Status.** DOCUMENTED DIVERGENCE dated 2026-12-10, cited to Help `docs/reference/help/engineering-v26/pages.txt:23396-23420`
 and to the code lines above; production witness **BLOCKED-BY-AUTHORIZATION** (owner decision pending: one
 session create + revoke plus a GET). Fix owner for the implementation half is the line that owns
 `summarize_persistence.py`/`migrations.py`; this line owes the post-deploy witness once such a merge lands.
