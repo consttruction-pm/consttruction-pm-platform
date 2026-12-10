@@ -243,11 +243,27 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
 4. Write tools additionally require a pinned revision (`CUBI_MCP_REVISION` at boot, or
    `cubi/project_select` with `revision_id`); without it the refusal is
    `GATEWAY_REVISION_REQUIRED`, which is correct behaviour but is a usability cliff for the plugin.
-5. **What Qoder discovers is the connector's surface, not the assistant's.** The connector registers
-   27 capabilities (the 26 `form_*` tools plus `project.comparison`); the schedule, calendar,
-   global-change and report tools — 24 of them, listed in
+5. **What Qoder discovers is the connector's surface, not the assistant's.** The connector now
+   registers 34 capabilities: the 26 `form_*` tools, `project.comparison`, and the seven `report.*`
+   ids added when the report family was composed into `mcp_server_cli.main()`. Of those 34, a
+   `write`-level member discovers 31 — `form_publish`, `form_update` and `form_workflow` are withheld
+   by the grant check. The schedule, calendar and global-change tools — the remainder of
    [ASSISTANT_TOOL_REGISTRY.md Table D](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
-   — reach the native CUBI assistant and the production composition, not the MCP connector. A Qoder
-   prompt therefore cannot ask for `management.report` today even though the platform can run it.
-   Exposing Table D over the connector is a scope decision for the owner, not an oversight to patch
-   silently. The reverse `qoder.agent.*` tools stay internal-only in every composition.
+   — still reach the native CUBI assistant and the production composition but not the connector, so a
+   Qoder prompt cannot ask for `management.report` today even though the platform can run it.
+   Exposing the rest of Table D over the connector is a scope decision for the owner, not an
+   oversight to patch silently. The reverse `qoder.agent.*` tools stay internal-only in every
+   composition, and the package check asserts the plugin's own command never advertises one.
+6. **The declared launch only works on a Windows host that can already import the package.**
+   `.mcp.json` names `py -3`, which is the Windows launcher, and ships an empty `env`, so the module
+   has to come from an install of this repository rather than from the plugin cache the declared
+   `cwd` points at. Both are documented in
+   [INSTALL-AND-VERIFY.md](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/INSTALL-AND-VERIFY.md);
+   neither is fixed by editing the committed declaration, because the obvious fixes either name a
+   machine path or drop the stdio transport that the identity flow depends on.
+7. **A store nobody named used to kill the process.** With `CUBI_MCP_DB` unset the connector aborted
+   in `SqlProjectAccessStore.ensure_schema()` — `no such table: preview_project_member` — because
+   that helper only adds the grant columns and the membership register belongs to the preview stores,
+   which nothing on the connector path had created. It now creates them and reports the ephemeral
+   store on stderr, which is why the anonymous-session refusal above is observable at all.
+
