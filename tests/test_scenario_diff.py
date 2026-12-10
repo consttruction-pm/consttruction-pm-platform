@@ -808,6 +808,30 @@ def test_coverage_names_the_domains_that_are_not_compared(stack: Harness) -> Non
     }
 
 
+def test_the_risk_note_carries_printed_p23_and_both_halves(stack: Harness) -> None:
+    """G57535-02 printed p.23 answers two questions in the same bullet.
+
+    "Mark the Keep reflection checkbox if you want to keep a record of Risk data.
+    Otherwise, Risk data for the Reflection project will be lost since Risks data is not
+    merged (the source project's Risk data remains unchanged)." The page is the one the
+    footer that closes the sheet names (corpus line 15610 reads `Page 23 of 61`) with the
+    bullet at 15563-15566; the Keep/Delete check boxes themselves are p.22 (15542, 15544),
+    which is the page this note used to cite.
+    """
+
+    session_id, reflection_id, service = _prepared(stack)
+
+    coverage = service.compare(session_id, reflection_id, now=stack.clock())["result"][
+        "coverage"
+    ]
+    note = coverage["not_compared"]["risks"]
+
+    assert "p.23" in note
+    assert "p.22" not in note
+    assert "not merged" in note
+    assert "kept" in note
+
+
 def test_unresolved_relationship_endpoints_are_incomparable(
     stack: Harness,
 ) -> None:
