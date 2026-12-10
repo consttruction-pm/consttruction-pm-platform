@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "cubi-gateway": {
+      "command": "py",
+      "args": ["-3", "-m", "construction_pm.mcp_server_cli"],
+      "cwd": ".",
+      "env": {}
+    }
+  }
+}

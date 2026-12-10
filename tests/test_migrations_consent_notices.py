@@ -62,7 +62,7 @@ def test_the_step_is_registered_once_after_the_financial_period_step() -> None:
 
 def test_a_database_recorded_through_the_financial_period_step_applies_consent() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
         if entry.version < 36
     ]
@@ -101,7 +101,7 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
 
 def test_a_converged_database_does_not_replay_the_consent_register() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
     ]
     connection = _LedgerConnection(recorded)

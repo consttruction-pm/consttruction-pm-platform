@@ -8,7 +8,7 @@ must reopen as the rows that were captured then.
 
 Authority: Help G57535-02 *Printing a reflection difference report* / *Preview
 changes to be merged* (printed p.20-21 of 61), the *Preview Changes to Project
-dialog box* reference (printed p.113 of 187) and its FAQ (printed p.24).
+dialog box* reference (printed p.113 of 187) and its FAQ (printed p.25).
 """
 
 from __future__ import annotations
@@ -296,7 +296,7 @@ def test_an_edited_activity_is_an_updated_row_with_typed_values(
 def test_scheduling_date_fields_are_recorded_but_not_shown(
     stack: Harness,
 ) -> None:
-    """Help p.24: scheduling-related dates are hidden from the preview."""
+    """Help p.25: scheduling-related dates are hidden from the preview."""
 
     session_id, reflection_id, service = _prepared(stack)
     _bump_activity(
@@ -314,8 +314,8 @@ def test_scheduling_date_fields_are_recorded_but_not_shown(
     remaining = _field(row, "remaining_duration")
     assert planned["shown"] is False and remaining["shown"] is False
     assert "not shown in the preview" in planned["note"]
-    assert "G57535-02 p.24" in planned["note"]
-    # Recorded, so the merge step can still apply them (p.24: "may be updated
+    assert "G57535-02 p.25" in planned["note"]
+    # Recorded, so the merge step can still apply them (p.25: "may be updated
     # upon merging"), and counted so the UI can say why a band looks short.
     assert planned["before"] is None and planned["value_before_merging"] == ""
     assert planned["after"] == date(2026, 12, 5)

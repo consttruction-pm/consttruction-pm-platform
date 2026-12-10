@@ -185,6 +185,47 @@ row without an activity (Project band), has `merge_selectable = false`; the acti
 selection default is every changed activity, per Help p.20 ("all check boxes are
 selected by default").
 
+**Witnessed in the page, and made reachable, by SC-10 (2026-12-09).** The claim was engine-level
+until two things were true: a relationship collision had to exist to show, and the preview grid had
+to be capable of showing it. It was not. `ScenarioMergeService._grid` emitted one line per *field
+detail*, and every whole-record row -- *Added*, *Not in Reflection*, *Duplicate Record*, the three
+statuses p.113 of 187 names besides *Updated* -- is built by `scenario_diff` with no fields at all,
+so those rows could never reach the dialog: an offline run of the real stack reported a plan that
+created `A900` and refused a duplicate while the grid carried a single `Updated` line. `_grid` now
+gives a field-less row one line of its own (`_record_detail`), with the record's title placed in the
+before/after columns by the status, and a row that carries fields but hides them all (p.24 scheduling
+dates, DEC-009) still produces nothing.
+
+The collision itself still has to be staged, because `activity_master`'s primary key is
+`(tenant_id, project_id, activity_id)` and the activities branch cannot be reached through the
+product at all; `relationship_master` is keyed by `relationship_id` while the diff's identity is
+`(predecessor, successor, type)`, which is exactly the case Help p.25 describes.
+`apps/web/e2e/stage-duplicate-relationship.py` writes that second row through
+`SQLiteRelationshipMasterRepository.save`, and probe contract `cubi-scenario-register-mount.v6`'s
+**S10** then measures, in the real page: one `Duplicate Record` row in the relationships grid,
+`merge_selectable: false`, `marked: false`, `will_apply: false`, `operation: ""`,
+`classification: "ambiguous"`, its title on both sides of the before/after pair; the plan listing it
+under `not_applied` with "a Duplicate Record is not resolved automatically by a merge"; an `Added` row
+for the staged relationship itself with `operation: "relationship.create"`; the plan marking no band
+the grid fails to offer; and a dialog whose status cell reads `Duplicate Record (not applied)` over an
+empty Merge cell, because `renderGridBody` offers a checkbox only for a `merge_selectable` row
+(`apps/web/src/scenario-merge-dialog.ts:408-417`). A real *Select All* click leaves marks that never
+carry the collision's identity. The same render call used to anchor the box to the group's *first*
+row, so a refusal could swallow the box of a writable row beneath it; the box now belongs to each
+activity's first merge-selectable row (`carriesCheckBox`), and contract v6's **S11**/**S12** show the
+consequence in the page rather than in prose: an *Added* activity created over `POST /p6/activities`
+arrives with a live ticked box and is read back from the source project after the merge, a
+*Not in Reflection* relationship arrives with `relationship.delete` behind it and really leaves the
+source, and a *Not in Reflection* activity arrives with `will_apply: false`, the manual-deletion
+sentence, and the activity still present in the source afterwards.
+
+**Measured rough edge, kept.** The collision's `entity_id` is built with `scenario_diff._display`
+of the relationship type, and `RelationshipType` is a plain `(str, Enum)` mixin, so the published
+identity reads `A100~A110~RelationshipType.FS`. Nothing on screen shows it (the grid renders
+`title`, "A100 -> A110"), and the same string keys `plan.not_applied`, so it is an API-level
+spelling rather than a user-visible defect; it is recorded here instead of being reformatted
+silently.
+
 ---
 
 ## DEC-006 — "project superuser" and "opened in Exclusive mode" in the unified model
