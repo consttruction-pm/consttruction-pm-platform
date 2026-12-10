@@ -276,13 +276,14 @@ class TestProjectComparisonService:
         assert result.baseline_id == "BL-001"
     
     def test_compare_revisions_raises_not_implemented(self):
-        """Revision comparison is not yet implemented."""
+        """Revision comparison requires snapshot repository."""
         service = ProjectComparisonService(
             baseline_service=MagicMock(),
             activity_repository=MagicMock(),
+            snapshot_repository=None,
         )
         
-        with pytest.raises(NotImplementedError, match="REVISION_COMPARISON_NOT_IMPLEMENTED"):
+        with pytest.raises(NotImplementedError, match="REVISION_COMPPARISON_REQUIRES_SNAPSHOT_REPOSITORY"):
             service.compare_revisions(
                 project_id="PROJ-001",
                 source_revision=0,
@@ -290,17 +291,179 @@ class TestProjectComparisonService:
                 tenant_id="TENANT-001",
             )
     
-    def test_compare_projects_raises_not_implemented(self):
-        """Project comparison is not yet implemented."""
+    def test_compare_revisions_with_snapshots(self):
+        """Revision comparison works with snapshot repository."""
+        from datetime import datetime
+        from construction_pm.schedule_input_snapshot_repository import ScheduleInputSnapshot
+        from construction_pm.backend_p0.models import BackendScope
+        
+        baseline_service = MagicMock()
+        activity_repository = MagicMock()
+        snapshot_repository = MagicMock()
+        
+        # Create mock snapshots
+        source_scope = BackendScope(
+            tenant_id="TENANT-001",
+            project_id="PROJ-001",
+            project_revision=0,
+        )
+        target_scope = BackendScope(
+            tenant_id="TENANT-001",
+            project_id="PROJ-001",
+            project_revision=1,
+        )
+        
+        source_snapshot = ScheduleInputSnapshot(
+            scope=source_scope,
+            snapshot_id="snap-001",
+            snapshot_hash="hash-001",
+            canonical_payload='{"activities": [{"activity_id": "A001", "planned_start": "2026-01-01", "planned_finish": "2026-01-10", "budgeted_cost": "1000", "wbs_id": "WBS-001"}]}',
+            calculation_identity="calc-001",
+            created_at=datetime(2026, 1, 1),
+            record_revision=0,
+            calculation_identity_version=2,
+        )
+        
+        target_snapshot = ScheduleInputSnapshot(
+            scope=target_scope,
+            snapshot_id="snap-002",
+            snapshot_hash="hash-002",
+            canonical_payload='{"activities": [{"activity_id": "A001", "planned_start": "2026-01-05", "planned_finish": "2026-01-15", "budgeted_cost": "1200", "wbs_id": "WBS-001"}]}',
+            calculation_identity="calc-002",
+            created_at=datetime(2026, 1, 2),
+            record_revision=0,
+            calculation_identity_version=2,
+        )
+        
+        snapshot_repository.list.side_effect = [
+            [source_snapshot],
+            [target_snapshot],
+        ]
+        
+        service = ProjectComparisonService(
+            baseline_service=baseline_service,
+            activity_repository=activity_repository,
+            snapshot_repository=snapshot_repository,
+        )
+        
+        result = service.compare_revisions(
+            project_id="PROJ-001",
+            source_revision=0,
+            target_revision=1,
+            tenant_id="TENANT-001",
+        )
+        
+        assert result.mode == "revision_vs_revision"
+        assert result.source_revision == 0
+        assert result.target_revision == 1
+        assert len(result.rows) == 1
+        assert result.rows[0].status == "updated"
+        assert result.rows[0].start_variance_days == 4
+        assert result.rows[0].cost_variance == Decimal("200")
+    
+    def test_compare_projects_raises_without_snapshot_repository(self):
+        """Project comparison requires snapshot repository."""
         service = ProjectComparisonService(
             baseline_service=MagicMock(),
             activity_repository=MagicMock(),
+            snapshot_repository=None,
         )
         
-        with pytest.raises(NotImplementedError, match="PROJECT_COMPARISON_NOT_IMPLEMENTED"):
+        with pytest.raises(NotImplementedError, match="PROJECT_COMPARISON_REQUIRES_SNAPSHOT_REPOSITORY"):
             service.compare_projects(
                 source_project_id="PROJ-001",
                 target_project_id="PROJ-002",
                 tenant_id="TENANT-001",
             )
+    
+    def test_compare_projects_raises_for_identical_projects(self):
+        """Project comparison rejects identical source and target."""
+        service = ProjectComparisonService(
+            baseline_service=MagicMock(),
+            activity_repository=MagicMock(),
+            snapshot_repository=MagicMock(),
+        )
+        
+        with pytest.raises(ValueError, match="SOURCE_AND_TARGET_PROJECTS_IDENTICAL"):
+            service.compare_projects(
+                source_project_id="PROJ-001",
+                target_project_id="PROJ-001",
+                tenant_id="TENANT-001",
+            )
+    
+    def test_compare_projects_with_snapshots(self):
+        """Project comparison works with snapshot repository."""
+        from datetime import datetime
+        from construction_pm.schedule_input_snapshot_repository import ScheduleInputSnapshot
+        from construction_pm.backend_p0.models import BackendScope
+        
+        baseline_service = MagicMock()
+        activity_repository = MagicMock()
+        snapshot_repository = MagicMock()
+        
+        source_scope = BackendScope(
+            tenant_id="TENANT-001",
+            project_id="PROJ-001",
+            project_revision=1,
+        )
+        target_scope = BackendScope(
+            tenant_id="TENANT-001",
+            project_id="PROJ-002",
+            project_revision=1,
+        )
+        
+        source_snapshot = ScheduleInputSnapshot(
+            scope=source_scope,
+            snapshot_id="snap-src",
+            snapshot_hash="hash-src",
+            canonical_payload='{"activities": [{"activity_id": "A001", "planned_start": "2026-01-01", "planned_finish": "2026-01-10", "budgeted_cost": "1000", "wbs_id": "WBS-001"}, {"activity_id": "A002", "planned_start": "2026-02-01", "planned_finish": "2026-02-15", "budgeted_cost": "2000", "wbs_id": "WBS-002"}]}',
+            calculation_identity="calc-src",
+            created_at=datetime(2026, 1, 1),
+            record_revision=0,
+            calculation_identity_version=2,
+        )
+        
+        target_snapshot = ScheduleInputSnapshot(
+            scope=target_scope,
+            snapshot_id="snap-tgt",
+            snapshot_hash="hash-tgt",
+            canonical_payload='{"activities": [{"activity_id": "A001", "planned_start": "2026-01-05", "planned_finish": "2026-01-15", "budgeted_cost": "1200", "wbs_id": "WBS-001"}, {"activity_id": "A003", "planned_start": "2026-03-01", "planned_finish": "2026-03-20", "budgeted_cost": "3000", "wbs_id": "WBS-003"}]}',
+            calculation_identity="calc-tgt",
+            created_at=datetime(2026, 1, 2),
+            record_revision=0,
+            calculation_identity_version=2,
+        )
+        
+        snapshot_repository.list.side_effect = [
+            [source_snapshot],
+            [target_snapshot],
+        ]
+        
+        service = ProjectComparisonService(
+            baseline_service=baseline_service,
+            activity_repository=activity_repository,
+            snapshot_repository=snapshot_repository,
+        )
+        
+        result = service.compare_projects(
+            source_project_id="PROJ-001",
+            target_project_id="PROJ-002",
+            tenant_id="TENANT-001",
+        )
+        
+        assert result.mode == "project_vs_project"
+        assert result.source_project_id == "PROJ-001"
+        assert result.target_project_id == "PROJ-002"
+        assert len(result.rows) == 3
+        
+        row_by_id = {r.activity_id: r for r in result.rows}
+        assert row_by_id["A001"].status == "updated"
+        assert row_by_id["A001"].start_variance_days == 4
+        assert row_by_id["A001"].cost_variance == Decimal("200")
+        assert row_by_id["A002"].status == "removed"
+        assert row_by_id["A003"].status == "added"
+        
+        assert result.added_count == 1
+        assert result.removed_count == 1
+        assert result.updated_count == 1
 
