@@ -699,6 +699,53 @@ footer — printed **p.25**, by the same rule that confirms the p.21 superuser l
 are left untouched here because a Python file must not move under a running full-suite gate and
 because changing them would invalidate the tests that quote their text; the correction is queued as
 its own small unit with the tests that quote them.
+### SC-12 — the register's row menu asks the scenario service, and a failed merge arrives as a sentence (menu-state unit, 2026-12-09)
+
+**What the unit was.** Before SC-12 the Projects register guessed a row's merge state in the client, so two
+surfaces could disagree about the same row. SC-12 made the service the single authority (**DEC-014**:
+`menu_state()` in `src/construction_pm/scenario_merge.py`, answered over
+`src/construction_pm/http/scenario_routes.py` and consumed by `apps/web/src/scenario-api.ts` / `main.ts`), and
+made a refused apply carry Help's own wording instead of a bare code. Measured footprint of the unit's two
+implementation commits: `676511113` = `scenario_merge.py` +370, `http/scenario_routes.py` +16,
+`tests/test_scenario_merge.py` +230, `tests/test_scenario_http_routes.py` +150; `134e225bf` =
+`apps/web/src/scenario-api.ts` +142, `main.ts` +51, `scenario-api.test.ts` +64,
+`scenario-merge-dialog.test.ts` +66; `f2a6f2032` = `scenario-merge-dialog.ts` +25 with +11 test lines. The
+unit also added `apps/web/e2e/projects-scenario-menu-state-e2e.mjs` (629 lines, its own file so it could not
+collide with #2341) and the citation corrections `677b76c8e` made for the merge half of the FAQ.
+
+**How it merged.** SC-12 has no code PR of its own. SC-13 was cut from this branch because it cites DEC-014,
+so SC-12's head `a7d8db1d4` is an ancestor of SC-13's branch and the whole unit landed with **#2359**,
+squash-merged as `6ce5e8c65`. Writing a second PR for the same tree would have re-run gates that the merged
+head already carries, so this row is the unit's record against the shipped tree.
+
+**Numbers taken on the merged main (`6ce5e8c65`, 2026-12-10).**
+
+| gate | result |
+| --- | --- |
+| `tests/test_scenario_merge.py -k menu_state` | **3 passed / 0 failed**, 41 deselected, 28.16s (`-c pyproject.toml --rootdir .`, `pythonpath = ["src"]`) |
+| `tests/test_scenario_http_routes.py -k "menu or register or refusal"` | **2 passed / 0 failed**, 18 deselected, 79.03s |
+| `npx tsx --test src/scenario-api.test.ts` | **10 passed / 0 failed**, 23.7s |
+| `npx tsx --test src/scenario-merge-dialog.test.ts` | **17 passed / 0 failed**, 13.1s |
+| CI legs that covered this tree | `test (3.11)` pass 11m36s, `test (3.12)` pass 7m10s, `test (3.13)` pass 15m48s, 4 typechecks pass, `web` pass, `Vercel - cubi-web-preview` pass (run 48470783670 / 48470783572 / 48470783667, head `a6ef8dc2e`) |
+
+**The three menu-state tests** are `test_menu_state_hides_the_merge_entry_for_the_row_shapes_p25_names`
+(1144), `test_menu_state_disables_the_merge_entry_for_the_authority_rules_p25_names` (1200) and
+`test_menu_state_names_the_help_rules_this_product_cannot_observe` (1264) in the merged
+`tests/test_scenario_merge.py`. Their naming deserves one honest sentence: `05423f407` was a *rename* of the
+disable-rule case from `_p24_names` to `_p25_names` with no new assertion in it, and the register line that
+actually names that test beside the hide-rule one is `a7d8db1d4` — so the citation decision lives in DEC-014,
+not in that rename.
+
+**Deviation record — the UI witness is still owed.** `projects-scenario-menu-state-e2e.mjs` exists on main and
+has **no executed pass record** committed anywhere in this repository: the host census never cleared the gate
+(queued stages `sc12-web` and `sc13-gates` waited 139+ minutes against `free=0.61-1.66GB` with sibling
+sessions' suites running, and those processes were not touched). This unit therefore merged on CI plus the
+targeted runs above, in the same shape SC-10's and SC-13's rows record, and the row does not claim a browser
+result. The owed evidence is the rendered row menu: hidden/disabled states matching `menu_state()`'s answer
+for the same row, with screenshots and the JSON bundle under `docs/workspace/evidence/`. The `sc12-web` stage
+owns that run; when it lands it writes a witness document and a follow-up row here, and this section is not
+reopened.
+
 
 
 ### SC-13 — printed p.24's three open clauses: the Source Project column, the OBS assignment, and the Contributor module note (2026-12-10)
