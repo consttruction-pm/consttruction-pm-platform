@@ -50,6 +50,7 @@ from construction_pm.ai_action_global_change_tools import (
     GlobalChangeReadDependencies,
 )
 from construction_pm.ai_action_management_report_tools import ManagementReportDependencies
+from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
 from construction_pm.ai_action_runtime import (
@@ -2158,6 +2159,34 @@ def open_preview_runtime(
         policy,
     )
 
+    # Built before the AI block because the report tools wrap this instance: two
+    # ReportAPI objects over the same repositories would give the assistant and the
+    # Reports window separate in-memory state for the same register.
+    report_service = ReportApplicationService(
+        repositories.reports,
+        AuthoritativeReportDataset(
+            repositories.activities,
+            repositories.resources,
+            repositories.risks,
+        ),
+        policy,
+        repositories.transaction_manager,
+    )
+    report_api = ReportAPI(
+        report_service,
+        schedules=ReportScheduleService(
+            repositories.report_schedules,
+            repositories.reports,
+            policy,
+            repositories.transaction_manager,
+        ),
+        organizations=ReportOrganizationService(
+            repositories.report_organizations,
+            repositories.reports,
+            policy,
+            repositories.transaction_manager,
+        ),
+    )
     ai_assistant_enabled = os.environ.get("CUBI_AI_ENABLED", "").strip().lower() in {
         "1", "true", "yes",
     }
@@ -2320,6 +2349,13 @@ def open_preview_runtime(
                         baseline_activity_repository=repositories.baseline_activities,
                         baseline_update_api=baseline_update_api,
                     ),
+                    # The same ReportAPI the Reports window serves, so an assistant
+                    # run and a window run read one register and store one snapshot.
+                    report_intelligence=ReportToolDependencies(
+                        report_api=report_api,
+                        authorization_policy=policy,
+                        project_access=project_access,
+                    ),
                 ),
                 project_plan_tool,
             ),
@@ -2353,31 +2389,6 @@ def open_preview_runtime(
         RiskApplicationService(
             repositories.risks, policy, repositories.transaction_manager
         )
-    )
-    report_service = ReportApplicationService(
-        repositories.reports,
-        AuthoritativeReportDataset(
-            repositories.activities,
-            repositories.resources,
-            repositories.risks,
-        ),
-        policy,
-        repositories.transaction_manager,
-    )
-    report_api = ReportAPI(
-        report_service,
-        schedules=ReportScheduleService(
-            repositories.report_schedules,
-            repositories.reports,
-            policy,
-            repositories.transaction_manager,
-        ),
-        organizations=ReportOrganizationService(
-            repositories.report_organizations,
-            repositories.reports,
-            policy,
-            repositories.transaction_manager,
-        ),
     )
     preview_security_profiles = SecurityProfileService(repositories.security_profiles)
     administration_api = AdministrationAPI(

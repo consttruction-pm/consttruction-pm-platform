@@ -32,6 +32,11 @@ from construction_pm.ai_action_comparison_tools import (
     ProjectComparisonDependencies,
 )
 from construction_pm.ai_action_form_tools import FormToolDependencies
+from construction_pm.ai_action_report_intelligence_tools import (
+    REPORT_TOOL_NAMES,
+    ReportToolDependencies,
+)
+from construction_pm.activity_master_repository import SQLiteActivityMasterRepository
 from construction_pm.ai_action_runtime import (
     AIActionRuntimeContext,
     AIActionRuntimeError,
@@ -54,6 +59,7 @@ from construction_pm.p6_baseline_update import P6BaselineUpdateService
 from construction_pm.p6_current_activity_value_repository import (
     SQLiteP6CurrentActivityRepository,
 )
+from construction_pm.p6_resource_master_repository import SQLiteP6ResourceRepository
 from construction_pm.preview.runtime import open_preview_runtime
 from construction_pm.preview.storage import PreviewStore
 from construction_pm.project_collaboration import (
@@ -67,9 +73,23 @@ from construction_pm.qoder_capability_registration import (
     canonical_permission_for,
     register_tools_as_capabilities,
 )
+from construction_pm.report_api import ReportAPI
+from construction_pm.report_application import (
+    AuthoritativeReportDataset,
+    ReportApplicationService,
+)
+from construction_pm.report_persistence import SQLiteReportStore
+from construction_pm.risk_persistence import SQLiteRiskStore
 from construction_pm.schedule_input_snapshot_repository import (
     SQLiteScheduleInputSnapshotRepository,
 )
+
+
+def _initialise(store):
+    """Create the store's own tables, as the connector does when it boots."""
+
+    store.initialize()
+    return store
 
 
 # The assistant's own surface: the schedule, calendar, global-change and report
@@ -127,11 +147,28 @@ def _compose_connector_tools(tmp_path: Path) -> tuple[AIActionToolDefinition, ..
         authorization_policy=policy,
         project_access=project_access,
     )
+    reports = ReportToolDependencies(
+        report_api=ReportAPI(
+            ReportApplicationService(
+                _initialise(SQLiteReportStore(connection)),
+                AuthoritativeReportDataset(
+                    SQLiteActivityMasterRepository(connection),
+                    SQLiteP6ResourceRepository(connection),
+                    _initialise(SQLiteRiskStore(connection)),
+                ),
+                policy,
+                transaction_manager,
+            )
+        ),
+        authorization_policy=policy,
+        project_access=project_access,
+    )
     return build_ai_action_tools(
         idempotency_store=SQLiteAIActionExecutionIdempotencyStore(connection),
         transaction_manager=transaction_manager,
         project_comparison=comparison,
         form_tools=forms,
+        report_intelligence=reports,
     )
 
 
@@ -199,6 +236,13 @@ class TestTheCompositionsExposeRealCapabilities:
         names = {tool.tool_name for tool in composed["connector"]}
         assert {"form_create", "form_read", "form_submission_write"} <= names
         assert "project.comparison" in names
+
+    def test_both_surfaces_expose_the_report_intelligence_ids(self, composed) -> None:
+        # §5 runs through Qoder (the connector) and through the native assistant, so
+        # the ids must be present in each composition, not merely in the registry doc.
+        for surface in ("app", "connector"):
+            names = {tool.tool_name for tool in composed[surface]}
+            assert set(REPORT_TOOL_NAMES) <= names, f"{surface} composes {sorted(names)}"
 
     def test_the_assistant_reports_the_tools_it_composes(self, composed) -> None:
         # ``/health`` publishes these names, so a definition object leaking into
@@ -326,7 +370,7 @@ class TestWritesAreMarkedAsWrites:
 
     def test_the_surface_actually_contains_writes(self, tools) -> None:
         writes = {name for name, tool in tools.items() if tool.action != "read"}
-        assert {"activity.create", "global_change.execute", "form_publish"} <= writes
+        assert {"activity.create", "global_change.execute", "form_publish", "report.run"} <= writes
 
     def test_every_capability_is_discoverable_by_the_qoder_host(self, contracts) -> None:
         from construction_pm.qoder_host_adapter import QODER_HOST_ID

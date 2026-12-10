@@ -69,6 +69,10 @@ from .ai_action_relationship_tools import (
     build_relationship_delete_tool,
     build_relationship_update_tool,
 )
+from .ai_action_report_intelligence_tools import (
+    ReportToolDependencies,
+    build_report_intelligence_tools,
+)
 from .ai_action_resource_tools import (
     build_resource_assignment_create_tool,
     build_resource_assignment_write_api,
@@ -241,6 +245,7 @@ def build_ai_action_tools(
     management_report: ManagementReportDependencies | None = None,
     project_comparison: ProjectComparisonDependencies | None = None,
     form_tools: FormToolDependencies | None = None,
+    report_intelligence: ReportToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -474,6 +479,15 @@ def build_ai_action_tools(
             )
         )
 
+    if report_intelligence is not None:
+        tools.extend(
+            build_report_intelligence_tools(
+                dependencies=report_intelligence,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
     converted: list[AIActionToolDefinition] = []
@@ -501,6 +515,7 @@ __all__ = [
     "ResourceAssignmentDependencies",
     "ResourceCapacityReadDependencies",
     "ResourceLevelingReadDependencies",
+    "ReportToolDependencies",
     "WBSReadDependencies",
     "build_ai_action_tools",
 ]

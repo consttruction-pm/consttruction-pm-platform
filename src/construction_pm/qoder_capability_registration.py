@@ -103,6 +103,18 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "qoder.agent.reply.read": "assistant.action",
     "qoder.agent.session.start": "assistant.action",
     "qoder.agent.turn.send": "assistant.action",
+    # Every report tool is bound to the permission the report service checks itself:
+    # ReportApplicationService._allow* requires PROJECT_READ for the catalogue-shaped
+    # reads and for ``run_report`` too - generating a report reads the authoritative
+    # dataset and appends an immutable run, it does not change the schedule. The write
+    # class in the contract comes from that stored run, not from the permission.
+    "report.catalogue": "project.read",
+    "report.export_run": "project.read",
+    "report.list_definitions": "project.read",
+    "report.list_runs": "project.read",
+    "report.read_definition": "project.read",
+    "report.read_run": "project.read",
+    "report.run": "project.read",
     "relationship.create": "project.write",
     "relationship.delete": "project.write",
     "relationship.update": "project.write",

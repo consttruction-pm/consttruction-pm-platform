@@ -18,10 +18,12 @@ from .ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     build_baseline_variance_tool,
 )
+from .ai_action_report_intelligence_tools import ReportToolDependencies
 from .ai_action_runtime import AIActionRuntimeError
 from .ai_action_tool_registry import build_ai_action_tools
 from .ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
 from .application.authorization import default_project_policy
+from .activity_master_repository import SQLiteActivityMasterRepository
 from .backend_p0.transactions import SQLiteTransactionManager
 from .form_builder_api import FormBuilderAPI
 from .form_builder_repository import SQLiteFormBuilderRepository
@@ -36,9 +38,22 @@ from .p6_baseline_activity_repository import SQLiteP6BaselineActivityRepository
 from .p6_baseline_repository import SQLiteP6BaselineRepository
 from .p6_baseline_update import P6BaselineUpdateService
 from .p6_current_activity_value_repository import SQLiteP6CurrentActivityRepository
+from .p6_resource_master_repository import SQLiteP6ResourceRepository
 from .project_collaboration import ProjectAccessService, SqlProjectAccessStore
 from .project_comparison import ProjectComparisonService
 from .qoder_capability_registration import register_tools_as_capabilities
+from .report_api import ReportAPI
+from .report_application import (
+    AuthoritativeReportDataset,
+    ReportApplicationService,
+)
+from .report_organizations import (
+    ReportOrganizationService,
+    SQLiteReportOrganizationStore,
+)
+from .report_persistence import SQLiteReportStore
+from .report_schedules import ReportScheduleService, SQLiteReportScheduleStore
+from .risk_persistence import SQLiteRiskStore
 from .schedule_input_snapshot_repository import SQLiteScheduleInputSnapshotRepository
 
 
@@ -101,11 +116,50 @@ def main() -> None:
         project_access=project_access,
     )
 
+    # Reports read the same registers the platform writes, so the connector composes the
+    # real stores over this connection rather than a stub dataset: a project with no
+    # activities answers with an empty table, and a report invented by the model would be
+    # worse. When CUBI_MCP_DB names the deployed SQLite file, these are the engineer's own
+    # rows. Only the report family is created here - the activity and resource tables
+    # belong to the schema that already owns them, and a missing one answers
+    # REPORT_DATASET_UNAVAILABLE instead of an empty report.
+    report_store = SQLiteReportStore(conn)
+    report_store.initialize()
+    report_schedule_store = SQLiteReportScheduleStore(conn)
+    report_schedule_store.initialize()
+    report_organization_store = SQLiteReportOrganizationStore(conn)
+    report_organization_store.initialize()
+    report_activity_repository = SQLiteActivityMasterRepository(conn)
+    report_resource_repository = SQLiteP6ResourceRepository(conn)
+    report_risk_store = SQLiteRiskStore(conn)
+    report_risk_store.initialize()
+    report_api = ReportAPI(
+        ReportApplicationService(
+            report_store,
+            AuthoritativeReportDataset(
+                report_activity_repository, report_resource_repository, report_risk_store
+            ),
+            policy,
+            transaction_manager,
+        ),
+        schedules=ReportScheduleService(
+            report_schedule_store, report_store, policy, transaction_manager
+        ),
+        organizations=ReportOrganizationService(
+            report_organization_store, report_store, policy, transaction_manager
+        ),
+    )
+
     tools = build_ai_action_tools(
         idempotency_store=idempotency_store,
         transaction_manager=transaction_manager,
         project_comparison=comparison_deps,
         form_tools=form_deps,
+        report_intelligence=ReportToolDependencies(
+            report_api=report_api,
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
     )
     register_tools_as_capabilities(registry, tools)
 

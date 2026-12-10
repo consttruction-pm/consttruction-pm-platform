@@ -9,14 +9,23 @@ happens when the deployment names no issuer.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from construction_pm import mcp_server_cli
+from construction_pm.activity_master_repository import (
+    ActivityMaster,
+    SQLiteActivityMasterRepository,
+)
+from construction_pm.ai_action_report_intelligence_tools import REPORT_TOOL_NAMES
+from construction_pm.backend_p0.models import BackendScope
 from construction_pm.identity_session import (
     IdentityService,
     IdentityUser,
@@ -37,6 +46,11 @@ from construction_pm.project_collaboration import (
     ACCESS_LEVEL_WRITE,
     SqlProjectAccessStore,
 )
+from construction_pm.report_parameters import ReportParameterBinding
+from construction_pm.report_persistence import ReportDefinition, SQLiteReportStore
+from construction_pm.risk_persistence import SQLiteRiskStore
+from construction_pm.scheduling.activity import ActivityStatus
+from construction_pm.scheduling.time_duration import DurationUnit
 
 
 PASSWORD = "correct-horse-battery-staple"
@@ -454,3 +468,192 @@ class TestProvisionTheConnector:
             _boot(db, monkeypatch, issuer=ORIGIN, credential="cp_not_a_bearer")
         assert str(excinfo.value) == "MCP_CREDENTIAL_MUST_BE_A_BEARER_TOKEN"
         assert captured == {}
+
+
+def _seed_report_register(db_path: str) -> None:
+    """One stored definition and the activities it must report on.
+
+    Written through the repositories the report service reads, so the rows a test
+    sees are the rows the engineer's register holds - nothing is passed to the tool.
+    """
+
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    report_store = SQLiteReportStore(conn)
+    report_store.initialize()
+    risk_store = SQLiteRiskStore(conn)
+    risk_store.initialize()
+    activities = SQLiteActivityMasterRepository(conn)
+    for activity_id, status, days in (
+        ("A-1", ActivityStatus.IN_PROGRESS, 5),
+        ("A-2", ActivityStatus.COMPLETED, 3),
+    ):
+        activities.save(
+            ActivityMaster(
+                scope=BackendScope("t-cli", "project-cli", 3),
+                activity_id=activity_id,
+                duration_value=Decimal(days),
+                duration_unit=DurationUnit.WORKING_DAY,
+                actual_start=date(2026, 11, 2),
+                name=f"{activity_id} pour",
+                status=status,
+                percent_complete=50.0 if status is not ActivityStatus.COMPLETED else 100.0,
+            )
+        )
+    report_store.create_definition(
+        ReportDefinition(
+            tenant_id="t-cli",
+            project_id="project-cli",
+            report_id="RPT-WEEKLY",
+            name="Weekly progress",
+            subject="activities",
+            columns=("activity_id", "name", "status", "duration", "percent_complete"),
+            description="Stored activities with duration.",
+            parameters=(ReportParameterBinding(key="status"),),
+        ),
+        idempotency_key="seed-report-1",
+        actor_id="u-cli",
+        occurred_at=datetime(2026, 12, 10, tzinfo=timezone.utc),
+    )
+    conn.commit()
+    conn.close()
+
+
+class TestTheConnectorServesReportIntelligence:
+    """§5 and §6 through the transport Qoder launches, not a direct API call."""
+
+    def _server(self, db, monkeypatch, captured, token):
+        _seed_membership(db)
+        _seed_report_register(db)
+        _boot(db, monkeypatch, issuer=ORIGIN, revision="3")
+        server = MCPServer(
+            gateway=captured["gateway"],
+            config=captured["config"],
+            authenticator=captured["authenticator"],
+            project_access=captured["project_access"],
+        )
+        server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        return server
+
+    def _call(self, server, token, name, arguments, request_id):
+        response = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": request_id,
+                "method": "tools/call",
+                "params": {"name": name, "arguments": arguments, "_cubi_token": token},
+            }
+        )
+        result = response["result"]
+        text = result["content"][0]["text"]
+        if result.get("isError"):
+            return {"_refusal": text}, True
+        return json.loads(text), False
+
+    def test_the_report_capabilities_are_discoverable_and_nothing_internal_is(
+        self, db, monkeypatch, captured
+    ):
+        token = _mint_bearer(db)
+        server = self._server(db, monkeypatch, captured, token)
+        listed = server.handle_request(
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {"_cubi_token": token}}
+        )
+        names = {tool["name"] for tool in listed["result"]["tools"]}
+        assert set(REPORT_TOOL_NAMES) <= names
+        assert not [name for name in names if name.startswith("qoder.agent.")]
+
+    def test_a_report_runs_on_the_engineers_own_rows_and_exports_both_formats(
+        self, db, monkeypatch, captured
+    ):
+        token = _mint_bearer(db)
+        server = self._server(db, monkeypatch, captured, token)
+        catalogue, refused = self._call(server, token, "report.catalogue", {}, 2)
+        assert refused is False
+        assert catalogue["contract_version"] == "p6-report-api.v1"
+        assert {subject["subject"] for subject in catalogue["subjects"]} >= {"activities"}
+
+        definitions, _ = self._call(
+            server, token, "report.list_definitions", {"subject": "activities"}, 3
+        )
+        assert [row["report_id"] for row in definitions["reports"]] == ["RPT-WEEKLY"]
+
+        run, refused = self._call(
+            server,
+            token,
+            "report.run",
+            {"report_id": "RPT-WEEKLY", "parameters": {"status": "In Progress"}},
+            4,
+        )
+        assert refused is False
+        # Only the in-progress activity is in the project's register, so a report that
+        # invented a row would show up here as a count of two.
+        assert run["row_count"] == 1
+        assert run["rows"] == [
+            {
+                "activity_id": "A-1",
+                "name": "A-1 pour",
+                "status": "In Progress",
+                "duration": "5 working-day",
+                "percent_complete": 50.0,
+            }
+        ]
+        assert run["parameter_sources"] == {"status": "explicit"}
+        assert run["project_revision"] == 3
+
+        for export_format, magic in (("xlsx", b"PK"), ("pdf", b"%PDF-")):
+            exported, refused = self._call(
+                server,
+                token,
+                "report.export_run",
+                {"report_id": "RPT-WEEKLY", "run_id": run["run_id"], "format": export_format},
+                5,
+            )
+            assert refused is False
+            body = base64.b64decode(exported["body_base64"])
+            assert body.startswith(magic)
+            assert len(body) == exported["byte_length"]
+            assert hashlib.sha256(body).hexdigest() == exported["content_sha256"]
+            assert exported["filename"].endswith("." + export_format)
+            assert exported["charts"] == "UNSUPPORTED_IN_REPORT_PIPELINE"
+
+    def test_an_undeclared_argument_is_refused_before_the_register_is_read(
+        self, db, monkeypatch, captured
+    ):
+        token = _mint_bearer(db)
+        server = self._server(db, monkeypatch, captured, token)
+        refused, is_error = self._call(
+            server,
+            token,
+            "report.run",
+            {"report_id": "RPT-WEEKLY", "project_id": "other-project"},
+            2,
+        )
+        assert is_error is True
+        assert "GATEWAY_INPUT_INVALID" in refused["_refusal"]
+        connection = sqlite3.connect(db)
+        try:
+            assert connection.execute(
+                "SELECT count(*) FROM project_report_run"
+            ).fetchone() == (0,)
+        finally:
+            connection.close()
+
+    def test_a_revoked_membership_stops_the_next_report(self, db, monkeypatch, captured):
+        token = _mint_bearer(db)
+        server = self._server(db, monkeypatch, captured, token)
+        _, refused = self._call(
+            server, token, "report.run", {"report_id": "RPT-WEEKLY"}, 2
+        )
+        assert refused is False
+        conn = sqlite3.connect(db)
+        conn.execute(
+            "DELETE FROM preview_project_member WHERE tenant_id='t-cli'"
+            " AND project_id='project-cli' AND user_id='u-cli'"
+        )
+        conn.commit()
+        conn.close()
+        denied, refused = self._call(
+            server, token, "report.run", {"report_id": "RPT-WEEKLY"}, 3
+        )
+        assert refused is True
+        assert "GATEWAY_PERMISSION_DENIED" in denied["_refusal"]

@@ -88,6 +88,7 @@ from ..p6_persisted_resource_leveling_resolver import (
 )
 from ..form_builder_api import FormBuilderAPI
 from ..ai_action_form_tools import FormToolDependencies
+from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
 from ..ai_gateway_persistence import PostgresAIGatewayStore
 from ..gateway_engineering_authorization import EngineeringGatewayAuthorizer
@@ -1518,6 +1519,47 @@ class ProductionRuntime:
             free_form_store=free_form_store,
         )
 
+        # The report register, its immutable run snapshots and its schedules
+        # are durable rows. The dataset builder reads the same activity,
+        # resource and risk repositories the rest of this graph writes, so a
+        # report is a stored query over Shared Core facts, not a second engine.
+        #
+        # ``connection`` is the request-scoped proxy, so no store may run DDL
+        # here: composition happens while ``get_runtime()`` builds the WSGI app,
+        # outside any request, where every statement raises
+        # ``REQUEST_CONNECTION_MISSING``. Report groups and batches get their
+        # tables from migration step 43 instead.
+        #
+        # This sits above the AI tools because ``report_intelligence`` wraps this
+        # same API: a second ReportAPI over the same stores would give the
+        # assistant and the Reports window two registers with one set of rows.
+        risk_store = PostgresRiskStore(connection)
+        report_store = PostgresReportStore(connection)
+        report_schedule_store = PostgresReportScheduleStore(connection)
+        report_organization_store = PostgresReportOrganizationStore(connection)
+        report_api = ReportAPI(
+            ReportApplicationService(
+                report_store,
+                AuthoritativeReportDataset(
+                    activity_repository, resource_repository, risk_store
+                ),
+                policy,
+                transaction_manager,
+            ),
+            schedules=ReportScheduleService(
+                report_schedule_store,
+                report_store,
+                policy,
+                transaction_manager,
+            ),
+            organizations=ReportOrganizationService(
+                report_organization_store,
+                report_store,
+                policy,
+                transaction_manager,
+            ),
+        )
+
         # The reverse direction exists only when the deployment holds a Qoder
         # credential in its secret store. With no credential there is no client,
         # no tool, and no contract: the capability is absent rather than stubbed.
@@ -1540,6 +1582,11 @@ class ProductionRuntime:
                 # membership the native assistant and the MCP connector read.
                 form_tools=FormToolDependencies(
                     form_api=form_builder_api,
+                    authorization_policy=policy,
+                    project_access=project_access,
+                ),
+                report_intelligence=ReportToolDependencies(
+                    report_api=report_api,
                     authorization_policy=policy,
                     project_access=project_access,
                 ),
@@ -1686,7 +1733,6 @@ class ProductionRuntime:
             # ``ai_gateway_*`` family step 45 creates, not a second store.
             invocation_journal=gateway_store,
         )
-        risk_store = PostgresRiskStore(connection)
         risk_api = RiskAPI(
             RiskApplicationService(risk_store, policy, transaction_manager)
         )
@@ -1712,42 +1758,6 @@ class ProductionRuntime:
                 transaction_manager=transaction_manager,
             )
         )
-        # The report register, its immutable run snapshots and its schedules
-        # are durable rows. The dataset builder reads the same activity,
-        # resource and risk repositories the rest of the surface writes, so a
-        # report is a stored query over Shared Core facts, not a second engine.
-        #
-        # ``connection`` is the request-scoped proxy, so no store may run DDL
-        # here: composition happens while ``get_runtime()`` builds the WSGI app,
-        # outside any request, where every statement raises
-        # ``REQUEST_CONNECTION_MISSING``. Report groups and batches get their
-        # tables from migration step 43 instead.
-        report_store = PostgresReportStore(connection)
-        report_schedule_store = PostgresReportScheduleStore(connection)
-        report_organization_store = PostgresReportOrganizationStore(connection)
-        report_api = ReportAPI(
-            ReportApplicationService(
-                report_store,
-                AuthoritativeReportDataset(
-                    activity_repository, resource_repository, risk_store
-                ),
-                policy,
-                transaction_manager,
-            ),
-            schedules=ReportScheduleService(
-                report_schedule_store,
-                report_store,
-                policy,
-                transaction_manager,
-            ),
-            organizations=ReportOrganizationService(
-                report_organization_store,
-                report_store,
-                policy,
-                transaction_manager,
-            ),
-        )
-
         # Project Administration (preferences, dictionary, audit and the
         # permission matrix) is a product surface. Without this kwarg the admin
         # branch stays disabled and every /administration route answers
