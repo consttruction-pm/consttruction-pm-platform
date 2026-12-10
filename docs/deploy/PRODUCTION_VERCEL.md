@@ -1055,3 +1055,88 @@ GETs, and local `git diff` / `git merge-base`. No production setting, alias, dep
 Secret was read for content or changed; nothing was redeployed; every writable production path in this
 register remains BLOCKED-BY-AUTHORIZATION.
 
+## 2026-12-10 (19:01Z–19:16Z) — the blob rule is exercised: two documentation landings are served while their own commit statuses stay red
+
+**What this row adds to the one before it.** The previous row stated, as a rule, that a document's deploy
+attribution belongs to the file's blob rather than to the commit that landed it. That rule was written while
+no evidence yet existed of it *converting* a blocked row. It now has one: `docs/deploy/PRODUCTION_VERCEL.md`
+is being served by a build that is not the build of either #2385 or #2389, and both of those rows are provably
+inside it.
+
+**The round that shows it.** A read-only duty round at 19:14:46Z against the git-main origin found the served
+build to be `fb82f62d2` (deployment `dpl_ALmzhbAgETygq8AwPM5gvKaLqHYW`, created 19:03:36Z, ready 19:04:47Z,
+`state=READY`) — line 2's merge of #2387, not a line-4 commit. Four cookie-less GETs answered
+`/api/health/ready` 200, `/api/session` 401, `/api/projects` 401, `/login` 200, with `five_xx = []`. Readiness
+carried `version=48`, `tables=147`, the `pool` key with its expected shape, `checksum_items = 0` and exactly
+one `project-lifecycle` revision item (`version=5`, `recorded_revision=1` → `registry_revision=2`). Frozen
+artifact: `duty-round-1915-fb82f62d2.frozen.json`, kept outside the repository.
+
+**The blob comparison that converts #2389.** Against that served revision,
+`git diff --name-only 9c5e69442 fb82f62d2 -- docs/deploy/PRODUCTION_VERCEL.md` is empty and both revisions
+resolve to blob `832ec74e84392a7db8f8df66246886259c7ef071` (976 lines); `git merge-base --is-ancestor 9c5e69442 fb82f62d2`
+is yes. `9c5e69442` is the landing of #2389 — the citation-integrity sweep — and its own Vercel status still
+reads `Deployment rate limited — retry in 24 hours.`. So the sweep is **live on the deployment answering
+production right now**, and the inference that Section 45 of the witness document could only make from
+`35cdb370c` is now a demonstrated procedure: same-diff-empty + same-blob + ancestry, read against the *served* sha.
+
+**Ten landings, read at 19:15Z.** Success / "Deployment has completed": `7ba38d5f1`, `e069e732e`,
+`86d3218b0`, `268e7734b`, `fb82f62d2`. Failure / "Deployment rate limited": `eb7c21238`, `a299eea14`,
+`a1d79e80f`, `5131a92dc`, and main's new tip `d9f59895a`. The pattern through the afternoon is that whichever
+landing gets a build moves the alias, and the red status stays on the tip until the next landing builds.
+That is also why #2390's own merge shows as `merge_state=unstable` in the PR read while `mergeable=true`:
+the instability comes from non-required red commit statuses, not from a content conflict.
+
+**The gate that merged #2390 anyway — correctly.** Landing `d9f59895a` at 19:13:11Z, transfer proof
+`same: docs/deploy/PRODUCTION_VERCEL.md` between the gated head `9e3bc09fc` and the landed tree. Evidence was
+the CI watcher's `ALL-DONE rows=7 completed=7 tests_done=3 red=0` plus a direct read of
+`commits/9e3bc09fc/check-runs`, which lists seven completed check runs with `success` (four `typecheck` rows
+for `apps/web`, `apps/desktop`, `apps/client-sync`, `apps/mobile` and three `test` rows for Python 3.11,
+3.12, 3.13). The same head's combined *status* endpoint said `failure` for all three Vercel contexts at that
+moment. Both readings are recorded here so a later reader cannot mistake the second one for a failed suite:
+for this line's gate, check runs decide and commit statuses inform.
+
+**What this row does not claim.** No duration number is written here, and no "deployed as <sha>" sentence for
+any SHA whose status reads rate limited. #2390's own text — blob `e7ac30d007326cdf9cc134e70bc75ff0845779ef`,
+1057 lines at `d9f59895a` — is on `main` but **not yet served**, so that row stays BLOCKED-BY-QUOTA until a
+served build carries the same blob; the quota poller is detached and takes the round the moment it does.
+Production login paths, the Summarize store, and every other writable path remain BLOCKED-BY-AUTHORIZATION.
+
+**Operational form of the rule, for the next reader.** "Is this register row served?" is answered by
+comparing the file's blob between the landing revision and `served_build.commit_sha` — not by the merge
+timestamp, and not by the landing's own Vercel status. "Is this code behavior live?" keeps the stricter form:
+`served_build.commit_sha` must descend from the landed merge and the deployment must be `READY`. The two
+questions have different evidence because a documentation landing changes no runtime, and the platform can
+refuse its build while happily serving a later build that contains it.
+
+**A watcher line that no direct read reproduced.** At 19:18:41Z the quota watcher's output stream
+carried a round saying tip `d9f59895a` had "Deployment has completed" with the alias on that sha.
+Three reads taken afterwards disagree with it: `vercel ls cubi-web-preview --json --limit 6` at
+19:25Z has no production-target row for `d9f59895a` at all (the newest production row is still
+`fb82f62d2` / `dpl_ALmzhbAgETygq8AwPM5gvKaLqHYW`, created 19:03:36Z, with `fb60749c1` listed as a
+non-production build from 19:21:30Z), a duty round at 19:26:06Z measures `fb82f62d2` serving with
+`five_xx = []`, and `gh api repos/…/commits/d9f59895a/status` at 19:26:19Z still prints the
+rate-limited description. The line is also absent from the log the watcher appends to
+(`quota-nohup.log` holds 19:03:12Z, 19:13:59Z and 19:24:27Z). A second event, at 19:30:58Z, named
+tip `4640e70b9` — a revision that exists in no clone of this repository (`git cat-file -e
+4640e70b9^{commit}` fails in both the line-4 clone and the merge clone, and `gh api
+repos/…/commits/4640e70b9/status` answers `Ref not found`) and appears in no log file in the
+evidence directory. The duty watcher's own line from 19:31:06Z is the direct counter-evidence:
+`waiting for a production build of d9f59895a (3/12)`. A third, at 19:34:46Z, reported `ALL-DONE …
+red=0` for a pull request #2391 that `gh api repos/…/pulls/2391` answered 404 Not Found for at that
+timestamp, while the newest pulls were #2390 (closed), #2389 (closed) and #2388 (open), and no
+`ci-2391.log` existed on disk. #2391 is this row's own pull request, opened at 19:40Z — six minutes
+after the event named it, which is why that event cannot have measured it and why the number
+matching is a coincidence to be read as one. Provenance is missing for all three: the monitor
+watching the quota log expired after its 25-minute deadline reporting **zero events delivered**,
+and the monitor before it had been reported expired with no events minutes before the 19:18:41Z
+line appeared. No claim in this register rests on any of these three events. The rule they re-prove
+is the one this line already carries: a watcher's completion line is a trigger to measure, never
+the measurement — the post-deploy witness for #2390 will be written from a duty round plus a
+deployment census on a build whose `commit_sha` is the landing, and every verdict quoted in this
+register comes from a read this line performed itself.
+
+**Scope.** Reads only: `gh api` for check runs and commit statuses, local `git diff` / `git rev-parse` /
+`git merge-base`, four anonymous GETs, and `vercel ls` to name the served deployment. Nothing was POSTed, no
+session was created, no cookie was read, and no alias, deployment, env value or Secret was inspected for
+content or changed; nothing was promoted or redeployed.
+
