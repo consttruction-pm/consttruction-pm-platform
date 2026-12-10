@@ -317,3 +317,63 @@ Remediation is a dashboard action, not a code change, and was **not executed**:
    `/api/health/ready`; the old build's `{"status":"ok"}` response is itself
    evidence of the stale deployment.
 
+
+
+## 2026-12-10 — boot-time DDL made every `/api/*` route answer 503 (PR #2362, merge `4739a6ff7`)
+
+Captured by the deployment-guardian line with read-only GETs and platform log reads. No
+environment variable, secret, Vercel setting, domain or production row was created, changed,
+renamed or deleted at any point in this investigation; only repository code changed.
+
+**Symptom.** From 2026-12-09 23:03:59Z the main alias answered
+`{"status":"not_ready","code":"CONFIGURATION_REQUIRED"}` with **503** on `/api/health/ready`,
+`/api/session` and `/api/projects`, while `/api/health/live` kept returning 200. The function log
+carried `cubi: runtime configuration failed (RuntimeError)`. A live-looking `/api/health/live`
+besides dead `/api/*` routes is the signature of this class: the WSGI application is never built,
+so every route handler is unreachable while the health shim still answers.
+
+**Root cause — two statements inside `ProductionRuntime._build()`.** `_build()` runs once per warm
+instance, outside any request, and the repositories it composes hold the `RequestConnection` proxy
+whose statements only reach a socket after `_request()` binds a pooled connection.
+
+1. `global_change_store.initialize()` created the global-change register tables at composition
+   time. Against the unbound proxy this raises `RuntimeError("REQUEST_CONNECTION_MISSING")`
+   (`src/construction_pm/deployment/production_runtime.py:484`), which aborts construction and
+   produces the 503 above. The same five tables are owned by registry step 48
+   `MigrationStep(48, "global-change-registers", 1, _initialize_global_change_registers)` in
+   `PRODUCTION_STEPS`, and `global_change_postgres` / `global_change_persistence` create identical
+   table sets, so removing the boot call deletes no capability — the schema arrives through the
+   migration path that production already runs.
+2. Two keyword sites referenced `calendar_work_hour_repository`, a name bound nowhere in `_build()`,
+   giving `NameError` as soon as statement 1 stopped aborting first. They now pass
+   `work_hours_repository=calendar_work_hours_repository`, the name the composition actually binds.
+
+**Guards now in the suite** (`tests/test_production_runtime_boot_ddl.py`): the proxy contract
+(reading any attribute of an unbound `RequestConnection` raises, and `hasattr` does not silence
+`RuntimeError`); every relation store that runs boot DDL inside `_build()` must also be owned by a
+registry step; step 48 exists with revision 1 and the registry's own initializer; and an AST scan
+forbids any argument-less `.initialize()` call inside `ProductionRuntime._build`. A companion
+scanner lists names `_build()` reads that are bound nowhere — zero on the healthy build
+`18f32bd14`, one on `b05a76455`, zero on the fix.
+
+**Measurement.** On `b05a76455` the PostgreSQL Integration job failed with
+`1 failed, 183 passed, 51 errors in 11.74s`, all errors traceable to the composition abort. On the
+fix head `66df83f6a` every check-run is green, including `postgres` and the three full-suite matrix
+jobs; the authoritative suite line from the `test (3.12)` job log is
+`7590 passed, 17 skipped, 31 warnings, 17 subtests passed in 892.52s`. Targeted local witness on the
+fix branch: `27 passed in 13.87s` across the four deployment files and `48 passed in 36.18s` across
+the suites that own the rewired tools, including `tests/test_migrations_global_change_registers.py`,
+which is the registry-side proof that the tables still arrive.
+
+**Deployment status at the time of writing: the fix is in `main`, not in service.** The squash merge
+`4739a6ff7` landed at 2026-12-10 00:15Z, and the platform status for both that commit and the then
+tip reads `Vercel – cubi-web-preview | failure | Deployment rate limited — retry in 24 hours.`
+(measured 00:36Z). The alias therefore still serves `4e325ce27` (built 00:06:07Z, before the fix) and
+still answers 503 on the three routes; nine read-only duty rounds between 00:22Z and 00:40Z recorded
+the same deployment id with `contains_fix=no`. The last build observed healthy is
+`dpl_3B5irWZR8RAiXAM7Mwp5cL3CKELd` (commit `e068f0d7b`, built 2026-12-09 19:32:09Z, readiness `ready`
+with `401` on `/api/session` and `/api/projects`). Re-promoting that existing build needs no quota,
+but it would take 17 commits of `main` out of service, so it is recorded here as an owner decision and
+was not performed. Recovery of the served build is re-measured against
+`served_build.commit_sha` containing `4739a6ff7`; until then this row states a blocked deployment,
+not a verified recovery.
