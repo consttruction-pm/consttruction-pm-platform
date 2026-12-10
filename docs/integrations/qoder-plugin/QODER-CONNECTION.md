@@ -70,7 +70,7 @@ Hard rules and where each one is actually enforced:
 
 ---
 
-## 2. Direction B — CUBI Chatroom → Qoder (documented, not enabled)
+## 2. Direction B — CUBI Chatroom → Qoder (implemented, blocked on the credential)
 
 **Verdict: Qoder officially supports the inbound call. It is not blocked by the platform — it is
 blocked on the credential the owner has not supplied, and is therefore switched off with no UI.**
@@ -129,35 +129,68 @@ through List Session Events."* Multi-agent work is addressable too (`List Sessio
 
 **Q5. What limits exist per Desktop / CLI / Cloud / Plugin surface?** — see §3.
 
-### 2.2 Architecture when a credential exists (must not deviate)
+### 2.2 What is implemented, and what is still missing
 
 The mission's §11 line is `CUBI Chatroom → Native AI Assistant → Existing Gateway → Supported Qoder
-Integration`. Concretely, and respecting "no parallel Gateway":
+Integration`. The code now exists up to the credential; the credential itself does not.
 
-1. A **new outbound capability** on the existing `UniversalCapabilityGateway` (e.g.
-   `qoder.agent.session.start`, `qoder.agent.turn.send`) with `side_effect=write`,
-   `approval_mode=human`, `revision_required=false`, scope `tenant/project`, hosts `internal` — so
-   the existing authorization, audit and idempotency journal apply unchanged. `qoder` is *not* a
-   supported host for it; the plugin surface must not be able to summon Qoder.
-2. An **outbound host adapter module** beside `qoder_host_adapter.py` (which is inbound-only today),
-   holding the HTTP calls, the SSE reader and the error-code mapping.
-3. **Credential from secret/vault only** (owner decision 3): the SA Key is read from the deployment's
-   secret store, exchanged for an Identity-bound SAT per chat user, TTL no longer than the chat
-   session (`ttl_seconds` max 43200). It is never in a prompt, task instruction, or repository file.
-4. **Identity provisioning**: `POST /api/v1/forward/identities` on first connect with
-   `external_id = <cubi user_id>`; CUBI stores only `identity_id`. Disconnect = disable/delete the
-   Identity plus revoke the SAT (`.../service_account_tokens/revoke`) — both have real effect per the
-   doc note *"Business requests using the token are rejected after the Identity is disabled or
-   deleted."*
-5. **No UI until this is live.** The "اتصال حساب Qoder" option stays unrendered until an end-to-end
-   call succeeds against a real credential; a button that cannot work is exactly the "display
-   interface" §10 forbids.
+1. **Outbound client** — `src/construction_pm/qoder_cloud_agents.py`
+   (`QoderCloudAgentsClient`, `client_from_environment`). HTTPS-only unless a test opener opts in,
+   redirects refused, request and response size bounded, per-call timeout, injectable opener, and
+   stable error codes (`QODER_UNAUTHORIZED`, `QODER_FORBIDDEN`, `QODER_NOT_FOUND`, `QODER_CONFLICT`,
+   `QODER_RATE_LIMITED`, `QODER_HTTP_<status>`, `QODER_UNAVAILABLE`, `QODER_RESPONSE_INVALID`,
+   `QODER_RESPONSE_TOO_LARGE`, `QODER_TOKEN_NOT_ISSUED`, …). The credential appears only in the
+   `Authorization` header: never in an exception message, a `repr`, a URL or a body. Methods:
+   `find_identity`, `ensure_identity`, `enable_identity`, `disable_identity`, `issue_service_token`,
+   `revoke_service_token`, `identity_client`, `start_session`, `get_session`, `send_message`,
+   `read_events`, `read_reply`.
+2. **CUBI-side tools** — `src/construction_pm/qoder_agent_bridge.py` builds five
+   `AIActionToolDefinition`s (table below) that the native assistant proposes and a human approves.
+3. **Registration** — `register_qoder_agent_capabilities(registry, client=…)` in
+   `qoder_capability_registration.py`. `client=None` registers nothing at all. The contracts are
+   `supported_hosts=("internal",)`, permission `assistant.action` (an existing Engineering grant, not
+   a new one), writes are `approval_mode=human` bound to `ai_action_runtime.propose:<id>`. They are
+   composed in `deployment/production_runtime.py` beside the other tools and are deliberately absent
+   from `mcp_server_cli.py`, the Qoder-facing connector.
+4. **Identity and ownership** — the Forward Identity is derived from the authenticated
+   `context.subject_id` as `external_id` and never from a payload. A `session_id` *is* accepted from
+   a payload, so it is verified against the platform through `GET /api/v1/forward/sessions/{id}`:
+   the session's own `identity_id` must equal the caller's Identity, and the check runs when the
+   proposal is created and again before the handler can act.
+5. **Least privilege per call** — identity provisioning uses the deployment credential; the session
+   calls run on an Identity-bound token minted for that one call (`ttl_seconds=300`), which is never
+   stored, logged, or returned in a tool result.
+6. **No UI** — the "اتصال حساب Qoder" option stays unrendered. A button that cannot work is exactly
+   the display interface §10 forbids.
 
-Status: **BLOCKED** — missing dependency is the Qoder Service Account credential (SA Key) and the
-workspace binding. Source locations: no outbound adapter exists in `src/construction_pm/`; the seam
-is `ai_assistant_orchestration.py`, whose orchestrator is documented in its own docstring as
-*"Provider-free"*, i.e. there is deliberately no outbound provider call in the native assistant today.
-Adding one is the work described above, gated on the credential.
+| Capability id | Action | Approval | Permission | Hosts | Status |
+|---|---|---|---|---|---|
+| `qoder.agent.session.start` | write | human | `assistant.action` | `internal` | BLOCKED — credential |
+| `qoder.agent.turn.send` | write | human | `assistant.action` | `internal` | BLOCKED — credential |
+| `qoder.agent.reply.read` | read | none | `assistant.action` | `internal` | BLOCKED — credential |
+| `qoder.agent.connection.reconnect` | write | human | `assistant.action` | `internal` | BLOCKED — credential |
+| `qoder.agent.connection.disconnect` | write | human | `assistant.action` | `internal` | BLOCKED — credential |
+
+Status: **BLOCKED on the credential, not on the platform.** What is missing is
+`CUBI_QODER_API_KEY` (a Service Account Key or PAT) and `CUBI_QODER_TEMPLATE_ID` from the
+deployment's secret store, plus the workspace binding. With them absent,
+`client_from_environment` returns `None`, no tool is built, no contract is registered, and no
+request is attempted — the capability is absent rather than stubbed.
+
+Evidence: `tests/test_qoder_cloud_agents.py` (58 cases) and `tests/test_qoder_agent_bridge.py`
+(24 cases), all against an injected opener, plus
+`tests/architecture/test_qoder_reverse_registration_boundary.py` (5 cases), which pins the
+composition itself: the credential is read from the environment only, the tools are built only when a
+client exists, the Qoder-visible registration filters them out, they are registered through the
+internal-only path, and the Qoder connector never imports this direction. **Nothing has been run
+against the real Qoder API**, so no row above may be read as verified behaviour of the platform.
+
+Deliberately not implemented, although the API documents it: SSE streaming (`read_reply` reads one
+history page and never polls), `user.tool_confirmation` approvals inside the chatroom, session
+cancel/archive/delete, session `budget`, Session Threads, Schedules, Channels and Decisions.
+`revoke_service_token` exists and is tested, but no token id is persisted, so a disconnect disables
+the Identity and lets the last per-call token expire on its own. Write capabilities keep
+`revision_required=true`, so the chatroom session must pin a revision like every other CUBI write.
 
 ### 2.3 Qoder credential rules — each mission requirement mapped
 
@@ -200,11 +233,21 @@ Adding one is the work described above, gated on the credential.
    against SQLite in tests, not against the deployed Postgres host, and not driven by a human click
    inside Qoder Desktop. Until CMP-01 is observed in the installed plugin with production data, no
    row in the registry may be `LIVE_VERIFIED`.
-2. Direction B is **documentation-derived only**. Nothing in this repository calls the Qoder Cloud
-   Agents API, so every statement in §2 is a quote plus a design, not a verified integration.
+2. Direction B's *platform behaviour* is still documentation-derived. The client and the CUBI
+   tools are implemented and unit-tested against an injected opener, but no call has ever been
+   made to the real Qoder Cloud Agents API, so every statement in §2 about what Qoder does
+   remains a quote from the official documentation, not a verified integration.
 3. The plugin's own `.mcp.json` still ships stdio with empty `env`, which cannot carry the bearer.
    Switching it to a hosted Streamable HTTP connector with OAuth is the remaining packaging step, and
    it changes what is syncable to Qoder Cloud.
 4. Write tools additionally require a pinned revision (`CUBI_MCP_REVISION` at boot, or
    `cubi/project_select` with `revision_id`); without it the refusal is
    `GATEWAY_REVISION_REQUIRED`, which is correct behaviour but is a usability cliff for the plugin.
+5. **What Qoder discovers is the connector's surface, not the assistant's.** The connector registers
+   23 capabilities (the 22 `form_*` tools plus `project.comparison`); the schedule, calendar,
+   global-change and report tools — 24 of them, listed in
+   [ASSISTANT_TOOL_REGISTRY.md Table D](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
+   — reach the native CUBI assistant and the production composition, not the MCP connector. A Qoder
+   prompt therefore cannot ask for `management.report` today even though the platform can run it.
+   Exposing Table D over the connector is a scope decision for the owner, not an oversight to patch
+   silently. The reverse `qoder.agent.*` tools stay internal-only in every composition.

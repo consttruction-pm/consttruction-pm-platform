@@ -2,6 +2,9 @@
 
 Part I operational surface for the CUBI Form Builder and Report Intelligence mission: the 20
 capability IDs Qoder may discover and invoke, with the contract, evidence and status of each.
+Tables A-C are those 20. Table D records the schedule, calendar, global-change and report tools the
+same registry composes for the native assistant, which are outside the Part I list but share its
+contract, permission model and audit trail.
 Status vocabulary is defined in [CAPABILITY-STATUS.md](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/CAPABILITY-STATUS.md).
 
 ## Provenance
@@ -9,7 +12,7 @@ Status vocabulary is defined in [CAPABILITY-STATUS.md](file:///C:/Users/SAAM%20F
 | Field | Value |
 |---|---|
 | Branch | `feat/qoder-oauth-pkce-identity` |
-| Evidence commit | `245f0b1f48da218c9326e0f607a7fe17e67ad58b` |
+| Evidence commit | This branch tip — re-derive with the commands at the end; the rows are only as current as that run. |
 | Mission baseline | `24710e9add5eeccb225b171ef79a4fefd26f0bce` |
 | Recorded | 2026-12-10 |
 | Derivation | Contracts read from the built registry (`build_ai_action_tools` → `register_tools_as_capabilities` → `CapabilityRegistry.snapshot()`), not from this file. Re-run the commands at the end before quoting any row. |
@@ -17,6 +20,14 @@ Status vocabulary is defined in [CAPABILITY-STATUS.md](file:///C:/Users/SAAM%20F
 Every row below is a **registered** contract, not a design intention. Two additional tool specs
 (`form_submission_write`, `form_workflow`) exist in the same module and are registered as well;
 they are outside the Part I mission list and are excluded here deliberately, not accidentally.
+
+Five further contracts — `qoder.agent.session.start`, `qoder.agent.turn.send`,
+`qoder.agent.reply.read`, `qoder.agent.connection.reconnect`, `qoder.agent.connection.disconnect`
+— are registered **only** when `CUBI_QODER_API_KEY` is present, and only for `supported_hosts =
+("internal",)`, so Qoder never discovers them. They belong to Direction B and are documented with
+their status in
+[QODER-CONNECTION.md §2.2](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md#L132),
+not here.
 
 ## Table A — identity, routing, exposure
 
@@ -114,6 +125,53 @@ object `inputSchema` and a description. Before `cubi/project_select`, discovery 
 FORM-03 and FORM-06 are write contracts; only FORM-01 and FORM-09 have been invoked end-to-end
 through a connector in this commit.
 
+## Table D — the schedule, calendar and report surface (outside the Part I list)
+
+These contracts are what the **native assistant** discovers: derived from the composition that
+`open_preview_runtime` actually hands `AIActionRuntime` with `CUBI_AI_ACTIONS_ENABLED=1`, not from
+a factory list. Nine of them were unreachable before this commit — the legacy factories took a
+`BackendScope` and an `AuthorizationContext` as keywords, so the runtime could not call them and
+the Gateway could not classify them. They are now bridged once in
+[ai_action_tool_registry.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_tool_registry.py)
+and audited by
+[test_ai_action_tool_contracts.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/architecture/test_ai_action_tool_contracts.py).
+
+`Verb` is the action word the tool itself carries; `Side effect` is what the Gateway records for it.
+They differ on purpose — `create`/`update`/`delete` are mutations, and treating the verb as the class
+is what made a write look side-effect-free.
+
+| Tool ID | Permission | Verb → side effect | Approval | Source module | Status |
+|---|---|---|---|---|---|
+| `activity.create` | `project.write` | `create` → `write` | human | [ai_action_activity_tools.py:208](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L208) | WIRED_WRITE |
+| `activity.update` | `project.write` | `update` → `write` | human | [...:610](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L610) | WIRED_WRITE |
+| `activity.delete` | `project.write` | `delete` → `destructive` | human | [...:853](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_activity_tools.py#L853) | WIRED_WRITE |
+| `activity.calendar.assign` | `project.schedule` | `update` → `write` | human | [ai_action_calendar_tools.py:145](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_calendar_tools.py#L145) | WIRED_WRITE |
+| `baseline.capture` | `project.write` | `create` → `write` | human | [ai_action_baseline_tools.py:188](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_baseline_tools.py#L188) | WIRED_WRITE |
+| `baseline.variance` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:421](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L421) | WIRED_READ |
+| `calendar.read` | `project.read` | `read` → `none` | none | [ai_action_calendar_working_days_tools.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_calendar_working_days_tools.py) | WIRED_READ |
+| `calendar.working_days.update` | `project.write` | `write` → `write` | human | [...](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_calendar_working_days_tools.py) | WIRED_WRITE |
+| `change.history.read` | `project.read` | `read` → `none` | none | [ai_action_global_change_tools.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_global_change_tools.py) | WIRED_READ |
+| `evm.summary` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:132](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L132) | WIRED_READ |
+| `global_change.preview` | `project.read` | `read` → `none` | none | [ai_action_global_change_tools.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_global_change_tools.py) | WIRED_READ |
+| `global_change.execute` | `project.write` | `write` → `write` | human | [...](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_global_change_tools.py) | WIRED_WRITE |
+| `management.report` | `project.read` | `read` → `none` | none | [ai_action_management_report_tools.py:186](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_management_report_tools.py#L186) | WIRED_READ |
+| `project.data_date.read` | `project.read` | `read` → `none` | none | [ai_action_data_date_tools.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_data_date_tools.py) | WIRED_READ |
+| `project.data_date.update` | `project.schedule` | `write` → `write` | human | [...](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_data_date_tools.py) | WIRED_WRITE |
+| `project.plan.create` | `project.write` | `create` → `write` | human | [ai_action_project_plan_tools.py:532](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_project_plan_tools.py#L532) | WIRED_WRITE |
+| `relationship.create` | `project.write` | `create` → `write` | human | [ai_action_relationship_tools.py:250](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L250) | WIRED_WRITE |
+| `relationship.update` | `project.write` | `update` → `write` | human | [...:510](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L510) | WIRED_WRITE |
+| `relationship.delete` | `project.write` | `delete` → `destructive` | human | [...:657](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L657) | WIRED_WRITE |
+| `resource.assignment.create` | `project.write` | `create` → `write` | human | [ai_action_resource_tools.py:255](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_resource_tools.py#L255) | WIRED_WRITE |
+| `resource.capacity` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:631](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L631) | WIRED_READ |
+| `resource.leveling` | `project.schedule` | `read` → `none` | none | [ai_action_read_tools.py:740](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L740) | WIRED_READ |
+| `schedule.critical_path` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:294](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L294) | WIRED_READ |
+| `wbs.tree` | `project.read` | `read` → `none` | none | [ai_action_read_tools.py:543](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_read_tools.py#L543) | WIRED_READ |
+
+`project.data_date.update` is mapped to `project.schedule`, not `project.write`, because it goes
+through `P6ScheduleSnapshotPublicationAPI.save_settings`, whose own minimum is `project.schedule`;
+`resource.leveling` and `activity.calendar.assign` follow the same rule. The permissions were taken
+from the service each tool calls, so the Gateway grant and the service decision cannot drift.
+
 ## Cross-cutting invariants (proven once, apply to all 20)
 
 | Invariant | Where enforced | Proof |
@@ -147,13 +205,33 @@ through a connector in this commit.
 5. **The hosted transport is the stdio connector's twin, not the plugin's own registration.** The
    repository `.mcp.json` ships `stdio` with an empty `env`, which cannot carry a bearer and is
    ineligible for Qoder Cloud sync. See [QODER-CONNECTION.md](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md).
+6. **The three compositions register different tool sets.** Measured at this commit: the preview app
+   composes the 24 Table D tools and no `form_*` tool; the stdio connector composes 23 (the 22
+   `form_*` tools plus `project.comparison`) and none of Table D;
+   [production_runtime.py:1535](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1535)
+   composes 45 — Table D minus `project.plan.create`, plus the `form_*` tools. So a Form Builder tool
+   is reachable from Qoder but not from the CUBI chatroom preview, and a schedule tool is the other
+   way round. This is reported, not fixed: which surface each composition should carry is an owner
+   decision, and wiring the two together changes what the assistant may do on a project.
+7. **Table D rows are Unit-and-registration evidence only.** The schedule tools execute through the
+   runtime calling convention in their own test modules; none has been invoked through a connector or
+   clicked inside Qoder Desktop, so none can be `LIVE_VERIFIED`.
 
 ## Re-deriving this file
 
 ```bash
 cd "C:/Users/SAAM FF/Documents/GitHub/consttruction-pm-platform"
-PYTHONPATH=src py -3 -c "from construction_pm.ai_action_tool_registry import build_ai_action_tools; print(len(build_ai_action_tools()))"
-PYTHONPATH=src py -3 -m pytest tests/test_ai_action_form_tools.py tests/test_mcp_server_composition.py \
-  tests/test_mcp_http_production_composition.py tests/test_gateway_audit_sqlite.py \
+
+# Table D: the tools the assistant composition actually registers.
+PYTHONPATH=src CUBI_AI_ACTIONS_ENABLED=1 py -3 -c "import tempfile; from pathlib import Path; from construction_pm.preview.runtime import open_preview_runtime; rt = open_preview_runtime(Path(tempfile.mkdtemp()) / 'p.db', reset=True); print(len(rt.ai_tool_names)); print(sorted(rt.ai_tool_names)); rt.close()"
+
+# Tables A-C: the connector surface a Qoder plugin launches.
+PYTHONPATH=src py -3 -m pytest tests/test_mcp_server_composition.py tests/test_mcp_http_production_composition.py -q
+
+# Contract quality for both surfaces (permission, schema, description, executor shape, side effect).
+PYTHONPATH=src py -3 -m pytest tests/architecture/test_ai_action_tool_contracts.py -q
+
+PYTHONPATH=src py -3 -m pytest tests/test_ai_action_form_tools.py \
+  tests/test_gateway_audit_sqlite.py \
   tests/architecture/test_production_runtime_route_wiring.py -q
 ```
