@@ -881,6 +881,66 @@ def test_the_xer_backup_and_reflection_removal_options_are_refused(stack: Harnes
     assert _activity(stack, SOURCE, "A100").duration_value == Decimal("10")
 
 
+def test_the_post_merge_instruction_cites_printed_p23_and_carries_a_key(stack: Harness) -> None:
+    """G57535-02 printed p.23 of 61, the first Note under "Merge the changes".
+
+    "We suggest opening and scheduling the source project after merging changes into
+    it" (corpus 15576-15577, sheet footer `Page 23 of 61` at 15610). Two things are
+    pinned because the interface needs both: the sentence names the page it comes from
+    -- it cited p.22 until this was measured, and p.22's body is the After-merging
+    check boxes (15540-15547, footer at 15554) -- and it arrives beside a stable id,
+    so a Persian operator reads the advice instead of the journalled English.
+    """
+
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+
+    preview = service.merge(session_id, reflection_id, dry_run=True, now=stack.clock())
+    applied = service.merge(
+        session_id, reflection_id, run_id=preview["run_id"], now=stack.clock()
+    )
+
+    assert preview["next_action_keys"] == ["open_and_schedule_source"], preview
+    assert applied["next_action_keys"] == ["open_and_schedule_source"], applied
+    for label, result in (("preview", preview), ("apply", applied)):
+        sentences = result["next_actions"]
+        keys = result["next_action_keys"]
+        assert len(sentences) == len(keys), (label, sentences, keys)
+        assert sentences[0].startswith("Open and schedule the source project"), (label, sentences)
+        assert "G57535-02 p.23" in sentences[0], (label, sentences)
+        assert all("p.22" not in note for note in sentences), (label, sentences)
+
+    # The journal row keeps the same pair, so the merge log and the answer the operator
+    # was shown cannot drift apart afterwards.
+    logged = service.merge_history(session_id, reflection_id, now=stack.clock())["merges"][0]
+    assert logged["detail"]["next_action_keys"] == applied["next_action_keys"], logged
+    assert logged["detail"]["next_actions"] == applied["next_actions"], logged
+
+
+def test_a_manual_deletion_extends_the_instruction_pair_in_order(stack: Harness) -> None:
+    """The second instruction joins both lists together, or neither.
+
+    p.113's "you will have to manually delete them from the source project" is only an
+    instruction when a merge actually left a record behind. Whether one applies is the
+    service's decision; the interface reads the ids it sends (DEC-014), so the order and
+    the membership of the two lists are the contract.
+    """
+
+    session_id, reflection_id = _edited(stack)
+    _delete_activity(stack, reflection_id, "A110")
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    assert [item["entity_id"] for item in result["manual_deletion_required"]] == ["A110"], result
+    assert result["next_action_keys"] == [
+        "open_and_schedule_source",
+        "delete_listed_records_manually",
+    ], result
+    assert len(result["next_actions"]) == 2, result
+    assert "manually" in result["next_actions"][1], result
+    assert "p.113" in result["next_actions"][1], result
+
+
 def test_a_successful_merge_keeps_the_reflection_and_journals_the_choice(
     stack: Harness,
 ) -> None:

@@ -14,7 +14,12 @@ import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
 import { ScenarioClient, type ScenarioMenuState, type ScenarioSourceLink } from "./scenario-api.js";
-import { mountScenarioMergeDialog, refusalNotice } from "./scenario-merge-dialog.js";
+import {
+  mountScenarioMergeDialog,
+  postMergeNotice,
+  refusalNotice,
+  statusWriteDeniedReason,
+} from "./scenario-merge-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import { WebSyncRuntime } from "./sync-runtime.js";
 import { WorkspaceReadClient } from "./workspace-read-api.js";
@@ -2328,6 +2333,17 @@ function renderApp(
             "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند."), "error");
           return;
         }
+        if (created.error.code === "SCENARIO_STATUS_WRITE_DENIED") {
+          // p.88's Note (G57535-02 printed p.88 of 93, corpus 6541-6542) refused the what-if
+          // mark, so this is a grant problem and not a broken write. The generic line
+          // below can only name the code, and it stays silent about the reflection
+          // project that *was* created and left unlinked; the refusal's own sentence
+          // says both, in the interface language, from the same table the dialog uses.
+          scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+            `Create Reflection failed: ${statusWriteDeniedReason("en")}`,
+            `ساختن بازتاب ناموفق بود: ${statusWriteDeniedReason("fa")}`), "error");
+          return;
+        }
         scenarioOperationNotice(translateWorkspaceUiText(state.locale,
           `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
           `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`), "error");
@@ -2362,7 +2378,12 @@ function renderApp(
       canWrite: canWriteProject(activeWorkspaceRoles),
       client,
       context: scenarioContext,
-      onMerged: () => {
+      onMerged: (merged) => {
+        // p.23 of 61: "We suggest opening and scheduling the source project after
+        // merging changes into it." The dialog closes on success, so this notice is the
+        // only place that instruction reaches the operator — and it is the applied
+        // answer's own lines, localized from the ids the service sent (DEC-014).
+        scenarioOperationNotice(postMergeNotice(state.locale, merged), "ok");
         // The source project's records changed. Re-read it only when it is the
         // open project; a background source must not hijack the workspace.
         const after = currentWorkspaceState;

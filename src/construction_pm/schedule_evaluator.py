@@ -14,6 +14,7 @@ from .leveling_log import (
     residual_conflicts_after_leveling,
 )
 from .schedule_input_snapshot_repository import ScheduleInputSnapshot
+from .schedule_completeness import completeness_from_evaluation
 from .schedule_snapshot_materializer import MaterializedScheduleInput, materialize_schedule_snapshot
 from .scheduling.calendar_context import CalendarResolverRegistry
 from .scheduling.calculation_context import CalculationContext
@@ -71,6 +72,26 @@ class ScheduleEvaluationResult:
     # same immutable input the findings came from, so the report never has to
     # invent a population in the browser.
     schedule_check_population: Mapping[str, int] | None = None
+    # SCH-006: the fourth number (how many activities this evaluation produced)
+    # beside the snapshot population it was calculated from, with every activity id
+    # that left a population and the code that accounts for it. Counted here, at the
+    # boundary that owns both sides, so no caller has to infer a population from the
+    # size of a payload.
+    schedule_completeness: Mapping[str, object] | None = None
+
+    @property
+    def evaluated_activity_ids(self) -> tuple[str, ...]:
+        """The activity ids this evaluation actually produced dates for."""
+        if self.date_result is not None:
+            return tuple(sorted(self.date_result.activities))
+        if self.time_activities is not None:
+            return tuple(sorted(self.time_activities))
+        return ()
+
+    @property
+    def evaluated_activity_count(self) -> int:
+        """The evaluator output activity count that SCH-006 asks to compare."""
+        return len(self.evaluated_activity_ids)
 
     @property
     def diagnostics(self) -> tuple[ScheduleDiagnostic, ...]:
@@ -346,6 +367,18 @@ def _evaluate_materialized(
                     "activities": len(source.activities),
                     "relationships": len(source.relationships),
                 },
+                schedule_completeness=completeness_from_evaluation(
+                    source_activities=source.activities,
+                    output_ids=tuple(result.activities),
+                    identity={
+                        "snapshot_id": snapshot.snapshot_id,
+                        "snapshot_hash": snapshot.snapshot_hash,
+                        "calculation_run_identity": run_identity,
+                        "project_id": source.project_id,
+                        "project_revision": source.project_revision,
+                        "mode": source.mode.value,
+                    },
+                ),
             )
 
         activities = source.activities
@@ -395,6 +428,18 @@ def _evaluate_materialized(
                 "activities": len(source.activities),
                 "relationships": len(source.relationships),
             },
+            schedule_completeness=completeness_from_evaluation(
+                source_activities=source.activities,
+                output_ids=tuple(timed_result.early_activities),
+                identity={
+                    "snapshot_id": snapshot.snapshot_id,
+                    "snapshot_hash": snapshot.snapshot_hash,
+                    "calculation_run_identity": run_identity,
+                    "project_id": source.project_id,
+                    "project_revision": source.project_revision,
+                    "mode": source.mode.value,
+                },
+            ),
         )
     except ScheduleEvaluationError:
         raise

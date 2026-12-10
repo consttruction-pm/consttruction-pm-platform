@@ -18,6 +18,7 @@ from construction_pm.backend_p0.schedule_query import ScheduleQueryAPI, Schedule
 from construction_pm.activity_master_repository import (
     ActivityMasterRepository,
     PostgresActivityMasterRepository,
+    persisted_activity_count,
 )
 from construction_pm.activity_progress_history import ActivityProgressHistoryRepository
 from construction_pm.backend_p0.transactions import TransactionManager
@@ -788,6 +789,17 @@ def build_project_lifecycle_wsgi_app(
         calculation_context_repository=calculation_context_repository,
         leveling_input_resolver=leveling_input_resolver,
         cost_inputs_resolver=cost_inputs_resolver,
+        # SCH-006's stored half. A single aggregate read per answered query, bound to
+        # the same scope predicate the snapshot was composed from, and absent whenever
+        # no Activity Master is wired — which the served document then reports as an
+        # unmeasured stored side rather than a zero.
+        stored_activity_counter=(
+            None
+            if activity_master_repository is None
+            else lambda scope: persisted_activity_count(
+                activity_master_repository, scope
+            )
+        ),
         leveling_recorder=(
             None if leveling_log_service is None else leveling_log_service.sink
         ),
