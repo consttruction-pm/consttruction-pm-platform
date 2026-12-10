@@ -6,6 +6,24 @@ activity, relationship and resource services the product uses, so the workbook
 can never become a second source of truth or a parallel calculation path.
 """
 
+from .fidelity import (
+    CellCoordinate,
+    CellDataType,
+    CellFidelityRecord,
+    ConversionRecord,
+    ImportFidelityReport,
+    MappingRule,
+    ValidationIssue,
+    ValidationSeverity,
+)
+from .mapping import (
+    EntityMapping,
+    FieldMapping,
+    MappingEngine,
+    MappingError,
+    detect_data_type,
+    parse_value,
+)
 from .reference_projects import (
     CONTRACT_VERSION,
     build_report,
@@ -28,4 +46,20 @@ __all__ = [
     "load_dataset",
     "read_workbook",
     "validate_dataset",
+    # Fidelity tracking
+    "CellCoordinate",
+    "CellDataType",
+    "CellFidelityRecord",
+    "ConversionRecord",
+    "ImportFidelityReport",
+    "MappingRule",
+    "ValidationIssue",
+    "ValidationSeverity",
+    # Mapping engine
+    "EntityMapping",
+    "FieldMapping",
+    "MappingEngine",
+    "MappingError",
+    "detect_data_type",
+    "parse_value",
 ]
