@@ -70,10 +70,23 @@ The checks must be real SQL over tables the composed app actually creates. Read 
 | `activity_wbs_assignment` | `activity_master_repository.py` | PK `(tenant_id, project_id, activity_id)`, `wbs_id` |
 | `wbs_master` | `wbs_master_repository.py` | `(tenant_id, project_id, wbs_id)`, `parent_kind` |
 | `relationship_master` | `relationship_master_repository.py` | PK `(tenant_id, project_id, relationship_id)`, `predecessor_id`, `successor_id`, `relationship_type` |
-| `resources`, `resource_assignments` | `resources/persistence.py` | `resources.id/code`, `resource_assignments PRIMARY KEY (activity_id, resource_id)` |
+| `resources`, `resource_assignments` | `resources/persistence.py` | `resources.id/code`, `resource_assignments PRIMARY KEY (activity_id, resource_id)` — **declared but not created by the composed app**, which mounts no resource family |
+| `p6_resource_assignment` | `p6_resource_assignment_repository.py` | `tenant_id, project_id, project_revision, assignment_id, activity_id, resource_id, role_id, units, actual_units, …` — created by the composed app, written by PRO-002's fixture |
+| `p6_resource_master` | `p6_resource_master_repository.py` | the resource rows the assignment table points at; declared here, instantiated by the resource family rather than by Apply Actuals |
 | `p6_code_definition`, `p6_code_assignment` | `p6_code_repository.py`, `p6_code_assignment_repository.py` | `code_id`, `value_id`, `owner_type`, `owner_id`, `values_json` |
 | `p6_baseline`, `p6_baseline_activity` | `p6_baseline_repository.py`, `p6_baseline_activity_repository.py` | `baseline_id`, `name`, `activity_id`, `wbs_id` |
 | `activity_progress_event` | `activity_progress_history.py` | activity-keyed progress rows written by PRO-001 |
+
+What the composed application actually creates was read off the running app, not off this table:
+`activity_master, activity_wbs_assignment, p6_activity_period_actual, p6_financial_period,
+p6_resource_assignment, project_schedule_settings, schedule_calculation_context,
+schedule_input_snapshot, wbs_master, wbs_milestone`. Every check therefore declares
+`requires=(...)`, and a check whose table is absent is reported with the status `table_absent` and a
+count of zero — it is *not run*, which is not the same claim as *clean*, and `violation_count` returns
+0 for it so an unrun statement cannot inflate the overview grid. BR-07, FK-02 and FK-03 were moved onto
+`p6_resource_assignment` for this reason: on the legacy `resource_assignments` table they could only
+ever report `table_absent` in the deployed composition, which is the difference between a rule that
+runs and a rule that is only written down.
 
 Two gaps that change the check set, both verified rather than assumed:
 
@@ -113,17 +126,37 @@ that produced its finding count, and re-running the same SQL over the same datab
 the run is stored and readable back by `run_id` in the same session, which is the matrix row's own
 acceptance phrase ("read back in the same session").
 
-## 4. Planned divergences, stated before the code
+Two more rules the witnesses forced, both pinned in `tests/test_project_checker.py`: a check whose
+status is not `ran` contributes **zero** violations, so `totals.violations` and the overview cells count
+data problems only (an unrun statement is a fact about the database, not a finding); and the `digest`
+covers the findings, not the wall clock — `run_id`, `digest`, `generated_at` and `report_file_name` are
+excluded, because two runs over the same data 31 seconds apart must agree that the data is the same.
+The file name still changes between them when *Overwrite Existing* is cleared, which is clause 7's own
+rule; `test_the_clock_does_not_change_what_the_findings_are` pins both halves.
 
-* Help writes the report to a file in the machine's Documents folder. The web product has no user filesystem,
-  so the served report document carries the same name and the same reverse-notation timestamp rule, and the
-  bytes the client would write are returned to it. Logged as **DOCUMENTED DIVERGENCE — delivery medium
-  only**; the naming rule, the grid, the numbering and the per-check SQL are all kept.
-* Clause 2's Admin Superuser / Project Superuser branch is implemented as the non-SQLite path and tested with
-  a fake Postgres-flavoured connection, because the shipped deployments of this build are SQLite — every
-  register family this line has shipped returns `None` on a Postgres connection, as recorded in
-  `docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-register.md`. Nothing is deleted from
-  the branch; it is simply not the path the deployed app takes.
+## 4. Open decisions, both options costed
+
+Six clauses of Ch.11 and Ch.14 cannot be answered exactly as the reference product does in this build.
+None of them is settled here: `OPEN_DECISIONS` in `project_checker_api.py` carries the same six, and the
+window renders them at `/catalogue`, so a reader sees the choice where they would look for the control.
+A `DOCUMENTED DIVERGENCE` label is a proposal, not a decision, so the matrix row stays **BLOCKED** until
+the owner picks a side. Costs are this host's, not estimates in the abstract.
+
+| # | Clause | Option A — implement, and what it costs | Option B — diverge, and what it costs |
+| --- | --- | --- | --- |
+| 1 | Index 454 saves the report as `ProjectCheckReport.html` in the machine's Documents folder; index 637 names the field *Save Report To*. | Add a *Save Report To* field, write the rendered document there, refuse anything outside an allow-list: ~70 lines across service and router, a path-handling review, 4 tests, and a writable reports directory per tenant on the deployment. | Serve the same document at `runs/<id>/report.html` under the same file name: no file lands in a Documents folder, so a reader used to the reference artifact saves the served page. |
+| 2 | Index 453: "if an activity has resources assigned one of them must be assigned as the primary resource". | Add `is_primary` to `resource_assignments`, a toggle in the Resources tab of Activity Details and the write path through the resource family: one schema migration, persistence and API changes, a cell in `workspace-activity-details.ts`, tests across the resource family. PRO-002's arithmetic is unaffected — the marker is not a quantity. | Leave the marker unmodelled and keep BR-07 reporting every assigned activity at severity 4: the Help rule can never be satisfied, so that row is permanent noise rather than a finding a user can clear. |
+| 3 | Index 453: unique keys prevent "two activities with the same ID in the same project, or two projects with the same ID". | Relax the primary keys to unique indexes that permit duplicates and let the checker find them: touches every repository that updates `activity_master` or the project registry by primary key, the revision compare-and-set paths and the seeded fixtures — a data-model change outside one unit that would leave stored rows the writers cannot address. | Keep the keys; UK-01 and UK-02 run and honestly report zero: two of Help's five unique-key examples can never fire here, while the three that can (duplicate WBS code, duplicate resource code, two WBS parents) still do. |
+| 4 | Ch.14 printed page 49 of 187 (index 570) puts *Enable Project Checker* in the Database Configuration dialog box; index 453 repeats it as a tip. | Model it as an administrative preference and hide the Tools entry when off: a preference row, an Admin dialog cell, a menu visibility rule in the desktop shell — and that persistence belongs to the Administration line, so the row belongs to ADM-004. | Leave the option out while the deployment is SQLite: an operator who wants the tool unavailable has no switch to turn. |
+| 5 | Index 453 gates the tool to Admin Superuser / Project Superuser on Oracle, MS SQL and Cloud Connect, and to any user on SQLite. | Gate the run to a superuser role for any non-SQLite backend: blocked on the backend itself — no Oracle or MS SQL deployment exists here, so the branch would ship untested; it needs the Enterprise connector line. | Keep the single SQLite rule, which is the sentence that describes this build: if the product later runs on Oracle or MS SQL, any reader could run the checker, which Help forbids. |
+| 6 | Index 454 states "append the date and time in reverse notation" and its own example reads `ProjectCheckReport202304017093042.html` — the example repeats the day (`04` and `17` for April 17), which the stated rule does not. | Reproduce the printed example byte for byte, including the repeated day: one line in `report_file_name` and one assertion in the engine suite. | Follow the stated rule (14 digits, `20261210093042`): the file name differs from Help's example while following the sentence the example illustrates. |
+
+The rest of Ch.11 is not open. The three groups, the option set, the priority and error filters, the
+project selection, the overview grid, the numbering, the per-check SQL and the read-back in the same
+session are implemented and tested; the Check columns in Ch.14's *Project Checker Dialog Box* (printed
+page 116 of 187, corpus index 637) are the control names the window uses verbatim — *Add to list*,
+*Remove from list*, *Business Rule Checks*, *Foreign Key Checks*, *Unique Key Checks*, *Group By
+Options*, *Overwrite Existing*, *Run Priority Checks Only*, *Report Errors Only*.
 
 ## 5. Build order
 

@@ -98,7 +98,8 @@ OPEN_DECISIONS: tuple[dict[str, str], ...] = (
     },
     {
         "topic": "enable project checker",
-        "clause": "Ch.14 printed page 38 of 187 lists an 'Enable Project Checker' option in the "
+        "clause": "Ch.14 printed page 49 of 187 (corpus index 570) lists an 'Enable Project Checker' "
+        "option in the "
         "Database Configuration dialog box, beside the Microsoft SQL Server settings, and index 453 "
         "repeats it as a tip.",
         "implemented_today": "Nothing: this deployment configures no database alias, so there is no "

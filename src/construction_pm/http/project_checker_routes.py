@@ -22,8 +22,8 @@ only Admin Superuser or Project Superuser may reach it; "If P6 Professional is u
 user can access the Project Checker." This deployment stores projects in SQLite, so the run is
 answered on the ordinary project read — a check that writes nothing to the project has no
 business asking for write — and the superuser branch, like the "Enable Project Checker" option of
-the Database Configuration dialog box (Ch.14, printed page 38 of 187), is recorded as a divergence
-instead of being quietly dropped.
+the Database Configuration dialog box (Ch.14, printed page 49 of 187, corpus index 570), is recorded
+as an open decision instead of being quietly dropped.
 """
 
 from __future__ import annotations
