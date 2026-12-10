@@ -16,6 +16,7 @@ import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstra
 import { ScenarioClient, type ScenarioMenuState, type ScenarioSourceLink } from "./scenario-api.js";
 import {
   mountScenarioMergeDialog,
+  postMergeNotice,
   refusalNotice,
   statusWriteDeniedReason,
 } from "./scenario-merge-dialog.js";
@@ -2377,7 +2378,12 @@ function renderApp(
       canWrite: canWriteProject(activeWorkspaceRoles),
       client,
       context: scenarioContext,
-      onMerged: () => {
+      onMerged: (merged) => {
+        // p.23 of 61: "We suggest opening and scheduling the source project after
+        // merging changes into it." The dialog closes on success, so this notice is the
+        // only place that instruction reaches the operator — and it is the applied
+        // answer's own lines, localized from the ids the service sent (DEC-014).
+        scenarioOperationNotice(postMergeNotice(state.locale, merged), "ok");
         // The source project's records changed. Re-read it only when it is the
         // open project; a background source must not hijack the workspace.
         const after = currentWorkspaceState;

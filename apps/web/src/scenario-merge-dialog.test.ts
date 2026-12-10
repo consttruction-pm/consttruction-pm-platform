@@ -18,6 +18,8 @@ import {
   mergeRequest,
   menuEntryReason,
   nothingToMergeReason,
+  postMergeInstructions,
+  postMergeNotice,
   readonlyReason,
   refusalNotice,
   renderDisplayMenu,
@@ -93,6 +95,7 @@ function response(grid: ScenarioMergeResponse["grid"], runId = "run-1"): Scenari
     after_merging: { requested: "keep", applied: "keep" },
     warnings: [],
     next_actions: [],
+    next_action_keys: [],
   };
 }
 
@@ -474,4 +477,66 @@ test("the register's disabled scenario entries carry the service's own reason (p
   assert.match(menuEntryReason("fa", "SCENARIO_SOURCE_CHECKED_OUT"), /وارسی/);
   // An unknown code is reported as itself rather than dressed up in an invented sentence.
   assert.equal(menuEntryReason("en", "SCENARIO_SOMETHING_NEW"), "");
+});
+
+test("a merged reflection is answered in words, and p.23's advice is in them (G57535-02 p.23 of 61)", () => {
+  // Help prints the advice under "Merge the changes": "We suggest opening and scheduling the
+  // source project after merging changes into it" (corpus 15576-15577, sheet footer `Page 23
+  // of 61` at 15610). Before SC-18 the sentence lived only in the payload and the journal:
+  // the dialog closed on a success and nothing else read `next_actions`, so the operator got
+  // neither a confirmation nor the advice. The wording here is the client's; whether an
+  // instruction applies stays the service's decision, carried by its ids (DEC-008, DEC-014).
+  const applied = {
+    ...response(grid, "run-2"),
+    next_actions: ["Open and schedule the source project after merging changes (G57535-02 p.23)."],
+    next_action_keys: ["open_and_schedule_source"],
+  };
+  const en = postMergeNotice("en", applied);
+  const fa = postMergeNotice("fa", applied);
+
+  assert.match(en, /^Merge applied: 1 record operations written to preview-rps-01\./);
+  assert.match(en, /opening and scheduling the source project after merging changes/);
+  assert.match(fa, /^ادغام اعمال شد: /);
+  assert.match(fa, /پس از ادغام تغییرات در پروژهٔ مبدأ/);
+  assert.notEqual(en, fa);
+  // The notice is the applied answer plus the instruction lines, in the service's order.
+  assert.ok(en.endsWith(postMergeInstructions("en", applied).join(" ")), en);
+  assert.deepEqual(postMergeInstructions("en", applied), [
+    "We suggest opening and scheduling the source project after merging changes into it.",
+  ]);
+
+  // Both instructions, when the merge left records behind.
+  const withDeletions = {
+    ...response(grid, "run-3"),
+    next_actions: [
+      "Open and schedule the source project after merging changes (G57535-02 p.23).",
+      "Delete the listed records from the source project manually; a merge leaves them in place (G57535-02 p.113).",
+    ],
+    next_action_keys: ["open_and_schedule_source", "delete_listed_records_manually"],
+  };
+  const persianLines = postMergeInstructions("fa", withDeletions);
+  assert.equal(persianLines.length, 2, persianLines.join(" | "));
+  assert.match(persianLines[1], /به‌صورت دستی از پروژهٔ مبدأ حذف کنید/);
+
+  // An id this table has not caught up with keeps the service's own sentence: an instruction
+  // the product decided to give is never dropped because a localization is missing.
+  const unknown = {
+    ...response(grid, "run-4"),
+    next_actions: ["Do the thing a newer service invented (G57535-02 p.99)."],
+    next_action_keys: ["invented_by_a_newer_service"],
+  };
+  assert.deepEqual(postMergeInstructions("en", unknown), [
+    "Do the thing a newer service invented (G57535-02 p.99).",
+  ]);
+
+  // And a payload that predates the ids is read from its sentences wholesale, so the advice
+  // survives in both directions of a version skew.
+  const legacy = {
+    ...response(grid, "run-5"),
+    next_actions: ["Open and schedule the source project after merging changes (G57535-02 p.23)."],
+    next_action_keys: [],
+  };
+  assert.deepEqual(postMergeInstructions("en", legacy), [
+    "Open and schedule the source project after merging changes (G57535-02 p.23).",
+  ]);
 });

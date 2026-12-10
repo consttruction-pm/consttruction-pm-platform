@@ -1,0 +1,19 @@
+{
+ "contract": "cubi-schedule-completeness.v1",
+ "stored": 2100,
+ "snapshot": 2100,
+ "calculated": 2100,
+ "returned": 2100,
+ "cpmNetwork": 1995,
+ "cpmNetworkExcluded": 105,
+ "storedCountSource": "activity_master_count",
+ "consistent": true,
+ "excluded": [],
+ "unexplained": [],
+ "unnamedStoredShortfall": 0,
+ "digest": "a1648ad93cf542713e05d1c6d4ef4e35cf966adedd1d0aa2cc324380a5eee7e9",
+ "line": "<p class=\"cp-schedule-population\" data-schedule-population=\"consistent\" data-population-digest=\"a1648ad93cf542713e05d1c6d4ef4e35cf966adedd1d0aa2cc324380a5eee7e9\"><b>Population of this calculation:</b> stored: <bdi dir=\"ltr\">2,100</bdi> · in the snapshot: <bdi dir=\"ltr\">2,100</bdi> · calculated: <bdi dir=\"ltr\">2,100</bdi> · returned: <bdi dir=\"ltr\">2,100</bdi> <span class=\"cp-muted\"><bdi dir=\"ltr\">105</bdi> of them are Level of Effort or WBS Summary rows, which the shared core dates outside the predecessor-driven network.</span> <span class=\"cp-muted\">Completeness source: <bdi dir=\"ltr\">activity_master_count</bdi>.</span></p>",
+ "faLine": "<p class=\"cp-schedule-population\" data-schedule-population=\"consistent\" data-population-digest=\"a1648ad93cf542713e05d1c6d4ef4e35cf966adedd1d0aa2cc324380a5eee7e9\"><b>جامعهٔ این محاسبه:</b> ذخیره‌شده: <bdi dir=\"ltr\">۲٬۱۰۰</bdi> · در تصویر: <bdi dir=\"ltr\">۲٬۱۰۰</bdi> · محاسبه‌شده: <bdi dir=\"ltr\">۲٬۱۰۰</bdi> · بازگردانده‌شده: <bdi dir=\"ltr\">۲٬۱۰۰</bdi> <span class=\"cp-muted\"><bdi dir=\"ltr\">۱۰۵</bdi> ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است و هستهٔ مشترک زمان‌بندی تاریخ‌هایشان را بیرون از شبکهٔ پیش‌نیازها به دست می‌آورد.</span> <span class=\"cp-muted\">منبع این سنجش: <bdi dir=\"ltr\">activity_master_count</bdi>.</span></p>",
+ "rows": 2100,
+ "servedCount": 2100
+}
