@@ -113,13 +113,20 @@ const menuState = `(() => {
   };
 })()`;
 
-async function capture(page, name) {
+async function capture(page, name, dir = evidenceDir) {
   const file = `projects-scenario/${name}.png`;
   await page.screenshot(file);
-  copyFileSync(join(artifactsDir, file), join(evidenceDir, `${name}.png`));
+  mkdirSync(dir, { recursive: true });
+  copyFileSync(join(artifactsDir, file), join(dir, `${name}.png`));
   screenshots.push(`${name}.png`);
   return file;
 }
+
+// SC-11's witness belongs to its own unit folder, the way SC-10's sits in
+// scenario-register-mount-2026-12-08, so a later reader can tell which unit proved what.
+const reportEvidenceDir = join(
+  artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", "scenario-difference-report-print-2026-12-09",
+);
 
 async function openRowMenu(page, projectId) {
   const dispatched = await page.evaluate(`(() => {
@@ -282,11 +289,51 @@ const dialogState = `(() => {
     parties: (dialog.querySelector(".cp-scenario-parties")?.textContent || "").replace(/\\s+/g, " ").trim(),
     readonly: dialog.querySelector("[data-scenario-readonly]")?.textContent?.trim() ?? null,
     groupBy: radios("group-by"),
-    gridRows: [...dialog.querySelectorAll("[data-scenario-grid] tr")].map((row) =>
+    // SC-11 gives every group a band node row, so a probe that means "a difference
+    // line" has to say so: data rows carry data-scenario-row, node rows carry
+    // data-scenario-band-node, and the two are read apart here rather than mixed.
+    gridRows: [...dialog.querySelectorAll('[data-scenario-grid] tr[data-scenario-row]')].map((row) =>
       [...row.querySelectorAll("th,td")].map((cell) => (cell.textContent || "").trim())),
     // S4b reads the grid's grouping and the Merge column itself: which activity each
     // group is keyed by, and which marks exist, are checked and are disabled.
-    gridKeys: [...dialog.querySelectorAll("[data-scenario-grid] tr")].map((row) => row.dataset.scenarioRow ?? null),
+    gridKeys: [...dialog.querySelectorAll('[data-scenario-grid] tr[data-scenario-row]')].map((row) => row.dataset.scenarioRow ?? null),
+    gridHiddenRows: [...dialog.querySelectorAll('[data-scenario-grid] tr[data-scenario-row]')]
+      .filter((row) => row.hasAttribute("hidden")).length,
+    bandNodes: [...dialog.querySelectorAll("[data-scenario-grid] [data-scenario-band-node]")].map((node) => {
+      const key = node.dataset.scenarioBandNode ?? "";
+      const rows = [...dialog.querySelectorAll('[data-scenario-grid] tr[data-scenario-row="' + key + '"]')];
+      return {
+        key,
+        expanded: node.getAttribute("aria-expanded") === "true",
+        head: (node.textContent || "").replace(/\\s+/g, " ").trim(),
+        rows: rows.length,
+        hidden: rows.filter((row) => row.hasAttribute("hidden")).length,
+      };
+    }),
+    displayMenu: {
+      buttonExpanded: dialog.querySelector('[data-scenario-action="display-menu"]')?.getAttribute("aria-expanded") ?? null,
+      open: Boolean(dialog.querySelector("[data-scenario-display-menu]")),
+      anchored: (dialog.querySelector("[data-scenario-display-menu]")?.getAttribute("style") || "").includes("position:absolute"),
+      items: [...(dialog.querySelectorAll("[data-scenario-display-menu] [data-scenario-display-item]") ?? [])].map((item) => ({
+        command: item.dataset.scenarioDisplayItem ?? null,
+        text: (item.textContent || "").trim(),
+        disabled: item.hasAttribute("disabled"),
+        reason: item.getAttribute("title") ?? null,
+      })),
+    },
+    find: (() => {
+      const row = dialog.querySelector("[data-scenario-find]");
+      return {
+        open: Boolean(row) && !row?.hasAttribute("hidden"),
+        needle: dialog.querySelector("[data-scenario-find-input]")?.value ?? null,
+        count: (dialog.querySelector("[data-scenario-find-count]")?.textContent || "").trim(),
+        nextDisabled: Boolean(dialog.querySelector('[data-scenario-action="find-next"]')?.hasAttribute("disabled")),
+        activeRow: dialog.querySelector('[data-scenario-find="active"]')?.dataset.scenarioRowId ?? null,
+      };
+    })(),
+    // The difference report reads this rule to know what paper it prints on; the probe
+    // reads the same element, so the claim is measured rather than taken from a constant.
+    pageSetupStyle: (document.querySelector("style[data-cubi-page-setup]")?.textContent || "").replace(/\\s+/g, " ").trim(),
     marks: [...form.querySelectorAll("[data-scenario-mark]")].map((input) => ({
       activityId: input.dataset.scenarioMark ?? null,
       checked: input.checked,
@@ -332,6 +379,81 @@ const dialogState = `(() => {
   };
 })()`;
 
+// The print-preview surface is a document of its own (p.20 step 6 prints the preview, not the
+// dialog), so its state is read from inside the frame the surface renders. The frame's srcdoc is
+// same-origin, which is what lets the probe count the rows that actually reach the paper.
+const previewState = `(() => {
+  const surface = document.querySelector("[data-scenario-preview]");
+  if (!surface) return null;
+  const frame = surface.querySelector("[data-scenario-preview-frame]");
+  let doc = null;
+  try { doc = frame ? frame.contentDocument : null; } catch { doc = null; }
+  const styleText = doc ? [...doc.querySelectorAll("style")].map((el) => el.textContent || "").join("\\n") : "";
+  return {
+    title: surface.getAttribute("aria-label"),
+    file: surface.getAttribute("data-report-file"),
+    scale: (surface.querySelector("[data-scenario-preview-scale]")?.textContent || "").trim(),
+    note: (surface.querySelector(".cp-scenario-preview-note")?.textContent || "").trim(),
+    transform: (frame ? frame.getAttribute("style") : "").replace(/\\s+/g, " ").trim(),
+    styleText: styleText.replace(/\\s+/g, " ").trim(),
+    contract: doc && doc.querySelector("[data-report-contract]") ? doc.querySelector("[data-report-contract]").getAttribute("data-report-contract") : null,
+    titleTag: doc ? doc.title : null,
+    dir: doc && doc.documentElement ? doc.documentElement.getAttribute("dir") : null,
+    bands: doc ? [...doc.querySelectorAll("[data-band]")].map((section) => ({
+      key: section.getAttribute("data-band"),
+      collapsed: section.getAttribute("data-collapsed") === "true",
+      rows: section.querySelectorAll("[data-scenario-row]").length,
+      note: (section.querySelector(".cp-report-collapsed")?.textContent || "").replace(/\\s+/g, " ").trim(),
+    })) : [],
+    printedRows: doc ? doc.querySelectorAll("[data-scenario-row]").length : 0,
+    mergeMarks: doc ? [...doc.querySelectorAll(".cp-report-merge")].filter((cell) => (cell.textContent || "").trim()).length : 0,
+    notApplied: doc ? doc.querySelectorAll(".cp-report-not-applied").length : 0,
+    summary: (doc && doc.querySelector(".cp-report-summary") ? doc.querySelector(".cp-report-summary").textContent : "").replace(/\\s+/g, " ").trim(),
+  };
+})()`;
+
+/** Clicks one of the dialog's own controls and reads the whole grid back. */
+async function clickDialogAction(page, action) {
+  const clicked = await page.evaluate(`(() => {
+    const button = document.querySelector('[data-scenario-merge-dialog] [data-scenario-action="${action}"]');
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(clicked, `${action} was not clickable`);
+  await sleep(350);
+  return page.evaluate(dialogState);
+}
+
+/** Clicks one command of the Display menu, which is the surface Help p.113 names. */
+async function runDisplayCommand(page, command) {
+  const clicked = await page.evaluate(`(() => {
+    const item = document.querySelector('[data-scenario-merge-dialog] [data-scenario-display-item="${command}"]');
+    if (!item || item.disabled) return false;
+    item.click();
+    return true;
+  })()`);
+  assert(clicked, `the Display command ${command} is missing or disabled`);
+  await sleep(350);
+  return page.evaluate(dialogState);
+}
+
+/** Opens Preview Changes the way the register does: the row's own context menu. */
+async function openMergeDialog(page, projectId) {
+  await closeMenu(page);
+  await openRowMenu(page, projectId);
+  await clickMenuItem(page, "scenario.preview-changes");
+  let opened = null;
+  for (let attempt = 0; attempt < 40 && !opened; attempt += 1) {
+    await sleep(250);
+    const read = await page.evaluate(dialogState);
+    if (read && read.open) opened = read;
+  }
+  assert(opened, `the merge dialog never opened for ${projectId}`);
+  await sleep(250);
+  return page.evaluate(dialogState);
+}
+
 async function main() {
   let managed = null;
   let url = baseUrl?.replace(/\/$/, "") ?? null;
@@ -367,7 +489,7 @@ async function main() {
     });
 
     report = {
-      contract: "cubi-scenario-register-mount.v6",
+      contract: "cubi-scenario-register-mount.v7",
       baseUrl: url,
       gitHead: gitHead(),
       capturedAt: new Date().toISOString(),
@@ -377,6 +499,13 @@ async function main() {
       // v3 adds S4b, which drives the dialog's own controls — Select/Clear All, the
       // per-activity Merge mark, the group-by switch, the Display select and the
       // Merge-enabled invariant — through the real page, not only the unit tests.
+      // v7 adds S13 and S14 for SC-11: the Display menu's seven commands over the grid,
+      // the band node rows that carry aria-expanded and hide their detail lines, the
+      // clipboard text the copy command writes, the match set find builds, and the
+      // print-preview document — its @page rule, collapsed-node note, merge marks,
+      // magnification and HTML output — read from inside the report document itself.
+      // Grid-row probes are narrowed to tr[data-scenario-row] at the same time, because a
+      // band node is a row of the grid but not a difference line.
       fixtures: {
         sharedReference: { script: "apps/web/e2e/stage-shared-reference.py", projectId: SHARED_PROJECT },
       },
@@ -1133,7 +1262,7 @@ async function main() {
       // record, because mergeRequest sends explicit ids as soon as any box is cleared.
       const rowBoxes = await page.evaluate(`(() => {
         const dialog = document.querySelector("[data-scenario-merge-dialog]");
-        return [...dialog.querySelectorAll("[data-scenario-grid] tr")].map((row) => ({
+        return [...dialog.querySelectorAll('[data-scenario-grid] tr[data-scenario-row]')].map((row) => ({
           status: (row.querySelector("td")?.textContent ?? "").trim(),
           mark: row.querySelector("[data-scenario-mark]")?.dataset.scenarioMark ?? null,
           checked: row.querySelector("[data-scenario-mark]")?.checked ?? null,
@@ -1317,7 +1446,7 @@ async function main() {
       assert(dialog, "the merge dialog never opened for the reflection with deleted records");
       const rows = await page.evaluate(`(() => {
         const dialog = document.querySelector("[data-scenario-merge-dialog]");
-        return [...dialog.querySelectorAll("[data-scenario-grid] tr")].map((row) => ({
+        return [...dialog.querySelectorAll('[data-scenario-grid] tr[data-scenario-row]')].map((row) => ({
           status: (row.querySelector("td")?.textContent ?? "").trim(),
           fields: [...row.querySelectorAll("td")].map((cell) => cell.textContent.trim()),
         }));
@@ -1371,6 +1500,346 @@ async function main() {
         relationshipRow: missingRelationship,
         manualDeletionRequired: preview.manual,
         source: witness,
+      };
+    });
+    let s13 = null;
+    s13 = await scenario("S13", "the Display menu over the real grid: node rows, collapse, copy and find", async () => {
+      // Help G57535-02 printed p.113 of 187 names the menu over Reflection Differences: "copy,
+      // select all, find, find next, print preview, expand all, and collapse all", and printed
+      // p.20 steps 3-5 send the user to it for the print preview and for the nodes that must not
+      // reach the printout. S4b witnesses the marks; this witnesses the menu, the node state, and
+      // the two commands that move text out of the page.
+      const before = (await page.evaluate(registerState)).rows.map((row) => row.id);
+      await openRowMenu(page, "preview-rps-01");
+      await clickMenuItem(page, "scenario.create-reflection");
+      let sixthId = null;
+      for (let attempt = 0; attempt < 24 && !sixthId; attempt += 1) {
+        await sleep(500);
+        const ids = (await page.evaluate(registerState)).rows.map((row) => row.id);
+        sixthId = ids.find((id) => !before.includes(id)) ?? null;
+      }
+      assert(sixthId, "no reflection row appeared for the Display-menu journey");
+
+      // A freshly copied reflection is identical to its source, so the difference is made through
+      // the same PATCH route S2b uses; without it the grid has nothing for the menu to act on.
+      const edited = await page.evaluate(`(async () => {
+        const list = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(sixthId)}) + "/p6/activities").then((r) => r.json());
+        const items = (list.activities ?? []).map((item) => item.activity).filter(Boolean);
+        items.sort((a, b) => String(a.activity_id).localeCompare(String(b.activity_id)));
+        const activity = items[0];
+        if (!activity) return { ok: false, reason: "no activities on the reflection" };
+        const response = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(sixthId)}) + "/p6/activities/" + encodeURIComponent(activity.activity_id), {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contract_version: "p6-activity-master-api.v1",
+            expected_revision: activity.record_revision,
+            name: activity.name,
+            duration_value: 6,
+            duration_unit: activity.duration_unit ?? "d",
+            wbs_id: activity.wbs_id,
+            duration_type: activity.duration_type ?? "fixed",
+            cost_account_id: activity.cost_account_id ?? null,
+          }),
+        });
+        return { ok: response.status === 200 || response.status === 201, status: response.status, id: activity.activity_id };
+      })()`, { awaitPromise: true });
+      assert(edited.ok, `the Display-menu reflection could not be made to differ: ${JSON.stringify(edited)}`);
+
+      const open = await openMergeDialog(page, sixthId);
+      assert(open.bandNodes.length >= 1, `the grid carries no band nodes: ${JSON.stringify(open.bandNodes)}`);
+      assert(open.bandNodes.every((node) => node.expanded && node.hidden === 0 && node.rows > 0),
+        `a fresh grid shows every node expanded: ${JSON.stringify(open.bandNodes)}`);
+      assert(open.gridHiddenRows === 0, `a fresh grid hides nothing: ${open.gridHiddenRows}`);
+      assert(open.displayMenu.open === false && open.displayMenu.buttonExpanded === "false",
+        `the menu starts closed: ${JSON.stringify(open.displayMenu)}`);
+      assert(open.find.open === false, `the find row starts hidden: ${JSON.stringify(open.find)}`);
+
+      const opened = await clickDialogAction(page, "display-menu");
+      assert(opened.displayMenu.open, "the Display button did not open the menu");
+      const wanted = ["copy", "select-all", "find", "find-next", "print-preview", "expand-all", "collapse-all"];
+      const commands = opened.displayMenu.items.map((item) => item.command);
+      assert(JSON.stringify(commands) === JSON.stringify(wanted), `Display commands in Help's order: ${JSON.stringify(commands)}`);
+      assert(opened.displayMenu.items.every((item) => item.text.length > 0),
+        `every command carries its name: ${JSON.stringify(opened.displayMenu.items)}`);
+      assert(opened.displayMenu.items.filter((item) => item.disabled).every((item) => (item.reason ?? "").length > 0),
+        `a disabled command must say why: ${JSON.stringify(opened.displayMenu.items)}`);
+      await capture(page, "s13-display-menu", reportEvidenceDir);
+
+      // Collapse every node. The rows go hidden under their own node, the marks survive, and the
+      // commands that would act on invisible text refuse in words instead of writing an empty
+      // clipboard, which is the difference between a disabled item and a silent one.
+      const collapsed = await runDisplayCommand(page, "collapse-all");
+      assert(collapsed.displayMenu.open === false, "running a command must close the menu");
+      assert(collapsed.bandNodes.length >= 1 && collapsed.bandNodes.every((node) => !node.expanded),
+        `collapse all left a node open: ${JSON.stringify(collapsed.bandNodes)}`);
+      assert(collapsed.bandNodes.every((node) => node.hidden === node.rows),
+        `a collapsed node hides exactly its own rows: ${JSON.stringify(collapsed.bandNodes)}`);
+      assert(collapsed.gridHiddenRows === collapsed.gridKeys.length,
+        `hidden ${collapsed.gridHiddenRows} of ${collapsed.gridKeys.length} grid rows`);
+      assert(collapsed.marks.length >= 1 && collapsed.marks.every((mark) => mark.checked),
+        `collapsing is a view change, not an unmark: ${JSON.stringify(collapsed.marks)}`);
+      const idle = await clickDialogAction(page, "display-menu");
+      const copyIdle = idle.displayMenu.items.find((item) => item.command === "copy");
+      const printIdle = idle.displayMenu.items.find((item) => item.command === "print-preview");
+      assert(copyIdle?.disabled === true && (copyIdle?.reason ?? "").length > 0, `copy with nothing visible: ${JSON.stringify(copyIdle)}`);
+      assert(printIdle?.disabled === true && (printIdle?.reason ?? "").length > 0, `print preview with nothing visible: ${JSON.stringify(printIdle)}`);
+      await capture(page, "s13-all-nodes-collapsed", reportEvidenceDir);
+
+      const expanded = await runDisplayCommand(page, "expand-all");
+      assert(expanded.bandNodes.every((node) => node.expanded) && expanded.gridHiddenRows === 0,
+        `expand all did not restore the grid: ${JSON.stringify(expanded.bandNodes)}`);
+      assert(JSON.stringify(expanded.gridKeys) === JSON.stringify(open.gridKeys),
+        "expand all must return the same lines in the same order");
+
+      // p.20 step 5 reaches the same menu by right-clicking inside the grid, at the cursor.
+      const anchored = await page.evaluate(`(() => {
+        const row = document.querySelector('[data-scenario-merge-dialog] [data-scenario-row]');
+        if (!row) return false;
+        const rect = row.getBoundingClientRect();
+        row.dispatchEvent(new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: Math.round(rect.left + 30),
+          clientY: Math.round(rect.top + 6),
+        }));
+        return true;
+      })()`);
+      assert(anchored, "the grid row never received the contextmenu event");
+      await sleep(300);
+      const fromRightClick = await page.evaluate(dialogState);
+      assert(fromRightClick.displayMenu.open && fromRightClick.displayMenu.anchored,
+        `the context menu must open the commands at the cursor: ${JSON.stringify(fromRightClick.displayMenu)}`);
+      assert(JSON.stringify(fromRightClick.displayMenu.items.map((item) => item.command)) === JSON.stringify(wanted),
+        "the right-click menu and the button menu must offer the same seven commands");
+
+      // Find: the row opens, a blank needle is not a search, and a typed one reports its set.
+      const found = await runDisplayCommand(page, "find");
+      assert(found.find.open === true && (found.find.needle ?? "") === "", `find row: ${JSON.stringify(found.find)}`);
+      assert(found.find.count === "" && found.find.nextDisabled === true, `a blank needle is not a search: ${JSON.stringify(found.find)}`);
+      const typed = await page.evaluate(`(() => {
+        const field = document.querySelector('[data-scenario-merge-dialog] [data-scenario-find-input]');
+        if (!field) return false;
+        field.value = "duration";
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      })()`);
+      assert(typed, "the find field never appeared");
+      await sleep(400);
+      const searched = await page.evaluate(dialogState);
+      const digits = (searched.find.count.match(/\d+/g) ?? []).map(Number);
+      assert(digits.length === 2 && digits[1] >= 1, `find must report its match set: ${JSON.stringify(searched.find)}`);
+      assert(digits[0] === 1, `the first match is the active one: ${searched.find.count}`);
+      assert(searched.find.nextDisabled === false, "find next is live once there is a match");
+      assert(searched.find.activeRow, `the first match is marked on the grid: ${JSON.stringify(searched.find)}`);
+      const advanced = await clickDialogAction(page, "find-next");
+      const nextIndex = Number(advanced.find.count.match(/\d+/)?.[0] ?? 0);
+      assert(nextIndex === (digits[1] > 1 ? 2 : 1), `find next moved to ${advanced.find.count} of ${digits[1]}`);
+      assert(advanced.find.activeRow && (digits[1] === 1 || advanced.find.activeRow !== searched.find.activeRow),
+        `find next kept the old active row: ${JSON.stringify(advanced.find)}`);
+      await capture(page, "s13-find-on-the-grid", reportEvidenceDir);
+
+      // Copy. The page's own clipboard writer is replaced by a capture so the delivered text can be
+      // measured on a headless page: the command, its visible-row filter and its column layout are
+      // still the product's, and the record says which surface was measured.
+      await page.evaluate(`(() => {
+        window.__copied = null;
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: { writeText: async (text) => { window.__copied = text; } },
+        });
+        return true;
+      })()`);
+      await clickDialogAction(page, "display-menu");
+      const afterCopy = await runDisplayCommand(page, "copy");
+      const clip = await page.evaluate(`(() => ({
+        text: window.__copied ?? null,
+        notice: (document.querySelector('[data-scenario-merge-dialog] [data-scenario-notice]')?.textContent || "").trim(),
+      }))()`);
+      assert(typeof clip.text === "string" && clip.text.length > 0, `copy wrote nothing: ${JSON.stringify(clip)}`);
+      const lines = clip.text.split("\n");
+      assert(lines[0].split("\t").length === 6 && /Value before merging/.test(lines[0]),
+        `the copied block opens with the reference columns: ${JSON.stringify(lines[0])}`);
+      const visible = afterCopy.gridKeys.length - afterCopy.gridHiddenRows;
+      assert(lines.length - 1 === visible, `copied ${lines.length - 1} lines for ${visible} visible rows`);
+      assert(lines.slice(1).every((line) => line.split("\t").length === 6), "every copied line carries the six columns");
+      assert(/copied/i.test(afterCopy.notice), `copy must report what it delivered: ${JSON.stringify(afterCopy.notice)}`);
+      assert(visible === open.gridKeys.length, `nothing may be hidden at the end of the journey: ${visible} of ${open.gridKeys.length}`);
+      await capture(page, "s13-copied-and-found", reportEvidenceDir);
+      return {
+        reflectionId: sixthId,
+        activityId: edited.id,
+        bands: open.bandNodes.map((node) => node.key),
+        commands,
+        findCount: searched.find.count,
+        copiedLines: lines.length - 1,
+        copyNotice: afterCopy.notice,
+        clipboardCaptured: "page-side clipboard sink (the command and its filtering are the product's)",
+      };
+    });
+
+    await scenario("S14", "print preview: the report document carries the paper, the collapsed node and the merge marks", async () => {
+      // p.20 steps 4-7: collapse the nodes "as you would like the information to be displayed in
+      // the printout", open the preview, and print; p.114 adds the HTML output and the
+      // magnify/reduce pair. The preview is a document of its own, so every claim here is measured
+      // inside that document rather than in the dialog behind it.
+      assert(s13 && s13.reflectionId, "S13 must leave a reflection with differences to preview");
+      const state = await openMergeDialog(page, s13.reflectionId);
+      assert(state.gridKeys.length >= 1, `the previewed reflection shows no differences: ${JSON.stringify(state.gridKeys)}`);
+
+      const toggled = await page.evaluate(`(() => {
+        const button = document.querySelector('[data-scenario-merge-dialog] [data-scenario-band-node] [data-scenario-action="toggle-band"]');
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      assert(toggled, "the first band node offers no toggle control");
+      await sleep(350);
+      const split = await page.evaluate(dialogState);
+      const closedNode = split.bandNodes.find((node) => !node.expanded);
+      assert(closedNode && split.bandNodes.some((node) => node.expanded),
+        `one node closed and the rest open: ${JSON.stringify(split.bandNodes)}`);
+      assert(closedNode.hidden === closedNode.rows && closedNode.rows > 0,
+        `the closed node hides its own rows: ${JSON.stringify(closedNode)}`);
+      const visibleBefore = split.gridKeys.length - split.gridHiddenRows;
+      await capture(page, "s14-one-node-collapsed", reportEvidenceDir);
+
+      // The paper the application is set to. Where no Page Setup surface has run yet, the probe
+      // plants a rule through the element applyPageSetup owns, so the report is read against a
+      // page contract that is deliberately not the one it would fall back to.
+      const paper = await page.evaluate(`(() => {
+        const existing = document.querySelector("style[data-cubi-page-setup]");
+        if (existing) return { source: "application rule", css: existing.textContent || "" };
+        const style = document.createElement("style");
+        style.setAttribute("data-cubi-page-setup", "true");
+        style.textContent = "@media print {\\n  @page { size: A3 portrait; margin: 5mm 6mm 7mm 8mm; }\\n}";
+        document.head.appendChild(style);
+        return { source: "planted as applyPageSetup writes it", css: style.textContent };
+      })()`);
+      const declarations = (text) => ((String(text).match(/@page[^{]*\{([^}]*)\}/) ?? [null, ""])[1] || "").replace(/\s+/g, " ").trim();
+      const appPaper = declarations(paper.css);
+      assert(appPaper.length > 0, `there is no @page rule to print on: ${JSON.stringify(paper)}`);
+
+      const previewed = await runDisplayCommand(page, "print-preview");
+      assert(JSON.stringify(previewed.gridKeys) === JSON.stringify(split.gridKeys),
+        "opening a preview must not change the grid behind it");
+      const surface = await page.evaluate(previewState);
+      assert(surface, "print preview never opened a surface");
+      assert(surface.contract === "cubi-scenario-difference-report.v1", `report contract: ${surface.contract}`);
+      assert(/Reflection Difference Report/.test(surface.titleTag ?? ""), `report title: ${surface.titleTag}`);
+      assert(declarations(surface.styleText) === appPaper,
+        `the report prints ${declarations(surface.styleText)} while the page is set to ${appPaper} (${paper.source})`);
+      const previewBands = surface.bands.filter((band) => band.collapsed);
+      assert(previewBands.length === 1 && previewBands[0].key === closedNode.key && previewBands[0].rows === 0,
+        `the closed node must reach the paper as a node and no rows: ${JSON.stringify(surface.bands)}`);
+      assert(/not printed/i.test(previewBands[0].note), `the closed node must say what it left out: ${JSON.stringify(previewBands[0])}`);
+      const noteDigits = (previewBands[0].note.match(/\d+/g) ?? []).map(Number);
+      assert(noteDigits[0] === closedNode.rows,
+        `the note counts ${noteDigits[0]} rows for a node holding ${closedNode.rows}: ${previewBands[0].note}`);
+      assert(surface.printedRows === visibleBefore,
+        `the paper carries ${surface.printedRows} rows for ${visibleBefore} visible grid rows`);
+      const markedBands = split.marks.filter((mark) => mark.checked && !mark.disabled).map((mark) => mark.activityId);
+      const hiddenBands = new Set(split.bandNodes.filter((node) => !node.expanded).map((node) => node.key));
+      const expectedMarks = split.gridKeys.filter((key) => !hiddenBands.has(key) && markedBands.includes(key)).length;
+      assert(surface.mergeMarks === expectedMarks,
+        `the paper marks ${surface.mergeMarks} rows, the grid ${expectedMarks}: ${JSON.stringify({ markedBands, nodes: split.bandNodes })}`);
+      assert(surface.summary.length > 0 && surface.note.length > 0,
+        `the surface states its own scope: ${JSON.stringify({ summary: surface.summary, note: surface.note })}`);
+      await capture(page, "s14-print-preview", reportEvidenceDir);
+
+      // p.114's HTML output. The blob and the file name the product handed the browser are the
+      // measurement; the download itself is intercepted so the probe does not write to disk.
+      const saved = await page.evaluate(`(() => {
+        return new Promise((resolve) => {
+          let captured = null;
+          let download = null;
+          const create = window.URL.createObjectURL.bind(window.URL);
+          const click = HTMLAnchorElement.prototype.click;
+          window.URL.createObjectURL = (blob) => { captured = blob; return create(blob); };
+          HTMLAnchorElement.prototype.click = function () { download = this.download; };
+          document.querySelector("[data-scenario-preview] [data-scenario-preview-action='save']").click();
+          window.URL.createObjectURL = create;
+          HTMLAnchorElement.prototype.click = click;
+          if (!captured) return resolve({ ok: false, download });
+          captured.text().then((text) => resolve({
+            ok: true,
+            download,
+            type: captured.type,
+            size: captured.size,
+            head: text.slice(0, 15),
+            page: ((text.match(/@page[^{]*\\{([^}]*)\\}/) ?? ["", ""])[1] || "").replace(/\\s+/g, " ").trim(),
+          }));
+        });
+      })()`, { awaitPromise: true });
+      assert(saved.ok === true && saved.type === "text/html" && saved.size > 0, `HTML output: ${JSON.stringify(saved)}`);
+      assert(/^<!doctype html>/i.test(saved.head ?? ""), `the saved file is a document: ${JSON.stringify(saved.head)}`);
+      assert(saved.page === appPaper, `the saved file prints on ${saved.page}, expected ${appPaper}`);
+      assert(saved.download === surface.file && /\.html$/.test(String(saved.download)),
+        `saved as ${JSON.stringify(saved.download)}, the surface names ${JSON.stringify(surface.file)}`);
+
+      // p.114's magnify/reduce pair, measured on the same document.
+      const zoom = async (action) => {
+        const clicked = await page.evaluate(`(() => {
+          const button = document.querySelector("[data-scenario-preview] [data-scenario-preview-action='${action}']");
+          if (!button) return false;
+          button.click();
+          return true;
+        })()`);
+        assert(clicked, `the ${action} control is missing from the preview bar`);
+        await sleep(250);
+        return page.evaluate(previewState);
+      };
+      const bigger = await zoom("zoom-in");
+      assert(bigger.scale === "110%" && bigger.transform.includes("scale(1.1)"),
+        `magnify: ${JSON.stringify({ scale: bigger.scale, transform: bigger.transform })}`);
+      assert(bigger.printedRows === surface.printedRows, "magnifying must not change what is printed");
+      const back = await zoom("zoom-out");
+      assert(back.scale === "100%" && back.transform.includes("scale(1)"), `reduce: ${back.scale} / ${back.transform}`);
+
+      // The print button has to reach the report document's own print pass, not the application
+      // page behind it, so the probe counts the call inside the frame instead of opening a dialog.
+      const printed = await page.evaluate(`(() => {
+        const frame = document.querySelector("[data-scenario-preview] [data-scenario-preview-frame]");
+        const view = frame ? frame.contentWindow : null;
+        if (!view) return { ok: false, reason: "the preview frame has no window" };
+        view.__printed = 0;
+        const style = [...view.document.querySelectorAll("style")].map((el) => el.textContent || "").join("\\n");
+        view.__page = ((style.match(/@page[^{]*\\{([^}]*)\\}/) ?? ["", ""])[1] || "").replace(/\\s+/g, " ").trim();
+        view.print = function () { this.__printed += 1; };
+        document.querySelector("[data-scenario-preview] [data-scenario-preview-action='print']").click();
+        return { ok: view.__printed === 1, printed: view.__printed, page: view.__page };
+      })()`);
+      assert(printed.ok, `the print pass never reached the report document: ${JSON.stringify(printed)}`);
+      assert(printed.page === appPaper, `the sheet that prints carries ${JSON.stringify(printed.page)}, expected ${appPaper}`);
+
+      const closeClicked = await page.evaluate(`(() => {
+        const button = document.querySelector("[data-scenario-preview] [data-scenario-preview-action='close']");
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      assert(closeClicked, "the preview offers no close control");
+      await sleep(250);
+      assert((await page.evaluate(previewState)) === null, "close must take the preview surface away");
+      await page.evaluate(`(() => {
+        document.querySelector('[data-scenario-merge-dialog] [data-scenario-cancel]')?.click();
+        return true;
+      })()`);
+      await sleep(250);
+      assert((await page.evaluate(dialogState)) === null, "the dialog must close without applying anything");
+      return {
+        reflectionId: s13.reflectionId,
+        paperSource: paper.source,
+        paper: appPaper,
+        collapsedNode: closedNode.key,
+        collapsedNote: previewBands[0].note,
+        printedRows: surface.printedRows,
+        visibleRows: visibleBefore,
+        mergeMarks: surface.mergeMarks,
+        htmlFile: saved.download,
+        htmlBytes: saved.size,
+        printPassCalls: printed.printed,
+        reportContract: surface.contract,
       };
     });
     await scenario("S6", "a reference-bundle row that stays personal still offers Create Reflection", async () => {
