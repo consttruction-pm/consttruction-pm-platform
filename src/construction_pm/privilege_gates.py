@@ -527,6 +527,17 @@ GATE_RULES: tuple[_Rule, ...] = (
         "project.apply_actuals",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/apply-actuals[/…]",
     ),
+    # PRO-001: Tools > Update Progress is the other place the data date moves, and it writes
+    # the same activity rows G57530-01 describes ("apply actuals to activities in a project").
+    # The reference product's Admin > Project matrix names no separate "Update Progress" box,
+    # so no privilege is invented here: both POSTs answer to the box that owns bulk actuals,
+    # and the dialog's reads stay on the ordinary project read.
+    _rule(
+        "update-progress",
+        WRITE_METHODS,
+        "project.apply_actuals",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/update-progress[/…]",
+    ),
 )
 
 

@@ -95,6 +95,23 @@ class _LedgerRow:
     name: str
     checksum: str
     structure_hash: str | None = None
+    revision: int | None = None
+
+
+def _step_checksum_at(step: MigrationStep, revision: int) -> str:
+    """The checksum ``step``'s identity would carry at ``revision``.
+
+    The ledger stores the revision a step was applied at, so a recorded checksum
+    can be tested against the registry's own module and qualname with only the
+    revision swapped. When it matches, the divergence is the additive-change rule
+    having bumped a step, not a step that was renamed or rewritten.
+    """
+
+    run = step.run
+    qualname = getattr(run, "__qualname__", getattr(run, "__name__", repr(run)))
+    module = getattr(run, "__module__", "")
+    payload = f"{step.version}|{step.name}|{revision}|{module}.{qualname}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 # -- registry -------------------------------------------------------------
@@ -1421,15 +1438,33 @@ def _ensure_ledger(connection: Any) -> None:
             structure_hash TEXT
         )"""
     )
+    # A database whose ledger predates the revision column cannot be widened by the
+    # CREATE above, which is a no-op once the table exists, so the read below would
+    # raise UndefinedColumn on exactly the deployed databases this code has to boot.
+    # Both columns are added idempotently and NULLable: NOT NULL cannot be applied to
+    # a table that already holds rows, and a row written before the column existed
+    # legitimately has no revision — such a row is never revision-explained.
+    connection.execute(
+        f"ALTER TABLE {LEDGER_TABLE} ADD COLUMN IF NOT EXISTS structure_hash TEXT"
+    )
+    connection.execute(
+        f"ALTER TABLE {LEDGER_TABLE} ADD COLUMN IF NOT EXISTS step_revision INTEGER"
+    )
 
 
 def _ledger_rows(connection: Any) -> list[_LedgerRow]:
     rows = connection.execute(
-        f"SELECT version, name, checksum, structure_hash FROM {LEDGER_TABLE} "
-        "ORDER BY version"
+        f"SELECT version, name, checksum, structure_hash, step_revision "
+        f"FROM {LEDGER_TABLE} ORDER BY version"
     ).fetchall()
     return [
-        _LedgerRow(int(row[0]), str(row[1]), str(row[2]), None if row[3] is None else str(row[3]))
+        _LedgerRow(
+            int(row[0]),
+            str(row[1]),
+            str(row[2]),
+            None if row[3] is None else str(row[3]),
+            None if row[4] is None else int(row[4]),
+        )
         for row in rows
     ]
 
@@ -1479,20 +1514,36 @@ def apply_migrations(
         raise MigrationError("MIGRATION_HISTORY_UNKNOWN", detail=",".join(map(str, unknown)))
 
     checksum_drift: list[dict[str, object]] = []
+    revision_drift: list[dict[str, object]] = []
     for step in registry:
         row = recorded.get(step.version)
         if row is None:
             continue
-        if row.name != step.name or row.checksum != step.checksum:
-            checksum_drift.append(
-                {
-                    "version": step.version,
-                    "recorded_name": row.name,
-                    "registry_name": step.name,
-                    "recorded_checksum": row.checksum[:12],
-                    "registry_checksum": step.checksum[:12],
-                }
-            )
+        if row.name == step.name and row.checksum == step.checksum:
+            continue
+        record: dict[str, object] = {
+            "version": step.version,
+            "recorded_name": row.name,
+            "registry_name": step.name,
+            "recorded_checksum": row.checksum[:12],
+            "registry_checksum": step.checksum[:12],
+        }
+        if (
+            row.name == step.name
+            and row.revision is not None
+            and row.revision < step.revision
+            and row.checksum == _step_checksum_at(step, row.revision)
+        ):
+            # The applied step was identical in every respect but its revision, and
+            # the registry is the newer side — the documented way an additive
+            # change rides onto a step older databases have already recorded. A
+            # database recorded at a *later* revision than the code means the code
+            # is behind, which stays an unexplained checksum divergence.
+            record["recorded_revision"] = row.revision
+            record["registry_revision"] = step.revision
+            revision_drift.append(record)
+        else:
+            checksum_drift.append(record)
 
     applied: list[dict[str, object]] = []
     runtime_version = registry[-1].version
@@ -1536,10 +1587,11 @@ def apply_migrations(
     if policy not in DRIFT_POLICIES:
         policy = "report"
     drift: Mapping[str, object] | None = None
-    if checksum_drift or structural_drift:
+    if checksum_drift or revision_drift or structural_drift:
         drift = {
             "policy": policy,
             "checksum": checksum_drift,
+            "revision": revision_drift,
             "structural": structural_drift,
             "recorded_hash": (previous_hash or "")[:16],
             "current_hash": schema_hash[:16],
@@ -1559,7 +1611,11 @@ def apply_migrations(
     if drift is not None and policy == "fail":
         raise MigrationError(
             "SCHEMA_DRIFT_DETECTED",
-            detail="checksum" if checksum_drift else "structure",
+            detail=(
+                "checksum"
+                if checksum_drift
+                else ("revision" if revision_drift else "structure")
+            ),
         )
     return report
 

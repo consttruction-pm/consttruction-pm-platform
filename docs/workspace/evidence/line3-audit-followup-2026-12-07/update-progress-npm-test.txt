@@ -1,0 +1,24 @@
+PRO-001 Update Progress - apps/web npm test gate (trimmed transcript)
+command: npm test  (tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs)
+full stdout was 1998 lines, 161831 bytes (every test printed a passing "+" line). Kept here, unedited: the two stage
+banners and both summary blocks, which are the whole claim of this gate; the run produced no failing line, so the
+filter for failing lines returned nothing but its absence is the result.
+
+> @construction-pm/web@0.1.0 test
+> tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs
+ℹ tests 1939
+ℹ suites 11
+ℹ pass 1939
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 147600.23
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 849.5767

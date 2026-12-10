@@ -1,0 +1,1878 @@
+==============================================================================
+PRO-001 Update Progress - live witness over the composed family and the real stores
+generated: 2026-12-09 23:31 by  PYTHONPATH=src UP_BODIES_OUT=$UP_BODIES_OUT py -3 docs/workspace/evidence/line3-audit-followup-2026-12-07/update-progress-live-witness.py
+repo head: d118481f3
+path: /api/projects/project-1/p6/update-progress   scope: BackendScope(tenant_id='tenant-1', project_id='project-1', project_revision=7)
+==============================================================================
+
+--- 1. GET /p6/update-progress (the row)
+{
+  "body": {
+    "activity_count": 4,
+    "contract_version": "p6-update-progress.v1",
+    "current_data_date": "2026-01-15",
+    "help": {
+      "at_complete_units": "Ch. Activity Details Units tab: \"At Complete Units(or Cost) = Actual Units(or Cost) + Remaining Units(or Cost)\"",
+      "dialog": "Ch.14 \"Update Progress dialog box\", printed \"Page 181 of 187\" and \"Page 182 of 187\": Current Data Date, New Data Date, the two scopes, the recalculate switch, and Apply's four effects",
+      "procedure": "Ch.6 \"Update progress for spotlighted activities\", printed \"Page 13 of 61\": Tools > Update Progress, pick a new data date, update all highlighted or only selected, recalculate by duration type or always, Apply",
+      "promise": "Ch.6, printed \"Page 18 of 61\": \"P6 Professional will apply actual dates to the activities that should have started and finished, update the actual and remaining durations, and update the remaining units according to the new data date.\"",
+      "shortcut": "Ch.2 shortcut table: Alt-T, U -> Update Progress",
+      "spotlight": "Ch.6 Progress Spotlight, printed \"Page 13 of 61\": highlights \"the activities that fall between the last data date and the new data date\"",
+      "toolbar": "Ch.3 toolbar table: \"Update Progress - Opens the Update Progress dialog box. In this dialog box, you can estimate progress for spotlighted or selected activities.\""
+    },
+    "kind": "p6_update_progress_row",
+    "last_run": null,
+    "project_id": "project-1",
+    "project_name": "Tower A",
+    "recalculate_modes": [
+      {
+        "label_en": "Based on the activity duration type",
+        "value": "by_duration_type"
+      },
+      {
+        "label_en": "Always recalculate (Fixed Units / Fixed Units & Time)",
+        "value": "always"
+      }
+    ],
+    "scope": {
+      "project_id": "project-1",
+      "project_revision": 7,
+      "tenant_id": "tenant-1"
+    },
+    "scope_modes": [
+      {
+        "label_en": "All of the highlighted activities",
+        "value": "all_highlighted"
+      },
+      {
+        "label_en": "Only the activities that have been selected",
+        "value": "selected"
+      }
+    ],
+    "settings_present": true,
+    "settings_revision": 1
+  },
+  "status": 200,
+  "status_line": "200 OK"
+}
+   current data date: 2026-01-15   activities: 4   settings revision: 1
+   recalculate modes: [('by_duration_type', 'Based on the activity duration type'), ('always', 'Always recalculate (Fixed Units / Fixed Units & Time)')]
+   scope options: [('all_highlighted', 'All of the highlighted activities'), ('selected', 'Only the activities that have been selected')]
+   no date is invented: new_data_date=None
+
+--- 2. GET /p6/update-progress/catalogue
+{
+  "body": {
+    "contract_version": "p6-update-progress.v1",
+    "duration_type_branches": {
+      "always_recalculate": "every activity is treated as Fixed Units or Fixed Units/Time",
+      "duration_driven": [
+        "Fixed Duration & Units",
+        "Fixed Duration & Units/Time"
+      ],
+      "units_driven": [
+        "Fixed Units",
+        "Fixed Units/Time"
+      ]
+    },
+    "formulas": [
+      "actual_start_is_planned_start_when_earlier",
+      "remaining_is_early_finish_minus_new_data_date",
+      "actual_duration_is_original_minus_remaining",
+      "actual_units_is_percent_complete_times_at_complete",
+      "remaining_units_follow_the_new_data_date",
+      "actual_finish_is_planned_finish_when_earlier"
+    ],
+    "help": {
+      "at_complete_units": "Ch. Activity Details Units tab: \"At Complete Units(or Cost) = Actual Units(or Cost) + Remaining Units(or Cost)\"",
+      "dialog": "Ch.14 \"Update Progress dialog box\", printed \"Page 181 of 187\" and \"Page 182 of 187\": Current Data Date, New Data Date, the two scopes, the recalculate switch, and Apply's four effects",
+      "procedure": "Ch.6 \"Update progress for spotlighted activities\", printed \"Page 13 of 61\": Tools > Update Progress, pick a new data date, update all highlighted or only selected, recalculate by duration type or always, Apply",
+      "promise": "Ch.6, printed \"Page 18 of 61\": \"P6 Professional will apply actual dates to the activities that should have started and finished, update the actual and remaining durations, and update the remaining units according to the new data date.\"",
+      "shortcut": "Ch.2 shortcut table: Alt-T, U -> Update Progress",
+      "spotlight": "Ch.6 Progress Spotlight, printed \"Page 13 of 61\": highlights \"the activities that fall between the last data date and the new data date\"",
+      "toolbar": "Ch.3 toolbar table: \"Update Progress - Opens the Update Progress dialog box. In this dialog box, you can estimate progress for spotlighted or selected activities.\""
+    },
+    "immutability": "update_progress_runs has no update and no delete; each Apply is its own row, and every activity it moved owns a progress event in activity_progress_events",
+    "kind": "p6_update_progress_catalogue",
+    "limitations": [
+      "UPDATE_PROGRESS_NEW_DATA_DATE_MISSING",
+      "UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD",
+      "UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING",
+      "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND",
+      "UPDATE_PROGRESS_SCOPE_EMPTY",
+      "UPDATE_PROGRESS_ORIGINAL_DURATION_MISSING",
+      "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+      "UPDATE_PROGRESS_ACTIVITY_FINISHED",
+      "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED"
+    ],
+    "not_implemented": [
+      "Progress Spotlight curtain (CUBI has no spotlight display state, so the scope is the server-computed window)",
+      "Help's \"spotlighting turns off automatic scheduling\" (CUBI's schedule is not in that mode)",
+      "Timesheet-driven recalculation (the switch is honoured, there are no timesheets)"
+    ],
+    "recalculate_modes": [
+      "by_duration_type",
+      "always"
+    ],
+    "scope_modes": [
+      "all_highlighted",
+      "selected"
+    ]
+  },
+  "status": 200,
+  "status_line": "200 OK"
+}
+   scope modes: ['all_highlighted', 'selected']
+   recalculate modes: ['by_duration_type', 'always']
+   not implemented: ['Progress Spotlight curtain (CUBI has no spotlight display state, so the scope is the server-computed window)', 'Help\'s "spotlighting turns off automatic scheduling" (CUBI\'s schedule is not in that mode)', 'Timesheet-driven recalculation (the switch is honoured, there are no timesheets)']
+   immutability: update_progress_runs has no update and no delete; each Apply is its own row, and every activity it moved owns a progress event in activity_progress_events
+   help citations: ['at_complete_units', 'dialog', 'procedure', 'promise', 'shortcut', 'spotlight', 'toolbar']
+
+--- 3. GET /p6/update-progress/counts?new_data_date=2026-01-31
+{
+  "body": {
+    "facts": 4,
+    "facts_source": "published-schedule-facts",
+    "highlighted": 2,
+    "refused": 2
+  },
+  "status": 200,
+  "status_line": "200 OK"
+}
+   highlighted: 2   refused: 2   facts: 4 (published-schedule-facts)
+   the counts read is bare: kind=None contract=None
+
+--- 4. GET /p6/update-progress/counts?new_data_date=2026-01-14
+{
+  "body": {
+    "detail": {
+      "current_data_date": "2026-01-15",
+      "new_data_date": "2026-01-14"
+    },
+    "error": "UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD",
+    "facts": 4,
+    "highlighted": 0
+  },
+  "status": 200,
+  "status_line": "200 OK"
+}
+   refusal code: UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD   counters it still knows: 0/None
+
+--- 5. POST /p6/update-progress/plan
+{
+  "body": {
+    "content_sha256": "695b910f9935d2a9cc2ccdf861f7e1a2a676ee9e8577a4c87933ad50a42159ba",
+    "contract": "p6-update-progress.v1",
+    "counts": {
+      "changed": 2,
+      "considered": 4,
+      "in_scope": 2,
+      "refused": 2
+    },
+    "current_data_date": "2026-01-15",
+    "formula_names": [
+      "actual_start_is_planned_start_when_earlier",
+      "remaining_is_early_finish_minus_new_data_date",
+      "actual_duration_is_original_minus_remaining",
+      "actual_units_is_percent_complete_times_at_complete",
+      "remaining_units_follow_the_new_data_date",
+      "actual_finish_is_planned_finish_when_earlier"
+    ],
+    "kind": "p6_update_progress_plan",
+    "limitation_codes": [
+      "UPDATE_PROGRESS_NEW_DATA_DATE_MISSING",
+      "UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD",
+      "UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING",
+      "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND",
+      "UPDATE_PROGRESS_SCOPE_EMPTY",
+      "UPDATE_PROGRESS_ORIGINAL_DURATION_MISSING",
+      "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+      "UPDATE_PROGRESS_ACTIVITY_FINISHED",
+      "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED"
+    ],
+    "new_data_date": "2026-01-31",
+    "project_name": "Tower A",
+    "recalculate_mode": "by_duration_type",
+    "rows": [
+      {
+        "activity_id": "A100",
+        "after": {
+          "actual_duration": 15,
+          "actual_finish": null,
+          "actual_start": "2026-01-05",
+          "expected_finish": null,
+          "original_duration": 20,
+          "percent_complete": 40.0,
+          "planned_finish": null,
+          "remaining_duration": 5
+        },
+        "assignments": [
+          {
+            "actual_units": "0",
+            "assignment_id": "RA1",
+            "at_complete_units": "20",
+            "formulas": [
+              "actual_units_is_percent_complete_times_at_complete",
+              "remaining_units_follow_the_new_data_date"
+            ],
+            "planned_units": "40",
+            "remaining_units": "20",
+            "resource_id": "elec",
+            "target_actual_units": "8",
+            "target_remaining_units": "12"
+          }
+        ],
+        "at_complete_units": "20",
+        "before": {
+          "actual_finish": null,
+          "actual_start": null,
+          "expected_finish": null,
+          "original_duration": 20,
+          "percent_complete": 40.0,
+          "planned_finish": null,
+          "remaining_duration": 10
+        },
+        "changed": true,
+        "day_basis": "calendar_days",
+        "duration_type": "Fixed Units",
+        "formulas": [
+          "actual_start_is_planned_start_when_earlier",
+          "remaining_is_early_finish_minus_new_data_date",
+          "actual_duration_is_original_minus_remaining"
+        ],
+        "in_scope": true,
+        "limitations": [
+          "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED",
+          "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND"
+        ],
+        "name": "activity A100",
+        "percent_complete_type": "UNITS",
+        "ratio": "0.4",
+        "ratio_basis": "RATIO_FROM_UNITS_PERCENT",
+        "schedule_facts": {
+          "early_finish": "2026-02-05",
+          "planned_finish": "2026-02-05",
+          "planned_start": "2026-01-05",
+          "source": "published-schedule-facts"
+        },
+        "scope_reason": "requested",
+        "status": "Not Started",
+        "treated_as_units": true
+      },
+      {
+        "activity_id": "A200",
+        "after": {
+          "actual_duration": 20,
+          "actual_finish": "2026-01-20",
+          "actual_start": "2026-01-10",
+          "expected_finish": null,
+          "original_duration": 20,
+          "percent_complete": null,
+          "planned_finish": null,
+          "remaining_duration": 0
+        },
+        "assignments": [],
+        "at_complete_units": null,
+        "before": {
+          "actual_finish": null,
+          "actual_start": null,
+          "expected_finish": null,
+          "original_duration": 20,
+          "percent_complete": null,
+          "planned_finish": null,
+          "remaining_duration": 10
+        },
+        "changed": true,
+        "day_basis": "calendar_days",
+        "duration_type": "Fixed Duration & Units",
+        "formulas": [
+          "actual_start_is_planned_start_when_earlier",
+          "remaining_is_early_finish_minus_new_data_date",
+          "actual_duration_is_original_minus_remaining",
+          "actual_finish_is_planned_finish_when_earlier"
+        ],
+        "in_scope": true,
+        "limitations": [
+          "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED",
+          "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+          "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND"
+        ],
+        "name": "activity A200",
+        "percent_complete_type": "DURATION",
+        "ratio": null,
+        "ratio_basis": "RATIO_MISSING",
+        "schedule_facts": {
+          "early_finish": "2026-01-20",
+          "planned_finish": "2026-01-20",
+          "planned_start": "2026-01-10",
+          "source": "published-schedule-facts"
+        },
+        "scope_reason": "requested",
+        "status": "Not Started",
+        "treated_as_units": false
+      },
+      {
+        "activity_id": "A300",
+        "after": {},
+        "assignments": [],
+        "at_complete_units": null,
+        "before": {},
+        "changed": false,
+        "day_basis": "not_applied",
+        "duration_type": "unknown",
+        "formulas": [],
+        "in_scope": false,
+        "limitations": [
+          "UPDATE_PROGRESS_STARTS_AFTER_NEW_DATA_DATE"
+        ],
+        "name": "A300",
+        "percent_complete_type": "unknown",
+        "ratio": null,
+        "ratio_basis": "RATIO_MISSING",
+        "schedule_facts": null,
+        "scope_reason": "UPDATE_PROGRESS_STARTS_AFTER_NEW_DATA_DATE",
+        "status": "unknown",
+        "treated_as_units": false
+      },
+      {
+        "activity_id": "A400",
+        "after": {},
+        "assignments": [],
+        "at_complete_units": null,
+        "before": {},
+        "changed": false,
+        "day_basis": "not_applied",
+        "duration_type": "unknown",
+        "formulas": [],
+        "in_scope": false,
+        "limitations": [
+          "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE"
+        ],
+        "name": "A400",
+        "percent_complete_type": "unknown",
+        "ratio": null,
+        "ratio_basis": "RATIO_MISSING",
+        "schedule_facts": null,
+        "scope_reason": "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE",
+        "status": "unknown",
+        "treated_as_units": false
+      }
+    ],
+    "scope_basis": "activities whose planned start is on or before the new data date and whose early finish is on or after the current data date (CUBI has no spotlight curtain)",
+    "scope_mode": "all_highlighted",
+    "settings_revision": 1,
+    "totals": {
+      "actual_finishes_written": 1,
+      "actual_starts_written": 2,
+      "changed": 2,
+      "days_moved": 16,
+      "refused": 2,
+      "remaining_recomputed": 2,
+      "units_recomputed": 1
+    },
+    "writes": false
+  },
+  "request": {
+    "expected_settings_revision": 1,
+    "new_data_date": "2026-01-31",
+    "project_name": "Tower A",
+    "recalculate_mode": "by_duration_type",
+    "scope_mode": "all_highlighted"
+  },
+  "status": 200,
+  "status_line": "200 OK"
+}
+   envelope: kind=p6_update_progress_plan contract=None
+   writes flag: False   digest: 695b910f9935d2a9cc2ccdf861f7e1a2a676ee9e8577a4c87933ad50a42159ba
+   counts: {'considered': 4, 'in_scope': 2, 'changed': 2, 'refused': 2}   totals: {'changed': 2, 'days_moved': 16, 'actual_starts_written': 2, 'actual_finishes_written': 1, 'remaining_recomputed': 2, 'units_recomputed': 1, 'refused': 2}
+   scope basis: activities whose planned start is on or before the new data date and whose early finish is on or after the current data date (CUBI has no spotlight curtain)
+   A100 in_scope=True changed=True treated_as_units=True before={'actual_start': None, 'actual_finish': None, 'remaining_duration': 10, 'original_duration': 20, 'percent_complete': 40.0, 'planned_finish': None, 'expected_finish': None} after={'actual_start': '2026-01-05', 'actual_finish': None, 'remaining_duration': 5, 'original_duration': 20, 'percent_complete': 40.0, 'planned_finish': None, 'expected_finish': None, 'actual_duration': 15}
+       formulas=['actual_start_is_planned_start_when_earlier', 'remaining_is_early_finish_minus_new_data_date', 'actual_duration_is_original_minus_remaining'] limitations=['UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED', 'UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND'] day_basis=calendar_days ratio=0.4 (RATIO_FROM_UNITS_PERCENT)
+       assignments=[{'assignment_id': 'RA1', 'resource_id': 'elec', 'actual_units': '0', 'remaining_units': '20', 'planned_units': '40', 'at_complete_units': '20', 'target_actual_units': '8', 'target_remaining_units': '12', 'formulas': ['actual_units_is_percent_complete_times_at_complete', 'remaining_units_follow_the_new_data_date']}]
+   A200 in_scope=True changed=True treated_as_units=False before={'actual_start': None, 'actual_finish': None, 'remaining_duration': 10, 'original_duration': 20, 'percent_complete': None, 'planned_finish': None, 'expected_finish': None} after={'actual_start': '2026-01-10', 'actual_finish': '2026-01-20', 'remaining_duration': 0, 'original_duration': 20, 'percent_complete': None, 'planned_finish': None, 'expected_finish': None, 'actual_duration': 20}
+       formulas=['actual_start_is_planned_start_when_earlier', 'remaining_is_early_finish_minus_new_data_date', 'actual_duration_is_original_minus_remaining', 'actual_finish_is_planned_finish_when_earlier'] limitations=['UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED', 'UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING', 'UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND'] day_basis=calendar_days ratio=None (RATIO_MISSING)
+       assignments=[]
+   A300 in_scope=False changed=False treated_as_units=False before={} after={}
+       formulas=[] limitations=['UPDATE_PROGRESS_STARTS_AFTER_NEW_DATA_DATE'] day_basis=not_applied ratio=None (RATIO_MISSING)
+       assignments=[]
+   A400 in_scope=False changed=False treated_as_units=False before={} after={}
+       formulas=[] limitations=['UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE'] day_basis=not_applied ratio=None (RATIO_MISSING)
+       assignments=[]
+   stores before the plan: data date 2026-01-15 rev 1 register 0
+   stores after the plan:  data date 2026-01-15 rev 1 register 0
+
+--- 6. POST /p6/update-progress/run
+{
+  "body": {
+    "actor_user_id": "u1",
+    "applied": {
+      "activities_updated": 2,
+      "assignment_units_updated": 1,
+      "data_date_moved_to": "2026-01-31",
+      "progress_events_recorded": 0,
+      "settings_revision": 2
+    },
+    "content_sha256": "2b284ec2d6ba9a172ad2d6d769a364c68bfe2748978be2cb237d9fa6d798b3f8",
+    "contract_version": "p6-update-progress.v1",
+    "help": {
+      "at_complete_units": "Ch. Activity Details Units tab: \"At Complete Units(or Cost) = Actual Units(or Cost) + Remaining Units(or Cost)\"",
+      "dialog": "Ch.14 \"Update Progress dialog box\", printed \"Page 181 of 187\" and \"Page 182 of 187\": Current Data Date, New Data Date, the two scopes, the recalculate switch, and Apply's four effects",
+      "procedure": "Ch.6 \"Update progress for spotlighted activities\", printed \"Page 13 of 61\": Tools > Update Progress, pick a new data date, update all highlighted or only selected, recalculate by duration type or always, Apply",
+      "promise": "Ch.6, printed \"Page 18 of 61\": \"P6 Professional will apply actual dates to the activities that should have started and finished, update the actual and remaining durations, and update the remaining units according to the new data date.\"",
+      "shortcut": "Ch.2 shortcut table: Alt-T, U -> Update Progress",
+      "spotlight": "Ch.6 Progress Spotlight, printed \"Page 13 of 61\": highlights \"the activities that fall between the last data date and the new data date\"",
+      "toolbar": "Ch.3 toolbar table: \"Update Progress - Opens the Update Progress dialog box. In this dialog box, you can estimate progress for spotlighted or selected activities.\""
+    },
+    "kind": "p6_update_progress_run",
+    "new_data_date": "2026-01-31",
+    "plan": {
+      "contract": "p6-update-progress.v1",
+      "counts": {
+        "changed": 2,
+        "considered": 4,
+        "in_scope": 2,
+        "refused": 2
+      },
+      "current_data_date": "2026-01-15",
+      "formula_names": [
+        "actual_start_is_planned_start_when_earlier",
+        "remaining_is_early_finish_minus_new_data_date",
+        "actual_duration_is_original_minus_remaining",
+        "actual_units_is_percent_complete_times_at_complete",
+        "remaining_units_follow_the_new_data_date",
+        "actual_finish_is_planned_finish_when_earlier"
+      ],
+      "kind": "p6_update_progress_plan",
+      "limitation_codes": [
+        "UPDATE_PROGRESS_NEW_DATA_DATE_MISSING",
+        "UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD",
+        "UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING",
+        "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND",
+        "UPDATE_PROGRESS_SCOPE_EMPTY",
+        "UPDATE_PROGRESS_ORIGINAL_DURATION_MISSING",
+        "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+        "UPDATE_PROGRESS_ACTIVITY_FINISHED",
+        "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED"
+      ],
+      "new_data_date": "2026-01-31",
+      "project_name": "Tower A",
+      "recalculate_mode": "by_duration_type",
+      "rows": [
+        {
+          "activity_id": "A100",
+          "after": {
+            "actual_duration": 15,
+            "actual_finish": null,
+            "actual_start": "2026-01-05",
+            "expected_finish": null,
+            "original_duration": 20,
+            "percent_complete": 40.0,
+            "planned_finish": null,
+            "remaining_duration": 5
+          },
+          "assignments": [
+            {
+              "actual_units": "0",
+              "assignment_id": "RA1",
+              "at_complete_units": "20",
+              "formulas": [
+                "actual_units_is_percent_complete_times_at_complete",
+                "remaining_units_follow_the_new_data_date"
+              ],
+              "planned_units": "40",
+              "remaining_units": "20",
+              "resource_id": "elec",
+              "target_actual_units": "8",
+              "target_remaining_units": "12"
+            }
+          ],
+          "at_complete_units": "20",
+          "before": {
+            "actual_finish": null,
+            "actual_start": null,
+            "expected_finish": null,
+            "original_duration": 20,
+            "percent_complete": 40.0,
+            "planned_finish": null,
+            "remaining_duration": 10
+          },
+          "changed": true,
+          "day_basis": "calendar_days",
+          "duration_type": "Fixed Units",
+          "formulas": [
+            "actual_start_is_planned_start_when_earlier",
+            "remaining_is_early_finish_minus_new_data_date",
+            "actual_duration_is_original_minus_remaining"
+          ],
+          "in_scope": true,
+          "limitations": [
+            "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED",
+            "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND"
+          ],
+          "name": "activity A100",
+          "percent_complete_type": "UNITS",
+          "ratio": "0.4",
+          "ratio_basis": "RATIO_FROM_UNITS_PERCENT",
+          "schedule_facts": {
+            "early_finish": "2026-02-05",
+            "planned_finish": "2026-02-05",
+            "planned_start": "2026-01-05",
+            "source": "published-schedule-facts"
+          },
+          "scope_reason": "requested",
+          "status": "Not Started",
+          "treated_as_units": true
+        },
+        {
+          "activity_id": "A200",
+          "after": {
+            "actual_duration": 20,
+            "actual_finish": "2026-01-20",
+            "actual_start": "2026-01-10",
+            "expected_finish": null,
+            "original_duration": 20,
+            "percent_complete": null,
+            "planned_finish": null,
+            "remaining_duration": 0
+          },
+          "assignments": [],
+          "at_complete_units": null,
+          "before": {
+            "actual_finish": null,
+            "actual_start": null,
+            "expected_finish": null,
+            "original_duration": 20,
+            "percent_complete": null,
+            "planned_finish": null,
+            "remaining_duration": 10
+          },
+          "changed": true,
+          "day_basis": "calendar_days",
+          "duration_type": "Fixed Duration & Units",
+          "formulas": [
+            "actual_start_is_planned_start_when_earlier",
+            "remaining_is_early_finish_minus_new_data_date",
+            "actual_duration_is_original_minus_remaining",
+            "actual_finish_is_planned_finish_when_earlier"
+          ],
+          "in_scope": true,
+          "limitations": [
+            "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED",
+            "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+            "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND"
+          ],
+          "name": "activity A200",
+          "percent_complete_type": "DURATION",
+          "ratio": null,
+          "ratio_basis": "RATIO_MISSING",
+          "schedule_facts": {
+            "early_finish": "2026-01-20",
+            "planned_finish": "2026-01-20",
+            "planned_start": "2026-01-10",
+            "source": "published-schedule-facts"
+          },
+          "scope_reason": "requested",
+          "status": "Not Started",
+          "treated_as_units": false
+        },
+        {
+          "activity_id": "A300",
+          "after": {},
+          "assignments": [],
+          "at_complete_units": null,
+          "before": {},
+          "changed": false,
+          "day_basis": "not_applied",
+          "duration_type": "unknown",
+          "formulas": [],
+          "in_scope": false,
+          "limitations": [
+            "UPDATE_PROGRESS_STARTS_AFTER_NEW_DATA_DATE"
+          ],
+          "name": "A300",
+          "percent_complete_type": "unknown",
+          "ratio": null,
+          "ratio_basis": "RATIO_MISSING",
+          "schedule_facts": null,
+          "scope_reason": "UPDATE_PROGRESS_STARTS_AFTER_NEW_DATA_DATE",
+          "status": "unknown",
+          "treated_as_units": false
+        },
+        {
+          "activity_id": "A400",
+          "after": {},
+          "assignments": [],
+          "at_complete_units": null,
+          "before": {},
+          "changed": false,
+          "day_basis": "not_applied",
+          "duration_type": "unknown",
+          "formulas": [],
+          "in_scope": false,
+          "limitations": [
+            "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE"
+          ],
+          "name": "A400",
+          "percent_complete_type": "unknown",
+          "ratio": null,
+          "ratio_basis": "RATIO_MISSING",
+          "schedule_facts": null,
+          "scope_reason": "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE",
+          "status": "unknown",
+          "treated_as_units": false
+        }
+      ],
+      "scope_basis": "activities whose planned start is on or before the new data date and whose early finish is on or after the current data date (CUBI has no spotlight curtain)",
+      "scope_mode": "all_highlighted",
+      "settings_revision": 1,
+      "totals": {
+        "actual_finishes_written": 1,
+        "actual_starts_written": 2,
+        "changed": 2,
+        "days_moved": 16,
+        "refused": 2,
+        "remaining_recomputed": 2,
+        "units_recomputed": 1
+      }
+    },
+    "previous_data_date": "2026-01-15",
+    "progress_event_ids": [],
+    "recalculate_mode": "by_duration_type",
+    "requested_at": "2026-02-01T09:00:00+00:00",
+    "run_id": "up-4c588fe095492106a5dc6630",
+    "scope": {
+      "project_id": "project-1",
+      "project_revision": 7,
+      "tenant_id": "tenant-1"
+    },
+    "scope_mode": "all_highlighted",
+    "settings_revision": 2,
+    "totals": {
+      "actual_finishes_written": 1,
+      "actual_starts_written": 2,
+      "changed": 2,
+      "days_moved": 16,
+      "refused": 2,
+      "remaining_recomputed": 2,
+      "units_recomputed": 1
+    },
+    "updated_activity_ids": [
+      "A100",
+      "A200"
+    ]
+  },
+  "status": 200,
+  "status_line": "200 OK"
+}
+   applied: {'activities_updated': 2, 'assignment_units_updated': 1, 'progress_events_recorded': 0, 'data_date_moved_to': '2026-01-31', 'settings_revision': 2}
+   receipt: up-4c588fe095492106a5dc6630 digest 2b284ec2d6ba9a172ad2d6d769a364c68bfe2748978be2cb237d9fa6d798b3f8
+   data date: 2026-01-15 -> 2026-01-31
+   settings revision: 1 -> 2
+   register rows: 0 -> 1
+   assignment RA1 units: {'actual_units': '0', 'remaining_units': '20', 'units': '40'} -> {'actual_units': '8', 'remaining_units': '12', 'units': '40'}
+   A100 (planned in_scope=True changed=True): plan 2026-01-05..None rem=5 pct=40.0 | stored 2026-01-05.. rem=5 pct=40.0  plan equals the stored row
+   A200 (planned in_scope=True changed=True): plan 2026-01-10..2026-01-20 rem=0 pct=None | stored 2026-01-10..2026-01-20 rem=0 pct=None  plan equals the stored row
+   A300 (planned in_scope=False changed=False): plan None..None rem=None pct=None | stored .. rem=10 pct=None  plan equals the stored row
+   A400 (planned in_scope=False changed=False): plan None..None rem=None pct=None | stored 2026-01-06..2026-01-12 rem=0 pct=100.0  plan equals the stored row
+   At Complete = Actual + Remaining = 8 + 12 = 20; the assignment budget is 40; Actual = pct(40.0) x At Complete = 8.0
+
+--- 7. GET /p6/update-progress/runs?limit=50
+{
+  "body": {
+    "contract_version": "p6-update-progress.v1",
+    "count": 1,
+    "kind": "p6_update_progress_run_list",
+    "runs": [
+      {
+        "actor_user_id": "u1",
+        "changed_count": 2,
+        "considered_count": 4,
+        "content_sha256": "2b284ec2d6ba9a172ad2d6d769a364c68bfe2748978be2cb237d9fa6d798b3f8",
+        "new_data_date": "2026-01-31",
+        "previous_data_date": "2026-01-15",
+        "recalculate_mode": "by_duration_type",
+        "refused_count": 2,
+        "requested_at": "2026-02-01T09:00:00+00:00",
+        "run_id": "up-4c588fe095492106a5dc6630",
+        "scope_mode": "all_highlighted",
+        "settings_revision": 2
+      }
+    ],
+    "scope": {
+      "project_id": "project-1",
+      "project_revision": 7,
+      "tenant_id": "tenant-1"
+    }
+  },
+  "status": 200,
+  "status_line": "200 OK"
+}
+   count: 1   first row: up-4c588fe095492106a5dc6630
+   register columns: considered=4 changed=2 refused=2 revision=2
+
+--- 8. GET /p6/update-progress/runs/<id> (the register read-back)
+{
+  "body": {
+    "actor_user_id": "u1",
+    "changed_count": 2,
+    "considered_count": 4,
+    "content_sha256": "2b284ec2d6ba9a172ad2d6d769a364c68bfe2748978be2cb237d9fa6d798b3f8",
+    "contract_version": "p6-update-progress.v1",
+    "help": {
+      "at_complete_units": "Ch. Activity Details Units tab: \"At Complete Units(or Cost) = Actual Units(or Cost) + Remaining Units(or Cost)\"",
+      "dialog": "Ch.14 \"Update Progress dialog box\", printed \"Page 181 of 187\" and \"Page 182 of 187\": Current Data Date, New Data Date, the two scopes, the recalculate switch, and Apply's four effects",
+      "procedure": "Ch.6 \"Update progress for spotlighted activities\", printed \"Page 13 of 61\": Tools > Update Progress, pick a new data date, update all highlighted or only selected, recalculate by duration type or always, Apply",
+      "promise": "Ch.6, printed \"Page 18 of 61\": \"P6 Professional will apply actual dates to the activities that should have started and finished, update the actual and remaining durations, and update the remaining units according to the new data date.\"",
+      "shortcut": "Ch.2 shortcut table: Alt-T, U -> Update Progress",
+      "spotlight": "Ch.6 Progress Spotlight, printed \"Page 13 of 61\": highlights \"the activities that fall between the last data date and the new data date\"",
+      "toolbar": "Ch.3 toolbar table: \"Update Progress - Opens the Update Progress dialog box. In this dialog box, you can estimate progress for spotlighted or selected activities.\""
+    },
+    "kind": "p6_update_progress_run",
+    "new_data_date": "2026-01-31",
+    "plan": {
+      "contract": "p6-update-progress.v1",
+      "counts": {
+        "changed": 2,
+        "considered": 4,
+        "in_scope": 2,
+        "refused": 2
+      },
+      "current_data_date": "2026-01-15",
+      "formula_names": [
+        "actual_start_is_planned_start_when_earlier",
+        "remaining_is_early_finish_minus_new_data_date",
+        "actual_duration_is_original_minus_remaining",
+        "actual_units_is_percent_complete_times_at_complete",
+        "remaining_units_follow_the_new_data_date",
+        "actual_finish_is_planned_finish_when_earlier"
+      ],
+      "kind": "p6_update_progress_plan",
+      "limitation_codes": [
+        "UPDATE_PROGRESS_NEW_DATA_DATE_MISSING",
+        "UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD",
+        "UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING",
+        "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND",
+        "UPDATE_PROGRESS_SCOPE_EMPTY",
+        "UPDATE_PROGRESS_ORIGINAL_DURATION_MISSING",
+        "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+        "UPDATE_PROGRESS_ACTIVITY_FINISHED",
+        "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED"
+      ],
+      "new_data_date": "2026-01-31",
+      "project_name": "Tower A",
+      "recalculate_mode": "by_duration_type",
+      "rows": [
+        {
+          "activity_id": "A100",
+          "after": {
+            "actual_duration": 15,
+            "actual_finish": null,
+            "actual_start": "2026-01-05",
+            "expected_finish": null,
+            "original_duration": 20,
+            "percent_complete": 40.0,
+            "planned_finish": null,
+            "remaining_duration": 5
+          },
+          "assignments": [
+            {
+              "actual_units": "0",
+              "assignment_id": "RA1",
+              "at_complete_units": "20",
+              "formulas": [
+                "actual_units_is_percent_complete_times_at_complete",
+                "remaining_units_follow_the_new_data_date"
+              ],
+              "planned_units": "40",
+              "remaining_units": "20",
+              "resource_id": "elec",
+              "target_actual_units": "8",
+              "target_remaining_units": "12"
+            }
+          ],
+          "at_complete_units": "20",
+          "before": {
+            "actual_finish": null,
+            "actual_start": null,
+            "expected_finish": null,
+            "original_duration": 20,
+            "percent_complete": 40.0,
+            "planned_finish": null,
+            "remaining_duration": 10
+          },
+          "changed": true,
+          "day_basis": "calendar_days",
+          "duration_type": "Fixed Units",
+          "formulas": [
+            "actual_start_is_planned_start_when_earlier",
+            "remaining_is_early_finish_minus_new_data_date",
+            "actual_duration_is_original_minus_remaining"
+          ],
+          "in_scope": true,
+          "limitations": [
+            "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED",
+            "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND"
+          ],
+          "name": "activity A100",
+          "percent_complete_type": "UNITS",
+          "ratio": "0.4",
+          "ratio_basis": "RATIO_FROM_UNITS_PERCENT",
+          "schedule_facts": {
+            "early_finish": "2026-02-05",
+            "planned_finish": "2026-02-05",
+            "planned_start": "2026-01-05",
+            "source": "published-schedule-facts"
+          },
+          "scope_reason": "requested",
+          "status": "Not Started",
+          "treated_as_units": true
+        },
+        {
+          "activity_id": "A200",
+          "after": {
+            "actual_duration": 20,
+            "actual_finish": "2026-01-20",
+            "actual_start": "2026-01-10",
+            "expected_finish": null,
+            "original_duration": 20,
+            "percent_complete": null,
+            "planned_finish": null,
+            "remaining_duration": 0
+          },
+          "assignments": [],
+          "at_complete_units": null,
+          "before": {
+            "actual_finish": null,
+            "actual_start": null,
+            "expected_finish": null,
+            "original_duration": 20,
+            "percent_complete": null,
+            "planned_finish": null,
+            "remaining_duration": 10
+          },
+          "changed": true,
+          "day_basis": "calendar_days",
+          "duration_type": "Fixed Duration & Units",
+          "formulas": [
+            "actual_start_is_planned_start_when_earlier",
+            "remaining_is_early_finish_minus_new_data_date",
+            "actual_duration_is_original_minus_remaining",
+            "actual_finish_is_planned_finish_when_earlier"
+          ],
+          "in_scope": true,
+          "limitations": [
+            "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED",
+            "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+            "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND"
+          ],
+          "name": "activity A200",
+          "percent_complete_type": "DURATION",
+          "ratio": null,
+          "ratio_basis": "RATIO_MISSING",
+          "schedule_facts": {
+            "early_finish": "2026-01-20",
+            "planned_finish": "2026-01-20",
+            "planned_start": "2026-01-10",
+            "source": "published-schedule-facts"
+          },
+          "scope_reason": "requested",
+          "status": "Not Started",
+          "treated_as_units": false
+        },
+        {
+          "activity_id": "A300",
+          "after": {},
+          "assignments": [],
+          "at_complete_units": null,
+          "before": {},
+          "changed": false,
+          "day_basis": "not_applied",
+          "duration_type": "unknown",
+          "formulas": [],
+          "in_scope": false,
+          "limitations": [
+            "UPDATE_PROGRESS_STARTS_AFTER_NEW_DATA_DATE"
+          ],
+          "name": "A300",
+          "percent_complete_type": "unknown",
+          "ratio": null,
+          "ratio_basis": "RATIO_MISSING",
+          "schedule_facts": null,
+          "scope_reason": "UPDATE_PROGRESS_STARTS_AFTER_NEW_DATA_DATE",
+          "status": "unknown",
+          "treated_as_units": false
+        },
+        {
+          "activity_id": "A400",
+          "after": {},
+          "assignments": [],
+          "at_complete_units": null,
+          "before": {},
+          "changed": false,
+          "day_basis": "not_applied",
+          "duration_type": "unknown",
+          "formulas": [],
+          "in_scope": false,
+          "limitations": [
+            "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE"
+          ],
+          "name": "A400",
+          "percent_complete_type": "unknown",
+          "ratio": null,
+          "ratio_basis": "RATIO_MISSING",
+          "schedule_facts": null,
+          "scope_reason": "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE",
+          "status": "unknown",
+          "treated_as_units": false
+        }
+      ],
+      "scope_basis": "activities whose planned start is on or before the new data date and whose early finish is on or after the current data date (CUBI has no spotlight curtain)",
+      "scope_mode": "all_highlighted",
+      "settings_revision": 1,
+      "totals": {
+        "actual_finishes_written": 1,
+        "actual_starts_written": 2,
+        "changed": 2,
+        "days_moved": 16,
+        "refused": 2,
+        "remaining_recomputed": 2,
+        "units_recomputed": 1
+      }
+    },
+    "plan_payload": "{\"contract\": \"p6-update-progress.v1\", \"counts\": {\"changed\": 2, \"considered\": 4, \"in_scope\": 2, \"refused\": 2}, \"current_data_date\": \"2026-01-15\", \"formula_names\": [\"actual_start_is_planned_start_when_earlier\", \"remaining_is_early_finish_minus_new_data_date\", \"actual_duration_is_original_minus_remaining\", \"actual_units_is_percent_complete_times_at_complete\", \"remaining_units_follow_the_new_data_date\", \"actual_finish_is_planned_finish_when_earlier\"], \"kind\": \"p6_update_progress_plan\", \"limitation_codes\": [\"UPDATE_PROGRESS_NEW_DATA_DATE_MISSING\", \"UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD\", \"UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING\", \"UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND\", \"UPDATE_PROGRESS_SCOPE_EMPTY\", \"UPDATE_PROGRESS_ORIGINAL_DURATION_MISSING\", \"UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING\", \"UPDATE_PROGRESS_ACTIVITY_FINISHED\", \"UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED\"], \"new_data_date\": \"2026-01-31\", \"project_name\": \"Tower A\", \"recalculate_mode\": \"by_duration_type\", \"rows\": [{\"activity_id\": \"A100\", \"after\": {\"actual_duration\": 15, \"actual_finish\": null, \"actual_start\": \"2026-01-05\", \"expected_finish\": null, \"original_duration\": 20, \"percent_complete\": 40.0, \"planned_finish\": null, \"remaining_duration\": 5}, \"assignments\": [{\"actual_units\": \"0\", \"assignment_id\": \"RA1\", \"at_complete_units\": \"20\", \"formulas\": [\"actual_units_is_percent_complete_times_at_complete\", \"remaining_units_follow_the_new_data_date\"], \"planned_units\": \"40\", \"remaining_units\": \"20\", \"resource_id\": \"elec\", \"target_actual_units\": \"8\", \"target_remaining_units\": \"12\"}], \"at_complete_units\": \"20\", \"before\": {\"actual_finish\": null, \"actual_start\": null, \"expected_finish\": null, \"original_duration\": 20, \"percent_complete\": 40.0, \"planned_finish\": null, \"remaining_duration\": 10}, \"changed\": true, \"day_basis\": \"calendar_days\", \"duration_type\": \"Fixed Units\", \"formulas\": [\"actual_start_is_planned_start_when_earlier\", \"remaining_is_early_finish_minus_new_data_date\", \"actual_duration_is_original_minus_remaining\"], \"in_scope\": true, \"limitations\": [\"UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED\", \"UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND\"], \"name\": \"activity A100\", \"percent_complete_type\": \"UNITS\", \"ratio\": \"0.4\", \"ratio_basis\": \"RATIO_FROM_UNITS_PERCENT\", \"schedule_facts\": {\"early_finish\": \"2026-02-05\", \"planned_finish\": \"2026-02-05\", \"planned_start\": \"2026-01-05\", \"source\": \"published-schedule-facts\"}, \"scope_reason\": \"requested\", \"status\": \"Not Started\", \"treated_as_units\": true}, {\"activity_id\": \"A200\", \"after\": {\"actual_duration\": 20, \"actual_finish\": \"2026-01-20\", \"actual_start\": \"2026-01-10\", \"expected_finish\": null, \"original_duration\": 20, \"percent_complete\": null, \"planned_finish\": null, \"remaining_duration\": 0}, \"assignments\": [], \"at_complete_units\": null, \"before\": {\"actual_finish\": null, \"actual_start\": null, \"expected_finish\": null, \"original_duration\": 20, \"percent_complete\": null, \"planned_finish\": null, \"remaining_duration\": 10}, \"changed\": true, \"day_basis\": \"calendar_days\", \"duration_type\": \"Fixed Duration & Units\", \"formulas\": [\"actual_start_is_planned_start_when_earlier\", \"remaining_is_early_finish_minus_new_data_date\", \"actual_duration_is_original_minus_remaining\", \"actual_finish_is_planned_finish_when_earlier\"], \"in_scope\": true, \"limitations\": [\"UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED\", \"UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING\", \"UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND\"], \"name\": \"activity A200\", \"percent_complete_type\": \"DURATION\", \"ratio\": null, \"ratio_basis\": \"RATIO_MISSING\", \"schedule_facts\": {\"early_finish\": \"2026-01-20\", \"planned_finish\": \"2026-01-20\", \"planned_start\": \"2026-01-10\", \"source\": \"published-schedule-facts\"}, \"scope_reason\": \"requested\", \"status\": \"Not Started\", \"treated_as_units\": false}, {\"activity_id\": \"A300\", \"after\": {}, \"assignments\": [], \"at_complete_units\": null, \"before\": {}, \"changed\": false, \"day_basis\": \"not_applied\", \"duration_type\": \"unknown\", \"formulas\": [], \"in_scope\": false, \"limitations\": [\"UPDATE_PROGRESS_STARTS_AFTER_NEW_DATA_DATE\"], \"name\": \"A300\", \"percent_complete_type\": \"unknown\", \"ratio\": null, \"ratio_basis\": \"RATIO_MISSING\", \"schedule_facts\": null, \"scope_reason\": \"UPDATE_PROGRESS_STARTS_AFTER_NEW_DATA_DATE\", \"status\": \"unknown\", \"treated_as_units\": false}, {\"activity_id\": \"A400\", \"after\": {}, \"assignments\": [], \"at_complete_units\": null, \"before\": {}, \"changed\": false, \"day_basis\": \"not_applied\", \"duration_type\": \"unknown\", \"formulas\": [], \"in_scope\": false, \"limitations\": [\"UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE\"], \"name\": \"A400\", \"percent_complete_type\": \"unknown\", \"ratio\": null, \"ratio_basis\": \"RATIO_MISSING\", \"schedule_facts\": null, \"scope_reason\": \"UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE\", \"status\": \"unknown\", \"treated_as_units\": false}], \"scope_basis\": \"activities whose planned start is on or before the new data date and whose early finish is on or after the current data date (CUBI has no spotlight curtain)\", \"scope_mode\": \"all_highlighted\", \"settings_revision\": 1, \"totals\": {\"actual_finishes_written\": 1, \"actual_starts_written\": 2, \"changed\": 2, \"days_moved\": 16, \"refused\": 2, \"remaining_recomputed\": 2, \"units_recomputed\": 1}}",
+    "previous_data_date": "2026-01-15",
+    "progress_event_ids": [],
+    "recalculate_mode": "by_duration_type",
+    "recorded_at": "2026-02-01T09:00:00+00:00",
+    "refused_count": 2,
+    "requested_at": "2026-02-01T09:00:00+00:00",
+    "run_id": "up-4c588fe095492106a5dc6630",
+    "scope": {
+      "project_id": "project-1",
+      "project_revision": 7,
+      "tenant_id": "tenant-1"
+    },
+    "scope_mode": "all_highlighted",
+    "settings_revision": 2,
+    "totals": {
+      "actual_finishes_written": 1,
+      "actual_starts_written": 2,
+      "changed": 2,
+      "days_moved": 16,
+      "refused": 2,
+      "remaining_recomputed": 2,
+      "units_recomputed": 1
+    },
+    "updated_activity_ids": [
+      "A100",
+      "A200"
+    ],
+    "verified": true
+  },
+  "status": 200,
+  "status_line": "200 OK"
+}
+   same document as the apply answered: kind=True contract=True help=True digest=True
+   verified by the store: True   applied is unrecoverable: True
+   stored digest: 2b284ec2d6ba9a172ad2d6d769a364c68bfe2748978be2cb237d9fa6d798b3f8
+   recomputed here over the register's own columns: 2b284ec2d6ba9a172ad2d6d769a364c68bfe2748978be2cb237d9fa6d798b3f8
+   recompute equals the stored and the answered digest: True
+
+--- 9. POST /p6/update-progress/run (spent revision)
+{
+  "body": {
+    "available_actions": [],
+    "code": "UPDATE_PROGRESS_SETTINGS_STALE",
+    "contract_version": "p6-update-progress.v1",
+    "details": {
+      "detail": {
+        "expected_settings_revision": 1,
+        "record_revision": 2
+      }
+    },
+    "message_key": "error.update_progress.settings_stale",
+    "retryable": false
+  },
+  "status": 409,
+  "status_line": "409 Conflict"
+}
+   refusal: status 409 code UPDATE_PROGRESS_SETTINGS_STALE message_key error.update_progress.settings_stale
+   stores after the refusal: data date 2026-01-31 rev 2 register 1
+
+--- 10. GET /p6/update-progress (re-read after the run)
+{
+  "body": {
+    "activity_count": 4,
+    "contract_version": "p6-update-progress.v1",
+    "current_data_date": "2026-01-31",
+    "help": {
+      "at_complete_units": "Ch. Activity Details Units tab: \"At Complete Units(or Cost) = Actual Units(or Cost) + Remaining Units(or Cost)\"",
+      "dialog": "Ch.14 \"Update Progress dialog box\", printed \"Page 181 of 187\" and \"Page 182 of 187\": Current Data Date, New Data Date, the two scopes, the recalculate switch, and Apply's four effects",
+      "procedure": "Ch.6 \"Update progress for spotlighted activities\", printed \"Page 13 of 61\": Tools > Update Progress, pick a new data date, update all highlighted or only selected, recalculate by duration type or always, Apply",
+      "promise": "Ch.6, printed \"Page 18 of 61\": \"P6 Professional will apply actual dates to the activities that should have started and finished, update the actual and remaining durations, and update the remaining units according to the new data date.\"",
+      "shortcut": "Ch.2 shortcut table: Alt-T, U -> Update Progress",
+      "spotlight": "Ch.6 Progress Spotlight, printed \"Page 13 of 61\": highlights \"the activities that fall between the last data date and the new data date\"",
+      "toolbar": "Ch.3 toolbar table: \"Update Progress - Opens the Update Progress dialog box. In this dialog box, you can estimate progress for spotlighted or selected activities.\""
+    },
+    "kind": "p6_update_progress_row",
+    "last_run": {
+      "actor_user_id": "u1",
+      "changed_count": 2,
+      "considered_count": 4,
+      "content_sha256": "2b284ec2d6ba9a172ad2d6d769a364c68bfe2748978be2cb237d9fa6d798b3f8",
+      "new_data_date": "2026-01-31",
+      "previous_data_date": "2026-01-15",
+      "recalculate_mode": "by_duration_type",
+      "refused_count": 2,
+      "requested_at": "2026-02-01T09:00:00+00:00",
+      "run_id": "up-4c588fe095492106a5dc6630",
+      "scope_mode": "all_highlighted",
+      "settings_revision": 2
+    },
+    "project_id": "project-1",
+    "project_name": "project-1",
+    "recalculate_modes": [
+      {
+        "label_en": "Based on the activity duration type",
+        "value": "by_duration_type"
+      },
+      {
+        "label_en": "Always recalculate (Fixed Units / Fixed Units & Time)",
+        "value": "always"
+      }
+    ],
+    "scope": {
+      "project_id": "project-1",
+      "project_revision": 7,
+      "tenant_id": "tenant-1"
+    },
+    "scope_modes": [
+      {
+        "label_en": "All of the highlighted activities",
+        "value": "all_highlighted"
+      },
+      {
+        "label_en": "Only the activities that have been selected",
+        "value": "selected"
+      }
+    ],
+    "settings_present": true,
+    "settings_revision": 2
+  },
+  "status": 200,
+  "status_line": "200 OK"
+}
+   current data date: 2026-01-15 -> 2026-01-31
+   settings revision: 1 -> 2
+   last_run on the row: up-4c588fe095492106a5dc6630
+
+--- 11a. POST /p6/update-progress/plan (sentence key sent as a mode)
+{
+  "body": {
+    "available_actions": [],
+    "code": "UPDATE_PROGRESS_RECALCULATE_MODE_INVALID",
+    "contract_version": "p6-update-progress.v1",
+    "details": {
+      "detail": {
+        "recalculate_mode": "always_recalculate"
+      }
+    },
+    "message_key": "error.update_progress.recalculate_mode_invalid",
+    "retryable": false
+  },
+  "request": {
+    "expected_settings_revision": 2,
+    "new_data_date": "2026-02-28",
+    "recalculate_mode": "always_recalculate",
+    "scope_mode": "selected",
+    "selected_activity_ids": [
+      "A300"
+    ]
+  },
+  "status": 400,
+  "status_line": "400 Bad Request"
+}
+   the refusal the client was fixed for: status 400 code UPDATE_PROGRESS_RECALCULATE_MODE_INVALID
+
+--- 11b. POST /p6/update-progress/plan (selected scope, mode always)
+{
+  "body": {
+    "content_sha256": "8a18c0334b5706ea90501aa45a76add18f0dda1dd47e675ddff899f9985999de",
+    "contract": "p6-update-progress.v1",
+    "counts": {
+      "changed": 1,
+      "considered": 1,
+      "in_scope": 1,
+      "refused": 0
+    },
+    "current_data_date": "2026-01-31",
+    "formula_names": [
+      "actual_start_is_planned_start_when_earlier",
+      "remaining_is_early_finish_minus_new_data_date",
+      "actual_duration_is_original_minus_remaining",
+      "actual_units_is_percent_complete_times_at_complete",
+      "remaining_units_follow_the_new_data_date",
+      "actual_finish_is_planned_finish_when_earlier"
+    ],
+    "kind": "p6_update_progress_plan",
+    "limitation_codes": [
+      "UPDATE_PROGRESS_NEW_DATA_DATE_MISSING",
+      "UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD",
+      "UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING",
+      "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND",
+      "UPDATE_PROGRESS_SCOPE_EMPTY",
+      "UPDATE_PROGRESS_ORIGINAL_DURATION_MISSING",
+      "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+      "UPDATE_PROGRESS_ACTIVITY_FINISHED",
+      "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED"
+    ],
+    "new_data_date": "2026-02-28",
+    "project_name": "project-1",
+    "recalculate_mode": "always",
+    "rows": [
+      {
+        "activity_id": "A300",
+        "after": {
+          "actual_duration": 15,
+          "actual_finish": null,
+          "actual_start": "2026-02-20",
+          "expected_finish": null,
+          "original_duration": 20,
+          "percent_complete": null,
+          "planned_finish": null,
+          "remaining_duration": 5
+        },
+        "assignments": [],
+        "at_complete_units": null,
+        "before": {
+          "actual_finish": null,
+          "actual_start": null,
+          "expected_finish": null,
+          "original_duration": 20,
+          "percent_complete": null,
+          "planned_finish": null,
+          "remaining_duration": 10
+        },
+        "changed": true,
+        "day_basis": "calendar_days",
+        "duration_type": "Fixed Units",
+        "formulas": [
+          "actual_start_is_planned_start_when_earlier",
+          "remaining_is_early_finish_minus_new_data_date",
+          "actual_duration_is_original_minus_remaining"
+        ],
+        "in_scope": true,
+        "limitations": [
+          "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED",
+          "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+          "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND"
+        ],
+        "name": "activity A300",
+        "percent_complete_type": "DURATION",
+        "ratio": null,
+        "ratio_basis": "RATIO_MISSING",
+        "schedule_facts": {
+          "early_finish": "2026-03-05",
+          "planned_finish": "2026-03-05",
+          "planned_start": "2026-02-20",
+          "source": "published-schedule-facts"
+        },
+        "scope_reason": "requested",
+        "status": "Not Started",
+        "treated_as_units": true
+      }
+    ],
+    "scope_basis": "the activity ids the client sent, in the order it sent them",
+    "scope_mode": "selected",
+    "settings_revision": 2,
+    "totals": {
+      "actual_finishes_written": 0,
+      "actual_starts_written": 1,
+      "changed": 1,
+      "days_moved": 28,
+      "refused": 0,
+      "remaining_recomputed": 1,
+      "units_recomputed": 0
+    },
+    "writes": false
+  },
+  "request": {
+    "expected_settings_revision": 2,
+    "new_data_date": "2026-02-28",
+    "recalculate_mode": "always",
+    "scope_mode": "selected",
+    "selected_activity_ids": [
+      "A300"
+    ]
+  },
+  "status": 200,
+  "status_line": "200 OK"
+}
+   rows: [('A300', True, 'requested')]
+   counts: {'considered': 1, 'in_scope': 1, 'changed': 1, 'refused': 0}   treated as units: [('A300', True)]
+   in scope: ['A300']
+
+--- 12a. POST /p6/update-progress/run (same instant as the first apply)
+{
+  "body": {
+    "available_actions": [],
+    "code": "UPDATE_PROGRESS_RUN_REFUSED",
+    "contract_version": "p6-update-progress.v1",
+    "details": {
+      "detail": {
+        "code": "UPDATE_PROGRESS_RUN_DUPLICATE",
+        "detail": {
+          "run_id": "up-4c588fe095492106a5dc6630"
+        }
+      }
+    },
+    "message_key": "error.update_progress.run_refused",
+    "retryable": false
+  },
+  "status": 409,
+  "status_line": "409 Conflict"
+}
+   the idempotency seed is tenant|project|revision|now|actor, and the harness clock is frozen:
+   status 409 code UPDATE_PROGRESS_RUN_REFUSED nested UPDATE_PROGRESS_RUN_DUPLICATE
+   register rows: 1 -> 1
+
+--- 12b. POST /p6/update-progress/run (selected scope, mode always)
+{
+  "body": {
+    "actor_user_id": "u1",
+    "applied": {
+      "activities_updated": 1,
+      "assignment_units_updated": 0,
+      "data_date_moved_to": "2026-02-28",
+      "progress_events_recorded": 0,
+      "settings_revision": 3
+    },
+    "content_sha256": "f368fdf0fb321995ebab5484c1f7049f4831cd44f76803f89f63015dfab14d11",
+    "contract_version": "p6-update-progress.v1",
+    "help": {
+      "at_complete_units": "Ch. Activity Details Units tab: \"At Complete Units(or Cost) = Actual Units(or Cost) + Remaining Units(or Cost)\"",
+      "dialog": "Ch.14 \"Update Progress dialog box\", printed \"Page 181 of 187\" and \"Page 182 of 187\": Current Data Date, New Data Date, the two scopes, the recalculate switch, and Apply's four effects",
+      "procedure": "Ch.6 \"Update progress for spotlighted activities\", printed \"Page 13 of 61\": Tools > Update Progress, pick a new data date, update all highlighted or only selected, recalculate by duration type or always, Apply",
+      "promise": "Ch.6, printed \"Page 18 of 61\": \"P6 Professional will apply actual dates to the activities that should have started and finished, update the actual and remaining durations, and update the remaining units according to the new data date.\"",
+      "shortcut": "Ch.2 shortcut table: Alt-T, U -> Update Progress",
+      "spotlight": "Ch.6 Progress Spotlight, printed \"Page 13 of 61\": highlights \"the activities that fall between the last data date and the new data date\"",
+      "toolbar": "Ch.3 toolbar table: \"Update Progress - Opens the Update Progress dialog box. In this dialog box, you can estimate progress for spotlighted or selected activities.\""
+    },
+    "kind": "p6_update_progress_run",
+    "new_data_date": "2026-02-28",
+    "plan": {
+      "contract": "p6-update-progress.v1",
+      "counts": {
+        "changed": 1,
+        "considered": 1,
+        "in_scope": 1,
+        "refused": 0
+      },
+      "current_data_date": "2026-01-31",
+      "formula_names": [
+        "actual_start_is_planned_start_when_earlier",
+        "remaining_is_early_finish_minus_new_data_date",
+        "actual_duration_is_original_minus_remaining",
+        "actual_units_is_percent_complete_times_at_complete",
+        "remaining_units_follow_the_new_data_date",
+        "actual_finish_is_planned_finish_when_earlier"
+      ],
+      "kind": "p6_update_progress_plan",
+      "limitation_codes": [
+        "UPDATE_PROGRESS_NEW_DATA_DATE_MISSING",
+        "UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD",
+        "UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING",
+        "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND",
+        "UPDATE_PROGRESS_SCOPE_EMPTY",
+        "UPDATE_PROGRESS_ORIGINAL_DURATION_MISSING",
+        "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+        "UPDATE_PROGRESS_ACTIVITY_FINISHED",
+        "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED"
+      ],
+      "new_data_date": "2026-02-28",
+      "project_name": "project-1",
+      "recalculate_mode": "always",
+      "rows": [
+        {
+          "activity_id": "A300",
+          "after": {
+            "actual_duration": 15,
+            "actual_finish": null,
+            "actual_start": "2026-02-20",
+            "expected_finish": null,
+            "original_duration": 20,
+            "percent_complete": null,
+            "planned_finish": null,
+            "remaining_duration": 5
+          },
+          "assignments": [],
+          "at_complete_units": null,
+          "before": {
+            "actual_finish": null,
+            "actual_start": null,
+            "expected_finish": null,
+            "original_duration": 20,
+            "percent_complete": null,
+            "planned_finish": null,
+            "remaining_duration": 10
+          },
+          "changed": true,
+          "day_basis": "calendar_days",
+          "duration_type": "Fixed Units",
+          "formulas": [
+            "actual_start_is_planned_start_when_earlier",
+            "remaining_is_early_finish_minus_new_data_date",
+            "actual_duration_is_original_minus_remaining"
+          ],
+          "in_scope": true,
+          "limitations": [
+            "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED",
+            "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+            "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND"
+          ],
+          "name": "activity A300",
+          "percent_complete_type": "DURATION",
+          "ratio": null,
+          "ratio_basis": "RATIO_MISSING",
+          "schedule_facts": {
+            "early_finish": "2026-03-05",
+            "planned_finish": "2026-03-05",
+            "planned_start": "2026-02-20",
+            "source": "published-schedule-facts"
+          },
+          "scope_reason": "requested",
+          "status": "Not Started",
+          "treated_as_units": true
+        }
+      ],
+      "scope_basis": "the activity ids the client sent, in the order it sent them",
+      "scope_mode": "selected",
+      "settings_revision": 2,
+      "totals": {
+        "actual_finishes_written": 0,
+        "actual_starts_written": 1,
+        "changed": 1,
+        "days_moved": 28,
+        "refused": 0,
+        "remaining_recomputed": 1,
+        "units_recomputed": 0
+      }
+    },
+    "previous_data_date": "2026-01-31",
+    "progress_event_ids": [],
+    "recalculate_mode": "always",
+    "requested_at": "2026-02-01T09:05:00+00:00",
+    "run_id": "up-1b6175f36f412aa8b92de666",
+    "scope": {
+      "project_id": "project-1",
+      "project_revision": 7,
+      "tenant_id": "tenant-1"
+    },
+    "scope_mode": "selected",
+    "settings_revision": 3,
+    "totals": {
+      "actual_finishes_written": 0,
+      "actual_starts_written": 1,
+      "changed": 1,
+      "days_moved": 28,
+      "refused": 0,
+      "remaining_recomputed": 1,
+      "units_recomputed": 0
+    },
+    "updated_activity_ids": [
+      "A300"
+    ]
+  },
+  "status": 200,
+  "status_line": "200 OK"
+}
+   data date: 2026-01-31 -> 2026-02-28
+   activities the run says it wrote: ['A300']
+   A100 untouched by this run: True
+   A300 moved: True -> {'actual_start': '2026-02-20', 'actual_finish': '', 'remaining_duration': 5, 'percent_complete': None, 'status_code': ''}
+   register rows: 1 -> 2
+
+--- 13. POST /p6/update-progress/run with the Admin box off
+{
+  "body": {
+    "available_actions": [],
+    "code": "PRIVILEGE_DENIED",
+    "contract_version": "p6-update-progress.v1",
+    "details": {
+      "help_document": "G57530-01",
+      "help_page": 69,
+      "privilege": "project.apply_actuals",
+      "privilege_label": "Apply Actuals",
+      "reason": "profile-denied",
+      "route": "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/update-progress[/\u2026]",
+      "scope": "project",
+      "v26_help_document": "G57535-02",
+      "v26_page": 489
+    },
+    "message_key": "error.privilege.denied",
+    "retryable": false
+  },
+  "status": 403,
+  "status_line": "403 Forbidden"
+}
+   refusal: status 403 code PRIVILEGE_DENIED
+   the box the route bound to: project.apply_actuals help_page 69 v26_page 489
+   the box-off profile is refused the preview too: status 403 code PRIVILEGE_DENIED
+
+--- 14. GET + POST /plan with neither read nor write
+{
+  "plan": {
+    "body": {
+      "available_actions": [],
+      "code": "UPDATE_PROGRESS_SETTINGS_STALE",
+      "contract_version": "p6-update-progress.v1",
+      "details": {
+        "detail": {
+          "expected_settings_revision": 1,
+          "record_revision": 3
+        }
+      },
+      "message_key": "error.update_progress.settings_stale",
+      "retryable": false
+    },
+    "status": 409,
+    "status_line": "409 Conflict"
+  },
+  "read": {
+    "body": {
+      "available_actions": [],
+      "code": "AUTHORIZATION_DENIED",
+      "contract_version": "p6-update-progress.v1",
+      "message_key": "error.authorization.denied",
+      "retryable": false
+    },
+    "status": 403,
+    "status_line": "403 Forbidden"
+  }
+}
+   read as a stranger: status 403 code AUTHORIZATION_DENIED
+   plan as a stranger: status 409 code UPDATE_PROGRESS_SETTINGS_STALE
+
+--- 14b. POST /plan with neither read nor write and no revision named
+{
+  "body": {
+    "content_sha256": "e62e78331d4b64b31424686ed5984fb0fb9515e2e96ef26ff55d275f9107c2bf",
+    "contract": "p6-update-progress.v1",
+    "counts": {
+      "changed": 1,
+      "considered": 4,
+      "in_scope": 1,
+      "refused": 3
+    },
+    "current_data_date": "2026-02-28",
+    "formula_names": [
+      "actual_start_is_planned_start_when_earlier",
+      "remaining_is_early_finish_minus_new_data_date",
+      "actual_duration_is_original_minus_remaining",
+      "actual_units_is_percent_complete_times_at_complete",
+      "remaining_units_follow_the_new_data_date",
+      "actual_finish_is_planned_finish_when_earlier"
+    ],
+    "kind": "p6_update_progress_plan",
+    "limitation_codes": [
+      "UPDATE_PROGRESS_NEW_DATA_DATE_MISSING",
+      "UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD",
+      "UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING",
+      "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND",
+      "UPDATE_PROGRESS_SCOPE_EMPTY",
+      "UPDATE_PROGRESS_ORIGINAL_DURATION_MISSING",
+      "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+      "UPDATE_PROGRESS_ACTIVITY_FINISHED",
+      "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED"
+    ],
+    "new_data_date": "2026-03-15",
+    "project_name": "project-1",
+    "recalculate_mode": "by_duration_type",
+    "rows": [
+      {
+        "activity_id": "A300",
+        "after": {
+          "actual_duration": 20,
+          "actual_finish": "2026-03-05",
+          "actual_start": "2026-02-20",
+          "expected_finish": null,
+          "original_duration": 20,
+          "percent_complete": null,
+          "planned_finish": null,
+          "remaining_duration": 0
+        },
+        "assignments": [],
+        "at_complete_units": null,
+        "before": {
+          "actual_finish": null,
+          "actual_start": "2026-02-20",
+          "expected_finish": null,
+          "original_duration": 20,
+          "percent_complete": null,
+          "planned_finish": null,
+          "remaining_duration": 5
+        },
+        "changed": true,
+        "day_basis": "calendar_days",
+        "duration_type": "Fixed Units",
+        "formulas": [
+          "remaining_is_early_finish_minus_new_data_date",
+          "actual_duration_is_original_minus_remaining",
+          "actual_finish_is_planned_finish_when_earlier"
+        ],
+        "in_scope": true,
+        "limitations": [
+          "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED",
+          "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+          "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND"
+        ],
+        "name": "activity A300",
+        "percent_complete_type": "DURATION",
+        "ratio": null,
+        "ratio_basis": "RATIO_MISSING",
+        "schedule_facts": {
+          "early_finish": "2026-03-05",
+          "planned_finish": "2026-03-05",
+          "planned_start": "2026-02-20",
+          "source": "published-schedule-facts"
+        },
+        "scope_reason": "requested",
+        "status": "Not Started",
+        "treated_as_units": true
+      },
+      {
+        "activity_id": "A100",
+        "after": {},
+        "assignments": [],
+        "at_complete_units": null,
+        "before": {},
+        "changed": false,
+        "day_basis": "not_applied",
+        "duration_type": "unknown",
+        "formulas": [],
+        "in_scope": false,
+        "limitations": [
+          "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE"
+        ],
+        "name": "A100",
+        "percent_complete_type": "unknown",
+        "ratio": null,
+        "ratio_basis": "RATIO_MISSING",
+        "schedule_facts": null,
+        "scope_reason": "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE",
+        "status": "unknown",
+        "treated_as_units": false
+      },
+      {
+        "activity_id": "A200",
+        "after": {},
+        "assignments": [],
+        "at_complete_units": null,
+        "before": {},
+        "changed": false,
+        "day_basis": "not_applied",
+        "duration_type": "unknown",
+        "formulas": [],
+        "in_scope": false,
+        "limitations": [
+          "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE"
+        ],
+        "name": "A200",
+        "percent_complete_type": "unknown",
+        "ratio": null,
+        "ratio_basis": "RATIO_MISSING",
+        "schedule_facts": null,
+        "scope_reason": "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE",
+        "status": "unknown",
+        "treated_as_units": false
+      },
+      {
+        "activity_id": "A400",
+        "after": {},
+        "assignments": [],
+        "at_complete_units": null,
+        "before": {},
+        "changed": false,
+        "day_basis": "not_applied",
+        "duration_type": "unknown",
+        "formulas": [],
+        "in_scope": false,
+        "limitations": [
+          "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE"
+        ],
+        "name": "A400",
+        "percent_complete_type": "unknown",
+        "ratio": null,
+        "ratio_basis": "RATIO_MISSING",
+        "schedule_facts": null,
+        "scope_reason": "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE",
+        "status": "unknown",
+        "treated_as_units": false
+      }
+    ],
+    "scope_basis": "activities whose planned start is on or before the new data date and whose early finish is on or after the current data date (CUBI has no spotlight curtain)",
+    "scope_mode": "all_highlighted",
+    "settings_revision": 3,
+    "status": 200,
+    "status_line": "200 OK",
+    "totals": {
+      "actual_finishes_written": 1,
+      "actual_starts_written": 0,
+      "changed": 1,
+      "days_moved": 15,
+      "refused": 3,
+      "remaining_recomputed": 1,
+      "units_recomputed": 0
+    },
+    "writes": false
+  },
+  "counts": {
+    "changed": 1,
+    "considered": 4,
+    "in_scope": 1,
+    "refused": 3
+  },
+  "kind": "p6_update_progress_plan",
+  "status": 200,
+  "writes": false
+}
+   no revision named: status 200 writes False -> the preview is the box's answer, and the write gate is the box, not the role
+   stores after the stranger: data date 2026-02-28 rev 3 register 2
+   audit actions the family wrote (409 and above only): ['update_progress.refused', 'update_progress.plan']
+   audit actions on the box-off route: ['privilege.denied', 'privilege.denied']
+   module gate calls: 13   mutation gate calls: 6
+
+--- 15. POST /run over the service the deployment wires (progress API)
+{
+  "body": {
+    "actor_user_id": "u1",
+    "applied": {
+      "activities_updated": 1,
+      "assignment_units_updated": 0,
+      "data_date_moved_to": "2026-03-31",
+      "progress_events_recorded": 1,
+      "settings_revision": 4
+    },
+    "content_sha256": "d43ff038175ea04f3a3a93d614b139c21920b8358e456614f1a088130b91acdc",
+    "contract_version": "p6-update-progress.v1",
+    "help": {
+      "at_complete_units": "Ch. Activity Details Units tab: \"At Complete Units(or Cost) = Actual Units(or Cost) + Remaining Units(or Cost)\"",
+      "dialog": "Ch.14 \"Update Progress dialog box\", printed \"Page 181 of 187\" and \"Page 182 of 187\": Current Data Date, New Data Date, the two scopes, the recalculate switch, and Apply's four effects",
+      "procedure": "Ch.6 \"Update progress for spotlighted activities\", printed \"Page 13 of 61\": Tools > Update Progress, pick a new data date, update all highlighted or only selected, recalculate by duration type or always, Apply",
+      "promise": "Ch.6, printed \"Page 18 of 61\": \"P6 Professional will apply actual dates to the activities that should have started and finished, update the actual and remaining durations, and update the remaining units according to the new data date.\"",
+      "shortcut": "Ch.2 shortcut table: Alt-T, U -> Update Progress",
+      "spotlight": "Ch.6 Progress Spotlight, printed \"Page 13 of 61\": highlights \"the activities that fall between the last data date and the new data date\"",
+      "toolbar": "Ch.3 toolbar table: \"Update Progress - Opens the Update Progress dialog box. In this dialog box, you can estimate progress for spotlighted or selected activities.\""
+    },
+    "kind": "p6_update_progress_run",
+    "new_data_date": "2026-03-31",
+    "plan": {
+      "contract": "p6-update-progress.v1",
+      "counts": {
+        "changed": 1,
+        "considered": 4,
+        "in_scope": 1,
+        "refused": 3
+      },
+      "current_data_date": "2026-02-28",
+      "formula_names": [
+        "actual_start_is_planned_start_when_earlier",
+        "remaining_is_early_finish_minus_new_data_date",
+        "actual_duration_is_original_minus_remaining",
+        "actual_units_is_percent_complete_times_at_complete",
+        "remaining_units_follow_the_new_data_date",
+        "actual_finish_is_planned_finish_when_earlier"
+      ],
+      "kind": "p6_update_progress_plan",
+      "limitation_codes": [
+        "UPDATE_PROGRESS_NEW_DATA_DATE_MISSING",
+        "UPDATE_PROGRESS_DATA_DATE_NOT_FORWARD",
+        "UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING",
+        "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND",
+        "UPDATE_PROGRESS_SCOPE_EMPTY",
+        "UPDATE_PROGRESS_ORIGINAL_DURATION_MISSING",
+        "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+        "UPDATE_PROGRESS_ACTIVITY_FINISHED",
+        "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED"
+      ],
+      "new_data_date": "2026-03-31",
+      "project_name": "project-1",
+      "recalculate_mode": "by_duration_type",
+      "rows": [
+        {
+          "activity_id": "A300",
+          "after": {
+            "actual_duration": 20,
+            "actual_finish": "2026-03-05",
+            "actual_start": "2026-02-20",
+            "expected_finish": null,
+            "original_duration": 20,
+            "percent_complete": null,
+            "planned_finish": null,
+            "remaining_duration": 0
+          },
+          "assignments": [],
+          "at_complete_units": null,
+          "before": {
+            "actual_finish": null,
+            "actual_start": "2026-02-20",
+            "expected_finish": null,
+            "original_duration": 20,
+            "percent_complete": null,
+            "planned_finish": null,
+            "remaining_duration": 5
+          },
+          "changed": true,
+          "day_basis": "calendar_days",
+          "duration_type": "Fixed Units",
+          "formulas": [
+            "remaining_is_early_finish_minus_new_data_date",
+            "actual_duration_is_original_minus_remaining",
+            "actual_finish_is_planned_finish_when_earlier"
+          ],
+          "in_scope": true,
+          "limitations": [
+            "UPDATE_PROGRESS_ACTUAL_DURATION_REPORTED_NOT_STORED",
+            "UPDATE_PROGRESS_AT_COMPLETE_UNITS_MISSING",
+            "UPDATE_PROGRESS_WORKING_DAY_CALENDAR_UNBOUND"
+          ],
+          "name": "activity A300",
+          "percent_complete_type": "DURATION",
+          "ratio": null,
+          "ratio_basis": "RATIO_MISSING",
+          "schedule_facts": {
+            "early_finish": "2026-03-05",
+            "planned_finish": "2026-03-05",
+            "planned_start": "2026-02-20",
+            "source": "published-schedule-facts"
+          },
+          "scope_reason": "requested",
+          "status": "Not Started",
+          "treated_as_units": true
+        },
+        {
+          "activity_id": "A100",
+          "after": {},
+          "assignments": [],
+          "at_complete_units": null,
+          "before": {},
+          "changed": false,
+          "day_basis": "not_applied",
+          "duration_type": "unknown",
+          "formulas": [],
+          "in_scope": false,
+          "limitations": [
+            "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE"
+          ],
+          "name": "A100",
+          "percent_complete_type": "unknown",
+          "ratio": null,
+          "ratio_basis": "RATIO_MISSING",
+          "schedule_facts": null,
+          "scope_reason": "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE",
+          "status": "unknown",
+          "treated_as_units": false
+        },
+        {
+          "activity_id": "A200",
+          "after": {},
+          "assignments": [],
+          "at_complete_units": null,
+          "before": {},
+          "changed": false,
+          "day_basis": "not_applied",
+          "duration_type": "unknown",
+          "formulas": [],
+          "in_scope": false,
+          "limitations": [
+            "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE"
+          ],
+          "name": "A200",
+          "percent_complete_type": "unknown",
+          "ratio": null,
+          "ratio_basis": "RATIO_MISSING",
+          "schedule_facts": null,
+          "scope_reason": "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE",
+          "status": "unknown",
+          "treated_as_units": false
+        },
+        {
+          "activity_id": "A400",
+          "after": {},
+          "assignments": [],
+          "at_complete_units": null,
+          "before": {},
+          "changed": false,
+          "day_basis": "not_applied",
+          "duration_type": "unknown",
+          "formulas": [],
+          "in_scope": false,
+          "limitations": [
+            "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE"
+          ],
+          "name": "A400",
+          "percent_complete_type": "unknown",
+          "ratio": null,
+          "ratio_basis": "RATIO_MISSING",
+          "schedule_facts": null,
+          "scope_reason": "UPDATE_PROGRESS_FINISHED_BEFORE_DATA_DATE",
+          "status": "unknown",
+          "treated_as_units": false
+        }
+      ],
+      "scope_basis": "activities whose planned start is on or before the new data date and whose early finish is on or after the current data date (CUBI has no spotlight curtain)",
+      "scope_mode": "all_highlighted",
+      "settings_revision": 3,
+      "totals": {
+        "actual_finishes_written": 1,
+        "actual_starts_written": 0,
+        "changed": 1,
+        "days_moved": 31,
+        "refused": 3,
+        "remaining_recomputed": 1,
+        "units_recomputed": 0
+      }
+    },
+    "previous_data_date": "2026-02-28",
+    "progress_event_ids": [
+      "A300@3"
+    ],
+    "recalculate_mode": "by_duration_type",
+    "requested_at": "2026-02-01T10:00:00+00:00",
+    "run_id": "up-eb4bc8b9d7ccff418ec4c0f2",
+    "scope": {
+      "project_id": "project-1",
+      "project_revision": 7,
+      "tenant_id": "tenant-1"
+    },
+    "scope_mode": "all_highlighted",
+    "settings_revision": 4,
+    "totals": {
+      "actual_finishes_written": 1,
+      "actual_starts_written": 0,
+      "changed": 1,
+      "days_moved": 31,
+      "refused": 3,
+      "remaining_recomputed": 1,
+      "units_recomputed": 0
+    },
+    "updated_activity_ids": [
+      "A300"
+    ]
+  },
+  "status": 200,
+  "status_line": "200 OK"
+}
+   plan counts: {'considered': 4, 'in_scope': 1, 'changed': 1, 'refused': 3}
+   applied: {'activities_updated': 1, 'assignment_units_updated': 0, 'progress_events_recorded': 1, 'data_date_moved_to': '2026-03-31', 'settings_revision': 4}
+   activities written: ['A300']   progress_event_ids: ['A300@3']
+   activity_progress_events[A300]: 1 last={'scope': {'tenant_id': 'tenant-1', 'project_id': 'project-1', 'project_revision': 7}, 'event_id': 'A300@3', 'activity_id': 'A300', 'recorded_at': datetime.datetime(2026, 12, 9, 20, 1, 20, 942891, tzinfo=datetime.timezon
+   register row for this run carries the same ids: True
+   register rows: 2 -> 3   data date 2026-03-31
+   audit actions on the wired apply: ['update_progress.plan', 'update_progress.run']
+
+==============================================================================
+final store state: data date 2026-03-31 revision 4 register rows 3
+audit records written by the family: 5 actions ['update_progress.plan', 'update_progress.run', 'update_progress.refused', 'update_progress.plan', 'update_progress.refused']
+==============================================================================
+bodies dumped for the web client witness: C:\Users\SAAMFF~1\AppData\Local\Temp\up-live-bodies.json (74674 bytes)
