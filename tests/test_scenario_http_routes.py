@@ -620,6 +620,16 @@ def test_the_apply_route_merges_and_the_history_route_logs_it(runtime) -> None:
     assert logged["detail"]["records"], logged
     assert logged["source_project_id"] == SOURCE, logged
 
+    # SC-18: the apply route answers with p.23's instruction (corpus 15576-15577,
+    # sheet footer `Page 23 of 61` at 15610) and the id the interface localizes from, and
+    # the journal row it wrote carries the same pair. A citation that drifts back to p.22
+    # now fails a served route rather than only a unit call.
+    assert applied["next_action_keys"][0] == "open_and_schedule_source", applied
+    assert any("G57535-02 p.23" in note for note in applied["next_actions"]), applied
+    assert all("p.22" not in note for note in applied["next_actions"]), applied
+    assert logged["detail"]["next_action_keys"] == applied["next_action_keys"], logged
+    assert logged["detail"]["next_actions"] == applied["next_actions"], logged
+
     # A second merge of the same reflection is refused, not re-derived (DEC-008).
     status, body = _request(
         runtime.app, "POST", _scenario_path(reflection_id, "merge"), body={}, cookie=owner

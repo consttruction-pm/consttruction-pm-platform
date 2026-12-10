@@ -14,7 +14,11 @@ import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
 import { ScenarioClient, type ScenarioMenuState, type ScenarioSourceLink } from "./scenario-api.js";
-import { mountScenarioMergeDialog, refusalNotice } from "./scenario-merge-dialog.js";
+import {
+  mountScenarioMergeDialog,
+  postMergeNotice,
+  refusalNotice,
+} from "./scenario-merge-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import { WebSyncRuntime } from "./sync-runtime.js";
 import { WorkspaceReadClient } from "./workspace-read-api.js";
@@ -2350,7 +2354,12 @@ function renderApp(
       canWrite: canWriteProject(activeWorkspaceRoles),
       client,
       context: scenarioContext,
-      onMerged: () => {
+      onMerged: (merged) => {
+        // p.23 of 61: "We suggest opening and scheduling the source project after
+        // merging changes into it." The dialog closes on success, so this notice is the
+        // only place that instruction reaches the operator — and it is the applied
+        // answer's own lines, localized from the ids the service sent (DEC-014).
+        scenarioOperationNotice(postMergeNotice(state.locale, merged), "ok");
         // The source project's records changed. Re-read it only when it is the
         // open project; a background source must not hijack the workspace.
         const after = currentWorkspaceState;
