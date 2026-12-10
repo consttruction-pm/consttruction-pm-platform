@@ -188,9 +188,65 @@ this worktree in the suite itself):
 | ai schedule tools + tool registry + scheduling-job HTTP + p6 code reference | 50 passed |
 | **branch total so far** | **217 passed, 0 failed** |
 
-Remaining for this unit, in order: the repository-side stored count that does not list rows; the
-`require_explained` call at the HTTP read boundary so a real shortfall cannot be served; the ≥2000-activity
-scale witness (in-process, socket, web-client) that lines the four numbers up against the served and
-browser counts; the en + fa population line in the schedule cycle surface; then the full `pytest -q` and
-`npm test` gates on the final head. No matrix row was edited, and none will be by this line without its
-owner's witness.
+Remaining after that head: the repository-side stored count that does not list rows and the
+`require_explained` call at the HTTP read boundary (both landed next, with
+`tests/test_schedule_stored_population.py`); the ≥2000-activity scale witness; the en + fa population line;
+then the full `pytest -q` and `npm test` gates on the final head.
+
+## 7. Those links, closed
+
+- `src/construction_pm/schedule_completeness.py` — `returned_facts` stopped being a restatement.
+  `attach_returned_facts(document, output_ids=…, facts_ids=…, selection=…)` compares the ids a projection
+  actually returns against the ids the calculation produced, records the count as a measurement
+  (`returned_facts_measured`, `returned_facts_scope`), turns a row the answer dropped into an
+  `output_to_facts` / `unexplained_shortfall` entry, and invents a new stage for the mirror case —
+  `facts_outside_output` with reason `activity_outside_calculated_output`, refused as
+  `SCHEDULE_COMPLETENESS_UNEXPECTED_ACTIVITY:returned:<n>:<ids>`. `require_explained` gained
+  `include_stored`, and the canonical digest now covers the measured fields, so a folded document cannot
+  keep an older digest.
+- `src/construction_pm/backend_p0/authoritative_schedule_query.py` — the FACT map is built before the
+  envelope and its keys are what `returned_facts` counts; the time-based FACT counts its own projection.
+  After the projection runs, `execute` re-measures the rows the answer *still* carries
+  (`_served_activity_ids` reads the served map, or reports `None` for the envelopes that never had one) and
+  calls `require_explained(…, include_stored=False)` — so a cap applied on the way out, which is §5's actual
+  failure and not an exotic one, is refused by naming the ids instead of being served as a smaller
+  population. The measured document is what gets served, which keeps the digest reachable from the payload a
+  client holds. FILTER stays a selection (`requested_selection`), and a stored table that outgrew its
+  snapshot is still servable: the growth is published beside the answer rather than refusing a read, per §5.
+- `tests/test_schedule_completeness_document.py` — 19 → 24 tests: a matching return adds provenance only, a
+  dropped row is refused by id, an invented row is refused as unexpected, a selection measures without loss,
+  and folding moves the digest so an id can only be lost once.
+- `tests/test_schedule_completeness_scale.py` (new, 8 tests) — §5's five numbers above every constant §5
+  names, from one calculation, at three layers. The population is **2,100** activities at revision **26**,
+  snapshot `S-SCALE-2100`: a WBS Summary on every 20th id and a Level of Effort on every 21st (coprime
+  strides, so the groups overlap only on multiples of 420 and read as 105 + 95 = **200** non-driving rows),
+  a **1,899**-link driving chain over the remaining 1,900 task rows, and each LOE linked to the neighbouring
+  tasks the core requires — a relationship that touches a non-driving row is ignored for scheduling, so
+  those links widen the population without joining it to the network. In-process, over a loopback socket
+  (`PreviewThreadingWSGIServer` bound to port 0, answered by `urllib`), and through the shipped client
+  module running in Node on the served bytes, all three layers report `stored 2,100` from
+  `activity_master_count`, `snapshot 2,100`, `output 2,100`, `returned_facts 2,100`, `cpm_network 1,900`,
+  `cpm_network_excluded 200`, zero excluded entries, zero unexplained ids, `consistent: true`, and one
+  shared digest `260dbe0ff1f8515570237f7c71dea84489b5353132ba24b3c20afb76c10072dd`; the served document is
+  compared field-for-field, not by shape, and the client's own recount of the payload rows is the full
+  2,100. `test_a_projection_that_returns_one_row_fewer_is_not_servable` then removes one id after the
+  envelope is assembled and the read refuses with `SCHEDULE_COMPLETENESS_UNEXPLAINED_SHORTFALL` naming
+  `A-2100`. `scale-witness.json` in this folder carries the numbers, the served document and both rendered
+  lines as the runtime produced them.
+- `apps/web/src/schedule-cycle.ts` — `extractScheduleCompleteness` reads the served block strictly (a
+  malformed block yields `null` rather than invented zeros, and `stored: null` stays unknown), and
+  `renderSchedulePopulation` prints the chain — stored · snapshot · calculated · returned — with the
+  non-driving count, the growth difference, an unexplained drop by count, the measurement source and the
+  digest, each number isolated for bidi. `schedulePopulationLabels(locale)` supplies en + fa from the same
+  key set, and the two suites assert the placeholder sets match. Both stylesheets carry
+  `.cp-schedule-population` on the existing warning/error tokens. 6 → 14 client tests.
+
+| Suite | Result |
+| --- | --- |
+| `tests/test_schedule_completeness_document.py` + `tests/test_schedule_completeness_scale.py` | 32 passed |
+| document + scale + production composition + stored population | 59 passed |
+| `tests/test_authoritative_schedule_query.py` + `tests/test_activity_scale_snapshot_completeness.py` | 22 passed |
+| `apps/web/src/schedule-cycle.test.ts` (`tsx --test`) | 14 passed |
+
+Remaining on the final head: the full `pytest -q` and the `npm test` suite, then the matrix row — which no
+line edits without its owner's witness.
