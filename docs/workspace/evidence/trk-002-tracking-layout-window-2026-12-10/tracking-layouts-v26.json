@@ -3,15 +3,15 @@
   "exchangeFormat": "cubi-tracking-layout.v1",
   "baseUrl": "http://127.0.0.1:4299",
   "projectId": "preview-rps-01",
-  "gitHead": "f882edceeef8f7aaa38a735e3df5f00a31e25ece",
-  "testedCodeSha": "f882edceeef8f7aaa38a735e3df5f00a31e25ece",
-  "capturedAt": "2026-12-10T09:46:01.726Z",
+  "gitHead": "548e0050e2b567bcfbf2408d7c50026309e293f9",
+  "testedCodeSha": "548e0050e2b567bcfbf2408d7c50026309e293f9",
+  "capturedAt": "2026-12-10T17:00:21.150Z",
   "scenarios": [
     {
       "id": "S1",
       "name": "Help's View > Layout > Open row and the Layout rail both reach the register",
       "status": "pass",
-      "at": "2026-12-10T09:46:11.419Z",
+      "at": "2026-12-10T17:00:32.296Z",
       "heading": "Tracking Layouts",
       "tabs": [
         "open",
@@ -24,21 +24,21 @@
       "id": "S2",
       "name": "Create writes the layout through POST and the server lists it back",
       "status": "pass",
-      "at": "2026-12-10T09:46:12.731Z",
-      "layoutId": "tl-8015327aaa3293ee",
+      "at": "2026-12-10T17:00:34.663Z",
+      "layoutId": "tl-e1ab8e4d901a0c6b",
       "revision": 0,
       "availability": "current-user",
-      "notice": "Created \"v26 witness 20261210094559-873\" (revision 0)."
+      "notice": "Created \"v26 witness 20261210170017-949\" (revision 0)."
     },
     {
       "id": "S3",
       "name": "A column and the timescale persist, Open restores them, and Revisions records the writes",
       "status": "pass",
-      "at": "2026-12-10T09:46:15.355Z",
+      "at": "2026-12-10T17:00:38.147Z",
       "column": "activity.actual_finish",
       "timeMajor": "week",
       "savedNotice": "Layout saved as revision 1.",
-      "openedNotice": "Opened \"v26 witness 20261210094559-873\" (revision 1).",
+      "openedNotice": "Opened \"v26 witness 20261210170017-949\" (revision 1).",
       "revisionRows": [
         1,
         0
@@ -53,7 +53,7 @@
       "id": "S4",
       "name": "Apply availability calls POST /share across Help's three rows",
       "status": "pass",
-      "at": "2026-12-10T09:46:18.863Z",
+      "at": "2026-12-10T17:00:46.929Z",
       "shares": 4,
       "allNotice": "Availability is now All Users.",
       "otherNotice": "Availability is now Another User.",
@@ -69,8 +69,8 @@
       "id": "S5",
       "name": "Save As edits the copy, and Delete removes it with its revision guard",
       "status": "pass",
-      "at": "2026-12-10T09:46:20.645Z",
-      "copyId": "tl-9e75d736a7c8a96f",
+      "at": "2026-12-10T17:00:50.834Z",
+      "copyId": "tl-f64103a99224c72c",
       "rowsBefore": 13,
       "rowsAfter": 12,
       "deletes": 1
@@ -79,22 +79,22 @@
       "id": "S6",
       "name": "Export yields a cubi-tracking-layout.v1 document that Import turns into a layout",
       "status": "pass",
-      "at": "2026-12-10T09:46:22.202Z",
+      "at": "2026-12-10T17:00:52.998Z",
       "format": "cubi-tracking-layout.v1",
       "exportedKeys": [
         "format",
         "layout",
         "name"
       ],
-      "importedId": "tl-73ea905406158977",
+      "importedId": "tl-6c33571fe66bbabb",
       "topColumns": 1,
-      "notice": "Imported \"v26 imported 20261210094559-873\" as revision 0, owned by you."
+      "notice": "Imported \"v26 imported 20261210170017-949\" as revision 0, owned by you."
     },
     {
       "id": "S7",
       "name": "A read-only account opens the register, is told why, and can still read and export",
       "status": "pass",
-      "at": "2026-12-10T09:46:28.857Z",
+      "at": "2026-12-10T17:01:02.674Z",
       "rows": 13,
       "notice": "This account may read the register but not change it: it can open, export and import its own layouts, and cannot save, share or delete one.",
       "availability": "All Users"
@@ -103,10 +103,10 @@
       "id": "S8",
       "name": "The administrator deletes what the witness created and no register call failed",
       "status": "pass",
-      "at": "2026-12-10T09:46:35.200Z",
+      "at": "2026-12-10T17:01:14.122Z",
       "deleted": [
-        "tl-73ea905406158977",
-        "tl-8015327aaa3293ee"
+        "tl-6c33571fe66bbabb",
+        "tl-e1ab8e4d901a0c6b"
       ],
       "registerReads": 59,
       "methods": {
@@ -136,715 +136,715 @@
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895969130
+      "at": 1796922029723
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895969131
+      "at": 1796922029724
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895969544
+      "at": 1796922030222
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895969672
+      "at": 1796922030325
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895970530
+      "at": 1796922031385
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895970530
+      "at": 1796922031386
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895970824
+      "at": 1796922031698
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895970875
+      "at": 1796922031854
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895971479
+      "at": 1796922032394
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895971479
+      "at": 1796922032396
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895971523
+      "at": 1796922032677
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895971549
+      "at": 1796922032685
     },
     {
       "kind": "request",
       "method": "POST",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895971812
+      "at": 1796922033025
     },
     {
       "kind": "response",
       "status": 201,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895971860
+      "at": 1796922033267
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895971909
+      "at": 1796922033306
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895971909
+      "at": 1796922033306
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895971938
+      "at": 1796922033496
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895971939
+      "at": 1796922033499
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895972126
+      "at": 1796922033968
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895972229
+      "at": 1796922034113
     },
     {
       "kind": "request",
       "method": "PUT",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895973430
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922035286
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895973608
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922035704
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895973609
+      "at": 1796922035705
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895973609
-    },
-    {
-      "kind": "response",
-      "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895973792
+      "at": 1796922035705
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895973792
-    },
-    {
-      "kind": "request",
-      "method": "GET",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895974176
+      "at": 1796922035980
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895974326
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
+      "at": 1796922036022
     },
     {
       "kind": "request",
       "method": "GET",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/revisions",
-      "at": 1796895974754
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922036369
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/revisions",
-      "at": 1796895974865
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922036577
     },
     {
       "kind": "request",
       "method": "GET",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/revisions",
-      "at": 1796895975050
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/revisions",
+      "at": 1796922037185
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/revisions",
-      "at": 1796895975080
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/revisions",
+      "at": 1796922037403
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/revisions",
+      "at": 1796922037615
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/revisions",
+      "at": 1796922037717
     },
     {
       "kind": "request",
       "method": "POST",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/share",
-      "at": 1796895975549
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/share",
+      "at": 1796922038546
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/share",
-      "at": 1796895975638
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/share",
+      "at": 1796922038866
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895975639
+      "at": 1796922038866
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895975639
+      "at": 1796922038866
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895975763
+      "at": 1796922039037
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895975763
+      "at": 1796922039144
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895975982
+      "at": 1796922039731
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895976047
+      "at": 1796922040340
     },
     {
       "kind": "request",
       "method": "POST",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/share",
-      "at": 1796895976385
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/share",
+      "at": 1796922040879
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/share",
-      "at": 1796895976541
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/share",
+      "at": 1796922041142
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895976560
+      "at": 1796922041142
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895976560
+      "at": 1796922041142
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895976596
+      "at": 1796922041366
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895976637
+      "at": 1796922041854
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895976776
+      "at": 1796922042136
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895976797
+      "at": 1796922042484
     },
     {
       "kind": "request",
       "method": "GET",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895976807
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922042512
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895976822
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922042712
     },
     {
       "kind": "request",
       "method": "GET",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895977103
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922043573
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895977243
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922043909
     },
     {
       "kind": "request",
       "method": "POST",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/share",
-      "at": 1796895977583
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/share",
+      "at": 1796922044478
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/share",
-      "at": 1796895977716
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/share",
+      "at": 1796922044669
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895977776
+      "at": 1796922044736
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895977777
+      "at": 1796922044737
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895977802
+      "at": 1796922044785
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895977831
+      "at": 1796922044930
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895978004
+      "at": 1796922045253
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895978016
+      "at": 1796922045315
     },
     {
       "kind": "request",
       "method": "POST",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/share",
-      "at": 1796895978179
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/share",
+      "at": 1796922045599
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/share",
-      "at": 1796895978222
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/share",
+      "at": 1796922045951
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895978257
+      "at": 1796922045952
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895978257
+      "at": 1796922045952
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895978286
+      "at": 1796922046219
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895978383
+      "at": 1796922046281
     },
     {
       "kind": "request",
       "method": "POST",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/copy",
-      "at": 1796895978965
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/copy",
+      "at": 1796922046984
     },
     {
       "kind": "response",
       "status": 201,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/copy",
-      "at": 1796895979036
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/copy",
+      "at": 1796922047294
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895979059
+      "at": 1796922047295
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895979060
+      "at": 1796922047296
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895979193
+      "at": 1796922047431
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895979194
+      "at": 1796922047495
     },
     {
       "kind": "request",
       "method": "DELETE",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-9e75d736a7c8a96f",
-      "at": 1796895979514
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-f64103a99224c72c",
+      "at": 1796922048300
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-9e75d736a7c8a96f",
-      "at": 1796895979641
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-f64103a99224c72c",
+      "at": 1796922049222
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895979747
+      "at": 1796922049223
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895979748
+      "at": 1796922049224
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895979791
+      "at": 1796922049411
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895979915
+      "at": 1796922049411
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895980171
+      "at": 1796922049823
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895980222
+      "at": 1796922049947
     },
     {
       "kind": "request",
       "method": "GET",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895980291
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922049998
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895980294
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922050118
     },
     {
       "kind": "request",
       "method": "GET",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/export",
-      "at": 1796895980704
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/export",
+      "at": 1796922050878
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/export",
-      "at": 1796895980747
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/export",
+      "at": 1796922051067
     },
     {
       "kind": "request",
       "method": "POST",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/import",
-      "at": 1796895981355
+      "at": 1796922051667
     },
     {
       "kind": "response",
       "status": 201,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/import",
-      "at": 1796895981476
+      "at": 1796922051813
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895981555
+      "at": 1796922051856
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895981556
+      "at": 1796922051857
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895981557
+      "at": 1796922051912
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895981727
+      "at": 1796922052071
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895981942
+      "at": 1796922052467
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895981988
+      "at": 1796922052643
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895987185
+      "at": 1796922059064
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895987185
+      "at": 1796922059065
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895987387
+      "at": 1796922060399
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895987424
+      "at": 1796922060426
     },
     {
       "kind": "request",
       "method": "GET",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895987554
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922060669
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895987711
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922061003
     },
     {
       "kind": "request",
       "method": "GET",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/export",
-      "at": 1796895987993
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/export",
+      "at": 1796922061278
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee/export",
-      "at": 1796895988063
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b/export",
+      "at": 1796922061825
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895994022
+      "at": 1796922067734
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895994022
+      "at": 1796922067735
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895994071
+      "at": 1796922069263
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895994084
+      "at": 1796922069359
     },
     {
       "kind": "request",
       "method": "DELETE",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-73ea905406158977",
-      "at": 1796895994320
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-6c33571fe66bbabb",
+      "at": 1796922069931
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-73ea905406158977",
-      "at": 1796895994403
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-6c33571fe66bbabb",
+      "at": 1796922070992
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895994425
+      "at": 1796922070995
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895994425
+      "at": 1796922071008
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895994538
+      "at": 1796922071693
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895994539
+      "at": 1796922071929
     },
     {
       "kind": "request",
       "method": "DELETE",
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895994633
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922072247
     },
     {
       "kind": "response",
       "status": 200,
-      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-8015327aaa3293ee",
-      "at": 1796895994766
+      "url": "/api/projects/preview-rps-01/p6/tracking-layouts/tl-e1ab8e4d901a0c6b",
+      "at": 1796922072930
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895994798
+      "at": 1796922073040
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895994798
+      "at": 1796922073041
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts/catalogue",
-      "at": 1796895994809
+      "at": 1796922073476
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts?limit=100",
-      "at": 1796895994857
+      "at": 1796922073510
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895994983
+      "at": 1796922073604
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/p6/tracking-layouts",
-      "at": 1796895994990
+      "at": 1796922073812
     }
   ],
   "dialogs": [
-    "Delete the layout \"v26 witness 20261210094559-873 copy\"?",
-    "Delete the layout \"v26 imported 20261210094559-873\"?",
-    "Delete the layout \"v26 witness 20261210094559-873\"?"
+    "Delete the layout \"v26 witness 20261210170017-949 copy\"?",
+    "Delete the layout \"v26 imported 20261210170017-949\"?",
+    "Delete the layout \"v26 witness 20261210170017-949\"?"
   ],
   "counts": {
     "scenarios": 8,

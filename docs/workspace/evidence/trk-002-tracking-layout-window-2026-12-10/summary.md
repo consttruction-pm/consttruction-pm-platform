@@ -244,6 +244,54 @@ evidence.
 CI on `c95b4e2e9` is 10/10 green: `postgres`, `test (3.11)`, `test (3.12)`, `test (3.13)`, four
 `typecheck` jobs, `web` and the Vercel preview jobs.
 
+## The third merge was not inert, and CI caught what local gates could not
+
+`origin/main` moved again while the closing suite ran, and this merge is the first of the three that
+changes code: 16 commits, `+2525/-4` across `src`, `tests` and `apps/web/src` (ENG-KEY-K013 portfolio
+selection: `portfolio_selection_persistence.py`, `project_lifecycle_routes.py`, 410 new tests in
+`tests/test_portfolio_selection_routes.py`, plus `workspace-portfolio.ts` and a new
+`apps/web/e2e/portfolio-v26.mjs`). So it was merged (`fafddb260`) and re-gated rather than quoted.
+
+One file conflicted -- `http/production_composition.py`, where main adds a `SQLitePortfolioSelectionStore`
+import and this branch adds `PostgresLevelingLogStore`. The resolution is the union of the two import
+blocks; `git diff --cached HEAD -- …` on the merge shows **0 removed lines** on this branch's side, so
+`_register_backend` and both register builders survived untouched.
+
+CI on `fafddb260` was **not** green: `typecheck (apps/web)` and `web` failed on one assertion, and it is
+main's own new test:
+
+    not ok 1626 - the catalogue generator is present and its --check gate is runnable
+    CHECK FAILED: …/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv no longer matches DESKTOP_SHORTCUTS
+
+Attribution, measured rather than assumed: the same `--check` passes in a scratch worktree of main
+(`CHECK OK: 26 shortcut rows`) and no test of this branch touches it, so the red is the *combination* --
+main regenerated that TSV against main's `workspace-desktop-shell.ts`, and this branch also inserts
+shortcuts into that array, moving every row down by 15 source lines. The generator's documented use is
+to be re-run when the source moves, so it was re-run (`548e0050e`), and the same was done for
+`help-toolbar-parity.tsv`, which drifted for the same reason. Both are generated files, and the drift is
+provably positional:
+
+- `cubi-shortcut-catalogue.tsv`: 26 rows, and with the source-line column removed the before/after files
+  are byte-identical (`diff` of columns 1,3..9 = 0 differing lines). No shortcut, label, command or gate
+  changed -- only where each row now sits in the shell file.
+- `help-toolbar-parity.tsv`: 139 rows, exactly one line changed -- Help's `Tools > Publish > Tracking
+  Layouts` row now sees the `view.tracking-layouts` command TRK-002 registers. Its verdict stays
+  `ENTERPRISE_SCOPE`, and the MATCH/GAP/PARTIAL counts (78/30/15) are unchanged.
+- `cubi-command-register.tsv` was deliberately restored, not regenerated: no gate asked for it, and
+  re-running its extractor rewrites twelve rows belonging to other units' commands.
+
+Gates on the fixed merged tree: `npm run typecheck` exit 0 (`k013-typecheck.log`); `npm test` **2040 + 16
+pass / 0 fail** (`k013-npmtest.log` -- the count rose from 2024 because main added its own portfolio and
+shortcut tests, and the 45 tracking-layout tests are inside that half); `npm run build` exit 0 with
+`main.bundle.js` = 5,090,301 bytes (md5 `ba313915cb69…`). Typecheck and build are quoted from the merge
+commit itself because `git diff --name-only fafddb260 548e0050e` is only the two TSVs -- the fix is docs,
+so the bundle those gates produced is the bundle the browser exercised.
+
+Witness **run 24** then ran against a preview restarted from that bundle: **8/8 scenarios**
+(`gate-run24-k013-tree.log`), `capturedAt` 2026-12-10T17:00:21Z, `gitHead` = `testedCodeSha` =
+`548e0050e`, 118 register-call records, 0 exceptions, 0 console errors, 0 API failures. The screenshots
+and `tracking-layouts-v26.json` in this bundle are from that run.
+
 ## What this bundle does not claim
 
 The witness ran against the local full-stack preview with its own SQLite file and the preview's demo
