@@ -156,6 +156,9 @@ from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 from construction_pm.apply_actuals_api import ApplyActualsService
 from construction_pm.apply_actuals_persistence import SQLiteApplyActualsRunStore
 from construction_pm.http.apply_actuals_routes import ApplyActualsHttpRoutes
+from construction_pm.project_checker_api import ProjectCheckerService
+from construction_pm.project_checker_persistence import SQLiteProjectCheckerRunStore
+from construction_pm.http.project_checker_routes import ProjectCheckerHttpRoutes
 from construction_pm.project_schedule_settings_repository import (
     ProjectScheduleSettingsRepository,
 )
@@ -508,6 +511,44 @@ def _build_comparisons_routes(
             runs=store,
             **({"clock": clock.now} if clock is not None else {}),
             audit_recorder=audit_recorder,
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_project_checker_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> ProjectCheckerHttpRoutes | None:
+    """Mount the Project Checker, or not at all.
+
+    The tool reads the stored project and writes only its own report, so it needs the same
+    SQLite connection the Activity Master uses -- the register families all bind there, and Help
+    index 453 treats SQLite as exactly the backend where any user may run the checker. On a
+    Postgres deployment the builder returns ``None``, the namespace 404s through the lifecycle
+    router, and the Admin-Superuser branch Help describes for Oracle, MS SQL and Cloud Connect is
+    the half that has no code yet; that is stated in the unit audit rather than faked here.
+    """
+
+    if activities is None:
+        return None
+    connection = getattr(activities, "connection", None)
+    if not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteProjectCheckerRunStore(connection)
+    store.initialize()
+    return ProjectCheckerHttpRoutes(
+        service=ProjectCheckerService(
+            connection=connection,
+            store=store,
+            **({"clock": clock.now} if clock is not None else {}),
         ),
         sessions=lifecycle_api,
         administration_api=administration_api,
@@ -991,6 +1032,13 @@ def build_project_lifecycle_wsgi_app(
         lifecycle_api=lifecycle_api,
         authorization_policy=authorization_policy,
     )
+    project_checker_routes = _build_project_checker_routes(
+        activities=activity_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
 
     app: object = ProjectLifecycleWsgiApp(
         routes,
@@ -1007,6 +1055,7 @@ def build_project_lifecycle_wsgi_app(
                 comparisons_routes,
                 dissolve_routes,
                 fill_down_routes,
+                project_checker_routes,
             )
             if family is not None
         ),

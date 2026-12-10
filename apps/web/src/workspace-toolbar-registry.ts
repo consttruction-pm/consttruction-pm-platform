@@ -399,6 +399,10 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // window, exactly as Help states ("enabled when you display an Activity table
   // or Gantt Chart in the active window").
   cmd("tools.check-schedule", { en: "Check Schedule", fa: "بررسی زمان‌بندی" }, "check", ["tools", "schedule", "planning"], run("dialog.check-schedule"), { windows: scheduleOnly, tooltip: { en: "Run Help's schedule-quality checks against this project's saved activities", fa: "اجرای بررسی‌های کیفیت زمان‌بندی Help روی فعالیت‌های ذخیره‌شدهٔ این پروژه" }, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
+  // Help v26 Ch.11 step 1: Tools > Project Checker assesses "the health of the data that
+  // constitutes projects" across the whole project, so the entry needs no activity selection and no
+  // schedule settings — only an open project. Help's own page puts the row next to Check Schedule.
+  cmd("tools.project-checker", { en: "Project Checker", fa: "بررسی پروژه" }, "check", ["tools"], run("tools.project-checker"), { tooltip: { en: "Check the project data for unique key, foreign key and business rule violations", fa: "بررسی دادهٔ پروژه برای تخلف کلید یکتا، کلید خارجی و قواعد تجاری" } }),
   // Help v26 ch.6 "Level Resources" (printed p.37): the dialog edits the eight
   // stored leveling controls and Run executes the authoritative leveled calc.
   cmd("tools.level-resources", { en: "Level Resources", fa: "ترازبندی منابع" }, "calendar", ["tools", "schedule", "planning"], run("dialog.level-resources"), { windows: scheduleOnly, tooltip: { en: "Level resources through the authoritative calculation", fa: "ترازبندی منابع از طریق محاسبهٔ معتبر" }, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),

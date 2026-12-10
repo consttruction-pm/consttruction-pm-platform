@@ -214,6 +214,7 @@ import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-acti
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
+import { mountWorkspaceProjectCheckerDialog } from "./workspace-project-checker.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceReplaceDialog } from "./workspace-replace.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
@@ -3503,6 +3504,22 @@ function renderApp(
           canRecord: canWriteProject(activeWorkspaceRoles),
           onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
           onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.project-checker": {
+        // Help v26 Ch.11 step 1: "Choose Tools, Project Checker." The dialog's fields are Ch.14's
+        // printed "Page 116 of 187" — Available Projects / Add to list / Selected Projects, the three
+        // Options checkboxes and the Report checkboxes — and the window posts cubi-project-checker.v1
+        // for them rather than guessing: the projects come from GET /p6/project-checker, the option
+        // vocabulary from /catalogue, and the run's numbers from the register the same request writes.
+        // Nothing here recomputes a check: the report the window shows is the document the server
+        // stored, and the link opens that same document rendered server-side
+        // (tests/test_project_checker_routes.py pins both halves).
+        mountWorkspaceProjectCheckerDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
         });
         return;
       }
