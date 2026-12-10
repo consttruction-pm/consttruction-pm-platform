@@ -1,50 +1,97 @@
 # Install and verify in Qoder Desktop
 
-## Before importing
+## What this package ships
 
-- Use Qoder Desktop (not a Qoder Cloud Agent session) for plugin import and load verification.
-- Open the CUBI repository workspace in the desktop client.
-- Ensure you have a recoverable working tree and do not allow the plugin task to change unrelated Engineering work.
-- The package contains no credentials and no live MCP/API connection.
+| Component | Path | Loaded by the host |
+| --- | --- | --- |
+| Manifest | `.qoder-plugin/plugin.json` | yes |
+| Skills | `skills/cubi-capability-discovery/SKILL.md`, `skills/cubi-engineering-lifecycle/SKILL.md` | yes — activated on the `description` trigger in each file's frontmatter |
+| Command | `commands/cubi-project-status.md` | yes — appears as `/cubi-project-status` |
+| MCP connector | `.mcp.json` → `py -3 -m construction_pm.mcp_server_cli` | yes — a stdio child process the host starts |
+| Safety rules | `rules/safety-and-authorization.md` | **no** — `rules/` is not one of the host's convention directories, so each skill links it explicitly instead of relying on automatic loading |
+
+There is one command and two skills. Earlier drafts of this file listed
+`cubi-audit`, `cubi-status`, `cubi-scenario-review`, `cubi-release-gate` and
+`cubi-handoff`; none of those files exist in the package, so a checker following them
+would have reported a broken import where there was none.
+
+## Two conditions the declaration cannot carry
+
+`.mcp.json` ships `"env": {}` because no credential, token or machine-specific path may
+travel in a committed package. That is correct for security and incomplete for launch,
+so both consequences have to be handled on the host:
+
+1. **The interpreter must be able to import `construction_pm`.** The declared `cwd` is
+   the plugin root, which after installation is the plugin cache directory, not this
+   checkout. The launch therefore depends on the package being installed into that
+   interpreter (`pip install -e .` of this repository, or a `PYTHONPATH` the host passes
+   through). Verified on this host, where the editable install resolves.
+2. **`py` is the Windows launcher.** On macOS or Linux the declared command is not on
+   `PATH` and the server fails to start. Until the declaration picks a portable launcher,
+   install on Windows or adapt `.mcp.json` locally — and do not commit a local adaptation
+   that names a machine path.
+
+An unset or blank `CUBI_MCP_DB` is not an error: the connector boots over an ephemeral
+in-memory store and says so on stderr. That store has none of the engineer's rows, so
+every report answers empty. Name the deployed SQLite file with `CUBI_MCP_DB` in the
+server's environment (host-side configuration, never the committed declaration) before
+expecting project data.
 
 ## Import
 
-1. Open **Extensions → Plugins → Add Plugins**.
-2. Choose **Import plugin**.
-3. Select this plugin root folder, the one containing `.qoder-plugin/plugin.json`. If importing a ZIP is supported by your installed client, use the ZIP with that same structure and no extra wrapper folder.
-4. Enable the plugin at user scope or project scope as desired.
-5. Start a new task and type `/`; verify these commands appear:
-   - `cubi-audit`
-   - `cubi-status`
-   - `cubi-scenario-review`
-   - `cubi-release-gate`
-   - `cubi-handoff`
+1. Open **Extensions → Plugins → Add Plugins** and choose **Import plugin**.
+2. Select this repository root — the folder containing `.qoder-plugin/plugin.json`. A ZIP
+   must carry that file at its root with no wrapper folder.
+3. Enable the plugin at user or project scope, then start a new task.
+4. Confirm the surface: `/cubi-project-status` appears in the slash menu, the two skills
+   are listed, and the `cubi-gateway` MCP server shows as connected with 34 capabilities.
+   If the server is red, read its log line: `capabilities registered over an ephemeral
+   in-memory store` means it launched but no database was named.
 
-## Smoke test
+## STDIO verification, measured
 
-Run `/cubi-audit` and require the agent to:
-- report exact HEAD SHA and working-tree state;
-- read the canonical assistant status and security docs;
-- cite real source paths and tests;
-- identify that plugin load is not proof of live CUBI connectivity;
-- avoid modifying files.
+`tests/test_qoder_plugin_package.py::TestTheDeclaredLaunchSpeaksStdio` starts the exact
+argv the package declares, from a directory outside the checkout, with no `PYTHONPATH` and
+no CUBI variables, and speaks real JSON-RPC to the child:
 
-Then run `/cubi-handoff` and confirm the checkpoint is factual and includes the single next step.
+| Check | Measured result |
+| --- | --- |
+| `initialize` | `serverInfo` = `cubi-gateway` `0.1.0`, capabilities `[tools]` |
+| capabilities registered | 34 |
+| `tools/list` without a credential | `MCP_AUTHENTICATION_REQUIRED` |
+| `tools/call` without a credential | `MCP_AUTHENTICATION_REQUIRED` |
+| exit code after stdin close | 0 |
+| stderr | `cubi-mcp: 34 capabilities registered over an ephemeral in-memory store (set CUBI_MCP_DB to the engineer database)` |
 
-## If commands are missing
+Anonymous sessions therefore discover nothing and invoke nothing, which is the owner's
+"هیچ دسترسی ناشناس یا مشترک مجاز نیست" requirement, tested rather than asserted.
 
-- Confirm the plugin is enabled.
-- Confirm the selected import folder contains `.qoder-plugin/plugin.json`.
-- Open a new task or restart the client if required.
-- Check command/skill naming conflicts.
-- Do not create duplicate standalone skills or commands as a workaround until the plugin import path has been diagnosed.
+Re-run with:
+
+```
+PYTHONPATH=src py -3 -m pytest tests/test_qoder_plugin_package.py -q
+```
+
+## What this does not prove
+
+- The plugin has not been installed or enabled inside Qoder Desktop on this machine, so
+  host-side load behaviour is still unobserved. Installation changes user configuration
+  and needs the owner's explicit go-ahead.
+- No authenticated CUBI session has been completed *from within* Qoder Desktop against a
+  deployed runtime, so no capability in `CAPABILITY-STATUS.md` may be raised to
+  `LIVE_VERIFIED` on the strength of this file.
+- The connector's own stdio answers are not Preview UI evidence; a result that must be
+  visible to an engineer in CUBI still needs the browser witness.
 
 ## Acceptance checklist
 
 - [ ] Plugin appears in Installed and is enabled.
-- [ ] All five commands appear in the slash menu.
-- [ ] Five Skills are discoverable (automatic or slash invocation).
-- [ ] `/cubi-audit` returns correct repository SHA and evidence.
-- [ ] No CUBI secrets or direct database credentials are requested or stored.
-- [ ] No source file is modified by the read-only smoke test.
-- [ ] Plugin package hash and Qoder Desktop version are recorded.
+- [ ] `/cubi-project-status` appears in the slash menu and carries its argument hint.
+- [ ] Both skills are discoverable and each names its activation trigger.
+- [ ] `cubi-gateway` reports connected with 34 capabilities.
+- [ ] `CUBI_MCP_DB` names the engineer's database before any report is requested.
+- [ ] No CUBI password, token or API key appears in the package, the host configuration
+      written for it, or the server log.
+- [ ] An anonymous `tools/list` is refused.
+- [ ] The authenticated §9 OAuth flow is completed in a real Qoder session, and its
+      evidence recorded separately from the checks above.

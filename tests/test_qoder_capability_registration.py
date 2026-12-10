@@ -112,9 +112,13 @@ class TestRegisterToolsAsCapabilities:
 
         assert len(contracts) == 3
         capability_ids = {c.capability_id for c in contracts}
-        assert "evm.summary" in capability_ids
-        assert "schedule.critical-path" in capability_ids
-        assert "project.comparison" in capability_ids
+        # The contract id is the tool name verbatim, so a Registry row and the
+        # ``tools/list`` entry an agent sees can never drift apart.
+        assert capability_ids == {
+            "evm.summary",
+            "schedule.critical_path",
+            "project.comparison",
+        }
 
     def test_registered_tools_are_discoverable(self):
         registry = CapabilityRegistry()

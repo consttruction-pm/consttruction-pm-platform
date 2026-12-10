@@ -1215,3 +1215,275 @@ rev-parse` / `git cat-file` / `git merge-base`, four cookie-less GETs inside one
 was sent to production, no session was created, no cookie was read, no env value or Secret was
 named or changed, and nothing was promoted or redeployed.
 
+## 2026-12-10 (20:50Z-20:55Z) — a landing that built in 81 seconds, and the merge after which an older blob can no longer be served at all
+
+**What this row adds to the one before it.** The previous row split attribution into two questions:
+whether a row's text is served, proved by blob identity against the served build, and whether a
+commit was deployed, proved only by a deployment row that names it. This row lands the second case
+for the first time in this window — #2395 merged as `331dfced5` and a production deployment names
+that commit — and then records the consequence of main moving forward: the landing directly
+underneath it, `ac8afb1b7`, can no longer be proved by blob identity at all, because Vercel builds
+production from the tip and the tip has passed it. Its claim is now prefix containment, which is a
+weaker sentence and is labelled as one.
+
+**The gate that merged #2395.** Branch `docs/line4-quota-window-row`, head
+`90e40c4a34edf97d5d9d6002236cd25c1d14409c`, one commit, `+75/-0`, one file. The CI watcher printed
+`CI-DONE rows=8 success=8 red=none` in `ci-2395.log`, and that line was the trigger only: at
+20:50:22Z this line read `commits/90e40c4a3/check-runs` directly and got eight rows, all
+`completed`, all `success` — `Vercel Preview Comments`, four `typecheck` rows (`apps/web`,
+`apps/client-sync`, `apps/desktop`, `apps/mobile`) and three `test` rows (3.11, 3.12, 3.13) — with
+zero non-green (`ci-2395-direct-verify.txt`). The pre-read said `mergeable=true
+merge_state=unstable`, which is the rate-limited Vercel commit status and not a conflict.
+Squash-merged at 20:52:28Z as `331dfced5a11c587d915e62be6424716e0e2b3a7`; the transfer proof
+printed `same: docs/deploy/PRODUCTION_VERCEL.md`, `git diff --name-only ac8afb1b7 331dfced5` lists
+that one file, and both the gated head and the landed tree resolve to blob
+`3df8a2828185a86422f8d090b4c0612c2a5279e4` (1217 lines).
+
+**A fetch that fails quietly.** The transfer proof runs in the clone that `gh pr merge` operates
+from, so the gated head has to be a local object there. `git fetch -q origin
+docs/line4-quota-window-row:tmp/l4blob-fetch` exited without a word while `rev-parse` still
+returned the previous unit's head `6d9f4e74c`: the ref already existed and the update was refused
+as non-fast-forward, and `-q` swallowed the error. Fetching the full SHA (`git fetch origin
+90e40c4a34edf97d5d9d6002236cd25c1d14409c`, then `git cat-file -t` returning `commit`) is the fix.
+The failure mode is worth naming because it reads as the opposite problem — the proof loop dies
+with `Not a valid commit object name`, which looks like a missing commit rather than a stale ref.
+
+**The build that made this row served, not just landed.** `vercel ls cubi-web-preview --json` at
+20:54Z lists five production-targeted deployments; the newest is
+`dpl_EXndNxv1T8U28MS99izW5fj56RAg`, `state=READY`, created 20:52:32Z and ready 20:53:53Z — 81
+seconds — with `meta.githubCommitSha=331dfced5…` and `meta.githubCommitRef=main`. A duty round of
+mine at 20:54:16Z found that same build behind the `-git-main-` alias: cookie-less
+`/api/health/ready` 200, `/login` 200, `/api/session` 401 `SESSION_REQUIRED`, `/api/projects` 401
+`SESSION_REQUIRED`, `five_xx = []`, `status=ready` with `version=50` and `tables=150`,
+`checksum_items = 0`, `pool_shape_ok` true with `idle=1 live=1 max=2 pooled=1`,
+`revision_bucket_present` true with exactly one item (`project-lifecycle` v5 `fd930754ba53` rev 1
+recorded against `31e9fec9fa71` rev 2 in the registry), and `no_connection_secret_in_body` true on
+every JSON body. Frozen artifact: `duty-round-2054-331dfced5.frozen.json`, kept outside the
+repository. Because a deployment row names the commit, the sentence supported here is "deployed as
+`331dfced5`", not merely "content served".
+
+**A third failure mode in the monitoring.** The re-armed duty loop spotted the merge at 20:52:56Z
+and wrote its own witness 14 seconds later (`duty-round-duty-331dfced5-2053.json`). Read closely,
+that artifact pairs `commit_sha=331dfced5…` with `state=BUILDING`. Its `ready_utc` of 20:52:36Z is
+not a creation-time fallback: the same artifact records `created_utc` 20:52:32Z four seconds
+earlier, so Vercel had already filled `ready` on a row that was still building, and rewrote it to
+20:53:53Z at completion. Its four route statuses (200/401/401/200, `five_xx = []`) therefore came
+from the build the alias still served at that second, `b492dff7f`, not from `331dfced5`. This is
+the mirror image of
+the rule an earlier row of this register applied, where a witness was attributed only to a
+deployment row reading `state=READY`: the duty loop has no such filter, so it paired a
+still-building commit with answers produced by the previous build. The served-state claim in this
+row comes from my own round at 20:54:16Z, which read `state=READY` with `ready_utc=20:53:53Z`, plus
+the deployment-list read in the same minute. The loop is corrected in a separate tooling change,
+not under a register-only pull request.
+
+**Fifteen landings, read at 20:55Z.** Success / "Deployment has completed": `7ba38d5f1`,
+`e069e732e`, `86d3218b0`, `268e7734b`, `b492dff7f`, `331dfced5`. Failure / "Deployment rate limited
+— retry in 24 hours.": `eb7c21238`, `a299eea14`, `a1d79e80f`, `5131a92dc`, `9c5e69442`,
+`d9f59895a`, `aee5ef81f`, `ce50fdd33`, `ac8afb1b7` (`census-2055.txt`). The window admitted the
+newest landing within seconds of its merge and still refuses one from four merges earlier, which is
+what the window model predicts: a status, once written for a SHA, is immutable.
+
+**Why the row above this one is now a prefix, not a blob.** `ac8afb1b7` held main's tip for nearly
+48 minutes and never got a build; the two duty loops watching it both printed `NO PRODUCTION BUILD
+for ac8afb1b7 after 30min` (20:42:51Z, 20:45:48Z) and retired. Main is now `331dfced5`, so the blob
+`b98350cc71b76a5a58f25ce1a223edb8f6d672df` (1142 lines) can only appear on production if Vercel
+builds that exact commit. What can be shown instead, and is shown here: comparing the two blobs
+line by line, the first 1142 lines of `3df8a2828` are identical to `b98350cc71`, and the first
+difference sits at index 1142 counting from zero — the heading of the row #2395 appended. With `git
+merge-base --is-ancestor ac8afb1b7 331dfced5` yes, that is proof that the #2391 row's text is
+served. It is not proof that its blob was served, and this line keeps the row labelled `landed;
+exact blob not served`.
+
+**What this row does not claim.** No duration is written for `eb7c21238`, `a299eea14`, `a1d79e80f`,
+`5131a92dc`, `9c5e69442`, `d9f59895a`, `aee5ef81f`, `ce50fdd33` or `ac8afb1b7`; the 81-second
+figure belongs to `331dfced5` and to no other commit. No claim is made about what the readiness
+pair moved from `48/147` to `50/150` — those are other lines' migrations, observed and not
+attributed here. Write paths on production remain BLOCKED-BY-AUTHORIZATION.
+
+**Scope.** Reads only: `gh api` for check runs and commit statuses, local `git diff` / `git
+rev-parse` / `git cat-file` / `git merge-base`, four cookie-less GETs inside one duty round, and
+`vercel ls` for the deployment list. This pull request changes one file —
+`docs/deploy/PRODUCTION_VERCEL.md` — and appends to it without editing any existing line. No POST
+was sent to production, no session was created, no cookie was read, no env value or Secret was
+named or changed, nothing was promoted or redeployed, and no process belonging to another line was
+stopped. The unit worktree was removed after the merge it certified.
+
+## 2026-12-10 (21:24Z-21:27Z) — a second commit-attributed build, and the clause above that my own artifacts disproved
+
+**What this row adds.** Two things. The first is a second witness where the production deployment
+row names the landed commit itself, which is the strongest form of "served" this register allows.
+The second is an in-place edit inside the row above: one of its clauses describes a mechanism that
+the artifacts that same row cites contradict. The edit is disclosed below rather than hidden, and
+it is the only text outside this row that changed.
+
+**The gate that merged #2396.** `commits/bb2495126/check-runs`, read directly at 21:24:04Z: eight
+rows — one `Vercel Preview Comments`, four `typecheck`, three `test` — every one `completed` and
+`success`, `non_green = 0` (`ci-2396-direct-verify.txt`). The merge script's own PR read at
+21:24:18Z reports `merge_state=clean`; for the two units before it the same field still said
+`unstable` at gate time, which is a pending check row and not a conflict (`merge-2396.log`). The
+squash landed `850d3eb6a4caa17678e5573c9927fae046eb1ae2` with `merged_at=2026-12-10T21:24:23Z`,
+read back at 21:24:28Z, and the transfer proof at 21:24:35Z prints `same:
+docs/deploy/PRODUCTION_VERCEL.md` with `landed=850d3eb6a main_tip=850d3eb6a`. The landed blob is
+`017cd30ccf7da4041d2a89245febb71cc33295b3` — 1309 lines, byte-identical to the blob of the head
+that was gated — and `git diff --name-only 331dfced5 850d3eb6a` lists this file and nothing else.
+
+**The build, waited for rather than inferred.** `wait-build-2396.py` reads the deployment list and
+votes only when a production row whose `meta.githubCommitSha` starts with the landing also reads
+`state=READY`. Its first poll showed `dpl_Bbo65D4RNc7u55MikJ2QTvnxXnBr` in state `BUILDING`; the
+poll 40 seconds later showed the same id `READY`, created 21:24:27Z and ready 21:25:31Z — 64
+seconds (`build-2396-READY.json`). Writing down the transition and not only the endpoint is what
+the paragraph about the row above is for.
+
+**Two rounds on that build, from two processes.** Mine at 21:26:36Z (`duty-
+round-2127-850d3eb6a.frozen.json`): `/login` 200, `/api/session` 401, `/api/projects` 401,
+`/api/health/ready` 200, `five_xx = []`, readiness `status = ready`, `version = 50`, `tables =
+150`, `checksum_items = 0`, one revision item, `production_count_listed = 6`. The live duty loop —
+unmodified, still without a `state=READY` filter — wrote its own round 20 seconds earlier at
+21:26:16Z against the same deployment id, the same commit and the same four statuses, with `duty_ok
+= true` (`duty-round-duty-850d3eb6a-2126.json`) and every log counter at zero
+(`watch-503-duty-850d3eb6a-2126.json`: `status_500`, `status_503`, `status_5xx_other`,
+`operational_error`, `database_init_failed`, `request_failed`, `undefined_column`,
+`runtime_config_failed`, `pool_signature`). Twenty seconds apart on one alias is still one
+observation of the routes; what the second process adds is that the commit-to-build pairing was not
+a quirk of my own script.
+
+**Sixteen landings, read at 21:27Z.** Success / "Deployment has completed": `7ba38d5f1`,
+`e069e732e`, `86d3218b0`, `268e7734b`, `b492dff7f`, `331dfced5`, `850d3eb6a`. Rate limited: the
+other nine, `ac8afb1b7` among them (`census-2127.txt`). Against the 20:55Z count the green set
+gained exactly the two landings merged in between and lost nothing — a window refilling, which is
+why this list is written per SHA and never as one boolean for the account.
+
+**A clause in the row above was wrong.** That row says the duty loop's `ready_utc` of 20:52:36Z "is
+the deployment's creation time — the loop falls back to `createdAt` while no ready time exists
+yet". The artifact it cites says otherwise: in `duty-round-duty-331dfced5-2053.json` the same
+`served_build` object holds `created_utc = 20:52:32Z` and `ready_utc = 20:52:36Z`, two different
+values, so the fallback never ran. The field behaves like this instead: Vercel populates `ready` a
+few seconds after the row is created, while `state` is still `BUILDING`, and rewrites it when the
+build finishes — the same deployment reads `ready_utc = 20:53:53Z` with `state = READY` in `duty-
+round-2054-331dfced5.frozen.json`. The consequence is narrower than what was written: the `state =
+READY` filter is what makes a witness attributable, and removing the fallback changed nothing
+because that branch was never taken. The conclusion of that row — that its 20:53Z round measured
+`b492dff7f` and not `331dfced5` — stands untouched. Three lines of the mechanism sentence were
+rewritten in place and nothing else outside this row changed; the append-only rule is bent for
+exactly those three lines, and this paragraph is the record of the bend.
+
+**Why that kind of error deserves its own paragraph.** A timestamp that looks like completion
+evidence is more dangerous than a missing one, because it passes every sanity check that does not
+also read `state`. The rows before this one argue that a witness must name a deployment id; this
+adds that it must name a state, since a ready-stamped row can still be building and everything
+measured against it belongs to the build the alias actually served.
+
+**The prefix chain, retested against the new blob.** Compared line by line with `017cd30ccf`:
+`3df8a2828` differs first at index 1217, which is its own length, `b98350cc71` at 1142,
+`e7ac30d007` at 1057 and `832ec74e8` at 976 — four strict prefixes. `35cdb370c` still differs first
+at 798, inside its own 924 lines, because PR #2389 rewrote text in the middle of that paragraph
+(`git diff --stat 268e7734b 9c5e69442` = 56 insertions, 4 deletions). Once this row is served the
+row above joins the chain: `3df8a2828` becomes a 1217-line prefix of `017cd30ccf` and can never
+again be served as a blob, the same transition that row records for its own predecessor.
+
+**What this row does not claim.** No "deployed as" and no build duration for the nine rate-limited
+SHAs, `eb7c21238` and `a299eea14` included. No write path is demonstrated: the summarize POST, the
+environment variables and the alias remain `BLOCKED_EXTERNAL` / `BLOCKED-BY-AUTHORIZATION` and were
+not touched. The two rounds above are one minute of one alias and say nothing about cold starts,
+concurrency or an error budget.
+
+**Scope.** Reads and local writes only: `gh api` for check runs and the pull request, local `git
+diff` and `git cat-file` for blob identity, `vercel ls --json` for deployment rows, and anonymous
+GETs against the alias. Worktree `cubi-l4-ready-field` and branch `docs/line4-ready-field-
+correction` exist for this pull request alone. The duty loop runs to 02:49:55Z and the READY-gated
+copy `run-duty-503b.sh` is armed to start at 02:55:00Z. No POST was sent to production, no session
+was created, no cookie was read, no env value or Secret was named or changed, nothing was promoted
+or redeployed, and no process belonging to another line was stopped.
+
+## 2026-12-10 (22:32Z-22:46Z) — the served-text table: which landings own register text, and why the prefix rule had to be replaced
+
+**What this row adds.** A procedure for the question the rows above keep postponing: once a
+landing's exact blob can never be served again, how is its text still provable as live? Their
+answer was the prefix property — the landing's blob is a strict prefix of the served blob. That
+property is not stable under honest editing, and the counterexample is this line's own work. PR
+#2397 corrected one sentence inside the row #2396 landed, and that row's blob `017cd30ccf` (1309
+lines) moved from "first difference beyond its own length" to a first difference at index 1266
+against today's served blob `60aeaafd1` (1397 lines) — see `containment-2237.txt`. A rule that the
+next correction can invalidate is not evidence; it is a statement about where text happens to sit.
+
+**The replacement procedure.** For each landing, take the lines that landing itself added to this
+file — `git diff --format= -U0 <sha>^ <sha> -- docs/deploy/PRODUCTION_VERCEL.md`, keeping non-blank
+`+` lines — and require each of them to appear verbatim in the served blob. A line set survives
+re-wrapping anywhere else in the file and breaks only where text was actually rewritten, and the
+number of absent lines is a quantity that must be explained rather than a boundary that quietly
+moves. Prefix containment then becomes a corollary of a bigger blob, not the evidence itself.
+
+**The table, run over all eighteen landings of the 22:35Z census** (`served-text-2250.txt`, read
+22:45:00Z against `60aeaafd1`). The first result is not about serving at all: only eight of the
+eighteen touch this file. `e069e732e`, `a299eea14`, `86d3218b0`, `a1d79e80f`, `268e7734b`,
+`5131a92dc`, `aee5ef81f`, `ce50fdd33`, `b492dff7f` and `309064c3d` add zero lines here, so the
+register snapshot they carry is inherited — `35cdb370c0` (924 lines), which the 20:35Z table lists
+beside `268e7734b`, is `eb7c21238`'s text, and `git rev-parse
+268e7734b^:docs/deploy/PRODUCTION_VERCEL.md` returns that same hash. For those ten landings a claim
+of the form "my row is served by containment" was never a claim about a row; their witness has to
+bind to the files they did change.
+
+**The eight that do own register text**, as added lines / lines absent from the served blob:
+`7ba38d5f1` 71/0, `eb7c21238` 126/4, `9c5e69442` 51/0, `d9f59895a` 69/0, `ac8afb1b7` 75/0,
+`331dfced5` 66/0, `850d3eb6a` 82/4, `314f64e8a` 82/0. Eight unaccounted lines out of 622 would be a
+hole in the register; every one of them has a named cause below.
+
+**Where the eight absent lines went.** Mechanically, not by eye (`successor-lines-2250.txt`, then a
+substitution test). Two of `eb7c21238`'s four have reworded successors at served indices 801 and
+851. Its other two are present in full after one path substitution: replacing
+`src/construction_pm/migrations.py` with `src/construction_pm/deployment/migrations.py` makes
+served lines 813 and 835 compare equal character for character — the citation-integrity sweep of PR
+#2389 reaching text #2385 had landed. `850d3eb6a`'s four are the mechanism sentence #2397 rewrote;
+two of them survive verbatim as quoted material inside that correction's disclosure paragraph
+(served lines 1356-1358) and the other two became the corrected wording at 1266-1269.
+
+**What this converts.** Four of the rate-limited landings own register text: `eb7c21238` (#2385),
+`9c5e69442` (#2389), `d9f59895a` (#2390) and `ac8afb1b7` (#2391). None of them has a production
+build of its own and none can get one now, because main has moved past all four, so their exact
+blobs (`35cdb370c0`, `832ec74e8`, `e7ac30d007`, `b98350cc71`) are unreachable by serving. Their
+text is live: of their 321 added lines, every one except the four `eb7c21238` lines above appears
+in the blob the alias serves today. The sharpest honest label for those four is therefore *landed;
+row text served by containment against `60aeaafd1`; exact blob not served*. That is recorded here
+rather than written back into their rows — the append-only rule outlives the finding, and a later
+reader gets the transition from this row's date rather than from a silent edit. It is still not a
+"deployed as" claim and not a duration: no deployment row names those commits and none is asserted.
+
+**Mechanism, stated once.** Vercel builds production from main's tip, so blob identity is a
+one-shot property that holds only while a commit is tip. Prefix containment survives appends and
+dies under any in-place edit. Added-line containment survives appends, re-wraps and unrelated
+edits, and dies under the specific rewrite it then has to name. The rule this row adopts for the
+register: any row that edits earlier text — discouraged, not forbidden, as the row above
+demonstrates — also registers the added/absent counts, because counting is what turns a silent
+break into a recorded one.
+
+**The combined tree, which the gate could not see.** #2397 merged at 22:32:06Z on a direct read of
+its head (`commits/05cc49631/check-runs` at 22:30:20Z: seven rows, every one completed and success)
+— and seven rows, not eight, because the `Vercel Preview Comments` check never registered for that
+head; the gate condition is "all rows completed", never a fixed count. Main then advanced between
+the push and the merge: the landing's parent is `309064c3d` (22:28:59Z, sixty-seven files, another
+line's migration unit), so the tree production built was not the tree the gate measured. The
+compensation is a read of CI on the landing itself: at 22:46:09Z `commits/314f64e8a/check-runs`
+returned eight rows, all completed, all success — `test (3.11)`, `test (3.12)`, `test (3.13)`, four
+`typecheck` rows and `postgres-sync` (`ci-314f64e8a-final.json`). `mergeable_state` stayed
+`unstable` throughout on the strength of Vercel's *statuses*, which is the same split an earlier
+row recorded: check runs gate, statuses inform. One tool note the same read produced: a poller
+whose stdout is redirected without flushing can sit alive with one line on disk, so its log is a
+trigger, never a verdict.
+
+**What this row does not claim.** No "deployed as" and no duration for the nine rate-limited
+landings, `eb7c21238` and `a299eea14` included. No write path is demonstrated: the summarize POST,
+the environment variables, the Secrets and the alias remain `BLOCKED_EXTERNAL` /
+`BLOCKED-BY-AUTHORIZATION` and none was touched. The counts bind to one file at one served blob
+(`60aeaafd1`, 1397 lines, `314f64e8a`), and the alias round of the same window (22:34:54Z,
+`version=51 tables=154`, `five_xx=[]`) is one minute of one alias — the version jump belongs to the
+migration unit, not to this row.
+
+**Scope.** Reads and local writes only: `gh api` for check runs, local `git diff` / `git cat-file`
+/ `git rev-parse` for the two tables, `vercel ls --json` for the deployment row, and four
+cookie-less GETs against the alias. This pull request changes one file —
+`docs/deploy/PRODUCTION_VERCEL.md` — and appends to it without editing any existing line. Worktree
+`cubi-l4-containment-row` and branch `docs/line4-line-containment-row` exist for this pull request
+alone. No POST was sent to production, no session was created, no cookie was read, no env value or
+Secret was named or changed, nothing was promoted or redeployed, and no process belonging to
+another line was stopped.

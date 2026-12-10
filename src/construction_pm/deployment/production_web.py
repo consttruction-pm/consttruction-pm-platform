@@ -71,6 +71,11 @@ ENTERPRISE_ACCESS_ROLES = ENGINEERING_READ_ROLES | frozenset(
     {"enterprise_admin", "enterprise_user", "enterprise_viewer", PLATFORM_OWNER_ROLE}
 )
 API_PREFIX = "/api/"
+# §9: the CUBI authorization server. The grant endpoints live under ``/api`` like
+# every other surface, but the RFC 8414 metadata document is fixed at the issuer
+# root, so it cannot be moved inside the API namespace.
+OAUTH_API_PREFIX = "/api/oauth/"
+OAUTH_METADATA_PATH = "/.well-known/oauth-authorization-server"
 LOGIN_BODY_LIMIT = 8_192
 API_BODY_LIMIT = 1_048_576
 
@@ -383,6 +388,7 @@ class ProductionWebApp:
         secure_cookies: bool,
         readiness: Callable[[], Mapping[str, object]],
         ip_secret: str | None = None,
+        oauth_enabled: bool = False,
     ) -> None:
         if not _origin_is_acceptable(public_origin):
             raise ValueError("PUBLIC_ORIGIN_MUST_BE_HTTPS")
@@ -392,6 +398,11 @@ class ProductionWebApp:
         self.public_origin = public_origin.rstrip("/")
         self.secure_cookies = secure_cookies
         self.readiness = readiness
+        # The authorization server answers connector clients that send no browser
+        # Origin, so it needs a dispatch branch of its own. A deployment that wires
+        # no OAuth service keeps the flag off and gets a named refusal instead of
+        # opening that branch.
+        self.oauth_enabled = oauth_enabled
         # Use the identity secret the service actually verifies with; the
         # environment fallback only exists for callers that construct the
         # service directly.
@@ -421,7 +432,15 @@ class ProductionWebApp:
             environ = dict(environ)
             environ["PATH_INFO"] = path
         if rewritten is not None:
-            path = "/api/" + rewritten[0].lstrip("/")
+            inner = rewritten[0].lstrip("/")
+            # The RFC 8414 metadata document is fixed at the issuer root, so a
+            # rewrite naming a well-known path restores that path instead of
+            # nesting it under /api.
+            path = (
+                "/" + inner
+                if inner.startswith(".well-known/")
+                else "/api/" + inner
+            )
             environ = dict(environ)
             environ["PATH_INFO"] = path
             environ["QUERY_STRING"] = "&".join(
@@ -482,6 +501,17 @@ class ProductionWebApp:
             return self._logout(environ)
         if path == "/api/account/password" and method == "POST":
             return self._change_password(environ)
+        if path == OAUTH_METADATA_PATH or path.startswith(OAUTH_API_PREFIX):
+            if not self.oauth_enabled:
+                return _json(404, {"code": "OAUTH_SURFACE_DISABLED"}, cache="no-store")
+            # The browser Origin check cannot apply here: a native connector posts
+            # its code exchange with no Origin and no Referer, and the same-origin
+            # consent form posts a body rather than the CSRF header. The family
+            # answers both safely on its own -- it requires the double-submit CSRF
+            # token on the consent call and a client credential or a live session on
+            # every other state-changing call -- so the transport gate is skipped
+            # rather than the protection.
+            return self._api(method, path, environ, browser_gate=False)
         if path.startswith(API_PREFIX):
             return self._api(method, path, environ)
         if path in (ENTERPRISE_PATH, ENTERPRISE_PATH + "/"):
@@ -706,9 +736,14 @@ class ProductionWebApp:
         )
 
     def _api(
-        self, method: str, path: str, environ: Mapping[str, Any]
+        self,
+        method: str,
+        path: str,
+        environ: Mapping[str, Any],
+        *,
+        browser_gate: bool = True,
     ) -> tuple[int, list[tuple[str, str]], bytes]:
-        if method not in {"GET", "HEAD", "OPTIONS"}:
+        if browser_gate and method not in {"GET", "HEAD", "OPTIONS"}:
             if not self._origin_allowed(environ):
                 return _json(403, {"code": "CSRF_ORIGIN_MISMATCH"}, cache="no-store")
             cookies = _cookie_values(environ)

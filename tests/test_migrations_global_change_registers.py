@@ -116,9 +116,10 @@ def test_the_step_is_registered_near_the_tail_of_a_contiguous_registry() -> None
     assert step.version == 48
     assert step.run is _initialize_global_change_registers
     assert step.revision == 1
-    # Step 49 (the tracking-layout register) and step 50 (the leveling-log register) were
-    # appended after this one, so the claim here is that nothing precedes step 48 out of
-    # order and its own position is fixed, not that it is the last entry.
+    # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
+    # 51 (the OAuth authorization server) were appended after this one, so the claim
+    # here is that nothing precedes step 48 out of order and its own position is fixed,
+    # not that it is the last entry.
     assert PRODUCTION_STEPS[-1].version > step.version
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
@@ -135,9 +136,9 @@ def test_a_database_recorded_through_the_identity_step_applies_the_registers() -
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # Steps 49 (the tracking-layout register) and 50 (the leveling-log register) land on
-    # the same boot, in version order.
-    assert [step["version"] for step in report.applied] == [48, 49, 50]
+    # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
+    # 51 (the OAuth authorization server) land on the same boot, in version order.
+    assert [step["version"] for step in report.applied] == [48, 49, 50, 51]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 48))
     for relation in _REGISTERS + _ORDERING:
