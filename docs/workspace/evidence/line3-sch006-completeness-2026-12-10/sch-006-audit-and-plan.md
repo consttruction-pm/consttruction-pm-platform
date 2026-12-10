@@ -100,22 +100,30 @@ cited, not re-run.
    schedule-eligible set **without a stated reason per missing id** answers an explicit error code instead
    of returning a short list. A FILTER subset is not a completeness failure and must say so (`requested`
    vs `calculated`). **`require_explained` and the refusal codes exist and are tested; the HTTP boundary
-   still has to call it, and the stored half needs a caller that supplies persisted ids (§6, remaining).**
+   now calls it after the projection, on the rows the answer still carries, and the stored half has a caller
+   that supplies persisted ids. Done, §6 and §7.**
 4. A stored-count read that does not require listing every row into memory (repository `count`), because a
-   production-scale comparison built on `len(list(...))` is the thing being audited. **Open.**
+   production-scale comparison built on `len(list(...))` is the thing being audited. **Done — `persisted_activity_count`
+   publishes `activity_master_count` as its source, `tests/test_schedule_stored_population.py` covers it, and §7
+   proves the aggregate and the rows describe one predicate.**
 5. Scale witness, the half the audit note says is missing: a real run at production scale (≥ 2000
    activities with WBS, relationships, calendars, milestones, LOE and summary rows) proving
    stored == snapshot == output == **the count the HTTP route serves** == the count the browser recomputes,
    over the composed production app; then the same chain through a socket against the preview server, and a
-   web-client witness that feeds the recorded bodies to the real client, as PRO-001/PRO-002 did. **Open.**
+   web-client witness that feeds the recorded bodies to the real client, as PRO-001/PRO-002 did. **Done at 2,100
+   activities across in-process, socket and shipped-client module, §7; the two places where that run is not
+   literally the preview server or a clicked browser are held as differences in §8, not closed silently.**
 6. Client: show the population where the count already renders (schedule cycle status line and the
    Schedule Checks surface), en + fa, and make a non-empty `excluded` visible rather than folded away.
-   **Open.**
+   **Done, §7 — one line, rendered in the run-result panel that already carries the count and mounts
+   `renderScheduleCheck` below the table, so the population and the checks are read together; the exclusion list
+   now prints each reason with its ids, and the client's stage whitelist knows the returned-side stage instead
+   of dropping the whole line.**
 7. Gates: this branch's own suites + the schedule suites it can affect
    (`test_activity_scale_snapshot_completeness`, `test_authoritative_schedule_snapshot_composer`,
    `test_schedule_snapshot_materializer`, `test_schedule_evaluator`, the schedule-query composition suite),
    then the full `pytest -q` once on the final head, then `npm test`; must-not-regress: PRO-001, PRO-002,
-   SCH-005, TRK-002, UTIL-001. **Targeted part run, §6; full gate pending the final head.**
+   SCH-005, TRK-002, UTIL-001. **Both gates run on the final head, §9.**
 
 ## 5. Questions recorded rather than invented
 
@@ -257,6 +265,8 @@ then the full `pytest -q` and `npm test` gates on the final head.
 | `tests/test_authoritative_schedule_query.py` + `tests/test_activity_scale_snapshot_completeness.py` | 22 passed |
 | `apps/web/src/schedule-cycle.test.ts` (`tsx --test`) | 17 passed, `npx tsc --noEmit` clean |
 
+These are the targeted runs that built §7 file by file. §9 is the whole repository's gate on the final head.
+
 ## 8. Where this head stops short of §4's wording, left for the owner
 
 - §4 item 5 asks for the socket leg "against the preview server". It is run against
@@ -270,5 +280,44 @@ then the full `pytest -q` and `npm test` gates on the final head.
   A browser witness that reads the rendered line off a served preview page is the remaining §4 item, and it
   needs the owner's go-ahead rather than this line's.
 
-Must-not-regress rows (§4 item 7) ride on the full gate below. No matrix row was edited, and none will be by
-this line without its owner's witness.
+Must-not-regress rows (§4 item 7) ride on the gates in §9, not on a separate spot-check. No matrix row was
+edited, and none will be by this line without its owner's witness.
+
+## 9. The full gates, on the final head
+
+Python, CI's command (`python -m pytest -q`, `PYTHONPATH=src`, this worktree):
+
+```
+7162 passed, 367 skipped, 30 warnings, 17 subtests passed in 3438.61s (0:57:18)
+```
+
+No `FAILED` and no `ERROR` line appears in the log. That number is the second attempt at this head: the first
+was cut off at 48% with 61 failures and 211 errors, all of them
+`OSError: [Errno 28] No space left on device` from the retained `Temp/pytest-of-*` directories of earlier runs,
+and the owner chose to remove only the ones untouched for more than about nine hours, on the ground that the
+rest might belong to a suite still running. After that the same command was rerun unchanged, and it is the
+line above. So it is a statement about the disk of this host, not about this branch.
+
+Everything §4 item 7 names as must-not-regress ran inside that total rather than being spot-checked, by file:
+PRO-001 `tests/test_activity_progress_history.py`, `tests/test_preview_progress.py`,
+`tests/test_progress_production_composition.py`, `tests/scheduling/test_progress_state.py`; PRO-002
+`tests/test_apply_actuals.py` and its `_persistence`, `_production_composition`, `_routes` siblings; SCH-005
+`tests/test_leveling_log_model.py`, `_persistence`, `_production_composition`, `_routes`, plus
+`tests/test_persisted_resource_leveling_resolver.py`; TRK-002 `tests/test_tracking_layout_model.py`,
+`_routes`, `_store`, `_http_routes`, `tests/test_tracking_read_model.py`, `tests/test_tracking_production_composition.py`;
+UTIL-001 `tests/test_global_change_routes.py`, `tests/test_global_change_api.py` and the definition suites.
+A full `pytest -q tests` collects all of them, which is why no separate must-not-regress run was added on this
+head. The 367 skips are the runner's own decision and were not enumerated on this head; if the owner wants the
+skip list, `-rs` on the same command is a rerun, not a reinterpretation. The transcript is
+`sch-006-full-pytest.txt` in this folder.
+
+Client, `npm test`'s three stages on the same head: `tsc -p tsconfig.test.json` clean, then **176 test files,
+1,920 tests, 0 failures**, then `node --test preview-server.test.mjs` 16/16 — 1,936 client tests against this
+branch. The first attempt was the script verbatim, and six files died partway with
+`FATAL ERROR: Zone Allocation failed` and `fatal error: runtime: cannot allocate memory`: a 7.9 GB host with a
+sibling session's gate on it could not hold `tsx --test`'s default fan-out, and the `&&` chain stopped before the
+preview-server stage. Those six are `workspace-budget`, `workspace-codes`, `workspace-command-help`,
+`workspace-comparisons`, `workspace-contrast`, `workspace-cost` — read as an allocator, not as a test result, and
+then run again one file per process: 6 + 14 + 4 + 8 + 21 + 17 passed, 0 failed. `schedule-cycle.test.ts` is 17/17
+inside the same run. `sch-006-npm-gates.txt` carries both runs: the per-file exit and TAP totals for all 176, and
+the allocator lines from the run that died.
