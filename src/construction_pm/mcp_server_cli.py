@@ -57,7 +57,9 @@ class _InMemoryAuditSink:
 
 def main() -> None:
     """Run the CUBI MCP Server."""
-    conn = sqlite3.connect(":memory:")
+    import os
+    db_path = os.environ.get("CUBI_MCP_DB", ":memory:")
+    conn = sqlite3.connect(db_path)
     conn.execute("PRAGMA foreign_keys = ON")
 
     transaction_manager = SQLiteTransactionManager(conn)
