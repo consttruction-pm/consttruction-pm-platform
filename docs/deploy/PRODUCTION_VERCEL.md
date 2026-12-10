@@ -1108,26 +1108,32 @@ timestamp, and not by the landing's own Vercel status. "Is this code behavior li
 questions have different evidence because a documentation landing changes no runtime, and the platform can
 refuse its build while happily serving a later build that contains it.
 
-**A watcher line that no direct read reproduced.** At 19:18:41Z the quota watcher's output stream carried a
-round saying tip `d9f59895a` had "Deployment has completed" with the alias on that sha. Three reads taken
-afterwards disagree with it: `vercel ls cubi-web-preview --json --limit 6` at 19:25Z has no
-production-target row for `d9f59895a` at all (the newest production row is still `fb82f62d2` /
-`dpl_ALmzhbAgETygq8AwPM5gvKaLqHYW`, created 19:03:36Z, with `fb60749c1` listed as a non-production build from
-19:21:30Z), a duty round at 19:26:06Z measures `fb82f62d2` serving with `five_xx = []`, and
-`gh api repos/…/commits/d9f59895a/status` at 19:26:19Z still prints the rate-limited description. The line is
-also absent from the log the watcher appends to (`quota-nohup.log` holds 19:03:12Z, 19:13:59Z and 19:24:27Z).
-A second event, at 19:30:58Z, named tip `4640e70b9` — a revision that exists in no clone of this
-repository (`git cat-file -e 4640e70b9^{commit}` fails in both the line-4 clone and the merge
-clone, and `gh api repos/…/commits/4640e70b9/status` answers `Ref not found`) and appears in no log
-file in the evidence directory. The duty watcher's own line from 19:31:06Z is the direct
-counter-evidence: `waiting for a production build of d9f59895a (3/12)`. A third, at 19:34:46Z,
-reported `ALL-DONE … red=0` for a pull request #2391 that `gh api repos/…/pulls/2391` answers with
-404 Not Found, while the newest pulls in the repository are #2390 (closed), #2389 (closed) and
-#2388 (open), and no `ci-2391.log` exists on disk. No claim in this register rests on any of these
-three events. The rule they re-prove is the one this line already carries: a watcher's completion
-line is a trigger to measure, never the measurement — the post-deploy witness for #2390 will be
-written from a duty round plus a deployment census on a build whose `commit_sha` is the landing,
-and every verdict quoted in this register comes from a read this line performed itself.
+**A watcher line that no direct read reproduced.** At 19:18:41Z the quota watcher's output stream
+carried a round saying tip `d9f59895a` had "Deployment has completed" with the alias on that sha.
+Three reads taken afterwards disagree with it: `vercel ls cubi-web-preview --json --limit 6` at
+19:25Z has no production-target row for `d9f59895a` at all (the newest production row is still
+`fb82f62d2` / `dpl_ALmzhbAgETygq8AwPM5gvKaLqHYW`, created 19:03:36Z, with `fb60749c1` listed as a
+non-production build from 19:21:30Z), a duty round at 19:26:06Z measures `fb82f62d2` serving with
+`five_xx = []`, and `gh api repos/…/commits/d9f59895a/status` at 19:26:19Z still prints the
+rate-limited description. The line is also absent from the log the watcher appends to
+(`quota-nohup.log` holds 19:03:12Z, 19:13:59Z and 19:24:27Z). A second event, at 19:30:58Z, named
+tip `4640e70b9` — a revision that exists in no clone of this repository (`git cat-file -e
+4640e70b9^{commit}` fails in both the line-4 clone and the merge clone, and `gh api
+repos/…/commits/4640e70b9/status` answers `Ref not found`) and appears in no log file in the
+evidence directory. The duty watcher's own line from 19:31:06Z is the direct counter-evidence:
+`waiting for a production build of d9f59895a (3/12)`. A third, at 19:34:46Z, reported `ALL-DONE …
+red=0` for a pull request #2391 that `gh api repos/…/pulls/2391` answered 404 Not Found for at that
+timestamp, while the newest pulls were #2390 (closed), #2389 (closed) and #2388 (open), and no
+`ci-2391.log` existed on disk. #2391 is this row's own pull request, opened at 19:40Z — six minutes
+after the event named it, which is why that event cannot have measured it and why the number
+matching is a coincidence to be read as one. Provenance is missing for all three: the monitor
+watching the quota log expired after its 25-minute deadline reporting **zero events delivered**,
+and the monitor before it had been reported expired with no events minutes before the 19:18:41Z
+line appeared. No claim in this register rests on any of these three events. The rule they re-prove
+is the one this line already carries: a watcher's completion line is a trigger to measure, never
+the measurement — the post-deploy witness for #2390 will be written from a duty round plus a
+deployment census on a build whose `commit_sha` is the landing, and every verdict quoted in this
+register comes from a read this line performed itself.
 
 **Scope.** Reads only: `gh api` for check runs and commit statuses, local `git diff` / `git rev-parse` /
 `git merge-base`, four anonymous GETs, and `vercel ls` to name the served deployment. Nothing was POSTed, no
