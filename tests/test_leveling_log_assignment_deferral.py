@@ -21,7 +21,9 @@ half through the real chain, with no stub in it:
   same call as the leveling shifts;
 * the evaluator's own ``leveling_recorder`` seam receives :class:`LevelingRunFacts`;
 * :meth:`LevelingLogService.sink` turns those facts into a register row in the real
-  SQLite store, and the note is read back out of the stored document.
+  SQLite store, and the note is read back out of the stored document;
+* the mounted ``/p6/leveling-log`` route answers with the same note, which is the seam
+  the leveling-log window reads -- a served body, not a painted page.
 
 Nothing here asserts a window: there is no Preview browser session in this pass, and
 the leveling-log window's rendering is a separate claim.
@@ -37,6 +39,8 @@ from decimal import Decimal
 import pytest
 
 from construction_pm.backend_p0.models import BackendScope
+from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
+from construction_pm.http.wsgi import ProjectLifecycleWsgiApp
 from construction_pm.leveling_log import LevelingLogError, LevelingRunFacts
 from construction_pm.leveling_log_api import LevelingLogService, log_id_for
 from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
@@ -71,7 +75,16 @@ from construction_pm.scheduling.resource_leveling import (
 )
 from construction_pm.scheduling.schedule_options import ScheduleOptions
 
+# The HTTP half reuses the mount and the stubbed session the route suite already stands
+# up, the way ``tests/test_admin_consent_notices_v26.py`` reuses ``_request`` from
+# ``tests/test_user_directory_http.py``: the point of this test is the route's answer, not
+# another copy of its scaffolding.
+from tests.test_leveling_log_routes import LL, _LifecycleStub, _StubSessions, _request
+
 TENANT = "T-1"
+# The tenant the route suite's stub session is authorized for; the register is scoped, so
+# the row has to be written under the scope the mounted route will read it back from.
+HTTP_TENANT = "t1"
 PROJECT = "P-1"
 REVISION = 7
 NOW = datetime(2026, 10, 25, tzinfo=timezone.utc)
@@ -408,3 +421,62 @@ def test_the_sink_records_nothing_that_no_run_produced():
         assert log.feasibility.deferred_activity_count == 0
         assert log.feasibility.verdict == "feasible"
         assert log.run.calculation_run_identity == facts.calculation_run_identity
+
+
+def test_the_note_reaches_the_window_through_the_http_seam_that_serves_it():
+    """The row the register stored is the row the leveling-log route answers with.
+
+    ``GET /p6/leveling-log/<id>`` serves ``LevelingLog.as_document()`` with no field
+    list of its own (:meth:`construction_pm.leveling_log_api.LevelingLogService.open_log`),
+    and the export wraps that same document, so neither seam could quietly drop a new
+    key. That is an argument, not a witness; this test is the witness. It asks the mounted
+    route for the log the real chain wrote and reads the assignment note out of the
+    response body the window would render -- identity, driving flag and diagnostic code
+    included.
+    """
+
+    fixture = _fixture()
+    app = ProjectLifecycleWsgiApp(
+        _LifecycleStub(),
+        extra_routes=(
+            LevelingLogHttpRoutes(service=fixture["service"], sessions=_StubSessions()),
+        ),
+    )
+    with _closed(fixture):
+        seen: list[LevelingRunFacts] = []
+        _run(fixture, seen.append)
+        facts = seen[0]
+        # The route's own authorization surface is tenant ``t1``/project ``P-1``, so the
+        # row is recorded under the scope the window will read it back from.
+        fixture["service"].sink(
+            facts, tenant_id=HTTP_TENANT, project_id=PROJECT, actor_user_id="u1"
+        )
+        log_id = log_id_for(
+            tenant_id=HTTP_TENANT,
+            project_id=PROJECT,
+            calculation_run_identity=facts.calculation_run_identity,
+        )
+        status, opened, _ = _request(app, "GET", f"{LL}/{log_id}")
+        assert status == "200 OK", opened
+        assert opened["log"]["deferred"] == [
+            {
+                "activity_id": "RD-1",
+                "resource_id": "R-FLEX",
+                "period": "2026-10-19",
+                "reason": "assignment-placement-failed",
+                "excess": "8",
+                "total_float": 4,
+                "still_over_allocated": False,
+                "assignment_id": "AS-FLEX",
+                "is_driving": False,
+                "diagnostic_code": "RESOURCE_DEPENDENT_NONDRIVING_CAPACITY_EXHAUSTED",
+            }
+        ]
+        # The list row the window shows first, and the portable export, carry it too.
+        status, listing, _ = _request(app, "GET", LL)
+        assert status == "200 OK", listing
+        assert listing["logs"][0]["deferred_activity_count"] == 1
+        status, exported, _ = _request(app, "GET", f"{LL}/{log_id}/export")
+        assert status == "200 OK", exported
+        assert exported["log"]["deferred"][0]["assignment_id"] == "AS-FLEX"
+        assert exported["log"]["deferred"][0]["is_driving"] is False

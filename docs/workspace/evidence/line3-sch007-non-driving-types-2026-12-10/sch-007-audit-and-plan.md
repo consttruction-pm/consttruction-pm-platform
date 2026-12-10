@@ -101,6 +101,15 @@ one row; withholding the placement ledger from the same run identity raises
 `LEVELING_LOG_RUN_CONFLICT`; and with the ledger withheld from scratch the log stores no note at all, which
 is the gap stated from the other side.
 
+The fifth test in that file takes the note one seam further than the store: the leveling-log route family is
+mounted on the real WSGI adapter over the same register, and `GET /api/projects/P-1/p6/leveling-log/<id>`
+answers with the deferred row exactly as written — `assignment_id: "AS-FLEX"`, `is_driving: false`,
+`diagnostic_code: "RESOURCE_DEPENDENT_NONDRIVING_CAPACITY_EXHAUSTED"`, `period: "2026-10-19"`,
+`excess: "8"`, `total_float: 4` — while the list row reports `deferred_activity_count: 1` and
+`GET …/<id>/export` carries the same identity. That matters because the seam is a passthrough
+(`LevelingLogService.open_log` returns `log.as_document()`, `http/leveling_log_routes.py:236-246`), which is
+an argument that no field list could drop the note; the served body is the witness.
+
 Leg B — the activity-type rules enforced at the seam that builds the snapshot
 (`authoritative_schedule_input_composer.py`). Both guards are witnessed in
 `tests/test_authoritative_schedule_snapshot_composer.py`: a driving assignment on a summary is refused with
