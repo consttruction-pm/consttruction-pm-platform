@@ -89,35 +89,37 @@ the frame on the Design tab, so the Open tab must be re-selected before the list
 
 ## The gates, measured on the tested tree
 
-The witness ran twice on the same content and passed twice. `gate-run18-first-run.log` ran while the
-revision-naming fix, `sharedUserFor()` and the `currentUserId` mount were still working-tree edits,
-so its JSON reports `testedCodeSha` = `gitHead` = `96c18cca8` — the harness stamps HEAD, and the tree
-under it was dirty. `gate-run21.log` re-ran the whole scenario set after those changes were
-committed, and its JSON — the copy in this folder — reports `testedCodeSha` = `gitHead` =
-**`3818fe816`**, a real commit, so the browser result is pinned to a SHA that exists on the branch.
-Both runs record identical counts, which is also the reproducibility claim: 8/8 scenarios, 59
-requests and 59 responses, 56×`200` + 3×`201`, 9 screenshots, 3 dialogs, nothing thrown. The build
-step sits inside the chain before the witness because `/app` serves
-`apps/web/dist/web/src/main.bundle.js`; a witness run against a stale bundle would prove nothing.
+The witness ran three times on the same content and passed three times. `gate-run18-first-run.log`
+ran while the revision-naming fix, `sharedUserFor()` and the `currentUserId` mount were still
+working-tree edits, so its JSON reports `testedCodeSha` = `gitHead` = `96c18cca8` — the harness
+stamps HEAD, and the tree under it was dirty. `gate-run21-premerge.log` re-ran the whole scenario set
+after those changes were committed, giving a witness pinned to the real commit `3818fe816`.
+`gate-run22-merged-tree.log` is the one that counts for the merge: after `origin/main` came in
+(`0a8f1af12`, then the two fixes in `65f4dbc9d`), the preview was **restarted** so it served the
+merged Python, the bundle was rebuilt, and the set was run again at `65f4dbc9d`. The JSON in this
+folder is that run. All three agree exactly: 8/8 scenarios, 59 requests and 59 responses, 56×`200` +
+3×`201`, 9 screenshots, 3 dialogs, nothing thrown. The build step sits inside the chain before the
+witness because `/app` serves `apps/web/dist/web/src/main.bundle.js`; a witness run against a stale
+bundle, or a preview running stale server code, would prove nothing.
 
-| Gate | Command | Result |
+| Gate (merged tree, `65f4dbc9d`) | Command | Result |
 | --- | --- | --- |
-| Full web suite | `npm test` | `1954` tests pass / `0` fail (the `tsx` half, which contains the 45 tests of `workspace-tracking-layouts.test.ts`) plus `16` pass / `0` fail (the `node --test preview-server.test.mjs` half); exit 0 |
-| Module suite alone | `npx tsx --test src/workspace-tracking-layouts.test.ts` | 45 tests, 45 pass, 0 fail (`module-suite-run19.log`) |
-| Typecheck | `npm run typecheck`, then `npx tsc -p tsconfig.test.json --noEmit` | both exit 0 (`typecheck-run20.log`) |
-| Build | `npm run build` | exit 0, bundle refreshed before the browser ran |
-| Browser witness | `node e2e/tracking-layouts-v26.mjs` | exit 0, `OK 8/8 scenarios`, at `3818fe816` |
-| Register suites (Python) | `pytest -q tests/test_tracking_layout_model.py …_store.py …_routes.py …_http_routes.py` | 106 passed in 42.15 s |
-| Postgres composition + migrations | `pytest -q tests/test_tracking_layout_postgres_composition.py tests/test_migrations_tracking_registers.py tests/test_tracking_production_composition.py` | 25 passed in 28.83 s |
+| Full web suite | `npm test` | **2007** tests pass / `0` fail (the `tsx` half, which contains the 45 tests of `workspace-tracking-layouts.test.ts`) plus `16` pass / `0` fail (`preview-server.test.mjs`); `merged-tree-npmtest.log` |
+| Typecheck | `npm run typecheck`; `npx tsc -p tsconfig.test.json --noEmit` | exit 0 (`merged-tree-typecheck.log`, `typecheck-run20.log`) |
+| Build | `npm run build` | exit 0, `dist/web/src/main.bundle.js` = 5,036,150 bytes at 11:51, before the browser ran (`merged-tree-build.log`) |
+| Browser witness | `node e2e/tracking-layouts-v26.mjs` | exit 0, `OK 8/8 scenarios`, `testedCodeSha` `65f4dbc9d` |
+| Register suites (Python) | `pytest -q tests/test_tracking_layout_{model,store,routes,http_routes}.py` | 106 passed in 42.15 s |
+| Postgres composition + migrations | `pytest -q tests/test_tracking_layout_postgres_composition.py tests/test_migrations_tracking_registers.py tests/test_tracking_production_composition.py` | 25 passed in 28.83 s, and 22 passed for `test_migrations_tracking_registers` + `test_enterprise_register_clock` + `test_production_runtime_construction` in 36.26 s after the merge |
 
-The full Python suite runs separately against this commit and its outcome is recorded in the ledger
-entry for the closing gate, not here.
+The full Python suite is re-run against `65f4dbc9d` and its count lands in the ledger entry for the
+closing gate, not here.
 
 ## The browser witness, as recorded
 
 `tracking-layouts-v26.json` is the machine-readable half of this bundle; `capturedAt`
-`2026-12-10T05:21:28Z`, `baseUrl` `http://127.0.0.1:4299`, `projectId` `preview-rps-01`, contract
-`p6-tracking-layout.v1`, exchange format `cubi-tracking-layout.v1`.
+`2026-12-10T08:22:36Z` at `testedCodeSha` `65f4dbc9d`, `baseUrl` `http://127.0.0.1:4299`,
+`projectId` `preview-rps-01`, contract `p6-tracking-layout.v1`, exchange format
+`cubi-tracking-layout.v1`.
 
 - 8 scenarios pass, 0 fail: S1 the command surface reaches the register, S2 create over `POST`,
   S3 a column plus the timescale survive an Open and are listed in Revisions, S4 availability over
@@ -134,6 +136,30 @@ entry for the closing gate, not here.
 - The three delete confirmations were **answered**, not bypassed: CDP reported each
   `Page.javascriptDialogOpening` with the layout's own name in the prompt, and the harness accepted
   it. Without that handler the renderer blocks and the run hangs, which is how one earlier run died.
+
+## What the merge broke, and what it exposed
+
+Merging `origin/main` produced two red suites, both recorded rather than smoothed over.
+
+The first was a real product defect in code this branch did not write. `tests/test_enterprise_register_clock.py`
+— the guard added in `ef30e5fc1` precisely because naive times had made register families
+unreachable — walked every `_now` fallback under the HTTP layer and flagged
+`src/construction_pm/http/update_progress_routes.py`: `datetime.now()` is naive by construction, and
+that value is passed to `get_session(now=…)` and `open_project(now=…)`, whose boundaries are stored
+aware. The file arrived with main's PRO-001 (`73686162a`, PR #2348), so the guard paid for itself the
+first time it saw new code. The fallback is now `datetime.now(timezone.utc)`, an injected clock still
+wins, and `tests/test_update_progress*.py` reports 73 passed.
+
+The second was this unit's own test fixture, and it failed far from its cause. Main's boot-DDL removal
+(`4739a6ff7`, PR #2362) widened the ledger read to
+`SELECT version, name, checksum, structure_hash, step_revision FROM cubi_schema_migration`;
+`_LedgerConnection` in `tests/test_migrations_tracking_registers.py` matched the old column list, so
+it answered no rows, `apply_migrations` read that as an empty database, and it replayed **every**
+step. The visible error was `AttributeError: '_LedgerConnection' object has no attribute
+'transaction'` from `_initialize_knowledge` — a fake-database symptom, not a register problem. The
+fake now projects its recorded rows onto whichever columns the reader selects and asserts on an
+unmodelled column instead of returning nothing, and it carries the recorded `step_revision`. The
+tests' own claim is unchanged: a database recorded through step 48 applies exactly steps 49 and 50.
 
 ## What this bundle does not claim
 
