@@ -377,3 +377,140 @@ but it would take 17 commits of `main` out of service, so it is recorded here as
 was not performed. Recovery of the served build is re-measured against
 `served_build.commit_sha` containing `4739a6ff7`; until then this row states a blocked deployment,
 not a verified recovery.
+
+**Recovery measured, without a production write.** The account build quota reopened on its own and
+the platform built again: production served `dpl_3qrFbxNk2qjRFSJNET1hRXs4Uzrd` (commit `24710e9ad`,
+created 01:48:37Z, ready 01:49:58Z), and `git merge-base --is-ancestor 4739a6ff7 24710e9ad` is true, so
+the served build contains the fix. Read-only duty round at 01:52:03Z: `/api/health/ready` = `ready`
+with `version=48`, `tables=147`; `/api/projects` and `/api/session` = 401 to a cookie-less round (the
+correct answer for an unauthenticated request, not a health claim); `/login` = 200; `five_xx = []`.
+A second build (`728e6fcd4`) was still `READY`/`no-5xx` at 02:05Z, and an active GET-only sweep of
+1500 s over the same alias recorded 172 requests, 0 failures and zero 5xx
+(`probe-loop-recovery.json`), so recovery is not a single sample. The outage length is bounded only by
+my own rounds: broken at 00:07:07Z through 01:41:58Z, healthy from 01:52:03Z, i.e. at most 1 h 43 m.
+No promotion, rollback, redeploy or production setting change was performed at any point; the
+promotion option above stayed an owner decision and was not exercised.
+
+## 2026-12-10 — migration drift split into explained revisions (PR #2345, merge `d9dc1cf1f`)
+
+**What the drift report distinguishes now.** A step whose `name` and `version` match the ledger but
+whose `revision` moved is reported under `schema.drift.revision` with both sides (`recorded_revision`,
+`registry_revision`, `recorded_name`, `registry_name`), because a revision bump is how the registry
+declares that a step's body changed while its identity did not. Only a digest that no revision of the
+recorded step can produce stays under `schema.drift.checksum`, which remains the "unexplained" bucket.
+`policy=report` still keeps readiness `ready`; the split makes the two cases separable in one response
+instead of both appearing as a hash mismatch.
+
+**Ledger shape.** The history table is widened to five columns
+(`version, name, checksum, structure_hash, step_revision`) through an idempotent
+`ALTER TABLE … ADD COLUMN IF NOT EXISTS`, so an existing production ledger upgrades in place and a
+re-run is a no-op. Old rows keep their recorded checksum; `step_revision` is what lets the reporter
+recompute the digest for every revision the registry now declares.
+
+**The live case this fixes.** Production's ledger records `5|project-lifecycle|…|fd930754ba53`; the
+registry declares `MigrationStep(5, "project-lifecycle", 2, _initialize_project_lifecycle)`. Recomputing
+the step digest with the registry's own formula over
+`5|project-lifecycle|1|construction_pm.deployment.migrations._initialize_project_lifecycle` yields
+exactly `fd930754ba53`, and the same string with revision `2` yields `31e9fec9fa71` — the two halves of
+the recorded/registry pair that readiness reports. The divergence is therefore the intentional revision
+bump from PR #2129, and no other identity could have produced `fd930754ba53`.
+
+**Gate on the served head.** Full suite on `00c665cf6` ran as two consecutive halves (host RAM ceiling,
+no parallelization, no `--deselect`, no extra skip, same head and same manifests): half A
+`3525 passed, 199 skipped, 9 warnings in 1469.65s` and half B
+`3596 passed, 128 skipped, 3 warnings, 17 subtests passed in 3206.08s`, both `exit=0`. Union proof from
+the split: A = 372 files/3724 tests, B = 373 files/3724 tests, zero overlap, sum 745 files/7448 tests,
+and each half reproduced its own manifest count exactly. Half A was re-run once on the same head after a
+host-memory artifact (`1 failed, 3524 passed, 199 skipped in 2386.70s`, `MemoryError` in
+`_compression.py:121`); the re-run was 39% faster and green. CI on that head is eight check-runs green
+(`test 3.11/3.12/3.13`, four typechecks, `postgres`) with the authoritative suite line
+`7530 passed, 17 skipped, 28 warnings, 17 subtests passed in 625.53s`; the only red check is the
+platform one (`Vercel – cubi-web-preview`, deployment rate limit), which is not a code signal.
+
+**Deployed-behavior witness (production alias, 02:22:42Z).** Served build `d9dc1cf1f` = the merge SHA,
+on deployment `dpl_GeMrM9yS2Jq2aZ1NpjJDc6bMzGEH` (created 02:18:25Z, ready 02:19:25Z — five seconds after
+the merge). Observed mechanically: `drift_keys` contains `revision`; `checksum_items = 0`; exactly one
+revision item — `version=5`, `recorded_name=registry_name=project-lifecycle`, `recorded_revision=1`,
+`registry_revision=2`, `recorded_checksum=fd930754ba53`, `registry_checksum=31e9fec9fa71` — which is the
+arithmetic prediction, not a post-hoc reading; readiness `ready` with `version=48`, `tables=147`;
+`five_xx = []` with `/api/projects` and `/api/session` answering 401 to a cookie-less round and `/login`
+200; `no_connection_secret_in_body = true` on every API path. Zero 503 is additionally claimed across an
+active read-only sweep of 1500 s on this build (`probe-loop-2345.json`: 36 rounds, 144 GETs,
+`request_failed=0`, `five_xx={}`, per-path histogram 200/200/401/401 × 36), not from a passive log
+window. Baseline this replaces (build `e068f0d7b`, and still the 01:52Z round):
+`drift_keys = checksum, current_hash, policy, recorded_hash, structural`, `checksum_items = 1`,
+`revision_items = []`. The mechanical judge over that artifact set reports 8/9 criteria holding; the one
+unmet criterion is the optional passive 503 log window, which this register deliberately does not treat
+as proof. `pool` is absent from this build because PR #2343 is not in it; the combined judgement is
+recorded with that unit.
+
+## 2026-12-10 — readiness pool counters and the login identifier (PR #2343, merge `f7a30883b`)
+
+**What the runtime now returns.** `GET /api/health/ready` carries a `pool` object on every
+return path of `_readiness()` — not-ready before initialization, acquire failure, probe
+failure, and success — with exactly the four integers the pool class publishes:
+`max`, `pooled`, `live`, `idle` (`src/construction_pm/deployment/production_runtime.py`).
+When `stats()` itself raises, the key is `{}` and readiness still answers, because
+observability must never mask the readiness verdict. The body has no connection string: the
+witness asserts `no_connection_secret_in_body=true` by searching the raw response for
+`postgres://`, `postgresql://`, `password=`, `dbname=`, `user=`, `host=` and `dsn`.
+
+**What changed for login.** `POST /api/session` accepts either `username` or `email` as the
+identifier, so a provisioned account whose `username` is null can sign in with its email.
+`Origin` must equal `public_origin` (otherwise `403 ORIGIN_NOT_ALLOWED`), and
+`DELETE /api/session` requires the `X-CSRF-Token` double-submit header read back from the
+non-`HttpOnly` `cubi_csrf` cookie (otherwise `403 CSRF_TOKEN_INVALID`). A failed credential
+attempt throttles with `AUTHENTICATION_THROTTLED` and `Retry-After: 900`.
+
+**Head history.** `076ca5159` and `5a7bdf118` are retired as gate references: each later merge
+into `main` touched `production_runtime.py`, so the gate had to run on the landing tree. The
+current head is `5f8cb84927516090e21d3752beef598352c91ccb`, which contains #2362 (the boot-DDL
+and NameError fix) and keeps the four `"pool"` sites.
+
+**Local gate on the served head.** Two consecutive halves on `5f8cb8492`, one manifest, no
+`--deselect`, no extra skip, no parallelization: half A `exit=0` →
+`3614 passed, 150 skipped, 11 warnings, 17 subtests passed in 1481.84s (0:24:41)` (finished 02:48:22Z)
+and half B `exit=0` → `3586 passed, 177 skipped, 1 warning in 1691.62s (0:28:11)` (finished 03:16:59Z).
+Union proof measured from the split (`collected: tests=7527 files=754`): A = 377 files/3764 tests,
+B = 377 files/3763 tests, `comm -12` overlap = 0 files, sum = 754 files/7527 tests; each half returned
+exactly its own manifest total (3614+150 and 3586+177). CI on the same head: eight check-runs green
+(`test 3.11/3.12/3.13`, four typechecks, `postgres`), and the authoritative suite line from the
+`test (3.12)` job log is `7609 passed, 17 skipped, 31 warnings, 17 subtests passed in 519.91s`.
+Targeted local witness on `5f8cb8492`: **73 passed in 58.42s** across
+`tests/test_production_runtime_construction.py`, `tests/test_production_runtime_boot_ddl.py`,
+`tests/test_production_runtime_readiness_counters.py` and `tests/test_production_web_app.py`
+(the same four files measured 3 failures one head earlier). Landing-tree check at merge time
+(`check-intersection.sh`, 02:27Z): `base=4739a6ff7`, `tip=2b44469e2`, main's delta = 51 files,
+intersection with the unit's four files = **0**, so the gate transferred and no re-head was needed;
+after the squash, all four unit files are identical between the gated tree and `f7a30883b`.
+
+**Post-deploy witness (production alias, 2026-12-10 03:19:04Z).** Served build
+`f7a30883b7997b96550711dd21fd6ce347e932a2` = the merge SHA, on deployment
+`dpl_GoWG5ouJ4aExxX9AwgpHvw7gbcSX` (created 03:17:52Z, ready 03:18:55Z — 83 seconds after the merge), so
+the witness is attributable. `GET /api/health/ready` answered `status=ready` with keys
+`components, pool, schema, status` and `pool = {"idle": 1, "live": 1, "max": 2, "pooled": 1}`
+(`pool_shape_ok=true`, computed independently by the judge); `/api/session` and `/api/projects` answered
+`401 SESSION_REQUIRED` to a cookie-less round, `/login` 200, `five_xx = []`, and
+`no_connection_secret_in_body=true` on every API path. The same body also still carries unit 3's split:
+`drift_keys` includes `revision`, `checksum_items=0`, one revision item
+(`version=5 recorded_revision=1→registry_revision=2`, `fd930754ba53`→`31e9fec9fa71`) — that is the `both`
+judgement, one build proving both registers. Baseline for comparison: on build `e068f0d7b` (2026-12-09
+19:32:09Z) the same readiness body had keys `components, schema, status` and no `pool`.
+Duration coverage is the active read-only sweep of 1500 s on this build (`probe-loop-both.json`,
+03:19:58Z → 03:44:58Z, GET only, no login): 36 rounds, 144 requests, `request_failed=0`, `five_xx={}`,
+per-path histogram 200/200/401/401 × 36. A passive 40-minute log window over the same deployment id
+(`watch-503-duty-f7a30883b-0319.json`) reports every failure counter at zero (`status_503=0`,
+`status_500=0`, `status_5xx_other=0`, `operational_error=0`, `undefined_column=0`) but contains
+`window=[]` / `span_s=None` — no records at all, because this deployment serves no organic traffic — so it
+is reported as corroboration, not as a duration claim, and no login cycle was exercised or claimed
+because the brief for this round excluded production writes.
+
+**Deployed-behavior claim status: WITNESSED on the attributable build, 13/13 criteria.** `check-witness.py
+witness-post-both.json both f7a30883b watch-503-duty-f7a30883b-0319.json probe-loop-both.json` exits 0 with
+every pre-declared criterion holding: attributable build, readiness `ready`, `pool` present, `pool` shape,
+both API routes free of 5xx, the `drift.revision` bucket and the explained v5 item, no unexplained
+checksum drift, no connection secret in any body, the active ≥20-minute sweep with zero 5xx, and schema
+`version=48 tables=147`. Because the same build also carries unit 3, that single round is the `both`
+judgement. The earlier blocked state of this row — the account build quota refusing new production
+builds, measured 00:36Z — no longer applies: the platform built the merge commit on its own, 83 seconds
+after the squash.
