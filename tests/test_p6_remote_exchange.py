@@ -21,18 +21,22 @@ The clauses below are the ones that decide behaviour, each with the printed page
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
 import pytest
 
+from construction_pm.http.project_remote_exchange_routes import REMOTE_EXCHANGE_NAMESPACE
 from construction_pm.p6_remote_exchange import (
     CONTRACT_ID,
     DELETE_UNREFERENCED_SCOPE,
     GLOBAL_DATA_TYPES,
+    HELP_HEADINGS,
     LOCAL_DATABASE_SUFFIX,
     STATUS_CHANGE_EXCHANGES_DATA,
     CheckOutConsequence,
+    CheckInConsequence,
     ExchangeError,
     ImportAction,
     LocalDatabaseCredential,
@@ -54,6 +58,7 @@ assert PACKAGE_DIR.is_relative_to(CHECKOUT_ROOT / "src"), (
 )
 
 MODULE_SOURCE = PACKAGE_DIR / "p6_remote_exchange.py"
+ROUTES_SOURCE = PACKAGE_DIR / "http" / "project_remote_exchange_routes.py"
 HELP_PAGES = CHECKOUT_ROOT / "docs" / "reference" / "help" / "engineering-v26" / "pages.txt"
 
 #: printed page = chunk index - 502, per the chapter's own footers.
@@ -114,8 +119,8 @@ def test_eppm_only_pages_are_stated_as_out_of_scope() -> None:
     [
         (Procedure.CHECK_OUT_XML, "open-projects", "file-check-out"),
         (Procedure.CHECK_OUT_LOCAL_DATABASE, "open-projects", "file-check-out"),
-        # Help p.4 opens the local-database check-in with "Log in to the P6 EPPM database", so this
-        # procedure is the one wizard that does not start at the project.
+        # Help p.4 step 1 of the local-database check-in reads, verbatim, "Log into the EPPM
+        # database.", so this procedure is the one wizard that does not start at the project.
         (Procedure.CHECK_IN_XML, "open-projects", "file-check-in"),
         (Procedure.CHECK_IN_LOCAL_DATABASE, "login-eppm-database", "open-projects"),
     ],
@@ -212,8 +217,44 @@ def test_local_database_check_out_needs_a_confirmed_password() -> None:
         selection=selection,
         target=Target.LOCAL_DATABASE,
         credential=LocalDatabaseCredential(new_password="s3cret", confirm_password="s3cret"),
+        source_database="EPPM_PROD",
         step_index=1,
     ).validate()
+
+
+def test_local_database_check_out_names_the_file_after_its_source_database() -> None:
+    """p.2: "named as the database you are checking out from, with '_Local' added to the end"."""
+
+    selection = ProjectSelection(project_ids=("p-1",), open_project_ids=frozenset({"p-1"}))
+    without_name = _document(
+        procedure=Procedure.CHECK_OUT_LOCAL_DATABASE,
+        selection=selection,
+        target=Target.LOCAL_DATABASE,
+        credential=LocalDatabaseCredential(new_password="s3cret", confirm_password="s3cret"),
+    )
+    with pytest.raises(ExchangeError, match="SOURCE_DATABASE_REQUIRED"):
+        without_name.validate()
+    document = _document(
+        procedure=Procedure.CHECK_OUT_LOCAL_DATABASE,
+        selection=selection,
+        target=Target.LOCAL_DATABASE,
+        credential=LocalDatabaseCredential(new_password="s3cret", confirm_password="s3cret"),
+        source_database="EPPM_PROD",
+    )
+    document.validate()
+    # The project id is not the database name, which is the mistake this rule exists to prevent.
+    assert document.local_database() == "EPPM_PROD_Local"
+
+
+def test_check_in_procedures_use_the_import_window_name() -> None:
+    """p.4 step 7: "select the baselines to import", not the check-out window again."""
+
+    for procedure in (Procedure.CHECK_IN_XML, Procedure.CHECK_IN_LOCAL_DATABASE):
+        names = WizardSteps(procedure=procedure).names
+        assert "baselines-to-import" in names
+        assert "baselines-to-export" not in names
+    for procedure in (Procedure.CHECK_OUT_XML, Procedure.CHECK_OUT_LOCAL_DATABASE):
+        assert "baselines-to-export" in WizardSteps(procedure=procedure).names
 
 
 def test_local_database_name_appends_the_help_suffix() -> None:
@@ -323,6 +364,104 @@ def test_check_out_consequences_are_the_page_one_rules() -> None:
     assert consequence.project_modifiable_by_others is False
     assert consequence.local_database_overwritten_each_check_out is True
     assert consequence.separate_local_database_per_eppm_database is True
+    assert consequence.local_database_export_bypasses_security_profile is True
+
+
+def test_check_in_consequences_are_the_page_one_rules() -> None:
+    """All five come from the bulleted list at the foot of p.1, not from the wizard steps."""
+
+    consequence = CheckInConsequence()
+    assert consequence.project_calendar_data_replaced_not_merged is True
+    assert consequence.global_calendar_data_imported is False
+    assert consequence.local_database_check_in_is_atomic is True
+    assert consequence.local_database_resource_security_honored is False
+    assert consequence.local_database_check_in_respects_admin_preferences is False
+
+
+# ---------------------------------------------------------------- quote gate
+#
+# A citation is only as good as the sentence behind it, and one paraphrase dressed as a quote was
+# caught in this chapter on 2026-12-10. So every span the module puts in double quotes is looked up
+# in the corpus itself, whitespace-normalised because Help's lines wrap mid-sentence.
+
+_QUOTED = re.compile(r'"([^"]{26,})"', re.S)
+_TOKEN_PREFIX = re.compile(r'^[a-zA-Z]*("""|\'\'\'|"|\')')
+
+
+def _prose_spans(source: str) -> list[str]:
+    """Double-quoted spans inside docstrings and comments, and nowhere else.
+
+    Three things this has to get right, each learned on this chapter. Tokenizing instead of grepping
+    the file, because a bare regex pairs the closing delimiter of one docstring with the opening one
+    of the next. Scanning each token on its own rather than one joined prose blob, for the same
+    reason with quotes. And merging only *consecutive* comment lines, because Help's quotations are
+    wrapped across a comment run and a quote opened on one line and closed on the next is invisible
+    to a line-by-line scan.
+    """
+
+    import io
+    import tokenize
+
+    spans: list[str] = []
+    comment_run: list[str] = []
+    previous_line = 0
+
+    def flush() -> None:
+        if comment_run:
+            spans.extend(_QUOTED.findall(" ".join(comment_run)))
+            comment_run.clear()
+
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type == tokenize.COMMENT:
+            if token.start[0] != previous_line + 1:
+                flush()
+            comment_run.append(token.string.lstrip("#:").strip())
+            previous_line = token.end[0]
+            continue
+        flush()
+        if token.type == tokenize.STRING:
+            text = token.string
+            opening = _TOKEN_PREFIX.match(text)
+            if not opening:
+                continue
+            fence = opening.group(1)
+            body = text[len(opening.group(0)) :]
+            if body.endswith(fence):
+                body = body[: -len(fence)]
+            spans.extend(_QUOTED.findall(body))
+    flush()
+    return spans
+
+
+def _normalise(text: str) -> str:
+    """Whitespace is Help's line wrapping, not a difference; so are its quote glyphs."""
+
+    return re.sub(r"[\u2018\u2019\u201c\u201d\"']+", "", re.sub(r"\s+", " ", text)).strip().lower()
+
+
+def _chapter_text() -> str:
+    joined = "\n".join(_chunks()[CH13_FIRST_CHUNK : CH13_FIRST_CHUNK + CH13_PAGE_COUNT])
+    return _normalise(joined)
+
+
+def test_every_quoted_span_in_the_module_is_verbatim_help_text() -> None:
+    source = MODULE_SOURCE.read_text(encoding="utf-8")
+    chapter = _chapter_text()
+    checked = 0
+    for span in _prose_spans(source):
+        # An ellipsis claims no contiguity, and a brace means an f-string interpolation, not Help.
+        # Constants drop out on the word count: no sentence fits in two words.
+        if "..." in span or "…" in span or "{" in span:
+            continue
+        if len(span.split()) < 3:
+            continue
+        # Prose that sits *between* two citations, which is what an unbalanced pair of quotation
+        # marks yields: Help's own sentences never begin or end with a space.
+        if not span[0].strip() or not span[-1].strip():
+            continue
+        assert _normalise(span) in chapter, f"not Help's wording: {span!r}"
+        checked += 1
+    assert checked >= 8, f"only {checked} verbatim quotes left in the module"
 
 
 def test_global_data_effect_matches_page_four() -> None:
@@ -367,3 +506,156 @@ def test_currency_window_only_exists_on_an_eppm_connection() -> None:
 def test_unsupported_contract_id_is_refused() -> None:
     with pytest.raises(ExchangeError, match="UNSUPPORTED_CONTRACT"):
         _document(contract="p6-remote-exchange.v0").validate()
+
+
+# ---------------------------------------------------------------- amendments
+#
+# These four rules arrived after the chapter was re-read line by line, and each one is a place where
+# a plausible-looking wizard would have been wrong in a way the earlier tests could not see.
+
+
+def test_a_local_database_check_out_has_to_name_the_database_it_came_from() -> None:
+    """p.2 names the file after "the database you are checking out from", not after the project."""
+
+    selection = ProjectSelection(project_ids=("p-1",), open_project_ids=frozenset({"p-1"}))
+    credential = LocalDatabaseCredential(new_password="s3cret", confirm_password="s3cret")
+    unnamed = _document(
+        procedure=Procedure.CHECK_OUT_LOCAL_DATABASE,
+        selection=selection,
+        target=Target.LOCAL_DATABASE,
+        credential=credential,
+    )
+    with pytest.raises(ExchangeError, match="SOURCE_DATABASE_REQUIRED"):
+        unnamed.validate()
+    named = _document(
+        procedure=Procedure.CHECK_OUT_LOCAL_DATABASE,
+        selection=selection,
+        target=Target.LOCAL_DATABASE,
+        credential=credential,
+        source_database="EPPM_PROD",
+    )
+    named.validate()
+    assert named.local_database() == "EPPM_PROD_Local"
+
+
+def test_the_baselines_window_is_named_for_its_direction() -> None:
+    """p.2 exports baselines, p.4 imports them; one window name for both would be a fiction."""
+
+    check_in = WizardSteps(procedure=Procedure.CHECK_IN_LOCAL_DATABASE).names
+    check_out = WizardSteps(procedure=Procedure.CHECK_OUT_XML).names
+    assert "baselines-to-export" in check_out and "baselines-to-import" not in check_out
+    assert "baselines-to-import" in check_in and "baselines-to-export" not in check_in
+
+
+def test_a_check_in_carries_the_p_one_consequences() -> None:
+    """Four of the p.1 bullets describe the check-in, and no wizard step reveals any of them."""
+
+    consequence = CheckInConsequence()
+    assert consequence.project_calendar_data_replaced_not_merged is True
+    assert consequence.global_calendar_data_imported is False
+    assert consequence.local_database_check_in_is_atomic is True
+    assert consequence.local_database_resource_security_honored is False
+    assert consequence.local_database_check_in_respects_admin_preferences is False
+    assert _document(
+        procedure=Procedure.CHECK_OUT_LOCAL_DATABASE,
+        selection=ProjectSelection(project_ids=("p-1",), open_project_ids=frozenset({"p-1"})),
+        target=Target.LOCAL_DATABASE,
+        credential=LocalDatabaseCredential(new_password="a1", confirm_password="a1"),
+        source_database="EPPM_PROD",
+    ).check_out_summary()["local_databases"] == ["EPPM_PROD_Local"]
+
+
+def test_a_check_in_summary_declares_the_login_window_xml_does_not_have() -> None:
+    selection = ProjectSelection(project_ids=("p-1",), checked_out_ids=frozenset({"p-1"}))
+    local = _document(
+        procedure=Procedure.CHECK_IN_LOCAL_DATABASE,
+        selection=selection,
+        step_index=1,
+        import_action=ImportAction.UPDATE_EXISTING,
+    )
+    xml = _document(
+        procedure=Procedure.CHECK_IN_XML,
+        selection=selection,
+        target=Target.XML,
+        import_action=ImportAction.UPDATE_EXISTING,
+        step_index=1,
+    )
+    assert local.check_in_summary()["local_database_login_required"] is True
+    assert xml.check_in_summary()["local_database_login_required"] is False
+    assert xml.check_in_summary()["global_data_effect"] == {
+        "existing_global_data_updated": False,
+        "new_global_data_added": True,
+    }
+
+
+# ---------------------------------------------------------------- architecture
+#
+# The chapter is only worth its citations if the route family that serves them cannot contradict
+# them. These four gates are what TRK-002 left behind as policy, applied before the first handler ran.
+
+
+def test_each_procedure_heading_is_grepped_from_the_page_that_carries_it() -> None:
+    """The catalogue publishes these strings, so the corpus must carry each one on that page."""
+
+    chunks = _chunks()
+    for procedure, (heading, page) in HELP_HEADINGS.items():
+        assert 1 <= page <= CH13_PAGE_COUNT, (procedure, page)
+        chunk = chunks[CH13_FIRST_CHUNK + page - 1]
+        assert _footer(chunk)[0] == page, (procedure, page)
+        assert _normalise(heading) in _normalise(chunk), (procedure, page, heading)
+
+
+def test_transport_decides_nothing_in_the_exchange_family() -> None:
+    """The routes module moves bytes; the contract, the gate registry and the services decide.
+
+    It fails for the reason TRK-002 learned: a family that opens its own SQL, or invents its own
+    privilege name, is a second implementation nobody audits.
+    """
+
+    routes = ROUTES_SOURCE.read_text(encoding="utf-8")
+    assert not re.search(r"\bINSERT INTO\b|\bUPDATE \w+ SET\b|\bCOMMIT\b", routes)
+    assert "sqlite3" not in routes and "psycopg" not in routes
+    assert not re.search(r"^\s+_[A-Z]+_DENIED\s*=", routes, re.M), "a transport-invented error code"
+    assert "set_project_checkout(" in routes, "Finish has to move the lease through the lifecycle API"
+    assert "P6MappingFormat.PRIMAVERA_XML" in routes, "the payload comes from the interchange API"
+    assert "ExchangeError" in routes
+
+
+def test_the_gate_rule_for_remote_exchange_is_honest() -> None:
+    """A rule pointing at the wrong box silently widens every account that hits the route."""
+
+    from construction_pm.privilege_gates import GATE_RULES, PRIVILEGE_BY_KEY, route_privilege
+
+    rule = next(item for item in GATE_RULES if item.namespace == REMOTE_EXCHANGE_NAMESPACE)
+    assert rule.key in PRIVILEGE_BY_KEY
+    base = "/api/projects/p-1/p6/remote-exchange/sessions"
+
+    def resolved(body: dict) -> object:
+        return route_privilege("POST", base, json.dumps(body).encode(), project_id="p-1")
+
+    assert resolved({"procedure": "check-out-xml"}).key == rule.key
+    assert resolved({"procedure": "check-in-xml", "import_action": "update-existing"}).key == (
+        "project.add_edit_activities_except_relationships"
+    )
+    # p.3 gives Replace an existence that Update Existing does not: it deletes rows first.
+    assert resolved({"procedure": "check-in-xml", "import_action": "replace-existing"}).key == (
+        "project.delete_activities"
+    )
+    # An unreadable body is not a request to move project data, so it keeps the rule's own box and
+    # the wizard refuses it for its own reasons.
+    assert route_privilege("POST", base, b"{", project_id="p-1").key == rule.key
+
+
+def test_the_routes_module_quotes_help_only_where_the_contract_already_did() -> None:
+    """No second copy of a citation, because a second copy is a second thing to get wrong."""
+
+    routes = ROUTES_SOURCE.read_text(encoding="utf-8")
+    quoted = {
+        _normalise(span)
+        for span in _prose_spans(routes)
+        if len(span.split()) >= 3 and span[0].strip() and span[-1].strip()
+    }
+    chapter = _chapter_text()
+    for span in quoted:
+        assert span in chapter, f"not Help's wording: {span[:70]!r}"
+

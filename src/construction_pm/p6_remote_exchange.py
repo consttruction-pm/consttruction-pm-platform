@@ -68,7 +68,9 @@ class Procedure(str, Enum):
 
 class ImportAction(str, Enum):
     """Help p.3, the values of the Import Action field: "Update Existing Project" /
-    "Replace Existing Project" / "Ignore this Project"."""
+    "Replace Existing Project" / "Ignore this Project". The field itself is reached by a double
+    click: "Double click the Import Action field to select how the project data is checked in."
+    """
 
     UPDATE_EXISTING = "update-existing"
     REPLACE_EXISTING = "replace-existing"
@@ -76,6 +78,9 @@ class ImportAction(str, Enum):
 
 
 class Target(str, Enum):
+    """The two destinations of p.2, named as the wizard names them: "Select Check out to XML." and
+    "Select Check out to P6 Pro Local Database (SQLite)"."""
+
     XML = "xml"
     LOCAL_DATABASE = "p6-pro-local-database"
 
@@ -111,15 +116,30 @@ _WIZARD_STEPS: dict[Procedure, tuple[str, ...]] = {
         "finish",
     ),
     Procedure.CHECK_IN_LOCAL_DATABASE: (
+        # p.4 step 1 is the only wizard opening that is not about a project: "Log into the EPPM
+        # database."
         "login-eppm-database",
         "open-projects",
         "file-check-in",
         "source-database",
         "local-database-credentials",
         "project-selection",
-        "baselines-to-export",
+        # p.4 step 7: "Optionally select the baselines to import with the checked in projects and
+        # click Next." So this window is not the check-out window under another name; it is the
+        # other half of the pair, and it is named for what it does.
+        "baselines-to-import",
         "finish",
     ),
+}
+
+
+#: Each procedure's own heading, in Help's words, and the printed page it sits on. The suite greps
+#: these titles out of the corpus on the page named, so neither the wording nor the number can drift.
+HELP_HEADINGS: dict[Procedure, tuple[str, int]] = {
+    Procedure.CHECK_OUT_XML: ("Check out a project to XML", 1),
+    Procedure.CHECK_OUT_LOCAL_DATABASE: ("Check out a project to P6 Pro Local Database", 2),
+    Procedure.CHECK_IN_XML: ("Check in a project from XML", 3),
+    Procedure.CHECK_IN_LOCAL_DATABASE: ("Check in a project from P6 Pro Local Database", 4),
 }
 
 
@@ -215,11 +235,16 @@ class RemoteExchangeDocument:
     selection: ProjectSelection = field(default_factory=ProjectSelection)
     target: Target | None = None
     import_action: ImportAction | None = None
-    baselines_to_export: tuple[str, ...] = ()
+    # Help p.2 names this window "Baselines to Export" on the check-out half and p.4 "the baselines
+    # to import" on the check-in half; one field, because a document is only ever one direction.
+    selected_baselines: tuple[str, ...] = ()
     delete_unreferenced: bool = False
     delete_data_types: tuple[str, ...] = ()
     credential: LocalDatabaseCredential | None = None
     connected_to_eppm: bool = False
+    # Help p.2: the new file is "named as the database you are checking out from", so the wizard has
+    # to know which EPPM database it is standing on. It is not the project's name.
+    source_database: str = ""
     step_index: int = 0
 
     def steps(self) -> WizardSteps:
@@ -254,6 +279,9 @@ class RemoteExchangeDocument:
             if self.credential is None:
                 raise ExchangeError("LOCAL_DATABASE_PASSWORD_REQUIRED")
             self.credential.validate()
+            # p.2 names the file after the database being checked out from, so a wizard that does not
+            # know that name cannot report what it wrote.
+            local_database_name(self.source_database)
 
         if self.procedure is Procedure.CHECK_IN_XML and self.import_action is None:
             raise ExchangeError("IMPORT_ACTION_REQUIRED")
@@ -284,8 +312,8 @@ class RemoteExchangeDocument:
             raise ExchangeError("CURRENCY_WINDOW_REQUIRES_EPPM_CONNECTION")
 
     def status_fields(self, *, checked_out_by: str = "", date_checked_out: str = "") -> dict[str, str]:
-        """Help p.3: the Checked Out By and Date Checked Out fields are blank while the Check Out
-        Status reads Checked In.
+        """Help p.3: "The Checked Out By and Date Checked Out fields are blank when the Check Out
+        Status is Checked In."
         """
 
         checked_out = self.procedure in (Procedure.CHECK_OUT_XML, Procedure.CHECK_OUT_LOCAL_DATABASE)
@@ -304,6 +332,44 @@ class RemoteExchangeDocument:
 
         return {"existing_global_data_updated": False, "new_global_data_added": True}
 
+    def local_database(self) -> str:
+        """Help p.2: the file this wizard writes, named after the database it came from."""
+
+        return local_database_name(self.source_database)
+
+    def check_out_summary(self) -> dict[str, object]:
+        """What Finish would export, in the terms the wizard itself uses (pp.1-2)."""
+
+        return {
+            "project_ids": list(self.selection.project_ids),
+            "closed_project_ids": sorted(
+                set(self.selection.project_ids) - set(self.selection.open_project_ids)
+            ),
+            "baselines": list(self.selected_baselines),
+            "local_databases": (
+                [self.local_database()]
+                if self.procedure is Procedure.CHECK_OUT_LOCAL_DATABASE
+                else []
+            ),
+            "target": self.target.value if self.target else None,
+            "exchanges_data": True,
+        }
+
+    def check_in_summary(self) -> dict[str, object]:
+        """What Finish would import, including the two options p.3 gives it a dialog for."""
+
+        return {
+            "import_action": self.import_action.value if self.import_action else None,
+            "delete_unreferenced": self.delete_unreferenced,
+            "delete_data_types": list(self.delete_data_types),
+            "baselines": list(self.selected_baselines),
+            # p.4 step 5: "Enter the Login name and Password for the local database." The XML road
+            # has no such window, which is why this is a rule and not a form field.
+            "local_database_login_required": self.procedure is Procedure.CHECK_IN_LOCAL_DATABASE,
+            "global_data_effect": self.global_data_effect(),
+            "exchanges_data": True,
+        }
+
 
 @dataclass(frozen=True)
 class CheckOutConsequence:
@@ -315,3 +381,26 @@ class CheckOutConsequence:
     project_modifiable_by_others: bool = False
     local_database_overwritten_each_check_out: bool = True
     separate_local_database_per_eppm_database: bool = True
+    # p.1, the bullet that says the export ignores the profile that limits the user's eyes:
+    # "all data for the project is exported to the local database, including data which the user is
+    # prevented from seeing by their security profile".
+    local_database_export_bypasses_security_profile: bool = True
+
+
+@dataclass(frozen=True)
+class CheckInConsequence:
+    """Help p.1, the bulleted rules a check-in is judged by.
+
+    These are the ones a UI cannot infer from the wizard: "When you check in projects, project
+    calendar data is replaced not merged. Global calendar data is not imported." and "If errors
+    occur during the process of checking in from a local database, no data will be imported."
+    """
+
+    project_calendar_data_replaced_not_merged: bool = True
+    global_calendar_data_imported: bool = False
+    local_database_check_in_is_atomic: bool = True
+    local_database_resource_security_honored: bool = False
+    # p.1 again: "Checking in from a local database does not respect admin preferences limits during
+    # import and can therefore import invalid data."
+    local_database_check_in_respects_admin_preferences: bool = False
+
