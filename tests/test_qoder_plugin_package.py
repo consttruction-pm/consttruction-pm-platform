@@ -11,8 +11,12 @@ surfaces as "the plugin loaded but nothing was there".
 from __future__ import annotations
 
 import importlib
+import itertools
 import json
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -58,6 +62,46 @@ def _frontmatter(text: str) -> dict[str, str]:
         if sep:
             fields[key.strip()] = value.strip()
     return {}
+
+
+_REQUEST_IDS = itertools.count(1)
+
+
+def _exchange(child, method: str, params: dict) -> dict:
+    """One JSON-RPC round trip over the child's pipes, in either MCP framing.
+
+    The connector answers with ``Content-Length`` frames and the client may send either
+    framing, so a test that assumes newline-delimited JSON would hang on the reply.
+    """
+
+    child.stdin.write(
+        json.dumps(
+            {"jsonrpc": "2.0", "id": next(_REQUEST_IDS), "method": method, "params": params}
+        ).encode()
+        + b"\n"
+    )
+    child.stdin.flush()
+    while True:
+        line = child.stdout.readline()
+        if not line:
+            tail = (child.stderr.read() or b"").decode("utf-8", "replace")[-400:]
+            raise AssertionError(f"connector closed stdout during {method}: {tail}")
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith(b"{"):
+            return json.loads(stripped.decode("utf-8"))
+        key, sep, value = stripped.partition(b":")
+        if sep and key.strip().lower() == b"content-length":
+            while child.stdout.readline().strip():
+                pass
+            wanted = int(value.strip())
+            body = b""
+            while len(body) < wanted:
+                chunk = child.stdout.read(wanted - len(body))
+                assert chunk, f"connector closed stdout mid-frame during {method}"
+                body += chunk
+            return json.loads(body.decode("utf-8"))
 
 
 def _package_files() -> list[Path]:
@@ -139,6 +183,53 @@ class TestEveryCommandIsLoadable:
         text = (ROOT / "commands" / "cubi-project-status.md").read_text(encoding="utf-8")
         leaked = sorted(name for name in QODER_AGENT_TOOL_NAMES if f"`{name}`" in text)
         assert not leaked, f"public command advertises an internal-only tool: {leaked}"
+
+
+class TestTheDeclaredLaunchSpeaksStdio:
+    """Spawn the argv ``.mcp.json`` declares, the way the host would.
+
+    The unit checks above prove the declaration parses; only a real child process proves
+    Qoder can start the connector and get a framed answer back. It runs from a directory
+    outside this checkout with no ``PYTHONPATH`` and no CUBI variables, because after
+    installation the plugin's cwd is the plugin cache, not the repository.
+    """
+
+    def test_the_shipped_argv_completes_the_handshake_and_refuses_an_anonymous_call(
+        self, tmp_path
+    ) -> None:
+        server = next(iter(_mcp_declaration()["mcpServers"].values()))
+        argv = [server["command"], *server["args"]]
+        if shutil.which(argv[0]) is None:
+            pytest.skip(f"{argv[0]} is not on this host's PATH")
+
+        child = subprocess.Popen(
+            argv,
+            cwd=str(tmp_path),
+            env={
+                "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
+                "PATH": os.environ.get("PATH", ""),
+                "PYTHONIOENCODING": "utf-8",
+            },
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        try:
+            initialized = _exchange(child, "initialize", {
+                "protocolVersion": "2024-11-05", "clientInfo": {"name": "package-test"}})
+            assert initialized.get("result", {}).get("serverInfo", {}).get("name") == "cubi-gateway"
+            anonymous = _exchange(child, "tools/list", {})
+            message = str(anonymous.get("error", {}))
+            assert "MCP_AUTHENTICATION_REQUIRED" in message, message
+            assert "result" not in anonymous, "an unauthenticated session discovered tools"
+        finally:
+            child.stdin.close()
+            try:
+                assert child.wait(timeout=15) == 0
+            except subprocess.TimeoutExpired:  # pragma: no cover - the child is pipe-driven
+                child.kill()
+            note = (child.stderr.read() or b"").decode("utf-8", "replace")
+        assert "capabilities registered" in note, note
 
 
 class TestTheMCPDeclarationLaunchesSomething:
