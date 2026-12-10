@@ -376,6 +376,7 @@ test("both locales ship the same population copy keys", () => {
     "populationTitle", "populationStored", "populationSnapshot", "populationCalculated",
     "populationReturned", "populationNotMeasured", "populationNetwork", "populationGrowth",
     "populationShortfall", "populationConsistent", "populationSource",
+    "populationExcluded", "populationMore",
   ] as const;
   for (const key of keys) {
     assert.ok(english[key].length > 0, key);
@@ -384,4 +385,60 @@ test("both locales ship the same population copy keys", () => {
     const braces = (value: string) => (value.match(/\{\w+\}/g) ?? []).sort().join(",");
     assert.equal(braces(english[key]), braces(persian[key]), key);
   }
+});
+
+test("a stated exclusion is listed with its reason and its ids", () => {
+  const block = extractScheduleCompleteness({ schedule_completeness: servedCompleteness });
+  assert.ok(block);
+  const markup = renderSchedulePopulation(block, schedulePopulationLabels("en"), "en");
+  assert.match(markup, /data-population-exclusion="activity_type_out_of_cpm_network"/);
+  assert.match(markup, /<bdi dir="ltr">activity_type_out_of_cpm_network<\/bdi> × <bdi dir="ltr">1<\/bdi>/);
+  assert.match(markup, /<bdi dir="ltr">W-0001<\/bdi>/);
+  assert.doesNotMatch(markup, /further ids/);
+  // Persian carries the same machine identifiers; only the prose is translated.
+  const persian = renderSchedulePopulation(block, schedulePopulationLabels("fa"), "fa");
+  assert.match(persian, /دلایل ثبت‌شدهٔ حذف — <bdi dir="ltr">activity_type_out_of_cpm_network<\/bdi> × <bdi dir="ltr">۱<\/bdi>/);
+  assert.match(persian, /<bdi dir="ltr">W-0001<\/bdi>/);
+});
+
+test("a long exclusion list states the full count and only lists what it shows", () => {
+  const entries = Array.from({ length: 30 }, (_, index) => ({
+    activity_id: `X-${String(index + 1).padStart(4, "0")}`,
+    stage: "snapshot_to_output",
+    reason_code: "stated_by_input",
+    reason_detail: "excluded by the request",
+  }));
+  const block = extractScheduleCompleteness({
+    schedule_completeness: { ...servedCompleteness, excluded: entries },
+  });
+  assert.ok(block);
+  const markup = renderSchedulePopulation(block, schedulePopulationLabels("en"), "en");
+  // The count is the whole group, never the number of ids printed.
+  assert.match(markup, /<bdi dir="ltr">stated_by_input<\/bdi> × <bdi dir="ltr">30<\/bdi>/);
+  assert.match(markup, /X-0001/);
+  assert.match(markup, /X-0012/);
+  assert.doesNotMatch(markup, /X-0013/);
+  assert.match(markup, /<bdi dir="ltr">18<\/bdi> further ids are not listed here/);
+});
+
+test("a row invented by the returned side is a stage the client understands", () => {
+  const block = extractScheduleCompleteness({
+    schedule_completeness: {
+      ...servedCompleteness,
+      counts: { ...servedCompleteness.counts, returned_facts: 2101 },
+      excluded: [
+        {
+          activity_id: "GHOST",
+          stage: "facts_outside_output",
+          reason_code: "activity_outside_calculated_output",
+          reason_detail: "the answer returned an activity the calculation never produced",
+        },
+      ],
+    },
+  });
+  assert.ok(block, "the returned-facts stage must not read as a malformed block");
+  assert.equal(block.excluded[0]?.stage, "facts_outside_output");
+  const markup = renderSchedulePopulation(block, schedulePopulationLabels("en"), "en");
+  assert.match(markup, /data-population-exclusion="activity_outside_calculated_output"/);
+  assert.match(markup, /<bdi dir="ltr">GHOST<\/bdi>/);
 });

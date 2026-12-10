@@ -274,7 +274,14 @@ const COMPLETENESS_STAGES = new Set([
   "output_to_facts",
   "output_to_requested",
   "outside_snapshot_input",
+  "facts_outside_output",
 ]);
+
+/**
+ * How many ids of one reason the line lists. The count beside it is always the full
+ * number, so a cap here shortens the sentence and never the population.
+ */
+const POPULATION_EXCLUDED_IDS_SHOWN = 12;
 
 function nonNegativeInteger(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
@@ -358,7 +365,8 @@ export function extractScheduleCompleteness(value: unknown): ScheduleCompletenes
 type PopulationLabelKey =
   | "populationTitle" | "populationStored" | "populationSnapshot" | "populationCalculated"
   | "populationReturned" | "populationNotMeasured" | "populationNetwork" | "populationGrowth"
-  | "populationShortfall" | "populationConsistent" | "populationSource";
+  | "populationShortfall" | "populationConsistent" | "populationSource"
+  | "populationExcluded" | "populationMore";
 
 type PopulationLabels = { readonly [key in PopulationLabelKey]: string };
 
@@ -396,6 +404,32 @@ export function renderSchedulePopulation(
       snapshot: number(completeness.snapshot),
       source,
     }));
+  }
+  // A row that left a population with a stated reason is listed, not folded into the
+  // count above it: the reason code is the contract's own, and the ids are what an
+  // auditor would otherwise have to request from the server.
+  const byReason = new Map<string, string[]>();
+  for (const entry of completeness.excluded) {
+    const ids = byReason.get(entry.reasonCode) ?? [];
+    ids.push(entry.activityId);
+    byReason.set(entry.reasonCode, ids);
+  }
+  for (const reason of [...byReason.keys()].sort()) {
+    const ids = [...(byReason.get(reason) ?? [])].sort();
+    const shown = ids.slice(0, POPULATION_EXCLUDED_IDS_SHOWN)
+      .map((id) => `<bdi dir="ltr">${safe(id)}</bdi>`).join(" · ");
+    notes.push(
+      `<span data-population-exclusion="${safe(reason)}">` +
+      fill(labels.populationExcluded, {
+        reason: `<bdi dir="ltr">${safe(reason)}</bdi>`,
+        count: number(ids.length),
+        ids: shown,
+      }) +
+      (ids.length > POPULATION_EXCLUDED_IDS_SHOWN
+        ? " " + fill(labels.populationMore, { count: number(ids.length - POPULATION_EXCLUDED_IDS_SHOWN) })
+        : "") +
+      "</span>",
+    );
   }
   if (completeness.unexplained.length || completeness.unnamedStoredShortfall) {
     notes.push(fill(labels.populationShortfall, {
@@ -779,6 +813,8 @@ const LABELS = {
     populationNetwork: "{count} of them are Level of Effort or WBS Summary rows, which the shared core dates outside the predecessor-driven network.",
     populationGrowth: "The activity table now holds {stored} rows against the {snapshot} this snapshot was captured from; the stored number came from {source}.",
     populationShortfall: "Activities left a population without a stated reason: {count}.",
+    populationExcluded: "Named exclusions — {reason} × {count}: {ids}.",
+    populationMore: "{count} further ids are not listed here.",
     populationConsistent: "Every activity in the snapshot was calculated and returned.",
     populationSource: "Completeness source: {source}.",
   },
@@ -816,6 +852,8 @@ const LABELS = {
     populationNetwork: "{count} ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است و هستهٔ مشترک زمان‌بندی تاریخ‌هایشان را بیرون از شبکهٔ پیش‌نیازها به دست می‌آورد.",
     populationGrowth: "اکنون {stored} ردیف در جدول فعالیت‌ها ثبت شده است، در حالی که این تصویر از {snapshot} ردیف ساخته شده بود؛ عدد ذخیره‌شده از {source} خوانده شد.",
     populationShortfall: "فعالیت‌هایی که بدون دلیل ثبت‌شده از یک جامعه بیرون افتادند: {count}.",
+    populationExcluded: "دلایل ثبت‌شدهٔ حذف — {reason} × {count}: {ids}.",
+    populationMore: "{count} شناسهٔ دیگر فهرست نشده است.",
     populationConsistent: "همهٔ فعالیت‌های موجود در تصویر محاسبه و بازگردانده شدند.",
     populationSource: "منبع این سنجش: {source}.",
   },

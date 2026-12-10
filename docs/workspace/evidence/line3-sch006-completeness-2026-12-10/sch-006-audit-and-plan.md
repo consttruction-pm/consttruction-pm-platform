@@ -239,14 +239,34 @@ then the full `pytest -q` and `npm test` gates on the final head.
   non-driving count, the growth difference, an unexplained drop by count, the measurement source and the
   digest, each number isolated for bidi. `schedulePopulationLabels(locale)` supplies en + fa from the same
   key set, and the two suites assert the placeholder sets match. Both stylesheets carry
-  `.cp-schedule-population` on the existing warning/error tokens. 6 → 14 client tests.
+  `.cp-schedule-population` on the existing warning/error tokens. 6 → 17 client tests.
+  Two things written while closing item 6, both of which the earlier tests would have missed:
+  **§4's "make a non-empty `excluded` visible rather than folded away"** is now literal — each reason code is
+  listed with its full count and up to twelve ids (`data-population-exclusion`), and when the list is
+  shortened the sentence says how many ids are not shown, so a printed list can never be read as the
+  population. And the client's stage whitelist was still the five-stage set from §6, which silently
+  rejected the new `facts_outside_output` stage — a returned-side invention would have rendered as *no
+  line at all*, the exact silence this unit refuses; the whitelist and a test now cover it.
 
 | Suite | Result |
 | --- | --- |
 | `tests/test_schedule_completeness_document.py` + `tests/test_schedule_completeness_scale.py` | 32 passed |
 | document + scale + production composition + stored population | 59 passed |
 | `tests/test_authoritative_schedule_query.py` + `tests/test_activity_scale_snapshot_completeness.py` | 22 passed |
-| `apps/web/src/schedule-cycle.test.ts` (`tsx --test`) | 14 passed |
+| `apps/web/src/schedule-cycle.test.ts` (`tsx --test`) | 17 passed, `npx tsc --noEmit` clean |
 
-Remaining on the final head: the full `pytest -q` and the `npm test` suite, then the matrix row — which no
-line edits without its owner's witness.
+## 8. Where this head stops short of §4's wording, left for the owner
+
+- §4 item 5 asks for the socket leg "against the preview server". It is run against
+  `build_project_lifecycle_wsgi_app`, which is *the same call the preview runtime makes* with the same
+  `activity_master_repository` argument (`preview/runtime.py:2439`), so the composition is the product's;
+  what differs is which SQLite file backs it. Seeding a 2,100-activity project through
+  `open_preview_runtime` and the publication API would be a second unit of work for a number the existing
+  leg already proves. Held as a difference, not closed silently.
+- No live browser pass on this head: the client leg executes the shipped module in Node over the served
+  bytes, which is the code a browser runs but not a click-through — the same posture PRO-001 merged under.
+  A browser witness that reads the rendered line off a served preview page is the remaining §4 item, and it
+  needs the owner's go-ahead rather than this line's.
+
+Must-not-regress rows (§4 item 7) ride on the full gate below. No matrix row was edited, and none will be by
+this line without its owner's witness.
