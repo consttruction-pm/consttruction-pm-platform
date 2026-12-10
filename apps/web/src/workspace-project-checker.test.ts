@@ -165,6 +165,9 @@ function documents(overrides: Record<string, unknown> = {}): Record<string, unkn
       limit_max: 200,
     },
     "p6/project-checker/run": runDocument,
+    // Reopening a stored run asks for it by id; the register answers the same document
+    // the run button returned, which is the point of storing it.
+    [`p6/project-checker/runs/${RUN_ID}`]: runDocument,
     "p6/project-checker": rowDocument,
     ...overrides,
   };
@@ -173,9 +176,11 @@ function documents(overrides: Record<string, unknown> = {}): Record<string, unkn
 function fixtureTransport(docs: Record<string, unknown>) {
   const calls: { method: string; path: string; body?: unknown }[] = [];
   const answer = (path: string): ApiResult<unknown> => {
-    // Longest matching suffix wins, so /runs does not swallow /runs/<id>.
+    // Longest matching suffix wins, so /runs does not swallow /runs/<id>, and the
+    // query string is dropped first because the client asks for `…/runs?limit=50`.
+    const route = path.split("?")[0];
     const key = Object.keys(docs)
-      .filter((candidate) => path.endsWith(candidate))
+      .filter((candidate) => route.endsWith(candidate))
       .sort((a, b) => b.length - a.length)[0];
     return key === undefined ? refuse("PROJECT_CHECKER_RUN_NOT_FOUND") : ok(docs[key]);
   };
@@ -217,7 +222,7 @@ function mountHost(options: { docs?: Record<string, unknown>; locale?: string; f
         stub.calls.push({ method: "GET", path });
         return refuse(options.failure as string);
       },
-      post: stub.post,
+      post: (path: string, body: unknown) => stub.transport.post!(path, body, context),
     } as unknown as ApiTransport;
     mountWorkspaceProjectCheckerPage(host as unknown as HTMLElement, {
       transport: failing,

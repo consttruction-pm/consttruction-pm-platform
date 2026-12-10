@@ -335,8 +335,14 @@ function parseFinding(value: unknown): ProjectCheckerFinding | null {
   const subject = anyText(value.subject);
   const detail = anyText(value.detail);
   if (subject === null || detail === null) return null;
-  const activity = value.activity_id === undefined ? null : anyText(value.activity_id);
-  if (value.activity_id !== undefined && activity === null) return null;
+  // The engine writes `"activity_id": null` for every finding that is not about one
+  // activity — a check whose table is absent, a duplicate that spans the project. An
+  // omitted key and an explicit null are the same fact here; only a value that is
+  // neither a string nor null is a document this client should refuse.
+  const raw = value.activity_id;
+  if (raw === undefined || raw === null) return Object.freeze({ subject, detail, activity_id: null });
+  const activity = anyText(raw);
+  if (activity === null) return null;
   return Object.freeze({ subject, detail, activity_id: activity });
 }
 

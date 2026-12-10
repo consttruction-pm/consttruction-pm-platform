@@ -186,7 +186,13 @@ function transport(documents: Record<string, unknown>): {
 } {
   const calls: { method: string; path: string; body?: unknown }[] = [];
   const answer = (path: string): ApiResult<unknown> => {
-    const key = Object.keys(documents).find((candidate) => path.endsWith(candidate));
+    // The client names routes with query strings (`…/runs?limit=50`), so the fixture
+    // matches on the path alone. Longest suffix wins: `/runs` must not swallow
+    // `/runs/pc-1`, which is a different answer with a different shape.
+    const route = path.split("?")[0];
+    const key = Object.keys(documents)
+      .filter((candidate) => route.endsWith(candidate))
+      .sort((left, right) => right.length - left.length)[0];
     const found = key === undefined ? undefined : documents[key];
     return found === undefined
       ? {
@@ -207,7 +213,7 @@ function transport(documents: Record<string, unknown>): {
         calls.push({ method: "GET", path });
         return answer(path);
       },
-      post: async <unknown, B>(path: string, body: B) => {
+      post: async (path: string, body: unknown) => {
         calls.push({ method: "POST", path, body });
         return answer(path);
       },
@@ -269,8 +275,24 @@ test("the catalogue carries the checks, the severities and both options of every
     transport({ "/catalogue": { ...catalogueDocument(), open_decisions: [{ topic: "x" }] } }).transport,
     context
   );
-  // A decision without its two options is not a decision, so the whole catalogue is refused.
-  assert.equal(missingCost.ok, false);
+  // The decision's own line is what the dialog shows, so a decision that lost an
+  // option renders that line empty rather than taking the 22 checks down with it.
+  // What the client refuses outright is a decision with no topic, or one that is not
+  // a record: without an identity there is nothing to show, and that is a broken
+  // catalogue rather than an incomplete sentence.
+  assert.ok(missingCost.ok);
+  assert.equal(missingCost.data.open_decisions[0]?.option_a_cost, "");
+  assert.equal(missingCost.data.open_decisions[0]?.topic, "x");
+  const noTopic = await loadProjectCheckerCatalogue(
+    transport({ "/catalogue": { ...catalogueDocument(), open_decisions: [{ clause: "no identity" }] } }).transport,
+    context
+  );
+  assert.equal(noTopic.ok, false);
+  const notARecord = await loadProjectCheckerCatalogue(
+    transport({ "/catalogue": { ...catalogueDocument(), open_decisions: ["topic only"] } }).transport,
+    context
+  );
+  assert.equal(notARecord.ok, false);
 });
 
 test("a run answer is the stored document plus the register's own lines", async () => {
@@ -336,6 +358,79 @@ test("a check whose table is absent keeps its own status", async () => {
     { project_ids: ["P-1"], groups: ["business_rule"], group_by_options: true, priority_only: false, errors_only: false, overwrite_existing: true }
   );
   assert.equal(nonsense.ok, false);
+});
+
+test("a finding about no single activity keeps its null, and a finding about a wrong type is refused", async () => {
+  // The engine writes `"activity_id": null` for every finding that is not about one
+  // activity: a check whose table is absent, a duplicate that spans the project. Those
+  // lines are the majority of a first run over a fresh database, so a client that
+  // treated null as a broken document would show an error where Help shows findings.
+  const absent = await openProjectCheckerRun(
+    transport({
+      "/runs/pc-1": runDocument({
+        sections: [
+          {
+            group: "business_rule",
+            group_label: "Business Rules",
+            checks: [
+              checkDocument({
+                check_id: "BR-01",
+                status: "table_absent",
+                violation_count: 0,
+                findings: [{ subject: "BR-01", detail: "table p6_baseline is absent", activity_id: null }],
+              }),
+            ],
+          },
+        ],
+      }),
+    }).transport,
+    context,
+    "pc-1"
+  );
+  assert.ok(absent.ok);
+  assert.equal(absent.data.sections[0]?.checks[0]?.findings[0]?.activity_id, null);
+
+  const omitted = await openProjectCheckerRun(
+    transport({
+      "/runs/pc-2": runDocument({
+        sections: [
+          {
+            group: "business_rule",
+            group_label: "Business Rules",
+            checks: [
+              checkDocument({
+                findings: [{ subject: "BR-02", detail: "no activity named" }],
+              }),
+            ],
+          },
+        ],
+      }),
+    }).transport,
+    context,
+    "pc-2"
+  );
+  assert.ok(omitted.ok);
+  assert.equal(omitted.data.sections[0]?.checks[0]?.findings[0]?.activity_id, null);
+
+  // A number where an identifier belongs is not the server's shape, and is refused
+  // rather than stringified into the row the user would then trust.
+  const wrongType = await openProjectCheckerRun(
+    transport({
+      "/runs/pc-3": runDocument({
+        sections: [
+          {
+            group: "business_rule",
+            group_label: "Business Rules",
+            checks: [checkDocument({ findings: [{ subject: "A1", detail: "d", activity_id: 7 }] })],
+          },
+        ],
+      }),
+    }).transport,
+    context,
+    "pc-3"
+  );
+  assert.equal(wrongType.ok, false);
+  if (!wrongType.ok) assert.equal(wrongType.error.code, "INVALID_PROJECT_CHECKER_RESPONSE");
 });
 
 test("the run list, the reopened run and a missing run id behave as the register does", async () => {
