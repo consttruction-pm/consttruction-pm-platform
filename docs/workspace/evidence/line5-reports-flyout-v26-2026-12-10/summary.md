@@ -26,7 +26,7 @@ control is actually used. The keystrokes themselves are in the artifact's `keyLo
 | --- | --- | --- |
 | S1 | `tools.reports` is a submenu trigger whose rows carry Help's letters, and W carries the wizard | 20 tools rows; flyout rows `tools.reports.window:p->reports`, `tools.reports.groups:g->dialog.report-groups`, `tools.reports.batch:b->dialog.report-batches`; wizard `w->dialog.report-wizard`, none disabled |
 | S2 | `Alt-T, P` opens the flyout with no click anywhere | CDP key events only (Alt+T -> p): `tools.reports(3)` visible, `openDialogs []`, rows `Reports[p]` / `Report Groups…[g]` / `Batch Reports…[b]` |
-| S3 | **K098** `Alt-T, P, P` opens the Reports window over the stored register | window tabs project -> schedule -> reports; `[data-report-row]` ids [] equal `GET /api/projects/preview-rps-01/reports` (`0` rows) converged in `0` ms; tab label `Reports ×`, headers  |
+| S3 | **K098** `Alt-T, P, P` opens the Reports window over the stored register | window tabs project -> schedule -> reports; `[data-report-row]` ids [] equal `GET /api/projects/preview-rps-01/reports` (`0` rows) converged on the first poll (`0` ms); tab label `Reports ×`, no table header rendered because the register was empty - the window's own note reads `No report definitions are stored for this project.` |
 | S4 | **K099** `Alt-T, P, G` opens Report Groups over the stored groups and stores a new one | dialog opened by keys, groups `0 -> 1` on the server, `1` `POST /reports/groups`, dialog re-reads `GRP-CB26-6AE3DF777811` in `0` ms |
 | S5 | **K101** `Alt-T, W` opens the Report Wizard on the server catalogue and Finish stores a report | wizard opened by keys; subjects `["activities","resources","risks"]` in `500` ms (`3` expected, list route `3`, catalogue route `3`), `busy false`, `error ""`; subject `activities` served `8` fields and all `8` became columns (`activity_id, name, activity_type, status, actual_start, expected_finish, duration, percent_complete`); definition read-back `Subject: ActivitiesColumns (8): Activity ID, Activity Name, Activity Type, Status, Actual Start, Expected Finish, Duration, Percent CompleteFilter: no parameter`; reports `0 -> 1` (`RPT-CB26-6AE3DF777811`), and the Reports window opened by `Alt-T, P, P` lists it (`windowRows 1`) |
 | S6 | **K100** `Alt-T, P, B` opens Batch Reports and a batch built from stored reports persists | batches `0 -> 1` (`BAT-CB26-6AE3DF777811`) with members ["RPT-CB26-6AE3DF777811"] from report `RPT-CB26-6AE3DF777811`, run control `true`, offered list converged in `0` ms |
@@ -40,9 +40,9 @@ The harness lists a frame only after confirming the file exists, so this list an
 ## Reference defect recorded alongside (not asserted)
 
 Escape on a settled dialog left nothing open: openDialogs [], no flyout expanded, `0` writes, and the group count unchanged at 1 (the dialog had settled in 0 ms with 1 rows matching the server). Dismissal *during* the dialog's
-first read behaves differently: `busyAtEscape: false` and 1 rendered rows at the keystroke, `closedAtEscape: true`, then `openAgainAfterRead: false` — the dialog is back and still open 1.4 s later. No matrix row claims any Escape behaviour, so this
-is recorded as a reference defect (`tasks: dialogs reopen if dismissed mid-read`) rather than folded
-into this witness's assertions.
+first read is the case an earlier head failed on: `busyAtEscape: false` with 1 rendered rows at the keystroke, `closedAtEscape: true`, `openAgainAfterRead: false` — so on this head the keystroke closed the dialog and nothing re-showed it; the window that the defect needs did not open during this run, and it is named below rather than claimed here. No matrix row claims any Escape
+behaviour, so this is carried as a reference defect (`tasks: dialogs reopen if dismissed mid-read`)
+rather than folded into this witness's assertions.
 
 ## Register disposition
 
