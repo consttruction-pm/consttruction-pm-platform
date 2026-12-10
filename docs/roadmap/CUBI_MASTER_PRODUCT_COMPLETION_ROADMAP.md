@@ -3,7 +3,7 @@
 **Repository:** `consttruction-pm/consttruction-pm-platform`  
 **Primary branch:** `main`  
 **Current branch:** `main`  
-**Last verified SHA:** `6b3c552e4`  
+**Last verified SHA:** `1ccfd17f9`  
 **Date:** 2026-12-10
 
 ---
@@ -370,7 +370,38 @@
 - `tests/test_ai_gateway.py` (23 tests)
 - `tests/integration/test_ai_gateway_postgres.py` (1 test)
 
-**اقدام بعدی:** Qoder Plugin اتصال به Gateway
+**اقدام بعدی:** Qoder Plugin اتصال به Gateway — **COMPLETE (Phase 1)** ✓
+
+### Qoder Plugin Connection (COMPLETE — Phase 1)
+
+**وضعیت:** Phase 1 COMPLETE ✓  
+**SHA:** `1ccfd17f9`  
+**تست‌ها:** 24 new tests (11 host adapter + 13 capability registration)
+
+**پیاده‌سازی شده:**
+
+1. **Qoder Host Adapter** (`qoder_host_adapter.py`)
+   - `QoderSession` — احراز هویت session با GatewayPrincipal
+   - `QoderHostAdapter.discover()` — کشف قابلیت‌ها با host="qoder"
+   - `QoderHostAdapter.invoke()` — فراخوانی از طریق Gateway
+   - تمام عملیات از مسیر Gateway authorization و audit عبور می‌کنند
+
+2. **Capability Registration Bridge** (`qoder_capability_registration.py`)
+   - تبدیل AI action tools به Gateway CapabilityContracts
+   - ثبت با `"qoder"` در `supported_hosts`
+   - تبدیل underscore به hyphen در capability_id (مطابق Gateway regex)
+   - Executor bridge از Gateway به AI action tool execute
+
+3. **عدم ایجاد مسیر موازی**
+   - تمام discovery و invocation از `UniversalCapabilityGateway` عبور می‌کنند
+   - هیچ bypass یا دسترسی مستقیم به canonical services وجود ندارد
+   - Authorization، audit و idempotency Gateway حفظ شده‌اند
+
+**فایل‌های کلیدی:**
+- `src/construction_pm/qoder_host_adapter.py` — Host adapter
+- `src/construction_pm/qoder_capability_registration.py` — Registration bridge
+- `tests/test_qoder_host_adapter.py` — 11 tests
+- `tests/test_qoder_capability_registration.py` — 13 tests
 
 ### Qoder Plugin (اولویت اول)
 
