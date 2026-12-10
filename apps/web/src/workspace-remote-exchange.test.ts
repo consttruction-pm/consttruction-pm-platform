@@ -712,9 +712,10 @@ test("a reader is walked through the windows and offered no Finish", async () =>
   assert.equal(fixture.calls.some((call) => call.path.endsWith("/apply")), false);
 });
 
-test("Cancel abandons the draft and writes nothing", async () => {
+test("Cancel abandons the draft, closes the window and writes nothing", async () => {
   const fixture = wizardFixture();
-  const mounted = mount({ fixture });
+  const closed: number[] = [];
+  const mounted = mount({ fixture, onClose: () => closed.push(1) });
   await drain();
   mounted.find('[data-rx-action="next"]')?.fire("click");
   await drain();
@@ -726,6 +727,28 @@ test("Cancel abandons the draft and writes nothing", async () => {
   );
   assert.equal(fixture.calls.some((call) => call.path.endsWith("/apply")), false);
   assert.doesNotMatch(mounted.html(), /data-rx-token/, "the dead draft holds no token on screen");
+  // A modal `<dialog>` that stays open after its content is gone would lock the shell behind it.
+  assert.deepEqual(closed, [1], "Cancel did not ask the window to close");
+});
+
+test("the finished window offers its own way out, and no half of a wizard to click", async () => {
+  const fixture = wizardFixture();
+  const closed: number[] = [];
+  const mounted = mount({ fixture, onClose: () => closed.push(1) });
+  await drain();
+  for (let step = 0; step < 5; step += 1) {
+    mounted.find('[data-rx-action="next"]')?.fire("click");
+    await drain();
+  }
+  mounted.find('[data-rx-action="finish"]')?.fire("click");
+  await drain();
+  assert.match(mounted.html(), /Checked Out/, "the result window never rendered");
+  assert.doesNotMatch(mounted.html(), /data-rx-action="finish"/, "Finish outlives the draft it spent");
+  assert.doesNotMatch(mounted.html(), /data-rx-action="next"/, "the walk is not over to walk again");
+  assert.match(mounted.html(), /data-rx-action="close"[^>]*>Close<\/button>/, "the result window has no exit");
+  mounted.find('[data-rx-action="close"]')?.fire("click");
+  await drain();
+  assert.deepEqual(closed, [1], "Close did not ask the window to close");
 });
 
 test("a refused open is reported with the server's code, not as an empty wizard", async () => {

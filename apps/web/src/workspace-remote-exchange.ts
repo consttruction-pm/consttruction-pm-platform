@@ -76,6 +76,12 @@ export type RemoteExchangePageOptions = {
   baselines?: readonly string[];
   initialProcedure?: RemoteExchangeProcedure;
   onApplied?: (applied: RemoteExchangeApplied) => void;
+  /**
+   * The window's own exit.  Cancel abandons the draft and then uses it, and the result window's
+   * Close uses it directly: a modal `<dialog>` that nothing can dismiss would leave the shell
+   * unreachable after the exchange it was opened for.
+   */
+  onClose?: () => void;
 };
 
 /** Help's window titles, as the running heads name them (Ch.13 pp.1-4). */
@@ -385,6 +391,9 @@ export function mountWorkspaceRemoteExchangePage(
     state.session = null;
     state.preview = null;
     render();
+    // Abandoning the draft is only half of Cancel: the modal has to go, or the shell behind it
+    // stays unreachable and the blanked page offers nothing to click.
+    options.onClose?.();
   }
 
   // -- rendering ----------------------------------------------------------
@@ -716,7 +725,11 @@ export function mountWorkspaceRemoteExchangePage(
             <button type="button" data-rx-action="finish" ${finish.enabled ? "" : "disabled"} title="${esc(finish.reason ? say(finish.reason, finish.reason) : "")}">${esc(say("Finish", "پایان"))}</button>
             <button type="button" data-rx-action="cancel">${esc(say("Cancel", "انصراف"))}</button>
           </div>`
-          : ""
+          // The exchange is over, or there is nothing to walk: either way the window needs its own
+          // way out, because a modal with no dismiss control traps the shell behind it.
+          : `<div class="cp-dialog-buttons">
+            <button type="button" data-rx-action="close">${esc(say("Close", "بستن"))}</button>
+          </div>`
       }
       ${
         session
@@ -745,6 +758,7 @@ export function mountWorkspaceRemoteExchangePage(
         else if (action === "next") void step("next");
         else if (action === "finish") void finish();
         else if (action === "cancel") void closeAway();
+        else if (action === "close") options.onClose?.();
       });
     });
     root.querySelectorAll<HTMLInputElement>("[data-rx-project]").forEach((input) => {
@@ -875,6 +889,7 @@ export function mountWorkspaceRemoteExchangeDialog(
   const onApplied = options.onApplied;
   mountWorkspaceRemoteExchangePage(body, {
     ...options,
+    onClose: close,
     onApplied: (applied) => {
       appliedAlready = true;
       onApplied?.(applied);
