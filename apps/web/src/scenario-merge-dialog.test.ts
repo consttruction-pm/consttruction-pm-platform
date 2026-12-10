@@ -27,6 +27,7 @@ import {
   selectableActivities,
   selectAllActivities,
   sourceCheckedOutReason,
+  statusWriteDeniedReason,
   setAfterMerging,
   setBaselineCopy,
   setBaselineCurrency,
@@ -234,6 +235,45 @@ test("a refused merge reads as a sentence, with the stable code in front of it (
   assert.match(alreadyMergedReason("fa"), /بازتاب تازه/);
   assert.match(nothingToMergeReason("en"), /no change against the source project/);
   assert.match(nothingToMergeReason("fa"), /تغییری ندارد/);
+});
+
+test("p.88's Note reads as the grant refusal it is, in both locales (G57535-02 p.88 of 93)", () => {
+  // The route answers the denied what-if mark with 403 SCENARIO_STATUS_WRITE_DENIED and
+  // keeps the 500 SCENARIO_STATUS_WRITE_FAILED for a storage failure, so the interface has
+  // to carry the same difference: the reflection exists, the access right is missing, and
+  // no merge can run from this session. A code this table names must never fall back to
+  // the server's English reason, because every other locale would then read English.
+  const denial = {
+    code: "SCENARIO_STATUS_WRITE_DENIED",
+    details: { reflection_project_id: "CUBI-SRC-R1", access_rights_required: true },
+  };
+  const en = refusalNotice("en", denial);
+  const fa = refusalNotice("fa", denial);
+
+  assert.match(en, /^SCENARIO_STATUS_WRITE_DENIED: /);
+  assert.match(en, /could not be marked What-If/);
+  assert.match(en, /requires the appropriate access rights/);
+  assert.match(fa, /^SCENARIO_STATUS_WRITE_DENIED: /);
+  assert.match(fa, /نتوانست وضعیت فرضی بگیرد/);
+  assert.match(fa, /به دسترسی مناسب نیاز دارد/);
+  // One vocabulary for the dialog and the menu entry, because both answer one rule
+  // (DEC-014), and the two locales are genuinely different sentences.
+  assert.equal(
+    menuEntryReason("en", "SCENARIO_STATUS_WRITE_DENIED"),
+    statusWriteDeniedReason("en"),
+  );
+  assert.equal(
+    menuEntryReason("fa", "SCENARIO_STATUS_WRITE_DENIED"),
+    statusWriteDeniedReason("fa"),
+  );
+  assert.notEqual(statusWriteDeniedReason("en"), statusWriteDeniedReason("fa"));
+  // The write failure stays the service's own sentence: this unit splits the two, it does
+  // not rename either.
+  const failure = refusalNotice("en", {
+    code: "SCENARIO_STATUS_WRITE_FAILED",
+    details: { reason: "database is locked" },
+  });
+  assert.equal(failure, "SCENARIO_STATUS_WRITE_FAILED: database is locked");
 });
 
 test("an unnamed code keeps the server's own reason, and a reasonless one keeps the code", () => {

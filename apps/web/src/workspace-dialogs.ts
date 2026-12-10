@@ -33,6 +33,11 @@ import {
   type ReportGroupsDialogState,
 } from "./workspace-report-organizations.js";
 import {
+  ALL_PORTFOLIO_KEY,
+  portfolioLabel,
+  type PortfolioSelectionDialogState,
+} from "./workspace-portfolio.js";
+import {
   defaultLevelResourcesDraft,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
@@ -231,6 +236,12 @@ export type DialogOptions = {
    * catalogue read, so the dialog renders engine defaults until it arrives.
    */
   levelResources?: LevelResourcesDialogState | null;
+  /**
+   * File > Select Project Portfolio state over the session's stored choice
+   * (`cubi-portfolio-selection.v1`). Absent means the dialog has never been opened
+   * this session; opening triggers the read, so nothing is rendered from a guess.
+   */
+  portfolio?: PortfolioSelectionDialogState | null;
   /**
    * Tools > Summarize state over the `p6-summarize.v1` catalogue: the scope the
    * fly-out chose, the project's summarization settings and the last roll the
@@ -2112,6 +2123,102 @@ export function publishAnnouncementDialogMarkup(optionsInput: DialogOptions): st
   );
 }
 
+/**
+ * File > Select Project Portfolio (Help v26 "Using Hot Keys" Alt-F, L at
+ * docs/reference/help/engineering-v26/pages.txt:2062; dialog description
+ * pages.txt:2853-2862; procedure pages.txt:6750-6759; the Open Project dialog's filter
+ * sentence pages.txt:33562).
+ *
+ * The rows are the server's answer, never a browser-side list: CUBI replaces P6's EPS with
+ * Business Domain (src/construction_pm/application/project_lifecycle.py:87-90), so
+ * `derive_portfolios` reads them off this tenant's persisted projects and each row carries the
+ * count of projects that actually have it. Help's "click Yes" step is Help's own confirmation
+ * that opening a portfolio closes the projects that are open; in a browser module the open
+ * projects are this client's tabs, so the dialog says that plainly instead of claiming a server
+ * closed anything.
+ */
+export function selectPortfolioDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.portfolio ?? null;
+  const selection = state?.selection ?? null;
+  const draftKey = state?.draftKey ?? ALL_PORTFOLIO_KEY;
+  const busy = state?.busy === true;
+  const options = selection?.portfolios ?? [];
+  const rows = options
+    .map(
+      (option) =>
+        `<label class="cp-dialog-row" data-portfolio-row="${esc(option.key)}"><span><input type="radio" name="portfolioKey" value="${esc(option.key)}"${option.key === draftKey ? " checked" : ""}${busy ? " disabled" : ""} /> ${esc(option.label)} <span class="cp-dialog-note" data-portfolio-count="${option.projectCount}">(${option.projectCount})</span></span></label>`,
+    )
+    .join("");
+  const body = selection
+    ? `${rows
+      ? `<fieldset class="cp-dialog-group" data-portfolio-options><legend>${esc(
+          t(locale, "Select Project Portfolio", "انتخاب پورتفوی پروژه"),
+        )}</legend>${rows}<p class="cp-dialog-note" data-portfolio-source>${esc(
+          t(
+            locale,
+            `Each row is a Business Domain that at least one project this account can open is stored under (the portfolio's source is the project register, not a list written into the page). ${selection.totalProjectCount} project(s) are readable in total; ${portfolioLabel(selection, selection.current)} is current with ${selection.currentProjectCount}.`,
+            `هر ردیف یک دامنهٔ کسب‌وکار است که دست‌کم یک پروژهٔ قابل‌دسترس این حساب زیر آن ذخیره شده (منبع پورتفوی دفتر ثبت پروژه‌هاست، نه فهرستی نوشته‌شده در صفحه). در مجموع ${selection.totalProjectCount} پروژه قابل خواندن است؛ اکنون ${portfolioLabel(selection, selection.current)} با ${selection.currentProjectCount} پروژه انتخاب شده است.`,
+          ),
+        )}</p></fieldset>`
+      : `<p class="cp-dialog-error" data-portfolio-empty>${esc(
+          t(
+            locale,
+            "The server returned no portfolio rows. Nothing is invented here: the project register this account can read has no business domain stored on it yet.",
+            "کار هیچ ردیف پورتفویی برنگرداند. اینجا چیزی ساخته نمی‌شود: در دفتر ثبت پروژه‌های قابل‌دسترس این حساب هنوز دامنهٔ کسب‌وکاری ذخیره نشده است.",
+          ),
+        )}</p>`}
+      <p class="cp-dialog-note" data-portfolio-effect>${esc(
+        t(
+          locale,
+          `Choosing a portfolio closes the projects this browser has open, then shows only the projects of the selected portfolio in the Projects window (Help pages.txt:2853-2862). Closing open projects is client-side in CUBI: the tabs of this browser session, not a server session.`,
+          `انتخاب یک پورتفوی، پروژه‌های باز این مرورگر را می‌بندد و سپس فقط پروژه‌های پورتفوی انتخاب‌شده را در پنجرهٔ Projects نشان می‌دهد (Help pages.txt:2853-2862). بستن پروژه‌های باز در CUBI سمت کارفرماست: زبانه‌های همین نشست مرورگر، نه نشست سمت سرور.`,
+        ),
+      )}</p>`
+    : `<p class="cp-dialog-note" data-portfolio-loading>${esc(
+        t(locale, "Reading the session's portfolios…", "در حال خواندن پورتفوی‌های نشست…"),
+      )}</p>`;
+  // Help's dialog has two buttons, OK and Cancel; the third control CUBI needs is a
+  // re-read of the session, because the rows come from the project register and a project
+  // created since the dialog opened is not in them. Cancel closes without a write, which is
+  // the honest form of Help's Cancel: the stored portfolio is unchanged.
+  const footer = `<div class="cp-dialog-buttons">
+      <button type="submit" class="cp-dialog-primary" name="portfolioAction" value="select" data-portfolio-ok${
+        busy || !selection || !selection.persisted ? " disabled aria-disabled=\"true\"" : ""
+      }>${esc(t(locale, "OK", "تأیید"))}</button>
+      <button type="submit" name="portfolioAction" value="reload" data-portfolio-reload${
+        busy ? " disabled aria-disabled=\"true\"" : ""
+      }>${esc(t(locale, "Reload", "بازخوانی"))}</button>
+      <button type="button" data-dialog-cancel>${esc(t(locale, "Cancel", "لغو"))}</button>
+      <button type="button" data-dialog-help title="${esc(t(locale, "Keyboard help", "راهنمای کلیدها"))}">${esc(
+        t(locale, "Help", "راهنما"),
+      )}</button>
+    </div>`;
+  return shell(
+    locale,
+    "select-portfolio",
+    // Help names the surface, not just the menu row: "Opens the Select a Portfolio dialog box"
+    // (pages.txt:4081), and its reference page is titled "Select a Portfolio dialog box"
+    // (pages.txt:35522). The File row keeps Help's command name; the dialog carries the dialog name.
+    t(locale, "Select a Portfolio", "انتخاب یک پورتفوی"),
+    `<input type="hidden" name="portfolioCurrent" value="${esc(selection?.current ?? ALL_PORTFOLIO_KEY)}" data-portfolio-current="${esc(selection?.current ?? ALL_PORTFOLIO_KEY)}">
+      ${state?.error ? `<p class="cp-dialog-error" data-portfolio-error>${esc(state.error)}</p>` : ""}
+      ${selection && !selection.persisted
+        ? `<p class="cp-dialog-error" data-portfolio-unstored>${esc(
+            t(
+              locale,
+              "This deployment cannot store the choice, so OK is refused; the rows below are real, only remembering them across requests is unavailable.",
+              "این استقرار نمی‌تواند انتخاب را ذخیره کند، بنابراین OK رد می‌شود؛ ردیف‌های زیر واقعی‌اند، فقط به‌خاطرسپردن آن‌ها میان درخواست‌ها در دسترس نیست.",
+            ),
+          )}</p>`
+        : ""}
+      ${body}
+      ${busy ? `<p class="cp-dialog-note" data-portfolio-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
+    false,
+    footer,
+  );
+}
+
 export function renderLayoutDialogs(optionsInput: DialogOptions): string {
   const { locale, layout } = optionsInput;
   const sortColumns = optionsInput.sortColumns.some((column) => column.id === "wbs")
@@ -2340,6 +2447,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     levelResourcesDialogMarkup(optionsInput),
     summarizeDialogMarkup(optionsInput),
     publishAnnouncementDialogMarkup(optionsInput),
+    selectPortfolioDialogMarkup(optionsInput),
   ].join("");
 }
 
