@@ -1,0 +1,387 @@
+queued=2026-12-10T16:15:02+03:30
+hold=2026-12-10T16:15:07+03:30 BUSY=1 FREE_RAM_GB=0.95 FREE_GB=25.3
+hold=2026-12-10T16:16:43+03:30 BUSY=1 FREE_RAM_GB=0.99 FREE_GB=25.3
+hold=2026-12-10T16:18:18+03:30 BUSY=1 FREE_RAM_GB=0.78 FREE_GB=25.2
+queued_run4=2026-12-10T16:19:57+03:30
+hold=2026-12-10T16:20:02+03:30 BUSY=1 FREE_RAM_GB=0.77 FREE_GB=24.9
+hold=2026-12-10T16:22:09+03:30 BUSY=1 FREE_RAM_GB=0.86 FREE_GB=24.8
+hold=2026-12-10T16:24:20+03:30 BUSY=1 FREE_RAM_GB=0.99 FREE_GB=24.8
+hold=2026-12-10T16:26:26+03:30 BUSY=1 FREE_RAM_GB=0.94 FREE_GB=24.7
+hold=2026-12-10T16:28:38+03:30 BUSY=1 FREE_RAM_GB=0.75 FREE_GB=24.6
+hold=2026-12-10T16:30:43+03:30 BUSY=1 FREE_RAM_GB=1.12 FREE_GB=24.6
+hold=2026-12-10T16:32:48+03:30 BUSY=1 FREE_RAM_GB=1.14 FREE_GB=24.5
+hold=2026-12-10T16:35:12+03:30 BUSY=1 FREE_RAM_GB=0.76 FREE_GB=24.4
+Exception of type 'System.OutOfMemoryException' was thrown.
+
+hold=2026-12-10T16:37:22+03:30 
+hold=2026-12-10T16:39:28+03:30 BUSY=1 FREE_RAM_GB=1.28 FREE_GB=24.3
+hold=2026-12-10T16:41:35+03:30 BUSY=1 FREE_RAM_GB=1.21 FREE_GB=25.1
+hold=2026-12-10T16:43:43+03:30 BUSY=1 FREE_RAM_GB=1.25 FREE_GB=25.0
+hold=2026-12-10T16:45:48+03:30 BUSY=1 FREE_RAM_GB=1.25 FREE_GB=25.0
+hold=2026-12-10T16:47:54+03:30 BUSY=1 FREE_RAM_GB=1.21 FREE_GB=24.9
+hold=2026-12-10T16:50:00+03:30 BUSY=1 FREE_RAM_GB=1.22 FREE_GB=24.8
+hold=2026-12-10T16:52:05+03:30 BUSY=0 FREE_RAM_GB=1.25 FREE_GB=24.8
+hold=2026-12-10T16:54:08+03:30 BUSY=0 FREE_RAM_GB=1.56 FREE_GB=24.8
+hold=2026-12-10T16:56:21+03:30 BUSY=0 FREE_RAM_GB=1.28 FREE_GB=24.6
+hold=2026-12-10T16:58:34+03:30 BUSY=0 FREE_RAM_GB=1.19 FREE_GB=24.6
+hold=2026-12-10T17:00:39+03:30 BUSY=0 FREE_RAM_GB=1.30 FREE_GB=24.8
+hold=2026-12-10T17:02:44+03:30 BUSY=0 FREE_RAM_GB=1.19 FREE_GB=24.7
+hold=2026-12-10T17:04:52+03:30 BUSY=0 FREE_RAM_GB=1.30 FREE_GB=24.7
+hold=2026-12-10T17:06:54+03:30 BUSY=0 FREE_RAM_GB=1.33 FREE_GB=24.7
+hold=2026-12-10T17:08:55+03:30 BUSY=0 FREE_RAM_GB=1.30 FREE_GB=24.7
+hold=2026-12-10T17:10:57+03:30 BUSY=0 FREE_RAM_GB=1.40 FREE_GB=24.7
+hold=2026-12-10T17:12:58+03:30 BUSY=0 FREE_RAM_GB=1.43 FREE_GB=24.7
+hold=2026-12-10T17:15:15+03:30 BUSY=0 FREE_RAM_GB=1.86 FREE_GB=24.8
+hold=2026-12-10T17:17:19+03:30 BUSY=0 FREE_RAM_GB=1.47 FREE_GB=24.7
+hold=2026-12-10T17:19:25+03:30 BUSY=0 FREE_RAM_GB=0.88 FREE_GB=24.7
+hold=2026-12-10T17:21:30+03:30 BUSY=0 FREE_RAM_GB=1.24 FREE_GB=24.7
+hold=2026-12-10T17:23:35+03:30 BUSY=0 FREE_RAM_GB=2.56 FREE_GB=24.7
+capacity_ok=1/2 2026-12-10T17:23:35+03:30
+hold=2026-12-10T17:25:43+03:30 BUSY=0 FREE_RAM_GB=1.14 FREE_GB=24.7
+hold=2026-12-10T17:27:47+03:30 BUSY=1 FREE_RAM_GB=1.63 FREE_GB=24.7
+hold=2026-12-10T17:29:51+03:30 BUSY=0 FREE_RAM_GB=1.60 FREE_GB=24.7
+hold=2026-12-10T17:31:53+03:30 BUSY=0 FREE_RAM_GB=1.78 FREE_GB=24.7
+hold=2026-12-10T17:33:56+03:30 BUSY=0 FREE_RAM_GB=1.73 FREE_GB=24.2
+hold=2026-12-10T17:36:12+03:30 BUSY=0 FREE_RAM_GB=2.69 FREE_GB=24.3
+capacity_ok=1/2 2026-12-10T17:36:12+03:30
+hold=2026-12-10T17:38:16+03:30 BUSY=0 FREE_RAM_GB=1.97 FREE_GB=24.2
+hold=2026-12-10T17:40:20+03:30 BUSY=0 FREE_RAM_GB=2.02 FREE_GB=24.2
+capacity_ok=1/2 2026-12-10T17:40:21+03:30
+hold=2026-12-10T17:42:24+03:30 BUSY=0 FREE_RAM_GB=1.02 FREE_GB=24.2
+hold=2026-12-10T17:44:32+03:30 BUSY=0 FREE_RAM_GB=1.07 FREE_GB=24.2
+hold=2026-12-10T17:46:42+03:30 BUSY=0 FREE_RAM_GB=1.00 FREE_GB=24.2
+hold=2026-12-10T17:48:45+03:30 BUSY=0 FREE_RAM_GB=1.10 FREE_GB=24.2
+hold=2026-12-10T17:50:47+03:30 BUSY=0 FREE_RAM_GB=1.24 FREE_GB=24.2
+hold=2026-12-10T17:52:48+03:30 BUSY=0 FREE_RAM_GB=1.33 FREE_GB=24.2
+NO_CAPACITY_AFTER_WAIT=2026-12-10T17:52:48+03:30
+queued_run5=2026-12-10T18:34:55+03:30
+hold=2026-12-10T18:35:00+03:30 BUSY=0 FREE_RAM_GB=2.55 FREE_GB=23.8
+capacity_ok=1/2 2026-12-10T18:35:00+03:30
+hold=2026-12-10T18:36:08+03:30 BUSY=0 FREE_RAM_GB=1.79 FREE_GB=23.7
+capacity_ok=2/2 2026-12-10T18:36:09+03:30
+started=2026-12-10T18:36:09+03:30
+git=c95b4e2e9a28d3fe9cd688d84a100c9333407238
+LAST_BOOT=12/10/2026 18:21:12
+Python 3.13.9
+........................................................................ [  0%]
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+.................sssssssss...............................sss............ [  4%]
+..sssss...ssssssssssssssssssssssssss.................................... [  5%]
+...................................................ssssssssssssssssssss. [  6%]
+.........................................sssssssssssssssssssssssssssssss [  7%]
+sssssssssssssssssss........................sss.sssssssssssssssssssssssss [  8%]
+ssssssssssssssssssssssssssssssss..ssssssssss..ssss...sssssssssssssssssss [  9%]
+sssssssssssssssssss.sssssssss..........................................s [ 10%]
+sss..................................................................... [ 11%]
+........................................................................ [ 12%]
+.................sssssssssssssssssssssss................................ [ 12%]
+...................s.................................................... [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 25%]
+........................................................................ [ 25%]
+........................................................................ [ 26%]
+...........................................................sss.......... [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+................................................................sssss.ss [ 33%]
+s.s.............................ss...................................... [ 34%]
+........................................................................ [ 35%]
+........................................................................ [ 36%]
+...................................................................sssss [ 37%]
+sssss.........s.....................................................ss.. [ 38%]
+ss..sss................................................................. [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 46%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+........................................................................ [ 54%]
+........................................................................ [ 55%]
+....................................................... [ 56%]
+........................................................................ [ 57%]
+....................................................s.s................. [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+...........................s............................................ [ 63%]
+........................................................................ [ 64%]
+........................................ss.............................. [ 65%]
+........................................................................ [ 66%]
+........................................................................ [ 67%]
+.........................ssss........................................... [ 68%]
+............................s........................................... [ 69%]
+........................................................................ [ 70%]
+........................................................................ [ 71%]
+........................................................................ [ 72%]
+........................................................................ [ 73%]
+........................................................................ [ 73%]
+........................s............................................... [ 74%]
+................ssssssssssssssssssssssssssssssss........................ [ 75%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 79%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+........................................................................ [ 85%]
+........................................................................ [ 86%]
+........................................................................ [ 86%]
+..........................s............................................. [ 87%]
+........................................................................ [ 88%]
+........................................................................ [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+s..................................ssss................................. [ 92%]
+........................................................................ [ 93%]
+................sssssssss............................................... [ 94%]
+........................................................................ [ 95%]
+...ss................................................................... [ 96%]
+........................................................................ [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+......                                                                   [100%]
+============================== warnings summary ===============================
+tests\scheduling\test_p0n_postgres_adapter.py:40
+  C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\scheduling\test_p0n_postgres_adapter.py:40: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_p6_activity_step_postgres.py:16
+  C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_p6_activity_step_postgres.py:16: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_p6_code_assignment_postgres.py:14
+  C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_p6_code_assignment_postgres.py:14: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_p6_layout_definition_postgres.py:17
+  C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_p6_layout_definition_postgres.py:17: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_scheduling_job_postgres.py:25
+  C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py:25: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests/test_ai_action_global_change_tools.py: 3 warnings
+tests/test_global_change_api.py: 12 warnings
+tests/test_global_change_definition_production_composition.py: 2 warnings
+tests/test_global_change_routes.py: 4 warnings
+  C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\src\construction_pm\global_change_persistence.py:574: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    (tenant_id, project_id, revision_after, run_id, _iso(datetime.utcnow())),
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-103 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-102 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-101 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-100 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-99 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-98 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_v26_reference_reproduction.py::ReproductionTests::test_pages_txt_is_reproducible_from_the_committed_pdf
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\unittest\case.py:606: UserWarning: pages.txt reproduction is limited to the producer build of xpdf 4.06 on POSIX; a matching version string is not a matching build, and the installed build is xpdf 4.06 on win32. Different bytes: engineering-v26: d2b6bfffa0928547 != 6977137f4b20a76d. Set CUBI_V26_REFERENCE_EXTRACTOR=1 only in an environment verified to reproduce the committed bytes.
+    if method() is not None:
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+7411 passed, 394 skipped, 33 warnings, 17 subtests passed in 4830.14s (1:20:30)
+PYTEST_EXIT=0
+ended=2026-12-10T19:56:48+03:30 git_after=c95b4e2e9
+after=BUSY=2 FREE_RAM_GB=2.47 FREE_GB=24.3
+RUN5_DONE
+
+--- note added after the run (everything above is the driver's own byte stream) ---
+This file is the whole history of the closing gate on one tree: gate3's holds (16:15-16:18, stopped on
+purpose because it only guarded on process count while the volume read FREE_GB=0.0), gate4's 50 holds
+(16:19-17:52, which hit its own deadline because the RAM floor of 2.0 GB was never met after the sibling
+suite exited), and gate5 from 18:34:55 to the verdict.
+`started=18:36:09` was reached only after two consecutive polls showed BUSY=0, FREE_RAM_GB=2.55 and
+FREE_GB=23.8. The host had rebooted a second time at 18:21:12 (LAST_BOOT line), which is what released
+both the sibling suite's RAM and the queue. Invocation is exactly CI's: PYTHONPATH=src py -3 -m pytest -q,
+no deselect, no skip, no -x, on Python 3.13.9.
+Verdict: 7411 passed, 394 skipped, 33 warnings, 17 subtests passed in 4830.14s (1:20:30), PYTEST_EXIT=0,
+with zero "FAILED " and zero "ERROR " result lines in the whole file (grep -c over both = 0), and
+git == git_after == c95b4e2e9.

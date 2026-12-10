@@ -1,0 +1,36 @@
+
+[S1] Help's View > Layout > Open row and the Layout rail both reach the register
+  captured tracking-layouts-v26\s1-register-open.png
+  PASS S1. Help's View > Layout > Open row and the Layout rail both reach the register
+
+[S2] Create writes the layout through POST and the server lists it back
+  captured tracking-layouts-v26\s2-created.png
+  PASS S2. Create writes the layout through POST and the server lists it back
+
+[S3] A column and the timescale persist, Open restores them, and Revisions records the writes
+  captured tracking-layouts-v26\s3-reopened.png
+  captured tracking-layouts-v26\s3-revisions.png
+  PASS S3. A column and the timescale persist, Open restores them, and Revisions records the writes
+
+[S4] Apply availability calls POST /share across Help's three rows
+  captured tracking-layouts-v26\s4-another-user.png
+  captured tracking-layouts-v26\s4-availability.png
+  PASS S4. Apply availability calls POST /share across Help's three rows
+
+[S5] Save As edits the copy, and Delete removes it with its revision guard
+  captured tracking-layouts-v26\s5-copy-deleted.png
+  PASS S5. Save As edits the copy, and Delete removes it with its revision guard
+
+[S6] Export yields a cubi-tracking-layout.v1 document that Import turns into a layout
+  captured tracking-layouts-v26\s6-imported.png
+  PASS S6. Export yields a cubi-tracking-layout.v1 document that Import turns into a layout
+
+[S7] A read-only account opens the register, is told why, and can still read and export
+  captured tracking-layouts-v26\s7-read-only.png
+  PASS S7. A read-only account opens the register, is told why, and can still read and export
+
+[S8] The administrator deletes what the witness created and no register call failed
+  PASS S8. The administrator deletes what the witness created and no register call failed
+
+OK 8/8 scenarios, 118 register calls
+Artifacts: C:\Users\SAAM FF\Documents\GitHub\cubi-rolefix\apps\web\e2e\artifacts\tracking-layouts-v26

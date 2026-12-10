@@ -86,13 +86,27 @@ async function scenario(id, name, body) {
 }
 
 const registerState = `(() => {
-  const rows = [...document.querySelectorAll("[data-project-row]")].map((row) => ({
-    id: row.dataset.projectRow,
-    cells: [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").trim()),
-    sharedBadge: Boolean(row.querySelector(".cp-project-shared-badge")),
-  }));
+  // The register's columns come from the header list in workspace-view.ts:4073, and
+  // that order has already moved once: SC-13's Source Project column (p.24 of 61) went
+  // in at index 2 and pushed Status from 6 to 7, so a hard cell index silently read the
+  // Primary Calendar code instead. The status line is located by its header, so the next
+  // insertion fails loudly with the header list rather than asserting the wrong column.
+  const firstRow = document.querySelector("[data-project-row]");
+  const headers = firstRow
+    ? [...(((firstRow.closest("table") || { querySelectorAll: () => [] }).querySelectorAll("thead th")))].map((th) => (th.textContent || "").trim())
+    : [];
+  const statusIndex = headers.findIndex((header) => header === "Status" || header === "\u0648\u0636\u0639\u06cc\u062a");
+  const rows = [...document.querySelectorAll("[data-project-row]")].map((row) => {
+    const cells = [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").trim());
+    return {
+      id: row.dataset.projectRow,
+      cells: cells,
+      status: statusIndex >= 0 ? cells[statusIndex] : null,
+      sharedBadge: Boolean(row.querySelector(".cp-project-shared-badge")),
+    };
+  });
   const notice = document.querySelector("[data-scenario-operation-notice]");
-  return { rows, notice: notice ? { state: notice.dataset.state, text: (notice.textContent || "").trim() } : null };
+  return { rows, headers, statusIndex, notice: notice ? { state: notice.dataset.state, text: (notice.textContent || "").trim() } : null };
 })()`;
 
 const projectMenu = `(() => {
@@ -357,7 +371,8 @@ async function main() {
       const row = after.rows.find((entry) => !seeded.rows.some((old) => old.id === entry.id));
       assert(row, `no new register row after the create: ${JSON.stringify(after.rows.map((entry) => entry.id))}`);
       reflectionId = row.id;
-      assert((row.cells[6] ?? "").includes("What-If"), `new row status cell: ${row.cells[6]}`);
+      assert(after.statusIndex >= 0, `the register exposes no Status header to find the cell in: ${JSON.stringify(after.headers)}`);
+      assert((row.status ?? "").includes("What-If"), `new row status cell: ${row.status}`);
 
       const answer = await readMenuState(page, reflectionId);
       assert(answer.status === 200, `menu-state for the reflection: ${answer.status} ${JSON.stringify(answer.payload)}`);

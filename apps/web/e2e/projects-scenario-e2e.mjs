@@ -86,15 +86,31 @@ async function scenario(id, name, body) {
 }
 
 const registerState = `(() => {
-  const rows = [...document.querySelectorAll("[data-project-row]")].map((row) => ({
-    id: row.dataset.projectRow,
-    current: row.getAttribute("aria-current") === "true",
-    cells: [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").trim()),
-    sharedBadge: Boolean(row.querySelector(".cp-project-shared-badge")),
-  }));
+  // The register's columns come from the header list in workspace-view.ts:4073, and
+  // that order has already moved once: SC-13's Source Project column (p.24 of 61) went
+  // in at index 2 and pushed Status from 6 to 7, so a hard cell index silently read the
+  // Primary Calendar code instead. The status line is located by its header, so the next
+  // insertion fails loudly with the header list rather than asserting the wrong column.
+  const firstRow = document.querySelector("[data-project-row]");
+  const headers = firstRow
+    ? [...(((firstRow.closest("table") || { querySelectorAll: () => [] }).querySelectorAll("thead th")))].map((th) => (th.textContent || "").trim())
+    : [];
+  const statusIndex = headers.findIndex((header) => header === "Status" || header === "\u0648\u0636\u0639\u06cc\u062a");
+  const rows = [...document.querySelectorAll("[data-project-row]")].map((row) => {
+    const cells = [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").trim());
+    return {
+      id: row.dataset.projectRow,
+      current: row.getAttribute("aria-current") === "true",
+      cells: cells,
+      status: statusIndex >= 0 ? cells[statusIndex] : null,
+      sharedBadge: Boolean(row.querySelector(".cp-project-shared-badge")),
+    };
+  });
   const notice = document.querySelector("[data-scenario-operation-notice]");
   return {
     rows,
+    headers,
+    statusIndex,
     notice: notice ? { state: notice.dataset.state, text: (notice.textContent || "").trim() } : null,
   };
 })()`;
@@ -560,7 +576,8 @@ async function main() {
       assert(after.notice?.text.startsWith("Reflection created"), `notice text: ${after.notice?.text}`);
       const newRow = after.rows.find((row) => !seededIds.includes(row.id) && row.id !== "preview-rps-01");
       assert(newRow, `no new register row appeared; rows=${JSON.stringify(after.rows.map((row) => row.id))}`);
-      const statusCell = newRow.cells[6] ?? "";
+      assert(after.statusIndex >= 0, `the register exposes no Status header to find the cell in: ${JSON.stringify(after.headers)}`);
+      const statusCell = newRow.status ?? "";
       assert(statusCell.includes("What-If"), `new row ${newRow.id} status cell: ${statusCell}`);
       assert(after.rows.length === before.rows.length + 1, `register grew by exactly one row: ${before.rows.length} -> ${after.rows.length}`);
       reflectionId = newRow.id;
@@ -955,27 +972,54 @@ async function main() {
         `S8 must leave exactly one applied row before S9: ${JSON.stringify(beforeAttempt.merges)}`);
 
       await closeMenu(page);
-      await openRowMenu(page, mergedId);
-      await clickMenuItem(page, "scenario.preview-changes");
-      // The refusal belongs to the preview door, so no dialog opens and the register's own
-      // notice line carries the sentence. Poll for it instead of sleeping a fixed amount.
-      let shown = null;
-      for (let attempt = 0; attempt < 40 && !shown; attempt += 1) {
-        await sleep(250);
-        const state = await page.evaluate(registerState);
-        if (state.notice && state.notice.state === "error") shown = state.notice;
-      }
-      assert(shown, `no error notice appeared for the second preview: ${JSON.stringify(await page.evaluate(registerState))}`);
+      // SC-13's menu states (p.25's disabled shapes, merged in 6ce5e8c65) changed how this
+      // refusal reaches the user: workspace-view.ts:2480 now renders Preview Changes disabled
+      // and carries the blocker's sentence, because scenario_merge.py:548 answers a merged
+      // record with the SCENARIO_ALREADY_MERGED blocker. The click path is gone by design, so
+      // the witness reads the entry itself, forces the disabled control, and asks the service
+      // the same question the page no longer lets the user ask.
+      const mergedMenu = await openRowMenu(page, mergedId);
+      const previewEntry = (mergedMenu.items ?? []).find((entry) => entry.command === "scenario.preview-changes");
+      assert(previewEntry, `a merged reflection's menu lost Preview Changes: ${JSON.stringify(mergedMenu.items)}`);
+      assert(previewEntry.disabled === true, `the second merge must be offered disabled, not clickable: ${JSON.stringify(previewEntry)}`);
+      assert(typeof previewEntry.reason === "string" && previewEntry.reason.length > 0,
+        `the disabled entry must carry a reason: ${JSON.stringify(previewEntry)}`);
+      assert(!previewEntry.reason.includes("SCENARIO_ALREADY_MERGED"),
+        `the disabled entry shows the bare code instead of the sentence: ${previewEntry.reason}`);
+      assert(/already been merged/i.test(previewEntry.reason), `merged-entry reason: ${previewEntry.reason}`);
+      assert(/merges once/i.test(previewEntry.reason), `the reason must state the one-merge rule (DEC-008): ${previewEntry.reason}`);
+      await capture(page, "s9-merged-entry-disabled");
+      // A forced click on the disabled control must do nothing at all: no dialog, no notice,
+      // the same guard S7 proves for the shared-reference row.
+      const forced = await page.evaluate(`(() => {
+        const button = document.querySelector('.cp-context-menu-portal[data-context-menu-kind="project-row"] [data-activity-menu-command="scenario.preview-changes"]');
+        if (!button) return "missing";
+        button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+        return button.hasAttribute("disabled") ? "disabled" : "enabled";
+      })()`);
+      assert(forced === "disabled", `the forced click found the entry ${forced}`);
+      await sleep(1200);
+      const afterForce = await page.evaluate(registerState);
+      assert(!afterForce.notice || afterForce.notice.state !== "error",
+        `a disabled entry must not fire the command: ${JSON.stringify(afterForce.notice)}`);
+      await closeMenu(page);
+      // The refusal the entry spares the user from asking for is still the service's own
+      // sentence, read from the same session the browser holds.
+      const refusal = await page.evaluate(`(async () => {
+        const response = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(mergedId)}) + "/scenario/merge/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        return { status: response.status, body: await response.json().catch(() => ({})) };
+      })()`, { awaitPromise: true });
+      assert(refusal.status === 409, `the second preview must be refused with 409: ${JSON.stringify(refusal)}`);
+      // The stable code stays in the answer: it is what the journal, the audit event and
+      // the tests name, and a localized reason must not paper over it (DEC-008).
+      assert(refusal.body?.code === "SCENARIO_ALREADY_MERGED", `refusal lost the stable code: ${JSON.stringify(refusal.body)}`);
+      assert(/already been merged/i.test(refusal.body?.message ?? ""),
+        `the refusal is a bare code, not a sentence: ${JSON.stringify(refusal.body)}`);
       const dialogOpen = await page.evaluate(`(() => {
         const dialog = document.querySelector("[data-scenario-merge-dialog]");
         return Boolean(dialog && dialog.open);
       })()`);
       assert(dialogOpen === false, "a merged reflection must not get a merge dialog");
-      // The stable code stays in the sentence: it is what the journal, the audit event and
-      // the tests name, and a localized reason must not paper over it (DEC-008).
-      assert(shown.text.includes("SCENARIO_ALREADY_MERGED"), `notice lost the stable code: ${shown.text}`);
-      assert(/already been merged/i.test(shown.text), `the refusal is a bare code, not a sentence: ${shown.text}`);
-      assert(/Nothing was written/i.test(shown.text), `the notice must still say nothing was written: ${shown.text}`);
 
       // "Nothing was written" has to be true rather than claimed: the source keeps the
       // duration the first merge applied, the journal gains no row for the refused
@@ -997,7 +1041,8 @@ async function main() {
         }
       }
       return {
-        notice: shown.text,
+        entryReason: previewEntry.reason,
+        refusal: { status: refusal.status, code: refusal.body?.code, message: refusal.body?.message },
         journalRows: afterAttempt.merges.length,
         appliedMerges: afterAttempt.merges.filter((entry) => entry.outcome === "applied").length,
         sourceDuration: afterAttempt.duration,
@@ -1583,7 +1628,11 @@ async function main() {
       const copyIdle = idle.displayMenu.items.find((item) => item.command === "copy");
       const printIdle = idle.displayMenu.items.find((item) => item.command === "print-preview");
       assert(copyIdle?.disabled === true && (copyIdle?.reason ?? "").length > 0, `copy with nothing visible: ${JSON.stringify(copyIdle)}`);
-      assert(printIdle?.disabled === true && (printIdle?.reason ?? "").length > 0, `print preview with nothing visible: ${JSON.stringify(printIdle)}`);
+      // Print preview is not copy's question. p.20 steps 3-5 collapse the nodes that must not
+      // reach the printout and only then ask for the preview, so the command has to survive a fully
+      // collapsed grid; what it produces there is S14's document, not an empty clipboard.
+      assert(printIdle?.disabled === false && (printIdle?.reason ?? "") === "",
+        `a collapsed grid must still reach the print preview: ${JSON.stringify(printIdle)}`);
       await capture(page, "s13-all-nodes-collapsed", reportEvidenceDir);
 
       const expanded = await runDisplayCommand(page, "expand-all");
@@ -1684,8 +1733,42 @@ async function main() {
       // magnify/reduce pair. The preview is a document of its own, so every claim here is measured
       // inside that document rather than in the dialog behind it.
       assert(s13 && s13.reflectionId, "S13 must leave a reflection with differences to preview");
+      // One difference under the default "Group changes by: Activity" is one band node, and a single
+      // node cannot show the split the reference describes: collapsing it collapses everything. The
+      // second difference is made the way S2b and S13 make one -- a real PATCH on the reflection over
+      // the API the grid reads -- with the duration taken from the activity's own value so the edit is
+      // never a no-op that leaves the grid unchanged.
+      const second = await page.evaluate(`(async () => {
+        const reflection = ${JSON.stringify(s13.reflectionId)};
+        const list = await fetch("/api/projects/" + encodeURIComponent(reflection) + "/p6/activities").then((r) => r.json());
+        const items = (list.activities ?? []).map((item) => item.activity).filter(Boolean);
+        items.sort((a, b) => String(a.activity_id).localeCompare(String(b.activity_id)));
+        const activity = items[1];
+        if (!activity) return { ok: false, reason: "the reflection has a single activity to group" };
+        const base = Number(activity.duration_value);
+        const response = await fetch(
+          "/api/projects/" + encodeURIComponent(reflection) + "/p6/activities/" + encodeURIComponent(activity.activity_id),
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contract_version: "p6-activity-master-api.v1",
+              expected_revision: activity.record_revision,
+              name: activity.name,
+              duration_value: (Number.isFinite(base) ? base : 1) + 3,
+              duration_unit: activity.duration_unit ?? "d",
+              wbs_id: activity.wbs_id,
+              duration_type: activity.duration_type ?? "fixed",
+              cost_account_id: activity.cost_account_id ?? null,
+            }),
+          },
+        );
+        return { ok: response.status === 200 || response.status === 201, status: response.status, id: activity.activity_id };
+      })()`, { awaitPromise: true });
+      assert(second.ok, `the second band could not be created on the reflection: ${JSON.stringify(second)}`);
       const state = await openMergeDialog(page, s13.reflectionId);
       assert(state.gridKeys.length >= 1, `the previewed reflection shows no differences: ${JSON.stringify(state.gridKeys)}`);
+      assert(state.bandNodes.length >= 2, `S14 needs two band nodes to split: ${JSON.stringify(state.bandNodes)}`);
 
       const toggled = await page.evaluate(`(() => {
         const button = document.querySelector('[data-scenario-merge-dialog] [data-scenario-band-node] [data-scenario-action="toggle-band"]');
@@ -1720,6 +1803,13 @@ async function main() {
       const appPaper = declarations(paper.css);
       assert(appPaper.length > 0, `there is no @page rule to print on: ${JSON.stringify(paper)}`);
 
+      // The commands live in the menu over the grid (p.113), and the menu markup only exists while it
+      // is open, so the preview is reached the way an operator reaches it. Reading the item on the way
+      // in also witnesses DEC-017's own claim: with a node collapsed the command is still clickable.
+      const menu = await clickDialogAction(page, "display-menu");
+      const printItem = menu.displayMenu.items.find((item) => item.command === "print-preview");
+      assert(printItem && printItem.disabled === false && (printItem.reason ?? "") === "",
+        `print preview must be reachable with a node collapsed: ${JSON.stringify(printItem)}`);
       const previewed = await runDisplayCommand(page, "print-preview");
       assert(JSON.stringify(previewed.gridKeys) === JSON.stringify(split.gridKeys),
         "opening a preview must not change the grid behind it");

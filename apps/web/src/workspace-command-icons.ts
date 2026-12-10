@@ -115,6 +115,9 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "view.bottom-usage-spreadsheet": "activity",
   "view.bottom-usage-profile": "activity",
   "view.bottom-none": "close",
+  // Help Ch.9's register edits the pair of Layout windows (Top and Bottom), so it carries the
+  // split-panel glyph the shell already uses for that pair rather than a new path.
+  "view.tracking-layouts": "panels",
   "view.calendar": "calendar",
   "view.close-window": "close",
   "view.windows": "workspace",
