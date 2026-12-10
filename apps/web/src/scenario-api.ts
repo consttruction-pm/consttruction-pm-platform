@@ -114,6 +114,7 @@ export type ScenarioMergeResponse = Readonly<{
   after_merging: Readonly<{ requested: string; applied: string }>;
   warnings: readonly string[];
   next_actions: readonly string[];
+  next_action_keys: readonly string[];
 }>;
 
 export type ScenarioMergeJournalEntry = Readonly<{
@@ -137,8 +138,77 @@ export type ScenarioMergeHistory = Readonly<{
   merges: readonly ScenarioMergeJournalEntry[];
 }>;
 
-export type ScenarioCreateReflectionRequest = Readonly<{
-  name?: string;
+/**
+ * The Projects register's right-click answer for one row (pp.24-25 of 61). The codes are
+ * menu reasons, never HTTP statuses: `hidden_reason` names the row shape p.25 hides the
+ * merge entry for, `blockers` carry the service's own refusal codes for the rules a
+ * client must not evaluate for itself, and `divergences` state the pp.24-25 clauses this
+ * product cannot observe instead of dropping them.
+ */
+export const SCENARIO_MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1" as const;
+
+export type ScenarioMenuBlocker = Readonly<{
+  code: string;
+  on: readonly string[];
+  detail: Readonly<Record<string, unknown>>;
+}>;
+
+export type ScenarioMenuDivergence = Readonly<{
+  code: string;
+  clause: string;
+  note: string;
+}>;
+
+export type ScenarioMenuState = Readonly<{
+  contract_version: typeof SCENARIO_MENU_STATE_CONTRACT_VERSION;
+  kind: "scenario_menu_state";
+  tenant_id: string;
+  project_id: string;
+  what_if_status: boolean;
+  has_source_link: boolean;
+  source_project_id: string;
+  link_status: string;
+  create_reflection: Readonly<{ visible: boolean; enabled: boolean; reason_code: string }>;
+  merge_reflection: Readonly<{
+    visible: boolean;
+    enabled: boolean;
+    hidden_reason: string;
+    blockers: readonly ScenarioMenuBlocker[];
+    source: Readonly<Record<string, unknown>>;
+  }>;
+  divergences: readonly ScenarioMenuDivergence[];
+}>;
+
+export const SCENARIO_SOURCE_LINKS_CONTRACT_VERSION = "cubi-scenario-source-links.v1" as const;
+
+/**
+ * One register row's Source Project answer (Help G57535-02 p.24).
+ *
+ * The field shows the source's Project ID and is read-only, so this carries only what
+ * the repository stores for the link — the same row :meth:`require_reflection` reads when
+ * a merge resolves its source (DEC-014). Nothing here may be edited: the link is written
+ * by Create Reflection and stamped by the merge, never by the column.
+ */
+export type ScenarioSourceLink = Readonly<{
+  project_id: string;
+  source_project_id: string;
+  source_revision: number;
+  status: string;
+  created_at: string;
+}>;
+
+export type ScenarioSourceLinks = Readonly<{
+  contract_version: typeof SCENARIO_SOURCE_LINKS_CONTRACT_VERSION;
+  kind: "scenario_source_links";
+  requested: number;
+  /** Readable rows that are not reflections: the field is empty for them. */
+  unlinked: readonly string[];
+  /** Reflections whose stored source no longer resolves for this session (p.24's delete rule). */
+  orphaned: readonly string[];
+  links: Readonly<Record<string, ScenarioSourceLink>>;
+}>;
+
+export type ScenarioCreateReflectionRequest = Readonly<{  name?: string;
   reflection_project_id?: string;
   options?: Readonly<{ copy_baselines?: boolean }>;
 }>;
@@ -332,6 +402,10 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
   const baselineWould = parseBoolean(value.baseline.would_create) ?? false;
   if (baselineRequested === null || baselineCreated === null) return null;
   if (!Array.isArray(value.scheduling_fields_applied) || !Array.isArray(value.warnings) || !Array.isArray(value.next_actions)) return null;
+  // `next_action_keys` is additive to the v1 answer, so its absence is an older payload
+  // rather than a broken one: the interface then reads the English sentence it pairs
+  // with. A value that is present and not a list is still a contract failure.
+  if (value.next_action_keys !== undefined && !Array.isArray(value.next_action_keys)) return null;
   return Object.freeze({
     contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
     kind: "scenario_merge",
@@ -357,6 +431,9 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
     }),
     warnings: Object.freeze([...value.warnings as string[]]),
     next_actions: Object.freeze([...value.next_actions as string[]]),
+    next_action_keys: Object.freeze(
+      Array.isArray(value.next_action_keys) ? [...value.next_action_keys as string[]] : [],
+    ),
   });
 }
 
@@ -391,6 +468,144 @@ function parseHistory(value: unknown): ScenarioMergeHistory | null {
     contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
     kind: "scenario_merge_history",
     merges: Object.freeze(entries),
+  });
+}
+
+/**
+ * A text field the service is allowed to leave empty, checked for being a string rather
+ * than for carrying words: `source_project_id` and `link_status` are "" on a row that has
+ * no source link, and `reason_code` / `hidden_reason` are "" when there is nothing to
+ * refuse. Requiring non-empty text there would reject the honest answer for every row
+ * whose entry is enabled, which is the opposite of what a shape check is for.
+ */
+function optionalText(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function parseMenuState(value: unknown): ScenarioMenuState | null {
+  if (!isRecord(value)) return null;
+  if (value.contract_version !== SCENARIO_MENU_STATE_CONTRACT_VERSION) return null;
+  if (value.kind !== "scenario_menu_state") return null;
+  const heads = ["tenant_id", "project_id"] as const;
+  if (heads.some((key) => requireText(value[key]) === null)) return null;
+  const emptiable = ["source_project_id", "link_status"] as const;
+  if (emptiable.some((key) => optionalText(value[key]) === null)) return null;
+  const flags = [value.what_if_status, value.has_source_link];
+  if (flags.some((flag) => parseBoolean(flag) === null)) return null;
+
+  const create = value.create_reflection;
+  if (!isRecord(create)) return null;
+  const createFlags = [create.visible, create.enabled];
+  if (createFlags.some((flag) => parseBoolean(flag) === null)) return null;
+  if (optionalText(create.reason_code) === null) return null;
+
+  const merge = value.merge_reflection;
+  if (!isRecord(merge)) return null;
+  const mergeFlags = [merge.visible, merge.enabled];
+  if (mergeFlags.some((flag) => parseBoolean(flag) === null)) return null;
+  if (optionalText(merge.hidden_reason) === null) return null;
+  if (!Array.isArray(merge.blockers) || !isRecord(merge.source)) return null;
+  const blockers: ScenarioMenuBlocker[] = [];
+  for (const item of merge.blockers) {
+    if (!isRecord(item) || requireText(item.code) === null) return null;
+    if (!Array.isArray(item.on) || item.on.some((entry) => typeof entry !== "string")) return null;
+    blockers.push(
+      Object.freeze({
+        code: item.code as string,
+        on: Object.freeze([...(item.on as string[])]),
+        detail: Object.freeze(isRecord(item.detail) ? { ...item.detail } : {}),
+      }),
+    );
+  }
+
+  const divergences: ScenarioMenuDivergence[] = [];
+  if (!Array.isArray(value.divergences)) return null;
+  for (const item of value.divergences) {
+    if (!isRecord(item)) return null;
+    const fields = ["code", "clause", "note"] as const;
+    if (fields.some((key) => requireText(item[key]) === null)) return null;
+    divergences.push(
+      Object.freeze({
+        code: item.code as string,
+        clause: item.clause as string,
+        note: item.note as string,
+      }),
+    );
+  }
+
+  return Object.freeze({
+    contract_version: SCENARIO_MENU_STATE_CONTRACT_VERSION,
+    kind: "scenario_menu_state",
+    tenant_id: value.tenant_id as string,
+    project_id: value.project_id as string,
+    what_if_status: value.what_if_status as boolean,
+    has_source_link: value.has_source_link as boolean,
+    source_project_id: value.source_project_id as string,
+    link_status: value.link_status as string,
+    create_reflection: Object.freeze({
+      visible: create.visible as boolean,
+      enabled: create.enabled as boolean,
+      reason_code: create.reason_code as string,
+    }),
+    merge_reflection: Object.freeze({
+      visible: merge.visible as boolean,
+      enabled: merge.enabled as boolean,
+      hidden_reason: merge.hidden_reason as string,
+      blockers: Object.freeze(blockers),
+      source: Object.freeze({ ...merge.source }),
+    }),
+    divergences: Object.freeze(divergences),
+  });
+}
+
+function emptySourceLinks(): ScenarioSourceLinks {
+  return Object.freeze({
+    contract_version: SCENARIO_SOURCE_LINKS_CONTRACT_VERSION,
+    kind: "scenario_source_links",
+    requested: 0,
+    unlinked: Object.freeze([]) as readonly string[],
+    orphaned: Object.freeze([]) as readonly string[],
+    links: Object.freeze({}) as Readonly<Record<string, ScenarioSourceLink>>,
+  });
+}
+
+function parseSourceLinks(value: unknown): ScenarioSourceLinks | null {
+  if (!isRecord(value)) return null;
+  if (value.contract_version !== SCENARIO_SOURCE_LINKS_CONTRACT_VERSION) return null;
+  if (value.kind !== "scenario_source_links") return null;
+  const requested = parseNumber(value.requested);
+  if (requested === null) return null;
+  const lists = {} as Record<"unlinked" | "orphaned", string[]>;
+  for (const key of ["unlinked", "orphaned"] as const) {
+    const entries = value[key];
+    if (!Array.isArray(entries) || entries.some((entry) => requireText(entry) === null)) return null;
+    lists[key] = entries as string[];
+  }
+  if (!isRecord(value.links)) return null;
+  const links: Record<string, ScenarioSourceLink> = {};
+  for (const [projectId, entry] of Object.entries(value.links)) {
+    if (!isRecord(entry)) return null;
+    // A link stored under one row and naming another would put a source on the wrong
+    // project, so the key and the payload have to agree before anything is rendered.
+    if (requireText(entry.project_id) !== projectId) return null;
+    const fields = ["source_project_id", "status", "created_at"] as const;
+    if (fields.some((key) => requireText(entry[key]) === null)) return null;
+    if (parseNumber(entry.source_revision) === null) return null;
+    links[projectId] = Object.freeze({
+      project_id: projectId,
+      source_project_id: entry.source_project_id as string,
+      source_revision: entry.source_revision as number,
+      status: entry.status as string,
+      created_at: entry.created_at as string,
+    });
+  }
+  return Object.freeze({
+    contract_version: SCENARIO_SOURCE_LINKS_CONTRACT_VERSION,
+    kind: "scenario_source_links",
+    requested,
+    unlinked: Object.freeze(lists.unlinked),
+    orphaned: Object.freeze(lists.orphaned),
+    links: Object.freeze(links),
   });
 }
 
@@ -438,6 +653,46 @@ export class ScenarioClient {
     if (!result.ok) return result;
     const parsed = parseReflection(result.data, false);
     return parsed ? { ok: true, data: parsed } : invalidResponse<ScenarioReflection>();
+  }
+
+  /**
+   * pp.24-25: the row's own menu answer. The register reads it instead of judging authority
+   * itself, so a greyed-out entry and a refused merge always say the same thing.
+   */
+  async getMenuState(context: ProjectContext, projectId: string): Promise<ApiResult<ScenarioMenuState>> {
+    const result = await this.transport.get<unknown>(
+      projectScenarioPath(projectId, "menu-state"),
+      context,
+    );
+    if (!result.ok) return result;
+    const parsed = parseMenuState(result.data);
+    return parsed ? { ok: true, data: parsed } : invalidResponse<ScenarioMenuState>();
+  }
+
+  /**
+   * p.24: the Source Project field for a page of register rows, in one read.
+   *
+   * The register renders many rows at once, so the column is asked for as a batch instead
+   * of one request per row. An empty page of rows is answered locally: there is nothing
+   * for the server to look up, and a request would only produce an empty answer.
+   */
+  async getSourceLinks(
+    context: ProjectContext,
+    projectIds: readonly string[],
+  ): Promise<ApiResult<ScenarioSourceLinks>> {
+    const ids: string[] = [];
+    for (const projectId of projectIds) {
+      const trimmed = projectId.trim();
+      if (trimmed && !ids.includes(trimmed)) ids.push(trimmed);
+    }
+    if (!ids.length) return { ok: true, data: emptySourceLinks() };
+    const result = await this.transport.get<unknown>(
+      `/api/scenario/source-links?projects=${encodeURIComponent(ids.join(","))}`,
+      context,
+    );
+    if (!result.ok) return result;
+    const parsed = parseSourceLinks(result.data);
+    return parsed ? { ok: true, data: parsed } : invalidResponse<ScenarioSourceLinks>();
   }
 
   /** p.21/p.112: preview the grid; the server writes nothing in this call. */

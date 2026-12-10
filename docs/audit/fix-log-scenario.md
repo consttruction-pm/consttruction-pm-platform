@@ -699,8 +699,263 @@ footer — printed **p.25**, by the same rule that confirms the p.21 superuser l
 are left untouched here because a Python file must not move under a running full-suite gate and
 because changing them would invalidate the tests that quote their text; the correction is queued as
 its own small unit with the tests that quote them.
+### SC-11 — the Display menu prints what the grid shows, and the paper carries the collapse state (p.20 of 61, p.113–114 of 187, 2026-12-10)
+
+**Authority, measured against the corpus rather than remembered.** "Printing a reflection
+difference report" is `docs/reference/help/engineering-v26/pages.txt:15431-15450`; the footer that
+closes that sheet, line 15450, reads `Page 20 of 61`, and the table of contents (line 573) agrees.
+The Display menu clause is line 33859-33860 — "Display: Reflection Differences: Displays a menu that
+permits you to perform the following operations: copy, select all, find, find next, print preview.
+expand all, and collapse all" — which sits above the footer at line 33896, `Page 113 of 187`. The
+Print Preview dialog box runs lines 33905-33956, inside the sheet whose footer (line 33964) reads
+`Page 114 of 187`.
+
+**What shipped.** `apps/web/src/scenario-difference-report.ts` (new, 678 lines) is the report and the
+band model; `scenario-merge-dialog.ts:2-…` re-exports `carriesCheckBox` and `groupRows` from it
+instead of redefining them, so the on-screen grid and the printed report cannot band a row
+differently. p.20 step 4 — "Expand or collapse the nodes as you would like the information to be
+displayed in the printout" — is the rule that gives the module its shape: collapsed bands are
+*state* carried by the band, so the renderer emits a collapsed band's node line and none of its
+detail rows, while the header counts keep reporting what the grid counted. p.20 step 6's paper is
+not reinvented either: `scenario-difference-report.ts:476` returns `pageSetupCss(setup)` from
+`workspace-page-setup.ts` — the one `@page` rule a browser honours — and the preview carries the
+report in an iframe `srcdoc` (`renderPreviewSurface`, `scenario-difference-report.ts:657-676`) so the
+rule applies to the sheet rather than to the dialog behind it. Printing delegates to that frame's own
+`view.print()` (`scenario-merge-dialog.ts:957`).
+
+**p.113's seven operations, each with a named test.** copy →
+`p.113 copy: tab-delimited, banded, and without cell breaks` and
+`a cleared grid copies as nothing marked, and the header stays`; select all → the grid-side default
+asserted at `p.21 default: every mergeable activity check box is marked`; find and find next →
+`p.113 find/find next: case-insensitive, visible only, wrapping, and blank is not a search`;
+print preview → `p.114 output: the file name is safe and the preview carries the document, the
+controls and the named gap`; expand all and collapse all →
+`p.20 step 4: a collapsed node hides its rows from the printout, not from the counts` and
+`the collapsed set is state, so toggling twice and the all-commands stay pure`; the menu's own
+order and disabled reasons → `Display menu carries p.113's seven operations in the reference order`,
+`an idle Display item states its reason in the interface language`, `an empty grid and a fully
+collapsed grid refuse copy and print`.
+
+**p.114's control inventory, shipped against deferred.** The reference dialog lists fourteen
+controls (lines 33905-33956). CUBI ships: Print; Output to an HTML file (safe file name, browser
+launch is the browser's own); Magnify and Reduce (clamped, with a percentage readout); Close; and the
+print-size / orientation / margin half of the two page-setup lines, which come from the application's
+page setup and reach the sheet through `@page`. The default-printer and header/footer-definition
+halves are the browser print dialog's surface — CUBI keeps no printer registry. Not shipped:
+
+* First page, Last page, next-page-left, next-page-right, previous-page-back, next-page-forward.
+  **DOCUMENTED DIVERGENCE (proposal, not a decision).** The reference text conditions these on
+  "if multiple pages are printed horizontally/vertically", and pagination here is the browser's, not
+  the application's: there is no page breaker to step. Option A (keep the continuous sheet) costs
+  nothing and ships no dead control. Option B (a viewport-height pager) costs roughly a scroll
+  calculator plus two tests and produces a page count the *browser* may disagree with at print time.
+  The owner's ruling belongs in `SCENARIO_SERVICE_DECISION_REGISTER.md`; until it lands the gap stays
+  stated in the module header rather than papered over.
+* "Opens Help". Line 3 owns the Help corpus mount; a preview-local Help button would be a second
+  entry point to the same corpus, so it is out of this line's scope rather than unimplemented.
+
+**Gates.** Head at merge: `437a46e29` (#2369, squash of unit head `b20d7fa99`, with `origin/main` =
+`6ce5e8c65` merged in as `e30cbc512`). CI on that combined head: `test (3.11)` pass 13m21s, `test (3.12)` pass 13m0s,
+`test (3.13)` pass 11m10s, `typecheck (apps/web)` pass 1m18s, `typecheck (apps/client-sync)` pass 35s,
+`typecheck (apps/desktop)` pass 32s, `typecheck (apps/mobile)` pass 34s, `web` pass 3m55s;
+`Vercel – cubi-web-preview` pass and `Vercel Preview Comments` pass, while
+`Vercel – consttruction-pm-platform-public` and `Vercel – consttruction-pm-platform-web` report
+"Deployment failed" — the same two unrelated legs every other branch reports, and not this unit's to
+chase. Locally, on the combined
+head: `tsc --noEmit -p apps/web` exit 0; `tsx --test src/scenario-difference-report.test.ts
+src/scenario-merge-dialog.test.ts` → tests 34, pass 34, fail 0; the backend selection that covers the
+merge-grid rules SC-11 renders — `py -3 -m pytest -c pyproject.toml --rootdir .
+tests/test_scenario_merge.py -k "grid_line or not_in_reflection or duplicate_record or added_activity"`
+→ 5 passed, 39 deselected, 40.62 s. The 3.11 f-string hazard scan over `src/` and `tests/` returned
+`fstr_hits 0` (that class is what broke #2359's `test (3.11)` leg, so it is scanned before push now).
+The full colocated client suite measured tests 1910, pass 1910, fail 0, `EXIT=0` on the unit head
+`c169e0a25` (`%LOCALAPPDATA%\cubi-gates\sc11-build\webtest-sc11.txt`), and it was re-measured on the
+combined head by CI's `web` leg on `5b8b8a755`: **tests 2009, pass 2009, fail 0**
+plus 16/16 — colocated suites are the same gate this line
+runs locally, so the 1910 was not carried forward as a promise, and the queued `sc11-web` stage became
+unnecessary once CI measured it. The browser half ran on `fb60749c1` — the commit that carries
+this branch's probes, one evidence commit before the head — and the bundle committed from that run is
+what the paragraph above cites. The crossing that lets the
+pre-merge 1910-test number be cited at all is measured, not assumed: `origin/main` advanced past this
+branch only by #2368 (`7559057bf`), whose whole diff is 47 added lines in
+`docs/audit/fix-log-scenario.md` — zero file intersection with the five `apps/web` files this unit
+writes, which is the condition the line's gate rule sets for reusing a suite number with the crossing
+hash instead of re-running it before the merge.
+
+**Browser witness, executed on this branch.** `node e2e/projects-scenario-e2e.mjs` (contract
+`cubi-scenario-register-mount.v7`) ran on `fb60749c1` after `npm run build` and exited 0: **16 pass records**
+(S1, S2, S2b, S3, S4, S4b, S5, S8, S9, S10, S11, S12, S13, S14, S6, S7), no skips, 0 fail records,
+0 exceptions, 0 console errors, and 2 `/api/` 4xx all of them
+a scenario's own asserted refusal (0 are not). Captured 2026-12-10T19:22:18.154Z; the bundle in
+`docs/workspace/evidence/scenario-register-mount-2026-12-08/` is that run. S13 opens the Display menu
+over the real grid and gets p.113's seven commands in the reference order (`copy, select-all, find, find-next, print-preview, expand-all, collapse-all`),
+finds `1 of 1` and copies `1 row copied.` from a node the grid actually banded
+(`preview-rps-01-R6`, band `A100`). S14 closes `A100` on a two-node
+grid and reads the document inside the frame: 1 row reach the paper for
+1 row visible in the grid, 1 merge mark survives, the closed node arrives as a node
+with zero rows and the note "Collapsed node: 1 difference (1 marked for merge) are not printed.", the HTML command writes 2538 bytes, and the
+print button reaches the report document's own print pass once on the sheet
+`size: A4 landscape; margin: 10mm 10mm 10mm 10mm;` (application rule).
+The run earned its keep twice over: it exposed two stale expectations in the probe itself — print-preview
+idle like copy, which p.20 steps 3-5 contradict, and a one-band grid that could not show the split S14
+asserts — repaired on this branch in `adc3ecb79` and `fb60749c1` by strengthening the fixture, never the
+assertion, so the controls p.114 lists and DEC-017 records as divergent are seen in a page rather than
+inferred from the module.
+
+### SC-12 — the register's row menu asks the scenario service, and a failed merge arrives as a sentence (menu-state unit, 2026-12-09)
+
+**What the unit was.** Before SC-12 the Projects register guessed a row's merge state in the client, so two
+surfaces could disagree about the same row. SC-12 made the service the single authority (**DEC-014**:
+`menu_state()` in `src/construction_pm/scenario_merge.py`, answered over
+`src/construction_pm/http/scenario_routes.py` and consumed by `apps/web/src/scenario-api.ts` / `main.ts`), and
+made a refused apply carry Help's own wording instead of a bare code. Measured footprint of the unit's two
+implementation commits: `676511113` = `scenario_merge.py` +370, `http/scenario_routes.py` +16,
+`tests/test_scenario_merge.py` +230, `tests/test_scenario_http_routes.py` +150; `134e225bf` =
+`apps/web/src/scenario-api.ts` +142, `main.ts` +51, `scenario-api.test.ts` +64,
+`scenario-merge-dialog.test.ts` +66; `f2a6f2032` = `scenario-merge-dialog.ts` +25 with +11 test lines. The
+unit also added `apps/web/e2e/projects-scenario-menu-state-e2e.mjs` (629 lines, its own file so it could not
+collide with #2341) and the citation corrections `677b76c8e` made for the merge half of the FAQ.
+
+**How it merged.** SC-12 has no code PR of its own. SC-13 was cut from this branch because it cites DEC-014,
+so SC-12's head `a7d8db1d4` is an ancestor of SC-13's branch and the whole unit landed with **#2359**,
+squash-merged as `6ce5e8c65`. Writing a second PR for the same tree would have re-run gates that the merged
+head already carries, so this row is the unit's record against the shipped tree.
+
+**Numbers taken on the merged main (`6ce5e8c65`, 2026-12-10).**
+
+| gate | result |
+| --- | --- |
+| `tests/test_scenario_merge.py -k menu_state` | **3 passed / 0 failed**, 41 deselected, 28.16s (`-c pyproject.toml --rootdir .`, `pythonpath = ["src"]`) |
+| `tests/test_scenario_http_routes.py -k "menu or register or refusal"` | **2 passed / 0 failed**, 18 deselected, 79.03s |
+| `npx tsx --test src/scenario-api.test.ts` | **10 passed / 0 failed**, 23.7s |
+| `npx tsx --test src/scenario-merge-dialog.test.ts` | **17 passed / 0 failed**, 13.1s |
+| CI legs that covered this tree | `test (3.11)` pass 11m36s, `test (3.12)` pass 7m10s, `test (3.13)` pass 15m48s, 4 typechecks pass, `web` pass, `Vercel - cubi-web-preview` pass (run 48470783670 / 48470783572 / 48470783667, head `a6ef8dc2e`) |
+
+**The three menu-state tests** are `test_menu_state_hides_the_merge_entry_for_the_row_shapes_p25_names`
+(1144), `test_menu_state_disables_the_merge_entry_for_the_authority_rules_p25_names` (1200) and
+`test_menu_state_names_the_help_rules_this_product_cannot_observe` (1264) in the merged
+`tests/test_scenario_merge.py`. Their naming deserves one honest sentence: `05423f407` was a *rename* of the
+disable-rule case from `_p24_names` to `_p25_names` with no new assertion in it, and the register line that
+actually names that test beside the hide-rule one is `a7d8db1d4` — so the citation decision lives in DEC-014,
+not in that rename.
+
+**Deviation record — the UI witness is still owed.** `projects-scenario-menu-state-e2e.mjs` exists on main and
+has **no executed pass record** committed anywhere in this repository: the host census never cleared the gate
+(queued stages `sc12-web` and `sc13-gates` waited 139+ minutes against `free=0.61-1.66GB` with sibling
+sessions' suites running, and those processes were not touched). This unit therefore merged on CI plus the
+targeted runs above, in the same shape SC-10's and SC-13's rows record, and the row does not claim a browser
+result. The owed evidence is the rendered row menu: hidden/disabled states matching `menu_state()`'s answer
+for the same row, with screenshots and the JSON bundle under `docs/workspace/evidence/`. The `sc12-web` stage
+owns that run; when it lands it writes a witness document and a follow-up row here, and this section is not
+reopened.
 
 
+
+### SC-13 — printed p.24's three open clauses: the Source Project column, the OBS assignment, and the Contributor module note (2026-12-10)
+
+**What the unit was.** Help G57535-02, printed p.24 of 61 (corpus `docs/reference/help/engineering-v26/pages.txt`,
+`Page 24 of 61` footer at line 15665, the next footer at 15718) holds three clauses no earlier unit had closed:
+the *Source Project* field of the Projects register (15633-15643), the create procedure's "assigning it to the
+appropriate OBS" (15621), and the Contributor-module note that says module access blocks WBS and activity writes
+(15624-15629). Two more sentences on the same page are part of the first clause and are enforced here: several
+reflections may point at one source (15645-15646) and deleting the source project empties the field
+(15648-15649).
+
+**Clause 2a — the column is a batch read of the stored link, not a second answer.** `ScenarioService.source_links`
+(scenario_api.py) takes the page of row ids the register is rendering and returns `{requested, unlinked, orphaned,
+links}`. It reuses the repository methods that already exist — one `list_for_tenant` per distinct tenant, no new
+store method — and applies the same per-row authority the register's own read uses (`_readable_project`), so a row
+the session cannot read gets no answer in any bucket. A stored link whose `source_tenant_id` differs from the row's
+tenant is *not* served: that shape is a defect, and p.24's field never promises to display it. The same rule holds
+across the transport: `GET /api/scenario/source-links?projects=a,b` (scenario_routes.py) is registered under
+`/api/scenario` because a page of rows has no single project id, it answers GET only (POST is 405, an unknown
+sibling path is 404), and it audits nothing, because reading a column is not an event.
+
+The cell and the merge read the *same* stored record, which is what DEC-014's single authority means in practice:
+`test_the_column_never_names_a_source_the_merge_would_not_resolve` compares the page entry against
+`require_reflection` field by field, and `test_the_source_links_route_agrees_with_the_per_row_reflection_read`
+compares the HTTP payload's entry against `GET /api/projects/{id}/scenario`'s `["scenario"]` object.
+
+**The orphan bucket stands in for a surface CUBI does not have.** There is no delete-project path in this product
+(`grep -rn "delete_project" src/` returns nothing), so p.24's "The link is deleted from the source project field in
+the reflection" cannot be produced by a user action yet. Rather than leave the sentence unenforced, the column
+resolves each link's source and separates *stored link, vanished source* (`orphaned`) from *never a reflection*
+(`unlinked`). `test_deleting_the_source_project_empties_the_field` deletes the source row the way the store would
+and asserts the field goes empty with `orphaned == (reflection,)`. When a delete surface arrives, it lands on an
+answer that is already correct.
+
+**Clause 2c was already implemented and is now pinned.** `create_reflection` passes `obs_id=source.obs_id` through
+`lifecycle.create_project`, which validates the node, so the reflection inherits the source's OBS assignment — that
+is CUBI's reading of "the appropriate OBS" when the dialog asks the user for no node.
+`test_the_reflection_is_created_assigned_to_the_sources_obs` seeds a real `P6OBSNode` (`OBS-CIVIL`), creates the
+source with it, and asserts the reflection record carries the same `obs_id` and the same
+`obs_responsible_manager`.
+
+**Clause 2b is a documented divergence, and the divergence is pinned too.** The Contributor note gates WBS and
+activity writes on a P6 module. CUBI's module inventory is the account's right to enter an environment
+(`security_privileges.MODULES`), and it holds `engineering` and `enterprise` only — there is no Contributor module
+to gate against, so those writes travel the gates the product does have (project membership, then the privilege
+matrix). DEC-016 records that as a divergence with the clause cited, and
+`test_the_contributor_module_note_has_no_module_to_gate_yet` asserts `MODULE_KEYS == ("engineering", "enterprise")`
+so the day a Contributor module is added the suite fails and p.24's sentence has to be read again instead of quietly
+becoming unenforced. DEC-015 records the other half: the *value* is Line 2's, the *visibility* of the column comes
+from the View ▸ Columns ▸ Customize dialog, which DEC-011 assigns to another line.
+
+**Gates measured on this head (`7da8620b2`, chained on SC-12's `a7d8db1d4`).**
+
+| gate | command | result |
+| --- | --- | --- |
+| the column's own suite | `py -3 -m pytest -q -c pyproject.toml --rootdir . tests/test_scenario_source_links.py` | **10 passed, 0 failed** (21.6 s) |
+| the route half | `py -3 -m pytest -q -c pyproject.toml --rootdir . tests/test_scenario_http_routes.py -k source_links` | **6 passed, 0 failed, 14 deselected** (44.1 s) |
+| apps/web typecheck | `npx tsc --noEmit -p tsconfig.json` | clean (0 errors) |
+| the client parser | `npx tsx --test src/scenario-api.test.ts` | **10 passed, 0 failed** |
+| the rendered cell | `npx tsx --test src/workspace-view.test.ts` | **138 passed, 0 failed** |
+| full backend suite | `py -3 -m pytest -q` | pending — queued behind the resource gate, see below |
+| browser witness | register paints the Source Project cell from the route, and the cell matches `GET /api/projects/{id}/scenario` | pending — queued |
+
+The two heavy rows are queued through `queue-stage.ps1 -MinFreeGB 2.6 -MaxSiblingSuites 0` because this host has not
+been able to run them honestly: the watcher's census for the SC-10 chain read `free=1.06GB heavy=1 chrome=18 node=1`
+at now+157m, against the 2.6 GB threshold, with sibling suites that must not be killed. Nothing in the pending rows
+is claimed as green until its own number exists.
+
+**A stacked PR gets no CI, and that is a fact about the workflows, not this branch.** Every workflow in
+`.github/workflows` triggers `pull_request` with `branches: ["main"]` (ci.yml:9-10, client-typecheck.yml:10-11,
+web.yml, postgres-integration.yml). #2359 was opened against SC-12's branch so its diff stays reviewable, which
+means `gh run list --branch line2/scenario-source-project-column-2026-12-10` returns nothing and
+`gh pr checks 2359` reports one check only — `Vercel – cubi-web-preview`, failing with *Deployment rate limited*
+from the account's build quota, unrelated to this code and not re-chased. The PR is therefore retargeted to `main`
+once SC-12 merges, so the merge gate runs on a tree that CI has actually seen, and `mergeable` is `MERGEABLE` at
+that point rather than assumed.
+
+**Ordering note.** SC-12's row is written when its queued gates produce numbers; it belongs above this section and
+is inserted there rather than appended, so the unit log stays numbered in the order the work ships.
+
+
+**Gate note from the combined head (measured, 2026-12-10).** Merging `origin/main = fc244e630` into this branch is what finally gave SC-13 a CI run, and that run found a real defect the local interpreter had been hiding: `src/construction_pm/scenario_merge.py:1744` built the failure-log path as `f"{directory.rstrip('/\\')}/..."`, and a backslash inside an f-string replacement field is a *SyntaxError* before Python 3.12. So the module could not even import on the `test (3.11)` leg (collection errors in `tests/test_scenario_merge.py` and `tests/test_scenario_merge_concurrency.py`), while `test (3.12)` and `test (3.13)` passed because the host interpreter is 3.13.9. The separator set is now hoisted into `base = directory.rstrip("/\\")` with the same two-character value, which keeps the Windows-portability behaviour of the path untouched; the two tests that read the log's location (`test_a_failed_merge_writes_prmreflectionmerge_log_and_names_its_location`, `test_an_unwritable_temporary_directory_is_reported_not_invented`) pass 2/0 against this worktree's `src` (`pythonpath = ["src"]` in `pyproject.toml:30`, so the import is this tree's, not the editable base clone's), `compileall` is clean, and the whole-tree scan for the same pattern returns one occurrence fixed and zero left. The rest of that run: 4 typecheck legs and the `web` job pass, `test (3.12)` 18m4s and `test (3.13)` 7m33s pass, and `Vercel - cubi-web-preview` fails on the account's build rate limit, which is not attributed to this diff.
+
+**Deviation record at merge (measured, 2026-12-10).** The browser witness of the painted cell is **not**
+in this row: the host census held `free=1.66GB` against the 2.6 GB gate threshold with two queued stages
+still waiting (`sc12-web`, `sc13-gates`), and sibling sessions' suites were not touched. The unit is
+merging on CI instead, which is the same fallback shape SC-10's row records. Numbers actually seen:
+
+| leg | result at head `a6ef8dc2e` |
+| --- | --- |
+| `ConstructionPM CI` `test (3.11)` | **pass** 11m36s (after `58530c3fb` removed the backslash-in-f-string import error) |
+| `ConstructionPM CI` `test (3.12)` | **pass** 7m10s |
+| `ConstructionPM CI` `test (3.13)` | **pass** 15m48s |
+| `Client Typecheck` × 4 | pass (32s / 36s / 32s / 1m6s) |
+| `ConstructionPM Web CI` `web` | pass 4m9s |
+| `Vercel – cubi-web-preview` | pass — deployment completed |
+| local targeted | `test_scenario_source_links.py` 10/0, `test_scenario_http_routes.py -k source_links` 6/0 (14 deselected), `npx tsx --test src/scenario-api.test.ts src/workspace-view.test.ts` 148/0, `tsc --noEmit` clean |
+
+**Crossing hash and intersection.** `origin/main = 5102a4e7f` was merged into this branch as `baac87a36`.
+The changed-file intersection between the tested head and main is **one documentation file**
+(`docs/audit/fix-log-scenario.md`), so no code or test that CI validated changed underneath it; per the
+shared gate rule the targeted runs above plus that CI evidence carry forward with the crossing hash
+instead of a second full suite. **What is still owed to this row** is the UI witness itself: the cell's
+value equal to the per-row `/api/projects/{id}/scenario` answer and the cell not being editable, with its
+screenshots under `docs/workspace/evidence/`. The queued stage that owns it is `sc13-gates`; when the
+census clears it lands as a follow-up docs row against the merged main, not as a reopened unit.
 
 ### SC-14 — the reflection FAQ's answers are printed p.25, not p.24 (citation sweep, 2026-12-10)
 
@@ -746,3 +1001,203 @@ own bounds 15666-15717.
 displayed"`) cite the same 15698 sentence, which is printed **p.25**. That surface arrived with PR #2296 and is
 outside `scenario/*`, so by the blame rule the sweep stops at this line's files; the correction belongs to the
 line that owns Comparisons and is declared here so the matrix row can carry it.
+### SC-15 — p.25's duplicate-resources answer is served as an instruction, not a dead end (note text, 2026-12-10)
+
+**Why this unit existed.** SC-14 moved the citation of this sentence onto printed **p.25** but left the served
+string as a refusal. Help's answer is two clauses: "The resources will not be updated. You will have to update
+the resources in the source project manually." (corpus lines 15688-15690, inside the p.25 band the sweep
+measured — `Page 24 of 61` footer at 15665, `Page 25 of 61` footer at 15718). The second clause is the part a
+reader can act on, and it was nowhere in the product. SC-15 is that sentence, on
+`line2/scenario-resource-answer-2026-12-10`, retargeted to `main` and squash-merged as `019e4782c`.
+
+**What changed.** One note string, at the place the duplicate-id conflict is already reported:
+`src/construction_pm/scenario_diff.py:1110-1111` now reads "duplicate activity id: resources will not be
+updated by a merge — update the resources in the source project manually (G57535-02 p.25)". No mechanism was
+added or removed: the note is produced by the existing `duplicate_ids` walk (`scenario_diff.py:1035` builds the
+set, `1100` iterates it), so a merge that has no duplicate activity id still says nothing about resources.
+
+**Ownership boundary held.** `NOT_COMPARED_DOMAINS["resources"] = "resource assignments are owned by the
+resource surface"` was left alone. That claim belongs to the Comparisons grid, is asserted by
+`tests/test_comparisons_api.py:676` and `apps/web/src/workspace-comparisons.test.ts`, and SC-15's clause is
+about what a *merge* does to resources — the two statements are not in conflict, so the sweep stops here.
+
+**Gap kept open, with the reason.** No new pin test asserts the note's wording. The string exists only on the
+duplicate-activity-id path, which a fixture would have to build as two activity rows sharing one id; nothing in
+the current fixtures produces that state, and a test written around the note's *substring* without reaching the
+branch would assert a constant rather than the behaviour. The witness is therefore CI's own full legs on the
+PR head (`cbe7b5acb`): `test (3.11)`, `test (3.12)` and `test (3.13)` **pass**, all four `typecheck (*)` jobs
+**pass**, and `Vercel - cubi-web-preview` fails on the account's build rate limit, which is recorded and not
+re-chased. Merge state was `MERGEABLE`, and the only red was that Vercel leg.
+
+**Local numbers on the merged head (`019e4782c`, 2026-12-10).**
+
+| gate | result |
+| --- | --- |
+| `tests/test_scenario_diff.py` | **34 passed / 0 failed** in 13.09s (`-c pyproject.toml --rootdir .`, so `pythonpath = ["src"]` resolves this tree) |
+| `tests/test_comparisons_api.py -k resource` | 0 selected / 30 deselected — there is no resource-named case there; the surface is pinned by `:676` instead, which the CI legs above ran |
+| citations in `scenario_diff.py` | `G57535-02 p.25` × 3, `p.24` × 0 |
+| line endings | bare LF = 0 (CRLF preserved through the scripted edit) |
+
+**What would close the gap.** A diff fixture that carries two activity rows with one id. Then the note gets a
+real assertion on both clauses, and the second sentence of 15690 stops being prose that only a human reading
+the file can confirm.
+
+### SC-16 — p.23's risk answer is cited on the page that prints it (note text, 2026-12-10)
+
+**Why this unit existed.** `NOT_COMPARED_DOMAINS["risks"]` said only that the risk register is not merged, and it
+cited **p.22**. Measured by footer rather than remembered: the Keep/Delete check boxes are printed on p.22 (corpus
+15542, 15544, under the `Page 22 of 61` footer at 15554), while the risk sentence itself is the bullet at corpus
+**15563-15566** — "Mark the Keep reflection checkbox if you want to keep a record of Risk data. Otherwise, Risk
+data for the Reflection project will be lost since Risks data is not merged (the source project's Risk data
+remains unchanged)" — which sits above the `Page 23 of 61` footer at 15610. So the note both cited the wrong page
+and served only one of the two answers that page gives: the second clause, that the reflection's own risk record
+is lost unless the reflection is kept, was nowhere in the product. SC-16 is that correction and that clause, on
+`line2/scenario-risk-record-p23-2026-12-10`, squash-merged as `c1c5e5b57`.
+
+**What changed.** The `risks` entry of `NOT_COMPARED_DOMAINS` (`src/construction_pm/scenario_diff.py:111-116`) now
+carries both halves and names p.23, with the measurement written next to it so the next sweep does not re-drift
+it; the module-level bullet list in `src/construction_pm/scenario_merge.py:43` gained p.23 among the pages that
+answer "what a merge does not do". No mechanism was added or removed: the note is still produced by the same
+unsupported-domain walk, so a merge of a reflection that carries no risk data still says nothing about risks.
+
+**What is pinned.** `tests/test_scenario_diff.py:812` asserts the note's wording *and* its page, so the citation
+is enforced rather than trusted, and `tests/test_scenario_http_routes.py:549` is the served answer: the
+`merge/preview` payload on the deployed composition has to carry the note with p.23 in it, because the preview is
+where the operator reads it.
+
+**Ownership boundary held.** `NOT_COMPARED_DOMAINS["resources"]` and the Comparisons grid's own claims were left
+alone, as in SC-15. `docs/workspace/evidence/line3-audit-followup-2026-12-07/comparisons-live-witness.txt:40`
+records the old string with the p.22 citation because that is what a live transcript on 2026-12-07 actually
+showed; it is another line's evidence artifact and a record of a moment, so it stays as measured and this unit's
+HTTP test is the fresh record. `grep -rn "risk register is not merged" tests/ apps/ src/ docs/` matched only
+`scenario_diff.py`, that transcript, and a stale `__pycache__/*.pyc`.
+
+**p.23's other clauses, stated rather than silently skipped.**
+
+* "If you choose the Replace reflection option, the new reflection will be created with the same baselines that
+  were in the original reflection" (15561-15562): Replace is refused in CUBI (DEC-003, pinned by
+  `tests/test_scenario_merge.py:862`), so the clause has no reachable surface. It stays a refusal with a reason
+  instead of an invented baseline copy.
+* The XLSX cost-account display rule (15578-15586) belongs to the export surface, not to the scenario service;
+  handed to the line that owns Comparisons, the way the p.24→p.25 drift was.
+* "We suggest opening and scheduling the source project after merging changes into it" (15576-15577) is advice to
+  the user, not a system rule, so it left this unit as the follow-up row SC-18 landed: the sentence is served
+  after a successful merge, in both locales, and cited on p.23 — the page that prints it — instead of p.22.
+* The Activity Owner / OBS-access flow (15590-15606) is the Contributor-module question already BLOCKED as
+  DEC-016 awaiting the owner's A/B ruling; its OBS half is implemented and pinned by SC-13.
+
+**Numbers.** Taken on the branch head (`bbc86334f`, after main `79b29e75d` was merged in — the shared file was
+`tests/test_scenario_http_routes.py` only, and the merge was clean): `tests/test_scenario_diff.py` 35 passed in
+5.34s; the p.23 HTTP witness 1 passed in 14.88s; `tests/test_scenario_merge.py tests/test_comparisons_api.py
+tests/test_comparisons_production_composition.py -k "coverage or journal or catalogue or risk or preview or
+unsupported or not_compared"` 8 passed / 91 deselected in 13.31s; `py_compile` clean on all four files; the 3.11
+f-string hazard scan over `src/` and `tests/` returned 0 hits; bare LF = 0 in all four files (CRLF preserved
+through the scripted edit). Total targeted: 44 passed / 0 failed.
+
+CI on that same head: 8 check runs — `test (3.11)`, `test (3.12)`, `test (3.13)`, `typecheck (apps/web)`,
+`typecheck (apps/client-sync)`, `typecheck (apps/desktop)`, `typecheck (apps/mobile)` and
+`Vercel Preview Comments` — all **completed/success**. Unlike SC-15's run, the Vercel
+leg was not rate-limited, and the production deployment reached Ready after the merge.
+
+**Local numbers on the merged head (`c1c5e5b57`, 2026-12-10).**
+
+| gate | result |
+| --- | --- |
+| `py -3 -m pytest tests/test_scenario_diff.py tests/test_scenario_http_routes.py::test_the_served_preview_answers_the_risk_question_from_printed_p23` | **36 passed / 0 failed** in 30.46s (`PYTHONPATH=src`, so this tree's `construction_pm` is the one loaded) |
+| citations in `scenario_diff.py` | `G57535-02 p.23` × 1 (the served note), `p.23` × 2, `p.22` × 2 — both p.22 mentions are inside the measurement comment that explains why the note does **not** cite p.22 |
+| line endings | bare LF = 0 |
+
+### SC-17 — p.88's access-rights Note answers as a grant refusal, not a broken write (status refusal, 2026-12-10)
+
+**Why this unit existed.** Help's "Define a what-if project" sheet is **printed p.88 of 93** — measured in the v26 corpus at lines
+**6531-6542** (title 6531, the four steps ending at `4. Select What-If in the Status field.` = 6538) with the sheet's own closing
+footer `Copyright … Page 88 of 93` at line **6565**. CUBI already answered the page's procedure in the page's own order:
+`scenario_api.create_reflection` copies the project first and writes the audited status second, so the source is only ever read.
+What it did not honour was the Note at **6541-6542** — "Changing a project's status requires the appropriate access rights." A
+missing grant surfaced as `SCENARIO_STATUS_WRITE_FAILED`, which the HTTP table maps to **500**, so an operator without the grant
+was told the write broke, and the interface echoed the server's English reason in every locale.
+
+**What changed.** `_status_failure` (`src/construction_pm/scenario_api.py:683`) now splits the two answers: an `AuthorizationError`
+becomes `SCENARIO_STATUS_WRITE_DENIED` with `access_rights_required=True` (`scenario_api.py:698-704`) and a real storage failure
+keeps `SCENARIO_STATUS_WRITE_FAILED` with `access_rights_required=False` (`:712`); both name the `reflection_project_id` that is
+left behind, because a reflection is a project and this repository has no project-delete path (DEC-003/DEC-004).
+`src/construction_pm/http/scenario_routes.py:78` maps the denial to **403**, next to the `SCENARIO_MERGE_WRITE_DENIED` precedent,
+and **500** stays reserved for the write that actually failed. The client gained one reason in the shared table —
+`statusWriteDeniedReason` (`apps/web/src/scenario-merge-dialog.ts:256`), wired at `:319` — and `apps/web/src/main.ts` shows that
+sentence for the *Create Reflection* command instead of the code-only line that said nothing about the created-but-unlinked project.
+
+**What is pinned.** `tests/test_scenario_service.py:677` asserts the denial's classification and `:728` asserts that a storage
+failure keeps the write-failure answer, so the split cannot quietly collapse back into one code;
+`tests/test_scenario_http_routes.py:1073` is the served witness on the deployed composition — 403, the code, the message key, a
+sentence containing "access rights", `details.access_rights_required is True`, the leftover project reading back over HTTP as
+`404 SCENARIO_NOT_A_REFLECTION`, and the same create answering **201** once the staged seam is restored.
+`tests/test_scenario_service.py:444` (`test_status_event_is_recorded_for_the_what_if_change`) is untouched and remains the control
+that the ordinary mark succeeds — measured, not assumed: `create_project` writes the creator's owner row and
+`permissions_for_access_level` grants an owner every permission, so this refusal is defence-in-depth under the real policy.
+Nothing was weakened: the unit adds two service definitions, one HTTP witness and one client test.
+
+**Numbers.** Targeted on the branch head before the main merge: `tests/test_scenario_service.py -k "what_if_mark or status_event"`
+**3 passed / 38 deselected** in 27.40s; `tests/test_scenario_http_routes.py -k denied_what_if_mark` **1 passed / 19 deselected** in
+37.09s; `npx tsx --test src/scenario-merge-dialog.test.ts` **22 tests / 22 pass / 0 fail**; bare LF = 0 in all seven touched files.
+The full backend gate ran to its final number on that head: **7382 passed, 367 skipped, 0 failed, exit 0** in 4615.70s (1:16:55),
+with `PYTHONPATH=src` so the tree under test is the one loaded.
+
+**On the merged main.** `7ba38d5f1` was merged into the branch (shared file: `apps/web/src/main.ts`, clean), and the same gates were
+re-run on that combined head: the scenario selection (`test_scenario_diff`, `test_scenario_http_routes`, `test_scenario_merge`,
+`test_scenario_merge_concurrency`, `test_scenario_postgres_runs`, `test_scenario_service`, `test_scenario_source_links`) answered
+**157 passed in 70.05s**, the three client scenario files answered **45 tests / 45 pass / 0 fail**, and `npm run typecheck` exited
+**0**. CI on that same head: `test (3.11)`, `test (3.12)`, `test (3.13)`, `web`, and the four `typecheck` legs all
+completed/success, plus the preview deployment. The unit squash-merged as `e069e732e`.
+### SC-18 — p.23's post-merge advice reaches the operator, cited on the page that prints it (note text + notice, 2026-12-10)
+
+**Why this unit existed.** SC-16 named this clause as the follow-up row it needed: the first bullet of the Note under "Merge the
+changes" — "We suggest opening and scheduling the source project after merging changes into it" — is at corpus **15576-15577**,
+above the sheet's own `Copyright … Page 23 of 61` footer at **15610**. Two defects met in that one sentence. `_next_actions`
+printed it as `(G57535-02 p.22)`, while p.22's body is the After-merging check boxes (corpus 15540-15547, footer at 15554) and
+never mentions scheduling — `grep -i "opening and scheduling"` over the v26 corpus returns exactly one line, 15576. And the answer
+reached nobody: `next_actions` was typed, parsed and journalled, but `grep -rn "next_actions" apps/web/src` matched only the type,
+the parser and the fixtures, because the dialog closed on success and nothing read the field. Help is explicit here, so the
+owner's 2026-12-10 ruling does not gate it: it is implemented.
+
+**What changed.** The citation is p.23, with the footer measurement written next to it so the next sweep does not re-drift it.
+Each instruction now travels with a stable id: `OPEN_AND_SCHEDULE_SOURCE_ACTION` / `DELETE_LISTED_RECORDS_ACTION`
+(`src/construction_pm/scenario_merge.py:123-124`) are paired with their sentences by `_next_action_keys` (`:2025`) and emitted in
+both the preview answer (`:1639`) and the applied detail (`:2112`), same order and same length, so the journal row and the sentence
+the operator was shown cannot drift apart afterwards. `MERGE_SERVICE_VERSION` stays `scenario-merge.v1`: the field is additive, and
+the client reads its absence as "an older payload" rather than a broken one (`apps/web/src/scenario-api.ts:117` for the type,
+`:405-408` for the parse rule, `:434-435` for the frozen output). One localized table on the client
+(`apps/web/src/scenario-merge-dialog.ts:389`) serves both surfaces through `postMergeInstructions` (`:412`) and
+`postMergeNotice` (`:434`), and `apps/web/src/main.ts:2386` puts that notice on the screen when a merge succeeds — the applied
+answer (how many record operations, into which source project) followed by p.23's instruction, in the workspace's locale. An id the
+table does not know keeps the service's own sentence, and a payload without ids is read from its sentences wholesale: an
+instruction the product decided to give is never dropped because a localization is missing.
+
+**What is pinned.** `tests/test_scenario_merge.py:884` pins the pair for the preview *and* the apply, forbids `p.22` in any served
+instruction, and asserts the journalled row equals the answer on both lists; `:920` pins that a manual deletion extends both lists
+in the same order. `tests/test_scenario_http_routes.py` extends the apply-route witness inside
+`test_the_apply_route_merges_and_the_history_route_logs_it`, so a citation that drifts back to p.22 fails a **served** route rather
+than only a unit call: `next_action_keys[0] == "open_and_schedule_source"`, `G57535-02 p.23` in the served sentence, no `p.22`, and
+the journal row equal on both lists. On the client, `apps/web/src/scenario-api.test.ts:330` pins the additive parse in three
+directions (ids parsed, absent ids → empty list, non-list refused as `INVALID_SCENARIO_RESPONSE`) and
+`apps/web/src/scenario-merge-dialog.test.ts:482` pins both locales, the unknown-id fallback and the pre-id payload fallback. The
+pre-existing pin — `tests/test_scenario_merge.py:968`, shifted only because this unit's two definitions were inserted above it —
+was left as it is, and the two client fixtures gained the new field only because the type now carries it.
+
+**Numbers.** On the branch head, before the main merge: `tests/test_scenario_merge.py -k "p23 or manual_deletion_extends"`
+**2 passed / 44 deselected** in 47.45s; the apply-route witness **1 passed** in 46.08s on the deployed composition;
+`npx tsx --test src/scenario-merge-dialog.test.ts src/scenario-api.test.ts` **33 tests / 33 pass / 0 fail**; `npm run typecheck`
+exit **0**; `py_compile` clean on the three Python files with 0 hits on the 3.11 f-string hazard scan; bare LF = 0 in all nine
+touched files; the Persian rows scanned clean for U+0640, U+06C0 and the CJK ranges.
+
+**On the merged main.** `e069e732e` (SC-17) was merged into the branch, and `apps/web/src/main.ts` was the only conflicted file —
+the import list, resolved as the union of the two helpers both units added. Re-measured on that combined head: the scenario
+selection (`test_scenario_diff`, `test_scenario_http_routes`, `test_scenario_merge`, `test_scenario_merge_concurrency`,
+`test_scenario_service`, `test_scenario_source_links`) answered **155 passed in 87.46s**, the three client scenario files answered
+**47 tests / 47 pass / 0 fail**, and `npm run typecheck` exited **0**. CI on that head: `test (3.11)` 11m42s, `test (3.12)` 12m9s,
+`test (3.13)` 12m41s, `web` 3m50s and the four `typecheck` legs — all completed/success. The unit squash-merged as `a1d79e80f`.
+
+**What is not claimed.** The post-merge notice has a served HTTP witness and a pinned client witness, but **no page-level browser
+record yet**: the Vercel deployment for this branch answered `Deployment rate limited — retry in 24 hours`, so the deployed-preview
+half of the witness is owed on the next window and is not substituted with a local number. The scenario probe's merge scenarios
+will carry it when that stage runs on this host.
+

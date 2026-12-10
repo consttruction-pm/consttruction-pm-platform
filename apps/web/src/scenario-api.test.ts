@@ -114,6 +114,7 @@ const mergeResponse = {
   after_merging: { requested: "keep", applied: "keep" },
   warnings: [],
   next_actions: ["Open and schedule the source project after merging changes."],
+  next_action_keys: ["open_and_schedule_source"],
 };
 
 function ok(data: unknown): ApiResult<unknown> {
@@ -324,4 +325,201 @@ test("the apply answer without the preview-only would_create field parses", asyn
   assert.equal(result.data.outcome, "applied");
   assert.equal(result.data.baseline.would_create, false);
   assert.equal(result.data.baseline.requested, false);
+});
+
+test("post-merge instruction ids parse, and a payload without them still parses", async () => {
+  // SC-18 adds `next_action_keys` to the v1 answer (G57535-02 printed p.23 of 61). It is
+  // additive: the client localizes from the ids and falls back to the sentence the service
+  // paired with them, so a missing list means "no ids yet" instead of a refused contract --
+  // while a list that is present and is not a list is still a shape the client will not
+  // guess past.
+  const withKeys = new FakeTransport();
+  withKeys.responses.push(ok({ ...mergeResponse, contract_version: SCENARIO_MERGE_CONTRACT_VERSION }));
+
+  const parsed = await new ScenarioClient(withKeys).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.deepEqual(parsed.data.next_action_keys, ["open_and_schedule_source"]);
+  assert.deepEqual(parsed.data.next_actions, [
+    "Open and schedule the source project after merging changes.",
+  ]);
+
+  const before = { ...mergeResponse, contract_version: SCENARIO_MERGE_CONTRACT_VERSION } as {
+    next_action_keys?: unknown;
+  };
+  delete before.next_action_keys;
+  const legacy = new FakeTransport();
+  legacy.responses.push(ok(before));
+
+  const legacyResult = await new ScenarioClient(legacy).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(legacyResult.ok, true);
+  if (!legacyResult.ok) return;
+  assert.deepEqual(legacyResult.data.next_action_keys, []);
+
+  const malformed = new FakeTransport();
+  malformed.responses.push(ok({
+    ...mergeResponse,
+    contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+    next_action_keys: "open_and_schedule_source",
+  }));
+
+  const refused = await new ScenarioClient(malformed).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(refused.ok, false);
+  if (refused.ok) return;
+  assert.equal(refused.error.code, "INVALID_SCENARIO_RESPONSE");
+});
+
+
+/**
+ * One register row as the service answers for it (Help v26 pp.24-25, SC-12): the merge entry
+ * visible but disabled, with the same code the write refuses with.
+ */
+const menuState = {
+  contract_version: "cubi-scenario-menu-state.v1",
+  kind: "scenario_menu_state",
+  tenant_id: "tenant-1",
+  project_id: "preview-rps-01-R1",
+  what_if_status: true,
+  has_source_link: true,
+  source_project_id: "preview-rps-01",
+  link_status: "open",
+  create_reflection: { visible: true, enabled: true, reason_code: "" },
+  merge_reflection: {
+    visible: true,
+    enabled: false,
+    hidden_reason: "",
+    blockers: [{ code: "SCENARIO_SOURCE_CHECKED_OUT", on: ["source"], detail: { holders: { source: "u-2" } } }],
+    source: { project_id: "preview-rps-01", name: "Seeded Schedule", status: "active", checkout_state: "checked_out" },
+  },
+  divergences: [{
+    code: "MENU_DISABLE_EXCLUSIVE_OPEN",
+    clause: "G57535-02 p.25: disabled when the source is opened in Exclusive mode by another user",
+    note: "DEC-006: the lease holder is reported in its place.",
+  }],
+};
+
+test("the menu-state read is checked against its contract before a menu is painted", async () => {
+  const transport = new FakeTransport();
+  transport.responses = [
+    { ok: true, data: menuState },
+    // A different contract version is not the same answer; the register must not read it.
+    { ok: true, data: { ...menuState, contract_version: "cubi-scenario-menu-state.v0" } },
+    // A blocker list that arrived as prose cannot be trusted to be empty-or-authoritative.
+    { ok: true, data: { ...menuState, merge_reflection: { ...menuState.merge_reflection, blockers: "checked out" } } },
+    // A create entry with no reason code would leave a disabled item that says nothing.
+    { ok: true, data: { ...menuState, create_reflection: { visible: true, enabled: false } } },
+  ];
+  const client = new ScenarioClient(transport);
+
+  const answered = await client.getMenuState(context, "preview-rps-01-R1");
+  assert.equal(answered.ok, true);
+  if (answered.ok) {
+    assert.equal(answered.data.merge_reflection.visible, true);
+    assert.equal(answered.data.merge_reflection.enabled, false);
+    assert.deepEqual(answered.data.merge_reflection.blockers.map((item) => item.code), ["SCENARIO_SOURCE_CHECKED_OUT"]);
+    assert.deepEqual(answered.data.merge_reflection.blockers[0]?.on, ["source"]);
+    assert.equal(answered.data.merge_reflection.source.status, "active");
+    assert.deepEqual(answered.data.divergences[0]?.code, "MENU_DISABLE_EXCLUSIVE_OPEN");
+    assert.equal(Object.isFrozen(answered.data), true);
+  }
+  assert.deepEqual(transport.calls[0], {
+    method: "GET",
+    path: "/api/projects/preview-rps-01-R1/scenario/menu-state",
+  });
+
+  for (const label of ["contract version", "blocker shape", "create reason"]) {
+    const refused = await client.getMenuState(context, "preview-rps-01-R1");
+    assert.equal(refused.ok, false, `${label} must not reach the register as a menu answer`);
+    if (!refused.ok) assert.equal(refused.error.code, "INVALID_SCENARIO_RESPONSE");
+  }
+});
+
+
+/**
+ * One page of register rows as the service answers them (Help v26 p.24, SC-13): the
+ * Source Project field is a read-only label of the source's Project ID, so the batch has
+ * to arrive whole or not at all.
+ */
+const sourceLinks = {
+  contract_version: "cubi-scenario-source-links.v1",
+  kind: "scenario_source_links",
+  requested: 3,
+  unlinked: ["preview-rps-01"],
+  orphaned: [] as string[],
+  links: {
+    "preview-rps-01-R1": {
+      project_id: "preview-rps-01-R1",
+      source_project_id: "preview-rps-01",
+      source_revision: 7,
+      status: "open",
+      created_at: "2026-12-08T00:00:00+00:00",
+    },
+    "preview-rps-01-R2": {
+      project_id: "preview-rps-01-R2",
+      source_project_id: "preview-rps-01",
+      source_revision: 7,
+      status: "merged",
+      created_at: "2026-12-08T00:05:00+00:00",
+    },
+  },
+};
+
+test("the Source Project column is one contract-checked batch read, not a row lookup", async () => {
+  const transport = new FakeTransport();
+  transport.responses = [
+    { ok: true, data: sourceLinks },
+    // Another contract version is another answer; the column must not be painted from it.
+    { ok: true, data: { ...sourceLinks, contract_version: "cubi-scenario-source-links.v0" } },
+    // A link filed under one row while naming another would put a source on the wrong
+    // project, which is exactly the failure the read-only field must not inherit.
+    { ok: true, data: { ...sourceLinks, links: { ...sourceLinks.links, "preview-rps-01-R1": { ...sourceLinks.links["preview-rps-01-R1"], project_id: "preview-rps-01-R9" } } } },
+    // The buckets are part of the answer: a field that cannot tell "not a reflection" from
+    // "no answer read" would be a guess.
+    { ok: true, data: { ...sourceLinks, unlinked: "preview-rps-01" } },
+    // A revision the client cannot compare against is not the stored link.
+    { ok: true, data: { ...sourceLinks, links: { ...sourceLinks.links, "preview-rps-01-R1": { project_id: "preview-rps-01-R1", source_project_id: "preview-rps-01", status: "open", created_at: "2026-12-08T00:00:00+00:00" } } } },
+  ];
+  const client = new ScenarioClient(transport);
+
+  const answered = await client.getSourceLinks(context, [
+    "preview-rps-01",
+    "preview-rps-01-R1",
+    "preview-rps-01-R2",
+  ]);
+  assert.equal(answered.ok, true);
+  if (answered.ok) {
+    assert.deepEqual(Object.keys(answered.data.links).sort(), ["preview-rps-01-R1", "preview-rps-01-R2"]);
+    assert.equal(answered.data.links["preview-rps-01-R1"]?.source_project_id, "preview-rps-01");
+    assert.equal(answered.data.links["preview-rps-01-R2"]?.status, "merged");
+    assert.deepEqual(answered.data.unlinked, ["preview-rps-01"]);
+    assert.equal(Object.isFrozen(answered.data), true);
+  }
+  assert.deepEqual(transport.calls[0], {
+    method: "GET",
+    path: "/api/scenario/source-links?projects=preview-rps-01%2Cpreview-rps-01-R1%2Cpreview-rps-01-R2",
+  });
+
+  for (const label of ["contract version", "link keyed to another row", "unlinked shape", "missing revision"]) {
+    const refused = await client.getSourceLinks(context, ["preview-rps-01", "preview-rps-01-R1"]);
+    assert.equal(refused.ok, false, `${label} must not reach the register as a column answer`);
+    if (!refused.ok) assert.equal(refused.error.code, "INVALID_SCENARIO_RESPONSE");
+  }
+});
+
+test("an empty register page asks the server nothing and still paints empty fields", async () => {
+  const transport = new FakeTransport();
+  const client = new ScenarioClient(transport);
+
+  const empty = await client.getSourceLinks(context, ["", "  ", ""]);
+
+  assert.equal(empty.ok, true);
+  if (empty.ok) {
+    assert.equal(empty.data.requested, 0);
+    assert.deepEqual(empty.data.links, {});
+    assert.equal(empty.data.contract_version, "cubi-scenario-source-links.v1");
+  }
+  assert.deepEqual(transport.calls, []);
 });

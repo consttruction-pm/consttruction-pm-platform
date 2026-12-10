@@ -13,8 +13,13 @@ import {
 import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
-import { ScenarioClient } from "./scenario-api.js";
-import { mountScenarioMergeDialog, refusalNotice } from "./scenario-merge-dialog.js";
+import { ScenarioClient, type ScenarioMenuState, type ScenarioSourceLink } from "./scenario-api.js";
+import {
+  mountScenarioMergeDialog,
+  postMergeNotice,
+  refusalNotice,
+  statusWriteDeniedReason,
+} from "./scenario-merge-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import { WebSyncRuntime } from "./sync-runtime.js";
 import { WorkspaceReadClient } from "./workspace-read-api.js";
@@ -50,6 +55,7 @@ import {
 } from "./workspace-model.js";
 import {
   beginWorkspaceRepaint,
+  refreshProjectRegister,
   invalidateWorkspaceRender,
   isWorkspaceTopLayoutAvailable,
   isWorkspaceTraceLogicAvailable,
@@ -166,6 +172,13 @@ import {
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
 import {
+  ALL_PORTFOLIO_KEY,
+  loadPortfolioSelection,
+  portfolioDraftKey,
+  storePortfolioSelection,
+  type PortfolioSelectionDialogState,
+} from "./workspace-portfolio.js";
+import {
   buildSummarizeRunBody,
   defaultSummarizeDraft,
   defaultSummarizeState,
@@ -207,13 +220,15 @@ import { mountWorkspaceExpensesPage } from "./workspace-expenses.js";
 import { mountWorkspaceRisksPage } from "./workspace-risks.js";
 import { mountWorkspaceReportsPage } from "./workspace-reports.js";
 import { mountWorkspaceTrackingPage } from "./workspace-tracking.js";
-import { loadPreferences, mountWorkspaceAdministrationPage } from "./workspace-administration.js";
+import { loadPreferences, loadUsers, mountWorkspaceAdministrationPage } from "./workspace-administration.js";
 import { mountWorkspaceExchangePage } from "./workspace-exchange.js";
 import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-activity-export.js";
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
+import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
+import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
 import { mountWorkspaceReplaceDialog } from "./workspace-replace.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
@@ -310,6 +325,84 @@ function getDetailsTransport(): FetchApiTransport {
 }
 let currentWorkspaceState: WorkspaceState | null = null;
 let currentBootstrap: ProjectBootstrap | null = null;
+/**
+ * The Projects register's scenario menu answers (Help v26 pp.24-25, SC-12).
+ *
+ * A context menu is built synchronously, so the answer cannot be awaited at the click;
+ * main.ts reads it when the register loads and again on every right-click, and the view
+ * renders only what is cached here. A row with no answer yet keeps the shape it always
+ * had, which is the one direction a stale read is allowed to be wrong in: the cache can
+ * take an entry away, and can never grant one the service would refuse (DEC-014).
+ */
+const scenarioMenuStates = new Map<string, ScenarioMenuState>();
+const scenarioMenuPending = new Set<string>();
+let scenarioMenuClient: ScenarioClient | null = null;
+
+async function prefetchScenarioMenuStates(only?: string): Promise<void> {
+  const bootstrap = currentBootstrap;
+  if (!bootstrap) return;
+  scenarioMenuClient ??= new ScenarioClient(new FetchApiTransport(window.location.origin));
+  const client = scenarioMenuClient;
+  const rows = bootstrap.openableProjects().filter((project) => !only || project.project_id === only);
+  await Promise.all(rows.slice(0, 24).map(async (project) => {
+    if (scenarioMenuPending.has(project.project_id)) return;
+    scenarioMenuPending.add(project.project_id);
+    try {
+      const result = await client.getMenuState(
+        { tenant_id: project.tenant_id, project_id: project.project_id, revision: project.revision },
+        project.project_id,
+      );
+      if (result.ok) scenarioMenuStates.set(project.project_id, result.data);
+    } finally {
+      scenarioMenuPending.delete(project.project_id);
+    }
+  }));
+}
+/**
+ * The Projects register's Source Project column (Help v26 p.24, SC-13).
+ *
+ * One batch read answers every row the session's list contains, because p.24 makes the
+ * link a field of the row rather than a dialog lookup. Like the menu cache above, it is
+ * only ever cleared and refilled from the service's own answer: a row whose link the
+ * server did not name shows an empty field, so a stale read can remove the value but can
+ * never invent one (DEC-014).
+ */
+const scenarioSourceLinks = new Map<string, ScenarioSourceLink>();
+let scenarioSourceLinksClient: ScenarioClient | null = null;
+let scenarioSourceLinksInflight: Promise<void> | null = null;
+
+function prefetchScenarioSourceLinks(host?: HTMLElement | null): Promise<void> {
+  if (scenarioSourceLinksInflight) return scenarioSourceLinksInflight;
+  const run = (async () => {
+    const bootstrap = currentBootstrap;
+    if (!bootstrap) return;
+    const rows = bootstrap.openableProjects();
+    if (!rows.length) {
+      scenarioSourceLinks.clear();
+      return;
+    }
+    scenarioSourceLinksClient ??= new ScenarioClient(new FetchApiTransport(window.location.origin));
+    const first = rows[0];
+    const result = await scenarioSourceLinksClient.getSourceLinks(
+      { tenant_id: first.tenant_id, project_id: first.project_id, revision: first.revision },
+      rows.map((row) => row.project_id),
+    );
+    if (!result.ok) return;
+    scenarioSourceLinks.clear();
+    for (const [projectId, link] of Object.entries(result.data.links)) {
+      scenarioSourceLinks.set(projectId, link);
+    }
+    // The register was painted before this answer existed, so the column is repainted
+    // here; a refusal leaves the cells that are already shown rather than guessing.
+    if (host) refreshProjectRegister(host);
+  })();
+  scenarioSourceLinksInflight = run;
+  run.finally(() => {
+    if (scenarioSourceLinksInflight === run) scenarioSourceLinksInflight = null;
+  });
+  return run;
+}
+
 /** Authoritative metadata of the open project, read from the session service. */
 let activeProjectSummary: ProjectSummary | null = null;
 let activeProjectSummaryProjectId: string | null = null;
@@ -425,6 +518,11 @@ let reportBatchesLoading = false;
 let levelResourcesState: LevelResourcesDialogState | null = null;
 let levelResourcesKey = "";
 let levelResourcesLoading = false;
+// File > Select Project Portfolio (Help v26 Alt-F, L): the session's portfolio contract, the
+// radio the user is on, and whether a read is already in flight. Host-owned like every other
+// dialog state, because the shell never fetches.
+let portfolioState: PortfolioSelectionDialogState | null = null;
+let portfolioLoading = false;
 let summarizeState: SummarizeDialogState | null = null;
 let summarizeKey = "";
 let summarizeLoading = false;
@@ -2236,6 +2334,17 @@ function renderApp(
             "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند."), "error");
           return;
         }
+        if (created.error.code === "SCENARIO_STATUS_WRITE_DENIED") {
+          // p.88's Note (G57535-02 printed p.88 of 93, corpus 6541-6542) refused the what-if
+          // mark, so this is a grant problem and not a broken write. The generic line
+          // below can only name the code, and it stays silent about the reflection
+          // project that *was* created and left unlinked; the refusal's own sentence
+          // says both, in the interface language, from the same table the dialog uses.
+          scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+            `Create Reflection failed: ${statusWriteDeniedReason("en")}`,
+            `ساختن بازتاب ناموفق بود: ${statusWriteDeniedReason("fa")}`), "error");
+          return;
+        }
         scenarioOperationNotice(translateWorkspaceUiText(state.locale,
           `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
           `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`), "error");
@@ -2244,6 +2353,12 @@ function renderApp(
       // The register renders the session's own list: re-read it so the new
       // what-if row is visible, then repaint without disturbing open dialogs.
       await currentBootstrap?.refreshProjects();
+      // The new row has no menu answer yet, and its source's link did not change; ask for
+      // both so the first right-click on either row is the service's own answer (pp.24-25).
+      void prefetchScenarioMenuStates();
+      // The new row is a reflection the moment it exists, so its Source Project cell has to
+      // be re-read with the list rather than waiting for a page reload (p.24).
+      void prefetchScenarioSourceLinks(container);
       const current = currentWorkspaceState;
       if (current) renderAppPreservingDrafts(container, current, persistence);
       scenarioOperationNotice(translateWorkspaceUiText(state.locale,
@@ -2264,13 +2379,24 @@ function renderApp(
       canWrite: canWriteProject(activeWorkspaceRoles),
       client,
       context: scenarioContext,
-      onMerged: () => {
+      onMerged: (merged) => {
+        // p.23 of 61: "We suggest opening and scheduling the source project after
+        // merging changes into it." The dialog closes on success, so this notice is the
+        // only place that instruction reaches the operator — and it is the applied
+        // answer's own lines, localized from the ids the service sent (DEC-014).
+        scenarioOperationNotice(postMergeNotice(state.locale, merged), "ok");
         // The source project's records changed. Re-read it only when it is the
         // open project; a background source must not hijack the workspace.
         const after = currentWorkspaceState;
         if (after && after.context.project_id === previewed.data.source.project_id) {
           void refreshWorkspaceAfterWbsMutation(null);
         }
+        // DEC-008: this reflection merges once, so its own row's merge entry has to go
+        // disabled on the register without the user reloading the page (p.25).
+        void prefetchScenarioMenuStates();
+        // The merge stamps the link rather than removing it, and the column shows the
+        // source either way; re-reading it keeps the cell the service's answer (p.24).
+        void prefetchScenarioSourceLinks(container);
       },
     });
   };
@@ -3284,6 +3410,36 @@ function renderApp(
         if (name && name.trim()) void saveLayoutAs(name.trim());
         return;
       }
+      case "view.tracking-layouts": {
+        // Help v26 Ch.8, printed "Page 2 of 31": "Choose Enterprise, Tracking, then choose View,
+        // Layout, Open" (docs/reference/help/engineering-v26/pages.txt). This is the server's
+        // tracking-layout register — the documents under
+        // /p6/tracking-layouts — not the CUBI activity-layout chooser above, which saves a
+        // presentation snapshot in the layout document. The window's own /catalogue read decides
+        // which kinds and availability rows it offers, `canRecord` only disables writes the
+        // project's own privilege gate would refuse, and the "Another User" directory is passed as
+        // a loader because /administration/users is an admin route: a tracker reads the register
+        // without reading the directory, and the window then shares by id. Closing needs no
+        // workspace re-read: the register stores layout documents and touches no activity row.
+        mountWorkspaceTrackingLayoutsDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          // Help p.3 words the availability choice as "All Users, the Current User, or Another
+          // User"; the register stores the id, so the frame is told which account that is.
+          currentUserId: activeWorkspaceUserId,
+          fields: state.p6FieldRegistry?.fields ?? [],
+          users: async () => {
+            const view = await loadUsers(
+              new FetchApiTransport(window.location.origin),
+              state.context,
+            );
+            return view.ok ? view.data.users : [];
+          },
+        });
+        return;
+      }
       case "view.zoom-in":
       case "view.zoom-out": {
         const order: WorkspaceState["ganttScale"][] = ["year", "quarter", "month", "week", "day"];
@@ -3410,6 +3566,28 @@ function renderApp(
           projects: currentBootstrap?.openableProjects() ?? [],
           locale: state.locale,
           canRecord: canWriteProject(activeWorkspaceRoles),
+          onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.update-progress": {
+        // Help v26 Ch.14 (printed "Page 181 of 187"): Update Progress is a dialog of its own on
+        // the open project — a New Data Date field, the three "Update Progress For" rules, and
+        // the recalculation switch — and its Apply "changes Current Data date to the New Data
+        // Date you specify" (printed "Page 182 of 187"). So the window takes this project's
+        // context and the layout's selection, and reads every date, label and count from
+        // /p6/update-progress rather than guessing them here. `canRecord` mirrors the Admin >
+        // Project "Apply Actuals" box (G57530-01, chunk 489) that both writes bind to; the server
+        // stays the authority. A run rewrites activity rows and moves the data date, so the
+        // workspace is re-read when the run is applied and again when the dialog closes.
+        mountWorkspaceUpdateProgressDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          selectedActivityIds: selectedActivityIdList(state),
+          projectName: activeProjectLabel(state.context.project_id),
           onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
           onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
         });
@@ -3994,6 +4172,109 @@ function renderApp(
     }
   };
   /**
+   * File > Select Project Portfolio host half (Help v26 Alt-F, L; the dialog sentence is
+   * pages.txt:2853-2862 and the procedure "Change the current portfolio" is pages.txt:6750-6759).
+   * Open reads the session's portfolio contract; OK stores the choice and then applies Help's own
+   * consequence in Help's order - the projects that are open close, and the Projects window
+   * re-renders from the register the server narrowed through that choice. The dialog never shows
+   * a portfolio the read did not return, and a stored preference is re-read from the server rather
+   * than echoed from what was clicked.
+   */
+  const portfolioReopen = (): void => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "select-portfolio", { notify: false });
+  };
+  const currentPortfolioState = (): PortfolioSelectionDialogState =>
+    portfolioState ?? {
+      selection: null,
+      draftKey: ALL_PORTFOLIO_KEY,
+      busy: false,
+      loaded: false,
+      error: null,
+    };
+  const openPortfolioPicker = async (): Promise<void> => {
+    if (portfolioLoading) {
+      portfolioReopen();
+      return;
+    }
+    portfolioLoading = true;
+    portfolioState = { ...currentPortfolioState(), busy: true, error: null };
+    portfolioReopen();
+    try {
+      const selection = await loadPortfolioSelection(aiTransport, state.context);
+      portfolioState = {
+        selection,
+        draftKey: portfolioDraftKey(selection, currentPortfolioState()),
+        busy: false,
+        loaded: true,
+        error: null,
+      };
+    } catch (error) {
+      portfolioState = {
+        ...currentPortfolioState(),
+        busy: false,
+        loaded: false,
+        error: error instanceof Error ? error.message : "PORTFOLIO_SELECTION_UNAVAILABLE",
+      };
+    } finally {
+      portfolioLoading = false;
+      portfolioReopen();
+    }
+  };
+  const applyPortfolioSelection = async (
+    action: "select" | "reload",
+    payload: { portfolioKey: string },
+  ): Promise<void> => {
+    const current = currentPortfolioState();
+    if (action === "reload") {
+      await openPortfolioPicker();
+      return;
+    }
+    if (!current.selection) {
+      portfolioReopen();
+      return;
+    }
+    if (!current.selection.persisted) {
+      portfolioState = { ...current, busy: false, error: "PORTFOLIO_STORE_UNAVAILABLE" };
+      portfolioReopen();
+      return;
+    }
+    if (payload.portfolioKey === current.selection.current) {
+      // Help closes the open projects as a consequence of opening a portfolio. Choosing the
+      // portfolio that is already current has no such consequence, so nothing is written and no
+      // project is closed - the dialog just reports the state it read.
+      portfolioReopen();
+      return;
+    }
+    portfolioState = { ...current, draftKey: payload.portfolioKey, busy: true, error: null };
+    portfolioReopen();
+    try {
+      const selection = await storePortfolioSelection(
+        aiTransport,
+        state.context,
+        payload.portfolioKey,
+      );
+      portfolioState = {
+        selection,
+        draftKey: selection.current,
+        busy: false,
+        loaded: true,
+        error: null,
+      };
+      // The Projects window renders the bootstrap's cached register, so it has to be re-read
+      // before the close-all render or the narrowing would be invisible.
+      await currentBootstrap?.refreshProjects();
+      runDesktopCommand("project.close-all");
+    } catch (error) {
+      portfolioState = {
+        ...currentPortfolioState(),
+        busy: false,
+        error: error instanceof Error ? error.message : "PORTFOLIO_SELECTION_STORE_FAILED",
+      };
+      portfolioReopen();
+    }
+  };
+  /**
    * Tools > Summarize host half. `summarize_catalogue` is read once per project when
    * the dialog opens, the scope radio and the "Summarize to WBS Level" field edit the
    * draft locally, and Run POSTs `summarize_run_result` over the same route with the
@@ -4313,6 +4594,9 @@ function renderApp(
       // Tools > Level Resources: the catalogue contract and draft the host owns;
       // without this pass the dialog would forever show its loading state.
       levelResources: currentLevelResourcesState(),
+      // File > Select Project Portfolio: the session's portfolio rows and current choice,
+      // read by the host. Without this pass the dialog would forever show its loading state.
+      portfolio: currentPortfolioState(),
       // Tools > Summarize: the p6-summarize.v1 catalogue, the scope the fly-out chose
       // and the draft the host owns; without this pass the dialog would forever show
       // its loading state.
@@ -4420,6 +4704,7 @@ function renderApp(
         if (name === "report-groups") void openReportGroups();
         if (name === "report-batches") void openReportBatches();
         if (name === "level-resources") void openLevelResources();
+        if (name === "select-portfolio") void openPortfolioPicker();
         if (name === "summarize") void openSummarize();
         // publish-announcement is static: the announcement dialog has no fetch.
       },
@@ -4434,6 +4719,9 @@ function renderApp(
       },
       onLevelResources: (action, payload) => {
         void applyLevelResources(action, payload);
+      },
+      onPortfolio: (action, payload) => {
+        void applyPortfolioSelection(action, payload);
       },
       onSummarize: (action, payload) => {
         void applySummarize(action, payload);
@@ -4993,6 +5281,15 @@ function renderApp(
     // classifies the row and hands over its id.
     onScenarioContextCommand: (command, projectId) => {
       void runScenarioContextCommand(command, projectId);
+    },
+    // The pp.24-25 menu states: the view reads the cached answer for the row it is painting,
+    // and a right-click asks for a fresh one so the next menu is current (the merge that
+    // just landed, the checkout that just happened) without a page reload.
+    scenarioMenuState: (projectId) => scenarioMenuStates.get(projectId),
+    // p.24's Source Project field, painted from the batch this session's row list asked for.
+    scenarioSourceLink: (projectId) => scenarioSourceLinks.get(projectId),
+    onScenarioMenuProbe: (projectId) => {
+      void prefetchScenarioMenuStates(projectId);
     },
     // The interactive Details surface may only replace the pane while it is
     // actually showing Details; Trace Logic and a hidden pane are untouched.
@@ -6464,6 +6761,10 @@ function renderBootstrapState(
     // The server confirmed this context, so it is safe to remember it and to
     // reopen the same project and menu after a refresh.
     currentBootstrap = bootstrap;
+    // The Projects register can be right-clicked before anything else in the session
+    // happens, so pp.24-25's menu answers are read as soon as the server confirms the context.
+    void prefetchScenarioMenuStates();
+    void prefetchScenarioSourceLinks(container);
     activeWorkspaceUserId = state.userId;
     activeWorkspaceRoles = state.roles;
     if (!state.sharedReference) {

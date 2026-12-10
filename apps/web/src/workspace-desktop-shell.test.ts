@@ -1367,7 +1367,6 @@ test("Help's Edit flyouts and Tools/Project rows carry their documented letters 
   assert.equal(item("tools", "tools.schedule")?.command, "tools.run-schedule");
   assert.equal(item("tools", "tools.search")?.accessKey, "e", "search no longer claims Help's Schedule letter");
   for (const [id, letter, target] of [
-    ["tools.update-progress", "u", "progress"],
     ["tools.monitor-thresholds", "m", "thresholds"],
     ["tools.issue-navigation", "i", "issues"],
   ] as const) {
@@ -1376,6 +1375,23 @@ test("Help's Edit flyouts and Tools/Project rows carry their documented letters 
     assert.equal(row?.window, target, `${id} opens the canonical ${target} window`);
     assert.equal(row?.disabledReason, undefined);
   }
+
+  // Help v26 Ch.14 (printed "Page 181 of 187") gives Tools > Update Progress its own dialog box,
+  // and CUBI now ships that dialog over p6-update-progress.v1. The row therefore runs the command
+  // that opens the window instead of switching to Progress, which was only a stand-in while no
+  // such surface existed; the Help letter, the command, the absence of a window target and the
+  // absence of a grey-out are the four facts that changed together.
+  const updateProgress = item("tools", "tools.update-progress");
+  assert.equal(updateProgress?.accessKey, "u", "tools.update-progress answers Help's Alt+T, U");
+  assert.equal(updateProgress?.command, "tools.update-progress");
+  assert.equal(updateProgress?.window, undefined, "Update Progress is a dialog, not a window switch");
+  assert.equal(
+    updateProgress?.disabledReason,
+    undefined,
+    "the surface and its endpoints exist, so the row must not be greyed",
+  );
+  assert.match(updateProgress?.label.en ?? "", /Update Progress/);
+  assert.equal(updateProgress?.label.fa, "به‌روزرسانی پیشرفت…", "the menu row and the dialog heading say the same thing");
 
   // Help v26 Ch.6 (printed "Page 16 of 61") gives Tools > Apply Actuals its own dialog box, and
   // CUBI now ships that dialog over p6-apply-actuals.v1. The row therefore runs a command that

@@ -31,6 +31,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Iterator, Mapping, Protocol
 
+from .register_transaction import transaction_scope
+
 
 CONTRACT_VERSION = "p6-global-change-api.v1"
 DEFAULT_PREVIEW_TTL_SECONDS = 15 * 60
@@ -228,55 +230,6 @@ def _parse_iso(value: str) -> datetime:
 
 def _bool(value: object) -> bool:
     return bool(value) if isinstance(value, bool) else str(value) in {"1", "true", "True"}
-
-
-@contextmanager
-def transaction_scope(connection: object) -> Iterator[None]:
-    """Enter the transaction a write needs, in whichever dialect the connection speaks.
-
-    One guarantee in three cases: a statement issued inside this scope is either
-    fully applied or fully absent, and the scope never ends a transaction it did
-    not open.
-
-    * ``sqlite3.Connection`` -- the historical behavior, unchanged: if the caller is
-      already inside a transaction (``GlobalChangeService.apply`` opened one) the
-      scope does nothing; otherwise it opens ``BEGIN IMMEDIATE`` and commits, or
-      rolls back and re-raises.
-    * a psycopg connection, which includes the deployment's ``RequestConnection``
-      proxy (it delegates every attribute to the pooled connection) -- psycopg 3.3
-      exposes no ``in_transaction`` attribute, so the SQLite test cannot be reused
-      here, and the request boundary already owns the transaction. psycopg's own
-      ``transaction()`` is the missing primitive: a real ``BEGIN`` while the
-      connection is idle, a ``SAVEPOINT`` when a request transaction is already
-      open, so a rejected bulk change is discarded selectively instead of ending
-      the request that carried it.
-    * anything else is left alone. A connection this module does not understand
-      must not be handed a ``BEGIN`` in a dialect it may not speak; the composition
-      gate is what refuses such a repository instead.
-    """
-
-    if isinstance(connection, sqlite3.Connection):
-        if connection.in_transaction:
-            yield
-            return
-        connection.execute("BEGIN IMMEDIATE")
-        try:
-            yield
-        except BaseException:
-            if connection.in_transaction:
-                connection.rollback()
-            raise
-        else:
-            connection.commit()
-        return
-
-    open_transaction = getattr(connection, "transaction", None)
-    if callable(open_transaction):
-        with open_transaction():
-            yield
-        return
-
-    yield
 
 
 _PREVIEW_SELECT = (

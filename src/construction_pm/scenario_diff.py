@@ -108,7 +108,13 @@ NOT_COMPARED_DOMAINS: dict[str, str] = {
     "resources": "resource assignments are owned by the resource surface",
     "costs": "costs and expenses are owned by the cost surface",
     "documents": "documents are owned by the documents surface",
-    "risks": "the risk register is not merged by a reflection (G57535-02 p.22)",
+    "risks": (
+        # G57535-02 printed p.23, not p.22: the Keep/Delete check boxes are p.22 (corpus
+        # 15542, 15544) while the risk sentence sits above the `Page 23 of 61` footer (15610)
+        # at corpus 15563-15566, so the answer has to name both halves it gives.
+        "the risk register is not merged by a reflection, and the reflection's own risk "
+        "record survives only while the reflection is kept (G57535-02 p.23)"
+    ),
     "user_defined_fields": "UDF values are owned by the UDF surface",
 }
 
@@ -1107,8 +1113,8 @@ class ScenarioDifferenceService:
                     status=STATUS_DUPLICATE_RECORD,
                     activity_id=activity_id,
                     note=(
-                        "duplicate activity id: resources will not be updated "
-                        "automatically by a merge (G57535-02 p.25)"
+                        "duplicate activity id: resources will not be updated by a merge "
+                        "— update the resources in the source project manually (G57535-02 p.25)"
                     ),
                 )
             )

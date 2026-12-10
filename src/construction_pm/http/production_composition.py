@@ -18,6 +18,7 @@ from construction_pm.backend_p0.schedule_query import ScheduleQueryAPI, Schedule
 from construction_pm.activity_master_repository import (
     ActivityMasterRepository,
     PostgresActivityMasterRepository,
+    persisted_activity_count,
 )
 from construction_pm.activity_progress_history import ActivityProgressHistoryRepository
 from construction_pm.backend_p0.transactions import TransactionManager
@@ -147,15 +148,27 @@ from construction_pm.http.global_change_definition_routes import (
     GlobalChangeDefinitionHttpRoutes,
 )
 from construction_pm.tracking_layout_api import TrackingLayoutService
-from construction_pm.tracking_layout_persistence import SQLiteTrackingLayoutStore
+from construction_pm.tracking_layout_persistence import (
+    PostgresTrackingLayoutStore,
+    SQLiteTrackingLayoutStore,
+)
 from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
 from construction_pm.leveling_log_api import LevelingLogService
-from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
+from construction_pm.leveling_log_persistence import (
+    PostgresLevelingLogStore,
+    SQLiteLevelingLogStore,
+)
+from construction_pm.portfolio_selection_persistence import (
+    SQLitePortfolioSelectionStore,
+)
 from construction_pm.summarize_persistence import SQLiteProjectSummaryStore
 from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 from construction_pm.apply_actuals_api import ApplyActualsService
 from construction_pm.apply_actuals_persistence import SQLiteApplyActualsRunStore
 from construction_pm.http.apply_actuals_routes import ApplyActualsHttpRoutes
+from construction_pm.http.update_progress_routes import UpdateProgressHttpRoutes
+from construction_pm.update_progress_api import UpdateProgressService, facts_from_schedule_data
+from construction_pm.update_progress_persistence import SQLiteUpdateProgressRunStore
 from construction_pm.project_schedule_settings_repository import (
     ProjectScheduleSettingsRepository,
 )
@@ -167,10 +180,10 @@ from construction_pm.p6_financial_period_repository import (
 )
 
 
-def _global_change_backend(
+def _register_backend(
     activities: ActivityMasterRepository | None,
 ) -> tuple[str, object] | None:
-    """Which engine can carry the Global Change family, and on which connection.
+    """Which engine can carry a persisted document register, and on which connection.
 
     ``("sqlite", connection)`` for the preview slice, ``("postgres", connection)`` for
     the deployment, ``None`` for anything else. A window that can list activities but
@@ -182,6 +195,12 @@ def _global_change_backend(
     because the deployment hands repositories a request-scoped proxy whose target is
     bound per request, so no ``isinstance`` test on the connection can tell a database
     dialect at composition time.
+
+    This is one rule for four families -- the Global Change engine and its saved
+    specifications, the tracking-layout register (TRK-002) and the leveling-log
+    register (SCH-005) -- because all four store documents on the connection the
+    authoritative Activity Master already uses, and a register that cannot write inside
+    the request transaction is worse than an unmounted one.
     """
 
     if activities is None:
@@ -194,6 +213,20 @@ def _global_change_backend(
     if isinstance(activities, PostgresActivityMasterRepository):
         return ("postgres", connection)
     return None
+
+
+def _global_change_backend(
+    activities: ActivityMasterRepository | None,
+) -> tuple[str, object] | None:
+    """The Global Change family's engine decision; the rule is :func:`_register_backend`.
+
+    Kept as the name UTIL-001's composition tests import, and as the place that
+    family's reasoning is documented. It delegates: no second copy of the decision
+    exists, so a window cannot disagree with the register beside it about which
+    engines are mountable.
+    """
+
+    return _register_backend(activities)
 
 
 def _build_global_change_routes(
@@ -296,20 +329,34 @@ def _build_tracking_layout_routes(
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
 ) -> TrackingLayoutHttpRoutes | None:
-    """Mount the tracking-layout register, or not at all.
+    """Mount the tracking-layout register on whichever engine the deployment runs.
 
-    A saved layout is a persisted document, so the family needs the same
-    transactional SQLite connection the activity master uses. A deployment wired
-    with some other activity repository gets ``None`` here: the routes are absent
-    and answer 404 through the lifecycle router, rather than pretending a layout
-    was saved. ``initialize`` is ``IF NOT EXISTS``, so a restart is a no-op.
+    A saved layout is a persisted document, so the family needs the same transactional
+    connection the activity master uses -- which is what :func:`_register_backend`
+    decides. Both engines now satisfy it: the SQLite repository of the preview slice,
+    and ``PostgresActivityMasterRepository`` on the deployment, where the store joins
+    the request transaction through ``register_transaction.transaction_scope`` and the
+    request boundary stays the only committer.
+
+    A deployment wired with some other activity repository still gets ``None``: the
+    routes are absent and answer 404 through the lifecycle router, rather than
+    pretending a layout was saved. Only the SQLite branch calls ``initialize`` here --
+    boot has to stay DDL-free and the request connection is not even bound at
+    composition time, so the PostgreSQL relations arrive with ``deployment/migrations``
+    step 49.
     """
 
-    connection = getattr(activities, "connection", None)
-    if activities is None or not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteTrackingLayoutStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteTrackingLayoutStore | PostgresTrackingLayoutStore = (
+            SQLiteTrackingLayoutStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresTrackingLayoutStore(connection)
     return TrackingLayoutHttpRoutes(
         service=TrackingLayoutService(
             store=store, clock=clock, audit_recorder=audit_recorder
@@ -321,25 +368,54 @@ def _build_tracking_layout_routes(
     )
 
 
+def _build_portfolio_selection_store(
+    *, activities: ActivityMasterRepository | None
+) -> SQLitePortfolioSelectionStore | None:
+    """Where a session's current portfolio is remembered, or ``None`` without SQLite.
+
+    ENG-KEY-K013 (File > Select Project Portfolio) stores one preference row per session, so
+    it joins the same transactional connection the activity master uses; a portfolio that one
+    worker remembers and the next forgets would narrow ``GET /api/projects`` unpredictably.
+    ``None`` is a real answer: the picker still lists the derived portfolios, the read says
+    ``persisted=false``, and the write refuses instead of pretending.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLitePortfolioSelectionStore(connection)
+    store.initialize()
+    return store
+
+
 def _build_leveling_log_service(
     *,
     activities: ActivityMasterRepository | None,
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
 ) -> LevelingLogService | None:
-    """The leveling register's service, or ``None`` when the deployment has no SQLite.
+    """The leveling register's service on either engine, or ``None`` when neither is wired.
 
     Like the tracking-layout register, a recorded leveling run is a persisted document,
-    so it joins the same transactional connection the activity master uses. Returning
-    ``None`` is a real answer: the provider then runs with no recorder, the schedule
-    behaves exactly as it did before SCH-005, and the log routes are absent.
+    so it joins the same transactional connection the activity master uses --
+    :func:`_register_backend`'s decision, shared so the two registers cannot disagree
+    about which deployment they mount on. Returning ``None`` is still a real answer for
+    an unrecognised repository: the provider then runs with no recorder, the schedule
+    behaves exactly as it did before SCH-005, and the log routes are absent rather than
+    accepting a record nothing saved.
     """
 
-    connection = getattr(activities, "connection", None)
-    if activities is None or not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteLevelingLogStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteLevelingLogStore | PostgresLevelingLogStore = (
+            SQLiteLevelingLogStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresLevelingLogStore(connection)
     return LevelingLogService(
         store=store, clock=clock, audit_recorder=audit_recorder
     )
@@ -442,6 +518,81 @@ def _build_apply_actuals_routes(
             actuals=period_actuals,
             assignments=assignments,
             runs=store,
+            clock=None if clock is None else clock.now,
+            connection=connection,
+            day_resolver=_day_resolver,
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_update_progress_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    settings_repository: ProjectScheduleSettingsRepository | None,
+    assignments: P6ResourceAssignmentRepository | None,
+    progress_api: P6ActivityProgressAPI | None,
+    schedule_facts_provider: Callable[[Any, Any], Any] | None,
+    calendar_registry_factory: Callable[[], CalendarResolverRegistry] | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+    authorization_policy: Any | None = None,
+) -> UpdateProgressHttpRoutes | None:
+    """Mount Update Progress, or not at all.
+
+    Apply writes activity rows, may write assignment unit rows, moves the data date and
+    records an immutable receipt on one connection, so the family needs the same SQLite
+    connection the Activity Master uses. It also needs the *early dates*, which no activity row
+    carries: :class:`ActivityMaster` has no ``planned_start`` and no ``early_finish`` column, so
+    the window reads them from the published schedule FACT projection the Gantt already uses.
+    Without that provider every candidate row is refused with
+    UPDATE_PROGRESS_SCHEDULE_FACTS_MISSING, which is the honest answer -- the alternative is a
+    dialog that invents a CPM result.
+
+    ``progress_api`` is optional on purpose: a composition without the progress-history stores
+    still has an Activity Master, and the family then writes the rows directly instead of
+    claiming events it cannot append.
+    """
+
+    if activities is None or settings_repository is None:
+        return None
+    if schedule_facts_provider is None:
+        return None
+    connection = getattr(activities, "connection", None)
+    if not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteUpdateProgressRunStore(connection)
+    store.initialize()
+
+    def _day_resolver(scope, settings):  # type: ignore[no-untyped-def]
+        if calendar_registry_factory is None:
+            return None
+        try:
+            return calendar_registry_factory().resolve(settings.project_calendar)
+        except Exception:  # noqa: BLE001 - an unbound calendar is a stated limitation
+            return None
+
+    def _facts(scope, auth_context):  # type: ignore[no-untyped-def]
+        try:
+            data = schedule_facts_provider(scope, auth_context)
+        except Exception:  # noqa: BLE001 - an unreadable projection is a stated refusal
+            return {}
+        return facts_from_schedule_data(data)
+
+    return UpdateProgressHttpRoutes(
+        service=UpdateProgressService(
+            settings=settings_repository,
+            activities=activities,
+            assignments=assignments,
+            progress_api=progress_api,
+            runs=store,
+            facts=_facts,
+            authorization_policy=authorization_policy,
             clock=None if clock is None else clock.now,
             connection=connection,
             day_resolver=_day_resolver,
@@ -687,6 +838,17 @@ def build_project_lifecycle_wsgi_app(
         calculation_context_repository=calculation_context_repository,
         leveling_input_resolver=leveling_input_resolver,
         cost_inputs_resolver=cost_inputs_resolver,
+        # SCH-006's stored half. A single aggregate read per answered query, bound to
+        # the same scope predicate the snapshot was composed from, and absent whenever
+        # no Activity Master is wired — which the served document then reports as an
+        # unmeasured stored side rather than a zero.
+        stored_activity_counter=(
+            None
+            if activity_master_repository is None
+            else lambda scope: persisted_activity_count(
+                activity_master_repository, scope
+            )
+        ),
         leveling_recorder=(
             None if leveling_log_service is None else leveling_log_service.sink
         ),
@@ -892,6 +1054,21 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    update_progress_routes = _build_update_progress_routes(
+        activities=activity_master_repository,
+        settings_repository=project_schedule_settings_repository,
+        assignments=tracking_resource_assignment_repository,
+        progress_api=activity_progress_api,
+        schedule_facts_provider=PublishedScheduleFactsProvider(
+            snapshot_repository, provider
+        ),
+        calendar_registry_factory=calendar_registry_factory,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+        authorization_policy=authorization_policy,
+    )
     comparisons_routes = _build_comparisons_routes(
         activities=activity_master_repository,
         wbs=wbs_master_repository,
@@ -977,6 +1154,11 @@ def build_project_lifecycle_wsgi_app(
         ai_assistant_orchestrator=ai_assistant_orchestrator,
         form_builder_api=form_builder_api,
         project_summary_store=project_summary_store,
+        # ENG-KEY-K013: File > Select Project Portfolio narrows GET /api/projects through the
+        # session's stored choice, so the route needs the one-row-per-session store.
+        portfolio_store=_build_portfolio_selection_store(
+            activities=activity_master_repository
+        ),
     )
     # Zero-intersection mount: dissolve and fill down routes (Help v26 K023/K033).
     # Builders return None fail-closed if dependencies are missing.
@@ -1004,6 +1186,7 @@ def build_project_lifecycle_wsgi_app(
                 tracking_layout_routes,
                 leveling_log_routes,
                 apply_actuals_routes,
+                update_progress_routes,
                 comparisons_routes,
                 dissolve_routes,
                 fill_down_routes,

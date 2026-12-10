@@ -40,6 +40,12 @@ from construction_pm.scenario_merge import (
     AFTER_KEEP,
     BAND_WITHOUT_CHECKBOX_REASON,
     MANUAL_DELETION_REASON,
+    MENU_CREATE_DENIED_PRIVILEGE,
+    MENU_MERGE_HIDDEN_NOT_REFLECTION,
+    MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF,
+    MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE,
+    MENU_STATE_CONTRACT_VERSION,
+    MERGE_FAILURE_LOG_NAME,
     MERGE_SERVICE_VERSION,
     ScenarioMergeService,
 )
@@ -875,6 +881,66 @@ def test_the_xer_backup_and_reflection_removal_options_are_refused(stack: Harnes
     assert _activity(stack, SOURCE, "A100").duration_value == Decimal("10")
 
 
+def test_the_post_merge_instruction_cites_printed_p23_and_carries_a_key(stack: Harness) -> None:
+    """G57535-02 printed p.23 of 61, the first Note under "Merge the changes".
+
+    "We suggest opening and scheduling the source project after merging changes into
+    it" (corpus 15576-15577, sheet footer `Page 23 of 61` at 15610). Two things are
+    pinned because the interface needs both: the sentence names the page it comes from
+    -- it cited p.22 until this was measured, and p.22's body is the After-merging
+    check boxes (15540-15547, footer at 15554) -- and it arrives beside a stable id,
+    so a Persian operator reads the advice instead of the journalled English.
+    """
+
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+
+    preview = service.merge(session_id, reflection_id, dry_run=True, now=stack.clock())
+    applied = service.merge(
+        session_id, reflection_id, run_id=preview["run_id"], now=stack.clock()
+    )
+
+    assert preview["next_action_keys"] == ["open_and_schedule_source"], preview
+    assert applied["next_action_keys"] == ["open_and_schedule_source"], applied
+    for label, result in (("preview", preview), ("apply", applied)):
+        sentences = result["next_actions"]
+        keys = result["next_action_keys"]
+        assert len(sentences) == len(keys), (label, sentences, keys)
+        assert sentences[0].startswith("Open and schedule the source project"), (label, sentences)
+        assert "G57535-02 p.23" in sentences[0], (label, sentences)
+        assert all("p.22" not in note for note in sentences), (label, sentences)
+
+    # The journal row keeps the same pair, so the merge log and the answer the operator
+    # was shown cannot drift apart afterwards.
+    logged = service.merge_history(session_id, reflection_id, now=stack.clock())["merges"][0]
+    assert logged["detail"]["next_action_keys"] == applied["next_action_keys"], logged
+    assert logged["detail"]["next_actions"] == applied["next_actions"], logged
+
+
+def test_a_manual_deletion_extends_the_instruction_pair_in_order(stack: Harness) -> None:
+    """The second instruction joins both lists together, or neither.
+
+    p.113's "you will have to manually delete them from the source project" is only an
+    instruction when a merge actually left a record behind. Whether one applies is the
+    service's decision; the interface reads the ids it sends (DEC-014), so the order and
+    the membership of the two lists are the contract.
+    """
+
+    session_id, reflection_id = _edited(stack)
+    _delete_activity(stack, reflection_id, "A110")
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    assert [item["entity_id"] for item in result["manual_deletion_required"]] == ["A110"], result
+    assert result["next_action_keys"] == [
+        "open_and_schedule_source",
+        "delete_listed_records_manually",
+    ], result
+    assert len(result["next_actions"]) == 2, result
+    assert "manually" in result["next_actions"][1], result
+    assert "p.113" in result["next_actions"][1], result
+
+
 def test_a_successful_merge_keeps_the_reflection_and_journals_the_choice(
     stack: Harness,
 ) -> None:
@@ -1126,3 +1192,235 @@ def test_a_row_with_only_hidden_fields_still_has_no_grid_line(stack: Harness) ->
     updated = [line for line in result["grid"] if line["entity_id"] == "A100"]
     assert updated == [], result["grid"]
     assert result["scheduling_fields_applied"], result
+
+
+# --------------------------------------------- pp.24-25: the row's right-click
+
+
+def _blocker_codes(state: dict) -> list[str]:
+    return [item["code"] for item in state["merge_reflection"]["blockers"]]
+
+
+def test_menu_state_hides_the_merge_entry_for_the_row_shapes_p25_names(
+    stack: Harness,
+) -> None:
+    """p.25 hides *Merge Reflection into Source Project* for a project with no source
+    value, for a source value without a what-if status, and for a what-if status without
+    a source value. Each row shape is answered with its own reason, because a menu that
+    simply shortens itself leaves the operator guessing."""
+
+    session_id, reflection_id = _plain_reflection(stack)
+    service = _merge_service(stack)
+
+    orphan = stack.create_project(session_id, "p-orphan", "Orphan What-if")
+    stack.lifecycle.set_project_status(
+        session_id,
+        "p-orphan",
+        status="what_if",
+        # The status guard runs on the configuration revision, not the schedule one.
+        expected_revision=orphan.settings_revision,
+        now=stack.clock(),
+    )
+
+    source_row = service.menu_state(session_id, SOURCE, now=stack.clock())
+    assert source_row["contract_version"] == MENU_STATE_CONTRACT_VERSION
+    assert source_row["kind"] == "scenario_menu_state"
+    assert source_row["merge_reflection"]["visible"] is False
+    assert source_row["merge_reflection"]["hidden_reason"] == MENU_MERGE_HIDDEN_NOT_REFLECTION
+    # The create half of p.24 is the account's own authority; a project admin has it.
+    assert source_row["create_reflection"] == {
+        "visible": True,
+        "enabled": True,
+        "reason_code": "",
+    }
+
+    what_if_row = service.menu_state(session_id, "p-orphan", now=stack.clock())
+    assert what_if_row["what_if_status"] is True
+    assert what_if_row["has_source_link"] is False
+    assert what_if_row["merge_reflection"]["hidden_reason"] == (
+        MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE
+    )
+
+    current = stack.lifecycle.get_project(session_id, reflection_id, now=stack.clock())
+    stack.lifecycle.set_project_status(
+        session_id,
+        reflection_id,
+        status="active",
+        expected_revision=current.settings_revision,
+        now=stack.clock(),
+    )
+    linked_row = service.menu_state(session_id, reflection_id, now=stack.clock())
+    assert linked_row["has_source_link"] is True
+    assert linked_row["what_if_status"] is False
+    assert linked_row["merge_reflection"]["hidden_reason"] == (
+        MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF
+    )
+
+
+def test_menu_state_disables_the_merge_entry_for_the_authority_rules_p25_names(
+    stack: Harness,
+) -> None:
+    """The three disable rules answer with the service's own codes, read through the same
+    predicates the merge applies — and a menu read never journals a refusal."""
+
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+    stack.audit.events.clear()
+
+    ready = service.menu_state(session_id, reflection_id, now=stack.clock())
+    assert ready["merge_reflection"]["visible"] is True
+    assert ready["merge_reflection"]["enabled"] is True
+    assert ready["merge_reflection"]["blockers"] == []
+    assert ready["merge_reflection"]["source"]["project_id"] == SOURCE
+    assert stack.audit.events == [], "an enabled menu read writes nothing"
+
+    # "You do not have super user privileges to both the source project and the
+    # reflection" (p.25) — the same account and projects as p.21's refusal test.
+    stack.store.add_members(PREVIEW_TENANT_ID, SOURCE, ("planner-1",))
+    stack.store.add_members(PREVIEW_TENANT_ID, reflection_id, ("planner-1",))
+    planner = stack.sign_in("planner-1", ("planner",))
+    denied = _merge_service(stack).menu_state(planner, reflection_id, now=stack.clock())
+    assert "SCENARIO_SUPERUSER_REQUIRED" in _blocker_codes(denied)
+    assert denied["merge_reflection"]["enabled"] is False
+    missing = [
+        item for item in denied["merge_reflection"]["blockers"]
+        if item["code"] == "SCENARIO_SUPERUSER_REQUIRED"
+    ][0]
+    assert missing["detail"]["missing_on"] == ["source", "reflection"]
+    assert stack.audit.events == [], (
+        "the menu reports the refusal the merge would raise, without journalling it"
+    )
+
+    # "The source project has been checked out" (p.25): any holder blocks, including the
+    # actor's own session.
+    leased = _merge_service(
+        stack, checkout_lease=_Lease({SOURCE: "author-1"})
+    ).menu_state(session_id, reflection_id, now=stack.clock())
+    checkout = [
+        item for item in leased["merge_reflection"]["blockers"]
+        if item["code"] == "SCENARIO_SOURCE_CHECKED_OUT"
+    ]
+    assert checkout and checkout[0]["on"] == ["source"]
+    assert checkout[0]["detail"]["holders"] == {"source": "author-1"}
+    assert leased["merge_reflection"]["enabled"] is False
+
+    # A reflection that was already merged has no second merge to offer (DEC-008).
+    merged = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+    assert merged["applied"] is True
+    after = _merge_service(stack).menu_state(session_id, reflection_id, now=stack.clock())
+    assert _blocker_codes(after) == ["SCENARIO_ALREADY_MERGED"]
+    assert after["merge_reflection"]["enabled"] is False
+    assert after["link_status"] == SCENARIO_MERGED
+
+    # p.24's create rule is CUBI's account rule, read from the same policy the create
+    # path applies (``ProjectLifecycleService.create_project``).
+    stack.store.add_members(PREVIEW_TENANT_ID, SOURCE, ("viewer-1",))
+    viewer = stack.sign_in("viewer-1", ("viewer",))
+    row = _merge_service(stack).menu_state(viewer, SOURCE, now=stack.clock())
+    assert row["create_reflection"]["enabled"] is False
+    assert row["create_reflection"]["reason_code"] == MENU_CREATE_DENIED_PRIVILEGE
+
+
+def test_menu_state_names_the_help_rules_this_product_cannot_observe(
+    stack: Harness,
+) -> None:
+    """pp.24-25's band-node, multi-selection and EPS-node halves have no CUBI state to read.
+    They are returned as divergence records citing the clause and the DEC entry, so the
+    clause is visibly accounted for rather than quietly dropped."""
+
+    session_id, reflection_id = _plain_reflection(stack)
+    state = _merge_service(stack).menu_state(session_id, reflection_id, now=stack.clock())
+    codes = {item["code"] for item in state["divergences"]}
+    assert {
+        "MENU_HIDE_GROUP_BAND_NODE",
+        "MENU_HIDE_MULTI_PROJECT_SELECTION",
+        "MENU_CREATE_EPS_NODE_SCOPE",
+        "MENU_DISABLE_EXCLUSIVE_OPEN",
+    } <= codes
+    assert all(item["clause"].startswith("G57535-02 p") for item in state["divergences"])
+    # The corpus splits this FAQ across a page boundary: the create halves are printed
+    # p.24, the merge halves p.25, and the two hide shapes both pages list are cited to
+    # both. A clause that loses its page cannot be audited, so the page is asserted here.
+    clauses = {item["code"]: item["clause"] for item in state["divergences"]}
+    assert clauses["MENU_CREATE_EPS_NODE_SCOPE"].startswith("G57535-02 p.24:")
+    assert clauses["MENU_DISABLE_EXCLUSIVE_OPEN"].startswith("G57535-02 p.25:")
+    assert clauses["MENU_HIDE_GROUP_BAND_NODE"].startswith("G57535-02 pp.24-25:")
+    assert clauses["MENU_HIDE_MULTI_PROJECT_SELECTION"].startswith("G57535-02 pp.24-25:")
+
+
+def test_a_failed_merge_writes_prmreflectionmerge_log_and_names_its_location(
+    stack: Harness, tmp_path
+) -> None:
+    """p.25: a failed merge answers with the message *and* the ``prmReflectionMerge.log``
+    file in the temporary directory, notifying the caller where that file is."""
+
+    session_id, reflection_id = _edited(stack)
+    reflection_scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    relationship = stack.relationships.get(reflection_scope, "REL-1")
+    assert relationship is not None
+    stack.relationships.save(
+        replace(relationship, lag_value=Decimal("5")),
+        expected_revision=relationship.record_revision,
+    )
+    service = _merge_service(
+        stack,
+        relationship_api=_FailingRelationshipAPI(stack),
+        merge_log_dir=str(tmp_path),
+    )
+
+    with pytest.raises(ScenarioError) as refused:
+        service.merge(session_id, reflection_id, now=stack.clock())
+
+    log = refused.value.detail["failure_log"]
+    assert log["name"] == MERGE_FAILURE_LOG_NAME
+    assert log["written"] is True, log
+    assert log["path"] == f"{str(tmp_path).rstrip(chr(92) + '/')}/{MERGE_FAILURE_LOG_NAME}"
+    with open(log["path"], encoding="utf-8") as handle:
+        text = handle.read()
+    assert "failure_code: SCENARIO_MERGE_RELATIONSHIP_WRITE_REJECTED" in text
+    assert f"reflection_project_id: {reflection_id}" in text
+    assert f"source_project_id: {SOURCE}" in text
+    assert "no change was kept" in text
+    assert "run_id:" in text
+
+    # The Help names one file in the temporary directory, so a second failure appends its
+    # own section instead of overwriting the evidence of the first.
+    with pytest.raises(ScenarioError):
+        service.merge(session_id, reflection_id, now=stack.clock())
+    with open(log["path"], encoding="utf-8") as handle:
+        second = handle.read()
+    assert second.count("reflection merge failure") == 2, second
+
+    # The same refusal reaches an HTTP caller through the error detail, which is what the
+    # dialog quotes to the operator.
+    assert refused.value.detail["failure_log"]["written"] is True
+
+
+def test_an_unwritable_temporary_directory_is_reported_not_invented(
+    stack: Harness, tmp_path
+) -> None:
+    """When the log cannot be written the merge failure is still the answer: the
+    descriptor says where it was attempted and why it failed."""
+
+    session_id, reflection_id = _edited(stack)
+    reflection_scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    relationship = stack.relationships.get(reflection_scope, "REL-1")
+    stack.relationships.save(
+        replace(relationship, lag_value=Decimal("5")),
+        expected_revision=relationship.record_revision,
+    )
+    missing_directory = str(tmp_path / "no-such-temp-area")
+    service = _merge_service(
+        stack,
+        relationship_api=_FailingRelationshipAPI(stack),
+        merge_log_dir=missing_directory,
+    )
+
+    with pytest.raises(ScenarioError) as refused:
+        service.merge(session_id, reflection_id, now=stack.clock())
+
+    log = refused.value.detail["failure_log"]
+    assert log["written"] is False
+    assert log["path"].endswith(f"/{MERGE_FAILURE_LOG_NAME}")
+    assert "FileNotFoundError" in log["reason"] or "NotADirectory" in log["reason"], log
+    assert refused.value.code == "SCENARIO_MERGE_APPLY_FAILED"

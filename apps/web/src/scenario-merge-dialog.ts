@@ -23,6 +23,29 @@
 import type { ProjectContext } from "./client.js";
 import type { ScenarioClient, ScenarioMergeResponse } from "./scenario-api.js";
 import { translateWorkspaceUiText } from "./workspace-localization.js";
+import {
+  bandKeys,
+  buildDifferenceReport,
+  carriesCheckBox,
+  collapseAllBands,
+  differenceReportTsv,
+  expandAllBands,
+  EXPANDED_BANDS,
+  findInReport,
+  groupRows,
+  nextFinding,
+  pageSetupFromDocument,
+  renderPreviewSurface,
+  renderReportHtml,
+  reportFileName,
+  reportLabels,
+  stepZoom,
+  toggleBandCollapsed,
+  type CollapsedBands,
+  type DifferenceReport,
+  type GridGroup,
+  type ReportFinding,
+} from "./scenario-difference-report.js";
 
 export type ScenarioMergeGroupBy = "activity" | "subject_area";
 
@@ -225,6 +248,19 @@ export function alreadyMergedReason(locale: string): string {
   );
 }
 
+/**
+ * p.88's Note, in the page's own words: the reflection exists, but it never became
+ * What-If, so it cannot be merged from this session. Named apart from a write failure
+ * because the user's next step differs: one needs an access grant, the other a retry.
+ */
+export function statusWriteDeniedReason(locale: string): string {
+  return t(
+    locale,
+    "The reflection project was created, but it could not be marked What-If. Changing a project's status requires the appropriate access rights, so this reflection cannot be merged from this session.",
+    "پروژهٔ بازتاب ساخته شد، اما نتوانست وضعیت فرضی بگیرد؛ تغییر وضعیت یک پروژه به دسترسی مناسب نیاز دارد، بنابراین این بازتاب از این نشست ادغام نخواهد شد.",
+  );
+}
+
 /** DEC-008/DEC-005: the diff engine answers an identical reflection with this code. */
 export function nothingToMergeReason(locale: string): string {
   return t(
@@ -255,11 +291,37 @@ export function emptySelectionReason(locale: string): string {
   );
 }
 
+/**
+ * p.25's failure answer begins with "The system responds with a message that the merge
+ * process failed". An apply that began and rolled back therefore has to arrive as a
+ * sentence, not as the code alone — the code is what the journal and the tests name, but
+ * the operator is promised words.
+ */
+export function mergeFailedReason(locale: string): string {
+  return t(
+    locale,
+    "The merge process failed. Nothing was written to the source project.",
+    "فرآیند ادغام ناموفق بود. هیچ چیزی در پروژهٔ مبدأ نوشته نشد.",
+  );
+}
+
+/** The composition refused before any write, so the message must not read as a rolled-back merge. */
+export function mergeTransactionUnavailableReason(locale: string): string {
+  return t(
+    locale,
+    "This deployment cannot open one transaction over the source project, so the merge was not attempted.",
+    "این استقرار نمی‌تواند یک تراکنش روی پروژهٔ مبدأ باز کند، بنابراین ادغام آغاز نشد.",
+  );
+}
+
 const refusalReasons: Readonly<Record<string, (locale: string) => string>> = Object.freeze({
   SCENARIO_ALREADY_MERGED: alreadyMergedReason,
+  SCENARIO_STATUS_WRITE_DENIED: statusWriteDeniedReason,
   SCENARIO_NOTHING_TO_MERGE: nothingToMergeReason,
   SCENARIO_SOURCE_CHECKED_OUT: sourceCheckedOutReason,
   SCENARIO_SELECTION_EMPTY: emptySelectionReason,
+  SCENARIO_MERGE_APPLY_FAILED: mergeFailedReason,
+  SCENARIO_MERGE_TRANSACTION_UNAVAILABLE: mergeTransactionUnavailableReason,
 });
 
 /**
@@ -277,10 +339,163 @@ export function refusalNotice(locale: string, error: { code: string; details?: u
       ? String((detail as Record<string, unknown>).reason)
       : "";
   const reason = localized ?? (serverReason || "");
-  return reason ? `${error.code}: ${reason}` : error.code;
+  const base = reason ? `${error.code}: ${reason}` : error.code;
+  // p.25 does not let a failed merge end as a bare sentence: the notification carries the
+  // log file too, and the service put that file's location in the same detail object.
+  const log = failureLogNotice(locale, detail);
+  return log ? `${base} ${log}` : base;
 }
 
-type DialogUi = {
+/**
+ * p.25: "If the merge fails, P6 displays a message and writes prmReflectionMerge.log in
+ * the temporary directory, notifying of the log file's location." The service returns the
+ * descriptor its own write produced (`details.failure_log`), so this sentence names the
+ * path the operator is meant to open — and says plainly when nothing was written, because
+ * a notification that invents a path is worse than no notification at all.
+ */
+export function failureLogNotice(locale: string, details: unknown): string {
+  const log = (details as { failure_log?: unknown } | null | undefined)?.failure_log;
+  if (typeof log !== "object" || log === null) return "";
+  const row = log as Record<string, unknown>;
+  const name = typeof row.name === "string" && row.name ? row.name : "prmReflectionMerge.log";
+  const path = typeof row.path === "string" ? row.path : "";
+  if (row.written === false) {
+    const why = typeof row.reason === "string" && row.reason ? ` (${row.reason})` : "";
+    return t(
+      locale,
+      `The failure log ${name} could not be written in the temporary directory${why}.`,
+      `ژورنال خطا ${name} در پوشهٔ موقت نوشته نشد${why}.`,
+    );
+  }
+  if (!path) return "";
+  return t(
+    locale,
+    `The failure is written to ${path}.`,
+    `جزئیات این خطا در ${path} نوشته شده است.`,
+  );
+}
+
+/**
+ * The instructions a merge answer carries, keyed by the id the service sends.
+ *
+ * G57535-02 printed p.23 of 61 states the first one under "Merge the changes" — "We
+ * suggest opening and scheduling the source project after merging changes into it"
+ * (corpus 15576-15577, sheet footer `Page 23 of 61` at 15610) — and printed p.113 of
+ * 187 the second, for the records a merge leaves behind. The wording is here so a
+ * Persian operator reads the advice instead of the journal's English; the service
+ * stays the author of *whether* an instruction applies, which is what DEC-014 means
+ * by the interface carrying the service's own answer.
+ */
+const nextActionSentences: Record<string, (locale: string) => string> = {
+  open_and_schedule_source: (locale) =>
+    t(
+      locale,
+      "We suggest opening and scheduling the source project after merging changes into it.",
+      "توصیه می‌شود پس از ادغام تغییرات در پروژهٔ مبدأ، آن پروژه را باز کنید و زمان‌بندی‌اش را اجرا کنید.",
+    ),
+  delete_listed_records_manually: (locale) =>
+    t(
+      locale,
+      "Delete the listed records from the source project by hand; a merge leaves them in place.",
+      "رکوردهای فهرست‌شده را به‌صورت دستی از پروژهٔ مبدأ حذف کنید؛ ادغام آن‌ها را از بین نمی‌برد.",
+    ),
+};
+
+/**
+ * The instruction lines of one merge answer, in the service's own order.
+ *
+ * An id this table does not know keeps the sentence the service paired with it: an
+ * instruction the product decided to give is never dropped because the interface has
+ * not caught up with it. A payload that predates the ids falls back to the sentences
+ * wholesale, and the two lists are pinned to equal length on the service side.
+ */
+export function postMergeInstructions(
+  locale: string,
+  response: Pick<ScenarioMergeResponse, "next_actions" | "next_action_keys">,
+): string[] {
+  const sentences = response.next_actions ?? [];
+  const keys = response.next_action_keys ?? [];
+  if (!keys.length) return [...sentences];
+  const lines: string[] = [];
+  keys.forEach((key, index) => {
+    const line = nextActionSentences[key]?.(locale) ?? sentences[index] ?? "";
+    if (line) lines.push(line);
+  });
+  return lines;
+}
+
+/**
+ * The notice the register shows when a merge is applied.
+ *
+ * The dialog closes on success and nothing else said so, so the first sentence is the
+ * applied answer itself — what was written and where — and the rest is p.23's
+ * instruction. Both come from the response, not from a client-side guess.
+ */
+export function postMergeNotice(
+  locale: string,
+  response: ScenarioMergeResponse,
+): string {
+  const operations = response.counts.operations ?? 0;
+  const head = t(
+    locale,
+    `Merge applied: ${operations} record operations written to ${response.source.project_id}.`,
+    `ادغام اعمال شد: ${operations} عملیات روی رکوردها در پروژهٔ ${response.source.project_id} نوشته شد.`,
+  );
+  return [head, ...postMergeInstructions(locale, response)].join(" ");
+}
+
+/**
+ * The sentence a disabled register menu item carries (Help v26 p.25: the entry is
+ * *disabled* when the source is checked out, when a side is opened by another user, or
+ * when the account lacks the privilege). One table for both surfaces on purpose: the
+ * menu and the dialog must never tell the user two different things about the same rule,
+ * and the code itself is what the service refused with (DEC-014).
+ */
+export function menuEntryReason(locale: string, code: string): string {
+  switch (code) {
+    case "SCENARIO_SUPERUSER_REQUIRED":
+      return t(
+        locale,
+        "Merging needs the project superuser on both the source project and the reflection.",
+        "ادغام به کاربر ارشد پروژه هم روی پروژهٔ مبدأ و هم روی بازتاب نیاز دارد.",
+      );
+    case "SCENARIO_SOURCE_CHECKED_OUT":
+      return sourceCheckedOutReason(locale);
+    case "SCENARIO_ALREADY_MERGED":
+      return alreadyMergedReason(locale);
+    case "SCENARIO_STATUS_WRITE_DENIED":
+      return statusWriteDeniedReason(locale);
+    case "SCENARIO_CROSS_TENANT_LINK":
+      return t(
+        locale,
+        "The source project belongs to another tenant, so this reflection cannot be merged here.",
+        "پروژهٔ مبدأ به مستأجر دیگری تعلق دارد، بنابراین این بازتاب در این جا ادغام نمی‌شود.",
+      );
+    case "SCENARIO_NOT_FOUND_OR_NOT_AUTHORIZED":
+    case "PROJECT_NOT_FOUND":
+      return t(
+        locale,
+        "The source project is no longer readable, so the reflection has nothing to merge into.",
+        "پروژهٔ مبدأ دیگر خوانده نمی‌شود، بنابراین بازتاب چیزی برای ادغام ندارد.",
+      );
+    case "MENU_CREATE_DENIED_ACCOUNT":
+      return t(
+        locale,
+        "This account cannot create projects, so it cannot create a reflection either.",
+        "این حساب اجازهٔ ساختن پروژه ندارد، بنابراین بازتاب هم نمی‌تواند بسازد.",
+      );
+    case "MENU_CREATE_DENIED_PRIVILEGE":
+      return t(
+        locale,
+        "You do not have access to create projects in this tenant.",
+        "شما دسترسی به ساختن پروژه در این مستأجر ندارید.",
+      );
+    default:
+      return "";
+  }
+}
+
+export type DialogUi = {
   dialogTitle: string;
   sourceLabel: string;
   reflectionLabel: string;
@@ -306,6 +521,28 @@ type DialogUi = {
   afterMergingNote: string;
   display: string;
   displayReflectionDifferences: string;
+  /** p.113 Display menu items, and the reason a disabled one is disabled. */
+  displayMenu: string;
+  copyItem: string;
+  findItem: string;
+  findNextItem: string;
+  printPreviewItem: string;
+  expandAllItem: string;
+  collapseAllItem: string;
+  findPlaceholder: string;
+  copyEmpty: string;
+  nothingToPrint: string;
+  nothingSelectable: string;
+  searchFirst: string;
+  noMatch: string;
+  alreadyExpanded: string;
+  alreadyCollapsed: string;
+  copyDone: (lines: number) => string;
+  copyFailed: string;
+  findCount: (index: number, total: number) => string;
+  bandSummary: (differences: number, marked: number) => string;
+  collapsedHidden: (count: number) => string;
+  printPassUnavailable: string;
   mergeChanges: string;
   merging: string;
   mergeFailed: string;
@@ -313,6 +550,11 @@ type DialogUi = {
   notApplied: string;
   schedulingNote: string;
 };
+
+/** The dialog's label table, open to callers that need the same sentences the dialog shows. */
+export function scenarioDialogLabels(locale: string): DialogUi {
+  return labels(locale);
+}
 
 function labels(locale: string): DialogUi {
   return {
@@ -341,6 +583,51 @@ function labels(locale: string): DialogUi {
     afterMergingNote: afterMergingUnavailableReason(locale),
     display: t(locale, "Display", "نمایش"),
     displayReflectionDifferences: t(locale, "Reflection Differences", "تفاوت‌های بازتاب"),
+    displayMenu: t(locale, "Display", "نمایش"),
+    copyItem: t(locale, "Copy", "کپی"),
+    findItem: t(locale, "Find", "جستجو"),
+    findNextItem: t(locale, "Find Next", "یافتن بعدی"),
+    printPreviewItem: t(locale, "Print Preview", "پیش‌نمایش چاپ"),
+    expandAllItem: t(locale, "Expand All", "بازکردن همه"),
+    collapseAllItem: t(locale, "Collapse All", "بستن همه"),
+    findPlaceholder: t(locale, "Find in the difference grid", "جستجو در گرید تفاوت‌ها"),
+    copyEmpty: t(
+      locale,
+      "Nothing is visible to copy: the grid is empty or every node is collapsed.",
+      "چیزی برای کپی دیده نمی‌شود: گرید خالی است یا همهٔ گره‌ها بسته‌اند.",
+    ),
+    nothingToPrint: t(
+      locale,
+      "There are no differences to print, so there is no report to preview.",
+      "تفاوتی برای چاپ نیست، بنابراین گزارشی برای پیش‌نمایش وجود ندارد.",
+    ),
+    nothingSelectable: emptySelectionReason(locale),
+    searchFirst: t(locale, "Enter something to find first.", "ابتدا چیزی را برای یافتن وارد کنید."),
+    noMatch: t(locale, "Nothing in the visible grid matches.", "هیچ مورد دیده‌شدنی مطابق نیست."),
+    alreadyExpanded: t(locale, "Every node is already expanded.", "همهٔ گره‌ها از پیش باز هستند."),
+    alreadyCollapsed: t(locale, "Every node is already collapsed.", "همهٔ گره‌ها از پیش بسته هستند."),
+    copyDone: (lines) =>
+      t(locale, `${lines} row${lines === 1 ? "" : "s"} copied.`, `${lines} سطر کپی شد.`),
+    copyFailed: t(
+      locale,
+      "The browser refused clipboard access; select the rows and copy them yourself.",
+      "مرورگر دسترسی به کلیپ‌بورد را رد کرد؛ سطرها را خودتان انتخاب و کپی کنید.",
+    ),
+    findCount: (index, total) =>
+      t(locale, `${index} of ${total}`, `${index} از ${total}`),
+    bandSummary: (differences, marked) =>
+      t(
+        locale,
+        `${differences} differences · ${marked} marked`,
+        `${differences} تفاوت · ${marked} علامت‌خورده`,
+      ),
+    collapsedHidden: (count) =>
+      t(locale, `${count} hidden by this collapsed node`, `${count} با این گرهٔ بسته پنهان است`),
+    printPassUnavailable: t(
+      locale,
+      "This surface has no print pass; the preview and its HTML output are still available.",
+      "این سطح مرحلهٔ چاپ ندارد؛ پیش‌نمایش و خروجی HTML در دسترس‌اند.",
+    ),
     mergeChanges: t(locale, "Merge Changes", "ادغام تغییرات"),
     merging: t(locale, "Merging changes…", "در حال ادغام تغییرات…"),
     mergeFailed: t(
@@ -358,65 +645,47 @@ function labels(locale: string): DialogUi {
   };
 }
 
-type GridGroup = {
-  key: string;
-  title: string;
-  activityId: string;
-  selectable: boolean;
-  rows: readonly ScenarioMergeResponse["grid"][number][];
-};
-
-function groupRows(
-  response: ScenarioMergeResponse,
-  groupBy: ScenarioMergeGroupBy,
-): readonly GridGroup[] {
-  const groups = new Map<string, GridGroup>();
-  for (const row of response.grid) {
-    const key = groupBy === "activity" ? row.activity_id : row.subject_area || row.domain;
-    const title = groupBy === "activity"
-      ? `${row.band || row.activity_id}${row.activity_id ? ` — ${row.activity_id}` : ""}`
-      : row.subject_area || row.domain;
-    const existing = groups.get(key);
-    if (existing) {
-      groups.set(key, { ...existing, rows: [...existing.rows, row] });
-      continue;
-    }
-    groups.set(key, {
-      key,
-      title,
-      activityId: row.activity_id,
-      selectable: row.merge_selectable,
-      rows: [row],
-    });
-  }
-  return [...groups.values()];
-}
-
 /**
- * Whether this grid row is the one that carries its band's Merge check box (p.20, p.24).
- *
- * `boxed` holds the activities that already have a box in the group being rendered, so the
- * answer is yes for the first selectable row of each activity and no for the rest. A row the
- * plan cannot write (a Duplicate Record, or a project/WBS band the Merge column refuses) never
- * takes the box, which is the point: it is still displayed, with its own refusal sentence.
+ * The banding the grid and the printed difference report share. `groupRows` and
+ * `carriesCheckBox` moved to scenario-difference-report.ts with SC-11 so the paper cannot
+ * build a band one way and the screen another; they stay exported from here because that is
+ * where every consumer already imports them from.
  */
-export function carriesCheckBox(
-  row: ScenarioMergeResponse["grid"][number],
-  boxed: ReadonlySet<string>,
-): boolean {
-  return row.merge_selectable && Boolean(row.activity_id) && !boxed.has(row.activity_id);
-}
+export { carriesCheckBox, groupRows, type GridGroup } from "./scenario-difference-report.js";
+
 
 function renderGridBody(
   response: ScenarioMergeResponse,
   draft: ScenarioMergeDraft,
   ui: DialogUi,
+  collapsed: CollapsedBands,
+  findings: readonly ReportFinding[],
+  activeFinding: number | null,
 ): string {
   if (!response.grid.length) {
     return `<tr><td colspan="5" class="cp-scenario-grid-empty">${esc(ui.gridEmpty)}</td></tr>`;
   }
+  const active = activeFinding === null ? null : findings[activeFinding] ?? null;
   const parts: string[] = [];
+  let rowId = 0;
   for (const group of groupRows(response, draft.group_by)) {
+    const isCollapsed = collapsed.has(group.key);
+    // p.20 step 4: "Expand or collapse the nodes as you would like the information to be
+    // displayed in the printout." The node is a row of the grid, and its state is the same
+    // `collapsed` set the report is built from, so the node clicked here is the node that is
+    // open or closed on paper.
+    const markedCount = selectableActivities(response)
+      .filter((activityId) => group.rows.some((row) => row.activity_id === activityId) && draft.marked[activityId])
+      .length;
+    parts.push(`<tr class="cp-scenario-band-node" data-scenario-band-node="${esc(group.key)}" role="row" tabindex="0" aria-expanded="${isCollapsed ? "false" : "true"}">
+        <th colspan="5" scope="colgroup" class="cp-scenario-band-head">
+          <button type="button" data-scenario-action="toggle-band" data-scenario-band="${esc(group.key)}" aria-expanded="${isCollapsed ? "false" : "true"}" aria-label="${esc(group.title)}">
+            <span aria-hidden="true">${isCollapsed ? "▸" : "▾"}</span> ${esc(group.title)}
+          </button>
+          <small class="cp-scenario-band-count">${esc(ui.bandSummary(group.rows.length, markedCount))}</small>
+          ${isCollapsed ? `<small class="cp-scenario-band-hidden">${esc(ui.collapsedHidden(group.rows.length))}</small>` : ""}
+        </th>
+      </tr>`);
     // The Merge column marks a band, not a row, so the box belongs to one row per activity
     // inside the group: that activity's first merge-selectable row. Anchoring it to index 0 let
     // a whole-record row the user cannot mark -- a Duplicate Record, p.24 -- swallow the box of a
@@ -428,7 +697,10 @@ function renderGridBody(
       const showCheckbox = carriesCheckBox(row, boxed);
       if (showCheckbox) boxed.add(row.activity_id);
       const checked = Boolean(draft.marked[row.activity_id]);
-      parts.push(`<tr data-scenario-row="${esc(group.key)}">
+      const thisRowId = rowId;
+      rowId += 1;
+      const isTarget = active !== null && active.rowId === thisRowId;
+      parts.push(`<tr data-scenario-row="${esc(group.key)}" data-scenario-band="${esc(group.key)}" data-scenario-row-id="${thisRowId}"${isTarget ? ' data-scenario-find="active"' : ""}${isCollapsed ? " hidden" : ""}>
         <td>${esc(row.status)}${row.will_apply ? "" : ` <small class="cp-scenario-not-applied">(${esc(ui.notApplied)})</small>`}</td>
         <td>${esc(row.label || row.field)}</td>
         <td>${esc(row.value_before_merging)}</td>
@@ -444,11 +716,142 @@ function renderGridBody(
   return parts.join("");
 }
 
+/**
+ * What the grid is showing right now: the node state from p.20 step 4, whether the p.113
+ * Display menu is open (and where it was opened from, since the reference path is a right-click
+ * inside the grid), and the current find. It is one object because every one of these changes
+ * re-renders the whole body.
+ */
+export type ScenarioDisplayState = {
+  collapsed: CollapsedBands;
+  menuOpen: boolean;
+  menuAnchor: { x: number; y: number } | null;
+  findOpen: boolean;
+  findNeedle: string;
+  findings: readonly ReportFinding[];
+  findCursor: number | null;
+  hasRows: boolean;
+  hasSelectable: boolean;
+  visibleRows: number;
+};
+
+export const EMPTY_DISPLAY_STATE: ScenarioDisplayState = Object.freeze({
+  collapsed: EXPANDED_BANDS,
+  menuOpen: false,
+  menuAnchor: null,
+  findOpen: false,
+  findNeedle: "",
+  findings: Object.freeze([] as readonly ReportFinding[]),
+  findCursor: null,
+  hasRows: false,
+  hasSelectable: false,
+  visibleRows: 0,
+});
+
+export type ScenarioDisplayCommand =
+  | "copy"
+  | "select-all"
+  | "find"
+  | "find-next"
+  | "print-preview"
+  | "expand-all"
+  | "collapse-all";
+
+export type ScenarioDisplayMenuItem = {
+  command: ScenarioDisplayCommand;
+  label: string;
+  enabled: boolean;
+  reason: string;
+};
+
+/**
+ * p.113's Display menu, in the order the reference names it: copy, select all, find, find next,
+ * print preview, expand all, collapse all. An item that cannot act is returned disabled with the
+ * sentence that says why, which is the rule every other menu in this application follows — a
+ * command that silently does nothing is worse than one that admits it is idle.
+ */
+export function displayMenuItems(ui: DialogUi, state: ScenarioDisplayState): readonly ScenarioDisplayMenuItem[] {
+  const allCollapsed = state.hasRows && state.visibleRows === 0;
+  const anyCollapsed = state.collapsed.size > 0;
+  const hasFindings = state.findings.length > 0;
+  const item = (
+    command: ScenarioDisplayCommand,
+    label: string,
+    enabled: boolean,
+    reason: string,
+  ): ScenarioDisplayMenuItem => ({ command, label, enabled, reason });
+  return [
+    item("copy", ui.copyItem, state.visibleRows > 0, state.visibleRows ? "" : ui.copyEmpty),
+    item("select-all", ui.selectAll, state.hasSelectable, state.hasSelectable ? "" : ui.nothingSelectable),
+    item("find", ui.findItem, state.hasRows, state.hasRows ? "" : ui.copyEmpty),
+    item(
+      "find-next",
+      ui.findNextItem,
+      hasFindings,
+      hasFindings ? "" : state.findNeedle.trim() ? ui.noMatch : ui.searchFirst,
+    ),
+    item(
+      "print-preview",
+      ui.printPreviewItem,
+      state.hasRows,
+      state.hasRows ? "" : ui.nothingToPrint,
+    ),
+    item("expand-all", ui.expandAllItem, anyCollapsed, anyCollapsed ? "" : ui.alreadyExpanded),
+    item(
+      "collapse-all",
+      ui.collapseAllItem,
+      state.hasRows && !allCollapsed,
+      state.hasRows ? (allCollapsed ? ui.alreadyCollapsed : "") : ui.nothingToPrint,
+    ),
+  ];
+}
+
+/** The menu markup. Anchored coordinates come from the right-click; the button path stays in flow. */
+export function renderDisplayMenu(ui: DialogUi, state: ScenarioDisplayState): string {
+  if (!state.menuOpen) return "";
+  const position = state.menuAnchor
+    ? `position:absolute;left:${Math.max(0, Math.round(state.menuAnchor.x))}px;top:${Math.max(0, Math.round(state.menuAnchor.y))}px;z-index:5;`
+    : "margin-top:4px;";
+  const style = `${position}border:1px solid #7f9db9;background:#f0f0f0;padding:4px;display:flex;flex-direction:column;gap:2px;min-width:14ex;`;
+  const items = displayMenuItems(ui, state)
+    .map(
+      (menuItem) =>
+        `<button type="button" role="menuitem" data-scenario-display-item="${menuItem.command}"${
+          menuItem.enabled ? "" : " disabled"
+        }${menuItem.reason ? ` title="${esc(menuItem.reason)}"` : ""}>${esc(menuItem.label)}</button>`,
+    )
+    .join("");
+  return `<div class="cp-scenario-display-menu" role="menu" aria-label="${esc(ui.display)}" data-scenario-display-menu style="${style}">${items}</div>`;
+}
+
+function renderDisplayBlock(ui: DialogUi, state: ScenarioDisplayState): string {
+  const countText = state.findings.length
+    ? ui.findCount((state.findCursor ?? 0) + 1, state.findings.length)
+    : state.findNeedle.trim()
+      ? ui.noMatch
+      : "";
+  return `<div class="cp-scenario-display">
+      <span>${esc(ui.display)}:</span>
+      <select data-scenario-display aria-label="${esc(ui.display)}">
+        <option selected>${esc(ui.displayReflectionDifferences)}</option>
+      </select>
+      <button type="button" data-scenario-action="display-menu" aria-haspopup="true" aria-expanded="${state.menuOpen ? "true" : "false"}">${esc(ui.displayMenu)}</button>
+    </div>
+    ${renderDisplayMenu(ui, state)}
+    <div class="cp-scenario-find" data-scenario-find${state.findOpen ? "" : " hidden"}>
+      <input type="search" data-scenario-find-input value="${esc(state.findNeedle)}" placeholder="${esc(ui.findPlaceholder)}" aria-label="${esc(ui.findItem)}">
+      <button type="button" data-scenario-action="find-go">${esc(ui.findItem)}</button>
+      <button type="button" data-scenario-action="find-next"${state.findings.length ? "" : " disabled"}>${esc(ui.findNextItem)}</button>
+      <span class="cp-scenario-find-count" role="status" aria-live="polite" data-scenario-find-count>${esc(countText)}</span>
+    </div>`;
+}
+
 function renderDialogBody(
   response: ScenarioMergeResponse,
   draft: ScenarioMergeDraft,
   ui: DialogUi,
   options: ScenarioMergeDialogOptions,
+  display: ScenarioDisplayState,
 ): string {
   const mergeEnabled = options.canWrite && canMerge(response, draft);
   const groupRadio = (value: ScenarioMergeGroupBy, label: string): string =>
@@ -484,7 +887,7 @@ function renderDialogBody(
             <th scope="col">${esc(ui.mergeColumn)}</th>
           </tr>
         </thead>
-        <tbody data-scenario-grid>${renderGridBody(response, draft, ui)}</tbody>
+        <tbody data-scenario-grid>${renderGridBody(response, draft, ui, display.collapsed, display.findings, display.findCursor)}</tbody>
       </table>
     </div>
     <div class="cp-scenario-grid-actions">
@@ -514,12 +917,7 @@ function renderDialogBody(
       ${afterRadio("replace", ui.afterMergingReplace, true)}
       <p class="cp-dialog-note">${esc(ui.afterMergingNote)}</p>
     </fieldset>
-    <div class="cp-scenario-display">
-      <span>${esc(ui.display)}:</span>
-      <select data-scenario-display aria-label="${esc(ui.display)}">
-        <option selected>${esc(ui.displayReflectionDifferences)}</option>
-      </select>
-    </div>
+    ${renderDisplayBlock(ui, display)}
     <span class="cp-scenario-notice" role="status" aria-live="polite" data-scenario-notice></span>
     <div class="cp-dialog-buttons">
       <button type="button" data-scenario-action="merge" class="cp-dialog-primary" data-scenario-merge ${mergeEnabled ? "" : "disabled"}>${esc(ui.mergeChanges)}</button>
@@ -537,6 +935,14 @@ export function mountScenarioMergeDialog(options: ScenarioMergeDialogOptions): v
   const ui = labels(options.locale);
   let draft = createScenarioMergeDraft(options.response);
   let busy = false;
+  /** The p.113 Display state: which nodes are collapsed, whether the menu is open, what find is running. */
+  let display: ScenarioDisplayState = {
+    ...EMPTY_DISPLAY_STATE,
+    hasRows: options.response.grid.length > 0,
+    hasSelectable: selectableActivities(options.response).length > 0,
+  };
+  let previewScale = 1;
+  let previewHost: HTMLElement | null = null;
 
   const dialog = document.createElement("dialog");
   dialog.className = "cp-desktop-dialog cp-scenario-dialog";
@@ -560,8 +966,168 @@ export function mountScenarioMergeDialog(options: ScenarioMergeDialogOptions): v
     options.onClosed?.();
   };
 
+  /**
+   * The report of what is on screen right now. The grid body and the report come from the same
+   * call, so a node collapsed in the grid is a node collapsed in the printout, and the flat row
+   * ids Find steps over are the rows the user can actually see.
+   */
+  const currentReport = (): DifferenceReport =>
+    buildDifferenceReport(options.response, draft, display.collapsed);
+
+  const recomputeFind = (): void => {
+    display = {
+      ...display,
+      findings: findInReport(currentReport(), display.findNeedle),
+      findCursor: null,
+    };
+  };
+
   const render = (): void => {
-    dialog.innerHTML = renderDialogBody(options.response, draft, ui, options);
+    const visible = currentReport().counts.visibleDifferences;
+    display = { ...display, visibleRows: visible };
+    dialog.innerHTML = renderDialogBody(options.response, draft, ui, options, display);
+    const target = display.findings[display.findCursor ?? -1];
+    if (target) {
+      dialog
+        .querySelector<HTMLElement>('[data-scenario-find="active"]')
+        ?.scrollIntoView({ block: "center", inline: "nearest" });
+    }
+  };
+
+  const closePreview = (): void => {
+    previewHost?.remove();
+    previewHost = null;
+  };
+
+  const previewHtml = (): string => {
+    const report = currentReport();
+    return renderPreviewSurface(
+      report,
+      renderReportHtml(report, reportLabels(options.locale), pageSetupFromDocument(document), options.locale),
+      reportLabels(options.locale),
+      previewScale,
+    );
+  };
+
+  const renderPreview = (): void => {
+    if (!previewHost) return;
+    previewHost.innerHTML = previewHtml();
+  };
+
+  /** p.20 step 5-7: the report is previewed as its own document, and that document is what prints. */
+  const openPreview = (): void => {
+    if (!options.response.grid.length) {
+      notice(ui.nothingToPrint, true);
+      return;
+    }
+    closePreview();
+    display = { ...display, menuOpen: false };
+    render();
+    const host = document.createElement("div");
+    host.innerHTML = previewHtml();
+    previewHost = host.firstElementChild as HTMLElement | null;
+    if (!previewHost) return;
+    previewHost.addEventListener("click", onPreviewClick);
+    document.body.append(previewHost);
+  };
+
+  const printPreviewSheet = (): void => {
+    const frame = previewHost?.querySelector<HTMLIFrameElement>("[data-scenario-preview-frame]");
+    const view = frame?.contentWindow;
+    if (!view || typeof view.print !== "function") {
+      notice(ui.printPassUnavailable, true);
+      return;
+    }
+    view.focus();
+    view.print();
+  };
+
+  /** p.114 "Outputs the report to an HTML file and location you specify". */
+  const savePreviewHtml = (): void => {
+    const frame = previewHost?.querySelector<HTMLIFrameElement>("[data-scenario-preview-frame]");
+    const html = frame?.getAttribute("srcdoc") ?? "";
+    if (!html) return;
+    try {
+      const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = reportFileName(currentReport());
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch {
+      notice(ui.printPassUnavailable, true);
+    }
+  };
+
+  const copyVisibleRows = async (): Promise<void> => {
+    const text = differenceReportTsv(currentReport(), reportLabels(options.locale));
+    const lines = text.split("\n").length - 1;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const field = document.createElement("textarea");
+        field.value = text;
+        document.body.append(field);
+        field.select();
+        const ok = document.execCommand ? document.execCommand("copy") : false;
+        field.remove();
+        if (!ok) throw new Error("CLIPBOARD_UNAVAILABLE");
+      }
+      notice(ui.copyDone(lines));
+    } catch {
+      notice(ui.copyFailed, true);
+    }
+  };
+
+  const runDisplayCommand = async (command: ScenarioDisplayCommand): Promise<void> => {
+    switch (command) {
+      case "copy":
+        await copyVisibleRows();
+        return;
+      case "select-all":
+        draft = selectAllActivities(options.response, draft);
+        display = { ...display, menuOpen: false };
+        render();
+        return;
+      case "find":
+        display = { ...display, menuOpen: false, findOpen: true };
+        render();
+        dialog.querySelector<HTMLInputElement>("[data-scenario-find-input]")?.focus();
+        return;
+      case "find-next":
+        if (!display.findings.length) {
+          display = { ...display, menuOpen: false, findOpen: true };
+          render();
+          notice(ui.noMatch, true);
+          return;
+        }
+        {
+          const step = nextFinding(display.findings, display.findCursor);
+          display = { ...display, menuOpen: false, findOpen: true, findCursor: step?.index ?? null };
+          render();
+        }
+        return;
+      case "print-preview":
+        openPreview();
+        return;
+      case "expand-all":
+        display = { ...display, menuOpen: false, collapsed: expandAllBands() };
+        recomputeFind();
+        render();
+        return;
+      case "collapse-all":
+        display = {
+          ...display,
+          menuOpen: false,
+          collapsed: collapseAllBands(bandKeys(currentReport())),
+        };
+        recomputeFind();
+        render();
+        return;
+    }
   };
 
   const merge = async (): Promise<void> => {
@@ -592,7 +1158,41 @@ export function mountScenarioMergeDialog(options: ScenarioMergeDialogOptions): v
   dialog.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
     if (!target) return;
+    const menuItem = target.closest<HTMLElement>("[data-scenario-display-item]");
+    if (menuItem?.dataset.scenarioDisplayItem) {
+      if (!menuItem.hasAttribute("disabled")) {
+        void runDisplayCommand(menuItem.dataset.scenarioDisplayItem as ScenarioDisplayCommand);
+      }
+      return;
+    }
+    const bandNode = target.closest<HTMLElement>("[data-scenario-action='toggle-band']");
+    if (bandNode?.dataset.scenarioBand) {
+      // p.20 step 4, and the same set feeds the report: this click is the printout's layout.
+      display = { ...display, collapsed: toggleBandCollapsed(display.collapsed, bandNode.dataset.scenarioBand) };
+      recomputeFind();
+      render();
+      return;
+    }
     const action = target.closest<HTMLElement>("[data-scenario-action]")?.dataset.scenarioAction;
+    if (action === "display-menu") {
+      display = { ...display, menuOpen: !display.menuOpen, menuAnchor: null };
+      render();
+      return;
+    }
+    if (action === "find-go") {
+      const field = dialog.querySelector<HTMLInputElement>("[data-scenario-find-input]");
+      display = { ...display, findOpen: true, findNeedle: field?.value ?? display.findNeedle };
+      recomputeFind();
+      const step = nextFinding(display.findings, null);
+      display = { ...display, findCursor: step?.index ?? null };
+      render();
+      if (!display.findings.length && display.findNeedle.trim()) notice(ui.noMatch, true);
+      return;
+    }
+    if (action === "find-next") {
+      void runDisplayCommand("find-next");
+      return;
+    }
     if (action === "select-all") {
       draft = selectAllActivities(options.response, draft);
       render();
@@ -625,7 +1225,11 @@ export function mountScenarioMergeDialog(options: ScenarioMergeDialogOptions): v
       return;
     }
     if (target.name === "group-by") {
+      // Re-banding changes the nodes themselves, so the collapsed set cannot survive it; p.20
+      // asks the user to expand the nodes they want in the printout for *this* grouping.
       draft = setGroupBy(draft, target.value === "subject_area" ? "subject_area" : "activity");
+      display = { ...display, collapsed: expandAllBands() };
+      recomputeFind();
       render();
       return;
     }
@@ -643,9 +1247,91 @@ export function mountScenarioMergeDialog(options: ScenarioMergeDialogOptions): v
   });
 
   dialog.addEventListener("close", () => {
+    closePreview();
+    document.removeEventListener("click", dismissMenu);
     dialog.remove();
     options.onClosed?.();
   });
+
+  /** p.114's controls, as they act on this code base: print, HTML output, magnify/reduce, close. */
+  function onPreviewClick(event: Event): void {
+    const target = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-scenario-preview-action]");
+    const action = target?.dataset.scenarioPreviewAction;
+    if (!action) return;
+    if (action === "print") printPreviewSheet();
+    else if (action === "save") savePreviewHtml();
+    else if (action === "zoom-in") {
+      previewScale = stepZoom(previewScale, "in");
+      renderPreview();
+    } else if (action === "zoom-out") {
+      previewScale = stepZoom(previewScale, "out");
+      renderPreview();
+    } else if (action === "close") closePreview();
+  }
+
+  // p.20 step 5: "Right click anywhere inside the grid and choose Print Preview from the context
+  // menu." The menu is the same one the Display button opens, so the two paths cannot drift.
+  dialog.addEventListener("contextmenu", (event) => {
+    const grid = (event.target as HTMLElement | null)?.closest<HTMLElement>(".cp-scenario-grid");
+    if (!grid) return;
+    event.preventDefault();
+    const box = dialog.getBoundingClientRect();
+    display = {
+      ...display,
+      menuOpen: true,
+      menuAnchor: { x: event.clientX - box.left, y: event.clientY - box.top },
+    };
+    render();
+  });
+
+  dialog.addEventListener("keydown", (event) => {
+    const key = event.key;
+    const target = event.target as HTMLElement | null;
+    if (key === "Escape" && display.menuOpen) {
+      display = { ...display, menuOpen: false };
+      render();
+      return;
+    }
+    if ((key === "Enter" || key === " ") && target?.dataset.scenarioBandNode) {
+      event.preventDefault();
+      display = { ...display, collapsed: toggleBandCollapsed(display.collapsed, target.dataset.scenarioBandNode) };
+      recomputeFind();
+      render();
+      return;
+    }
+    if (key === "Enter" && target?.matches("[data-scenario-find-input]")) {
+      event.preventDefault();
+      const field = target as HTMLInputElement;
+      display = { ...display, findOpen: true, findNeedle: field.value };
+      recomputeFind();
+      display = { ...display, findCursor: nextFinding(display.findings, null)?.index ?? null };
+      render();
+      if (!display.findings.length && display.findNeedle.trim()) notice(ui.noMatch, true);
+    }
+  });
+
+  // Typing in the find box searches as it goes; the count line is the answer, so a stale match
+  // list can never be stepped through with Find Next.
+  dialog.addEventListener("input", (event) => {
+    const field = event.target as HTMLInputElement | null;
+    if (!field?.matches("[data-scenario-find-input]")) return;
+    display = { ...display, findOpen: true, findNeedle: field.value };
+    recomputeFind();
+    display = { ...display, findCursor: nextFinding(display.findings, null)?.index ?? null };
+    render();
+    dialog.querySelector<HTMLElement>("[data-scenario-find-input]")?.focus();
+  });
+
+  // A click anywhere else dismisses the menu, the way the reference menu does when it is open.
+  const dismissMenu = (event: MouseEvent): void => {
+    if (!display.menuOpen) return;
+    const node = event.target as HTMLElement | null;
+    if (node?.closest("[data-scenario-display-menu]") || node?.closest('[data-scenario-action="display-menu"]')) return;
+    if (!dialog.contains(node)) return;
+    display = { ...display, menuOpen: false };
+    render();
+  };
+  document.addEventListener("click", dismissMenu);
 
   render();
   if (typeof dialog.showModal === "function") dialog.showModal();
