@@ -124,7 +124,7 @@ class _FakeLedger:
         self.calls.append((sql, tuple(params)))
         statement = " ".join(sql.split())
         if statement.startswith(
-            "SELECT version, name, checksum, structure_hash FROM cubi_schema_migration"
+            "SELECT version, name, checksum, structure_hash, step_revision FROM cubi_schema_migration"
         ):
             return _Result(list(self.recorded))
         if statement.startswith("SELECT table_name, column_name, data_type, is_nullable"):
@@ -198,12 +198,15 @@ def test_absent_identity_tables_are_skipped_not_broken() -> None:
     assert "UPDATE identity_sessions" in sql
 
 
-def test_the_step_is_registered_last_with_a_contiguous_registry() -> None:
+def test_the_step_is_registered_near_the_tail_of_a_contiguous_registry() -> None:
     step = _step_by_name(_STEP_NAME)
     assert step.version == 47
     assert step.run is _initialize_identity_account_columns
     assert step.revision == 1
-    assert step.version == PRODUCTION_STEPS[-1].version
+    # Step 48 (the global change registers) was appended after this one, so the claim
+    # here is that nothing precedes step 47 out of order and its own position is fixed,
+    # not that it is the last entry.
+    assert PRODUCTION_STEPS[-1].version > step.version
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
@@ -211,7 +214,7 @@ def test_the_step_is_registered_last_with_a_contiguous_registry() -> None:
 
 def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
         if entry.version < 47
     ]
@@ -219,7 +222,9 @@ def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> 
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [47]
+    # Step 48 (the global change registers) is pending on the same boot, and the
+    # registry runs in version order.
+    assert [step["version"] for step in report.applied] == [47, 48]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 47))
     sql = connection.statements()
@@ -228,7 +233,7 @@ def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> 
 
 def test_a_converged_database_does_not_replay_the_columns() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
     ]
     connection = _ledger_connection(recorded)
@@ -304,8 +309,11 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
 
         report = apply_migrations(connection)
 
-        assert [step["version"] for step in report.applied] == [47]
-        assert [step["name"] for step in report.applied] == [_STEP_NAME]
+        assert [step["version"] for step in report.applied] == [47, 48]
+        assert [step["name"] for step in report.applied] == [
+            _STEP_NAME,
+            "global-change-registers",
+        ]
         assert report.drift is None, report.drift
         columns = {
             row[0]

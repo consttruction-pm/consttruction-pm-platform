@@ -105,6 +105,9 @@ export type DesktopCommand =
   | "edit.redo"
   | "edit.find"
   | "edit.find-next"
+  // Help v26 pages.txt:5074-5076 gives Edit > Replace the chord Ctrl+R, and pages.txt:3030-3032
+  // puts the same command on the Find Toolbar. CUBI reaches it by Alt+E, R (register K037).
+  | "edit.replace"
   | "edit.export-excel"
   | "edit.group-wbs"
   | "edit.sort-toggle"
@@ -178,6 +181,12 @@ export type DesktopCommand =
   // command instead of parking the user on the Tracking window that stood in for it while no
   // such surface existed.
   | "tools.apply-actuals"
+  // Help v26 Ch.14 (printed "Page 181 of 187" and "Page 182 of 187") gives Update Progress its
+  // own dialog: the New Data Date field, the "Update Progress For" rules, the recalculation
+  // switch, and the Apply step that moves the data date. CUBI ships that dialog over
+  // p6-update-progress.v1 (workspace-update-progress.ts), so the chord Alt-T, U runs this command
+  // rather than opening the window that stood in for the surface before it existed.
+  | "tools.update-progress"
   // Help v26 Ch.11 ("Choose Tools, Global Change"; Alt-T, G on the hot-key page) opens the
   // specification register. CUBI's register is the server family mounted at
   // /p6/global-change-definitions, so this command opens that window rather than a one-shot
@@ -700,7 +709,8 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "edit.fill-down": "w", // Help: Fill Down
   "edit.dissolve": "o", // Help: Dissolve
   "edit.undo": "u", // CUBI
-  "edit.redo": "r", // CUBI
+  "edit.redo": "e", // CUBI: Help gives R to Replace (pages.txt:5074), so Redo takes a free letter
+  "edit.replace": "r", // Help: Edit > Replace is Alt+E, R (register K037)
   "edit.group-wbs": "g", // CUBI
   "edit.sort-toggle": "d", // CUBI
   // Help's Edit ▸ Add and Edit ▸ Assign are flyouts (Alt+E, A / Alt+E, I), and
@@ -1077,6 +1087,15 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // the caret in the activity filter, Find Next steps through the filtered
         // result set the grid is showing.
         { id: "edit.find-next", label: { en: "Find Next", fa: "یافتن مورد بعدی" }, command: "edit.find-next", shortcut: "F3" },
+        // Help v26 pages.txt:3030-3032 and 5074-5076 keep Replace with Find: it replaces the text
+        // found in the search results, so it is disabled on a surface with no rows to search.
+        {
+          id: "edit.replace",
+          label: { en: "Replace…", fa: "جایگزینی…" },
+          command: "edit.replace",
+          shortcut: "Ctrl+R",
+          disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.replace, locale),
+        },
         { id: "edit.group-wbs", label: { en: "Group by WBS", fa: "گروه‌بندی بر اساس WBS" }, command: "edit.group-wbs", checked: caps.groupByWbs },
         { id: "edit.sort-toggle", label: { en: "Reverse sort direction", fa: "معکوس کردن جهت ترتیب" }, command: "edit.sort-toggle" },
         separator("edit.sep3"),
@@ -1375,7 +1394,12 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // switching to the Tracking window that stood in for it before the surface existed.
         // The Persian row matches the dialog's own heading.
         { id: "tools.apply-actuals", label: { en: "Apply Actuals…", fa: "ثبت عملکرد…" }, command: "tools.apply-actuals" },
-        { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, window: "progress" },
+        // Help v26 Ch.3 names Update Progress in the toolbar sentence and Ch.14 (printed "Page
+        // 181 of 187") gives it a dialog of its own with the New Data Date, the three "Update
+        // Progress For" rules and the recalculation switch. CUBI mounts that dialog over the
+        // p6-update-progress.v1 family (workspace-update-progress.ts), so the row runs the
+        // command instead of dropping the user on the Progress window that stood in for it.
+        { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, command: "tools.update-progress" },
         { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
         // Help v26 (pages.txt:2179-2181 and the Tools toolbar table at
         // pages.txt:5855-5882) gives Tools > Summarize a hot key of its own,
@@ -1530,6 +1554,9 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.paste", label: { en: "Paste", fa: "چسباندن" }, title: { en: "Paste the clipboard into the selected WBS", fa: "چسباندن کلیپ‌بورد در WBS انتخاب‌شده" }, command: "edit.paste", shortcut: "Ctrl+V", disabledReason: pasteReason, icon: "paste", group: "edit", windows: ["schedule"] },
     { id: "toolbar.delete", label: { en: "Delete", fa: "حذف" }, title: { en: "Delete the selected activities", fa: "حذف فعالیت‌های انتخاب‌شده" }, command: "edit.delete", shortcut: "Del", disabledReason: editSelectionReason, icon: "delete", group: "edit", windows: ["schedule"] },
     { id: "toolbar.find", label: { en: "Find", fa: "یافتن" }, title: { en: "Find activities", fa: "یافتن فعالیت‌ها" }, command: "edit.find", shortcut: "Ctrl+F", icon: "find", group: "edit" },
+    // Help v26 pages.txt:3030 puts Replace on the Find Toolbar, available in all windows, so it
+    // follows Find here rather than the row-selection buttons that only make sense in a schedule.
+    { id: "toolbar.replace", label: { en: "Replace", fa: "جایگزینی" }, title: { en: "Replace text found in the search results", fa: "جایگزینی متن یافت‌شده در نتایج جست‌وجو" }, command: "edit.replace", shortcut: "Ctrl+R", icon: "replace", group: "edit", disabledReason: caps.hasActivities ? undefined : why(REASONS.replace) },
     { id: "toolbar.select-all", label: { en: "Select All", fa: "انتخاب همه" }, title: { en: "Select every visible activity row", fa: "انتخاب همهٔ ردیف‌های نمایان فعالیت" }, command: "edit.select-all", shortcut: "Ctrl+A", disabledReason: caps.hasActivities ? undefined : why(REASONS.noActivities), icon: "check", group: "edit", windows: ["schedule"] },
     { id: "toolbar.link", label: { en: "Link", fa: "پیوند" }, title: { en: "Link the selected activities", fa: "پیوند فعالیت‌های انتخاب‌شده" }, command: "edit.link", disabledReason: caps.hasSelectedActivity ? undefined : why(REASONS.noSelection), icon: "link", group: "edit", windows: ["schedule"] },
     { id: "toolbar.unlink", label: { en: "Unlink", fa: "قطع پیوند" }, title: { en: "Remove relationships between the selected activities", fa: "حذف روابط میان فعالیت‌های انتخاب‌شده" }, command: "edit.unlink", disabledReason: !caps.hasMultiSelection ? why(REASONS.noMultiSelection) : caps.hasRelationships ? undefined : why(REASONS.noRelationships), icon: "unlink", group: "edit", windows: ["schedule"] },

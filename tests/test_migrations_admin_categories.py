@@ -38,7 +38,7 @@ class _LedgerConnection:
         self.calls.append((sql, tuple(params)))
         statement = " ".join(sql.split())
         if statement.startswith(
-            "SELECT version, name, checksum, structure_hash FROM cubi_schema_migration"
+            "SELECT version, name, checksum, structure_hash, step_revision FROM cubi_schema_migration"
         ):
             return _Result(list(self.recorded))
         if statement.startswith(
@@ -117,7 +117,7 @@ def test_the_step_is_registered_once_after_the_security_profiles_step() -> None:
 
 def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
         if entry.version < 32
     ]
@@ -132,9 +132,10 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     # Password Policy default), 41 (the Options-tab Online Help pair), 42 (the
     # Industry-tab choice), 43 (the report group and batch registers), 44 (the
     # account types and the collaboration grant columns), 45 (the universal AI
-    # gateway registry), 46 (the stored-baseline registers) and 47 (the identity
-    # account-type columns) are pending too, and the registry runs the steps in
-    # version order, so a boot past step 31 converges on all sixteen.
+    # gateway registry), 46 (the stored-baseline registers), 47 (the identity
+    # account-type columns) and 48 (the global change registers) are pending too,
+    # and the registry runs the steps in
+    # version order, so a boot past step 31 converges on all seventeen.
     assert [step["version"] for step in report.applied] == [
         32,
         33,
@@ -152,6 +153,7 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
         45,
         46,
         47,
+        48,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))
@@ -182,7 +184,7 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
 
 def test_a_database_at_the_current_step_stays_converged_on_the_next_boot() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
     ]
     connection = _LedgerConnection(recorded)

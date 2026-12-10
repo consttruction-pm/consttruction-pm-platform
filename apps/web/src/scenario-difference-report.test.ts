@@ -1,0 +1,306 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { ScenarioMergeResponse } from "./scenario-api.js";
+import { DEFAULT_PAGE_SETUP, pageSetupCss, type PageSetup } from "./workspace-page-setup.js";
+import {
+  bandKeys,
+  buildDifferenceReport,
+  carriesCheckBox,
+  collapseAllBands,
+  differenceReportTsv,
+  expandAllBands,
+  EXPANDED_BANDS,
+  findInReport,
+  groupRows,
+  nextFinding,
+  pageSetupFromDocument,
+  parsePageSetupCss,
+  previousFinding,
+  renderPreviewSurface,
+  renderReportHtml,
+  reportFileName,
+  reportLabels,
+  stepZoom,
+  toggleBandCollapsed,
+  visibleRows,
+} from "./scenario-difference-report.js";
+import {
+  carriesCheckBox as dialogCarriesCheckBox,
+  clearAllActivities,
+  createScenarioMergeDraft,
+  setGroupBy,
+  toggleActivityMark,
+} from "./scenario-merge-dialog.js";
+
+function gridRow(overrides: Partial<ScenarioMergeResponse["grid"][number]> = {}): ScenarioMergeResponse["grid"][number] {
+  return {
+    domain: "activities",
+    subject_area: "Activity",
+    band: "Excavation",
+    activity_id: "A-1",
+    entity_id: "A-1",
+    status: "Updated",
+    classification: "schedule",
+    field: "duration_value",
+    label: "Duration",
+    value_before_merging: "21",
+    value_after_merging: "8",
+    merge_selectable: true,
+    marked: true,
+    will_apply: true,
+    operation: "activity.update",
+    not_applied_reason: "",
+    ...overrides,
+  };
+}
+
+function response(grid: ScenarioMergeResponse["grid"]): ScenarioMergeResponse {
+  return {
+    contract_version: "scenario-merge.v1",
+    kind: "scenario_merge",
+    merge_id: "M-1",
+    outcome: "preview",
+    dry_run: true,
+    applied: false,
+    run_id: "run-7",
+    applied_run_id: "",
+    scenario: {
+      tenant_id: "tenant-1",
+      project_id: "preview-rps-01-R1",
+      source_tenant_id: "tenant-1",
+      source_project_id: "preview-rps-01",
+      source_revision: 7,
+      created_by: "scenario-owner",
+      created_at: "2026-12-09T00:00:00+00:00",
+      status: "open",
+    },
+    source: { project_id: "preview-rps-01", revision: 7, status: "open" },
+    reflection: { project_id: "preview-rps-01-R1", revision: 8, status: "open" },
+    grid,
+    counts: { operations: 1 },
+    scheduling_fields_applied: ["project.start_date"],
+    baseline: {
+      requested: false,
+      created: false,
+      would_create: true,
+      baseline_id: "B1",
+      name: "Seeded Schedule - B1",
+      reason: "",
+    },
+    after_merging: { requested: "keep", applied: "keep" },
+    warnings: [],
+    next_actions: [],
+  };
+}
+
+// Activity banding gives two bands; the fourth row is a whole-record row the Merge column
+// refuses, and the fifth belongs to another subject area.
+const grid = [
+  gridRow({ activity_id: "A-1", field: "duration_value", label: "Duration", value_before_merging: "21", value_after_merging: "8" }),
+  gridRow({ activity_id: "A-1", field: "name", label: "Activity Name", value_before_merging: "Excavation", value_after_merging: "Excavation II" }),
+  gridRow({ activity_id: "A-2", band: "Foundations", field: "remaining_dur", label: "Remaining", value_before_merging: "10", value_after_merging: "5" }),
+  gridRow({
+    activity_id: "",
+    entity_id: "E-9",
+    field: "calendar_id",
+    label: "Calendar",
+    merge_selectable: false,
+    marked: false,
+    will_apply: false,
+    status: "Not in Reflection",
+    not_applied_reason: "the source calendar is kept",
+  }),
+  gridRow({
+    activity_id: "A-3",
+    band: "Utilities",
+    subject_area: "Documents",
+    field: "doc_title",
+    label: "Document Title",
+    status: "Added",
+    value_before_merging: "",
+    value_after_merging: "Method Statement",
+  }),
+];
+
+const sample = response(grid);
+const draft = createScenarioMergeDraft(sample);
+const ui = reportLabels("en");
+
+test("the grid and the report band the same rows the same way", () => {
+  const byActivity = groupRows(sample, "activity").map((group) => group.key);
+  const report = buildDifferenceReport(sample, draft, EXPANDED_BANDS, "2026-12-09T00:00:00.000Z");
+
+  assert.equal(dialogCarriesCheckBox, carriesCheckBox, "the dialog re-exports the one banding rule instead of keeping a copy");
+  assert.deepEqual(bandKeys(report), byActivity, "the report cannot invent its own banding");
+  assert.deepEqual(byActivity, ["A-1", "A-2", "", "A-3"]);
+  assert.equal(report.counts.differences, 5);
+  assert.equal(report.counts.bands, 4);
+  assert.equal(report.contract, "cubi-scenario-difference-report.v1");
+  assert.equal(report.runId, "run-7");
+});
+
+test("the Merge column marks one row per activity and never the whole-record row", () => {
+  const report = buildDifferenceReport(sample, draft);
+  const boxed = report.rows.filter((row) => row.carriesBox).map((row) => row.activityId);
+
+  assert.deepEqual(boxed, ["A-1", "A-2", "A-3"], "carriesCheckBox is the grid's own rule");
+  assert.equal(
+    report.rows.some((row) => row.activityId === "" && row.mergeMarked),
+    false,
+    "a row the plan cannot write is not marked",
+  );
+  assert.equal(report.counts.markedActivities, 3);
+});
+
+test("p.113 Activity banding vs Subject Area banding both reach the report", () => {
+  const bySubject = buildDifferenceReport(sample, setGroupBy(draft, "subject_area"));
+
+  assert.deepEqual([...bandKeys(bySubject)].sort(), ["Activity", "Documents"]);
+  assert.equal(bySubject.groupBy, "subject_area");
+  assert.equal(bySubject.counts.differences, 5, "regrouping never loses a difference");
+});
+
+test("p.20 step 4: a collapsed node hides its rows from the printout, not from the counts", () => {
+  const collapsed = toggleBandCollapsed(EXPANDED_BANDS, "A-1");
+  const report = buildDifferenceReport(sample, draft, collapsed);
+
+  assert.equal(report.counts.differences, 5, "the report still knows what the merge will write");
+  assert.equal(report.counts.visibleDifferences, 3);
+  assert.deepEqual(visibleRows(report).map((row) => row.bandKey).filter((key) => key === "A-1"), []);
+  assert.equal(report.bands[0].collapsed, true);
+  assert.equal(report.bands[0].differenceCount, 2);
+  assert.equal(report.bands[0].markedCount, 1);
+});
+
+test("the collapsed set is state, so toggling twice and the all-commands stay pure", () => {
+  const once = toggleBandCollapsed(EXPANDED_BANDS, "A-1");
+  const twice = toggleBandCollapsed(once, "A-1");
+  const all = collapseAllBands(bandKeys(buildDifferenceReport(sample, draft)));
+
+  assert.equal(EXPANDED_BANDS.size, 0, "the shared default was not mutated");
+  assert.equal(twice.size, 0);
+  assert.deepEqual([...all].sort(), ["", "A-1", "A-2", "A-3"]);
+  assert.equal(expandAllBands().size, 0);
+  assert.equal(buildDifferenceReport(sample, draft, all).counts.visibleDifferences, 0);
+});
+
+test("p.113 copy: tab-delimited, banded, and without cell breaks", () => {
+  const messy = response([
+    ...grid,
+    gridRow({ activity_id: "A-4", band: "Earthworks", field: "note", label: "Note", value_after_merging: "line\tone\ntwo" }),
+  ]);
+  const report = buildDifferenceReport(messy, createScenarioMergeDraft(messy), toggleBandCollapsed(EXPANDED_BANDS, "A-1"));
+  const lines = differenceReportTsv(report, ui).split("\n");
+
+  assert.equal(lines[0], "Group\tStatus\tField\tValue before merging\tValue after merging\tMerge");
+  assert.equal(lines.length, 1 + 4, "the collapsed band's two rows are absent, as they are on paper");
+  assert.ok(lines.some((line) => line === "Earthworks — A-4\tUpdated\tNote\t21\tline one two\tX"), lines.join("|"));
+  assert.ok(lines.every((line) => line.split("\t").length === 6));
+});
+
+test("a cleared grid copies as nothing marked, and the header stays", () => {
+  const report = buildDifferenceReport(sample, clearAllActivities(draft));
+  const lines = differenceReportTsv(report, ui).split("\n");
+
+  assert.equal(lines.length, 6);
+  assert.ok(lines.slice(1).every((line) => line.endsWith("\t")), "no row claims the Merge mark");
+});
+
+test("p.113 find/find next: case-insensitive, visible only, wrapping, and blank is not a search", () => {
+  const report = buildDifferenceReport(sample, draft);
+  const findings = findInReport(report, "EXCAVATION");
+
+  assert.ok(findings.length >= 2, "the band title and the before-value both carry it");
+  assert.equal(findings[0].bandKey, "A-1");
+  assert.deepEqual(
+    findings.map((finding) => finding.column),
+    ["group", "group", "before", "after", "group"],
+    "each visible row searches its own node title too, including the whole-record band named Excavation",
+  );
+  assert.equal(findInReport(report, "   ").length, 0, "an empty needle would match every cell");
+
+  const first = nextFinding(findings, null);
+  const last = nextFinding(findings, findings.length - 1);
+  const back = previousFinding(findings, 0);
+  assert.equal(first?.index, 0);
+  assert.equal(last?.index, 0, "find next wraps so the control never dies at the end");
+  assert.equal(back?.index, findings.length - 1);
+
+  const hidden = buildDifferenceReport(sample, draft, collapseAllBands(bandKeys(report)));
+  assert.equal(findInReport(hidden, "excavation").length, 0, "a collapsed node is not searched because it is not shown");
+});
+
+test("the report prints on the paper the application is set to", () => {
+  const setup: PageSetup = { size: "Letter", orientation: "portrait", margins: { top: 11, right: 12, bottom: 13, left: 14 } };
+
+  assert.equal(parsePageSetupCss(pageSetupCss(setup))?.size, "Letter");
+  assert.deepEqual(parsePageSetupCss(pageSetupCss(setup))?.margins, { top: 11, right: 12, bottom: 13, left: 14 });
+  assert.equal(parsePageSetupCss("body { color: red }"), null, "a rule this module did not write is refused");
+  assert.equal(parsePageSetupCss("@page { size: Tabloid portrait; margin: 5mm 5mm 5mm 5mm; }")?.size, "Tabloid");
+
+  // The injected element is what the running application carries, so the report reads it rather
+  // than keeping a second paper setting the user never chose.
+  const injected = { textContent: pageSetupCss(setup), attrs: { "data-cubi-page-setup": "true" } };
+  const doc = {
+    head: {
+      querySelector: () => injected,
+      children: [injected],
+      appendChild: (element: typeof injected) => element,
+    },
+    createElement: () => ({ ...injected, textContent: "" }),
+  } as unknown as Document;
+  assert.deepEqual(pageSetupFromDocument(doc)?.size, "Letter");
+  assert.deepEqual(pageSetupFromDocument(null), DEFAULT_PAGE_SETUP);
+  const blank = { head: { querySelector: () => null } } as unknown as Document;
+  assert.deepEqual(pageSetupFromDocument(blank), DEFAULT_PAGE_SETUP);
+});
+
+test("p.20 step 4 on paper: the collapsed band prints its node line and none of its rows", () => {
+  const report = buildDifferenceReport(sample, draft, toggleBandCollapsed(EXPANDED_BANDS, "A-1"), "2026-12-09T09:00:00.000Z");
+  const html = renderReportHtml(report, ui, DEFAULT_PAGE_SETUP, "en");
+
+  assert.ok(html.includes("@page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; }"), html.slice(0, 400));
+  assert.ok(html.includes('data-collapsed="true"'), "the collapsed band is still a band on the page");
+  assert.ok(html.includes("Collapsed node: 2 differences (1 marked for merge) are not printed."));
+  assert.equal(html.includes("Duration"), false, "the hidden rows are absent from the document, not hidden by CSS");
+  assert.ok(html.includes("Foundations"), "the expanded bands still print");
+  assert.ok(html.includes("<title>Reflection Difference Report — preview-rps-01-R1</title>"));
+  assert.ok(html.includes("preview-rps-01"), "the source project is named on the report");
+  assert.ok(html.includes("Scheduling date fields are not listed here"));
+  assert.ok(html.includes("Not in Reflection <span class=\"cp-report-not-applied\">(not applied)</span>"));
+});
+
+test("a Persian report prints right-to-left and a row value cannot open a tag", () => {
+  const hostile = response([gridRow({ activity_id: "A-9", band: "<script>x</script>", label: "Name", value_after_merging: "<img src=1 onerror=alert(1)>" })]);
+  const html = renderReportHtml(buildDifferenceReport(hostile, createScenarioMergeDraft(hostile)), ui, DEFAULT_PAGE_SETUP, "fa");
+
+  assert.ok(html.includes('<html lang="fa" dir="rtl">'), html.slice(0, 200));
+  assert.equal(html.includes("<script>x</script>"), false);
+  assert.ok(html.includes("&lt;script&gt;x&lt;/script&gt;"));
+  assert.ok(html.includes("&lt;img src=1 onerror=alert(1)&gt;"));
+});
+
+test("p.114 output: the file name is safe and the preview carries the document, the controls and the named gap", () => {
+  const report = buildDifferenceReport(sample, draft);
+  const name = reportFileName({ ...report, reflectionProjectId: "p1 / R!1", runId: "run 7" });
+
+  assert.equal(name, "difference-report-p1-R-1-run-7.html", "a run of unsafe characters collapses to one dash");
+
+  const surface = renderPreviewSurface(report, renderReportHtml(report, ui, DEFAULT_PAGE_SETUP, "en"), ui, 1.2);
+  assert.ok(surface.includes('data-report-file="difference-report-preview-rps-01-R1-run-7.html"'));
+  assert.ok(surface.includes('data-scenario-preview-action="print"'));
+  assert.ok(surface.includes('data-scenario-preview-action="save"'));
+  assert.ok(surface.includes(">120%<"), surface.slice(0, 300));
+  assert.ok(surface.includes("transform: scale(1.2)"));
+  assert.ok(surface.includes("page-by-page buttons belong to a pager this application does not have"));
+  assert.ok(surface.includes("&lt;!doctype html&gt;"), "the report document is escaped into srcdoc, not spliced as markup");
+});
+
+test("p.114 magnify/reduce stay inside a usable range", () => {
+  let scale = 1;
+  for (let i = 0; i < 30; i += 1) scale = stepZoom(scale, "in");
+  assert.equal(scale, 2);
+  for (let i = 0; i < 60; i += 1) scale = stepZoom(scale, "out");
+  assert.equal(scale, 0.5);
+  assert.equal(stepZoom(Number.NaN, "in"), 1.1, "a lost scale restarts at 100% before stepping");
+});

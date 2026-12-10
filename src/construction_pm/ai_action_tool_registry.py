@@ -19,16 +19,45 @@ from .ai_action_activity_tools import (
 )
 from .ai_action_baseline_tools import build_baseline_capture_tool
 from .ai_action_calendar_tools import build_activity_calendar_assign_tool
+from .ai_action_comparison_tools import (
+    ProjectComparisonDependencies,
+    build_project_comparison_tool,
+)
 from .ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
     ResourceCapacityReadDependencies,
+    ResourceLevelingReadDependencies,
     WBSReadDependencies,
     build_baseline_variance_tool,
     build_evm_summary_tool,
     build_resource_capacity_tool,
+    build_resource_leveling_tool,
     build_schedule_critical_path_tool,
     build_wbs_tree_tool,
+)
+from .ai_action_data_date_tools import (
+    DataDateReadDependencies,
+    DataDateUpdateDependencies,
+    build_project_data_date_read_tool,
+    build_project_data_date_update_tool,
+)
+from .ai_action_calendar_working_days_tools import (
+    CalendarReadDependencies,
+    CalendarWorkingDaysUpdateDependencies,
+    build_calendar_read_tool,
+    build_calendar_working_days_update_tool,
+)
+from .ai_action_global_change_tools import (
+    GlobalChangeExecuteDependencies,
+    GlobalChangeReadDependencies,
+    build_change_history_read_tool,
+    build_global_change_execute_tool,
+    build_global_change_preview_tool,
+)
+from .ai_action_management_report_tools import (
+    ManagementReportDependencies,
+    build_management_report_tool,
 )
 from .ai_action_relationship_tools import (
     build_relationship_create_tool,
@@ -93,6 +122,15 @@ def build_ai_action_tools(
     baseline_variance: BaselineVarianceReadDependencies | None = None,
     wbs_read: WBSReadDependencies | None = None,
     resource_capacity_read: ResourceCapacityReadDependencies | None = None,
+    resource_leveling_read: ResourceLevelingReadDependencies | None = None,
+    data_date_read: DataDateReadDependencies | None = None,
+    data_date_update: DataDateUpdateDependencies | None = None,
+    calendar_read: CalendarReadDependencies | None = None,
+    calendar_working_days_update: CalendarWorkingDaysUpdateDependencies | None = None,
+    global_change_read: GlobalChangeReadDependencies | None = None,
+    global_change_execute: GlobalChangeExecuteDependencies | None = None,
+    management_report: ManagementReportDependencies | None = None,
+    project_comparison: ProjectComparisonDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -229,17 +267,118 @@ def build_ai_action_tools(
             )
         )
 
+    if resource_leveling_read is not None:
+        tools.append(
+            build_resource_leveling_tool(
+                resource_leveling_read=resource_leveling_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if data_date_read is not None:
+        tools.append(
+            build_project_data_date_read_tool(
+                data_date_read=data_date_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if data_date_update is not None:
+        tools.append(
+            build_project_data_date_update_tool(
+                data_date_update=data_date_update,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if calendar_read is not None:
+        tools.append(
+            build_calendar_read_tool(
+                calendar_read=calendar_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if calendar_working_days_update is not None:
+        tools.append(
+            build_calendar_working_days_update_tool(
+                calendar_working_days_update=calendar_working_days_update,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if global_change_read is not None:
+        tools.append(
+            build_global_change_preview_tool(
+                global_change_read=global_change_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+        tools.append(
+            build_change_history_read_tool(
+                global_change_read=global_change_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if global_change_execute is not None:
+        tools.append(
+            build_global_change_execute_tool(
+                global_change_execute=global_change_execute,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if management_report is not None:
+        tools.append(
+            build_management_report_tool(
+                management_report=management_report,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if project_comparison is not None:
+        tools.append(
+            build_project_comparison_tool(
+                dependencies=project_comparison,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
-    return tuple(tools)
+    converted: list[AIActionToolDefinition] = []
+    for tool in tools:
+        if isinstance(tool, AIActionToolDefinition):
+            converted.append(tool)
+        elif isinstance(tool, dict):
+            converted.append(AIActionToolDefinition(**tool))
+        else:
+            converted.append(tool)
+    return tuple(converted)
 
 
 __all__ = [
     "ActivityDeleteDependencies",
     "BaselineVarianceReadDependencies",
+    "CalendarReadDependencies",
+    "CalendarWorkingDaysUpdateDependencies",
+    "DataDateReadDependencies",
+    "DataDateUpdateDependencies",
     "EarnedValueReadDependencies",
     "ResourceAssignmentDependencies",
     "ResourceCapacityReadDependencies",
+    "ResourceLevelingReadDependencies",
     "WBSReadDependencies",
     "build_ai_action_tools",
 ]
