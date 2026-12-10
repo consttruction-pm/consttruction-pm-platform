@@ -244,7 +244,7 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    `cubi/project_select` with `revision_id`); without it the refusal is
    `GATEWAY_REVISION_REQUIRED`, which is correct behaviour but is a usability cliff for the plugin.
 5. **What Qoder discovers is the connector's surface, not the assistant's.** The connector registers
-   23 capabilities (the 22 `form_*` tools plus `project.comparison`); the schedule, calendar,
+   27 capabilities (the 26 `form_*` tools plus `project.comparison`); the schedule, calendar,
    global-change and report tools — 24 of them, listed in
    [ASSISTANT_TOOL_REGISTRY.md Table D](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
    — reach the native CUBI assistant and the production composition, not the MCP connector. A Qoder

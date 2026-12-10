@@ -2,9 +2,11 @@
 
 Part I operational surface for the CUBI Form Builder and Report Intelligence mission: the 20
 capability IDs Qoder may discover and invoke, with the contract, evidence and status of each.
-Tables A-C are those 20. Table D records the schedule, calendar, global-change and report tools the
-same registry composes for the native assistant, which are outside the Part I list but share its
-contract, permission model and audit trail.
+Tables A-C are those 20. Table A′ adds the four Form Builder capabilities the mission's own
+capability list requires but the 20 IDs did not cover (trialling a formula, reading a released
+version, listing assignable members). Table D records the schedule, calendar, global-change and
+report tools the same registry composes for the native assistant, which are outside the Part I list
+but share its contract, permission model and audit trail.
 Status vocabulary is defined in [CAPABILITY-STATUS.md](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/CAPABILITY-STATUS.md).
 
 ## Provenance
@@ -17,9 +19,11 @@ Status vocabulary is defined in [CAPABILITY-STATUS.md](file:///C:/Users/SAAM%20F
 | Recorded | 2026-12-10 |
 | Derivation | Contracts read from the built registry (`build_ai_action_tools` → `register_tools_as_capabilities` → `CapabilityRegistry.snapshot()`), not from this file. Re-run the commands at the end before quoting any row. |
 
-Every row below is a **registered** contract, not a design intention. Two additional tool specs
+Every row below is a **registered** contract, not a design intention. Two further tool specs
 (`form_submission_write`, `form_workflow`) exist in the same module and are registered as well;
-they are outside the Part I mission list and are excluded here deliberately, not accidentally.
+they are outside the Part I mission list and are excluded from Tables A-C deliberately, not
+accidentally. Table A′ lists the four Form Builder capabilities that the mission's own capability
+list asks for and the 20 IDs did not cover.
 
 Five further contracts — `qoder.agent.session.start`, `qoder.agent.turn.send`,
 `qoder.agent.reply.read`, `qoder.agent.connection.reconnect`, `qoder.agent.connection.disconnect`
@@ -40,24 +44,43 @@ not here.
 | FORM-05 | `form_preview` | [...:695](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L695) | `inspect_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_preview` | `tools/list`¹ + `tools/call`² |
 | FORM-06 | `form_clone` | [...:728](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L728) | `copy_template` | `form.create` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.propose:form_clone` | `tools/list`¹ + `tools/call`² |
 | FORM-07 | `form_compare_versions` | [...:770](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L770) | `diff_versions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_compare_versions` | `tools/list`¹ + `tools/call`² |
-| FORM-08 | `form_publish` | [...:830](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L830) | `publish_template` | `form.publish` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.propose:form_publish` | `tools/list`¹ + `tools/call`² |
-| FORM-09 | `form_list` | [...:858](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L858) | `list_templates` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_list` | `tools/list`¹ + `tools/call`² |
-| FORM-10 | `form_library_search` | [...:945](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L945) | `list_templates` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_library_search` | `tools/list`¹ + `tools/call`² |
-| REPORT-01 | `form_submission_list` | [...:1031](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1031) | `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_list` | `tools/list`¹ + `tools/call`² |
-| REPORT-02 | `form_submission_read` | [...:1061](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1061) | `get_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_read` | `tools/list`¹ + `tools/call`² |
-| REPORT-03 | `form_submission_search` | [...:1121](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1121) | `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_search` | `tools/list`¹ + `tools/call`² |
-| REPORT-04 | `form_submission_validate` | [...:1190](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1190) | `get_submission`, `evaluate_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_validate` | `tools/list`¹ + `tools/call`² |
-| REPORT-05 | `form_report_summarize` | [...:1249](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1249) | `overview`, `stats`, `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_summarize` | `tools/list`¹ + `tools/call`² |
-| REPORT-06 | `form_report_analyze` | [...:1272](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1272) | `aggregate` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_analyze` | `tools/list`¹ + `tools/call`² |
-| REPORT-07 | `form_report_compare` | [...:1383](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1383) | `aggregate` (twice, via `_aggregate_pair` at [...:1305](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1305)) | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_compare` | `tools/list`¹ + `tools/call`² |
-| REPORT-08 | `form_approval_status` | [...:1470](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1470) | `get_submission`, `overview`, `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_approval_status` | `tools/list`¹ + `tools/call`² |
-| REPORT-09 | `form_report_export` | [...:1530](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1530) | `export_submission`, `print_submission` | `form.export` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_export` | `tools/list`¹ + `tools/call`² |
-| REPORT-10 | `form_report_provenance` | [...:1605](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1605) | `get_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_provenance` | `tools/list`¹ + `tools/call`² |
+| FORM-08 | `form_publish` | [...:952](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L952) | `publish_template` | `form.publish` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.propose:form_publish` | `tools/list`¹ + `tools/call`² |
+| FORM-09 | `form_list` | [...:980](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L980) | `list_templates` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_list` | `tools/list`¹ + `tools/call`² |
+| FORM-10 | `form_library_search` | [...:1067](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1067) | `list_templates` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_library_search` | `tools/list`¹ + `tools/call`² |
+| REPORT-01 | `form_submission_list` | [...:1153](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1153) | `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_list` | `tools/list`¹ + `tools/call`² |
+| REPORT-02 | `form_submission_read` | [...:1183](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1183) | `get_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_read` | `tools/list`¹ + `tools/call`² |
+| REPORT-03 | `form_submission_search` | [...:1243](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1243) | `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_search` | `tools/list`¹ + `tools/call`² |
+| REPORT-04 | `form_submission_validate` | [...:1312](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1312) | `get_submission`, `evaluate_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_submission_validate` | `tools/list`¹ + `tools/call`² |
+| REPORT-05 | `form_report_summarize` | [...:1371](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1371) | `overview`, `stats`, `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_summarize` | `tools/list`¹ + `tools/call`² |
+| REPORT-06 | `form_report_analyze` | [...:1394](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1394) | `aggregate` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_analyze` | `tools/list`¹ + `tools/call`² |
+| REPORT-07 | `form_report_compare` | [...:1505](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1505) | `aggregate` (twice, via `_aggregate_pair` at [...:1428](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1428)) | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_compare` | `tools/list`¹ + `tools/call`² |
+| REPORT-08 | `form_approval_status` | [...:1592](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1592) | `get_submission`, `overview`, `list_submissions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_approval_status` | `tools/list`¹ + `tools/call`² |
+| REPORT-09 | `form_report_export` | [...:1652](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1652) | `export_submission`, `print_submission` | `form.export` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_export` | `tools/list`¹ + `tools/call`² |
+| REPORT-10 | `form_report_provenance` | [...:1727](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L1727) | `get_submission` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_report_provenance` | `tools/list`¹ + `tools/call`² |
 
 `MCP Exposure` means the capability is reachable through the connector that Qoder launches
 (`mcp_server_cli.main()` for stdio, `build_mcp_http_routes` for hosted Streamable HTTP). It is not
 a guarantee that a given caller sees it: discovery and invocation are both filtered per call by the
 Engineering authorizer against the caller's project grant.
+
+## Table A′ — Form Builder capabilities the Part I IDs did not cover
+
+The mission's §4 list asks for calculations/formulas, versioned forms and approval-workflow steps.
+FORM-01..FORM-10 answer form design and release, and `form_workflow` moves a report through the
+workflow, but nothing exposed the formula engine, the immutable version history, or the directory a
+workflow step assigns to. These four close that gap by wrapping the `FormBuilderAPI` methods the web
+designer already uses — no second evaluator, no second repository.
+
+| Tool ID | Capability ID | Source Path | API/Service (`FormBuilderAPI`) | Permission | Gateway Registration | MCP Exposure |
+|---|---|---|---|---|---|---|
+| FORM-X1 | `form_test_formula` | [ai_action_form_tools.py:804](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L804) | `test_formula` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_test_formula` | `tools/list`¹ + `tools/call`² |
+| FORM-X2 | `form_list_versions` | [...:847](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L847) | `list_versions` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_list_versions` | `tools/list`¹ + `tools/call`² |
+| FORM-X3 | `form_get_version` | [...:873](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L873) | `get_version` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_get_version` | `tools/list`¹ + `tools/call`² |
+| FORM-X4 | `form_list_assignees` | [...:906](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_form_tools.py#L906) | `list_assignees` | `form.read` | `v1.0`, `tenant/project`, `qoder,internal`, `ai_action_runtime.read:form_list_assignees` | `tools/list`¹ + `tools/call`² |
+
+Each one is read-only at the Gateway because the method it calls checks `Permission.FORM_READ`
+itself and writes nothing: a formula trial leaves the draft revision unchanged, and a version read
+returns the immutable snapshot rather than the live draft.
 
 ## Table B — behaviour contract
 
@@ -83,12 +106,17 @@ Engineering authorizer against the caller's project grant.
 | REPORT-08 | `none` | none | no | `limit`, `submission_id` / — | undeclared |
 | REPORT-09 | `none` | none | no | `format`, `locale`, `submission_id` / **`submission_id`** | undeclared |
 | REPORT-10 | `none` | none | no | `submission_id` / **`submission_id`** | undeclared |
+| FORM-X1 | `none` | none | no | `expression`, `formula_id`, `library`, `result_type`, `sample_values`, `template_id` / **`expression`, `formula_id`, `template_id`** | undeclared |
+| FORM-X2 | `none` | none | no | `library`, `template_id` / **`template_id`** | undeclared |
+| FORM-X3 | `none` | none | no | `library`, `template_id`, `version` / **`template_id`, `version`** | undeclared |
+| FORM-X4 | `none` | none | no | — / — (the project comes from the session) | undeclared |
 
-All 20 contracts are `idempotent = true` and carry `version 1.0`.
+All 20 contracts are `idempotent = true` and carry `version 1.0`; the four Table A′ contracts are
+built by the same `_tool_to_contract` path and carry the same flags.
 
 ## Table C — evidence and status
 
-`Unit` = [tests/test_ai_action_form_tools.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/test_ai_action_form_tools.py) (26 cases).
+`Unit` = [tests/test_ai_action_form_tools.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/test_ai_action_form_tools.py) (31 cases).
 `Stdio` = [tests/test_mcp_server_composition.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_server_composition.py) (10 cases).
 `HTTP` = [tests/test_mcp_http_production_composition.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_http_production_composition.py) (8 cases).
 `Journal` = [tests/test_gateway_audit_sqlite.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/test_gateway_audit_sqlite.py) (56 cases).
@@ -115,6 +143,10 @@ All 20 contracts are `idempotent = true` and carry `version 1.0`.
 | REPORT-08 | `test_report_08_lists_reports_awaiting_review` | Unit + registration | WIRED_READ |
 | REPORT-09 | `test_report_09_exports_xlsx_and_print_document`, `test_reader_role_can_read_but_not_export` | Unit proves the `form.export` denial for a reader role; no connector-level export executed | WIRED_READ |
 | REPORT-10 | `test_report_10_reports_data_origin_and_approval_state` | Unit + registration | WIRED_READ |
+| FORM-X1 | `test_the_version_and_formula_capabilities_reach_the_registry`, `test_form_test_formula_evaluates_the_draft_with_sample_values`, `test_a_formula_naming_a_field_the_form_lacks_refuses_with_an_error` | Unit proves the shared Formula Core result (96.0 from `[workforce] * [hours_worked]`), the unchanged draft revision after a trial, and `FIELD_NOT_FOUND` instead of a number | WIRED_READ |
+| FORM-X2 | `test_form_version_tools_read_releases_not_the_live_draft` | Unit + registration; both releases listed newest-first with their recorded `change_reason` | WIRED_READ |
+| FORM-X3 | `test_form_version_tools_read_releases_not_the_live_draft` | Unit proves version 1 returns the pre-`extra_note` payload and version 9 raises `FORM_TEMPLATE_VERSION_NOT_FOUND` | WIRED_READ |
+| FORM-X4 | `test_form_list_assignees_uses_the_session_project_as_its_only_scope` | Unit + registration; the directory provider records the `AuthorizationContext` it receives, proving the project came from the session and that a `project_id` in the payload is refused | WIRED_READ |
 
 ¹ Discovery of all 20 over the hosted transport is asserted in one case:
 `HTTP:test_twenty_part_i_tools_are_discoverable_over_http`, which also pins that the unqualified
@@ -172,7 +204,7 @@ through `P6ScheduleSnapshotPublicationAPI.save_settings`, whose own minimum is `
 `resource.leveling` and `activity.calendar.assign` follow the same rule. The permissions were taken
 from the service each tool calls, so the Gateway grant and the service decision cannot drift.
 
-## Cross-cutting invariants (proven once, apply to all 20)
+## Cross-cutting invariants (proven once, apply to all Tables A and A′ contracts)
 
 | Invariant | Where enforced | Proof |
 |---|---|---|
@@ -186,8 +218,9 @@ from the service each tool calls, so the Gateway grant and the service decision 
 
 ## Named gaps
 
-1. **Output schema is undeclared on all 20 contracts.** `CapabilityContract` carries an empty
-   output property list, so a caller cannot validate a response shape before parsing. The response
+1. **Output schema is undeclared on all 24 Form Builder contracts.** `CapabilityContract` carries an
+   empty output property list, so a caller cannot validate a response shape before parsing. The
+   response
    envelope is the canonical `FormBuilderAPI` payload (`contract_version = cubi-form-builder-api.v1`),
    asserted in tests rather than declared in the registry. Filling this in is contract work, not a
    new capability.
@@ -206,13 +239,15 @@ from the service each tool calls, so the Gateway grant and the service decision 
    repository `.mcp.json` ships `stdio` with an empty `env`, which cannot carry a bearer and is
    ineligible for Qoder Cloud sync. See [QODER-CONNECTION.md](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md).
 6. **The three compositions register different tool sets.** Measured at this commit: the preview app
-   composes the 24 Table D tools and no `form_*` tool; the stdio connector composes 23 (the 22
+   composes the 24 Table D tools and no `form_*` tool; the stdio connector composes 27 (the 26
    `form_*` tools plus `project.comparison`) and none of Table D;
    [production_runtime.py:1535](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1535)
-   composes 45 — Table D minus `project.plan.create`, plus the `form_*` tools. So a Form Builder tool
-   is reachable from Qoder but not from the CUBI chatroom preview, and a schedule tool is the other
-   way round. This is reported, not fixed: which surface each composition should carry is an owner
-   decision, and wiring the two together changes what the assistant may do on a project.
+   composes Table D minus `project.plan.create`, plus the 26 `form_*` tools — 49 by that arithmetic,
+   not re-executed locally, because its repositories are Postgres-only and no
+   `P6_TEST_POSTGRES_DSN` exists on this host. So a Form Builder tool is reachable from Qoder but not
+   from the CUBI chatroom preview, and a schedule tool is the other way round. This is reported, not
+   fixed: which surface each composition should carry is an owner decision, and wiring the two
+   together changes what the assistant may do on a project.
 7. **Table D rows are Unit-and-registration evidence only.** The schedule tools execute through the
    runtime calling convention in their own test modules; none has been invoked through a connector or
    clicked inside Qoder Desktop, so none can be `LIVE_VERIFIED`.
@@ -227,6 +262,9 @@ PYTHONPATH=src CUBI_AI_ACTIONS_ENABLED=1 py -3 -c "import tempfile; from pathlib
 
 # Tables A-C: the connector surface a Qoder plugin launches.
 PYTHONPATH=src py -3 -m pytest tests/test_mcp_server_composition.py tests/test_mcp_http_production_composition.py -q
+
+# Table A′: the form tool ids the connector composes (26 today), straight from the registry module.
+PYTHONPATH=src py -3 -c "from construction_pm.ai_action_form_tools import FORM_TOOL_NAMES as n; print(len(n)); print(sorted(n))"
 
 # Contract quality for both surfaces (permission, schema, description, executor shape, side effect).
 PYTHONPATH=src py -3 -m pytest tests/architecture/test_ai_action_tool_contracts.py -q
