@@ -41,9 +41,17 @@ const apiCalls = [];
 const confirmPrompts = [];
 const scenarios = [];
 const screenshots = [];
+// Each time a scenario had to walk the launcher to get back into the desktop shell, with the
+// project ids that refused to mount on the way. Recorded separately because openDialogByMenu
+// re-enters from several scenarios, and because the reference-project launcher defect shows up here.
+const reentryLog = [];
 
 const dialogSelector = 'dialog[data-desktop-dialog="select-portfolio"]';
 const PORTFOLIO_PATH = "/api/session/portfolio";
+// The project the witness signs in and enters the desktop shell with. Every scenario that needs a
+// project open re-enters through this one first: it is the card the entry path already proved
+// mounts, so the register does not have to be walked and the launcher does not have to be rebooted.
+const ENTRY_PROJECT = "preview-rps-01";
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -122,15 +130,27 @@ async function focusShell(page) {
 }
 
 async function openFileMenu(page) {
-  const opened = await page.evaluate(`(() => {
-    const trigger = [...document.querySelectorAll('[data-desktop-menu="workspace"]')]
-      .find((element) => element.getClientRects().length > 0);
-    if (!trigger) return "no File trigger";
-    trigger.click();
+  // The shell opens the focused menubar trigger (focus-follows-arrow at
+  // workspace-desktop-shell.ts), so the File menu may already be expanded when a
+  // scenario begins; a bare trigger.click() would TOGGLE an already-open menu
+  // closed. Drive it to "open" idempotently. Opening through the real click
+  // handler still proves the row the shell renders when File is opened.
+  const res = await page.evaluate(`(() => {
+    const findTrigger = () => [...document.querySelectorAll('[data-desktop-menu="workspace"]')]
+      .find((e) => e.getClientRects().length > 0);
+    const isOpen = () => {
+      const popup = document.querySelector('[data-desktop-popup="workspace"]');
+      return Boolean(popup && !popup.hidden && popup.getClientRects().length > 0);
+    };
+    const trigger = findTrigger();
+    if (!trigger) return { ok: false, why: "no File trigger" };
+    if (trigger.getAttribute("aria-expanded") === "true") trigger.click();
+    if (!isOpen()) trigger.click();
     const popup = document.querySelector('[data-desktop-popup="workspace"]');
-    return popup && popup.getClientRects().length > 0 ? "opened" : "menu did not open";
+    return { ok: isOpen(), expanded: trigger.getAttribute("aria-expanded"),
+      hidden: popup ? popup.hidden : "no-popup", rects: popup ? popup.getClientRects().length : "n/a" };
   })()`);
-  assert(opened === "opened", `File menu: ${opened}`);
+  assert(res.ok, `File menu did not open: ${JSON.stringify(res)}`);
   await sleep(200);
 }
 
@@ -196,6 +216,18 @@ async function waitSettled(page, timeoutMs = 25000) {
   return last;
 }
 
+/** After a successful select the app closes the dialog and narrows the session, so
+ *  the settled choice is read over HTTP rather than from a dialog that is gone. */
+async function waitStored(page, key, timeoutMs = 20000) {
+  let fresh = null;
+  for (let waited = 0; waited < timeoutMs; waited += 250) {
+    fresh = await serverView(page);
+    if (fresh.portfolio?.current === key) return fresh;
+    await sleep(250);
+  }
+  return fresh;
+}
+
 async function submit(page, action) {
   const clicked = await page.evaluate(`(() => {
     const button = document.querySelector(${JSON.stringify(dialogSelector)} + ' [name="portfolioAction"][value="${action}"]');
@@ -252,6 +284,15 @@ async function openDialogByMenu(page) {
     const closed = await closeDialog(page);
     assert(closed, "the dialog left open by the previous scenario would not close");
   }
+  // A portfolio switch closes every open project, which unmounts the desktop shell to the
+  // launcher (main.ts renderBootstrapState). Help's File menu exists only inside the shell, so
+  // re-enter it before driving the menu; this is the state the previous scenario legitimately left.
+  const mounted = await page.evaluate(`(() => [...document.querySelectorAll('[data-desktop-menu="workspace"]')]
+    .some((element) => element.getClientRects().length > 0))()`);
+  if (!mounted) {
+    const reentry = await openFirstProject(page, ENTRY_PROJECT);
+    reentryLog.push({ id: reentry.id, unopenable: reentry.unopenable });
+  }
   await openFileMenu(page);
   const model = await fileRowModel(page);
   assert(model, "the File menu has no Select Project Portfolio row");
@@ -302,38 +343,99 @@ async function serverView(page) {
   })()`, { awaitPromise: true });
 }
 
-/** The Projects window as the shell rendered it, including the domain each row is filed under. */
-async function registerRows(page) {
-  const opened = await page.evaluate(`(() => {
-    if (document.querySelector("[data-project-register]")) return "already open";
-    const buttons = [...document.querySelectorAll('[data-menu="project"]')];
-    const button = buttons.find((entry) => entry.getClientRects().length > 0) ?? buttons[0];
-    if (!button) return "no Project menu button";
-    button.click();
-    return "clicked";
-  })()`);
-  assert(opened !== "no Project menu button", `could not reach the Projects window: ${opened}`);
-  await page.waitFor(`document.querySelectorAll("[data-project-row]").length > 0`, "project register rows", 25000);
-  await sleep(500);
-  return page.evaluate(`(() => [...document.querySelectorAll("[data-project-row]")].map((row) => ({
+/**
+ * The project register as the product renders it, with the domain each row is filed under.
+ *
+ * Two surfaces can hold it, and which one is on screen depends on the scenario: the Projects
+ * window inside the desktop shell (`[data-project-row]`, carrying its own data-project-domain),
+ * or the launcher the shell falls back to once every project tab is closed - Help's "opening a
+ * portfolio closes the projects this browser has open" lands exactly there, because
+ * project.close-all leaves no active project and main.ts re-renders renderBootstrapState. The
+ * launcher cards are `.cp-project-option[data-project-id]` and carry no domain, so they are
+ * filed under their domain from the server register rather than assumed.
+ */
+async function registerRows(page, timeoutMs = 20000) {
+  const shellRows = async () => page.evaluate(`(() => [...document.querySelectorAll("[data-project-row]")].map((row) => ({
     id: row.getAttribute("data-project-row"),
     domain: row.getAttribute("data-project-domain") ?? "",
   })))()`);
+  for (let waited = 0; waited <= timeoutMs; waited += 250) {
+    if ((await shellRows()).length) return shellRows();
+    const launcher = await page.evaluate(`(() => [...document.querySelectorAll(".cp-project-option[data-project-id]")].map((b) => b.getAttribute("data-project-id")))()`);
+    if (launcher.length) {
+      const view = await serverView(page);
+      const domainById = new Map(view.rows.map((row) => [row.id, row.domain]));
+      return launcher.map((id) => ({ id, domain: domainById.get(id) ?? "not-in-server-register" }));
+    }
+    await sleep(250);
+  }
+  const seen = await page.evaluate(`(() => ({
+    register: Boolean(document.querySelector("[data-project-register]")),
+    cards: document.querySelectorAll(".cp-project-option[data-project-id]").length,
+    dialogs: [...document.querySelectorAll("dialog")].filter((d) => d.open).length,
+    body: (document.body.innerText || "").replace(/\\s+/g, " ").slice(0, 120),
+  }))()`);
+  assert(false, `no project register on either surface after ${Math.round(timeoutMs / 1000)}s: ${JSON.stringify(seen)}`);
+}
+
+/**
+ * Open the first project that actually reaches the desktop shell, and report the ones that did not.
+ *
+ * The launcher offers the whole register, and a shared-reference project (CUBI-REF-*) does not
+ * mount: main.ts:7083 disables every card, awaits bootstrap.selectProject, and the POST /open
+ * answers 200 while no shell, tab or grid is ever rendered and the cards stay disabled (measured
+ * 2026-12-10: 12s on the launcher, url still /app?view=live). That is a launcher defect outside
+ * this unit, so the witness records the unopenable ids as evidence and continues with a project
+ * that does open, instead of asserting a Help behaviour on a surface that cannot show it.
+ */
+async function openFirstProject(page, preferred) {
+  const tried = [];
+  for (let round = 0; round < 4; round += 1) {
+    // Reloading the launcher reboots the whole workspace app, and that boot is slow enough on this
+    // host to outlast the app's own startup timer (measured 2026-12-10 twice: /app?view=live served
+    // at 20:44:55 and 20:52:16, the page's first GET /api/session answered 31-33s later, with zero
+    // console errors, zero exceptions and zero 5xx). So the reload is a last resort: the projects
+    // are tried in register order with the project this witness already opened on entry first,
+    // because that one is known to mount and needs no reboot at all.
+    const rows = await registerRows(page, round ? 75000 : 20000);
+    const order = preferred && rows.some((row) => row.id === preferred)
+      ? [preferred, ...rows.map((row) => row.id).filter((id) => id !== preferred)]
+      : rows.map((row) => row.id);
+    const candidateId = order.find((id) => !tried.includes(id));
+    if (!candidateId) break;
+    await openProjectFromRegister(page, candidateId, { soft: true });
+    let mounted = false;
+    for (let waited = 0; waited <= 12000 && !mounted; waited += 250) {
+      mounted = await page.evaluate(`(() => Boolean(document.querySelector('[data-project-tab="${candidateId}"]')))()`);
+      if (!mounted) await sleep(250);
+    }
+    if (mounted) {
+      // Same settle the entry path gives the freshly mounted shell before it is driven.
+      await sleep(1200);
+      return { id: candidateId, unopenable: tried };
+    }
+    tried.push(candidateId);
+    await page.navigate(`${baseUrl}/app?view=live`, null, "launcher after an unopenable project");
+  }
+  assert(false, `no project in the register opened into a desktop tab; unopenable: ${JSON.stringify(tried)}`);
 }
 
 async function tabIds(page) {
   return page.evaluate(`(() => [...document.querySelectorAll(".cp-project-tabs [data-project-tab]")].map((tab) => tab.getAttribute("data-project-tab")))()`);
 }
 
-async function openProjectFromRegister(page, projectId) {
+async function openProjectFromRegister(page, projectId, options = {}) {
+  const soft = Boolean(options.soft);
   const clicked = await page.evaluate(`(() => {
     const button = document.querySelector('[data-project-row="${projectId}"] [data-project-open]')
-      || document.querySelector('[data-project-select="${projectId}"]');
+      || document.querySelector('[data-project-select="${projectId}"]')
+      || document.querySelector('.cp-project-option[data-project-id="${projectId}"]');
     if (!button) return "missing";
     if (button.hasAttribute("disabled")) return "disabled";
     button.click();
     return "clicked";
   })()`);
+  if (soft) return clicked;
   assert(clicked === "clicked", `opening ${projectId}: ${clicked}`);
   await page.waitFor(
     `document.querySelector('[data-project-tab="${projectId}"]') !== null`,
@@ -341,6 +443,7 @@ async function openProjectFromRegister(page, projectId) {
     25000,
   );
   await sleep(800);
+  return clicked;
 }
 
 async function main() {
@@ -391,6 +494,7 @@ async function main() {
     apiFailures,
     apiCalls,
     confirmPrompts,
+    reentryLog,
   };
 
   function writeReport() {
@@ -497,22 +601,34 @@ async function main() {
     });
 
     await scenario("S4", "OK stores the choice and only that portfolio's projects stay available", async () => {
-      const target = baseline.portfolio.portfolios.find((option) => option.key !== "all" && option.project_count > 0);
+      // Narrowing to the entry project's own business domain is still a real portfolio switch - the
+      // claim is that rows of other domains disappear - and it keeps this witness on a register that
+      // still contains the project every later scenario enters the shell with. A portfolio without it
+      // would leave S5/S6 with no openable card and force a launcher reboot.
+      const entryDomain = baseline.rows.find((row) => row.id === ENTRY_PROJECT)?.domain;
+      const candidates = baseline.portfolio.portfolios.filter((option) => option.key !== "all" && option.project_count > 0);
+      const target = candidates.find((option) => option.key === entryDomain) ?? candidates[0];
       assert(target, `no single-domain portfolio to select: ${JSON.stringify(baseline.portfolio.portfolios)}`);
       await openDialogByMenu(page);
       await chooseRow(page, target.key);
       const writesBefore = countCalls("PUT", PORTFOLIO_PATH) + countCalls("POST", PORTFOLIO_PATH);
       await submit(page, "select");
-      let state = await waitSettled(page);
-      for (let waited = 0; waited < 20000 && state.current !== target.key; waited += 250) {
-        state = await waitSettled(page);
-      }
+      // The app persists the choice and closes the dialog, so the stored session is
+      // proven over HTTP (not by re-reading a dialog that is gone).
+      let state = await waitStored(page, target.key);
       const writesAfter = countCalls("PUT", PORTFOLIO_PATH) + countCalls("POST", PORTFOLIO_PATH);
       assert(writesAfter > writesBefore, `OK issued no write to the session route (${writesBefore} -> ${writesAfter})`);
-      assert(!state.error, `the dialog reported ${state.error}`);
-      assert(state.current === target.key, `the session still reports ${JSON.stringify(state.current)}, not ${target.key}`);
-      assert(state.rows.find((row) => row.key === target.key)?.checked, `the stored row is not the selected one: ${JSON.stringify(state.rows)}`);
-      await closeDialog(page);
+      assert(state.portfolio?.current === target.key, `the stored session still reports ${JSON.stringify(state.portfolio?.current)}, not ${target.key}`);
+      // The stored session answers as soon as the PUT lands, but the success path then
+      // re-reads the register and only closes the open projects after that (main.ts
+      // applyPortfolioSelection: refreshProjects, then project.close-all), so the dialog
+      // goes away a beat later. Wait for the re-render instead of sampling it mid-flight.
+      let closed = await dialogState(page);
+      for (let waited = 0; waited < 12000 && closed.open; waited += 250) {
+        await sleep(250);
+        closed = await dialogState(page);
+      }
+      assert(!closed.open, "the dialog was still open 12s after a stored selection");
       const rows = await registerRows(page);
       const foreign = rows.filter((row) => row.domain !== target.key);
       assert(foreign.length === 0, `the Projects window still lists other portfolios' projects: ${JSON.stringify(foreign.slice(0, 4))}`);
@@ -524,6 +640,7 @@ async function main() {
       await capture(page, "s4-narrowed");
       return {
         portfolio: { key: target.key, label: target.label, projectCount: target.project_count },
+        chosenFrom: entryDomain === target.key ? "entry-project domain" : "first portfolio with projects",
         writes: [writesBefore, writesAfter],
         registerRows: rows.length,
         serverRows: fresh.rows.length,
@@ -532,9 +649,7 @@ async function main() {
     });
 
     await scenario("S5", "Opening a portfolio closes the projects this browser has open", async () => {
-      const first = (await registerRows(page))[0];
-      assert(first, "the narrowed register has no project to open");
-      await openProjectFromRegister(page, first.id);
+      const first = await openFirstProject(page, ENTRY_PROJECT);
       const beforeTabs = await tabIds(page);
       assert(beforeTabs.includes(first.id), `the project did not open a tab: ${JSON.stringify(beforeTabs)}`);
       await openDialogByMenu(page);
@@ -543,10 +658,10 @@ async function main() {
       await chooseRow(page, "all");
       const writesBefore = countCalls("PUT", PORTFOLIO_PATH) + countCalls("POST", PORTFOLIO_PATH);
       await submit(page, "select");
-      const state = await waitSettled(page);
+      const state = await waitStored(page, "all");
       const writesAfter = countCalls("PUT", PORTFOLIO_PATH) + countCalls("POST", PORTFOLIO_PATH);
       assert(writesAfter > writesBefore, `OK issued no write (${writesBefore} -> ${writesAfter})`);
-      assert(state.current === "all", `the session still reports ${JSON.stringify(state.current)}`);
+      assert(state.portfolio?.current === "all", `the stored session still reports ${JSON.stringify(state.portfolio?.current)}`);
       await page.waitFor(`document.querySelectorAll(".cp-project-tabs [data-project-tab]").length === 0`, "open projects closed", 20000);
       const afterTabs = await tabIds(page);
       assert(afterTabs.length === 0, `the portfolio switch left tabs open: ${JSON.stringify(afterTabs)}`);
@@ -558,6 +673,7 @@ async function main() {
       await capture(page, "s5-closed-and-widened");
       return {
         closedProject: first.id,
+        unopenableProjects: first.unopenable,
         tabs: [beforeTabs.length, afterTabs.length],
         writes: [writesBefore, writesAfter],
         registerRows: rows.length,
@@ -616,9 +732,12 @@ async function main() {
     });
 
     await scenario("S8", "OK on the portfolio that is already current writes nothing and closes nothing", async () => {
-      const first = (await registerRows(page))[0];
-      assert(first, "the Projects window has no project to open");
-      await openProjectFromRegister(page, first.id);
+      // S6 and S7 leave the shell mounted with the entry project still open, so S8 does not
+      // re-open anything unless the surface genuinely lost it - re-opening costs a launcher boot.
+      const openTabs = await tabIds(page);
+      const first = openTabs.includes(ENTRY_PROJECT)
+        ? { id: ENTRY_PROJECT, unopenable: reentryLog.at(-1)?.unopenable ?? [] }
+        : await openFirstProject(page, ENTRY_PROJECT);
       const tabsBefore = await tabIds(page);
       assert(tabsBefore.includes(first.id), `the project did not open a tab: ${JSON.stringify(tabsBefore)}`);
       await openDialogByMenu(page);
@@ -641,7 +760,7 @@ async function main() {
       assert(tabsAfter.includes(first.id), `an unchanged OK closed the open project: ${JSON.stringify(tabsAfter)}`);
       await capture(page, "s8-unchanged");
       await closeDialog(page);
-      return { current: after.current, writes: [writesBefore, writesAfter], tabs: [tabsBefore.length, tabsAfter.length] };
+      return { current: after.current, writes: [writesBefore, writesAfter], tabs: [tabsBefore.length, tabsAfter.length], unopenableProjects: first.unopenable };
     });
   } catch (error) {
     try {
@@ -665,3 +784,7 @@ main().catch((error) => {
   log(String(error && error.stack ? error.stack : error));
   process.exitCode = 1;
 });
+
+
+
+
