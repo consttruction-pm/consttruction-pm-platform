@@ -339,6 +339,43 @@ CI on the same head is **9/9 green** (`test (3.11)`, `test (3.12)`, `test (3.13)
 `typecheck` jobs, `web`). The full local Python suite re-runs on this tree as well; its verdict is recorded
 in `pytest-close-2e77c3c5d.log` once it finishes, and the merged-tree statement above does not depend on it.
 
+## The fifth merge, and the sixth witness run
+
+Main moved a fifth time while the run-25 evidence was being written: `fb82f62d2`, 6 commits over 4 files,
+`+457/-47` - CB-20's portfolio witness harness (`apps/web/e2e/portfolio-v26.mjs`, `launcher-reference-project.mjs`),
+SC-17/SC-18 fix-log entries, and a citation-integrity sweep of the deployment register. Measured from the
+merge-base, that is not an empty delta, so it was merged (`d06586769`) instead of reasoned around. No
+conflict this time, zero markers, working tree clean; `production_composition.py` was re-parsed to confirm
+`_register_backend` and both Postgres stores survived, and both generated parity artifacts still passed
+their own `--check` on the combined tree without regeneration:
+
+    CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.
+    toolbar parity matches the register: 139 Help rows, 139 verdicts.
+
+The incoming delta contains **zero `.py` files** and none of this unit's surfaces, and the build shows it:
+`main.bundle.js` came out byte-identical to the run-25 tree - 5,104,571 bytes, md5 `09c754985b7829c25ac95795688f4249`
+(`merge5-build.log`). That hash equality, not prose, is the argument that the fifth merge moved nothing shipped.
+The two new `apps/web/e2e` harnesses are the sibling line's witnesses; they are not part of contract
+`p6-tracking-layout.v1`, and run 26 below should not be read as covering them.
+
+### Gates on `d06586769`
+
+- `npm run typecheck` exit 0, 0 TS errors (`merge5-typecheck.log`).
+- `npm test` **2054 + 16 pass / 0 fail** (`merge5-npmtest.log`) - the same counts as `2e77c3c5d`, because the
+  incoming files are harnesses and docs, not suites.
+- Preview stopped by its own command line (PIDs 17276, 13452; the sibling line's servers untouched), restarted
+  from that build, `/preview/health` 200 after 3 polls.
+- Browser **witness run 26: 8/8 scenarios** (`gate-run26-merge5-tree.log`), `capturedAt` 2026-12-10T19:23:21.021Z,
+  `gitHead` = `testedCodeSha` = `d06586769`, 118 register-call records, zero exceptions, zero console errors,
+  zero API failures. `tracking-layouts-v26.json` and the nine screenshots are from this run and supersede run 25.
+- CI on the same head: `d06586769` carries no code change over `6335c1d77` other than main's own merged files,
+  and `6335c1d77` was **9/9 green** (`test (3.11)`, `test (3.12)`, `test (3.13)`, `postgres`, four `typecheck`,
+  `web`); CI re-runs on the merged head as the confirmation, not as a formality.
+
+The queued local Python suite runs on `2e77c3c5d` (`pytest-close-2e77c3c5d.log`, 24 capacity holds so far behind
+the sibling line's pytest). Since `git diff --name-only 2e77c3c5d d06586769 -- '*.py'` returns nothing, the number
+it eventually prints is the Python verdict for this tree as well, and it is appended here when it lands.
+
 ## What this bundle does not claim
 
 The witness ran against the local full-stack preview with its own SQLite file and the preview's demo

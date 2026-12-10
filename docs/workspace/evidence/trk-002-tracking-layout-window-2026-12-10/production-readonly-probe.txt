@@ -9,3 +9,11 @@ GET /api/projects/cubi-hq/p6/tracking-layouts/catalogue           -> 401 {"code"
 GET /api/projects/cubi-hq/p6/not-a-real-family            (CTRL)  -> 401 {"code":"SESSION_REQUIRED",...}
 GET /api/projects/no-such-project/p6/tracking-layouts    (CTRL)  -> 401 {"code":"SESSION_REQUIRED",...}
 GET /app?project=cubi-hq&view=live                                -> 302 (redirect to login)
+
+# Re-run at merge time 2026-12-10T22:56:57+03:30 - same six GETs, no other method, no body, no cookie, no write:
+GET /api/health/live                                           -> 200 {"status":"ok"}
+GET /api/projects/cubi-hq/p6/tracking-layouts                  -> 401 {"code":"SESSION_REQUIRED","retryable":false,"message_key":"
+GET /api/projects/cubi-hq/p6/tracking-layouts/catalogue        -> 401 {"code":"SESSION_REQUIRED","retryable":false,"message_key":"
+GET /api/projects/cubi-hq/p6/not-a-real-family                 -> 401 {"code":"SESSION_REQUIRED","retryable":false,"message_key":"
+GET /api/projects/no-such-project/p6/tracking-layouts          -> 401 {"code":"SESSION_REQUIRED","retryable":false,"message_key":"
+GET /app?project=cubi-hq&view=live                             -> 302 
