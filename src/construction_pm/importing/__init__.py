@@ -6,6 +6,13 @@ activity, relationship and resource services the product uses, so the workbook
 can never become a second source of truth or a parallel calculation path.
 """
 
+from .excel_fidelity import (
+    ExcelImportResult,
+    SheetHeader,
+    detect_sheet_headers,
+    extract_sheet_data,
+    read_workbook_with_fidelity,
+)
 from .fidelity import (
     CellCoordinate,
     CellDataType,
@@ -62,4 +69,10 @@ __all__ = [
     "MappingError",
     "detect_data_type",
     "parse_value",
+    # Excel fidelity
+    "ExcelImportResult",
+    "SheetHeader",
+    "detect_sheet_headers",
+    "extract_sheet_data",
+    "read_workbook_with_fidelity",
 ]
