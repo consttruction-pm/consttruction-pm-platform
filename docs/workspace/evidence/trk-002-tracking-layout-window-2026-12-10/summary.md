@@ -219,6 +219,31 @@ either way about mounting. Closing it needs the owner's test account; until then
 stay `WIRED_WRITE`. The same six probes were repeated at 2026-12-10T16:23:14 and returned the identical
 statuses; the raw record is `production-readonly-probe.txt` in this folder.
 
+## The closing run, and why the fifth launch is the one that counts
+
+    7411 passed, 394 skipped, 33 warnings, 17 subtests passed in 4830.14s (1:20:30)   PYTEST_EXIT=0
+
+Started 18:36:09, ended 19:56:48 on 2026-12-10, with `git` and `git_after` both `c95b4e2e9`, invoked
+exactly as CI invokes it (`PYTHONPATH=src py -3 -m pytest -q`, Python 3.13.9, no deselect, no skip, no
+`-x`). `grep -c` over the whole driver log returns **zero** `FAILED ` lines and **zero** `ERROR ` lines,
+so this is a complete green pass of the full repository suite on the tree that would merge, not a
+selected subset. The log is committed here as `pytest-close-c95b4e2e9-green.log` and it deliberately
+contains the earlier failures of the same gate as well: gate3's holds (process-count guard only, while
+the volume read `FREE_GB=0.0`), gate4's 50 holds ending in `NO_CAPACITY_AFTER_WAIT` at 17:52, and gate5
+from queue to verdict.
+
+Two things make that queue legitimate rather than an excuse. First, the machine rebooted a second time at
+18:21:12 (`Win32_OperatingSystem.LastBootUpTime`), which is what released the sibling line's RAM; gate5
+started only after two consecutive polls read no pytest process, 2.55 GB free RAM and 23.8 GB free disk.
+Second, the two `origin/main` merges that landed while the gate was queued are provably inert for this
+unit: `git log --oneline 50bdcb310..79b29e75d -- src tests apps/web` is empty, `git diff --stat f882edcee
+c95b4e2e9 -- apps` is empty, and `main.bundle.js` is unchanged at 5,073,278 bytes. So the web gates and
+witness run 23 stand for `c95b4e2e9`, and repeating them would have produced another timestamp, not more
+evidence.
+
+CI on `c95b4e2e9` is 10/10 green: `postgres`, `test (3.11)`, `test (3.12)`, `test (3.13)`, four
+`typecheck` jobs, `web` and the Vercel preview jobs.
+
 ## What this bundle does not claim
 
 The witness ran against the local full-stack preview with its own SQLite file and the preview's demo
