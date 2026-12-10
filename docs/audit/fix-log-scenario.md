@@ -699,6 +699,92 @@ footer — printed **p.25**, by the same rule that confirms the p.21 superuser l
 are left untouched here because a Python file must not move under a running full-suite gate and
 because changing them would invalidate the tests that quote their text; the correction is queued as
 its own small unit with the tests that quote them.
+### SC-11 — the Display menu prints what the grid shows, and the paper carries the collapse state (p.20 of 61, p.113–114 of 187, 2026-12-10)
+
+**Authority, measured against the corpus rather than remembered.** "Printing a reflection
+difference report" is `docs/reference/help/engineering-v26/pages.txt:15431-15450`; the footer that
+closes that sheet, line 15450, reads `Page 20 of 61`, and the table of contents (line 573) agrees.
+The Display menu clause is line 33859-33860 — "Display: Reflection Differences: Displays a menu that
+permits you to perform the following operations: copy, select all, find, find next, print preview.
+expand all, and collapse all" — which sits above the footer at line 33896, `Page 113 of 187`. The
+Print Preview dialog box runs lines 33905-33956, inside the sheet whose footer (line 33964) reads
+`Page 114 of 187`.
+
+**What shipped.** `apps/web/src/scenario-difference-report.ts` (new, 678 lines) is the report and the
+band model; `scenario-merge-dialog.ts:2-…` re-exports `carriesCheckBox` and `groupRows` from it
+instead of redefining them, so the on-screen grid and the printed report cannot band a row
+differently. p.20 step 4 — "Expand or collapse the nodes as you would like the information to be
+displayed in the printout" — is the rule that gives the module its shape: collapsed bands are
+*state* carried by the band, so the renderer emits a collapsed band's node line and none of its
+detail rows, while the header counts keep reporting what the grid counted. p.20 step 6's paper is
+not reinvented either: `scenario-difference-report.ts:476` returns `pageSetupCss(setup)` from
+`workspace-page-setup.ts` — the one `@page` rule a browser honours — and the preview carries the
+report in an iframe `srcdoc` (`renderPreviewSurface`, `scenario-difference-report.ts:657-676`) so the
+rule applies to the sheet rather than to the dialog behind it. Printing delegates to that frame's own
+`view.print()` (`scenario-merge-dialog.ts:957`).
+
+**p.113's seven operations, each with a named test.** copy →
+`p.113 copy: tab-delimited, banded, and without cell breaks` and
+`a cleared grid copies as nothing marked, and the header stays`; select all → the grid-side default
+asserted at `p.21 default: every mergeable activity check box is marked`; find and find next →
+`p.113 find/find next: case-insensitive, visible only, wrapping, and blank is not a search`;
+print preview → `p.114 output: the file name is safe and the preview carries the document, the
+controls and the named gap`; expand all and collapse all →
+`p.20 step 4: a collapsed node hides its rows from the printout, not from the counts` and
+`the collapsed set is state, so toggling twice and the all-commands stay pure`; the menu's own
+order and disabled reasons → `Display menu carries p.113's seven operations in the reference order`,
+`an idle Display item states its reason in the interface language`, `an empty grid and a fully
+collapsed grid refuse copy and print`.
+
+**p.114's control inventory, shipped against deferred.** The reference dialog lists fourteen
+controls (lines 33905-33956). CUBI ships: Print; Output to an HTML file (safe file name, browser
+launch is the browser's own); Magnify and Reduce (clamped, with a percentage readout); Close; and the
+print-size / orientation / margin half of the two page-setup lines, which come from the application's
+page setup and reach the sheet through `@page`. The default-printer and header/footer-definition
+halves are the browser print dialog's surface — CUBI keeps no printer registry. Not shipped:
+
+* First page, Last page, next-page-left, next-page-right, previous-page-back, next-page-forward.
+  **DOCUMENTED DIVERGENCE (proposal, not a decision).** The reference text conditions these on
+  "if multiple pages are printed horizontally/vertically", and pagination here is the browser's, not
+  the application's: there is no page breaker to step. Option A (keep the continuous sheet) costs
+  nothing and ships no dead control. Option B (a viewport-height pager) costs roughly a scroll
+  calculator plus two tests and produces a page count the *browser* may disagree with at print time.
+  The owner's ruling belongs in `SCENARIO_SERVICE_DECISION_REGISTER.md`; until it lands the gap stays
+  stated in the module header rather than papered over.
+* "Opens Help". Line 3 owns the Help corpus mount; a preview-local Help button would be a second
+  entry point to the same corpus, so it is out of this line's scope rather than unimplemented.
+
+**Gates.** Head at merge: `437a46e29` (#2369, squash of unit head `b20d7fa99`, with `origin/main` =
+`6ce5e8c65` merged in as `e30cbc512`). CI on that combined head: `test (3.11)` pass 13m21s, `test (3.12)` pass 13m0s,
+`test (3.13)` pass 11m10s, `typecheck (apps/web)` pass 1m18s, `typecheck (apps/client-sync)` pass 35s,
+`typecheck (apps/desktop)` pass 32s, `typecheck (apps/mobile)` pass 34s, `web` pass 3m55s;
+`Vercel – cubi-web-preview` pass and `Vercel Preview Comments` pass, while
+`Vercel – consttruction-pm-platform-public` and `Vercel – consttruction-pm-platform-web` report
+"Deployment failed" — the same two unrelated legs every other branch reports, and not this unit's to
+chase. Locally, on the combined
+head: `tsc --noEmit -p apps/web` exit 0; `tsx --test src/scenario-difference-report.test.ts
+src/scenario-merge-dialog.test.ts` → tests 34, pass 34, fail 0; the backend selection that covers the
+merge-grid rules SC-11 renders — `py -3 -m pytest -c pyproject.toml --rootdir .
+tests/test_scenario_merge.py -k "grid_line or not_in_reflection or duplicate_record or added_activity"`
+→ 5 passed, 39 deselected, 40.62 s. The 3.11 f-string hazard scan over `src/` and `tests/` returned
+`fstr_hits 0` (that class is what broke #2359's `test (3.11)` leg, so it is scanned before push now).
+The full colocated client suite measured tests 1910, pass 1910, fail 0, `EXIT=0` on the unit head
+`c169e0a25` (`%LOCALAPPDATA%\cubi-gates\sc11-build\webtest-sc11.txt`); the same suite re-measured on
+the combined head, plus the browser probe, are the queued stage labelled `sc11-web`
+(marker `%LOCALAPPDATA%\cubi-gates\sc11-build\sc11-web.exit.txt`), which releases only at ≥2.6 GB free
+with ≤1 sibling suite — the census at push time was 1.00 GB free with 7 sibling Python processes. The crossing that lets the
+pre-merge 1910-test number be cited at all is measured, not assumed: `origin/main` advanced past this
+branch only by #2368 (`7559057bf`), whose whole diff is 47 added lines in
+`docs/audit/fix-log-scenario.md` — zero file intersection with the five `apps/web` files this unit
+writes, which is the condition the line's gate rule sets for reusing a suite number with the crossing
+hash instead of re-running it before the merge.
+
+**What this unit does not claim.** `apps/web/e2e/projects-scenario-e2e.mjs` (contract
+`cubi-scenario-register-mount.v7`) compiles clean and carries the S13/S14 scenarios that witness the
+Display menu, the collapsed band on paper and the preview document in a real page, but **no executed
+pass record exists for them yet**; `node --check` is not offered as a witness. The row is written
+before that witness, and the witness doc will cite it rather than the other way round.
+
 ### SC-12 — the register's row menu asks the scenario service, and a failed merge arrives as a sentence (menu-state unit, 2026-12-09)
 
 **What the unit was.** Before SC-12 the Projects register guessed a row's merge state in the client, so two

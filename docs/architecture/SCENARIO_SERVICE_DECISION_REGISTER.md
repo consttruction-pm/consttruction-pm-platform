@@ -46,6 +46,15 @@ Refreshed again the same day for DEC-008: the contract is
 `cubi-scenario-register-mount.v5`, whose **S9** is the first witness that the
 no-second-merge refusal is *readable* in the page and not only correct over HTTP.
 
+Refreshed on 2026-12-10 for DEC-017: the contract is
+`cubi-scenario-register-mount.v7` from SC-11 onward, and the client evidence for the Display menu
+and the print pass is **34 tests, 34 passed / 0 failed** (`scenario-difference-report.test.ts` plus
+`scenario-merge-dialog.test.ts`) on the head that merges `origin/main` = `6ce5e8c65`, with CI's own
+`test (3.11)` 13m21s, `test (3.12)` 13m0s, `test (3.13)` 11m10s, four typecheck legs and the `web`
+leg green on the same combined head (merged as `437a46e29`). The page-level witness for the preview
+surface (probe **S13**/**S14**) is queued behind this host's resource gate and is recorded in the
+fix log when it runs, not before.
+
 ---
 
 ## DEC-001 — does a schedule write raise `project_revision`?
@@ -804,3 +813,46 @@ Pass counts are as recorded in DEC-015's evidence block, all at head `5a44d9a55`
 **What would settle it.** An enterprise module list that includes a Contributor (or Team Member)
 module key. Then p.24's sentence becomes enforceable per module, this divergence closes, and the pin
 test turns into a real gate on the WBS and activity routes.
+
+## DEC-017 — the Print Preview dialog pages a sheet the application never paginates (DOCUMENTED DIVERGENCE)
+
+**Status: BLOCKED — the divergence below is a proposal, not a decision (owner ruling needed, 2026-12-10).**
+SC-11 ships the Print Preview surface with the controls that act on something in this code base, and
+leaves the six page-stepping controls out. Two readings stay open:
+
+- **Option A — keep the continuous sheet.** The preview carries print, output to an HTML file,
+  magnify/reduce and close. Cost: nothing beyond this register row and the sentence already written in
+  the module header; the audit matrix keeps an open clause for p.114's paging buttons.
+- **Option B — add page stepping.** Cost: the reference text conditions those buttons on "if multiple
+  pages are printed horizontally/vertically", and page breaks here are the browser's — there is no
+  page breaker to step, so a pager has to invent one (a viewport-height scroller plus a computed page
+  count) that the browser may contradict when the sheet is actually printed. Roughly a page-break
+  calculator, its tests, and a preview that can disagree with its own printout.
+
+**Question.** Does CUBI reproduce p.114's paging controls as a simulated breaker, or is the continuous
+sheet the product's answer?
+
+**Help evidence.** "Display: Reflection Differences: Displays a menu that permits you to perform the
+following operations: copy, select all, find, find next, print preview. expand all, and collapse all."
+(corpus lines 33859-33860, sheet footer `Page 113 of 187` at 33896) and the Print Preview dialog box
+control list (33905-33956, sheet footer `Page 114 of 187` at 33964), which names first page, next page
+to the left, next page to the right, previous page back, next page forward, last page, magnify, reduce,
+Help and Close next to print and output-to-HTML.
+
+**Decision.** Option A, as a line-level proposal: the preview ships the controls that change something
+and the sheet they act on. `renderPreviewSurface`
+(`apps/web/src/scenario-difference-report.ts:657-676`) carries the four actions plus the percentage
+readout; `scenario-merge-dialog.ts:957` prints through the frame's own `view.print()`, which hands the
+default-printer, paper-size and orientation choices to the browser dialog the user already has
+(p.20's step 6).
+
+**Consequence.** p.114's six paging controls and its Help button stay unimplemented, stated in the
+module header and in the SC-11 row of `docs/audit/fix-log-scenario.md` rather than covered by dead
+markup. Line 3's matrix keeps the clause open until the owner rules.
+
+**Witness.** The rendered surface is pinned by
+`p.114 output: the file name is safe and the preview carries the document, the controls and the named
+gap` and `p.114 magnify/reduce stay inside a usable range`
+(`apps/web/src/scenario-difference-report.test.ts:283`, `:299`). The page-level witness for the same
+controls (probe scenarios S13/S14, contract `cubi-scenario-register-mount.v7`) is queued behind the
+host's resource gate and is recorded when it runs, not before.
