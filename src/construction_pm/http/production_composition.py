@@ -630,6 +630,11 @@ def build_project_lifecycle_wsgi_app(
     metrics_export: MetricsExportService | None = None,
     environment: Mapping[str, str] | None = None,
     operational_endpoints: bool = True,
+    # The authorization server needs the identity service that owns the session
+    # behind the cookie, so a deployment that has no identity gets no OAuth surface
+    # rather than one that answers every request with a refusal.
+    identity_service: object | None = None,
+    oauth_service: object | None = None,
 ) -> ProjectLifecycleWsgiApp:
     """Compose the production-facing lifecycle WSGI seam.
 
@@ -991,6 +996,20 @@ def build_project_lifecycle_wsgi_app(
         lifecycle_api=lifecycle_api,
         authorization_policy=authorization_policy,
     )
+    # Zero-intersection mount: the CUBI authorization server (§9). Dynamic
+    # registration stays closed unless the deployment opens it explicitly.
+    from .oauth_routes import build_oauth_routes
+
+    oauth_routes = build_oauth_routes(
+        service=oauth_service,
+        identity=identity_service,
+        allow_dynamic_registration=str(
+            (os.environ if environment is None else environment).get(
+                "CUBI_OAUTH_DYNAMIC_REGISTRATION", ""
+            )
+        ).strip().lower()
+        in {"1", "true", "yes", "on"},
+    )
 
     app: object = ProjectLifecycleWsgiApp(
         routes,
@@ -1007,6 +1026,7 @@ def build_project_lifecycle_wsgi_app(
                 comparisons_routes,
                 dissolve_routes,
                 fill_down_routes,
+                oauth_routes,
             )
             if family is not None
         ),

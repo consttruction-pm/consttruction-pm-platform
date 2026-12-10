@@ -46,6 +46,12 @@ TOKEN_ENDPOINT = "/api/oauth/token"
 INTROSPECTION_ENDPOINT = "/api/oauth/introspect"
 REVOCATION_ENDPOINT = "/api/oauth/revoke"
 REGISTRATION_ENDPOINT = "/api/oauth/register"
+# The account owner's own surface: which connectors stand connected, and the one
+# button that ends a connection. These answer to a CUBI session, never to a
+# client credential, because disconnecting must not require the connector's
+# agreement.
+CONNECTIONS_ENDPOINT = "/api/oauth/connections"
+GRANTS_ENDPOINT = "/api/oauth/grants"
 
 # An issued credential is recognisable by its prefix alone, which keeps resolution
 # unambiguous: a bearer string that does not carry the prefix is never treated as
@@ -466,11 +472,13 @@ class OAuthAuthorizationService:
             raise OAuthError("invalid_client", description="client_id is required")
         found = self._store.find_client(client_id.strip())
         if found is None:
-            # An unknown client and a disabled one answer identically so the
-            # endpoint never confirms which connector ids exist.
+            # An id that was never registered is refused with the generic code, so
+            # this endpoint never confirms which connector ids exist.
             raise OAuthError("invalid_client", description="Unknown client")
         client, _secret_hash = found
         if client.revoked_at is not None:
+            # A connector an account owner or an admin switched off is a different
+            # refusal: the id is real, and its standing is not.
             raise OAuthError("unauthorized_client", description="Client revoked")
         return client
 
@@ -526,7 +534,9 @@ class OAuthAuthorizationService:
         decision = str(consent).strip().lower()
         if decision in {"deny", "reject", "cancel"}:
             raise OAuthError(
-                "access_denied", description="The account owner declined this connection"
+                "access_denied",
+                description="The account owner declined this connection",
+                status=403,
             )
         if decision not in {"allow", "approve"}:
             raise OAuthError("invalid_request", description="consent must be allow or deny")
@@ -957,7 +967,12 @@ __all__ = [
     "ACCESS_TOKEN_PREFIX",
     "AUTHORIZATION_ENDPOINT",
     "AuthorizationRequest",
+    "AuthorizeOutcome",
     "CODE_PREFIX",
+    "CONNECTIONS_ENDPOINT",
+    "GRANTS_ENDPOINT",
+    "INTROSPECTION_ENDPOINT",
+    "ISSUER_PATH",
     "OAUTH_SCOPES",
     "OAuthAuthorizationService",
     "OAuthClient",
@@ -968,6 +983,10 @@ __all__ = [
     "REGISTRATION_ENDPOINT",
     "REVOCATION_ENDPOINT",
     "SCOPE_DESCRIPTIONS_EN",
+    "SCOPE_IDENTITY",
+    "SCOPE_PROJECT_SELECT",
+    "SCOPE_TOOLS_DISCOVER",
+    "SCOPE_TOOLS_INVOKE",
     "TokenSet",
     "TOKEN_ENDPOINT",
     "hash_credential",

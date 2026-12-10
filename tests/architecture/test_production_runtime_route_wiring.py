@@ -25,6 +25,7 @@ ROOT = Path(__file__).parents[2]
 RUNTIME = ROOT / "src" / "construction_pm" / "deployment" / "production_runtime.py"
 COMPOSITION = ROOT / "src" / "construction_pm" / "http" / "production_composition.py"
 ROUTES = ROOT / "src" / "construction_pm" / "http" / "project_lifecycle_routes.py"
+WEB = ROOT / "src" / "construction_pm" / "deployment" / "production_web.py"
 
 # Every optional surface the router mounts behind a ``not None`` guard and the
 # keyword that enables it. A new admin or product surface belongs here in the
@@ -425,4 +426,85 @@ def test_baseline_maintain_assign_update_routes_are_wired_in_production() -> Non
         dumped = ast.dump(service)
         assert "baseline_activity_repository" in dumped, dumped
         assert "transaction_manager" in dumped, dumped
+
+
+def _constructor_keywords(path: Path, constructor: str) -> dict[str, ast.expr]:
+    """Keywords of the first ``Constructor(...)`` call, however its result is bound."""
+
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        called = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+        if called == constructor:
+            return {kw.arg: kw.value for kw in node.keywords if kw.arg}
+    raise AssertionError(f"{path.name} never builds {constructor}")
+
+
+def test_the_oauth_authorization_server_is_composed_in_production() -> None:
+    """§9 must not ship as a family nobody mounts.
+
+    The authorization server reaches the deployment through two keywords on the same
+    composition call every other surface uses. Half-wired, ``/api/oauth/*`` answers
+    ``ROUTE_NOT_FOUND`` while the plugin advertises a CUBI connection, which is the
+    failure this file exists to catch.
+    """
+
+    keywords = _called_keywords(RUNTIME, "build_project_lifecycle_wsgi_app")
+    for keyword in ("identity_service", "oauth_service"):
+        assert keyword in keywords, f"production_runtime does not pass {keyword}"
+        value = keywords[keyword]
+        assert not (
+            isinstance(value, ast.Constant) and value.value is None
+        ), f"production_runtime passes {keyword}=None"
+
+    built = _assigned_call(RUNTIME, "oauth_service", "OAuthAuthorizationService")
+    dumped = ast.dump(built)
+    # The deployed grant store, not the preview's SQLite table: a connector's code has
+    # to survive the process that issued it.
+    assert "PostgresOAuthStore" in dumped, dumped
+    # The authority is the very service the session cookie is verified against, so a
+    # logout or a deactivation ends a live bearer on the next call.
+    assert "attr='identity'" in dumped, dumped
+    # The issuer is the deployment's own origin, so the metadata document and every
+    # endpoint it advertises are addresses the connector can actually reach.
+    assert "public_origin" in dumped, dumped
+
+
+def test_the_hosted_surface_opens_only_the_authorization_namespace() -> None:
+    """The browser Origin gate cannot apply to a native connector.
+
+    ``ProductionWebApp`` refuses a state-changing ``/api`` call with no matching
+    Origin, and a desktop connector sends neither Origin nor Referer. The exception is
+    pinned structurally here rather than trusted to a passing request: the OAuth
+    namespace takes a gate-free branch, the gate itself stays in place for every other
+    ``/api`` path, and the branch is switched off unless the runtime says the surface
+    was wired.
+    """
+
+    web = _constructor_keywords(RUNTIME, "ProductionWebApp")
+    assert isinstance(web.get("oauth_enabled"), ast.Constant), "oauth_enabled is not literal"
+    assert web["oauth_enabled"].value is True, "the deployed app leaves the surface off"
+
+    tree = ast.parse(WEB.read_text(encoding="utf-8"))
+    functions = {
+        node.name: node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name in {"_api", "_dispatch"}
+    }
+    assert {"_api", "_dispatch"} <= set(functions), sorted(functions)
+
+    dispatch = ast.dump(functions["_dispatch"])
+    assert "OAUTH_API_PREFIX" in dispatch, "the namespace is not branched"
+    assert "OAUTH_METADATA_PATH" in dispatch, "the metadata document is not routed"
+    assert "OAUTH_SURFACE_DISABLED" in dispatch, "an unwired deployment is not refused by name"
+    assert (
+        "arg='browser_gate', value=Constant(value=False)" in dispatch
+    ), "the OAuth branch does not disable the browser gate"
+
+    api = ast.dump(functions["_api"])
+    assert "'browser_gate'" in api, "the origin gate no longer consults its own flag"
+    assert "CSRF_ORIGIN_MISMATCH" in api, "the origin gate was dropped entirely"
+
 

@@ -222,9 +222,10 @@ def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> 
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # Step 48 (the global change registers) is pending on the same boot, and the
-    # registry runs in version order.
-    assert [step["version"] for step in report.applied] == [47, 48]
+    # Step 48 (the global change registers) and step 49 (the OAuth grant
+    # relations) are pending on the same boot, and the registry runs in version
+    # order.
+    assert [step["version"] for step in report.applied] == [47, 48, 49]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 47))
     sql = connection.statements()
@@ -309,10 +310,11 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
 
         report = apply_migrations(connection)
 
-        assert [step["version"] for step in report.applied] == [47, 48]
+        assert [step["version"] for step in report.applied] == [47, 48, 49]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
             "global-change-registers",
+            "oauth-authorization-server",
         ]
         assert report.drift is None, report.drift
         columns = {

@@ -214,6 +214,8 @@ class TestAuthorization:
                 consent="deny",
             )
         assert excinfo.value.code == "access_denied"
+        # The transport turns this into a refusal page, never a redirect.
+        assert excinfo.value.status == 403
         assert (
             world["store"].find_consent(user_id="u-1", client_id=world["client"].client_id) is None
         )

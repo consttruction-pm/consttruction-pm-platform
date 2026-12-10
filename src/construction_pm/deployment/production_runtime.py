@@ -172,6 +172,8 @@ from ..backend_p0.models import BackendScope
 from ..backend_p0.workspace_read import WorkspaceControlRoomReadService
 from ..backend_p0.workspace_read_provider import PersistedWorkspaceReadProvider
 from ..http.production_composition import build_project_lifecycle_wsgi_app
+from ..oauth_authorization import OAuthAuthorizationService
+from ..oauth_store import PostgresOAuthStore
 from ..identity_session import (
     IdentityService,
     IdentitySessionRepository,
@@ -1812,6 +1814,16 @@ class ProductionRuntime:
             clock=lambda: datetime.now(timezone.utc),
             free_form_store=free_form_store,
         )
+        # §9: CUBI is the identity and authorization authority for the Qoder
+        # connection. The grant relations come from migration step 49, never from
+        # this composition (a DDL call here breaks boot on the request proxy). The
+        # issuer is the deployment's own public origin, which is why the metadata
+        # document has to be served at that origin's root rather than under /api.
+        oauth_service = OAuthAuthorizationService(
+            PostgresOAuthStore(connection),
+            self.identity,
+            issuer=self.settings.public_origin,
+        )
         self.api_app = build_project_lifecycle_wsgi_app(
             lifecycle_api=lifecycle_api,
             snapshot_repository=snapshot_repository,
@@ -1989,6 +2001,10 @@ class ProductionRuntime:
             scheduling_execution_mode="inline",
             scheduling_worker_token=self.settings.scheduling_worker_token,
             ai_action_runtime=ai_action_runtime,
+            # The authorization server family mounts additively beside the lifecycle
+            # router and answers only /api/oauth/* and the RFC 8414 metadata path.
+            identity_service=self.identity,
+            oauth_service=oauth_service,
             environment={},
             operational_endpoints=False,
         )
@@ -2039,6 +2055,7 @@ class ProductionRuntime:
             secure_cookies=self.settings.secure_cookies,
             ip_secret=self.settings.session_secret,
             readiness=self._readiness,
+            oauth_enabled=True,
         )
 
     def _initialize(self) -> None:
