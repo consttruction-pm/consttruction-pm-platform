@@ -1803,6 +1803,13 @@ async function main() {
       const appPaper = declarations(paper.css);
       assert(appPaper.length > 0, `there is no @page rule to print on: ${JSON.stringify(paper)}`);
 
+      // The commands live in the menu over the grid (p.113), and the menu markup only exists while it
+      // is open, so the preview is reached the way an operator reaches it. Reading the item on the way
+      // in also witnesses DEC-017's own claim: with a node collapsed the command is still clickable.
+      const menu = await clickDialogAction(page, "display-menu");
+      const printItem = menu.displayMenu.items.find((item) => item.command === "print-preview");
+      assert(printItem && printItem.disabled === false && (printItem.reason ?? "") === "",
+        `print preview must be reachable with a node collapsed: ${JSON.stringify(printItem)}`);
       const previewed = await runDisplayCommand(page, "print-preview");
       assert(JSON.stringify(previewed.gridKeys) === JSON.stringify(split.gridKeys),
         "opening a preview must not change the grid behind it");
