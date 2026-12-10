@@ -121,11 +121,12 @@ def test_the_step_creates_the_grant_relations_and_locks_them() -> None:
 
 def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
     step = _step_by_name("oauth-authorization-server")
-    assert step.version == 49
+    assert step.version == 51
     assert step.run is _initialize_oauth_authorization_server
     assert step.revision == 1
-    # It is the newest claim on the tail, so a database recorded through step 48
-    # converges with exactly this step.
+    # Steps 49 (the tracking-layout register) and 50 (the leveling-log register)
+    # precede this one, so a database recorded through step 48 converges with all
+    # three of them.
     assert PRODUCTION_STEPS[-1].version == step.version
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
@@ -142,7 +143,10 @@ def test_a_database_recorded_through_the_global_change_step_applies_the_grants()
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [49]
+    # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
+    # 51 (the OAuth authorization server) all follow the global change step, and
+    # the registry runs in version order.
+    assert [step["version"] for step in report.applied] == [49, 50, 51]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 49))
     sql = connection.statements()
