@@ -40,7 +40,7 @@ What the documented dialog demands of this service:
 * **After merging** (p.22, p.113-114). ``Keep reflection`` is the supported outcome.
   ``Delete reflection`` and ``Replace reflection`` both need a project delete that
   ``src/construction_pm`` does not have, so they are refused (DEC-003).
-* **What a merge does not do** (p.113, p.22, p.25). Activities, WBS elements and the
+* **What a merge does not do** (p.113, p.22, p.23, p.25). Activities, WBS elements and the
   other listed elements are *not* deleted from the source when they are missing from
   the reflection — "you will have to manually delete them from the source project" —
   Risks are not merged, and a Duplicate Record is not resolved automatically. Those
