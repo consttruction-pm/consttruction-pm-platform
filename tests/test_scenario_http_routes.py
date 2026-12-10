@@ -546,6 +546,31 @@ def test_the_preview_route_returns_the_grid_and_writes_nothing(runtime) -> None:
     assert history["merges"] == [], history
 
 
+def test_the_served_preview_answers_the_risk_question_from_printed_p23(runtime) -> None:
+    """G57535-02 printed p.23 says why the Keep reflection box matters for risk data, and the
+    preview payload is where that answer has to be readable, not only storable: the bullet at
+    corpus 15563-15566 sits above the footer that closes the sheet (line 15610 reads
+    `Page 23 of 61`), and it is the sentence the engine's own risks note now cites.
+    """
+
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge/preview"),
+        body={"options": {}},
+        cookie=owner,
+    )
+    assert status == 200, body
+
+    note = body["coverage"]["not_compared"]["risks"]
+    assert "p.23" in note, note
+    assert "not merged" in note, note
+    assert "kept" in note, note
+
+
 def test_the_apply_route_merges_and_the_history_route_logs_it(runtime) -> None:
     """Apply writes through the P6 boundaries; the journal is the merge log (p.25)."""
 
