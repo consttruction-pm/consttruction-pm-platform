@@ -89,24 +89,34 @@ the frame on the Design tab, so the Open tab must be re-selected before the list
 
 ## The gates, measured on the tested tree
 
-Both the witness and the suites below ran against one tree: commit `96c18cca8`, the merge of
-`origin/main` into this branch. The JSON records that SHA twice, as `gitHead` and as
-`testedCodeSha`, so the browser result and the code cannot drift apart silently. The build step is
-inside the same chain and before the witness because `/app` serves
+The witness ran twice on the same content and passed twice. `gate-run18-first-run.log` ran while the
+revision-naming fix, `sharedUserFor()` and the `currentUserId` mount were still working-tree edits,
+so its JSON reports `testedCodeSha` = `gitHead` = `96c18cca8` — the harness stamps HEAD, and the tree
+under it was dirty. `gate-run21.log` re-ran the whole scenario set after those changes were
+committed, and its JSON — the copy in this folder — reports `testedCodeSha` = `gitHead` =
+**`3818fe816`**, a real commit, so the browser result is pinned to a SHA that exists on the branch.
+Both runs record identical counts, which is also the reproducibility claim: 8/8 scenarios, 59
+requests and 59 responses, 56×`200` + 3×`201`, 9 screenshots, 3 dialogs, nothing thrown. The build
+step sits inside the chain before the witness because `/app` serves
 `apps/web/dist/web/src/main.bundle.js`; a witness run against a stale bundle would prove nothing.
 
 | Gate | Command | Result |
 | --- | --- | --- |
 | Full web suite | `npm test` | `1954` tests pass / `0` fail (the `tsx` half, which contains the 45 tests of `workspace-tracking-layouts.test.ts`) plus `16` pass / `0` fail (the `node --test preview-server.test.mjs` half); exit 0 |
-| Build | `npm run build` | exit 0, esbuild bundle refreshed before the browser ran |
-| Browser witness | `node e2e/tracking-layouts-v26.mjs` | exit 0, `OK 8/8 scenarios` |
+| Module suite alone | `npx tsx --test src/workspace-tracking-layouts.test.ts` | 45 tests, 45 pass, 0 fail (`module-suite-run19.log`) |
+| Typecheck | `npm run typecheck`, then `npx tsc -p tsconfig.test.json --noEmit` | both exit 0 (`typecheck-run20.log`) |
+| Build | `npm run build` | exit 0, bundle refreshed before the browser ran |
+| Browser witness | `node e2e/tracking-layouts-v26.mjs` | exit 0, `OK 8/8 scenarios`, at `3818fe816` |
+| Register suites (Python) | `pytest -q tests/test_tracking_layout_model.py …_store.py …_routes.py …_http_routes.py` | 106 passed in 42.15 s |
+| Postgres composition + migrations | `pytest -q tests/test_tracking_layout_postgres_composition.py tests/test_migrations_tracking_registers.py tests/test_tracking_production_composition.py` | 25 passed in 28.83 s |
 
-Raw log: `gate-run18.log` in this folder.
+The full Python suite runs separately against this commit and its outcome is recorded in the ledger
+entry for the closing gate, not here.
 
 ## The browser witness, as recorded
 
 `tracking-layouts-v26.json` is the machine-readable half of this bundle; `capturedAt`
-`2026-12-10T04:55:33Z`, `baseUrl` `http://127.0.0.1:4299`, `projectId` `preview-rps-01`, contract
+`2026-12-10T05:21:28Z`, `baseUrl` `http://127.0.0.1:4299`, `projectId` `preview-rps-01`, contract
 `p6-tracking-layout.v1`, exchange format `cubi-tracking-layout.v1`.
 
 - 8 scenarios pass, 0 fail: S1 the command surface reaches the register, S2 create over `POST`,
