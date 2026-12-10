@@ -23,6 +23,19 @@ from .ai_action_comparison_tools import (
     ProjectComparisonDependencies,
     build_project_comparison_tool,
 )
+from .ai_action_form_tools import (
+    FormToolDependencies,
+    build_form_compare_tool,
+    build_form_export_tool,
+    build_form_publish_tool,
+    build_form_report_tool,
+    build_form_submission_read_tool,
+    build_form_submission_write_tool,
+    build_form_template_read_tool,
+    build_form_template_write_tool,
+    build_form_validate_tool,
+    build_form_workflow_tool,
+)
 from .ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
@@ -131,6 +144,7 @@ def build_ai_action_tools(
     global_change_execute: GlobalChangeExecuteDependencies | None = None,
     management_report: ManagementReportDependencies | None = None,
     project_comparison: ProjectComparisonDependencies | None = None,
+    form_tools: FormToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -355,6 +369,27 @@ def build_ai_action_tools(
             )
         )
 
+    if form_tools is not None:
+        for builder in (
+            build_form_template_read_tool,
+            build_form_template_write_tool,
+            build_form_publish_tool,
+            build_form_validate_tool,
+            build_form_compare_tool,
+            build_form_submission_read_tool,
+            build_form_submission_write_tool,
+            build_form_workflow_tool,
+            build_form_report_tool,
+            build_form_export_tool,
+        ):
+            tools.append(
+                builder(
+                    dependencies=form_tools,
+                    idempotency_store=idempotency_store,
+                    transaction_manager=transaction_manager,
+                )
+            )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
     converted: list[AIActionToolDefinition] = []
@@ -376,6 +411,7 @@ __all__ = [
     "DataDateReadDependencies",
     "DataDateUpdateDependencies",
     "EarnedValueReadDependencies",
+    "FormToolDependencies",
     "ResourceAssignmentDependencies",
     "ResourceCapacityReadDependencies",
     "ResourceLevelingReadDependencies",
