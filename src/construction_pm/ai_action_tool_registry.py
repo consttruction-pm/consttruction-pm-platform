@@ -19,6 +19,10 @@ from .ai_action_activity_tools import (
 )
 from .ai_action_baseline_tools import build_baseline_capture_tool
 from .ai_action_calendar_tools import build_activity_calendar_assign_tool
+from .ai_action_comparison_tools import (
+    ProjectComparisonDependencies,
+    build_project_comparison_tool,
+)
 from .ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
@@ -126,6 +130,7 @@ def build_ai_action_tools(
     global_change_read: GlobalChangeReadDependencies | None = None,
     global_change_execute: GlobalChangeExecuteDependencies | None = None,
     management_report: ManagementReportDependencies | None = None,
+    project_comparison: ProjectComparisonDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -336,6 +341,15 @@ def build_ai_action_tools(
         tools.append(
             build_management_report_tool(
                 management_report=management_report,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if project_comparison is not None:
+        tools.append(
+            build_project_comparison_tool(
+                dependencies=project_comparison,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )

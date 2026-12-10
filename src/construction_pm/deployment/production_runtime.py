@@ -1483,7 +1483,13 @@ class ProductionRuntime:
             self.identity.store, PostgresProjectRepository(connection)
         )
         global_change_store = PostgresGlobalChangeStore(connection)
-        global_change_store.initialize()
+        # No ``initialize()`` here: the registers belong to migration step 48
+        # ("global-change-registers"), and ``_build()`` runs while ``RequestConnection`` has no
+        # connection bound. The store's ``_transaction()`` asks ``hasattr(self.connection,
+        # "info")``, and ``RequestConnection.__getattr__`` raises ``RuntimeError`` rather than
+        # ``AttributeError``, which ``hasattr`` does not suppress. Calling it during composition
+        # therefore aborted ``ProductionRuntime`` construction, so the promoted build answered
+        # every ``/api/*`` route with 503 ``CONFIGURATION_REQUIRED``.
         global_change_service = GlobalChangeService(
             activities=activity_repository,
             store=global_change_store,
@@ -1563,7 +1569,7 @@ class ProductionRuntime:
                         calendar_snapshot_repository,
                         calendar_exception_repository,
                         policy,
-                        work_hours_repository=calendar_work_hour_repository,
+                        work_hours_repository=calendar_work_hours_repository,
                         transaction_manager=transaction_manager,
                     ),
                 ),
@@ -1573,7 +1579,7 @@ class ProductionRuntime:
                         calendar_snapshot_repository,
                         calendar_exception_repository,
                         policy,
-                        work_hours_repository=calendar_work_hour_repository,
+                        work_hours_repository=calendar_work_hours_repository,
                         transaction_manager=transaction_manager,
                     ),
                 ),
@@ -2081,6 +2087,23 @@ class ProductionRuntime:
                 )
             self._initialized = True
 
+    def _pool_counters(self) -> dict[str, int]:
+        """Connection-pool pressure, as four integers and nothing else.
+
+        During 08:32-08:37Z the only sign of a connection ceiling was a runtime log
+        line, and Vercel's hobby retention drops those within ~40 minutes, so the
+        window could be counted afterwards but never attributed. Readiness answers
+        while requests fail, and it is polled from outside, so ``live`` pinned at
+        ``max`` with ``idle=0`` becomes the ceiling signature - and a small
+        ``live`` with failures points at reaped sockets instead. No DSN, host, user
+        or query ever joins this payload.
+        """
+
+        try:
+            return self.pool.stats()
+        except Exception:  # pragma: no cover - diagnostics never mask readiness
+            return {}
+
     def _readiness(self) -> dict[str, object]:
         # A successful TCP/SELECT 1 probe is not sufficient readiness for this
         # application: its API repositories depend on the versioned production
@@ -2098,32 +2121,45 @@ class ProductionRuntime:
                 "status": "not_ready",
                 "components": [{"name": "database", "healthy": False}],
                 "schema": {"version": None, "tables": None, "drift": None},
+                "pool": self._pool_counters(),
             }
         try:
             connection = self.pool.acquire()
         except Exception as error:
             # Silent not_ready made the 08:32-08:37Z window unattributable from
             # the logs: readiness was failing for the same connection reason as
-            # the API, and nothing said so.
+            # the API, and nothing said so. The counters go out in the body as
+            # well, because retention drops the log line long after the outage.
+            counters = self._pool_counters()
             print(
                 f"cubi: readiness acquire failed "
                 f"({type(error).__name__}) signature={_error_signature(error)} "
-                f"stats={self.pool.stats()}",
+                f"stats={counters}",
                 file=sys.stderr,
             )
-            return {"status": "not_ready", "components": [{"name": "database", "healthy": False}]}
+            return {
+                "status": "not_ready",
+                "components": [{"name": "database", "healthy": False}],
+                "pool": counters,
+            }
         try:
             row = connection.execute("SELECT 1").fetchone()
             connection.rollback()
             healthy = bool(row and row[0] == 1)
         except Exception as error:
+            counters = self._pool_counters()
             print(
                 f"cubi: readiness probe failed "
-                f"({type(error).__name__}) signature={_error_signature(error)}",
+                f"({type(error).__name__}) signature={_error_signature(error)} "
+                f"stats={counters}",
                 file=sys.stderr,
             )
             self.pool.release(connection, healthy=False)
-            return {"status": "not_ready", "components": [{"name": "database", "healthy": False}]}
+            return {
+                "status": "not_ready",
+                "components": [{"name": "database", "healthy": False}],
+                "pool": counters,
+            }
         self.pool.release(connection, healthy=True)
         report = getattr(self, "migration_report", None)
         return {
@@ -2134,6 +2170,7 @@ class ProductionRuntime:
                 "tables": None if report is None else report.table_count,
                 "drift": None if report is None else report.drift,
             },
+            "pool": self._pool_counters(),
         }
 
     @contextmanager

@@ -50,6 +50,7 @@ in `ci.yml`.
 | SC-07 the dialog's controls witnessed in the page; DEC-011's mounting half closed | merged head named below | apps/web `tsc --noEmit` clean, **1849 + 16 passed / 0 failed**; the two colocated scenario client files **18 passed / 0 failed**; backend invariant set **156 passed / 0 failed**; full backend suite **6845 passed, 359 skipped, 0 failed, exit 0** (1:09:16); client-sync 122/122, desktop 23/23, mobile 37/37 — all on the merged tree `ae59d8bc9`/`c995bf15e` | **ALL SCENARIOS PASSED** — contract `cubi-scenario-register-mount.v3` re-run at `gitHead ae59d8bc9` after main was merged in: new **S4b** drives Select/Clear All, the per-activity mark, the group-by switch and the Display pair inside the real dialog; 9 pass records, 0 exceptions / 0 console errors |
 | SC-08 the Prior-to-merging baseline copy witnessed in the page (contract v4) | merged head named below | the v4 journey is e2e-only: no file under `src/` or `apps/web/src/` changes; the gate rows are filled on this branch's own head | **ALL SCENARIOS PASSED** — 10 pass records; **S8** stages one cost row through the product's own `SQLiteP6ResourceAssignmentRepository` (`e2e/stage-cost-currency.py`), ticks the box in the real dialog, applies, and `GET /api/projects/preview-rps-01/p6/baselines` then lists `Riverside Pump Station Upgrade - B1` (`B1`, `USER_SELECTED`, notes citing the guarded reflection and p.22) |
 | SC-09 a second-merge refusal reads as a sentence in the page (contract v5) | merged head named below | apps/web `tsc --noEmit` clean (real exit 0), **1851 + 16 passed / 0 failed**; the two colocated client files **20 passed / 0 failed**; backend rows filled on `648f62059`: this line's 10-file set **240 passed / 0 failed, exit 0** in 470.10s, and the full suite **6857 passed, 359 skipped, 0 failed, exit 0** in 4724.08s (1:18:44) | new **S9** clicks *Preview Changes to Project* on the reflection S8 already merged: no dialog opens, the register's notice carries `SCENARIO_ALREADY_MERGED` **and** its sentence, and the source duration, merge journal and baseline list are identical before and after, so “Nothing was written” is measured. First v5 pass **11 records / 0 fail** on the stacked tree `c995bf15e` (06:10:11Z); **the committed bundle is the re-run on the merged tree `8a55579eb`** (build exit 0, probe exit 0, `gitHead 8a55579eb`), where S9's notice carries the `Preview Changes failed:` lead-in and both the 409 and S7's 403 are tagged `expected` |
+| SC-10 Help's four statuses reach the preview grid and its Merge column (contract v6) | head named below | _filled on the merged head_ | _filled on the merged head_ |
 
 ## Open rows in this boundary
 
@@ -490,3 +491,450 @@ tree (cubi-scenario-register-mount.v5, 11/11 pass records). The branch head `648
 commit plus the bundle itself: `git diff --name-only 8a55579eb..648f62059` lists only files under
 `docs/workspace/evidence/scenario-register-mount-2026-12-08/`, so no source, test or built-client
 file moved between the witnessed tree and the merged tree.
+
+### SC-10 — Help's four whole-record statuses become visible in the merge preview *and* reachable from its Merge column (contract v6, 2026-12-09)
+
+**What the unit turned out to be.** The brief was the next un-witnessed level of the Help document:
+p.113 of 187 lists four statuses the Preview Changes dialog can show — *Added*, *Updated*, *Not in
+Reflection*, *Duplicate Record* — and DEC-005 promises the fourth one is never resolved by a merge.
+`tests/test_scenario_diff.py:496` pins the engine half. Going after the screen half found a server
+bug rather than a missing screenshot: **three of the four statuses can never reach the grid.**
+
+**The measured cause.** `ScenarioMergeService._grid` (scenario_merge.py:1757) builds one line per
+*field detail* of a difference row:
+
+```python
+for detail in row["fields"]:
+    if not detail.get("shown", True):
+        continue
+    grid.append({...})
+```
+
+and `scenario_diff` gives a whole-record row **no fields at all** — an Added activity
+(scenario_diff.py:1066), an Added relationship (1205), a Not-in-Reflection record (971, 964, 1188)
+and every Duplicate Record row (1005, 1107, 1228) are built without `fields=`. The loop body never
+runs for them, so the grid could only ever say *Updated*. The records were not lost, only hidden:
+the plan still creates, refuses and deletes them underneath.
+
+`grid-status-probe.py` / `grid-shape-probe.py` (parked in `$LOCALAPPDATA/cubi-gates/sc10-build/`)
+drove the real SQLite stack the merge tests use — a reflection with an edited duration, a new
+activity `A900`, and a duplicated relationship pair — and answered:
+
+```
+-- preview grid (1 lines) --
+  activities  Updated  A100  field='duration_value' before='10' after='8' selectable=True marked=True will_apply=True op='activity.update'
+SELECTION: marked_activity_ids [A100, A900]
+           operations        [activity.create, activity.update, relationship.create]
+           not_applied       [{entity_id: "A100~A110~RelationshipType.FS", help_status: "Duplicate Record", ...}]
+HELP STATUSES THE GRID CANNOT SHOW: ['Added', 'Duplicate Record', 'Not in Reflection']
+```
+
+**Why that is more than cosmetics.** `mergeRequest` (scenario-merge-dialog.ts:167) omits the
+selection only while every *grid-offered* box is marked; the moment the user clears one box it sends
+exactly those ids. A band with no row can therefore never be sent, so clearing an unrelated checkbox
+silently drops the creation of an added activity or relationship the user was never shown. The
+dialog's default draft marks `selectableActivities(response)` from the same grid, so an invisible
+record is also an unmarkable one (p.21: "all activity check boxes will be marked"). The same
+`renderGridBody` had the mirror-image bug: it anchored the box to `index === 0`, so in a group whose
+first row is the unmarkable one the band lost its box even though another row of that band *is*
+writable, and under *Group by subject area* every activity after the first in the group had no box at
+all. Visibility without markability is half the defect; the unit closes both halves.
+
+**The fix, kept narrow.** `_grid` now synthesises one line for a row that has *no* field details,
+through `_record_detail`: `field`/`label` = `record`, and the before/after columns carry the record's
+own title on the side it exists — after merging for an addition, before merging for a record the
+reflection dropped, both sides for a duplicate, which is precisely the state Help p.25 tells the user
+to fix by hand. `status`, `classification`, `merge_selectable`, `marked`, `will_apply`, `operation`
+and `not_applied_reason` all keep coming from the row and the plan, so nothing new is asserted about
+what will be written; the duplicate stays unmarkable and `not_applied` (DEC-005), and a
+WBS/milestone record keeps `BAND_WITHOUT_CHECKBOX_REASON`. A row that *does* carry field details and
+hides them all — p.24 scheduling dates, DEC-009, pinned by
+`test_scheduling_dates_hidden_from_the_grid_are_applied_and_recorded` — still produces no line, and
+`test_a_row_with_only_hidden_fields_still_has_no_grid_line` pins that boundary from the other side.
+The dialog side is one exported predicate, `carriesCheckBox(row, boxed)`: a row carries its band's box
+when it is `merge_selectable`, has an `activity_id`, and that activity has no box yet in this group.
+`renderGridBody` keeps a `boxed` set per group and reads `draft.marked[row.activity_id]` for the tick,
+so a Duplicate Record row can no longer take the box of the writable row beneath it and each activity
+in a subject-area group gets its own. Two tests pin it from both directions:
+`a row the plan refuses never takes its band's check box` and
+`subject-area grouping gives every activity in the group its own box`. Nothing about what the plan
+will write changed; only which of the already-promised rows the user can reach.
+
+**The patch was proven before it was allowed near the worktree.** `grid-fix-simulation.py` (same
+directory) reads `scenario_merge.py`, applies the *same three string replacements*
+`apply-grid-fix.py` will commit, exec's the result as a sibling module of the already-imported
+`construction_pm` package so its relative imports resolve, and drives the real fixture stack — which
+keeps the running full-suite gate untouched while still answering at runtime rather than by reading.
+Before: 1 grid line. After, same fixture:
+
+```
+  activities      Updated           A100   field=duration_value        before=10 after=8   will_apply=True  op=activity.update
+  activities      Added             A900   field=record                before=    after="Cure slab"       op=activity.create
+  relationships   Duplicate Record  A100~A110~RelationshipType.FS field=record before=after="A100 -> A110" will_apply=False op=""
+  relationships   Added             PROBE-DUP field=record           before=    after="A100 -> A110"       op=relationship.create
+plan.marked ['A100','A900'] == the bands the grid offers ['A100','A900']
+```
+
+and the two boundaries held: a reflection-dropped activity arrives as `Not in Reflection` carrying
+`MANUAL_DELETION_REASON` with `will_apply: false`, and a row whose only differences are hidden
+scheduling dates still produces **no** line while `scheduling_fields_applied` keeps
+`["A100.planned_finish"]`.
+
+**Scenario S10 (contract v6) asserts, in order.** A third reflection is created from the register
+menu and `e2e/stage-duplicate-relationship.py` gives it a colliding relationship pair through the
+product's own `SQLiteRelationshipMasterRepository` — the same idiom `stage-cost-currency.py` uses,
+against the managed runtime's own temporary database, idempotently. Then, over the real HTTP route:
+
+1. exactly one `Duplicate Record` line in the relationships domain, keyed `A100~A110~RelationshipType.FS`,
+   `classification: "ambiguous"`, `merge_selectable: false`, `marked: false`, `will_apply: false`,
+   `operation: ""`, and the refusal sentence in `not_applied_reason` ("a Duplicate Record is not
+   resolved automatically by a merge (G57535-02 p.24)"), with the record's title on **both** sides;
+2. the same collision listed once in the payload's `not_applied`;
+3. an `Added` line for the staged relationship itself — empty before, the title after,
+   `operation: "relationship.create"`, `will_apply: true` — the second status the grid used to swallow;
+4. **every band the plan marks has a row the dialog offers** (`grid.marked ⊆ offered`), which is the
+   divergence closed, not merely decorated;
+5. the opened dialog renders the collision once, its status cell `Duplicate Record (not applied)`
+   (`renderGridBody`, scenario-merge-dialog.ts:408-417) and its Merge cell empty, and renders the
+   `Added` row beside it; screenshot `s10-help-statuses-in-the-grid.png`;
+6. after a real **Select All** click the mark set is non-empty, every offered mark is live, no mark
+   carries the collision's identity, and the marks equal the offered set.
+
+**Scenarios S11 and S12 carry the other three statuses all the way to a write.** The unit's acceptance
+is not "the row appears" but "the row appears *and* the merge does what its own status promises", so
+each status is created through the product's own routes and read back from the source project after a
+real Merge Changes click:
+
+| status | created by | in the grid | processed by the merge | witnessed in |
+| --- | --- | --- | --- | --- |
+| *Updated* | `PATCH /p6/activities/{id}` | duration field line | `activity.update` applied, source duration read back | S2b → S5 (already on main) |
+| *Added* | `POST /p6/activities` on a fourth reflection | one `Added` line, `field: record`, empty before, the name after, `operation: activity.create`, `merge_selectable/marked/will_apply` all true, and the **box on that row** | applied — `GET /api/projects/preview-rps-01/p6/activities` shows the new id with its name | **S11** |
+| *Not in Reflection* (relationship) | `DELETE /p6/relationships/{id}` on a fifth reflection | one line, title before, empty after, `operation: relationship.delete`, `will_apply: true`, no `(not applied)` | applied — the source no longer carries that edge, nor any row with the same pair | **S12** |
+| *Not in Reflection* (activity) | `DELETE /p6/activities/{id}` with `confirm_dependencies` | one line with `will_apply: false` and the printed manual-deletion sentence in `not_applied_reason`, listed under `manual_deletion_required` | **refused in words** — after the same merge the activity is still in the source | **S12** |
+| *Duplicate Record* | `e2e/stage-duplicate-relationship.py` | one line, title on both sides, `ambiguous`, unmarkable | refused — `not_applied`, never a write | **S10** |
+
+So "every record shown is sendable" holds exactly where the product means to write: the two statuses
+that are writes carry live boxes that `mergeRequest` sends (S11 reads the created activity back from
+the source), and the two that are refusals carry a visible `(not applied)` and the sentence that says
+why. No status is invisible, and nothing is dropped without being named.
+
+**The fixtures stay honest about what the product can actually do.** `activity_master`'s key is
+`(tenant_id, project_id, activity_id)`, so an *activity* id collision cannot be created at all through
+the product's surface; the activities Duplicate branch is defensive code. A relationship collision can
+exist in the table — `relationship_master` is keyed by `relationship_id` while the diff's identity is
+`(predecessor, successor, type)` — but the create door refuses to store one:
+`P6RelationshipAPI` compares the pair and type against every existing row and raises
+`DUPLICATE_RELATIONSHIP` (`p6_relationship_api.py:104-109`), and the update door skips only the row
+being edited, so it refuses the same way. That is why the collision is the *only* status that needs a
+stager: `e2e/stage-duplicate-relationship.py` writes through the same
+`SQLiteRelationshipMasterRepository.save` the API uses, which is the shape an imported or migrated
+project arrives in — the case DEC-005 answers. The other three statuses need no staging at all:
+`POST /p6/activities`, `PATCH /p6/activities/{id}`, `DELETE /p6/activities/{id}` (delegating to the
+audited activity-operations journal, with `{"confirm_dependencies": true}`) and
+`DELETE /p6/relationships/{id}` are live routes on the preview runtime, and S11/S12 use them.
+
+**Identity parity, checked before writing the scenario.** `scenario_diff` builds the collision id
+from `_display(item.relationship_type)` (scenario_diff.py:296), and `RelationshipType` is a plain
+`(str, Enum)` mixin, so on this interpreter `_display` answers `"RelationshipType.FS"`: the identity
+is `A100~A110~RelationshipType.FS`. The stager imports the product's own `_display` rather than
+prettifying the type, and `key-parity-check.py` runs the real `_duplicates` with the real key lambda
+against the stager's `_collisions`:
+
+```
+product _duplicates: {'A100\x1fA110\x1fRelationshipType.FS': 2}
+product entity_id  : A100~A110~RelationshipType.FS
+stager _collisions : {'A100~A110~RelationshipType.FS': 2}
+KEYS MATCH
+```
+
+`rev-semantics-probe.py` separately confirmed the second insert of the same pair is accepted with
+either `expected_revision=0` or `None`, so the stager's own value is not the reason a row appears.
+
+**Recorded, not fixed here:** a Python enum repr leaking into an API-level `entity_id` is a real
+rough edge, but nothing on the screen shows it — the dialog renders `title` ("A100 -> A110") and the
+status cell, never the id — and changing the format would move a field that
+`tests/test_scenario_diff.py` and the plan's `not_applied` keys depend on. It stays an observation.
+The same applies to the new line's `label`: `record` arrives from the server in English, exactly as
+`Added` / `Duplicate Record` already do (`HELP_STATUS_LABEL`), so the whole-record lines are no more
+untranslated than the statuses they carry; the dialog's own chrome stays bilingual.
+
+**The splice hazards this unit hit, recorded so the next one does not.** Three of them, all silent or
+near-silent, and only the first was expected:
+
+* The first version of the S10 block was spliced as a JS template literal (`const S10 = \`…\``), so the
+  file passed `node --check`, reported contract v6, and would have completed **without ever running
+  S10** — a self-congratulatory green. `resplice-s10.py` now inserts each block as statements at S6's
+  own indentation and refuses a wrapper or a duplicate id.
+* A nested backtick inside a `page.evaluate` template literal (`` planned: rows.map((op) => `${op.kind}…`) ``)
+  ends the *outer* string, and `node --check` reports the damage at an unrelated line with
+  `missing ) after argument list`. The probe's own idiom is string concatenation inside those strings.
+* A Node-side `${JSON.stringify(x)}` written into a statement rather than into a page template
+  compiles as nothing at all. Both new blocks were checked by `node --check` **before** anything was
+  applied to the worktree (`v6-candidate.mjs`, this directory): three splices, 14 `await scenario("S…")`
+  calls, PARSE_OK.
+
+The acceptance test for this unit is the trivial one that cannot be faked: `scenarios` in the committed
+bundle must hold **14** records — S10, S11 and S12 each with `status: "pass"` — not the 11 SC-09 left
+behind, and `gitHead` must be the head the bundle is committed on.
+
+**Gates on this branch.** Filled on the head this unit is merged from, exactly as SC-07..SC-09 did:
+
+| gate | command | result |
+| --- | --- | --- |
+| apps/web typecheck | `npx tsc --noEmit -p tsconfig.json` | pending |
+| apps/web suite | `npm test` | pending |
+| colocated dialog + api tests | `npx tsx --test src/scenario-merge-dialog.test.ts src/scenario-api.test.ts` | pending |
+| whole-record grid lines | `py -3 -m pytest -q tests/test_scenario_merge.py -k "grid_line_of_its_own or shows_not_in_reflection or reaches_the_grid or only_hidden_fields"` | pending |
+| the box-per-band rule | `npx tsx --test src/scenario-merge-dialog.test.ts` | pending — the two new tests are the dialog half of the fix |
+| the duplicate-diff engine set | `py -3 -m pytest -q tests/test_scenario_diff.py tests/test_scenario_merge.py tests/test_scenario_http_routes.py tests/test_comparisons_production_composition.py` | pending — the last two are in the set because they are the only tests that read `["grid"]` |
+| full backend suite | `py -3 -m pytest -q` | pending, to its real exit |
+| browser probe (contract v6) | `node e2e/projects-scenario-e2e.mjs` after `npm run build` | pending, **14 pass records** with S10/S11/S12 green; held until the previous unit's suite has exited, for the reason stated in SC-09 |
+
+**Citation note carried into this unit.** Five user-visible strings cite the page the FAQ answers are
+*not* on: the three in `scenario_diff.py` (the hidden-date note and the two "duplicate … not resolved
+automatically" notes) and the two in `scenario_merge.py` (the Duplicate-Record warning string and the
+scheduling-date warning). The date-fields answer is at line 15698 of `engineering-v26/pages.txt` and
+the duplicate-resources answer at 15690, both inside the block that ends with the `Page 25 of 61`
+footer — printed **p.25**, by the same rule that confirms the p.21 superuser line at 15468. The strings
+are left untouched here because a Python file must not move under a running full-suite gate and
+because changing them would invalidate the tests that quote their text; the correction is queued as
+its own small unit with the tests that quote them.
+### SC-12 — the register's row menu asks the scenario service, and a failed merge arrives as a sentence (menu-state unit, 2026-12-09)
+
+**What the unit was.** Before SC-12 the Projects register guessed a row's merge state in the client, so two
+surfaces could disagree about the same row. SC-12 made the service the single authority (**DEC-014**:
+`menu_state()` in `src/construction_pm/scenario_merge.py`, answered over
+`src/construction_pm/http/scenario_routes.py` and consumed by `apps/web/src/scenario-api.ts` / `main.ts`), and
+made a refused apply carry Help's own wording instead of a bare code. Measured footprint of the unit's two
+implementation commits: `676511113` = `scenario_merge.py` +370, `http/scenario_routes.py` +16,
+`tests/test_scenario_merge.py` +230, `tests/test_scenario_http_routes.py` +150; `134e225bf` =
+`apps/web/src/scenario-api.ts` +142, `main.ts` +51, `scenario-api.test.ts` +64,
+`scenario-merge-dialog.test.ts` +66; `f2a6f2032` = `scenario-merge-dialog.ts` +25 with +11 test lines. The
+unit also added `apps/web/e2e/projects-scenario-menu-state-e2e.mjs` (629 lines, its own file so it could not
+collide with #2341) and the citation corrections `677b76c8e` made for the merge half of the FAQ.
+
+**How it merged.** SC-12 has no code PR of its own. SC-13 was cut from this branch because it cites DEC-014,
+so SC-12's head `a7d8db1d4` is an ancestor of SC-13's branch and the whole unit landed with **#2359**,
+squash-merged as `6ce5e8c65`. Writing a second PR for the same tree would have re-run gates that the merged
+head already carries, so this row is the unit's record against the shipped tree.
+
+**Numbers taken on the merged main (`6ce5e8c65`, 2026-12-10).**
+
+| gate | result |
+| --- | --- |
+| `tests/test_scenario_merge.py -k menu_state` | **3 passed / 0 failed**, 41 deselected, 28.16s (`-c pyproject.toml --rootdir .`, `pythonpath = ["src"]`) |
+| `tests/test_scenario_http_routes.py -k "menu or register or refusal"` | **2 passed / 0 failed**, 18 deselected, 79.03s |
+| `npx tsx --test src/scenario-api.test.ts` | **10 passed / 0 failed**, 23.7s |
+| `npx tsx --test src/scenario-merge-dialog.test.ts` | **17 passed / 0 failed**, 13.1s |
+| CI legs that covered this tree | `test (3.11)` pass 11m36s, `test (3.12)` pass 7m10s, `test (3.13)` pass 15m48s, 4 typechecks pass, `web` pass, `Vercel - cubi-web-preview` pass (run 48470783670 / 48470783572 / 48470783667, head `a6ef8dc2e`) |
+
+**The three menu-state tests** are `test_menu_state_hides_the_merge_entry_for_the_row_shapes_p25_names`
+(1144), `test_menu_state_disables_the_merge_entry_for_the_authority_rules_p25_names` (1200) and
+`test_menu_state_names_the_help_rules_this_product_cannot_observe` (1264) in the merged
+`tests/test_scenario_merge.py`. Their naming deserves one honest sentence: `05423f407` was a *rename* of the
+disable-rule case from `_p24_names` to `_p25_names` with no new assertion in it, and the register line that
+actually names that test beside the hide-rule one is `a7d8db1d4` — so the citation decision lives in DEC-014,
+not in that rename.
+
+**Deviation record — the UI witness is still owed.** `projects-scenario-menu-state-e2e.mjs` exists on main and
+has **no executed pass record** committed anywhere in this repository: the host census never cleared the gate
+(queued stages `sc12-web` and `sc13-gates` waited 139+ minutes against `free=0.61-1.66GB` with sibling
+sessions' suites running, and those processes were not touched). This unit therefore merged on CI plus the
+targeted runs above, in the same shape SC-10's and SC-13's rows record, and the row does not claim a browser
+result. The owed evidence is the rendered row menu: hidden/disabled states matching `menu_state()`'s answer
+for the same row, with screenshots and the JSON bundle under `docs/workspace/evidence/`. The `sc12-web` stage
+owns that run; when it lands it writes a witness document and a follow-up row here, and this section is not
+reopened.
+
+
+
+### SC-13 — printed p.24's three open clauses: the Source Project column, the OBS assignment, and the Contributor module note (2026-12-10)
+
+**What the unit was.** Help G57535-02, printed p.24 of 61 (corpus `docs/reference/help/engineering-v26/pages.txt`,
+`Page 24 of 61` footer at line 15665, the next footer at 15718) holds three clauses no earlier unit had closed:
+the *Source Project* field of the Projects register (15633-15643), the create procedure's "assigning it to the
+appropriate OBS" (15621), and the Contributor-module note that says module access blocks WBS and activity writes
+(15624-15629). Two more sentences on the same page are part of the first clause and are enforced here: several
+reflections may point at one source (15645-15646) and deleting the source project empties the field
+(15648-15649).
+
+**Clause 2a — the column is a batch read of the stored link, not a second answer.** `ScenarioService.source_links`
+(scenario_api.py) takes the page of row ids the register is rendering and returns `{requested, unlinked, orphaned,
+links}`. It reuses the repository methods that already exist — one `list_for_tenant` per distinct tenant, no new
+store method — and applies the same per-row authority the register's own read uses (`_readable_project`), so a row
+the session cannot read gets no answer in any bucket. A stored link whose `source_tenant_id` differs from the row's
+tenant is *not* served: that shape is a defect, and p.24's field never promises to display it. The same rule holds
+across the transport: `GET /api/scenario/source-links?projects=a,b` (scenario_routes.py) is registered under
+`/api/scenario` because a page of rows has no single project id, it answers GET only (POST is 405, an unknown
+sibling path is 404), and it audits nothing, because reading a column is not an event.
+
+The cell and the merge read the *same* stored record, which is what DEC-014's single authority means in practice:
+`test_the_column_never_names_a_source_the_merge_would_not_resolve` compares the page entry against
+`require_reflection` field by field, and `test_the_source_links_route_agrees_with_the_per_row_reflection_read`
+compares the HTTP payload's entry against `GET /api/projects/{id}/scenario`'s `["scenario"]` object.
+
+**The orphan bucket stands in for a surface CUBI does not have.** There is no delete-project path in this product
+(`grep -rn "delete_project" src/` returns nothing), so p.24's "The link is deleted from the source project field in
+the reflection" cannot be produced by a user action yet. Rather than leave the sentence unenforced, the column
+resolves each link's source and separates *stored link, vanished source* (`orphaned`) from *never a reflection*
+(`unlinked`). `test_deleting_the_source_project_empties_the_field` deletes the source row the way the store would
+and asserts the field goes empty with `orphaned == (reflection,)`. When a delete surface arrives, it lands on an
+answer that is already correct.
+
+**Clause 2c was already implemented and is now pinned.** `create_reflection` passes `obs_id=source.obs_id` through
+`lifecycle.create_project`, which validates the node, so the reflection inherits the source's OBS assignment — that
+is CUBI's reading of "the appropriate OBS" when the dialog asks the user for no node.
+`test_the_reflection_is_created_assigned_to_the_sources_obs` seeds a real `P6OBSNode` (`OBS-CIVIL`), creates the
+source with it, and asserts the reflection record carries the same `obs_id` and the same
+`obs_responsible_manager`.
+
+**Clause 2b is a documented divergence, and the divergence is pinned too.** The Contributor note gates WBS and
+activity writes on a P6 module. CUBI's module inventory is the account's right to enter an environment
+(`security_privileges.MODULES`), and it holds `engineering` and `enterprise` only — there is no Contributor module
+to gate against, so those writes travel the gates the product does have (project membership, then the privilege
+matrix). DEC-016 records that as a divergence with the clause cited, and
+`test_the_contributor_module_note_has_no_module_to_gate_yet` asserts `MODULE_KEYS == ("engineering", "enterprise")`
+so the day a Contributor module is added the suite fails and p.24's sentence has to be read again instead of quietly
+becoming unenforced. DEC-015 records the other half: the *value* is Line 2's, the *visibility* of the column comes
+from the View ▸ Columns ▸ Customize dialog, which DEC-011 assigns to another line.
+
+**Gates measured on this head (`7da8620b2`, chained on SC-12's `a7d8db1d4`).**
+
+| gate | command | result |
+| --- | --- | --- |
+| the column's own suite | `py -3 -m pytest -q -c pyproject.toml --rootdir . tests/test_scenario_source_links.py` | **10 passed, 0 failed** (21.6 s) |
+| the route half | `py -3 -m pytest -q -c pyproject.toml --rootdir . tests/test_scenario_http_routes.py -k source_links` | **6 passed, 0 failed, 14 deselected** (44.1 s) |
+| apps/web typecheck | `npx tsc --noEmit -p tsconfig.json` | clean (0 errors) |
+| the client parser | `npx tsx --test src/scenario-api.test.ts` | **10 passed, 0 failed** |
+| the rendered cell | `npx tsx --test src/workspace-view.test.ts` | **138 passed, 0 failed** |
+| full backend suite | `py -3 -m pytest -q` | pending — queued behind the resource gate, see below |
+| browser witness | register paints the Source Project cell from the route, and the cell matches `GET /api/projects/{id}/scenario` | pending — queued |
+
+The two heavy rows are queued through `queue-stage.ps1 -MinFreeGB 2.6 -MaxSiblingSuites 0` because this host has not
+been able to run them honestly: the watcher's census for the SC-10 chain read `free=1.06GB heavy=1 chrome=18 node=1`
+at now+157m, against the 2.6 GB threshold, with sibling suites that must not be killed. Nothing in the pending rows
+is claimed as green until its own number exists.
+
+**A stacked PR gets no CI, and that is a fact about the workflows, not this branch.** Every workflow in
+`.github/workflows` triggers `pull_request` with `branches: ["main"]` (ci.yml:9-10, client-typecheck.yml:10-11,
+web.yml, postgres-integration.yml). #2359 was opened against SC-12's branch so its diff stays reviewable, which
+means `gh run list --branch line2/scenario-source-project-column-2026-12-10` returns nothing and
+`gh pr checks 2359` reports one check only — `Vercel – cubi-web-preview`, failing with *Deployment rate limited*
+from the account's build quota, unrelated to this code and not re-chased. The PR is therefore retargeted to `main`
+once SC-12 merges, so the merge gate runs on a tree that CI has actually seen, and `mergeable` is `MERGEABLE` at
+that point rather than assumed.
+
+**Ordering note.** SC-12's row is written when its queued gates produce numbers; it belongs above this section and
+is inserted there rather than appended, so the unit log stays numbered in the order the work ships.
+
+
+**Gate note from the combined head (measured, 2026-12-10).** Merging `origin/main = fc244e630` into this branch is what finally gave SC-13 a CI run, and that run found a real defect the local interpreter had been hiding: `src/construction_pm/scenario_merge.py:1744` built the failure-log path as `f"{directory.rstrip('/\\')}/..."`, and a backslash inside an f-string replacement field is a *SyntaxError* before Python 3.12. So the module could not even import on the `test (3.11)` leg (collection errors in `tests/test_scenario_merge.py` and `tests/test_scenario_merge_concurrency.py`), while `test (3.12)` and `test (3.13)` passed because the host interpreter is 3.13.9. The separator set is now hoisted into `base = directory.rstrip("/\\")` with the same two-character value, which keeps the Windows-portability behaviour of the path untouched; the two tests that read the log's location (`test_a_failed_merge_writes_prmreflectionmerge_log_and_names_its_location`, `test_an_unwritable_temporary_directory_is_reported_not_invented`) pass 2/0 against this worktree's `src` (`pythonpath = ["src"]` in `pyproject.toml:30`, so the import is this tree's, not the editable base clone's), `compileall` is clean, and the whole-tree scan for the same pattern returns one occurrence fixed and zero left. The rest of that run: 4 typecheck legs and the `web` job pass, `test (3.12)` 18m4s and `test (3.13)` 7m33s pass, and `Vercel - cubi-web-preview` fails on the account's build rate limit, which is not attributed to this diff.
+
+**Deviation record at merge (measured, 2026-12-10).** The browser witness of the painted cell is **not**
+in this row: the host census held `free=1.66GB` against the 2.6 GB gate threshold with two queued stages
+still waiting (`sc12-web`, `sc13-gates`), and sibling sessions' suites were not touched. The unit is
+merging on CI instead, which is the same fallback shape SC-10's row records. Numbers actually seen:
+
+| leg | result at head `a6ef8dc2e` |
+| --- | --- |
+| `ConstructionPM CI` `test (3.11)` | **pass** 11m36s (after `58530c3fb` removed the backslash-in-f-string import error) |
+| `ConstructionPM CI` `test (3.12)` | **pass** 7m10s |
+| `ConstructionPM CI` `test (3.13)` | **pass** 15m48s |
+| `Client Typecheck` × 4 | pass (32s / 36s / 32s / 1m6s) |
+| `ConstructionPM Web CI` `web` | pass 4m9s |
+| `Vercel – cubi-web-preview` | pass — deployment completed |
+| local targeted | `test_scenario_source_links.py` 10/0, `test_scenario_http_routes.py -k source_links` 6/0 (14 deselected), `npx tsx --test src/scenario-api.test.ts src/workspace-view.test.ts` 148/0, `tsc --noEmit` clean |
+
+**Crossing hash and intersection.** `origin/main = 5102a4e7f` was merged into this branch as `baac87a36`.
+The changed-file intersection between the tested head and main is **one documentation file**
+(`docs/audit/fix-log-scenario.md`), so no code or test that CI validated changed underneath it; per the
+shared gate rule the targeted runs above plus that CI evidence carry forward with the crossing hash
+instead of a second full suite. **What is still owed to this row** is the UI witness itself: the cell's
+value equal to the per-row `/api/projects/{id}/scenario` answer and the cell not being editable, with its
+screenshots under `docs/workspace/evidence/`. The queued stage that owns it is `sc13-gates`; when the
+census clears it lands as a follow-up docs row against the merged main, not as a reopened unit.
+
+### SC-14 — the reflection FAQ's answers are printed p.25, not p.24 (citation sweep, 2026-12-10)
+
+**Why this unit existed.** SC-10's row recorded five user-visible strings that cite the page the FAQ answers
+are *not* on, and deferred the correction to its own unit because a Python file must not move under a running
+full-suite gate. This is that unit, on `line2/scenario-citation-sweep-2026-12-10`, branched from
+`origin/main = b05a76455` so it is independent of SC-12/#2358 and SC-13/#2359 and can merge in any order.
+
+**The measured authority.** In `docs/reference/help/engineering-v26/pages.txt` the `Page 24 of 61` footer sits
+at line 15665 and the `Page 25 of 61` footer at line 15718, so **lines 15666-15717 are printed p.25**. Four
+sentences this area quotes are inside that band: the duplicate-resources answer (15690, "The resources will not
+be updated…"), the failed-merge answer (15694, "The system responds with a message that the merge process
+failed, creating the…"), the scheduling-date answer (15698, "Scheduling related date fields are not shown in the
+preview but may be updated upon merging changes"), and the merge-disable list (15682-15687, including "You do
+not have super user privileges to both the source project and the reflection" at 15687 and "The source project
+has been checked out" at 15684). The genuinely-p.24 content stays p.24 and was left alone: the create-hide
+conditions (15651-15658), several reflections per source (15645-15646), and the source-delete rule
+(15648-15649).
+
+**What moved.** Five strings — `scenario_diff.py:356,1009,1111` and `scenario_merge.py:178,1656` — plus the
+comments and docstrings that quote those same sentences (`scenario_diff.py:14,122,247,268`;
+`scenario_merge.py:6,34,43,368,544,735,1783`) and the tests that assert them: `test_scenario_diff.py:317`
+(`assert "G57535-02 p.24" in planned["note"]` → `p.25`), `:11,299,318`, `test_scenario_merge.py:8,387,426,462,635,911`,
+`test_scenario_http_routes.py:385,399,461`. The assertion was moved, never relaxed: the same note field is still
+checked for the same citation shape, only with the page the corpus actually prints. `scenario_merge.py:6` also
+carried a self-inconsistent range ("corpus lines 15671-15703" labelled p.24); it now reads p.25 with the band's
+own bounds 15666-15717.
+
+**Gates measured on `bbf1116f9`.**
+
+| gate | result |
+| --- | --- |
+| `py -3 -m pytest -q tests/test_scenario_diff.py tests/test_scenario_merge.py` | **69 passed / 0 failed** (66.9 s) |
+| `py -3 -m pytest -q tests/test_scenario_http_routes.py` | **12 passed / 0 failed** (75.2 s) |
+| module attribution | `construction_pm.scenario_diff` / `.scenario_merge` resolve to `cubi-line2-sc14\src\…`; the base clone still says p.24, so these greens are only possible on this tree |
+| EOL | all five files remain CRLF, `bareLF = 0`, 33 lines changed, no line-count drift |
+| full backend suite | pending — host census `free=0.9GB heavy=3 chrome=18` against the 2.6 GB threshold; sibling suites are not killed |
+| CI on this PR | **#2361** against `main`: `ConstructionPM CI` and `Client Typecheck` in progress at 03:19 — the result is recorded here when it lands, and a failure that is Vercel/infra only is recorded as such, not attributed to this diff |
+
+**Recorded, not edited — handed to Line 3.** `apps/web/src/workspace-comparisons.ts:67`
+("Help p.24: a scheduling field is recorded but not displayed, so the grid skips it.") and its test
+`apps/web/src/workspace-comparisons.test.ts:89` (`note: "Help p.24: scheduling values are recorded but not
+displayed"`) cite the same 15698 sentence, which is printed **p.25**. That surface arrived with PR #2296 and is
+outside `scenario/*`, so by the blame rule the sweep stops at this line's files; the correction belongs to the
+line that owns Comparisons and is declared here so the matrix row can carry it.
+### SC-15 — p.25's duplicate-resources answer is served as an instruction, not a dead end (note text, 2026-12-10)
+
+**Why this unit existed.** SC-14 moved the citation of this sentence onto printed **p.25** but left the served
+string as a refusal. Help's answer is two clauses: "The resources will not be updated. You will have to update
+the resources in the source project manually." (corpus lines 15688-15690, inside the p.25 band the sweep
+measured — `Page 24 of 61` footer at 15665, `Page 25 of 61` footer at 15718). The second clause is the part a
+reader can act on, and it was nowhere in the product. SC-15 is that sentence, on
+`line2/scenario-resource-answer-2026-12-10`, retargeted to `main` and squash-merged as `019e4782c`.
+
+**What changed.** One note string, at the place the duplicate-id conflict is already reported:
+`src/construction_pm/scenario_diff.py:1110-1111` now reads "duplicate activity id: resources will not be
+updated by a merge — update the resources in the source project manually (G57535-02 p.25)". No mechanism was
+added or removed: the note is produced by the existing `duplicate_ids` walk (`scenario_diff.py:1035` builds the
+set, `1100` iterates it), so a merge that has no duplicate activity id still says nothing about resources.
+
+**Ownership boundary held.** `NOT_COMPARED_DOMAINS["resources"] = "resource assignments are owned by the
+resource surface"` was left alone. That claim belongs to the Comparisons grid, is asserted by
+`tests/test_comparisons_api.py:676` and `apps/web/src/workspace-comparisons.test.ts`, and SC-15's clause is
+about what a *merge* does to resources — the two statements are not in conflict, so the sweep stops here.
+
+**Gap kept open, with the reason.** No new pin test asserts the note's wording. The string exists only on the
+duplicate-activity-id path, which a fixture would have to build as two activity rows sharing one id; nothing in
+the current fixtures produces that state, and a test written around the note's *substring* without reaching the
+branch would assert a constant rather than the behaviour. The witness is therefore CI's own full legs on the
+PR head (`cbe7b5acb`): `test (3.11)`, `test (3.12)` and `test (3.13)` **pass**, all four `typecheck (*)` jobs
+**pass**, and `Vercel - cubi-web-preview` fails on the account's build rate limit, which is recorded and not
+re-chased. Merge state was `MERGEABLE`, and the only red was that Vercel leg.
+
+**Local numbers on the merged head (`019e4782c`, 2026-12-10).**
+
+| gate | result |
+| --- | --- |
+| `tests/test_scenario_diff.py` | **34 passed / 0 failed** in 13.09s (`-c pyproject.toml --rootdir .`, so `pythonpath = ["src"]` resolves this tree) |
+| `tests/test_comparisons_api.py -k resource` | 0 selected / 30 deselected — there is no resource-named case there; the surface is pinned by `:676` instead, which the CI legs above ran |
+| citations in `scenario_diff.py` | `G57535-02 p.25` × 3, `p.24` × 0 |
+| line endings | bare LF = 0 (CRLF preserved through the scripted edit) |
+
+**What would close the gap.** A diff fixture that carries two activity rows with one id. Then the note gets a
+real assertion on both clauses, and the second sentence of 15690 stops being prose that only a human reading
+the file can confirm.
