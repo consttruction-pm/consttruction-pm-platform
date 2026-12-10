@@ -232,7 +232,9 @@ then the full `pytest -q` and `npm test` gates on the final head.
   2,100. `test_a_projection_that_returns_one_row_fewer_is_not_servable` then removes one id after the
   envelope is assembled and the read refuses with `SCHEDULE_COMPLETENESS_UNEXPLAINED_SHORTFALL` naming
   `A-2100`. `scale-witness.json` in this folder carries the numbers, the served document and both rendered
-  lines as the runtime produced them.
+  lines as the runtime produced them. The stored leg is not taken on trust either: the test compares the
+  aggregate against the repository's own `list` (2,100 rows, in `activity_id` order, id-for-id) and against
+  `persisted_activity_ids`, so the count and the rows cannot be descriptions of two different predicates.
 - `apps/web/src/schedule-cycle.ts` — `extractScheduleCompleteness` reads the served block strictly (a
   malformed block yields `null` rather than invented zeros, and `stored: null` stays unknown), and
   `renderSchedulePopulation` prints the chain — stored · snapshot · calculated · returned — with the

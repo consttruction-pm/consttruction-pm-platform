@@ -42,6 +42,7 @@ from construction_pm.activity_master_repository import (
     ActivityMaster,
     SQLiteActivityMasterRepository,
     persisted_activity_count,
+    persisted_activity_ids,
 )
 from construction_pm.application.authorization import (
     AuthorizationContext,
@@ -506,15 +507,23 @@ def test_the_population_is_above_every_constant_the_matrix_forbids_as_a_ceiling(
 def test_the_stored_population_is_counted_without_reading_rows():
     """§5's persisted number, taken from the same predicate the list path uses."""
     fixture = layers()
-    count, source = persisted_activity_count(
-        fixture.master, BackendScope(TENANT, PROJECT, REVISION)
-    )
+    scope = BackendScope(TENANT, PROJECT, REVISION)
+    count, source = persisted_activity_count(fixture.master, scope)
 
     assert count == TOTAL_ACTIVITIES
     assert source == "activity_master_count"
-    assert fixture.master.count(BackendScope(TENANT, PROJECT, REVISION)) == TOTAL_ACTIVITIES
+    assert fixture.master.count(scope) == TOTAL_ACTIVITIES
     # Another revision is a different population, not more rows for this one.
     assert fixture.master.count(BackendScope(TENANT, PROJECT, REVISION + 1)) == 0
+    # The counted size is the size of the rows the same repository actually returns, so
+    # the aggregate is not being taken over a predicate a page size quietly narrows.
+    listed = fixture.master.list(scope)
+    assert len(listed) == count
+    assert [item.activity_id for item in listed] == list(activity_ids())
+    # And the id-carrying helper SCH-006 uses when it needs names, not just a size,
+    # reaches the full population too.
+    ids = persisted_activity_ids(fixture.master, scope)
+    assert ids is not None and len(ids) == count and set(ids) == set(activity_ids())
 
 
 # ---------------------------------------------------------------------------
