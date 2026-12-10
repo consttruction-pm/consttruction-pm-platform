@@ -111,8 +111,8 @@ bundle, or a preview running stale server code, would prove nothing.
 | Register suites (Python) | `pytest -q tests/test_tracking_layout_{model,store,routes,http_routes}.py` | 106 passed in 42.15 s |
 | Postgres composition + migrations | `pytest -q tests/test_tracking_layout_postgres_composition.py tests/test_migrations_tracking_registers.py tests/test_tracking_production_composition.py` | 25 passed in 28.83 s, and 22 passed for `test_migrations_tracking_registers` + `test_enterprise_register_clock` + `test_production_runtime_construction` in 36.26 s after the merge |
 
-The full Python suite is re-run against `65f4dbc9d` and its count lands in the ledger entry for the
-closing gate, not here.
+The full Python suite runs against the combined commit `f882edcee`, and its count lands in the ledger
+entry for the closing gate, not here.
 
 ## The browser witness, as recorded
 
@@ -161,11 +161,62 @@ fake now projects its recorded rows onto whichever columns the reader selects an
 unmodelled column instead of returning nothing, and it carries the recorded `step_revision`. The
 tests' own claim is unchanged: a database recorded through step 48 applies exactly steps 49 and 50.
 
+## The second merge, and a full-suite run that failed on the disk
+
+`origin/main` moved again after `65f4dbc9d`: `437a46e29` (SC-11, PR #2369 -- the Display menu and the
+print pass of the reflection difference report). It came in at `f882edcee`, and the merge is web-only
+by measurement, not by assumption: `git diff --stat 65f4dbc9d f882edcee -- src tests` is empty, and the
+five files it touched are `apps/web/e2e/projects-scenario-e2e.mjs`, `scenario-difference-report.ts`,
+`scenario-difference-report.test.ts`, `scenario-merge-dialog.ts`, `scenario-merge-dialog.test.ts`. The
+Python tree is therefore byte-identical across the merge, which is why the closing suite is run once,
+on `f882edcee`, rather than twice.
+
+The suite launched before that merge finished at 13:04 **red**, and the red is environmental:
+`134 failed, 7181 passed, 394 skipped, 43 warnings, 96 errors, 17 subtests passed in 4233.61 s
+(1:10:33)`, `PYTEST_EXIT=1`. Counting the exception lines in `pytest-close-65f4dbc9d.log` says why:
+
+| Cause in the log | Count |
+| --- | --- |
+| `sqlite3.OperationalError: unable to open database file` | 85 |
+| `OSError: [Errno 28] No space left on device` | 49 + 21 bare |
+| `OSError: [WinError 112] There is not enough space on the disk` | 41 |
+| `sqlite3.OperationalError: database or disk is full` | 34 |
+| `AttributeError: 'str' object has no attribute 'write'` (a fixture that never got its file) | 11 |
+
+The first explicit path is `…\Temp\pytest-of-SAAM FF\pytest-1226\test_preview_reset_replaces_a_19`, and
+`C:` measured 2.66 GB free at 13:10; the failures cluster in the fixture-heavy families
+(`test_production_web_app.py` 56 errors, `test_preview_runtime.py` 19 errors + 11 failures,
+`test_reference_api.py` 12 errors), which is what a full temp volume hits first. Nothing in that run is
+evidence about the code, so it is recorded as a failed environment, the stale pytest temp trees were
+allowed to be pruned back to 10.56 GB free, and the gate was re-run on the combined commit.
+`sc11-*.log` and `gate-run23-sc11-tree.log` in this folder are that re-run.
+
+## The production blocker, held with a read-only probe
+
+The deployed `main` (`cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`) was probed with
+`GET` requests only, no project created, no data inserted, no setting changed:
+
+| Path (unauthenticated) | Status |
+| --- | --- |
+| `/login?next=%2Fapp` | 200 |
+| `/app?project=cubi-hq&view=live` | 302 to login |
+| `/api/health/live` | 200 |
+| `/api/projects/cubi-hq/p6/tracking-layouts` | 401 `SESSION_REQUIRED` |
+| `/api/projects/cubi-hq/p6/tracking-layouts/catalogue` | 401 `SESSION_REQUIRED` |
+
+The control that makes the number readable: `/api/projects/cubi-hq/p6/not-a-real-family`,
+`/api/projects/no-such-project/p6/tracking-layouts` and a random layout id all answer the same
+`401 {"code":"SESSION_REQUIRED", …}`. The auth gate therefore runs before routing, so the deployed
+probe proves the blocker is **an account**, not that the register is absent, and it cannot be quoted
+either way about mounting. Closing it needs the owner's test account; until then TRK-001 and TRK-002
+stay `WIRED_WRITE`.
+
 ## What this bundle does not claim
 
 The witness ran against the local full-stack preview with its own SQLite file and the preview's demo
-persona picker; production was never contacted, read or written, and no production setting was
-changed. Export/import is proven against this contract's own envelope, not against an external
+persona picker. Production was contacted only by the read-only `GET` probe above: nothing was written,
+no project was created, and no production setting was changed -- not even temporarily to make a test
+pass. Export/import is proven against this contract's own envelope, not against an external
 Version 26 `.PLF`, so binary compatibility with Primavera's file format remains unproven. The four
 tracking views stay `WIRED_READ`; only the register moved. The deployed-app witness is still open
 (test accounts on the production deployment are the owner's to supply), so neither TRK-001 nor
