@@ -275,10 +275,23 @@ These are the targeted runs that built §7 file by file. §9 is the whole reposi
   what differs is which SQLite file backs it. Seeding a 2,100-activity project through
   `open_preview_runtime` and the publication API would be a second unit of work for a number the existing
   leg already proves. Held as a difference, not closed silently.
+- That first difference narrowed on this head, and only partway. A real `python -m construction_pm.preview.server`
+  process, on its own freshly seeded demo database, was driven through exactly the three calls the run panel
+  makes: session → publish snapshot → `/api/v1/schedule/query` as `kind=fact`. It answers
+  `stored 14 · snapshot 14 · output 14 · returned_facts 14`, `cpm_network 14` with nothing excluded, all three
+  equalities true, `stored_count_source == activity_master_count`, 14 activity rows in the answer, in both `en`
+  and `fa` — `sch-006-preview-served.txt`, `preview-served-en.json`, `preview-served-fa.json` and
+  `sch-006-browser-witness-served.py` in this folder. So the composition is the preview's own, at demo scale.
+  What is still not done is that same chain carrying 2,100 activities through `open_preview_runtime`, which is
+  the half that the scale witness gets from `build_project_lifecycle_wsgi_app` instead.
 - No live browser pass on this head: the client leg executes the shipped module in Node over the served
   bytes, which is the code a browser runs but not a click-through — the same posture PRO-001 merged under.
   A browser witness that reads the rendered line off a served preview page is the remaining §4 item, and it
-  needs the owner's go-ahead rather than this line's.
+  needs the owner's go-ahead rather than this line's. Attempted after this section was first written: the
+  preview above was reached from the in-app Browser and the login page reads correctly in its accessibility
+  tree, but the surface reports `visible=false, attached=false`, so no pointer action can be issued against it
+  and the run button cannot be pressed. Structural inspection works; a click-through does not. It needs the
+  chat's Browser panel open, which is the owner's action, not a scripted substitute for it.
 
 Must-not-regress rows (§4 item 7) ride on the gates in §9, not on a separate spot-check. No matrix row was
 edited, and none will be by this line without its owner's witness.

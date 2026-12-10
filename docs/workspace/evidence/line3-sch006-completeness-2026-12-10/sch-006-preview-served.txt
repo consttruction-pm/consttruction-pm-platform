@@ -1,0 +1,40 @@
+SCH-006 live preview-server witness (served half).
+branch: feat/line3-sch006-schedule-completeness
+server: python -m construction_pm.preview.server --database Temp/sch006-browser.sqlite3 --port 4188
+        fresh demo database, seeded by the preview runtime itself (seed cubi-preview-seed.v4);
+        no .preview file existed on this worktree before this run.
+driver: sch-006-browser-witness-served.py -- session, publish snapshot, /api/v1/schedule/query
+        kind=fact: the same three calls apps/web/src/schedule-cycle.ts makes for the run panel.
+
+===== RUN en =====
+GET /api/session before login -> 401
+POST /login role=admin -> 303 cookie=True
+GET /api/session -> 200 user=preview-admin
+GET /api/projects -> 200 projects=['CUBI-REF-003', 'CUBI-REF-002', 'preview-rps-01', 'CUBI-REF-001', 'preview-nse-02']
+project cubi-preview-tenant/preview-rps-01 revision 7
+POST .../schedule/snapshots -> 201 snapshot_id=b498f302-cb3f-4ad5-a87b-b68246b5af72
+POST /api/v1/schedule/query -> 200 contract=schedule-query-result.v1
+counts {"cpm_network": 14, "cpm_network_excluded": 0, "output": 14, "requested": null, "returned_facts": 14, "snapshot": 14, "stored": 14}
+equality {"output_equals_facts": true, "snapshot_equals_output": true, "stored_equals_snapshot": true} consistent=True source=activity_master_count digest=1c0734b8282bd729
+excluded_entries=0 unexplained=0
+served activity rows = 14
+wrote C:\Users\SAAM FF\AppData\Local\Temp\sch006-served-en.json
+
+===== RUN fa =====
+GET /api/session before login -> 401
+POST /login role=admin -> 303 cookie=True
+GET /api/session -> 200 user=preview-admin
+GET /api/projects -> 200 projects=['CUBI-REF-003', 'CUBI-REF-002', 'preview-rps-01', 'CUBI-REF-001', 'preview-nse-02']
+project cubi-preview-tenant/preview-rps-01 revision 7
+POST .../schedule/snapshots -> 201 snapshot_id=2bff9f9e-6c4e-42fd-a907-0df7b0e52a23
+POST /api/v1/schedule/query -> 200 contract=schedule-query-result.v1
+counts {"cpm_network": 14, "cpm_network_excluded": 0, "output": 14, "requested": null, "returned_facts": 14, "snapshot": 14, "stored": 14}
+equality {"output_equals_facts": true, "snapshot_equals_output": true, "stored_equals_snapshot": true} consistent=True source=activity_master_count digest=5d91fc02348d4389
+excluded_entries=0 unexplained=0
+served activity rows = 14
+wrote C:\Users\SAAM FF\AppData\Local\Temp\sch006-served-fa.json
+
+The two digests differ and that is the contract, not drift: identity carries calculation_run_identity,
+so the digest hashes one answer rather than the population. The scale witness compares digests across
+three layers precisely because those layers reuse a single calculation run.
+preview-served-en.json and preview-served-fa.json hold both documents whole, as served.
