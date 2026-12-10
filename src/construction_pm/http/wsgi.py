@@ -85,6 +85,9 @@ class ProjectLifecycleWsgiApp:
             # The Apply Actuals dialog pages its runs register and names the row it shows
             # from the project list, both through the query string.
             or (path.startswith("/api/projects/") and "/p6/apply-actuals" in path)
+            # The Project Checker pages its run register from the query string (?limit=)
+            # and answers report.html for a stored run.
+            or (path.startswith("/api/projects/") and "/p6/project-checker" in path)
             or (path.startswith("/api/projects/") and "/administration" in path)
             or (path.startswith("/api/projects/") and "/exchange" in path)
             or (path.startswith("/api/projects/") and "/backup" in path)

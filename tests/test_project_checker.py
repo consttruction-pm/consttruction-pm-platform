@@ -25,6 +25,7 @@ from construction_pm.project_checker import (
     UNIQUE_KEY_CHECKS,
     ProjectCheckerRefusal,
     build_report,
+    digest_of,
     report_file_name,
     summarise,
 )
@@ -41,6 +42,8 @@ DDL_SOURCES: dict[str, str] = {
     "relationship_master": "relationship_master_repository.py",
     "resources": "resources/persistence.py",
     "resource_assignments": "resources/persistence.py",
+    "p6_resource_assignment": "p6_resource_assignment_repository.py",
+    "p6_resource_master": "p6_resource_master_repository.py",
     "p6_code_definition": "p6_code_repository.py",
     "p6_code_assignment": "p6_code_assignment_repository.py",
     "p6_baseline": "p6_baseline_repository.py",
@@ -233,10 +236,9 @@ def test_an_assigned_activity_without_a_primary_marker_is_a_severity_four_findin
     db: sqlite3.Connection,
 ) -> None:
     clean_project(db)
-    db.execute("INSERT INTO resources (id, code, name, resource_type, unit, active) VALUES ('R1','C1','Crane','labor','h',1)")
     db.execute(
-        "INSERT INTO resource_assignments (activity_id, resource_id, planned_units, actual_units)"
-        " VALUES ('A100','R1','8','0')"
+        "INSERT INTO p6_resource_assignment (tenant_id, project_id, project_revision, assignment_id,"
+        " activity_id, resource_id) VALUES ('T1','P1',1,'AS1','A100','R1')"
     )
     db.commit()
     entry = checks_in(report(db))["BR-07"]
@@ -414,6 +416,21 @@ def test_a_missing_table_is_reported_as_not_run_rather_than_raising(tmp_path: Pa
     assert document["totals"]["checks_not_run"] > 0
     assert document["totals"]["checks_run"] < document["totals"]["checks_selected"]
     assert "absent" in entries["BR-01"]["findings"][0]["detail"]
+    # The explanatory row is a statement about the database, not about the project's
+    # data, so it never inflates the violation counts the report headlines.
+    assert entries["BR-01"]["violation_count"] == 0
+    assert document["totals"]["violations"] == 0
+    assert sum(cell["violations"] for cell in document["overview"]) == 0
+
+
+def test_the_clock_does_not_change_what_the_findings_are(db: sqlite3.Connection) -> None:
+    clean_project(db)
+    add_assignment(db, "T1", "P1", "A100", "W-GONE")
+    first = report(db, generated_at=datetime(2026, 12, 10, 9, 0, 0), overwrite_existing=False)
+    again = report(db, generated_at=datetime(2026, 12, 10, 9, 0, 31), overwrite_existing=False)
+    assert first["report_file_name"] != again["report_file_name"]
+    assert first["digest"] == again["digest"]
+    assert digest_of(again) == again["digest"]
 
 
 def test_the_report_counts_the_activities_it_scanned(db: sqlite3.Connection) -> None:

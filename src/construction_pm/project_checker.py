@@ -46,7 +46,7 @@ associated with one project at a time", "if an activity has resources assigned
 one of them must be assigned as the primary resource" (index 453), and "two
 activities with the same ID in the same project, or two projects with the same
 ID" -- and each is implemented below against the real tables
-(`p6_baseline`, ``resource_assignments``, ``activity_master``). Where the build
+(`p6_baseline`, ``p6_resource_assignment``, ``activity_master``). Where the build
 cannot satisfy the rule by storage rather than by data, the check still runs and
 is filed at severity 4 so that *Run Priority Checks Only* skips it; that is the
 documented mechanism for a low-priority check, and it keeps the gap visible in a
@@ -105,7 +105,7 @@ class Check:
     requires: tuple[str, ...] = ()
     #: Why the check exists, in the register's own words; surfaced so a reader of
     #: the report can tell a Help clause from a schema-local rule.
-    basis: str = "",
+    basis: str = ""
     #: ``True`` when the statement is deliberately enterprise-wide because the
     #: table it reads carries no tenant column (``resources``).
     global_scope: bool = False
@@ -132,7 +132,14 @@ class CheckResult:
 
     @property
     def violation_count(self) -> int:
-        return len(self.findings)
+        """Data problems only.
+
+        A ``table_absent`` result carries one explanatory row so the report can say
+        why the statement did not run; that row describes the database, not the
+        project's data, so it is not counted as a violation anywhere in the report.
+        """
+
+        return len(self.findings) if self.status == "ran" else 0
 
     @property
     def has_violations(self) -> bool:
@@ -274,8 +281,9 @@ BUSINESS_RULE_CHECKS: tuple[Check, ...] = (
         title="An activity has assignments but no primary resource recorded",
         basis=(
             "Help index 453: 'if an activity has resources assigned one of them must be assigned as the "
-            "primary resource'. Nothing in this build stores a primary marker (resource_assignments has no "
-            "such column; p6_field_registry.py only defines the display field), so the rule is reported as "
+            "primary resource'. Nothing in this build stores a primary marker (p6_resource_assignment has no "
+            "such column, and its is_driving flag is Primavera's scheduling driver, not the primary "
+            "resource; p6_field_registry.py only defines the display field), so the rule is reported as "
             "unmet for every assigned activity at severity 4 and is skipped by Run Priority Checks Only."
         ),
         sql=_q(
@@ -283,15 +291,13 @@ BUSINESS_RULE_CHECKS: tuple[Check, ...] = (
             SELECT ra.activity_id AS subject,
                    COUNT(*) || ' assignment(s), none marked primary' AS detail,
                    ra.activity_id AS activity_id
-              FROM resource_assignments ra
-             WHERE ra.activity_id IN
-                   (SELECT a.activity_id FROM activity_master a
-                     WHERE a.tenant_id = :tenant AND a.project_id = :project)
+              FROM p6_resource_assignment ra
+             WHERE ra.tenant_id = :tenant AND ra.project_id = :project
              GROUP BY ra.activity_id
             HAVING COUNT(*) > 0
             """
         ),
-        requires=("resource_assignments", "activity_master"),
+        requires=("p6_resource_assignment",),
     ),
 )
 
@@ -328,13 +334,14 @@ FOREIGN_KEY_CHECKS: tuple[Check, ...] = (
             SELECT ra.activity_id AS subject,
                    'assignment to resource ' || ra.resource_id || ' has no activity_master row' AS detail,
                    ra.activity_id AS activity_id
-              FROM resource_assignments ra
-             WHERE ra.activity_id NOT IN
+              FROM p6_resource_assignment ra
+             WHERE ra.tenant_id = :tenant AND ra.project_id = :project
+               AND ra.activity_id NOT IN
                    (SELECT a.activity_id FROM activity_master a
                      WHERE a.tenant_id = :tenant AND a.project_id = :project)
             """
         ),
-        requires=("resource_assignments", "activity_master"),
+        requires=("p6_resource_assignment", "activity_master"),
     ),
     Check(
         check_id="FK-03",
@@ -346,15 +353,15 @@ FOREIGN_KEY_CHECKS: tuple[Check, ...] = (
             SELECT ra.resource_id AS subject,
                    'referenced by activity ' || ra.activity_id AS detail,
                    ra.activity_id AS activity_id
-              FROM resource_assignments ra
-              LEFT JOIN resources r ON r.id = ra.resource_id
-             WHERE r.id IS NULL
-               AND ra.activity_id IN
-                   (SELECT a.activity_id FROM activity_master a
-                     WHERE a.tenant_id = :tenant AND a.project_id = :project)
+              FROM p6_resource_assignment ra
+              LEFT JOIN p6_resource_master r
+                ON r.tenant_id = ra.tenant_id AND r.project_id = ra.project_id
+               AND r.resource_id = ra.resource_id
+             WHERE r.resource_id IS NULL
+               AND ra.tenant_id = :tenant AND ra.project_id = :project
             """
         ),
-        requires=("resource_assignments", "resources"),
+        requires=("p6_resource_assignment", "p6_resource_master"),
     ),
     Check(
         check_id="FK-04",
@@ -820,8 +827,22 @@ def _activity_count(conn: Any, tenant_id: str, project_ids: Sequence[str], table
     return int(row[0]) if row else 0
 
 
+def digest_of(document: Mapping[str, Any]) -> str:
+    """The digest :func:`build_report` would attach to ``document``.
+
+    Exposed so the register can verify a stored report against its own content on
+    read-back instead of trusting the ``digest`` field it is about to hand out.
+    """
+
+    return _digest(document)
+
+
 def _digest(document: Mapping[str, Any]) -> str:
-    payload = {key: value for key, value in document.items() if key not in ("run_id", "digest")}
+    # ``run_id`` and ``report_file_name`` are derived from the wall clock, and two
+    # runs a second apart over unchanged data must read as the same findings, so
+    # neither the timestamp nor anything derived from it participates.
+    volatile = ("run_id", "digest", "generated_at", "report_file_name")
+    payload = {key: value for key, value in document.items() if key not in volatile}
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
     ).hexdigest()
