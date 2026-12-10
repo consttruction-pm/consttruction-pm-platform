@@ -6,7 +6,10 @@ Tables A-C are those 20. Table A′ adds the four Form Builder capabilities the 
 capability list requires but the 20 IDs did not cover (trialling a formula, reading a released
 version, listing assignable members). Table D records the schedule, calendar, global-change and
 report tools the same registry composes for the native assistant, which are outside the Part I list
-but share its contract, permission model and audit trail.
+but share its contract, permission model and audit trail. The seven Report Intelligence contracts
+added by this mission (`report.*` in Table D) are also outside the Part I list: the Part I REPORT-01..10
+IDs are the Form Builder submission surface, while `report.*` drives the report register, and both are
+composed into the connector now.
 Status vocabulary is defined in [CAPABILITY-STATUS.md](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/CAPABILITY-STATUS.md).
 
 ## Provenance
@@ -168,6 +171,10 @@ the Gateway could not classify them. They are now bridged once in
 and audited by
 [test_ai_action_tool_contracts.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/architecture/test_ai_action_tool_contracts.py).
 
+The seven `report.*` rows are the §5 Report Intelligence surface: thin contracts over the one
+`ReportAPI` instance each deployment already serves, composed into the preview assistant (24 → 31 tools),
+the stdio connector (27 → 34 registered) and the production runtime, each in exactly one place.
+
 `Verb` is the action word the tool itself carries; `Side effect` is what the Gateway records for it.
 They differ on purpose — `create`/`update`/`delete` are mutations, and treating the verb as the class
 is what made a write look side-effect-free.
@@ -190,6 +197,13 @@ is what made a write look side-effect-free.
 | `project.data_date.read` | `project.read` | `read` → `none` | none | [ai_action_data_date_tools.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_data_date_tools.py) | WIRED_READ |
 | `project.data_date.update` | `project.schedule` | `write` → `write` | human | [...](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_data_date_tools.py) | WIRED_WRITE |
 | `project.plan.create` | `project.write` | `create` → `write` | human | [ai_action_project_plan_tools.py:532](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_project_plan_tools.py#L532) | WIRED_WRITE |
+| `report.catalogue` | `project.read` | `read` → `none` | none | [:221](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L221) | WIRED_READ |
+| `report.list_definitions` | `project.read` | `read` → `none` | none | [:240](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L240) | WIRED_READ |
+| `report.read_definition` | `project.read` | `read` → `none` | none | [:271](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L271) | WIRED_READ |
+| `report.run` | `project.read` | `execute` → `write` | human | [:314](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L314) | WIRED_WRITE |
+| `report.list_runs` | `project.read` | `read` → `none` | none | [:338](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L338) | WIRED_READ |
+| `report.read_run` | `project.read` | `read` → `none` | none | [:362](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L362) | WIRED_READ |
+| `report.export_run` | `project.read` | `read` → `none` | none | [:408](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_report_intelligence_tools.py#L408) | WIRED_READ |
 | `relationship.create` | `project.write` | `create` → `write` | human | [ai_action_relationship_tools.py:250](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L250) | WIRED_WRITE |
 | `relationship.update` | `project.write` | `update` → `write` | human | [...:510](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L510) | WIRED_WRITE |
 | `relationship.delete` | `project.write` | `delete` → `destructive` | human | [...:657](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_relationship_tools.py#L657) | WIRED_WRITE |
@@ -203,6 +217,34 @@ is what made a write look side-effect-free.
 through `P6ScheduleSnapshotPublicationAPI.save_settings`, whose own minimum is `project.schedule`;
 `resource.leveling` and `activity.calendar.assign` follow the same rule. The permissions were taken
 from the service each tool calls, so the Gateway grant and the service decision cannot drift.
+
+### The report leg, measured over the connector transport
+
+[tests/test_mcp_server_composition.py](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/tests/test_mcp_server_composition.py)
+(`TestTheConnectorServesReportIntelligence`, 4 cases) boots the object graph `mcp_server_cli.main()`
+composes, mints an OAuth bearer through the §9 PKCE flow, seeds two activities and one definition
+through the repositories the report service reads, then speaks MCP to it. Nothing is stubbed and no
+row is passed to a tool.
+
+| Observation | Measured value |
+|---|---|
+| `tools/list` for a `write`-level member | 31 names of the 34 registered; `form_publish`, `form_update`, `form_workflow` are withheld by the authorizer |
+| internal-only contracts | no `qoder.agent.*` name is discovered |
+| `tools/list`, `tools/call` with no credential | `MCP_AUTHENTICATION_REQUIRED` |
+| `cubi/project_select` on a project with no grant row | `MCP_PROJECT_NOT_AUTHORIZED` |
+| `report.catalogue` | `contract_version = p6-report-api.v1`, 3 subjects |
+| `report.list_definitions` | the one seeded definition, no invented entries |
+| `report.run` | `row_count = 1`; the row is the stored `A-1` (`5 working-day`, `50.0`, `In Progress`); `parameter_sources = {status: explicit}`; `project_revision = 3` |
+| `report.export_run` | xlsx and pdf whose decoded bytes equal the declared `byte_length` and `content_sha256`, start with `PK` and `%PDF-`, and carry `charts = UNSUPPORTED_IN_REPORT_PIPELINE` |
+| `report.run` with an undeclared `project_id` | `GATEWAY_INPUT_INVALID`, and `project_report_run` still holds zero rows |
+| membership deleted between two invokes | the next `report.run` answers `GATEWAY_PERMISSION_DENIED` |
+
+The same handshake was also driven against `python -m construction_pm.mcp_server_cli` as a real child
+process over pipes (newline JSON in, `Content-Length` framing out): 31 discovered ids including all seven
+`report.*`, the same three refusal codes, and exports of 5132 xlsx bytes, 39900 pdf bytes and a 106-byte
+csv whose first line is `Activity ID,Activity Name,Status,Duration,Percent Complete`. That child-process
+run is reported here rather than committed as a test, because interpreter boot per call costs minutes on
+this host; the in-process transport test is what the gates run.
 
 ## Cross-cutting invariants (proven once, apply to all Tables A and A′ contracts)
 
@@ -239,18 +281,44 @@ from the service each tool calls, so the Gateway grant and the service decision 
    repository `.mcp.json` ships `stdio` with an empty `env`, which cannot carry a bearer and is
    ineligible for Qoder Cloud sync. See [QODER-CONNECTION.md](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md).
 6. **The three compositions register different tool sets.** Measured at this commit: the preview app
-   composes the 24 Table D tools and no `form_*` tool; the stdio connector composes 27 (the 26
-   `form_*` tools plus `project.comparison`) and none of Table D;
+   composes 31 tools (the 24 schedule/calendar/change tools plus the 7 `report.*`) and no `form_*`
+   tool; the stdio connector registers 34 (the 26 `form_*` tools, `project.comparison`, the 7
+   `report.*`) and none of the schedule surface;
    [production_runtime.py:1535](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1535)
-   composes Table D minus `project.plan.create`, plus the 26 `form_*` tools — 49 by that arithmetic,
-   not re-executed locally, because its repositories are Postgres-only and no
+   composes the schedule surface minus `project.plan.create`, plus the 26 `form_*` tools and the 7
+   `report.*` — 56 by that arithmetic, not re-executed locally, because its repositories are
+   Postgres-only and no
    `P6_TEST_POSTGRES_DSN` exists on this host. So a Form Builder tool is reachable from Qoder but not
    from the CUBI chatroom preview, and a schedule tool is the other way round. This is reported, not
    fixed: which surface each composition should carry is an owner decision, and wiring the two
-   together changes what the assistant may do on a project.
+   together changes what the assistant may do on a project. A fourth asymmetry is visible in the same
+   measurement: a `write`-level member discovers 31 of the connector's 34 registrations, so the three
+   design-time form capabilities are withheld from that account rather than merely unlisted.
 7. **Table D rows are Unit-and-registration evidence only.** The schedule tools execute through the
    runtime calling convention in their own test modules; none has been invoked through a connector or
-   clicked inside Qoder Desktop, so none can be `LIVE_VERIFIED`.
+   clicked inside Qoder Desktop, so none can be `LIVE_VERIFIED`. The seven `report.*` rows are the
+   exception on the connector leg — they are proven over the transport a Qoder session uses, with
+   persistence and read-back — and still carry no browser or deployed-runtime evidence, which is why
+   they are `WIRED_READ`/`WIRED_WRITE` rather than `LIVE_VERIFIED`.
+8. **Approval on the connector path is the host's consent, not CUBI's proposal workflow.**
+   `_make_executor` in
+   [qoder_capability_registration.py:223](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L223)
+   builds an `AIActionProposal` from the principal and calls `tool.execute` immediately; the Gateway
+   validates `approval_mode == "human"` at registration time only
+   ([ai_gateway.py:257](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_gateway.py#L257)).
+   Measured consequence: `report.run`, which declares `requires_human_approval=True`, stored its run
+   through `tools/call` with no CUBI approval step, and the same bridge is what executes
+   `global_change.execute` for a Qoder session. Two ways out, both costing more than a line: accept the
+   connector host's own tool-call consent as the human gate and say so in every mutating contract, or
+   make the bridge return the proposal instead of executing it so approval happens in CUBI. Left as an
+   owner decision because it changes the behaviour of every write tool, and the brief forbids rewriting
+   the Gateway for one family.
+9. **A service `ValueError` inside the report API cannot be serialised.** `ReportApplicationService.error_dto`
+   maps an unexpected `ValueError` to `persistence_error("REPORT_INTERNAL_ERROR", "")`, and `APIError.validate()`
+   rejects the empty message with `INVALID_API_ERROR_MESSAGE`, so the refusal escapes `ReportAPI` as an
+   exception instead of arriving as a contract error. Reached in unit work through a bad project level;
+   not fixed here because the same envelope is shared with the web routes. Named, with the two options on
+   the table: give `error_dto` a non-empty fallback message, or let `APIError` default its text.
 
 ## Re-deriving this file
 
@@ -265,6 +333,10 @@ PYTHONPATH=src py -3 -m pytest tests/test_mcp_server_composition.py tests/test_m
 
 # Table A′: the form tool ids the connector composes (26 today), straight from the registry module.
 PYTHONPATH=src py -3 -c "from construction_pm.ai_action_form_tools import FORM_TOOL_NAMES as n; print(len(n)); print(sorted(n))"
+
+# The report ids, and the connector's registration count and per-account discovery count.
+PYTHONPATH=src py -3 -c "from construction_pm.ai_action_report_intelligence_tools import REPORT_TOOL_NAMES as n; print(len(n)); print(sorted(n))"
+PYTHONPATH=src py -3 -m pytest tests/test_mcp_server_composition.py -q
 
 # Contract quality for both surfaces (permission, schema, description, executor shape, side effect).
 PYTHONPATH=src py -3 -m pytest tests/architecture/test_ai_action_tool_contracts.py -q
