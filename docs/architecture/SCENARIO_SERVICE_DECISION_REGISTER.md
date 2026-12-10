@@ -51,7 +51,9 @@ Refreshed on 2026-12-10 for DEC-017: the contract is
 and the print pass is **34 tests, 34 passed / 0 failed** (`scenario-difference-report.test.ts` plus
 `scenario-merge-dialog.test.ts`) on the head that merges `origin/main` = `6ce5e8c65`, with CI's own
 `test (3.11)` 13m21s, `test (3.12)` 13m0s, `test (3.13)` 11m10s, four typecheck legs and the `web`
-leg green on the same combined head (merged as `437a46e29`). The page-level witness for the preview
+leg green on the same combined head (merged as `437a46e29`). Re-measured after `origin/main` was merged
+in again for SC-16 (`294dba37d`), the same two files still answer **34 tests / 34 pass / 0 fail**, which
+is the number DEC-017's witness block quotes. The page-level witness for the preview
 surface (probe **S13**/**S14**) is queued behind this host's resource gate and is recorded in the
 fix log when it runs, not before.
 
@@ -816,9 +818,13 @@ test turns into a real gate on the WBS and activity routes.
 
 ## DEC-017 — the Print Preview dialog pages a sheet the application never paginates (DOCUMENTED DIVERGENCE)
 
-**Status: BLOCKED — the divergence below is a proposal, not a decision (owner ruling needed, 2026-12-10).**
-SC-11 ships the Print Preview surface with the controls that act on something in this code base, and
-leaves the six page-stepping controls out. Two readings stay open:
+**Status: DOCUMENTED DIVERGENCE — Option A is the recorded path, with witness (Line 2, 2026-12-10).**
+The owner's ruling of 2026-12-10 retires the wait. p.114 lists the reference dialog's controls;
+it states no rule that a continuous sheet breaks — Help is describing a pager, not requiring one —
+so this is the case the ruling names: the divergence is recorded with a witness rather than held
+BLOCKED. SC-11 ships the Print Preview surface with the controls that act on something in this code
+base and leaves the six page-stepping controls out, said out loud in the surface itself. Both
+readings stay costed, because the rejection of Option B is a measurement and not a preference:
 
 - **Option A — keep the continuous sheet.** The preview carries print, output to an HTML file,
   magnify/reduce and close. Cost: nothing beyond this register row and the sentence already written in
@@ -839,20 +845,36 @@ control list (33905-33956, sheet footer `Page 114 of 187` at 33964), which names
 to the left, next page to the right, previous page back, next page forward, last page, magnify, reduce,
 Help and Close next to print and output-to-HTML.
 
-**Decision.** Option A, as a line-level proposal: the preview ships the controls that change something
-and the sheet they act on. `renderPreviewSurface`
-(`apps/web/src/scenario-difference-report.ts:657-676`) carries the four actions plus the percentage
-readout; `scenario-merge-dialog.ts:957` prints through the frame's own `view.print()`, which hands the
-default-printer, paper-size and orientation choices to the browser dialog the user already has
-(p.20's step 6).
+**Decision.** Option A, recorded: the preview ships the controls that change something and the sheet
+they act on. `renderPreviewSurface`
+(`apps/web/src/scenario-difference-report.ts:658-678`, measured on this head — the row quoted
+`:657-676` until now, and this sweep corrected its own line reference the same way it corrected the
+citations) carries the four actions plus the percentage readout; `scenario-merge-dialog.ts:957` prints
+through the frame's own `view.print()`, which hands the default-printer, paper-size and orientation
+choices to the browser dialog the user already has (p.20's step 6).
 
 **Consequence.** p.114's six paging controls and its Help button stay unimplemented, stated in the
-module header and in the SC-11 row of `docs/audit/fix-log-scenario.md` rather than covered by dead
-markup. Line 3's matrix keeps the clause open until the owner rules.
+module header, in the preview surface's own note, and in the SC-11 row of
+`docs/audit/fix-log-scenario.md` rather than covered by dead markup. Line 3's audit matrix keeps the
+clause as its own row — that file is Line 3's to edit, and this row is the answer Line 2 records
+for it, which is what closes the owner-ruling half of it.
 
-**Witness.** The rendered surface is pinned by
-`p.114 output: the file name is safe and the preview carries the document, the controls and the named
-gap` and `p.114 magnify/reduce stay inside a usable range`
-(`apps/web/src/scenario-difference-report.test.ts:283`, `:299`). The page-level witness for the same
-controls (probe scenarios S13/S14, contract `cubi-scenario-register-mount.v7`) is queued behind the
-host's resource gate and is recorded when it runs, not before.
+**Witness (measured on the combined head `294dba37d`, 2026-12-10).**
+
+| check | result |
+| --- | --- |
+| what the preview bar offers | `apps/web/src/scenario-difference-report.ts:658` `renderPreviewSurface`, buttons at `:667-673` — print, output to an HTML file, magnify, reduce, close — plus the percentage readout at `:671`; every control in the bar changes something |
+| is the gap stated to the user? | `previewNote` at `:448-452`, in both locales: "The sheet below is continuous: the browser breaks it into pages in its own print dialog, and the paper is the one Page Setup sets. The reference dialog's page-by-page buttons belong to a pager this application does not have, so they are not offered here." |
+| is there a pager to step? | `grep -in -e "first page" -e "last page" -e "next page" -e "previous page" apps/web/src/scenario-difference-report.ts apps/web/src/scenario-merge-dialog.ts` → **0 hits**; the module carries no page model, so a stepping control has nothing to move |
+| where pagination actually lives | the report document's own `@page` rule — `reportPageCss` at `:475`, read back by `pageSetupFromDocument` at `:519` — printed through the frame: `apps/web/src/scenario-merge-dialog.ts:957` `view.print()`. Paper and orientation are the browser dialog's, which is p.20 step 6's own surface |
+| what is pinned | `apps/web/src/scenario-difference-report.test.ts:283` (file name, document, controls and the named gap in one assertion) and `:299` (magnify/reduce cannot be clicked out of a usable range); the two scenario client files measure **34 tests / 34 pass / 0 fail** on this head |
+
+Option B stays rejected for that recorded reason: a breaker would have to invent page geometry the
+browser may contradict at print time — a preview that disagrees with its own printout — and it would
+add dead controls to a bar whose every button is live. What the sheet's paging *would* need is a
+page-break model owned by the print surface, which is a Line-3-scale change, not a scenario one.
+
+**Page-level witness.** The same controls are exercised in the browser by probe scenarios **S13/S14**
+of `apps/web/e2e/projects-scenario-e2e.mjs` on contract `cubi-scenario-register-mount.v7`. The
+executed pass record is written into the SC-11 fix-log row when the run completes on this host;
+the register does not claim a browser number before it exists.
