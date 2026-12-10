@@ -1,517 +1,711 @@
-"""Tests for AI action form tools (FORM-01..10, REPORT-01..10)."""
+"""Workstream A tools driven against the real Form Builder, never a mock.
+
+The previous suite stubbed ``FormBuilderAPI`` with ``MagicMock``, which let ten
+tools pass while every one of them raised ``TypeError`` or ``AttributeError``
+against the real signatures. These cases build the tools through
+``build_form_tools`` and run them into a ``FormBuilderAPI`` on a live SQLite
+repository, so a wrong keyword, a wrong return envelope, or an invented
+parameter fails here instead of in front of Qoder.
+"""
 from __future__ import annotations
 
+import base64
 import sqlite3
-from unittest.mock import MagicMock
-from typing import Any
+from datetime import datetime, timezone
+from itertools import count
 
 import pytest
 
-from construction_pm.ai_action_form_tools import (
-    FormToolDependencies,
-    build_form_compare_tool,
-    build_form_export_tool,
-    build_form_publish_tool,
-    build_form_report_tool,
-    build_form_submission_read_tool,
-    build_form_submission_write_tool,
-    build_form_template_read_tool,
-    build_form_template_write_tool,
-    build_form_validate_tool,
-    build_form_workflow_tool,
-)
-from construction_pm.ai_action_activity_tools import SQLiteAIActionExecutionIdempotencyStore
 from construction_pm.ai_action_boundary import AIActionProposal
-from construction_pm.ai_action_runtime import AIActionRuntimeContext, AIActionRuntimeError
-from construction_pm.application.authorization import AuthorizationPolicy
-from construction_pm.backend_p0.transactions import SQLiteTransactionManager
-from construction_pm.form_builder_api import FormBuilderAPI, FormApiResponse
+from construction_pm.ai_action_form_tools import (
+    FORM_TOOL_NAMES,
+    FormToolDependencies,
+    build_form_tools,
+)
+from construction_pm.ai_action_runtime import (
+    AIActionRuntimeContext,
+    AIActionRuntimeError,
+)
+from construction_pm.application.authorization import (
+    AuthorizationContext,
+    Permission,
+    RoleBasedAuthorizationPolicy,
+)
+from construction_pm.form_builder_api import ORGANIZATION_LIBRARY_PROJECT, FormBuilderAPI
+from construction_pm.form_builder_repository import SQLiteFormBuilderRepository
+from construction_pm.form_builder_templates import seed_organization_library, starter_templates
 
 
-def _make_context(**overrides: Any) -> AIActionRuntimeContext:
-    defaults = {
-        "subject_id": "test-user",
-        "tenant_id": "test-tenant",
-        "project_id": "test-project",
-        "project_revision_id": "0",
-        "roles": frozenset({"project_manager"}),
+TENANT = "tenant-form-tools"
+PROJECT = "project-form-tools"
+ORG = ORGANIZATION_LIBRARY_PROJECT
+SOURCE = "contractor-daily-site-report"
+
+MANAGER = frozenset(
+    {
+        Permission.PROJECT_READ,
+        Permission.PROJECT_WRITE,
+        Permission.FORM_READ,
+        Permission.FORM_CREATE,
+        Permission.FORM_DESIGN,
+        Permission.FORM_FILL,
+        Permission.FORM_SUBMIT,
+        Permission.FORM_REVIEW,
+        Permission.FORM_APPROVE,
+        Permission.FORM_PUBLISH,
+        Permission.FORM_EXPORT,
+        Permission.FORM_LIBRARY_ADMIN,
     }
-    defaults.update(overrides)
-    return AIActionRuntimeContext(**defaults)
+)
+READER = frozenset({Permission.PROJECT_READ, Permission.FORM_READ})
+
+POLICY = RoleBasedAuthorizationPolicy({"form_manager": MANAGER, "form_reader": READER})
+
+MISSION_TOOL_IDS = (
+    "form_create", "form_read", "form_update", "form_validate", "form_preview",
+    "form_clone", "form_compare_versions", "form_publish", "form_list",
+    "form_library_search", "form_submission_list", "form_submission_read",
+    "form_submission_search", "form_submission_validate", "form_report_summarize",
+    "form_report_analyze", "form_report_compare", "form_approval_status",
+    "form_report_export", "form_report_provenance",
+)
 
 
-def _make_proposal(**overrides: Any) -> AIActionProposal:
-    defaults = {
-        "tenant_id": "test-tenant",
-        "project_id": "test-project",
-        "proposal_id": "p1",
-        "tool_name": "form.template_read",
-        "action": "read",
-        "requires_human_approval": False,
-        "requested_by": "test-user",
-        "project_revision_id": "0",
-        "resource_domain": "form",
-    }
-    defaults.update(overrides)
-    return AIActionProposal(**defaults)
-
-
-def _make_api_mock() -> MagicMock:
-    api = MagicMock(spec=FormBuilderAPI)
-    api.overview.return_value = FormApiResponse(status=200, payload={"forms": []})
-    api.list_templates.return_value = FormApiResponse(status=200, payload={"templates": []})
-    api.get_template.return_value = FormApiResponse(status=200, payload={"id": "t1", "name": "Test"})
-    api.create_template.return_value = FormApiResponse(status=201, payload={"id": "t2"})
-    api.save_template.return_value = FormApiResponse(status=200, payload={"id": "t1"})
-    api.publish_template.return_value = FormApiResponse(status=200, payload={"id": "t1", "status": "published"})
-    api.deprecate_template.return_value = FormApiResponse(status=200, payload={"id": "t1", "status": "deprecated"})
-    api.copy_template.return_value = FormApiResponse(status=201, payload={"id": "t3"})
-    api.validate.return_value = FormApiResponse(status=200, payload={"valid": True, "issues": []})
-    api.assistant_draft.return_value = FormApiResponse(status=200, payload={"template": {}})
-    api.diff_versions.return_value = FormApiResponse(status=200, payload={"diff": {}})
-    api.list_submissions.return_value = FormApiResponse(status=200, payload={"submissions": []})
-    api.get_submission.return_value = FormApiResponse(status=200, payload={"id": "s1", "status": "draft"})
-    api.create_submission.return_value = FormApiResponse(status=201, payload={"id": "s2"})
-    api.save_submission.return_value = FormApiResponse(status=200, payload={"id": "s1"})
-    api.transition.return_value = FormApiResponse(status=200, payload={"id": "s1", "status": "submitted"})
-    api.aggregate.return_value = FormApiResponse(status=200, payload={"aggregates": {}})
-    api.stats.return_value = FormApiResponse(status=200, payload={"total_templates": 5})
-    api.print_submission.return_value = FormApiResponse(status=200, body=b"PDF", content_type="application/pdf")
-    api.export_submission.return_value = FormApiResponse(status=200, body=b"XLSX", content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    return api
-
-
-def _make_deps(api: MagicMock | None = None) -> FormToolDependencies:
-    mock_policy = MagicMock(spec=AuthorizationPolicy)
-    mock_policy.is_allowed.return_value = True
-    return FormToolDependencies(
-        form_api=api or _make_api_mock(),
-        authorization_policy=mock_policy,
+def auth(user_id: str = "manager-1", role: str = "form_manager", project: str = PROJECT):
+    return AuthorizationContext(
+        tenant_id=TENANT,
+        project_id=project,
+        user_id=user_id,
+        roles=frozenset({role}),
     )
 
 
-def _make_stores():
-    conn = sqlite3.connect(":memory:")
-    conn.execute("PRAGMA foreign_keys = ON")
-    idem = SQLiteAIActionExecutionIdempotencyStore(conn)
-    tx = SQLiteTransactionManager(conn)
-    return idem, tx
+@pytest.fixture()
+def env():
+    connection = sqlite3.connect(":memory:")
+    repository = SQLiteFormBuilderRepository(connection)
+    seed_organization_library(repository, TENANT, "seed-admin")
+    ticks = count()
 
-
-class TestFormTemplateReadTool:
-    def test_build_succeeds(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_template_read_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        assert tool.tool_name == "form.template_read"
-        assert tool.action == "read"
-        assert tool.requires_human_approval is False
-
-    def test_list_mode(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_template_read_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        validated = tool.validate_payload({"mode": "list"})
-        assert validated["mode"] == "list"
-
-    def test_get_requires_template_id(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_template_read_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_TEMPLATE_READ_ID_REQUIRED"):
-            tool.validate_payload({"mode": "get"})
-
-    def test_invalid_mode_rejected(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_template_read_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_TEMPLATE_READ_MODE_INVALID"):
-            tool.validate_payload({"mode": "invalid"})
-
-    def test_execute_list(self):
-        api = _make_api_mock()
-        deps = _make_deps(api)
-        idem, tx = _make_stores()
-        tool = build_form_template_read_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        result = tool.execute({"mode": "list"}, _make_proposal(), "key1", _make_context())
-        assert result["status"] == 200
-        api.list_templates.assert_called_once()
-
-    def test_execute_overview(self):
-        api = _make_api_mock()
-        deps = _make_deps(api)
-        idem, tx = _make_stores()
-        tool = build_form_template_read_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        result = tool.execute({"mode": "overview"}, _make_proposal(), "key1", _make_context())
-        assert result["status"] == 200
-        api.overview.assert_called_once()
-
-
-class TestFormTemplateWriteTool:
-    def test_build_succeeds(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_template_write_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        assert tool.tool_name == "form.template_write"
-        assert tool.action == "write"
-        assert tool.requires_human_approval is True
-
-    def test_create_mode(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_template_write_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        validated = tool.validate_payload({"mode": "create", "template": {"name": "Test"}})
-        assert validated["mode"] == "create"
-        assert "template" in validated
-
-    def test_create_requires_template(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_template_write_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_TEMPLATE_WRITE_TEMPLATE_REQUIRED"):
-            tool.validate_payload({"mode": "create"})
-
-    def test_clone_requires_target_scope(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_template_write_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_TEMPLATE_WRITE_CLONE_SCOPE_REQUIRED"):
-            tool.validate_payload({"mode": "clone", "template_id": "t1"})
-
-    def test_assistant_draft_requires_description(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_template_write_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_TEMPLATE_WRITE_DESCRIPTION_REQUIRED"):
-            tool.validate_payload({"mode": "assistant_draft"})
-
-    def test_execute_create(self):
-        api = _make_api_mock()
-        deps = _make_deps(api)
-        idem, tx = _make_stores()
-        tool = build_form_template_write_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        result = tool.execute({"mode": "create", "template": {"name": "T"}}, _make_proposal(), "key1", _make_context())
-        assert result["status"] == 201
-        api.create_template.assert_called_once()
-
-
-class TestFormPublishTool:
-    def test_build_succeeds(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_publish_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        assert tool.tool_name == "form.publish"
-        assert tool.requires_human_approval is True
-
-    def test_publish_mode(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_publish_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        validated = tool.validate_payload({"mode": "publish", "template_id": "t1"})
-        assert validated["mode"] == "publish"
-
-    def test_requires_template_id(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_publish_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_PUBLISH_TEMPLATE_ID_REQUIRED"):
-            tool.validate_payload({"mode": "publish"})
-
-    def test_execute_publish(self):
-        api = _make_api_mock()
-        deps = _make_deps(api)
-        idem, tx = _make_stores()
-        tool = build_form_publish_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        result = tool.execute({"mode": "publish", "template_id": "t1"}, _make_proposal(), "key1", _make_context())
-        assert result["status"] == 200
-        api.publish_template.assert_called_once()
-
-
-class TestFormValidateTool:
-    def test_build_succeeds(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_validate_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        assert tool.tool_name == "form.validate"
-        assert tool.requires_human_approval is False
-
-    def test_template_mode(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_validate_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        validated = tool.validate_payload({"mode": "template", "template": {"name": "Test"}})
-        assert validated["mode"] == "template"
-
-    def test_submission_mode(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_validate_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        validated = tool.validate_payload({"mode": "submission", "submission_id": "s1"})
-        assert validated["mode"] == "submission"
-
-    def test_invalid_mode(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_validate_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_VALIDATE_MODE_INVALID"):
-            tool.validate_payload({"mode": "bad"})
-
-
-class TestFormCompareTool:
-    def test_build_succeeds(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_compare_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        assert tool.tool_name == "form.compare"
-
-    def test_requires_versions(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_compare_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_COMPARE_VERSIONS_REQUIRED"):
-            tool.validate_payload({"template_id": "t1"})
-
-    def test_execute_diff(self):
-        api = _make_api_mock()
-        deps = _make_deps(api)
-        idem, tx = _make_stores()
-        tool = build_form_compare_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        result = tool.execute({"template_id": "t1", "version_a": "v1", "version_b": "v2"}, _make_proposal(), "key1", _make_context())
-        assert result["status"] == 200
-        api.diff_versions.assert_called_once()
-
-
-class TestFormSubmissionReadTool:
-    def test_build_succeeds(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_submission_read_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        assert tool.tool_name == "form.submission_read"
-        assert tool.requires_human_approval is False
-
-    def test_list_mode(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_submission_read_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        validated = tool.validate_payload({"mode": "list"})
-        assert validated["mode"] == "list"
-
-    def test_get_requires_id(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_submission_read_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_SUBMISSION_READ_ID_REQUIRED"):
-            tool.validate_payload({"mode": "get"})
-
-    def test_execute_list(self):
-        api = _make_api_mock()
-        deps = _make_deps(api)
-        idem, tx = _make_stores()
-        tool = build_form_submission_read_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        result = tool.execute({"mode": "list"}, _make_proposal(), "key1", _make_context())
-        assert result["status"] == 200
-        api.list_submissions.assert_called_once()
-
-
-class TestFormSubmissionWriteTool:
-    def test_build_succeeds(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_submission_write_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        assert tool.tool_name == "form.submission_write"
-        assert tool.requires_human_approval is True
-
-    def test_create_requires_template_id(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_submission_write_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_SUBMISSION_WRITE_TEMPLATE_ID_REQUIRED"):
-            tool.validate_payload({"mode": "create"})
-
-    def test_create_mode(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_submission_write_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        validated = tool.validate_payload({"mode": "create", "template_id": "t1", "values": {}})
-        assert validated["mode"] == "create"
-
-    def test_save_requires_id(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_submission_write_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_SUBMISSION_WRITE_ID_REQUIRED"):
-            tool.validate_payload({"mode": "save"})
-
-
-class TestFormWorkflowTool:
-    def test_build_succeeds(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_workflow_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        assert tool.tool_name == "form.workflow"
-        assert tool.requires_human_approval is True
-
-    def test_valid_actions(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_workflow_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        for action in ("submit", "review", "return", "approve", "reject", "issue", "archive"):
-            validated = tool.validate_payload({"submission_id": "s1", "action": action})
-            assert validated["action"] == action
-
-    def test_invalid_action(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_workflow_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_WORKFLOW_ACTION_INVALID"):
-            tool.validate_payload({"submission_id": "s1", "action": "bad"})
-
-    def test_requires_submission_id(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_workflow_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_WORKFLOW_SUBMISSION_ID_REQUIRED"):
-            tool.validate_payload({"action": "submit"})
-
-    def test_execute_transition(self):
-        api = _make_api_mock()
-        deps = _make_deps(api)
-        idem, tx = _make_stores()
-        tool = build_form_workflow_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        result = tool.execute({"submission_id": "s1", "action": "submit"}, _make_proposal(), "key1", _make_context())
-        assert result["status"] == 200
-        api.transition.assert_called_once()
-
-
-class TestFormReportTool:
-    def test_build_succeeds(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_report_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        assert tool.tool_name == "form.report"
-        assert tool.requires_human_approval is False
-
-    def test_valid_modes(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_report_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        for mode in ("summarize", "analyze", "stats"):
-            validated = tool.validate_payload({"mode": mode})
-            assert validated["mode"] == mode
-
-    def test_provenance_requires_submission_id(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_report_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_REPORT_SUBMISSION_ID_REQUIRED"):
-            tool.validate_payload({"mode": "provenance"})
-
-    def test_compare_requires_template_id(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_report_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_REPORT_TEMPLATE_ID_REQUIRED"):
-            tool.validate_payload({"mode": "compare"})
-
-    def test_execute_stats(self):
-        api = _make_api_mock()
-        deps = _make_deps(api)
-        idem, tx = _make_stores()
-        tool = build_form_report_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        result = tool.execute({"mode": "stats"}, _make_proposal(), "key1", _make_context())
-        assert result["status"] == 200
-        api.stats.assert_called_once()
-
-
-class TestFormExportTool:
-    def test_build_succeeds(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_export_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        assert tool.tool_name == "form.export"
-        assert tool.requires_human_approval is False
-
-    def test_requires_submission_id(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_export_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_EXPORT_SUBMISSION_ID_REQUIRED"):
-            tool.validate_payload({"format": "pdf"})
-
-    def test_invalid_format(self):
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tool = build_form_export_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        with pytest.raises(AIActionRuntimeError, match="FORM_EXPORT_FORMAT_INVALID"):
-            tool.validate_payload({"submission_id": "s1", "format": "docx"})
-
-    def test_execute_pdf(self):
-        api = _make_api_mock()
-        deps = _make_deps(api)
-        idem, tx = _make_stores()
-        tool = build_form_export_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        result = tool.execute({"submission_id": "s1", "format": "pdf"}, _make_proposal(), "key1", _make_context())
-        assert "body_base64" in result
-        api.print_submission.assert_called_once()
-
-    def test_execute_xlsx(self):
-        api = _make_api_mock()
-        deps = _make_deps(api)
-        idem, tx = _make_stores()
-        tool = build_form_export_tool(dependencies=deps, idempotency_store=idem, transaction_manager=tx)
-        result = tool.execute({"submission_id": "s1", "format": "xlsx"}, _make_proposal(), "key1", _make_context())
-        assert "body_base64" in result
-        api.export_submission.assert_called_once()
-
-
-class TestFormToolsRegistration:
-    def test_all_tools_registered_via_registry(self):
-        from construction_pm.ai_action_tool_registry import build_ai_action_tools
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tools = build_ai_action_tools(
-            idempotency_store=idem,
-            transaction_manager=tx,
-            form_tools=deps,
+    def clock() -> datetime:
+        return datetime(2026, 10, 30, 8, 0, tzinfo=timezone.utc).replace(
+            second=next(ticks) % 60
         )
-        tool_names = {t.tool_name for t in tools}
-        expected = {
-            "form.template_read",
-            "form.template_write",
-            "form.publish",
-            "form.validate",
-            "form.compare",
-            "form.submission_read",
-            "form.submission_write",
-            "form.workflow",
-            "form.report",
-            "form.export",
-        }
-        assert expected == tool_names
-        assert len(tools) == 10
 
-    def test_no_form_tools_when_deps_absent(self):
-        from construction_pm.ai_action_tool_registry import build_ai_action_tools
-        from construction_pm.ai_action_comparison_tools import ProjectComparisonDependencies
-        idem, tx = _make_stores()
-        tools = build_ai_action_tools(
-            idempotency_store=idem,
-            transaction_manager=tx,
-            project_comparison=MagicMock(spec=ProjectComparisonDependencies),
+    api = FormBuilderAPI(repository, POLICY, clock=clock)
+    dependencies = FormToolDependencies(form_api=api, authorization_policy=POLICY)
+    tools = {
+        tool.tool_name: tool
+        for tool in build_form_tools(
+            dependencies=dependencies, idempotency_store=None, transaction_manager=None
         )
-        tool_names = {t.tool_name for t in tools}
-        assert "form.template_read" not in tool_names
+    }
+    yield {"api": api, "tools": tools, "connection": connection}
+    connection.close()
 
-    def test_write_tools_require_approval(self):
-        from construction_pm.ai_action_tool_registry import build_ai_action_tools
-        deps = _make_deps()
-        idem, tx = _make_stores()
-        tools = build_ai_action_tools(
-            idempotency_store=idem,
-            transaction_manager=tx,
-            form_tools=deps,
+
+def context(user_id: str = "manager-1", role: str = "form_manager", project: str = PROJECT):
+    return AIActionRuntimeContext(
+        subject_id=user_id,
+        tenant_id=TENANT,
+        project_id=project,
+        project_revision_id="1",
+        roles=frozenset({role}),
+    )
+
+
+def invoke(tools, name: str, payload: dict, ctx=None):
+    """Validate then execute one tool, in the order the runtime would."""
+
+    tool = tools[name]
+    ctx = ctx or context()
+    validated = tool.validate_payload(payload)
+    proposal = AIActionProposal(
+        tenant_id=ctx.tenant_id,
+        project_id=ctx.project_id,
+        proposal_id=f"prop-{name}",
+        tool_name=name,
+        action=tool.action,
+        requires_human_approval=tool.requires_human_approval,
+        requested_by=ctx.subject_id,
+        project_revision_id=ctx.project_revision_id,
+        resource_domain=tool.resource_domain,
+    )
+    return tool.execute(validated, proposal, f"idem-{name}", ctx)
+
+
+# The starter library routes review to ``planner`` and approval to
+# ``project_admin``. This suite authorizes one Engineering role for both, so the
+# workflow assertions exercise the tool rather than the fixture's role wiring.
+WORKFLOW = {
+    "reviewers": ["form_manager"],
+    "approvers": ["form_manager"],
+    "allow_self_approval": True,
+}
+
+
+def publish_daily(env, template_id: str = "daily-a") -> dict:
+    source = next(item for item in starter_templates() if item["template_id"] == SOURCE)
+    payload = {**source, "template_id": template_id, "workflow": dict(WORKFLOW)}
+    created = env["api"].create_template(
+        auth(), library="project", project_id=PROJECT, payload=payload, publish=False
+    )
+    return env["api"].publish_template(
+        auth(),
+        library="project",
+        project_id=PROJECT,
+        template_id=template_id,
+        expected_revision=int(created["record_revision"]),
+        change_reason="test publish",
+    )
+
+
+def _sample_value(field: dict) -> object:
+    kind = field.get("type")
+    if kind in {"number", "integer", "quantity", "currency"}:
+        return 10
+    if kind == "percent":
+        return 0.5
+    if kind == "date":
+        return "2026-10-28"
+    if kind == "select":
+        options = field.get("options") or []
+        return options[0]["option_id"] if options else "n/a"
+    if kind == "boolean":
+        return True
+    if kind in {"file", "formula", "engine"}:
+        return None
+    return "tool-suite value"
+
+
+def submission_values(payload: dict, day: str, qty: int) -> dict:
+    """A complete value set for a published form, built from its own fields."""
+
+    values: dict = {}
+    for field in payload.get("fields") or []:
+        if not isinstance(field, dict) or not field.get("field_id"):
+            continue
+        value = _sample_value(field)
+        if value is not None:
+            values[str(field["field_id"])] = value
+    values["report_date"] = day
+    values["completed_qty"] = qty
+    values["weather"] = "clear"
+    return values
+
+
+def seed_submission(
+    env, template_id: str, *, status: str = "approved", day: str = "2026-10-28"
+):
+    api = env["api"]
+    head = api.get_template(
+        auth(), library="project", project_id=PROJECT, template_id=template_id
+    )
+    created = api.create_submission(
+        auth(),
+        project_id=PROJECT,
+        body={
+            "template_id": template_id,
+            "report_date": day,
+            "values": submission_values(head["payload"], day, 10 if day.endswith("28") else 25),
+        },
+    )
+    submission_id = created["submission_id"]
+    revision = int(created["record_revision"])
+    if status == "draft":
+        return submission_id, revision
+    moved = api.transition(
+        auth(), project_id=PROJECT, submission_id=submission_id,
+        action="submit", expected_revision=revision,
+    )
+    if status == "submitted":
+        return submission_id, int(moved["record_revision"])
+    for action in ("start_review", "approve"):
+        moved = api.transition(
+            auth(), project_id=PROJECT, submission_id=submission_id,
+            action=action, expected_revision=int(moved["record_revision"]),
         )
-        write_tools = [t for t in tools if t.action == "write"]
-        read_tools = [t for t in tools if t.action == "read"]
-        assert all(t.requires_human_approval for t in write_tools)
-        assert all(not t.requires_human_approval for t in read_tools)
+    return submission_id, int(moved["record_revision"])
+
+
+# ---------------------------------------------------------------------------
+# Registry shape
+# ---------------------------------------------------------------------------
+
+def test_workstream_a_exposes_every_mission_tool_id(env):
+    assert set(MISSION_TOOL_IDS).issubset(set(FORM_TOOL_NAMES))
+    assert set(MISSION_TOOL_IDS).issubset(set(env["tools"]))
+    assert len(FORM_TOOL_NAMES) == len(set(FORM_TOOL_NAMES))
+
+
+def test_write_tools_require_approval_and_read_tools_do_not(env):
+    write_tools = {"form_create", "form_update", "form_clone", "form_publish",
+                   "form_submission_write", "form_workflow"}
+    for name, tool in env["tools"].items():
+        if name in write_tools:
+            assert tool.action == "write", name
+            assert tool.requires_human_approval is True, name
+        else:
+            assert tool.action == "read", name
+            assert tool.requires_human_approval is False, name
+
+
+def test_payload_cannot_smuggle_scope_claims(env):
+    publish_daily(env)
+    for key in ("project_id", "tenant_id", "roles", "account_type"):
+        with pytest.raises(AIActionRuntimeError, match="FORM_TOOL_PAYLOAD_UNDECLARED"):
+            invoke(env["tools"], "form_list", {"library": "project", key: "other"})
+
+
+# ---------------------------------------------------------------------------
+# FORM-01 .. FORM-10
+# ---------------------------------------------------------------------------
+
+def test_form_create_drafts_from_natural_language_and_persists(env):
+    result = invoke(
+        env["tools"], "form_create",
+        {"prompt": "a contractor daily report of activities, labour, plant and issues"},
+    )
+    assert result["kind"] == "form_template"
+    assert result["status"] == "draft"
+    assert result["published_version"] is None
+    assert result["draft_origin"]["external_provider"] is False
+    stored = env["api"].get_template(
+        auth(), library="project", project_id=PROJECT, template_id=result["template_id"]
+    )
+    assert stored["payload"]["template_id"] == result["template_id"]
+
+
+def test_form_read_returns_definition(env):
+    head = publish_daily(env)
+    result = invoke(env["tools"], "form_read", {"template_id": head["template_id"]})
+    assert result["template_id"] == head["template_id"]
+    assert result["published_version"] == head["published_version"]
+    assert isinstance(result["payload"], dict)
+
+
+def test_form_update_writes_under_revision_lock(env):
+    head = publish_daily(env)
+    template_id = head["template_id"]
+    current = env["api"].get_template(
+        auth(), library="project", project_id=PROJECT, template_id=template_id
+    )
+    payload = dict(current["payload"])
+    payload["category"] = "site-hse"
+    result = invoke(
+        env["tools"], "form_update",
+        {
+            "template_id": template_id,
+            "expected_revision": int(current["record_revision"]),
+            "template": payload,
+        },
+    )
+    assert result["valid"] is True
+    assert int(result["record_revision"]) == int(current["record_revision"]) + 1
+
+    with pytest.raises(Exception, match="FORM_REVISION_CONFLICT"):
+        invoke(
+            env["tools"], "form_update",
+            {
+                "template_id": template_id,
+                "expected_revision": int(current["record_revision"]),
+                "template": payload,
+            },
+        )
+
+
+def test_form_validate_checks_stored_and_inline_structures(env):
+    head = publish_daily(env)
+    stored = invoke(env["tools"], "form_validate", {"template_id": head["template_id"]})
+    assert stored["kind"] == "form_template_validation"
+    assert stored["valid"] is True
+    assert stored["validated_subject"] == head["template_id"]
+
+    broken = invoke(
+        env["tools"], "form_validate",
+        {"template": {"template_id": "broken", "title": {"en": "Broken"},
+                      "fields": [{"id": "x"}]}},
+    )
+    assert broken["valid"] is False
+    assert broken["issues"]
+
+
+def test_form_preview_computes_without_persisting(env):
+    head = publish_daily(env)
+    result = invoke(
+        env["tools"], "form_preview",
+        {
+            "template_id": head["template_id"],
+            "report_date": "2026-10-30",
+            "values": {"weather": "clear", "completed_qty": 12},
+        },
+    )
+    assert result["kind"] == "form_preview"
+    assert result["persisted"] is False
+    assert "validation" in result
+
+
+def test_form_clone_produces_independent_template(env):
+    head = publish_daily(env)
+    result = invoke(
+        env["tools"], "form_clone",
+        {
+            "template_id": head["template_id"],
+            "target_library": "project",
+            "new_template_id": "daily-clone",
+        },
+    )
+    assert result["template_id"] == "daily-clone"
+    # The engine copies a clone as a draft: a copy of an approved form must not
+    # become fillable until someone approves publishing it separately.
+    assert result["status"] == "draft"
+    assert result["source_template_id"] == head["template_id"]
+    assert result["source_template_version"] == 1
+
+    published_clone = invoke(
+        env["tools"], "form_clone",
+        {
+            "template_id": head["template_id"],
+            "target_library": "project",
+            "new_template_id": "daily-clone-live",
+            "publish": True,
+        },
+    )
+    assert published_clone["status"] == "published"
+
+    clone = env["api"].get_template(
+        auth(), library="project", project_id=PROJECT, template_id="daily-clone"
+    )
+    payload = dict(clone["payload"])
+    payload["fields"].append(
+        {"field_id": "clone_only", "type": "text", "label": {"en": "Clone", "fa": "کلون"}}
+    )
+    env["api"].save_template(
+        auth(), library="project", project_id=PROJECT, template_id="daily-clone",
+        expected_revision=int(clone["record_revision"]), payload=payload,
+    )
+    original = env["api"].get_template(
+        auth(), library="project", project_id=PROJECT, template_id=head["template_id"]
+    )
+    assert len(original["payload"]["fields"]) == len(head["payload"]["fields"])
+    assert "clone_only" not in {
+        field["field_id"] for field in original["payload"]["fields"]
+    }
+
+
+def test_form_compare_versions_diffs_two_releases(env):
+    head = publish_daily(env)
+    template_id = head["template_id"]
+    current = env["api"].get_template(
+        auth(), library="project", project_id=PROJECT, template_id=template_id
+    )
+    payload = dict(current["payload"])
+    payload["fields"].append(
+        {"field_id": "extra_note", "type": "text", "label": {"en": "Extra", "fa": "اضافی"}}
+    )
+    saved = env["api"].save_template(
+        auth(), library="project", project_id=PROJECT, template_id=template_id,
+        expected_revision=int(current["record_revision"]), payload=payload,
+    )
+    second = env["api"].publish_template(
+        auth(), library="project", project_id=PROJECT, template_id=template_id,
+        expected_revision=int(saved["record_revision"]), change_reason="second release",
+    )
+    assert second["status"] == "published"
+    assert [
+        row["version"]
+        for row in env["api"].list_versions(
+            auth(), library="project", project_id=PROJECT, template_id=template_id
+        )["versions"]
+    ] == [2, 1]  # the engine lists releases newest-first
+    result = invoke(
+        env["tools"], "form_compare_versions",
+        {"template_id": template_id, "from_version": 1, "to_version": 2},
+    )
+    assert result["kind"] == "form_template_diff"
+    assert result["from_version"] == 1
+    assert result["to_version"] == 2
+    assert result["diff"]["fields"]["added"] == ["extra_note"]
+    assert result["diff"]["fields"]["removed"] == []
+
+
+def test_form_publish_releases_a_valid_draft(env):
+    created = invoke(env["tools"], "form_create", {"prompt": "monthly progress report"})
+    head = env["api"].get_template(
+        auth(), library="project", project_id=PROJECT, template_id=created["template_id"]
+    )
+    assert head["status"] == "draft"
+    result = invoke(
+        env["tools"], "form_publish",
+        {
+            "template_id": created["template_id"],
+            "expected_revision": int(head["record_revision"]),
+            "change_reason": "release for test",
+        },
+    )
+    assert result["publish_applied"] is True
+    assert result["status"] == "published"
+    assert result["published_version"] >= 1
+    assert result["valid"] is True
+    assert result["issues"] == []
+
+    refused_draft = env["api"].get_template(
+        auth(), library="project", project_id=PROJECT, template_id=created["template_id"]
+    )
+    broken = dict(refused_draft["payload"])
+    broken["fields"].append({"field_id": "", "type": "text", "label": {"en": "Bad"}})
+    saved = env["api"].save_template(
+        auth(), library="project", project_id=PROJECT, template_id=created["template_id"],
+        expected_revision=int(refused_draft["record_revision"]), payload=broken,
+    )
+    refused = invoke(
+        env["tools"], "form_publish",
+        {
+            "template_id": created["template_id"],
+            "expected_revision": int(saved["record_revision"]),
+            "change_reason": "publish with an invalid field",
+        },
+    )
+    assert refused["publish_applied"] is False
+    assert refused["refusal"] == "PUBLISH_REFUSED_VALIDATION_ERRORS"
+    assert refused["issues"]
+    assert refused.get("status") != "published"
+
+
+def test_form_list_and_library_search(env):
+    publish_daily(env, "daily-listed")
+    listing = invoke(env["tools"], "form_list", {})
+    assert listing["kind"] == "form_template_list"
+    assert "daily-listed" in {item["template_id"] for item in listing["templates"]}
+
+    search = invoke(env["tools"], "form_library_search", {"query": "daily"})
+    assert search["kind"] == "form_library_search"
+    assert search["result_count"] >= 1
+    assert {entry["library"] for entry in search["libraries_searched"]} == {
+        "organization", "project"
+    }
+
+
+# ---------------------------------------------------------------------------
+# REPORT-01 .. REPORT-10
+# ---------------------------------------------------------------------------
+
+def test_report_01_and_02_read_real_submissions(env):
+    head = publish_daily(env, "daily-read")
+    submission_id, _ = seed_submission(env, head["template_id"])
+
+    listing = invoke(env["tools"], "form_submission_list", {"template_id": head["template_id"]})
+    assert listing["kind"] == "form_submission_list"
+    assert submission_id in [item["submission_id"] for item in listing["submissions"]]
+
+    single = invoke(env["tools"], "form_submission_read", {"submission_id": submission_id})
+    assert single["submission_id"] == submission_id
+    assert single["status"] == "approved"
+    assert single["approvals"]
+
+
+def test_report_03_search_narrows_by_text_and_period(env):
+    head = publish_daily(env, "daily-search")
+    hit, _ = seed_submission(env, head["template_id"], day="2026-10-28")
+    other, _ = seed_submission(env, head["template_id"], day="2026-10-29")
+
+    by_text = invoke(env["tools"], "form_submission_search", {"query": "clear"})
+    assert by_text["indexed"] is False
+    assert hit in {row["submission_id"] for row in by_text["submissions"]}
+
+    by_period = invoke(
+        env["tools"], "form_submission_search",
+        {
+            "template_id": head["template_id"],
+            "from_date": "2026-10-29",
+            "to_date": "2026-10-29",
+        },
+    )
+    assert {row["submission_id"] for row in by_period["submissions"]} == {other}
+
+
+def test_report_04_revalidates_stored_values(env):
+    head = publish_daily(env, "daily-validate")
+    submission_id, _ = seed_submission(env, head["template_id"], status="draft")
+    result = invoke(env["tools"], "form_submission_validate", {"submission_id": submission_id})
+    assert result["kind"] == "form_evaluation"
+    assert result["submission_status"] == "draft"
+    assert "validation" in result
+
+
+def test_report_05_summarizes_reporting_state(env):
+    head = publish_daily(env, "daily-summarize")
+    seed_submission(env, head["template_id"], status="submitted")
+    result = invoke(env["tools"], "form_report_summarize", {})
+    assert result["kind"] == "form_report_summary"
+    assert result["counts"]["published_project_templates"] >= 1
+    assert result["counts"]["pending_approvals"] >= 1
+    assert result["interpretation_rule"]["missing_is_not_zero"] is True
+    assert result["provenance"]["engine_version"]
+
+
+def test_report_06_analyzes_with_provenance(env):
+    head = publish_daily(env, "daily-analyze")
+    seed_submission(env, head["template_id"])
+    result = invoke(
+        env["tools"], "form_report_analyze",
+        {
+            "template_id": head["template_id"],
+            "period_start": "2026-10-01",
+            "period_end": "2026-10-31",
+        },
+    )
+    assert result["kind"] == "form_aggregation"
+    assert result["values"]["approved_submission_count"] >= 1
+    assert result["values"]["missing_policy"] == "report_missing_never_zero"
+    assert result["provenance"]
+
+
+def test_report_07_compares_two_periods_without_zeroing_gaps(env):
+    head = publish_daily(env, "daily-compare")
+    seed_submission(env, head["template_id"], day="2026-10-28")
+    seed_submission(env, head["template_id"], day="2026-10-29")
+    result = invoke(
+        env["tools"], "form_report_compare",
+        {
+            "template_id": head["template_id"],
+            "period_start_a": "2026-10-28", "period_end_a": "2026-10-28",
+            "period_start_b": "2026-10-29", "period_end_b": "2026-10-29",
+        },
+    )
+    assert result["kind"] == "form_report_comparison"
+    assert result["period_a"]["start"] == "2026-10-28"
+    assert result["interpretation_rule"]["unapproved_are_not_confirmed_progress"] is True
+    metrics = result["delta"]["metrics"]
+    assert metrics
+    for entry in metrics.values():
+        assert entry["state"] == "compared"
+
+
+def test_report_08_lists_reports_awaiting_review(env):
+    head = publish_daily(env, "daily-approval")
+    submitted, _ = seed_submission(env, head["template_id"], status="submitted")
+    result = invoke(env["tools"], "form_approval_status", {})
+    assert result["kind"] == "form_approval_status"
+    assert result["pending_approval_count"] >= 1
+    assert submitted in {row["submission_id"] for row in result["awaiting_review"]}
+
+    single = invoke(env["tools"], "form_approval_status", {"submission_id": submitted})
+    assert single["status"] == "submitted"
+    assert isinstance(single["approvals"], list)
+
+
+def test_report_09_exports_xlsx_and_print_document(env):
+    head = publish_daily(env, "daily-export")
+    submission_id, _ = seed_submission(env, head["template_id"])
+
+    xlsx = invoke(env["tools"], "form_report_export", {"submission_id": submission_id})
+    assert xlsx["content_type"].endswith("spreadsheetml.sheet")
+    assert base64.b64decode(xlsx["body_base64"])[:2] == b"PK"
+    assert xlsx["filename"].endswith(".xlsx")
+
+    printed = invoke(
+        env["tools"], "form_report_export", {"submission_id": submission_id, "format": "print"}
+    )
+    assert printed["format"] == "print_html"
+
+    pdf = invoke(
+        env["tools"], "form_report_export", {"submission_id": submission_id, "format": "pdf"}
+    )
+    assert pdf["requested_pdf"] is True
+    assert pdf["pdf_note"] == "PDF_FORM_RENDERED_BY_PRINT_PIPELINE"
+
+
+def test_report_10_reports_data_origin_and_approval_state(env):
+    head = publish_daily(env, "daily-prov")
+    submission_id, _ = seed_submission(env, head["template_id"])
+    result = invoke(env["tools"], "form_report_provenance", {"submission_id": submission_id})
+    assert result["kind"] == "form_report_provenance"
+    assert result["form_version"]["template_id"] == head["template_id"]
+    assert result["form_version"]["template_version"] >= 1
+    assert result["approval_state"]["is_confirmed_progress"] is True
+    assert result["record_revision"] >= 1
+    assert result["revisions"]
+
+
+# ---------------------------------------------------------------------------
+# Capture, approval actions and the permission boundary
+# ---------------------------------------------------------------------------
+
+def test_submission_write_creates_then_saves_under_revision_lock(env):
+    head = publish_daily(env, "daily-write")
+    created = invoke(
+        env["tools"], "form_submission_write",
+        {
+            "mode": "create",
+            "template_id": head["template_id"],
+            "report_date": "2026-10-30",
+            "values": {"weather": "rain"},
+        },
+    )
+    assert created["status"] == "draft"
+    saved = invoke(
+        env["tools"], "form_submission_write",
+        {
+            "mode": "save",
+            "submission_id": created["submission_id"],
+            "expected_revision": int(created["record_revision"]),
+            "values": {"weather": "clear"},
+        },
+    )
+    assert saved["values"]["weather"] == "clear"
+
+
+def test_workflow_transition_moves_a_report_to_approved(env):
+    head = publish_daily(env, "daily-flow")
+    submission_id, revision = seed_submission(
+        env, "daily-flow", status="draft", day="2026-10-27"
+    )
+    approved = {"record_revision": revision}
+    for action in ("submit", "start_review", "approve"):
+        approved = invoke(
+            env["tools"], "form_workflow",
+            {
+                "submission_id": submission_id,
+                "action": action,
+                "expected_revision": int(approved["record_revision"]),
+            },
+        )
+        assert approved["transition_applied"] is True, action
+    assert approved["status"] == "approved"
+
+
+def test_reader_role_is_denied_every_write(env):
+    head = publish_daily(env, "daily-deny")
+    reader = context("reader-1", "form_reader")
+
+    with pytest.raises(Exception, match="FORM_AUTHORIZATION_DENIED"):
+        invoke(
+            env["tools"], "form_publish",
+            {"template_id": head["template_id"], "expected_revision": 1},
+            reader,
+        )
+    with pytest.raises(Exception, match="FORM_AUTHORIZATION_DENIED"):
+        invoke(env["tools"], "form_create", {"prompt": "safety observation report"}, reader)
+
+
+def test_reader_role_can_read_but_not_export(env):
+    head = publish_daily(env, "daily-export-deny")
+    submission_id, _ = seed_submission(env, head["template_id"])
+    reader = context("reader-1", "form_reader")
+
+    listing = invoke(env["tools"], "form_submission_list", {}, reader)
+    assert listing["kind"] == "form_submission_list"
+
+    with pytest.raises(Exception, match="FORM_AUTHORIZATION_DENIED"):
+        invoke(env["tools"], "form_report_export", {"submission_id": submission_id}, reader)
+
+
+def test_tools_never_read_project_scope_from_the_payload(env):
+    """A session pointed at another project sees no template from this one."""
+
+    publish_daily(env, "daily-scope")
+    elsewhere = context("manager-1", "form_manager", "project-other")
+    listing = invoke(env["tools"], "form_list", {}, elsewhere)
+    assert listing["kind"] == "form_template_list"
+    assert "daily-scope" not in {item["template_id"] for item in listing["templates"]}

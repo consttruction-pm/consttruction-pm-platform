@@ -25,16 +25,7 @@ from .ai_action_comparison_tools import (
 )
 from .ai_action_form_tools import (
     FormToolDependencies,
-    build_form_compare_tool,
-    build_form_export_tool,
-    build_form_publish_tool,
-    build_form_report_tool,
-    build_form_submission_read_tool,
-    build_form_submission_write_tool,
-    build_form_template_read_tool,
-    build_form_template_write_tool,
-    build_form_validate_tool,
-    build_form_workflow_tool,
+    build_form_tools,
 )
 from .ai_action_read_tools import (
     BaselineVarianceReadDependencies,
@@ -370,25 +361,13 @@ def build_ai_action_tools(
         )
 
     if form_tools is not None:
-        for builder in (
-            build_form_template_read_tool,
-            build_form_template_write_tool,
-            build_form_publish_tool,
-            build_form_validate_tool,
-            build_form_compare_tool,
-            build_form_submission_read_tool,
-            build_form_submission_write_tool,
-            build_form_workflow_tool,
-            build_form_report_tool,
-            build_form_export_tool,
-        ):
-            tools.append(
-                builder(
-                    dependencies=form_tools,
-                    idempotency_store=idempotency_store,
-                    transaction_manager=transaction_manager,
-                )
+        tools.extend(
+            build_form_tools(
+                dependencies=form_tools,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
             )
+        )
 
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")

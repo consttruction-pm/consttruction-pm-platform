@@ -29,6 +29,63 @@ _SIDE_EFFECT_MAP = {
 }
 
 
+# Every capability is bound to one canonical Engineering permission. The
+# ``{domain}.{action}`` spelling the tool metadata carries is a description of
+# the operation, not a grant: "form.write" and "activities.create" name nothing
+# the account model can decide, so a contract built from them would authorize
+# nothing or everything depending on who read it next. A tool missing from this
+# table fails at registration instead of inheriting an invented permission.
+CANONICAL_CAPABILITY_PERMISSIONS = {
+    "activity.calendar.assign": "project.schedule",
+    "activity.create": "project.write",
+    "activity.delete": "project.write",
+    "activity.update": "project.write",
+    "baseline.capture": "project.write",
+    "baseline.variance": "project.read",
+    "evm.summary": "project.read",
+    "form_approval_status": "form.read",
+    "form_clone": "form.create",
+    "form_compare_versions": "form.read",
+    "form_create": "form.create",
+    "form_export": "form.export",
+    "form_library_search": "form.read",
+    "form_list": "form.read",
+    "form_preview": "form.read",
+    "form_publish": "form.publish",
+    "form_read": "form.read",
+    "form_report_analyze": "form.read",
+    "form_report_compare": "form.read",
+    "form_report_export": "form.export",
+    "form_report_provenance": "form.read",
+    "form_report_summarize": "form.read",
+    "form_submission_list": "form.read",
+    "form_submission_read": "form.read",
+    "form_submission_search": "form.read",
+    "form_submission_validate": "form.read",
+    "form_submission_write": "form.fill",
+    "form_update": "form.design",
+    "form_validate": "form.read",
+    "form_workflow": "form.review",
+    "project.comparison": "project.read",
+    "project.plan.create": "project.write",
+    "relationship.create": "project.write",
+    "relationship.delete": "project.write",
+    "relationship.update": "project.write",
+    "resource.assignment.create": "project.write",
+    "resource.capacity": "project.read",
+    "resource.leveling": "project.schedule",
+    "schedule.critical_path": "project.read",
+    "wbs.tree": "project.read",
+}
+
+
+def canonical_permission_for(tool_name: str) -> str:
+    permission = CANONICAL_CAPABILITY_PERMISSIONS.get(tool_name)
+    if permission is None:
+        raise ValueError(f"CUBI_CAPABILITY_PERMISSION_UNMAPPED:{tool_name}")
+    return permission
+
+
 def _tool_to_contract(
     tool: AIActionToolDefinition,
     *,
@@ -52,14 +109,17 @@ def _tool_to_contract(
     scope = "tenant/project"
     revision_required = tool.action in ("write", "destructive")
 
-    capability_id = tool.tool_name.replace("_", "-")
+    # The tool name is the contract id, verbatim: Workstream A fixes the tool
+    # identifiers (``form_create`` ... ``form_report_provenance``) and an agent
+    # must see in ``tools/list`` exactly the id the Registry documents.
+    capability_id = tool.tool_name
 
     return CapabilityContract(
         capability_id=capability_id,
         version=version,
-        title=capability_id.replace(".", " ").replace("-", " ").title(),
+        title=capability_id.replace(".", " ").replace("-", " ").replace("_", " ").title(),
         description=tool.description or f"CUBI capability: {capability_id}",
-        permission=f"{tool.resource_domain}.{tool.action}",
+        permission=canonical_permission_for(tool.tool_name),
         scope=scope,
         service_binding=service_binding,
         side_effect=side_effect,
@@ -115,6 +175,7 @@ def _make_executor(tool: AIActionToolDefinition) -> CapabilityExecutor:
             project_revision_id=principal.revision_id or "0",
             subject_id=principal.subject_id,
             roles=frozenset(principal.roles),
+            account_type=principal.account_type,
         )
 
         proposal = AIActionProposal(
