@@ -184,6 +184,8 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "tools.summarize.open-projects": "folder",
   "tools.summarize.all-projects": "organization",
   "tools.apply-actuals": "tracking",
+  // Help's Project Checker is a check, and the glyph already means that here.
+  "tools.project-checker": "check",
   "tools.update-progress": "progress",
   // Help's Store Period Performance runs on the Progress window's period section,
   // so it carries that window's glyph rather than inventing a new one.

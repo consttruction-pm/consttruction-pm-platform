@@ -177,6 +177,11 @@ export type DesktopCommand =
   // command instead of parking the user on the Tracking window that stood in for it while no
   // such surface existed.
   | "tools.apply-actuals"
+  // Help v26 Ch.11 step 1 (printed "Page 30 of 31"): "Choose Tools, Project Checker". CUBI ships
+  // that dialog over the cubi-project-checker.v1 family (workspace-project-checker.ts), so the row
+  // opens the window instead of being a menu label with nothing behind it. Help's shortcut-key page
+  // binds no chord to this row, so the row carries no accelerator either.
+  | "tools.project-checker"
   // Help v26 Ch.11 ("Choose Tools, Global Change"; Alt-T, G on the hot-key page) opens the
   // specification register. CUBI's register is the server family mounted at
   // /p6/global-change-definitions, so this command opens that window rather than a one-shot
@@ -1343,6 +1348,13 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // activities. Enabled whenever the workspace has activities loaded, which
         // is the same state that makes the Activities window the active window.
         { id: "tools.check-schedule", label: { en: "Check Schedule…", fa: "بررسی زمان‌بندی…" }, command: "dialog.check-schedule", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.activities, locale) },
+        // Help v26 Ch.11 "Project Checker" (printed "Page 29 of 31" to "Page 31 of 31"), with the
+        // dialog's own field list in Ch.14 "Project Checker Dialog Box" (printed "Page 116 of 187").
+        // The window runs the 22 checks against the projects a reader adds to the list and reads the
+        // register back, so the row is offered whenever a project is open: the checker assesses
+        // project data, not a selection of activities, and Help's SQLite sentence gives every user
+        // access. The server's privilege box stays the authority.
+        { id: "tools.project-checker", label: { en: "Project Checker…", fa: "بررسی پروژه…" }, command: "tools.project-checker" },
         // Help v26 chapter 6 (Tools menu): Level Resources opens the leveling
         // dialog over the catalogue contract and runs the leveled calculation.
         // The chord is Help's own (Using Shortcut Keys, PDF p.46): <Shift>+<F9>.
