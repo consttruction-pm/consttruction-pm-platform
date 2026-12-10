@@ -26,6 +26,7 @@ calculated, could not reproduce it.
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+import atexit
 import json
 from pathlib import Path
 import shutil
@@ -111,6 +112,12 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB_DIR = ROOT / "apps" / "web"
 CLIENT_MODULE = WEB_DIR / "src" / "schedule-cycle.ts"
 NOW = datetime(2026, 9, 30, tzinfo=timezone.utc)
+
+# The socket leg writes the served bytes to disk so the Node leg can read the same
+# response a browser would receive. That copy is scratch, and a suite that leaks one
+# directory per run is how a host runs out of space.
+_SCRATCH: list[Path] = []
+atexit.register(lambda: [shutil.rmtree(p, ignore_errors=True) for p in _SCRATCH])
 
 
 def activity_ids() -> tuple[str, ...]:
@@ -389,6 +396,7 @@ def _over_socket(snapshot_repo, context_repo, master) -> tuple[Path, dict[str, o
         thread.join(timeout=10)
         assert not thread.is_alive()
     directory = Path(tempfile.mkdtemp(prefix="sch006-scale-"))
+    _SCRATCH.append(directory)
     served_path = directory / "served.json"
     with served_path.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(body.decode("utf-8"))
