@@ -783,6 +783,30 @@ is inserted there rather than appended, so the unit log stays numbered in the or
 
 **Gate note from the combined head (measured, 2026-12-10).** Merging `origin/main = fc244e630` into this branch is what finally gave SC-13 a CI run, and that run found a real defect the local interpreter had been hiding: `src/construction_pm/scenario_merge.py:1744` built the failure-log path as `f"{directory.rstrip('/\\')}/..."`, and a backslash inside an f-string replacement field is a *SyntaxError* before Python 3.12. So the module could not even import on the `test (3.11)` leg (collection errors in `tests/test_scenario_merge.py` and `tests/test_scenario_merge_concurrency.py`), while `test (3.12)` and `test (3.13)` passed because the host interpreter is 3.13.9. The separator set is now hoisted into `base = directory.rstrip("/\\")` with the same two-character value, which keeps the Windows-portability behaviour of the path untouched; the two tests that read the log's location (`test_a_failed_merge_writes_prmreflectionmerge_log_and_names_its_location`, `test_an_unwritable_temporary_directory_is_reported_not_invented`) pass 2/0 against this worktree's `src` (`pythonpath = ["src"]` in `pyproject.toml:30`, so the import is this tree's, not the editable base clone's), `compileall` is clean, and the whole-tree scan for the same pattern returns one occurrence fixed and zero left. The rest of that run: 4 typecheck legs and the `web` job pass, `test (3.12)` 18m4s and `test (3.13)` 7m33s pass, and `Vercel - cubi-web-preview` fails on the account's build rate limit, which is not attributed to this diff.
 
+**Deviation record at merge (measured, 2026-12-10).** The browser witness of the painted cell is **not**
+in this row: the host census held `free=1.66GB` against the 2.6 GB gate threshold with two queued stages
+still waiting (`sc12-web`, `sc13-gates`), and sibling sessions' suites were not touched. The unit is
+merging on CI instead, which is the same fallback shape SC-10's row records. Numbers actually seen:
+
+| leg | result at head `a6ef8dc2e` |
+| --- | --- |
+| `ConstructionPM CI` `test (3.11)` | **pass** 11m36s (after `58530c3fb` removed the backslash-in-f-string import error) |
+| `ConstructionPM CI` `test (3.12)` | **pass** 7m10s |
+| `ConstructionPM CI` `test (3.13)` | **pass** 15m48s |
+| `Client Typecheck` × 4 | pass (32s / 36s / 32s / 1m6s) |
+| `ConstructionPM Web CI` `web` | pass 4m9s |
+| `Vercel – cubi-web-preview` | pass — deployment completed |
+| local targeted | `test_scenario_source_links.py` 10/0, `test_scenario_http_routes.py -k source_links` 6/0 (14 deselected), `npx tsx --test src/scenario-api.test.ts src/workspace-view.test.ts` 148/0, `tsc --noEmit` clean |
+
+**Crossing hash and intersection.** `origin/main = 5102a4e7f` was merged into this branch as `baac87a36`.
+The changed-file intersection between the tested head and main is **one documentation file**
+(`docs/audit/fix-log-scenario.md`), so no code or test that CI validated changed underneath it; per the
+shared gate rule the targeted runs above plus that CI evidence carry forward with the crossing hash
+instead of a second full suite. **What is still owed to this row** is the UI witness itself: the cell's
+value equal to the per-row `/api/projects/{id}/scenario` answer and the cell not being editable, with its
+screenshots under `docs/workspace/evidence/`. The queued stage that owns it is `sc13-gates`; when the
+census clears it lands as a follow-up docs row against the merged main, not as a reopened unit.
+
 ### SC-14 — the reflection FAQ's answers are printed p.25, not p.24 (citation sweep, 2026-12-10)
 
 **Why this unit existed.** SC-10's row recorded five user-visible strings that cite the page the FAQ answers
