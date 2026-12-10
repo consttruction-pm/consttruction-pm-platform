@@ -658,6 +658,30 @@ def test_next_walks_the_window_list_of_the_procedure() -> None:
     assert payload["can_go_next"] is False
 
 
+def test_the_advance_answer_names_the_draft_the_next_click_is_already_using() -> None:
+    """Prev / Next are the only way between windows, so the walk is one call after another.
+
+    A client that trusts its last answer — which is what the contract's envelope is for — re-reads
+    the draft id from it. An envelope that left that id out strands the wizard on the second window:
+    the witness met exactly that on `file-check-out`, where the Next click was refused by the client
+    guard rather than by the server, and every unit test that reused the id from `open` missed it.
+    """
+
+    routes = _routes()
+    sid = _opened(routes, CHECK_OUT_BODY)
+    names = WizardSteps(procedure=Procedure.CHECK_OUT_XML).names
+    walked = [sid]
+    for expected in names[1:]:
+        response = _call(routes, "POST", f"{RX}/sessions/{walked[-1]}/advance", {"direction": "next"})
+        assert response[0] == 200, (expected, _body(response))
+        payload = _body(response)
+        assert payload["session_id"] == sid, f"the envelope on {expected} lost the draft"
+        walked.append(payload["session_id"])
+    assert payload["at_finish"] is True
+    # The id the walk carried is still a draft: Finish reads it, not the one from `open`.
+    assert _call(routes, "GET", f"{RX}/sessions/{walked[-1]}")[0] == 200
+
+
 def test_prev_walks_back_and_the_first_window_has_no_prev() -> None:
     routes = _routes()
     sid = _opened(routes, CHECK_OUT_BODY)

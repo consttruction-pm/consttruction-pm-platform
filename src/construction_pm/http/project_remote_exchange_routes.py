@@ -397,7 +397,7 @@ class RemoteExchangeHttpRoutes:
             if len(tail) == 3 and verb == "POST" and action in {"advance", "preview", "apply"}:
                 if action == "advance":
                     return self._advance(
-                        draft, body=body, session_id=session_id, now=now
+                        draft, sid=sid, body=body, session_id=session_id, now=now
                     )
                 if action == "preview":
                     return self._preview(draft, auth=auth, session=session, session_id=session_id, now=now)
@@ -464,7 +464,7 @@ class RemoteExchangeHttpRoutes:
         return self._json(200, self._envelope(draft, sid))
 
     def _advance(
-        self, draft: _Draft, *, body: bytes, session_id: str, now: datetime
+        self, draft: _Draft, *, sid: str, body: bytes, session_id: str, now: datetime
     ) -> tuple[int, dict[str, str], bytes]:
         """pp.2 and 4, verbatim: "To move between different wizard windows, click Prev or Next."
 
@@ -473,6 +473,11 @@ class RemoteExchangeHttpRoutes:
         is refused before the wizard will show the next page. The selection is re-read for that
         reason: p.2's remedy for a closed project is to reopen it and restart the wizard, which is a
         refusal this window owes the user, not one Finish discovers later.
+
+        The answer is the wizard's own envelope, sid included. Prev and Next are the only way
+        between windows, so the walk is repeated; an envelope that dropped the draft's id would
+        strand a client that trusts its last answer on the second window, which is what the
+        witness caught on `file-check-out`.
         """
 
         payload, error = self._json_body(body)
@@ -504,7 +509,7 @@ class RemoteExchangeHttpRoutes:
             return self._contract_error(exc)
         draft.document = document
         draft.revisions = revisions
-        return self._json(200, self._envelope(draft, ""))
+        return self._json(200, self._envelope(draft, sid))
 
     def _preview(
         self, draft: _Draft, *, auth: Any, session: Any, session_id: str, now: datetime

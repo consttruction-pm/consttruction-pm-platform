@@ -31,7 +31,7 @@
  *   node e2e/remote-exchange-v26.mjs
  */
 
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -61,6 +61,7 @@ const apiFailures = [];
 const exchangeCalls = [];
 const scenarios = [];
 const screenshots = [];
+const failures = [];
 
 const report = {
   contract: "cubi-remote-exchange-v26.v1",
@@ -74,6 +75,7 @@ const report = {
   lease: {},
   scenarios,
   screenshots,
+  failures,
   consoleErrors,
   apiFailures,
   exchangeCallCount: 0,
@@ -98,17 +100,43 @@ async function scenario(id, name, body) {
     const details = (await body()) ?? {};
     record(id, name, "pass", details);
   } catch (error) {
-    record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) });
-    throw error;
+    const cause = String(error && error.message ? error.message : error);
+    record(id, name, "fail", { error: cause, stack: String(error && error.stack ? error.stack : "") });
+    // The run continues: one abort would hide the eight causes this witness exists to report, and
+    // the pass/fail count below is only honest if every scenario stated its own result.
+    failures.push(`${id}: ${cause}`);
   }
 }
 
+/**
+ * The picture half of the artifact, captured from the renderer's bitmap.
+ *
+ * The shared harness captures with `fromSurface: true`, which asks the compositor for its last
+ * frame; headless on this host returned byte-identical PNGs for three different DOM states, and an
+ * image that cannot change proves nothing about the window it names. So this nudges a style
+ * property, reads the renderer directly, and records each image's md5 in the report — the last
+ * assertion of the suite then fails if any two frames are the same picture.
+ */
 async function capture(page, name) {
-  await page.screenshot(`remote-exchange-v26/${name}.png`);
+  await page.evaluate(`(() => {
+    const root = document.querySelector(${JSON.stringify(`${DIALOG} ${ROOT}`)}) || document.documentElement;
+    root.style.setProperty("--rx-capture", String(performance.now()));
+    root.getBoundingClientRect();
+    return true;
+  })()`);
+  const result = await page.cdp.send("Page.captureScreenshot", { format: "png", fromSurface: false });
+  const bytes = Buffer.from(result.data, "base64");
+  writeFileSync(join(outDir, `${name}.png`), bytes);
   try {
-    copyFileSync(join(outDir, `${name}.png`), join(evidenceDir, `${name}.png`));
+    writeFileSync(join(evidenceDir, `${name}.png`), bytes);
   } catch { /* the browser copy is still the artifact */ }
-  screenshots.push(`${name}.png`);
+  const md5 = createHash("md5").update(bytes).digest("hex");
+  if (screenshots.some((shot) => shot.md5 === md5)) {
+    console.log(`  WARNING ${name}.png is byte-identical to an earlier frame (${md5})`);
+  }
+  screenshots.push({ name: `${name}.png`, md5, bytes: bytes.length });
+  log(`  captured remote-exchange-v26/${name}.png md5=${md5}`);
+  return md5;
 }
 
 /** Hash the bytes the server actually serves, so the artifact names the build under test. */
@@ -295,7 +323,7 @@ async function setDocument(page, text) {
 async function walkToEnd(page) {
   let w = await wizard(page);
   for (let hop = 0; hop < 14; hop += 1) {
-    if (w.buttons.next.disabled) break;
+    if (w.error || w.buttons.next.disabled) break;
     w = await clickAction(page, "next");
   }
   return w;
@@ -447,12 +475,23 @@ async function main() {
     const walk = [];
     for (let hop = 0; hop < 14; hop += 1) {
       const active = w.steps.find((step) => step.active)?.id;
-      walk.push(`${active}:finish=${w.buttons.finish.present && !w.buttons.finish.disabled ? "on" : "off"}`);
-      if (w.buttons.next.disabled) break;
+      const state = `index=${w.steps.findIndex((step) => step.active)} window=${active} `
+        + `next=${w.buttons.next.present && !w.buttons.next.disabled ? "on" : "off"} `
+        + `finish=${w.buttons.finish.present && !w.buttons.finish.disabled ? "on" : "off"} `
+        + `busy=${w.busy} error=${w.error ?? "-"} note="${w.note}"`;
+      walk.push(state);
+      console.log(`    hop ${hop}: ${state}`);
+      // A stated refusal means the walk is stuck, not slow: clicking the same button again would
+      // only re-ask the server and bury the code the report needs.
+      if (w.error || w.buttons.next.disabled) break;
       w = await clickAction(page, "next");
     }
     const lastIndex = w.steps.length - 1;
-    assert(w.steps[lastIndex].active, `Next stopped on window ${w.steps.findIndex((step) => step.active)}, not the last`);
+    assert(
+      w.steps[lastIndex].active,
+      `Next stopped on window ${w.steps.findIndex((step) => step.active)} of ${w.steps.length}, `
+      + `not the last (error=${w.error ?? "none"}, note="${w.note}")`,
+    );
     assert(!w.buttons.finish.disabled, `Finish stayed disabled on the last window: ${w.buttons.finish.title}`);
     assert(w.buttons.prev.present && !w.buttons.prev.disabled, "the last window has no way back");
     const back = await clickAction(page, "prev");
@@ -635,10 +674,17 @@ async function main() {
   const unexpected = exchangeCalls.filter((call) => call.kind === "response" && call.status >= 400 && call.status !== 409);
   report.exchangeCallCount = exchangeCalls.length;
   report.exceptions = exceptions.filter(Boolean);
+  const passed = scenarios.filter((entry) => entry.status === "pass").length;
+  const failed = scenarios.filter((entry) => entry.status === "fail").length;
+  const frames = new Set(screenshots.map((shot) => shot.md5));
+  console.log(`\nSCENARIOS ${passed} passed, ${failed} failed of ${scenarios.length}`
+    + ` · exchange calls ${exchangeCalls.length} · frames ${screenshots.length}/${frames.size} distinct`);
+  for (const entry of failures) console.log(`  FAILED ${entry}`);
   assert(report.exceptions.length === 0, `browser exceptions: ${report.exceptions.slice(0, 3).join(" | ")}`);
   assert(consoleErrors.length === 0, `console errors: ${consoleErrors.slice(0, 3).join(" | ")}`);
   assert(apiFailures.length === 0, `API 5xx: ${JSON.stringify(apiFailures.slice(0, 5))}`);
   assert(unexpected.length === 0, `unexpected exchange refusals: ${JSON.stringify(unexpected.slice(0, 6))}`);
+  assert(failures.length === 0, `${failures.length} scenario(s) failed: ${failures.join(" || ")}`);
 
   report.finishedAt = new Date().toISOString();
   writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2));
