@@ -79,19 +79,41 @@ class _RecordingConnection:
 
 
 class _LedgerConnection:
-    """Answers the ledger and catalog reads ``apply_migrations`` performs."""
+    """Answers the ledger and catalog reads ``apply_migrations`` performs.
 
-    def __init__(self, recorded: list[tuple[int, str, str, None]]) -> None:
+    The ledger rows are projected onto whichever columns the reader asked for. Main's boot-DDL
+    removal (PR #2362) added ``step_revision`` to the ledger ``SELECT``, and a fake pinned to the
+    old column list answers nothing -- which ``apply_migrations`` reads as an empty history and
+    silently re-runs every step, failing far from the cause. Projecting keeps the guard honest:
+    the test still asserts exactly which steps apply.
+    """
+
+    _COLUMNS = {
+        "version": 0,
+        "name": 1,
+        "checksum": 2,
+        "structure_hash": 3,
+        "step_revision": 4,
+    }
+
+    def __init__(self, recorded: list[tuple[int, str, str, None, int]]) -> None:
         self.recorded = recorded
         self.calls: list[tuple[str, tuple]] = []
+
+    def _ledger_row(self, statement: str, entry: tuple) -> tuple:
+        selected = statement[len("SELECT ") :].split(" FROM")[0].split(",")
+        row = []
+        for column in selected:
+            key = column.strip()
+            assert key in self._COLUMNS, f"ledger reader asked for an unmodelled column: {key}"
+            row.append(entry[self._COLUMNS[key]])
+        return tuple(row)
 
     def execute(self, sql: str, params=()):
         self.calls.append((sql, tuple(params)))
         statement = " ".join(sql.split())
-        if statement.startswith(
-            "SELECT version, name, checksum, structure_hash FROM cubi_schema_migration"
-        ):
-            return _Result(list(self.recorded))
+        if statement.startswith("SELECT ") and "FROM cubi_schema_migration" in statement:
+            return _Result([self._ledger_row(statement, entry) for entry in self.recorded])
         if statement.startswith("SELECT table_name, column_name, data_type, is_nullable"):
             return _Result([])
         return _Result()
@@ -162,7 +184,9 @@ def test_both_steps_are_registered_near_the_tail_of_a_contiguous_registry() -> N
 
 def test_a_database_recorded_through_the_global_change_step_applies_both_registers() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        # The fourth slot is ``structure_hash`` (the reader tolerates None) and the fifth is the
+        # recorded ``step_revision``, which the ledger reader now selects.
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
         if entry.version < 49
     ]
@@ -184,7 +208,7 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
 
 def test_a_converged_database_does_not_replay_the_registers() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
     ]
     connection = _LedgerConnection(recorded)
