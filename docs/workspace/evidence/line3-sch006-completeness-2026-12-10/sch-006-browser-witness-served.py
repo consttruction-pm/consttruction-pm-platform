@@ -69,6 +69,9 @@ def main() -> int:
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 4188
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("served.json")
     locale = sys.argv[3] if len(sys.argv) > 3 else "en"
+    # The untouched answer envelope, for the leg that renders the client's population line
+    # out of exactly these bytes.
+    raw_out = Path(sys.argv[4]) if len(sys.argv) > 4 else None
 
     status, _, raw = call(port, "GET", "/api/session")
     print(f"GET /api/session before login -> {status}")
@@ -138,6 +141,9 @@ def main() -> int:
     )
     print(f"excluded_entries={len(completeness.get('excluded') or [])} unexplained={len(completeness.get('unexplained_activity_ids') or [])}")
     print(f"served activity rows = {served_rows}")
+    if raw_out is not None:
+        raw_out.write_text(raw.decode("utf-8"), encoding="utf-8")
+        print(f"wrote raw answer {raw_out}")
     out.write_text(
         json.dumps(
             {

@@ -111,8 +111,10 @@ cited, not re-run.
    stored == snapshot == output == **the count the HTTP route serves** == the count the browser recomputes,
    over the composed production app; then the same chain through a socket against the preview server, and a
    web-client witness that feeds the recorded bodies to the real client, as PRO-001/PRO-002 did. **Done at 2,100
-   activities across in-process, socket and shipped-client module, §7; the two places where that run is not
-   literally the preview server or a clicked browser are held as differences in §8, not closed silently.**
+   activities across in-process, socket and shipped-client module, §7, and the preview-server leg is now literal
+   rather than equivalent — `open_preview_runtime` at 2,100 in the test suite and a live preview process at 2,100
+   over HTTP, §10. The one thing still not done is a clicked browser reading the painted line, held in §8 and
+   specified in §12.**
 6. Client: show the population where the count already renders (schedule cycle status line and the
    Schedule Checks surface), en + fa, and make a non-empty `excluded` visible rather than folded away.
    **Done, §7 — one line, rendered in the run-result panel that already carries the count and mounts
@@ -123,7 +125,8 @@ cited, not re-run.
    (`test_activity_scale_snapshot_completeness`, `test_authoritative_schedule_snapshot_composer`,
    `test_schedule_snapshot_materializer`, `test_schedule_evaluator`, the schedule-query composition suite),
    then the full `pytest -q` once on the final head, then `npm test`; must-not-regress: PRO-001, PRO-002,
-   SCH-005, TRK-002, UTIL-001. **Both gates run on the final head, §9.**
+   SCH-005, TRK-002, UTIL-001. **Both gates ran on the pre-merge head, §9, and again on the head with current
+   main merged in, §11 — the merge gate is the one that counts.**
 
 ## 5. Questions recorded rather than invented
 
@@ -140,6 +143,12 @@ cited, not re-run.
 - Whether the stored count is taken at the project revision the snapshot names (the composer is bound to a
   `project_revision`); if a write lands mid-calculation the comparison must not be read as a defect. The
   witness will pin the revision it counted at.
+
+That last one is now a record rather than a promise: every witness on this head states the revision it counted —
+revision 26 in `tests/test_schedule_completeness_scale.py`, the preview store's own revision 7 in
+`tests/test_schedule_completeness_preview_runtime.py` (read out of `runtime.store.project_rows()`, not hardcoded),
+and revision 7 again in the live-server runs of §10, where `identity.project_revision` and the answer's `scope` are
+both in the committed envelope.
 
 ## 6. What landed first, and what it measured
 
@@ -195,6 +204,12 @@ this worktree in the suite itself):
 | scale + composer + materializer + persisted-leveling-resolver | 113 passed |
 | ai schedule tools + tool registry + scheduling-job HTTP + p6 code reference | 50 passed |
 | **branch total so far** | **217 passed, 0 failed** |
+
+That table is the head it was taken on. On the final head the unit's own files collect 64 tests —
+`test_schedule_completeness_document.py` 24 (five added after this table, among them the `returned_facts` stage and
+the line-1 alignment pair), `test_schedule_stored_population.py` 16, `test_schedule_query_production_composition.py`
+11, `test_schedule_completeness_scale.py` 8, `test_schedule_completeness_preview_runtime.py` 5 (§10) — all inside the
+§11 total.
 
 Remaining after that head: the repository-side stored count that does not list rows and the
 `require_explained` call at the HTTP read boundary (both landed next, with
@@ -269,34 +284,35 @@ These are the targeted runs that built §7 file by file. §9 is the whole reposi
 
 ## 8. Where this head stops short of §4's wording, left for the owner
 
-- §4 item 5 asks for the socket leg "against the preview server". It is run against
-  `build_project_lifecycle_wsgi_app`, which is *the same call the preview runtime makes* with the same
-  `activity_master_repository` argument (`preview/runtime.py:2439`), so the composition is the product's;
-  what differs is which SQLite file backs it. Seeding a 2,100-activity project through
-  `open_preview_runtime` and the publication API would be a second unit of work for a number the existing
-  leg already proves. Held as a difference, not closed silently.
-- That first difference narrowed on this head, and only partway. A real `python -m construction_pm.preview.server`
-  process, on its own freshly seeded demo database, was driven through exactly the three calls the run panel
-  makes: session → publish snapshot → `/api/v1/schedule/query` as `kind=fact`. It answers
-  `stored 14 · snapshot 14 · output 14 · returned_facts 14`, `cpm_network 14` with nothing excluded, all three
-  equalities true, `stored_count_source == activity_master_count`, 14 activity rows in the answer, in both `en`
-  and `fa` — `sch-006-preview-served.txt`, `preview-served-en.json`, `preview-served-fa.json` and
-  `sch-006-browser-witness-served.py` in this folder. So the composition is the preview's own, at demo scale.
-  What is still not done is that same chain carrying 2,100 activities through `open_preview_runtime`, which is
-  the half that the scale witness gets from `build_project_lifecycle_wsgi_app` instead.
-- No live browser pass on this head: the client leg executes the shipped module in Node over the served
-  bytes, which is the code a browser runs but not a click-through — the same posture PRO-001 merged under.
-  A browser witness that reads the rendered line off a served preview page is the remaining §4 item, and it
-  needs the owner's go-ahead rather than this line's. Attempted after this section was first written: the
-  preview above was reached from the in-app Browser and the login page reads correctly in its accessibility
-  tree, but the surface reports `visible=false, attached=false`, so no pointer action can be issued against it
-  and the run button cannot be pressed. Structural inspection works; a click-through does not. It needs the
-  chat's Browser panel open, which is the owner's action, not a scripted substitute for it.
+- §4 item 5 asks for the socket leg "against the preview server". `tests/test_schedule_completeness_scale.py`
+  runs it against `build_project_lifecycle_wsgi_app`, which is *the same call the preview runtime makes* with
+  the same `activity_master_repository` argument (`preview/runtime.py:2439`), so the composition is the
+  product's; what differed was which SQLite file backed it and how large the population was. That gap is now
+  closed on two layers rather than argued: `tests/test_schedule_completeness_preview_runtime.py` carries 2,100
+  activities through `open_preview_runtime` itself, and a live preview server process answers the same
+  population over HTTP — §10. Nothing in §4 item 5 is held open on the server side any more.
+- The demo-scale run is kept as its own record rather than overwritten: a real
+  `python -m construction_pm.preview.server` process on a freshly seeded demo database, driven through exactly
+  the three calls the run panel makes (session → publish snapshot → `/api/v1/schedule/query` as `kind=fact`),
+  answers `stored 14 · snapshot 14 · output 14 · returned_facts 14`, `cpm_network 14` with nothing excluded, all
+  three equalities true, `stored_count_source == activity_master_count`, 14 activity rows in the answer, in both
+  `en` and `fa` — `sch-006-preview-served.txt`, `preview-served-en.json`, `preview-served-fa.json` and
+  `sch-006-browser-witness-served.py` in this folder. §10 is the same chain at 2,100.
+- No live browser pass on this head. The client leg executes the shipped module in Node over served bytes, which
+  is the code a browser runs but not a click-through — the same posture PRO-001 merged under. The attempt made
+  here reached the preview from the in-app Browser and the login page reads correctly in its accessibility tree,
+  but the surface reports `visible=false, attached=false`, so no pointer action can be issued against it and the
+  run button cannot be pressed. Structural inspection works; a click-through does not. It needs the chat's
+  Browser panel open, which is the owner's action, not a scripted substitute for it. §12 states the exact click.
 
-Must-not-regress rows (§4 item 7) ride on the gates in §9, not on a separate spot-check. No matrix row was
-edited, and none will be by this line without its owner's witness.
+Must-not-regress rows (§4 item 7) ride on the gates in §9 and §11, not on a separate spot-check. §11 is the
+matrix-facing half: the row moves to `WIRED_WRITE` on this branch's own witness, and stays short of `VERIFIED`
+until the §12 click is witnessed.
 
-## 9. The full gates, on the final head
+## 9. The full gates, on the head before main was merged
+
+These ran on the branch head as it stood before `origin/main` was merged in. §11 repeats both gates on the
+combined head, which is the head the merge gate is judged on; nothing here is reinterpreted.
 
 Python, CI's command (`python -m pytest -q`, `PYTHONPATH=src`, this worktree):
 
@@ -334,3 +350,177 @@ preview-server stage. Those six are `workspace-budget`, `workspace-codes`, `work
 then run again one file per process: 6 + 14 + 4 + 8 + 21 + 17 passed, 0 failed. `schedule-cycle.test.ts` is 17/17
 inside the same run. `sch-006-npm-gates.txt` carries both runs: the per-file exit and TAP totals for all 176, and
 the allocator lines from the run that died.
+
+## 10. The preview composition, at the scale §5 asks about
+
+§8 left one half open: the production composition had been measured at 2,100 activities, the
+preview composition only at its fourteen demo rows. Both halves are now closed, at two layers.
+
+**In-process, in the repository.** `tests/test_schedule_completeness_preview_runtime.py` opens
+`open_preview_runtime` on a fresh temporary database, reads the revision the preview's own
+store reports for `preview-rps-01`, and seeds the project up to exactly 2,100 stored activities
+through `SQLiteActivityMasterRepository` over the same connection the mounted routes use — every
+twentieth row a WBS Summary, each row carrying a real `wbs_id`, because the repository refuses an
+unassigned activity in a project that has a canonical WBS tree. It then calls the two routes the
+Schedule run panel calls, over `runtime.app` with a real session cookie:
+`POST /api/projects/preview-rps-01/p6/schedule/snapshots` then `POST /api/v1/schedule/query` as
+`kind=fact`. Five tests, all passing: the stored side is 2,100 before any query is issued
+(`stored_count_source == activity_master_count`, and `list` materialises the same 2,100); the
+document reports `stored 2,100 · snapshot 2,100 · output 2,100 · returned_facts 2,100` with all
+three equalities true, `excluded == []`, no unexplained ids, `unnamed_stored_shortfall == 0`,
+`consistent`, and `identity.project_revision` equal to the revision that was seeded — the fifth
+quantity §5 names; `cpm_network 1,995` with `cpm_network_excluded 105`, and the 105 ids in
+`cpm_network_excluded_activity_ids` are exactly the seeded twentieth rows; the answer carries
+2,100 activity rows whose id set equals the stored id set, so the returned facts are the
+population and not a page of it; and the served digest is the contract digest of that document,
+which changes if `stored` is rewritten to 200 — the §5 constant cannot be a page of a larger
+number without the digest noticing.
+
+**Out-of-process, over a socket.** The same population was put into a real
+`python -m construction_pm.preview.server` process on loopback (the seeded database of the
+browser witness, port 4188) and read back with `sch-006-browser-witness-served.py`, which grew a
+fourth argument to keep the untouched answer envelope. `sch-006-preview-served-2100.txt` carries
+both locale runs: `stored 2,100 · snapshot 2,100 · output 2,100 · returned_facts 2,100`,
+`cpm_network 1,995`, `cpm_network_excluded 105`, three equalities true, 2,100 rows in the answer,
+`preview-served-2100-en.json` and `preview-served-2100-fa.json` next to it. The digests differ
+between the two runs, and that is the contract working: `identity` carries
+`calculation_run_identity`, so a digest is per answer, not per population — the populations,
+equalities and sources are what the two runs agree on.
+
+**And the client over those bytes.** `sch-006-client-line-2100.txt` is
+`apps/web/src/schedule-cycle.ts` executing in Node over the served envelope:
+`extractScheduleCompleteness` → `renderSchedulePopulation`, English and Persian, each line carrying
+all four numbers, the 105 non-driving rows, the source string and the same
+`data-population-digest` the server sent. That is the string the browser will paint; the click
+that paints it is still the owner's, and it is specified in §12.
+
+**What is in the two envelopes.** `preview-served-2100-en.json` and `preview-served-2100-fa.json` are the
+untouched `schedule-query-result.v1` answers: `contract_version`, `scope`, `query_id`, `answer_key`,
+`proposed_actions`, and under `data` the keys `activities`, `activity_count`, `calculation_run_identity`,
+`diagnostics`, `project_finish`, `schedule_check`, `schedule_completeness`. Each carries 2,100 entries under
+`data.activities`, `data.activity_count == 2100`, and a `data.schedule_completeness` block whose counts read
+`stored 2,100 · snapshot 2,100 · output 2,100 · returned_facts 2,100`. The two digests differ
+(`a1648ad93cf54271…` for `en`, `2d52c7521f3fdd4d…` for `fa`) while every population figure agrees.
+`preview-served-2100-summary-en.json` and `preview-served-2100-summary-fa.json` are the witness's own compact
+record of the same two runs — the completeness document, the equality triple, `served_rows`, `snapshot_id` and
+`snapshot_hash` — so the numbers can be read without opening 1.5 MB of rows.
+
+**And the workspace read model on the same population.** The v2 control-room read is the surface §5's display
+half talks to, so it was probed too: `GET /api/v2/workspace/control-room/read` against the same live server, with
+the three context headers the route requires, returns 200 with 2,152,367 bytes, `workspace.activities` carrying
+2,100 distinct activity rows whose first and last ids are `A100` and `Z2100` — the seeded population, not a page of
+it — in 6.0 s on a host that was running the merged-tree `pytest` at the same time. `sch-006-workspace-read-2100.txt`
+is that transcript and `sch-006-workspace-read-probe.py` is the probe, kept because the browser cell will sit on top
+of this read rather than on top of the query.
+
+One display limit does exist, and §5 permits exactly this kind. The per-reason exclusion note lists
+at most `POPULATION_EXCLUDED_IDS_SHOWN = 12` ids before saying how many more there are
+(`apps/web/src/schedule-cycle.ts:284`, `:419-429`), while the count printed beside them stays the
+full `ids.length`. Grepping the server side for the other kind — `LIMIT`, a slice, a named cap —
+across `authoritative_schedule_query.py`, `schedule_completeness.py`, `schedule_evaluator.py` and
+`activity_master_repository.py` returns only the two `SELECT 1 … LIMIT 1` existence probes against
+`wbs_master` (`activity_master_repository.py:411`, `:626`); nothing on the activity path slices a
+population.
+
+## 11. Merging main, and the gates on the combined head
+
+§9's two gates were run on the last head this branch made before `origin/main` moved.
+The owner's rule is that the merge gate runs on current main, so main was fetched and merged in
+rather than rebased over: 39 commits between the merge-base `18f32bd14…` and `origin/main`
+`c1c5e5b57…`, touching 150 files — 41 under `docs/workspace`, 35 under `src/construction_pm`,
+26 under `apps/web`. The merge commit is clean, with no conflict in the three files both
+sides changed (`deployment/production_runtime.py`, `http/production_composition.py`,
+`preview/runtime.py`), and the unit's own wiring survived it verbatim: `attach_returned_facts` and
+`require_explained` still appear in `authoritative_schedule_query.py` and `schedule_completeness.py`, and
+`persisted_activity_count` is still defined once — `activity_master_repository.py:733`, beside
+`persisted_activity_ids` at `:758` — and still passed in by all three compositions:
+`deployment/production_runtime.py:1267`, `http/production_composition.py:776`, and
+`stored_activity_counter=lambda scope: persisted_activity_count(` at `preview/runtime.py:1963`.
+
+After the merge came §10's preview-runtime witness. Both gates below are on that combined head, so
+the numbers §9 recorded for the pre-merge head are superseded rather than repeated:
+
+The merge also brought the files §4 item 7 had no chance to include, because they were written after
+the pre-merge head: PRO-001's `tests/test_update_progress.py`, `tests/test_update_progress_routes.py` and
+`tests/test_update_progress_production_composition.py`. They are not a separate must-not-regress run; the
+combined-tree command below collects them with everything else, which is the point of running the gate after
+the merge rather than before it.
+
+Python, CI's command (`python -m pytest -q`, `PYTHONPATH=src`, this worktree, on the merged head, the worktree
+recorded clean before the first test ran — the head's SHA is in the transcript's own `head=` line):
+
+```
+7435 passed, 367 skipped, 33 warnings, 17 subtests passed in 4956.50s (1:22:36)
+```
+
+No `FAILED` and no `ERROR` line appears in that log, and its stderr file is empty. The total is 273 passing tests
+above §9's: main's 39 commits brought their own suites, PRO-001's `test_update_progress*` among them, and this
+unit's preview-runtime witness added five. The skip count is unchanged from §9's head at 367. The warnings went
+from 30 to 33; the block is the same population as §9's — the unregistered `postgres` mark on five files, the
+`datetime.utcnow()` DeprecationWarning in `global_change_persistence.py:621`, the per-worker-thread psycopg
+skip notices in `tests/test_scheduling_job_postgres.py`, and the xpdf build-mismatch note in
+`tests/test_v26_reference_reproduction.py` — and the three extra lines were not attributed one by one, which is
+stated rather than inferred. The run took 1:22:36 against §9's 0:57:18; that difference is this host's contention,
+not the branch's, and it is the reason the gate is reported as a total rather than as a duration.
+
+Transcript: `sch-006-merged-pytest.txt`.
+
+Client, the six commands CI's web workflow runs — `npm test`'s three stages (`tsc -p tsconfig.test.json`, the
+`src/*.test.ts` sweep, `preview-server.test.mjs`), then `npm run typecheck`, `npm run build`,
+`npm run preview:smoke` — on the same combined tree:
+
+```
+tsc -p tsconfig.test.json      exit 0
+179 files src/*.test.ts        1,990 pass, 0 fail          (serially, one node process per file)
+node --test preview-server     16 tests, 16 pass, 0 fail
+npm run typecheck              exit 0
+npm run build                  exit 0   (five bundles, esbuild "Done in 4065ms")
+npm run preview:smoke          exit 0   ("CUBI preview smoke passed (26 checks).", port 4173)
+```
+
+**2,006 client tests, 0 failures, on 180 files.** The sweep is CI's own file set run through CI's own loader, one
+process per file instead of the single fan-out `tsx --test src/*.test.ts` invocation, because that fan-out is what
+killed §9's first attempt on this host's memory; the difference is process scheduling, not the code under test.
+The file count went from §9's 176 to 179 because main's merge brought three more client suites; the test count went
+1,920 → 1,990 for the same reason. §9's allocator deaths are not repeated here: this sweep ran after the Python
+gate had finished, with a free-memory wait in front of each file, and no file needed a retry.
+`sch-006-merged-npm.txt` carries the per-stage summary and the stages 4–6 log; `sch-006-merged-npm-tap.txt` is the
+runner's full TAP output for all 179 files, unedited, including the PowerShell `RemoteException` lines that are how
+PowerShell renders esbuild's stderr progress — every stage exited 0.
+
+Transcript: `sch-006-merged-npm.txt`. The client stages ran thirteen porcelain entries after the head — the four
+documents and evidence files this section is written from, plus the transcripts themselves — and
+`git status --porcelain -- src apps/web tests deployment` is empty, so no code file differed from
+the head the Python gate ran on.
+
+## 12. The click that is still owed, stated exactly
+
+Everything in this unit except one rendered line is witnessed. That line needs a visible Browser
+surface, which the in-app Browser reports it does not have while the chat's Browser panel is closed
+(`NATIVE_BROWSER_VIEWPORT_UNAVAILABLE`, `visible=false, attached=false`); pointer actions and
+screenshots are refused against a detached surface, and a scripted substitute would witness the
+script, not the product. The sequence is:
+
+1. The preview server is already up on this machine: `python -m construction_pm.preview.server
+   --database %TEMP%\sch006-browser.sqlite3 --port 4188`, process id in `%TEMP%\sch006-preview.pid`,
+   health on `GET /preview/health`. Its `preview-rps-01` now holds the 2,100 activities of §10, so the
+   line is witnessed at volume rather than at the demo fourteen.
+2. In the chat's Browser panel, open `http://127.0.0.1:4188/login?next=%2Fapp.html`.
+3. Click the submit button of the third form on that page — **Project administrator مدیر پروژه**
+   (accessibility index `[11]`, uid `3_11` in the last observation). It posts `/preview/login` with
+   `next=/workbench/`, so a successful click lands in the workspace, not back on the login page.
+4. Choose project `preview-rps-01`, open the **Schedule** menu, and in the Run Schedule window
+   (`section#cp-schedule-run`) press the button whose label is **Calculate and show results**
+   (`button[data-run-schedule]`; in Persian «محاسبه و نمایش نتیجه»). That is one click; the panel then
+   publishes a snapshot and issues the `kind=fact` query by itself.
+5. The witness is the paragraph the panel paints under the results table:
+   `#cp-schedule-run .cp-schedule-population`, with its `data-schedule-population` attribute and its
+   `data-population-digest` attribute. Expected text is the English line in
+   `sch-006-client-line-2100.txt` — stored 2,100 · in the snapshot 2,100 · calculated 2,100 ·
+   returned 2,100, 105 of them Level of Effort or WBS Summary — and the digest must equal the
+   `digest` field of the answer that run returns, not the digest in the file, because digests are
+   per calculation run.
+
+When that is done the row can move from `WIRED_WRITE` to `VERIFIED` with the browser cell named.
+Until then the matrix row says what §10 and §11 record: implemented, witnessed at three layers and at
+volume, with the browser cell open.
