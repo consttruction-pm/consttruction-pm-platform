@@ -1,0 +1,214 @@
+"""The plugin package Qoder installs, checked as a package.
+
+The connector suites prove what the Gateway serves once a session is authenticated.
+Nothing proved the artefact a user actually imports: the manifest parses, the skills
+carry frontmatter the host can activate on, the command declares its argument, the MCP
+declaration launches a module that exists, and no credential travelled with any of it.
+Those files are read by Qoder, not by Python, so a broken one ships silently and only
+surfaces as "the plugin loaded but nothing was there".
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+PLUGIN_DIRS = ("skills", "commands", "rules")
+PACKAGE_GLOBS = (".qoder-plugin/plugin.json", ".mcp.json", *[f"{d}/**/*" for d in PLUGIN_DIRS])
+
+# Qoder's documented plugin package ceiling. The components the host loads are what this
+# measures; shipping the repository tree would carry source the plugin never reads.
+PACKAGE_LIMIT_BYTES = 20 * 1024 * 1024
+
+_SECRET_SHAPES = (
+    re.compile(r"\bcp_[A-Za-z0-9_-]{8,}"),  # a CUBI OAuth access token
+    re.compile(r"\bcar_[A-Za-z0-9_-]{8,}"),  # a CUBI OAuth authorization code
+    re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]{8,}"),
+    re.compile(r"\b(pat|ghp|gho|xox[bap])_[A-Za-z0-9_-]{8,}"),
+    re.compile(r"\bsk-[A-Za-z0-9_-]{8,}"),
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    re.compile(r"(?i)\b(password|client_secret|api_key|access_token)\s*[:=]\s*\S{6,}"),
+)
+
+
+def _manifest() -> dict:
+    return json.loads((ROOT / ".qoder-plugin" / "plugin.json").read_text(encoding="utf-8"))
+
+
+def _mcp_declaration() -> dict:
+    return json.loads((ROOT / ".mcp.json").read_text(encoding="utf-8"))
+
+
+def _frontmatter(text: str) -> dict[str, str]:
+    """Parse the leading ``---`` block; Qoder reads these fields, not the prose."""
+
+    if not text.startswith("---"):
+        return {}
+    lines = text.splitlines()
+    fields: dict[str, str] = {}
+    for line in lines[1:]:
+        if line.strip() == "---":
+            return fields
+        key, sep, value = line.partition(":")
+        if sep:
+            fields[key.strip()] = value.strip()
+    return {}
+
+
+def _package_files() -> list[Path]:
+    found: set[Path] = set()
+    for pattern in PACKAGE_GLOBS:
+        found.update(p for p in ROOT.glob(pattern) if p.is_file())
+    return sorted(found)
+
+
+class TestTheManifestDescribesAPlugin:
+    def test_parses_and_carries_the_identity_qoder_installs(self) -> None:
+        manifest = _manifest()
+        for field in ("name", "displayName", "version", "description", "author", "repository"):
+            assert field in manifest, f"manifest is missing {field}"
+        assert re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", manifest["name"]), manifest["name"]
+        assert re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"]), manifest["version"]
+        assert manifest["description"].strip()
+        assert manifest["author"]["name"].strip()
+
+    def test_declares_only_components_that_exist(self) -> None:
+        manifest = _manifest()
+        for field in ("skills", "commands", "agents", "hooks"):
+            for entry in manifest.get(field, []) or []:
+                path = entry if isinstance(entry, str) else entry.get("path", "")
+                assert (ROOT / path).exists(), f"manifest declares {field} -> {path}, absent"
+
+    def test_the_convention_directories_it_relies_on_are_present(self) -> None:
+        assert (ROOT / "skills").is_dir()
+        assert (ROOT / ".mcp.json").is_file()
+        assert any((ROOT / "skills").glob("*/SKILL.md")), "no skill to activate"
+
+
+class TestEverySkillIsActivatable:
+    @pytest.mark.parametrize(
+        "skill", sorted((ROOT / "skills").glob("*/SKILL.md")), ids=lambda p: p.parent.name
+    )
+    def test_frontmatter_names_the_directory_and_says_when_to_use_it(self, skill: Path) -> None:
+        fields = _frontmatter(skill.read_text(encoding="utf-8"))
+        assert fields.get("name") == skill.parent.name, f"{skill}: name must match the directory"
+        description = fields.get("description", "")
+        assert len(description) >= 60, f"{skill}: description too thin to route on"
+        assert "Use when" in description, f"{skill}: no activation trigger"
+        assert skill.read_text(encoding="utf-8").split("---", 2)[-1].strip()
+
+    @pytest.mark.parametrize(
+        "skill", sorted((ROOT / "skills").glob("*/SKILL.md")), ids=lambda p: p.parent.name
+    )
+    def test_links_point_at_files_the_package_ships(self, skill: Path) -> None:
+        text = skill.read_text(encoding="utf-8")
+        for target in re.findall(r"\]\(\$\{QODER_PLUGIN_ROOT\}/([^)#]+)", text):
+            assert (ROOT / target).is_file(), f"{skill.parent.name}: dead link to {target}"
+
+
+class TestEveryCommandIsLoadable:
+    @pytest.mark.parametrize(
+        "command", sorted((ROOT / "commands").glob("*.md")), ids=lambda p: p.stem
+    )
+    def test_declares_a_description_and_its_argument(self, command: Path) -> None:
+        text = command.read_text(encoding="utf-8")
+        fields = _frontmatter(text)
+        assert fields.get("description", "").strip(), f"{command.name}: no description"
+        assert fields.get("argument-hint", "").strip(), f"{command.name}: no argument-hint"
+        assert "$ARGUMENTS" in text, f"{command.name}: ignores what the user typed"
+
+    def test_the_command_names_tools_the_composition_registers(self) -> None:
+        from construction_pm.qoder_capability_registration import (
+            CANONICAL_CAPABILITY_PERMISSIONS,
+        )
+
+        text = (ROOT / "commands" / "cubi-project-status.md").read_text(encoding="utf-8")
+        cited = set(re.findall(r"`([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)`", text))
+        assert cited, "the command cites no tool, so it cannot be checked against the surface"
+        unreachable = sorted(cited - set(CANONICAL_CAPABILITY_PERMISSIONS))
+        assert not unreachable, f"command promises unreachable tools: {unreachable}"
+
+    def test_the_command_promises_no_internal_only_cloud_agents_tool(self) -> None:
+        from construction_pm.qoder_agent_bridge import QODER_AGENT_TOOL_NAMES
+
+        text = (ROOT / "commands" / "cubi-project-status.md").read_text(encoding="utf-8")
+        leaked = sorted(name for name in QODER_AGENT_TOOL_NAMES if f"`{name}`" in text)
+        assert not leaked, f"public command advertises an internal-only tool: {leaked}"
+
+
+class TestTheMCPDeclarationLaunchesSomething:
+    def test_is_a_qoder_compatible_stdio_registration(self) -> None:
+        declaration = _mcp_declaration()
+        assert set(declaration) == {"mcpServers"}, "top level must be mcpServers"
+        servers = declaration["mcpServers"]
+        assert servers, "no server declared"
+        for name, server in servers.items():
+            assert isinstance(server.get("command"), str), f"{name}: no command"
+            assert isinstance(server.get("args"), list), f"{name}: no args"
+            assert "url" not in server, f"{name}: a url is not this connector's transport"
+
+    def test_the_module_it_names_imports(self) -> None:
+        server = next(iter(_mcp_declaration()["mcpServers"].values()))
+        argv = [server["command"], *server["args"]]
+        assert "-m" in argv, argv
+        module = argv[argv.index("-m") + 1]
+        assert importlib.util.find_spec(module) is not None, f"{module} is not importable"
+
+    def test_env_carries_no_credential_and_no_machine_specific_path(self) -> None:
+        for name, server in _mcp_declaration()["mcpServers"].items():
+            env = server.get("env") or {}
+            assert isinstance(env, dict), f"{name}: env must be a mapping"
+            for key, value in env.items():
+                assert not str(value).strip(), f"{name}.{key}: a value cannot ship in the package"
+            assert str(server.get("cwd", ".")) in {".", ""}, f"{name}: cwd must stay the plugin root"
+
+
+class TestNoSecretTravelsWithThePackage:
+    @pytest.mark.parametrize("path", _package_files(), ids=lambda p: str(p.relative_to(ROOT)))
+    def test_shipped_file_holds_no_credential_shape(self, path: Path) -> None:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for pattern in _SECRET_SHAPES:
+            match = pattern.search(text)
+            assert match is None, f"{path.relative_to(ROOT)}: looks like a secret: {match}"
+
+    def test_the_package_stays_under_the_publishing_limit(self) -> None:
+        total = sum(path.stat().st_size for path in _package_files())
+        assert total < PACKAGE_LIMIT_BYTES, f"{total} bytes of plugin components"
+
+
+class TestTheConnectorBootsOnAnEmptyEnvironment:
+    """The declared env is empty, so booting must not need a database to be named."""
+
+    def test_a_blank_store_setting_still_composes_the_surface(
+        self, monkeypatch, capsys
+    ) -> None:
+        from construction_pm import mcp_server_cli
+
+        captured: dict[str, object] = {}
+
+        def _capture(gateway, config, *, authenticator, project_access, **kwargs):
+            captured["tools"] = tuple(gateway.registry.snapshot())
+            captured["gateway"] = gateway
+
+        monkeypatch.setenv("CUBI_MCP_DB", "   ")
+        monkeypatch.delenv("CUBI_MCP_CREDENTIAL", raising=False)
+        monkeypatch.delenv("CUBI_PUBLIC_ORIGIN", raising=False)
+        monkeypatch.setattr(mcp_server_cli, "run_mcp_server", _capture)
+        mcp_server_cli.main()
+
+        assert captured["tools"], "the connector registered nothing when no database was named"
+        ids = {contract.capability_id for contract in captured["tools"]}
+        from construction_pm.qoder_agent_bridge import QODER_AGENT_TOOL_NAMES
+
+        assert not ids & set(QODER_AGENT_TOOL_NAMES), (
+            f"the public registration advertises internal-only tools: "
+            f"{sorted(ids & set(QODER_AGENT_TOOL_NAMES))}"
+        )
+        note = capsys.readouterr().err
+        assert "capabilities registered" in note
+        assert "CUBI_MCP_DB" in note, "an ephemeral store must be named on stderr"

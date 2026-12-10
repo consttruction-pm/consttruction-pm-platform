@@ -34,6 +34,7 @@ from .mcp_authentication import MCPAuthenticator
 from .mcp_server import MCPServerConfig, run_mcp_server
 from .oauth_authorization import OAuthAuthorizationService
 from .oauth_store import SQLiteOAuthStore
+from .preview.storage import PreviewStore
 from .p6_baseline_activity_repository import SQLiteP6BaselineActivityRepository
 from .p6_baseline_repository import SQLiteP6BaselineRepository
 from .p6_baseline_update import P6BaselineUpdateService
@@ -62,7 +63,7 @@ def main() -> None:
     import os
     import secrets
 
-    db_path = os.environ.get("CUBI_MCP_DB", ":memory:")
+    db_path = (os.environ.get("CUBI_MCP_DB") or "").strip() or ":memory:"
     conn = sqlite3.connect(db_path)
     conn.execute("PRAGMA foreign_keys = ON")
 
@@ -77,6 +78,11 @@ def main() -> None:
     audit_sink = SQLiteGatewayAuditSink(conn)
     audit_sink.initialize()
     access_store = SqlProjectAccessStore.for_preview(conn)
+    # ``ensure_schema`` only adds the grant columns; the membership table itself belongs
+    # to the preview registers, which a store nobody has bootstrapped does not have. The
+    # plugin launches with an empty environment, so without this the connector died on an
+    # OperationalError traceback before it could answer a single JSON-RPC request.
+    PreviewStore(conn)
     access_store.ensure_schema()
     project_access = ProjectAccessService(access_store)
     policy = default_project_policy()
@@ -162,6 +168,21 @@ def main() -> None:
         ),
     )
     register_tools_as_capabilities(registry, tools)
+
+    # The plugin's own launch ships an empty environment, so an anonymous store is the
+    # common case rather than the exception. stdout carries JSON-RPC only, so the fact
+    # goes to stderr where the host's server log shows it: "no capabilities discovered"
+    # otherwise reads as a broken deployment instead of a store nobody named.
+    print(
+        "cubi-mcp: {} capabilities registered over {}".format(
+            len(tools),
+            "an ephemeral in-memory store (set CUBI_MCP_DB to the engineer database)"
+            if db_path == ":memory:"
+            else db_path,
+        ),
+        file=sys.stderr,
+        flush=True,
+    )
 
     # Real CUBI identity — no hardcoded principal, no AllowAll on the MCP path.
     identity_store = SQLiteIdentityStore(conn)
