@@ -1230,6 +1230,36 @@ def _initialize_global_change_registers(connection: Any) -> None:
     PostgresGlobalChangeDefinitionStore(connection).initialize()
 
 
+def _initialize_oauth_authorization_server(connection: Any) -> None:
+    """Give a Postgres-backed deployment the four grant relations of §9.
+
+    The authorization server is the only way a connector reaches a CUBI account, so
+    its state has to live in the same database as the identity it authenticates
+    against: a restart must not hand out a second code for a spent one, and a revoke
+    has to survive the process that issued it. ``oauth_clients`` and
+    ``oauth_client_consent`` hold the administrator's registration and the account
+    owner's recorded approval; ``oauth_authorization_code`` and ``oauth_token`` hold
+    only hashes, never a presented secret.
+
+    These relations carry credential material, so they get the step-16 direct-API
+    lock that every table created after it receives. Without it the Supabase client
+    roles could read a row and replay a token hash.
+    """
+
+    from ..oauth_store import PostgresOAuthStore
+
+    PostgresOAuthStore(connection).initialize()
+    _harden_tables(
+        connection,
+        (
+            "oauth_clients",
+            "oauth_authorization_code",
+            "oauth_token",
+            "oauth_client_consent",
+        ),
+    )
+
+
 # -- tracking and leveling document registers (steps 49, 50) --------------
 def _initialize_tracking_layout_register(connection: Any) -> None:
     """Give a Postgres-backed deployment the two relations the Tracking window saves to.
@@ -1395,6 +1425,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(48, "global-change-registers", 1, _initialize_global_change_registers),
     MigrationStep(49, "tracking-layout-register", 1, _initialize_tracking_layout_register),
     MigrationStep(50, "leveling-log-register", 1, _initialize_leveling_log_register),
+    MigrationStep(
+        51,
+        "oauth-authorization-server",
+        1,
+        _initialize_oauth_authorization_server,
+    ),
 )
 
 

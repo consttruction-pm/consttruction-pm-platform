@@ -121,10 +121,11 @@ def test_a_database_recorded_through_the_gateway_step_applies_the_registers() ->
     # Step 46 was the tail of the registry until step 47 (the identity
     # account-type columns) and step 48 (the global change registers), so a boot
     # recorded through the AI gateway step applies the baseline registers and the
-    # two steps that followed it.
-    # Steps 49 (the tracking-layout register) and 50 (the leveling-log register) were
-    # appended after the global change registers, and the registry runs in version order.
-    assert [step["version"] for step in report.applied] == [46, 47, 48, 49, 50]
+    # steps that followed it.
+    # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
+    # 51 (the OAuth authorization server) were appended after the global change registers,
+    # and the registry runs in version order.
+    assert [step["version"] for step in report.applied] == [46, 47, 48, 49, 50, 51]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 46))
     for relation in _REGISTERS:

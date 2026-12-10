@@ -32,6 +32,10 @@ class AIActionRuntimeContext:
     project_id: str
     project_revision_id: str
     roles: frozenset[str] = frozenset()
+    # Carried from the authenticated session, never from the payload. The
+    # Engineering policy treats "" as a pre-column session and falls back to the
+    # role tokens; a value supplied by the model would be a forgeable grant.
+    account_type: str = ""
 
     def validate(self) -> None:
         for name, value in (
