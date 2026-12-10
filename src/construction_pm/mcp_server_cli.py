@@ -25,40 +25,19 @@ from .application.authorization import default_project_policy
 from .backend_p0.transactions import SQLiteTransactionManager
 from .form_builder_api import FormBuilderAPI
 from .form_builder_repository import SQLiteFormBuilderRepository
+from .gateway_audit_sqlite import SQLiteGatewayAuditSink
+from .gateway_engineering_authorization import EngineeringGatewayAuthorizer
 from .identity_session import IdentityService, SQLiteIdentityStore
 from .mcp_authentication import MCPAuthenticator
 from .mcp_server import MCPServerConfig, run_mcp_server
+from .p6_baseline_activity_repository import SQLiteP6BaselineActivityRepository
+from .p6_baseline_repository import SQLiteP6BaselineRepository
+from .p6_baseline_update import P6BaselineUpdateService
+from .p6_current_activity_value_repository import SQLiteP6CurrentActivityRepository
+from .project_collaboration import ProjectAccessService, SqlProjectAccessStore
 from .project_comparison import ProjectComparisonService
 from .qoder_capability_registration import register_tools_as_capabilities
 from .schedule_input_snapshot_repository import SQLiteScheduleInputSnapshotRepository
-
-
-class _AllowAllAuthorizer:
-    """Development authorizer that allows all operations.
-
-    Production deployments MUST replace this with a real authorizer
-    backed by CUBI identity and entitlement services.
-    """
-
-    def allowed(self, principal, contract) -> bool:
-        return True
-
-
-class _InMemoryAuditSink:
-    """In-memory audit sink for development. Production uses PostgresAIGatewayStore."""
-
-    def __init__(self) -> None:
-        self.events: list[dict] = []
-
-    def record(self, *, principal, capability_id, version, event_type, metadata) -> None:
-        self.events.append({
-            "principal_subject": principal.subject_id,
-            "tenant_id": principal.tenant_id,
-            "capability_id": capability_id,
-            "version": version,
-            "event_type": event_type,
-            "metadata": dict(metadata),
-        })
 
 
 def main() -> None:
@@ -75,8 +54,16 @@ def main() -> None:
     snapshot_repository = SQLiteScheduleInputSnapshotRepository(conn)
 
     registry = CapabilityRegistry()
-    audit_sink = _InMemoryAuditSink()
-    authorizer = _AllowAllAuthorizer()
+    # Real Engineering authorization over a durable audit trail. An allow-all
+    # authorizer made every registered capability reachable by any session, and an
+    # in-memory sink lost the record of who ran what when the process exited.
+    audit_sink = SQLiteGatewayAuditSink(conn)
+    audit_sink.initialize()
+    access_store = SqlProjectAccessStore.for_preview(conn)
+    access_store.ensure_schema()
+    project_access = ProjectAccessService(access_store)
+    policy = default_project_policy()
+    authorizer = EngineeringGatewayAuthorizer(policy=policy, grants=project_access)
 
     gateway = UniversalCapabilityGateway(
         registry,
@@ -84,12 +71,15 @@ def main() -> None:
         audit_sink=audit_sink,
     )
 
-    # Build a minimal comparison service for the MCP server
-    baseline_service = type("MockBaselineService", (), {
-        "compare_from_source": lambda self, scope, baseline_id: [],
-    })()
+    # The comparison tool reads real baseline repositories. A stub that returned
+    # no rows would report an empty comparison as a finding.
     comparison_service = ProjectComparisonService(
-        baseline_service=baseline_service,
+        baseline_service=P6BaselineUpdateService(
+            repository=SQLiteP6BaselineActivityRepository(conn),
+            transaction_manager=transaction_manager,
+            baseline_repository=SQLiteP6BaselineRepository(conn),
+            current_source=SQLiteP6CurrentActivityRepository(conn),
+        ),
         activity_repository=None,
         snapshot_repository=snapshot_repository,
     )
@@ -99,13 +89,11 @@ def main() -> None:
     )
 
     form_repository = SQLiteFormBuilderRepository(conn)
-    form_api = FormBuilderAPI(
-        form_repository,
-        default_project_policy(),
-    )
+    form_api = FormBuilderAPI(form_repository, policy)
     form_deps = FormToolDependencies(
         form_api=form_api,
-        authorization_policy=default_project_policy(),
+        authorization_policy=policy,
+        project_access=project_access,
     )
 
     tools = build_ai_action_tools(
@@ -123,15 +111,19 @@ def main() -> None:
     identity_service = IdentityService(identity_store, csrf_secret=csrf_secret)
     authenticator = MCPAuthenticator(identity_service)
 
+    # An operator may pin the deployment to one project. With nothing pinned, a
+    # session discovers nothing until cubi/project_select authorizes a membership.
     config = MCPServerConfig(
-        tenant_id="default",
-        subject_id="mcp-user",
-        project_id="default-project",
-        revision_id="0",
-        roles=("project_manager",),
+        project_id=(os.environ.get("CUBI_MCP_PROJECT") or "").strip() or None,
+        revision_id=(os.environ.get("CUBI_MCP_REVISION") or "").strip() or None,
     )
 
-    run_mcp_server(gateway, config, authenticator=authenticator)
+    run_mcp_server(
+        gateway,
+        config,
+        authenticator=authenticator,
+        project_access=project_access,
+    )
 
 
 if __name__ == "__main__":

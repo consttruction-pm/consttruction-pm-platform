@@ -45,9 +45,11 @@ class _RecordingAuthorizer:
     def __init__(self, allow: bool = True) -> None:
         self.allow = allow
         self.calls: list[tuple[str, str]] = []
+        self.principals: list[GatewayPrincipal] = []
 
     def allowed(self, principal: GatewayPrincipal, contract: CapabilityContract) -> bool:
         self.calls.append((principal.subject_id, contract.capability_id))
+        self.principals.append(principal)
         return self.allow
 
 
@@ -157,13 +159,9 @@ def _auth_request(method: str, params: dict | None = None, *, id: int | str | No
 
 @pytest.fixture()
 def config():
-    return MCPServerConfig(
-        tenant_id="tenant-1",
-        subject_id="user-1",
-        project_id="project-1",
-        revision_id="1",
-        roles=("project_manager",),
-    )
+    # Deployment scope only. Identity has no place in the configuration: every
+    # principal comes from the resolved session token.
+    return MCPServerConfig(project_id="project-1", revision_id="1")
 
 
 @pytest.fixture()
@@ -389,7 +387,13 @@ class TestMCPAuthorization:
         identity = _AUTHENTICATOR.resolve(_TOKEN)
         assert len(authorizer.calls) > 0
         assert authorizer.calls[0][0] == identity.user_id
-        assert authorizer.calls[0][0] != config.subject_id
+        # The principal the Gateway authorizes is the session's own identity: the
+        # stored account type and the deployment project scope, never a value a
+        # model could put in the tool arguments.
+        principal = authorizer.principals[0]
+        assert principal.tenant_id == identity.tenant_id
+        assert principal.account_type == identity.account_type
+        assert principal.project_id == config.project_id
 
 
 class TestMCPMethodNotFound:
@@ -529,3 +533,118 @@ class TestMCPEndToEnd:
 
         event_types = [e["event_type"] for e in audit.events]
         assert any("succeeded" in et or "started" in et for et in event_types)
+
+
+class _StubProjectAccess:
+    """Project-access resolver that answers only for listed membership rows."""
+
+    def __init__(self, rows: set[tuple[str, str]] = frozenset()) -> None:
+        self.rows = rows
+        self.queries: list[tuple[str, str, str]] = []
+
+    def grant_for(self, tenant_id: str, project_id: str, user_id: str):
+        self.queries.append((tenant_id, project_id, user_id))
+        return object() if (project_id, user_id) in self.rows else None
+
+
+class TestMCPProjectScope:
+    """Project scope is decided by the server from a membership row, never by the caller."""
+
+    def test_select_without_membership_is_refused(self, config):
+        gateway, authorizer, _ = _make_gateway(contracts=[_make_contract()])
+        access = _StubProjectAccess()
+        server = MCPServer(
+            gateway=gateway, config=config, authenticator=_AUTHENTICATOR, project_access=access
+        )
+        server.handle_request(_request("initialize", {}))
+        identity = _AUTHENTICATOR.resolve(_TOKEN)
+
+        result = server.handle_request(
+            _auth_request("cubi/project_select", {"project_id": "project-stranger"})
+        )
+
+        assert result["error"]["message"] == "MCP_PROJECT_NOT_AUTHORIZED"
+        # The refusal came from reading the membership row, not from a claim in the
+        # request: the resolver was asked about this user and this project.
+        assert access.queries == [(identity.tenant_id, "project-stranger", identity.user_id)]
+        assert authorizer.principals == []
+
+    def test_selected_project_replaces_the_deployment_default(self, config):
+        gateway, authorizer, _ = _make_gateway(contracts=[_make_contract()])
+        identity = _AUTHENTICATOR.resolve(_TOKEN)
+        access = _StubProjectAccess({("project-selected", identity.user_id)})
+        server = MCPServer(
+            gateway=gateway, config=config, authenticator=_AUTHENTICATOR, project_access=access
+        )
+        server.handle_request(_request("initialize", {}))
+
+        selected = server.handle_request(
+            _auth_request("cubi/project_select", {"project_id": "project-selected", "revision_id": "7"})
+        )
+        assert selected["result"]["selected"] is True
+        assert selected["result"]["project_id"] == "project-selected"
+        assert selected["result"]["account_type"] == identity.account_type
+
+        server.handle_request(_auth_request("tools/call", {"name": "evm-summary", "arguments": {}}))
+
+        assert authorizer.principals[0].project_id == "project-selected"
+        assert authorizer.principals[0].revision_id == "7"
+
+    def test_status_reports_where_the_scope_came_from(self, config):
+        gateway, _, _ = _make_gateway(contracts=[_make_contract()])
+        identity = _AUTHENTICATOR.resolve(_TOKEN)
+        server = MCPServer(
+            gateway=gateway,
+            config=config,
+            authenticator=_AUTHENTICATOR,
+            project_access=_StubProjectAccess({("project-selected", identity.user_id)}),
+        )
+        server.handle_request(_request("initialize", {}))
+
+        default = server.handle_request(_auth_request("auth/status"))
+        assert default["result"]["scope_source"] == "deployment_default"
+        assert default["result"]["project_id"] == "project-1"
+
+        server.handle_request(_auth_request("cubi/project_select", {"project_id": "project-selected"}))
+        selected = server.handle_request(_auth_request("auth/status"))
+        assert selected["result"]["scope_source"] == "selected"
+        assert selected["result"]["project_id"] == "project-selected"
+
+    def test_select_requires_authentication(self, config):
+        gateway, _, _ = _make_gateway(contracts=[_make_contract()])
+        server = MCPServer(
+            gateway=gateway, config=config, authenticator=_AUTHENTICATOR,
+            project_access=_StubProjectAccess(),
+        )
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(_request("cubi/project_select", {"project_id": "project-1"}))
+
+        assert "error" in result
+        assert server._project_scope == {}
+
+    def test_select_without_a_resolver_is_refused_not_allowed(self, config):
+        gateway, _, _ = _make_gateway(contracts=[_make_contract()])
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(
+            _auth_request("cubi/project_select", {"project_id": "project-1"})
+        )
+
+        assert result["error"]["message"] == "MCP_PROJECT_ACCESS_NOT_CONFIGURED"
+
+    def test_logout_drops_the_pinned_scope(self, config):
+        gateway, _, _ = _make_gateway(contracts=[_make_contract()])
+        identity = _AUTHENTICATOR.resolve(_TOKEN)
+        server = MCPServer(
+            gateway=gateway, config=config, authenticator=_AUTHENTICATOR,
+            project_access=_StubProjectAccess({("project-selected", identity.user_id)}),
+        )
+        server.handle_request(_request("initialize", {}))
+        server.handle_request(_auth_request("cubi/project_select", {"project_id": "project-selected"}))
+        assert server._project_scope != {}
+
+        server.handle_request(_auth_request("auth/logout"))
+
+        assert server._project_scope == {}

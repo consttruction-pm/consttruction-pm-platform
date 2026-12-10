@@ -8,6 +8,8 @@ Protocol: JSON-RPC 2.0 with Content-Length headers (same as LSP).
 
 Supported methods:
 - initialize: handshake and capability announcement
+- auth/login, auth/logout, auth/status: CUBI session identity
+- cubi/project_select: pin a project after its membership row is read
 - tools/list: discover CUBI capabilities via Gateway
 - tools/call: invoke a CUBI capability via Gateway
 - shutdown: graceful termination
@@ -21,6 +23,10 @@ from dataclasses import dataclass, field
 from typing import IO, Any, Mapping
 
 from .ai_gateway import CapabilityRegistry, GatewayPrincipal, UniversalCapabilityGateway
+from .application.authorization import (
+    ACCOUNT_GLOBAL_ADMIN,
+    account_type_for_roles,
+)
 from .mcp_authentication import (
     MCPAuthenticatedIdentity,
     MCPAuthenticationError,
@@ -60,13 +66,17 @@ INTERNAL_ERROR = -32603
 
 @dataclass
 class MCPServerConfig:
-    """Configuration for the MCP server."""
+    """Deployment scope for the MCP surface. It never carries a principal.
 
-    tenant_id: str = "default"
-    subject_id: str = "mcp-user"
+    Identity comes only from the authenticator, so there is no default user and no
+    default role here. ``project_id`` is the scope a session starts in; a session
+    moves to another project only through ``cubi/project_select``, which reads the
+    membership row before pinning it. A model or a Qoder prompt cannot name a
+    project the account is not a member of.
+    """
+
     project_id: str | None = None
     revision_id: str | None = None
-    roles: tuple[str, ...] = ("project_manager",)
 
 
 @dataclass
@@ -86,37 +96,33 @@ class MCPServer:
     gateway: UniversalCapabilityGateway
     config: MCPServerConfig = field(default_factory=MCPServerConfig)
     authenticator: MCPAuthenticator | None = None
-    _session: QoderSession | None = field(default=None, init=False, repr=False)
+    project_access: object | None = None
     _initialized: bool = field(default=False, init=False, repr=False)
+    _project_scope: dict[str, tuple[str | None, str | None]] = field(
+        default_factory=dict, init=False, repr=False
+    )
 
-    def _get_session(self, identity: MCPAuthenticatedIdentity | None = None) -> QoderSession:
-        if identity is not None:
-            principal = GatewayPrincipal(
-                subject_id=identity.user_id,
-                tenant_id=identity.tenant_id,
-                roles=tuple(sorted(identity.roles)),
-                active_context="personal",
-                project_id=self.config.project_id,
-                revision_id=self.config.revision_id,
-            )
-            return QoderSession(
-                principal=principal,
-                session_id=f"mcp-{uuid.uuid4().hex[:12]}",
-            )
-        if self._session is None:
-            principal = GatewayPrincipal(
-                subject_id=self.config.subject_id,
-                tenant_id=self.config.tenant_id,
-                roles=self.config.roles,
-                active_context="personal",
-                project_id=self.config.project_id,
-                revision_id=self.config.revision_id,
-            )
-            self._session = QoderSession(
-                principal=principal,
-                session_id=f"mcp-{uuid.uuid4().hex[:12]}",
-            )
-        return self._session
+    def _get_session(self, identity: MCPAuthenticatedIdentity) -> QoderSession:
+        project_id, revision_id = self._project_scope.get(
+            identity.session_token_hash,
+            (self.config.project_id, self.config.revision_id),
+        )
+        principal = GatewayPrincipal(
+            subject_id=identity.user_id,
+            tenant_id=identity.tenant_id,
+            roles=tuple(sorted(identity.roles)),
+            active_context="personal",
+            project_id=project_id,
+            revision_id=revision_id,
+            # The stored account column travels with the resolved identity and is
+            # never read from the request. Without it the Engineering policy would
+            # treat a Pro User session as predating the column.
+            account_type=identity.account_type,
+        )
+        return QoderSession(
+            principal=principal,
+            session_id=f"mcp-{uuid.uuid4().hex[:12]}",
+        )
 
     def _require_identity(self, params: Any) -> MCPAuthenticatedIdentity:
         if self.authenticator is None:
@@ -188,6 +194,8 @@ class MCPServer:
             return self._handle_auth_logout(params)
         if method == "auth/status":
             return self._handle_auth_status(params)
+        if method == "cubi/project_select":
+            return self._handle_project_select(params)
         if method == "tools/list":
             return self._handle_tools_list(params)
         if method == "tools/call":
@@ -221,12 +229,72 @@ class MCPServer:
         token = extract_token(params)
         if not token:
             raise MCPError(INVALID_PARAMS, "Session token is required")
-        return self.authenticator.logout(token)
+        pinned_hash: str | None = None
+        try:
+            pinned_hash = self.authenticator.resolve(token).session_token_hash
+        except MCPAuthenticationError:
+            pinned_hash = None
+        result = self.authenticator.logout(token)
+        if pinned_hash is not None:
+            self._project_scope.pop(pinned_hash, None)
+        return result
 
     def _handle_auth_status(self, params: Any) -> dict[str, Any]:
         if self.authenticator is None:
             return {"authenticated": False}
-        return self.authenticator.status(extract_token(params))
+        status = self.authenticator.status(extract_token(params))
+        identity: MCPAuthenticatedIdentity | None = None
+        try:
+            identity = self.authenticator.resolve(extract_token(params))
+        except MCPAuthenticationError:
+            identity = None
+        if identity is None:
+            return status
+        if identity.session_token_hash in self._project_scope:
+            project_id, revision_id = self._project_scope[identity.session_token_hash]
+            status["project_id"] = project_id
+            status["revision_id"] = revision_id
+            status["scope_source"] = "selected"
+        else:
+            status["project_id"] = self.config.project_id
+            status["revision_id"] = self.config.revision_id
+            status["scope_source"] = "deployment_default"
+        return status
+
+    def _handle_project_select(self, params: Any) -> dict[str, Any]:
+        """Pin one project to a session after its membership row is read.
+
+        Without a membership row the account cannot act in the project, and the
+        refusal deliberately reads the same as a project that does not exist.
+        """
+
+        if not isinstance(params, Mapping):
+            raise MCPError(INVALID_PARAMS, "Params must be an object")
+        identity = self._require_identity(params)
+        if self.project_access is None:
+            raise MCPError(INVALID_REQUEST, "MCP_PROJECT_ACCESS_NOT_CONFIGURED")
+        raw_project = params.get("project_id")
+        if not isinstance(raw_project, str) or not raw_project.strip():
+            raise MCPError(INVALID_PARAMS, "project_id is required")
+        project_id = raw_project.strip()
+        raw_revision = params.get("revision_id")
+        revision_id = None if raw_revision is None else str(raw_revision).strip() or None
+        account_type = identity.account_type or account_type_for_roles(identity.roles)
+        if account_type != ACCOUNT_GLOBAL_ADMIN:
+            grant = self.project_access.grant_for(
+                identity.tenant_id, project_id, identity.user_id
+            )
+            if grant is None:
+                raise MCPError(INVALID_REQUEST, "MCP_PROJECT_NOT_AUTHORIZED")
+        self._project_scope[identity.session_token_hash] = (project_id, revision_id)
+        return {
+            "selected": True,
+            "project_id": project_id,
+            "revision_id": revision_id,
+            "tenant_id": identity.tenant_id,
+            "roles": sorted(identity.roles),
+            "account_type": account_type,
+        }
 
     def _handle_initialize(self, params: Any) -> dict[str, Any]:
         self._initialized = True
@@ -243,6 +311,7 @@ class MCPServer:
 
     def _handle_shutdown(self) -> None:
         self._initialized = False
+        self._project_scope.clear()
 
     def _handle_tools_list(self, params: Any) -> dict[str, Any]:
         if not self._initialized:
@@ -388,6 +457,7 @@ def run_mcp_server(
     config: MCPServerConfig | None = None,
     *,
     authenticator: MCPAuthenticator | None = None,
+    project_access: object | None = None,
     stdin: IO[bytes] | None = None,
     stdout: IO[bytes] | None = None,
 ) -> None:
@@ -398,6 +468,7 @@ def run_mcp_server(
         gateway=gateway,
         config=config or MCPServerConfig(),
         authenticator=authenticator,
+        project_access=project_access,
     )
 
     while True:
