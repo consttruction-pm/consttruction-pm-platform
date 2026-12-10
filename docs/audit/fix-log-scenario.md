@@ -1003,3 +1003,46 @@ leg was not rate-limited, and the production deployment reached Ready after the 
 | `py -3 -m pytest tests/test_scenario_diff.py tests/test_scenario_http_routes.py::test_the_served_preview_answers_the_risk_question_from_printed_p23` | **36 passed / 0 failed** in 30.46s (`PYTHONPATH=src`, so this tree's `construction_pm` is the one loaded) |
 | citations in `scenario_diff.py` | `G57535-02 p.23` × 1 (the served note), `p.23` × 2, `p.22` × 2 — both p.22 mentions are inside the measurement comment that explains why the note does **not** cite p.22 |
 | line endings | bare LF = 0 |
+
+### SC-17 — p.88's access-rights Note answers as a grant refusal, not a broken write (status refusal, 2026-12-10)
+
+**Why this unit existed.** Help's "Define a what-if project" sheet is **printed p.88 of 93** — measured in the v26 corpus at lines
+**6531-6542** (title 6531, the four steps ending at `4. Select What-If in the Status field.` = 6538) with the sheet's own closing
+footer `Copyright … Page 88 of 93` at line **6565**. CUBI already answered the page's procedure in the page's own order:
+`scenario_api.create_reflection` copies the project first and writes the audited status second, so the source is only ever read.
+What it did not honour was the Note at **6541-6542** — "Changing a project's status requires the appropriate access rights." A
+missing grant surfaced as `SCENARIO_STATUS_WRITE_FAILED`, which the HTTP table maps to **500**, so an operator without the grant
+was told the write broke, and the interface echoed the server's English reason in every locale.
+
+**What changed.** `_status_failure` (`src/construction_pm/scenario_api.py:683`) now splits the two answers: an `AuthorizationError`
+becomes `SCENARIO_STATUS_WRITE_DENIED` with `access_rights_required=True` (`scenario_api.py:698-704`) and a real storage failure
+keeps `SCENARIO_STATUS_WRITE_FAILED` with `access_rights_required=False` (`:712`); both name the `reflection_project_id` that is
+left behind, because a reflection is a project and this repository has no project-delete path (DEC-003/DEC-004).
+`src/construction_pm/http/scenario_routes.py:78` maps the denial to **403**, next to the `SCENARIO_MERGE_WRITE_DENIED` precedent,
+and **500** stays reserved for the write that actually failed. The client gained one reason in the shared table —
+`statusWriteDeniedReason` (`apps/web/src/scenario-merge-dialog.ts:256`), wired at `:319` — and `apps/web/src/main.ts` shows that
+sentence for the *Create Reflection* command instead of the code-only line that said nothing about the created-but-unlinked project.
+
+**What is pinned.** `tests/test_scenario_service.py:677` asserts the denial's classification and `:728` asserts that a storage
+failure keeps the write-failure answer, so the split cannot quietly collapse back into one code;
+`tests/test_scenario_http_routes.py:1073` is the served witness on the deployed composition — 403, the code, the message key, a
+sentence containing "access rights", `details.access_rights_required is True`, the leftover project reading back over HTTP as
+`404 SCENARIO_NOT_A_REFLECTION`, and the same create answering **201** once the staged seam is restored.
+`tests/test_scenario_service.py:444` (`test_status_event_is_recorded_for_the_what_if_change`) is untouched and remains the control
+that the ordinary mark succeeds — measured, not assumed: `create_project` writes the creator's owner row and
+`permissions_for_access_level` grants an owner every permission, so this refusal is defence-in-depth under the real policy.
+Nothing was weakened: the unit adds two service definitions, one HTTP witness and one client test.
+
+**Numbers.** Targeted on the branch head before the main merge: `tests/test_scenario_service.py -k "what_if_mark or status_event"`
+**3 passed / 38 deselected** in 27.40s; `tests/test_scenario_http_routes.py -k denied_what_if_mark` **1 passed / 19 deselected** in
+37.09s; `npx tsx --test src/scenario-merge-dialog.test.ts` **22 tests / 22 pass / 0 fail**; bare LF = 0 in all seven touched files.
+The full backend gate ran to its final number on that head: **7382 passed, 367 skipped, 0 failed, exit 0** in 4615.70s (1:16:55),
+with `PYTHONPATH=src` so the tree under test is the one loaded.
+
+**On the merged main.** `7ba38d5f1` was merged into the branch (shared file: `apps/web/src/main.ts`, clean), and the same gates were
+re-run on that combined head: the scenario selection (`test_scenario_diff`, `test_scenario_http_routes`, `test_scenario_merge`,
+`test_scenario_merge_concurrency`, `test_scenario_postgres_runs`, `test_scenario_service`, `test_scenario_source_links`) answered
+**157 passed in 70.05s**, the three client scenario files answered **45 tests / 45 pass / 0 fail**, and `npm run typecheck` exited
+**0**. CI on that same head: `test (3.11)`, `test (3.12)`, `test (3.13)`, `web`, and the four `typecheck` legs all
+completed/success, plus the preview deployment. The unit squash-merged as `e069e732e`.
+
