@@ -52,7 +52,11 @@ from .activity_master_repository import (
     ActivityMasterRepository,
     ActivityPersistenceError,
 )
-from .application.authorization import ACCOUNT_GLOBAL_ADMIN, is_platform_owner
+from .application.authorization import (
+    ACCOUNT_GLOBAL_ADMIN,
+    AuthorizationError,
+    is_platform_owner,
+)
 from .application.project_lifecycle import ProjectLifecycleService, ProjectSummary
 from .backend_p0.models import BackendScope
 from .p6_baseline_activity_repository import (
@@ -264,6 +268,13 @@ class ScenarioService:
     ) -> dict[str, Any]:
         """Copy ``source_project_id`` into a new ``what_if`` project and link it.
 
+        This method *is* G57535-02 printed p.88 of 93 (corpus 6531-6542, the sheet's own
+        footer at 6565): you copy a project before changing its status to What-If, so the
+        change cannot reach the other projects in the EPS. Help gets there through four
+        steps and ends at Select What-If in the Status field; CUBI answers the page with
+        one command, in the page's own order -- the copy exists first, the status second,
+        so the source is only ever read.
+
         The source is only read. Every write lands in the new project, which is
         created through the same ``ProjectLifecycleService`` path the Projects
         register uses, so membership, the coarse permission model and the audited
@@ -335,9 +346,12 @@ class ScenarioService:
             # carried out unchanged instead of being masked by a copy error.
             raise ScenarioError(str(exc)) from exc
         actor_user_id = actor_of(created)
-        # The what-if status goes through the lifecycle service rather than a
-        # column write, so the Projects register shows the same audited status
-        # event a manual change would have produced.
+        # p.88's step 4 changes the status in Project Details and its Note (6541-6542)
+        # says the change needs the appropriate access rights. So the what-if status goes
+        # through the lifecycle service rather than a column write: the Projects register
+        # shows the same audited status event a manual change would have produced, and the
+        # same policy decides it. _status_failure keeps the Note's refusal apart from a
+        # storage failure, because they are different answers to the user.
         reflection = self._readable_project(session_id, reflection_id, now=moment)
         try:
             reflection = self._lifecycle.set_project_status(
@@ -667,10 +681,36 @@ class ScenarioService:
         )
 
     def _status_failure(self, exc: Exception, *, reflection_id: str) -> ScenarioError:
+        """Answer p.88's Note as the refusal it is, not as a broken write.
+
+        "Changing a project's status requires the appropriate access rights." When that is
+        what refused the mark, the caller is told the grant is missing (403, the same
+        convention ``SCENARIO_MERGE_WRITE_DENIED`` uses) instead of being sent a 500 for a
+        storage problem it cannot diagnose. A real write failure keeps the old code.
+
+        Both answers name the reflection project that was left behind: a reflection is a
+        project, and this repository does not delete projects (DEC-003/DEC-004), so the
+        honest sentence says what exists rather than pretending nothing was created.
+        """
+        denied = isinstance(exc, AuthorizationError) or "authorization denied" in str(exc)
+        if denied:
+            return ScenarioError(
+                "SCENARIO_STATUS_WRITE_DENIED",
+                "the reflection project was created but was not marked what-if: changing"
+                " a project's status requires the appropriate access rights",
+            ).with_detail(
+                reflection_project_id=reflection_id,
+                reason=str(exc),
+                access_rights_required=True,
+            )
         return ScenarioError(
             "SCENARIO_STATUS_WRITE_FAILED",
             "the reflection project was created but was not marked what-if",
-        ).with_detail(reflection_project_id=reflection_id, reason=str(exc))
+        ).with_detail(
+            reflection_project_id=reflection_id,
+            reason=str(exc),
+            access_rights_required=False,
+        )
 
     def _resolve_baseline_selection(
         self, source_scope: BackendScope, options: Mapping[str, Any]
