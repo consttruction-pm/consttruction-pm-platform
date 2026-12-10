@@ -290,6 +290,14 @@ merge is additive and clean, so no Python file's behaviour changed between the f
 second 1:22:37 run. The web gate on `09ebdb1de` is the one that matters for that file, because a dispatcher
 line is precisely what `main.ts` is.
 
+Web gate on `09ebdb1de` (`npm test` in `apps/web`: `tsc -p tsconfig.test.json && tsx --test src/*.test.ts
+&& node --test preview-server.test.mjs`): **exit 0 — 1 962 pass / 0 fail** in the `tsx` stage and **16 pass /
+0 fail** in the preview-server stage (1 978 checks, 1 943 `✔` lines, 0 `✖`), transcript
+`update-progress-npm-test-09ebdb1de.txt` in this folder. Fifteen of those tests are main's own (line 2's
+scenario and view suites arriving with `7559057bf`); none belongs to this unit, and none of them fails. The
+targeted Python transcript is `update-progress-targeted-09ebdb1de.txt` and the full run is
+`update-progress-full-pytest-e9b259b5d.txt`.
+
 ## Matrix consequence
 
 - Row **PRO-001** (Update Progress) has: the window, the contract, the register, the gate rule, three
