@@ -22,7 +22,7 @@
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/reports-cascade-v26.mjs
  */
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
@@ -89,10 +89,25 @@ async function scenario(id, name, body) {
 }
 
 let pageRef = null;
+let shotIndex = 0;
+const framesMissing = [];
 async function capture(name) {
-  const file = `reports-cascade-v26/${name}.png`;
-  await pageRef.screenshot(file).catch(() => undefined);
-  screenshots.push(`${name}.png`);
+  // Two things the first version got wrong about its own evidence.
+  //
+  // Names are numbered in the order the frames were taken, because an alphabetical listing of
+  // S1…S7 plus "final" does not read as the run's sequence once it is committed as an audit trail.
+  //
+  // The manifest records a frame only if the file exists. A swallowed screenshot failure used to push
+  // the name anyway, so a JSON could advertise pictures the run never wrote - which is exactly the
+  // kind of claim a reviewer cannot check without opening the directory.
+  shotIndex += 1;
+  const file = `reports-cascade-v26/${String(shotIndex).padStart(2, "0")}-${name}.png`;
+  const wrote = await pageRef.screenshot(file).then(() => existsSync(join(artifactsDir, file))).catch(() => false);
+  if (wrote) {
+    screenshots.push(file);
+  } else {
+    framesMissing.push(file);
+  }
   return file;
 }
 
@@ -362,6 +377,7 @@ async function main() {
     ids: { group: GROUP_ID, batch: BATCH_ID, report: REPORT_ID },
     scenarios,
     screenshots,
+    framesMissing,
     exceptions,
     consoleErrors,
     apiFailures,
