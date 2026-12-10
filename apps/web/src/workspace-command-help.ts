@@ -144,6 +144,9 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "print.print-setup": "ENG-WS-REPORTS",
   "file.print-setup": "ENG-WS-REPORTS",
   "publish.pdf": "ENG-WS-REPORTS",
+  // Help v26 File > Select Project Portfolio (Alt-F, L, pages.txt:2062) is the portfolio
+  // picker; its evidence row is the Portfolios surface, which is where Help's own topic lives.
+  "file.select-portfolio": "ENG-WS-PORTFOLIOS",
 
   // Administration and enterprise.
   "admin.calendar": "ENG-WS-CALENDARS",

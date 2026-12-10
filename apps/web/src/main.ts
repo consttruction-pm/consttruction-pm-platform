@@ -171,6 +171,13 @@ import {
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
 import {
+  ALL_PORTFOLIO_KEY,
+  loadPortfolioSelection,
+  portfolioDraftKey,
+  storePortfolioSelection,
+  type PortfolioSelectionDialogState,
+} from "./workspace-portfolio.js";
+import {
   buildSummarizeRunBody,
   defaultSummarizeDraft,
   defaultSummarizeState,
@@ -509,6 +516,11 @@ let reportBatchesLoading = false;
 let levelResourcesState: LevelResourcesDialogState | null = null;
 let levelResourcesKey = "";
 let levelResourcesLoading = false;
+// File > Select Project Portfolio (Help v26 Alt-F, L): the session's portfolio contract, the
+// radio the user is on, and whether a read is already in flight. Host-owned like every other
+// dialog state, because the shell never fetches.
+let portfolioState: PortfolioSelectionDialogState | null = null;
+let portfolioLoading = false;
 let summarizeState: SummarizeDialogState | null = null;
 let summarizeKey = "";
 let summarizeLoading = false;
@@ -4123,6 +4135,109 @@ function renderApp(
     }
   };
   /**
+   * File > Select Project Portfolio host half (Help v26 Alt-F, L; the dialog sentence is
+   * pages.txt:2853-2862 and the procedure "Change the current portfolio" is pages.txt:6750-6759).
+   * Open reads the session's portfolio contract; OK stores the choice and then applies Help's own
+   * consequence in Help's order - the projects that are open close, and the Projects window
+   * re-renders from the register the server narrowed through that choice. The dialog never shows
+   * a portfolio the read did not return, and a stored preference is re-read from the server rather
+   * than echoed from what was clicked.
+   */
+  const portfolioReopen = (): void => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "select-portfolio", { notify: false });
+  };
+  const currentPortfolioState = (): PortfolioSelectionDialogState =>
+    portfolioState ?? {
+      selection: null,
+      draftKey: ALL_PORTFOLIO_KEY,
+      busy: false,
+      loaded: false,
+      error: null,
+    };
+  const openPortfolioPicker = async (): Promise<void> => {
+    if (portfolioLoading) {
+      portfolioReopen();
+      return;
+    }
+    portfolioLoading = true;
+    portfolioState = { ...currentPortfolioState(), busy: true, error: null };
+    portfolioReopen();
+    try {
+      const selection = await loadPortfolioSelection(aiTransport, state.context);
+      portfolioState = {
+        selection,
+        draftKey: portfolioDraftKey(selection, currentPortfolioState()),
+        busy: false,
+        loaded: true,
+        error: null,
+      };
+    } catch (error) {
+      portfolioState = {
+        ...currentPortfolioState(),
+        busy: false,
+        loaded: false,
+        error: error instanceof Error ? error.message : "PORTFOLIO_SELECTION_UNAVAILABLE",
+      };
+    } finally {
+      portfolioLoading = false;
+      portfolioReopen();
+    }
+  };
+  const applyPortfolioSelection = async (
+    action: "select" | "reload",
+    payload: { portfolioKey: string },
+  ): Promise<void> => {
+    const current = currentPortfolioState();
+    if (action === "reload") {
+      await openPortfolioPicker();
+      return;
+    }
+    if (!current.selection) {
+      portfolioReopen();
+      return;
+    }
+    if (!current.selection.persisted) {
+      portfolioState = { ...current, busy: false, error: "PORTFOLIO_STORE_UNAVAILABLE" };
+      portfolioReopen();
+      return;
+    }
+    if (payload.portfolioKey === current.selection.current) {
+      // Help closes the open projects as a consequence of opening a portfolio. Choosing the
+      // portfolio that is already current has no such consequence, so nothing is written and no
+      // project is closed - the dialog just reports the state it read.
+      portfolioReopen();
+      return;
+    }
+    portfolioState = { ...current, draftKey: payload.portfolioKey, busy: true, error: null };
+    portfolioReopen();
+    try {
+      const selection = await storePortfolioSelection(
+        aiTransport,
+        state.context,
+        payload.portfolioKey,
+      );
+      portfolioState = {
+        selection,
+        draftKey: selection.current,
+        busy: false,
+        loaded: true,
+        error: null,
+      };
+      // The Projects window renders the bootstrap's cached register, so it has to be re-read
+      // before the close-all render or the narrowing would be invisible.
+      await currentBootstrap?.refreshProjects();
+      runDesktopCommand("project.close-all");
+    } catch (error) {
+      portfolioState = {
+        ...currentPortfolioState(),
+        busy: false,
+        error: error instanceof Error ? error.message : "PORTFOLIO_SELECTION_STORE_FAILED",
+      };
+      portfolioReopen();
+    }
+  };
+  /**
    * Tools > Summarize host half. `summarize_catalogue` is read once per project when
    * the dialog opens, the scope radio and the "Summarize to WBS Level" field edit the
    * draft locally, and Run POSTs `summarize_run_result` over the same route with the
@@ -4442,6 +4557,9 @@ function renderApp(
       // Tools > Level Resources: the catalogue contract and draft the host owns;
       // without this pass the dialog would forever show its loading state.
       levelResources: currentLevelResourcesState(),
+      // File > Select Project Portfolio: the session's portfolio rows and current choice,
+      // read by the host. Without this pass the dialog would forever show its loading state.
+      portfolio: currentPortfolioState(),
       // Tools > Summarize: the p6-summarize.v1 catalogue, the scope the fly-out chose
       // and the draft the host owns; without this pass the dialog would forever show
       // its loading state.
@@ -4549,6 +4667,7 @@ function renderApp(
         if (name === "report-groups") void openReportGroups();
         if (name === "report-batches") void openReportBatches();
         if (name === "level-resources") void openLevelResources();
+        if (name === "select-portfolio") void openPortfolioPicker();
         if (name === "summarize") void openSummarize();
         // publish-announcement is static: the announcement dialog has no fetch.
       },
@@ -4563,6 +4682,9 @@ function renderApp(
       },
       onLevelResources: (action, payload) => {
         void applyLevelResources(action, payload);
+      },
+      onPortfolio: (action, payload) => {
+        void applyPortfolioSelection(action, payload);
       },
       onSummarize: (action, payload) => {
         void applySummarize(action, payload);
