@@ -827,3 +827,43 @@ own bounds 15666-15717.
 displayed"`) cite the same 15698 sentence, which is printed **p.25**. That surface arrived with PR #2296 and is
 outside `scenario/*`, so by the blame rule the sweep stops at this line's files; the correction belongs to the
 line that owns Comparisons and is declared here so the matrix row can carry it.
+### SC-15 — p.25's duplicate-resources answer is served as an instruction, not a dead end (note text, 2026-12-10)
+
+**Why this unit existed.** SC-14 moved the citation of this sentence onto printed **p.25** but left the served
+string as a refusal. Help's answer is two clauses: "The resources will not be updated. You will have to update
+the resources in the source project manually." (corpus lines 15688-15690, inside the p.25 band the sweep
+measured — `Page 24 of 61` footer at 15665, `Page 25 of 61` footer at 15718). The second clause is the part a
+reader can act on, and it was nowhere in the product. SC-15 is that sentence, on
+`line2/scenario-resource-answer-2026-12-10`, retargeted to `main` and squash-merged as `019e4782c`.
+
+**What changed.** One note string, at the place the duplicate-id conflict is already reported:
+`src/construction_pm/scenario_diff.py:1110-1111` now reads "duplicate activity id: resources will not be
+updated by a merge — update the resources in the source project manually (G57535-02 p.25)". No mechanism was
+added or removed: the note is produced by the existing `duplicate_ids` walk (`scenario_diff.py:1035` builds the
+set, `1100` iterates it), so a merge that has no duplicate activity id still says nothing about resources.
+
+**Ownership boundary held.** `NOT_COMPARED_DOMAINS["resources"] = "resource assignments are owned by the
+resource surface"` was left alone. That claim belongs to the Comparisons grid, is asserted by
+`tests/test_comparisons_api.py:676` and `apps/web/src/workspace-comparisons.test.ts`, and SC-15's clause is
+about what a *merge* does to resources — the two statements are not in conflict, so the sweep stops here.
+
+**Gap kept open, with the reason.** No new pin test asserts the note's wording. The string exists only on the
+duplicate-activity-id path, which a fixture would have to build as two activity rows sharing one id; nothing in
+the current fixtures produces that state, and a test written around the note's *substring* without reaching the
+branch would assert a constant rather than the behaviour. The witness is therefore CI's own full legs on the
+PR head (`cbe7b5acb`): `test (3.11)`, `test (3.12)` and `test (3.13)` **pass**, all four `typecheck (*)` jobs
+**pass**, and `Vercel - cubi-web-preview` fails on the account's build rate limit, which is recorded and not
+re-chased. Merge state was `MERGEABLE`, and the only red was that Vercel leg.
+
+**Local numbers on the merged head (`019e4782c`, 2026-12-10).**
+
+| gate | result |
+| --- | --- |
+| `tests/test_scenario_diff.py` | **34 passed / 0 failed** in 13.09s (`-c pyproject.toml --rootdir .`, so `pythonpath = ["src"]` resolves this tree) |
+| `tests/test_comparisons_api.py -k resource` | 0 selected / 30 deselected — there is no resource-named case there; the surface is pinned by `:676` instead, which the CI legs above ran |
+| citations in `scenario_diff.py` | `G57535-02 p.25` × 3, `p.24` × 0 |
+| line endings | bare LF = 0 (CRLF preserved through the scripted edit) |
+
+**What would close the gap.** A diff fixture that carries two activity rows with one id. Then the note gets a
+real assertion on both clauses, and the second sentence of 15690 stops being prose that only a human reading
+the file can confirm.

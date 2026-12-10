@@ -1107,8 +1107,8 @@ class ScenarioDifferenceService:
                     status=STATUS_DUPLICATE_RECORD,
                     activity_id=activity_id,
                     note=(
-                        "duplicate activity id: resources will not be updated "
-                        "automatically by a merge (G57535-02 p.25)"
+                        "duplicate activity id: resources will not be updated by a merge "
+                        "— update the resources in the source project manually (G57535-02 p.25)"
                     ),
                 )
             )

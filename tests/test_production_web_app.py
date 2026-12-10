@@ -811,6 +811,72 @@ def test_signup_rejects_foreign_origin(app):
     assert json.loads(body)["code"] == "ORIGIN_NOT_ALLOWED"
 
 
+# --- login identifier parsing ----------------------------------------------
+# Production witness 2026-12-09: the admin-created E2E account has ``username IS NULL``
+# in ``identity_users`` and is identified by email only. ``payload.get("username",
+# payload.get("email"))`` consulted the email only when the key was *absent*, so a JSON
+# client that serializes its empty username field as ``null`` got a 400 while a client
+# that omitted the field got a 200.
+
+
+def test_login_falls_back_to_email_when_username_is_explicit_null(app):
+    status, headers, body = call(
+        app, "POST", "/api/session",
+        body={"username": None, "email": "engineer@example.test", "password": PASSWORD},
+    )
+    assert status == 200, body
+    assert any(value.startswith("cp_session=") for value in headers["set-cookie"])
+
+
+def test_login_falls_back_to_email_when_username_is_empty(app):
+    status, _, body = call(
+        app, "POST", "/api/session",
+        body={"username": "", "email": "engineer@example.test", "password": PASSWORD},
+    )
+    assert status == 200, body
+
+
+def test_login_still_prefers_the_username_field(app):
+    status, _, body = call(
+        app, "POST", "/api/session",
+        body={"username": "engineer@example.test", "password": PASSWORD},
+    )
+    assert status == 200, body
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"username": None, "email": None, "password": PASSWORD},
+        {"email": "engineer@example.test", "password": None},
+        {"password": PASSWORD},
+        {"email": "engineer@example.test"},
+    ],
+)
+def test_login_without_any_usable_identifier_or_password_is_rejected(app, body):
+    status, _, payload = call(app, "POST", "/api/session", body=body)
+    assert status == 400
+    assert json.loads(payload)["code"] == "LOGIN_REQUEST_INVALID"
+
+
+def test_login_rejects_a_json_body_that_is_not_an_object(app):
+    status, _, payload = call(app, "POST", "/api/session", body=["engineer@example.test"])
+    assert status == 400
+    assert json.loads(payload)["code"] == "LOGIN_REQUEST_INVALID"
+
+
+def test_login_rejects_a_non_json_body(app):
+    status, _, payload = call(
+        app,
+        "POST",
+        "/api/session",
+        headers={"content-type": "application/json"},
+        body=None,
+    )
+    assert status == 400
+    assert json.loads(payload)["code"] == "LOGIN_REQUEST_INVALID"
+
+
 def test_personal_workbench_nested_document_is_session_gated_without_project_selection(app):
     owner, _ = login(app, email="owner@example.test")
     for path in ("/workbench/profile", "/workbench/settings"):
