@@ -1262,6 +1262,19 @@ every JSON body. Frozen artifact: `duty-round-2054-331dfced5.frozen.json`, kept 
 repository. Because a deployment row names the commit, the sentence supported here is "deployed as
 `331dfced5`", not merely "content served".
 
+**A third failure mode in the monitoring.** The re-armed duty loop spotted the merge at 20:52:56Z
+and wrote its own witness 14 seconds later (`duty-round-duty-331dfced5-2053.json`). Read closely,
+that artifact pairs `commit_sha=331dfced5…` with `state=BUILDING`, and its `ready_utc` of 20:52:36Z
+is the deployment's creation time — the loop falls back to `createdAt` while no ready time exists
+yet. Its four route statuses (200/401/401/200, `five_xx = []`) therefore came from the build the
+alias still served at that second, `b492dff7f`, not from `331dfced5`. This is the mirror image of
+the rule an earlier row of this register applied, where a witness was attributed only to a
+deployment row reading `state=READY`: the duty loop has no such filter, so it paired a
+still-building commit with answers produced by the previous build. The served-state claim in this
+row comes from my own round at 20:54:16Z, which read `state=READY` with `ready_utc=20:53:53Z`, plus
+the deployment-list read in the same minute. The loop is corrected in a separate tooling change,
+not under a register-only pull request.
+
 **Fifteen landings, read at 20:55Z.** Success / "Deployment has completed": `7ba38d5f1`,
 `e069e732e`, `86d3218b0`, `268e7734b`, `b492dff7f`, `331dfced5`. Failure / "Deployment rate limited
 — retry in 24 hours.": `eb7c21238`, `a299eea14`, `a1d79e80f`, `5131a92dc`, `9c5e69442`,
