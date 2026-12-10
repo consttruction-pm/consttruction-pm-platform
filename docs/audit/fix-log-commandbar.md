@@ -909,6 +909,12 @@ Gates and witness, measured per head rather than carried over:
   confirmed to load from this worktree's `src`. The S1-S8 witness is inherited from `e79f1f220`
   because no file in the merge delta touches the summarize surface, the shell, the dialog or the
   harness; the intersection above is that proof, and the artifact hash is recorded with it.
+- `ebfa9a56f` (2026-12-09T18:27:27Z): PR #2338 merged into `main`, which is where the three register
+  rows above now resolve. Its parents are `103688b62` (main) and `b45b2a3a5` (this branch). Main had
+  meanwhile moved `e178bfdde → 103688b62`: eight AI/roadmap files, and `comm -12` against this unit's
+  24 branch-only files (`git diff --name-only e178bfdde...b45b2a3a5`) is empty. So nothing inherited
+  here had to be re-recorded: the witness stays `e79f1f220` at sha256 `dd0d6087…` and the full-suite
+  numbers above stay the ones measured on `986795b7e`.
 
 Register work: K089/K090/K091 became `RESOLVED_BY_CB17` in the keyboard matrix (TSV + MD),
 `help-toolbar-parity.tsv`, `toolbar-verdicts.tsv`, `help-coverage-matrix.tsv`, the blocked/divergence
