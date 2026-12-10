@@ -115,6 +115,40 @@ const registerState = `(() => {
   };
 })()`;
 
+
+const sourceColumnState = `(() => {
+  // The Source Project column is located, not assumed. SC-11's S2 learned what a hard cell index
+  // does when a column is inserted ahead of it, so the header text and the cell that carries the
+  // product's own attribute have to agree on one index before anything is asserted about it.
+  const rows = [...document.querySelectorAll("[data-project-row]")];
+  const table = rows.length ? rows[0].closest("table") : null;
+  const headers = table ? [...table.querySelectorAll("thead th")].map((th) => (th.textContent || "").trim()) : [];
+  const indexOf = (english, persian) => headers.findIndex((header) => header === english || header === persian);
+  const headerIndex = indexOf("Source Project", "\u067e\u0631\u0648\u0698\u0647\u0654 \u0645\u0628\u062f\u0623");
+  const statusIndex = indexOf("Status", "\u0648\u0636\u0639\u06cc\u062a");
+  const cells = rows.map((row) => {
+    const link = row.querySelector("[data-project-source-link]");
+    const empty = row.querySelector("[data-project-source-link-empty]");
+    const held = link || empty;
+    const cell = held ? held.closest("td") : null;
+    const tds = cell ? [...row.querySelectorAll("td")].indexOf(cell) : -1;
+    return {
+      id: row.dataset.projectRow,
+      kind: link ? "link" : empty ? "empty" : "absent",
+      tag: held ? held.tagName.toLowerCase() : null,
+      text: cell ? (cell.textContent || "").trim() : null,
+      cellIndex: tds,
+      status: statusIndex >= 0 && cell ? (([...row.querySelectorAll("td")][statusIndex] || {}).textContent || "").trim() : null,
+      // "Read-only" measured rather than assumed: an editor of any kind inside the cell — a field,
+      // a control, or anything the browser treats as contenteditable — is a failure, not a detail.
+      editors: cell ? [...cell.querySelectorAll("input, textarea, select, button, [contenteditable]")]
+        .map((el) => el.tagName.toLowerCase()) : null,
+      editable: cell ? [...cell.querySelectorAll("*")].some((el) => el.isContentEditable) : false,
+    };
+  });
+  return { headers, headerIndex, statusIndex, cells, rowCount: rows.length };
+})()`;
+
 const menuState = `(() => {
   const menu = document.querySelector('.cp-context-menu-portal[data-context-menu-kind="project-row"]');
   if (!menu) return null;
@@ -505,7 +539,7 @@ async function main() {
     });
 
     report = {
-      contract: "cubi-scenario-register-mount.v7",
+      contract: "cubi-scenario-register-mount.v8",
       baseUrl: url,
       gitHead: gitHead(),
       capturedAt: new Date().toISOString(),
@@ -522,6 +556,9 @@ async function main() {
       // magnification and HTML output — read from inside the report document itself.
       // Grid-row probes are narrowed to tr[data-scenario-row] at the same time, because a
       // band node is a row of the grid but not a difference line.
+      // v8 adds S15, the page half SC-13 owed its own row: the register's Source Project column
+      // read from a live create (no reload), the same cell matched against both routes that answer
+      // it, and the read-only clause tested by trying to edit the cell rather than by trusting it.
       fixtures: {
         sharedReference: { script: "apps/web/e2e/stage-shared-reference.py", projectId: SHARED_PROJECT },
       },
@@ -1932,6 +1969,128 @@ async function main() {
         reportContract: surface.contract,
       };
     });
+    const s15 = await scenario("S15", "the register paints the Source Project column from the routes and keeps it a label", async () => {
+      // SC-13 merged the column with this witness still marked pending, and the queued stage that
+      // tried to supply it failed inside the base clone rather than on this tree (its own error
+      // names consttruction-pm-platform\\src\\construction_pm\\scenario_api.py). So the claim is read
+      // out of the live page here: a reflection row carries the source's Project ID in a field that is
+      // read-only, an ordinary row carries nothing, and the value is the service's answer twice over —
+      // the batch read the column uses and the per-row read the merge dialog uses. Help p.24 of 61,
+      // corpus lines 15633-15643.
+      await page.evaluate(`(() => {
+        // If the probe reloaded the page, this is gone. Its survival at the end is the proof that the
+        // cell filled from the create's own re-read (main.ts:2361), not from a page the probe refreshed.
+        window.__sc19NoReload = "set-before-create";
+        return true;
+      })()`);
+      const before = await page.evaluate(registerState);
+      await openRowMenu(page, "preview-rps-01");
+      await clickMenuItem(page, "scenario.create-reflection");
+      await page.waitFor(
+        `Boolean(document.querySelector('[data-scenario-operation-notice][data-state=\"ok\"]'))`,
+        "register operation notice",
+        20000,
+      );
+      const known = before.rows.map((row) => row.id);
+      const created = await page.waitFor(
+        `(() => {
+          const known = ${JSON.stringify(known)};
+          const row = [...document.querySelectorAll("[data-project-row]")]
+            .find((entry) => !known.includes(entry.dataset.projectRow));
+          return row ? row.dataset.projectRow : null;
+        })()`,
+        "the new reflection row in the register",
+        20000,
+      );
+      const newId = String(created);
+      assert(newId !== "null", `no new register row appeared after Create Reflection: ${JSON.stringify(known)}`);
+      // The column is prefetched after the list is re-read, so the cell has to arrive in this same
+      // document. Waiting on the cell, rather than sleeping, keeps the witness a fact about the
+      // product's own timing and not the probe's patience.
+      await page.waitFor(
+        `Boolean(document.querySelector('[data-project-row=${JSON.stringify(newId)}] [data-project-source-link]'))`,
+        "the Source Project cell for the new reflection",
+        15000,
+      );
+      const column = await page.evaluate(sourceColumnState);
+      assert(column.headerIndex >= 0, `the register has no Source Project header to fill: ${JSON.stringify(column.headers)}`);
+      const mine = column.cells.find((cell) => cell.id === newId);
+      assert(mine && mine.kind === "link", `the new reflection row has no source cell: ${JSON.stringify(mine)}`);
+      assert(mine.cellIndex === column.headerIndex,
+        `the cell sits at ${mine.cellIndex}, the header names ${column.headerIndex}: ${JSON.stringify(column.headers)}`);
+      assert(mine.text === "preview-rps-01", `the cell shows ${JSON.stringify(mine.text)}, not the source's Project ID`);
+      assert(mine.tag === "code", `the field is a ${mine.tag}, not the label the product renders`);
+      assert(mine.editors.length === 0 && mine.editable === false,
+        `p.24 says this field is read-only; the cell carries ${JSON.stringify({ editors: mine.editors, editable: mine.editable })}`);
+      // Several reflections may point at one source (corpus 15645-15646), so the column has to show
+      // the same answer on more than one row — and every reflection row has to show one, while no
+      // ordinary project row may invent a source of its own.
+      const linked = column.cells.filter((cell) => cell.kind === "link");
+      assert(linked.length >= 2, `only ${linked.length} row(s) name a source: ${JSON.stringify(linked.map((cell) => cell.id))}`);
+      assert(linked.every((cell) => cell.text === "preview-rps-01"),
+        `a row names a source the register did not reflect: ${JSON.stringify(linked.map((cell) => [cell.id, cell.text]))}`);
+      assert(mine.status && mine.status.includes("What-If"), `the new row's status cell: ${JSON.stringify(mine.status)}`);
+      assert(linked.every((cell) => cell.status && cell.status.includes("What-If")),
+        `a Source Project cell on a row that is not a reflection: ${JSON.stringify(linked.filter((cell) => !cell.status || !cell.status.includes("What-If")).map((cell) => [cell.id, cell.status]))}`);
+      const ordinary = column.cells.filter((cell) => ["preview-nse-02", "CUBI-REF-001", "preview-rps-01"].includes(cell.id));
+      assert(ordinary.length === 3 && ordinary.every((cell) => cell.kind === "empty" && cell.cellIndex === column.headerIndex),
+        `an ordinary row is not showing the empty field: ${JSON.stringify(ordinary)}`);
+      await capture(page, "s15-source-project-column");
+
+      // Read-only, tested as an operator would test it: the cell is double-clicked and the column is
+      // read again. Whatever the register does with editing elsewhere, this field may not open one.
+      const doubled = await page.evaluate(`(() => {
+        const held = document.querySelector('[data-project-row=${JSON.stringify(newId)}] [data-project-source-link]');
+        if (!held) return false;
+        held.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+        return true;
+      })()`);
+      assert(doubled, "the source cell disappeared before the read-only check");
+      await sleep(400);
+      const stillMine = (await page.evaluate(sourceColumnState)).cells.find((cell) => cell.id === newId);
+      assert(stillMine.kind === "link" && stillMine.text === mine.text && stillMine.editors.length === 0
+        && stillMine.editable === false,
+        `double-clicking the field turned it into something else: ${JSON.stringify(stillMine)}`);
+
+      // DEC-014's single authority, measured in the page: the painted cell, the batch route that feeds
+      // the column, and the per-row route the dialog reads are one answer about one stored record.
+      const routes = await page.evaluate(`(async () => {
+        const id = ${JSON.stringify(newId)};
+        const perRow = await fetch("/api/projects/" + encodeURIComponent(id) + "/scenario", { credentials: "same-origin" });
+        const batch = await fetch("/api/scenario/source-links?projects=" + encodeURIComponent(id + ",preview-nse-02"), { credentials: "same-origin" });
+        return {
+          perRowStatus: perRow.status, perRow: await perRow.json().catch(() => null),
+          batchStatus: batch.status, batch: await batch.json().catch(() => null),
+        };
+      })()`, { awaitPromise: true });
+      assert(routes.perRowStatus === 200 && routes.batchStatus === 200,
+        `the two reads disagree about existing: ${JSON.stringify({ perRowStatus: routes.perRowStatus, batchStatus: routes.batchStatus })}`);
+      assert(routes.perRow.kind === "scenario_reflection" && routes.perRow.scenario
+        && routes.perRow.scenario.source_project_id === mine.text,
+        `the per-row scenario read is not the cell: ${JSON.stringify(routes.perRow && routes.perRow.scenario)}`);
+      assert(routes.batch.kind === "scenario_source_links" && routes.batch.links[newId]
+        && routes.batch.links[newId].source_project_id === mine.text,
+        `the batch route is not the cell: ${JSON.stringify(routes.batch && routes.batch.links)}`);
+      assert(routes.batch.unlinked.includes("preview-nse-02") && !("preview-nse-02" in routes.batch.links),
+        `the batch route puts a source under an ordinary row: ${JSON.stringify(routes.batch.unlinked)}`);
+      const survived = await page.evaluate(`(() => window.__sc19NoReload === "set-before-create")()`);
+      assert(survived === true, "the column only filled after a reload, which is not the product's own refresh path");
+      return {
+        sourceProjectId: "preview-rps-01",
+        reflectionId: newId,
+        cellText: mine.text,
+        cellTag: mine.tag,
+        headerIndex: column.headerIndex,
+        reflectionRowsLinked: linked.length,
+        ordinaryCellsEmpty: ordinary.length,
+        editorsInCell: mine.editors.length,
+        doubleClickOpenedAnEditor: stillMine.editors.length > 0 || stillMine.editable,
+        perRowRouteAgrees: true,
+        batchRouteAgrees: true,
+        noPageReload: true,
+      };
+    });
+
     await scenario("S6", "a reference-bundle row that stays personal still offers Create Reflection", async () => {
       await page.evaluate(`(() => {
         const dialog = document.querySelector("[data-scenario-merge-dialog]");
