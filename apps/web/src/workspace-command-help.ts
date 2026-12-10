@@ -224,7 +224,7 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   // itself (printed "Page 12 of 187"). The write itself is gated by the Admin > Project
   // "Apply Actuals" option, read out of G57530-01 at chunk 489 of the committed v26 text.
   "tools.project-checker": "Help Ch.11 'Project Checker' (printed Page 29-31 of 31, pages.txt indices 452-454) with the dialog fields in Ch.14 'Project Checker Dialog Box' (printed Page 116 of 187, index 637); access follows Ch.11's SQLite sentence — any user — and POST /run changes no project row, so the route requires only the project read",
-"tools.apply-actuals": "Help Ch.6 'Apply actuals' (printed Page 16-17 of 61) with the dialog fields in Ch.14 (printed Page 12 of 187); the option that authorizes the write is Admin > Project 'Apply Actuals' (G57530-01, chunk 489)",
+  "tools.apply-actuals": "Help Ch.6 'Apply actuals' (printed Page 16-17 of 61) with the dialog fields in Ch.14 (printed Page 12 of 187); the option that authorizes the write is Admin > Project 'Apply Actuals' (G57530-01, chunk 489)",
   "workspace.refresh": "CUBI data refresh; P6 Professional Help documents no matching command",
 });
 
