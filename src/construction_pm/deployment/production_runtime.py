@@ -1483,7 +1483,13 @@ class ProductionRuntime:
             self.identity.store, PostgresProjectRepository(connection)
         )
         global_change_store = PostgresGlobalChangeStore(connection)
-        global_change_store.initialize()
+        # No ``initialize()`` here: the registers belong to migration step 48
+        # ("global-change-registers"), and ``_build()`` runs while ``RequestConnection`` has no
+        # connection bound. The store's ``_transaction()`` asks ``hasattr(self.connection,
+        # "info")``, and ``RequestConnection.__getattr__`` raises ``RuntimeError`` rather than
+        # ``AttributeError``, which ``hasattr`` does not suppress. Calling it during composition
+        # therefore aborted ``ProductionRuntime`` construction, so the promoted build answered
+        # every ``/api/*`` route with 503 ``CONFIGURATION_REQUIRED``.
         global_change_service = GlobalChangeService(
             activities=activity_repository,
             store=global_change_store,
@@ -1563,7 +1569,7 @@ class ProductionRuntime:
                         calendar_snapshot_repository,
                         calendar_exception_repository,
                         policy,
-                        work_hours_repository=calendar_work_hour_repository,
+                        work_hours_repository=calendar_work_hours_repository,
                         transaction_manager=transaction_manager,
                     ),
                 ),
@@ -1573,7 +1579,7 @@ class ProductionRuntime:
                         calendar_snapshot_repository,
                         calendar_exception_repository,
                         policy,
-                        work_hours_repository=calendar_work_hour_repository,
+                        work_hours_repository=calendar_work_hours_repository,
                         transaction_manager=transaction_manager,
                     ),
                 ),
