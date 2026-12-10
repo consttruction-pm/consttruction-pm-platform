@@ -122,15 +122,27 @@ async function focusShell(page) {
 }
 
 async function openFileMenu(page) {
-  const opened = await page.evaluate(`(() => {
-    const trigger = [...document.querySelectorAll('[data-desktop-menu="workspace"]')]
-      .find((element) => element.getClientRects().length > 0);
-    if (!trigger) return "no File trigger";
-    trigger.click();
+  // The shell opens the focused menubar trigger (focus-follows-arrow at
+  // workspace-desktop-shell.ts), so the File menu may already be expanded when a
+  // scenario begins; a bare trigger.click() would TOGGLE an already-open menu
+  // closed. Drive it to "open" idempotently. Opening through the real click
+  // handler still proves the row the shell renders when File is opened.
+  const res = await page.evaluate(`(() => {
+    const findTrigger = () => [...document.querySelectorAll('[data-desktop-menu="workspace"]')]
+      .find((e) => e.getClientRects().length > 0);
+    const isOpen = () => {
+      const popup = document.querySelector('[data-desktop-popup="workspace"]');
+      return Boolean(popup && !popup.hidden && popup.getClientRects().length > 0);
+    };
+    const trigger = findTrigger();
+    if (!trigger) return { ok: false, why: "no File trigger" };
+    if (trigger.getAttribute("aria-expanded") === "true") trigger.click();
+    if (!isOpen()) trigger.click();
     const popup = document.querySelector('[data-desktop-popup="workspace"]');
-    return popup && popup.getClientRects().length > 0 ? "opened" : "menu did not open";
+    return { ok: isOpen(), expanded: trigger.getAttribute("aria-expanded"),
+      hidden: popup ? popup.hidden : "no-popup", rects: popup ? popup.getClientRects().length : "n/a" };
   })()`);
-  assert(opened === "opened", `File menu: ${opened}`);
+  assert(res.ok, `File menu did not open: ${JSON.stringify(res)}`);
   await sleep(200);
 }
 
@@ -194,6 +206,18 @@ async function waitSettled(page, timeoutMs = 25000) {
   assert(last.open, "the Select Project Portfolio dialog never opened");
   assert(!last.busy, "the dialog stayed busy: the session read never finished");
   return last;
+}
+
+/** After a successful select the app closes the dialog and narrows the session, so
+ *  the settled choice is read over HTTP rather than from a dialog that is gone. */
+async function waitStored(page, key, timeoutMs = 20000) {
+  let fresh = null;
+  for (let waited = 0; waited < timeoutMs; waited += 250) {
+    fresh = await serverView(page);
+    if (fresh.portfolio?.current === key) return fresh;
+    await sleep(250);
+  }
+  return fresh;
 }
 
 async function submit(page, action) {
@@ -503,16 +527,14 @@ async function main() {
       await chooseRow(page, target.key);
       const writesBefore = countCalls("PUT", PORTFOLIO_PATH) + countCalls("POST", PORTFOLIO_PATH);
       await submit(page, "select");
-      let state = await waitSettled(page);
-      for (let waited = 0; waited < 20000 && state.current !== target.key; waited += 250) {
-        state = await waitSettled(page);
-      }
+      // The app persists the choice and closes the dialog, so the stored session is
+      // proven over HTTP (not by re-reading a dialog that is gone).
+      let state = await waitStored(page, target.key);
       const writesAfter = countCalls("PUT", PORTFOLIO_PATH) + countCalls("POST", PORTFOLIO_PATH);
       assert(writesAfter > writesBefore, `OK issued no write to the session route (${writesBefore} -> ${writesAfter})`);
-      assert(!state.error, `the dialog reported ${state.error}`);
-      assert(state.current === target.key, `the session still reports ${JSON.stringify(state.current)}, not ${target.key}`);
-      assert(state.rows.find((row) => row.key === target.key)?.checked, `the stored row is not the selected one: ${JSON.stringify(state.rows)}`);
-      await closeDialog(page);
+      assert(state.portfolio?.current === target.key, `the stored session still reports ${JSON.stringify(state.portfolio?.current)}, not ${target.key}`);
+      const closed = await dialogState(page);
+      assert(!closed.open, "the dialog stayed open after a stored selection");
       const rows = await registerRows(page);
       const foreign = rows.filter((row) => row.domain !== target.key);
       assert(foreign.length === 0, `the Projects window still lists other portfolios' projects: ${JSON.stringify(foreign.slice(0, 4))}`);
@@ -543,10 +565,10 @@ async function main() {
       await chooseRow(page, "all");
       const writesBefore = countCalls("PUT", PORTFOLIO_PATH) + countCalls("POST", PORTFOLIO_PATH);
       await submit(page, "select");
-      const state = await waitSettled(page);
+      const state = await waitStored(page, "all");
       const writesAfter = countCalls("PUT", PORTFOLIO_PATH) + countCalls("POST", PORTFOLIO_PATH);
       assert(writesAfter > writesBefore, `OK issued no write (${writesBefore} -> ${writesAfter})`);
-      assert(state.current === "all", `the session still reports ${JSON.stringify(state.current)}`);
+      assert(state.portfolio?.current === "all", `the stored session still reports ${JSON.stringify(state.portfolio?.current)}`);
       await page.waitFor(`document.querySelectorAll(".cp-project-tabs [data-project-tab]").length === 0`, "open projects closed", 20000);
       const afterTabs = await tabIds(page);
       assert(afterTabs.length === 0, `the portfolio switch left tabs open: ${JSON.stringify(afterTabs)}`);
