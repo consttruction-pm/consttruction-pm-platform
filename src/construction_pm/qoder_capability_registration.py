@@ -10,6 +10,7 @@ It does not modify the original tool definitions or the AI action runtime.
 from __future__ import annotations
 
 from typing import Mapping
+from uuid import uuid4
 
 from .ai_action_runtime import AIActionToolDefinition
 from .ai_action_tool_registry import build_ai_action_tools
@@ -169,25 +170,35 @@ def _make_executor(tool: AIActionToolDefinition) -> CapabilityExecutor:
         from .ai_action_boundary import AIActionProposal
         from .ai_action_runtime import AIActionRuntimeContext
 
+        revision_id = principal.revision_id or "0"
         context = AIActionRuntimeContext(
             tenant_id=principal.tenant_id,
             project_id=principal.project_id or "",
-            project_revision_id=principal.revision_id or "0",
+            project_revision_id=revision_id,
             subject_id=principal.subject_id,
             roles=frozenset(principal.roles),
             account_type=principal.account_type,
         )
-
+        # The Gateway checks the JSON shape; the tool's own validator and scope
+        # check are what turn that shape into an authoritative request. Skipping
+        # them would let a connector reference a foreign record that the web
+        # surface refuses, because the assistant path runs both before mutating.
+        validated = dict(tool.validate_payload(payload))
+        if tool.validate_scope is not None:
+            tool.validate_scope(validated, context)
         proposal = AIActionProposal(
             tenant_id=principal.tenant_id,
             project_id=principal.project_id or "",
-            project_revision_id=principal.revision_id or "0",
-            requested_by=principal.subject_id,
+            proposal_id=idempotency_key or str(uuid4()),
             tool_name=tool.tool_name,
-            payload=dict(payload),
+            action=tool.action,
+            requires_human_approval=tool.requires_human_approval,
+            requested_by=principal.subject_id,
+            project_revision_id=revision_id,
+            resource_domain=tool.resource_domain,
         )
-
-        result = tool.execute(payload, proposal, idempotency_key or "", context)
+        proposal.validate()
+        result = tool.execute(validated, proposal, proposal.proposal_id, context)
         return dict(result)
 
     return execute

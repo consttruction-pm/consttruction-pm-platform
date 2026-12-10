@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -32,6 +33,10 @@ from construction_pm.mcp_server import MCPServer
 from construction_pm.oauth_authorization import OAUTH_SCOPES, OAuthAuthorizationService
 from construction_pm.oauth_store import SQLiteOAuthStore
 from construction_pm.preview.storage import PreviewStore
+from construction_pm.project_collaboration import (
+    ACCESS_LEVEL_WRITE,
+    SqlProjectAccessStore,
+)
 
 
 PASSWORD = "correct-horse-battery-staple"
@@ -129,11 +134,54 @@ def _captured(monkeypatch):
     return captured
 
 
-def _boot(db: str, monkeypatch, *, issuer: str | None, credential: str | None = None) -> None:
+def _seed_membership(db_path: str, *, project_id: str = "project-cli") -> None:
+    """The project row and the grant the Engineering authorizer reads on each call."""
+
+    conn = sqlite3.connect(db_path)
+    PreviewStore(conn)
+    store = SqlProjectAccessStore.for_preview(conn)
+    store.ensure_schema()
+    PreviewStore(conn).insert_project(
+        tenant_id="t-cli",
+        project_id=project_id,
+        name="Connector project",
+        revision=3,
+        wbs_by_activity={},
+        demo=False,
+        created_at=datetime(2026, 12, 10, tzinfo=timezone.utc),
+    )
+    store.set_project_owner_id("t-cli", project_id, "u-cli")
+    store.upsert_grant(
+        "t-cli",
+        project_id,
+        "u-cli",
+        level=ACCESS_LEVEL_WRITE,
+        can_manage_members=True,
+        can_manage_settings=True,
+        wbs_scope_limited=False,
+        wbs_roots=(),
+        granted_by="u-cli",
+        granted_at="2026-12-10T08:00:00+00:00",
+    )
+    conn.close()
+
+
+def _boot(
+    db: str,
+    monkeypatch,
+    *,
+    issuer: str | None,
+    credential: str | None = None,
+    revision: str | None = None,
+) -> None:
     monkeypatch.setenv("CUBI_MCP_DB", db)
     if credential is None:
         monkeypatch.delenv("CUBI_MCP_CREDENTIAL", raising=False)
     monkeypatch.setenv("CUBI_MCP_PROJECT", "project-cli")
+    if revision is None:
+        monkeypatch.delenv("CUBI_MCP_REVISION", raising=False)
+    else:
+        monkeypatch.setenv("CUBI_MCP_REVISION", revision)
     if issuer is None:
         monkeypatch.delenv("CUBI_PUBLIC_ORIGIN", raising=False)
     else:
@@ -188,8 +236,125 @@ class TestComposeTheStdioConnector:
                 },
             }
         )
+        # The refusal is named, not waved at. A revision the deployment never
+        # pinned cannot be invented by a prompt, and an unscoped write tool must
+        # not be able to reach a form library at all.
         assert refused["result"]["isError"] is True
-        assert "GATEWAY" in refused["result"]["content"][0]["text"]
+        assert refused["result"]["content"][0]["text"] == (
+            "Error: QODER_INVOCATION_FAILED:GATEWAY_REVISION_REQUIRED"
+        )
+
+    def test_a_pinned_revision_and_a_membership_run_the_write(
+        self, db, monkeypatch, captured
+    ):
+        """The desktop connector's own path: a real draft, journalled and audited.
+
+        Nothing here is a stub: the connector composes the same
+        ``FormBuilderAPI`` the form window calls, so the answer is a template row
+        in the shared store, and the Gateway records the call twice over - the
+        durable audit trail and the write-idempotency claim.
+        """
+
+        token = _mint_bearer(db)
+        _seed_membership(db)
+        _boot(db, monkeypatch, issuer=ORIGIN, revision="3")
+        server = MCPServer(
+            gateway=captured["gateway"],
+            config=captured["config"],
+            authenticator=captured["authenticator"],
+            project_access=captured["project_access"],
+        )
+        server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        listed = server.handle_request(
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {"_cubi_token": token}}
+        )
+        names = [tool["name"] for tool in listed["result"]["tools"]]
+        assert "form_create" in names
+        called = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "form_create",
+                    "arguments": {"prompt": "A daily site safety checklist with photos"},
+                    "_cubi_token": token,
+                },
+            }
+        )
+        assert called["result"].get("isError") is None, called["result"]
+        payload = json.loads(called["result"]["content"][0]["text"])
+        assert payload["kind"] == "form_template"
+        # Draft only: the connector cannot publish, approve or touch project data.
+        assert payload["status"] == "draft"
+        assert payload["published_version"] is None
+        assert payload["created_by"] == "u-cli"
+        assert payload["draft_origin"]["publishes_or_approves"] is False
+        connection = sqlite3.connect(db)
+        try:
+            claim = connection.execute(
+                "SELECT status FROM ai_gateway_invocation_idempotency"
+                " WHERE capability_id = 'form_create' AND subject_id = 'u-cli'"
+            ).fetchall()
+            assert claim == [("succeeded",)], "the write left no durable replay claim"
+        finally:
+            connection.close()
+        events = captured["gateway"].audit_sink.read_audit(
+            tenant_id="t-cli",
+            organization_id=None,
+            subject_id="u-cli",
+            capability_id="form_create",
+            project_id="project-cli",
+        )
+        assert [event["event_type"] for event in events] == [
+            "invocation_started",
+            "invocation_succeeded",
+        ]
+
+    def test_a_denied_membership_leaves_the_write_unrun(
+        self, db, monkeypatch, captured
+    ):
+        """Permission is re-read per invoke, so a removed grant stops the tool."""
+
+        token = _mint_bearer(db)
+        _seed_membership(db)
+        _boot(db, monkeypatch, issuer=ORIGIN, revision="3")
+        server = MCPServer(
+            gateway=captured["gateway"],
+            config=captured["config"],
+            authenticator=captured["authenticator"],
+            project_access=captured["project_access"],
+        )
+        server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        conn = sqlite3.connect(db)
+        conn.execute(
+            "DELETE FROM preview_project_member WHERE tenant_id='t-cli'"
+            " AND project_id='project-cli' AND user_id='u-cli'"
+        )
+        conn.commit()
+        conn.close()
+        assert captured["project_access"].grant_for("t-cli", "project-cli", "u-cli") is None
+        refused = server.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "form_create",
+                    "arguments": {"prompt": "Anything"},
+                    "_cubi_token": token,
+                },
+            }
+        )
+        assert refused["result"]["isError"] is True
+        assert "GATEWAY_PERMISSION_DENIED" in refused["result"]["content"][0]["text"]
+        connection = sqlite3.connect(db)
+        try:
+            assert connection.execute(
+                "SELECT count(*) FROM ai_gateway_invocation_idempotency"
+            ).fetchone() == (0,)
+        finally:
+            connection.close()
 
     def test_the_entry_point_registers_the_part_i_tools(self, db, monkeypatch, captured):
         _boot(db, monkeypatch, issuer=ORIGIN)

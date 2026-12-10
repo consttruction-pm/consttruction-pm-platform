@@ -71,6 +71,9 @@ def main() -> None:
         registry,
         authorizer=authorizer,
         audit_sink=audit_sink,
+        # The same sink journalls writes, so a write capability is not refused for
+        # wanting durable replay protection the audit trail already provides.
+        invocation_journal=audit_sink,
     )
 
     # The comparison tool reads real baseline repositories. A stub that returned

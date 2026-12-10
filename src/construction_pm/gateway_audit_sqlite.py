@@ -1,29 +1,38 @@
-"""Append-only SQLite sink for Universal AI Gateway audit events.
+"""The SQLite twin of ``PostgresAIGatewayStore``: audit trail and write journal.
 
-``PostgresAIGatewayStore`` is the only durable audit sink in the platform, so a
+``PostgresAIGatewayStore`` was the only durable audit sink in the platform, so a
 Gateway started against SQLite previously had either an in-memory sink (events
-lost with the process) or none at all. §12 requires every capability invocation
-to be attributable after the fact, and §18 requires a read-back of that audit, so
-the STDIO and Preview paths need a durable store that works on the same SQLite
-file as the rest of the local platform.
+lost with the process) or none at all. It was also the only
+:class:`~construction_pm.ai_gateway.GatewayInvocationJournal`, which is the other
+half of what the STDIO connector was missing: without a journal the Gateway
+refuses every capability whose contract carries a side effect, so a connector
+session could list the form tools and then never run one.
 
-The table has the same name and columns as the Postgres one, so a deployment moves
-between the two without a schema translation. Writes are inserts only, and SQLite
-triggers refuse UPDATE and DELETE: an operator with the file cannot quietly rewrite
-what the Gateway recorded about them.
+The tables have the same names and columns as the Postgres ones, so a deployment
+moves between the two without a schema translation. Audit writes are inserts
+only, and SQLite triggers refuse UPDATE and DELETE: an operator with the file
+cannot quietly rewrite what the Gateway recorded about them.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Mapping
 from uuid import uuid4
 
-from .ai_gateway import GatewayAuditSink, GatewayPrincipal, AIGatewayError
+from .ai_gateway import (
+    AIGatewayError,
+    CapabilityContract,
+    GatewayAuditSink,
+    GatewayPrincipal,
+)
+from .ai_gateway_persistence import _decode_json, _json_object, _scope_fingerprint
 
 
 AUDIT_TABLE = "ai_gateway_audit_event"
+IDEMPOTENCY_TABLE = "ai_gateway_invocation_idempotency"
 
 _DDL = (
     f"""
@@ -57,11 +66,36 @@ _DDL = (
         BEFORE DELETE ON {AUDIT_TABLE}
     BEGIN SELECT RAISE(ABORT, 'ai_gateway_audit_event is append-only'); END
     """,
+    # Same name, columns and primary key as the Postgres journal, so one
+    # journalling rule reads the same off either database.
+    f"""
+    CREATE TABLE IF NOT EXISTS {IDEMPOTENCY_TABLE} (
+        tenant_id TEXT NOT NULL,
+        organization_id TEXT,
+        workspace_id TEXT,
+        project_id TEXT,
+        object_id TEXT,
+        revision_id TEXT,
+        subject_id TEXT NOT NULL,
+        capability_id TEXT NOT NULL,
+        version TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL,
+        scope_sha256 TEXT NOT NULL,
+        request_sha256 TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('started','succeeded')),
+        response_json TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (tenant_id, subject_id, capability_id, version, scope_sha256, idempotency_key),
+        CHECK ((status = 'started' AND response_json IS NULL) OR
+               (status = 'succeeded' AND response_json IS NOT NULL))
+    )
+    """,
 )
 
 
 class SQLiteGatewayAuditSink(GatewayAuditSink):
-    """Durable, append-only gateway audit on a SQLite connection."""
+    """Durable gateway audit and write-idempotency journal on a SQLite connection."""
 
     placeholder = "?"
 
@@ -172,5 +206,163 @@ class SQLiteGatewayAuditSink(GatewayAuditSink):
             for row in rows
         )
 
+    # -- write idempotency journal ----------------------------------------
+    def begin_invocation(
+        self,
+        principal: GatewayPrincipal,
+        contract: CapabilityContract,
+        *,
+        idempotency_key: str,
+        payload: Mapping[str, object],
+        occurred_at: datetime | None = None,
+    ) -> dict[str, object] | None:
+        """Claim a write invocation, answering exactly as the Postgres journal does.
 
-__all__ = ["AUDIT_TABLE", "SQLiteGatewayAuditSink"]
+        ``None`` means this caller owns a fresh claim, a dict is a verified replay
+        of a completed one, and a claim left ``started`` by a crashed call is never
+        executed a second time. Nothing here commits: a write capability's claim and
+        its canonical effect belong in the caller's transaction.
+        """
+
+        principal.validate()
+        if contract.side_effect == "none":
+            raise AIGatewayError("GATEWAY_IDEMPOTENCY_NOT_REQUIRED_FOR_READ")
+        if (
+            not isinstance(idempotency_key, str)
+            or not idempotency_key.strip()
+            or len(idempotency_key) > 200
+        ):
+            raise AIGatewayError("GATEWAY_IDEMPOTENCY_KEY_INVALID")
+        clean_payload = _json_object(payload, "GATEWAY_INPUT_INVALID")
+        fingerprint = hashlib.sha256(
+            json.dumps(
+                clean_payload, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")
+        ).hexdigest()
+        scope = _scope_fingerprint(principal)
+        when = _aware(occurred_at)
+        claim = self.connection.execute(
+            f"""
+            INSERT INTO {IDEMPOTENCY_TABLE}
+                (tenant_id,organization_id,workspace_id,project_id,object_id,revision_id,
+                 subject_id,capability_id,version,idempotency_key,scope_sha256,
+                 request_sha256,status,response_json,created_at,updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'started',NULL,?,?)
+            ON CONFLICT (tenant_id, subject_id, capability_id, version, scope_sha256,
+                         idempotency_key) DO NOTHING
+            """,
+            (
+                principal.tenant_id,
+                principal.organization_id,
+                principal.workspace_id,
+                principal.project_id,
+                principal.object_id,
+                principal.revision_id,
+                principal.subject_id,
+                contract.capability_id,
+                contract.version,
+                idempotency_key,
+                scope,
+                fingerprint,
+                when,
+                when,
+            ),
+        )
+        row = self._claim_row(principal, contract, scope=scope, idempotency_key=idempotency_key)
+        if row is None:
+            raise AIGatewayError("GATEWAY_IDEMPOTENCY_READBACK_FAILED")
+        if str(row[0]) != fingerprint:
+            raise AIGatewayError("GATEWAY_IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_INPUT")
+        if str(row[1]) == "succeeded":
+            return _decode_json(row[2], "GATEWAY_IDEMPOTENCY_RESULT_INVALID")
+        if str(row[1]) == "started":
+            if claim.rowcount == 1:
+                return None
+            raise AIGatewayError("GATEWAY_INVOCATION_IN_PROGRESS")
+        raise AIGatewayError("GATEWAY_INVOCATION_STATE_INVALID")
+
+    def complete_invocation(
+        self,
+        principal: GatewayPrincipal,
+        contract: CapabilityContract,
+        *,
+        idempotency_key: str,
+        response: Mapping[str, object],
+        occurred_at: datetime | None = None,
+    ) -> dict[str, object]:
+        principal.validate()
+        contract.validate()
+        if (
+            not isinstance(idempotency_key, str)
+            or not idempotency_key.strip()
+            or len(idempotency_key) > 200
+        ):
+            raise AIGatewayError("GATEWAY_IDEMPOTENCY_KEY_INVALID")
+        clean_response = _json_object(response, "GATEWAY_OUTPUT_INVALID")
+        when = _aware(occurred_at)
+        encoded = json.dumps(
+            clean_response, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        )
+        scope = _scope_fingerprint(principal)
+        updated = self.connection.execute(
+            f"""
+            UPDATE {IDEMPOTENCY_TABLE}
+            SET status='succeeded', response_json=?, updated_at=?
+            WHERE tenant_id=? AND subject_id=? AND capability_id=? AND version=?
+              AND scope_sha256=? AND idempotency_key=? AND status='started'
+            """,
+            (
+                encoded,
+                when,
+                principal.tenant_id,
+                principal.subject_id,
+                contract.capability_id,
+                contract.version,
+                scope,
+                idempotency_key,
+            ),
+        )
+        if updated.rowcount != 1:
+            raise AIGatewayError("GATEWAY_IDEMPOTENCY_COMPLETION_CONFLICT")
+        row = self._claim_row(principal, contract, scope=scope, idempotency_key=idempotency_key)
+        if row is None or str(row[1]) != "succeeded":
+            raise AIGatewayError("GATEWAY_IDEMPOTENCY_READBACK_FAILED")
+        return _decode_json(row[2], "GATEWAY_IDEMPOTENCY_RESULT_INVALID")
+
+    def _claim_row(
+        self,
+        principal: GatewayPrincipal,
+        contract: CapabilityContract,
+        *,
+        scope: str,
+        idempotency_key: str,
+    ):
+        return self.connection.execute(
+            f"""
+            SELECT request_sha256, status, response_json FROM {IDEMPOTENCY_TABLE}
+            WHERE tenant_id=? AND subject_id=? AND capability_id=? AND version=?
+              AND scope_sha256=? AND idempotency_key=?
+            """,
+            (
+                principal.tenant_id,
+                principal.subject_id,
+                contract.capability_id,
+                contract.version,
+                scope,
+                idempotency_key,
+            ),
+        ).fetchone()
+
+
+def _aware(occurred_at: datetime | None) -> str:
+    """The journal stores an aware instant, or it stores nothing."""
+
+    when = occurred_at or datetime.now(timezone.utc)
+    if when.tzinfo is None or when.utcoffset() is None:
+        raise AIGatewayError("GATEWAY_TIMESTAMP_MUST_BE_AWARE")
+    return when.astimezone(timezone.utc).isoformat()
+
+
+__all__ = ["AUDIT_TABLE", "IDEMPOTENCY_TABLE", "SQLiteGatewayAuditSink"]

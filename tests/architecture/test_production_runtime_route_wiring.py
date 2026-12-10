@@ -508,3 +508,128 @@ def test_the_hosted_surface_opens_only_the_authorization_namespace() -> None:
     assert "CSRF_ORIGIN_MISMATCH" in api, "the origin gate was dropped entirely"
 
 
+
+
+def test_the_mcp_gateway_the_hosted_transport_needs_is_composed() -> None:
+    """A mounted transport with no gateway behind it is a surface that answers nothing.
+
+    The ``/api/mcp`` endpoint reaches the deployment through the same composition call
+    every other surface uses, and the gateway must be the platform's own: the
+    Engineering authorizer over the real membership rows, the durable audit table, and
+    the write-idempotency journal. Without the journal the Gateway refuses every
+    capability whose contract carries a side effect, so a connector could list the
+    twenty form tools and run none of them.
+    """
+
+    for keyword in ("mcp_gateway", "mcp_project_access"):
+        assert keyword in _composition_parameters(), f"the builder takes no {keyword}"
+
+    passed = _called_keywords(RUNTIME, "build_project_lifecycle_wsgi_app")
+    for keyword in ("mcp_gateway", "mcp_project_access"):
+        assert keyword in passed, f"production_runtime does not pass {keyword}"
+        value = passed[keyword]
+        assert not (
+            isinstance(value, ast.Constant) and value.value is None
+        ), f"production_runtime passes {keyword}=None"
+        assert isinstance(value, ast.Name), f"{keyword} is not a built object"
+
+    gateway = _assigned_call(RUNTIME, "mcp_gateway", "UniversalCapabilityGateway")
+    bound = {kw.arg: kw.value for kw in gateway.keywords if kw.arg}
+    assert "EngineeringGatewayAuthorizer" in ast.dump(bound.get("authorizer", ast.Constant(0)))
+    assert "project_access" in ast.dump(bound.get("authorizer", ast.Constant(0))), (
+        "the connector must consult the same membership rows the windows do"
+    )
+    # One store, both durable halves, over the deployment connection. A second sink
+    # would mean a trail nobody reads.
+    assert isinstance(bound.get("audit_sink"), ast.Name), "audit_sink is not the built store"
+    assert isinstance(bound.get("invocation_journal"), ast.Name), (
+        "the deployed gateway has no write journal, so every side-effect tool is refused"
+    )
+    assert bound["audit_sink"].id == bound["invocation_journal"].id, (
+        "audit and journal must be the same store, or a write can be recorded without "
+        "being replay-protected"
+    )
+    store = _assigned_call(RUNTIME, bound["audit_sink"].id, "PostgresAIGatewayStore")
+    assert [arg.id for arg in store.args] == ["connection"], ast.dump(store)
+    assert isinstance(gateway.args[0], ast.Name) and gateway.args[0].id == "capability_registry"
+
+
+def test_the_gateway_serves_the_runtime_tools_not_a_second_registry() -> None:
+    """§11 forbids a parallel tool surface: the contracts come from the AI runtime."""
+
+    gateway = _assigned_call(RUNTIME, "mcp_gateway", "UniversalCapabilityGateway")
+    registry = _assigned_call(RUNTIME, "capability_registry", "CapabilityRegistry")
+    assert registry.args == [], "a second registry was built for the connector"
+
+    source = RUNTIME.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "id", "") == "register_tools_as_capabilities"
+    ]
+    assert len(calls) == 1, "the connector registers tools more than once"
+    dumped = ast.dump(calls[0])
+    assert "capability_registry" in dumped, dumped
+    assert "ai_action_runtime" in dumped, (
+        "the connector must serve the very tools the AI action runtime registered"
+    )
+
+
+def test_the_form_tools_reach_the_tool_builder_in_production() -> None:
+    """Part I's twenty tools are form tools; without the dependency they are absent.
+
+    ``build_ai_action_tools`` registers the form family only when handed a
+    ``FormToolDependencies``, so the deployed connector would discover the other tools
+    and answer tool-not-found for every form call.
+    """
+
+    keywords = _called_keywords(RUNTIME, "build_ai_action_tools")
+    form_tools = keywords.get("form_tools")
+    assert isinstance(form_tools, ast.Call), "production_runtime passes no form_tools"
+    assert getattr(form_tools.func, "id", "") == "FormToolDependencies"
+    bound = {kw.arg: kw.value for kw in form_tools.keywords if kw.arg}
+    for keyword in ("form_api", "authorization_policy", "project_access"):
+        assert isinstance(bound.get(keyword), ast.Name), f"{keyword} is not a built object"
+    # The very FormBuilderAPI the form window is composed over: no second form service.
+    assert bound["form_api"].id == "form_builder_api", ast.dump(form_tools)
+    _assigned_call(RUNTIME, "form_builder_api", "FormBuilderAPI")
+
+
+def test_the_hosted_mcp_transport_is_mounted_additively() -> None:
+    """The endpoint is a family on the same mount list, gated on an authorization server.
+
+    Unconditional mounting would hand a ``/api/mcp`` route to a deployment with no
+    OAuth server, where nothing could ever authenticate; shadowing the lifecycle
+    router would take the product window away.
+    """
+
+    routes = _constructor_keywords(COMPOSITION, "ProjectLifecycleWsgiApp")
+    assert "mcp_routes" in ast.dump(routes["extra_routes"]), (
+        "the hosted MCP family is not on the mount list"
+    )
+    built = _assigned_call(COMPOSITION, "mcp_routes", "build_mcp_http_routes")
+    bound = {kw.arg: kw.value for kw in built.keywords if kw.arg}
+    assert ast.dump(bound["gateway"]).count("mcp_gateway") == 1, (
+        "the transport must serve the gateway the runtime composed"
+    )
+    authenticator = bound.get("authenticator")
+    assert isinstance(authenticator, ast.Call), "the transport has no authenticator"
+    assert getattr(authenticator.func, "id", "") == "MCPAuthenticator"
+    dumped = ast.dump(authenticator)
+    assert "identity_service" in dumped and "oauth_service" in dumped, dumped
+    assert "project_access" in ast.dump(built), (
+        "without the membership service every project pin is refused"
+    )
+
+    tree = ast.parse(COMPOSITION.read_text(encoding="utf-8"))
+    guards = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.If)
+        and "mcp_gateway" in ast.dump(node.test)
+    ]
+    assert guards, "the MCP mount is not conditional on a gateway"
+    test = ast.dump(guards[0].test)
+    assert "oauth_service" in test and "identity_service" in test, test
