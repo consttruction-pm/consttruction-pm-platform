@@ -292,6 +292,25 @@ Witness **run 24** then ran against a preview restarted from that bundle: **8/8 
 `548e0050e`, 118 register-call records, 0 exceptions, 0 console errors, 0 API failures. The screenshots
 and `tracking-layouts-v26.json` in this bundle are from that run.
 
+### The full Python suite, re-run because that merge was not inert
+
+    7431 passed, 394 skipped, 33 warnings, 17 subtests passed in 3999.47s (1:06:39)   PYTEST_EXIT=0
+
+`PYTHONPATH=src py -3 -m pytest -q` on Python 3.13.9 -- CI's own invocation, no deselect, no skip, no
+`-x` -- queued at 20:28:44, waited out 19 capacity holds behind the sibling line's pytest (it does not
+disturb that run), and launched at 20:55:39 on `c77b35149`, ending 22:02:32 on the same commit. `grep -c`
+over the complete log gives **zero** `FAILED ` lines and **zero** `ERROR ` lines, and `LastBootUpTime` is
+still 18:21:12, so nothing interrupted it. The count rises from the pre-merge 7411 to 7431 because main
+brought its own tests, which is exactly what a combined-tree run is for: this suite covers the incoming
+portfolio and scenario code as executed beside this branch's registers, not a re-statement of the earlier
+verdict. The log is committed here as `pytest-close-c77b35149-green.log` with its whole queue history.
+
+CI on `c77b35149`: **9/9 check-runs green** (`test (3.11)`, `test (3.12)`, `test (3.13)`, `postgres`, four
+`typecheck` jobs, `web`). The one non-green thing on that head is the Vercel *deployment* commit status,
+`failure: Deployment rate limited - retry in 24 hours`, an account quota rather than a build result; no
+claim in this bundle depends on it, because the browser exercised the locally built bundle from the
+committed tree.
+
 ## What this bundle does not claim
 
 The witness ran against the local full-stack preview with its own SQLite file and the preview's demo
