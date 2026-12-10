@@ -178,6 +178,12 @@ const reportEvidenceDir = join(
   artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", "scenario-difference-report-print-2026-12-09",
 );
 
+// SC-19's Source Project column witness keeps its own folder, for the same reason: the screenshot
+// belongs to the unit that earned it, not to the contract the probe was first named after.
+const sourceEvidenceDir = join(
+  artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", "scenario-source-project-column-2026-12-10",
+);
+
 async function openRowMenu(page, projectId) {
   const dispatched = await page.evaluate(`(() => {
     const row = document.querySelector('[data-project-row=${JSON.stringify(projectId)}]');
@@ -2035,7 +2041,7 @@ async function main() {
       const ordinary = column.cells.filter((cell) => ["preview-nse-02", "CUBI-REF-001", "preview-rps-01"].includes(cell.id));
       assert(ordinary.length === 3 && ordinary.every((cell) => cell.kind === "empty" && cell.cellIndex === column.headerIndex),
         `an ordinary row is not showing the empty field: ${JSON.stringify(ordinary)}`);
-      await capture(page, "s15-source-project-column");
+      await capture(page, "s15-source-project-column", sourceEvidenceDir);
 
       // Read-only, tested as an operator would test it: the cell is double-clicked and the column is
       // read again. Whatever the register does with editing elsewhere, this field may not open one.
