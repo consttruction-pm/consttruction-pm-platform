@@ -273,6 +273,23 @@ preview server plus a browser session alongside the full suite, and the owner lo
 So there is no rendered-page observation of `Tools ▸ Update Progress` in this package, and the row is not
 eligible for `مطابق و تأییدشده` on line 3's evidence alone.
 
+### Layer 5 — the re-gate against the current main (2026-12-10, later in the day)
+
+`origin/main` advanced again after `e8b37dbe2` (SC-12's register row `7559057bf` and the commits behind it).
+Two runs were needed, and the cheaper one was not allowed to stand in for the harder one:
+
+| Head | What ran | Result |
+| --- | --- | --- |
+| `e9b259b5d` | `PYTHONPATH=src py -3 -m pytest -q`, no `--ignore`, the whole repository | **7 521 passed, 418 skipped, 0 failed, 6 966 subtests passed in 4 957.71 s (1:22:37)**, exit 0 — log `pro001-full-pytest-e9b259b5d.log`. 334 more passes than the `e8b37dbe2` run because main's own suites arrived with it. |
+| `09ebdb1de` (= `e9b259b5d` + `origin/main 7559057bf`) | the suites this unit owns (`test_update_progress{,_routes,_production_composition}.py`, `test_p6_resource_assignment_progress_units.py`, the four `test_apply_actuals*.py`) plus the two runtime suites main brought (`test_production_runtime_boot_ddl.py`, `test_production_runtime_readiness_counters.py`) | **180 passed in 40.99 s**, exit 0 — log `pro001-combined-09ebdb1de.log`. Provenance pinned first: `construction_pm.update_progress_api.__file__` resolves inside this worktree, which it would not on an unpinned interpreter. |
+
+`git merge-base --is-ancestor` says the base is `019e4782c`; between that base and `7559057bf` main changed
+17 files, and exactly **one** of them is also in this branch's 35-file diff: `apps/web/src/main.ts`. The
+merge is additive and clean, so no Python file's behaviour changed between the full run and the merge target
+— which is why the combined tree is re-measured with the targeted suites and the web gate rather than with a
+second 1:22:37 run. The web gate on `09ebdb1de` is the one that matters for that file, because a dispatcher
+line is precisely what `main.ts` is.
+
 ## Matrix consequence
 
 - Row **PRO-001** (Update Progress) has: the window, the contract, the register, the gate rule, three
