@@ -1,6 +1,10 @@
 /**
- * The Tracking Layouts register window (Help v26 User Guide Ch.9, printed pp.1-10,
- * G57529-01) — TRK-002.
+ * The Tracking Layouts register window (Help v26 User Guide Ch.8 "Tracking Projects",
+ * G57535-02, printed pp.1-31) — TRK-002.
+ *
+ * Citation rule for this file: the corpus is the committed `docs/reference/help/engineering-v26/pages.txt`,
+ * chapter 8 begins at `\f` index 371, so index *n* carries the footer `Page {n-370} of 31`. Each
+ * "printed Page k" below names a sentence read off that page, not a page guessed from a heading.
  *
  * Line 3's audit (`docs/workspace/evidence/line3-audit-followup-2026-12-07/
  * trk-002-tracking-layout-register.md`) left TRK-002 NOT_AUDITED for one reason: the register
@@ -22,24 +26,40 @@
  *     dates or money (`_DOCUMENT_KEYS` is a strict allow-list), and this window never sends a
  *     key outside it, so a save cannot smuggle project data.
  *
- * Help basis, quoted where the UI wording comes from:
+ * Help basis, quoted where the UI wording comes from. Page numbers below are the printed footers
+ * of the corpus, re-read page by page (the derivation is stated above; each quote was found on the
+ * page it is attributed to):
  *   - p.1: "You can create four types of tracking layouts: Project Bar Charts, Project
  *     Gantt/Profiles, Project Tables, and Resource Analyses."
- *   - p.1 "Open a tracking layout": "Choose Enterprise, Tracking, then choose View, Layout,
- *     Open."
- *   - p.1 tip: "In the Open Layout dialog box, [icon] identifies global tracking layouts.
- *     Layouts assigned to specific users are identified by [icon]" — the marker column here.
+ *   - p.2 "Open a tracking layout": "Choose Enterprise, Tracking, then choose View, Layout,
+ *     Open."; the same page defines the four kinds and tips that in the Open Layout dialog
+ *     "[icon] identifies global tracking layouts. Layouts assigned to specific users are
+ *     identified by [icon]" — the marker column here.
  *   - p.2 "Share a layout with other users": available to All Users when first created, or
  *     "Save an existing layout using a different name and then specify that it be available to
- *     All Users, the Current User, or Another User. If you specify Another User, click in the
- *     User field, then select a specific user."
+ *     All Users or Another User. If you specify Another User, select a specific user."; the
+ *     three-row wording itself — "available to All Users, the Current User, or Another User. If
+ *     you select Another User, click in the User field, then select the user" — is p.3, under
+ *     "Save a tracking layout".
  *   - p.3: Save / Save As, Export ("The layout is saved in Primavera Layout File (.PLF)
- *     format"), Import, Delete ("Select the layout you want to delete, then click Delete.
- *     Click Yes.").
- *   - p.4: the Parameter/Is/Value filter table, "Any of the Following or All of the Following",
- *     Add, Delete and the reorder arrows.
- *   - p.5: "Group and sort … using standard settings" (project, EPS/WBS, OBS, WBS category) and
- *     custom group/sort; p.6 the profile/timescale settings.
+ *     format"), Import, Delete ("Select the layout you want to delete, then click Delete.", then
+ *     step 3 "Click Yes."), Expand All / Collapse All.
+ *   - p.4: hide/show the bottom ("choose View, Show on Bottom, No Bottom Layout"), top and left
+ *     columns ("Hide Left Columns"); "Change the table font, color, and row height"; "Define
+ *     columns for a tracking layout".
+ *   - p.6: "Filter a tracking layout" — the Parameter/Is/Value table, "select Any of the Following
+ *     or All of the Following", the "Is column … search condition or comparison operator", Add,
+ *     Delete, and the tip "To change the order of the filter criteria, select an item, then click
+ *     [up]/[down]"; "Group and sort a tracking layout using standard settings" (project, EPS/WBS,
+ *     OBS, WBS category).
+ *   - p.7: "Group and sort a tracking layout using custom settings" ("View, Group and Sort By,
+ *     Customize"); p.8 the timescale; p.11 "Project Gantt/Profiles" and the date format.
+ *
+ * Two words in this window are the contract's, not Help's, and are labelled as such where they
+ * appear: the list operators "is one of"/"is not one of" (a whitespace-normalised search of
+ * `pages.txt` finds them nowhere in the Engineering guide, so they trace to
+ * `tracking_layout.FILTER_OPERATORS`, while p.6 only says the Is column takes "the filter's search
+ * condition or comparison operator"), and the audit action names the register logs.
  *
  * What the register does *not* do, and the window says so rather than faking it: it has no
  * restore route (`/revisions` is read-only history), and a layout's kind cannot change after
@@ -121,13 +141,14 @@ export type TrackingLayoutsWindowOptions = {
    * non-blank field id.
    */
   fields?: readonly P6Field[];
-  /** The signed-in account, so the "Current User" row can name it (Help p.2 wording). */
+  /** The signed-in account, so the "Current User" row can name it (printed Page 3's wording). */
   currentUserId?: string;
   /**
-   * The directory behind the "Another User" field (Help p.2: "click in the User field, then
-   * select a specific user"). It is a loader rather than a list because `GET /p6/users` is an
-   * admin route: a tracker's account reads the layout register but not the directory, and the
-   * window then falls back to an id field instead of pretending the names arrived.
+   * The directory behind the "Another User" field (printed Page 3: "If you select Another User,
+   * click in the User field, then select the user"). It is a loader rather than a list because
+   * `GET /p6/users` is an admin route: a tracker's account reads the layout register but not the
+   * directory, and the window then falls back to an id field instead of pretending the names
+   * arrived.
    */
   users?: () => Promise<readonly TrackingLayoutUser[]>;
   onClosed?: () => void;
@@ -168,7 +189,7 @@ function esc(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/** Help's own words for the four kinds (p.1 "Types of tracking layouts"). */
+/** Help's own words for the four kinds (p.2 "Types of tracking layouts", summarised on p.1). */
 const KIND_LABELS: Record<string, { en: string; fa: string }> = {
   "project-table": { en: "Project Table", fa: "جدول پروژه" },
   "project-bar-chart": { en: "Project Bar Chart", fa: "نمودار میله‌ای پروژه" },
@@ -295,14 +316,14 @@ export function layoutResourceClassLabel(resourceClass: string, locale: string):
   return pair(RESOURCE_CLASS_LABELS, resourceClass, locale);
 }
 
-/** p.4 step 2: "select Any of the Following or All of the Following". */
+/** p.6 step 2: "select Any of the Following or All of the Following". */
 export function layoutCombinatorLabel(combinator: string, locale: string): string {
   return combinator === "any"
     ? say(locale, "Any of the following", "هریک از موارد زیر")
     : say(locale, "All of the following", "همهٔ موارد زیر");
 }
 
-/** p.4 step 4 names the column "Is"; the operators are the register's own comparison set. */
+/** p.6 step 4 names the column "Is"; the operators are the register's own comparison set. */
 export function layoutOperatorLabel(operator: string, locale: string): string {
   const labels: Record<string, { en: string; fa: string }> = {
     is: { en: "is", fa: "equals" },
@@ -324,7 +345,7 @@ export function layoutOperatorLabel(operator: string, locale: string): string {
   return entry ? say(locale, entry.en, entry.fa) : operator;
 }
 
-/** p.373 + p.1 tip: a global layout is the one available to All Users. */
+/** p.2 and its Open Layout tip: a global layout is the one available to All Users. */
 export function isGlobalLayout(entry: Pick<TrackingLayoutEntry, "available_to">): boolean {
   return entry.available_to === "all-users";
 }
@@ -404,16 +425,30 @@ export function newLayoutDraft(kind: TrackingLayoutKind, name: string): Tracking
   return draftFromDocument({ ...body, layout_id: "", revision: 0 } as unknown as TrackingLayoutDocument);
 }
 
-/** The draft the `PUT` sends: the stored document with the form's edits and its revision. */
+/**
+ * The document the `PUT` sends: the form's edits plus the revision being *created*.
+ *
+ * `TrackingLayoutSqliteStore.save` reads the submitted revision as the head it is writing
+ * (`if layout.revision != head_revision + 1: TRACKING_LAYOUT_REVISION_CONFLICT`), and the route's
+ * own cycle test saves `{"revision": 1}` over a head of 0 (tests/test_tracking_layout_http_routes.py,
+ * "Save the next revision"). Sending the revision the window opened at would make every Save a
+ * stale write. The replay branch above it is what keeps a retry cheap: the same next revision with
+ * the same canonical body returns the stored head rather than stacking a second revision.
+ */
+export function draftUpdateDocument(draft: TrackingLayoutDraft): TrackingLayoutDocument {
+  return { ...draft, revision: draft.revision + 1 } as unknown as TrackingLayoutDocument;
+}
+
+/** The body the `PUT` sends: the form's edits at the revision being created. */
 export function draftUpdateBody(draft: TrackingLayoutDraft): Record<string, unknown> {
-  return documentBody({ ...draft, top: draft.top, bottom: draft.bottom } as unknown as TrackingLayoutDocument);
+  return documentBody({ ...draftUpdateDocument(draft), top: draft.top, bottom: draft.bottom });
 }
 
 /** The draft the `POST` sends: the same document without the identity the register assigns. */
 export function draftCreateBody(draft: TrackingLayoutDraft): Record<string, unknown> {
   return newLayoutDocument(draft.kind, draft.name, {
     available_to: draft.available_to,
-    shared_user_id: draft.shared_user_id,
+    shared_user_id: sharedUserFor(draft.available_to, draft.shared_user_id),
     notes: draft.notes,
     top: draft.top,
     bottom: draft.bottom,
@@ -424,13 +459,32 @@ export function draftCreateBody(draft: TrackingLayoutDraft): Record<string, unkn
   });
 }
 
+/**
+ * The user the register may be told about, given the audience it is being written for.
+ *
+ * `TrackingLayout.validate` refuses an id that comes with any audience but "another-user"
+ * (`TRACKING_LAYOUT_SHARED_USER_FORBIDDEN`, src/construction_pm/tracking_layout.py:570, pinned by
+ * tests/test_tracking_layout_store.py::test_sharing_lands_as_a_new_revision_and_keeps_the_old_audience),
+ * and the draft keeps the id the operator picked last even once the field is hidden. So the id
+ * travels with the audience that gives it meaning and nowhere else; a window switched back to
+ * All Users sends a null, not the ghost of the previous share.
+ */
+export function sharedUserFor(
+  availability: TrackingLayoutAvailability,
+  userId: string | null | undefined,
+): string | null {
+  if (availability !== "another-user") return null;
+  const trimmed = (userId ?? "").trim();
+  return trimmed === "" ? null : trimmed;
+}
+
 /** p.2: "Save an existing layout using a different name" — the `/copy` body. */
 export function saveAsBody(
   name: string,
   availability: TrackingLayoutAvailability,
   userId: string | null,
 ): { name: string; available_to: string; shared_user_id: string | null } {
-  return { name: name.trim(), available_to: availability, shared_user_id: userId };
+  return { name: name.trim(), available_to: availability, shared_user_id: sharedUserFor(availability, userId) };
 }
 
 /** p.2: changing only the availability of a stored layout — the `/share` body. */
@@ -439,7 +493,7 @@ export function shareBody(
   userId: string | null,
   revision: number,
 ): { available_to: string; shared_user_id: string | null; revision: number } {
-  return { available_to: availability, shared_user_id: userId, revision };
+  return { available_to: availability, shared_user_id: sharedUserFor(availability, userId), revision };
 }
 
 /** The list limit the route accepts (`_limit` clamps the same way; the window shows the clamp). */
@@ -495,9 +549,12 @@ export function operatorTakesNoValue(operator: string): boolean {
 }
 
 /**
- * Help p.4: "is one of"/"is not one of" compare against a *list* of values, which the register
- * stores as one comma-joined string (`tracking_layout.LayoutFilterRow.value` is a plain optional
- * string, so the list is presentation, not a wire type).
+ * The two operators that compare against a *list* of values, which the register stores as one
+ * comma-joined string (`tracking_layout.LayoutFilterRow.value` is a plain optional string, so the
+ * list is presentation, not a wire type). The words are the contract's, not Help's: p.6 only says
+ * the Is column takes "the filter's search condition or comparison operator", and neither phrase
+ * "is one of" nor "is not one of" occurs anywhere in `pages.txt`, so this cites
+ * `tracking_layout.FILTER_OPERATORS` rather than a page.
  */
 export const LIST_FILTER_OPERATORS: readonly string[] = ["is one of", "is not one of"];
 
@@ -559,7 +616,7 @@ export function focusSelectorOf(
   return null;
 }
 
-/** Help p.6/7 reorder arrows: move one filter row up or down. */
+/** p.6 tip "To change the order of the filter criteria, select an item, then click [up]/[down]". */
 export function moveFilterRow(
   filter: LayoutFilterDraft,
   index: number,
@@ -603,7 +660,10 @@ export function newColumn(fieldId: string, label: string | null, position: numbe
   };
 }
 
-/** A bar row for the Gantt/bar-chart panes (p.6 "bars"): the id is derived from the name. */
+/**
+ * A bar row for the Gantt/bar-chart panes (p.10: "You can include up to three bars for any data
+ * category"): the id is derived from the name.
+ */
 export function newBar(name: string, index: number): GanttBarDraft {
   const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return {
@@ -615,7 +675,7 @@ export function newBar(name: string, index: number): GanttBarDraft {
   };
 }
 
-/** A filter row (p.4): an empty Parameter/Is/Value triple the user fills in. */
+/** A filter row (p.6): an empty Parameter/Is/Value triple the user fills in. */
 export function newFilterRow(): LayoutFilterDraft["rows"][number] {
   return { field: "", is: "is", value: null };
 }
@@ -662,6 +722,9 @@ export function validateLayoutDraft(draft: TrackingLayoutDraft): TrackingLayoutP
   }
   if (draft.available_to === "another-user" && !(draft.shared_user_id ?? "").trim()) {
     problems.push({ field: "shared_user_id", code: "TRACKING_LAYOUT_SHARED_USER_REQUIRED" });
+  }
+  if (draft.available_to !== "another-user" && (draft.shared_user_id ?? "").trim()) {
+    problems.push({ field: "shared_user_id", code: "TRACKING_LAYOUT_SHARED_USER_FORBIDDEN" });
   }
   if (!VISIBILITY_EXPANDS.includes(draft.visibility_expand as never)) {
     problems.push({ field: "visibility_expand", code: "TRACKING_LAYOUT_VISIBILITY_EXPAND" });
@@ -774,8 +837,12 @@ export function layoutProblemText(problem: TrackingLayoutProblem, locale: string
       fa: `نام چیدمان لازم است، نباید فاصلهٔ اضافی داشته باشد و باید حداکثر ${TRACKING_LAYOUT_NAME_MAX} نویسه باشد`,
     },
     TRACKING_LAYOUT_SHARED_USER_REQUIRED: {
-      en: "Another User needs a user in the User field (Help p.2: \"click in the User field, then select a specific user\")",
+      en: "Another User needs a user in the User field (Help p.3: \"click in the User field, then select the user\")",
       fa: "برای «کاربر دیگر» باید یک کاربر در فیلد کاربر انتخاب شود",
+    },
+    TRACKING_LAYOUT_SHARED_USER_FORBIDDEN: {
+      en: "Only Another User takes a user; Current User and All Users are audiences without one",
+      fa: "فقط «کاربر دیگر» کاربر می‌گیرد؛ «کاربر فعلی» و «همهٔ کاربران» بدون کاربر هستند",
     },
     TRACKING_LAYOUT_KIND_PANE_MISMATCH: {
       en: "The Top Layout window must match the layout's kind",
@@ -1002,8 +1069,26 @@ export function mountWorkspaceTrackingLayoutsPage(
     ]);
     state.busy = false;
     if (!catalogue.ok || !list.ok) {
+      const code = (!catalogue.ok ? catalogue.error.code : (list as Extract<ApiResult<unknown>, { ok: false }>).error.code) ?? "unknown";
+      state.errorCode = code;
+      if (state.status === "ready") {
+        // A re-read that drops must not rewrite a write the register already accepted. The witness
+        // hit exactly this (run 9, S4): `POST …/share` answered 200, the background refresh behind
+        // it failed, and clearing the notice left the frame in its full-page error state showing
+        // only `NETWORK_ERROR` -- a refusal shape for a change that landed. The last good list stays
+        // on screen, labelled as the last read, and the write's own answer stays in front of it.
+        state.notice = {
+          kind: "warn",
+          message: `${state.notice?.kind === "ok" ? `${state.notice.message} ` : ""}${say(
+            locale,
+            `The list could not be refreshed (${code}); what is shown is the last read.`,
+            `فهرست تازه‌خوانی نشد (${code}); نمایش‌داده‌شده آخرین خواندهٔ موفق است.`,
+          )}`,
+        };
+        render();
+        return;
+      }
       state.status = "error";
-      state.errorCode = (!catalogue.ok ? catalogue.error.code : (list as Extract<ApiResult<unknown>, { ok: false }>).error.code) ?? "unknown";
       state.notice = null;
       render();
       return;
@@ -1188,7 +1273,7 @@ export function mountWorkspaceTrackingLayoutsPage(
       return;
     }
     await withBusyRun(
-      () => updateTrackingLayout(transport, context, { ...draft } as unknown as TrackingLayoutDocument),
+      () => updateTrackingLayout(transport, context, draftUpdateDocument(draft)),
       (write) => {
         state.draft = draftFromDocument(write.layout);
         state.dirty = false;
@@ -1373,8 +1458,9 @@ export function mountWorkspaceTrackingLayoutsPage(
 
   function notice(): string {
     // The HTTP layer already decided what this account may do; the window says so rather than
-    // leaving a row of greyed buttons unexplained (Help p.373 "Share a layout": availability is a
-    // permission, and an operator who cannot change it still needs to be able to open one).
+    // leaving a row of greyed buttons unexplained (Help p.2 "Share a layout with other users":
+    // availability is a permission, and an operator who cannot change it still needs to be able
+    // to open one).
     const readOnly = canRecord
       ? ""
       : `<p class="cp-register-notice" data-trkl-notice="readonly" role="status">${esc(
@@ -1728,7 +1814,8 @@ export function mountWorkspaceTrackingLayoutsPage(
               const field = fieldById.get(row.field);
               const allowed = layoutFieldAllowedValues(field);
               const needsNoValue = operatorTakesNoValue(row.is);
-              // Help p.4: "is one of" is a value *list*, so the enum renders as a multiple
+              // The contract's list operators (see LIST_FILTER_OPERATORS: the words are the
+              // register's, not p.6's) take a value *list*, so the enum renders as a multiple
               // selection whose tokens are joined back into the one string the register stores.
               const takesList = operatorTakesValueList(row.is);
               const chosen = new Set(splitFilterValue(row.value));
@@ -1904,7 +1991,7 @@ export function mountWorkspaceTrackingLayoutsPage(
   function identityBlock(draft: TrackingLayoutDraft, availabilityChoices: readonly string[]): string {
     const users = state.users ?? [];
     /**
-     * Help p.2 words the choice as "available to All Users, the Current User, or Another User".
+     * Help p.3 words the choice as "available to All Users, the Current User, or Another User".
      * The register stores the id, so the row that means "you" names the account the shell is
      * signed in as; without it the row stays Help's generic wording rather than guessing.
      */
@@ -2036,7 +2123,7 @@ export function mountWorkspaceTrackingLayoutsPage(
     )}</th><th>${esc(say(locale, "Filter rows", "سطرهای فیلتر"))}</th></tr></thead><tbody>${revisions.revisions
       .map(
         (item) =>
-          `<tr><td>${item.revision}</td><td>${esc(item.name)}</td><td>${esc(
+          `<tr data-trkl-revision="${item.revision}"><td>${item.revision}</td><td>${esc(item.name)}</td><td>${esc(
             layoutKindLabel(item.kind, locale),
           )}</td><td>${esc(layoutAvailabilityLabel(item.available_to, locale))}</td><td>${
             item.top.columns.length
@@ -2284,7 +2371,10 @@ export function mountWorkspaceTrackingLayoutsPage(
     }
     const availability = target.closest<HTMLInputElement>("[data-trkl-cell='available-to']");
     if (availability && state.draft) {
-      applyDraft({ ...state.draft, available_to: availability.value as TrackingLayoutAvailability });
+      const chosen = availability.value as TrackingLayoutAvailability;
+      // The id belongs to the audience, not to the session: switching away from Another User
+      // drops it, so a later Save cannot carry a share the operator has just taken back.
+      applyDraft({ ...state.draft, available_to: chosen, shared_user_id: sharedUserFor(chosen, state.draft.shared_user_id) });
       return;
     }
     /** Read a chosen layout file, and refuse it here if it is not the exchange document. */
@@ -2374,7 +2464,7 @@ export function mountWorkspaceTrackingLayoutsPage(
         applyDraft({ ...draft, notes: value === "" ? null : value });
         return;
       case "shared-user":
-        applyDraft({ ...draft, shared_user_id: value === "" ? null : value });
+        applyDraft({ ...draft, shared_user_id: sharedUserFor(draft.available_to, value) });
         return;
       case "visibility-expand":
         applyDraft({ ...draft, visibility_expand: value });

@@ -231,7 +231,7 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   // command topic row for it — ENG-WS-TRACKING is the Tracking window's row, not this register's —
   // so the shell states the divergence instead of citing a page about another surface. The
   // register's contract is the served p6-tracking-layout.v1 routes.
-  "view.tracking-layouts": "Help Ch.9 names View > Layout > Open for the tracking-layout register but the traceability set records no command topic for it; the register runs on the served p6-tracking-layout.v1 routes",
+  "view.tracking-layouts": "Help Ch.8 (printed p.2) names View > Layout > Open for the tracking-layout register but the traceability set records no command topic for it; the register runs on the served p6-tracking-layout.v1 routes",
 });
 
 const TOPIC_BY_ROW = new Map(HELP_REGISTRY.map((entry) => [entry.id, entry.help]));

@@ -702,7 +702,7 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   // Help's own chord for the register is Alt+V, O (View, Layout, Open), but this shell spends 'o'
   // on the Columns row above, so the register takes the next free letter of "laYouts" rather than
   // stealing a documented row's key.
-  "view.tracking-layouts": "y", // CUBI: Help Ch.9 View, Layout, Open
+  "view.tracking-layouts": "y", // CUBI: Help Ch.8, printed p.2 — View, Layout, Open
   "view.filters": "f", // Help: Filter By
   "view.group-sort": "g", // Help: Group and Sort By
   "view.timescale": "m", // Help: Timescale

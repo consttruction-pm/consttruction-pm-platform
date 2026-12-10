@@ -35,6 +35,7 @@ import {
   draftCreateBody,
   draftFromDocument,
   draftUpdateBody,
+  draftUpdateDocument,
   filterLayoutEntries,
   filterValueFrom,
   focusSelectorOf,
@@ -56,6 +57,7 @@ import {
   parseLayoutExchangeText,
   saveAsBody,
   shareBody,
+  sharedUserFor,
   splitFilterValue,
   topPaneForKind,
   trackingLayoutsPath,
@@ -163,7 +165,7 @@ const storedLayout = {
       { field: "total_float", is: "is less than", value: "0" },
     ],
   },
-  notes: "Ch.9 sample: earned value profile",
+  notes: "Ch.8 sample: earned value profile",
 };
 
 const writeBody = (layout: unknown) => ({
@@ -460,7 +462,8 @@ test("the update body is the stored document plus the edits, and nothing outside
   const draft = draftFromDocument(storedLayout as never);
   const body = draftUpdateBody(draft);
   assert.equal(body.layout_id, LAYOUT_ID);
-  assert.equal(body.revision, 4);
+  // The `PUT` names the revision it is creating, not the one the window opened (see below).
+  assert.equal(body.revision, 5);
   assert.deepEqual(Object.keys(body).sort(), [...DOCUMENT_KEYS].sort());
   // The pane keys are the model's too: nothing here can smuggle a project value.
   for (const pane of [asRecord(body.top), asRecord(body.bottom)]) {
@@ -471,6 +474,26 @@ test("the update body is the stored document plus the edits, and nothing outside
   assert.deepEqual(Object.keys(topColumns[0]).sort(), [
     "alignment", "field_id", "frozen", "label", "order", "pinned", "visible", "width",
   ]);
+});
+
+test("the `PUT` names the revision it is creating, the way the register's save() reads it", () => {
+  /**
+   * `TrackingLayoutSqliteStore.save` treats the submitted revision as the head it is writing
+   * (`layout.revision != head_revision + 1` -> `TRACKING_LAYOUT_REVISION_CONFLICT`), and
+   * tests/test_tracking_layout_store.py::test_a_real_change_lands_on_the_next_revision_and_keeps_the_old_body
+   * and the HTTP cycle test's "Save the next revision" step both send head + 1. A client that sent
+   * the revision it opened would have every Save refused, which is what the preview browser run
+   * caught (`Layout saved as revision` never appeared, and the notice carried the conflict code).
+   */
+  const draft = draftFromDocument(storedLayout as never);
+  assert.equal(draft.revision, 4, "the fixture is a layout opened at revision 4");
+  assert.equal(draftUpdateDocument(draft).revision, 5, "the update document is the next revision");
+  assert.equal(draftUpdateBody(draft).revision, 5, "the update body is the next revision");
+  // The draft itself is untouched: the window keeps showing the revision it read until the
+  // response arrives, so a refused write cannot silently advance the client's idea of the head.
+  assert.equal(draft.revision, 4, "building a body must not move the draft");
+  const again = draftUpdateDocument(draftFromDocument({ ...storedLayout, revision: 5 } as never));
+  assert.equal(again.revision, 6, "a second save over the new head names the next revision");
 });
 
 test("validateLayoutDraft refuses exactly what TrackingLayout.validate refuses", () => {
@@ -556,6 +579,13 @@ test("the register keeps one owner per event type, and every edit is absolute", 
   // The same click arrives as `input` and then `change`, so a toggle would undo itself; the window
   // writes the element's own state instead.
   assert.doesNotMatch(mounted, /(visible|show_left_columns|earned_value_cumulative):\s*!/);
+  // The `PUT` must go out with the bumped document, not the draft as read: the pure helpers above
+  // prove the rule, and this proves the write path uses it instead of spreading the draft.
+  assert.match(
+    source,
+    /updateTrackingLayout\(transport, context, draftUpdateDocument\(draft\)\)/,
+    "Save must send the next revision through draftUpdateDocument",
+  );
 });
 
 test("a re-render names the control the operator was using, and its row", () => {
@@ -631,7 +661,9 @@ test("save sends the whole document with its revision and takes the register's a
   assert.ok(put, "the window must PUT the layout document");
   const body = writtenDocument(put.body);
   assert.equal(body.layout_id, LAYOUT_ID);
-  assert.equal(body.revision, 4, "the revision the window was looking at is the guard");
+  // The guard is the revision being written, which the register reads as head + 1: the window
+  // opened revision 4, so the `PUT` names 5 (see draftUpdateDocument for the server rule).
+  assert.equal(body.revision, 5, "the window must send the next revision as the guard");
   assert.deepEqual(asRecord(body.group_sort).sort, "total_float");
   assert.match(html(), /revision 5/);
 });
@@ -646,8 +678,9 @@ test("Save As uses /copy with the new name, and availability changes use /share 
   assert.ok(copy, "Save As must call /copy");
   assert.deepEqual(copy.body, { name: `${entryRow.name} copy`, available_to: "all-users", shared_user_id: null });
 
-  // Help p.10: a copy is its own layout, so the window moves onto what /copy answered with. The
-  // register row proves it -- the copy is listed under the name the route gave it.
+  // Help p.3 ("Save As, type a new name for the layout"): a copy is its own layout, so the window
+  // moves onto what /copy answered with. The register row proves it -- the copy is listed under the
+  // name the route gave it.
   assert.match(html(), /Saved as &quot;[^&]*copy&quot;\./);
 
   // Availability belongs to one layout, so the share below is proven against the opened original
@@ -681,7 +714,7 @@ test("Save As leaves the window editing the copy, so the next verb names the cop
 });
 
 test("the Current User row names the signed-in account, and only when it is known", async () => {
-  // Help p.2 words the choice as "the Current User"; the register stores an id, so the row shows
+  // Help p.3 words the choice as "the Current User"; the register stores an id, so the row shows
   // whose account that is when the shell says so, and keeps Help's wording when it does not.
   const { click, html } = await open({
     currentUserId: "u-1",
@@ -705,6 +738,96 @@ test("the bodies the two availability verbs send are the route's own shapes", ()
     shared_user_id: "mahsa",
   });
   assert.deepEqual(shareBody("all-users", null, 7), { available_to: "all-users", shared_user_id: null, revision: 7 });
+});
+
+/**
+ * The audience owns the id.
+ *
+ * Found in the real browser (witness S4, run 8): a layout opened as Another User/reza keeps
+ * `shared_user_id` in the draft once the operator switches the radio to All Users, because the
+ * User field is merely hidden. The old body builders forwarded it, and the register answered
+ * `TRACKING_LAYOUT_SHARED_USER_FORBIDDEN` — so the last audience change of a session could never
+ * be applied. `set_availability` refuses the combination
+ * (tests/test_tracking_layout_store.py::test_sharing_lands_as_a_new_revision_and_keeps_the_old_audience),
+ * so the window must not offer it.
+ */
+test("an audience that takes no user never sends the id the previous audience left behind", () => {
+  assert.equal(sharedUserFor("another-user", "reza"), "reza");
+  assert.equal(sharedUserFor("another-user", "  reza  "), "reza", "the register trims the same way");
+  for (const audience of ["current-user", "all-users"] as const) {
+    assert.equal(sharedUserFor(audience, "reza"), null, `${audience} is an audience without a user`);
+  }
+  assert.equal(sharedUserFor("another-user", ""), null, "a blank is the absence of a user, not an empty id");
+  assert.equal(sharedUserFor("another-user", null), null);
+  assert.deepEqual(shareBody("all-users", "reza", 7), { available_to: "all-users", shared_user_id: null, revision: 7 });
+  assert.deepEqual(saveAsBody("Copy", "current-user", "reza"), {
+    name: "Copy",
+    available_to: "current-user",
+    shared_user_id: null,
+  });
+});
+
+test("switching the audience away from Another User drops the id from the /share body", async () => {
+  const shared = { ...storedLayout, available_to: "another-user", shared_user_id: "reza" };
+  // No directory: the id field is what the register renders, and it is the field that keeps the
+  // stale value visible (the witness run hit the bug through exactly this shape).
+  const { change, click, html, stub } = await open({
+    users: [],
+    extra: { [`GET ${BASE}/${LAYOUT_ID}`]: () => ({ ok: true, data: writeBody(shared) }) },
+  });
+  click({ trklAction: "open", trklLayoutId: LAYOUT_ID });
+  await settle();
+  assert.match(html(), /value="reza"/, "the stored share is shown when the layout opens");
+  change({ trklCell: "available-to" }, "all-users");
+  click({ trklAction: "share" });
+  await settle();
+  const share = stub.calls.find((call) => call.method === "POST" && call.path.endsWith("/share"));
+  assert.ok(share, "the audience change must reach /share");
+  assert.deepEqual(share.body, { available_to: "all-users", shared_user_id: null, revision: 4 });
+});
+
+test("a draft that still carries an id for a broad audience is refused before the request", () => {
+  const codes = (problems: TrackingLayoutProblem[]): string[] => problems.map((problem) => problem.code);
+  const base = draftFromDocument(storedLayout as never);
+  assert.deepEqual(
+    codes(validateLayoutDraft({ ...base, available_to: "all-users", shared_user_id: "reza" })).filter((code) =>
+      code.startsWith("TRACKING_LAYOUT_SHARED_USER"),
+    ),
+    ["TRACKING_LAYOUT_SHARED_USER_FORBIDDEN"],
+  );
+  // The reverse half stays open: the same draft with the id cleared is the register's own default.
+  assert.deepEqual(validateLayoutDraft({ ...base, available_to: "all-users", shared_user_id: null }), []);
+});
+
+test("a failed re-read after a write keeps the write's answer and names the stale list", async () => {
+  // Witness run 9, S4: `POST …/share` answered 200, the re-read the write starts dropped, and the
+  // old reload cleared `state.notice`, so the window showed only NETWORK_ERROR for a change the
+  // register had accepted. The operator has to see both halves of that.
+  let reads = 0;
+  const { change, click, html } = await open({
+    extra: {
+      [`GET ${BASE}?limit=100`]: () => {
+        reads += 1;
+        if (reads === 1) {
+          return {
+            ok: true,
+            data: { contract_version: TRACKING_LAYOUT_CONTRACT, kind: "tracking_layout_list", layouts: [entryRow, otherRow] },
+          };
+        }
+        return { ok: false, error: { code: "NETWORK_ERROR" } };
+      },
+    },
+  });
+  click({ trklAction: "open", trklLayoutId: LAYOUT_ID });
+  await settle();
+  change({ trklCell: "available-to" }, "all-users");
+  click({ trklAction: "share" });
+  await settle();
+  assert.match(html(), /Availability is now All Users/, "the accepted write stays on screen");
+  assert.match(html(), /could not be refreshed \(NETWORK_ERROR\)/, "the dropped re-read is said too");
+  assert.match(html(), /what is shown is the last read/, "the list on screen is labelled stale, not current");
+  assert.match(html(), /data-trkl-notice="warn"/, "a stale list is a warning, not a refused write");
+  assert.doesNotMatch(html(), /cp-calendar-empty/, "the window does not fall back to the full-page error state");
 });
 
 test("delete sends the revision the route requires", async () => {
@@ -778,6 +901,13 @@ test("revisions reads the history and says there is no restore verb", async () =
   // Both stored revisions are listed, newest first, with the presentation counts the register gives.
   assert.match(html(), /<td>4<\/td><td>Earned value over time<\/td>/);
   assert.match(html(), /<td>3<\/td>/);
+  // Each row carries the revision it lists, so a browser run can compare the rendered history
+  // against the server's own `/revisions` payload rather than counting unnamed table rows.
+  assert.deepEqual(
+    [...html().matchAll(/<tr data-trkl-revision="(\d+)">/g)].map((match) => Number(match[1])),
+    [4, 3],
+    "the revisions tab rows are named, newest first",
+  );
   assert.doesNotMatch(html(), /data-trkl-action="restore"/, "the route serves no restore verb");
 });
 
@@ -855,8 +985,19 @@ test("the user directory feeds the Another User picker, and its absence degrades
   click({ trklAction: "open", trklLayoutId: LAYOUT_ID });
   await settle();
   change({ trklCell: "available-to" }, "another-user");
+  assert.match(html(), /<select data-trkl-cell="shared-user"/, "a directory is a picker");
   assert.match(html(), /Mahsa R\./);
   assert.doesNotMatch(html(), /user directory was not readable/);
+
+  // The other half of the title, proven here because the preview's `/administration/users` really
+  // does answer `{"users": []}`: an unreadable directory shows an id field and says so, rather than
+  // leaving a blank select for the operator to guess at.
+  const bare = await open({ users: [] });
+  bare.click({ trklAction: "open", trklLayoutId: LAYOUT_ID });
+  await settle();
+  bare.change({ trklCell: "available-to" }, "another-user");
+  assert.match(bare.html(), /<input type="text" data-trkl-cell="shared-user"/, "no directory is an id field");
+  assert.match(bare.html(), /user directory was not readable/);
 });
 
 test("the list route is re-read with the kind the operator picked", async () => {
@@ -1070,7 +1211,8 @@ test("the register dialog is one of the frames the modal scope test watches", ()
 });
 
 test("the shell runs the register from the command Help names", () => {
-  // Help Ch.9 reaches the register through View > Layout > Open, so the window is only delivered
+  // Help p.2 ("Choose Enterprise, Tracking, then choose View, Layout, Open") reaches the register
+  // through View > Layout > Open, so the window is only delivered
   // once a menu row, a Display Options rail row and a handler exist. These are source pins rather
   // than behavioural tests because the shell's own suites (`workspace-desktop-shell.test.ts`,
   // `workspace-toolbars.test.ts`, `workspace-command-help.test.ts`) assert the invariants of those
@@ -1087,8 +1229,8 @@ test("the shell runs the register from the command Help names", () => {
   const help = readFileSync(new URL("./workspace-command-help.ts", import.meta.url), "utf8");
   assert.match(
     help,
-    /"view\.tracking-layouts": "[^"]*Ch\.9[^"]*"/,
-    "the command must record its Help evidence, in either registry",
+    /"view\.tracking-layouts": "[^"]*Ch\.8[^"]*printed p\.2[^"]*"/,
+    "the command must record its Help evidence by chapter and printed page, in either registry",
   );
   const icons = readFileSync(new URL("./workspace-command-icons.ts", import.meta.url), "utf8");
   assert.match(icons, /"view\.tracking-layouts": "\w+"/, "the menu row needs a glyph");
@@ -1099,4 +1241,67 @@ test("the shell runs the register from the command Help names", () => {
     /mountWorkspaceTrackingLayoutsDialog\(\{[\s\S]{0,700}?fields: state\.p6FieldRegistry\?\.fields/,
     "the handler must hand the window the field registry it documents",
   );
+  // The window's own tests prove what it does with these two; the shell must actually pass them,
+  // or the availability row and the write gates would be dead options in the deployed client.
+  assert.match(
+    main,
+    /currentUserId: activeWorkspaceUserId,/,
+    "the Current User row needs the signed-in account from the shell",
+  );
+  assert.match(
+    main,
+    /canRecord: canWriteProject\(activeWorkspaceRoles\),[\s\S]{0,400}?currentUserId/,
+    "the register must gate its writes on the project's own privilege read",
+  );
+});
+
+// The window's wording is attributed to Help pages, so the attribution is tested against the corpus
+// rather than trusted. Chapter 8 of G57535-02 is the tracking chapter: it starts at `\f` chunk index
+// 371, so index n carries the footer `Page {n-370} of 31`. This proves that rule from the printed
+// footers first, then checks that each quoted sentence is on the page this unit cites. A corpus
+// reshuffle fails here instead of quietly leaving a citation pointing at the wrong text.
+test("the Help pages this window cites really carry the sentences it quotes", () => {
+  const corpus = readFileSync(
+    new URL("../../../docs/reference/help/engineering-v26/pages.txt", import.meta.url),
+    "utf8",
+  );
+  const chunks = corpus.split("\f");
+  const chapterStart = 371;
+  const page = (printed: number): string => {
+    const chunk = chunks[chapterStart + printed - 1] ?? "";
+    assert.match(chunk, new RegExp(`Page ${printed} of 31`), `chunk for printed page ${printed}`);
+    return chunk.replace(/\s+/g, " ");
+  };
+  assert.match(page(1), /Tracking Projects/, "printed page 1 is the tracking chapter's title page");
+  assert.match(page(1), /You can create four types of tracking layouts: Project Bar Charts, Project Gantt\/Profiles, Project Tables, and Resource Analyses\./);
+  assert.match(page(2), /Choose Enterprise, Tracking, then choose View, Layout, Open\./);
+  assert.match(page(2), /Types of tracking layouts/);
+  assert.match(page(2), /identifies global tracking layouts/);
+  assert.match(page(2), /If you specify Another User, select a specific user\./);
+  assert.match(page(3), /available to All Users, the Current User, or Another User/);
+  assert.match(page(3), /click in the User field, then select the user/);
+  assert.match(page(3), /saved in Primavera Layout File \(\. ?PLF\) format/);
+  assert.match(page(3), /then click Delete\./);
+  assert.match(page(3), /3\. Click Yes\./, "the confirmation is Help's own step, not an invention");
+  assert.match(page(4), /View, Show on Bottom, No Bottom Layout/);
+  assert.match(page(4), /Hide Top Window/);
+  assert.match(page(4), /Hide Left Columns/);
+  assert.match(page(4), /font, color, and row height/);
+  assert.match(page(6), /Any of the Following or All of the Following/);
+  assert.match(page(6), /search condition or comparison operator/);
+  assert.match(page(6), /To change the order of the filter criteria/);
+  assert.match(page(7), /Group and Sort By, Customize/);
+  assert.match(page(8), /timescaled layout/);
+  assert.match(page(10), /You can include up to three bars for any data category/);
+  assert.match(page(11), /Project Gantt\/Profiles/);
+
+  // The two list operators are the contract's vocabulary, not Help's, and that is only true because
+  // the corpus never says them. If a future guide does, this assertion is the place that learns it.
+  const chapter = Array.from({ length: 31 }, (_, i) => page(i + 1)).join(" ");
+  assert.doesNotMatch(chapter, /is one of/, "the guide would now own this operator wording");
+  assert.doesNotMatch(chapter, /is not one of/, "the guide would now own this operator wording");
+
+  // Citations in this unit are printed pages, never PDF positions.
+  const moduleSource = readFileSync(new URL("./workspace-tracking-layouts.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(moduleSource, /p\.\d{3}/, "cite the printed footer, not a PDF page index");
 });

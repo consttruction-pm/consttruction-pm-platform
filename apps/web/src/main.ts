@@ -3286,8 +3286,9 @@ function renderApp(
         return;
       }
       case "view.tracking-layouts": {
-        // Help v26 Ch.9: "Choose Enterprise, Tracking, then choose View, Layout, Open" (printed
-        // "Page 3 of 10"). This is the server's tracking-layout register — the documents under
+        // Help v26 Ch.8, printed "Page 2 of 31": "Choose Enterprise, Tracking, then choose View,
+        // Layout, Open" (docs/reference/help/engineering-v26/pages.txt). This is the server's
+        // tracking-layout register — the documents under
         // /p6/tracking-layouts — not the CUBI activity-layout chooser above, which saves a
         // presentation snapshot in the layout document. The window's own /catalogue read decides
         // which kinds and availability rows it offers, `canRecord` only disables writes the
@@ -3300,6 +3301,9 @@ function renderApp(
           context: state.context,
           locale: state.locale,
           canRecord: canWriteProject(activeWorkspaceRoles),
+          // Help p.3 words the availability choice as "All Users, the Current User, or Another
+          // User"; the register stores the id, so the frame is told which account that is.
+          currentUserId: activeWorkspaceUserId,
           fields: state.p6FieldRegistry?.fields ?? [],
           users: async () => {
             const view = await loadUsers(

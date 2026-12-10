@@ -1,0 +1,136 @@
+# TRK-002 / TRK-001: the Tracking Layouts register window in the web client (2026-12-10)
+
+Line 3 follow-up, queue item 17. Branch `enterprise/trk-002-postgres-tracking-registers`, PR #2350.
+Authority: Oracle P6 Professional Help v26 (G57535-02) Chapter 8 "Tracking Projects",
+`docs/reference/help/engineering-v26/pages.txt`, printed pp.1-31.
+
+## The measured gap
+
+The server half of this row already existed and was already evidenced:
+`docs/workspace/evidence/line3-audit-followup-2026-12-07/trk-002-tracking-layout-register.md`
+built the document model, the append-only register, the eleven routes and the privilege gate, and
+its live run reached the family over a socket. That package deliberately did **not** upgrade the
+matrix row, and said why: "the acceptance bar the owner set needs a UI test and image/interaction
+evidence, and CUBI has no Tracking Layouts window yet — the register is reachable, not clickable."
+
+So the gap this unit closes is the client half. Before it, nothing in `apps/web` called
+`/api/projects/<id>/p6/tracking-layouts`: no menu row, no rail command, no dialog. TRK-001's
+layout lifecycle (save / open / share / import / export / delete) was recorded `BLOCKED_EXTERNAL`
+in the matrix for exactly that reason, and TRK-002 (top/bottom layout, visibility, columns,
+filter, group-and-sort, profile/timescale) stayed `NOT_AUDITED` because there was no surface whose
+behaviour could be audited.
+
+## Help clauses this window implements, and how the pages were read
+
+Page numbers are the **printed footers** of the corpus, not PDF positions. Chapter 8 begins at `\f`
+chunk index 371, so index *n* carries the footer `Page {n-370} of 31`; each sentence below was
+searched for in the whitespace-normalised chunk that cites it, so the numbering here is
+re-derivable from the committed file. (The earlier register package numbers the same pages by their
+1-based PDF position — "p.373" here is printed "Page 2 of 31" — and its stated rule is off by one;
+that document is left as its author wrote it and the difference is recorded instead.)
+
+| Help statement (printed page) | What it forces in the window |
+|---|---|
+| "Choose Enterprise, Tracking, then choose View, Layout, Open." (p.2) | the register is reachable from a shell command named with Help's own words, not only from a button |
+| "You can create four types of tracking layouts: Project Bar Charts, Project Gantt/Profiles, Project Tables, and Resource Analyses." (p.1, defined p.2) | the kind picker offers exactly the four kinds, and the catalogue re-states them with the top pane each owns |
+| "In the Open Layout dialog box, [icon] identifies global tracking layouts. Layouts assigned to specific users are identified by [icon]." (p.2) | the list marks which rows are global, from `available_to`, not from the row's owner |
+| "When you first create the layout (Tracking only), specify that it be available to All Users." / "If you specify Another User, select a specific user." (p.2) | availability is chosen at create time, and the register defaults a new layout to its author |
+| "If you choose Save As, type a new name for the layout and indicate whether the layout should be available to All Users, the Current User, or Another User. If you select Another User, click in the User field, then select the user." (p.3) | the three audience rows, and a User field that only exists for `another-user` |
+| "Select the layout you want to export, then click Export." / "Click Import." / "Select the layout you want to delete, then click Delete." then "Click Yes." (p.3) | export and import are register actions with a file round trip, and delete asks before it destroys |
+| "To hide the Bottom Layout window … choose View, Show on Bottom, No Bottom Layout" / "Hide Top Window" / "Hide Left Columns" (p.4) | visibility is a flag on a pane that still exists, and the bottom pane has a real "no layout" choice |
+| "In the Parameter column … select Any of the Following or All of the Following"; "In the Is column … select the filter's search condition or comparison operator"; "In the Value column …"; "To change the order of the filter criteria, select an item, then click [up]/[down]" (p.6) | the filter table's three columns, the combinator row, and per-row reorder |
+| "Choose View, Group and Sort By, and the group and sort option you want to use" (p.6), "…Group and Sort By, Customize" (p.7) | standard group/sort is a choice list; the custom form is the same document's group/sort fields |
+| "Zoom in and out of a timescaled layout" (p.8) | the timescale the layout stores is what the window reads back, not a transient view state |
+| "You can include up to three bars for any data category" (p.10) | the bar rows of a Gantt/bar-chart pane are part of the saved document |
+| "Project Gantt/Profiles" (p.11), profile and date-format settings (pp.11-12) | the bottom pane's profile, timescale and date format travel with the layout |
+
+Two words in the window are **not** Help's and are labelled as the contract's where they appear: the
+list operators `is one of` / `is not one of`. A whitespace-normalised search of the whole
+engineering corpus finds neither phrase anywhere in it; they come from
+`tracking_layout.FILTER_OPERATORS`, and p.6 only says the Is column takes "the filter's search
+condition or comparison operator". The earlier comment in this file claimed p.4 for them; that
+claim was wrong and is corrected here rather than repeated.
+
+## What was built
+
+| File | Role |
+| --- | --- |
+| `apps/web/src/workspace-tracking-layouts.ts` | the register window: catalogue-driven kinds/availability, the list with its global marker, create, Open, the Design tabs (top/bottom panes, columns, bars, visibility, group/sort, timescale, filter with Any/All and reorder), Save/Save As/Share/Export/Import/Delete, revision-guarded bodies, and the en/fa wording |
+| `apps/web/src/main.ts` | mounts `view.tracking-layouts` with the project context, the signed-in account, the field registry and the write-permission the HTTP layer already computed |
+| `apps/web/src/tracking-layout-api.ts` | the typed client for `p6-tracking-layout.v1`: catalogue, list, open, revisions, export, save, copy, share, delete, import, with the error codes the routes answer and the exchange envelope the file format uses |
+| `apps/web/src/workspace-command-help.ts`, `workspace-toolbar-registry.ts`, `workspace-desktop-shell.ts`, `workspace-command-icons.ts` | the command surface: Help's own route words in the command list, the Layout rail row, the desktop shell's Tracking menu entry with its Alt key, and the icon |
+| `apps/web/src/workspace-tracking-layouts.test.ts` | repo-style unit suite over the real module with a stub transport: bodies, guards, DOM states, refusal shapes |
+| `apps/web/e2e/tracking-layouts-v26.mjs` | the browser witness: one real Chrome session against the local preview, asserting the DOM and the wire at the same time |
+
+## Defects the real browser found (none of them visible from the unit tests)
+
+1. **A broad audience carried the previous share's user id.** Switching the picker from
+   `another-user` to `all-users` kept the id the operator had typed, so `POST …/share` was refused
+   with `TRACKING_LAYOUT_SHARED_USER_FORBIDDEN` — the server refuses an id for any audience but
+   `another-user` (`src/construction_pm/tracking_layout.py:566-570`). `sharedUserFor()` now couples
+   the id to the audience that gives it meaning, on create, Save As and share alike, and
+   `validateLayoutDraft` refuses the stale id before the request instead of after.
+2. **A dropped re-read erased a write that had landed.** After a successful `POST …/share` (200), the
+   background refresh behind it failed once and the window fell into its full-page error state,
+   showing only `NETWORK_ERROR` and discarding the notice that said the availability had changed.
+   `reload()` now keeps the frame on its last good read and downgrades to a warning that names the
+   code; the write's answer survives the flaky read.
+3. **The "Another User" directory is an admin route.** `GET /p6/users` is not readable by a tracker,
+   so the users input is a loader: when the directory cannot be read the window says so and falls
+   back to a plain id field rather than pretending names arrived. That is what p.3's "click in the
+   User field, then select the user" costs on an account that cannot read administration.
+
+Harness-side corrections, recorded because they were the reason several runs failed and a future
+reader will otherwise re-hit them: the persona switch must sign out through `/preview/logout`
+before the login page offers cards again; the state notice is the `[data-trkl-notice]` element that
+is **not** the permanent read-only paragraph; `confirm()` must be answered over CDP or the renderer
+freezes; the exchange document nests the layout under `format`/`name`/`layout`; and Import leaves
+the frame on the Design tab, so the Open tab must be re-selected before the list is read.
+
+## The gates, measured on the tested tree
+
+Both the witness and the suites below ran against one tree: commit `96c18cca8`, the merge of
+`origin/main` into this branch. The JSON records that SHA twice, as `gitHead` and as
+`testedCodeSha`, so the browser result and the code cannot drift apart silently. The build step is
+inside the same chain and before the witness because `/app` serves
+`apps/web/dist/web/src/main.bundle.js`; a witness run against a stale bundle would prove nothing.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Full web suite | `npm test` | `1954` tests pass / `0` fail (the `tsx` half, which contains the 45 tests of `workspace-tracking-layouts.test.ts`) plus `16` pass / `0` fail (the `node --test preview-server.test.mjs` half); exit 0 |
+| Build | `npm run build` | exit 0, esbuild bundle refreshed before the browser ran |
+| Browser witness | `node e2e/tracking-layouts-v26.mjs` | exit 0, `OK 8/8 scenarios` |
+
+Raw log: `gate-run18.log` in this folder.
+
+## The browser witness, as recorded
+
+`tracking-layouts-v26.json` is the machine-readable half of this bundle; `capturedAt`
+`2026-12-10T04:55:33Z`, `baseUrl` `http://127.0.0.1:4299`, `projectId` `preview-rps-01`, contract
+`p6-tracking-layout.v1`, exchange format `cubi-tracking-layout.v1`.
+
+- 8 scenarios pass, 0 fail: S1 the command surface reaches the register, S2 create over `POST`,
+  S3 a column plus the timescale survive an Open and are listed in Revisions, S4 availability over
+  `POST …/share` across all three Help rows, S5 Save As then Delete with the revision guard, S6
+  Export → Import round trip inside this envelope, S7 a read-only account is told why and can still
+  read and export, S8 the administrator cleans up with no failed call.
+- 59 register requests and 59 matching responses — the harness logs both halves, so a reader who
+  counts `apiCalls` gets 118 records for 59 calls. Statuses: 56×`200` + 3×`201`, no `4xx`, no `5xx`.
+  Methods: `GET` 48, `POST` 7, `PUT` 1, `DELETE` 3. Endpoints touched: the catalogue (16), the
+  collection (24), one layout (7), its share (4), revisions (2), export (2), copy (1), import (1),
+  plus the copy and the imported layout once each for deletion.
+- 9 screenshots (`s1-register-open` … `s7-read-only`), the actual dialog texts, and empty
+  `exceptions`, `consoleErrors`, `apiFailures` arrays.
+- The three delete confirmations were **answered**, not bypassed: CDP reported each
+  `Page.javascriptDialogOpening` with the layout's own name in the prompt, and the harness accepted
+  it. Without that handler the renderer blocks and the run hangs, which is how one earlier run died.
+
+## What this bundle does not claim
+
+The witness ran against the local full-stack preview with its own SQLite file and the preview's demo
+persona picker; production was never contacted, read or written, and no production setting was
+changed. Export/import is proven against this contract's own envelope, not against an external
+Version 26 `.PLF`, so binary compatibility with Primavera's file format remains unproven. The four
+tracking views stay `WIRED_READ`; only the register moved. The deployed-app witness is still open
+(test accounts on the production deployment are the owner's to supply), so neither TRK-001 nor
+TRK-002 is called `VERIFIED` here — both are `WIRED_WRITE` with the browser evidence above.
