@@ -37,10 +37,14 @@ What the documented dialog demands of this service:
   ``- Bx`` appended, ``x`` incremented, through the real
   :class:`~construction_pm.p6_baseline_capture_api.P6BaselineCaptureAPI`. The
   ``.xer`` half is refused, not faked (DEC-004).
-* **After merging** (p.22, p.113-114). ``Keep reflection`` is the supported outcome.
+* **After merging** (pp.22-23, p.113-114). ``Keep reflection`` is the supported outcome.
   ``Delete reflection`` and ``Replace reflection`` both need a project delete that
-  ``src/construction_pm`` does not have, so they are refused (DEC-003).
-* **What a merge does not do** (p.113, p.22, p.25). Activities, WBS elements and the
+  ``src/construction_pm`` does not have, so they are refused (DEC-003). p.23 adds the
+  advice the product has to give rather than keep in a payload: "We suggest opening and
+  scheduling the source project after merging changes into it" (corpus 15576-15577,
+  sheet footer `Page 23 of 61` at 15610), which is the first ``next_actions`` entry and
+  reaches the operator through the register notice.
+* **What a merge does not do** (p.113, p.22, p.23, p.25). Activities, WBS elements and the
   other listed elements are *not* deleted from the source when they are missing from
   the reflection — "you will have to manually delete them from the source project" —
   Risks are not merged, and a Duplicate Record is not resolved automatically. Those
@@ -110,6 +114,14 @@ from .wbs_master_repository import WBSMasterRepository
 
 
 MERGE_SERVICE_VERSION = "scenario-merge.v1"
+
+# The ids behind the post-merge instructions a merge answer carries. The interface
+# localizes from these ids and never from the English sentence they pair with, because
+# the sentence is what the journal stores and the operator may read another language
+# (DEC-008's rule for codes, DEC-014's rule for one vocabulary per surface). Order and
+# length are pinned against the sentences by tests/test_scenario_merge.py.
+OPEN_AND_SCHEDULE_SOURCE_ACTION = "open_and_schedule_source"
+DELETE_LISTED_RECORDS_ACTION = "delete_listed_records_manually"
 
 # The menu-state read (G57535-02 printed pp.24-25 of 61). Its own contract version keeps a
 # register that understands one shape from a server that answers another.
@@ -1624,6 +1636,7 @@ class ScenarioMergeService:
             "coverage": dict(difference["result"].get("coverage") or {}),
             "warnings": list(warnings),
             "next_actions": self._next_actions(plan),
+            "next_action_keys": self._next_action_keys(plan),
             "atomic": True,
         }
 
@@ -1989,9 +2002,17 @@ class ScenarioMergeService:
 
     @staticmethod
     def _next_actions(plan: MergePlan) -> list[str]:
+        """What the operator is told to do once the merge is applied.
+
+        p.23 of 61, the first Note under "Merge the changes": "We suggest opening and
+        scheduling the source project after merging changes into it" (corpus
+        15576-15577, sheet footer `Page 23 of 61` at 15610). The citation read p.22
+        until SC-18 measured it: p.22's body is the After-merging check boxes
+        (15540-15547, footer at 15554) and never mentions scheduling.
+        """
         actions = [
             "Open and schedule the source project after merging changes "
-            "(G57535-02 p.22)."
+            "(G57535-02 p.23)."
         ]
         if plan.manual_deletions:
             actions.append(
@@ -1999,6 +2020,18 @@ class ScenarioMergeService:
                 "leaves them in place (G57535-02 p.113)."
             )
         return actions
+
+    @staticmethod
+    def _next_action_keys(plan: MergePlan) -> list[str]:
+        """The ids of :meth:`_next_actions`, same order, same length.
+
+        The sentences are English because they are journalled; the ids are what lets
+        the interface answer in the reader's language (DEC-008).
+        """
+        keys = [OPEN_AND_SCHEDULE_SOURCE_ACTION]
+        if plan.manual_deletions:
+            keys.append(DELETE_LISTED_RECORDS_ACTION)
+        return keys
 
     def _response(
         self,
@@ -2076,6 +2109,7 @@ class ScenarioMergeService:
             "coverage": dict(difference["result"].get("coverage") or {}),
             "warnings": warnings,
             "next_actions": self._next_actions(plan),
+            "next_action_keys": self._next_action_keys(plan),
             # "atomic" describes the apply this response reports: a preview states what
             # one transaction would do, an applied response states what it did.
             "atomic": True,

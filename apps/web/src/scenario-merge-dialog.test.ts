@@ -18,6 +18,8 @@ import {
   mergeRequest,
   menuEntryReason,
   nothingToMergeReason,
+  postMergeInstructions,
+  postMergeNotice,
   readonlyReason,
   refusalNotice,
   renderDisplayMenu,
@@ -25,6 +27,7 @@ import {
   selectableActivities,
   selectAllActivities,
   sourceCheckedOutReason,
+  statusWriteDeniedReason,
   setAfterMerging,
   setBaselineCopy,
   setBaselineCurrency,
@@ -92,6 +95,7 @@ function response(grid: ScenarioMergeResponse["grid"], runId = "run-1"): Scenari
     after_merging: { requested: "keep", applied: "keep" },
     warnings: [],
     next_actions: [],
+    next_action_keys: [],
   };
 }
 
@@ -231,6 +235,45 @@ test("a refused merge reads as a sentence, with the stable code in front of it (
   assert.match(alreadyMergedReason("fa"), /بازتاب تازه/);
   assert.match(nothingToMergeReason("en"), /no change against the source project/);
   assert.match(nothingToMergeReason("fa"), /تغییری ندارد/);
+});
+
+test("p.88's Note reads as the grant refusal it is, in both locales (G57535-02 p.88 of 93)", () => {
+  // The route answers the denied what-if mark with 403 SCENARIO_STATUS_WRITE_DENIED and
+  // keeps the 500 SCENARIO_STATUS_WRITE_FAILED for a storage failure, so the interface has
+  // to carry the same difference: the reflection exists, the access right is missing, and
+  // no merge can run from this session. A code this table names must never fall back to
+  // the server's English reason, because every other locale would then read English.
+  const denial = {
+    code: "SCENARIO_STATUS_WRITE_DENIED",
+    details: { reflection_project_id: "CUBI-SRC-R1", access_rights_required: true },
+  };
+  const en = refusalNotice("en", denial);
+  const fa = refusalNotice("fa", denial);
+
+  assert.match(en, /^SCENARIO_STATUS_WRITE_DENIED: /);
+  assert.match(en, /could not be marked What-If/);
+  assert.match(en, /requires the appropriate access rights/);
+  assert.match(fa, /^SCENARIO_STATUS_WRITE_DENIED: /);
+  assert.match(fa, /نتوانست وضعیت فرضی بگیرد/);
+  assert.match(fa, /به دسترسی مناسب نیاز دارد/);
+  // One vocabulary for the dialog and the menu entry, because both answer one rule
+  // (DEC-014), and the two locales are genuinely different sentences.
+  assert.equal(
+    menuEntryReason("en", "SCENARIO_STATUS_WRITE_DENIED"),
+    statusWriteDeniedReason("en"),
+  );
+  assert.equal(
+    menuEntryReason("fa", "SCENARIO_STATUS_WRITE_DENIED"),
+    statusWriteDeniedReason("fa"),
+  );
+  assert.notEqual(statusWriteDeniedReason("en"), statusWriteDeniedReason("fa"));
+  // The write failure stays the service's own sentence: this unit splits the two, it does
+  // not rename either.
+  const failure = refusalNotice("en", {
+    code: "SCENARIO_STATUS_WRITE_FAILED",
+    details: { reason: "database is locked" },
+  });
+  assert.equal(failure, "SCENARIO_STATUS_WRITE_FAILED: database is locked");
 });
 
 test("an unnamed code keeps the server's own reason, and a reasonless one keeps the code", () => {
@@ -434,4 +477,66 @@ test("the register's disabled scenario entries carry the service's own reason (p
   assert.match(menuEntryReason("fa", "SCENARIO_SOURCE_CHECKED_OUT"), /وارسی/);
   // An unknown code is reported as itself rather than dressed up in an invented sentence.
   assert.equal(menuEntryReason("en", "SCENARIO_SOMETHING_NEW"), "");
+});
+
+test("a merged reflection is answered in words, and p.23's advice is in them (G57535-02 p.23 of 61)", () => {
+  // Help prints the advice under "Merge the changes": "We suggest opening and scheduling the
+  // source project after merging changes into it" (corpus 15576-15577, sheet footer `Page 23
+  // of 61` at 15610). Before SC-18 the sentence lived only in the payload and the journal:
+  // the dialog closed on a success and nothing else read `next_actions`, so the operator got
+  // neither a confirmation nor the advice. The wording here is the client's; whether an
+  // instruction applies stays the service's decision, carried by its ids (DEC-008, DEC-014).
+  const applied = {
+    ...response(grid, "run-2"),
+    next_actions: ["Open and schedule the source project after merging changes (G57535-02 p.23)."],
+    next_action_keys: ["open_and_schedule_source"],
+  };
+  const en = postMergeNotice("en", applied);
+  const fa = postMergeNotice("fa", applied);
+
+  assert.match(en, /^Merge applied: 1 record operations written to preview-rps-01\./);
+  assert.match(en, /opening and scheduling the source project after merging changes/);
+  assert.match(fa, /^ادغام اعمال شد: /);
+  assert.match(fa, /پس از ادغام تغییرات در پروژهٔ مبدأ/);
+  assert.notEqual(en, fa);
+  // The notice is the applied answer plus the instruction lines, in the service's order.
+  assert.ok(en.endsWith(postMergeInstructions("en", applied).join(" ")), en);
+  assert.deepEqual(postMergeInstructions("en", applied), [
+    "We suggest opening and scheduling the source project after merging changes into it.",
+  ]);
+
+  // Both instructions, when the merge left records behind.
+  const withDeletions = {
+    ...response(grid, "run-3"),
+    next_actions: [
+      "Open and schedule the source project after merging changes (G57535-02 p.23).",
+      "Delete the listed records from the source project manually; a merge leaves them in place (G57535-02 p.113).",
+    ],
+    next_action_keys: ["open_and_schedule_source", "delete_listed_records_manually"],
+  };
+  const persianLines = postMergeInstructions("fa", withDeletions);
+  assert.equal(persianLines.length, 2, persianLines.join(" | "));
+  assert.match(persianLines[1], /به‌صورت دستی از پروژهٔ مبدأ حذف کنید/);
+
+  // An id this table has not caught up with keeps the service's own sentence: an instruction
+  // the product decided to give is never dropped because a localization is missing.
+  const unknown = {
+    ...response(grid, "run-4"),
+    next_actions: ["Do the thing a newer service invented (G57535-02 p.99)."],
+    next_action_keys: ["invented_by_a_newer_service"],
+  };
+  assert.deepEqual(postMergeInstructions("en", unknown), [
+    "Do the thing a newer service invented (G57535-02 p.99).",
+  ]);
+
+  // And a payload that predates the ids is read from its sentences wholesale, so the advice
+  // survives in both directions of a version skew.
+  const legacy = {
+    ...response(grid, "run-5"),
+    next_actions: ["Open and schedule the source project after merging changes (G57535-02 p.23)."],
+    next_action_keys: [],
+  };
+  assert.deepEqual(postMergeInstructions("en", legacy), [
+    "Open and schedule the source project after merging changes (G57535-02 p.23).",
+  ]);
 });

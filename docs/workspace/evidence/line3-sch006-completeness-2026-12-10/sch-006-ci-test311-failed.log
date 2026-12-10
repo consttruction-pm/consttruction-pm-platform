@@ -1,0 +1,222 @@
+test (3.11)	Run test suite	﻿2026-12-10T17:30:26.7411321Z ##[group]Run python -m pytest -q
+test (3.11)	Run test suite	2026-12-10T17:30:26.7411560Z ^[[36;1mpython -m pytest -q^[[0m
+test (3.11)	Run test suite	2026-12-10T17:30:26.7441798Z shell: /usr/bin/bash -e {0}
+test (3.11)	Run test suite	2026-12-10T17:30:26.7441975Z env:
+test (3.11)	Run test suite	2026-12-10T17:30:26.7442137Z   pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+test (3.11)	Run test suite	2026-12-10T17:30:26.7442388Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+test (3.11)	Run test suite	2026-12-10T17:30:26.7442627Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test (3.11)	Run test suite	2026-12-10T17:30:26.7442850Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test (3.11)	Run test suite	2026-12-10T17:30:26.7443072Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+test (3.11)	Run test suite	2026-12-10T17:30:26.7443294Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+test (3.11)	Run test suite	2026-12-10T17:30:26.7443875Z   P6_TEST_POSTGRES_DSN: ***127.0.0.1:5432/construction_pm_test
+test (3.11)	Run test suite	2026-12-10T17:30:26.7444133Z ##[endgroup]
+test (3.11)	Run test suite	2026-12-10T17:30:53.1075281Z ........................................................................ [  0%]
+test (3.11)	Run test suite	2026-12-10T17:30:53.1935865Z ........................................................................ [  1%]
+test (3.11)	Run test suite	2026-12-10T17:30:53.2159293Z ........................................................................ [  2%]
+test (3.11)	Run test suite	2026-12-10T17:30:53.2370866Z ........................................................................ [  3%]
+test (3.11)	Run test suite	2026-12-10T17:30:53.3680973Z .................ssssss..................................sss............ [  4%]
+test (3.11)	Run test suite	2026-12-10T17:31:00.4884028Z ...sssss................................................................ [  5%]
+test (3.11)	Run test suite	2026-12-10T17:31:01.0968020Z ........................................................................ [  6%]
+test (3.11)	Run test suite	2026-12-10T17:31:02.8621433Z ........................................................................ [  7%]
+test (3.11)	Run test suite	2026-12-10T17:31:08.2914727Z ........................................................................ [  8%]
+test (3.11)	Run test suite	2026-12-10T17:31:09.4029912Z ........................................................................ [  9%]
+test (3.11)	Run test suite	2026-12-10T17:31:28.6729891Z ........................................................................ [ 10%]
+test (3.11)	Run test suite	2026-12-10T17:31:30.0996507Z ........................................................................ [ 10%]
+test (3.11)	Run test suite	2026-12-10T17:31:30.4366427Z ........................................................................ [ 11%]
+test (3.11)	Run test suite	2026-12-10T17:31:32.2728769Z ........................................................................ [ 12%]
+test (3.11)	Run test suite	2026-12-10T17:31:37.8568672Z ........................................................................ [ 13%]
+test (3.11)	Run test suite	2026-12-10T17:31:38.0517313Z ........................................................................ [ 14%]
+test (3.11)	Run test suite	2026-12-10T17:31:38.0852067Z ........................................................................ [ 15%]
+test (3.11)	Run test suite	2026-12-10T17:31:38.1152976Z ........................................................................ [ 16%]
+test (3.11)	Run test suite	2026-12-10T17:31:38.1411162Z ........................................................................ [ 17%]
+test (3.11)	Run test suite	2026-12-10T17:31:38.1782799Z ........................................................................ [ 18%]
+test (3.11)	Run test suite	2026-12-10T17:31:38.3591142Z ........................................................................ [ 19%]
+test (3.11)	Run test suite	2026-12-10T17:31:38.4195214Z ........................................................................ [ 20%]
+test (3.11)	Run test suite	2026-12-10T17:31:38.4465268Z ........................................................................ [ 21%]
+test (3.11)	Run test suite	2026-12-10T17:31:38.4707342Z ........................................................................ [ 21%]
+test (3.11)	Run test suite	2026-12-10T17:31:38.7522053Z ........................................................................ [ 22%]
+test (3.11)	Run test suite	2026-12-10T17:31:38.9398019Z ........................................................................ [ 23%]
+test (3.11)	Run test suite	2026-12-10T17:31:39.0111596Z ........................................................................ [ 24%]
+test (3.11)	Run test suite	2026-12-10T17:31:39.0972966Z ........................................................................ [ 25%]
+test (3.11)	Run test suite	2026-12-10T17:31:39.1668315Z ........................................................................ [ 26%]
+test (3.11)	Run test suite	2026-12-10T17:31:39.3050328Z ........................................................................ [ 27%]
+test (3.11)	Run test suite	2026-12-10T17:31:40.6003996Z ........................................................................ [ 28%]
+test (3.11)	Run test suite	2026-12-10T17:31:40.6248534Z ........................................................................ [ 29%]
+test (3.11)	Run test suite	2026-12-10T17:31:40.6501491Z ........................................................................ [ 30%]
+test (3.11)	Run test suite	2026-12-10T17:31:40.6761169Z ........................................................................ [ 31%]
+test (3.11)	Run test suite	2026-12-10T17:31:40.7039765Z ........................................................................ [ 31%]
+test (3.11)	Run test suite	2026-12-10T17:31:40.7260797Z ........................................................................ [ 32%]
+test (3.11)	Run test suite	2026-12-10T17:31:45.9181319Z ........................................................................ [ 33%]
+test (3.11)	Run test suite	2026-12-10T17:31:48.2434598Z ........................................................................ [ 34%]
+test (3.11)	Run test suite	2026-12-10T17:31:54.5121396Z ........................................................................ [ 35%]
+test (3.11)	Run test suite	2026-12-10T17:31:55.6232093Z ........................................................................ [ 36%]
+test (3.11)	Run test suite	2026-12-10T17:31:59.7328699Z ........................................................................ [ 37%]
+test (3.11)	Run test suite	2026-12-10T17:32:02.6759987Z ........................................................................ [ 38%]
+test (3.11)	Run test suite	2026-12-10T17:32:07.5056894Z ........................................................................ [ 39%]
+test (3.11)	Run test suite	2026-12-10T17:32:23.8555706Z ........................................................................ [ 40%]
+test (3.11)	Run test suite	2026-12-10T17:32:55.2673311Z ........................................................................ [ 41%]
+test (3.11)	Run test suite	2026-12-10T17:33:56.5892639Z ........................................................................ [ 42%]
+test (3.11)	Run test suite	2026-12-10T17:33:57.5077452Z ........................................................................ [ 42%]
+test (3.11)	Run test suite	2026-12-10T17:33:57.9503642Z ........................................................................ [ 43%]
+test (3.11)	Run test suite	2026-12-10T17:34:02.7585886Z ........................................................................ [ 44%]
+test (3.11)	Run test suite	2026-12-10T17:34:03.0073611Z ........................................................................ [ 45%]
+test (3.11)	Run test suite	2026-12-10T17:34:03.0293303Z ........................................................................ [ 46%]
+test (3.11)	Run test suite	2026-12-10T17:34:03.1140448Z ........................................................................ [ 47%]
+test (3.11)	Run test suite	2026-12-10T17:34:05.4554909Z ........................................................................ [ 48%]
+test (3.11)	Run test suite	2026-12-10T17:34:13.3306531Z ........................................................................ [ 49%]
+test (3.11)	Run test suite	2026-12-10T17:34:15.7748946Z ........................................................................ [ 50%]
+test (3.11)	Run test suite	2026-12-10T17:34:17.7346990Z ........................................................................ [ 51%]
+test (3.11)	Run test suite	2026-12-10T17:34:17.8166558Z ........................................................................ [ 52%]
+test (3.11)	Run test suite	2026-12-10T17:34:18.6124356Z ........................................................................ [ 53%]
+test (3.11)	Run test suite	2026-12-10T17:34:22.2125497Z ........................................................................ [ 53%]
+test (3.11)	Run test suite	2026-12-10T17:34:23.3024021Z ........................................................................ [ 54%]
+test (3.11)	Run test suite	2026-12-10T17:34:23.3349810Z ........................................................................ [ 55%]
+test (3.11)	Run test suite	2026-12-10T17:34:23.3827946Z ....................................................... [ 56%]
+test (3.11)	Run test suite	2026-12-10T17:34:40.1830586Z ........................................................................ [ 57%]
+test (3.11)	Run test suite	2026-12-10T17:34:41.0869464Z ........................................................................ [ 58%]
+test (3.11)	Run test suite	2026-12-10T17:34:42.4322263Z ........................................................................ [ 59%]
+test (3.11)	Run test suite	2026-12-10T17:34:42.5809108Z ........................................................................ [ 60%]
+test (3.11)	Run test suite	2026-12-10T17:34:44.0701529Z ........................................................................ [ 61%]
+test (3.11)	Run test suite	2026-12-10T17:34:44.1395921Z ........................................................................ [ 61%]
+test (3.11)	Run test suite	2026-12-10T17:34:44.1686359Z ........................................................................ [ 62%]
+test (3.11)	Run test suite	2026-12-10T17:34:44.7502181Z ........................................................................ [ 63%]
+test (3.11)	Run test suite	2026-12-10T17:34:44.9459120Z ........................................................................ [ 64%]
+test (3.11)	Run test suite	2026-12-10T17:34:45.0003903Z ........................................................................ [ 65%]
+test (3.11)	Run test suite	2026-12-10T17:34:46.2001663Z ........................................................................ [ 66%]
+test (3.11)	Run test suite	2026-12-10T17:34:46.2540487Z ........................................................................ [ 67%]
+test (3.11)	Run test suite	2026-12-10T17:34:59.5410987Z ........................................................................ [ 68%]
+test (3.11)	Run test suite	2026-12-10T17:34:59.6056505Z ........................................................................ [ 69%]
+test (3.11)	Run test suite	2026-12-10T17:34:59.6372858Z ........................................................................ [ 70%]
+test (3.11)	Run test suite	2026-12-10T17:35:14.6005937Z ........................................................................ [ 71%]
+test (3.11)	Run test suite	2026-12-10T17:35:14.6265988Z ........................................................................ [ 71%]
+test (3.11)	Run test suite	2026-12-10T17:35:25.7417797Z ........................................................................ [ 72%]
+test (3.11)	Run test suite	2026-12-10T17:35:25.7901397Z ........................................................................ [ 73%]
+test (3.11)	Run test suite	2026-12-10T17:35:25.8721833Z ........................................................................ [ 74%]
+test (3.11)	Run test suite	2026-12-10T17:35:26.3501710Z ........................................................................ [ 75%]
+test (3.11)	Run test suite	2026-12-10T17:35:26.4112593Z ........................................................................ [ 76%]
+test (3.11)	Run test suite	2026-12-10T17:35:36.4130469Z ........................................................................ [ 77%]
+test (3.11)	Run test suite	2026-12-10T17:35:37.7275639Z ........................................................................ [ 78%]
+test (3.11)	Run test suite	2026-12-10T17:35:37.7577307Z ........................................................................ [ 79%]
+test (3.11)	Run test suite	2026-12-10T17:36:32.7565208Z ........................................................................ [ 80%]
+test (3.11)	Run test suite	2026-12-10T17:37:24.8726526Z ........................................................................ [ 81%]
+test (3.11)	Run test suite	2026-12-10T17:37:25.0576599Z ........................................................................ [ 82%]
+test (3.11)	Run test suite	2026-12-10T17:37:25.7897047Z ........................................................................ [ 82%]
+test (3.11)	Run test suite	2026-12-10T17:37:29.4391690Z ........................................................................ [ 83%]
+test (3.11)	Run test suite	2026-12-10T17:37:29.5084216Z ........................................................................ [ 84%]
+test (3.11)	Run test suite	2026-12-10T17:37:29.5627728Z ........................................................................ [ 85%]
+test (3.11)	Run test suite	2026-12-10T17:37:29.6371434Z ........................................................................ [ 86%]
+test (3.11)	Run test suite	2026-12-10T17:37:45.8740777Z ........................................................................ [ 87%]
+test (3.11)	Run test suite	2026-12-10T17:38:03.7757727Z ........................................................................ [ 88%]
+test (3.11)	Run test suite	2026-12-10T17:38:04.2057387Z ........................................................................ [ 89%]
+test (3.11)	Run test suite	2026-12-10T17:38:08.1410329Z ........................................................................ [ 90%]
+test (3.11)	Run test suite	2026-12-10T17:38:09.2170898Z ........................................................................ [ 91%]
+test (3.11)	Run test suite	2026-12-10T17:38:18.6364921Z .............F..FF.............sssssss.................................. [ 92%]
+test (3.11)	Run test suite	2026-12-10T17:38:18.8872694Z ........................................................................ [ 93%]
+test (3.11)	Run test suite	2026-12-10T17:38:18.9943096Z ........................................................................ [ 93%]
+test (3.11)	Run test suite	2026-12-10T17:38:28.9026420Z ........................................................................ [ 94%]
+test (3.11)	Run test suite	2026-12-10T17:38:29.5705512Z ........................................................................ [ 95%]
+test (3.11)	Run test suite	2026-12-10T17:38:30.9539940Z ........................................................................ [ 96%]
+test (3.11)	Run test suite	2026-12-10T17:38:31.0032290Z ........................................................................ [ 97%]
+test (3.11)	Run test suite	2026-12-10T17:38:45.6139022Z ........................................................................ [ 98%]
+test (3.11)	Run test suite	2026-12-10T17:38:48.0865517Z ...................................s.................................... [ 99%]
+test (3.11)	Run test suite	2026-12-10T17:38:48.2137142Z ..............................................                           [100%]
+test (3.11)	Run test suite	2026-12-10T17:38:48.2137526Z =================================== FAILURES ===================================
+test (3.11)	Run test suite	2026-12-10T17:38:48.2137797Z ________ test_the_completeness_module_under_test_is_this_worktrees_copy ________
+test (3.11)	Run test suite	2026-12-10T17:38:48.2138010Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2138182Z     def test_the_completeness_module_under_test_is_this_worktrees_copy():
+test (3.11)	Run test suite	2026-12-10T17:38:48.2138634Z         """The editable install points at a sibling clone; a rehearsal must not test that code."""
+test (3.11)	Run test suite	2026-12-10T17:38:48.2139019Z         import construction_pm.schedule_completeness as module
+test (3.11)	Run test suite	2026-12-10T17:38:48.2139244Z         import construction_pm.schedule_evaluator as evaluator
+test (3.11)	Run test suite	2026-12-10T17:38:48.2140107Z         import construction_pm.backend_p0.authoritative_schedule_query as query
+test (3.11)	Run test suite	2026-12-10T17:38:48.2140317Z     
+test (3.11)	Run test suite	2026-12-10T17:38:48.2140492Z         for loaded in (module.__file__, evaluator.__file__, query.__file__):
+test (3.11)	Run test suite	2026-12-10T17:38:48.2140752Z >           assert "cubi-line3-sch006" in loaded.replace("\\", "/"), loaded
+test (3.11)	Run test suite	2026-12-10T17:38:48.2141161Z E           AssertionError: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/src/construction_pm/schedule_completeness.py
+test (3.11)	Run test suite	2026-12-10T17:38:48.2141725Z E           assert 'cubi-line3-sch006' in '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/src/construction_pm/schedule_completeness.py'
+test (3.11)	Run test suite	2026-12-10T17:38:48.2142405Z E            +  where '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/src/construction_pm/schedule_completeness.py' = <built-in method replace of str object at 0x74f62c85b7e0>('\\', '/')
+test (3.11)	Run test suite	2026-12-10T17:38:48.2143160Z E            +    where <built-in method replace of str object at 0x74f62c85b7e0> = '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/src/construction_pm/schedule_completeness.py'.replace
+test (3.11)	Run test suite	2026-12-10T17:38:48.2143559Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2143663Z tests/test_schedule_completeness_document.py:292: AssertionError
+test (3.11)	Run test suite	2026-12-10T17:38:48.2144138Z _______ test_line_1_measured_the_populations_and_never_the_output_count ________
+test (3.11)	Run test suite	2026-12-10T17:38:48.2144308Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2144418Z     def test_line_1_measured_the_populations_and_never_the_output_count():
+test (3.11)	Run test suite	2026-12-10T17:38:48.2144708Z         """Read the other line's bundle instead of re-running it; name the quantity it lacks."""
+test (3.11)	Run test suite	2026-12-10T17:38:48.2144955Z >       bundle = line_one_bundle()
+test (3.11)	Run test suite	2026-12-10T17:38:48.2145105Z                  ^^^^^^^^^^^^^^^^^
+test (3.11)	Run test suite	2026-12-10T17:38:48.2145200Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2145286Z tests/test_schedule_completeness_document.py:426: 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2145499Z _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2145641Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2145738Z     def line_one_bundle() -> dict:
+test (3.11)	Run test suite	2026-12-10T17:38:48.2146241Z         """Line 1's own witness, read from this repository — never re-run and never rewritten."""
+test (3.11)	Run test suite	2026-12-10T17:38:48.2146554Z >       assert "cubi-line3-sch006" in str(BUNDLE_PATH).replace("\\", "/"), BUNDLE_PATH
+test (3.11)	Run test suite	2026-12-10T17:38:48.2147070Z E       AssertionError: PosixPath('/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json')
+test (3.11)	Run test suite	2026-12-10T17:38:48.2147780Z E       assert 'cubi-line3-sch006' in '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json'
+test (3.11)	Run test suite	2026-12-10T17:38:48.2148847Z E        +  where '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json' = <built-in method replace of str object at 0x74f61ff2d070>('\\', '/')
+test (3.11)	Run test suite	2026-12-10T17:38:48.2149882Z E        +    where <built-in method replace of str object at 0x74f61ff2d070> = '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json'.replace
+test (3.11)	Run test suite	2026-12-10T17:38:48.2150947Z E        +      where '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json' = str(PosixPath('/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json'))
+test (3.11)	Run test suite	2026-12-10T17:38:48.2151600Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2151701Z tests/test_schedule_completeness_document.py:408: AssertionError
+test (3.11)	Run test suite	2026-12-10T17:38:48.2151964Z ___________ test_nothing_is_lost_at_the_population_line_one_measured ___________
+test (3.11)	Run test suite	2026-12-10T17:38:48.2152131Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2152232Z     def test_nothing_is_lost_at_the_population_line_one_measured():
+test (3.11)	Run test suite	2026-12-10T17:38:48.2152589Z         """254 rows survive every display state; the calculation must keep the same 254."""
+test (3.11)	Run test suite	2026-12-10T17:38:48.2152835Z >       total = persisted_population()
+test (3.11)	Run test suite	2026-12-10T17:38:48.2152996Z                 ^^^^^^^^^^^^^^^^^^^^^^
+test (3.11)	Run test suite	2026-12-10T17:38:48.2153096Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2153173Z tests/test_schedule_completeness_document.py:450: 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2153399Z _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2153650Z tests/test_schedule_completeness_document.py:416: in persisted_population
+test (3.11)	Run test suite	2026-12-10T17:38:48.2154016Z     for scenario in line_one_bundle()["scenarios"]
+test (3.11)	Run test suite	2026-12-10T17:38:48.2154186Z                     ^^^^^^^^^^^^^^^^^
+test (3.11)	Run test suite	2026-12-10T17:38:48.2154357Z _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2154492Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2154557Z     def line_one_bundle() -> dict:
+test (3.11)	Run test suite	2026-12-10T17:38:48.2154831Z         """Line 1's own witness, read from this repository — never re-run and never rewritten."""
+test (3.11)	Run test suite	2026-12-10T17:38:48.2155144Z >       assert "cubi-line3-sch006" in str(BUNDLE_PATH).replace("\\", "/"), BUNDLE_PATH
+test (3.11)	Run test suite	2026-12-10T17:38:48.2155656Z E       AssertionError: PosixPath('/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json')
+test (3.11)	Run test suite	2026-12-10T17:38:48.2156350Z E       assert 'cubi-line3-sch006' in '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json'
+test (3.11)	Run test suite	2026-12-10T17:38:48.2157124Z E        +  where '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json' = <built-in method replace of str object at 0x74f61ff2d070>('\\', '/')
+test (3.11)	Run test suite	2026-12-10T17:38:48.2157980Z E        +    where <built-in method replace of str object at 0x74f61ff2d070> = '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json'.replace
+test (3.11)	Run test suite	2026-12-10T17:38:48.2159029Z E        +      where '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json' = str(PosixPath('/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json'))
+test (3.11)	Run test suite	2026-12-10T17:38:48.2159676Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2159779Z tests/test_schedule_completeness_document.py:408: AssertionError
+test (3.11)	Run test suite	2026-12-10T17:38:48.2160012Z =============================== warnings summary ===============================
+test (3.11)	Run test suite	2026-12-10T17:38:48.2160221Z tests/scheduling/test_p0n_postgres_adapter.py:40
+test (3.11)	Run test suite	2026-12-10T17:38:48.2160917Z   /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/tests/scheduling/test_p0n_postgres_adapter.py:40: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+test (3.11)	Run test suite	2026-12-10T17:38:48.2161676Z     pytestmark = pytest.mark.postgres
+test (3.11)	Run test suite	2026-12-10T17:38:48.2161779Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2161851Z tests/test_p6_activity_step_postgres.py:16
+test (3.11)	Run test suite	2026-12-10T17:38:48.2162487Z   /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/tests/test_p6_activity_step_postgres.py:16: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+test (3.11)	Run test suite	2026-12-10T17:38:48.2163126Z     pytestmark = pytest.mark.postgres
+test (3.11)	Run test suite	2026-12-10T17:38:48.2163228Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2163299Z tests/test_p6_code_assignment_postgres.py:14
+test (3.11)	Run test suite	2026-12-10T17:38:48.2164068Z   /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/tests/test_p6_code_assignment_postgres.py:14: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+test (3.11)	Run test suite	2026-12-10T17:38:48.2164786Z     pytestmark = pytest.mark.postgres
+test (3.11)	Run test suite	2026-12-10T17:38:48.2164885Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2164960Z tests/test_p6_layout_definition_postgres.py:17
+test (3.11)	Run test suite	2026-12-10T17:38:48.2165606Z   /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/tests/test_p6_layout_definition_postgres.py:17: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+test (3.11)	Run test suite	2026-12-10T17:38:48.2166245Z     pytestmark = pytest.mark.postgres
+test (3.11)	Run test suite	2026-12-10T17:38:48.2166450Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2166512Z tests/test_scheduling_job_postgres.py:25
+test (3.11)	Run test suite	2026-12-10T17:38:48.2167177Z   /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/tests/test_scheduling_job_postgres.py:25: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+test (3.11)	Run test suite	2026-12-10T17:38:48.2167808Z     pytestmark = pytest.mark.postgres
+test (3.11)	Run test suite	2026-12-10T17:38:48.2167911Z 
+test (3.11)	Run test suite	2026-12-10T17:38:48.2168020Z -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+test (3.11)	Run test suite	2026-12-10T17:38:48.2168273Z =========================== short test summary info ============================
+test (3.11)	Run test suite	2026-12-10T17:38:48.2168934Z FAILED tests/test_schedule_completeness_document.py::test_the_completeness_module_under_test_is_this_worktrees_copy - AssertionError: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/src/construction_pm/schedule_completeness.py
+test (3.11)	Run test suite	2026-12-10T17:38:48.2169667Z assert 'cubi-line3-sch006' in '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/src/construction_pm/schedule_completeness.py'
+test (3.11)	Run test suite	2026-12-10T17:38:48.2170311Z  +  where '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/src/construction_pm/schedule_completeness.py' = <built-in method replace of str object at 0x74f62c85b7e0>('\\', '/')
+test (3.11)	Run test suite	2026-12-10T17:38:48.6979102Z  +    where <built-in method replace of str object at 0x74f62c85b7e0> = '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/src/construction_pm/schedule_completeness.py'.replace
+test (3.11)	Run test suite	2026-12-10T17:38:48.6980468Z FAILED tests/test_schedule_completeness_document.py::test_line_1_measured_the_populations_and_never_the_output_count - AssertionError: PosixPath('/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json')
+test (3.11)	Run test suite	2026-12-10T17:38:48.6981718Z assert 'cubi-line3-sch006' in '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json'
+test (3.11)	Run test suite	2026-12-10T17:38:48.6982494Z  +  where '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json' = <built-in method replace of str object at 0x74f61ff2d070>('\\', '/')
+test (3.11)	Run test suite	2026-12-10T17:38:48.6983866Z  +    where <built-in method replace of str object at 0x74f61ff2d070> = '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json'.replace
+test (3.11)	Run test suite	2026-12-10T17:38:48.6984976Z  +      where '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json' = str(PosixPath('/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json'))
+test (3.11)	Run test suite	2026-12-10T17:38:48.6986139Z FAILED tests/test_schedule_completeness_document.py::test_nothing_is_lost_at_the_population_line_one_measured - AssertionError: PosixPath('/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json')
+test (3.11)	Run test suite	2026-12-10T17:38:48.6987130Z assert 'cubi-line3-sch006' in '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json'
+test (3.11)	Run test suite	2026-12-10T17:38:48.6987900Z  +  where '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json' = <built-in method replace of str object at 0x74f61ff2d070>('\\', '/')
+test (3.11)	Run test suite	2026-12-10T17:38:48.6988743Z  +    where <built-in method replace of str object at 0x74f61ff2d070> = '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json'.replace
+test (3.11)	Run test suite	2026-12-10T17:38:48.6989788Z  +      where '/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json' = str(PosixPath('/home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json'))
+test (3.11)	Run test suite	2026-12-10T17:38:48.6990587Z 3 failed, 7852 passed, 24 skipped, 5 warnings, 17 subtests passed in 501.12s (0:08:21)
+test (3.11)	Run test suite	2026-12-10T17:38:49.6449323Z ##[error]Process completed with exit code 1.

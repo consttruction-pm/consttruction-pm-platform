@@ -18,6 +18,7 @@ from construction_pm.backend_p0.schedule_query import ScheduleQueryAPI, Schedule
 from construction_pm.activity_master_repository import (
     ActivityMasterRepository,
     PostgresActivityMasterRepository,
+    persisted_activity_count,
 )
 from construction_pm.activity_progress_history import ActivityProgressHistoryRepository
 from construction_pm.backend_p0.transactions import TransactionManager
@@ -151,6 +152,9 @@ from construction_pm.tracking_layout_persistence import SQLiteTrackingLayoutStor
 from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
 from construction_pm.leveling_log_api import LevelingLogService
 from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
+from construction_pm.portfolio_selection_persistence import (
+    SQLitePortfolioSelectionStore,
+)
 from construction_pm.summarize_persistence import SQLiteProjectSummaryStore
 from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 from construction_pm.apply_actuals_api import ApplyActualsService
@@ -322,6 +326,26 @@ def _build_tracking_layout_routes(
         audit_recorder=audit_recorder,
         clock=clock,
     )
+
+
+def _build_portfolio_selection_store(
+    *, activities: ActivityMasterRepository | None
+) -> SQLitePortfolioSelectionStore | None:
+    """Where a session's current portfolio is remembered, or ``None`` without SQLite.
+
+    ENG-KEY-K013 (File > Select Project Portfolio) stores one preference row per session, so
+    it joins the same transactional connection the activity master uses; a portfolio that one
+    worker remembers and the next forgets would narrow ``GET /api/projects`` unpredictably.
+    ``None`` is a real answer: the picker still lists the derived portfolios, the read says
+    ``persisted=false``, and the write refuses instead of pretending.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLitePortfolioSelectionStore(connection)
+    store.initialize()
+    return store
 
 
 def _build_leveling_log_service(
@@ -765,6 +789,17 @@ def build_project_lifecycle_wsgi_app(
         calculation_context_repository=calculation_context_repository,
         leveling_input_resolver=leveling_input_resolver,
         cost_inputs_resolver=cost_inputs_resolver,
+        # SCH-006's stored half. A single aggregate read per answered query, bound to
+        # the same scope predicate the snapshot was composed from, and absent whenever
+        # no Activity Master is wired — which the served document then reports as an
+        # unmeasured stored side rather than a zero.
+        stored_activity_counter=(
+            None
+            if activity_master_repository is None
+            else lambda scope: persisted_activity_count(
+                activity_master_repository, scope
+            )
+        ),
         leveling_recorder=(
             None if leveling_log_service is None else leveling_log_service.sink
         ),
@@ -1070,6 +1105,11 @@ def build_project_lifecycle_wsgi_app(
         ai_assistant_orchestrator=ai_assistant_orchestrator,
         form_builder_api=form_builder_api,
         project_summary_store=project_summary_store,
+        # ENG-KEY-K013: File > Select Project Portfolio narrows GET /api/projects through the
+        # session's stored choice, so the route needs the one-row-per-session store.
+        portfolio_store=_build_portfolio_selection_store(
+            activities=activity_master_repository
+        ),
     )
     # Zero-intersection mount: dissolve and fill down routes (Help v26 K023/K033).
     # Builders return None fail-closed if dependencies are missing.

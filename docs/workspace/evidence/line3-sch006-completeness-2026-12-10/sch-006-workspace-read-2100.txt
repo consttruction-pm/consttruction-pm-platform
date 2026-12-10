@@ -1,0 +1,7 @@
+workspace read model at the SCH-006 population, live preview server pid from sch006-preview.pid, port 4188, while the merged-tree full pytest ran on the same host
+POST /login -> 303 cookie= True
+GET control-room/read -> 200 in 6.0s, 2152367 bytes
+top keys: change_cases,change_claim_impacts,change_notices,claims,context,contract_version,documents,equipment_status_reports,field_daily_logs,field_issues,field_timecards,inspections,procurement_bid_comparison
+workspace keys: activities,columns,context,contract_version,relationships,wbs_nodes
+activity rows: 2100
+first/last: A100 Z2100 distinct: 2100

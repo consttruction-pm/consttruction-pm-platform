@@ -1,0 +1,66 @@
+{
+  "consistent": true,
+  "counts": {
+    "cpm_network": 14,
+    "cpm_network_excluded": 0,
+    "output": 14,
+    "requested": null,
+    "returned_facts": 14,
+    "snapshot": 14,
+    "stored": 14
+  },
+  "digest": "5d91fc02348d4389ee379a26c7439c7e0361bee53833b4fb25eb5a43dc6d03b1",
+  "document": {
+    "activity_count": 14,
+    "consistent": true,
+    "contract": "cubi-schedule-completeness.v1",
+    "counts": {
+      "cpm_network": 14,
+      "cpm_network_excluded": 0,
+      "output": 14,
+      "requested": null,
+      "returned_facts": 14,
+      "snapshot": 14,
+      "stored": 14
+    },
+    "cpm_network_excluded_activity_ids": [],
+    "digest": "5d91fc02348d4389ee379a26c7439c7e0361bee53833b4fb25eb5a43dc6d03b1",
+    "equality": {
+      "output_equals_facts": true,
+      "snapshot_equals_output": true,
+      "stored_equals_snapshot": true
+    },
+    "excluded": [],
+    "identity": {
+      "calculation_run_identity": "6a71d0c77fa6e91f70499142fdf255a662458b50713c8c7e0b60cfd113ce06d6",
+      "mode": "DATE_BASED",
+      "project_id": "preview-rps-01",
+      "project_revision": 7,
+      "snapshot_hash": "90e1f367de661d660d7b4405f2afe8bf22e6798dc832091dc02e0736e12b5f92",
+      "snapshot_id": "2bff9f9e-6c4e-42fd-a907-0df7b0e52a23"
+    },
+    "returned_facts_measured": true,
+    "returned_facts_scope": "calculated_output",
+    "stored_count_source": "activity_master_count",
+    "unexplained_activity_ids": [],
+    "unnamed_stored_shortfall": 0
+  },
+  "equality": {
+    "output_equals_facts": true,
+    "snapshot_equals_output": true,
+    "stored_equals_snapshot": true
+  },
+  "excluded": [],
+  "project": {
+    "project_id": "preview-rps-01",
+    "revision": 7,
+    "tenant_id": "cubi-preview-tenant"
+  },
+  "returned_facts_measured": true,
+  "returned_facts_scope": "calculated_output",
+  "served_rows": 14,
+  "snapshot_hash": "90e1f367de661d660d7b4405f2afe8bf22e6798dc832091dc02e0736e12b5f92",
+  "snapshot_id": "2bff9f9e-6c4e-42fd-a907-0df7b0e52a23",
+  "stored_count_source": "activity_master_count",
+  "unexplained_activity_ids": []
+}

@@ -114,6 +114,7 @@ export type ScenarioMergeResponse = Readonly<{
   after_merging: Readonly<{ requested: string; applied: string }>;
   warnings: readonly string[];
   next_actions: readonly string[];
+  next_action_keys: readonly string[];
 }>;
 
 export type ScenarioMergeJournalEntry = Readonly<{
@@ -401,6 +402,10 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
   const baselineWould = parseBoolean(value.baseline.would_create) ?? false;
   if (baselineRequested === null || baselineCreated === null) return null;
   if (!Array.isArray(value.scheduling_fields_applied) || !Array.isArray(value.warnings) || !Array.isArray(value.next_actions)) return null;
+  // `next_action_keys` is additive to the v1 answer, so its absence is an older payload
+  // rather than a broken one: the interface then reads the English sentence it pairs
+  // with. A value that is present and not a list is still a contract failure.
+  if (value.next_action_keys !== undefined && !Array.isArray(value.next_action_keys)) return null;
   return Object.freeze({
     contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
     kind: "scenario_merge",
@@ -426,6 +431,9 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
     }),
     warnings: Object.freeze([...value.warnings as string[]]),
     next_actions: Object.freeze([...value.next_actions as string[]]),
+    next_action_keys: Object.freeze(
+      Array.isArray(value.next_action_keys) ? [...value.next_action_keys as string[]] : [],
+    ),
   });
 }
 

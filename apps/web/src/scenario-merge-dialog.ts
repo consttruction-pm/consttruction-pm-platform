@@ -248,6 +248,19 @@ export function alreadyMergedReason(locale: string): string {
   );
 }
 
+/**
+ * p.88's Note, in the page's own words: the reflection exists, but it never became
+ * What-If, so it cannot be merged from this session. Named apart from a write failure
+ * because the user's next step differs: one needs an access grant, the other a retry.
+ */
+export function statusWriteDeniedReason(locale: string): string {
+  return t(
+    locale,
+    "The reflection project was created, but it could not be marked What-If. Changing a project's status requires the appropriate access rights, so this reflection cannot be merged from this session.",
+    "پروژهٔ بازتاب ساخته شد، اما نتوانست وضعیت فرضی بگیرد؛ تغییر وضعیت یک پروژه به دسترسی مناسب نیاز دارد، بنابراین این بازتاب از این نشست ادغام نخواهد شد.",
+  );
+}
+
 /** DEC-008/DEC-005: the diff engine answers an identical reflection with this code. */
 export function nothingToMergeReason(locale: string): string {
   return t(
@@ -303,6 +316,7 @@ export function mergeTransactionUnavailableReason(locale: string): string {
 
 const refusalReasons: Readonly<Record<string, (locale: string) => string>> = Object.freeze({
   SCENARIO_ALREADY_MERGED: alreadyMergedReason,
+  SCENARIO_STATUS_WRITE_DENIED: statusWriteDeniedReason,
   SCENARIO_NOTHING_TO_MERGE: nothingToMergeReason,
   SCENARIO_SOURCE_CHECKED_OUT: sourceCheckedOutReason,
   SCENARIO_SELECTION_EMPTY: emptySelectionReason,
@@ -362,6 +376,75 @@ export function failureLogNotice(locale: string, details: unknown): string {
 }
 
 /**
+ * The instructions a merge answer carries, keyed by the id the service sends.
+ *
+ * G57535-02 printed p.23 of 61 states the first one under "Merge the changes" — "We
+ * suggest opening and scheduling the source project after merging changes into it"
+ * (corpus 15576-15577, sheet footer `Page 23 of 61` at 15610) — and printed p.113 of
+ * 187 the second, for the records a merge leaves behind. The wording is here so a
+ * Persian operator reads the advice instead of the journal's English; the service
+ * stays the author of *whether* an instruction applies, which is what DEC-014 means
+ * by the interface carrying the service's own answer.
+ */
+const nextActionSentences: Record<string, (locale: string) => string> = {
+  open_and_schedule_source: (locale) =>
+    t(
+      locale,
+      "We suggest opening and scheduling the source project after merging changes into it.",
+      "توصیه می‌شود پس از ادغام تغییرات در پروژهٔ مبدأ، آن پروژه را باز کنید و زمان‌بندی‌اش را اجرا کنید.",
+    ),
+  delete_listed_records_manually: (locale) =>
+    t(
+      locale,
+      "Delete the listed records from the source project by hand; a merge leaves them in place.",
+      "رکوردهای فهرست‌شده را به‌صورت دستی از پروژهٔ مبدأ حذف کنید؛ ادغام آن‌ها را از بین نمی‌برد.",
+    ),
+};
+
+/**
+ * The instruction lines of one merge answer, in the service's own order.
+ *
+ * An id this table does not know keeps the sentence the service paired with it: an
+ * instruction the product decided to give is never dropped because the interface has
+ * not caught up with it. A payload that predates the ids falls back to the sentences
+ * wholesale, and the two lists are pinned to equal length on the service side.
+ */
+export function postMergeInstructions(
+  locale: string,
+  response: Pick<ScenarioMergeResponse, "next_actions" | "next_action_keys">,
+): string[] {
+  const sentences = response.next_actions ?? [];
+  const keys = response.next_action_keys ?? [];
+  if (!keys.length) return [...sentences];
+  const lines: string[] = [];
+  keys.forEach((key, index) => {
+    const line = nextActionSentences[key]?.(locale) ?? sentences[index] ?? "";
+    if (line) lines.push(line);
+  });
+  return lines;
+}
+
+/**
+ * The notice the register shows when a merge is applied.
+ *
+ * The dialog closes on success and nothing else said so, so the first sentence is the
+ * applied answer itself — what was written and where — and the rest is p.23's
+ * instruction. Both come from the response, not from a client-side guess.
+ */
+export function postMergeNotice(
+  locale: string,
+  response: ScenarioMergeResponse,
+): string {
+  const operations = response.counts.operations ?? 0;
+  const head = t(
+    locale,
+    `Merge applied: ${operations} record operations written to ${response.source.project_id}.`,
+    `ادغام اعمال شد: ${operations} عملیات روی رکوردها در پروژهٔ ${response.source.project_id} نوشته شد.`,
+  );
+  return [head, ...postMergeInstructions(locale, response)].join(" ");
+}
+
+/**
  * The sentence a disabled register menu item carries (Help v26 p.25: the entry is
  * *disabled* when the source is checked out, when a side is opened by another user, or
  * when the account lacks the privilege). One table for both surfaces on purpose: the
@@ -380,6 +463,8 @@ export function menuEntryReason(locale: string, code: string): string {
       return sourceCheckedOutReason(locale);
     case "SCENARIO_ALREADY_MERGED":
       return alreadyMergedReason(locale);
+    case "SCENARIO_STATUS_WRITE_DENIED":
+      return statusWriteDeniedReason(locale);
     case "SCENARIO_CROSS_TENANT_LINK":
       return t(
         locale,
