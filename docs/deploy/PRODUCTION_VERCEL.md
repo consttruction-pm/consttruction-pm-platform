@@ -934,17 +934,20 @@ rather than trusted: `audit-citations.py <rev>` parses every `` `path.ext:NNN` `
 (attributed to the last file named in the same paragraph), then asks `git show <rev>:<path>` whether the
 file exists and whether the line number is within it. Read-only by construction.
 
-**The numbers, at head `0b8dd292d` of this unit.** 17 fully-qualified and 32 abbreviated line-bearing
-citations = **49 references**; **0 of them point outside their file's range**. 44 resolve to a repository
-file as written. The remaining 5 are two different things and are separated rather than averaged: four are
-the short form `summarize_persistence.py:NNN` used inside this line's own sections after the full path was
-given earlier in the same paragraph — `git ls-tree -r --name-only origin/main` shows exactly one file with
-that basename, `src/construction_pm/summarize_persistence.py`, so each expands uniquely and verifiably — and
-one, `_compression.py:121` (line 425, another unit's gate section), names **no repository file at all**: it
-is the CPython standard-library module `Lib/_compression.py`, present in both interpreters this host runs,
-quoted there as a traceback frame from a `MemoryError`. That line is flagged in this row and not edited:
-the citation is not false, it is ambiguous in a document otherwise written in repository paths, and the
-owner of that section decides whether to qualify it.
+**The numbers, parsed from this row's own text and resolved against base `a299eea14` (the repository
+files are doc-unchanged by this unit).** 21 fully-qualified and 32 abbreviated line-bearing citations =
+**53 references**; **0 of them point outside their file's range**, and 47 resolve to a repository file
+exactly as written. The remaining 6 are two different things and are listed separately rather than
+averaged. Four are the short form `summarize_persistence.py:NNN`, used inside this line's own sections
+after the full path was given earlier in the same paragraph; `git ls-tree -r --name-only origin/main`
+shows exactly one file with that basename, `src/construction_pm/summarize_persistence.py`, so each
+expands uniquely and verifiably. The other two are mentions of one and the same stdlib frame — the
+original at line 425 (another unit's gate section) and this row's own quotation of it — and
+`_compression.py:121` names **no repository file at all**: it is the CPython standard-library module
+`Lib/_compression.py`, present in both interpreters this host runs, quoted there as a traceback frame
+from a `MemoryError`. That line is flagged in this row and not edited: the citation is not false, it is
+ambiguous in a document otherwise written in repository paths, and the owner of that section decides
+whether to qualify it.
 
 **What was corrected, and only in this line's own lines.** Two sentences of the Summarize section published
 earlier today named `src/construction_pm/migrations.py`, which does not exist at `origin/main`; the
@@ -961,8 +964,9 @@ written in full (`docs/reference/help/engineering-v26/pages.txt:23396-23420`) so
 and the quoted sentence itself was re-read inside that range at this revision (the rollup paragraph sits at
 lines 23407-23409 of a 43,089-line file).
 
-**Scope and honesty limits of this row.** The audit covers citations that carry a line number; the 82
-path-only backticks were deliberately excluded from the verdict because most name evidence artifacts that
+**Scope and honesty limits of this row.** The audit covers citations that carry a line number; the 91
+path-only backticks (a count that includes the evidence-file names this row itself uses) were deliberately
+excluded from the verdict because most name evidence artifacts that
 live outside the repository (`cb15-503-fix-verification.md`, `alias-recon-1532.json`, `ancestry-437a.txt`,
 the e2e JSONs) and are not claims about `src`. A citation resolving to a real line proves the reference is
 not broken, not that the sentence about it is correct — that remains the job of the witnesses quoted in
