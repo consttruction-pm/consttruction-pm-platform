@@ -171,7 +171,7 @@ test("a current the rows do not contain is answered as All, never as a filter th
 test("the read rides the session portfolio path and a refusal keeps its server code", async () => {
   const seen: string[] = [];
   const transport: ApiTransport = {
-    async get<T>(path, context) {
+    async get<T>(path: string, context: ProjectContext) {
       seen.push(path);
       assert.deepEqual(context, CONTEXT);
       return { ok: true, data: ANSWER as unknown as T };
@@ -205,7 +205,7 @@ test("OK stores through put and falls back to post only when the transport has n
       calls.push("post");
       throw new Error("a transport that can put must not be written with post");
     },
-    async put<TRequest, TResponse>(path, body) {
+    async put<TRequest, TResponse>(path: string, body: TRequest) {
       calls.push("put");
       assert.equal(path, PORTFOLIO_SELECTION_PATH);
       assert.deepEqual(body, { portfolio_key: "industrial" });
@@ -221,7 +221,7 @@ test("OK stores through put and falls back to post only when the transport has n
     async get() {
       throw new Error("unreachable");
     },
-    async post<TRequest, TResponse>(path, body) {
+    async post<TRequest, TResponse>(path: string, body: TRequest) {
       calls.push("post");
       assert.equal(path, PORTFOLIO_SELECTION_PATH);
       assert.deepEqual(body, { portfolio_key: "all" });
