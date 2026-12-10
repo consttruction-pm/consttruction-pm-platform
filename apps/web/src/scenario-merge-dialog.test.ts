@@ -3,6 +3,7 @@ import test from "node:test";
 import type { ScenarioMergeResponse } from "./scenario-api.js";
 import {
   afterMergingUnavailableReason,
+  carriesCheckBox,
   alreadyMergedReason,
   canMerge,
   emptySelectionReason,
@@ -242,4 +243,48 @@ test("an unnamed code keeps the server's own reason, and a reasonless one keeps 
   assert.match(sourceCheckedOutReason("fa"), /وارسی/);
   // A named code wins over a detail reason, because the table is the interface language.
   assert.match(refusalNotice("fa", { code: "SCENARIO_ALREADY_MERGED", details: { reason: "already merged" } }), /ادغام شده است/);
+});
+// SC-10: the box has to reach// SC-10: the box has to reach the record the merge can apply, whatever order the rows arrive in.
+test("a row the plan refuses never takes its band's check box", () => {
+  const boxed = new Set<string>();
+  const collision = gridRow({
+    activity_id: "A-1",
+    entity_id: "A-1~A-2~RelationshipType.FS",
+    status: "Duplicate Record",
+    field: "record",
+    merge_selectable: false,
+    marked: false,
+    will_apply: false,
+    operation: "",
+    classification: "ambiguous",
+  });
+  const write = gridRow({ activity_id: "A-1", entity_id: "A-9", status: "Added", field: "record", operation: "activity.create" });
+  assert.equal(carriesCheckBox(collision, boxed), false, "a Duplicate Record has nothing to mark");
+  assert.equal(carriesCheckBox(write, boxed), true, "the band's writable row must still offer the box");
+  boxed.add(write.activity_id);
+  assert.equal(
+    carriesCheckBox(gridRow({ activity_id: "A-1", field: "name" }), boxed),
+    false,
+    "one box per activity, not one per row",
+  );
+});
+
+test("subject-area grouping gives every activity in the group its own box", () => {
+  const rows = [
+    gridRow({ activity_id: "A-1", subject_area: "Foundations", field: "duration_value" }),
+    gridRow({ activity_id: "A-1", subject_area: "Foundations", field: "name" }),
+    gridRow({ activity_id: "A-2", subject_area: "Foundations", field: "duration_value" }),
+    gridRow({ activity_id: "A-3", subject_area: "Foundations", merge_selectable: false, marked: false, will_apply: false }),
+    gridRow({ activity_id: "A-4", subject_area: "Foundations", status: "Added", field: "record", operation: "activity.create" }),
+  ];
+  const boxed = new Set<string>();
+  const boxedRows = rows.filter((row) => {
+    const answer = carriesCheckBox(row, boxed);
+    if (answer) boxed.add(row.activity_id);
+    return answer;
+  });
+  assert.deepEqual(boxedRows.map((row) => row.activity_id), ["A-1", "A-2", "A-4"]);
+  // The marked set the dialog can reach is the set the plan carries: no band is displayable but
+  // unmarkable, which is the class of bug that let a merge drop a record nobody could see.
+  assert.deepEqual([...boxed].sort(), ["A-1", "A-2", "A-4"]);
 });
