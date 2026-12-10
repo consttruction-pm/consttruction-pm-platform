@@ -855,3 +855,70 @@ session create + revoke plus a GET). Fix owner for the implementation half is th
 `origin/main`; no endpoint was called, no session created, no setting touched, and no value of any
 variable was read or printed.
 
+## 2026-12-10 (17:35Z) — Throttle branch: the local witness the register relied on is now named, and the production witness stays BLOCKED-BY-AUTHORIZATION
+
+**What this section is for.** The login/E2E section ends with the sentence "the throttle branch itself
+remains witnessed by the local suite, not by production" (`docs/deploy/PRODUCTION_VERCEL.md:558-559`).
+That sentence was true but unnamed: it did not say which test, against which backend, or whether CI runs
+it. Naming it is the whole content of this section — no product behavior changed, and no claim is upgraded
+from local to production.
+
+**The contract being witnessed, as the register states it.** `docs/deploy/PRODUCTION_VERCEL.md:170-175`:
+login failures are generic `401 AUTHENTICATION_FAILED`, "throttled per email (5) and per hashed IP (20) in
+15 minutes, and return `429` with `Retry-After`", with the client address taken from Vercel's single-value
+`x-real-ip` so a client cannot rotate the forwarded header to escape the limit.
+
+**Where those numbers live in code, cited at `origin/main` tip `7ba38d5f1` (repository reads only).**
+
+- `src/construction_pm/identity_session.py:48-50` — `DEFAULT_MAX_EMAIL_FAILURES = 5`,
+  `DEFAULT_MAX_IP_FAILURES = 20`, `DEFAULT_FAILURE_WINDOW = timedelta(minutes=15)`.
+- Same file, login path: guard at `:355` (`email_failures >= self._max_email_failures or ip_failures >=
+  self._max_ip_failures`) raising `IdentityError("AUTHENTICATION_THROTTLED")` at `:356`; the signup path
+  guards on IP count alone at `:414` and raises at `:415`.
+- HTTP mapping in the deployed app: `src/construction_pm/deployment/production_web.py:545-551` returns
+  `429` for `AUTHENTICATION_THROTTLED` with `extra=[("Retry-After", "900")]` on `POST /api/session`, and
+  `:602-604` does the same on the signup route. Any other `IdentityError` on login falls through to
+  `401 AUTHENTICATION_FAILED` at `:552`, so the generic-failure promise and the throttle promise are
+  separate branches of one handler.
+
+**The witness itself, in two layers.** The unit layer is
+`tests/test_production_identity_session.py:176` `test_login_is_throttled_after_repeated_failures`, which
+injects `max_email_failures=3` at `:178` and asserts the code at `:186`, plus
+`:189` `test_ip_throttle_is_independent_of_email` asserting at `:199`; that file holds 26 `def test_`
+functions. Because the unit layer *lowers* the limit, it proves the branch exists — not the shipped number.
+The number comes from the live layer:
+`tests/integration/test_production_login_postgres_live.py:471` `test_login_rate_limit_returns_429` sends
+six real `POST /api/session` requests with a wrong password through the deployed WSGI app against a
+Postgres database and asserts `statuses[:5] == [401] * 5` at `:477`, `statuses[5] == 429` at `:478`, then a
+seventh call still `429` at `:480` with `headers["retry-after"] == ["900"]` at `:481`. Five accepted
+failures and a sixth refusal is exactly `DEFAULT_MAX_EMAIL_FAILURES = 5`, and the header value is exactly
+the 900 seconds the register promises — so this one test covers the counter, the threshold, the status, and
+the header.
+
+**CI does run it, which is the part that was previously only implied.** The file is gated by
+`pytestmark = pytest.mark.skipif(not os.getenv("CONSTRUCTION_PM_POSTGRES_DSN"), …)`
+(`tests/integration/test_production_login_postgres_live.py:29-32`), so without a DSN the test *skips green*
+— the file's existence is not evidence, the invocation is. `.github/workflows/postgres-integration.yml`
+provides a real server (`:230` service image `postgres:16`), exports the DSN (`:251`), and lists this exact
+file in its pytest command (`:252`). Recorded execution: workflow run `48484487257` (run number 4362, event
+`push`, head `73686162a`, created 2026-12-10T06:05:04Z), job `postgres` completed **success**
+06:05:08Z→06:06:40Z, step 6 "Run live PostgreSQL integration" conclusion success. What that CI read does
+*not* include: the job's log body came back empty through the API from this host, so no per-test `passed`
+line is quoted here — the claim rests on the step conclusion plus the run command that names the file.
+
+**Why the production row still reads BLOCKED, and its exact cost.** Observing `429` on the live deployment
+means deliberately failing `POST /api/session` at least six times inside 15 minutes from one identity. The
+only principal this line may use is the shared test account `test-e2e-20261209b`, and a trip locks that
+account for the remainder of the window, which would stall any other line's login witness in the same
+period; that is why `--with-negative` stayed off during the 04:43:45Z→04:44:20Z cycle, and it is the reason
+this section adds no production request. The owner's standing instruction for today's units is explicitly
+**no POST against production**, so the row stays **BLOCKED-BY-AUTHORIZATION** rather than being closed by
+inference from CI. A single decision — six wrong-password POSTs plus one lockout window on the shared test
+account — is the whole cost of converting it.
+
+**Status.** Register sentence at `:558-559` stands verbatim; this section supplies its citations and grades
+them (unit layer = branch, integration layer = shipped thresholds and header, CI = executed against
+Postgres 16). Throttling is **not** claimed as production-witnessed. No endpoint was called, no session was
+created, no production setting, alias, deployment or env value was read or changed, and no secret value
+appears above.
+
