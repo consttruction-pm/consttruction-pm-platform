@@ -282,14 +282,24 @@ def test_the_digest_follows_the_numbers_and_nothing_else():
 # --------------------------------------------------------------------------- #
 
 
-def test_the_completeness_module_under_test_is_this_worktrees_copy():
+CHECKOUT_ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_the_completeness_module_under_test_is_this_checkouts_copy():
     """The editable install points at a sibling clone; a rehearsal must not test that code."""
     import construction_pm.schedule_completeness as module
     import construction_pm.schedule_evaluator as evaluator
     import construction_pm.backend_p0.authoritative_schedule_query as query
 
+    # The guard is about which checkout the interpreter loaded, not what the
+    # directory is called, so it holds on a CI runner as tightly as on a
+    # developer machine: `pip install -e .` resolves every module under this
+    # checkout's src/, and a sibling clone resolves outside it.
+    src = CHECKOUT_ROOT / "src"
     for loaded in (module.__file__, evaluator.__file__, query.__file__):
-        assert "cubi-line3-sch006" in loaded.replace("\\", "/"), loaded
+        resolved = Path(loaded).resolve()
+        assert resolved.is_relative_to(src), loaded
+        assert resolved.name in {"schedule_completeness.py", "schedule_evaluator.py", "authoritative_schedule_query.py"}
 
 
 def make_snapshot_and_context():
@@ -394,7 +404,7 @@ def source_reference() -> SourceReference:
 # --------------------------------------------------------------------------- #
 
 BUNDLE_PATH = (
-    Path(__file__).resolve().parents[1]
+    CHECKOUT_ROOT
     / "docs"
     / "workspace"
     / "evidence"
@@ -405,7 +415,8 @@ BUNDLE_PATH = (
 
 def line_one_bundle() -> dict:
     """Line 1's own witness, read from this repository — never re-run and never rewritten."""
-    assert "cubi-line3-sch006" in str(BUNDLE_PATH).replace("\\", "/"), BUNDLE_PATH
+    assert BUNDLE_PATH.is_relative_to(CHECKOUT_ROOT), BUNDLE_PATH
+    assert BUNDLE_PATH.is_file(), BUNDLE_PATH
     return json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
 
 

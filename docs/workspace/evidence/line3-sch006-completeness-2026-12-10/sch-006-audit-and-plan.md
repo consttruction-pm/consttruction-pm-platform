@@ -524,3 +524,51 @@ script, not the product. The sequence is:
 When that is done the row can move from `WIRED_WRITE` to `VERIFIED` with the browser cell named.
 Until then the matrix row says what §10 and §11 record: implemented, witnessed at three layers and at
 volume, with the browser cell open.
+
+## 13. CI on the pushed head, and the one thing it caught
+
+The head §11 pushed went through GitHub's own gates, and the result was not the local picture:
+
+| Job | Result |
+| --- | --- |
+| `postgres` | pass, 1m36s |
+| `web` (npm test / typecheck / build / preview:smoke) | pass, 3m48s |
+| `typecheck (apps/web)` / `(apps/client-sync)` / `(apps/desktop)` / `(apps/mobile)` | pass, 1m23s / 49s / 33s / 33s |
+| `test (3.11)` | **fail**, 9m3s — `3 failed, 7852 passed, 24 skipped, 5 warnings, 17 subtests passed in 501.12s (0:08:21)` |
+| `test (3.12)` | **fail**, 7m33s — `3 failed, 7852 passed, 24 skipped, 31 warnings, 17 subtests passed in 395.82s (0:06:35)` |
+| `test (3.13)` | **fail**, 9m40s — `3 failed, 7852 passed, 24 skipped, 31 warnings, 17 subtests passed in 526.54s (0:08:46)` |
+| Vercel preview | fail — `Deployment rate limited — retry in 24 hours`, the account's build quota, not a build of this branch |
+
+Every one of the three failures was the same three tests in this unit's own file, and every one of them was
+green on this machine:
+`test_the_completeness_module_under_test_is_this_worktrees_copy`, and the two line-1 tests
+(`test_line_1_measured_the_populations_and_never_the_output_count`,
+`test_nothing_is_lost_at_the_population_line_one_measured`) through the same helper. The cause was not the
+product and not the evidence — `docs/workspace/evidence/activity-scale-v26-2026-11-12/activity-scale-v26.json`
+is tracked on main and present in the runner's checkout. The cause was that the path guard named in §1's
+method — "assert the loaded module path before trusting a rehearsal", which exists because the editable
+install on this machine points at a sibling clone — was written as a match against *this worktree's directory
+name* instead of against *which checkout was loaded*. Both guards required the substring `cubi-line3-sch006`
+in the path: the module guard in the test body, and `line_one_bundle()` in the shared helper, which is why the
+two line-1 tests failed with the bundle path as their message. On a runner the checkout is
+`/home/runner/work/consttruction-pm-platform/consttruction-pm-platform`, so the guard rejected a checkout that
+was entirely correct.
+
+The guard is kept, and stated portably. `CHECKOUT_ROOT = Path(__file__).resolve().parents[1]` is the checkout the
+test file itself belongs to; the module guard now asserts `Path(loaded).resolve().is_relative_to(CHECKOUT_ROOT / "src")`
+for `schedule_completeness`, `schedule_evaluator` and `authoritative_schedule_query` — which is what a sibling
+clone violates, because `pip install -e .` resolves each module under the checkout that installed it — and the
+bundle guard asserts `BUNDLE_PATH.is_relative_to(CHECKOUT_ROOT)` plus `BUNDLE_PATH.is_file()`, which is the
+condition the two line-1 tests actually depend on. The renamed test is
+`test_the_completeness_module_under_test_is_this_checkouts_copy`. The file still collects 24 tests and all 24 pass
+here (`24 passed in 4.05s`), so no coverage was traded for portability; no source file, and no other test file,
+differs. A sweep of `tests/` for the same disease (`cubi-line`, `AppData`, `Documents/GitHub`) returns this one
+file and no other hit, so the CI suite's remaining 7,852 passes are the same tests the local run ran, and the
+difference in the skip column (367 here, 24 there) is conditional skips resolving differently between this host
+and the runner rather than a suite mismatch.
+
+This is why the row merges on CI green and not on the local transcript alone: the local gate was the witness that
+hid the bug. §11's numbers stay as this machine's record; the merge waits for these three jobs to go green on the
+head that carries this section. Transcripts: `sch-006-ci-test311-failed.log`, `sch-006-ci-test312-failed.log`,
+`sch-006-ci-test313-failed.log` — GitHub's own failed-step logs for the three jobs, each carrying the tracebacks
+of the same three guards and its own summary line.
