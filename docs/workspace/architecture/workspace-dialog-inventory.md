@@ -55,11 +55,11 @@ Rule: a dialog may be built before its backend, but it must state its implementa
 | --- | --- | --- |
 | Schedule | Data date, project scope, options (existing schedule-cycle fields: leveling priority, level all, within float) | Implemented (options + run) |
 | Level Resources | Leveling options (Help's eight controls), resource list, leveling priority order (thirteen Help rows, eight the engine applies), float limit, last run read back from the leveling log | Implemented (CB-16) - Tools > Level Resources, the rail button and Help's `Shift+F9` chord (ENG-KEY-K133) all open this dialog |
-| Apply Actuals | Data date, project scope | Missing |
-| Update Progress | Scope, percent/actual entry | Missing |
+| Apply Actuals | Project list with each project's own current data date and planned start, new data date, period rows, applied receipt | Implemented (PRO-002) - Tools > Apply Actuals runs `workspace-apply-actuals.ts` over `p6-apply-actuals.v1`; the dialog reads the project list from the service rather than inventing dates |
+| Update Progress | New Data Date, "Update Progress For" (all highlighted / selected in the layout / all activities), recalculation switch, counted window, preview with per-activity before/after arithmetic, run register | Implemented (PRO-001) - Tools > Update Progress (Alt+T, U) runs `workspace-update-progress.ts` over `p6-update-progress.v1`; every label, count and formula name comes from the server's row/catalogue/plan reads, and Apply is gated by the Admin > Project "Apply Actuals" box (Help p.489) |
 | Recalculate Assignment Costs | Scope, confirmation | Missing |
 | Store Period Performance | Financial period, project | Missing |
-| Global Change | Parameter rows, preview count, apply | Missing; contract requested in `docs/workspace/architecture/p6-global-change-contract-request.md` |
+| Global Change | Specification register: fields, operators, statements in order, if/where clauses, preview and run history | Implemented (Line 3 register unit) - Tools > Global Change runs `workspace-global-changes.ts` over the `/p6/global-change-definitions` family; the catalogue read decides which fields and operators the window offers |
 | Monitor Thresholds / Issue Navigator | Scope and results | Missing |
 | Reports runner | Report, parameters, preview, export | Missing |
 

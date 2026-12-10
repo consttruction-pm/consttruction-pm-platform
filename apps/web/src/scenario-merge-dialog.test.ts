@@ -3,16 +3,25 @@ import test from "node:test";
 import type { ScenarioMergeResponse } from "./scenario-api.js";
 import {
   afterMergingUnavailableReason,
+  carriesCheckBox,
   alreadyMergedReason,
   canMerge,
+  displayMenuItems,
   emptySelectionReason,
+  failureLogNotice,
   clearAllActivities,
   createScenarioMergeDraft,
+  EMPTY_DISPLAY_STATE,
   markedActivities,
+  mergeFailedReason,
+  mergeTransactionUnavailableReason,
   mergeRequest,
+  menuEntryReason,
   nothingToMergeReason,
   readonlyReason,
   refusalNotice,
+  renderDisplayMenu,
+  scenarioDialogLabels,
   selectableActivities,
   selectAllActivities,
   sourceCheckedOutReason,
@@ -22,6 +31,7 @@ import {
   setGroupBy,
   toggleActivityMark,
   xerBackupReason,
+  type ScenarioDisplayState,
 } from "./scenario-merge-dialog.js";
 
 function gridRow(overrides: Partial<ScenarioMergeResponse["grid"][number]> = {}): ScenarioMergeResponse["grid"][number] {
@@ -242,4 +252,186 @@ test("an unnamed code keeps the server's own reason, and a reasonless one keeps 
   assert.match(sourceCheckedOutReason("fa"), /وارسی/);
   // A named code wins over a detail reason, because the table is the interface language.
   assert.match(refusalNotice("fa", { code: "SCENARIO_ALREADY_MERGED", details: { reason: "already merged" } }), /ادغام شده است/);
+});
+// SC-10: the box has to reach// SC-10: the box has to reach the record the merge can apply, whatever order the rows arrive in.
+test("a row the plan refuses never takes its band's check box", () => {
+  const boxed = new Set<string>();
+  const collision = gridRow({
+    activity_id: "A-1",
+    entity_id: "A-1~A-2~RelationshipType.FS",
+    status: "Duplicate Record",
+    field: "record",
+    merge_selectable: false,
+    marked: false,
+    will_apply: false,
+    operation: "",
+    classification: "ambiguous",
+  });
+  const write = gridRow({ activity_id: "A-1", entity_id: "A-9", status: "Added", field: "record", operation: "activity.create" });
+  assert.equal(carriesCheckBox(collision, boxed), false, "a Duplicate Record has nothing to mark");
+  assert.equal(carriesCheckBox(write, boxed), true, "the band's writable row must still offer the box");
+  boxed.add(write.activity_id);
+  assert.equal(
+    carriesCheckBox(gridRow({ activity_id: "A-1", field: "name" }), boxed),
+    false,
+    "one box per activity, not one per row",
+  );
+});
+
+test("subject-area grouping gives every activity in the group its own box", () => {
+  const rows = [
+    gridRow({ activity_id: "A-1", subject_area: "Foundations", field: "duration_value" }),
+    gridRow({ activity_id: "A-1", subject_area: "Foundations", field: "name" }),
+    gridRow({ activity_id: "A-2", subject_area: "Foundations", field: "duration_value" }),
+    gridRow({ activity_id: "A-3", subject_area: "Foundations", merge_selectable: false, marked: false, will_apply: false }),
+    gridRow({ activity_id: "A-4", subject_area: "Foundations", status: "Added", field: "record", operation: "activity.create" }),
+  ];
+  const boxed = new Set<string>();
+  const boxedRows = rows.filter((row) => {
+    const answer = carriesCheckBox(row, boxed);
+    if (answer) boxed.add(row.activity_id);
+    return answer;
+  });
+  assert.deepEqual(boxedRows.map((row) => row.activity_id), ["A-1", "A-2", "A-4"]);
+  // The marked set the dialog can reach is the set the plan carries: no band is displayable but
+  // unmarkable, which is the class of bug that let a merge drop a record nobody could see.
+  assert.deepEqual([...boxed].sort(), ["A-1", "A-2", "A-4"]);
+});
+
+// SC-11: the p.113 Display menu is the same seven commands in the reference's order, and the
+// ones that cannot act say why instead of doing nothing.
+const ui = scenarioDialogLabels("en");
+const shown: ScenarioDisplayState = {
+  ...EMPTY_DISPLAY_STATE,
+  hasRows: true,
+  hasSelectable: true,
+  visibleRows: 4,
+};
+
+test("Display menu carries p.113's seven operations in the reference order", () => {
+  assert.deepEqual(
+    displayMenuItems(ui, shown).map((item) => item.command),
+    ["copy", "select-all", "find", "find-next", "print-preview", "expand-all", "collapse-all"],
+  );
+  assert.deepEqual(
+    displayMenuItems(ui, shown).filter((item) => !item.enabled).map((item) => item.command),
+    ["find-next", "expand-all"],
+    "with nothing collapsed and no search running, only those two are idle",
+  );
+});
+
+test("an idle Display item states its reason in the interface language", () => {
+  const reasons = Object.fromEntries(
+    displayMenuItems(ui, shown).map((item) => [item.command, item.reason]),
+  );
+  assert.equal(reasons["find-next"], ui.searchFirst);
+  assert.equal(reasons["expand-all"], ui.alreadyExpanded);
+
+  const persian = scenarioDialogLabels("fa");
+  const searched = displayMenuItems(persian, {
+    ...shown,
+    collapsed: new Set(["A-1"]),
+    findNeedle: "nothing",
+    findings: [],
+  });
+  const found = Object.fromEntries(searched.map((item) => [item.command, item.reason]));
+  assert.equal(found["find-next"], "هیچ مورد دیده‌شدنی مطابق نیست.");
+  assert.equal(found["collapse-all"], "", "collapse-all acts while any node is open");
+});
+
+test("an empty grid and a fully collapsed grid refuse copy and print", () => {
+  const empty = displayMenuItems(ui, { ...shown, hasRows: false, visibleRows: 0 });
+  const byName = Object.fromEntries(empty.map((item) => [item.command, item]));
+  assert.equal(byName["print-preview"].enabled, false);
+  assert.equal(byName["print-preview"].reason, ui.nothingToPrint);
+  assert.equal(byName["copy"].reason, ui.copyEmpty);
+
+  const collapsed = displayMenuItems(ui, { ...shown, visibleRows: 0, collapsed: new Set(["A-1", "A-2"]) });
+  const collapsedByName = Object.fromEntries(collapsed.map((item) => [item.command, item]));
+  assert.equal(collapsedByName["copy"].enabled, false);
+  assert.equal(collapsedByName["collapse-all"].reason, ui.alreadyCollapsed);
+  assert.equal(collapsedByName["expand-all"].enabled, true);
+});
+
+test("the menu markup is a menu, and each item names its command and reason", () => {
+  const markup = renderDisplayMenu(ui, { ...shown, menuOpen: true, menuAnchor: { x: 12, y: 30 } });
+  assert.ok(markup.includes('role="menu"'));
+  assert.ok(markup.includes('data-scenario-display-item="print-preview"'));
+  assert.ok(markup.includes("position:absolute;left:12px;top:30px"), "the right-click path anchors to the pointer");
+  assert.ok(markup.includes('data-scenario-display-item="expand-all" disabled title="Every node is already expanded."'));
+  assert.equal(renderDisplayMenu(ui, { ...shown, menuOpen: false }), "");
+});
+
+
+test("a failed merge notice names the location of prmReflectionMerge.log (p.25)", () => {
+  const details = {
+    failure_log: {
+      name: "prmReflectionMerge.log",
+      path: "/tmp/cubi/prmReflectionMerge.log",
+      written: true,
+      reason: "",
+    },
+  };
+  const english = refusalNotice("en", { code: "SCENARIO_MERGE_APPLY_FAILED", details });
+  assert.match(english, /^SCENARIO_MERGE_APPLY_FAILED/);
+  assert.ok(english.includes("/tmp/cubi/prmReflectionMerge.log"), english);
+  // p.25 promises a *message* that the merge process failed, before it promises the file.
+  // A code alone satisfies the tests and the journal and nothing else.
+  assert.ok(english.includes(mergeFailedReason("en")), english);
+  assert.match(english, /The merge process failed/);
+  const persian = refusalNotice("fa", { code: "SCENARIO_MERGE_APPLY_FAILED", details });
+  assert.ok(persian.includes("prmReflectionMerge.log"), persian);
+  assert.ok(persian.includes(mergeFailedReason("fa")), persian);
+  // A composition that cannot open the transaction never started a merge, so its notice
+  // must not promise a rolled-back write; it names the refusal instead.
+  const unavailable = refusalNotice("en", { code: "SCENARIO_MERGE_TRANSACTION_UNAVAILABLE" });
+  assert.equal(unavailable, `SCENARIO_MERGE_TRANSACTION_UNAVAILABLE: ${mergeTransactionUnavailableReason("en")}`, unavailable);
+  assert.notEqual(persian, english, "the notice must be written in the interface language");
+  // A refusal that never reached the write has no log to point at, and says so by itself.
+  assert.equal(
+    refusalNotice("en", { code: "SCENARIO_ALREADY_MERGED", details: { status: "merged" } }),
+    `SCENARIO_ALREADY_MERGED: ${alreadyMergedReason("en")}`,
+  );
+  // An unwritable temporary directory is reported, never papered over with a path that
+  // does not exist: the notification is about a file the operator can actually open.
+  const unwritable = refusalNotice("en", {
+    code: "SCENARIO_MERGE_APPLY_FAILED",
+    details: {
+      failure_log: {
+        name: "prmReflectionMerge.log",
+        path: "/protected/prmReflectionMerge.log",
+        written: false,
+        reason: "PermissionError: Permission denied",
+      },
+    },
+  });
+  assert.match(unwritable, /could not be written/);
+  assert.ok(unwritable.includes("Permission denied"), unwritable);
+  assert.ok(!unwritable.includes("/protected/"), unwritable);
+  assert.equal(failureLogNotice("en", {}), "");
+  assert.equal(failureLogNotice("en", undefined), "");
+});
+
+test("the register's disabled scenario entries carry the service's own reason (pp.24-25)", () => {
+  // Every code menu_state can report has a sentence in both interface languages, so a
+  // disabled item is never a silent one.
+  for (const code of [
+    "SCENARIO_SUPERUSER_REQUIRED",
+    "SCENARIO_SOURCE_CHECKED_OUT",
+    "SCENARIO_ALREADY_MERGED",
+    "SCENARIO_CROSS_TENANT_LINK",
+    "SCENARIO_NOT_FOUND_OR_NOT_AUTHORIZED",
+    "MENU_CREATE_DENIED_ACCOUNT",
+    "MENU_CREATE_DENIED_PRIVILEGE",
+  ]) {
+    const english = menuEntryReason("en", code);
+    const persian = menuEntryReason("fa", code);
+    assert.ok(english.length > 20, `${code} has no English sentence`);
+    assert.ok(persian.length > 20, `${code} has no Persian sentence`);
+    assert.notEqual(english, persian, `${code} is not localized`);
+  }
+  assert.match(menuEntryReason("en", "SCENARIO_SUPERUSER_REQUIRED"), /superuser/);
+  assert.match(menuEntryReason("fa", "SCENARIO_SOURCE_CHECKED_OUT"), /وارسی/);
+  // An unknown code is reported as itself rather than dressed up in an invented sentence.
+  assert.equal(menuEntryReason("en", "SCENARIO_SOMETHING_NEW"), "");
 });
