@@ -2318,3 +2318,80 @@ disposition name its evidence basis, so a future run cannot label a probed chord
     argument 'auth'`), repaired on `main` by `84902bea0`; this run was restarted when `origin/main` moved
     again (`a6661f02e`, a backend route mount), because a suite that does not contain the tree being merged
     is not a gate. `ConstructionPM CI` runs the whole suite again on the delivered head
+
+## 2026-12-09 — SCH-006: an activity count becomes attributable to the published input (PR #2344)
+
+- **Row and verdict:** `v26-window-traceability-and-acceptance-matrix.md:83` SCH-006 ("compare stored
+  activity count to snapshot and output count"), recorded `NOT_AUDITED`. Delivered as PR
+  [#2344](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2344) on branch
+  `evidence/sch006-activity-count-parity-verified`, base `11c6a99d9`, merged head of main `057d443cb`
+  brought in once at `01cff66e7` (`git diff --name-only HEAD...origin/main` = 15 files, intersection with
+  this unit's 9 files empty). Witness document:
+  `docs/workspace/evidence/sch-006-activity-count-parity-2026-12-09/summary.md`.
+- **What was actually missing (not merely unmeasured):** the publish contract exposed
+  `snapshot_id`/`snapshot_hash`/`calculation_identity` but no input size, `activity_count` was only
+  reachable through the engine, and `ScheduleQueryAPI` hard-requires
+  `constraints["snapshot_id"]` (`backend_p0/authoritative_schedule_query.py:502`), so no client could
+  name the input behind a count. The browser counted `Object.keys(data.activities)`. Recorded before
+  state on the deployment: `GET .../p6/schedule/snapshots/latest` answers
+  `405 P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED` on main `057d443cb` (read-only probe, §below).
+- **Change:** `record`/`latest_records` in `schedule_snapshot_publisher.py`;
+  `snapshot_input_counts()` + `activity_id_digest()` in `p6_schedule_snapshot_publication_api.py`, read
+  out of the snapshot's own canonical payload (`SNAPSHOT_COLLECTION_FIELDS`) rather than a repository
+  count; `GET /api/projects/{project}/p6/schedule/snapshots/latest` gated on `Permission.PROJECT_READ`
+  with `PUBLISHED_SNAPSHOT_NOT_FOUND` mapped to `404 P6_SCHEDULE_SNAPSHOT_NOT_FOUND`; client
+  `resolveScheduleInput()` / `authoritativeActivityCount()` with `READ_ONLY_DENIAL_CODES` fallback and a
+  `SCHEDULE_INPUT_NOT_PUBLISHED_FOR_REVISION` refusal before any query. No new write surface; publish
+  responses unchanged apart from carrying the counts.
+- **Measured witnesses:** preview/SQLite `tests/e2e_sch006_activity_count_witness.py` —
+  `7 passed in 596.77s` and `7 passed in 403.67s` (file now holds 8 tests; the added one witnesses
+  isolation per project rather than for the tenant as a whole). Live PostgreSQL
+  `tests/integration/test_postgres_reference_projects_live.py` — 16 collected in `291.41s`,
+  `13 passed / 3 failed`; all three failures were wrong test premises on a shared cluster and were
+  rewritten (schema-existence assertion, "CUBI-REF-003 was never published" when seeding publishes all
+  three, and the 60 s `idle_in_transaction_session_timeout` measured against the engine branch). Client:
+  `schedule-cycle.test.ts` 10/10 (4 new), `npm run typecheck` exit 0. Isolation for each of
+  CUBI-REF-001/002/003 independently: `bound_activities == len(stored_ids) == 180`, `public_* in (None, 0)`,
+  zero pairwise id overlap. Owner constraints honored in full: no production write, no project created,
+  no environment setting changed even temporarily.
+- **Registered finding, not fixed here:** the synchronous `POST /api/v1/schedule/query` computes inside
+  the request transaction, so a 180-activity CPM run exceeds the product's own
+  `-c idle_in_transaction_session_timeout=60000` (`deployment/production_runtime.py:560` on the merged
+  tree, `:521` when measured) and the boundary reports the death as `503 SERVICE_UNAVAILABLE`, logging
+  only the exception type. Correctness holds (no partial or zeroed count is ever returned); availability
+  at scale does not. Relaxing a hardening timeout is an infrastructure decision, and the durable path
+  (`scheduling_job_api.py`) already exists for this shape. Two follow-up rows proposed in §7 of the
+  witness document.
+- **Blockers, with exact reasons:** (1) the reworked five PostgreSQL tests and the 8-test preview witness
+  are queued, not run: `sch006_pg_rerun.log` shows free memory 0.47-2.38 GB against the owner's 2.5 GB
+  floor with 0-5 sibling `pytest` suites live; the same files execute on this PR's runners
+  (`postgres-integration.yml` triggers on `tests/integration/test_postgres_*.py`, `:56` and `:184`).
+  (2) `Vercel - cubi-web-preview` reports `Deployment rate limited - retry in 24 hours`
+  (`?upgradeToPro=build-rate-limit`) for this PR, so no post-deploy witness is possible before the limit
+  lifts; the two other Vercel checks show `Deployment failed` in the same window. (3) the production
+  tenant `test-e2e-20261209b` still has no project (`GET /api/projects` -> `{"projects": []}`), and
+  creating one in production is forbidden, so deployed-app E2E stays UNVERIFIED.
+- **Workflow change dropped, with reason:** the three `postgres-integration.yml` path filters added in
+  `43074be43` were reverted on this branch — the push token carries scopes
+  `gist, read:org, repo` and GitHub rejects an OAuth workflow edit without `workflow`, and the existing
+  `tests/integration/test_postgres_*.py` glob already triggers the gate for this PR. The two src-module
+  filters remain a one-line follow-up for whoever holds the `workflow` scope.
+- **Separate production measurement taken in this unit (read-only, GET + one session POST):** six
+  register families are not mounted on the Postgres deployment at all — `p6/global-changes`,
+  `p6/global-change-definitions`, `p6/leveling-log`, `p6/tracking-layouts`, `p6/apply-actuals`,
+  `p6/comparisons` all answer `404 ROUTE_NOT_FOUND`, identical to a deliberately unmounted control,
+  while mounted siblings answer domain codes. Root cause is one pattern:
+  `http/production_composition.py:185-187, 224-226, 257-259, 287-289, 348-349, 411-412` return `None`
+  unless the activity master carries a `sqlite3.Connection`, and `:903-914` then filters the family out
+  of `extra_routes`. This narrows the 2026-12-09 "0 HELP-documented 404s" statement: that audit covered
+  the surfaces the deployed client calls, not these namespaces. It sets the queue for line 1
+  (`docs/enterprise/LINE1_CHARTER_AND_UNIT_JOURNAL.md`), where UTIL-001 is now defined by this
+  measurement, and one measured obstacle on the way: `global_change_api.py:674-677` decides transaction
+  ownership with `getattr(owner, "in_transaction", False)` and then issues `BEGIN IMMEDIATE`, while
+  psycopg 3.3.10 `Connection` has no `in_transaction` attribute - so a Postgres store alone cannot make
+  that family work; the ownership test must become dialect-aware and the request boundary
+  (`production_runtime.py:2056-2067`) stays the committer.
+- **Proposed matrix status:** `WIRED_READ` for SCH-006 (server read surface + client binding + dual-store
+  witness). Not met, and named rather than glossed: the rerun of the reworked subset on the merged head,
+  and any deployed-app observation of the new `GET`. The matrix itself is single-author and was not
+  edited here.

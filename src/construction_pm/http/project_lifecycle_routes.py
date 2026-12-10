@@ -3130,6 +3130,41 @@ class ProjectLifecycleHttpRoutes:
                 suffix = path[len("/api/projects/") + len(project_id) + len(prefix):]
                 if not project_id:
                     return self._error(400, "P6_SCHEDULE_SNAPSHOT_REQUEST_INVALID", "error.request.invalid")
+                if method == "GET" and suffix.strip("/") == "latest":
+                    # SCH-006: the activity count a schedule run reports is only
+                    # auditable if a client can name the input it was computed
+                    # from. This reads the newest published snapshot summary and
+                    # writes nothing, so a viewer or the panel's cache can show
+                    # the authoritative count without publishing a snapshot.
+                    try:
+                        read_context = self._api.open_project(session_id, project_id, now=now).context
+                    except ProjectLifecycleError as exc:
+                        if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                            return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                        raise
+                    read_session = self._api.get_session(session_id, now=now)
+                    read_auth = read_context.authorization_context(read_session.roles)
+                    read_scope = BackendScope(
+                        read_context.tenant_id,
+                        read_context.project_id,
+                        read_context.revision,
+                    )
+                    try:
+                        return self._json(
+                            200,
+                            self._p6_schedule_snapshot_api.latest(
+                                read_scope, auth_context=read_auth
+                            ),
+                        )
+                    except AuthorizationError as exc:
+                        return self._error(403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied")
+                    except ScheduleSnapshotPublicationError as exc:
+                        code = str(exc) or "P6_SCHEDULE_SNAPSHOT_REQUEST_INVALID"
+                        if code == "PUBLISHED_SNAPSHOT_NOT_FOUND":
+                            return self._error(404, "P6_SCHEDULE_SNAPSHOT_NOT_FOUND", "error.route.not_found")
+                        return self._error(400, code, "error.request.invalid")
+                    except (TypeError, KeyError):
+                        return self._error(500, "INTERNAL_ERROR", "error.internal")
                 if method != "POST" or suffix.strip("/"):
                     return self._error(405, "P6_SCHEDULE_SNAPSHOT_METHOD_NOT_ALLOWED", "error.request.invalid")
                 try:

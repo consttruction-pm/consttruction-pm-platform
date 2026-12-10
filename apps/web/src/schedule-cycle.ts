@@ -140,13 +140,7 @@ export async function runAuthoritativeSchedule(
     throw new Error(sessionResult.ok ? "SESSION_USER_REQUIRED" : sessionResult.error.code);
   }
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const snapshotResult = await transport.post<Record<string, string>, PublishedSnapshot>(
-    `/api/projects/${encodeURIComponent(context.project_id)}/p6/schedule/snapshots`,
-    { contract_version: "p6-schedule-snapshot-api.v1", timezone },
-    context,
-    crypto.randomUUID(),
-  );
-  if (!snapshotResult.ok) throw new Error(snapshotResult.error.code);
+  const snapshot = await resolveScheduleInput(transport, context, timezone);
   const queryPayload = {
     contract_version: "schedule-query.v1",
     query_id: crypto.randomUUID(),
@@ -155,7 +149,7 @@ export async function runAuthoritativeSchedule(
     query_text: "Show calculated schedule facts for this saved project snapshot.",
     kind: "fact",
     language: locale,
-    constraints: { snapshot_id: snapshotResult.data.snapshot_id },
+    constraints: { snapshot_id: snapshot.snapshot_id },
   };
   const queryResult = await transport.post<typeof queryPayload, ScheduleQueryResult>(
     "/api/v1/schedule/query", queryPayload, context, crypto.randomUUID(),
@@ -165,8 +159,8 @@ export async function runAuthoritativeSchedule(
   if (queryData.error) throw new Error(queryData.error.code ?? queryData.error.message ?? "SCHEDULE_QUERY_FAILED");
   const data = queryData.answer?.data ?? queryData.data ?? queryData as unknown as Record<string, unknown>;
   const record: ScheduleRunCacheRecord = {
-    snapshot_id: snapshotResult.data.snapshot_id,
-    snapshot_hash: snapshotResult.data.snapshot_hash,
+    snapshot_id: snapshot.snapshot_id,
+    snapshot_hash: snapshot.snapshot_hash,
     data,
   };
   scheduleRunResults.set(scheduleRunCacheKey(context), record);
@@ -174,8 +168,61 @@ export async function runAuthoritativeSchedule(
     snapshotId: record.snapshot_id,
     snapshotHash: record.snapshot_hash,
     data,
-    activityCount: Object.keys(extractAuthoritativeScheduleFacts(data)?.activities ?? {}).length,
+    activityCount: authoritativeActivityCount(extractAuthoritativeScheduleFacts(data)),
   };
+}
+
+/**
+ * The authoritative input a schedule run is computed from.
+ *
+ * Publishing is the only way to measure the *current* stored rows, so a writer
+ * always publishes. A Read Only account (Help v26 p. 74) cannot create that
+ * input, and used to lose the whole schedule panel to a 403; the read route
+ * `GET .../p6/schedule/snapshots/latest` answers the same snapshot identity and
+ * the same counts without writing, so the run proceeds on the last published
+ * input instead. A summary from another project revision is refused rather than
+ * presented as current: an authoritative answer has to name the input it came
+ * from, and a stale one would silently disagree with the rows on screen.
+ */
+async function resolveScheduleInput(
+  transport: ApiTransport,
+  context: ProjectContext,
+  timezone: string,
+): Promise<PublishedSnapshot> {
+  const base = `/api/projects/${encodeURIComponent(context.project_id)}/p6/schedule/snapshots`;
+  const published = await transport.post<Record<string, string>, PublishedSnapshot>(
+    base,
+    { contract_version: "p6-schedule-snapshot-api.v1", timezone },
+    context,
+    crypto.randomUUID(),
+  );
+  if (published.ok) return published.data;
+  if (!READ_ONLY_DENIAL_CODES.has(published.error.code)) throw new Error(published.error.code);
+  const latest = await transport.get<ScheduleInputSummary>(`${base}/latest`, context);
+  if (!latest.ok) throw new Error(published.error.code);
+  if (
+    latest.data.kind !== "schedule_input_snapshot_summary" ||
+    latest.data.scope.project_id !== context.project_id ||
+    latest.data.scope.project_revision !== context.revision
+  ) {
+    throw new Error("SCHEDULE_INPUT_NOT_PUBLISHED_FOR_REVISION");
+  }
+  return latest.data;
+}
+
+/**
+ * The population a schedule percentage is taken against.
+ *
+ * The server counts the activities inside the snapshot payload it evaluated,
+ * which is the number SCH-006 requires to agree with the stored rows and the
+ * calculation output; the id-map size is only the fallback for an answer that
+ * predates that field.
+ */
+function authoritativeActivityCount(facts: AuthoritativeScheduleFacts | null): number {
+  if (!facts) return 0;
+  const measured = facts.activity_count;
+  if (typeof measured === "number" && Number.isFinite(measured)) return measured;
+  return Object.keys(facts.activities).length;
 }
 
 /** The last calculation this project answered with, if any. */
@@ -186,7 +233,7 @@ export function cachedAuthoritativeScheduleRun(context: ProjectContext): Authori
     snapshotId: cached.snapshot_id,
     snapshotHash: cached.snapshot_hash,
     data: cached.data,
-    activityCount: Object.keys(extractAuthoritativeScheduleFacts(cached.data)?.activities ?? {}).length,
+    activityCount: authoritativeActivityCount(extractAuthoritativeScheduleFacts(cached.data)),
   };
 }
 
@@ -535,6 +582,22 @@ type PublishedSnapshot = {
   snapshot_hash: string;
   calculation_identity: string;
 };
+
+/** `GET .../p6/schedule/snapshots/latest`: the same identity plus the input counts. */
+type ScheduleInputSummary = PublishedSnapshot & {
+  scope: { tenant_id: string; project_id: string; project_revision: number };
+  activities: number;
+  relationships: number;
+  activity_id_digest: string;
+};
+
+/**
+ * Server codes for "this account may read the project but not create the
+ * schedule input". `_stable_error_code` in the route layer maps every
+ * permission denial to the same opaque code, so the client keys on that rather
+ * than on prose it must not parse.
+ */
+const READ_ONLY_DENIAL_CODES = new Set(["AUTHORIZATION_PERMISSION_DENIED", "AUTHORIZATION_DENIED"]);
 type ScheduleQueryResult = {
   contract_version: string;
   query_id?: string;
