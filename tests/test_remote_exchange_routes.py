@@ -115,12 +115,12 @@ class _StubSession:
 
 
 class _StubSummary:
-    def __init__(self, project_id: str, *, holder: str = "", at: str = "") -> None:
+    def __init__(self, project_id: str, *, holder: str = "", at: str = "", revision: int = 3) -> None:
         self.project_id = project_id
         self.checkout_state = "checked_out" if holder else "checked_in"
         self.checked_out_by = holder
         self.checked_out_at = at
-        self.settings_revision = 3
+        self.settings_revision = revision
 
 
 class _StubSessions:
@@ -128,7 +128,8 @@ class _StubSessions:
 
     ``leases`` is the whole point of the stub: the wizard's open-project and checked-out answers have
     to come from here rather than from the request, so a test can close a project between two calls
-    and watch Finish refuse.
+    and watch Finish refuse. ``revisions`` carries the same service's optimistic-concurrency token,
+    which is what makes "Finish spends the revision the wizard read" a checkable claim.
     """
 
     def __init__(
@@ -137,12 +138,17 @@ class _StubSessions:
         open_ids: tuple[str, ...] = (PROJECT,),
         leases: dict[str, str] | None = None,
         session_id: str = "good",
+        revisions: dict[str, int] | None = None,
     ) -> None:
         self.open_ids = set(open_ids)
         self.leases = dict(leases or {})
         self.session_id = session_id
+        self.revisions = dict(revisions or {})
         self.calls: list[tuple[str, dict]] = []
         self.conflicts: list[str] = []
+
+    def _revision(self, project_id: str) -> int:
+        return self.revisions.setdefault(project_id, 3)
 
     def get_session(self, session_id: str, *, now: object) -> _StubSession:
         if session_id != self.session_id:
@@ -159,7 +165,11 @@ class _StubSessions:
         self.calls.append(("get_project", {"project_id": project_id}))
         if project_id not in self.open_ids:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
-        return _StubSummary(project_id, holder=self.leases.get(project_id, ""))
+        return _StubSummary(
+            project_id,
+            holder=self.leases.get(project_id, ""),
+            revision=self._revision(project_id),
+        )
 
     def set_project_checkout(
         self, session_id: str, project_id: str, *, checked_out: bool, expected_revision: int, now: object
@@ -168,6 +178,11 @@ class _StubSessions:
             ("set_project_checkout", {"project_id": project_id, "checked_out": checked_out,
                                        "expected_revision": expected_revision})
         )
+        revision = self._revision(project_id)
+        if expected_revision != revision:
+            # The real service answers this way (project_lifecycle.py: PROJECT_REVISION_CONFLICT),
+            # so the stub does too rather than letting a constant token through.
+            raise ProjectLifecycleError("PROJECT_REVISION_CONFLICT")
         holder = self.leases.get(project_id, "")
         if checked_out and holder and holder != "u1":
             self.conflicts.append(project_id)
@@ -175,11 +190,12 @@ class _StubSessions:
         if not checked_out and holder and holder != "u1":
             self.conflicts.append(project_id)
             raise ProjectLifecycleError("PROJECT_CHECKOUT_CONFLICT")
+        self.revisions[project_id] = revision + 1
         if checked_out:
             self.leases[project_id] = "u1"
-            return _StubSummary(project_id, holder="u1", at=now.isoformat())
+            return _StubSummary(project_id, holder="u1", at=now.isoformat(), revision=revision + 1)
         self.leases.pop(project_id, None)
-        return _StubSummary(project_id)
+        return _StubSummary(project_id, revision=revision + 1)
 
 
 class _StubInterchange:
@@ -786,6 +802,55 @@ def test_check_out_finish_exports_then_takes_the_lease() -> None:
     assert order == ["set_project_checkout"] and interchange.export_calls
     assert sessions.calls[-1][0] == "set_project_checkout"
     assert sessions.leases == {PROJECT: "u1"}
+
+
+def test_finish_is_guarded_by_the_revision_the_wizard_read() -> None:
+    """The lease is an optimistic write, and the token is the service's, not the body's.
+
+    A constant or a client-chosen revision would make the guard decorative: either every Finish
+    collides or none does. The wizard reads ``settings_revision`` when it resolves the project, and
+    that is what ``set_project_checkout`` is asked to match.
+    """
+
+    sessions = _StubSessions(revisions={PROJECT: 11})
+    routes = _routes(sessions=sessions)
+    sid = _opened(routes, CHECK_OUT_BODY)
+    assert _body(_call(routes, "GET", f"{RX}/sessions/{sid}"))["expected_revision"] == 11
+    _to_finish(routes, sid, Procedure.CHECK_OUT_XML)
+    response = _call(routes, "POST", f"{RX}/sessions/{sid}/apply", {"values": [{"a": 1}]})
+    assert response[0] == 201, _body(response)
+    lease = [kwargs for name, kwargs in sessions.calls if name == "set_project_checkout"]
+    assert [call["expected_revision"] for call in lease] == [11]
+    assert sessions.revisions == {PROJECT: 12}
+
+
+def test_a_project_edited_between_windows_costs_finish_a_conflict_not_a_silent_overwrite() -> None:
+    sessions = _StubSessions()
+    routes = _routes(sessions=sessions)
+    sid = _opened(routes, CHECK_OUT_BODY)
+    _to_finish(routes, sid, Procedure.CHECK_OUT_XML)
+    sessions.revisions[PROJECT] = 42  # somebody edited the project while the wizard stood open
+    response = _call(routes, "POST", f"{RX}/sessions/{sid}/apply", {"values": [{"a": 1}]})
+    assert response[0] == 409
+    payload = _body(response)
+    assert payload["code"] == "PROJECT_REVISION_CONFLICT"
+    assert payload["message_key"] == "error.project.revision_conflict"
+    # Refused before the lease moved: the wizard cannot take a project under someone's edit.
+    assert sessions.leases == {}
+
+
+def test_a_body_that_states_its_own_token_is_held_to_it() -> None:
+    """The same shape as the product's own ``/checkout`` route: the client's token is the guard."""
+
+    sessions = _StubSessions(revisions={PROJECT: 9})
+    routes = _routes(sessions=sessions)
+    sid = _opened(routes, CHECK_OUT_BODY)
+    _to_finish(routes, sid, Procedure.CHECK_OUT_XML)
+    stale = _call(
+        routes, "POST", f"{RX}/sessions/{sid}/apply", {"values": [{"a": 1}], "expected_revision": 8}
+    )
+    assert stale[0] == 409 and _body(stale)["code"] == "PROJECT_REVISION_CONFLICT"
+    assert sessions.leases == {}
 
 
 def test_check_out_finish_writes_the_lease_only_once_for_a_repeat() -> None:

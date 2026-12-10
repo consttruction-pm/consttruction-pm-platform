@@ -176,7 +176,12 @@ class AuditRecorder(Protocol):
 
 
 class _Draft:
-    """One in-flight wizard, bound to the session, scope and actor that opened it."""
+    """One in-flight wizard, bound to the session, scope and actor that opened it.
+
+    ``revisions`` is the configuration revision each selected project was last read at. The lease is
+    an optimistic-concurrency write, so Finish spends the token the wizard actually saw rather than
+    one the client typed or a constant that silently skips the guard.
+    """
 
     def __init__(
         self,
@@ -187,12 +192,14 @@ class _Draft:
         project_id: str,
         actor_id: str,
         now: datetime,
+        revisions: dict[str, int] | None = None,
     ) -> None:
         self.document = document
         self.session_id = session_id
         self.tenant_id = tenant_id
         self.project_id = project_id
         self.actor_id = actor_id
+        self.revisions = dict(revisions or {})
         self.created_at = now
         self.expires_at = now + SESSION_TTL
 
@@ -408,8 +415,11 @@ class RemoteExchangeHttpRoutes:
         if error is not None:
             return error
         assert payload is not None
+        revisions: dict[str, int] = {}
         try:
-            document = self._document(None, payload, session_id=session_id, now=now)
+            document = self._document(
+                None, payload, session_id=session_id, now=now, revisions=revisions
+            )
             document.validate()
         except ExchangeError as exc:
             return self._contract_error(exc)
@@ -421,6 +431,7 @@ class RemoteExchangeHttpRoutes:
             project_id=project_id,
             actor_id=session.user_id,
             now=now,
+            revisions=revisions,
         )
         self._record_audit(
             tenant_id=auth.tenant_id,
@@ -440,12 +451,16 @@ class RemoteExchangeHttpRoutes:
         if error is not None:
             return error
         assert payload is not None
+        revisions: dict[str, int] = {}
         try:
-            document = self._document(draft.document, payload, session_id=session_id, now=now)
+            document = self._document(
+                draft.document, payload, session_id=session_id, now=now, revisions=revisions
+            )
             document.validate()
         except ExchangeError as exc:
             return self._contract_error(exc)
         draft.document = document
+        draft.revisions = revisions
         return self._json(200, self._envelope(draft, sid))
 
     def _advance(
@@ -472,11 +487,15 @@ class RemoteExchangeHttpRoutes:
             moved = steps.prev() if direction == "prev" else steps.next()
         except ExchangeError as exc:
             return self._contract_error(exc)
+        revisions = dict(draft.revisions)
         document = replace(
             draft.document,
             step_index=moved.index,
             selection=self._resolve_selection(
-                list(draft.document.selection.project_ids), session_id=session_id, now=now
+                list(draft.document.selection.project_ids),
+                session_id=session_id,
+                now=now,
+                into=revisions,
             ),
         )
         try:
@@ -484,6 +503,7 @@ class RemoteExchangeHttpRoutes:
         except ExchangeError as exc:
             return self._contract_error(exc)
         draft.document = document
+        draft.revisions = revisions
         return self._json(200, self._envelope(draft, ""))
 
     def _preview(
@@ -580,6 +600,10 @@ class RemoteExchangeHttpRoutes:
                 # p.1: the project "can no longer be modified until it has been checked in" — by
                 # somebody else, that is what a conflict here means.
                 return self._error(409, "PROJECT_CHECKOUT_CONFLICT", "error.project.checkout_conflict")
+            if code == "PROJECT_REVISION_CONFLICT":
+                # Somebody edited the project between two wizard windows; the client re-reads and
+                # walks again rather than Finish overwriting the edit blindly.
+                return self._error(409, code, "error.project.revision_conflict")
             return self._error(409, _stable(code, "REMOTE_EXCHANGE_LEASE_FAILED"), "error.remote_exchange.lease_failed")
         except ValueError as exc:
             return self._error(400, _stable(exc, "REMOTE_EXCHANGE_INTERCHANGE_REJECTED"), "error.remote_exchange.rejected")
@@ -617,7 +641,7 @@ class RemoteExchangeHttpRoutes:
             session_id,
             scope.project_id,
             checked_out=True,
-            expected_revision=_expected_revision(payload, document),
+            expected_revision=_expected_revision(payload, draft),
             now=now,
         )
         self._record_audit(
@@ -681,7 +705,7 @@ class RemoteExchangeHttpRoutes:
             session_id,
             scope.project_id,
             checked_out=False,
-            expected_revision=_expected_revision(payload, document),
+            expected_revision=_expected_revision(payload, draft),
             now=now,
         )
         self._record_audit(
@@ -715,7 +739,13 @@ class RemoteExchangeHttpRoutes:
 
     # -- documents --------------------------------------------------------
     def _document(
-        self, base: RemoteExchangeDocument | None, payload: Mapping[str, Any], *, session_id: str, now: datetime
+        self,
+        base: RemoteExchangeDocument | None,
+        payload: Mapping[str, Any],
+        *,
+        session_id: str,
+        now: datetime,
+        revisions: dict[str, int] | None = None,
     ) -> RemoteExchangeDocument:
         """Merge a request body into a document, then let the contract refuse what it dislikes.
 
@@ -754,7 +784,10 @@ class RemoteExchangeHttpRoutes:
             procedure=procedure,
             contract=str(payload.get("contract_version", CONTRACT_ID)),
             selection=self._resolve_selection(
-                [str(item) for item in requested], session_id=session_id, now=now
+                [str(item) for item in requested],
+                session_id=session_id,
+                now=now,
+                into=revisions,
             ),
             target=target,
             import_action=import_action,
@@ -785,7 +818,12 @@ class RemoteExchangeHttpRoutes:
         )
 
     def _resolve_selection(
-        self, project_ids: list[str], *, session_id: str, now: datetime
+        self,
+        project_ids: list[str],
+        *,
+        session_id: str,
+        now: datetime,
+        into: dict[str, int] | None = None,
     ) -> ProjectSelection:
         """Which of these projects is open, and which is checked out — asked of the session."""
 
@@ -799,6 +837,8 @@ class RemoteExchangeHttpRoutes:
             open_ids.add(candidate)
             if str(getattr(summary, "checkout_state", "checked_in")) == "checked_out":
                 checked_out_ids.add(candidate)
+            if into is not None:
+                into[candidate] = int(getattr(summary, "settings_revision", 0) or 0)
         return ProjectSelection(
             project_ids=tuple(project_ids),
             open_project_ids=frozenset(open_ids),
@@ -824,6 +864,10 @@ class RemoteExchangeHttpRoutes:
             document.validate()
         except ExchangeError as exc:
             return None, self._contract_error(exc)
+        # The lease token is deliberately not refreshed here. The write must match the revision the
+        # user was shown, not the one read a moment before the write: refreshing it here would make
+        # the guard unfalsifiable, because Finish would always agree with whatever the project now
+        # says. A project edited elsewhere therefore costs Finish a 409 and a re-read.
         draft.document = document
         return document, None
 
@@ -845,6 +889,8 @@ class RemoteExchangeHttpRoutes:
             "projects": list(document.selection.project_ids),
             "open_projects": sorted(document.selection.open_project_ids),
             "checked_out_projects": sorted(document.selection.checked_out_ids),
+            # The token Finish is guarded by, published so the client echoes what the wizard saw.
+            "expected_revision": int(draft.revisions.get(draft.project_id, 0) or 0),
             "baselines": list(document.selected_baselines),
             "target": document.target.value if document.target else None,
             "import_action": document.import_action.value if document.import_action else None,
@@ -1036,16 +1082,18 @@ def _incoming_document(payload: Mapping[str, Any]) -> Any | None:
     return str(data)
 
 
-def _expected_revision(payload: Mapping[str, Any], document: RemoteExchangeDocument) -> int:
+def _expected_revision(payload: Mapping[str, Any], draft: _Draft) -> int:
+    """The configuration revision this wizard read, unless the caller names a older/newer one.
+
+    p.1's lease is exclusive, so Finish is an optimistic-concurrency write. A body that states a
+    revision gets that guard; a body that does not gets the token the wizard was handed when it
+    resolved the project, which is the one the user actually looked at.
+    """
+
     raw = payload.get("expected_revision")
-    if isinstance(raw, bool):
-        return 0
-    if isinstance(raw, int):
-        return raw
-    try:
-        return int(str(raw))
-    except (TypeError, ValueError):
-        return 0
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 0:
+        return int(draft.revisions.get(draft.project_id, 0) or 0)
+    return raw
 
 
 def _stable(exc: Any, fallback: str) -> str:
