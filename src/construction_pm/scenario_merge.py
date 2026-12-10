@@ -63,12 +63,14 @@ apply to a hand edit. This module never writes a row directly.
 from __future__ import annotations
 
 import re
+import tempfile
 from dataclasses import dataclass, field, fields, replace
 from datetime import datetime
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from .activity_master_repository import ActivityMaster, ActivityMasterRepository
 from .application.authorization import (
+    ACCOUNT_FREE_USER,
     AuthorizationContext,
     AuthorizationPolicy,
     Permission,
@@ -108,6 +110,24 @@ from .wbs_master_repository import WBSMasterRepository
 
 
 MERGE_SERVICE_VERSION = "scenario-merge.v1"
+
+# The menu-state read (G57535-02 printed pp.24-25 of 61). Its own contract version keeps a
+# register that understands one shape from a server that answers another.
+MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1"
+
+# "Q. What happens if the merge fails? A. The system responds with a message that the
+# merge process failed, creating the prmReflectionMerge.log file in the temporary
+# directory, and notifying of log file's location" (G57535-02 printed p.25 of 61). The
+# name is the Help's, verbatim, because an operator is told to look for that file.
+MERGE_FAILURE_LOG_NAME = "prmReflectionMerge.log"
+
+# p.25's hide rules for the *Merge Reflection into Source Project* entry. They are menu
+# reasons, not HTTP refusals, so they never enter ``_STATUS_BY_CODE``.
+MENU_MERGE_HIDDEN_NOT_REFLECTION = "MENU_MERGE_HIDDEN_NOT_REFLECTION"
+MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF = "MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF"
+MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE = "MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE"
+MENU_CREATE_DENIED_ACCOUNT = "MENU_CREATE_DENIED_ACCOUNT"
+MENU_CREATE_DENIED_PRIVILEGE = "MENU_CREATE_DENIED_PRIVILEGE"
 
 # The "After merging" radio group (p.22, p.113-114).
 AFTER_KEEP = "keep"
@@ -276,6 +296,7 @@ class ScenarioMergeService:
         relationship_api: P6RelationshipAPI | None = None,
         clock: Callable[[], datetime] = utc_now,
         audit: Any | None = None,
+        merge_log_dir: str = "",
     ) -> None:
         self._lifecycle = lifecycle
         self._scenarios = scenarios
@@ -303,6 +324,10 @@ class ScenarioMergeService:
         )
         self._clock = clock
         self._audit = audit
+        # Empty means "the operating system's temporary directory, read when the
+        # failure happens" — which is what p.25 describes. A deployment that keeps its
+        # temp area elsewhere passes the directory here; the file name never changes.
+        self._merge_log_dir = merge_log_dir
 
     # ------------------------------------------------------------------- public
 
@@ -482,6 +507,186 @@ class ScenarioMergeService:
             "merges": tuple(self._journal_dict(item) for item in journals),
         }
 
+    # ------------------------------------------------------------------- menu state
+
+    def menu_state(
+        self, session_id: str, project_id: str, *, now: datetime | None = None
+    ) -> dict[str, Any]:
+        """Answer the Projects register's right-click for one row (G57535-02 pp.24-25).
+
+        p.25 lists five reasons the *Merge Reflection into Source Project* entry is
+        hidden and three it is disabled. The hidden half is state the row already
+        carries; the disabled half is authority the client must never derive for itself,
+        so each blocker below is the *same* predicate the merge applies to this session
+        (:meth:`_superuser_missing`, :meth:`_checkout_holders`, the link's own status)
+        reported instead of raised. Nothing here audits or writes: a menu read that
+        journalled a refusal every time it opened would be its own defect.
+        """
+
+        moment = self._now(now)
+        reflection = self._readable(session_id, project_id, now=moment)
+        session = session_of(self._lifecycle, session_id, now=moment)
+        record = self._scenarios.get(reflection.tenant_id, reflection.project_id)
+        has_link = record is not None and bool(record.source_project_id)
+        what_if = reflection.status == "what_if"
+
+        # Three of p.25's five hide reasons are this row's own state. The other two name
+        # a group band node and a multi-selection, which the register cannot express
+        # (DEC-011), and are reported under ``divergences`` rather than invented here.
+        hidden_reason = ""
+        if not has_link:
+            hidden_reason = (
+                MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE
+                if what_if
+                else MENU_MERGE_HIDDEN_NOT_REFLECTION
+            )
+        elif not what_if:
+            hidden_reason = MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF
+
+        blockers: list[dict[str, Any]] = []
+        source_state: dict[str, Any] = {}
+        if record is not None and not hidden_reason:
+            if record.status != SCENARIO_OPEN:
+                # A reflection that was already merged cannot be merged again (DEC-008),
+                # so the entry is disabled with the journal's own reason.
+                blockers.append(
+                    {
+                        "code": "SCENARIO_ALREADY_MERGED",
+                        "on": ["reflection"],
+                        "detail": {
+                            "status": record.status,
+                            "merged_by": record.merged_by or "",
+                            "merged_at": None
+                            if record.merged_at is None
+                            else record.merged_at.isoformat(),
+                        },
+                    }
+                )
+            source: ProjectSummary | None = None
+            try:
+                source = self._readable(session_id, record.source_project_id, now=moment)
+            except ScenarioError as exc:
+                # p.24 says deleting the source removes the link, so a link whose source
+                # no longer answers is a real row state and is named, not swallowed.
+                blockers.append(
+                    {"code": exc.code or "PROJECT_NOT_FOUND", "on": ["source"], "detail": {}}
+                )
+            if source is not None:
+                source_state = {
+                    "project_id": source.project_id,
+                    "name": source.name,
+                    "revision": source.revision,
+                    "status": source.status,
+                    "checkout_state": source.checkout_state,
+                    "checked_out_by": source.checked_out_by,
+                }
+                if source.tenant_id != record.source_tenant_id:
+                    blockers.append(
+                        {
+                            "code": "SCENARIO_CROSS_TENANT_LINK",
+                            "on": ["source"],
+                            "detail": {"source_tenant_id": record.source_tenant_id},
+                        }
+                    )
+                source_scope = BackendScope(source.tenant_id, source.project_id, source.revision)
+                reflection_scope = BackendScope(
+                    reflection.tenant_id, reflection.project_id, reflection.revision
+                )
+                missing = self._superuser_missing(
+                    source_auth=self._auth_context(source_scope, session.user_id, session.roles),
+                    reflection_auth=self._auth_context(
+                        reflection_scope, session.user_id, session.roles
+                    ),
+                )
+                if missing:
+                    blockers.append(
+                        {
+                            "code": "SCENARIO_SUPERUSER_REQUIRED",
+                            "on": list(missing),
+                            "detail": {"missing_on": list(missing)},
+                        }
+                    )
+                holders = self._checkout_holders(
+                    actor=session.user_id,
+                    source_scope=source_scope,
+                    reflection_scope=reflection_scope,
+                )
+                if holders:
+                    blockers.append(
+                        {
+                            "code": "SCENARIO_SOURCE_CHECKED_OUT",
+                            "on": sorted(holders),
+                            "detail": {"holders": dict(holders)},
+                        }
+                    )
+
+        # "The Create Reflection menu option is disabled when you do not have access to
+        # create projects within the EPS node" (p.24). CUBI's create authority is the
+        # account rule the lifecycle applies to a reflection create
+        # (``ProjectLifecycleService.create_project``), so the menu reads that predicate;
+        # the node-scoped half is listed under ``divergences``.
+        creation = AuthorizationContext(
+            tenant_id=reflection.tenant_id,
+            project_id=reflection.project_id,
+            user_id=session.user_id,
+            roles=session.roles,
+            account_type=getattr(session, "account_type", ""),
+        )
+        may_create = bool(self._policy.can_create_project(creation))
+
+        return {
+            "contract_version": MENU_STATE_CONTRACT_VERSION,
+            "kind": "scenario_menu_state",
+            "tenant_id": reflection.tenant_id,
+            "project_id": reflection.project_id,
+            "what_if_status": what_if,
+            "has_source_link": has_link,
+            "source_project_id": "" if record is None else record.source_project_id,
+            "link_status": "" if record is None else record.status,
+            "create_reflection": {
+                "visible": True,
+                "enabled": may_create,
+                "reason_code": ""
+                if may_create
+                else (
+                    MENU_CREATE_DENIED_ACCOUNT
+                    if creation.effective_account_type == ACCOUNT_FREE_USER
+                    else MENU_CREATE_DENIED_PRIVILEGE
+                ),
+            },
+            "merge_reflection": {
+                "visible": not hidden_reason,
+                "enabled": not hidden_reason and not blockers,
+                "hidden_reason": hidden_reason,
+                "blockers": blockers,
+                "source": source_state,
+            },
+            # Stated in the payload so a screen and the acceptance record quote the same
+            # words about what this product cannot observe.
+            "divergences": [
+                {
+                    "code": "MENU_HIDE_GROUP_BAND_NODE",
+                    "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",
+                    "note": "DEC-011: the Projects register has no group band node to select.",
+                },
+                {
+                    "code": "MENU_HIDE_MULTI_PROJECT_SELECTION",
+                    "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",
+                    "note": "DEC-011: the register selects one row (data-project-selected), so the case never arises.",
+                },
+                {
+                    "code": "MENU_CREATE_EPS_NODE_SCOPE",
+                    "clause": "G57535-02 p.24: disabled without access to create projects within the EPS node",
+                    "note": "DEC-011: CUBI's create authority is an account rule, not an OBS-node grant, so the answer is tenant-wide.",
+                },
+                {
+                    "code": "MENU_DISABLE_EXCLUSIVE_OPEN",
+                    "clause": "G57535-02 p.25: disabled when the source and/or reflection is opened in Exclusive mode by another user",
+                    "note": "DEC-006: the platform models the checkout lease only; an exclusive open by another session is not observable here, and the lease holder is reported in its place.",
+                },
+            ],
+        }
+
     # -------------------------------------------------------------- authorisation
 
     def _auth_context(
@@ -494,6 +699,26 @@ class ScenarioMergeService:
             roles=roles,
         )
 
+    def _superuser_missing(
+        self,
+        *,
+        source_auth: AuthorizationContext,
+        reflection_auth: AuthorizationContext,
+    ) -> tuple[str, ...] | None:
+        """The projects this session is not a superuser of, or None when both are held.
+
+        One predicate serves both callers: :meth:`_require_superuser_on_both` raises on
+        it, and :meth:`menu_state` reports it. A menu computed from a second copy of the
+        rule could disagree with the merge it previews, which DEC-014 forbids.
+        """
+
+        missing = [
+            role_name
+            for role_name, context in (("source", source_auth), ("reflection", reflection_auth))
+            if not self._policy.is_allowed(context, Permission.PROJECT_ADMIN)
+        ]
+        return tuple(missing) or None
+
     def _require_superuser_on_both(
         self,
         *,
@@ -504,12 +729,10 @@ class ScenarioMergeService:
         reflection: ProjectSummary,
         tenant_id: str,
     ) -> None:
-        missing = [
-            role_name
-            for role_name, context in (("source", source_auth), ("reflection", reflection_auth))
-            if not self._policy.is_allowed(context, Permission.PROJECT_ADMIN)
-        ]
-        if not missing:
+        missing = self._superuser_missing(
+            source_auth=source_auth, reflection_auth=reflection_auth
+        )
+        if missing is None:
             return
         self._record_audit(
             tenant_id=tenant_id,
@@ -528,6 +751,34 @@ class ScenarioMergeService:
             "source project (G57535-02 p.21, p.25)",
         ).with_detail(missing_on=tuple(missing), source_project_id=source.project_id)
 
+    def _checkout_holders(
+        self,
+        *,
+        actor: str,
+        source_scope: BackendScope,
+        reflection_scope: BackendScope,
+    ) -> dict[str, str]:
+        """Who holds a checkout that blocks a merge, keyed by ``source``/``reflection``.
+
+        Empty means the pair is free to merge. :meth:`_require_free_of_checkout` raises
+        on it and :meth:`menu_state` reports it, so the register's greyed-out item and
+        the dialog's refusal always come from the same read.
+        """
+
+        holders: dict[str, str] = {}
+        if self._lease is None:
+            return holders
+        source_holder = self._lease.checked_out_by(source_scope)
+        if source_holder is not None:
+            # Any holder blocks a merge, including the actor's own session (p.25).
+            holders["source"] = source_holder
+        reflection_holder = self._lease.checked_out_by(reflection_scope)
+        if reflection_holder is not None and reflection_holder != actor:
+            # The Help's reflection condition is "opened in Exclusive mode by
+            # another user"; the lease is the closest observable state here.
+            holders["reflection"] = reflection_holder
+        return holders
+
     def _require_free_of_checkout(
         self,
         *,
@@ -537,17 +788,9 @@ class ScenarioMergeService:
         record: ScenarioRecord,
         tenant_id: str,
     ) -> None:
-        holders: dict[str, str] = {}
-        if self._lease is not None:
-            source_holder = self._lease.checked_out_by(source_scope)
-            if source_holder is not None:
-                # Any holder blocks a merge, including the actor's own session (p.25).
-                holders["source"] = source_holder
-            reflection_holder = self._lease.checked_out_by(reflection_scope)
-            if reflection_holder is not None and reflection_holder != actor:
-                # The Help's reflection condition is "opened in Exclusive mode by
-                # another user"; the lease is the closest observable state here.
-                holders["reflection"] = reflection_holder
+        holders = self._checkout_holders(
+            actor=actor, source_scope=source_scope, reflection_scope=reflection_scope
+        )
         if not holders:
             return
         self._record_audit(
@@ -1198,11 +1441,14 @@ class ScenarioMergeService:
                 applied_run_id=applied_run_id, marked_run_id=marked_run_id,
                 difference=difference,
             )
-            self._record_failure(
+            log = self._record_failure(
                 record=record, source=source, reflection=reflection,
                 actor=source_auth.user_id, run_id=marked_run_id, detail=detail,
                 moment=moment,
             )
+            # p.25 notifies of the log file's location, so the refusal the caller
+            # receives names the file instead of leaving the operator to find it.
+            exc.with_detail(failure_log=log)
             raise
         except Exception as exc:
             detail = self._failure_detail(
@@ -1210,7 +1456,7 @@ class ScenarioMergeService:
                 after_merging=after_merging, applied_run_id=applied_run_id,
                 marked_run_id=marked_run_id, difference=difference,
             )
-            self._record_failure(
+            log = self._record_failure(
                 record=record, source=source, reflection=reflection,
                 actor=source_auth.user_id, run_id=marked_run_id, detail=detail,
                 moment=moment,
@@ -1218,7 +1464,7 @@ class ScenarioMergeService:
             raise ScenarioError(
                 "SCENARIO_MERGE_APPLY_FAILED",
                 "the merge failed and no change was kept in the source project",
-            ).with_detail(**detail) from exc
+            ).with_detail(**detail, failure_log=log) from exc
         self._record_audit(
             tenant_id=record.tenant_id,
             project_id=record.project_id,
@@ -1417,8 +1663,8 @@ class ScenarioMergeService:
         run_id: str,
         detail: Mapping[str, Any],
         moment: datetime,
-    ) -> None:
-        """Journal a rolled-back attempt, then let the caller see the failure.
+    ) -> dict[str, Any]:
+        """Journal a rolled-back attempt, write p.25's log, then let the caller see it.
 
         Written outside the failed transaction so it survives the rollback; the source
         itself keeps no partial change.
@@ -1459,6 +1705,89 @@ class ScenarioMergeService:
                 "reason": detail.get("failure", {}),
             },
         )
+        # The journal answers "what was attempted"; p.25 promises the operator a file
+        # they can open. Both are written, and neither one is allowed to hide the
+        # failure: a log that cannot be written is reported inside its own descriptor.
+        return self._write_failure_log(
+            record=record,
+            source=source,
+            reflection=reflection,
+            actor=actor,
+            run_id=run_id,
+            merge_id=detail_journal_id or merge_id,
+            detail=detail,
+            moment=moment,
+        )
+
+    def _write_failure_log(
+        self,
+        *,
+        record: ScenarioRecord,
+        source: ProjectSummary,
+        reflection: ProjectSummary,
+        actor: str,
+        run_id: str,
+        merge_id: str,
+        detail: Mapping[str, Any],
+        moment: datetime,
+    ) -> dict[str, Any]:
+        """Append the failed attempt to ``prmReflectionMerge.log`` (G57535-02 p.25).
+
+        The Help names one file in the temporary directory rather than one file per
+        attempt, so sections append and the newest failure is the last one. The
+        descriptor is returned to the caller because p.25 also requires *notifying of
+        the log file's location* — the dialog cannot say where it is unless the service
+        hands the path back.
+        """
+
+        directory = self._merge_log_dir or tempfile.gettempdir()
+        # The separator set is hoisted out of the f-string: a backslash inside a
+        # replacement field is a SyntaxError before 3.12, which is the 3.11 CI leg.
+        base = directory.rstrip("/\\")
+        path = f"{base}/{MERGE_FAILURE_LOG_NAME}"
+        failure = dict(detail.get("failure") or {})
+        selection = dict(detail.get("selection") or {})
+        operations = [str(item) for item in detail.get("planned_operations") or ()]
+        section = "\n".join(
+            (
+                "=" * 78,
+                f"prmReflectionMerge.log - reflection merge failure (G57535-02 p.25)",
+                f"written_at: {moment.isoformat()}",
+                f"tenant_id: {record.tenant_id}",
+                f"reflection_project_id: {reflection.project_id}",
+                f"source_project_id: {source.project_id}",
+                f"actor_user_id: {actor}",
+                f"merge_id: {merge_id}",
+                f"run_id: {run_id}",
+                f"difference_hash: {detail.get('difference_hash', '')}",
+                f"failure_code: {failure.get('code', '')}",
+                f"failure_detail: {_jsonable(dict(failure.get('detail') or {}))}",
+                f"source_changed: {detail.get('source_changed', False)} "
+                "(the transaction rolled back, so no change was kept)",
+                f"planned_operations: {len(operations)} -> {', '.join(operations)}",
+                f"selection: {selection.get('selection_mode', '')} "
+                f"marked={len(list(selection.get('marked_activity_ids') or ()))} "
+                f"not_applied={len(list(selection.get('not_applied') or ()))}",
+                f"baseline: requested={dict(detail.get('baseline') or {}).get('requested', False)} "
+                f"created={dict(detail.get('baseline') or {}).get('created', False)} "
+                f"reason={dict(detail.get('baseline') or {}).get('reason', '')}",
+                f"after_merging: {dict(detail.get('after_merging') or {})}",
+                "",
+            )
+        )
+        try:
+            with open(path, "a", encoding="utf-8", newline="\n") as handle:
+                handle.write(section)
+        except OSError as exc:
+            # An unwritable temp area is reported, never invented: the failure the user
+            # must see is the merge, and the dialog still names the attempted path.
+            return {
+                "name": MERGE_FAILURE_LOG_NAME,
+                "path": path,
+                "written": False,
+                "reason": f"{type(exc).__name__}: {exc.strerror or exc}",
+            }
+        return {"name": MERGE_FAILURE_LOG_NAME, "path": path, "written": True, "reason": ""}
 
     @staticmethod
     def _merge_id(
