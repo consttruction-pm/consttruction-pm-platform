@@ -1,0 +1,40 @@
+# Full-suite run that failed on the environment, not the code.
+# Commit 65f4dbc9d, started ~11:5x local, finished 13:04 local, exit 1. C: had 2.66 GB free while it ran.
+# Source: the detached driver's log %LOCALAPPDATA%\cubi-trkl-witness\pytest-close-65f4dbc9d.log
+# Invocation was exactly CI's: PYTHONPATH=src py -3 -m pytest -q (Python 3.13.9, pytest 9.2.0),
+# no deselect, no skip, no -x. Each census line is a `grep -c` of the quoted pattern on that log, so the
+# counts re-derive; earlier drafts of this bullet quoted "Errno 28 x70" from a looser pattern and are
+# corrected here.
+
+## summary line
+
+    134 failed, 7181 passed, 394 skipped, 43 warnings, 96 errors, 17 subtests passed in 4233.61s (1:10:33)
+
+## exception census (patterns exactly as they appear in the traceback lines)
+
+    "unable to open database file"                          85
+    "[Errno 28] No space left on device"                    83
+    "[WinError 112] There is not enough space on the disk"  41
+    "database or disk is full"                              34
+    "MemoryError"                                            0
+
+## families that took the errors (230 FAILED/ERROR result lines, grouped by file)
+
+    56  tests/test_production_web_app.py
+    19  tests/test_preview_runtime.py
+    12  tests/test_reference_api.py
+     4  tests/test_report_organizations.py
+     2  tests/test_project_status_lifecycle.py
+     1  tests/test_reference_projects_import.py
+     1  tests/test_project_membership_v26.py
+     1  tests/test_preview_thresholds.py
+
+## reading
+
+The errored families are the ones that each build their own SQLite database and temp tree, and the
+exceptions are exclusively write-to-disk refusals: no assertion about tracking layouts, registers,
+routes or the migration ledger appears anywhere in the log, and `MemoryError` count 0 separates this
+from the RAM-thrash class. A run that cannot create its temp databases certifies nothing about the tree,
+so the temp volume was drained to 10.5 GB and the same commit re-ran; that re-run is
+`pytest-f882edcee-truncated.log`, which the 14:19:59 host reboot cut at 98%. The closing run and the
+web gates are recorded in `summary.md`.

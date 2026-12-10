@@ -178,10 +178,17 @@ The suite launched before that merge finished at 13:04 **red**, and the red is e
 | Cause in the log | Count |
 | --- | --- |
 | `sqlite3.OperationalError: unable to open database file` | 85 |
-| `OSError: [Errno 28] No space left on device` | 49 + 21 bare |
-| `OSError: [WinError 112] There is not enough space on the disk` | 41 |
+| `[Errno 28] No space left on device` | 83 |
+| `[WinError 112] There is not enough space on the disk` | 41 |
 | `sqlite3.OperationalError: database or disk is full` | 34 |
 | `AttributeError: 'str' object has no attribute 'write'` (a fixture that never got its file) | 11 |
+
+Each row is `grep -c` of the quoted pattern over the whole log, and for every pattern the line count
+equals the occurrence count (`grep -o | wc -l`), so the table re-derives; the earlier draft of this row
+read "49 + 21 bare", which came from matching only the `OSError:`-prefixed spelling. The census, the
+summary line and the per-family error counts are kept as a standalone artifact in
+`pytest-65f4dbc9d-environment-red.txt`, and the reboot-cut re-run is in
+`pytest-f882edcee-truncated.log`.
 
 The first explicit path is `…\Temp\pytest-of-SAAM FF\pytest-1226\test_preview_reset_replaces_a_19`, and
 `C:` measured 2.66 GB free at 13:10; the failures cluster in the fixture-heavy families
@@ -209,7 +216,8 @@ The control that makes the number readable: `/api/projects/cubi-hq/p6/not-a-real
 `401 {"code":"SESSION_REQUIRED", …}`. The auth gate therefore runs before routing, so the deployed
 probe proves the blocker is **an account**, not that the register is absent, and it cannot be quoted
 either way about mounting. Closing it needs the owner's test account; until then TRK-001 and TRK-002
-stay `WIRED_WRITE`.
+stay `WIRED_WRITE`. The same six probes were repeated at 2026-12-10T16:23:14 and returned the identical
+statuses; the raw record is `production-readonly-probe.txt` in this folder.
 
 ## What this bundle does not claim
 

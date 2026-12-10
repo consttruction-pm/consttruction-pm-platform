@@ -1,0 +1,11 @@
+# Read-only production probe, re-run 2026-12-10T16:23:14+03:30 (no writes, no created project,
+# no changed setting). Base: https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app
+# Identical to the 2026-12-10 morning probe: auth runs before routing, so the 401 row proves the
+# missing test account only - it cannot show whether this branch's register is mounted in the build.
+
+GET /api/health/live                                              -> 200 {"status":"ok"}
+GET /api/projects/cubi-hq/p6/tracking-layouts                     -> 401 {"code":"SESSION_REQUIRED",...}
+GET /api/projects/cubi-hq/p6/tracking-layouts/catalogue           -> 401 {"code":"SESSION_REQUIRED",...}
+GET /api/projects/cubi-hq/p6/not-a-real-family            (CTRL)  -> 401 {"code":"SESSION_REQUIRED",...}
+GET /api/projects/no-such-project/p6/tracking-layouts    (CTRL)  -> 401 {"code":"SESSION_REQUIRED",...}
+GET /app?project=cubi-hq&view=live                                -> 302 (redirect to login)
