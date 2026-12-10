@@ -370,6 +370,17 @@ class TestMCPSTDIOTransport:
 
         assert decoded == message
 
+    def test_newline_delimited_json_read(self):
+        """Server can read newline-delimited JSON (alternative framing)."""
+        message = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        buf = io.BytesIO()
+        buf.write(json.dumps(message).encode("utf-8") + b"\n")
+
+        buf.seek(0)
+        decoded = _read_message(buf)
+
+        assert decoded == message
+
     def test_multiple_messages_round_trip(self):
         buf = io.BytesIO()
         messages = [

@@ -12,11 +12,19 @@ import sqlite3
 import sys
 
 from .ai_action_activity_tools import SQLiteAIActionExecutionIdempotencyStore
-from .ai_gateway import CapabilityRegistry, GatewayAuthorizer, GatewayAuditSink, GatewayPrincipal, UniversalCapabilityGateway
+from .ai_action_comparison_tools import ProjectComparisonDependencies, build_project_comparison_tool
+from .ai_action_read_tools import (
+    BaselineVarianceReadDependencies,
+    build_baseline_variance_tool,
+)
+from .ai_action_runtime import AIActionRuntimeError
 from .ai_action_tool_registry import build_ai_action_tools
+from .ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
 from .backend_p0.transactions import SQLiteTransactionManager
 from .mcp_server import MCPServerConfig, run_mcp_server
+from .project_comparison import ProjectComparisonService
 from .qoder_capability_registration import register_tools_as_capabilities
+from .schedule_input_snapshot_repository import SQLiteScheduleInputSnapshotRepository
 
 
 class _AllowAllAuthorizer:
@@ -26,7 +34,7 @@ class _AllowAllAuthorizer:
     backed by CUBI identity and entitlement services.
     """
 
-    def allowed(self, principal: GatewayPrincipal, contract: object) -> bool:
+    def allowed(self, principal, contract) -> bool:
         return True
 
 
@@ -54,6 +62,7 @@ def main() -> None:
 
     transaction_manager = SQLiteTransactionManager(conn)
     idempotency_store = SQLiteAIActionExecutionIdempotencyStore(conn)
+    snapshot_repository = SQLiteScheduleInputSnapshotRepository(conn)
 
     registry = CapabilityRegistry()
     audit_sink = _InMemoryAuditSink()
@@ -65,15 +74,32 @@ def main() -> None:
         audit_sink=audit_sink,
     )
 
+    # Build a minimal comparison service for the MCP server
+    baseline_service = type("MockBaselineService", (), {
+        "compare_from_source": lambda self, scope, baseline_id: [],
+    })()
+    comparison_service = ProjectComparisonService(
+        baseline_service=baseline_service,
+        activity_repository=None,
+        snapshot_repository=snapshot_repository,
+    )
+
+    comparison_deps = ProjectComparisonDependencies(
+        comparison_service=comparison_service,
+    )
+
     tools = build_ai_action_tools(
         idempotency_store=idempotency_store,
         transaction_manager=transaction_manager,
+        project_comparison=comparison_deps,
     )
     register_tools_as_capabilities(registry, tools)
 
     config = MCPServerConfig(
         tenant_id="default",
         subject_id="mcp-user",
+        project_id="default-project",
+        revision_id="0",
         roles=("project_manager",),
     )
 

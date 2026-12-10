@@ -237,17 +237,41 @@ class MCPServer:
 
 
 def _read_message(stream: IO[bytes]) -> dict[str, Any] | None:
-    """Read a single MCP message from a binary stream using Content-Length headers."""
+    """Read a single MCP message from a binary stream.
+
+    Supports both Content-Length headers (MCP/LSP standard) and
+    newline-delimited JSON (alternative framing).
+    """
+    line = stream.readline()
+    if not line:
+        return None
+
+    line_str = line.decode("utf-8", errors="replace").strip()
+    if not line_str:
+        return None
+
+    # Try newline-delimited JSON first
+    if line_str.startswith("{"):
+        try:
+            return json.loads(line_str)
+        except json.JSONDecodeError:
+            pass
+
+    # Otherwise, treat as Content-Length header
     headers: dict[str, str] = {}
+    if ":" in line_str:
+        key, _, value = line_str.partition(":")
+        headers[key.strip().lower()] = value.strip()
+
     while True:
-        line = stream.readline()
-        if not line:
+        header_line = stream.readline()
+        if not header_line:
             return None
-        line_str = line.decode("utf-8", errors="replace").strip()
-        if not line_str:
+        header_str = header_line.decode("utf-8", errors="replace").strip()
+        if not header_str:
             break
-        if ":" in line_str:
-            key, _, value = line_str.partition(":")
+        if ":" in header_str:
+            key, _, value = header_str.partition(":")
             headers[key.strip().lower()] = value.strip()
 
     content_length_str = headers.get("content-length")
@@ -269,7 +293,10 @@ def _read_message(stream: IO[bytes]) -> dict[str, Any] | None:
 
 
 def _write_message(stream: IO[bytes], message: dict[str, Any]) -> None:
-    """Write a single MCP message to a binary stream using Content-Length headers."""
+    """Write a single MCP message to a binary stream.
+
+    Uses Content-Length headers (MCP/LSP standard).
+    """
     body = json.dumps(message, ensure_ascii=False, default=str).encode("utf-8")
     header = f"Content-Length: {len(body)}\r\n\r\n".encode("ascii")
     stream.write(header)

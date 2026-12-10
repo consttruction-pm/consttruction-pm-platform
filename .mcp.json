@@ -1,14 +1,10 @@
 {
-  "name": "cubi-gateway",
-  "version": "0.1.0",
-  "description": "CUBI Engineering AI Gateway MCP Server — exposes project management capabilities through the Universal AI Gateway",
-  "transport": "stdio",
-  "command": "py",
-  "args": ["-3", "-m", "construction_pm.mcp_server_cli"],
-  "cwd": ".",
-  "env": {},
-  "capabilities": {
-    "tools": {}
-  },
-  "tools": []
+  "mcpServers": {
+    "cubi-gateway": {
+      "command": "py",
+      "args": ["-3", "-m", "construction_pm.mcp_server_cli"],
+      "cwd": ".",
+      "env": {}
+    }
+  }
 }
