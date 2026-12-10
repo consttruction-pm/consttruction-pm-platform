@@ -57,23 +57,29 @@ async function enterLauncher(page) {
     await page.evaluate('fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)', { awaitPromise: true });
     await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
   }
-  await page.evaluate(`(() => {
+  const adminClicked = await page.evaluate(`(() => {
     const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith("Project administrator"));
-    if (button) button.click();
+    if (!button) return false;
+    button.click();
+    return true;
   })()`);
+  if (!adminClicked) throw new Error("the login page offered no Project administrator persona");
   // A cold boot of /app?view=live answers its first API call 30s later on this host (measured
   // 2026-12-10, twice), and that is the app's own WORKSPACE_STARTUP_SLOW path, not a hung server.
   for (let waited = 0; waited <= 90000; waited += 1000) {
     const seen = await surface(page);
-    if (seen.cards.length) return { ...seen, bootedInMs: waited };
+    if (seen.cards.length) return { ...seen, bootedInMs: waited, stalled: false, bootCalls: openCalls.slice() };
     await sleep(1000);
   }
+  // Not throwing here is the point: a boot that never reaches the launcher is the second half of
+  // this defect, and the requests it made on its own are the evidence of it.
   const stalled = await surface(page);
-  throw new Error(`launcher never rendered project cards within 90s: ${JSON.stringify(stalled)}`);
+  return { ...stalled, bootedInMs: null, stalled: true, bootCalls: openCalls.slice() };
 }
 
 await waitForHttp(`${baseUrl}/preview/health`, 200, "health", 20000);
-const chrome = await launchChrome();const page = new Page(chrome.cdp);
+const chrome = await launchChrome();
+const page = new Page(chrome.cdp);
 const openCalls = [];
 page.cdp.on("Network.responseReceived", (params) => {
   const url = params.response?.url ?? "";
@@ -92,7 +98,14 @@ try {
     openCalls.length = 0;
     const before = await enterLauncher(page);
     const card = before.cards.find((item) => item.id === target);
-    const attempt = { target, onLauncher: Boolean(card), cardShared: card?.shared ?? null, cardDisabledOnArrival: card?.disabled ?? null, bootedInMs: before.bootedInMs ?? null };
+    const attempt = { target, onLauncher: Boolean(card), cardShared: card?.shared ?? null, cardDisabledOnArrival: card?.disabled ?? null, bootedInMs: before.bootedInMs, bootCalls: before.bootCalls };
+    if (before.stalled) {
+      attempt.result = "the boot after this selection never reached the launcher";
+      attempt.surface = { url: before.url, tabs: before.tabs, gridRows: before.gridRows, shellTrigger: before.shellTrigger, startupPanel: before.startupPanel, errorPanel: before.errorPanel };
+      report.attempts.push(attempt);
+      console.log(`${target}: ${attempt.result} (its own requests on boot: ${attempt.bootCalls.map((call) => `${call.status} ${call.url}`).join(", ") || "none"})`);
+      continue;
+    }
     if (!card) {
       attempt.result = "not-offered";
       attempt.cards = before.cards.map((item) => item.id);
@@ -124,3 +137,4 @@ try {
   console.log(`\nArtifacts: ${outPath}`);
   await chrome.stop().catch(() => {});
 }
+
