@@ -22,8 +22,10 @@
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/reports-cascade-v26.mjs
  */
 
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
 
@@ -34,6 +36,46 @@ const outDir = join(artifactsDir, "reports-cascade-v26");
 // to a new JSON - and a witness copied to docs/ would then carry frames the recorded run never took.
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
+
+// Which bytes the browser was served is a fact the artifact has to carry, not a claim a PR body makes
+// about it. This witness only proves keyboard behaviour on the code that is actually running, and after
+// a merge that moves apps/web/src, a stale bundle is the one way this file could report green against
+// code that no longer exists. So the served bundles are hashed against the checkout's build output and
+// the aggregate fingerprint goes into the JSON, where a reader can compare it to their own build.
+const bundleDir = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "web", "src");
+const bundleFiles = readdirSync(bundleDir)
+  .filter((name) => name.endsWith(".bundle.js"))
+  .sort()
+  .map((name) => {
+    const bytes = readFileSync(join(bundleDir, name));
+    return { name, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+  });
+const bundleFingerprint = createHash("sha256")
+  .update(bundleFiles.map((entry) => `${entry.name}:${entry.sha256}`).join("\n"))
+  .digest("hex")
+  .slice(0, 16);
+
+const servedBundles = [];
+async function verifyServedBundles() {
+  for (const entry of bundleFiles) {
+    let served = null;
+    try {
+      const response = await fetch(`${baseUrl}/dist/web/src/${entry.name}`);
+      if (response.ok) {
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        served = createHash("sha256").update(bytes).digest("hex");
+      }
+    } catch {
+      served = null;
+    }
+    servedBundles.push({ name: entry.name, diskSha256: entry.sha256, servedSha256: served, matchesDisk: served === entry.sha256 });
+  }
+  const drifted = servedBundles.filter((entry) => !entry.matchesDisk);
+  if (drifted.length) {
+    // Refuse to run rather than record a verdict about code the server is not serving.
+    throw new Error(`SERVED_BUNDLE_NOT_CHECKOUT: ${drifted.map((entry) => entry.name).join(", ")}`);
+  }
+}
 
 // The project this witness signs into. Reports, groups, batches and the wizard are all project-scoped,
 // so every claim below runs against this one register and this one set of server routes.
@@ -340,6 +382,7 @@ async function openProject(page) {
 async function main() {
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+  await verifyServedBundles();
   const chrome = await launchChrome();
   const page = new Page(chrome.cdp);
   pageRef = page;
@@ -373,6 +416,7 @@ async function main() {
     gitHead: gitHead(),
     testedCodeSha,
     capturedAt: new Date().toISOString(),
+    bundle: { fingerprint: bundleFingerprint, files: bundleFiles, served: servedBundles },
     project: ENTRY_PROJECT,
     ids: { group: GROUP_ID, batch: BATCH_ID, report: REPORT_ID },
     scenarios,
