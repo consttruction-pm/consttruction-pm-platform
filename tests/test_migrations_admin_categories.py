@@ -38,7 +38,7 @@ class _LedgerConnection:
         self.calls.append((sql, tuple(params)))
         statement = " ".join(sql.split())
         if statement.startswith(
-            "SELECT version, name, checksum, structure_hash FROM cubi_schema_migration"
+            "SELECT version, name, checksum, structure_hash, step_revision FROM cubi_schema_migration"
         ):
             return _Result(list(self.recorded))
         if statement.startswith(
@@ -117,7 +117,7 @@ def test_the_step_is_registered_once_after_the_security_profiles_step() -> None:
 
 def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
         if entry.version < 32
     ]
@@ -184,7 +184,7 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
 
 def test_a_database_at_the_current_step_stays_converged_on_the_next_boot() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
     ]
     connection = _LedgerConnection(recorded)

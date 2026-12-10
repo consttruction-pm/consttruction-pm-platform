@@ -124,7 +124,7 @@ class _FakeLedger:
         self.calls.append((sql, tuple(params)))
         statement = " ".join(sql.split())
         if statement.startswith(
-            "SELECT version, name, checksum, structure_hash FROM cubi_schema_migration"
+            "SELECT version, name, checksum, structure_hash, step_revision FROM cubi_schema_migration"
         ):
             return _Result(list(self.recorded))
         if statement.startswith("SELECT table_name, column_name, data_type, is_nullable"):
@@ -214,7 +214,7 @@ def test_the_step_is_registered_near_the_tail_of_a_contiguous_registry() -> None
 
 def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
         if entry.version < 47
     ]
@@ -233,7 +233,7 @@ def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> 
 
 def test_a_converged_database_does_not_replay_the_columns() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
     ]
     connection = _ledger_connection(recorded)
