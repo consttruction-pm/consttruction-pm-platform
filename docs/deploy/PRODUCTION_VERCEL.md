@@ -697,12 +697,12 @@ choosing between (a) and (b) is a definition decision, not a measurement one.
 **No production change was made for this section.** Nothing was promoted, rolled back, renamed or reconfigured;
 no credential was typed or printed; all reads above are anonymous and GET-only.
 
-## 2026-12-10 (16:52Z) — the owner selects the LIF-06 reading, and the alias topology behind root cause #2 is measured
+## 2026-12-10 (16:28Z–16:47Z) — the owner selects the LIF-06 reading, and the alias topology behind root cause #2 is measured
 
 **The definition decision, taken by the owner.** Reading **(a)** of the 2026-11-26 condition quoted
 above is selected: **any Vercel-served origin that follows `main` is valid acceptance evidence for a
 login cycle.** This arrived as the owner's brief on 2026-12-10, after the 16:19:14Z standing-duty
-round; the reads in this section were taken 16:28Z–16:52Z in the same session. It is a decision about
+round; the reads in this section were taken 16:28Z–16:47Z in the same session. It is a decision about
 what counts as evidence, so it belongs to the owner and not to a measurement — which is why the
 previous paragraph registered both readings instead of picking one.
 
@@ -732,7 +732,7 @@ probe changes anything, because the blocker is a dashboard action, and it is now
 **Root cause #2 re-read and confirmed, with the identifiers the 2026-11-26 record could not bind.** Each
 origin was resolved anonymously and the answer corroborated by an exact body match on `200 /`
 (`sha256` prefix, artifacts `alias-deployment-probe.txt`, `origin-fingerprint-probe.txt`,
-`probe-hosts-real.txt`, `probe-project-domain.txt`, 16:28Z–16:52Z):
+`probe-hosts-real.txt`, `probe-project-domain.txt`, 16:28Z–16:47Z):
 
 | Origin | Serving deployment | `target` | created | What it serves today |
 | --- | --- | --- | --- | --- |
