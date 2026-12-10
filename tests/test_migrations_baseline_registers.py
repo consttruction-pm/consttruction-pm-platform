@@ -41,7 +41,7 @@ class _LedgerConnection:
         self.calls.append((sql, tuple(params)))
         statement = " ".join(sql.split())
         if statement.startswith(
-            "SELECT version, name, checksum, structure_hash FROM cubi_schema_migration"
+            "SELECT version, name, checksum, structure_hash, step_revision FROM cubi_schema_migration"
         ):
             return _Result(list(self.recorded))
         if statement.startswith("SELECT table_name, column_name, data_type, is_nullable"):
@@ -94,13 +94,15 @@ def test_the_step_creates_the_registers_and_nothing_else() -> None:
         assert verb not in upper, verb
 
 
-def test_the_step_is_the_registry_tail_until_the_identity_columns_step() -> None:
+def test_the_step_is_registered_near_the_tail_of_a_contiguous_registry() -> None:
     step = _step_by_name("baseline-registers")
     assert step.version == 46
     assert step.run is _initialize_baseline_registers
     assert step.revision == 1
-    # Step 47 (identity-account-type-columns) now closes the registry.
-    assert PRODUCTION_STEPS[-1].version == step.version + 1
+    # The registry keeps growing at the tail (47 identity columns, 48 global change
+    # registers), so this step's claim is that nothing precedes it and its own
+    # position is fixed, not that it is last.
+    assert PRODUCTION_STEPS[-1].version > step.version
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
@@ -108,7 +110,7 @@ def test_the_step_is_the_registry_tail_until_the_identity_columns_step() -> None
 
 def test_a_database_recorded_through_the_gateway_step_applies_the_registers() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
         if entry.version < 46
     ]
@@ -117,9 +119,10 @@ def test_a_database_recorded_through_the_gateway_step_applies_the_registers() ->
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
     # Step 46 was the tail of the registry until step 47 (the identity
-    # account-type columns), so a boot recorded through the AI gateway step applies
-    # the baseline registers and that one column step.
-    assert [step["version"] for step in report.applied] == [46, 47]
+    # account-type columns) and step 48 (the global change registers), so a boot
+    # recorded through the AI gateway step applies the baseline registers and the
+    # two steps that followed it.
+    assert [step["version"] for step in report.applied] == [46, 47, 48]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 46))
     for relation in _REGISTERS:
@@ -128,7 +131,7 @@ def test_a_database_recorded_through_the_gateway_step_applies_the_registers() ->
 
 def test_a_converged_database_does_not_replay_the_registers() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
     ]
     connection = _LedgerConnection(recorded)

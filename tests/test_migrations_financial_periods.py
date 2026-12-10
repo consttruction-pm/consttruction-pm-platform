@@ -38,7 +38,7 @@ class _LedgerConnection:
         self.calls.append((sql, tuple(params)))
         statement = " ".join(sql.split())
         if statement.startswith(
-            "SELECT version, name, checksum, structure_hash FROM cubi_schema_migration"
+            "SELECT version, name, checksum, structure_hash, step_revision FROM cubi_schema_migration"
         ):
             return _Result(list(self.recorded))
         if statement.startswith("SELECT table_name, column_name, data_type, is_nullable"):
@@ -100,7 +100,7 @@ def test_the_step_is_registered_once_after_the_currencies_step() -> None:
 
 def test_a_database_recorded_through_the_currencies_step_applies_the_registers() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
         if entry.version < 35
     ]
@@ -114,8 +114,8 @@ def test_a_database_recorded_through_the_currencies_step_applies_the_registers()
     # Online Help pair), step 42 (the Industry-tab choice), step 43 (the report
     # group and batch registers), step 44 (the account types and the
     # collaboration grant columns), step 45 (the universal AI gateway
-    # registry), step 46 (the stored-baseline registers) and step 47 (the identity
-    # account-type columns), so a boot recorded
+    # registry), step 46 (the stored-baseline registers), step 47 (the identity
+    # account-type columns) and step 48 (the global change registers), so a boot recorded
     # through the currency step converges on the whole tail.
     assert [step["version"] for step in report.applied] == [
         35,
@@ -131,6 +131,7 @@ def test_a_database_recorded_through_the_currencies_step_applies_the_registers()
         45,
         46,
         47,
+        48,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 35))
@@ -140,7 +141,7 @@ def test_a_database_recorded_through_the_currencies_step_applies_the_registers()
 
 def test_a_converged_database_does_not_replay_the_registers() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None)
+        (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
     ]
     connection = _LedgerConnection(recorded)

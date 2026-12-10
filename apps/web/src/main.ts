@@ -13,7 +13,7 @@ import {
 import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
-import { ScenarioClient } from "./scenario-api.js";
+import { ScenarioClient, type ScenarioMenuState, type ScenarioSourceLink } from "./scenario-api.js";
 import { mountScenarioMergeDialog, refusalNotice } from "./scenario-merge-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import { WebSyncRuntime } from "./sync-runtime.js";
@@ -50,6 +50,7 @@ import {
 } from "./workspace-model.js";
 import {
   beginWorkspaceRepaint,
+  refreshProjectRegister,
   invalidateWorkspaceRender,
   isWorkspaceTopLayoutAvailable,
   isWorkspaceTraceLogicAvailable,
@@ -165,6 +166,19 @@ import {
   type LevelResourcesActionPayload,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
+import {
+  buildSummarizeRunBody,
+  defaultSummarizeDraft,
+  defaultSummarizeState,
+  loadSummarizeCatalogue,
+  runSummarize,
+  summarizeDraftIssues,
+  summarizeScopeOfCommand,
+  type SummarizeAction,
+  type SummarizeActionPayload,
+  type SummarizeDialogState,
+  type SummarizeScope,
+} from "./workspace-summarize.js";
 import { getWorkspaceShellLabels } from "./shell-labels.js";
 import { moduleMenuFromPath } from "./workspace-module-routes.js";
 import { renderLandingPage } from "./landing.js";
@@ -201,6 +215,7 @@ import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
+import { mountWorkspaceReplaceDialog } from "./workspace-replace.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
@@ -296,6 +311,84 @@ function getDetailsTransport(): FetchApiTransport {
 }
 let currentWorkspaceState: WorkspaceState | null = null;
 let currentBootstrap: ProjectBootstrap | null = null;
+/**
+ * The Projects register's scenario menu answers (Help v26 pp.24-25, SC-12).
+ *
+ * A context menu is built synchronously, so the answer cannot be awaited at the click;
+ * main.ts reads it when the register loads and again on every right-click, and the view
+ * renders only what is cached here. A row with no answer yet keeps the shape it always
+ * had, which is the one direction a stale read is allowed to be wrong in: the cache can
+ * take an entry away, and can never grant one the service would refuse (DEC-014).
+ */
+const scenarioMenuStates = new Map<string, ScenarioMenuState>();
+const scenarioMenuPending = new Set<string>();
+let scenarioMenuClient: ScenarioClient | null = null;
+
+async function prefetchScenarioMenuStates(only?: string): Promise<void> {
+  const bootstrap = currentBootstrap;
+  if (!bootstrap) return;
+  scenarioMenuClient ??= new ScenarioClient(new FetchApiTransport(window.location.origin));
+  const client = scenarioMenuClient;
+  const rows = bootstrap.openableProjects().filter((project) => !only || project.project_id === only);
+  await Promise.all(rows.slice(0, 24).map(async (project) => {
+    if (scenarioMenuPending.has(project.project_id)) return;
+    scenarioMenuPending.add(project.project_id);
+    try {
+      const result = await client.getMenuState(
+        { tenant_id: project.tenant_id, project_id: project.project_id, revision: project.revision },
+        project.project_id,
+      );
+      if (result.ok) scenarioMenuStates.set(project.project_id, result.data);
+    } finally {
+      scenarioMenuPending.delete(project.project_id);
+    }
+  }));
+}
+/**
+ * The Projects register's Source Project column (Help v26 p.24, SC-13).
+ *
+ * One batch read answers every row the session's list contains, because p.24 makes the
+ * link a field of the row rather than a dialog lookup. Like the menu cache above, it is
+ * only ever cleared and refilled from the service's own answer: a row whose link the
+ * server did not name shows an empty field, so a stale read can remove the value but can
+ * never invent one (DEC-014).
+ */
+const scenarioSourceLinks = new Map<string, ScenarioSourceLink>();
+let scenarioSourceLinksClient: ScenarioClient | null = null;
+let scenarioSourceLinksInflight: Promise<void> | null = null;
+
+function prefetchScenarioSourceLinks(host?: HTMLElement | null): Promise<void> {
+  if (scenarioSourceLinksInflight) return scenarioSourceLinksInflight;
+  const run = (async () => {
+    const bootstrap = currentBootstrap;
+    if (!bootstrap) return;
+    const rows = bootstrap.openableProjects();
+    if (!rows.length) {
+      scenarioSourceLinks.clear();
+      return;
+    }
+    scenarioSourceLinksClient ??= new ScenarioClient(new FetchApiTransport(window.location.origin));
+    const first = rows[0];
+    const result = await scenarioSourceLinksClient.getSourceLinks(
+      { tenant_id: first.tenant_id, project_id: first.project_id, revision: first.revision },
+      rows.map((row) => row.project_id),
+    );
+    if (!result.ok) return;
+    scenarioSourceLinks.clear();
+    for (const [projectId, link] of Object.entries(result.data.links)) {
+      scenarioSourceLinks.set(projectId, link);
+    }
+    // The register was painted before this answer existed, so the column is repainted
+    // here; a refusal leaves the cells that are already shown rather than guessing.
+    if (host) refreshProjectRegister(host);
+  })();
+  scenarioSourceLinksInflight = run;
+  run.finally(() => {
+    if (scenarioSourceLinksInflight === run) scenarioSourceLinksInflight = null;
+  });
+  return run;
+}
+
 /** Authoritative metadata of the open project, read from the session service. */
 let activeProjectSummary: ProjectSummary | null = null;
 let activeProjectSummaryProjectId: string | null = null;
@@ -411,6 +504,9 @@ let reportBatchesLoading = false;
 let levelResourcesState: LevelResourcesDialogState | null = null;
 let levelResourcesKey = "";
 let levelResourcesLoading = false;
+let summarizeState: SummarizeDialogState | null = null;
+let summarizeKey = "";
+let summarizeLoading = false;
 function currentReportGroupsState(): ReportGroupsDialogState {
   return reportGroupsState ?? defaultReportGroupsState();
 }
@@ -1832,6 +1928,10 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // render would revive a subject the user has already switched away from.
     const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
     if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
+    // Summarize's scope pair mirrors the dialog's own draft, not a typed value: the fly-out command
+    // and Help's third letter (Alt-T, Z, O / A) move it, and a render that follows such a command
+    // would otherwise restore the choice the DOM still held over the one the key just made.
+    if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
     if (field instanceof HTMLInputElement && ["hidden", "file", "submit", "button", "reset"].includes(field.type)) return;
     const key = workspaceDraftKey(field);
     if (!key.split("::")[1]) return;
@@ -1852,6 +1952,7 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
     if (field.matches("[data-workspace-language], [data-bootstrap-language], [data-layout-links], [data-layout-baseline], [data-layout-progress-line], [data-layout-data-date-line], [data-layout-timescale], [data-top-layout], [data-bottom-layout]")) return;
     const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
     if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
+    if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
     const draft = remaining.get(workspaceDraftKey(field));
     if (!draft) return;
     field.value = draft.value;
@@ -2222,6 +2323,12 @@ function renderApp(
       // The register renders the session's own list: re-read it so the new
       // what-if row is visible, then repaint without disturbing open dialogs.
       await currentBootstrap?.refreshProjects();
+      // The new row has no menu answer yet, and its source's link did not change; ask for
+      // both so the first right-click on either row is the service's own answer (pp.24-25).
+      void prefetchScenarioMenuStates();
+      // The new row is a reflection the moment it exists, so its Source Project cell has to
+      // be re-read with the list rather than waiting for a page reload (p.24).
+      void prefetchScenarioSourceLinks(container);
       const current = currentWorkspaceState;
       if (current) renderAppPreservingDrafts(container, current, persistence);
       scenarioOperationNotice(translateWorkspaceUiText(state.locale,
@@ -2249,6 +2356,12 @@ function renderApp(
         if (after && after.context.project_id === previewed.data.source.project_id) {
           void refreshWorkspaceAfterWbsMutation(null);
         }
+        // DEC-008: this reflection merges once, so its own row's merge entry has to go
+        // disabled on the register without the user reloading the page (p.25).
+        void prefetchScenarioMenuStates();
+        // The merge stamps the link rather than removing it, and the column shows the
+        // source either way; re-reading it keeps the cell the service's answer (p.24).
+        void prefetchScenarioSourceLinks(container);
       },
     });
   };
@@ -2559,6 +2672,28 @@ function renderApp(
       }
       return;
     }
+    // Tools > Summarize's fly-out commands (Alt-T, Z, O and Alt-T, Z, A) name the project
+    // set the roll-up addresses, so they open that same dialog with the scope already
+    // chosen. The generic router below cannot see them: it would read the whole dotted
+    // command as a dialog name and open nothing.
+    const summarizeScope = summarizeScopeOfCommand(command);
+    if (summarizeScope) {
+      const shown = desktopHost.querySelector<HTMLElement>(
+        'dialog[data-desktop-dialog="summarize"][open]',
+      );
+      if (shown) {
+        // Alt-T, Z, O / A arrives while the dialog is already showing the register, and the
+        // letter changes only which projects the run addresses. Re-running openSummarize here
+        // would re-read the catalogue and, on the way, let the dialog's own dismissal handler
+        // write the values the closing DOM still held back over the choice the key just made -
+        // the scope stayed where it was. Move the live draft instead, through the same action
+        // the scope control fires, so the key path and the pointer path cannot drift.
+        void applySummarize("scope", { draft: { ...currentSummarizeState().draft, scope: summarizeScope } });
+        return;
+      }
+      void openSummarize(summarizeScope);
+      return;
+    }
     // The right tool rail lives outside the desktop host, so its dialog
     // commands never pass through the shell's own click router. Open the same
     // dialog the menu-bar entry opens instead of dropping the command.
@@ -2694,6 +2829,21 @@ function renderApp(
         pendingDesktopFocusSelector = "[data-activity-filter]";
         activateWindow("schedule");
         return;
+      case "edit.replace": {
+        // Help v26 pages.txt:3030-3032: Replace takes the text found in the search results and
+        // writes new text. The search box's current text is the starting point, and the writes go
+        // through the global-change engine's preview/apply pair so a replace is previewed,
+        // revision-checked and audited exactly like a statement the register drives.
+        mountWorkspaceReplaceDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          findText: state.activityFilter,
+          canWrite: canWriteProject(activeWorkspaceRoles),
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
       case "tools.activity-codes": {
         // Help's right-rail "Activity Codes" dictionary. CUBI reads the code
         // dictionary through the project code service and shows it in the
@@ -3934,6 +4084,129 @@ function renderApp(
       return;
     }
   };
+  /**
+   * Tools > Summarize host half. `summarize_catalogue` is read once per project when
+   * the dialog opens, the scope radio and the "Summarize to WBS Level" field edit the
+   * draft locally, and Run POSTs `summarize_run_result` over the same route with the
+   * compare-and-set revisions the read carried plus the tab set Help's Open Projects
+   * half names. The register owns every rolled value: a refused run keeps the server's
+   * stable code in `runError` instead of a result, and a successful one is followed by
+   * a fresh read so the table shows what the store now holds.
+   */
+  const summarizeReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "summarize", { notify: false });
+  };
+  const currentSummarizeState = (): SummarizeDialogState => summarizeState ?? defaultSummarizeState();
+  const openSummarize = async (scope?: SummarizeScope): Promise<void> => {
+    const key = reportOrganizationsScopeKey();
+    if (summarizeKey !== key) summarizeState = null;
+    summarizeKey = key;
+    const previous = currentSummarizeState();
+    const requestedScope = scope ?? previous.draft.scope;
+    if (summarizeLoading) {
+      summarizeReopen();
+      return;
+    }
+    summarizeLoading = true;
+    summarizeState = { ...previous, draft: { ...previous.draft, scope: requestedScope }, busy: true, error: null };
+    summarizeReopen();
+    try {
+      const catalogue = await loadSummarizeCatalogue(aiTransport, state.context);
+      const loaded = currentSummarizeState();
+      summarizeState = {
+        catalogue,
+        // A first read prefills the ceiling from the register's own stored state; a
+        // reload keeps what the user typed.
+        draft: loaded.loaded ? loaded.draft : defaultSummarizeDraft(catalogue, requestedScope),
+        busy: false,
+        error: null,
+        loaded: true,
+        result: loaded.result,
+        runError: loaded.runError,
+      };
+    } catch (error) {
+      summarizeState = {
+        ...currentSummarizeState(),
+        busy: false,
+        error: error instanceof Error ? error.message : "SUMMARIZE_CATALOGUE_UNAVAILABLE",
+        loaded: false,
+      };
+    } finally {
+      summarizeLoading = false;
+      summarizeReopen();
+    }
+  };
+  const applySummarize = async (action: SummarizeAction, payload: SummarizeActionPayload): Promise<void> => {
+    const current = currentSummarizeState();
+    const store = (patch: Partial<SummarizeDialogState>) => {
+      summarizeState = { ...current, ...patch };
+      summarizeReopen();
+    };
+    const draft = payload.draft ?? current.draft;
+    if (action === "close") {
+      // The shell has already dismissed the dialog. Keep the draft so the next
+      // Alt-T, Z reopens on the choices the user left, then let the read refresh values.
+      summarizeState = { ...current, draft };
+      return;
+    }
+    if (action === "scope") {
+      store({ draft, runError: null });
+      return;
+    }
+    if (action === "reload") {
+      await openSummarize(draft.scope);
+      return;
+    }
+    if (action === "run") {
+      if (!current.catalogue) {
+        store({ draft, busy: false, runError: current.error ?? "SUMMARIZE_CATALOGUE_UNAVAILABLE" });
+        return;
+      }
+      store({ draft, busy: true, error: null, runError: null });
+      try {
+        const issues = summarizeDraftIssues(draft, current.catalogue);
+        if (issues.length > 0) {
+          store({ busy: false, runError: issues[0].message });
+          return;
+        }
+        const openProjectIds = projectTabsForShell().map((tab) => tab.id);
+        const result = await runSummarize(
+          aiTransport,
+          state.context,
+          buildSummarizeRunBody(draft, current.catalogue, openProjectIds),
+          crypto.randomUUID(),
+        );
+        // Re-read the register so the table the user sees is the stored answer,
+        // exactly as the catalogue read at open was. The run itself stays reported;
+        // a failed follow-up read is shown as a read error, not as a failed run.
+        let catalogueAfter = current.catalogue;
+        let readError: string | null = null;
+        try {
+          catalogueAfter = await loadSummarizeCatalogue(aiTransport, state.context);
+        } catch (error) {
+          readError = error instanceof Error ? error.message : "SUMMARIZE_CATALOGUE_UNAVAILABLE";
+        }
+        summarizeState = {
+          ...current,
+          draft,
+          catalogue: catalogueAfter,
+          busy: false,
+          error: readError,
+          loaded: true,
+          result,
+          runError: null,
+        };
+      } catch (error) {
+        // A rejected roll-up keeps the server's code (SUMMARIZE_REVISION_CONFLICT,
+        // SUMMARIZE_STORE_UNAVAILABLE, a privilege denial) and no result, so the dialog
+        // reports the failure instead of a run that did not happen.
+        store({ busy: false, result: null, runError: error instanceof Error ? error.message : "SUMMARIZE_RUN_FAILED" });
+      }
+      summarizeReopen();
+      return;
+    }
+  };
   const reportBatchesReopen = () => {
     renderAppPreservingDrafts(container, state, persistence);
     openDesktopDialog(desktopHost, "report-batches", { notify: false });
@@ -4131,6 +4404,10 @@ function renderApp(
       // Tools > Level Resources: the catalogue contract and draft the host owns;
       // without this pass the dialog would forever show its loading state.
       levelResources: currentLevelResourcesState(),
+      // Tools > Summarize: the p6-summarize.v1 catalogue, the scope the fly-out chose
+      // and the draft the host owns; without this pass the dialog would forever show
+      // its loading state.
+      summarize: currentSummarizeState(),
     },
     {
       onWindowOpen: activateWindow,
@@ -4234,6 +4511,7 @@ function renderApp(
         if (name === "report-groups") void openReportGroups();
         if (name === "report-batches") void openReportBatches();
         if (name === "level-resources") void openLevelResources();
+        if (name === "summarize") void openSummarize();
         // publish-announcement is static: the announcement dialog has no fetch.
       },
       onReportWizard: (action, payload) => {
@@ -4247,6 +4525,9 @@ function renderApp(
       },
       onLevelResources: (action, payload) => {
         void applyLevelResources(action, payload);
+      },
+      onSummarize: (action, payload) => {
+        void applySummarize(action, payload);
       },
       onHome: goWorkspaceHome,
       // Rebinding is a browser-local preference: persist it, then re-render so
@@ -4803,6 +5084,15 @@ function renderApp(
     // classifies the row and hands over its id.
     onScenarioContextCommand: (command, projectId) => {
       void runScenarioContextCommand(command, projectId);
+    },
+    // The pp.24-25 menu states: the view reads the cached answer for the row it is painting,
+    // and a right-click asks for a fresh one so the next menu is current (the merge that
+    // just landed, the checkout that just happened) without a page reload.
+    scenarioMenuState: (projectId) => scenarioMenuStates.get(projectId),
+    // p.24's Source Project field, painted from the batch this session's row list asked for.
+    scenarioSourceLink: (projectId) => scenarioSourceLinks.get(projectId),
+    onScenarioMenuProbe: (projectId) => {
+      void prefetchScenarioMenuStates(projectId);
     },
     // The interactive Details surface may only replace the pane while it is
     // actually showing Details; Trace Logic and a hidden pane are untouched.
@@ -6274,6 +6564,10 @@ function renderBootstrapState(
     // The server confirmed this context, so it is safe to remember it and to
     // reopen the same project and menu after a refresh.
     currentBootstrap = bootstrap;
+    // The Projects register can be right-clicked before anything else in the session
+    // happens, so pp.24-25's menu answers are read as soon as the server confirms the context.
+    void prefetchScenarioMenuStates();
+    void prefetchScenarioSourceLinks(container);
     activeWorkspaceUserId = state.userId;
     activeWorkspaceRoles = state.roles;
     if (!state.sharedReference) {
