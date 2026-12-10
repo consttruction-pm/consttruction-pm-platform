@@ -3,7 +3,7 @@
 **Repository:** `consttruction-pm/consttruction-pm-platform`  
 **Primary branch:** `main`  
 **Current branch:** `main`  
-**Last verified SHA:** `4e325ce27`  
+**Last verified SHA:** `bb75995a0`  
 **Date:** 2026-12-10
 
 ---
@@ -247,6 +247,37 @@
 | 8 | Preview runtime | ✅ PASS — 24 ابزار شامل 10 ابزار جدید |
 | 9 | Production read-only | ✅ تأیید — هیچ تغییری در داده Production اجرا نشد |
 | 10 | مستندات | ✅ ROADMAP بروزرسانی شد |
+
+### CMP-01 — Project Comparison and Variance Analysis (COMPLETE)
+
+**وضعیت:** COMPLETE ✓  
+**SHA:** `bb75995a0`  
+**تست‌ها:** 15 tests passing
+
+**سه حالت مقایسه پیاده‌سازی شده:**
+
+1. **Project vs Baseline** — مقایسه وضعیت جاری پروژه با baseline ثبت‌شده
+   - استفاده از `P6BaselineUpdateService.compare_from_source`
+   - محاسبه انحراف تاریخ، هزینه و WBS
+
+2. **Revision vs Revision** — مقایسه دو revision مختلف از یک پروژه
+   - استفاده از `ScheduleInputSnapshotRepository`
+   - بارگذاری snapshot هر revision و مقایسه فعالیت‌ها
+
+3. **Project vs Project** — مقایسه دو پروژه مستقل
+   - تطبیق فعالیت‌ها بر اساس `activity_id`
+   - فعالیت‌های unmatched به عنوان added/removed گزارش می‌شوند
+
+**فایل‌های کلیدی:**
+- `src/construction_pm/project_comparison.py` — سرویس مقایسه و ساختار داده‌ها
+- `tests/test_project_comparison.py` — 15 تست کامل
+
+**معیار پذیرش:**
+- ✅ هر سه حالت مقایسه پیاده‌سازی شده
+- ✅ محاسبه انحراف تاریخ (روز)، هزینه و WBS
+- ✅ گزارش summary با تعداد added/removed/updated/unchanged
+- ✅ aggregate variance برای start، finish و cost
+- ✅ 15 تست passing
 
 ### معیار پذیرش Gate 1
 

@@ -5,7 +5,7 @@ wires), with the merge expressed the way the dialog expresses it — marked acti
 bands, a Prior-to-merging baseline, an After-merging outcome. Every assertion is
 anchored in Help G57535-02: printed p.21-22 of 61 (the procedure and its notes),
 printed p.112-114 of 187 (the Preview Changes to Project dialog reference) and printed
-p.24 of 61 (the reflection FAQ). Where the Help cannot be honoured at all the test
+p.25 of 61 (the reflection FAQ). Where the Help cannot be honoured at all the test
 asserts the *refusal*, never a substitute behaviour.
 """
 
@@ -384,7 +384,7 @@ def test_a_marked_band_holding_only_a_protected_deletion_is_refused(stack: Harne
     assert refused.value.detail["manual_deletion_required"][0]["entity_id"] == "A110"
 
 
-# ------------------------------------------------------- refusal states (p.21, p.24)
+# ------------------------------------------------------- refusal states (p.21, p.25)
 
 
 def test_a_fresh_reflection_has_nothing_to_merge(stack: Harness) -> None:
@@ -423,7 +423,7 @@ def test_a_non_reflection_project_is_refused(stack: Harness) -> None:
 
 
 def test_a_planner_without_project_superuser_is_refused(stack: Harness) -> None:
-    """p.21: "You will also need superuser access to the source project"; p.24 disables
+    """p.21: "You will also need superuser access to the source project"; p.25 disables
     the menu when the user lacks it for either side."""
 
     session_id, reflection_id = _edited(stack)
@@ -459,7 +459,7 @@ def test_the_platform_owner_may_merge_a_reflection_they_do_not_author(
 
 
 def test_a_checked_out_source_blocks_the_merge_even_for_its_holder(stack: Harness) -> None:
-    """p.24 lists "The source project has been checked out" without the "by another
+    """p.25 lists "The source project has been checked out" without the "by another
     user" qualifier, so this is stricter than the ordinary write-ownership rule."""
 
     session_id, reflection_id = _edited(stack)
@@ -632,7 +632,7 @@ def test_a_renamed_activity_id_becomes_a_new_source_record(stack: Harness) -> No
 def test_scheduling_dates_hidden_from_the_grid_are_applied_and_recorded(
     stack: Harness,
 ) -> None:
-    """p.24: "Scheduling related date fields are not shown in the preview but may be
+    """p.25: "Scheduling related date fields are not shown in the preview but may be
     updated upon merging changes" — so the merge applies them and the journal lists them
     instead of staying silent about an invisible write."""
 
@@ -908,7 +908,7 @@ def test_a_successful_merge_keeps_the_reflection_and_journals_the_choice(
 def test_a_failed_write_leaves_no_partial_change_and_journals_the_attempt(
     stack: Harness,
 ) -> None:
-    """p.24 answers a failed merge with "the merge process failed" plus a log, not a
+    """p.25 answers a failed merge with "the merge process failed" plus a log, not a
     half-applied project: the transaction rolls back and the attempt is recorded."""
 
     session_id, reflection_id = _edited(stack)
@@ -1027,3 +1027,102 @@ def test_the_journal_reports_what_the_difference_run_did_not_look_at(stack: Harn
     stored = journal.detail["coverage"]
     assert list(stored["compared_domains"]) == list(coverage["compared_domains"])
     assert stored["not_compared"] == coverage["not_compared"]
+
+
+# ------------------------------------- whole-record rows in the grid (p.113 of 187)
+
+
+def test_an_added_activity_gets_a_grid_line_of_its_own(stack: Harness) -> None:
+    """p.113: the Status column can say *Added*. An added activity carries no field
+    differences, so the record itself has to be the line -- and it has to offer the box the
+    plan will honour, because ``mergeRequest`` sends exactly the ids the grid offered."""
+
+    session_id, reflection_id = _edited(stack)
+    _added_activity(stack, reflection_id, "A900")
+
+    result = _merge_service(stack).merge(
+        session_id, reflection_id, dry_run=True, now=stack.clock()
+    )
+
+    added = [line for line in result["grid"] if line["status"] == "Added"]
+    assert [line["entity_id"] for line in added] == ["A900"], result["grid"]
+    line = added[0]
+    assert line["field"] == "record", line
+    assert line["value_before_merging"] == "", line
+    assert line["value_after_merging"] == "Cure slab", line
+    assert line["merge_selectable"] is True and line["marked"] is True, line
+    assert line["will_apply"] is True and line["operation"] == "activity.create", line
+    assert line["not_applied_reason"] == "", line
+
+
+def test_a_record_the_reflection_dropped_shows_not_in_reflection(stack: Harness) -> None:
+    """p.113's third status, and the reason it cannot be applied: the merge leaves the source
+    record in place, so the line carries the manual-deletion sentence instead of a write."""
+
+    session_id, reflection_id = _edited(stack)
+    _delete_activity(stack, reflection_id, "A110")
+
+    result = _merge_service(stack).merge(
+        session_id, reflection_id, dry_run=True, now=stack.clock()
+    )
+
+    removed = [line for line in result["grid"] if line["status"] == "Not in Reflection"]
+    assert [line["entity_id"] for line in removed] == ["A110"], result["grid"]
+    line = removed[0]
+    assert line["value_before_merging"] and line["value_after_merging"] == "", line
+    assert line["will_apply"] is False and line["operation"] == "", line
+    assert "deleted from the source by hand" in line["not_applied_reason"], line
+
+
+def test_a_duplicate_record_reaches_the_grid(stack: Harness) -> None:
+    """DEC-005's promise, on screen rather than only in the report: the collision is an extra
+    line that names the pair, refuses a checkbox, is never applied, and says why."""
+
+    session_id, reflection_id = _edited(stack)
+    scope = BackendScope(PREVIEW_TENANT_ID, reflection_id, 0)
+    template = list(stack.relationships.list(scope))[0]
+    stack.relationships.save(
+        RelationshipMaster(
+            scope=scope,
+            relationship_id="DUP-GRID",
+            predecessor_id=template.predecessor_id,
+            successor_id=template.successor_id,
+            relationship_type=template.relationship_type,
+            lag_value=Decimal("0"),
+            lag_unit=DurationUnit.WORKING_DAY,
+        ),
+        expected_revision=0,
+    )
+
+    result = _merge_service(stack).merge(
+        session_id, reflection_id, dry_run=True, now=stack.clock()
+    )
+
+    duplicates = [line for line in result["grid"] if line["status"] == "Duplicate Record"]
+    assert len(duplicates) == 1, result["grid"]
+    line = duplicates[0]
+    assert line["entity_id"] == (
+        f"{template.predecessor_id}~{template.successor_id}~RelationshipType.FS"
+    ), line
+    assert line["classification"] == "ambiguous", line
+    assert line["merge_selectable"] is False and line["marked"] is False, line
+    assert line["will_apply"] is False and line["operation"] == "", line
+    assert "not resolved automatically" in line["not_applied_reason"], line
+    assert line["value_before_merging"] == line["value_after_merging"] == "A100 -> A110", line
+
+
+def test_a_row_with_only_hidden_fields_still_has_no_grid_line(stack: Harness) -> None:
+    """The boundary of the rule above: DEC-009 hides scheduling dates from the preview, and
+    such a row *does* carry field details. Synthesising a line for it would undo that ruling."""
+
+    session_id, reflection_id = _edited(
+        stack, ("A100", {"planned_finish": date(2026, 12, 20)})
+    )
+
+    result = _merge_service(stack).merge(
+        session_id, reflection_id, dry_run=True, now=stack.clock()
+    )
+
+    updated = [line for line in result["grid"] if line["entity_id"] == "A100"]
+    assert updated == [], result["grid"]
+    assert result["scheduling_fields_applied"], result
