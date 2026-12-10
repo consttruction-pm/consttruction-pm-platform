@@ -11,7 +11,7 @@ Two authorities shape this module.
   and **Value after merging** (the reflection). Status has exactly four
   documented values — *Added*, *Updated*, *Not in Reflection* and *Duplicate
   Record* — and the FAQ adds that "Scheduling related date fields are not shown
-  in the preview but may be updated upon merging changes" (p.24).
+  in the preview but may be updated upon merging changes" (p.25).
 * The registered requirement. ``docs/architecture/PROJECT_COMPARISON_AND_
   VARIANCE_ANALYSIS.md`` (CMP-01, the CUBI-003 comparison need) demands
   immutable revision-bound snapshots (§2, §4), deterministic results (§27),
@@ -119,7 +119,7 @@ GROUP_BY_SUBJECT_AREA = "subject_area"
 # the optimistic-concurrency counter of the row that holds them.
 _VOLUME_FIELDS = frozenset({"scope", "record_revision"})
 
-# Help p.24: scheduling-related date fields are recorded but not displayed.
+# Help p.25: scheduling-related date fields are recorded but not displayed.
 # Actual dates are progress data an Activity Owner enters, so they stay visible;
 # these are the values a reschedule produces.
 _SCHEDULING_DATE_FIELDS = frozenset(
@@ -244,7 +244,7 @@ class EntityDifference:
     def merge_selectable(self) -> bool:
         """Whether the Merge column can carry this row.
 
-        Help p.20 marks check boxes per changed activity, and p.24 says a duplicate
+        Help p.20 marks check boxes per changed activity, and p.25 says a duplicate
         record is not resolved by merging, so a project-level row and a collision
         have nothing to mark even though they are still displayed.
         """
@@ -265,7 +265,7 @@ class EntityDifference:
         if self.status == STATUS_NOT_IN_REFLECTION:
             return CLASS_REMOVED
         if self.status == STATUS_DUPLICATE_RECORD:
-            # Help p.24: a duplicate is not resolved automatically by a merge, so
+            # Help p.25: a duplicate is not resolved automatically by a merge, so
             # which record the change belongs to is genuinely undetermined.
             return CLASS_AMBIGUOUS
         names = {item.classification for item in self.fields}
@@ -353,7 +353,7 @@ def _compare_records(
                 shown=not scheduling,
                 note=(
                     "scheduling related date field: not shown in the preview, "
-                    "updated when changes are merged (G57535-02 p.24)"
+                    "updated when changes are merged (G57535-02 p.25)"
                     if scheduling
                     else ""
                 ),
@@ -1006,7 +1006,7 @@ class ScenarioDifferenceService:
                     wbs_id=label_wbs_id,
                     note=(
                         "duplicate milestone id: merging will not resolve it "
-                        "automatically (G57535-02 p.24)"
+                        "automatically (G57535-02 p.25)"
                     ),
                 )
             )
@@ -1108,7 +1108,7 @@ class ScenarioDifferenceService:
                     activity_id=activity_id,
                     note=(
                         "duplicate activity id: resources will not be updated "
-                        "automatically by a merge (G57535-02 p.24)"
+                        "automatically by a merge (G57535-02 p.25)"
                     ),
                 )
             )
