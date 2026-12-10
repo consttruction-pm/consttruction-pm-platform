@@ -30,6 +30,7 @@ from io import BytesIO
 import pytest
 
 from construction_pm.activity_master_repository import SQLiteActivityMasterRepository
+from construction_pm.application.authorization import AuthorizationError
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.importing.reference_journal import SQLiteReferenceJournal
 from construction_pm.p6_resource_assignment_repository import (
@@ -1032,6 +1033,70 @@ def test_the_source_links_route_is_read_only(runtime) -> None:
     # Only this one batch path is owned; an invented sibling must not be answered here.
     status, body = _request(runtime.app, "GET", "/api/scenario/source-flags", cookie=owner)
     assert status == 404, body
+
+
+def test_a_denied_what_if_mark_answers_the_create_route_with_403(runtime) -> None:
+    """p.88's Note over the deployed composition: a grant refusal, in words, at 403.
+
+    The transport table is what makes the split visible outside Python. An unlisted code
+    answers 400 (a request the caller can edit), the write failure answers 500 (a broken
+    deployment), and only a listed grant refusal answers 403 -- the status that tells a
+    client to go and ask for the access right instead of retrying the same call. The
+    refusal is staged on the composition's own lifecycle object because the real policy
+    cannot refuse it for the creator of the project (see
+    ``test_a_denied_what_if_mark_is_answered_as_a_grant_refusal`` for the reasoning, and
+    ``test_status_event_is_recorded_for_the_what_if_change`` for the ordinary mark).
+
+    The reflection id is supplied rather than auto-named: the refusal leaves a real project
+    behind, and a ``-R1`` leftover would collide with every later ``_reflection`` call in
+    this module.
+    """
+
+    owner = _session(runtime, OWNER)
+    lifecycle = runtime.lifecycle_api
+    original = lifecycle.set_project_status
+
+    def refuse(*args, **kwargs):
+        raise AuthorizationError("authorization denied for permission=project.admin")
+
+    lifecycle.set_project_status = refuse
+    try:
+        status, body = _request(
+            runtime.app,
+            "POST",
+            _scenario_path(SOURCE, "reflections"),
+            body={"reflection_project_id": "preview-rps-01-sc17-denied"},
+            cookie=owner,
+        )
+    finally:
+        lifecycle.set_project_status = original
+
+    assert status == 403, body
+    assert body["code"] == "SCENARIO_STATUS_WRITE_DENIED", body
+    assert body["message_key"] == "error.scenario_status_write_denied", body
+    assert "access rights" in body["message"], body
+    assert body["details"]["access_rights_required"] is True, body
+    assert body["detail"]["reflection_project_id"] == "preview-rps-01-sc17-denied", body
+    assert "authorization denied" in body["details"]["reason"], body
+
+    # The sentence the client will show promises two things; both are read back here from
+    # the product rather than asserted only inside one layer: the project exists, and it is
+    # not a reflection.
+    read_status, read = _request(
+        runtime.app, "GET", _scenario_path("preview-rps-01-sc17-denied"), cookie=owner
+    )
+    assert (read_status, read["code"]) == (404, "SCENARIO_NOT_A_REFLECTION"), read
+
+    # And the ordinary create on the same composition still answers 201, so the staged
+    # refusal above cannot be an artefact of a broken fixture.
+    restored = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"reflection_project_id": "preview-rps-01-sc17-granted"},
+        cookie=owner,
+    )
+    assert restored[0] == 201, restored[1]
 
 
 def test_the_source_links_route_answers_the_same_twice_and_writes_nothing(runtime) -> None:

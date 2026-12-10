@@ -248,6 +248,19 @@ export function alreadyMergedReason(locale: string): string {
   );
 }
 
+/**
+ * p.88's Note, in the page's own words: the reflection exists, but it never became
+ * What-If, so it cannot be merged from this session. Named apart from a write failure
+ * because the user's next step differs: one needs an access grant, the other a retry.
+ */
+export function statusWriteDeniedReason(locale: string): string {
+  return t(
+    locale,
+    "The reflection project was created, but it could not be marked What-If. Changing a project's status requires the appropriate access rights, so this reflection cannot be merged from this session.",
+    "پروژهٔ بازتاب ساخته شد، اما نتوانست وضعیت فرضی بگیرد؛ تغییر وضعیت یک پروژه به دسترسی مناسب نیاز دارد، بنابراین این بازتاب از این نشست ادغام نخواهد شد.",
+  );
+}
+
 /** DEC-008/DEC-005: the diff engine answers an identical reflection with this code. */
 export function nothingToMergeReason(locale: string): string {
   return t(
@@ -303,6 +316,7 @@ export function mergeTransactionUnavailableReason(locale: string): string {
 
 const refusalReasons: Readonly<Record<string, (locale: string) => string>> = Object.freeze({
   SCENARIO_ALREADY_MERGED: alreadyMergedReason,
+  SCENARIO_STATUS_WRITE_DENIED: statusWriteDeniedReason,
   SCENARIO_NOTHING_TO_MERGE: nothingToMergeReason,
   SCENARIO_SOURCE_CHECKED_OUT: sourceCheckedOutReason,
   SCENARIO_SELECTION_EMPTY: emptySelectionReason,
@@ -380,6 +394,8 @@ export function menuEntryReason(locale: string, code: string): string {
       return sourceCheckedOutReason(locale);
     case "SCENARIO_ALREADY_MERGED":
       return alreadyMergedReason(locale);
+    case "SCENARIO_STATUS_WRITE_DENIED":
+      return statusWriteDeniedReason(locale);
     case "SCENARIO_CROSS_TENANT_LINK":
       return t(
         locale,

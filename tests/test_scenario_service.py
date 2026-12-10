@@ -20,7 +20,10 @@ from construction_pm.activity_master_repository import (
     ActivityMaster,
     SQLiteActivityMasterRepository,
 )
-from construction_pm.application.authorization import default_project_policy
+from construction_pm.application.authorization import (
+    AuthorizationError,
+    default_project_policy,
+)
 from construction_pm.application.project_lifecycle import (
     ProjectLifecycleService,
     ProjectSummary,
@@ -669,6 +672,90 @@ def test_a_failed_copy_leaves_an_unlinked_reflection_and_is_audited(
     )
     assert failure["detail"]["reason"] == "REL_TEST_FAILURE"  # type: ignore[index]
     assert failure["actor_user_id"] == "author-1"
+
+
+def test_a_denied_what_if_mark_is_answered_as_a_grant_refusal(harness: Harness) -> None:
+    """G57535-02 printed p.88 of 93, the Note (corpus 6541-6542).
+
+    "Changing a project's status requires the appropriate access rights." The answer
+    has to be the missing grant it is and not the broken write the old code claimed,
+    because the two send the operator to different places: one goes to an
+    administrator, the other retries. It also has to name the reflection project that
+    stays behind, since this repository has no project-delete path (DEC-003/DEC-004).
+
+    The seam is the lifecycle call itself, and that is honest about what the page
+    means here: under the real policy the Note is defence-in-depth. The creator of a
+    project owns it (`create_project` writes the owner row, and
+    `permissions_for_access_level` gives an owner every permission), so the session
+    that just made the reflection always holds `project.admin` on it — the ordinary
+    mark is what `test_status_event_is_recorded_for_the_what_if_change` proves. What
+    this service owns is the classification of the `AuthorizationError` its
+    dependency is allowed to raise, which is what this test drives.
+    """
+
+    session_id = harness.sign_in("author-1", ("project_admin",))
+    _seed_source(harness, session_id)
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise AuthorizationError("authorization denied for permission=project.admin")
+
+    harness.lifecycle.set_project_status = refuse  # type: ignore[method-assign]
+
+    with pytest.raises(ScenarioError) as refused:
+        harness.service.create_reflection(session_id, SOURCE, now=harness.clock())
+
+    assert refused.value.code == "SCENARIO_STATUS_WRITE_DENIED"
+    assert refused.value.detail["access_rights_required"] is True
+    reflection_id = refused.value.detail["reflection_project_id"]
+    assert reflection_id == f"{SOURCE}-R1"
+    # The sentence is the page's own reason, not the bare code: DEC-008.
+    assert "access rights" in str(refused.value)
+    # Nothing became a reflection: no link row, so every merge surface refuses it.
+    assert harness.scenarios.get(PREVIEW_TENANT_ID, reflection_id) is None
+    assert harness.scenarios.list_for_source(PREVIEW_TENANT_ID, SOURCE) == ()
+    with pytest.raises(ScenarioError) as not_a_reflection:
+        harness.service.require_reflection(PREVIEW_TENANT_ID, reflection_id)
+    assert not_a_reflection.value.code == "SCENARIO_NOT_A_REFLECTION"
+    # The refusal says the project exists but stayed unmarked, so both halves of that
+    # claim are read back from the store rather than trusted from the message.
+    left = harness.lifecycle.get_project(session_id, reflection_id, now=harness.clock())
+    assert left.status != "what_if"
+    assert "scenario.reflection.create" not in [
+        event["action"] for event in harness.audit.events
+    ]
+
+
+def test_a_storage_failure_during_the_what_if_mark_keeps_the_write_failure_answer(
+    harness: Harness,
+) -> None:
+    """The other half of the split: a real write failure is still a 500-shaped error.
+
+    Splitting p.88's Note out is only correct if nothing that was a failure before
+    becomes a grant problem now, so the same seam that refuses with
+    `AuthorizationError` refuses here with an ordinary storage fault and the code, the
+    message and the carried reason have to come out exactly as they used to.
+    """
+
+    session_id = harness.sign_in("author-1", ("project_admin",))
+    _seed_source(harness, session_id)
+
+    def explode(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("database is locked")
+
+    harness.lifecycle.set_project_status = explode  # type: ignore[method-assign]
+
+    with pytest.raises(ScenarioError) as failed:
+        harness.service.create_reflection(session_id, SOURCE, now=harness.clock())
+
+    assert failed.value.code == "SCENARIO_STATUS_WRITE_FAILED"
+    assert failed.value.detail["access_rights_required"] is False
+    assert failed.value.detail["reason"] == "database is locked"
+    assert failed.value.detail["reflection_project_id"] == f"{SOURCE}-R1"
+    assert "access rights" not in str(failed.value)
+    assert (
+        harness.scenarios.get(PREVIEW_TENANT_ID, failed.value.detail["reflection_project_id"])
+        is None
+    )
 
 
 def test_a_successful_reflection_is_audited_once(harness: Harness) -> None:
