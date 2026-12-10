@@ -623,3 +623,76 @@ watch-503-437a.json probe-loop-437a.json`) exits 0 with **13/13** criteria holdi
 regression appeared in the surfaces this register claims (`/api/session`, `/api/projects`,
 `/api/health/ready`, 5xx count, pool counters, drift bucket identity). Nothing in this round changed a
 production setting, promoted or rolled back a deployment, or wrote data.
+
+## 2026-12-10 — reconciling the 2026-11-26 canonical-alias record with the build witnessed today
+
+**Why this section exists.** Item 4 of the 2026-11-26 remediation list instructs a future reader to re-verify
+`/api/health/ready` "at version 22 / 109 tables with structural drift empty". Read literally today that target
+is unreachable: the schema is at `version=48`, `tables=147` on the build the alias serves, and the drift shape
+moved from a checksum entry to an explained `revision` entry. The 2026-11-26 numbers are deliberately left
+untouched as the dated record they are; this section supersedes them for re-verification purposes only.
+
+**Re-confirmed by measurement (15:32Z, anonymous GETs only, `alias-recon-1532.json`).** Root cause #1 still
+holds. `cubi-web-preview.vercel.app` answers `200` with a 3,847-byte static page on `/` and **404** on `/login`,
+`/api/health/live`, `/api/health/ready` and `/api/projects` — the same byte size recorded on 2026-11-26, i.e.
+the short domain is still assigned to a static public-site deployment carrying no application routes. The
+git-main witness origin answers `200 /` (5,063 B), `200 /login` (22,054 B), `200 /api/health/live`
+(`{"status":…}`, 15 B), `200 /api/health/ready` with keys `components`/`pool`/`schema`/`status`, and
+`401 SESSION_REQUIRED` on `/api/projects`. Root cause #2's deployment identifier (`2y8d6xaco`) was **not**
+re-read: `vercel alias ls` returned no usable rows in this session, so no claim is made about which deployment
+the short domain points at — only about what it serves.
+
+**The witness target as of today.** `version=48`, `tables=147`, `checksum_items=0`, exactly one `revision`
+drift item (`project-lifecycle` `fd930754ba53` → `31e9fec9fa71`, step 5), `pool = {"idle":1,"live":1,"max":2,
+"pooled":1}`, `/api/session` and `/api/projects` answering 401 without a cookie, `/login` 200, and no 5xx.
+**Verification of this target, and how it is bound to a build.** The figures above were taken again
+independently at 15:40:16Z by `verify-round.py` (anonymous GETs only, artifact `verify-recon-1541.json`):
+`status=ready`, `version=48`, `tables=147`, `checksum_items=0`, `structural_items=0`, one `revision` item
+(`project-lifecycle` `fd930754ba53` → `31e9fec9fa71`, step 5), `pool = {"idle":1,"live":1,"max":2,"pooled":1}`,
+and per route `/` 200 (5,063 B), `/login` 200 (22,054 B), `/api/health/live` 200 (15 B), `/api/health/ready`
+200 (491 B), `/api/session` 401 (107 B), `/api/projects` 401 (107 B), `five_xx = []`, `any_secret_in_body =
+false`. Two rounds 20 minutes apart agree item for item. The deployment binding was read from one source rather
+than inferred: `vercel ls -p cubi-web-preview --json` at 15:42:26Z shows the row
+`dpl_Bz3bPiPAXMiPgaU9M9fm5vWmtnUT`, `target=production`, `state=READY`, `meta.githubCommitSha=c1c5e5b57…` — the
+same row carries the deployment id and the commit it was built from, so the 15:19:51Z round (`witness-post-c1c5e5b57-1519.json`,
+scored 5/5 with `predict-next-build.py`, exit 0) is attributed to `c1c5e5b57` on `state=READY` plus ancestry.
+Between the two rounds main took one more merge: `139144231` (PR #2346, CB-20 portfolio selection), built as
+`dpl_3eskAuNhUGtxcojvjuaNHPQzfDSE` and READY at 15:38:31Z; `git merge-base --is-ancestor c1c5e5b57 139144231`
+→ yes, measured 15:42:26Z. Its delta from `c1c5e5b57` is 15 files, **0** under `src/construction_pm/migrations`
+and **0** matching `^src/construction_pm/(deployment/|production_runtime\.py)`, which is why the schema figures
+did not move. The 15:40:16Z round falls after that alias switch, so it is recorded here as corroboration of
+stability across the switch and not as a fresh measurement of `c1c5e5b57`; the attributable post-deploy witness
+for `139144231` is a standing-duty round, which was already armed when it landed.
+
+**Status of this section: DOCUMENTED DIVERGENCE, recorded with its date and build — not a silent edit and not
+a defect claim.** Help v26 is the authority for product behavior a user can see and exercise; it carries no
+clause about how many migrations or tables the platform keeps. That was checked rather than assumed: across
+`origin/main`, the figure "22 / 109 tables" appears only in internal records — this file (lines 299 and 313),
+`docs/governance/PROJECT_STATE_LEDGER.md` (lines 1693, 1764, 1774) and the 2026-11-26 probe JSON — and never in
+Help-derived acceptance text. With the authority silent, the divergence path applies: the schema state witnessed
+today (`version=48`, `tables=147`, one explained `revision` item, `checksum_items=0`, build `c1c5e5b57`,
+measured 2026-12-10 15:19:51Z) is recorded as the re-verification target, the 2026-11-26 numbers stay in place as
+their own dated record, and no capability was removed, simplified or re-specified by this section.
+
+**Follow-up owned elsewhere, flagged here.** `docs/governance/PROJECT_STATE_LEDGER.md` still states in the
+present tense that "the current main deployment reports schema 22 / 109 tables" (lines 1764 and 1774). That file
+is outside this line's scope (`deployment/*`, `production_runtime.py`), so its lines are deliberately not
+rewritten here; the correction belongs to a sweep by that file's own unit, and the numbers to use are the ones
+witnessed above.
+
+**LIF-06: recorded as a registered divergence, with both readings costed.** The 2026-11-26 text conditions
+LIF-06 on a real login succeeding "on the Vercel domain". On 2026-12-10 a full cycle — `POST /api/session` 200 →
+`GET /api/session` 200 → `GET /api/projects` 200 → `DELETE /api/session` 204 with the CSRF header replayed from
+the non-`HttpOnly` cookie → `GET /api/session` 401 → token replay 401 (`revocation_proved = true`) — succeeded on
+a Vercel origin (the git-main alias, served build `5102a4e7f`, owner-authorized, artifact
+`e2e-login-5102a4e7f-1796877860.json`). Readings, both priced: (a) if "the Vercel domain" means any
+Vercel-served origin that follows main, the acceptance evidence already exists and the only cost is editing one
+row from `BLOCKED_EXTERNAL` to `VERIFIED`, which is what the witness above supports; (b) if it means specifically
+`cubi-web-preview.vercel.app`, or a host equal to `CONSTRUCTION_PM_PUBLIC_ORIGIN`, then no amount of further
+probing changes the state — the blocker is a dashboard action (reassign the short domain, or declare exactly one
+canonical origin and set the variable), which is a production setting change and therefore stays with the owner.
+This section registers the divergence and the evidence dated 2026-12-10; it does not flip the row, because
+choosing between (a) and (b) is a definition decision, not a measurement one.
+
+**No production change was made for this section.** Nothing was promoted, rolled back, renamed or reconfigured;
+no credential was typed or printed; all reads above are anonymous and GET-only.

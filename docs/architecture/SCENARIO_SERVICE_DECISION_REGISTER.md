@@ -665,14 +665,17 @@ agreement, so it would need its own guard instead.
 
 ## DEC-015 — the register's Source Project column is answered by the scenario service; the Columns ▸ Customize dialog is not this line's surface
 
-**Status: BLOCKED — the divergence below is a proposal, not a decision (owner ruling needed, 2026-12-10).**
-A `DOCUMENTED DIVERGENCE` row in this register records that Line 2 shipped one reading of a Help clause;
-it does not retire the clause. Two readings remain open and both are costed here so the choice is the owner's:
+**Status: DOCUMENTED DIVERGENCE — Option A is the recorded path, with witness (Line 2, 2026-12-10).**
+The owner's ruling of 2026-12-10 retires the wait: Help v26 is the authority, and where Help is not
+explicit the divergence is *recorded* rather than left BLOCKED for a decision nobody is holding. This
+row does not retire the clause — the visibility half stays a documented debt, stated below with its
+cost — but it stops presenting an open question to the owner. Both readings stay costed here because
+the rejection of Option B is a measurement, not a preference:
 
 - **Option A — the column stays always-present and the dialog is another line's work.** Nothing further
   lands in this unit; p.24's procedure (15636-15641) stays unexecutable for a real user, and the row in
-  the audit matrix keeps a BLOCKED status until the command-bar line lists `Source Project` in
-  *Customize*. Cost: zero additional code here, one permanent documentation debt, and the visibility
+  the audit matrix (Line 3's file, not edited by this line) keeps its open status until the
+  command-bar line lists `Source Project` in *Customize*. Cost: zero additional code here, one permanent documentation debt, and the visibility
   half of the clause is covered by no test.
 - **Option B — Line 2 also implements the Customize entry for this one field.** Cost: it crosses the
   DEC-011 ownership boundary into the column-editor surface (`apps/web/src/workspace-view.ts` plus the
@@ -681,8 +684,23 @@ it does not retire the clause. Two readings remain open and both are costed here
   a coordinated single PR, not an amendment to this one. It also makes this column's visibility a
   special case of a dialog that has no other scenario field in it.
 
-This line has implemented only the value half (the batch read and the read-only cell). It has **not**
-decided that the visibility half is out of scope for the product; that is the open question above.
+This line has implemented only the value half (the batch read and the read-only cell). The visibility
+half is recorded as divergent, not as absent by accident, and the measurement below is what that
+recording rests on.
+
+**Witness (measured on `c1c5e5b57`, 2026-12-10).**
+
+| check | result |
+| --- | --- |
+| Projects register header | `apps/web/src/workspace-view.ts:4072-4073` — one fixed `<thead>`, **9 `<th>` cells**, derived from no stored preference; the only place a row carries the link is `workspace-view.ts:4017`, as `<code data-project-source-link=…>` (an element, not an input, which is how p.24's "this field is read-only" is honoured) |
+| what the Columns dialog actually edits | `apps/web/src/main.ts:4933` opens `openP6ColumnsDialog` with `state.p6FieldRegistry` and reads its catalog through `loadLayoutCatalog(…, "activity")`; the registry read is `src/construction_pm/backend_p0/workspace_read_provider.py:322` → `list_fields(scope, registry_version, "Activity")` |
+| is `source_project` a registry field? | `grep -c "source_project" src/construction_pm/p6_field_registry_repository.py` → **0**; the field registry is per-project/revision but its subject areas are the activity table's |
+| the value half that *is* pinned | `tests/test_scenario_source_links.py` — 8 column tests (`:57`, `:82`, `:109`, `:126`, `:143`, `:167`, `:192`, `:213`) over the batch route, plus the browser witness `apps/web/e2e/projects-scenario-menu-state-e2e.mjs` and the p.24 row of `docs/audit/fix-log-scenario.md` |
+| consequence, stated plainly | p.24's procedure (15636-15641) is **not executable in CUBI**: there is no project-register column chooser to move the field into, and the field cannot be hidden either. The visible outcome the FAQ promises is served, the route to it is not. |
+
+Option B stays rejected for the recorded reason, not because nobody priced it: it enters the
+column-editor surface (DEC-011), needs a per-user project-register preference that does not exist, and
+collides with the command-bar line's files, which this line does not edit.
 
 **Question.** Help G57535-02 (printed **p.24** of 61, corpus lines 15633-15643) answers
 "Can I view the link in the reflection to the source project?" with a five-step procedure whose
@@ -747,9 +765,12 @@ shrinks to the batch route plus a column id the dialog can list.
 
 ## DEC-016 — p.24's Contributor module note has no module to gate against (DOCUMENTED DIVERGENCE), and the reflection's OBS is the source's own assignment
 
-**Status: BLOCKED — the divergence below is a proposal, not a decision (owner ruling needed, 2026-12-10).**
-Two readings stay open, and the pin test deliberately fails on the second one so the clause has to be
-re-read rather than quietly dropped:
+**Status: DOCUMENTED DIVERGENCE — Option A is the recorded path, with witness (Line 2, 2026-12-10).**
+The owner's ruling of 2026-12-10 retires the wait. Help v26 states no rule about which module keys an
+installation has — the row's own evidence paragraph says so — so this is the case the ruling names:
+where Help is not explicit, the divergence is recorded with a witness rather than held open. Both
+readings stay costed, and the enforcement half is not a claim: the pin test deliberately fails the
+moment a Contributor module appears, so the clause has to be re-read instead of quietly dropped.
 
 - **Option A — record the clause as unobservable.** Keep `MODULE_KEYS == ("engineering", "enterprise")`
   pinned and the divergence BLOCKED in the matrix. Cost: no code, no migration, but p.24's Contributor
@@ -762,8 +783,20 @@ re-read rather than quietly dropped:
   and tests outside `scenario/*`. That is a security change with an owner decision and a review in front
   of it, not a scenario unit.
 
-Line 2 implemented the OBS half (the reflection inherits the source's `obs_id`) and pinned, did not
-resolve, the Contributor half.
+Line 2 implemented the OBS half (the reflection inherits the source's `obs_id`) and recorded the
+Contributor half as unobservable.
+
+**Witness (measured on `c1c5e5b57`, 2026-12-10).** `construction_pm.security_privileges.MODULES`
+(`security_privileges.py:1036`) defines exactly `engineering` and `enterprise`, `MODULE_KEYS` is
+derived from it at `:1055`, and the pin at `tests/test_scenario_source_links.py:274-277` —
+`test_the_contributor_module_note_has_no_module_to_gate_yet`, defined at `:258` — asserts that derived
+inventory, so
+adding a Contributor module without reading p.24's sentence (corpus 15624-15629, printed under the
+`Page 24 of 61` footer at 15665) fails the suite. The OBS half has its own pin at
+`tests/test_scenario_source_links.py:224`
+(`test_the_reflection_is_created_assigned_to_the_sources_obs`). Every WBS/activity write a reflection
+makes is governed by the gates the product does have (`privilege_gates.py`), which is what the
+sentence's *effect* reduces to in CUBI today.
 
 **Question.** The same printed page carries two sentences that name surfaces outside the scenario
 journey: "Regardless of security privilege settings, users with Contributor module access (assigned

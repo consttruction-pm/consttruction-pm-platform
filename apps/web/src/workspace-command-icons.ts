@@ -46,6 +46,9 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // glyph the open-layout row uses; its child rows resolve by prefix below.
   "file.recent": "folder",
   "file.open-layout": "folder",
+  // Help v26's File > Select Project Portfolio opens a chooser over a set of projects,
+  // the same container gesture as the other File rows that reach a project collection.
+  "file.select-portfolio": "folder",
   "file.save-layout": "save",
   "file.save-layout-as": "saveAs",
   "file.settings": "project",
