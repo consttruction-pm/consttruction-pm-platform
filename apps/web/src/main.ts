@@ -220,7 +220,7 @@ import { mountWorkspaceExpensesPage } from "./workspace-expenses.js";
 import { mountWorkspaceRisksPage } from "./workspace-risks.js";
 import { mountWorkspaceReportsPage } from "./workspace-reports.js";
 import { mountWorkspaceTrackingPage } from "./workspace-tracking.js";
-import { loadPreferences, mountWorkspaceAdministrationPage } from "./workspace-administration.js";
+import { loadPreferences, loadUsers, mountWorkspaceAdministrationPage } from "./workspace-administration.js";
 import { mountWorkspaceExchangePage } from "./workspace-exchange.js";
 import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-activity-export.js";
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
@@ -228,6 +228,7 @@ import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
+import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
 import { mountWorkspaceReplaceDialog } from "./workspace-replace.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
@@ -3407,6 +3408,36 @@ function renderApp(
           state.p6Layout?.metadata?.layoutName ? String(state.p6Layout.metadata.layoutName) : "",
         );
         if (name && name.trim()) void saveLayoutAs(name.trim());
+        return;
+      }
+      case "view.tracking-layouts": {
+        // Help v26 Ch.8, printed "Page 2 of 31": "Choose Enterprise, Tracking, then choose View,
+        // Layout, Open" (docs/reference/help/engineering-v26/pages.txt). This is the server's
+        // tracking-layout register — the documents under
+        // /p6/tracking-layouts — not the CUBI activity-layout chooser above, which saves a
+        // presentation snapshot in the layout document. The window's own /catalogue read decides
+        // which kinds and availability rows it offers, `canRecord` only disables writes the
+        // project's own privilege gate would refuse, and the "Another User" directory is passed as
+        // a loader because /administration/users is an admin route: a tracker reads the register
+        // without reading the directory, and the window then shares by id. Closing needs no
+        // workspace re-read: the register stores layout documents and touches no activity row.
+        mountWorkspaceTrackingLayoutsDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          // Help p.3 words the availability choice as "All Users, the Current User, or Another
+          // User"; the register stores the id, so the frame is told which account that is.
+          currentUserId: activeWorkspaceUserId,
+          fields: state.p6FieldRegistry?.fields ?? [],
+          users: async () => {
+            const view = await loadUsers(
+              new FetchApiTransport(window.location.origin),
+              state.context,
+            );
+            return view.ok ? view.data.users : [];
+          },
+        });
         return;
       }
       case "view.zoom-in":

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 /**
  * The shared modal scope (line 3 audit, owner decision ب).
  *
- * Four Tools windows open as a `<dialog>` appended to `document.body`, so they are not
+ * Five Tools windows open as a `<dialog>` appended to `document.body`, so they are not
  * descendants of `.cp-p6`, and the register rules that style their markup used to be
  * unreachable for them. The fix is one scope class the frames carry plus aliases on those
  * rules; `docs/workspace/evidence/line3-audit-followup-2026-12-07/modal-register-css-migrate.py`
@@ -21,6 +21,8 @@ const FRAME_SOURCES = [
   "workspace-global-changes.ts",
   "workspace-comparisons.ts",
   "workspace-apply-actuals.ts",
+  // TRK-002 opens the Tracking Layouts register the same way, on `document.body`.
+  "workspace-tracking-layouts.ts",
 ];
 
 /** Every selector list in the file, as alternatives, with the declaration body. */

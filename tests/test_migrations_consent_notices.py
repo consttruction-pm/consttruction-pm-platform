@@ -76,8 +76,9 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
     # choice), 43 (the report group and batch registers), 44 (the account types
     # and the collaboration grant columns), 45 (the universal AI gateway
     # registry), 46 (the stored-baseline registers), 47 (the identity
-    # account-type columns) and 48 (the global change registers) follow the consent register,
-    # so a database recorded through step 35 now applies all thirteen of them.
+    # account-type columns), 48 (the global change registers), 49 (the tracking-layout
+    # register) and 50 (the leveling-log register) follow the consent register, so a
+    # database recorded through step 35 now applies all fifteen of them.
     assert [step["version"] for step in report.applied] == [
         36,
         37,
@@ -92,6 +93,8 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
         46,
         47,
         48,
+        49,
+        50,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 36))
