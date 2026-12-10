@@ -385,3 +385,70 @@ def test_a_failed_write_leaves_no_row_behind(store):
     assert [log.log_id for log, _ in store.list_logs(tenant_id=TENANT, project_id=PROJECT)] == [
         lid("c")
     ]
+
+
+def test_a_row_stored_before_the_assignment_note_existed_still_reads(store):
+    """The contract stays v1 because the note is additive, and old rows must survive it.
+
+    The register has no migration and bumping ``LEVELING_LOG_CONTRACT`` would make
+    every already-stored log unreadable (``log_from_payload`` refuses a foreign
+    ``schema_version``), so the pre-assignment-note document is what this deployment
+    still holds. Here it is rebuilt exactly as the previous code wrote it -- three
+    keys absent, digest computed over that form -- and read back through the store's
+    own path. The stored digest is what the row asserted when it was written; a later
+    code version re-deriving a different string is not evidence that the run changed.
+    """
+
+    fresh = _log("d")
+    _insert(store, fresh)
+    old_document = json.loads(json.dumps(fresh.as_document()))
+    for row in old_document["deferred"]:
+        for key in ("assignment_id", "is_driving", "diagnostic_code"):
+            row.pop(key, None)
+    assert old_document["deferred"], "the run has to leave a note for this to mean anything"
+    assert all(
+        set(row) == {
+            "activity_id",
+            "resource_id",
+            "period",
+            "reason",
+            "excess",
+            "total_float",
+            "still_over_allocated",
+        }
+        for row in old_document["deferred"]
+    )
+    old_json = json.dumps(old_document, sort_keys=True, separators=(",", ":"))
+    assert old_json != fresh.canonical()  # the encoding really did change
+    old_digest = hashlib.sha256(old_json.encode("utf-8")).hexdigest()
+    encoded_document = json.dumps(
+        old_document, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    store.connection.execute(
+        "UPDATE leveling_logs SET document_json = ?, canonical_sha256 = ?"
+        " WHERE tenant_id = ? AND project_id = ? AND log_id = ?",
+        (
+            encoded_document,
+            old_digest,
+            TENANT,
+            PROJECT,
+            lid("d"),
+        ),
+    )
+    store.connection.commit()
+
+    # A read of the old row works, and the assignment identity is simply absent.
+    log, _ = store.get(tenant_id=TENANT, project_id=PROJECT, log_id=lid("d"))
+    assert log.log_id == lid("d")
+    assert log.deferred
+    assert [(row.assignment_id, row.is_driving, row.diagnostic_code) for row in log.deferred] == [
+        (None, None, None)
+    ] * len(log.deferred)
+    assert log.feasibility.verdict == fresh.feasibility.verdict
+    assert [row.reason for row in log.deferred] == [row.reason for row in fresh.deferred]
+
+    # The listed row -- what the window shows -- is unchanged by the absence.
+    listed = store.list_logs(tenant_id=TENANT, project_id=PROJECT)
+    assert [entry.as_entry()["deferred_activity_count"] for entry, _ in listed] == [
+        fresh.feasibility.deferred_activity_count
+    ]

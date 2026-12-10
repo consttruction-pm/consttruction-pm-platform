@@ -258,10 +258,16 @@ def build_persisted_resource_leveling_input_resolver(
                 ActivityType.WBS_SUMMARY.value,
                 ActivityType.LEVEL_OF_EFFORT.value,
             }:
-                # WBS Summary dates are a rollup and LOE dates are derived from
-                # its supported relationship semantics; neither may be treated
-                # as a level-able task. Resource assignments on these types are
-                # rejected below rather than silently omitted from the ledger.
+                # Help Ch.6 index 302 (printed page 40 of 61): "WBS Summary activities
+                # are ignored during the leveling process", and LOE dates are derived
+                # from their supported relationship semantics. Neither type is a
+                # leveling candidate, so its assignments contribute no demand or
+                # capacity row to this ledger; that omission is the documented
+                # behaviour, and tests/test_persisted_resource_leveling_resolver.py
+                # pins it. An assignment that *drives* a WBS Summary is a different
+                # case and is refused earlier, at composition, by
+                # WBS_SUMMARY_DRIVING_RESOURCE_UNSUPPORTED in
+                # authoritative_schedule_input_composer.py (Ch.5, printed page 6 of 68).
                 continue
             early = (initial.early_activities or initial.activities).get(activity_id)
             late = (initial.late_activities or initial.activities).get(activity_id)
