@@ -1,7 +1,8 @@
 # PRO-001 — Update Progress register: what is now real, and what is still a claim
 
 Date: 2026-12-10. Line 3, worktree `cubi-line3-pro002`, branch `feat/line3-pro001-update-progress`,
-PR **#2348** (squash-merged as `PENDING_MERGE_SHA`). Code head before the evidence commits:
+PR **#2348** (squash-merged into main as `73686162a` on 2026-12-10, after the gates in the Layer 5 section
+below). Code head before the evidence commits:
 `e993831c8` + `23dd6cbd5`; the merge of `origin/main` landed as `cfa13de31`, the product fix after it as
 `d118481f3`, witnesses as `51eb1de25`, `c055bdb8e`, `3f115ae3a`, and the extended socket probes as
 `344e9bc58`. Python 3.11.4, Windows host, every
@@ -297,6 +298,10 @@ Web gate on `09ebdb1de` (`npm test` in `apps/web`: `tsc -p tsconfig.test.json &&
 scenario and view suites arriving with `7559057bf`); none belongs to this unit, and none of them fails. The
 targeted Python transcript is `update-progress-targeted-09ebdb1de.txt` and the full run is
 `update-progress-full-pytest-e9b259b5d.txt`.
+
+On those two green transcripts — the full Python run on `e9b259b5d` and the targeted-plus-web runs on
+`09ebdb1de` — PR #2348 was squash-merged as `73686162a`. Nothing in this unit was merged on the earlier
+`e8b37dbe2` numbers alone; they are kept above because the row's history is the record, not a convenience.
 
 ## Matrix consequence
 
