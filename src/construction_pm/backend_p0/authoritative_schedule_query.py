@@ -18,7 +18,11 @@ from construction_pm.control_intelligence.graph import ControlDomain
 from construction_pm.control_intelligence.scenario import ScenarioChange
 from construction_pm.control_intelligence.query import ScheduleQueryAnswer, ScheduleQueryKind, ScheduleQueryRequest
 from construction_pm.leveling_log import LevelingRunFacts, LevelingSink
-from construction_pm.schedule_completeness import build_completeness_document
+from construction_pm.schedule_completeness import (
+    attach_stored_count,
+    build_completeness_document,
+    require_explained,
+)
 from construction_pm.schedule_evaluator import (
     ScheduleEvaluationError,
     ScheduleEvaluationResult,
@@ -59,6 +63,36 @@ class AuthoritativeScheduleQueryProvider:
     # project and actor are request facts that this adapter owns, so the sink arrives
     # scope-free and is bound per request below. ``None`` keeps the pre-SCH-005 path.
     leveling_recorder: LevelingSink | None = None
+
+    # SCH-006's stored half. The calculation must not read a mutable table, so the
+    # persisted population size arrives as a callable that the composition root binds
+    # to its repository, and is used for one thing only: the completeness number
+    # served with an answer. It is never consulted for a calculated value, so two
+    # reads of one snapshot still agree. ``(None, reason)`` is a legitimate answer and
+    # leaves the stored side reported as unmeasured rather than guessed.
+    stored_activity_counter: (
+        Callable[[BackendScope], tuple[int | None, str]] | None
+    ) = None
+
+    def read_stored_population(
+        self, scope: BackendScope
+    ) -> tuple[int | None, str] | None:
+        """Ask the wired repository how many activities it stores, or say why it cannot."""
+        counter = self.stored_activity_counter
+        if counter is None:
+            return None
+        try:
+            value = counter(scope)
+        except Exception:  # a failed count is a reported gap, never a silent zero
+            return (None, "stored_count_read_failed")
+        if not isinstance(value, tuple) or len(value) != 2:
+            return (None, "stored_count_counter_shape")
+        count, source = value
+        if count is None:
+            return (None, str(source or "stored_count_unavailable"))
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            return (None, "stored_count_not_a_count")
+        return (count, str(source or "activity_master_count"))
 
     def bind_leveling_recorder(
         self, auth_context: AuthorizationContext
@@ -194,6 +228,13 @@ class AuthoritativeScheduleQueryProvider:
                     else self.bind_leveling_recorder(auth_context)
                 ),
             )
+            # SCH-006 at the read boundary: a calculation that lost activities from
+            # the snapshot it was handed is refused here, so no projection can serve
+            # a shorter answer than its own input. The stored table is compared
+            # outside this call — rows added after an immutable snapshot was captured
+            # are a difference to report, not a defect to refuse a read over.
+            if result.schedule_completeness is not None:
+                require_explained(result.schedule_completeness)
         except ValueError as exc:
             # Keep fail-closed calculation behavior while translating a core
             # rejection into the stable Schedule Query validation contract.
@@ -212,7 +253,12 @@ class AuthoritativeScheduleQueryProvider:
             content_hash=result.calculation_run_identity,
         )
 
-        data = _project_result(request, result, source)
+        data = _project_result(
+            request,
+            result,
+            source,
+            stored=self.read_stored_population(scope),
+        )
         return ScheduleQueryAnswer(
             query_id=request.query_id,
             scope=request.scope,
@@ -409,6 +455,7 @@ def _completeness_block(
     request: ScheduleQueryRequest,
     *,
     selected_ids: set[str] | None = None,
+    stored: tuple[int | None, str] | None = None,
 ) -> dict[str, object]:
     """Serve SCH-006's population comparison beside the count it counted.
 
@@ -417,12 +464,23 @@ def _completeness_block(
     FILTER answer deliberately names fewer activities: that is a narrower question,
     not a lost activity, so it is reported as a selection over the evaluator's own
     output and carries the ids the request named that the calculation does not have.
+
+    ``stored`` is the persisted population as read outside the calculation. It is
+    folded into the served document, not into the enforced one: a snapshot is
+    immutable and the Activity Master is not, so a table that grew after the snapshot
+    was captured is a difference to show, not a reason to refuse an answer. What the
+    calculation itself lost is still refused, at the read boundary.
     """
     document = result.schedule_completeness
     if document is None:
         return {}
     if selected_ids is None:
-        return dict(document)
+        served = dict(document)
+        if stored is not None:
+            served = attach_stored_count(
+                served, stored_count=stored[0], stored_count_source=stored[1]
+            )
+        return served
     calculated = result.evaluated_activity_ids
     projection = build_completeness_document(
         snapshot_ids=calculated,
@@ -433,6 +491,12 @@ def _completeness_block(
     projection["requested_not_calculated"] = sorted(
         str(item) for item in selected_ids if str(item) not in set(calculated)
     )
+    if stored is not None:
+        projection["stored_population"] = {
+            "count": stored[0],
+            "source": stored[1],
+            "snapshot": len(calculated),
+        }
     return projection
 
 
@@ -440,6 +504,8 @@ def _project_result(
     request: ScheduleQueryRequest,
     result: ScheduleEvaluationResult | None,
     source: SourceReference,
+    *,
+    stored: tuple[int | None, str] | None = None,
 ) -> Mapping[str, object]:
     if request.kind is ScheduleQueryKind.SCENARIO:
         return _project_scenario_proposal(request, source)
@@ -457,7 +523,7 @@ def _project_result(
                 "calculation_run_identity": result.calculation_run_identity,
                 "project_finish": result.project_finish.isoformat(),
                 "activity_count": len(activities),
-                "schedule_completeness": _completeness_block(result, request),
+                "schedule_completeness": _completeness_block(result, request, stored=stored),
                 "activities": {
                     key: _date_activity_fact(value, result.date_result.floats[key])
                     for key, value in sorted(activities.items())
@@ -487,7 +553,7 @@ def _project_result(
                 "activities": selected,
                 "count": len(selected),
                 "schedule_completeness": _completeness_block(
-                    result, request, selected_ids=selected_ids
+                    result, request, selected_ids=selected_ids, stored=stored
                 ),
                 "diagnostics": _diagnostic_payload(result, selected_ids),
             }
@@ -500,7 +566,7 @@ def _project_result(
                 "calculation_run_identity": result.calculation_run_identity,
                 "project_finish": result.project_finish.isoformat(),
                 "activity_count": len(activities),
-                "schedule_completeness": _completeness_block(result, request),
+                "schedule_completeness": _completeness_block(result, request, stored=stored),
                 "explanation_key": "schedule.query.explanation.calculated_from_snapshot",
                 "diagnostics": _diagnostic_payload(result),
                 "schedule_check": _schedule_check_payload(result, request),
@@ -514,7 +580,7 @@ def _project_result(
             return {
                 "calculation_run_identity": result.calculation_run_identity,
                 "activity_count": len(result.time_activities),
-                "schedule_completeness": _completeness_block(result, request),
+                "schedule_completeness": _completeness_block(result, request, stored=stored),
                 "project_finish": result.project_finish.isoformat(),
                 "activities": {
                     key: {
@@ -531,7 +597,7 @@ def _project_result(
                 "calculation_run_identity": result.calculation_run_identity,
                 "project_finish": result.project_finish.isoformat(),
                 "activity_count": len(result.time_activities),
-                "schedule_completeness": _completeness_block(result, request),
+                "schedule_completeness": _completeness_block(result, request, stored=stored),
                 "schedule_check": _schedule_check_payload(result, request),
                 "explanation_key": "schedule.query.explanation.calculated_from_snapshot",
             }

@@ -28,7 +28,10 @@ from pathlib import Path
 from typing import Any, Iterator, Mapping
 from urllib.parse import parse_qs, quote, urlsplit, urlunsplit
 
-from ..activity_master_repository import PostgresActivityMasterRepository
+from ..activity_master_repository import (
+    PostgresActivityMasterRepository,
+    persisted_activity_count,
+)
 from ..activity_progress_history import PostgresActivityProgressHistoryRepository
 from ..ai_action_activity_tools import (
     AIActionExecutionIdempotencyStore,
@@ -1238,6 +1241,12 @@ class ProductionRuntime:
             calendar_registry_factory=calendar_registry_factory,
             calculation_context_repository=calculation_context_repository,
             leveling_input_resolver=resource_leveling_input_resolver,
+            # SCH-006's stored half, measured by COUNT over the same predicate the
+            # snapshot composer reads. One aggregate per answered query; the
+            # calculation itself still reads only the immutable snapshot.
+            stored_activity_counter=lambda scope: persisted_activity_count(
+                activity_repository, scope
+            ),
         )
         # One newest-snapshot projection shared by the workspace read, baseline
         # capture and the assistant's read tools, so no consumer re-resolves the

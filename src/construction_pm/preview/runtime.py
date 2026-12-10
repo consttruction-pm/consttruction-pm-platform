@@ -21,6 +21,7 @@ from typing import Mapping
 from construction_pm.activity_master_repository import (
     ActivityMaster,
     SQLiteActivityMasterRepository,
+    persisted_activity_count,
 )
 from construction_pm.ai_action_activity_tools import (
     SQLiteAIActionExecutionIdempotencyStore,
@@ -1938,6 +1939,12 @@ def open_preview_runtime(
         calendar_registry_factory=lambda: build_calendar_registry(connection),
         calculation_context_repository=repositories.contexts,
         leveling_input_resolver=resource_leveling_input_resolver,
+        # SCH-006: the Preview store is the one place a count can be compared against
+        # the rows the browser is about to show, so the stored half of the chain is
+        # measured here too rather than left unreported.
+        stored_activity_counter=lambda scope: persisted_activity_count(
+            repositories.activities, scope
+        ),
     )
     facts_provider = PublishedScheduleFactsProvider(repositories.snapshots, query_provider)
     legacy_workspace_provider = PreviewWorkspaceReadProvider(

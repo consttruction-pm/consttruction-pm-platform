@@ -291,9 +291,13 @@ def build_completeness_document(
         # envelopes already use, so a witness can compare the two without a
         # translation step of its own.
         "consistent": not unexplained and not unexpected and not anonymous_shortfall,
-        "stored_count_source": stored_count_source
-        if counts["stored"] is not None
-        else "not_supplied",
+        # A stored side built from ids says where it came from even when the caller
+        # did not name one; an unmeasured stored side always says so explicitly.
+        "stored_count_source": (
+            stored_count_source or "stored_activity_ids"
+            if counts["stored"] is not None
+            else "not_supplied"
+        ),
         "identity": dict(identity or {}),
     }
     document["digest"] = _digest(document)
@@ -323,6 +327,58 @@ def _digest(document: Mapping[str, object]) -> str:
         default=str,
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def attach_stored_count(
+    document: Mapping[str, object],
+    *,
+    stored_count: int | None,
+    stored_count_source: str,
+) -> dict[str, object]:
+    """Fold the persisted population size into an already-built document.
+
+    The evaluator reads no mutable repository while calculating, so the stored half
+    of the chain can only be supplied by the layer that has the repository. A count
+    without ids can show that a difference exists and how big it is, and nothing
+    more: ``stored_count_source`` records that it came from ``COUNT`` rather than
+    from a list, and the difference is reported as ``unnamed_stored_shortfall``
+    instead of being attributed to activities nobody has named.
+
+    The document's ``digest`` is recomputed, because the numbers changed. A document
+    that already names its stored activities keeps that stronger evidence: a count
+    never overwrites a set of ids.
+    """
+    merged = dict(document)
+    counts = dict(merged.get("counts") or {})
+    snapshot = int(counts.get("snapshot") or 0)
+    equality = dict(merged.get("equality") or {})
+    if counts.get("stored") is not None:
+        # The stored side is already measured — by ids or by an earlier count — and a
+        # second number for the same question would make the document self-contradict.
+        return merged
+    unnamed = (
+        0
+        if stored_count is None or stored_count <= snapshot
+        else stored_count - snapshot
+    )
+    counts["stored"] = stored_count
+    equality["stored_equals_snapshot"] = (
+        None if stored_count is None else stored_count == snapshot
+    )
+    merged["counts"] = counts
+    merged["equality"] = equality
+    merged["unnamed_stored_shortfall"] = unnamed
+    merged["stored_count_source"] = stored_count_source
+    merged["consistent"] = not (
+        (merged.get("unexplained_activity_ids") or ())
+        or any(
+            item.get("stage") == STAGE_OUTSIDE_INPUT
+            for item in merged.get("excluded") or ()
+        )
+        or unnamed
+    )
+    merged["digest"] = _digest(merged)
+    return merged
 
 
 def require_explained(document: Mapping[str, object]) -> None:
@@ -399,6 +455,7 @@ __all__ = [
     "STAGE_STORED_TO_SNAPSHOT",
     "ScheduleCompletenessError",
     "build_completeness_document",
+    "attach_stored_count",
     "completeness_from_evaluation",
     "require_explained",
 ]
