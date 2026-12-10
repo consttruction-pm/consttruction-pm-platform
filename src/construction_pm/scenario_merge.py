@@ -1741,7 +1741,10 @@ class ScenarioMergeService:
         """
 
         directory = self._merge_log_dir or tempfile.gettempdir()
-        path = f"{directory.rstrip('/\\')}/{MERGE_FAILURE_LOG_NAME}"
+        # The separator set is hoisted out of the f-string: a backslash inside a
+        # replacement field is a SyntaxError before 3.12, which is the 3.11 CI leg.
+        base = directory.rstrip("/\\")
+        path = f"{base}/{MERGE_FAILURE_LOG_NAME}"
         failure = dict(detail.get("failure") or {})
         selection = dict(detail.get("selection") or {})
         operations = [str(item) for item in detail.get("planned_operations") or ()]
