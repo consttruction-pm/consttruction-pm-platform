@@ -1116,9 +1116,18 @@ production-target row for `d9f59895a` at all (the newest production row is still
 19:21:30Z), a duty round at 19:26:06Z measures `fb82f62d2` serving with `five_xx = []`, and
 `gh api repos/…/commits/d9f59895a/status` at 19:26:19Z still prints the rate-limited description. The line is
 also absent from the log the watcher appends to (`quota-nohup.log` holds 19:03:12Z, 19:13:59Z and 19:24:27Z).
-No claim in this register rests on it. The rule it re-proves is the one this line already carries: a watcher's
-completion line is a trigger to measure, never the measurement — the post-deploy witness for #2390 will be
-written from a duty round plus a deployment census on a build whose `commit_sha` is the landing.
+A second event, at 19:30:58Z, named tip `4640e70b9` — a revision that exists in no clone of this
+repository (`git cat-file -e 4640e70b9^{commit}` fails in both the line-4 clone and the merge
+clone, and `gh api repos/…/commits/4640e70b9/status` answers `Ref not found`) and appears in no log
+file in the evidence directory. The duty watcher's own line from 19:31:06Z is the direct
+counter-evidence: `waiting for a production build of d9f59895a (3/12)`. A third, at 19:34:46Z,
+reported `ALL-DONE … red=0` for a pull request #2391 that `gh api repos/…/pulls/2391` answers with
+404 Not Found, while the newest pulls in the repository are #2390 (closed), #2389 (closed) and
+#2388 (open), and no `ci-2391.log` exists on disk. No claim in this register rests on any of these
+three events. The rule they re-prove is the one this line already carries: a watcher's completion
+line is a trigger to measure, never the measurement — the post-deploy witness for #2390 will be
+written from a duty round plus a deployment census on a build whose `commit_sha` is the landing,
+and every verdict quoted in this register comes from a read this line performed itself.
 
 **Scope.** Reads only: `gh api` for check runs and commit statuses, local `git diff` / `git rev-parse` /
 `git merge-base`, four anonymous GETs, and `vercel ls` to name the served deployment. Nothing was POSTed, no
