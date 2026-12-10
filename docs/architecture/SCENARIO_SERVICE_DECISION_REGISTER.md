@@ -665,6 +665,25 @@ agreement, so it would need its own guard instead.
 
 ## DEC-015 — the register's Source Project column is answered by the scenario service; the Columns ▸ Customize dialog is not this line's surface
 
+**Status: BLOCKED — the divergence below is a proposal, not a decision (owner ruling needed, 2026-12-10).**
+A `DOCUMENTED DIVERGENCE` row in this register records that Line 2 shipped one reading of a Help clause;
+it does not retire the clause. Two readings remain open and both are costed here so the choice is the owner's:
+
+- **Option A — the column stays always-present and the dialog is another line's work.** Nothing further
+  lands in this unit; p.24's procedure (15636-15641) stays unexecutable for a real user, and the row in
+  the audit matrix keeps a BLOCKED status until the command-bar line lists `Source Project` in
+  *Customize*. Cost: zero additional code here, one permanent documentation debt, and the visibility
+  half of the clause is covered by no test.
+- **Option B — Line 2 also implements the Customize entry for this one field.** Cost: it crosses the
+  DEC-011 ownership boundary into the column-editor surface (`apps/web/src/workspace-view.ts` plus the
+  view-preference storage its dialog reads/writes and their tests), needs a per-user column preference
+  that does not exist yet, and collides with the command-bar line's files — so it is a second unit with
+  a coordinated single PR, not an amendment to this one. It also makes this column's visibility a
+  special case of a dialog that has no other scenario field in it.
+
+This line has implemented only the value half (the batch read and the read-only cell). It has **not**
+decided that the visibility half is out of scope for the product; that is the open question above.
+
 **Question.** Help G57535-02 (printed **p.24** of 61, corpus lines 15633-15643) answers
 "Can I view the link in the reflection to the source project?" with a five-step procedure whose
 payload sentence is: "Click OK. The system responds by displaying the name of the Project ID in the
@@ -727,6 +746,24 @@ shrinks to the batch route plus a column id the dialog can list.
 ---
 
 ## DEC-016 — p.24's Contributor module note has no module to gate against (DOCUMENTED DIVERGENCE), and the reflection's OBS is the source's own assignment
+
+**Status: BLOCKED — the divergence below is a proposal, not a decision (owner ruling needed, 2026-12-10).**
+Two readings stay open, and the pin test deliberately fails on the second one so the clause has to be
+re-read rather than quietly dropped:
+
+- **Option A — record the clause as unobservable.** Keep `MODULE_KEYS == ("engineering", "enterprise")`
+  pinned and the divergence BLOCKED in the matrix. Cost: no code, no migration, but p.24's Contributor
+  sentence remains enforced only indirectly by the membership and privilege gates, and the audit matrix
+  carries an open row for it.
+- **Option B — add a Contributor module and enforce the sentence.** Cost: `MODULES` is the account's
+  right-to-enter-an-environment list, so a new key changes login-time entitlements for every existing
+  tenant, needs a data migration for stored module lists, and puts a scenario clause into the security
+  surface that this line does not own; the WBS/activity restriction would then also need its own gates
+  and tests outside `scenario/*`. That is a security change with an owner decision and a review in front
+  of it, not a scenario unit.
+
+Line 2 implemented the OBS half (the reflection inherits the source's `obs_id`) and pinned, did not
+resolve, the Contributor half.
 
 **Question.** The same printed page carries two sentences that name surfaces outside the scenario
 journey: "Regardless of security privilege settings, users with Contributor module access (assigned
