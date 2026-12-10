@@ -937,8 +937,9 @@ file exists and whether the line number is within it. Read-only by construction.
 **The numbers, parsed from this row's own text and resolved against base `a299eea14` (the repository
 files are doc-unchanged by this unit).** 21 fully-qualified and 32 abbreviated line-bearing citations =
 **53 references**; **0 of them point outside their file's range**, and 47 resolve to a repository file
-exactly as written. The remaining 6 are two different things and are listed separately rather than
-averaged. Four are the short form `summarize_persistence.py:NNN`, used inside this line's own sections
+exactly as written. Re-resolved at main tip `a1d79e80f` — two merges after this branch was cut — the same
+text gives the same 21/32/47/0, because main's delta since `a299eea14` touches no file this row cites.
+The remaining 6 are two different things and are listed separately rather than averaged. Four are the short form `summarize_persistence.py:NNN`, used inside this line's own sections
 after the full path was given earlier in the same paragraph; `git ls-tree -r --name-only origin/main`
 shows exactly one file with that basename, `src/construction_pm/summarize_persistence.py`, so each
 expands uniquely and verifiably. The other two are mentions of one and the same stdlib frame — the
