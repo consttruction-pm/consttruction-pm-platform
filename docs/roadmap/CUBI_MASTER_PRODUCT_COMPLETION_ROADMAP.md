@@ -3,7 +3,7 @@
 **Repository:** `consttruction-pm/consttruction-pm-platform`  
 **Primary branch:** `main`  
 **Current branch:** `main`  
-**Last verified SHA:** `1ccfd17f9`  
+**Last verified SHA:** `02af45750`  
 **Date:** 2026-12-10
 
 ---
@@ -402,6 +402,52 @@
 - `src/construction_pm/qoder_capability_registration.py` — Registration bridge
 - `tests/test_qoder_host_adapter.py` — 11 tests
 - `tests/test_qoder_capability_registration.py` — 13 tests
+
+### MCP Server Transport Layer (COMPLETE — Phase 2)
+
+**وضعیت:** Phase 2 COMPLETE ✓  
+**SHA:** `02af45750`  
+**تست‌ها:** 20 new tests
+
+**پیاده‌سازی شده:**
+
+1. **MCP Server** (`mcp_server.py`)
+   - JSON-RPC 2.0 با Content-Length headers (مشابه LSP)
+   - متدها: `initialize`, `tools/list`, `tools/call`, `shutdown`, `ping`
+   - تمام عملیات از `QoderHostAdapter` و `UniversalCapabilityGateway` عبور می‌کنند
+   - هیچ مسیر دسترسی موازی به canonical services یا دیتابیس وجود ندارد
+
+2. **STDIO Transport**
+   - خواندن پیام‌ها از stdin با Content-Length header
+   - نوشتن پاسخ‌ها به stdout
+   - Round-trip encoding/decoding تست شده
+
+3. **CLI Entry Point** (`mcp_server_cli.py`)
+   - `python -m construction_pm.mcp_server_cli`
+   - In-memory SQLite برای development
+   - ثبت تمام ابزارها در Gateway با host="qoder"
+
+4. **`.mcp.json` Configuration**
+   - بدون secret یا credential
+   - Transport: STDIO
+   - Command: `py -3 -m construction_pm.mcp_server_cli`
+
+**شواهد اتصال واقعی (از تست‌ها):**
+- ✅ MCP protocol handshake موفق
+- ✅ ابزارهای Gateway در Qoder discover می‌شوند
+- ✅ CMP-01 از طریق MCP قابل فراخوانی است
+- ✅ Invoke از مسیر Gateway انجام می‌شود
+- ✅ درخواست غیرمجاز رد می‌شود
+- ✅ رویدادهای Audit ثبت می‌شوند
+- ✅ قطع و اتصال مجدد بدون خرابی Gateway
+
+**مجموع تست‌ها:** 107 PASS
+- MCP Server: 20
+- Qoder Host Adapter: 11
+- Capability Registration: 13
+- CMP-01 AI Tool: 12
+- CMP-01 Service: 15
+- Gateway: 36
 
 ### Qoder Plugin (اولویت اول)
 
