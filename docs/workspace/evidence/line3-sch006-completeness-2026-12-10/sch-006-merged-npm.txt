@@ -1,0 +1,281 @@
+SCH-006 - client gates on the merged head, run serially after the Python gate of sch-006-merged-pytest.txt
+worktree: cubi-line3-sch006 | head=cd1e0a23bdfba3a0fcd2f38cac79a6638b9a6a2a
+code state: no file under src/, apps/web/, tests/ or deployment/ was modified when these stages ran;
+            the dirty count below is markdown, JSON and transcript files in docs/workspace/evidence only.
+            (verified after the run with: git status --porcelain -- src apps/web tests deployment -> empty)
+runner: Temp/sch006_client_all_merged.ps1, one node process per test file (--test-concurrency=1),
+        waiting for >=420 MB free virtual memory before each file; the wait column below is that gate.
+
+STAGE 1  tsc -p tsconfig.test.json            -> exit 0
+STAGE 2  179 files src/*.test.ts            -> 1990 pass, 0 fail (npm test's first half, serially)
+STAGE 3  node --test preview-server.test.mjs  -> 16 tests, 16 pass, 0 fail
+STAGE 4  npm run typecheck (tsc --noEmit)     -> exit 0
+STAGE 5  npm run build                        -> exit 0 (five bundles, esbuild 'Done in 4065ms')
+STAGE 6  npm run preview:smoke (port 4173)    -> exit 0, 'CUBI preview smoke passed (26 checks).'
+
+Client total on this head: 2006 tests, 0 failures, across 180 files.
+Against the pre-merge head (sch-006-npm-gates.txt, 176 files / 1,920 tests / 16): main added three
+client test files and 70 tests, and the file count here is the sweep's own enumeration.
+
+The string 'System.Management.Automation.RemoteException' below is PowerShell's own rendering of
+lines written to stderr by esbuild and npm; every stage exited 0 and no test reported a failure.
+The full per-file TAP output is in sch-006-merged-npm-tap.txt next to this file.
+
+== per-stage summary, verbatim ==
+STAGE1 tsc -p tsconfig.test.json exit=0 (headroom before=36826 MB)
+FILE src\activity-id.test.ts exit=0 pass=6 fail=0
+FILE src\activity-operation-idempotency.test.ts exit=0 pass=6 fail=0
+FILE src\ai-action-client.test.ts exit=0 pass=9 fail=0
+FILE src\ai-action-wbs.test.ts exit=0 pass=4 fail=0
+FILE src\ai-assistant-chat.test.ts exit=0 pass=5 fail=0
+FILE src\apply-actuals-api.test.ts exit=0 pass=16 fail=0
+FILE src\assistant-chrome.test.ts exit=0 pass=3 fail=0
+FILE src\assistant-guide.test.ts exit=0 pass=9 fail=0
+FILE src\baseline-dialogs.test.ts exit=0 pass=18 fail=0
+FILE src\baseline-maintain.test.ts exit=0 pass=8 fail=0
+FILE src\bootstrap-labels.test.ts exit=0 pass=4 fail=0
+FILE src\calendar-holidays.test.ts exit=0 pass=7 fail=0
+FILE src\capability-catalog.test.ts exit=0 pass=5 fail=0
+FILE src\capability-inheritance.test.ts exit=0 pass=8 fail=0
+FILE src\client-network-error.test.ts exit=0 pass=4 fail=0
+FILE src\commercial-homepage.test.ts exit=0 pass=16 fail=0
+FILE src\csrf.test.ts exit=0 pass=5 fail=0
+FILE src\cubi-brand-assets.test.ts exit=0 pass=3 fail=0
+FILE src\cubi-visual-system.test.ts exit=0 pass=4 fail=0
+FILE src\enterprise-knowledge.test.ts exit=0 pass=2 fail=0
+FILE src\enterprise-projects.test.ts exit=0 pass=17 fail=0
+FILE src\enterprise-records.test.ts exit=0 pass=5 fail=0
+FILE src\enterprise-task-center.test.ts exit=0 pass=4 fail=0
+FILE src\enterprise-workbench.test.ts exit=0 pass=7 fail=0
+FILE src\entry-routing.test.ts exit=0 pass=3 fail=0
+FILE src\field-assurance-workflows.test.ts exit=0 pass=7 fail=0
+FILE src\global-admin.test.ts exit=0 pass=17 fail=0
+FILE src\global-change-api.test.ts exit=0 pass=29 fail=0
+FILE src\help-registry.test.ts exit=0 pass=13 fail=0
+FILE src\landing-copy.test.ts exit=0 pass=4 fail=0
+FILE src\landing-language-routes.test.ts exit=0 pass=7 fail=0
+FILE src\language-manager-route.test.ts exit=0 pass=4 fail=0
+FILE src\login-locale.test.ts exit=0 pass=4 fail=0
+FILE src\p6-activity-wbs-grid.test.ts exit=0 pass=4 fail=0
+FILE src\p6-api.test.ts exit=0 pass=8 fail=0
+FILE src\p6-capacity-api.test.ts exit=0 pass=6 fail=0
+FILE src\p6-capacity-panel.test.ts exit=0 pass=8 fail=0
+FILE src\p6-columns-dialog.test.ts exit=0 pass=11 fail=0
+FILE src\p6-field-chooser.test.ts exit=0 pass=3 fail=0
+FILE src\p6-field-editor.test.ts exit=0 pass=4 fail=0
+FILE src\p6-field-layout-foundation.test.ts exit=0 pass=5 fail=0
+FILE src\p6-formula-api.test.ts exit=0 pass=8 fail=0
+FILE src\p6-formula-editor.test.ts exit=0 pass=3 fail=0
+FILE src\p6-formula-editor-view.test.ts exit=0 pass=3 fail=0
+FILE src\p6-formula-grid-binding.test.ts exit=0 pass=2 fail=0
+FILE src\p6-formula-panel.test.ts exit=0 pass=12 fail=0
+FILE src\p6-interchange-api.test.ts exit=0 pass=8 fail=0
+FILE src\p6-interchange-panel.test.ts exit=0 pass=6 fail=0
+FILE src\p6-layout-persistence-adapter.test.ts exit=0 pass=5 fail=0
+FILE src\p6-presentation-adapter.test.ts exit=0 pass=2 fail=0
+FILE src\p6-report-print-field-selection.test.ts exit=0 pass=4 fail=0
+FILE src\p6-udf-http.test.ts exit=0 pass=8 fail=0
+FILE src\personal-workbench.test.ts exit=0 pass=7 fail=0
+FILE src\pro-checkout.test.ts exit=0 pass=4 fail=0
+FILE src\project-bootstrap.test.ts exit=0 pass=39 fail=0
+FILE src\project-context.test.ts exit=0 pass=2 fail=0
+FILE src\public-site-hardening.test.ts exit=0 pass=7 fail=0
+FILE src\public-site-locales.test.ts exit=0 pass=7 fail=0
+FILE src\resource-dictionary.test.ts exit=0 pass=4 fail=0
+FILE src\resource-usage.test.ts exit=0 pass=9 fail=0
+FILE src\scenario-api.test.ts exit=0 pass=10 fail=0
+FILE src\scenario-difference-report.test.ts exit=0 pass=13 fail=0
+FILE src\scenario-merge-dialog.test.ts exit=0 pass=21 fail=0
+FILE src\schedule-cycle.test.ts exit=0 pass=17 fail=0
+FILE src\session-api.test.ts exit=0 pass=4 fail=0
+FILE src\shared-scheduling-adapter.test.ts exit=0 pass=1 fail=0
+FILE src\shell-labels.test.ts exit=0 pass=1 fail=0
+FILE src\sync-runtime.language-pack.test.ts exit=0 pass=2 fail=0
+FILE src\sync-runtime.test.ts exit=0 pass=7 fail=0
+FILE src\traceability.test.ts exit=0 pass=6 fail=0
+FILE src\ui-layout.test.ts exit=0 pass=8 fail=0
+FILE src\update-progress-api.test.ts exit=0 pass=21 fail=0
+FILE src\voice-adapters.test.ts exit=0 pass=4 fail=0
+FILE src\web-speech-provider.test.ts exit=0 pass=4 fail=0
+FILE src\workbench-model.test.ts exit=0 pass=16 fail=0
+FILE src\workbench-render.test.ts exit=0 pass=23 fail=0
+FILE src\workspace-activity-details.test.ts exit=0 pass=29 fail=0
+FILE src\workspace-activity-export.test.ts exit=0 pass=7 fail=0
+FILE src\workspace-activity-filters.test.ts exit=0 pass=17 fail=0
+FILE src\workspace-activity-scale.test.ts exit=0 pass=5 fail=0
+FILE src\workspace-activity-scope.test.ts exit=0 pass=8 fail=0
+FILE src\workspace-activity-steps.test.ts exit=0 pass=3 fail=0
+FILE src\workspace-activity-usage.test.ts exit=0 pass=14 fail=0
+FILE src\workspace-administration.test.ts exit=0 pass=135 fail=0
+FILE src\workspace-apply-actuals.test.ts exit=0 pass=13 fail=0
+FILE src\workspace-assignments.test.ts exit=0 pass=21 fail=0
+FILE src\workspace-backup.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-budget.test.ts exit=0 pass=6 fail=0
+FILE src\workspace-calendar-display.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-calendars.test.ts exit=0 pass=26 fail=0
+FILE src\workspace-change-claim.test.ts exit=0 pass=5 fail=0
+FILE src\workspace-codes.test.ts exit=0 pass=14 fail=0
+FILE src\workspace-command-help.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-comparisons.test.ts exit=0 pass=8 fail=0
+FILE src\workspace-constraints.test.ts exit=0 pass=6 fail=0
+FILE src\workspace-context-add.test.ts exit=0 pass=5 fail=0
+FILE src\workspace-contract.test.ts exit=0 pass=9 fail=0
+FILE src\workspace-contrast.test.ts exit=0 pass=21 fail=0
+FILE src\workspace-control-intelligence.test.ts exit=0 pass=7 fail=0
+FILE src\workspace-cost.test.ts exit=0 pass=17 fail=0
+FILE src\workspace-desktop-hotkeys.test.ts exit=0 pass=11 fail=0
+FILE src\workspace-desktop-shell.test.ts exit=0 pass=72 fail=0
+FILE src\workspace-details-preference.test.ts exit=0 pass=5 fail=0
+FILE src\workspace-dialogs.test.ts exit=0 pass=56 fail=0
+FILE src\workspace-document.test.ts exit=0 pass=6 fail=0
+FILE src\workspace-documents.test.ts exit=0 pass=21 fail=0
+FILE src\workspace-engineering-shells.test.ts exit=0 pass=8 fail=0
+FILE src\workspace-evm-period-series.test.ts exit=0 pass=5 fail=0
+FILE src\workspace-exchange.test.ts exit=0 pass=6 fail=0
+FILE src\workspace-expenses.test.ts exit=0 pass=13 fail=0
+FILE src\workspace-field-assurance.test.ts exit=0 pass=5 fail=0
+FILE src\workspace-field-issues.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-field-ops.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-filter-sort.test.ts exit=0 pass=8 fail=0
+FILE src\workspace-formats.test.ts exit=0 pass=18 fail=0
+FILE src\workspace-gantt.test.ts exit=0 pass=23 fail=0
+FILE src\workspace-global-changes.test.ts exit=0 pass=16 fail=0
+FILE src\workspace-grouping.test.ts exit=0 pass=6 fail=0
+FILE src\workspace-icons.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-issues.test.ts exit=0 pass=10 fail=0
+FILE src\workspace-jalali-entry.test.ts exit=0 pass=7 fail=0
+FILE src\workspace-language-switch.test.ts exit=0 pass=1 fail=0
+FILE src\workspace-layout-selector.test.ts exit=0 pass=26 fail=0
+FILE src\workspace-layout-settings.test.ts exit=0 pass=7 fail=0
+FILE src\workspace-level-resources.test.ts exit=0 pass=9 fail=0
+FILE src\workspace-localization.test.ts exit=0 pass=10 fail=0
+FILE src\workspace-modal-register-css.test.ts exit=0 pass=7 fail=0
+FILE src\workspace-model.test.ts exit=0 pass=36 fail=0
+FILE src\workspace-module-routes.test.ts exit=0 pass=3 fail=0
+FILE src\workspace-navigation.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-network.test.ts exit=0 pass=7 fail=0
+FILE src\workspace-page-setup.test.ts exit=0 pass=6 fail=0
+FILE src\workspace-period-actuals.test.ts exit=0 pass=7 fail=0
+FILE src\workspace-permissions.test.ts exit=0 pass=5 fail=0
+FILE src\workspace-preferences.test.ts exit=0 pass=9 fail=0
+FILE src\workspace-presentation.test.ts exit=0 pass=17 fail=0
+FILE src\workspace-presentation-css.test.ts exit=0 pass=6 fail=0
+FILE src\workspace-procurement.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-profile-options.test.ts exit=0 pass=8 fail=0
+FILE src\workspace-progress.test.ts exit=0 pass=15 fail=0
+FILE src\workspace-project-details.test.ts exit=0 pass=7 fail=0
+FILE src\workspace-project-tabs.test.ts exit=0 pass=14 fail=0
+FILE src\workspace-read-api.test.ts exit=0 pass=19 fail=0
+FILE src\workspace-read-api-change-claim.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-read-cache.test.ts exit=0 pass=3 fail=0
+FILE src\workspace-read-contract.test.ts exit=0 pass=1 fail=0
+FILE src\workspace-register-context-menu.test.ts exit=0 pass=6 fail=0
+FILE src\workspace-replace.test.ts exit=0 pass=8 fail=0
+FILE src\workspace-report-organizations.test.ts exit=0 pass=9 fail=0
+FILE src\workspace-reports.test.ts exit=0 pass=14 fail=0
+FILE src\workspace-report-wizard.test.ts exit=0 pass=19 fail=0
+FILE src\workspace-resize.test.ts exit=0 pass=5 fail=0
+FILE src\workspace-resources.test.ts exit=0 pass=19 fail=0
+FILE src\workspace-risks.test.ts exit=0 pass=11 fail=0
+FILE src\workspace-roles.test.ts exit=0 pass=15 fail=0
+FILE src\workspace-schedule-check.test.ts exit=0 pass=7 fail=0
+FILE src\workspace-scheduling-reference.test.ts exit=0 pass=5 fail=0
+FILE src\workspace-shortcut-preferences.test.ts exit=0 pass=7 fail=0
+FILE src\workspace-site-log.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-smart-guide.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-startup.test.ts exit=0 pass=3 fail=0
+FILE src\workspace-summarize.test.ts exit=0 pass=10 fail=0
+FILE src\workspace-surface-matrix.test.ts exit=0 pass=5 fail=0
+FILE src\workspace-theme.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-thresholds.test.ts exit=0 pass=10 fail=0
+FILE src\workspace-toolbar-rails.test.ts exit=0 pass=16 fail=0
+FILE src\workspace-toolbars.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-trace-logic.test.ts exit=0 pass=10 fail=0
+FILE src\workspace-tracking.test.ts exit=0 pass=9 fail=0
+FILE src\workspace-update-progress.test.ts exit=0 pass=17 fail=0
+FILE src\workspace-view.test.ts exit=0 pass=138 fail=0
+FILE src\workspace-view-submenu-navigation.test.ts exit=0 pass=2 fail=0
+FILE src\workspace-visual-demo.test.ts exit=0 pass=18 fail=0
+FILE src\workspace-visual-demo-route.test.ts exit=0 pass=24 fail=0
+FILE src\workspace-wbs-clipboard.test.ts exit=0 pass=4 fail=0
+FILE src\workspace-wbs-display.test.ts exit=0 pass=15 fail=0
+FILE src\workspace-wbs-hierarchy.test.ts exit=0 pass=10 fail=0
+FILE src\workspace-wbs-milestones.test.ts exit=0 pass=3 fail=0
+FILE src\workspace-windows.test.ts exit=0 pass=14 fail=0
+FILE preview-server.test.mjs exit=0
+GATE files=179 failed_lines=0
+
+== stages 4-6 summary and log, verbatim ==
+STAGE4 npm run typecheck exit=0
+STAGE5 npm run build exit=0
+System.Management.Automation.RemoteException
+  dist\web\src\main.bundle.js                         4.7mb
+  dist\web\src\global-assistant-launcher.bundle.js  581.5kb
+  dist\web\src\ai-workbench-entry.bundle.js         545.4kb
+  dist\web\src\landing-entry.bundle.js              503.6kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+System.Management.Automation.RemoteException
+Done in 4065ms
+STAGE6 npm run preview:smoke exit=0
+smoke ok: http://127.0.0.1:4173/fa/contact/
+smoke ok: http://127.0.0.1:4173/fa/pricing/
+smoke ok: http://127.0.0.1:4173/fa/pricing/
+smoke ok: http://127.0.0.1:4173/fa/contact/
+smoke ok: http://127.0.0.1:4173/de/features/
+smoke ok: http://127.0.0.1:4173/de/features/
+smoke ok: http://127.0.0.1:4173/tr/pricing/
+smoke ok: http://127.0.0.1:4173/ar/features/
+smoke ok: http://127.0.0.1:4173/zh/documentation/
+smoke ok: http://127.0.0.1:4173/ja/
+smoke ok: http://127.0.0.1:4173/features/scheduling/
+CUBI preview smoke passed (26 checks).
+
+head=cd1e0a23bdfba3a0fcd2f38cac79a6638b9a6a2a branch=feat/line3-sch006-schedule-completeness dirty=13
+
+> @construction-pm/web@0.1.0 typecheck
+> tsc --noEmit
+
+
+> @construction-pm/web@0.1.0 build
+> tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle
+
+System.Management.Automation.RemoteException
+  dist\web\src\main.bundle.js                         4.7mb
+  dist\web\src\global-assistant-launcher.bundle.js  581.5kb
+  dist\web\src\ai-workbench-entry.bundle.js         545.4kb
+  dist\web\src\landing-entry.bundle.js              503.6kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+System.Management.Automation.RemoteException
+Done in 4065ms
+
+> @construction-pm/web@0.1.0 preview:smoke
+> node preview-smoke.mjs
+
+CUBI Web Preview listening on http://localhost:4173
+smoke ok: http://127.0.0.1:4173/
+smoke ok: http://127.0.0.1:4173/styles.css
+smoke ok: http://127.0.0.1:4173/cubi-assistant-avatar.svg
+smoke ok: http://127.0.0.1:4173/client-sync/src/scheduling-adapter.js
+smoke ok: http://127.0.0.1:4173/platform/
+smoke ok: http://127.0.0.1:4173/solutions/
+smoke ok: http://127.0.0.1:4173/resources/
+smoke ok: http://127.0.0.1:4173/contact/
+smoke ok: http://127.0.0.1:4173/pricing/
+smoke ok: http://127.0.0.1:4173/pricing/
+smoke ok: http://127.0.0.1:4173/fa/
+smoke ok: http://127.0.0.1:4173/fa/
+smoke ok: http://127.0.0.1:4173/fa/platform/
+smoke ok: http://127.0.0.1:4173/fa/solutions/
+smoke ok: http://127.0.0.1:4173/fa/resources/
+smoke ok: http://127.0.0.1:4173/fa/contact/
+smoke ok: http://127.0.0.1:4173/fa/pricing/
+smoke ok: http://127.0.0.1:4173/fa/pricing/
+smoke ok: http://127.0.0.1:4173/fa/contact/
+smoke ok: http://127.0.0.1:4173/de/features/
+smoke ok: http://127.0.0.1:4173/de/features/
+smoke ok: http://127.0.0.1:4173/tr/pricing/
+smoke ok: http://127.0.0.1:4173/ar/features/
+smoke ok: http://127.0.0.1:4173/zh/documentation/
+smoke ok: http://127.0.0.1:4173/ja/
+smoke ok: http://127.0.0.1:4173/features/scheduling/
+CUBI preview smoke passed (26 checks).
