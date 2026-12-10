@@ -1215,3 +1215,82 @@ rev-parse` / `git cat-file` / `git merge-base`, four cookie-less GETs inside one
 was sent to production, no session was created, no cookie was read, no env value or Secret was
 named or changed, and nothing was promoted or redeployed.
 
+## 2026-12-10 (20:50Z-20:55Z) — a landing that built in 81 seconds, and the merge after which an older blob can no longer be served at all
+
+**What this row adds to the one before it.** The previous row split attribution into two questions:
+whether a row's text is served, proved by blob identity against the served build, and whether a
+commit was deployed, proved only by a deployment row that names it. This row lands the second case
+for the first time in this window — #2395 merged as `331dfced5` and a production deployment names
+that commit — and then records the consequence of main moving forward: the landing directly
+underneath it, `ac8afb1b7`, can no longer be proved by blob identity at all, because Vercel builds
+production from the tip and the tip has passed it. Its claim is now prefix containment, which is a
+weaker sentence and is labelled as one.
+
+**The gate that merged #2395.** Branch `docs/line4-quota-window-row`, head
+`90e40c4a34edf97d5d9d6002236cd25c1d14409c`, one commit, `+75/-0`, one file. The CI watcher printed
+`CI-DONE rows=8 success=8 red=none` in `ci-2395.log`, and that line was the trigger only: at
+20:50:22Z this line read `commits/90e40c4a3/check-runs` directly and got eight rows, all
+`completed`, all `success` — `Vercel Preview Comments`, four `typecheck` rows (`apps/web`,
+`apps/client-sync`, `apps/desktop`, `apps/mobile`) and three `test` rows (3.11, 3.12, 3.13) — with
+zero non-green (`ci-2395-direct-verify.txt`). The pre-read said `mergeable=true
+merge_state=unstable`, which is the rate-limited Vercel commit status and not a conflict.
+Squash-merged at 20:52:28Z as `331dfced5a11c587d915e62be6424716e0e2b3a7`; the transfer proof
+printed `same: docs/deploy/PRODUCTION_VERCEL.md`, `git diff --name-only ac8afb1b7 331dfced5` lists
+that one file, and both the gated head and the landed tree resolve to blob
+`3df8a2828185a86422f8d090b4c0612c2a5279e4` (1217 lines).
+
+**A fetch that fails quietly.** The transfer proof runs in the clone that `gh pr merge` operates
+from, so the gated head has to be a local object there. `git fetch -q origin
+docs/line4-quota-window-row:tmp/l4blob-fetch` exited without a word while `rev-parse` still
+returned the previous unit's head `6d9f4e74c`: the ref already existed and the update was refused
+as non-fast-forward, and `-q` swallowed the error. Fetching the full SHA (`git fetch origin
+90e40c4a34edf97d5d9d6002236cd25c1d14409c`, then `git cat-file -t` returning `commit`) is the fix.
+The failure mode is worth naming because it reads as the opposite problem — the proof loop dies
+with `Not a valid commit object name`, which looks like a missing commit rather than a stale ref.
+
+**The build that made this row served, not just landed.** `vercel ls cubi-web-preview --json` at
+20:54Z lists five production-targeted deployments; the newest is
+`dpl_EXndNxv1T8U28MS99izW5fj56RAg`, `state=READY`, created 20:52:32Z and ready 20:53:53Z — 81
+seconds — with `meta.githubCommitSha=331dfced5…` and `meta.githubCommitRef=main`. A duty round of
+mine at 20:54:16Z found that same build behind the `-git-main-` alias: cookie-less
+`/api/health/ready` 200, `/login` 200, `/api/session` 401 `SESSION_REQUIRED`, `/api/projects` 401
+`SESSION_REQUIRED`, `five_xx = []`, `status=ready` with `version=50` and `tables=150`,
+`checksum_items = 0`, `pool_shape_ok` true with `idle=1 live=1 max=2 pooled=1`,
+`revision_bucket_present` true with exactly one item (`project-lifecycle` v5 `fd930754ba53` rev 1
+recorded against `31e9fec9fa71` rev 2 in the registry), and `no_connection_secret_in_body` true on
+every JSON body. Frozen artifact: `duty-round-2054-331dfced5.frozen.json`, kept outside the
+repository. Because a deployment row names the commit, the sentence supported here is "deployed as
+`331dfced5`", not merely "content served".
+
+**Fifteen landings, read at 20:55Z.** Success / "Deployment has completed": `7ba38d5f1`,
+`e069e732e`, `86d3218b0`, `268e7734b`, `b492dff7f`, `331dfced5`. Failure / "Deployment rate limited
+— retry in 24 hours.": `eb7c21238`, `a299eea14`, `a1d79e80f`, `5131a92dc`, `9c5e69442`,
+`d9f59895a`, `aee5ef81f`, `ce50fdd33`, `ac8afb1b7` (`census-2055.txt`). The window admitted the
+newest landing within seconds of its merge and still refuses one from four merges earlier, which is
+what the window model predicts: a status, once written for a SHA, is immutable.
+
+**Why the row above this one is now a prefix, not a blob.** `ac8afb1b7` held main's tip for nearly
+48 minutes and never got a build; the two duty loops watching it both printed `NO PRODUCTION BUILD
+for ac8afb1b7 after 30min` (20:42:51Z, 20:45:48Z) and retired. Main is now `331dfced5`, so the blob
+`b98350cc71b76a5a58f25ce1a223edb8f6d672df` (1142 lines) can only appear on production if Vercel
+builds that exact commit. What can be shown instead, and is shown here: comparing the two blobs
+line by line, the first 1142 lines of `3df8a2828` are identical to `b98350cc71`, and the first
+difference sits at index 1142 counting from zero — the heading of the row #2395 appended. With `git
+merge-base --is-ancestor ac8afb1b7 331dfced5` yes, that is proof that the #2391 row's text is
+served. It is not proof that its blob was served, and this line keeps the row labelled `landed;
+exact blob not served`.
+
+**What this row does not claim.** No duration is written for `eb7c21238`, `a299eea14`, `a1d79e80f`,
+`5131a92dc`, `9c5e69442`, `d9f59895a`, `aee5ef81f`, `ce50fdd33` or `ac8afb1b7`; the 81-second
+figure belongs to `331dfced5` and to no other commit. No claim is made about what the readiness
+pair moved from `48/147` to `50/150` — those are other lines' migrations, observed and not
+attributed here. Write paths on production remain BLOCKED-BY-AUTHORIZATION.
+
+**Scope.** Reads only: `gh api` for check runs and commit statuses, local `git diff` / `git
+rev-parse` / `git cat-file` / `git merge-base`, four cookie-less GETs inside one duty round, and
+`vercel ls` for the deployment list. This pull request changes one file —
+`docs/deploy/PRODUCTION_VERCEL.md` — and appends to it without editing any existing line. No POST
+was sent to production, no session was created, no cookie was read, no env value or Secret was
+named or changed, nothing was promoted or redeployed, and no process belonging to another line was
+stopped. The unit worktree was removed after the merge it certified.
+
