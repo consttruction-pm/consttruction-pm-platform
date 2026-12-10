@@ -33,8 +33,23 @@ from construction_pm.ai_action_tool_registry import (
 from construction_pm.ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
+    ResourceCapacityReadDependencies,
+    ResourceLevelingReadDependencies,
     WBSReadDependencies,
 )
+from construction_pm.ai_action_data_date_tools import (
+    DataDateReadDependencies,
+    DataDateUpdateDependencies,
+)
+from construction_pm.ai_action_calendar_working_days_tools import (
+    CalendarReadDependencies,
+    CalendarWorkingDaysUpdateDependencies,
+)
+from construction_pm.ai_action_global_change_tools import (
+    GlobalChangeExecuteDependencies,
+    GlobalChangeReadDependencies,
+)
+from construction_pm.ai_action_management_report_tools import ManagementReportDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
 from construction_pm.ai_action_runtime import AIActionProposal, AIActionRuntime, SQLiteAIActionRuntimeStore
@@ -261,6 +276,11 @@ from construction_pm.p6_activity_operations import (
     ActivityOperationStore,
     P6ActivityOperationAPI,
 )
+from construction_pm.global_change_api import GlobalChangeService
+from construction_pm.global_change_persistence import (
+    ActivityMasterProjectRevisionSource,
+    SQLiteGlobalChangeStore,
+)
 from construction_pm.p6_wbs_master_api import P6WBSMasterAPI
 from construction_pm.knowledge.plan import MasterDataPlanPort, RealScheduleSettingsWriter
 from construction_pm.activity_progress_history import (
@@ -334,6 +354,8 @@ from construction_pm.p6_mapping_registry import (
     SQLiteP6MappingRegistryRepository,
 )
 from construction_pm.p6_primavera_xml_codec import P6PrimaveraXmlCodec
+from construction_pm.leveling_log_api import LevelingLogService
+from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
 from construction_pm.p6_resource_capacity_read_api import P6ResourceCapacityReadAPI
 from construction_pm.p6_resource_capacity_write_api import P6ResourceCapacityWriteAPI
 from construction_pm.p6_resource_capacity_repository import (
@@ -2105,6 +2127,12 @@ def open_preview_runtime(
         earned_value_service,
         policy,
     )
+    leveling_log_store = SQLiteLevelingLogStore(connection)
+    leveling_log_store.initialize()
+    leveling_log_service = LevelingLogService(
+        store=leveling_log_store,
+        clock=lambda: datetime.now(timezone.utc),
+    )
     earned_value_period_api = P6EarnedValuePeriodSeriesAPI(
         P6EarnedValuePeriodSeriesService(
             earned_value=earned_value_service,
@@ -2176,6 +2204,13 @@ def open_preview_runtime(
             authorization_policy=policy,
             timezone_name="Asia/Tehran",
         )
+        global_change_store = SQLiteGlobalChangeStore(connection)
+        global_change_store.initialize()
+        global_change_service = GlobalChangeService(
+            activities=repositories.activities,
+            store=global_change_store,
+            revisions=ActivityMasterProjectRevisionSource(connection),
+        )
         ai_action_runtime = AIActionRuntime(
             store=action_store,
             permission_adapter=permission_adapter,
@@ -2223,6 +2258,59 @@ def open_preview_runtime(
                         baseline_activity_repository=repositories.baseline_activities,
                     ),
                     wbs_read=WBSReadDependencies(wbs_api=wbs_api),
+                    resource_capacity_read=ResourceCapacityReadDependencies(
+                        capacity_read_api=P6ResourceCapacityReadAPI(
+                            repositories.capacity_service,
+                            policy,
+                        ),
+                    ),
+                    resource_leveling_read=ResourceLevelingReadDependencies(
+                        leveling_log_service=leveling_log_service,
+                    ),
+                    data_date_read=DataDateReadDependencies(
+                        schedule_publication_api=snapshot_api,
+                    ),
+                    data_date_update=DataDateUpdateDependencies(
+                        schedule_publication_api=snapshot_api,
+                    ),
+                    calendar_read=CalendarReadDependencies(
+                        calendar_api=P6CalendarAPI(
+                            repositories.calendars,
+                            repositories.calendar_snapshots,
+                            repositories.calendar_exceptions,
+                            policy,
+                            work_hours_repository=repositories.calendar_work_hours,
+                            transaction_manager=repositories.transaction_manager,
+                        ),
+                    ),
+                    calendar_working_days_update=CalendarWorkingDaysUpdateDependencies(
+                        calendar_api=P6CalendarAPI(
+                            repositories.calendars,
+                            repositories.calendar_snapshots,
+                            repositories.calendar_exceptions,
+                            policy,
+                            work_hours_repository=repositories.calendar_work_hours,
+                            transaction_manager=repositories.transaction_manager,
+                        ),
+                    ),
+                    global_change_read=GlobalChangeReadDependencies(
+                        service=global_change_service,
+                    ),
+                    global_change_execute=GlobalChangeExecuteDependencies(
+                        service=global_change_service,
+                    ),
+                    management_report=ManagementReportDependencies(
+                        earned_value_read_api=earned_value_read_api,
+                        wbs_api=wbs_api,
+                        capacity_read_api=P6ResourceCapacityReadAPI(
+                            repositories.capacity_service,
+                            policy,
+                        ),
+                        leveling_log_service=leveling_log_service,
+                        baseline_repository=repositories.baselines,
+                        baseline_activity_repository=repositories.baseline_activities,
+                        baseline_update_api=baseline_update_api,
+                    ),
                 ),
                 project_plan_tool,
             ),

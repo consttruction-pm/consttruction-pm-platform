@@ -389,9 +389,9 @@ const ROW_DISPOSITIONS = new Map([
   ["K023", {
     status: "BLOCKED",
     code: "BLOCKED_WRITE_CONTRACT",
-    cite: `${DISPOSITIONS.ledger113} - "Fill Down/Dissolve disabled without a bulk-write/dissolve contract" + ${DISPOSITIONS.reasons} entry dissolve`,
-    why: "The shipped row states the reason: dissolving a WBS band while keeping its activities has no server contract, and CUBI tells the user to move the activities and delete the band instead.",
-    ask: "Approve a dissolve contract, then lift the gate.",
+    cite: `Help v26 pages.txt:2077 (Alt-E, O Dissolve), 2920-2926 (Edit Toolbar: "Deletes the selected activity and joins its predecessor and successor activities with a finish to start relationship", window column Activities), 4779-4783 (command table, path Edit > Dissolve), 11283-11300 (topic: cannot dissolve without a predecessor and a successor; first half of predecessor->dissolved becomes first half of predecessor->each successor, second half unchanged) + ${DISPOSITIONS.ledger113} - "Fill Down/Dissolve disabled without a bulk-write/dissolve contract"`,
+    why: "Help's Dissolve is an activity command: it deletes the selected activity and rejoins its predecessor to its successors, and it is only enabled when the activity has both. The product row is disabled and every shipped string describes something else - dissolving a WBS band while keeping its activities (apps/web/src/workspace-desktop-shell.ts:592 and the toolbar title at :1502, apps/web/src/workspace-view.ts:5285, apps/web/src/workspace-toolbar-registry.ts:133) - and the command is scoped to the schedule/wbs windows instead of Activities, so the disabled reason is not the Help behaviour. The earlier wording of this row inherited that product reading and is corrected here against the pages above.",
+    ask: "None for the register text. Lifting the gate needs the atomic dissolve contract written on feat/eng-cb24-dissolve-filldown (draft PR #2352) plus the Activities-window scope and string fixes in the shell; the precondition refusal is Help's own rule, so the row stays BLOCKED_WRITE_CONTRACT until that contract ships.",
   }],
   ["K026", {
     status: "BLOCKED",
@@ -427,34 +427,39 @@ const ROW_DISPOSITIONS = new Map([
     cite: `${DISPOSITIONS.ledger113} - "Still PARTIAL, not hidden: ... no Hint Help toggle"`,
     why: "CUBI decided not to ship a hint-help pick mode, and Help's Alt+V, H letter is already owned by View > Show on Bottom (K042), which the probe measures.",
   }],
-  /* Tools > Summarize (Alt-T, Z) and its two children. The cascade probe measured the
-     truth - no row answers Z, and the third key either did nothing or leaked to another
-     surface - so the row was left FAILED. It is dispositioned here rather than left as an
-     unexplained inactive key (section 3), because the repository already records the
-     capability as Missing and the workspace has no multi-project display scope to bind:
-     CUBI plans one project per workspace session, and "summarize open / all projects" is a
-     P6 enterprise-scope toggle. Section 4 forbids inventing a scope model to make a letter
-     answer, and forbids pointing Z at an unrelated command the way O currently does. */
+  /* Tools > Summarize (Alt-T, Z) and its two children were dispositioned BLOCKED here for one
+     reason: the repository had no summarize surface, the toolbar inventory recorded the row as
+     Missing, and CUBI plans one project per workspace session, so "summarize open / all projects"
+     looked like a P6 enterprise-scope toggle with nothing to bind. CB-17 closed the first two
+     clauses by building the row, the fly-out and the dialog, and settled the third by reading the
+     scope as Help's own toolbar page states it - which projects the register is rolled up for,
+     taken from the session's project list - rather than as an EPS switch. The keys are now bound
+     to the command they name, so the three rows are VERIFIED off the operational witness; a plain
+     re-join against the stage-2 catalogue would still say otherwise, which is CB-19's re-baseline,
+     not a reason to keep these rows blocked. */
   ["K089", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.toolbarInventory} line 83 "Summarize | command:tools.summarize | - | Action | Missing"`,
-    why: 'Help\'s Tools > Summarize family is recorded Missing in the committed toolbar inventory, and CUBI has no enterprise display scope: the workspace is project-scoped, so "Open Projects" / "All Projects" have nothing to switch. Z stays unbound instead of being wired to an unrelated command.',
-    ask: "Decide whether CUBI adopts a multi-project summarize scope; until then the row has no honest target.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB17",
+    cite: `${DISPOSITIONS.toolbarInventory} line 83 "Summarize ... Implemented (dialog + scope CB-17 / ENG-KEY-K089-K091)"; apps/web/e2e/summarize-v26.mjs scenario S3`,
+    why: 'CB-17 built the surface Help documents: Alt-T opens Tools, Z executes the tools.summarize fly-out row and opens the Summarize dialog, which reads the project summary register. The earlier blocker - no row answers Z, and the workspace has no multi-project scope - is gone: the row exists, the dialog carries the scope pair, and the letter is answered by the command it names instead of by an unrelated command.',
+    ask: "None for this row. Separate gap: the stage-2 cubi-shortcut-catalogue.tsv is stale against the current shell, so the matrix needs the CB-19 re-baseline (regenerate + re-probe), not a row edit.",
+    basis: "PROBED (this chord, apps/web/e2e/summarize-v26.mjs scenario S3; the surface ships in c556d6ebd)",
   }],
   ["K090", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.toolbarInventory} line 83 "Summarize ... Missing"`,
-    why: 'Second binding of the same decision as K089: "Open Projects" needs the summarize scope model the inventory records as Missing.',
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB17",
+    cite: `${DISPOSITIONS.toolbarInventory} line 83; apps/web/e2e/summarize-v26.mjs scenarios S1 + S4`,
+    why: 'Second binding of the same decision as K089: the fly-out child tools.summarize.open-projects carries data-desktop-item-access=o and command dialog.summarize.open_projects, and with the dialog already open the letter moves the checked scope to open_projects. S4 primes the dialog to All Projects with the pointer first, so the letter has to change something to pass.',
     ask: "Same decision as K089.",
+    basis: "PROBED (this cascade, apps/web/e2e/summarize-v26.mjs scenarios S1 + S4)",
   }],
   ["K091", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.toolbarInventory} line 83 "Summarize ... Missing"`,
-    why: 'Third binding of the same decision as K089: "All Projects" needs the summarize scope model the inventory records as Missing. The measurement showed the unbound A key falling through to another surface, which is why the row was scored FAILED before this disposition.',
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB17",
+    cite: `${DISPOSITIONS.toolbarInventory} line 83; apps/web/e2e/summarize-v26.mjs scenarios S1 + S5 + S6`,
+    why: 'Third binding of the same decision as K089: the fly-out child tools.summarize.all-projects carries data-desktop-item-access=a, the letter moves the checked scope to all_projects, and a run of that scope writes the register (S6 posts then re-reads it). The earlier FAILED verdict came from the unbound A leaking to another surface; the row now owns the letter.',
     ask: "Same decision as K089.",
+    basis: "PROBED (this cascade, apps/web/e2e/summarize-v26.mjs scenarios S1 + S5)",
   }],
   ["K102", {
     status: "DOCUMENTED DIVERGENCE",
@@ -576,10 +581,10 @@ const ROW_DISPOSITIONS = new Map([
   ["K130", {
     status: "BLOCKED",
     code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} + commit 0186e7a25 (CB-18) deletes the F7 row`,
-    why: "CUBI ships no Spell Check surface - the workspace has only spellcheck=\"false\" inputs - and CB-18 deliberately leaves <F7> unbound because Help owns it for Spell Check, so the key is no longer answered by the leveling row the stage-2 catalogue recorded. The stage-2 measurement (keydown reaches the page, the shell consumes nothing, no visible effect) still describes the runtime.",
-    ask: "Approve a spell-check surface, or accept Edit > Spell Check as out of scope for v26 parity (it is the browser's own spellchecker in a web build).",
-    basis: "PROBED (this chord, stage-2 reach/context probes; unchanged by CB-18, which only removes the stale catalogue row)",
+    cite: `Help v26 pages.txt:2092 (Alt-E, S Spell Check), 2251 (<F7> Spell Check), 3045 (Edit Toolbar: "Starts the spelling checker", window column All), 4853-4856 (command table: F7, Edit > Spell Check, "All except Tracking") + ${DISPOSITIONS.inventory} + commit 0186e7a25 (CB-18) deletes the F7 row`,
+    why: "Help's Spell Check starts a spelling checker over the visible data. CUBI ships no spelling surface at all: the workspace inputs are rendered spellcheck=\"false\", and no word list or dictionary asset exists anywhere in the tree, so there is nothing for <F7> to start. CB-18 deliberately leaves <F7> unbound because Help owns it for Spell Check, so the key is no longer answered by the leveling row the stage-2 catalogue recorded. The stage-2 measurement (keydown reaches the page, the shell consumes nothing, no visible effect) still describes the runtime, and apps/web/e2e/k130-k134-read-only-probe.mjs re-measures it on demand.",
+    ask: "Closing this row needs a spelling source, which is a dependency decision (vendor a word list) or a documented divergence that defers to the browser's own spellchecker in a web build. Until one is taken, <F7> stays unbound rather than wired to a decorative dialog.",
+    basis: "PROBED (this chord, stage-2 reach/context probes; unchanged by CB-18, which only removes the stale catalogue row; k130-k134-read-only-probe.mjs re-run pending in the RAM-gated witness sitting)",
   }],
   ["K133", {
     status: "VERIFIED",
@@ -592,9 +597,10 @@ const ROW_DISPOSITIONS = new Map([
   ["K134", {
     status: "BLOCKED",
     code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.reasons} entry autoReorg + the Shift+F12 reservation asserted in apps/web/src/workspace-desktop-shell.test.ts`,
-    why: "Automatic WBS reorganization does not exist in CUBI, so there is nothing to disable; the shell test keeps Shift+F12 free precisely so the chord is not faked.",
-    ask: "Either build auto-reorganization or accept the row as not applicable.",
+    cite: `Help v26 pages.txt:2263 (<Shift> + <F12> Disable Auto-Reorganization), 24291-24295 ("You can disable this feature temporarily per view (Tools, Disable Auto-Reorganization)"; switching it off is per view, and it returns when the project is closed/reopened) + ${DISPOSITIONS.reasons} entry autoReorg + the Shift+F12 reservation asserted in apps/web/src/workspace-desktop-shell.test.ts`,
+    why: "Help's chord switches off an automatic WBS reorganisation that runs after group/sort changes. No auto-reorganisation exists in CUBI - there is no reorganize/renumber pass in src/construction_pm - so there is nothing for the switch to turn off, and a bound key would only fake a state change. The shell test keeps Shift+F12 free precisely so the chord is not faked, and apps/web/e2e/k130-k134-read-only-probe.mjs measures that pressing it opens no dialog, issues no write and changes nothing visible.",
+    ask: "None for the register text. The row closes only when auto-reorganisation itself ships (backend work, not line 5); until then Shift+F12 stays reserved and unbound.",
+    basis: "PROBED (read-only probes above; k130-k134-read-only-probe.mjs re-run pending in the RAM-gated witness sitting)",
   }],
   ["K136", {
     status: "DOCUMENTED DIVERGENCE",

@@ -5,7 +5,7 @@ wires), with the merge expressed the way the dialog expresses it — marked acti
 bands, a Prior-to-merging baseline, an After-merging outcome. Every assertion is
 anchored in Help G57535-02: printed p.21-22 of 61 (the procedure and its notes),
 printed p.112-114 of 187 (the Preview Changes to Project dialog reference) and printed
-p.24 of 61 (the reflection FAQ). Where the Help cannot be honoured at all the test
+p.25 of 61 (the reflection FAQ). Where the Help cannot be honoured at all the test
 asserts the *refusal*, never a substitute behaviour.
 """
 
@@ -390,7 +390,7 @@ def test_a_marked_band_holding_only_a_protected_deletion_is_refused(stack: Harne
     assert refused.value.detail["manual_deletion_required"][0]["entity_id"] == "A110"
 
 
-# ------------------------------------------------------- refusal states (p.21, p.24)
+# ------------------------------------------------------- refusal states (p.21, p.25)
 
 
 def test_a_fresh_reflection_has_nothing_to_merge(stack: Harness) -> None:
@@ -429,7 +429,7 @@ def test_a_non_reflection_project_is_refused(stack: Harness) -> None:
 
 
 def test_a_planner_without_project_superuser_is_refused(stack: Harness) -> None:
-    """p.21: "You will also need superuser access to the source project"; p.24 disables
+    """p.21: "You will also need superuser access to the source project"; p.25 disables
     the menu when the user lacks it for either side."""
 
     session_id, reflection_id = _edited(stack)
@@ -465,7 +465,7 @@ def test_the_platform_owner_may_merge_a_reflection_they_do_not_author(
 
 
 def test_a_checked_out_source_blocks_the_merge_even_for_its_holder(stack: Harness) -> None:
-    """p.24 lists "The source project has been checked out" without the "by another
+    """p.25 lists "The source project has been checked out" without the "by another
     user" qualifier, so this is stricter than the ordinary write-ownership rule."""
 
     session_id, reflection_id = _edited(stack)
@@ -638,7 +638,7 @@ def test_a_renamed_activity_id_becomes_a_new_source_record(stack: Harness) -> No
 def test_scheduling_dates_hidden_from_the_grid_are_applied_and_recorded(
     stack: Harness,
 ) -> None:
-    """p.24: "Scheduling related date fields are not shown in the preview but may be
+    """p.25: "Scheduling related date fields are not shown in the preview but may be
     updated upon merging changes" — so the merge applies them and the journal lists them
     instead of staying silent about an invisible write."""
 
@@ -914,7 +914,7 @@ def test_a_successful_merge_keeps_the_reflection_and_journals_the_choice(
 def test_a_failed_write_leaves_no_partial_change_and_journals_the_attempt(
     stack: Harness,
 ) -> None:
-    """p.24 answers a failed merge with "the merge process failed" plus a log, not a
+    """p.25 answers a failed merge with "the merge process failed" plus a log, not a
     half-applied project: the transaction rolls back and the attempt is recorded."""
 
     session_id, reflection_id = _edited(stack)

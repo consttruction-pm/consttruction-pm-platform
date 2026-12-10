@@ -568,3 +568,124 @@ def test_applied_run_is_readable_from_another_connection(file_env):
     assert str(file_env.secondary.execute(
         "SELECT state FROM global_change_preview"
     ).fetchone()[0]) == "applied"
+
+
+# -- Edit > Replace (Help v26 pages.txt:3030-3032) ------------------------
+def replace_plan(conditions, assignments):
+    return {
+        "contract_version": CONTRACT_VERSION,
+        "subject": "activities",
+        "filter": {"match": "all", "conditions": conditions},
+        "action": {"kind": "assign", "assignments": assignments},
+        "expected_revision": REVISION,
+    }
+
+
+def test_contains_is_a_text_filter_and_replaces_inside_the_value(env):
+    preview = env.service.preview(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR,
+        plan=replace_plan(
+            [{"field": "name", "operator": "contains", "value": "activ"}],
+            [{"field": "name", "operator": "replace_text",
+              "value": {"find": "Activity", "replace": "Task"}}],
+        ),
+    )
+    assert preview["matched_count"] == 20 and preview["affected_count"] == 20
+    run = env.service.apply(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR,
+        preview_token=preview["preview_token"], idempotency_key="replace-1",
+    )
+    assert run["status"] == "applied" and run["affected_count"] == 20
+    stored = env.activities.get(BackendScope(TENANT, PROJECT, REVISION), "A-004")
+    assert stored.name == "Task 4"  # the case the search ignored, the write keeps
+
+
+def test_not_contains_selects_the_rows_the_search_missed(env):
+    preview = env.service.preview(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR,
+        plan=replace_plan(
+            [{"field": "name", "operator": "not_contains", "value": " 1"}],
+            [{"field": "name", "operator": "set", "value": "other"}],
+        ),
+    )
+    # Only A-001..A-009 and A-00x carry no " 1"; A-010-A-019 and A-001 match the needle.
+    assert preview["matched_count"] == 20 - len(
+        [index for index in range(1, 21) if " 1" in f"Activity {index}"]
+    )
+
+
+def test_replace_text_only_writes_the_rows_that_hold_the_text(env):
+    preview = env.service.preview(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR,
+        plan=replace_plan(
+            [{"field": "name", "operator": "contains", "value": "activity 7"}],
+            [{"field": "name", "operator": "replace_text",
+              "value": {"find": "7", "replace": "nine"}}],
+        ),
+    )
+    assert preview["matched_count"] == 1 and preview["affected_count"] == 1
+    env.service.apply(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR,
+        preview_token=preview["preview_token"], idempotency_key="replace-2",
+    )
+    scope = BackendScope(TENANT, PROJECT, REVISION)
+    assert env.activities.get(scope, "A-007").name == "Activity nine"
+    assert env.activities.get(scope, "A-008").name == "Activity 8"
+    assert env.activities.get(scope, "A-008").record_revision == 1  # untouched rows stay put
+
+
+def test_replace_text_rewrites_every_occurrence_in_the_cell(env):
+    # "Activity 11" holds the needle twice; a single-pass replace would leave "Activity I1".
+    preview = env.service.preview(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR,
+        plan=replace_plan(
+            [{"field": "name", "operator": "contains", "value": "activity 1"}],
+            [{"field": "name", "operator": "replace_text", "value": {"find": "1", "replace": "I"}}],
+        ),
+    )
+    assert preview["matched_count"] == 11
+    env.service.apply(
+        tenant_id=TENANT, project_id=PROJECT, actor_id=ACTOR,
+        preview_token=preview["preview_token"], idempotency_key="replace-3",
+    )
+    scope = BackendScope(TENANT, PROJECT, REVISION)
+    assert env.activities.get(scope, "A-011").name == "Activity II"
+    assert env.activities.get(scope, "A-001").name == "Activity I"
+
+
+def test_replace_text_operand_must_be_a_find_replace_pair():
+    assert codes(
+        validate_plan,
+        replace_plan(
+            [{"field": "name", "operator": "contains", "value": "act"}],
+            [{"field": "name", "operator": "replace_text", "value": "Task"}],
+        ),
+    ) == "GLOBAL_CHANGE_VALUE_INVALID"
+
+
+def test_a_blank_find_text_is_refused_on_both_halves():
+    assert codes(
+        validate_plan,
+        replace_plan(
+            [{"field": "name", "operator": "contains", "value": "   "}],
+            [{"field": "name", "operator": "set", "value": "Task"}],
+        ),
+    ) == "GLOBAL_CHANGE_VALUE_INVALID"
+    assert codes(
+        validate_plan,
+        replace_plan(
+            [{"field": "name", "operator": "contains", "value": "act"}],
+            [{"field": "name", "operator": "replace_text", "value": {"find": "", "replace": "Task"}}],
+        ),
+    ) == "GLOBAL_CHANGE_VALUE_INVALID"
+
+
+def test_the_replace_operators_are_published_to_the_fields_catalogue():
+    from construction_pm.global_change_api import (
+        ASSIGNMENT_OPERATORS,
+        FILTER_OPERATORS,
+        KIND_TEXT,
+    )
+
+    assert {"contains", "not_contains"} <= FILTER_OPERATORS[KIND_TEXT]
+    assert "replace_text" in ASSIGNMENT_OPERATORS[KIND_TEXT]

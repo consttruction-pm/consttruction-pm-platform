@@ -532,7 +532,7 @@ def test_the_preview_route_returns_the_grid_and_writes_nothing(runtime) -> None:
     assert all(
         item["marked"] is False for item in lines if not item["merge_selectable"]
     ), lines
-    # p.24: scheduling date fields stay out of the grid; the apply lists them by name.
+    # p.25: scheduling date fields stay out of the grid; the apply lists them by name.
     applied_dates = {item.split(".", 1)[1] for item in body["scheduling_fields_applied"]}
     assert not ({item["field"] for item in lines} & applied_dates), lines
 
@@ -546,7 +546,7 @@ def test_the_preview_route_returns_the_grid_and_writes_nothing(runtime) -> None:
 
 
 def test_the_apply_route_merges_and_the_history_route_logs_it(runtime) -> None:
-    """Apply writes through the P6 boundaries; the journal is the merge log (p.24)."""
+    """Apply writes through the P6 boundaries; the journal is the merge log (p.25)."""
 
     owner = _session(runtime, OWNER)
     reflection_id, _ = _reflection(runtime, owner)
@@ -608,7 +608,7 @@ def test_the_apply_route_merges_and_the_history_route_logs_it(runtime) -> None:
 
 
 def test_a_planner_is_refused_and_the_platform_owner_is_not(runtime) -> None:
-    """p.21/p.24 need a project superuser; Invariant 1 keeps the owner un-narrowed."""
+    """p.21/p.25 need a project superuser; Invariant 1 keeps the owner un-narrowed."""
 
     owner = _session(runtime, OWNER)
     reflection_id, _ = _reflection(runtime, owner)

@@ -32,7 +32,9 @@ from .p6_baseline_activity_repository import P6BaselineActivityRepository
 from .p6_baseline_repository import P6BaselineRepository
 from .p6_baseline_update_api import P6BaselineUpdateAPI
 from .p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
+from .p6_resource_capacity_read_api import P6ResourceCapacityReadAPI
 from .p6_wbs_master_api import P6WBSMasterAPI
+from .leveling_log_api import LevelingLogService
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,20 @@ class WBSReadDependencies:
     wbs_api: P6WBSMasterAPI
 
 
+@dataclass(frozen=True)
+class ResourceCapacityReadDependencies:
+    """Everything the resource capacity read tool needs beyond the shared store."""
+
+    capacity_read_api: P6ResourceCapacityReadAPI
+
+
+@dataclass(frozen=True)
+class ResourceLevelingReadDependencies:
+    """Everything the resource leveling read tool needs beyond the shared store."""
+
+    leveling_log_service: LevelingLogService
+
+
 def _revision(context: AIActionRuntimeContext) -> int:
     context.validate()
     try:
@@ -78,6 +94,17 @@ def _data_date(value: object) -> date:
         return date.fromisoformat(value.strip())
     except ValueError as exc:
         raise AIActionRuntimeError("AI_ACTION_EVM_DATA_DATE_INVALID") from exc
+
+
+def _convert_decimals(value: object) -> object:
+    """Convert Decimal values to strings for JSON serialization."""
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _convert_decimals(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_convert_decimals(item) for item in value]
+    return value
 
 
 def build_evm_summary_tool(
@@ -575,12 +602,223 @@ def build_wbs_tree_tool(
     )
 
 
+def build_resource_capacity_tool(
+    *,
+    resource_capacity_read: ResourceCapacityReadDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Build a read tool that reports a resource's capacity profile.
+
+    The tool delegates to ``P6ResourceCapacityReadAPI``, which already enforces
+    scope validation and read permission. The assistant therefore cannot bypass
+    the authorization boundary.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    capacity_connection = getattr(
+        resource_capacity_read.capacity_read_api.service.repository, "connection", None
+    )
+    idempotency_connection = getattr(idempotency_store, "connection", None)
+    if (
+        connection is None
+        or capacity_connection is not connection
+        or idempotency_connection is not connection
+    ):
+        raise AIActionRuntimeError(
+            "AI_ACTION_RESOURCE_CAPACITY_TOOL_TRANSACTION_CONNECTION_MISMATCH"
+        )
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        if not isinstance(payload, Mapping) or set(payload) - {"resource_id"}:
+            raise AIActionRuntimeError("AI_ACTION_RESOURCE_CAPACITY_PAYLOAD_INVALID")
+        resource_id = payload.get("resource_id")
+        if resource_id is not None:
+            if not isinstance(resource_id, str) or not resource_id.strip():
+                raise AIActionRuntimeError("AI_ACTION_RESOURCE_CAPACITY_ID_INVALID")
+            return {"resource_id": resource_id.strip()}
+        return {}
+
+    def validate_scope(
+        payload: Mapping[str, object], context: AIActionRuntimeContext
+    ) -> None:
+        # No preconditions: every project has resources (or an empty list).
+        pass
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        revision = _revision(context)
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError(
+                "AI_ACTION_RESOURCE_CAPACITY_TOOL_SCOPE_MISMATCH"
+            )
+
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        auth = AuthorizationContext(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            user_id=context.subject_id,
+            roles=context.roles,
+        )
+        resource_id = payload.get("resource_id")
+        if resource_id is not None:
+            profile = resource_capacity_read.capacity_read_api.get_profile(
+                scope, str(resource_id), auth_context=auth
+            )
+            return {
+                "kind": "resource_capacity_profile",
+                "resource_id": str(resource_id),
+                "profile": _convert_decimals(profile),
+            }
+        segments = resource_capacity_read.capacity_read_api.list_segments(
+            scope, resource_id=None, auth_context=auth
+        )
+        return {
+            "kind": "resource_capacity_list",
+            "segment_count": len(segments),
+            "segments": _convert_decimals(segments),
+        }
+
+    return AIActionToolDefinition(
+        tool_name="resource.capacity",
+        action="read",
+        resource_domain="resource",
+        requires_human_approval=False,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Read a resource's capacity profile: the effective-dated segments "
+            "that define how many units the resource can supply per time period. "
+            "If a resource_id is provided, returns that resource's full profile; "
+            "otherwise returns all capacity segments in the project."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "resource_id": {"type": "string", "minLength": 1},
+            },
+        },
+    )
+
+
+def build_resource_leveling_tool(
+    *,
+    resource_leveling_read: ResourceLevelingReadDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Build a read tool that reports the project's leveling log history.
+
+    The tool delegates to ``LevelingLogService.list_logs``, which returns the
+    history of leveling runs recorded for the project. Each log entry contains
+    the feasibility verdict, conflict counts, and moved activity counts.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    leveling_connection = getattr(
+        resource_leveling_read.leveling_log_service._store, "connection", None
+    )
+    idempotency_connection = getattr(idempotency_store, "connection", None)
+    if (
+        connection is None
+        or leveling_connection is not connection
+        or idempotency_connection is not connection
+    ):
+        raise AIActionRuntimeError(
+            "AI_ACTION_RESOURCE_LEVELING_TOOL_TRANSACTION_CONNECTION_MISMATCH"
+        )
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        if not isinstance(payload, Mapping) or set(payload) - {"verdict", "limit"}:
+            raise AIActionRuntimeError("AI_ACTION_RESOURCE_LEVELING_PAYLOAD_INVALID")
+        validated: dict[str, object] = {}
+        verdict = payload.get("verdict")
+        if verdict is not None:
+            if not isinstance(verdict, str) or not verdict.strip():
+                raise AIActionRuntimeError("AI_ACTION_RESOURCE_LEVELING_VERDICT_INVALID")
+            validated["verdict"] = verdict.strip()
+        limit = payload.get("limit")
+        if limit is not None:
+            if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+                raise AIActionRuntimeError("AI_ACTION_RESOURCE_LEVELING_LIMIT_INVALID")
+            validated["limit"] = limit
+        return validated
+
+    def validate_scope(
+        payload: Mapping[str, object], context: AIActionRuntimeContext
+    ) -> None:
+        # No preconditions: every project has a leveling log (possibly empty).
+        pass
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        context.validate()
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError(
+                "AI_ACTION_RESOURCE_LEVELING_TOOL_SCOPE_MISMATCH"
+            )
+
+        return resource_leveling_read.leveling_log_service.list_logs(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            actor_user_id=context.subject_id,
+            verdict=payload.get("verdict"),
+            limit=payload.get("limit", 50) if isinstance(payload.get("limit"), int) else 50,
+        )
+
+    return AIActionToolDefinition(
+        tool_name="resource.leveling",
+        action="read",
+        resource_domain="resource",
+        requires_human_approval=False,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Read the project's resource leveling history: every recorded "
+            "leveling run with its feasibility verdict, conflict counts, and "
+            "moved activity counts. Optionally filter by verdict or limit the "
+            "number of results."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "verdict": {"type": "string", "minLength": 1},
+                "limit": {"type": "integer", "minimum": 1},
+            },
+        },
+    )
+
+
 __all__ = [
     "BaselineVarianceReadDependencies",
     "EarnedValueReadDependencies",
+    "ResourceCapacityReadDependencies",
+    "ResourceLevelingReadDependencies",
     "WBSReadDependencies",
     "build_baseline_variance_tool",
     "build_evm_summary_tool",
+    "build_resource_capacity_tool",
+    "build_resource_leveling_tool",
     "build_schedule_critical_path_tool",
     "build_wbs_tree_tool",
 ]

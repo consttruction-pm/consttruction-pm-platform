@@ -3,7 +3,7 @@
 Authority: Help G57535-02 (v26) — *Merging a Reflection with the Source project*
 (printed p.21-22 of 61, corpus lines 15456-15572), the *Preview Changes to Project
 dialog box* reference (printed p.112-114 of 187, corpus lines 33836-33902) and the
-reflection FAQ (printed p.24 of 61, corpus lines 15671-15703). Where the Help is
+reflection FAQ (printed p.25 of 61, corpus lines 15666-15717). Where the Help is
 silent the behaviour is provisional and is recorded in
 ``docs/architecture/SCENARIO_SERVICE_DECISION_REGISTER.md`` (DEC-003..DEC-011), not
 invented here.
@@ -22,7 +22,7 @@ What the documented dialog demands of this service:
   activity-banded (the Project band, a WBS element, a milestone) has nothing to mark
   and is reported under ``not_applied`` with the reason instead of being merged
   silently (DEC-005).
-* **Refusals** (p.21 note, p.24 FAQ). The merge needs project-superuser access to
+* **Refusals** (p.21 note, p.25 FAQ). The merge needs project-superuser access to
   *both* the reflection and the source, and it is disabled when the source is checked
   out — by anyone — or when either project is opened in Exclusive mode by another
   user. :mod:`construction_pm.project_checkout` models only the checkout lease, so the
@@ -31,7 +31,7 @@ What the documented dialog demands of this service:
 * **Atomicity.** A merge is one operation on many records, so every write runs inside
   one ``TransactionManager`` transaction and a failure rolls the source back and
   journals the attempt as ``failed`` — the Help's own failure answer is "the merge
-  process failed" plus a log (p.24), not a half-applied project (DEC-008).
+  process failed" plus a log (p.25), not a half-applied project (DEC-008).
 * **Prior to merging** (p.22, p.113). ``Create a copy of the source project as a
   baseline`` creates a baseline *in the source project* named after the project with
   ``- Bx`` appended, ``x`` incremented, through the real
@@ -40,7 +40,7 @@ What the documented dialog demands of this service:
 * **After merging** (p.22, p.113-114). ``Keep reflection`` is the supported outcome.
   ``Delete reflection`` and ``Replace reflection`` both need a project delete that
   ``src/construction_pm`` does not have, so they are refused (DEC-003).
-* **What a merge does not do** (p.113, p.22, p.24). Activities, WBS elements and the
+* **What a merge does not do** (p.113, p.22, p.25). Activities, WBS elements and the
   other listed elements are *not* deleted from the source when they are missing from
   the reflection — "you will have to manually delete them from the source project" —
   Risks are not merged, and a Duplicate Record is not resolved automatically. Those
@@ -195,7 +195,7 @@ BAND_WITHOUT_CHECKBOX_REASON = (
     "change is displayed but not merged (G57535-02 p.21, p.112)"
 )
 DUPLICATE_REASON = (
-    "a Duplicate Record is not resolved automatically by a merge (G57535-02 p.24)"
+    "a Duplicate Record is not resolved automatically by a merge (G57535-02 p.25)"
 )
 
 # Fields a merge may copy. ``scope`` is the destination project's identity and
@@ -390,7 +390,7 @@ class ScenarioMergeService:
 
         # "You will also need superuser access to the source project" (p.21) — and the
         # FAQ disables the menu when "You do not have super user privileges to both the
-        # source project and the reflection" (p.24). The unified Engineering model
+        # source project and the reflection" (p.25). The unified Engineering model
         # expresses a project superuser as the project-admin grant, and the platform
         # owner already holds it in every project (DEC-006).
         self._require_superuser_on_both(
@@ -398,7 +398,7 @@ class ScenarioMergeService:
             source=source, reflection=reflection, tenant_id=record.tenant_id,
         )
         # The source may not be checked out at all (p.21 "nor can it be checked out",
-        # p.24 "The source project has been checked out"), which is stricter than the
+        # p.25 "The source project has been checked out"), which is stricter than the
         # write-ownership rule the P6 boundaries apply.
         self._require_free_of_checkout(
             actor=actor, source_scope=source_scope, reflection_scope=reflection_scope,
@@ -748,7 +748,7 @@ class ScenarioMergeService:
         raise ScenarioError(
             "SCENARIO_SUPERUSER_REQUIRED",
             "project superuser access is required for both the reflection and the "
-            "source project (G57535-02 p.21, p.24)",
+            "source project (G57535-02 p.21, p.25)",
         ).with_detail(missing_on=tuple(missing), source_project_id=source.project_id)
 
     def _checkout_holders(
@@ -803,7 +803,7 @@ class ScenarioMergeService:
         raise ScenarioError(
             "SCENARIO_SOURCE_CHECKED_OUT",
             "the source project must not be checked out, and neither project may be "
-            "opened in Exclusive mode by another user, to merge (G57535-02 p.21, p.24)",
+            "opened in Exclusive mode by another user, to merge (G57535-02 p.21, p.25)",
         ).with_detail(holders=dict(holders))
 
     # ------------------------------------------------------------------ selection
@@ -975,7 +975,7 @@ class ScenarioMergeService:
             if not detail.get("shown", True) and detail["field"] in names
         ]
         if hidden:
-            # p.24: "Scheduling related date fields are not shown in the preview but
+            # p.25: "Scheduling related date fields are not shown in the preview but
             # may be updated upon merging changes." They are applied because the value
             # they hold in the reflection is the value the user edited, and the journal
             # lists them so the grid's silence is not the merge's silence.
@@ -1979,7 +1979,7 @@ class ScenarioMergeService:
             notes.append(
                 "Scheduling related date fields are not shown in the preview but "
                 + ("would be" if dry_run else "were")
-                + " updated by the merge (G57535-02 p.24): "
+                + " updated by the merge (G57535-02 p.25): "
                 + ", ".join(plan.scheduling_fields)
             )
         return notes
@@ -2118,7 +2118,7 @@ class ScenarioMergeService:
             details = row["fields"] or [_record_detail(row)]
             for detail in details:
                 if not detail.get("shown", True):
-                    # p.24: "Scheduling related date fields are not shown in the preview
+                    # p.25: "Scheduling related date fields are not shown in the preview
                     # but may be updated upon merging changes" — the grid stays silent and
                     # the apply lists them in ``scheduling_fields_applied`` (DEC-009).
                     continue

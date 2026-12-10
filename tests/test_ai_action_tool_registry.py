@@ -31,6 +31,8 @@ from construction_pm.ai_action_runtime import (
 )
 from construction_pm.ai_action_tool_registry import (
     ActivityDeleteDependencies,
+    ResourceCapacityReadDependencies,
+    ResourceLevelingReadDependencies,
     build_ai_action_tools,
 )
 from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrator
@@ -65,6 +67,13 @@ from construction_pm.p6_activity_period_actual_repository import (
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
 from construction_pm.p6_activity_operations import ActivityOperationStore
 from construction_pm.p6_calendar_assignment_api import P6CalendarAssignmentAPI
+from construction_pm.p6_resource_capacity_read_api import P6ResourceCapacityReadAPI
+from construction_pm.p6_resource_capacity_repository import (
+    P6ResourceCapacityApplicationService,
+    SQLiteP6ResourceCapacityRepository,
+)
+from construction_pm.leveling_log_api import LevelingLogService
+from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
 from construction_pm.p6_wbs_master_api import P6WBSMasterAPI
 from construction_pm.p6_baseline_activity_repository import (
     P6BaselineActivity,
@@ -131,6 +140,8 @@ EXPECTED_TOOLS = {
     "schedule.critical_path",
     "baseline.variance",
     "wbs.tree",
+    "resource.capacity",
+    "resource.leveling",
 }
 PUBLISHED_AT = datetime(2026, 10, 1, 8, 0, tzinfo=timezone.utc)
 
@@ -326,6 +337,21 @@ def setup(tmp_path):
                 policy,
             ),
         ),
+        resource_capacity_read=ResourceCapacityReadDependencies(
+            capacity_read_api=P6ResourceCapacityReadAPI(
+                P6ResourceCapacityApplicationService(
+                    SQLiteP6ResourceCapacityRepository(conn),
+                    transaction_manager,
+                ),
+                policy,
+            ),
+        ),
+        resource_leveling_read=ResourceLevelingReadDependencies(
+            leveling_log_service=LevelingLogService(
+                store=SQLiteLevelingLogStore(conn),
+                clock=lambda: datetime(2026, 11, 7, 12, 0, tzinfo=timezone.utc),
+            ),
+        ),
     )
 
     grants = [
@@ -413,7 +439,7 @@ def test_registry_registers_every_stage_1_5_tool(setup) -> None:
 
 def test_registry_carries_reads_and_mutations_apart(setup) -> None:
     tools = setup["runtime"].tools
-    for read in ("evm.summary", "schedule.critical_path", "baseline.variance", "wbs.tree"):
+    for read in ("evm.summary", "schedule.critical_path", "baseline.variance", "wbs.tree", "resource.capacity", "resource.leveling"):
         assert tools[read].requires_human_approval is False
         assert tools[read].action == "read"
     for mutation in ("activity.create", "activity.delete", "baseline.capture"):

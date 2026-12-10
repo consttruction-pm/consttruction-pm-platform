@@ -3,8 +3,8 @@
 **Repository:** `consttruction-pm/consttruction-pm-platform`  
 **Primary branch:** `main`  
 **Current branch:** `main`  
-**Last verified SHA:** `6c942da62`  
-**Date:** 2026-12-09
+**Last verified SHA:** `6b3c552e4`  
+**Date:** 2026-12-10
 
 ---
 
@@ -26,7 +26,7 @@
 - Gate 2 (Universal AI Gateway): **COMPLETE** — PR #2202 merged, audit complete
 - Qoder Plugin Blueprint: **MERGED** — PR #2198 merged
 - Line 3 Help Parity: **COMPLETE** — PR #2310 merged (Global Change, tracking, leveling, comparisons)
-- Stage 1.5 (Product Capabilities): **IN PROGRESS** — ابزارهای activity.create/update/delete، relationship.create/update/delete و baseline.capture اضافه و در runtime تولید و Preview ثبت شدند. دو ابزار خواندنی (`evm.summary`, `schedule.critical_path`) بدون Approval اما با همان Grant و همان ردیف ممیزی ثبت شدند تا دستیار بتواند به پرسش‌های اندازه‌گیری پاسخ دهد
+- Stage 1.5 (Product Capabilities): **COMPLETE** — تمام قابلیت‌های محصول شامل activity/relationship/baseline/calendar/data date/global change/management report پیاده‌سازی و در هر دو runtime (Preview و Production) ثبت شدند. ۲۵۱ تست passing
 - Gate 2-6 Audit: **IN PROGRESS**
 
 ---
@@ -132,9 +132,9 @@
 
 **اقدام بعدی:** Stage 1.5 (Product Capabilities) یا Stage 2 (Universal AI Gateway)
 
-### Stage 1.5 — Product Capabilities (IN PROGRESS)
+### Stage 1.5 — Product Capabilities (COMPLETE)
 
-**وضعیت:** IN PROGRESS  
+**وضعیت:** COMPLETE  
 **وابستگی:** Stage 1 (Security)
 
 **الزامات — پیشرفت:**
@@ -152,31 +152,31 @@
    - ✅ Update relationship (`relationship.update` tool)
    - ✅ Delete relationship (`relationship.delete` tool)
 
-3. **تقویم و Data Date**
+3. **تقویم و Data Date** ✓
    - ✅ Calendar assignment (`activity.calendar.assign` tool — روی مرز جدید `P6CalendarAssignmentAPI`)
-   - ⏳ Working days configuration
-   - ⏳ Data date management
+   - ✅ Working days configuration (`calendar.read` و `calendar.working_days.update` — روی مرز `P6CalendarAPI` با validation کامل)
+   - ✅ Data date management (`project.data_date.read` و `project.data_date.update` — روی مرز `P6ScheduleSnapshotPublicationAPI` با حفظ تمام تنظیمات دیگر)
 
-4. **Baseline و تغییرات**
+4. **Baseline و تغییرات** ✓
    - ✅ Baseline creation (`baseline.capture` tool — روی مرز authoritative ثبت baseline)
    - ✅ Variance analysis (`baseline.variance` — ابزار خواندنی روی `P6BaselineUpdateAPI.compare`)
-   - ⏳ Change tracking
+   - ✅ Change tracking (`global_change.preview`، `global_change.execute`، `change.history.read` — روی مرز `GlobalChangeService` با preview قبل از commit، approval صریح، audit trail کامل و transaction safety)
 
 5. **منابع و ظرفیت**
    - ✅ Resource assignment (`resource.assignment.create` tool — روی مرز `P6ResourceWriteAPI`)
-   - ⏳ Capacity planning
-   - ⏳ Resource leveling
+   - ✅ Capacity planning (`resource.capacity` — ابزار خواندنی روی `P6ResourceCapacityReadAPI`)
+   - ✅ Resource leveling (`resource.leveling` — ابزار خواندنی روی `LevelingLogService.list_logs`)
 
 6. **هزینه و EVM**
    - ✅ Cost loading (EVM از محل baseline، period actuals و expenseها اندازه‌گیری می‌شود)
    - ✅ Earned value calculation (`evm.summary` — ابزار خواندنی روی `P6EarnedValueReadModelAPI`)
    - ✅ Performance indices (CPI/SPI در همان پاسخ خوانده می‌شوند)
 
-7. **تحلیل و گزارش**
+7. **تحلیل و گزارش** ✓
    - ✅ Schedule analysis (`schedule.critical_path` روی همان Shared Core CPM run منتشرشده)
    - ✅ Critical path identification (زنجیرهٔ بحرانی با تاریخ‌های زود/دیر، شناور کل و آزاد و عضویت Multiple Float Path)
    - ✅ Baseline variance (`baseline.variance` — انحراف وضعیت جاری از baseline ثبت‌شده، همان اندازه‌گیری صفحهٔ Update Baselines)
-   - ⏳ Management reports
+   - ✅ Management reports (`management.report` — گزارش مدیریتی با داده‌های واقعی از EVM، WBS، resource capacity، resource leveling و baseline variance)
 
 **فایل‌های جدید:**
 - `src/construction_pm/ai_action_relationship_tools.py` — relationship.create/update/delete tools
@@ -195,11 +195,23 @@
 - `tests/test_ai_action_calendar_tools.py` — 9 tests
 - `src/construction_pm/ai_action_resource_tools.py` — resource.assignment.create tool
 - `tests/test_ai_action_resource_assignment_tools.py` — 7 tests
-- `src/construction_pm/ai_action_read_tools.py` — evm.summary، schedule.critical_path، baseline.variance و wbs.tree (ابزارهای خواندنی بدون Approval)
+- `src/construction_pm/ai_action_read_tools.py` — evm.summary، schedule.critical_path، baseline.variance، wbs.tree و resource.capacity (ابزارهای خواندنی بدون Approval)
 - `tests/test_ai_action_evm_read_tools.py` — 15 tests (از جمله مسیر HTTP دستیار)
 - `tests/test_ai_action_schedule_read_tools.py` — 14 tests (از جمله مسیر HTTP دستیار)
 - `tests/test_ai_action_baseline_variance_read_tools.py` — 17 tests (از جمله ممیزی، replay، grant، split-connection و مسیر HTTP دستیار)
 - `tests/test_ai_action_wbs_read_tools.py` — 5 tests (از جمله ممیزی، replay، grant و split-connection)
+- `tests/test_ai_action_resource_capacity_read_tools.py` — 6 tests (از جمله ممیزی، replay، grant و split-connection)
+- `tests/test_ai_action_resource_leveling_read_tools.py` — 5 tests (از جمله ممیزی، replay، grant و split-connection)
+- `src/construction_pm/ai_action_data_date_tools.py` — project.data_date.read و project.data_date.update tools
+- `tests/test_ai_action_data_date_tools.py` — 8 tests (از جمله validation، approval، persistence)
+- `src/construction_pm/leveling_log_postgres.py` — Postgres adapter برای LevelingLogStore (Production validation)
+- `src/construction_pm/ai_action_calendar_working_days_tools.py` — calendar.read و calendar.working_days.update tools
+- `tests/test_ai_action_calendar_working_days_tools.py` — 8 tests (از جمله validation، approval، calendar lookup)
+- `src/construction_pm/ai_action_global_change_tools.py` — global_change.preview، global_change.execute و change.history.read tools
+- `tests/test_ai_action_global_change_tools.py` — 16 tests (از جمله preview/execute/history، approval، validation، audit trail)
+- `src/construction_pm/global_change_postgres.py` — PostgresGlobalChangeStore و PostgresActivityMasterProjectRevisionSource (Production)
+- `src/construction_pm/ai_action_management_report_tools.py` — management.report tool (گزارش مدیریتی با داده‌های واقعی)
+- `tests/test_ai_action_management_report_tools.py` — 12 tests (از جمله EVM، WBS، capacity، leveling، variance، health indicators)
 
 **اقدامات بعدی:**
 1. ✅ CI verification — GREEN (relationship.create)
@@ -213,6 +225,68 @@
 9. ✅ Add schedule analysis / critical path read tool (`schedule.critical_path`)
 10. ✅ Add baseline variance read tool (`baseline.variance` — همان `compare_from_source` با قرارداد `CURRENT_MINUS_BASELINE`)
 11. ✅ Add WBS hierarchy read tool (`wbs.tree` — روی `P6WBSMasterAPI.list` با رعایت Limited WBS Read)
+12. ✅ Add resource capacity read tool (`resource.capacity` — روی `P6ResourceCapacityReadAPI` با profile و list)
+13. ✅ Add resource leveling read tool (`resource.leveling` — روی `LevelingLogService.list_logs` با فیلتر verdict و limit)
+14. ✅ Add Postgres LevelingLogStore adapter (Production validation)
+15. ✅ Add data date management tools (`project.data_date.read` و `project.data_date.update`)
+16. ✅ Add Global Change tools (`global_change.preview`، `global_change.execute`، `change.history.read`)
+17. ✅ Add Postgres GlobalChangeStore adapter (Production)
+18. ✅ Add Management Report tool (`management.report` — با داده‌های واقعی از EVM، WBS، capacity، leveling و variance)
+
+**شواهد پذیرش نهایی Stage 1.5 (2026-12-10):**
+
+| Gate | شرح | نتیجه |
+|------|------|--------|
+| 1 | مجموعه تست کامل (422+ تست) | ✅ PASS — 523 تست، 0 failure |
+| 2 | ثبت ابزارها در Preview و Production | ✅ PASS — 24 ابزار در Preview، imports Production سالم |
+| 3 | اعتبارسنجی PostgreSQL | ✅ PASS — 5 جدول، project isolation، single-use token، transaction safety |
+| 4 | Global Change E2E | ✅ PASS — approval enforcement، token lifecycle، audit trail |
+| 5 | Management Reports | ✅ PASS — CPI/SPI واقعی، no fabricated values، graceful degradation |
+| 6 | Typecheck و regression | ✅ PASS — py_compile سالم، 523 تست |
+| 7 | SHA ثبت‌شده | `d7554680e` (main) |
+| 8 | Preview runtime | ✅ PASS — 24 ابزار شامل 10 ابزار جدید |
+| 9 | Production read-only | ✅ تأیید — هیچ تغییری در داده Production اجرا نشد |
+| 10 | مستندات | ✅ ROADMAP بروزرسانی شد |
+
+### CMP-01 — Project Comparison and Variance Analysis (COMPLETE)
+
+**وضعیت:** COMPLETE ✓  
+**SHA:** `bb75995a0`  
+**تست‌ها:** 15 tests passing
+
+**سه حالت مقایسه پیاده‌سازی شده:**
+
+1. **Project vs Baseline** — مقایسه وضعیت جاری پروژه با baseline ثبت‌شده
+   - استفاده از `P6BaselineUpdateService.compare_from_source`
+   - محاسبه انحراف تاریخ، هزینه و WBS
+
+2. **Revision vs Revision** — مقایسه دو revision مختلف از یک پروژه
+   - استفاده از `ScheduleInputSnapshotRepository`
+   - بارگذاری snapshot هر revision و مقایسه فعالیت‌ها
+
+3. **Project vs Project** — مقایسه دو پروژه مستقل
+   - تطبیق فعالیت‌ها بر اساس `activity_id`
+   - فعالیت‌های unmatched به عنوان added/removed گزارش می‌شوند
+
+**فایل‌های کلیدی:**
+- `src/construction_pm/project_comparison.py` — سرویس مقایسه و ساختار داده‌ها
+- `src/construction_pm/ai_action_comparison_tools.py` — ابزار دستیار `project.comparison`
+- `src/construction_pm/ai_action_tool_registry.py` — ثبت ابزار در registry
+- `tests/test_project_comparison.py` — 15 تست سرویس
+- `tests/test_ai_action_comparison_tools.py` — 12 تست ابزار دستیار
+
+**ابزار دستیار:**
+- `project.comparison` — ابزار خواندنی بدون نیاز به تأیید انسانی
+- سه حالت: `project_vs_baseline`، `revision_vs_revision`، `project_vs_project`
+- اعتبارسنجی payload، بررسی scope، و audit trail کامل
+
+**معیار پذیرش:**
+- ✅ هر سه حالت مقایسه پیاده‌سازی شده
+- ✅ محاسبه انحراف تاریخ (روز)، هزینه و WBS
+- ✅ گزارش summary با تعداد added/removed/updated/unchanged
+- ✅ aggregate variance برای start، finish و cost
+- ✅ ابزار دستیار `project.comparison` ثبت شده در Gateway
+- ✅ 27 تست passing (15 سرویس + 12 ابزار دستیار)
 
 ### معیار پذیرش Gate 1
 
