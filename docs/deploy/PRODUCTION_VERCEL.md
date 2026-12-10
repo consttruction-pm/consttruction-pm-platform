@@ -779,3 +779,79 @@ other). Both change what users reach, so they wait for an explicit instruction.
 or reconfigured; no variable was read or printed; every read above is anonymous (GET only) or a
 read-only CLI listing.
 
+## 2026-12-10 (17:30Z) — Tools > Summarize cannot save on the Postgres deployment: divergence registered, production witness left BLOCKED-BY-AUTHORIZATION
+
+**What Help requires, quoted rather than paraphrased.** `docs/reference/help/engineering-v26/pages.txt`
+lines 23396–23420, under the heading *"Rolling up data with the summary service"*: "You can roll up data
+using the Tools, Summarize command. P6 Professional considers the summary settings for each project
+before including it in the rollup. When you roll up data, P6 Professional saves the new summary values to
+the project database, overwriting any previously calculated summary values." Persisting the rollup is the
+clause's point, so computing values and discarding them would not satisfy it.
+
+**What the shipped code does, cited at `origin/main` (all repository reads; no request was sent).**
+
+- `src/construction_pm/summarize_persistence.py:141` declares the `ProjectSummaryStore` protocol and
+  `:171` the only class in `src` whose name matches a summary-store implementation,
+  `SQLiteProjectSummaryStore`. There is no Postgres implementation to fall back to.
+- `src/construction_pm/http/production_composition.py:374-395` builds the register only when a wired
+  repository carries an actual `sqlite3.Connection` (`:391`), otherwise returns `None` (`:395`). The
+  docstring at `:385` states the consequence: the route refuses a run instead of showing values nothing
+  saved. Production runs on Postgres, so the store is `None` there by construction.
+- `src/construction_pm/http/project_lifecycle_routes.py` treats that `None` as a first-class answer:
+  `:940` reads the store, `:943` guards the read of persisted state with `if store is not None`, `:989`
+  publishes `"store_available": store is not None` in the dialog catalogue, and `:1010-1014` answers the
+  run with `503 SUMMARIZE_STORE_UNAVAILABLE` **before** `_summarize_targets(...)` is called at `:1019` —
+  a refused run writes nothing. The refusal is deliberate and quotes Help inside the code at
+  `:1011-1013`; the constructor comment at `:575-578` states the rule outright — "`None` is a deployment
+  without SQLite, and the route then answers the run with SUMMARIZE_STORE_UNAVAILABLE instead of pretending
+  the rollup was saved."
+- The two tables the feature names exist only as lazy DDL: `summarize_persistence.py:49`
+  (`CREATE TABLE IF NOT EXISTS project_summary_rollup`) and `:70` (`… project_summarize_state`), plus the
+  index at `:82-83`. `git grep -in "summary_rollup\|summarize_state" origin/main -- src` returns hits from
+  that one file only — **no step in `src/construction_pm/migrations.py`**, so nothing in the migration
+  registry guarantees those tables on any backend.
+- The refusal has almost no automated witness: `tests/test_summarize.py` carries **33** `def test_`
+  functions, and `git grep -n "SUMMARIZE_STORE_UNAVAILABLE\|store_available" origin/main -- tests` returns
+  **one line** — `tests/test_summarize.py:568`, `assert catalogue["store_available"] is True`. The suite
+  asserts the present-store case only; nothing asserts `store_available is False` or the 503 code, so the
+  absent-store path production takes is unwitnessed by tests as well as by endpoints.
+- What is and is not already registered, stated precisely rather than as a blanket "nowhere".
+  `docs/qa/CUBI_V26_BLOCKED_AND_DIVERGENCE_INVENTORY_2026-12-09.md` — the register this line owns — contains
+**no** case-insensitive match for `summarize`, and `git grep -in "SUMMARIZE_STORE_UNAVAILABLE\|store_available"
+origin/main -- docs` returns **zero files**, so the persistence gap itself is unrecorded. The *command* is
+recorded, but for a different reason and with a status that reads as complete: `docs/audit/fix-log-commandbar.md:36`
+holds CB-06 "Tools > Summarize, Open Projects, All Projects … BLOCKED | needs the enterprise multi-project
+summarize scope decision", repeated at `:240` and `:287-288`, and
+`docs/workspace/architecture/workspace-toolbar-inventory.md:83` grades the row "Implemented (dialog + scope
+CB-17 / ENG-KEY-K089-K091)". Both are about *which projects* a rollup covers; neither is about *whether the
+rollup is saved*, which is Help's clause. So this row registers a distinct gap and changes no other row's
+verdict — the scope decision stays with its owning audit, and CB-17's "Implemented" is left for that line to
+re-visit against the evidence below.
+
+**Why this is registered here and not fixed here.** The material change is a Postgres implementation of the
+`ProjectSummaryStore` protocol plus migration steps for both tables — files under
+`src/construction_pm/summarize_persistence.py`, `src/construction_pm/migrations.py` and
+`src/construction_pm/http/`, none of which this line owns (`deployment/*`, `production_runtime.py`).
+Nothing was removed, simplified or re-specified: the code refuses loudly and reports `store_available:
+false` rather than pretending, so the product behavior a user sees is a clear error, and the divergence is
+between Help's "saves … to the project database" and a deployment that cannot save.
+
+**The witness that would close this row — one read, and its exact cost.** `GET
+/api/projects/<project_id>/p6/summarize` on the git-main witness origin answers 200 with a catalogue whose
+`store_available` field is this divergence made visible; observing `store_available = false` on production
+would turn this row from code-cited to witnessed, with zero writes by the summarize command itself. The
+route is session-gated, so reaching it needs one login: `POST /api/session` then `DELETE /api/session`.
+The owner's instruction for this unit was explicitly **no POST against production**, and the earlier grant
+for the login cycle was scoped to session create + revoke on build `5102a4e7f` — it is not extended here
+by inference. So the row is recorded as **BLOCKED-BY-AUTHORIZATION**, with that single costed path
+written out, and the register states the finding on code evidence alone.
+
+**Status.** DOCUMENTED DIVERGENCE dated 2026-12-10, cited to Help `engineering-v26/pages.txt:23396-23420`
+and to the code lines above; production witness **BLOCKED-BY-AUTHORIZATION** (owner decision pending: one
+session create + revoke plus a GET). Fix owner for the implementation half is the line that owns
+`summarize_persistence.py`/`migrations.py`; this line owes the post-deploy witness once such a merge lands.
+
+**No production request was made for this section.** Every read above is a `git show` / `git grep` at
+`origin/main`; no endpoint was called, no session created, no setting touched, and no value of any
+variable was read or printed.
+
