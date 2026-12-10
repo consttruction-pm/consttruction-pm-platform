@@ -696,3 +696,86 @@ choosing between (a) and (b) is a definition decision, not a measurement one.
 
 **No production change was made for this section.** Nothing was promoted, rolled back, renamed or reconfigured;
 no credential was typed or printed; all reads above are anonymous and GET-only.
+
+## 2026-12-10 (16:52Z) — the owner selects the LIF-06 reading, and the alias topology behind root cause #2 is measured
+
+**The definition decision, taken by the owner.** Reading **(a)** of the 2026-11-26 condition quoted
+above is selected: **any Vercel-served origin that follows `main` is valid acceptance evidence for a
+login cycle.** This arrived as the owner's brief on 2026-12-10, after the 16:19:14Z standing-duty
+round; the reads in this section were taken 16:28Z–16:52Z in the same session. It is a decision about
+what counts as evidence, so it belongs to the owner and not to a measurement — which is why the
+previous paragraph registered both readings instead of picking one.
+
+**The witness that reading (a) selects, with its build and time.** `POST /api/session` 200 →
+`GET /api/session` 200 → `GET /api/projects` 200 → `DELETE /api/session` 204 (CSRF header replayed
+from the non-`HttpOnly` cookie) → `GET /api/session` 401 → replayed token 401
+(`revocation_proved = true`), executed on `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`
+against served build `5102a4e7f` between 04:43:45Z and 04:44:20Z; artifact
+`e2e-login-5102a4e7f-1796877860.json`. That origin is *proven* to follow `main` by two independent
+reads taken for this section: `vercel inspect` on the origin returned `dpl_95LcYCPx84J4A3M95ysAyPB5tafm`
+(hostname `…-dhnbzvgs3-…`, `target=production`, status Ready, created 16:15:17Z) at 16:44:36Z, and the
+standing watcher's frozen round `witness-quota-1647.json` (`checked_utc=2026-12-10T16:38:03Z`, read-only,
+no credential file, no cookie) independently records `served_build = {commit_ref: main,
+commit_sha: 556fb675d9…, deployment_id: dpl_95LcYCPx84…}` with `/api/health/ready` 200, `/login` 200,
+`/api/session` 401, `/api/projects` 401, `five_xx = []`, `duty_ok = true`. `git ls-remote origin
+refs/heads/main` at 16:40:42Z is `556fb675d91226c2e9e78d2fb1962d2045290b71` — the same SHA the origin
+serves, i.e. production on this origin equals tip.
+
+**What this decision deliberately does not change.** The matrix row LIF-06 stays
+`BLOCKED_EXTERNAL`; flipping it to `VERIFIED` is a separate status edit the owner did not ask for, and
+the row's own remaining external inputs are untouched (`docs/governance/PROJECT_STATE_LEDGER.md`
+lines 966 and 975). `docs/governance/PROJECT_STATE_LEDGER.md` lines 1764 and 1774 also stay
+**flagged, not edited** — that file is outside this line's scope. Reading **(b)** and its cost remain
+written in the paragraph above so the owner can revert this choice without re-deriving it: under (b) no
+probe changes anything, because the blocker is a dashboard action, and it is now costed precisely below.
+
+**Root cause #2 re-read and confirmed, with the identifiers the 2026-11-26 record could not bind.** Each
+origin was resolved anonymously and the answer corroborated by an exact body match on `200 /`
+(`sha256` prefix, artifacts `alias-deployment-probe.txt`, `origin-fingerprint-probe.txt`,
+`probe-hosts-real.txt`, `probe-project-domain.txt`, 16:28Z–16:52Z):
+
+| Origin | Serving deployment | `target` | created | What it serves today |
+| --- | --- | --- | --- | --- |
+| `cubi-web-preview.vercel.app` | `dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` (`…-qkm0lkylp-…`) | production | 2026-11-13T15:44:27Z | 200 `/` 3,847 B (sha `60c7f262fb28`, byte-identical to the deployment hostname), **404** on `/api/health/ready` — no application routes |
+| `cubi-web-preview-foroughichamshir-7811.vercel.app` (project domain) | `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` (`…-2y8d6xaco-…`) | **preview** | 2026-11-22T05:19:08Z | 200 `/` 5,197 B (sha `968ce45ce5f7`), `/api/health/ready` 200 117 B with `version=13`, `tables=59` and top-level keys `components`/`schema`/`status` only |
+| `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` | `dpl_95LcYCPx84J4A3M95ysAyPB5tafm` (`…-dhnbzvgs3-…`) | production | 2026-12-10T16:15:17Z | 200 `/` 5,063 B (sha `402d79a94894`), `/api/health/ready` 200 491 B with `version=48`, `tables=147` and a `pool` key present |
+
+So root cause #2 still holds unchanged fourteen days later: the project's production domain is pinned to
+deployment `2y8d6xaco` and was never promoted, and the short domain is pinned to an even older static
+deployment. The stale build gives itself away independently of the alias read — its readiness payload has
+no `pool` object, a key that has been present on `main` since merge `f7a30883b` (PR #2343), while the
+current build carries it (`probe-hosts-real.txt`: `components`/`pool`/`schema`/`status`).
+
+**One sentence of the section above is superseded by this measurement, not deleted.** The 15:32Z
+paragraph states that the deployment behind the short domain "was **not** re-read … so no claim is made".
+It has now been re-read twice (alias resolution and body hash), and the identifier named in root cause #2
+is real and reachable — `vercel alias ls` gave no row only because it was run without `--scope` and
+because its first page (20 rows, cursor `1796860173223`) carries no assignment to either stale domain.
+Nothing about the 2026-11-26 numbers is rewritten; they stay as their own dated record.
+
+**Method, so a later reader does not repeat the dead ends.** `x-vercel-id` on this plan carries a region
+plus one 32-character request id and **no `dpl_` token** (measured on all four probes: two segments,
+`fra1::<32 chars>`), so the serving deployment cannot be read from headers. `vercel inspect <origin-url>`
+does resolve an origin to its deployment, and is the authoritative read here. `vercel inspect`'s
+**Aliases block is not** — it lists the branch-derived hostname
+`cubi-web-preview-git-main-…` under every `main` deployment, including `dpl_9F2AwKvF9…` (16:31:27Z) and
+the superseded `dpl_FD2eezQaZMEJ78UrgtjJWhvyDdDP` (16:43:37Z), so it reports branch metadata rather than
+who currently answers a request. Deployment hostnames must also be taken from the `url` field, not derived
+from the deployment id: guessing `…-95LcYCPx8-…` returns a 107-byte 404, which is a bad host and not
+product behavior.
+`vercel ls` needs `--json` (not `--output json`), and `--limit 100` (max) covers only today's builds —
+2026-11-13 and 2026-11-22 fall outside that window (`found=[]`), which is why `vercel inspect` was used
+for them.
+
+**The production write that remains with the owner, now costed exactly.** Two independent dashboard
+actions, neither executed and neither needed under reading (a): reassign the project domain
+`cubi-web-preview-foroughichamshir-7811.vercel.app` from `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` to the current
+production deployment, and either reassign `cubi-web-preview.vercel.app` from
+`dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` to the same build or retire it and declare one canonical origin (then
+set `CONSTRUCTION_PM_PUBLIC_ORIGIN` to that exact host, since login, logout and mutations reject any
+other). Both change what users reach, so they wait for an explicit instruction.
+
+**No production change was made for this section.** Nothing was promoted, rolled back, re-aliased, renamed
+or reconfigured; no variable was read or printed; every read above is anonymous (GET only) or a
+read-only CLI listing.
+
