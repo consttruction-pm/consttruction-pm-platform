@@ -46,6 +46,10 @@ STAGE_SNAPSHOT_TO_OUTPUT = "snapshot_to_output"
 STAGE_OUTPUT_TO_FACTS = "output_to_facts"
 STAGE_OUTPUT_TO_REQUESTED = "output_to_requested"
 STAGE_OUTSIDE_INPUT = "outside_snapshot_input"
+# A projection asked for a row the calculation never produced. Distinct from
+# ``outside_snapshot_input`` (the evaluator inventing an id) because the divergence is
+# between two answers the same boundary served.
+STAGE_FACTS_OUTSIDE_OUTPUT = "facts_outside_output"
 
 # Reason codes. The first two come from the product's own pipeline, not from a
 # guess: ``activity_type_out_of_cpm_network`` is the class
@@ -57,6 +61,7 @@ REASON_OUTSIDE_REQUESTED_SELECTION = "outside_requested_selection"
 REASON_STATED_BY_INPUT = "stated_by_input"
 REASON_UNEXPLAINED_SHORTFALL = "unexplained_shortfall"
 REASON_ACTIVITY_OUTSIDE_INPUT = "activity_outside_snapshot_input"
+REASON_ACTIVITY_OUTSIDE_OUTPUT = "activity_outside_calculated_output"
 
 REFUSAL_UNEXPLAINED_SHORTFALL = "SCHEDULE_COMPLETENESS_UNEXPLAINED_SHORTFALL"
 REFUSAL_UNEXPECTED_ACTIVITY = "SCHEDULE_COMPLETENESS_UNEXPECTED_ACTIVITY"
@@ -320,6 +325,10 @@ def _digest(document: Mapping[str, object]) -> str:
             "activity_count": document["activity_count"],
             "consistent": document["consistent"],
             "stored_count_source": document["stored_count_source"],
+            # Which population the returned-facts number was taken from, so a document
+            # that only differs in how it measured that side still differs in digest.
+            "returned_facts_measured": document.get("returned_facts_measured", False),
+            "returned_facts_scope": document.get("returned_facts_scope"),
             "identity": document["identity"],
         },
         sort_keys=True,
@@ -381,12 +390,97 @@ def attach_stored_count(
     return merged
 
 
-def require_explained(document: Mapping[str, object]) -> None:
+def attach_returned_facts(
+    document: Mapping[str, object],
+    *,
+    output_ids: Iterable[str],
+    facts_ids: Iterable[str],
+    selection: bool = False,
+) -> dict[str, object]:
+    """Measure the returned-facts side against the ids a projection actually served.
+
+    The evaluator can only speak for the calculation, so ``returned_facts`` in a
+    freshly built document repeats the output count. This is what turns that into a
+    measurement: the caller hands back the ids it projected, and a row the calculation
+    produced but the answer dropped becomes an ``output_to_facts`` entry the read then
+    refuses.
+
+    ``selection`` is the FILTER case. An answer that names fewer activities because the
+    request asked for a subset is a narrower question, so the count is recorded and
+    reported as measured against a selection without turning a correct answer into a
+    shortfall — the selection itself is already carried by ``requested``.
+    """
+    merged = dict(document)
+    counts = dict(merged.get("counts") or {})
+    equality = dict(merged.get("equality") or {})
+    produced = {str(value) for value in output_ids or ()}
+    returned = {str(value) for value in facts_ids or ()}
+    counts["returned_facts"] = len(returned)
+    merged["returned_facts_measured"] = True
+    merged["returned_facts_scope"] = "requested_selection" if selection else "calculated_output"
+    if selection:
+        merged["counts"] = counts
+        merged["digest"] = _digest(merged)
+        return merged
+
+    equality["output_equals_facts"] = produced == returned
+    merged["counts"] = counts
+    merged["equality"] = equality
+    already = {
+        (str(item.get("activity_id")), str(item.get("stage")))
+        for item in merged.get("excluded") or ()
+    }
+    unexplained = {str(item) for item in merged.get("unexplained_activity_ids") or ()}
+    excluded = [dict(item) for item in merged.get("excluded") or ()]
+    for activity_id in sorted(produced - returned):
+        if (activity_id, STAGE_OUTPUT_TO_FACTS) in already:
+            continue
+        excluded.append(
+            ExcludedActivity(
+                activity_id,
+                STAGE_OUTPUT_TO_FACTS,
+                REASON_UNEXPLAINED_SHORTFALL,
+                "the projected answer returned fewer activities than the calculation produced",
+            ).to_payload()
+        )
+        unexplained.add(activity_id)
+    for activity_id in sorted(returned - produced):
+        if (activity_id, STAGE_FACTS_OUTSIDE_OUTPUT) in already:
+            continue
+        excluded.append(
+            ExcludedActivity(
+                activity_id,
+                STAGE_FACTS_OUTSIDE_OUTPUT,
+                REASON_ACTIVITY_OUTSIDE_OUTPUT,
+                "the projected answer names an activity the calculation did not produce",
+            ).to_payload()
+        )
+    merged["excluded"] = excluded
+    merged["unexplained_activity_ids"] = sorted(unexplained)
+    merged["consistent"] = not (
+        merged["unexplained_activity_ids"]
+        or any(
+            str(item.get("stage"))
+            in {STAGE_OUTSIDE_INPUT, STAGE_FACTS_OUTSIDE_OUTPUT}
+            for item in excluded
+        )
+        or merged.get("unnamed_stored_shortfall")
+    )
+    merged["digest"] = _digest(merged)
+    return merged
+
+
+def require_explained(document: Mapping[str, object], *, include_stored: bool = True) -> None:
     """Refuse a calculation whose populations do not line up.
 
     Silence is the failure mode this guards: a dropped activity otherwise leaves a
     smaller but perfectly well-formed answer, which is exactly what SCH-006 exists
     to make impossible.
+
+    ``include_stored`` turns the persisted table off. A snapshot is immutable and the
+    Activity Master is not, so rows added after capture are a difference to publish with
+    the answer; what the calculation or the projection lost from its own population is
+    not.
     """
     unexplained = document.get("unexplained_activity_ids") or ()
     if unexplained:
@@ -404,7 +498,17 @@ def require_explained(document: Mapping[str, object]) -> None:
             f"{REFUSAL_UNEXPECTED_ACTIVITY}:{len(outside_input)}:"
             + ",".join(sorted(outside_input)[:20])
         )
-    if document.get("unnamed_stored_shortfall"):
+    outside_output = [
+        str(item["activity_id"])
+        for item in document.get("excluded") or ()
+        if item.get("stage") == STAGE_FACTS_OUTSIDE_OUTPUT
+    ]
+    if outside_output:
+        raise ScheduleCompletenessError(
+            f"{REFUSAL_UNEXPECTED_ACTIVITY}:returned:{len(outside_output)}:"
+            + ",".join(sorted(outside_output)[:20])
+        )
+    if include_stored and document.get("unnamed_stored_shortfall"):
         raise ScheduleCompletenessError(
             f"{REFUSAL_UNEXPLAINED_SHORTFALL}:unnamed:{document['unnamed_stored_shortfall']}"
         )
@@ -442,6 +546,7 @@ __all__ = [
     "CPM_NETWORK_EXCLUDED_TYPES",
     "ExcludedActivity",
     "REASON_ACTIVITY_OUTSIDE_INPUT",
+    "REASON_ACTIVITY_OUTSIDE_OUTPUT",
     "REASON_OUTSIDE_REQUESTED_SELECTION",
     "REASON_STATED_BY_INPUT",
     "REASON_TYPE_OUT_OF_CPM_NETWORK",
@@ -451,10 +556,12 @@ __all__ = [
     "STAGE_OUTPUT_TO_FACTS",
     "STAGE_OUTPUT_TO_REQUESTED",
     "STAGE_OUTSIDE_INPUT",
+    "STAGE_FACTS_OUTSIDE_OUTPUT",
     "STAGE_SNAPSHOT_TO_OUTPUT",
     "STAGE_STORED_TO_SNAPSHOT",
     "ScheduleCompletenessError",
     "build_completeness_document",
+    "attach_returned_facts",
     "attach_stored_count",
     "completeness_from_evaluation",
     "require_explained",

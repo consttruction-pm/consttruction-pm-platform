@@ -25,16 +25,20 @@ from construction_pm.control_intelligence.query import (
 from construction_pm.schedule_completeness import (
     COMPLETENESS_CONTRACT,
     REASON_ACTIVITY_OUTSIDE_INPUT,
+    REASON_ACTIVITY_OUTSIDE_OUTPUT,
     REASON_OUTSIDE_REQUESTED_SELECTION,
     REASON_STATED_BY_INPUT,
     REASON_TYPE_OUT_OF_CPM_NETWORK,
     REASON_UNEXPLAINED_SHORTFALL,
     REFUSAL_UNEXPECTED_ACTIVITY,
     REFUSAL_UNEXPLAINED_SHORTFALL,
+    STAGE_FACTS_OUTSIDE_OUTPUT,
+    STAGE_OUTPUT_TO_FACTS,
     STAGE_OUTPUT_TO_REQUESTED,
     STAGE_OUTSIDE_INPUT,
     STAGE_SNAPSHOT_TO_OUTPUT,
     ScheduleCompletenessError,
+    attach_returned_facts,
     build_completeness_document,
     require_explained,
 )
@@ -597,3 +601,87 @@ def test_a_filtered_answer_names_its_selection_instead_of_a_loss():
     ]
     # A name the calculation does not have is reported rather than dropped quietly.
     assert document["requested_not_calculated"] == ["NOT-PERSISTED"]
+
+
+# --------------------------------------------------------------------------- #
+# the returned-facts side measured against what a projection handed back
+# --------------------------------------------------------------------------- #
+
+
+def test_measured_facts_that_match_the_output_only_add_provenance():
+    document = doc()
+    assert document["counts"]["returned_facts"] == 3
+    assert "returned_facts_measured" not in document
+
+    measured = attach_returned_facts(
+        document, output_ids=("A", "B", "C"), facts_ids=("A", "B", "C")
+    )
+    assert measured["returned_facts_measured"] is True
+    assert measured["returned_facts_scope"] == "calculated_output"
+    assert measured["counts"]["returned_facts"] == 3
+    assert measured["equality"]["output_equals_facts"] is True
+    assert measured["excluded"] == []
+    assert measured["consistent"] is True
+    require_explained(measured)
+
+
+def test_a_projection_that_returns_fewer_rows_is_a_shortfall_by_id():
+    """Before this fold ``returned_facts`` repeated the output count, so a truncated
+    projection was invisible; now the dropped ids are named at their own stage."""
+    measured = attach_returned_facts(
+        doc(), output_ids=("A", "B", "C"), facts_ids=("A", "C")
+    )
+
+    assert measured["counts"]["returned_facts"] == 2
+    assert measured["equality"]["output_equals_facts"] is False
+    assert [item["stage"] for item in measured["excluded"]] == [STAGE_OUTPUT_TO_FACTS]
+    assert measured["excluded"][0]["reason_code"] == REASON_UNEXPLAINED_SHORTFALL
+    assert measured["unexplained_activity_ids"] == ["B"]
+    assert measured["consistent"] is False
+    with pytest.raises(ScheduleCompletenessError) as refused:
+        require_explained(measured)
+    assert REFUSAL_UNEXPLAINED_SHORTFALL in str(refused.value)
+    assert "B" in str(refused.value)
+
+
+def test_a_row_the_projection_invented_is_refused_as_unexpected():
+    measured = attach_returned_facts(
+        doc(), output_ids=("A", "B", "C"), facts_ids=("A", "B", "C", "PHANTOM")
+    )
+
+    assert [item["stage"] for item in measured["excluded"]] == [STAGE_FACTS_OUTSIDE_OUTPUT]
+    assert [item["reason_code"] for item in measured["excluded"]] == [
+        REASON_ACTIVITY_OUTSIDE_OUTPUT
+    ]
+    assert measured["consistent"] is False
+    with pytest.raises(ScheduleCompletenessError) as refused:
+        require_explained(measured)
+    assert REFUSAL_UNEXPECTED_ACTIVITY in str(refused.value)
+    assert "returned" in str(refused.value)
+
+
+def test_a_selection_is_measured_without_reading_a_narrower_answer_as_a_loss():
+    measured = attach_returned_facts(
+        doc(), output_ids=("A", "B", "C"), facts_ids=("A",), selection=True
+    )
+
+    assert measured["counts"]["returned_facts"] == 1
+    assert measured["returned_facts_scope"] == "requested_selection"
+    # A FILTER answer that names one activity is not a calculation that lost two.
+    assert measured["excluded"] == []
+    assert measured["unexplained_activity_ids"] == []
+    assert measured["consistent"] is True
+    require_explained(measured)
+
+
+def test_folding_measured_facts_moves_the_digest():
+    document = doc()
+    intact = attach_returned_facts(document, output_ids=("A", "B", "C"), facts_ids=("A", "B", "C"))
+    short = attach_returned_facts(document, output_ids=("A", "B", "C"), facts_ids=("A", "B"))
+
+    assert intact["digest"] != document["digest"]
+    assert short["digest"] != intact["digest"]
+    # An id can only be lost once, whoever measures it.
+    assert attach_returned_facts(
+        short, output_ids=("A", "B", "C"), facts_ids=("A",)
+    )["excluded"][0]["activity_id"] == "C"
