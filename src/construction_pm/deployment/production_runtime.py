@@ -91,7 +91,12 @@ from ..ai_action_form_tools import FormToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
 from ..ai_gateway_persistence import PostgresAIGatewayStore
 from ..gateway_engineering_authorization import EngineeringGatewayAuthorizer
-from ..qoder_capability_registration import register_tools_as_capabilities
+from ..qoder_capability_registration import (
+    register_qoder_agent_capabilities,
+    register_tools_as_capabilities,
+)
+from ..qoder_agent_bridge import QODER_AGENT_TOOL_NAMES, build_qoder_agent_tools
+from ..qoder_cloud_agents import client_from_environment
 from ..free_user_forms import SqlFreeUserFormStore
 from ..project_collaboration import (
     IdentityAccountDirectory,
@@ -1513,6 +1518,16 @@ class ProductionRuntime:
             free_form_store=free_form_store,
         )
 
+        # The reverse direction exists only when the deployment holds a Qoder
+        # credential in its secret store. With no credential there is no client,
+        # no tool, and no contract: the capability is absent rather than stubbed.
+        qoder_agent_client = client_from_environment(os.environ)
+        qoder_agent_tools = (
+            ()
+            if qoder_agent_client is None
+            else build_qoder_agent_tools(qoder_agent_client)
+        )
+
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
             permission_adapter=ai_permission_adapter,
@@ -1629,7 +1644,8 @@ class ProductionRuntime:
                     baseline_activity_repository=baseline_activity_repository,
                     baseline_update_api=p6_baseline_update_api,
                 ),
-            ),
+            )
+            + qoder_agent_tools,
             clock=lambda: datetime.now(timezone.utc),
             transaction_manager=transaction_manager,
             approval_policy=AIActionApprovalPolicy(
@@ -1646,7 +1662,17 @@ class ProductionRuntime:
         # exactly what the mission forbids.
         capability_registry = CapabilityRegistry()
         register_tools_as_capabilities(
-            capability_registry, tuple(ai_action_runtime.tools.values())
+            capability_registry,
+            tuple(
+                tool
+                for tool in ai_action_runtime.tools.values()
+                if tool.tool_name not in QODER_AGENT_TOOL_NAMES
+            ),
+        )
+        # The reverse direction is registered separately so it stays internal-only:
+        # a Qoder connector must not be able to ask CUBI to drive a Qoder agent.
+        register_qoder_agent_capabilities(
+            capability_registry, client=qoder_agent_client
         )
         gateway_store = PostgresAIGatewayStore(connection)
         mcp_gateway = UniversalCapabilityGateway(
