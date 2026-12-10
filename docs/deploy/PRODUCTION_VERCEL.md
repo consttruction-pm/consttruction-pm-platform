@@ -1395,3 +1395,95 @@ correction` exist for this pull request alone. The duty loop runs to 02:49:55Z a
 copy `run-duty-503b.sh` is armed to start at 02:55:00Z. No POST was sent to production, no session
 was created, no cookie was read, no env value or Secret was named or changed, nothing was promoted
 or redeployed, and no process belonging to another line was stopped.
+
+## 2026-12-10 (22:32Z-22:46Z) — the served-text table: which landings own register text, and why the prefix rule had to be replaced
+
+**What this row adds.** A procedure for the question the rows above keep postponing: once a
+landing's exact blob can never be served again, how is its text still provable as live? Their
+answer was the prefix property — the landing's blob is a strict prefix of the served blob. That
+property is not stable under honest editing, and the counterexample is this line's own work. PR
+#2397 corrected one sentence inside the row #2396 landed, and that row's blob `017cd30ccf` (1309
+lines) moved from "first difference beyond its own length" to a first difference at index 1266
+against today's served blob `60aeaafd1` (1397 lines) — see `containment-2237.txt`. A rule that the
+next correction can invalidate is not evidence; it is a statement about where text happens to sit.
+
+**The replacement procedure.** For each landing, take the lines that landing itself added to this
+file — `git diff --format= -U0 <sha>^ <sha> -- docs/deploy/PRODUCTION_VERCEL.md`, keeping non-blank
+`+` lines — and require each of them to appear verbatim in the served blob. A line set survives
+re-wrapping anywhere else in the file and breaks only where text was actually rewritten, and the
+number of absent lines is a quantity that must be explained rather than a boundary that quietly
+moves. Prefix containment then becomes a corollary of a bigger blob, not the evidence itself.
+
+**The table, run over all eighteen landings of the 22:35Z census** (`served-text-2250.txt`, read
+22:45:00Z against `60aeaafd1`). The first result is not about serving at all: only eight of the
+eighteen touch this file. `e069e732e`, `a299eea14`, `86d3218b0`, `a1d79e80f`, `268e7734b`,
+`5131a92dc`, `aee5ef81f`, `ce50fdd33`, `b492dff7f` and `309064c3d` add zero lines here, so the
+register snapshot they carry is inherited — `35cdb370c0` (924 lines), which the 20:35Z table lists
+beside `268e7734b`, is `eb7c21238`'s text, and `git rev-parse
+268e7734b^:docs/deploy/PRODUCTION_VERCEL.md` returns that same hash. For those ten landings a claim
+of the form "my row is served by containment" was never a claim about a row; their witness has to
+bind to the files they did change.
+
+**The eight that do own register text**, as added lines / lines absent from the served blob:
+`7ba38d5f1` 71/0, `eb7c21238` 126/4, `9c5e69442` 51/0, `d9f59895a` 69/0, `ac8afb1b7` 75/0,
+`331dfced5` 66/0, `850d3eb6a` 82/4, `314f64e8a` 82/0. Eight unaccounted lines out of 622 would be a
+hole in the register; every one of them has a named cause below.
+
+**Where the eight absent lines went.** Mechanically, not by eye (`successor-lines-2250.txt`, then a
+substitution test). Two of `eb7c21238`'s four have reworded successors at served indices 801 and
+851. Its other two are present in full after one path substitution: replacing
+`src/construction_pm/migrations.py` with `src/construction_pm/deployment/migrations.py` makes
+served lines 813 and 835 compare equal character for character — the citation-integrity sweep of PR
+#2389 reaching text #2385 had landed. `850d3eb6a`'s four are the mechanism sentence #2397 rewrote;
+two of them survive verbatim as quoted material inside that correction's disclosure paragraph
+(served lines 1356-1358) and the other two became the corrected wording at 1266-1269.
+
+**What this converts.** Four of the rate-limited landings own register text: `eb7c21238` (#2385),
+`9c5e69442` (#2389), `d9f59895a` (#2390) and `ac8afb1b7` (#2391). None of them has a production
+build of its own and none can get one now, because main has moved past all four, so their exact
+blobs (`35cdb370c0`, `832ec74e8`, `e7ac30d007`, `b98350cc71`) are unreachable by serving. Their
+text is live: of their 321 added lines, every one except the four `eb7c21238` lines above appears
+in the blob the alias serves today. The sharpest honest label for those four is therefore *landed;
+row text served by containment against `60aeaafd1`; exact blob not served*. That is recorded here
+rather than written back into their rows — the append-only rule outlives the finding, and a later
+reader gets the transition from this row's date rather than from a silent edit. It is still not a
+"deployed as" claim and not a duration: no deployment row names those commits and none is asserted.
+
+**Mechanism, stated once.** Vercel builds production from main's tip, so blob identity is a
+one-shot property that holds only while a commit is tip. Prefix containment survives appends and
+dies under any in-place edit. Added-line containment survives appends, re-wraps and unrelated
+edits, and dies under the specific rewrite it then has to name. The rule this row adopts for the
+register: any row that edits earlier text — discouraged, not forbidden, as the row above
+demonstrates — also registers the added/absent counts, because counting is what turns a silent
+break into a recorded one.
+
+**The combined tree, which the gate could not see.** #2397 merged at 22:32:06Z on a direct read of
+its head (`commits/05cc49631/check-runs` at 22:30:20Z: seven rows, every one completed and success)
+— and seven rows, not eight, because the `Vercel Preview Comments` check never registered for that
+head; the gate condition is "all rows completed", never a fixed count. Main then advanced between
+the push and the merge: the landing's parent is `309064c3d` (22:28:59Z, sixty-seven files, another
+line's migration unit), so the tree production built was not the tree the gate measured. The
+compensation is a read of CI on the landing itself: at 22:46:09Z `commits/314f64e8a/check-runs`
+returned eight rows, all completed, all success — `test (3.11)`, `test (3.12)`, `test (3.13)`, four
+`typecheck` rows and `postgres-sync` (`ci-314f64e8a-final.json`). `mergeable_state` stayed
+`unstable` throughout on the strength of Vercel's *statuses*, which is the same split an earlier
+row recorded: check runs gate, statuses inform. One tool note the same read produced: a poller
+whose stdout is redirected without flushing can sit alive with one line on disk, so its log is a
+trigger, never a verdict.
+
+**What this row does not claim.** No "deployed as" and no duration for the nine rate-limited
+landings, `eb7c21238` and `a299eea14` included. No write path is demonstrated: the summarize POST,
+the environment variables, the Secrets and the alias remain `BLOCKED_EXTERNAL` /
+`BLOCKED-BY-AUTHORIZATION` and none was touched. The counts bind to one file at one served blob
+(`60aeaafd1`, 1397 lines, `314f64e8a`), and the alias round of the same window (22:34:54Z,
+`version=51 tables=154`, `five_xx=[]`) is one minute of one alias — the version jump belongs to the
+migration unit, not to this row.
+
+**Scope.** Reads and local writes only: `gh api` for check runs, local `git diff` / `git cat-file`
+/ `git rev-parse` for the two tables, `vercel ls --json` for the deployment row, and four
+cookie-less GETs against the alias. This pull request changes one file —
+`docs/deploy/PRODUCTION_VERCEL.md` — and appends to it without editing any existing line. Worktree
+`cubi-l4-containment-row` and branch `docs/line4-line-containment-row` exist for this pull request
+alone. No POST was sent to production, no session was created, no cookie was read, no env value or
+Secret was named or changed, nothing was promoted or redeployed, and no process belonging to
+another line was stopped.
