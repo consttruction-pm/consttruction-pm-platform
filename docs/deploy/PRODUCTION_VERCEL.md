@@ -623,3 +623,159 @@ watch-503-437a.json probe-loop-437a.json`) exits 0 with **13/13** criteria holdi
 regression appeared in the surfaces this register claims (`/api/session`, `/api/projects`,
 `/api/health/ready`, 5xx count, pool counters, drift bucket identity). Nothing in this round changed a
 production setting, promoted or rolled back a deployment, or wrote data.
+
+## 2026-12-10 — reconciling the 2026-11-26 canonical-alias record with the build witnessed today
+
+**Why this section exists.** Item 4 of the 2026-11-26 remediation list instructs a future reader to re-verify
+`/api/health/ready` "at version 22 / 109 tables with structural drift empty". Read literally today that target
+is unreachable: the schema is at `version=48`, `tables=147` on the build the alias serves, and the drift shape
+moved from a checksum entry to an explained `revision` entry. The 2026-11-26 numbers are deliberately left
+untouched as the dated record they are; this section supersedes them for re-verification purposes only.
+
+**Re-confirmed by measurement (15:32Z, anonymous GETs only, `alias-recon-1532.json`).** Root cause #1 still
+holds. `cubi-web-preview.vercel.app` answers `200` with a 3,847-byte static page on `/` and **404** on `/login`,
+`/api/health/live`, `/api/health/ready` and `/api/projects` — the same byte size recorded on 2026-11-26, i.e.
+the short domain is still assigned to a static public-site deployment carrying no application routes. The
+git-main witness origin answers `200 /` (5,063 B), `200 /login` (22,054 B), `200 /api/health/live`
+(`{"status":…}`, 15 B), `200 /api/health/ready` with keys `components`/`pool`/`schema`/`status`, and
+`401 SESSION_REQUIRED` on `/api/projects`. Root cause #2's deployment identifier (`2y8d6xaco`) was **not**
+re-read: `vercel alias ls` returned no usable rows in this session, so no claim is made about which deployment
+the short domain points at — only about what it serves.
+
+**The witness target as of today.** `version=48`, `tables=147`, `checksum_items=0`, exactly one `revision`
+drift item (`project-lifecycle` `fd930754ba53` → `31e9fec9fa71`, step 5), `pool = {"idle":1,"live":1,"max":2,
+"pooled":1}`, `/api/session` and `/api/projects` answering 401 without a cookie, `/login` 200, and no 5xx.
+**Verification of this target, and how it is bound to a build.** The figures above were taken again
+independently at 15:40:16Z by `verify-round.py` (anonymous GETs only, artifact `verify-recon-1541.json`):
+`status=ready`, `version=48`, `tables=147`, `checksum_items=0`, `structural_items=0`, one `revision` item
+(`project-lifecycle` `fd930754ba53` → `31e9fec9fa71`, step 5), `pool = {"idle":1,"live":1,"max":2,"pooled":1}`,
+and per route `/` 200 (5,063 B), `/login` 200 (22,054 B), `/api/health/live` 200 (15 B), `/api/health/ready`
+200 (491 B), `/api/session` 401 (107 B), `/api/projects` 401 (107 B), `five_xx = []`, `any_secret_in_body =
+false`. Two rounds 20 minutes apart agree item for item. The deployment binding was read from one source rather
+than inferred: `vercel ls -p cubi-web-preview --json` at 15:42:26Z shows the row
+`dpl_Bz3bPiPAXMiPgaU9M9fm5vWmtnUT`, `target=production`, `state=READY`, `meta.githubCommitSha=c1c5e5b57…` — the
+same row carries the deployment id and the commit it was built from, so the 15:19:51Z round (`witness-post-c1c5e5b57-1519.json`,
+scored 5/5 with `predict-next-build.py`, exit 0) is attributed to `c1c5e5b57` on `state=READY` plus ancestry.
+Between the two rounds main took one more merge: `139144231` (PR #2346, CB-20 portfolio selection), built as
+`dpl_3eskAuNhUGtxcojvjuaNHPQzfDSE` and READY at 15:38:31Z; `git merge-base --is-ancestor c1c5e5b57 139144231`
+→ yes, measured 15:42:26Z. Its delta from `c1c5e5b57` is 15 files, **0** under `src/construction_pm/migrations`
+and **0** matching `^src/construction_pm/(deployment/|production_runtime\.py)`, which is why the schema figures
+did not move. The 15:40:16Z round falls after that alias switch, so it is recorded here as corroboration of
+stability across the switch and not as a fresh measurement of `c1c5e5b57`; the attributable post-deploy witness
+for `139144231` is a standing-duty round, which was already armed when it landed.
+
+**Status of this section: DOCUMENTED DIVERGENCE, recorded with its date and build — not a silent edit and not
+a defect claim.** Help v26 is the authority for product behavior a user can see and exercise; it carries no
+clause about how many migrations or tables the platform keeps. That was checked rather than assumed: across
+`origin/main`, the figure "22 / 109 tables" appears only in internal records — this file (lines 299 and 313),
+`docs/governance/PROJECT_STATE_LEDGER.md` (lines 1693, 1764, 1774) and the 2026-11-26 probe JSON — and never in
+Help-derived acceptance text. With the authority silent, the divergence path applies: the schema state witnessed
+today (`version=48`, `tables=147`, one explained `revision` item, `checksum_items=0`, build `c1c5e5b57`,
+measured 2026-12-10 15:19:51Z) is recorded as the re-verification target, the 2026-11-26 numbers stay in place as
+their own dated record, and no capability was removed, simplified or re-specified by this section.
+
+**Follow-up owned elsewhere, flagged here.** `docs/governance/PROJECT_STATE_LEDGER.md` still states in the
+present tense that "the current main deployment reports schema 22 / 109 tables" (lines 1764 and 1774). That file
+is outside this line's scope (`deployment/*`, `production_runtime.py`), so its lines are deliberately not
+rewritten here; the correction belongs to a sweep by that file's own unit, and the numbers to use are the ones
+witnessed above.
+
+**LIF-06: recorded as a registered divergence, with both readings costed.** The 2026-11-26 text conditions
+LIF-06 on a real login succeeding "on the Vercel domain". On 2026-12-10 a full cycle — `POST /api/session` 200 →
+`GET /api/session` 200 → `GET /api/projects` 200 → `DELETE /api/session` 204 with the CSRF header replayed from
+the non-`HttpOnly` cookie → `GET /api/session` 401 → token replay 401 (`revocation_proved = true`) — succeeded on
+a Vercel origin (the git-main alias, served build `5102a4e7f`, owner-authorized, artifact
+`e2e-login-5102a4e7f-1796877860.json`). Readings, both priced: (a) if "the Vercel domain" means any
+Vercel-served origin that follows main, the acceptance evidence already exists and the only cost is editing one
+row from `BLOCKED_EXTERNAL` to `VERIFIED`, which is what the witness above supports; (b) if it means specifically
+`cubi-web-preview.vercel.app`, or a host equal to `CONSTRUCTION_PM_PUBLIC_ORIGIN`, then no amount of further
+probing changes the state — the blocker is a dashboard action (reassign the short domain, or declare exactly one
+canonical origin and set the variable), which is a production setting change and therefore stays with the owner.
+This section registers the divergence and the evidence dated 2026-12-10; it does not flip the row, because
+choosing between (a) and (b) is a definition decision, not a measurement one.
+
+**No production change was made for this section.** Nothing was promoted, rolled back, renamed or reconfigured;
+no credential was typed or printed; all reads above are anonymous and GET-only.
+
+## 2026-12-10 (16:28Z–16:47Z) — the owner selects the LIF-06 reading, and the alias topology behind root cause #2 is measured
+
+**The definition decision, taken by the owner.** Reading **(a)** of the 2026-11-26 condition quoted
+above is selected: **any Vercel-served origin that follows `main` is valid acceptance evidence for a
+login cycle.** This arrived as the owner's brief on 2026-12-10, after the 16:19:14Z standing-duty
+round; the reads in this section were taken 16:28Z–16:47Z in the same session. It is a decision about
+what counts as evidence, so it belongs to the owner and not to a measurement — which is why the
+previous paragraph registered both readings instead of picking one.
+
+**The witness that reading (a) selects, with its build and time.** `POST /api/session` 200 →
+`GET /api/session` 200 → `GET /api/projects` 200 → `DELETE /api/session` 204 (CSRF header replayed
+from the non-`HttpOnly` cookie) → `GET /api/session` 401 → replayed token 401
+(`revocation_proved = true`), executed on `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`
+against served build `5102a4e7f` between 04:43:45Z and 04:44:20Z; artifact
+`e2e-login-5102a4e7f-1796877860.json`. That origin is *proven* to follow `main` by two independent
+reads taken for this section: `vercel inspect` on the origin returned `dpl_95LcYCPx84J4A3M95ysAyPB5tafm`
+(hostname `…-dhnbzvgs3-…`, `target=production`, status Ready, created 16:15:17Z) at 16:44:36Z, and the
+standing watcher's frozen round `witness-quota-1647.json` (`checked_utc=2026-12-10T16:38:03Z`, read-only,
+no credential file, no cookie) independently records `served_build = {commit_ref: main,
+commit_sha: 556fb675d9…, deployment_id: dpl_95LcYCPx84…}` with `/api/health/ready` 200, `/login` 200,
+`/api/session` 401, `/api/projects` 401, `five_xx = []`, `duty_ok = true`. `git ls-remote origin
+refs/heads/main` at 16:40:42Z is `556fb675d91226c2e9e78d2fb1962d2045290b71` — the same SHA the origin
+serves, i.e. production on this origin equals tip.
+
+**What this decision deliberately does not change.** The matrix row LIF-06 stays
+`BLOCKED_EXTERNAL`; flipping it to `VERIFIED` is a separate status edit the owner did not ask for, and
+the row's own remaining external inputs are untouched (`docs/governance/PROJECT_STATE_LEDGER.md`
+lines 966 and 975). `docs/governance/PROJECT_STATE_LEDGER.md` lines 1764 and 1774 also stay
+**flagged, not edited** — that file is outside this line's scope. Reading **(b)** and its cost remain
+written in the paragraph above so the owner can revert this choice without re-deriving it: under (b) no
+probe changes anything, because the blocker is a dashboard action, and it is now costed precisely below.
+
+**Root cause #2 re-read and confirmed, with the identifiers the 2026-11-26 record could not bind.** Each
+origin was resolved anonymously and the answer corroborated by an exact body match on `200 /`
+(`sha256` prefix, artifacts `alias-deployment-probe.txt`, `origin-fingerprint-probe.txt`,
+`probe-hosts-real.txt`, `probe-project-domain.txt`, 16:28Z–16:47Z):
+
+| Origin | Serving deployment | `target` | created | What it serves today |
+| --- | --- | --- | --- | --- |
+| `cubi-web-preview.vercel.app` | `dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` (`…-qkm0lkylp-…`) | production | 2026-11-13T15:44:27Z | 200 `/` 3,847 B (sha `60c7f262fb28`, byte-identical to the deployment hostname), **404** on `/api/health/ready` — no application routes |
+| `cubi-web-preview-foroughichamshir-7811.vercel.app` (project domain) | `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` (`…-2y8d6xaco-…`) | **preview** | 2026-11-22T05:19:08Z | 200 `/` 5,197 B (sha `968ce45ce5f7`), `/api/health/ready` 200 117 B with `version=13`, `tables=59` and top-level keys `components`/`schema`/`status` only |
+| `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` | `dpl_95LcYCPx84J4A3M95ysAyPB5tafm` (`…-dhnbzvgs3-…`) | production | 2026-12-10T16:15:17Z | 200 `/` 5,063 B (sha `402d79a94894`), `/api/health/ready` 200 491 B with `version=48`, `tables=147` and a `pool` key present |
+
+So root cause #2 still holds unchanged fourteen days later: the project's production domain is pinned to
+deployment `2y8d6xaco` and was never promoted, and the short domain is pinned to an even older static
+deployment. The stale build gives itself away independently of the alias read — its readiness payload has
+no `pool` object, a key that has been present on `main` since merge `f7a30883b` (PR #2343), while the
+current build carries it (`probe-hosts-real.txt`: `components`/`pool`/`schema`/`status`).
+
+**One sentence of the section above is superseded by this measurement, not deleted.** The 15:32Z
+paragraph states that the deployment behind the short domain "was **not** re-read … so no claim is made".
+It has now been re-read twice (alias resolution and body hash), and the identifier named in root cause #2
+is real and reachable — `vercel alias ls` gave no row only because it was run without `--scope` and
+because its first page (20 rows, cursor `1796860173223`) carries no assignment to either stale domain.
+Nothing about the 2026-11-26 numbers is rewritten; they stay as their own dated record.
+
+**Method, so a later reader does not repeat the dead ends.** `x-vercel-id` on this plan carries a region
+plus one 32-character request id and **no `dpl_` token** (measured on all four probes: two segments,
+`fra1::<32 chars>`), so the serving deployment cannot be read from headers. `vercel inspect <origin-url>`
+does resolve an origin to its deployment, and is the authoritative read here. `vercel inspect`'s
+**Aliases block is not** — it lists the branch-derived hostname
+`cubi-web-preview-git-main-…` under every `main` deployment, including `dpl_9F2AwKvF9…` (16:31:27Z) and
+the superseded `dpl_FD2eezQaZMEJ78UrgtjJWhvyDdDP` (16:43:37Z), so it reports branch metadata rather than
+who currently answers a request. Deployment hostnames must also be taken from the `url` field, not derived
+from the deployment id: guessing `…-95LcYCPx8-…` returns a 107-byte 404, which is a bad host and not
+product behavior.
+`vercel ls` needs `--json` (not `--output json`), and `--limit 100` (max) covers only today's builds —
+2026-11-13 and 2026-11-22 fall outside that window (`found=[]`), which is why `vercel inspect` was used
+for them.
+
+**The production write that remains with the owner, now costed exactly.** Two independent dashboard
+actions, neither executed and neither needed under reading (a): reassign the project domain
+`cubi-web-preview-foroughichamshir-7811.vercel.app` from `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` to the current
+production deployment, and either reassign `cubi-web-preview.vercel.app` from
+`dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` to the same build or retire it and declare one canonical origin (then
+set `CONSTRUCTION_PM_PUBLIC_ORIGIN` to that exact host, since login, logout and mutations reject any
+other). Both change what users reach, so they wait for an explicit instruction.
+
+**No production change was made for this section.** Nothing was promoted, rolled back, re-aliased, renamed
+or reconfigured; no variable was read or printed; every read above is anonymous (GET only) or a
+read-only CLI listing.
+
