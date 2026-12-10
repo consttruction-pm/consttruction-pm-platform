@@ -769,21 +769,38 @@ tests/test_scenario_merge.py -k "grid_line or not_in_reflection or duplicate_rec
 → 5 passed, 39 deselected, 40.62 s. The 3.11 f-string hazard scan over `src/` and `tests/` returned
 `fstr_hits 0` (that class is what broke #2359's `test (3.11)` leg, so it is scanned before push now).
 The full colocated client suite measured tests 1910, pass 1910, fail 0, `EXIT=0` on the unit head
-`c169e0a25` (`%LOCALAPPDATA%\cubi-gates\sc11-build\webtest-sc11.txt`); the same suite re-measured on
-the combined head, plus the browser probe, are the queued stage labelled `sc11-web`
-(marker `%LOCALAPPDATA%\cubi-gates\sc11-build\sc11-web.exit.txt`), which releases only at ≥2.6 GB free
-with ≤1 sibling suite — the census at push time was 1.00 GB free with 7 sibling Python processes. The crossing that lets the
+`c169e0a25` (`%LOCALAPPDATA%\cubi-gates\sc11-build\webtest-sc11.txt`), and it was re-measured on the
+combined head by CI's `web` leg on `5b8b8a755`: **tests 2009, pass 2009, fail 0**
+plus 16/16 — colocated suites are the same gate this line
+runs locally, so the 1910 was not carried forward as a promise, and the queued `sc11-web` stage became
+unnecessary once CI measured it. The browser half ran on `fb60749c1` — the commit that carries
+this branch's probes, one evidence commit before the head — and the bundle committed from that run is
+what the paragraph above cites. The crossing that lets the
 pre-merge 1910-test number be cited at all is measured, not assumed: `origin/main` advanced past this
 branch only by #2368 (`7559057bf`), whose whole diff is 47 added lines in
 `docs/audit/fix-log-scenario.md` — zero file intersection with the five `apps/web` files this unit
 writes, which is the condition the line's gate rule sets for reusing a suite number with the crossing
 hash instead of re-running it before the merge.
 
-**What this unit does not claim.** `apps/web/e2e/projects-scenario-e2e.mjs` (contract
-`cubi-scenario-register-mount.v7`) compiles clean and carries the S13/S14 scenarios that witness the
-Display menu, the collapsed band on paper and the preview document in a real page, but **no executed
-pass record exists for them yet**; `node --check` is not offered as a witness. The row is written
-before that witness, and the witness doc will cite it rather than the other way round.
+**Browser witness, executed on this branch.** `node e2e/projects-scenario-e2e.mjs` (contract
+`cubi-scenario-register-mount.v7`) ran on `fb60749c1` after `npm run build` and exited 0: **16 pass records**
+(S1, S2, S2b, S3, S4, S4b, S5, S8, S9, S10, S11, S12, S13, S14, S6, S7), no skips, 0 fail records,
+0 exceptions, 0 console errors, and 2 `/api/` 4xx all of them
+a scenario's own asserted refusal (0 are not). Captured 2026-12-10T19:22:18.154Z; the bundle in
+`docs/workspace/evidence/scenario-register-mount-2026-12-08/` is that run. S13 opens the Display menu
+over the real grid and gets p.113's seven commands in the reference order (`copy, select-all, find, find-next, print-preview, expand-all, collapse-all`),
+finds `1 of 1` and copies `1 row copied.` from a node the grid actually banded
+(`preview-rps-01-R6`, band `A100`). S14 closes `A100` on a two-node
+grid and reads the document inside the frame: 1 row reach the paper for
+1 row visible in the grid, 1 merge mark survives, the closed node arrives as a node
+with zero rows and the note "Collapsed node: 1 difference (1 marked for merge) are not printed.", the HTML command writes 2538 bytes, and the
+print button reaches the report document's own print pass once on the sheet
+`size: A4 landscape; margin: 10mm 10mm 10mm 10mm;` (application rule).
+The run earned its keep twice over: it exposed two stale expectations in the probe itself — print-preview
+idle like copy, which p.20 steps 3-5 contradict, and a one-band grid that could not show the split S14
+asserts — repaired on this branch in `adc3ecb79` and `fb60749c1` by strengthening the fixture, never the
+assertion, so the controls p.114 lists and DEC-017 records as divergent are seen in a page rather than
+inferred from the module.
 
 ### SC-12 — the register's row menu asks the scenario service, and a failed merge arrives as a sentence (menu-state unit, 2026-12-09)
 

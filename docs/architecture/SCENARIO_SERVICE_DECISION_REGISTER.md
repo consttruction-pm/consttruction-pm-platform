@@ -907,7 +907,15 @@ browser may contradict at print time — a preview that disagrees with its own p
 add dead controls to a bar whose every button is live. What the sheet's paging *would* need is a
 page-break model owned by the print surface, which is a Line-3-scale change, not a scenario one.
 
-**Page-level witness.** The same controls are exercised in the browser by probe scenarios **S13/S14**
-of `apps/web/e2e/projects-scenario-e2e.mjs` on contract `cubi-scenario-register-mount.v7`. The
-executed pass record is written into the SC-11 fix-log row when the run completes on this host;
-the register does not claim a browser number before it exists.
+**Page-level witness (executed).** The same controls were exercised in the browser by probe scenarios
+**S13/S14** of `apps/web/e2e/projects-scenario-e2e.mjs` on contract `cubi-scenario-register-mount.v7`, on
+`fb60749c1` after `npm run build`: probe exit 0, **16 pass records** (S1, S2, S2b, S3, S4, S4b, S5, S8, S9, S10, S11, S12, S13, S14, S6, S7),
+0 fail, 0 exceptions, 0 console errors, captured 2026-12-10T19:22:18.154Z. S14's own record is the one DEC-017
+is about: on `preview-rps-01-R6` it closes the band `A100`, opens the preview, and
+reads the document inside the frame - the paper carries 1 row against 1 row visible
+in the grid, the closed node arrives as a node with zero rows and the note "Collapsed node: 1 difference (1 marked for merge) are not printed.",
+1 merge mark survives, the HTML command writes 2538 bytes as `difference-report-preview-rps-01-R6-diff-cubi-pr...`,
+and the print button reaches the report document's own print pass once on the sheet
+`size: A4 landscape; margin: 10mm 10mm 10mm 10mm;` (application rule). No page-stepping control exists to click, which is the divergence
+this row records rather than a gap the operator has to discover; the two probe repairs the run itself
+demanded are recorded in the SC-11 fix-log row, not hidden by it.
