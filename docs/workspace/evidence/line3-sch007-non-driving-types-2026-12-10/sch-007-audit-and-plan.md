@@ -179,5 +179,38 @@ PYTHONPATH="C:/Users/SAAM FF/Documents/GitHub/cubi-line3-sch007/src" py -3 -m py
   tests/scheduling/test_activity_type_scheduling.py tests/test_scheduling_activity_semantics.py
 ```
 
-The full-suite and client figures for this branch are recorded in §7 of the PR body once the gate on the
-combined tree has run; they are not stated here before they are measured.
+§7 is that same gate after current `origin/main` was merged into this branch, which is the tree the PR
+head is. The client stages are deliberately not claimed here: `git diff --name-only origin/main...HEAD`
+over this branch names no file under `apps/web`.
+
+## 7. Gate on the merged tree
+
+**What was merged.** `origin/main` at `ac8afb1b7` — 38 commits since this unit was cut from `86d3218b0` —
+merged into the branch, then a later merge of two documentation-only commits (`331dfced5`, `850d3eb6a`)
+whose whole diff is one file, `docs/deploy/PRODUCTION_VERCEL.md`. One conflict, in this matrix's §2.1
+status-update table: this branch's SCH-006 row records the CI leg and the squash merge, main's copy of the
+same row predates both, so a sentence-by-sentence comparison showed main's side holding nothing this side
+lacked and the branch's row was kept; main's TRK-001/TRK-002 row was taken as it arrived.
+
+Two full-suite runs started on the pre-merge head were stopped at 84% and 86% once main was merged, because
+a transcript of a tree that no longer exists cannot witness this one. Everything below was printed by runs
+on the merged tree, and the archived files in this directory are those runs.
+
+| Run | Command | Printed result | Transcript |
+|---|---|---|---|
+| Group A | §6's first command (four leveling-log suites, incl. `test_leveling_log_assignment_deferral.py`) | `63 passed in 10.86s` | `sch-007-merged-group-a-leveling-log.txt` |
+| Group B | §6's second command (composer suite) | `39 passed in 29.06s` | `sch-007-merged-group-b-composer.txt` |
+| Group C | §6's third command (constraint/type/resolver suites) | `66 passed in 18.95s` | `sch-007-merged-group-c-constraints.txt` |
+| Full suite | `python -m pytest -q`, CI's own command | `7501 passed, 401 skipped, 33 warnings, 17 subtests passed in 3798.04s (1:03:18)`; exit code 0; `grep -cE "^FAILED\|^ERROR"` over the transcript returns `0` | `sch-007-merged-pytest.txt` |
+
+**CI on the same head** (read from the API against the full head sha, not from `--watch`): workflow
+`ConstructionPM CI` — `test (3.11)` success in 958 s, `test (3.12)` success in 751 s, `test (3.13)` success
+in 445 s; workflow `Client Typecheck` — completed/success, with `typecheck (apps/web)`,
+`(apps/desktop)`, `(apps/mobile)` and `(apps/client-sync)` each success. The only red on the head is the
+commit status `Vercel – cubi-web-preview`, description `Deployment rate limited — retry in 24 hours.`, i.e.
+the account's build quota and not a check on this code.
+
+**What this does not claim.** No Preview browser session was opened for row SCH-007 on any of these heads,
+so the leveling-log window's rendered row stays unbrowsed and the row is `WIRED_WRITE`, not `VERIFIED`; and
+the merged-tree python numbers above are the gate for this branch's code, while the post-merge `main`
+state after the PR lands is by definition not recorded here.
