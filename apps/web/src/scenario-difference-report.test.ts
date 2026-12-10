@@ -90,6 +90,7 @@ function response(grid: ScenarioMergeResponse["grid"]): ScenarioMergeResponse {
     after_merging: { requested: "keep", applied: "keep" },
     warnings: [],
     next_actions: [],
+    next_action_keys: [],
   };
 }
 

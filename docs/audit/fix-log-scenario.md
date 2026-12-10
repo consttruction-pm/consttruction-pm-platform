@@ -978,8 +978,8 @@ HTTP test is the fresh record. `grep -rn "risk register is not merged" tests/ ap
 * The XLSX cost-account display rule (15578-15586) belongs to the export surface, not to the scenario service;
   handed to the line that owns Comparisons, the way the p.24→p.25 drift was.
 * "We suggest opening and scheduling the source project after merging changes into it" (15576-15577) is advice to
-  the user, not a system rule. Serving it as a post-merge instruction the way SC-15 serves p.25's resource answer
-  is a small follow-up row and needs the owner's ruling, so it was not folded in here.
+  the user, not a system rule, so it left this unit as the follow-up row SC-18 landed: the sentence is served
+  after a successful merge, in both locales, and cited on p.23 — the page that prints it — instead of p.22.
 * The Activity Owner / OBS-access flow (15590-15606) is the Contributor-module question already BLOCKED as
   DEC-016 awaiting the owner's A/B ruling; its OBS half is implemented and pinned by SC-13.
 
@@ -1003,3 +1003,98 @@ leg was not rate-limited, and the production deployment reached Ready after the 
 | `py -3 -m pytest tests/test_scenario_diff.py tests/test_scenario_http_routes.py::test_the_served_preview_answers_the_risk_question_from_printed_p23` | **36 passed / 0 failed** in 30.46s (`PYTHONPATH=src`, so this tree's `construction_pm` is the one loaded) |
 | citations in `scenario_diff.py` | `G57535-02 p.23` × 1 (the served note), `p.23` × 2, `p.22` × 2 — both p.22 mentions are inside the measurement comment that explains why the note does **not** cite p.22 |
 | line endings | bare LF = 0 |
+
+### SC-17 — p.88's access-rights Note answers as a grant refusal, not a broken write (status refusal, 2026-12-10)
+
+**Why this unit existed.** Help's "Define a what-if project" sheet is **printed p.88 of 93** — measured in the v26 corpus at lines
+**6531-6542** (title 6531, the four steps ending at `4. Select What-If in the Status field.` = 6538) with the sheet's own closing
+footer `Copyright … Page 88 of 93` at line **6565**. CUBI already answered the page's procedure in the page's own order:
+`scenario_api.create_reflection` copies the project first and writes the audited status second, so the source is only ever read.
+What it did not honour was the Note at **6541-6542** — "Changing a project's status requires the appropriate access rights." A
+missing grant surfaced as `SCENARIO_STATUS_WRITE_FAILED`, which the HTTP table maps to **500**, so an operator without the grant
+was told the write broke, and the interface echoed the server's English reason in every locale.
+
+**What changed.** `_status_failure` (`src/construction_pm/scenario_api.py:683`) now splits the two answers: an `AuthorizationError`
+becomes `SCENARIO_STATUS_WRITE_DENIED` with `access_rights_required=True` (`scenario_api.py:698-704`) and a real storage failure
+keeps `SCENARIO_STATUS_WRITE_FAILED` with `access_rights_required=False` (`:712`); both name the `reflection_project_id` that is
+left behind, because a reflection is a project and this repository has no project-delete path (DEC-003/DEC-004).
+`src/construction_pm/http/scenario_routes.py:78` maps the denial to **403**, next to the `SCENARIO_MERGE_WRITE_DENIED` precedent,
+and **500** stays reserved for the write that actually failed. The client gained one reason in the shared table —
+`statusWriteDeniedReason` (`apps/web/src/scenario-merge-dialog.ts:256`), wired at `:319` — and `apps/web/src/main.ts` shows that
+sentence for the *Create Reflection* command instead of the code-only line that said nothing about the created-but-unlinked project.
+
+**What is pinned.** `tests/test_scenario_service.py:677` asserts the denial's classification and `:728` asserts that a storage
+failure keeps the write-failure answer, so the split cannot quietly collapse back into one code;
+`tests/test_scenario_http_routes.py:1073` is the served witness on the deployed composition — 403, the code, the message key, a
+sentence containing "access rights", `details.access_rights_required is True`, the leftover project reading back over HTTP as
+`404 SCENARIO_NOT_A_REFLECTION`, and the same create answering **201** once the staged seam is restored.
+`tests/test_scenario_service.py:444` (`test_status_event_is_recorded_for_the_what_if_change`) is untouched and remains the control
+that the ordinary mark succeeds — measured, not assumed: `create_project` writes the creator's owner row and
+`permissions_for_access_level` grants an owner every permission, so this refusal is defence-in-depth under the real policy.
+Nothing was weakened: the unit adds two service definitions, one HTTP witness and one client test.
+
+**Numbers.** Targeted on the branch head before the main merge: `tests/test_scenario_service.py -k "what_if_mark or status_event"`
+**3 passed / 38 deselected** in 27.40s; `tests/test_scenario_http_routes.py -k denied_what_if_mark` **1 passed / 19 deselected** in
+37.09s; `npx tsx --test src/scenario-merge-dialog.test.ts` **22 tests / 22 pass / 0 fail**; bare LF = 0 in all seven touched files.
+The full backend gate ran to its final number on that head: **7382 passed, 367 skipped, 0 failed, exit 0** in 4615.70s (1:16:55),
+with `PYTHONPATH=src` so the tree under test is the one loaded.
+
+**On the merged main.** `7ba38d5f1` was merged into the branch (shared file: `apps/web/src/main.ts`, clean), and the same gates were
+re-run on that combined head: the scenario selection (`test_scenario_diff`, `test_scenario_http_routes`, `test_scenario_merge`,
+`test_scenario_merge_concurrency`, `test_scenario_postgres_runs`, `test_scenario_service`, `test_scenario_source_links`) answered
+**157 passed in 70.05s**, the three client scenario files answered **45 tests / 45 pass / 0 fail**, and `npm run typecheck` exited
+**0**. CI on that same head: `test (3.11)`, `test (3.12)`, `test (3.13)`, `web`, and the four `typecheck` legs all
+completed/success, plus the preview deployment. The unit squash-merged as `e069e732e`.
+### SC-18 — p.23's post-merge advice reaches the operator, cited on the page that prints it (note text + notice, 2026-12-10)
+
+**Why this unit existed.** SC-16 named this clause as the follow-up row it needed: the first bullet of the Note under "Merge the
+changes" — "We suggest opening and scheduling the source project after merging changes into it" — is at corpus **15576-15577**,
+above the sheet's own `Copyright … Page 23 of 61` footer at **15610**. Two defects met in that one sentence. `_next_actions`
+printed it as `(G57535-02 p.22)`, while p.22's body is the After-merging check boxes (corpus 15540-15547, footer at 15554) and
+never mentions scheduling — `grep -i "opening and scheduling"` over the v26 corpus returns exactly one line, 15576. And the answer
+reached nobody: `next_actions` was typed, parsed and journalled, but `grep -rn "next_actions" apps/web/src` matched only the type,
+the parser and the fixtures, because the dialog closed on success and nothing read the field. Help is explicit here, so the
+owner's 2026-12-10 ruling does not gate it: it is implemented.
+
+**What changed.** The citation is p.23, with the footer measurement written next to it so the next sweep does not re-drift it.
+Each instruction now travels with a stable id: `OPEN_AND_SCHEDULE_SOURCE_ACTION` / `DELETE_LISTED_RECORDS_ACTION`
+(`src/construction_pm/scenario_merge.py:123-124`) are paired with their sentences by `_next_action_keys` (`:2025`) and emitted in
+both the preview answer (`:1639`) and the applied detail (`:2112`), same order and same length, so the journal row and the sentence
+the operator was shown cannot drift apart afterwards. `MERGE_SERVICE_VERSION` stays `scenario-merge.v1`: the field is additive, and
+the client reads its absence as "an older payload" rather than a broken one (`apps/web/src/scenario-api.ts:117` for the type,
+`:405-408` for the parse rule, `:434-435` for the frozen output). One localized table on the client
+(`apps/web/src/scenario-merge-dialog.ts:389`) serves both surfaces through `postMergeInstructions` (`:412`) and
+`postMergeNotice` (`:434`), and `apps/web/src/main.ts:2386` puts that notice on the screen when a merge succeeds — the applied
+answer (how many record operations, into which source project) followed by p.23's instruction, in the workspace's locale. An id the
+table does not know keeps the service's own sentence, and a payload without ids is read from its sentences wholesale: an
+instruction the product decided to give is never dropped because a localization is missing.
+
+**What is pinned.** `tests/test_scenario_merge.py:884` pins the pair for the preview *and* the apply, forbids `p.22` in any served
+instruction, and asserts the journalled row equals the answer on both lists; `:920` pins that a manual deletion extends both lists
+in the same order. `tests/test_scenario_http_routes.py` extends the apply-route witness inside
+`test_the_apply_route_merges_and_the_history_route_logs_it`, so a citation that drifts back to p.22 fails a **served** route rather
+than only a unit call: `next_action_keys[0] == "open_and_schedule_source"`, `G57535-02 p.23` in the served sentence, no `p.22`, and
+the journal row equal on both lists. On the client, `apps/web/src/scenario-api.test.ts:330` pins the additive parse in three
+directions (ids parsed, absent ids → empty list, non-list refused as `INVALID_SCENARIO_RESPONSE`) and
+`apps/web/src/scenario-merge-dialog.test.ts:482` pins both locales, the unknown-id fallback and the pre-id payload fallback. The
+pre-existing pin — `tests/test_scenario_merge.py:968`, shifted only because this unit's two definitions were inserted above it —
+was left as it is, and the two client fixtures gained the new field only because the type now carries it.
+
+**Numbers.** On the branch head, before the main merge: `tests/test_scenario_merge.py -k "p23 or manual_deletion_extends"`
+**2 passed / 44 deselected** in 47.45s; the apply-route witness **1 passed** in 46.08s on the deployed composition;
+`npx tsx --test src/scenario-merge-dialog.test.ts src/scenario-api.test.ts` **33 tests / 33 pass / 0 fail**; `npm run typecheck`
+exit **0**; `py_compile` clean on the three Python files with 0 hits on the 3.11 f-string hazard scan; bare LF = 0 in all nine
+touched files; the Persian rows scanned clean for U+0640, U+06C0 and the CJK ranges.
+
+**On the merged main.** `e069e732e` (SC-17) was merged into the branch, and `apps/web/src/main.ts` was the only conflicted file —
+the import list, resolved as the union of the two helpers both units added. Re-measured on that combined head: the scenario
+selection (`test_scenario_diff`, `test_scenario_http_routes`, `test_scenario_merge`, `test_scenario_merge_concurrency`,
+`test_scenario_service`, `test_scenario_source_links`) answered **155 passed in 87.46s**, the three client scenario files answered
+**47 tests / 47 pass / 0 fail**, and `npm run typecheck` exited **0**. CI on that head: `test (3.11)` 11m42s, `test (3.12)` 12m9s,
+`test (3.13)` 12m41s, `web` 3m50s and the four `typecheck` legs — all completed/success. The unit squash-merged as `a1d79e80f`.
+
+**What is not claimed.** The post-merge notice has a served HTTP witness and a pinned client witness, but **no page-level browser
+record yet**: the Vercel deployment for this branch answered `Deployment rate limited — retry in 24 hours`, so the deployed-preview
+half of the witness is owed on the next window and is not substituted with a local number. The scenario probe's merge scenarios
+will carry it when that stage runs on this host.
+
