@@ -33,7 +33,9 @@ Sections, each traceable to a committed page:
   forward shifts, the float consumed and the float left (``LevelingShift``).
 * ``deferred`` -- conflicts the run could not resolve, with the reason. This is the
   "fails leveling" note of index 302; an empty list is a claim of success, so the
-  reason codes are enumerated rather than free text.
+  reason codes are enumerated rather than free text. A note comes from one of the two
+  ledgers the run actually produced: the activity conflict ledger, or the Resource
+  Dependent placement ledger when an assignment failed while its activity moved.
 * ``feasibility`` -- the final state: residual over-allocations after rebasing demand
   onto the authoritative result dates, and the counts that make the verdict readable.
 
@@ -53,7 +55,10 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable, Mapping, Protocol, Sequence
 
-from .scheduling.resource_dependent_placement import demands_at_final_schedule
+from .scheduling.resource_dependent_placement import (
+    ASSIGNMENT_FAILED,
+    demands_at_final_schedule,
+)
 from .scheduling.resource_leveling import (
     detect_over_allocations,
     is_leveling_activity_included,
@@ -79,7 +84,24 @@ MOVE_DIRECTIONS = (FORWARD, BACKWARD)
 #    selected set ("Level All Resources" cleared, Select Resources used).
 #  * ``no-accepted-shift`` -- the resource was selected, the activity was movable,
 #    and the engine still returned no accepted shift for the conflict.
-DEFERRED_REASONS = ("float-limit", "resource-selection", "no-accepted-shift")
+#  * ``assignment-placement-failed`` -- the conflict path cannot see this one: a
+#    Resource Dependent activity whose *driving* assignment placed successfully has
+#    moved, so no pre-run conflict survives to be noted, yet a *nondriving*
+#    assignment of the same activity found no window. Index 302 requires exactly this
+#    case to be noted "even in cases where the driving resources succeed", so the
+#    note is taken from the Shared Core's own placement ledger rather than from the
+#    activity ledger, and it names the assignment, its driving flag and the engine's
+#    diagnostic code.
+DEFERRED_REASONS = (
+    "float-limit",
+    "resource-selection",
+    "no-accepted-shift",
+    "assignment-placement-failed",
+)
+
+# The one reason that must name an assignment: a deferral of this kind has no
+# meaning without the assignment, the flag and the code that produced it.
+DEFERRED_ASSIGNMENT_REASON = "assignment-placement-failed"
 
 PRIORITY_SORT_ORDERS = ("ASCENDING", "DESCENDING")
 
@@ -450,6 +472,13 @@ class DeferredRecord:
     excess: str
     total_float: int | None = None
     still_over_allocated: bool = False
+    # An assignment-level note (``assignment-placement-failed``) names the assignment
+    # the Shared Core refused to place, whether it drove the activity's dates, and the
+    # diagnostic code the placement returned. The three are absent for a conflict-level
+    # note, because that note is about a resource-day the activity ledger saw.
+    assignment_id: str | None = None
+    is_driving: bool | None = None
+    diagnostic_code: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.activity_id, str) or not self.activity_id.strip():
@@ -471,6 +500,31 @@ class DeferredRecord:
             isinstance(self.total_float, bool) or not isinstance(self.total_float, int)
         ):
             raise LevelingLogError("LEVELING_LOG_DEFERRED_FLOAT", repr(self.total_float))
+        # An assignment-level note must be able to stand on its own: the whole point of
+        # index 302's sentence is that a reader can tell *which* assignment failed and
+        # whether it was driving, so a note of that reason without its identity is a
+        # claim the log cannot support.
+        if self.reason == DEFERRED_ASSIGNMENT_REASON:
+            if not isinstance(self.assignment_id, str) or not self.assignment_id.strip():
+                raise LevelingLogError(
+                    "LEVELING_LOG_DEFERRED_ASSIGNMENT", repr(self.assignment_id)
+                )
+            if not isinstance(self.is_driving, bool):
+                raise LevelingLogError(
+                    "LEVELING_LOG_DEFERRED_DRIVING", repr(self.is_driving)
+                )
+            if not isinstance(self.diagnostic_code, str) or not self.diagnostic_code.strip():
+                raise LevelingLogError(
+                    "LEVELING_LOG_DEFERRED_DIAGNOSTIC", repr(self.diagnostic_code)
+                )
+        for field, value, code in (
+            ("assignment_id", self.assignment_id, "LEVELING_LOG_DEFERRED_ASSIGNMENT"),
+            ("diagnostic_code", self.diagnostic_code, "LEVELING_LOG_DEFERRED_DIAGNOSTIC"),
+        ):
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise LevelingLogError(code, repr(value))
+        if self.is_driving is not None and not isinstance(self.is_driving, bool):
+            raise LevelingLogError("LEVELING_LOG_DEFERRED_DRIVING", repr(self.is_driving))
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -481,6 +535,9 @@ class DeferredRecord:
             "excess": self.excess,
             "total_float": self.total_float,
             "still_over_allocated": self.still_over_allocated,
+            "assignment_id": self.assignment_id,
+            "is_driving": self.is_driving,
+            "diagnostic_code": self.diagnostic_code,
         }
 
     @classmethod
@@ -493,6 +550,9 @@ class DeferredRecord:
             excess=payload["excess"],
             total_float=payload.get("total_float"),
             still_over_allocated=bool(payload.get("still_over_allocated", False)),
+            assignment_id=payload.get("assignment_id"),
+            is_driving=payload.get("is_driving"),
+            diagnostic_code=payload.get("diagnostic_code"),
         )
 
 
@@ -781,6 +841,12 @@ class LevelingRunFacts:
     backward_shifts: tuple[Any, ...] = ()
     conflicts_before: tuple[Any, ...] = ()
     residual_over_allocations: tuple[Any, ...] = ()
+    # The Shared Core's assignment ledger for the same run, when the run had one.
+    # Carried so an assignment that failed placement can be noted in the log even
+    # though its activity moved (index 302's "even in cases where the driving
+    # resources succeed"). None means the run placed no Resource Dependent
+    # assignments, which is not the same claim as "nothing failed".
+    resource_dependent_placement: Any = None
     # The scheduler's own refusal text, carried so a failed run explains itself.
     error: str | None = None
 
@@ -989,6 +1055,74 @@ def _demands_of(activity: Any) -> tuple[Any, ...]:
     return tuple(getattr(activity, "resource_demands", ()) or ())
 
 
+def _placement_deferrals(
+    placement: Any,
+    *,
+    by_activity: Mapping[str, Any],
+    residual_keys: set[tuple[str, str]],
+) -> list[DeferredRecord]:
+    """Turn the Shared Core's own failed placements into leveling notes (index 302).
+
+    The activity ledger cannot see this case. When a Resource Dependent activity's
+    driving assignment places and its nondriving assignment does not, the activity has
+    moved, so no pre-run conflict survives to be noted -- and the assignment that
+    failed is exactly the one Help says must still be noted. Every field here is read
+    off the placement row: the period is the window the engine derived (its early
+    start, else its late start, else the activity start it was anchored to), the excess
+    is the assignment's own unplaced units, and the diagnostic code is the engine's.
+    A row with no derived date or no demanded units is skipped rather than given a
+    date or an amount this run never produced.
+    """
+
+    records: list[DeferredRecord] = []
+    for item in getattr(placement, "failed_assignments", ()) or ():
+        period = next(
+            (
+                value.isoformat()
+                for value in (
+                    getattr(item, "early_start", None),
+                    getattr(item, "late_start", None),
+                    getattr(item, "activity_start", None),
+                )
+                if value is not None
+            ),
+            None,
+        )
+        if period is None:
+            continue
+        units = getattr(item, "total_units", None)
+        try:
+            excess = Decimal(str(units))
+        except (InvalidOperation, TypeError, ValueError):
+            continue
+        if excess <= 0:
+            # Nothing was demanded, so nothing was left unplaced: there is no failure
+            # for the report to note and no amount that could be honestly printed.
+            continue
+        code = (
+            getattr(item, "diagnostic_code", None)
+            or getattr(item, "early_window_code", None)
+            or getattr(item, "late_window_code", None)
+            or ASSIGNMENT_FAILED
+        )
+        activity = by_activity.get(getattr(item, "activity_id", ""))
+        records.append(
+            DeferredRecord(
+                activity_id=item.activity_id,
+                resource_id=item.resource_id,
+                period=period,
+                reason=DEFERRED_ASSIGNMENT_REASON,
+                excess=str(excess),
+                total_float=None if activity is None else int(activity.total_float),
+                still_over_allocated=(item.resource_id, period) in residual_keys,
+                assignment_id=item.assignment_id,
+                is_driving=bool(item.is_driving),
+                diagnostic_code=str(code),
+            )
+        )
+    return records
+
+
 def leveling_log_from_run(
     *,
     log_id: str,
@@ -998,6 +1132,7 @@ def leveling_log_from_run(
     backward_shifts: Sequence[Any] = (),
     conflicts_before: Iterable[Any] = (),
     residual_over_allocations: Iterable[Any] = (),
+    resource_dependent_placement: Any = None,
     logged_at: str | None = None,
     note: str | None = None,
 ) -> LevelingLog:
@@ -1010,8 +1145,11 @@ def leveling_log_from_run(
     Deferrals are derived, not supplied: every pre-run conflict whose resource took no
     accepted shift is noted, and the reason is the option that bounded it -- the
     within-float/preserve-float limits, the resource selection, or neither (the engine
-    simply found no move). That is the "fails leveling" note of index 302, and it is the
-    only way the log can say so without inventing an engine output.
+    simply found no move). Assignment failures come from the other ledger: pass the
+    run's ``resource_dependent_placement`` and every placement the Shared Core marked
+    ``FAILED`` is noted against its own assignment, driving flag and diagnostic code.
+    That is the "fails leveling" note of index 302, and both sources are engine output:
+    the log has no way to state a deferral that no run produced.
     """
 
     options = _option_record(leveling_input.options)
@@ -1070,6 +1208,23 @@ def leveling_log_from_run(
             )
         )
 
+    # Index 302's other half: an assignment that failed placement is noted even when
+    # its activity's driving resources succeeded, which the conflict loop above cannot
+    # express because a moved activity suppresses its own conflict note. A note that
+    # lands on the same resource-day key as a conflict note already recorded is not
+    # doubled; the conflict row is the one the engine's arithmetic produced.
+    seen_keys = {(item.period, item.resource_id, item.activity_id) for item in deferred}
+    for record in _placement_deferrals(
+        resource_dependent_placement,
+        by_activity=by_activity,
+        residual_keys=residual_keys,
+    ):
+        key = (record.period, record.resource_id, record.activity_id)
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        deferred.append(record)
+
     # A run against no capacity data at all resolved nothing: saying "feasible"
     # would claim the final schedule fits resources when the engine was never
     # told what the resources are. The log states the absence instead.
@@ -1104,6 +1259,7 @@ def leveling_log_from_run(
 
 __all__ = [
     "BACKWARD",
+    "DEFERRED_ASSIGNMENT_REASON",
     "DEFERRED_REASONS",
     "FEASIBILITY_VERDICTS",
     "FORWARD",
