@@ -58,14 +58,15 @@ ACTIVITY_PRESENTATION_FIELD_IDS: tuple[str, ...] = (
     "activity.total_float",
     "activity.free_float",
     "activity.is_critical",
-    # RES-006. Help Ch. 3, printed page 48 of 66: "P6 Professional allows you to assign
-    # primary resources to activities. An activity's primary resource is typically the
-    # resource who is responsible for coordinating an activity's work." The activity's
-    # own Details General tab carries the field (Ch. 16, printed page 27 of 79: "Primary
-    # Resource: The name of the selected activity's primary resource."), and the
-    # acceptance clause asks for it in the table too, which is only possible while both
-    # registry entries are in the seeded catalogue: the name resolves through the
-    # register, the id is what the editor writes.
+    # RES-006. Help Ch. 3 "Primary Resources", printed page 49 of 66 (PDF 171): "P6
+    # Professional allows you to assign primary resources to activities. An activity's
+    # primary resource is typically the resource who is responsible for coordinating an
+    # activity's work." The activity's own Details General tab carries the field: Ch. 16
+    # "General tab - Activity Details" opens on printed page 27 of 79 and its "Primary
+    # Resource: The name of the selected activity's primary resource." line is on printed
+    # page 28 of 79 (PDF 764). The acceptance clause asks for it in the table too, which
+    # is only possible while both registry entries are in the seeded catalogue: the name
+    # resolves through the register, the id is what the editor writes.
     "activity.primary_resource",
     "activity.primary_resource_id",
 )

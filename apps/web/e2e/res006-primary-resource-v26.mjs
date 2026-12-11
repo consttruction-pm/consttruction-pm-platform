@@ -5,9 +5,11 @@
  * Proves against the real preview runtime, through the real Activity Details and
  * Activities-window surfaces, that:
  *   - the activity editor's Primary Resource control is a register picker, not free
- *     text (Ch. 5 printed page 25 of 68: "In the Primary Resource field, click" /
- *     "Choose a resource, then click Select."; printed page 153 of 187: "Resource ID:
- *     Lists the ID of each resource in your organization.");
+ *     text (Ch. 5 "Associate a primary resource with an activity", printed pages 25-26
+ *     of 68 / PDF 219-220: "Display Activity Details, then click the General tab." on 25,
+ *     "In the Primary Resource field, click" and "Choose a resource, then click Select."
+ *     on 26; Ch. 14 printed page 153 of 187 / PDF 674: "Resource ID: Lists the ID of
+ *     each resource in your organization.");
  *   - choosing one PATCHes the activity, bumps its record revision, and the value
  *     survives a reload of the editor;
  *   - the Details General tab shows the resource name the stored id resolves to, and

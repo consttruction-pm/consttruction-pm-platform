@@ -3488,8 +3488,9 @@ class ProjectLifecycleHttpRoutes:
                             scope, cost_account_id, auth_context=auth
                         ) is None:
                             raise ValueError("P6_ACTIVITY_COST_ACCOUNT_NOT_FOUND")
-                    # RES-006: Ch. 5 printed page 25 of 68 sets the Primary Resource on
-                    # the activity's own General tab, and printed page 153 of 187 offers
+                    # RES-006: Ch. 5 printed pages 25-26 of 68 (PDF 219-220) set the
+                    # Primary Resource on the activity's own General tab, and Ch. 14
+                    # printed page 153 of 187 (PDF 674) offers
                     # every resource of the organization in the dialog — so the value is
                     # an activity-level reference resolved against the resource register,
                     # never a fact derived from the assignment set. The PATCH rule is the

@@ -1212,8 +1212,9 @@ def test_activity_primary_resource_writes_and_reads_back_through_the_route(tmp_p
 
     The register is the same SQLite resource repository the resource routes use, so an
     accepted id means a resource actually exists in the project — not that a stub
-    answered. Ch. 5 printed page 25 of 68 sets this on the activity's General tab, and
-    printed page 153 of 187 offers the organization's resources there.
+    answered. Ch. 5 printed pages 25-26 of 68 (PDF 219-220) set this on the activity's
+    General tab, and Ch. 14 printed page 153 of 187 (PDF 674) offers the organization's
+    resources there.
     """
     db_path = str(tmp_path / "cubi-activity-primary-resource.sqlite")
     app, _repository, connection = _app(db_path=db_path, resource_register=True)

@@ -56,10 +56,11 @@ class ActivityMaster:
     wbs_id: str | None = None
     duration_type: ActivityDurationType = ActivityDurationType.FIXED_DURATION_UNITS
     cost_account_id: str | None = None
-    # RES-006: Ch. 5 "Assigning Resources and Roles to Activities", printed page 25 of
-    # 68 — "Display Activity Details, then click the General tab." … "In the Primary
-    # Resource field, click" / "Choose a resource, then click Select." — and printed
-    # page 153 of 187, "Select Primary Resource dialog box": "Resource ID: Lists the ID
+    # RES-006: Ch. 5 "Associate a primary resource with an activity", printed pages 25-26
+    # of 68 (PDF 219-220) — steps 1-3, "Display Activity Details, then click the General
+    # tab.", are on 25 and steps 4-5, "In the Primary Resource field, click" / "Choose a
+    # resource, then click Select.", are on 26 — and Ch. 14 printed page 153 of 187
+    # (PDF 674), "Select Primary Resource dialog box": "Resource ID: Lists the ID
     # of each resource in your organization." One activity-level reference that is not
     # an assignment, so it is stored on the activity rather than derived from the
     # assignment set. Like ``cost_account_id`` it is a string this record does not
