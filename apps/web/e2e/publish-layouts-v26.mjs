@@ -44,7 +44,11 @@
  * file a publish produced is therefore identified by the dialog's own note - which names the file and its
  * rows x columns - and bytes are accepted only once they post-date the click, have held their size for a poll
  * and contain a table. The note's counts are then cross-checked against the parsed file, so a disagreement is
- * reported instead of published over.
+ * reported instead of published over. Run 4 then showed why the announcement is counted rather than keyed by
+ * name: publishing the same layout twice in a session is the point of S4b, and the note legitimately carries
+ * two identical entries - "Classic-Schedule-Layout.publish.html (14 × 8)" twice - so the new write is the
+ * growth in that list, and the ten-write cap in main.ts is treated as a harness error instead of a silent
+ * ceiling.
  *
  * Usage (against a preview running the bundles this checkout builds):
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/publish-layouts-v26.mjs
@@ -446,24 +450,30 @@ async function announcedFiles(page, dialogSelector) {
     const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
     return (dialog?.querySelector("[data-publish-layout-written]")?.textContent || "").trim();
   })()`);
-  const announced = new Map();
+  const entries = [];
   for (const match of note.matchAll(/([^\s,()]+\.publish\.html)\s*\((\d+)\s*×\s*(\d+)\)/g)) {
-    announced.set(match[1], { rowCount: Number(match[2]), columnCount: Number(match[3]) });
+    entries.push({ fileName: match[1], rowCount: Number(match[2]), columnCount: Number(match[3]) });
   }
-  return { note, announced };
+  return { note, entries };
 }
 
-/** Waits for Select to add one announced file to the note and returns it with the counts the dialog gave. */
-async function waitForAnnouncedFile(page, dialogSelector, before, timeoutMs = 25000) {
+/**
+ * Waits for Select to add one announced write to the note. Publishing the same layout twice in one session is
+ * normal here (S4 then S4b), and Chrome reuses the file name, so growth in the entry count is the signal and
+ * the last entry is this click's write. main.ts keeps only the final ten writes (written.slice(-10)), which
+ * would freeze the count, so that ceiling is stated rather than assumed.
+ */
+async function waitForAnnouncedFile(page, dialogSelector, beforeCount, timeoutMs = 25000) {
   const deadline = Date.now() + timeoutMs;
+  let last = { note: "", entries: [] };
   while (Date.now() < deadline) {
-    const { note, announced } = await announcedFiles(page, dialogSelector);
-    const fresh = [...announced.keys()].filter((name) => !before.has(name));
-    if (fresh.length === 1) return { note, fileName: fresh[0], ...announced.get(fresh[0]) };
-    if (fresh.length > 1) throw new Error(`Select announced more than one new file at once: ${JSON.stringify(fresh)}`);
+    last = await announcedFiles(page, dialogSelector);
+    if (last.entries.length > beforeCount) {
+      if (last.entries.length >= 10) throw new Error(`the dialog's note is at its ten-write cap, so the new write cannot be counted: "${last.note}"`);
+      return last.entries[last.entries.length - 1];
+    }
     await sleep(200);
   }
-  const last = await announcedFiles(page, dialogSelector);
   throw new Error(`the dialog never announced a new snapshot within ${timeoutMs}ms: "${last.note}"`);
 }
 
@@ -580,13 +590,14 @@ async function pressSelect(page, dialogSelector) {
  * from the product's own note rather than from whichever entry the download folder happened to show first.
  */
 async function selectAndCollect(page, dialogSelector) {
-  const { announced } = await announcedFiles(page, dialogSelector);
+  const { entries, note: noteBefore } = await announcedFiles(page, dialogSelector);
   const beforeFiles = readdirSync(downloadDir);
   const sinceMs = Date.now();
   await pressSelect(page, dialogSelector);
-  const claim = await waitForAnnouncedFile(page, dialogSelector, announced);
+  const claim = await waitForAnnouncedFile(page, dialogSelector, entries.length);
   const file = await waitForNewDownload(beforeFiles, { expectedName: claim.fileName, sinceMs });
-  return { ...file, claimedRows: claim.rowCount, claimedColumns: claim.columnCount };
+  const settled = await announcedFiles(page, dialogSelector);
+  return { ...file, claimedRows: claim.rowCount, claimedColumns: claim.columnCount, noteBefore, noteAfter: settled.note, writeCount: settled.entries.length };
 }
 
 /** One snapshot row per `<tr>` that carries cells; the header row is `<th>` only, so it drops out. */
@@ -1026,7 +1037,7 @@ async function main() {
       assert(pick.checked.includes(shown.rows[0]), `the pick never reached the form while narrowed: ${JSON.stringify(pick)}`);
       const file = await selectAndCollect(page, ACTIVITY_DIALOG);
       const body = snapshotBodyRows(file.text);
-      downloads.push({ kind: "activity-while-narrowed", fileName: file.fileName, bytes: file.bytes, bodyRows: body.length, gridSearchMatched: narrowed.searchMatched, gridSearchTerm: term, claimedRows: file.claimedRows });
+      downloads.push({ kind: "activity-while-narrowed", fileName: file.fileName, bytes: file.bytes, bodyRows: body.length, gridSearchMatched: narrowed.searchMatched, gridSearchTerm: term, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns, writesAnnounced: file.writeCount, noteBefore: file.noteBefore.slice(0, 200), noteAfter: file.noteAfter.slice(0, 260) });
       assert(body.length === wide.total,
         `snapshot wrote ${body.length} rows while the grid showed ${narrowed.searchMatched} of ${wide.total}: Help publishes all elements regardless of the view`);
       assert(body.length === file.claimedRows,
