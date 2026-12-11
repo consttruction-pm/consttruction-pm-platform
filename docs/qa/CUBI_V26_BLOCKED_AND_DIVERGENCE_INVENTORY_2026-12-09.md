@@ -1,8 +1,8 @@
 # P6 v26 keyboard parity: the open rows, with cause and what closes each
 
 Recounted straight from `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` at this commit rather than
-from the cut: **136 rows** - **93 VERIFIED**, **14 BLOCKED**, **29 DOCUMENTED DIVERGENCE**. The register was cut on `e79f1f220`; rows have left BLOCKED on functional
-witnesses since, most recently `K098`-`K101` on the 2026-12-11 reports cascade recorded under
+from the cut: **136 rows** - **94 VERIFIED**, **13 BLOCKED**, **29 DOCUMENTED DIVERGENCE**. The register was cut on `e79f1f220`; rows have left BLOCKED on functional
+witnesses since, most recently `K004` on the 2026-12-11 Page Setup cascade recorded under
 `## The BLOCKED rows` below.
 
 The mission rule behind this file is that a row may stay BLOCKED only when the Help reference
@@ -21,32 +21,21 @@ the labels actually mean, counted from the cause strings:
 | `BLOCKED_MISSING_SURFACE` | 4 | Help names a command with no CUBI surface behind it: nothing to bind the key to. |
 | `BLOCKED_WRITE_CONTRACT` | 4 | The surface exists but the authoritative write operation it would have to call is not built. |
 | `BLOCKED_SURFACE_PARTIAL` | 3 | A surface answers the key but does not carry the control or the result Help describes. |
-| `BLOCKED_MISSING_DEPENDENCY` | 2 | The command exists but its dependency (the print/print-setup path) is not in the product. |
+| `BLOCKED_MISSING_DEPENDENCY` | 1 | The command exists and reaches a real path, but the surface Help scores it against (a printer and its properties behind Print Setup) is not in the product, and no browser API enumerates printers. |
 | `BLOCKED_ENVIRONMENT_SPLIT` | 1 | The command is served by a different surface than the preview the matrix probes, so the chord cannot be observed end to end. |
 
 ## The BLOCKED rows
-
-### ENG-KEY-K004 - File: Page Setup (Alt-F, U)
-
-- Help reference: Using Hot Keys, PDF p.42 / printed p.13
-- Expected: Alt+F then U executes "Page Setup"
-- Cause: `BLOCKED_MISSING_DEPENDENCY`
-- Measured: menu opened by Alt+F: yes | row on U: none | "Page Setup" is modelled as file.settings on E | selection precondition: 1 row(s)
-- CUBI side today: menu "workspace" (13 rows) opens on Alt+F via apps/web/src/workspace-desktop-shell.ts; the row bound to U is absent from the menu
-- Needed to close: Approve a print-profile API, or accept Print as out of scope for v26 parity.
-- Cite: docs/workspace/architecture/workspace-dialog-inventory.md > Project and file: "Print Preview / Print / Page Setup — Status: Missing — Print profile API (not built)"
-- Disposition: CB-19 re-probe on current main (the disposition predates surfaces that have since landed)
 
 ### ENG-KEY-K005 - File: Print Setup (Alt-F, S)
 
 - Help reference: Using Hot Keys, PDF p.42 / printed p.13
 - Expected: Alt+F then S executes "Print Setup"
 - Cause: `BLOCKED_MISSING_DEPENDENCY`
-- Measured: menu opened by Alt+F: yes | row on S: file.save-layout | "Print Setup" is modelled as file.settings on E | ran: api-write+dom-structure:13111->13076 | selection precondition: 1 row(s)
-- CUBI side today: menu "workspace" (13 rows) opens on Alt+F via apps/web/src/workspace-desktop-shell.ts; the row bound to S is file.save-layout command=layout.save
-- Needed to close: Same decision as K004.
-- Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 16 "Print Preview / Print / Page Setup" - Missing, dependency "Print profile API (not built)"
-- Disposition: CB-19 re-probe on current main (the disposition predates surfaces that have since landed)
+- Measured: Alt+F,S row: access "s" command "file.print" shortcut "Alt+F, S" label "Print Setup… Alt+F, S" visible true disabled false | window.print counter 0 -> 1 on Alt-F,S, 1 -> 2 on Alt-F,V, 2 -> 3 on Alt-F,P; dialogs left open: []/[]/[]; probe {"calls":3,"at":["2026-12-11T07:51:22.143Z","2026-12-11T07:51:26.533Z","2026-12-11T07:51:30.382Z"]} | no printer field exists in the Page Setup dialog (S3 printer controls 0) and no printer surface exists in the product
+- CUBI side today: menu "workspace" (19 rows, 18 painted while the model was read) opens on Alt+F via apps/web/src/workspace-desktop-shell.ts; the row bound to S is file.print-setup command=file.print shortcut "Alt+F, S" (letter table line 735, row block 1066-1077, whose shipped comment names the browser print sheet as P6's printer dialog)
+- Needed to close: Two options, costed, and neither is this unit's to pick. (A) Accept the browser's print sheet as CUBI's Print Setup and score this row VERIFIED with a recorded divergence: the cost is one register edit, because the binding (file.print on S) and the print path (0 -> 1 -> 2 -> 3 across S/V/P) are already witnessed on edcd33637, and it is the behaviour the shipped comments and tooltips already document. (B) Require a CUBI Print Setup surface that lists printers and their properties: the cost is a print-profile API in the Python server (none exists), a printer catalogue that no browser API can enumerate, and a reporting-stack change outside this audit's permission scope; until it ships the row keeps BLOCKED_MISSING_DEPENDENCY.
+- Cite: docs/workspace/evidence/line5-print-letters-v26-2026-12-11/summary.md (S1 menu model, S8 print probe, testedCodeSha edcd33637) + docs/workspace/architecture/workspace-dialog-inventory.md line 16 "Print Preview / Print / Page Setup" - Partial, dependency "Print profile API (not built)"
+- Disposition: owner decision between option A (score the browser's print sheet as CUBI's Print Setup, a register edit) and option B (build a print-profile surface, a server and reporting-stack change). The CB-19 re-probe this row asked for is done: the letter is bound and witnessed, so the row is no longer waiting on a probe.
 
 Closed by witness since this register was cut: `K013` is now VERIFIED on `docs/workspace/evidence/line5-portfolio-v26-2026-12-11/summary.md` - the
 `portfolio-v26.mjs` cascade on `c12761b40`, 8 scenarios / 0 failures, apiFailures 0, consoleErrors 0, exceptions 0, confirmPrompts 0, bundle
@@ -61,6 +50,21 @@ projects, and switching portfolios closes the browser's open project tabs. What 
 portfolio authoring stays Missing at workspace-dialog-inventory.md line 76, and the close-all step is
 browser-local rather than a server-side project close, so Help's "Click Yes" confirmation (pages.txt:6754)
 has no CUBI counterpart - the run recorded zero confirm prompts.
+
+Closed by witness since this register was cut (second row): `K004` is now VERIFIED on
+`docs/workspace/evidence/line5-print-letters-v26-2026-12-11/summary.md` - the `print-letters-v26.mjs` cascade on `edcd33637`,
+8 scenarios / 0 failures, apiFailures 0, consoleErrors 0, exceptions 0, confirmPrompts 0, framesMissing 0,
+bundle fingerprint `8b0fe101ce8ea952`. Its retired measurement, quoted verbatim from the 2026-12-01 cut:
+
+> menu opened by Alt+F: yes | row on U: none | "Page Setup" is modelled as file.settings on E | selection precondition: 1 row(s)
+
+Both clauses are falsified by S1 of that run: the File menu the shell renders today has 19 rows, the row on U
+is `file.page-setup` (command `dialog.page-setup`, shortcut "Alt+F, U", visible, not disabled), `file.settings` sits on
+"e" and `file.save-layout` moved to "y". S2-S7 then carry the command itself: the chord raises the "Page Setup"
+dialog over the paper and margin registers, OK writes the `@page` rule the print pass reads plus a browser-local
+record, a reload re-injects the rule with the dialog never opened, Cancel writes nothing, Default restores
+A4 landscape 10 mm. What the row does not claim: scaling, header, footer and the Options tab stay absent at
+control level (S3, counted over 18 control nodes), and no printer is chosen anywhere - that gap is K005 above.
 
 ### ENG-KEY-K014 - File: Commit Change (Alt-F, M)
 
