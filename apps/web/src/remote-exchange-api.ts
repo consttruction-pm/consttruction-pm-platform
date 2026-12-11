@@ -140,6 +140,10 @@ export type RemoteExchangeSession = Readonly<{
   delete_data_types: readonly string[];
   source_database: string;
   connected_to_eppm: boolean;
+  /** Codes the administration currency dictionary offers, snapshotted when the wizard opened. */
+  currency_types: readonly string[];
+  /** The code the user selected on the Currency Type window, or null while none is chosen. */
+  currency_type: string | null;
   status_field_exchanges_data: boolean;
   expires_at: string;
 }>;
@@ -155,6 +159,8 @@ export type RemoteExchangeCheckOutSummary = Readonly<{
 
 export type RemoteExchangeCheckInSummary = Readonly<{
   import_action: RemoteExchangeImportAction | null;
+  currency_type: string | null;
+  currency_type_offered: boolean;
   delete_unreferenced: boolean;
   delete_data_types: readonly string[];
   baselines: readonly string[];
@@ -252,6 +258,8 @@ export type RemoteExchangeEditRequest = Readonly<{
   delete_data_types?: readonly string[];
   connected_to_eppm?: boolean;
   source_database?: string;
+  /** The code picked on the Currency Type window (p.3, step 7 of the XML check-in). */
+  currency_type?: string;
   step_index?: number;
   local_database_credential?: Readonly<{ new_password: string; confirm_password: string }>;
 }>;
@@ -307,6 +315,15 @@ function text(value: unknown): string | null {
 
 function requiredText(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+/**
+ * A field the server may answer with an explicit null: null is the answer ("nothing selected yet"),
+ * a non-string or an absent key is a contract defect the dialog must not guess around.
+ */
+function nullableText(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  return typeof value === "string" ? value : undefined;
 }
 
 function integer(value: unknown): number | null {
@@ -435,6 +452,8 @@ function parseCheckOutSummary(value: unknown): RemoteExchangeCheckOutSummary | n
 function parseCheckInSummary(value: unknown): RemoteExchangeCheckInSummary | null {
   if (!isRecord(value)) return null;
   const action = parseImportAction(value.import_action);
+  const currencyType = nullableText(value.currency_type);
+  const currencyOffered = boolean(value.currency_type_offered);
   const requested = boolean(value.delete_unreferenced);
   const dataTypes = stringList(value.delete_data_types);
   const baselines = stringList(value.baselines);
@@ -443,6 +462,8 @@ function parseCheckInSummary(value: unknown): RemoteExchangeCheckInSummary | nul
   const exchanges = boolean(value.exchanges_data);
   if (
     action === undefined
+    || currencyType === undefined
+    || currencyOffered === null
     || requested === null
     || dataTypes === null
     || baselines === null
@@ -454,6 +475,8 @@ function parseCheckInSummary(value: unknown): RemoteExchangeCheckInSummary | nul
   }
   return Object.freeze({
     import_action: action,
+    currency_type: currencyType,
+    currency_type_offered: currencyOffered,
     delete_unreferenced: requested,
     delete_data_types: dataTypes,
     baselines,
@@ -573,6 +596,8 @@ export function parseRemoteExchangeSession(value: unknown): RemoteExchangeSessio
   const deleteTypes = stringList(value.delete_data_types);
   const source = text(value.source_database);
   const connected = boolean(value.connected_to_eppm);
+  const currencyTypes = stringList(value.currency_types);
+  const currencyType = nullableText(value.currency_type);
   const statusExchanges = boolean(value.status_field_exchanges_data);
   const expiresAt = requiredText(value.expires_at);
   if (
@@ -597,6 +622,8 @@ export function parseRemoteExchangeSession(value: unknown): RemoteExchangeSessio
     || deleteTypes === null
     || source === null
     || connected === null
+    || currencyTypes === null
+    || currencyType === undefined
     || statusExchanges === null
     || expiresAt === null
   ) {
@@ -625,6 +652,8 @@ export function parseRemoteExchangeSession(value: unknown): RemoteExchangeSessio
     delete_data_types: deleteTypes,
     source_database: source,
     connected_to_eppm: connected,
+    currency_types: currencyTypes,
+    currency_type: currencyType,
     status_field_exchanges_data: statusExchanges,
     expires_at: expiresAt,
   });
@@ -724,6 +753,10 @@ export function parseRemoteExchangePreview(value: unknown): RemoteExchangePrevie
     }),
     check_in: checkIn ?? Object.freeze({
       import_action: importAction,
+      // The envelope stated no currency, so the derived half states none rather than inventing one;
+      // Finish's currency gate only ever fires on a dictionary the server said it offered.
+      currency_type: null,
+      currency_type_offered: false,
       delete_unreferenced: requested,
       delete_data_types: dataTypes,
       baselines,

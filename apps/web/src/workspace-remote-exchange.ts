@@ -122,7 +122,7 @@ export function remoteExchangeSelectionBlock(
   if (session.direction === "check-out") {
     return session.open_projects.includes(projectId)
       ? null
-      : "This project is not open in the session, and p.2 requires an open project.";
+      : 'p.2: "To check out a project, it must be open." This project is not open in the session.';
   }
   return session.checked_out_projects.includes(projectId)
     ? null
@@ -212,6 +212,20 @@ export function remoteExchangeFinishState(
     return {
       enabled: false,
       reason: "p.3: double click the Import Action field to select how the project data is checked in.",
+    };
+  }
+  if (
+    session.procedure === "check-in-xml"
+    && session.connected_to_eppm
+    && session.currency_types.length > 0
+    && session.currency_type === null
+  ) {
+    // p.3, step 7 is a selection, and the route refuses Finish without one; the dictionary is only
+    // named here when it actually offered a code, so an empty one never blocks the walk.
+    return {
+      enabled: false,
+      reason:
+        'p.3: "If you are connected to a P6 EPPM database, select the currency for the projects in the Currency Type dialog box."',
     };
   }
   if (session.direction === "check-out" && session.target !== remoteExchangeImpliedTarget(session.procedure)) {
@@ -493,8 +507,8 @@ export function mountWorkspaceRemoteExchangePage(
       return `<p>${esc(
         current === "baselines-to-export"
           ? say(
-              "Optionally select the baselines to export with the checked out projects and click Next.",
-              "در صورت نیاز مبناهای قابل خروجی را انتخاب و Next را بزنید.",
+              "Optionally, for each project you selected to export, click Select.. in the Baselines to Export column, then select which baselines to export with the project.",
+              "در صورت نیاز، برای هر پروژهٔ انتخاب‌شده در ستون Baselines to Export روی Select کلیک کنید و مبناهای قابل خروجی را انتخاب کنید.",
             )
           : say(
               "Optionally select the baselines to import with the checked in projects and click Next.",
@@ -516,8 +530,8 @@ export function mountWorkspaceRemoteExchangePage(
     if (current === "source-file") {
       return `<p>${esc(
         say(
-          "Choose the XML document this project was checked out to. Its bytes are posted verbatim.",
-          "فایل XML حاصل از Check Out را انتخاب کنید؛ محتوا بدون تغییر ارسال می‌شود.",
+          "Browse to and select Check in from XML, then select the file you want to check in.",
+          "به Browse بروید، Check in from XML را انتخاب و فایل مورد نظر برای Check In را برگزینید.",
         ),
       )}</p><input type="file" data-rx-file accept=".xml,application/xml,text/xml" />
         <textarea data-rx-document rows="6" placeholder="${esc(
@@ -527,8 +541,8 @@ export function mountWorkspaceRemoteExchangePage(
     if (current === "source-database" || current === "login-eppm-database") {
       return `<p>${esc(
         say(
-          "Name the database you are checking in from. The local database is that name with _Local added.",
-          "نام پایگاه داده‌ای که Check In از آن انجام می‌شود. پایگاه محلی همان نام با پسوند _Local است.",
+          "Select Check in from P6 Pro local database (SQLite) and click Next.",
+          "گزینهٔ Check in from P6 Pro local database (SQLite) را انتخاب و Next را بزنید.",
         ),
       )}</p><label>${esc(say("Source database", "پایگاه دادهٔ مبدأ"))}<input data-rx-source value="${esc(
         session.source_database,
@@ -580,7 +594,7 @@ export function mountWorkspaceRemoteExchangePage(
       const never = state.catalogue?.rules.delete_never_touches ?? [];
       return `<p>${esc(
         say(
-          "The Delete checkbox applies only to relationships to external projects, thresholds, activities, activity relationships, and activity resource assignments. Global data types are not affected by this setting.",
+          "The Delete field applies only to relationships to external projects, thresholds, activities, activity relationships, and activity resource assignments. Global data types are not affected by this setting.",
           "گزینهٔ Delete فقط بر پیوندهای پروژه‌های بیرونی، آستانه‌ها، فعالیت‌ها، روابط فعالیت و تخصیص منبع مؤثر است؛ داده‌های Global تحت تأثیر نیستند.",
         ),
       )}</p><label class="cp-rx-row"><input type="checkbox" data-rx-delete ${
@@ -598,12 +612,33 @@ export function mountWorkspaceRemoteExchangePage(
         } /><span>${esc(say("Connected to a P6 EPPM database", "اتصال به پایگاه دادهٔ P6 EPPM"))}</span></label>`;
     }
     if (current === "currency-type") {
+      // p.3, step 7 asks for a selection, so the window offers the dictionary's own codes rather
+      // than a title. An empty dictionary is stated as empty: the route owes a currency only where
+      // it offered one, and a silently unselectable list would look like the wizard's fault.
+      const codes = session.currency_types;
+      const chosen = session.currency_type ?? "";
       return `<p>${esc(
         say(
-          "If you are connected to a P6 EPPM database, choose the currency to convert to.",
-          "اگر به پایگاه دادهٔ P6 EPPM متصل هستید، ارز مقصد را انتخاب کنید.",
+          "If you are connected to a P6 EPPM database, select the currency for the projects in the Currency Type dialog box.",
+          "اگر به پایگاه دادهٔ P6 EPPM متصل باشید، ارز پروژه‌ها را در جعبهٔ گفت‌وگوی Currency Type انتخاب کنید.",
         ),
-      )}</p><label class="cp-rx-row"><input type="checkbox" data-rx-eppm ${
+      )}</p>${
+        codes.length
+          ? `<label class="cp-rx-row"><span>${esc(say("Currency", "ارز"))}</span><select data-rx-currency><option value="" ${
+              chosen ? "" : "selected"
+            }>${esc(say("Select a currency", "یک ارز انتخاب کنید"))}</option>${codes
+              .map(
+                (code) =>
+                  `<option value="${esc(code)}" ${code === chosen ? "selected" : ""}>${esc(code)}</option>`,
+              )
+              .join("")}</select></label>`
+          : `<p class="cp-rx-empty">${esc(
+              say(
+                "The currency dictionary has no currency for this project, so this window has nothing to select.",
+                "دایرهٔ ارز برای این پروژه ارزی ندارد، بنابراین این پنجره چیزی برای انتخاب ندارد.",
+              ),
+            )}</p>`
+      }<label class="cp-rx-row"><input type="checkbox" data-rx-eppm ${
         session.connected_to_eppm ? "checked" : ""
       } /><span>${esc(say("Connected to a P6 EPPM database", "اتصال به پایگاه دادهٔ P6 EPPM"))}</span></label>`;
     }
@@ -642,10 +677,14 @@ export function mountWorkspaceRemoteExchangePage(
     } else {
       lines.push(
         say("Import the document and give the project back", "واردکردن فایل و پس‌دادن پروژه"),
-        ` (${esc(say("Import Action", "اقدام ورودی"))}: <code>${esc(preview.import_action ?? "—")}</code>)`,
+        ` (${esc(say("Import Action", "اقدام ورودی"))}: <code>${esc(preview.import_action ?? "—")}</code>${
+          preview.check_in.currency_type
+            ? `, ${esc(say("Currency", "ارز"))}: <code>${esc(preview.check_in.currency_type)}</code>`
+            : ""
+        })`,
       );
       lines.push(
-        ` ${esc(say("Existing global data is not updated; new global data is added.", "دادهٔ Global موجود به‌روز نمی‌شود؛ دادهٔ جدید افزوده می‌شود."))} ${
+        ` ${esc(say("Existing global data which is used in the project is not updated when you check in a project.", "دادهٔ Global موجود که در پروژه استفاده شده، هنگام Check In به‌روز نمی‌شود."))} ${
           preview.global_data_effect.existing_global_data_updated ? "!" : ""
         }`,
       );
@@ -654,8 +693,13 @@ export function mountWorkspaceRemoteExchangePage(
       <p class="cp-rx-order">${esc(say("Order", "ترتیب"))}: <code>${esc(preview.apply_order)}</code></p>
       <p class="cp-rx-warning">${esc(
         say(
-          "Once checked out, the project can no longer be modified by others until it has been checked in. Changing the status on the General tab does not exchange any data.",
-          "پس از Check Out، پروژه تا Check In شدن توسط دیگران قابل ویرایش نیست. تغییر وضعیت در سربرگ General هیچ داده‌ای را رد و بدل نمی‌کند.",
+          "Once a project is checked out, it can no longer be modified until it has been checked in.",
+          "وقتی پروژه‌ای Check Out شود، تا Check In شدن قابل تغییر نخواهد بود.",
+        ),
+      )} ${esc(
+        say(
+          "Changing the status of a project to Checked Out or Checked In, in the General tab, does not export project information or import updated project information.",
+          "تغییر وضعیت پروژه به Checked Out یا Checked In در سربرگ General هیچ اطلاعاتی را صادر یا وارد نمی‌کند.",
         ),
       )}</p>
       <p class="cp-rx-progress">${windows
@@ -674,8 +718,8 @@ export function mountWorkspaceRemoteExchangePage(
         )}</code> ${esc(say("on", "در"))} <code>${esc(applied.status.date_checked_out)}</code></p>
         <p class="cp-rx-warning">${esc(
           say(
-            "The project is now readable but not modifiable by other users until it is checked in.",
-            "پروژه برای دیگران فقط قابل مشاهده است تا وقتی Check In شود.",
+            "While you have projects checked out, other users will be able to open the projects in the EPPM database but will not be able to modify them.",
+            "تا وقتی پروژه‌ها Check Out هستند، کاربران دیگر می‌توانند آن‌ها را باز کنند ولی نمی‌توانند تغییرشان دهند.",
           ),
         )}</p>
         <p><a download="${esc(remoteExchangeDownloadName(context.project_id, applied))}" data-rx-download href="data:application/xml;charset=utf-8,${encodeURIComponent(
@@ -811,6 +855,10 @@ export function mountWorkspaceRemoteExchangePage(
     root.querySelectorAll<HTMLInputElement>("[data-rx-eppm]").forEach((input) => {
       input.addEventListener("change", () => void edit({ connected_to_eppm: input.checked }));
     });
+    const currency = root.querySelector<HTMLSelectElement>("select[data-rx-currency]");
+    if (currency) {
+      currency.addEventListener("change", () => void edit({ currency_type: currency.value }));
+    }
     const source = root.querySelector<HTMLInputElement>("[data-rx-source]");
     if (source) {
       source.addEventListener("change", () => void edit({ source_database: source.value.trim() }));

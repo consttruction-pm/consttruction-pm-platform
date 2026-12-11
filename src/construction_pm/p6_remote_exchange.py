@@ -198,15 +198,37 @@ class WizardSteps:
             return True
         return names.index(window) < self.index
 
+    def reached(self, window: str) -> bool:
+        """True from the moment the walk stands on the window onward.
+
+        ``past()`` answers whether an answer is *owed*; this answers whether an answer is *possible*.
+        A value submitted while the user stands on the window that offers it is already in scope, so
+        an un-offered selection is refused at the hop that shows the list rather than at the Next that
+        leaves it — the edit route must not store a code the dictionary never offered and let the walk
+        carry it forward.
+        """
+
+        names = self.names
+        if window not in names:
+            return False
+        return names.index(window) <= self.index
+
     def next(self) -> "WizardSteps":
         if not self.can_advance:
             raise ExchangeError("NO_NEXT_WINDOW")
-        return WizardSteps(procedure=self.procedure, index=self.index + 1)
+        # The connection has to travel with the step: dropping it here rebuilds the short register,
+        # whose last window is one name earlier, and __post_init__ clamps the walk back onto
+        # Currency Type instead of letting it reach Finish.
+        return WizardSteps(
+            procedure=self.procedure, index=self.index + 1, connected_to_eppm=self.connected_to_eppm
+        )
 
     def prev(self) -> "WizardSteps":
         if self.index == 0:
             raise ExchangeError("NO_PREVIOUS_WINDOW")
-        return WizardSteps(procedure=self.procedure, index=self.index - 1)
+        return WizardSteps(
+            procedure=self.procedure, index=self.index - 1, connected_to_eppm=self.connected_to_eppm
+        )
 
 
 @dataclass(frozen=True)
@@ -274,6 +296,12 @@ class RemoteExchangeDocument:
     delete_data_types: tuple[str, ...] = ()
     credential: LocalDatabaseCredential | None = None
     connected_to_eppm: bool = False
+    # Help p.3, step 7 of the XML check-in: "If you are connected to a P6 EPPM database, select the
+    # currency for the projects in the Currency Type dialog box." The wizard therefore collects a
+    # currency, not merely a title; the code comes from the administration currency dictionary, which
+    # is what the route reads into ``available_currencies``.
+    currency_type: str = ""
+    available_currencies: tuple[str, ...] = ()
     # Help p.2: the new file is "named as the database you are checking out from", so the wizard has
     # to know which EPPM database it is standing on. It is not the project's name.
     source_database: str = ""
@@ -354,12 +382,27 @@ class RemoteExchangeDocument:
                 raise ExchangeError(f"DELETE_OUTSIDE_HELP_SCOPE:{','.join(outside)}")
 
         # Help p.3, step 7: "If you are connected to a P6 EPPM database, select the currency for the
-        # projects in the Currency Type dialog box."
-        # That is a rule about which windows exist, not an answer to owe, so it lives in
-        # ``WizardSteps.names``: with no connection the window is not on the road at all, and a document
-        # standing on it is therefore connected by construction. Gating the hop instead stranded the
-        # XML check-in on Update Project Options, because the only control for the flag was on the
-        # window that hop refused to open.
+        # projects in the Currency Type dialog box." Two halves, and the register carries the first:
+        # with no connection the window is not on the road at all, so a document standing on it is
+        # connected by construction and ``past()`` reports the window as already left for the other
+        # three roads. The second half is an answer owed once the walk has left the window — the same
+        # rule as the credentials and the Import Action above, and for the same reason: refusing the
+        # hop, or demanding the answer at step 1, strands a wizard whose control lives further along.
+        # A code the dictionary never offered is refused as soon as the window that would show it is
+        # under the user's feet, because the edit route carrying it is itself the defect. When the
+        # dictionary could not be read there is nothing to select, and Finish says so rather than
+        # blocking on an answer the user was never offered; the summary records which happened.
+        if (
+            self.procedure is Procedure.CHECK_IN_XML
+            and self.connected_to_eppm
+            and self.available_currencies
+        ):
+            steps = self.steps()
+            chosen = self.currency_type.strip()
+            if chosen and steps.reached("currency-type") and chosen not in self.available_currencies:
+                raise ExchangeError(f"CURRENCY_TYPE_NOT_OFFERED:{chosen}")
+            if not chosen and steps.past("currency-type"):
+                raise ExchangeError("CURRENCY_TYPE_REQUIRED")
 
     def status_fields(self, *, checked_out_by: str = "", date_checked_out: str = "") -> dict[str, str]:
         """Help p.3: "The Checked Out By and Date Checked Out fields are blank when the Check Out
@@ -416,6 +459,15 @@ class RemoteExchangeDocument:
             # p.4 step 5: "Enter the Login name and Password for the local database." The XML road
             # has no such window, which is why this is a rule and not a form field.
             "local_database_login_required": self.procedure is Procedure.CHECK_IN_LOCAL_DATABASE,
+            # p.3 step 7, on the road that has the window. ``None`` means no currency was selected;
+            # ``offered`` false means the dictionary gave the wizard nothing to select from, which the
+            # route states instead of refusing a Finish the user could not have earned.
+            "currency_type": (
+                self.currency_type.strip() or None
+                if self.procedure is Procedure.CHECK_IN_XML
+                else None
+            ),
+            "currency_type_offered": bool(self.available_currencies),
             "global_data_effect": self.global_data_effect(),
             "exchanges_data": True,
         }

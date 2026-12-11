@@ -417,8 +417,9 @@ class RemoteExchangeHttpRoutes:
         assert payload is not None
         revisions: dict[str, int] = {}
         try:
-            document = self._document(
-                None, payload, session_id=session_id, now=now, revisions=revisions
+            document = self._with_currency_dictionary(
+                self._document(None, payload, session_id=session_id, now=now, revisions=revisions),
+                auth=auth,
             )
             document.validate()
         except ExchangeError as exc:
@@ -453,8 +454,11 @@ class RemoteExchangeHttpRoutes:
         assert payload is not None
         revisions: dict[str, int] = {}
         try:
-            document = self._document(
-                draft.document, payload, session_id=session_id, now=now, revisions=revisions
+            document = self._with_currency_dictionary(
+                self._document(
+                    draft.document, payload, session_id=session_id, now=now, revisions=revisions
+                ),
+                auth=auth,
             )
             document.validate()
         except ExchangeError as exc:
@@ -722,6 +726,7 @@ class RemoteExchangeHttpRoutes:
             entity_id=document.procedure.value,
             detail={
                 "import_action": document.import_action.value if document.import_action else None,
+                "currency_type": document.currency_type.strip() or None,
                 "rows": len((imported or {}).get("rows", [])),
             },
         )
@@ -819,8 +824,55 @@ class RemoteExchangeHttpRoutes:
             source_database=str(
                 payload.get("source_database", base.source_database if base else "") or ""
             ),
+            currency_type=str(
+                payload.get("currency_type", base.currency_type if base else "") or ""
+            ),
             step_index=int(payload.get("step_index", base.step_index if base else 0)),
         )
+
+    def _with_currency_dictionary(
+        self, document: RemoteExchangeDocument, *, auth: Any
+    ) -> RemoteExchangeDocument:
+        """Attach the codes the Currency Type dialog has to offer, or nothing at all.
+
+        Help p.3, step 7 of the XML check-in: "If you are connected to a P6 EPPM database, select
+        the currency for the projects in the Currency Type dialog box." Selecting is a write of a
+        value, so the window needs the list that dialog reads from Admin, Currencies; the wizard
+        supplies it from the caller's own authority and keeps it for the walk rather than
+        re-reading it under a window the user already passed.
+        """
+
+        if document.procedure is not Procedure.CHECK_IN_XML or not document.connected_to_eppm:
+            return document
+        return replace(document, available_currencies=self._offered_currencies(auth=auth))
+
+    def _offered_currencies(self, *, auth: Any) -> tuple[str, ...]:
+        """Codes in the administration currency dictionary for this project.
+
+        An absent seam, a dictionary the caller may not read, or an empty one all answer the same
+        way: no rows to select. That is deliberate — a wizard whose Finish demands a currency
+        nobody was offered is a dead end, so ``validate()`` owes a selection only when the
+        dictionary offered one, and the client says so on the window instead.
+        """
+
+        read = getattr(self._administration_api, "currencies", None)
+        if read is None:
+            return ()
+        try:
+            answer = read(tenant_id=auth.tenant_id, project_id=auth.project_id, context=auth)
+        except Exception:
+            return ()
+        rows = answer.get("currencies") if isinstance(answer, Mapping) else None
+        if not isinstance(rows, (list, tuple)):
+            return ()
+        codes: list[str] = []
+        for row in rows:
+            if not isinstance(row, Mapping):
+                continue
+            code = str(row.get("currency_id", "")).strip().upper()
+            if code and code not in codes:
+                codes.append(code)
+        return tuple(codes)
 
     def _resolve_selection(
         self,
@@ -903,6 +955,9 @@ class RemoteExchangeHttpRoutes:
             "delete_data_types": list(document.delete_data_types),
             "source_database": document.source_database,
             "connected_to_eppm": document.connected_to_eppm,
+            # p.3, step 7: what the Currency Type dialog offers, and what the user picked from it.
+            "currency_types": list(document.available_currencies),
+            "currency_type": document.currency_type.strip() or None,
             "status_field_exchanges_data": STATUS_CHANGE_EXCHANGES_DATA,
             "expires_at": draft.expires_at.isoformat(),
         }
