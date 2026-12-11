@@ -43,6 +43,25 @@ const PROJECT = "preview-rps-01";
 const CONTRACT = "cubi-schedule-completeness.v1";
 const EXPECTED_POPULATION = { stored: 2100, snapshot: 2100, calculated: 2100, returned: 2100, cpmNetworkExcluded: 105 };
 const EXPECTED_SOURCE = "activity_master_count";
+// The three equalities §12's line asserts, spelled in the order the server builds them
+// (schedule_completeness.py:276-282: stored_equals_snapshot, snapshot_equals_output, output_equals_facts).
+const EXPECTED_EQUALITY = { stored_equals_snapshot: true, snapshot_equals_output: true, output_equals_facts: true };
+// Order-insensitive deep equality, needed because the two sides of the comparison are serialised
+// differently for a reason that has nothing to do with the numbers. The served half is Line 3's summary
+// file, written with json.dumps(sort_keys=True), so its keys are alphabetical; the browser half is parsed
+// straight off the wire, so its keys keep the order schedule_completeness.py:267-282 builds them in
+// (stored, snapshot, output, returned_facts, requested, cpm_network, cpm_network_excluded). Comparing the
+// two with JSON.stringify would fail on a population whose values agree, inside the window, and would
+// blame the page. Sorting keys says the same thing about the data and nothing about the serialiser.
+const sortKeys = (value) => {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sortKeys(value[key])]));
+  }
+  return value;
+};
+const canonical = (value) => JSON.stringify(sortKeys(value ?? null));
+const sameObject = (a, b) => canonical(a) === canonical(b);
 // §12 names the control by its label, in both locales: "press the button whose label is **Calculate and
 // show results** … in Persian «محاسبه و نمایش نتیجه»". apps/web/src/schedule-cycle.ts:1443 renders
 // <button type="button" data-run-schedule>${safe(labels.calculate)}</button>, so the trimmed text of the
@@ -352,9 +371,8 @@ async function main() {
         assert(answer.storedCountSource === EXPECTED_SOURCE, `${locale} stored count source ${answer.storedCountSource}`);
         assert(answer.excluded === 0 && answer.unexplained === 0,
           `${locale} answer carries exclusions: ${answer.excluded}/${answer.unexplained}`);
-        assert(JSON.stringify(answer.equality) === JSON.stringify({
-          output_equals_facts: true, snapshot_equals_output: true, stored_equals_snapshot: true,
-        }), `${locale} equalities: ${JSON.stringify(answer.equality)}`);
+        assert(sameObject(answer.equality, EXPECTED_EQUALITY),
+          `${locale} equalities: ${JSON.stringify(answer.equality)}`);
         const counts = answer.counts || {};
         assert(counts.stored === EXPECTED_POPULATION.stored && counts.snapshot === EXPECTED_POPULATION.snapshot
           && counts.output === EXPECTED_POPULATION.calculated && counts.returned_facts === EXPECTED_POPULATION.returned
@@ -375,8 +393,8 @@ async function main() {
 
         // The served half, so a divergence names the side that moved.
         assert(served, `no served half at ${relative(servedPath)}`);
-        assert(JSON.stringify(served.counts) === JSON.stringify(counts),
-          `served counts ${JSON.stringify(served.counts)} != browser counts ${JSON.stringify(counts)}`);
+        assert(sameObject(served.counts, counts),
+          `served counts ${canonical(served.counts)} != browser counts ${canonical(counts)}`);
         assert(served.consistent === true, `served answer for ${locale} is not consistent`);
         assert(served.stored_count_source === answer.storedCountSource, "served and browser disagree on the stored count source");
         assert((served.project || {}).project_id === PROJECT, `served project ${(served.project || {}).project_id}`);
@@ -403,7 +421,11 @@ async function main() {
             textEqual: painted.textEqual,
             htmlEqual: painted.htmlEqual,
             digestMatchesOwnRun: painted.digest === answer.digest,
-            countsMatchServed: JSON.stringify(served.counts) === JSON.stringify(counts),
+            countsMatchServed: sameObject(served.counts, counts),
+            // Recorded so a future reader can see that the two sides differ in key order by construction
+            // and that the comparison above is not that order.
+            servedCountKeyOrder: Object.keys(served.counts || {}),
+            runCountKeyOrder: Object.keys(counts || {}),
             expectedFileDigest: expected.fileDigest,
             expectedRows: expected.rows,
           },
