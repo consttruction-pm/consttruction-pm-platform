@@ -1201,3 +1201,39 @@ record yet**: the Vercel deployment for this branch answered `Deployment rate li
 half of the witness is owed on the next window and is not substituted with a local number. The scenario probe's merge scenarios
 will carry it when that stage runs on this host.
 
+### SC-20 — p.21's six identity fields, taken one at a time: one adds a record, five cannot (test witness, 2026-12-11)
+
+**Why this unit existed.** The clause at corpus **15471-15478** — whose sheet closes with `Copyright … Page 21
+of 61` at **15501** — promises that a change to Project ID, Activity ID, Resource ID, Role ID, Cost Account or
+Price/Unit "will result in new entries being added to the source project". Line 2 had witnessed only the
+Activity ID half of that sentence (the A1000/A1005 example), and the residual analysis of the 61-page chapter
+left the other five unaccounted for. Reading them against the code showed three different situations, not one:
+`activity_id` is excluded from the mergeable field set (`src/construction_pm/scenario_merge.py:216-218`), so a
+rename can only travel the `activity.create` path and Help's two-record outcome is what the product does;
+`cost_account_id` is an ordinary comparable column (`src/construction_pm/scenario_diff.py:155`) whose change
+travels `activity.update` and rewrites the existing source row (`src/construction_pm/scenario_merge.py:972-983`);
+and Resource ID, Role ID and Price/Unit key assignment and expense rows that the difference model never reads,
+because `NOT_COMPARED_DOMAINS` hands those tables to the resource and cost surfaces
+(`src/construction_pm/scenario_diff.py:105-119`). Project ID is excluded as the reflection's own identity
+(`:184-198`, applied at `:779`).
+
+**What changed.** Nothing in the product. The unit adds `tests/test_scenario_identity_fields.py`, which
+measures the three situations instead of asserting the sentence: the Cost Account test runs a real reflection
+edit, a real difference run and a real merge, then pins both the applied value and the fact that the source
+activity ids stayed `A100` and `A110`; the assignment-fields test reads `resources` and `costs` out of the
+**served** contract (`result["coverage"]["not_compared"]`) so the exclusion is stated by the payload rather
+than by this log; the project test first proves the project band reports a field at all (the reflection's own
+description) before asserting that `project_id` is never among them; and every module the file inspects is
+pinned to the checked-out tree, because this host keeps `construction_pm` editable-installed from a second
+clone and a namespace package would otherwise measure the wrong one.
+
+**DEC-018** records the divergence with the same line references, and keeps Help's Activity ID behavior as
+shipped rather than as an exception.
+
+**Witness (measured on the committed head `f101773f0`).** `py -3 -m pytest tests/test_scenario_identity_fields.py` returned **5 pass records, 0 failures, 0 errors, 0 skips** in 15.889 s (junit `tests=5 failures=0 errors=0 skipped=0`, timestamp 2026-12-11T05:48:44.538129+03:30), from a clean worktree at that head. The five: `test_a_changed_cost_account_updates_the_source_activity_itself`, `test_the_activity_id_is_not_a_mergeable_field_at_all`, `test_resource_and_cost_rows_are_outside_the_difference_model`, `test_the_source_project_keeps_its_own_identity_after_a_merge`, `test_activity_master_has_no_column_for_the_p21_assignment_fields`. The Cost Account case is the measured half: after the merge the source still holds exactly `A100` and `A110`, with `A100.cost_account_id` carrying the reflection's new value, so no second record was added; the replay of the stored difference run reports the same row set as the live comparison. The branch then took current main `70f4ca32d` as a parent (`a6d7bdc3c`), because those 125 files include 5 server modules that this unit's tests import through the same package. On that combined tree the same file re-ran from a clean worktree: **5 pass records, 0 failures, 0 errors, 0 skips** in 10.727 s (junit `tests=5 failures=0 errors=0 skipped=0`, timestamp 2026-12-11T12:04:34.545540+03:30), and the scenario family whose helpers it borrows (`test_scenario_diff.py`, `test_scenario_merge.py`, `test_scenario_service.py`) ran with it: **127 records, 0 failures, 0 errors, 0 skips** in 24.703 s. Neither run relies on the installed package: with `PYTHONPATH` pointed at this clone the interpreter resolves `construction_pm.privilege_gates` to `C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc20\src\construction_pm\privilege_gates.py` and, measured in the same command, without it the same interpreter resolves the module to `C:\Users\SAAM FF\Documents\GitHub\consttruction-pm-platform\src\construction_pm\privilege_gates.py` — a second clone. None of main's 125 files touches anything this branch touches (intersection 0), so the merge moves no line the five records assert on.
+
+**What is not claimed.** No browser record: the clause describes data behavior, and the register's p.21 grid
+rows already have their page witness from SC-10 and SC-19. The Cost Account half stays a documented divergence
+until the cost surface itself grows reflection semantics — this unit does not implement a second activity for
+a reclassified cost, and the reason is costed in DEC-018 rather than left implicit.
+
