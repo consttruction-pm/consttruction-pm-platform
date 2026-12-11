@@ -1487,3 +1487,335 @@ cookie-less GETs against the alias. This pull request changes one file —
 alone. No POST was sent to production, no session was created, no cookie was read, no env value or
 Secret was named or changed, nothing was promoted or redeployed, and no process belonging to
 another line was stopped.
+
+## 2026-12-10 23:39Z -> 2026-12-11 00:12Z — the 2026-11-13 status section audited clause by clause, and the Pages entry that redirects visitors to Render
+
+**What this row adds.** `## Deployment status and the remaining external input` (lines 220-275 of
+this file) has stood unmodified since 2026-11-13, and its response table is wrong about four of its
+eight rows — five of the nine request paths it lists. It is not deleted or rewritten: every later
+row in this file cites that section by line number, so an edit there would silently move a quote
+someone is relying on. Instead each clause gets a verdict here, with the read that produced it and
+the minute it was taken, and the old section keeps its date as the snapshot it is.
+
+**The reads this rests on.** All read-only, all inside the window of the heading:
+`probe-stale-status-2339.json` (23:39:13Z, eight cookie-less GETs across three origins),
+`duty-round-2342-gitmain.json` (23:41:59Z) and `duty-round-2342-canonical.json` (23:42:38Z),
+`alias-inspect-2346.json` (carries no internal clock; the `[32m ago]` stamp on a deployment created
+at 23:12:56Z places the read near 23:45Z), `stale-clauses-extra-2354.json` (23:54:07Z),
+`pages-render-audit-0003.json` (00:03:37Z-00:03:41Z), `assemble-lines-0006.json` (00:06:24Z),
+`login-form-check-0009.json` (00:09:21Z-00:10:34Z) and `bundle-rtl-render-0011.json`
+(00:11:21Z-00:12:05Z). No POST, PUT or DELETE reached any origin, no session was created, no cookie
+was read, and no environment variable or Secret was read — not even by name — during this unit.
+
+**Clauses the reads break.** Line 239 says `GET /app` answers "503 configuration page (gate
+reached, not faked)"; at 23:39:13Z it answers 200, 22,054 bytes, sha256 prefix `d9c226465e6e`,
+`last-modified` 23:16:01Z, after a 46.43-second first hit. Line 240 says `GET /app/` and `GET
+/app.html` take "503 configuration page (same rewrite)"; `/app.html` returned the identical 22,054
+bytes under the identical prefix at 43.36 s, and `/login` on the same alias does so too (00:03:37Z)
+— the three are one application shell whose route is chosen in the browser, a different mechanism
+from the 2026-11-13 rewrite. Line 242 says `/api/health/ready` is "503
+`{"status":"not_ready","code":"CONFIGURATION_REQUIRED"}`"; at 23:41:59Z it is 200 with
+`status=ready`, `version=51`, `tables=154`, a `pool` object holding the four expected integers
+(idle 1, live 1, max 2, pooled 1), `checksum_items=0`, and the single already-explained
+`project-lifecycle` revision item; `duty_ok=true`, `five_xx=[]`. Line 243 says `POST /api/session`
+is 503 `CONFIGURATION_REQUIRED`; this round sent no POST, but the cookie-less `GET /api/session`
+answers 401 `SESSION_REQUIRED` — a gate that has its configuration rather than one that lacks it —
+and the POST itself is witnessed 200 by `e2e-login-5102a4e7f-1796877860.json`
+(04:43:45Z-04:44:20Z), produced once and cited by two rows above. The sentence at 246-248 that the
+function "cannot authenticate anyone yet because the project has no runtime environment" variables
+is the part of the section that is simply no longer true.
+
+**A clause broken outside the table.** Lines 222-225 call
+`cubi-web-preview-foroughichamshir-7811.vercel.app` "the project's production alias". On 2026-12-11
+that name resolves to `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` with `target=preview`, created
+2026-11-22T05:19:08Z: nineteen days old, answering 200 on `/login` (22,076 bytes, prefix
+`0d9d265cecd6`, sign-in inputs present) and a 117-byte readiness body at 23:42:38Z reporting
+`version=13`, `tables=59` and no `pool` key at all. The git-main alias in the same artifact
+resolves to `dpl_HM1fyLRx7Q39vJgetCuCYAdzm9dF`, `target=production`, `state=READY`, commit
+`c04659ead0375…`. So the second-most-likely origin for a user to type is a stale preview runtime,
+and the instruction at 255-258 — put that domain in `CONSTRUCTION_PM_PUBLIC_ORIGIN` "today" —
+points a required configuration value at it. That instruction is quoted here, not obeyed or
+audited: no variable name or value was read.
+
+**Clauses that still hold, re-measured rather than assumed.** `cubi-web-preview.vercel.app` is
+still pinned: `vercel inspect` resolves it to `dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR`,
+`target=production`, created 2026-11-13T15:44:27Z; its `/login` and `/api/health/ready` both answer
+404 with 79-byte bodies (prefixes `d354333ef8da` and `6ee81046b2b2`) while `/` answers 200 with
+3,847 bytes and prefix `60c7f262fb28` — byte-identical to the body the 16:47Z row hashed, so the
+pin has not moved in roughly seven hours. Its "16:23 static deployment" label at 226 names a
+different quantity than that creation timestamp, which is wording drift rather than a contradiction
+of the claim. Lines 237, 241 and 244 are accurate today: `/` 200 (5,063 bytes, prefix
+`0a0054185c1c`), `/api/health/live` 200 with a 15-byte body (`a29ee2b15c49`), and
+`/dist/web/src/main.bundle.js` 200 `application/javascript` at 5,104,571 bytes — read at 23:54Z and
+again at 00:11:21Z with the same prefix `81e9d2b8aefa` both times.
+
+**A clause this unit could not settle.** Line 238's title is exact — the served `/login` on both
+Vercel origins carries `CUBI Workspace — Sign in`, em dash included, with a `name="username"` and a
+`type="password"` input in the bytes — but "bilingual form present" is a claim about rendered text.
+The shell HTML contains no `lang="fa"` and no `dir="rtl"`; the bundle contains `dir="rtl"` five
+times and `lang="fa"` zero times, and one Persian probe word was searched for and not found.
+Settling line 238 needs a rendered-page witness, which this unit did not run, so the clause is
+recorded as open rather than as accurate.
+
+**The Render sentence, bounded instead of deleted.** Lines 274-275 state that Render is "used, is
+not a fallback, and is not referenced by the Vercel build". The last clause is verifiably true: a
+`git grep -I -E` for `render.com` and `RENDER_` over `vercel.json` and `apps/web/vercel.json` at
+the current tip returns exit 1 with zero matches, so no Vercel configuration names that host. The
+wider claim is not true of the surface this platform publishes.
+`.github/workflows/deploy-pages.yml:97` sets `CUBI_WORKSPACE_URL` to
+`https://cubi-workspace-preview-2026.onrender.com/preview/login`, and the comment at 95-96 says the
+Pages site "cannot host the WSGI API. Send /app/" "to the live, explicitly read-only demo runtime
+instead." `apps/web/scripts/assemble-pages-site.mjs:16-33` validates exactly that shape — https, no
+userinfo, no query or fragment, path required to equal `/preview/login` at line 26,
+`CUBI_WORKSPACE_URL_INVALID` thrown at line 27 — and appends the `next` parameter at line 32; line
+132 emits `window.location.replace`. The result is live: `GET
+https://consttruction-pm.github.io/consttruction-pm-platform/app/` returns 200, 982 bytes, prefix
+`11bdb760f826`, title `Opening CUBI Workspace`, with three occurrences of that Render URL inside a
+meta refresh and a replace script, matching the template at assembler lines 126-132 including the
+sentence the visitor is shown: "The workspace runs in a separate read-only demo environment with
+sample data." The root of the same site does not redirect — 200, 4,951 bytes, prefix
+`2f7afd94aaee`, zero occurrences — so the published redirect is scoped to `/app/`. And the Pages
+workflow is not dormant: 421 runs recorded, newest `completed`/`success` at 19:47:01Z on head
+`ce50fdd33`, then 19:43:00Z on `aee5ef81f` and 18:44:11Z on `268e7734b`.
+
+**What that redirect lands on, and what cannot be said about it.** A GET on the Render target
+returned 200, `text/html`, 3,880 bytes, prefix `7cfa642d7f9e`, title `CUBI public demo workspace`,
+two `lang="fa"` and two `dir="rtl"` attributes, and no `type="password"` and no `CUBI Workspace`
+string in the served bytes. Two reads, 0.85 s at 00:03:38Z and 0.60 s at 00:12:05Z, both after the
+instance had already been touched in this session, so no cold-start latency is claimed: the earlier
+inline read that looked slow was not preserved as an artifact. The slow numbers this row does hold
+belong to the Vercel alias's first hits (46.43 s and 43.36 s) and to the bundle fetch (44.02 s).
+Nothing is asserted about that runtime's code, schema version, data, tenancy or ownership beyond
+the two 200 responses measured.
+
+**What that leaves the owner, costed both ways.** This is a code decision, not a dashboard action,
+which is why it is not on the BLOCKED-BY-AUTHORIZATION list. (a) Keep the Render demo runtime as
+the Pages `/app/` target: a future dated row then rewrites the sentence at 274-275, and the
+redirect's latency becomes a declared user-visible property of a public entry point instead of an
+accident. (b) Point `CUBI_WORKSPACE_URL` at a Vercel origin instead: that is not a one-line edit,
+because `assemble-pages-site.mjs:26` requires the path to be exactly `/preview/login` and
+`:329-336` asserts that the emitted page redirects, contains that URL, preserves
+`next=/app?project=preview-rps-01`, and carries `noindex,nofollow` — so the workflow line, that
+validator and its asserts move together, and no Vercel origin serves `/preview/login` today. Both
+options are recorded as proposals; neither was executed.
+
+**Two traps in the artifacts this row cites, including my own.** `duty-round.py:71` reads at most
+900 bytes of a response, so a `length` field in any duty artifact is a cap rather than a page size:
+`duty-round-2342-gitmain.json` records 898 for `/login` while the same path is 22,054 bytes in the
+23:39:13Z probe. The newer one: `duty-round.py:30-61` builds `served_build` from `vercel ls
+<project>` filtered to `target == "production"` and takes the first row; it never resolves the
+alias passed on the command line. So `duty-round-2342-canonical.json` carries
+`served_build.deployment_id = dpl_HM1fyLRx7Q39vJgetCuCYAdzm9dF` while the domain it was run against
+serves `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` — a field that reads like a per-alias fact and is a
+per-project one. Same class as `last-modified` on the pinned short domain (2026-12-10T15:29:34Z for
+a deployment created 2026-11-13T15:44:27Z) and the `ready` timestamp a build rewrites: a field
+means what its producing code makes it mean, so the procedure belongs next to the number.
+
+**How to re-run this audit.** The nine artifacts come from `probe-stale-status.py`, `duty-round.py
+<alias> <out>` run once per alias, one `vercel inspect` per origin, `stale-clauses-extra.py`,
+`pages-render-audit.py`, `assemble-lines.py`, `login-form-check.py` and `bundle-rtl-render.py`,
+plus `gh api repos/<repo>/actions/workflows/deploy-pages.yml/runs` and two `git grep` reads at the
+current tip. Expect the git-main alias's deployment id to change with every merge and the two stale
+pins not to change at all; if a pin moves, that is a production write someone performed, and the
+section at 220-275 becomes a dated record rather than a live claim. A row whose verdicts can be
+recomputed in ten minutes degrades visibly, which is the only kind of register entry that stays
+trustworthy.
+
+**What this row does not claim.** No "deployed as" and no duration for `86854101a` (#2394, merged
+23:30:18Z) or for `7de91a725` (00:06:52Z, line 3's SCH-007 merge record, which touches no file this
+row reads — the register blob is still `c381be4cbfb9` on it). `duty-503.log` records "NO PRODUCTION
+BUILD for 86854101a after 30min" at 00:08:33Z and was still waiting at 00:11:47Z, and
+`quota-nohup.log` at 00:03:57Z still reports the deployment rate limit with the alias serving
+`c04659ead`, `READY`, no 5xx. Lines 267-271 stay as written: `vercel ls` at 23:54Z shows both other
+projects with seven deployments each and newest `state=READY` (`dpl_2y2hS9EUMFpjaTgYkVLxPYSMQ8cn`,
+`dpl_95m6bs4uENoU4yhEyJeTHtzgoYD9`), which neither confirms nor refutes the quoted log line because
+no deployment log was read. LIF-06 keeps `BLOCKED_EXTERNAL` for the reason the 16:28Z row records —
+an owner decision — and not for the reason given at 273-275. The nine rate-limited landings keep
+their labels: `eb7c21238`, `a299eea14`, `a1d79e80f`, `5131a92dc`, `9c5e69442`, `d9f59895a`,
+`aee5ef81f`, `ce50fdd33` and `ac8afb1b7` have no build of their own and no claimed one.
+
+**Scope.** Reads, and two local worktree operations: the branch was cut from `86854101a` and
+fast-forwarded to `7de91a725`. No write reached any origin, no alias was touched, nothing was
+promoted, redeployed or reconfigured, and no process belonging to another line was stopped. This
+pull request changes one file, `docs/deploy/PRODUCTION_VERCEL.md`, by appending to it; the section
+it audits at lines 220-275 is left exactly as written on 2026-11-13. Production write paths remain
+BLOCKED-BY-AUTHORIZATION.
+
+## 2026-12-11 01:08Z -> 01:59Z — the head of the same document: three build layouts, the origin the code bakes, and the bytes the gate answers with
+
+**What this row adds.** The section immediately above the one the previous row audited: `##
+Required environment variables` (lines 38-61) and `## Vercel project configuration` (lines 62-103).
+This is the operational head of `docs/deploy/PRODUCTION_VERCEL.md` — the part that tells a reader
+what the deployed project is and how it is built — and it was audited clause by clause against four
+read-only surfaces: the tree at `origin/main` (`24a3e277c`, the landing of the row above), a
+`vercel project inspect` record, `vercel inspect --json` on the two deployments the alias and the
+project domain resolve to, and cookie-less GETs on the git-main alias. Nothing was edited in place;
+the row appends at the end of the file, because earlier rows cite this section by line number and
+an in-place edit would move those citations silently. The verdicts, in the order the paragraphs
+give them: the two clauses about the project record hold exactly, four of the five build steps hold
+verbatim, one sentence describes as equivalent two things that are not, one names one link of a
+five-link chain, and several clauses need precision rather than correction. No environment variable
+was read, by name or by value, and no build or deployment was triggered to obtain any of this.
+
+**The two clauses that hold from the platform.** Line 64 says the deployed project is
+`cubi-web-preview` with id `prj_E1psnPyPs9doA82oZ4OcmiIqarle`, and line 65 says Vercel reports its
+root directory as `apps/web`. A read-only `vercel project inspect cubi-web-preview --json` at
+01:10:18Z returned exactly those two values (`id=prj_E1psnPyPs9doA82oZ4OcmiIqarle`,
+`rootDirectory=apps/web`, `framework=null`), so both hold as written. The same record carries three
+more fields that matter below: `buildCommand`, `outputDirectory` and `installCommand`. Only
+whitelisted keys were extracted from that output, and the key names that were not extracted are
+`createdAt`, `nodeVersion`, `owner`, `repository` and `sandbox` — no environment or secret
+collection was read from it (@`head-clauses-0110.json`).
+
+**The clause that breaks: the layouts are not equivalent.** Lines 66-72 say "Two equivalent
+entrypoint layouts exist in the repository", and present the table `vercel.json` + `api/index.py` +
+`api/shell.py` versus `apps/web/vercel.json` + `apps/web/api/index.py` + `apps/web/api/shell.py`.
+The *entrypoints* are both present at `origin/main` — 653 and 1,001 bytes at the root, 5,526 and
+5,368 bytes under `apps/web` — but the two configurations they belong to are not two spellings of
+one build, and there is a third configuration on top. The committed `apps/web/vercel.json` (5,876
+bytes, blob `e1ac7e895a4e`) sets `buildCommand: node scripts/vercel-project-build.mjs`,
+`outputDirectory: vercel-site` and `installCommand: npm ci --no-audit --no-fund && node
+scripts/prepare-vercel-runtime.mjs`. The committed root `vercel.json` (5,188 bytes, blob
+`c5b916f2007a`) sets `buildCommand: bash scripts/vercel_build.sh` (that script exists at the root,
+1,056 bytes, blob `545519a4dc9f`) and `outputDirectory: public`. The project record sets
+`buildCommand: npm run build && SITE_BASE_URL=https://cubi-web-preview.vercel.app node
+scripts/assemble-pages-site.mjs .vercel-static`, `outputDirectory: .vercel-static` and
+`installCommand: npm install`. Three build commands, three output directories and three install
+commands (the root file's is `npm --prefix apps/web ci --no-audit --no-fund`), and the two
+committed files do not even rewrite the same paths: 29 entries under `apps/web`, 24 at the root.
+Calling them "equivalent" is the clause this row supersedes (@`head-clauses-0110.json`,
+`build-authority-0114.json`, `rewrite-table-0125.json`).
+
+**Which layout is effective is answered by the platform's own build record, and behaviour agrees
+with it.** The served surface matches `apps/web/vercel.json` and only that file. Its rewrite table
+has 29 entries, and `/app.html -> /api/shell?__path=app` is one of them; the alias answered
+`/app.html` with the application document, so the deployment is obeying that table. The functions
+import a staged runtime (`apps/web/api/index.py:23` reads `_RUNTIME = _WEB_ROOT /
+"vercel-runtime"`, and the file's own docstring names `scripts/prepare-vercel-runtime.mjs` as the
+stager), and that staging step appears in the committed `installCommand` and at
+`apps/web/scripts/vercel-project-build.mjs:59` — it appears nowhere in the project-level command
+string, whose output directory `.vercel-static` has no match anywhere under `apps/web` (`git grep`
+rc=1, count=0). That much was inference from behaviour. The stronger witness came after it: `vercel
+inspect --json` on the served production deployment `dpl_9ABbshjMjctMDGSNoUErVWufNhJf` records in
+`builds[0].config` exactly `buildCommand: node scripts/vercel-project-build.mjs`, `installCommand:
+npm ci --no-audit --no-fund && node scripts/prepare-vercel-runtime.mjs` and `outputDirectory:
+vercel-site` — the committed `apps/web/vercel.json` values, with `vercelConfigFile: vercel.json`,
+`nodeVersion: 22.x`, `entrypoint: .`, `createdIn: sfo1`, and the deployment's own
+`duration.timeToReady = 56,720 ms` (read 01:59:14Z) — not the project record's `.vercel-static` /
+`npm install`. So the project record's three fields are overridden by the committed file, and the
+same probe on the pinned 2026-11-22 preview records the identical build command (read 01:59:23Z,
+@`inspect-config-0159.json`). The reason no earlier row saw this is that build facts were looked
+for in the log surface, where they do not live: `vercel logs --deployment
+dpl_9ABbshjMjctMDGSNoUErVWufNhJf` returned 4,153 characters at 01:55:02Z and never contains the
+word "build", and the same command for the pinned preview answered `No runtime log entries` at
+01:52Z (@`build-log-availability-0153.json`, `logs-attempt.txt`; greps still from
+`config-required-grep-0114.json`, `production-url-greps-0116.json`).
+
+**The default origin: the doc names one link of a five-link chain.** Lines 78-80 describe step 2 as
+assembling "the same public site the Pages workflow validates (`scripts/assemble-pages-site.mjs`),
+with `SITE_BASE_URL` defaulting to `https://$VERCEL_PROJECT_PRODUCTION_URL`".
+`apps/web/scripts/vercel-project-build.mjs` (61 lines, blob
+`d395d6f08e8ff8b273340689d415038045a4125b`) resolves the base URL in this order: :30
+`process.env.SITE_BASE_URL ||`, then :34-36 `VERCEL_ENV === "preview" && VERCEL_BRANCH_URL` (with
+the comment at :31-33 explaining that a preview's immutable URL changes on every commit, so the
+branch alias is the stable address), then :37-38 `VERCEL_PROJECT_PRODUCTION_URL`, then :40
+`VERCEL_URL`, then :41 the literal `"https://cubi-web-preview.vercel.app";`. So
+`VERCEL_PROJECT_PRODUCTION_URL` is real but is the *third* link, and on any preview build that has
+a branch URL it never wins. What the row above measured makes the last link worth recording:
+`https://cubi-web-preview.vercel.app` is the project domain that resolves to
+`dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV`, `target=preview`, built 2026-11-22 05:19:08Z, answering
+`/api/health/ready` with `version=13` and `tables=59` and no `pool` key at all. The fallback the
+assembler bakes into canonical and OG tags is therefore a host that currently serves a runtime
+nineteen days older than the one under test — and the inert project-level `buildCommand` bakes the
+same host explicitly, which is the only place outside that script where the string appears
+(@`alias-inspect-2346.json`, `production-url-greps-0116.json` for `cubi-web-preview.vercel.app ::
+apps/web` count=1).
+
+**Steps 1, 3, 4 and 5 hold verbatim, and the live surface agrees with them.** `:27` runs
+`run("npm", ["run", "build"])`; `:43` invokes the assembler with `:44 SITE_BASE_URL: baseUrl` and
+`:47 CUBI_WORKSPACE_URL: ""` — the empty string is what makes the phrase at lines 79-80,
+"deliberately **without** `CUBI_WORKSPACE_URL`", true rather than merely intended; `:53` is
+`rmSync(join(site, "app"), { recursive: true, force: true })`, which is step 3's "removes the
+static `app/` mirror"; `:57` is `cpSync(join(webRoot, "login.html"), join(site, "login.html"))`,
+which is step 4; and `:59` stages the runtime, which is step 5. The live check of step 2's
+consequence, taken at 01:10:22Z to 01:10:31Z on the git-main alias: `/app`, `/app/` and `/app.html`
+each answered 200 with 22,054 bytes and sha256 prefix `d9c226465e6e`, with zero occurrences of the
+string `onrender.com` and no `location.replace` in the body. So "so `/app` is never redirected to
+Render" holds in code and on the served surface at the same time (@`head-clauses-0110.json`).
+
+**One number this row can state exactly: the gate's answer is the repository's login document, byte
+for byte.** `git show origin/main:apps/web/login.html` is 22,054 bytes with sha256 prefix
+`d9c226465e6e`, read at 01:15:40Z (`login-byte-identity-0117.json`). That is the same size and the
+same twelve hex characters that `/login`, `/app`, `/app/` and `/app.html` returned on the alias.
+Step 4 copies that file into the static output, and the rewrite at `/login` and `/login/` points at
+`/login.html`; the gate, reached unauthenticated through `/api/shell`, answers with a document
+whose bytes match it. The practical reading for anyone using the response table in the section the
+row above audited: `/login` and `/app` are not two documents to compare, they are one file reached
+by two paths, which is why their response sizes never differ.
+
+**Clauses that hold, with the precision they deserve.** Line 87 says `includeFiles` is a single
+glob (`vercel-runtime/**`) and that an array invalidates the configuration: it is neither a
+top-level key nor a per-project key here — in both files it sits inside `functions`, and
+`apps/web/vercel.json` has exactly two function entries (`api/index.py`, `api/shell.py`), each with
+exactly one key, `includeFiles`. Lines 91-92 say per-function `memory`/`maxDuration` are
+intentionally not set: `maxDuration` has zero hits anywhere under `apps/web` and `memory` has zero
+hits in `apps/web/vercel.json` (both `git grep` rc=1) — and the served deployment shows what "plan
+defaults apply" resolves to: `builds[0].output` is exactly two lambdas, `api/index` and
+`api/shell`, each `runtime: python3.12`, `memorySize: 2048`, `timeout: 300`, of 26,369,037 and
+26,369,170 bytes (read 01:57:11Z, @`inspect-builds-0156.json`). Line 90 says Python dependencies
+come from `apps/web/requirements.txt` (`psycopg[binary]`): the file is 258 bytes and pins two
+packages, `psycopg[binary]>=3.2,<3.4` *and* `openpyxl>=3.1,<3.2`, so the parenthetical is
+under-inclusive rather than wrong. Lines 94-97 describe the rewrites: `/api/:path* ->
+/api?__path=:path*` is present verbatim, `/app`, `/app/` and `/app.html` each map to
+`/api/shell?__path=app`, and `/login` maps to `/login.html`, so everything the section names is in
+the table with exactly the destination it describes. What it names is five of 29. The other 24
+never appear in the section: three `/workbench` entries, three `/admin`, four `/cubi`, three
+`/ai-workbench`, two `/enterprise`, two `/preview`, two `/app/:path*`, one `/login/`, and the four
+`/dist/*` bundle aliases that map a flat path onto `/dist/web/src/*` (@`rewrite-table-0125.json`,
+which stores all 29 source/destination pairs and the substring test that puts five of them inside
+lines 94-97).
+
+**The `CONFIGURATION_REQUIRED` branch has a code witness and no live one.** Line 99-102 says that
+if the runtime configuration is missing, liveness still answers `{"status":"ok"}` while readiness,
+login and `/app` answer `503 CONFIGURATION_REQUIRED`. Searching the whole tree for that string
+returns three kinds of place. In `src/` it appears twice and neither emits it as a response code:
+once inside a comment (`src/construction_pm/deployment/production_runtime.py:1514`, "every `/api/*`
+route with 503 `CONFIGURATION_REQUIRED`") and once as a different code entirely
+(`src/construction_pm/document_object_storage.py:522`, `DOCUMENT_STORAGE_CONFIGURATION_REQUIRED`).
+The literal body is in the function entrypoint: `apps/web/api/index.py:93` returns `{"status":
+"not_ready", "code": "CONFIGURATION_REQUIRED"}`. The nearest runtime failure code is a different
+one: `production_runtime.py:2376` emits `{"code":"SERVICE_UNAVAILABLE","status":"not_ready"}`.
+Liveness is `src/construction_pm/deployment/production_web.py:491` (`return _json(200, {"status":
+"ok"}, cache="no-store")`), and a separate preview runtime has its own ok body at
+`vercel_preview.py:224`. On the live surface the configured branch is the only one observable:
+`/api/health/live` answered 200, 15 bytes, sha256 prefix `a29ee2b15c49`, body `{"status":"ok"}` in
+0.64 seconds at 01:10:19Z. Exercising the missing- configuration branch means removing runtime
+configuration from the project, which is a production write, so it stays `BLOCKED-BY-AUTHORIZATION`
+and this row claims nothing about it beyond the code path (@ `config-required-grep-0114.json`).
+
+**The bare path in line 78 is relative to the project root, not the repository root.** `git
+cat-file -s origin/main:scripts/assemble-pages-site.mjs` fails (unreadable) while
+`apps/web/scripts/assemble-pages-site.mjs` is 21,262 bytes (blob `7c884544082b`). That is
+consistent with `rootDirectory=apps/web`, which the same section asserts at line 65, and
+inconsistent with a reader who clones the repository and types the documented command from the top
+level. Recorded as a precision clause, not as a defect in the deployment
+(@`config-required-grep-0114.json`).
+
+**Artifacts, and what was not touched.** Nine read-only artifacts back this row, all inside the
+stated window: `head-clauses-0110.json` (01:10:11Z to 01:10:31Z: tree existence, both vercel.json
+files, the project inspect record, five live GETs), `build-authority-0114.json` (01:12:42Z: the
+numbered build steps and the scripts directory), `config-required-grep-0114.json` (01:14:57Z to
+01:15:00Z: nine greps, six path facts, both config summaries), `login-byte-identity-0117.json`
+(01:15:40Z), `production-url-greps-0116.json` (01:16:13Z), `rewrite-table-0125.json` (01:25:39Z to
+01:25:40Z: the 29 rewrite pairs, the root config's install command, the five/24 split),
+`build-log-availability-0153.json` (01:53Z to 01:55:02Z: the log surface on both deployments),
+`inspect-builds-0156.json` (01:56:52Z to 01:57:36Z: function paths, sizes, runtime, memory and
+timeout) and `inspect-config-0159.json` (01:59:14Z to 01:59:23Z: `builds[0].config` for both
+deployments, with secret-shaped keys recorded by presence only; the raw CLI attempt is in
+`logs-attempt.txt`). One older artifact is cited rather than re-read: `alias-inspect-2346.json`,
+whose 23:46Z deployment record is the witness for the pinned-preview facts above. No POST, PUT or
+DELETE went to any origin; no session was created or closed; no cookie was read; no environment
+variable or Secret was read by name or value; no alias, domain or deployment was created, renamed
+or redeployed; and no production setting was changed to make any clause hold. The 2026-11-13
+section and this head section are both left exactly as written: the corrections live here, in dated
+rows, and production write paths remain `BLOCKED-BY-AUTHORIZATION`.
