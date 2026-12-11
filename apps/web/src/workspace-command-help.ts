@@ -203,6 +203,16 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   "nav.backup": "CUBI backup surface; P6 Professional Help documents no matching page",
   "prefs.user": "CUBI user preferences; no P6 Professional topic",
   "project.close": "Window close is browser chrome, not a P6 Professional command",
+  // Help v26 documents both wizards in detail — the File-menu rows at pages.txt:2832 ("Starts the
+  // Check In wizard. Use the Check In wizard to check in open projects you currently have checked
+  // out.") and :2849 ("Starts the Check Out wizard. Use the Check Out wizard to check out any open
+  // project."), the Action-toolbar rows at :4062 and :4066, and the step-by-step procedure in Ch.13
+  // (printed pp.1-4) — but the traceability set carries no command topic row for the exchange and no
+  // Oracle Help URL for it has been verified, so these rows state the corpus basis instead of citing
+  // ENG-WS-EXCHANGE, which is the Import/export page. The behaviour is contracted by the served
+  // p6-remote-exchange.v1 routes and witnessed in tests/test_remote_exchange_production_composition.py.
+  "project.check-in": "Help v26 File > Check In (pages.txt:2832, Ch.13 printed pp.1-4) but the traceability set records no command topic row for it; the wizard runs on the served p6-remote-exchange.v1 routes",
+  "project.check-out": "Help v26 File > Check Out (pages.txt:2849, Ch.13 printed pp.1-4) but the traceability set records no command topic row for it; the wizard runs on the served p6-remote-exchange.v1 routes",
   "project.close-all": "Close All clears the browser-local project tabs and returns to the project register; the traceability set records no command topic for it",
   // Help p.68 lists Project > Set Default Project as a toolbar row and records no
   // command topic for it, so the row states the divergence instead of citing a

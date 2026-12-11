@@ -24,6 +24,8 @@ nav.backup	Backup / Recovery	پشتیبان‌گیری / بازیابی	navigati
 project.properties	Project Properties	مشخصات پروژه	project	command:project.settings		no	yes	no
 project.set-default	Set Default Project	تنظیم پروژهٔ پیش‌فرض	project	command:project.set-default		no	yes	no
 project.interchange	Import / Export	ورود / خروجی	project-tools+tools+project	command:project.interchange		no	yes	no
+project.check-out	Check Out	قفل کردن	project-tools+tools	command:file.check-out		no	yes	no
+project.check-in	Check In	باز کردن قفل	project-tools+tools	command:file.check-in		no	yes	no
 project.baselines	Baselines	خطوط مبنا	project-tools+project	window:cost		no	yes	no
 project.additional-activities	Additional Activities View	نمای فعالیت‌های بیشتر	project-tools	command:workspace.refresh		no	yes	yes
 planning.add-wbs	Add WBS	افزودن WBS	planning+activity	command:project.add-wbs		no	yes	no

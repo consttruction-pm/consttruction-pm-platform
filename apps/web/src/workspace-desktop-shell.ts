@@ -105,6 +105,18 @@ export type DesktopCommand =
   | "project.close"
   | "project.close-all"
   | "project.interchange"
+  /**
+   * UTIL-002c. Help v26 documents these as File-menu launches of the Ch.13 remote-project exchange
+   * wizards, not as surfaces another row already covers: pages.txt:2832 "Check In — Starts the Check
+   * In wizard. Use the Check In wizard to check in open projects you currently have checked out."
+   * (printed Page 27 of 93) and pages.txt:2849 "Check Out — Starts the Check Out wizard. Use the
+   * Check Out wizard to check out any open project." (printed Page 28 of 93), with the Hot Keys
+   * table binding Alt-F, H and Alt-F, K at pages.txt:2050 and :2061. Both run
+   * workspace-remote-exchange.ts, which drives the deployed /p6/remote-exchange contract — the same
+   * ProjectLifecycleAPI lease the write fence honours — rather than a second local status column.
+   */
+  | "file.check-in"
+  | "file.check-out"
   /** Help p.68 Project > Set Default Project: remembers this project for the user's next open. */
   | "project.set-default"
   | "file.print"
@@ -706,6 +718,11 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "file.open": "o", // Help: Open
   "file.recent": "j", // Help: Alt+F, J - lists the last four projects opened
   "file.interchange": "i", // Help: Import (CUBI merges Import and Export)
+  // Help v26 "Using Hot Keys" gives both wizard rows their own File letter: pages.txt:2050
+  // "Alt-F, H  Check In" and pages.txt:2061 "Alt-F, K  Check Out". Neither letter is claimed by a
+  // CUBI File row, so unlike the rows below these take Help's letters exactly rather than a free one.
+  "file.check-in": "h", // Help: Alt+F, H
+  "file.check-out": "k", // Help: Alt+F, K
   "file.print": "p", // Help: Print
   // Help v26 (p.66, Using Hot Keys) binds Alt+F, U to File > Page Setup, and no
   // other File row uses U, so the row takes Help's letter exactly.
@@ -1014,6 +1031,28 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         },
         { id: "file.settings", label: { en: "Project properties…", fa: "مشخصات پروژه…" }, command: "project.settings" },
         { id: "file.interchange", label: { en: "Import / Export…", fa: "ورود / خروجی…" }, command: "project.interchange" },
+        {
+          // Help v26 File > Check In: "Starts the Check In wizard. Use the Check In wizard to
+          // check in open projects you currently have checked out." (pages.txt:2832-2837, printed
+          // Page 27 of 93). The chord this row shows is Help's own — pages.txt:2050 binds "Alt-F, H"
+          // to "Check In" — and h is one of the two File-menu access letters still unclaimed in this
+          // shell, so unlike the rows below this one takes Help's letter rather than a free one.
+          id: "file.check-in",
+          label: { en: "Check In…", fa: "باز کردن قفل…" },
+          command: "file.check-in",
+          shortcut: "Alt+F, H",
+        },
+        {
+          // Help v26 File > Check Out: "Starts the Check Out wizard. Use the Check Out wizard to
+          // check out any open project." (pages.txt:2849-2852, printed Page 28 of 93), and Ch.13
+          // walks the same path in prose: "Choose File, Check Out..." (pages.txt:27212). The chord
+          // comes from pages.txt:2061, which binds "Alt-F, K" to "Check Out". Help lists Check In
+          // first, so the rows keep Help's order.
+          id: "file.check-out",
+          label: { en: "Check Out…", fa: "قفل کردن…" },
+          command: "file.check-out",
+          shortcut: "Alt+F, K",
+        },
         separator("workspace.sep3"),
         { id: "file.print", label: { en: "Print…", fa: "چاپ…" }, command: "file.print", shortcut: "Ctrl+P" },
         {

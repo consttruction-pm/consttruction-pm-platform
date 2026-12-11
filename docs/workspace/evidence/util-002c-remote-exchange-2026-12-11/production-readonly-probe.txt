@@ -1,0 +1,12 @@
+# Read-only production probe for the Ch.13 exchange family, 2026-12-11T02:25:03Z UTC.
+# Base: https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app (the deployed main). Six unauthenticated GETs, no cookie, no body, no write,
+# no project created, no setting changed. Same shape as the TRK-002 probe of 2026-12-10.
+# Auth runs before routing, so a 401 here proves the missing owner test account and says nothing
+# about whether p6-remote-exchange.v1 is mounted in that build.
+
+GET /api/health/live                                               -> 200 {"status":"ok"}
+GET /api/projects/cubi-hq/p6/remote-exchange/catalogue             -> 401 {"code":"SESSION_REQUIRED","retryable":false,"message_key":"error.session.required","avail
+GET /api/projects/cubi-hq/p6/remote-exchange/sessions              -> 401 {"code":"SESSION_REQUIRED","retryable":false,"message_key":"error.session.required","avail
+GET /api/projects/cubi-hq/p6/not-a-real-family                     -> 401 {"code":"SESSION_REQUIRED","retryable":false,"message_key":"error.session.required","avail
+GET /api/projects/no-such-project/p6/remote-exchange/catalogue     -> 401 {"code":"SESSION_REQUIRED","retryable":false,"message_key":"error.session.required","avail
+GET /app?project=cubi-hq&view=live                                 -> 302 
