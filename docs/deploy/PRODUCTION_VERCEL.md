@@ -1650,8 +1650,10 @@ what the deployed project is and how it is built — and it was audited clause b
 three read-only surfaces: the tree at `origin/main` (`24a3e277c`, the landing of the row above), a
 `vercel project inspect` record, and cookie-less GETs on the git-main alias. Nothing was edited in
 place; the row appends at the end of the file, because earlier rows cite this section by line
-number and an in-place edit would move those citations silently. Two of its clauses hold exactly,
-one is materially incomplete, and one describes as equivalent two things that are not. No
+number and an in-place edit would move those citations silently. The verdicts, in the order the
+paragraphs give them: the two clauses about the project record hold exactly, four of the five build
+steps hold verbatim, one sentence describes as equivalent two things that are not, one names one
+link of a five-link chain, and several clauses need precision rather than correction. No
 environment variable was read, by name or by value, and no build or deployment was triggered to
 obtain any of this.
 
