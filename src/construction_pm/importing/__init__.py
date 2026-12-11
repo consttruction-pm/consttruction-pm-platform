@@ -36,6 +36,11 @@ from .p6_xer_fidelity import (
     extract_xer_tables,
     read_xer_with_fidelity,
 )
+from .p6_xml_fidelity import (
+    P6XmlImportResult,
+    extract_p6_xml_objects,
+    read_p6_xml_with_fidelity,
+)
 from .reference_projects import (
     CONTRACT_VERSION,
     build_report,
@@ -84,4 +89,8 @@ __all__ = [
     "XerImportResult",
     "extract_xer_tables",
     "read_xer_with_fidelity",
+    # P6 XML fidelity
+    "P6XmlImportResult",
+    "extract_p6_xml_objects",
+    "read_p6_xml_with_fidelity",
 ]
