@@ -343,16 +343,15 @@ def _walk_to(routes, sid: str, procedure: Procedure, window: str) -> tuple[str, 
 def _to_finish(routes, sid: str, procedure: Procedure) -> None:
     """Walks the wizard with the buttons p.2/p.4 document, in order, one window at a time.
 
-    The XML check-in has a Currency Type window, and p.3 gives it only to a client "connected to a
-    P6 EPPM database", so the walk states that connection first. Without it the walk stops at the
-    window before, which is what ``test_the_currency_window_is_reachable_only_on_an_eppm_connection``
-    is for.
+    The list comes from the served envelope, not from the static register: p.3 gives the Currency Type
+    window only to a client connected to a P6 EPPM database, so the number of windows a draft has is an
+    answer this route gives, which is what ``test_the_currency_window_appears_only_when_the_connection_is_declared``
+    pins.
     """
 
-    steps = WizardSteps(procedure=procedure).names
-    if "currency-type" in steps:
-        assert _call(routes, "PUT", f"{RX}/sessions/{sid}", {"connected_to_eppm": True})[0] == 200
-    for _ in range(len(steps) - 1):
+    served = _body(_call(routes, "GET", f"{RX}/sessions/{sid}"))
+    assert served["procedure"] == procedure.value, served
+    for _ in range(len(served["windows"]) - 1):
         response = _call(routes, "POST", f"{RX}/sessions/{sid}/advance", {"direction": "next"})
         assert response[0] == 200, (procedure, _body(response))
 
@@ -805,24 +804,32 @@ def test_a_direction_that_is_not_prev_or_next_is_not_guessed_at() -> None:
     assert _body(response)["code"] == "REMOTE_EXCHANGE_DIRECTION_INVALID"
 
 
-def test_the_currency_window_is_reachable_only_on_an_eppm_connection() -> None:
-    """p.3: the dialog appears "If you are connected to a P6 EPPM database"."""
+def test_the_currency_window_appears_only_when_the_connection_is_declared() -> None:
+    """p.3: the dialog is displayed "If you are connected to a P6 EPPM database"."""
 
     sessions = _StubSessions(leases={PROJECT: "u1"})
     routes = _routes(sessions=sessions)
     sid = _opened(routes, CHECK_IN_BODY)
-    names = WizardSteps(procedure=Procedure.CHECK_IN_XML).names
-    # Parked on the window *before* Currency Type: five Next clicks out of eight windows.
-    for _ in range(names.index("currency-type") - 1):
-        assert _call(routes, "POST", f"{RX}/sessions/{sid}/advance", {"direction": "next"})[0] == 200
-    # Standing on it without the connection is refused; the document never moves.
-    refused = _call(routes, "POST", f"{RX}/sessions/{sid}/advance", {"direction": "next"})
-    assert refused[0] == 400
-    assert _body(refused)["code"] == "REMOTE_EXCHANGE_CURRENCY_WINDOW_REQUIRES_EPPM_CONNECTION"
-    assert _body(_call(routes, "GET", f"{RX}/sessions/{sid}"))["window"] == "update-project-options"
-
-    assert _call(routes, "PUT", f"{RX}/sessions/{sid}", {"connected_to_eppm": True})[0] == 200
-    assert _call(routes, "POST", f"{RX}/sessions/{sid}/advance", {"direction": "next"})[0] == 200
+    # Not connected: the window is absent from the served register, and the walk still reaches Finish.
+    served = _body(_call(routes, "GET", f"{RX}/sessions/{sid}"))
+    assert "currency-type" not in served["windows"]
+    walked, _ = _walk_to(routes, sid, Procedure.CHECK_IN_XML, "update-project-options")
+    assert _body(_call(routes, "GET", f"{RX}/sessions/{walked}"))["can_go_next"] is True
+    declared = _body(
+        _call(routes, "PUT", f"{RX}/sessions/{walked}", {"connected_to_eppm": True})
+    )
+    assert "currency-type" in declared["windows"]
+    assert declared["window"] == "update-project-options", "declaring the connection moved the walk"
+    assert declared["windows"].index("currency-type") == len(served["windows"]) - 1
+    assert _call(routes, "POST", f"{RX}/sessions/{walked}/advance", {"direction": "next"})[0] == 200
+    on_dialog = _body(_call(routes, "GET", f"{RX}/sessions/{walked}"))
+    assert on_dialog["window"] == "currency-type"
+    assert on_dialog["at_finish"] is False
+    # Taking the connection back removes the window the walk is standing on, and lands it on the last
+    # window that exists rather than past the end of the register.
+    revoked = _body(_call(routes, "PUT", f"{RX}/sessions/{walked}", {"connected_to_eppm": False}))
+    assert revoked["window"] == "finish"
+    assert revoked["at_finish"] is True
 
 
 def test_a_wizard_becomes_illegal_under_a_foot_and_says_so() -> None:

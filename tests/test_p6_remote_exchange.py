@@ -530,36 +530,64 @@ def test_global_data_effect_matches_page_four() -> None:
     }
 
 
-def test_currency_window_only_exists_on_an_eppm_connection() -> None:
+def test_the_currency_window_is_a_branch_of_the_register_not_a_refusal() -> None:
+    """p.3 step 7: "If you are connected to a P6 EPPM database, select the currency for the projects in
+    the Currency Type dialog box."
+
+    The connection was gated by refusing the hop onto the window, while the only control that sets it
+    sat on that window — so the XML check-in could not be walked to Finish by anyone. Help's sentence is
+    about which windows exist, so the register carries it: no connection, no window.
+    """
+
     selection = ProjectSelection(project_ids=("p-1",), checked_out_ids=frozenset({"p-1"}))
-    currency_step = WizardSteps(procedure=Procedure.CHECK_IN_XML).names.index("currency-type")
-    with pytest.raises(ExchangeError, match="CURRENCY_WINDOW_REQUIRES_EPPM_CONNECTION"):
-        _document(
-            procedure=Procedure.CHECK_IN_XML,
-            selection=selection,
-            target=Target.XML,
-            import_action=ImportAction.UPDATE_EXISTING,
-            connected_to_eppm=False,
-            step_index=currency_step,
-        ).validate()
-    # Standing on an earlier window is legal without the connection; Help only opens the dialog
-    # "if you are connected to a P6 EPPM database".
-    _document(
+    plain = WizardSteps(procedure=Procedure.CHECK_IN_XML)
+    connected = WizardSteps(procedure=Procedure.CHECK_IN_XML, connected_to_eppm=True)
+    assert "currency-type" not in plain.names
+    # The window is inserted between the declaration and Finish, so no window already walked shifts.
+    assert connected.names.index("currency-type") == len(plain.names) - 1
+    assert connected.names[-1] == plain.names[-1] == "finish"
+    # Only this procedure has the conditional window; the other three registers are fixed.
+    for procedure in (
+        Procedure.CHECK_OUT_XML,
+        Procedure.CHECK_OUT_LOCAL_DATABASE,
+        Procedure.CHECK_IN_LOCAL_DATABASE,
+    ):
+        assert WizardSteps(procedure=procedure).names == WizardSteps(
+            procedure=procedure, connected_to_eppm=True
+        ).names
+    # A disconnected document reaches Finish, which is the deployed preview's own state.
+    disconnected = _document(
         procedure=Procedure.CHECK_IN_XML,
         selection=selection,
         target=Target.XML,
         import_action=ImportAction.UPDATE_EXISTING,
         connected_to_eppm=False,
-        step_index=1,
-    ).validate()
-    _document(
+        step_index=len(plain.names) - 1,
+    )
+    disconnected.validate()
+    assert disconnected.steps().at_finish is True
+    assert disconnected.steps().can_advance is False
+    # Connected, the same walk passes through the dialog the flag put there.
+    joined = _document(
         procedure=Procedure.CHECK_IN_XML,
         selection=selection,
         target=Target.XML,
         import_action=ImportAction.UPDATE_EXISTING,
         connected_to_eppm=True,
-        step_index=currency_step,
-    ).validate()
+        step_index=connected.names.index("currency-type"),
+    )
+    joined.validate()
+    assert joined.steps().current == "currency-type"
+    assert joined.steps().at_finish is False
+    # And a walk standing on the window loses it when the connection is taken back, landing on the last
+    # window that still exists rather than past the end of the register.
+    taken_back = WizardSteps(
+        procedure=Procedure.CHECK_IN_XML, index=connected.names.index("currency-type")
+    )
+    assert taken_back.current == "finish"
+    assert taken_back.at_finish is True
+    over_claimed = WizardSteps(procedure=Procedure.CHECK_IN_XML, index=99)
+    assert over_claimed.current == "finish"
 
 
 def test_unsupported_contract_id_is_refused() -> None:

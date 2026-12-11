@@ -587,7 +587,15 @@ export function mountWorkspaceRemoteExchangePage(
         session.delete_unreferenced ? "checked" : ""
       } /><span>${esc(say("Delete unreferenced data", "حذف داده‌های بدون ارجاع"))}</span></label>
         <ul class="cp-rx-types">${scope.map((type) => `<li>${esc(type)}</li>`).join("")}</ul>
-        <p class="cp-rx-empty">${esc(say("Never touched", "هرگز تغییر نمی‌کند"))}: ${esc(never.join(", "))}</p>`;
+        <p class="cp-rx-empty">${esc(say("Never touched", "هرگز تغییر نمی‌کند"))}: ${esc(never.join(", "))}</p>
+        <p>${esc(
+          say(
+            "If you are connected to a P6 EPPM database, select the currency for the projects in the Currency Type dialog box.",
+            "اگر به پایگاه دادهٔ P6 EPPM متصل باشید، ارز پروژه‌ها را در جعبهٔ گفت‌وگوی Currency Type انتخاب کنید.",
+          ),
+        )}</p><label class="cp-rx-row"><input type="checkbox" data-rx-eppm ${
+          session.connected_to_eppm ? "checked" : ""
+        } /><span>${esc(say("Connected to a P6 EPPM database", "اتصال به پایگاه دادهٔ P6 EPPM"))}</span></label>`;
     }
     if (current === "currency-type") {
       return `<p>${esc(

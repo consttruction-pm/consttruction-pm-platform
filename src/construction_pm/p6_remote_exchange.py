@@ -145,14 +145,32 @@ HELP_HEADINGS: dict[Procedure, tuple[str, int]] = {
 
 @dataclass(frozen=True)
 class WizardSteps:
-    """Ordered windows for one procedure, with Help's Prev/Next navigation."""
+    """Ordered windows for one procedure, with Help's Prev/Next navigation.
+
+    ``connected_to_eppm`` is part of the register, not a privilege: step 7 of printed p.3 reads "If you
+    are connected to a P6 EPPM database, select the currency for the projects in the Currency Type
+    dialog box", so when that connection is absent the window is not hidden behind a refusal, it is not
+    on the road at all. It sits after Update Project Options (the window that carries the declaration),
+    so adding or dropping it never moves a window the walk already passed.
+    """
 
     procedure: Procedure
     index: int = 0
+    connected_to_eppm: bool = False
+
+    def __post_init__(self) -> None:
+        # Un-checking the connection while standing on the window it grants sends the walk back to the
+        # last window that still exists, rather than off the end of the register.
+        limit = len(self.names) - 1
+        if self.index > limit:
+            object.__setattr__(self, "index", limit)
 
     @property
     def names(self) -> tuple[str, ...]:
-        return _WIZARD_STEPS[self.procedure]
+        names = _WIZARD_STEPS[self.procedure]
+        if self.procedure is Procedure.CHECK_IN_XML and not self.connected_to_eppm:
+            return tuple(name for name in names if name != "currency-type")
+        return names
 
     @property
     def current(self) -> str:
@@ -262,7 +280,10 @@ class RemoteExchangeDocument:
     step_index: int = 0
 
     def steps(self) -> WizardSteps:
-        return WizardSteps(procedure=self.procedure, index=self.step_index)
+        # The connection is a navigation input, so it has to reach the register and not just the checks.
+        return WizardSteps(
+            procedure=self.procedure, index=self.step_index, connected_to_eppm=self.connected_to_eppm
+        )
 
     @property
     def requires_target(self) -> bool:
@@ -332,11 +353,13 @@ class RemoteExchangeDocument:
             if outside:
                 raise ExchangeError(f"DELETE_OUTSIDE_HELP_SCOPE:{','.join(outside)}")
 
-        # Help p.3: the Currency Type dialog appears only when connected to a P6 EPPM database. The
-        # rule is about the window the wizard is standing on, not about the procedure containing it -
-        # a document parked at the source-file step is still a legal check-in.
-        if self.steps().current == "currency-type" and not self.connected_to_eppm:
-            raise ExchangeError("CURRENCY_WINDOW_REQUIRES_EPPM_CONNECTION")
+        # Help p.3, step 7: "If you are connected to a P6 EPPM database, select the currency for the
+        # projects in the Currency Type dialog box."
+        # That is a rule about which windows exist, not an answer to owe, so it lives in
+        # ``WizardSteps.names``: with no connection the window is not on the road at all, and a document
+        # standing on it is therefore connected by construction. Gating the hop instead stranded the
+        # XML check-in on Update Project Options, because the only control for the flag was on the
+        # window that hop refused to open.
 
     def status_fields(self, *, checked_out_by: str = "", date_checked_out: str = "") -> dict[str, str]:
         """Help p.3: "The Checked Out By and Date Checked Out fields are blank when the Check Out
