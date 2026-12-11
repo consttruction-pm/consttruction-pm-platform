@@ -145,7 +145,6 @@ const R = {
   // shipped too - Report Groups and Batch Reports hold stored contracts and
   // their rows run dialogs - so their reasons are gone with the dead rows.
   publish: reason("Publishing writes to an external target; this deployment exposes no publishing endpoint", "انتشار به مقصدی بیرونی می‌نویسد؛ این محیط پایانهٔ انتشار ارائه نمی‌دهد"),
-  findNext: reason("Find Next needs the current result set; use Find in the activity table", "یافتن مورد بعدی به نتیجهٔ فیلتر جاری نیاز دارد؛ از یافتن در جدول فعالیت استفاده کنید"),
   admin: reason("Requires the project administrator role", "به نقش مدیر پروژه نیاز دارد"),
   activitiesWindow: reason("Switch to the Activities window to use this command", "برای استفاده از این فرمان به پنجرهٔ فعالیت‌ها بروید"),
   layout: reason("This project has no saved layout to write", "این پروژه چیدمان ذخیره‌شده‌ای برای نوشتن ندارد"),
@@ -371,13 +370,15 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("display.collapse-to", { en: "Collapse To", fa: "بستن تا" }, "collapseTo", ["display", "critical-check"], run("view.collapse-to"), { windows: chartWindows, disabledReason: whenWindow(chartWindows, (context) => (context.capabilities.hasWbs && context.capabilities.groupByWbs ? null : R.wbsGroup)) }),
   cmd("display.fullscreen", { en: "Full Screen", fa: "تمام‌صفحه" }, "fullscreen", ["display"], { kind: "fullscreen" }),
 
-  // Right rail — Find.
-  cmd("find.find", { en: "Find", fa: "یافتن" }, "find", ["find"], run("edit.find"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly) }),
-  // Help v26 gives Find Next its own command (Alt+E, N and F3) and the CUBI
-  // desktop shell now runs it: the button steps through the filtered result set
-  // instead of being parked as unavailable, and it is only greyed when there are
-  // no activities to step through.
-  cmd("find.next", { en: "Find Next", fa: "یافتن مورد بعدی" }, "right", ["find"], run("edit.find-next"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
+  // Right rail — Find. Help v26 gives both rows of this family the window column `All`
+  // (pages.txt:3011-3015 and 3026-3029, printed p.30), and Edit > Find "search[es] for a value you
+  // specify in the active window", so neither button is parked on the schedule any more.
+  cmd("find.find", { en: "Find", fa: "یافتن" }, "find", ["find"], run("edit.find")),
+  // Help v26 gives Find Next its own command (Alt-E, N and F3, pages.txt:2090 and 5070) and binds it
+  // to "the search criteria you previously entered in the Find dialog box". CUBI runs it against the
+  // remembered criteria of whichever window is active; when the window has no remembered Find the
+  // command opens Help's dialog box instead of doing nothing, so the button never needs a reason.
+  cmd("find.next", { en: "Find Next", fa: "یافتن مورد بعدی" }, "right", ["find"], run("edit.find-next")),
 
   // Right rail — Dictionaries. Activity codes have a canonical service in this
   // deployment (/p6/codes plus /p6/code-assignments) and are maintained in the

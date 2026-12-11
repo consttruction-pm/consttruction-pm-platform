@@ -261,6 +261,17 @@ import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layout
 import { mountWorkspaceRemoteExchangeDialog } from "./workspace-remote-exchange.js";
 import type { RemoteExchangeProcedure } from "./remote-exchange-api.js";
 import { mountWorkspaceReplaceDialog } from "./workspace-replace.js";
+import {
+  activityFindHits,
+  clearWorkspaceFindSession,
+  elementFindHits,
+  findWindowRows,
+  mountWorkspaceFindDialog,
+  repeatWorkspaceFind,
+  wbsFindHits,
+  type FindCriteria,
+  type FindHit,
+} from "./workspace-find.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
@@ -845,6 +856,9 @@ function switchProjectWindows(projectId: string): void {
   if (activeWorkspaceProjectId === projectId) return;
   rememberProjectWorkspaceWindows(activeWorkspaceProjectId, getOpenWindows());
   activeWorkspaceProjectId = projectId;
+  // Find's remembered criteria belong to the project they were typed in: the next project starts
+  // with no Find to repeat, exactly as it starts with its own window set.
+  clearWorkspaceFindSession();
   // A project that has never been open starts from the default window set,
   // not from whatever the previous project happened to leave open.
   openWindowKeys = readProjectWorkspaceWindows(projectId, undefined, DEFAULT_OPEN_WINDOWS);
@@ -2736,6 +2750,113 @@ function renderApp(
     ).map((activity) => activity.id);
   };
 
+  /**
+   * The body of one window. `data-workspace-menu` carries every window a pane belongs to, so the
+   * pane that names a single key is the window itself while a multi-key pane (the Details rail, the
+   * WBS drawer) is shared chrome. Tie-breaks fall to document order, which is the outer section.
+   */
+  const findPaneForWindow = (menu: WorkspaceMenuKey): Element | null => {
+    const panes = [...container.querySelectorAll(`[data-workspace-menu~="${menu}"]`)];
+    const keys = (pane: Element): number => (pane.getAttribute("data-workspace-menu") ?? "").split(/\s+/).filter(Boolean).length;
+    return panes.sort((left, right) => keys(left) - keys(right))[0] ?? null;
+  };
+
+  /**
+   * Help v26 pages.txt:3011-3015: Find searches "a value you specify in the active window", and the
+   * Toolbars table gives that row the window column `All` — so the hit set is built from the window
+   * the user is standing in, not from a fixed table. Two row sources, measured on the local preview
+   * 2026-12-11 (`probe-find-dom.mjs`): the Activities grid paints 14 of the 560 demo rows, so a DOM
+   * scan there would silently miss rows and schedule/WBS hits come from the model the grid renders;
+   * a register window stamps its own rows with a marker, so there the search reads the text shown.
+   * Schedule hits follow the same filter/sort/group order the grid lays out, because Find searches
+   * what the window displays.
+   */
+  const collectFindHits = (menu: WorkspaceMenuKey, criteria: FindCriteria): FindHit[] => {
+    if (menu === "schedule") {
+      const order = new Map(visibleActivityIds().map((id, index) => [id, index]));
+      const rows = state.activities
+        .filter((activity) => order.has(activity.id))
+        .sort((left, right) => (order.get(left.id) ?? 0) - (order.get(right.id) ?? 0));
+      return activityFindHits(rows, state.columns, criteria, state.locale);
+    }
+    if (menu === "wbs") return wbsFindHits(state.wbsNodes, criteria);
+    const pane = findPaneForWindow(menu);
+    return pane ? elementFindHits(findWindowRows(pane, menu), criteria) : [];
+  };
+
+  /**
+   * The activity table paints only the rows whose WBS band is expanded — `workspace-view.ts:3410`
+   * reads the same collapse store the band toggles write — so a hit that lives in a collapsed branch
+   * would be selected and stay invisible. Help's Find Next walks *occurrences the user can step to*,
+   * so revealing one first opens the band it sits in and every band above it.
+   */
+  const expandBandsForActivity = (activityId: string): void => {
+    const collapsed = [...getCollapsedWbsIds(state.context.project_id)];
+    if (!collapsed.length) return;
+    const activity = state.activities.find((entry) => entry.id === activityId);
+    if (!activity) return;
+    const byId = new Map(state.wbsNodes.map((node) => [node.id, node]));
+    const chain = new Set<string>();
+    let cursor = byId.get(activity.wbsId);
+    while (cursor) {
+      chain.add(cursor.id);
+      cursor = cursor.parentWbsId ? byId.get(cursor.parentWbsId) : undefined;
+    }
+    if (collapsed.every((id) => !chain.has(id))) return;
+    setCollapsedWbsIds(state.context.project_id, collapsed.filter((id) => !chain.has(id)));
+  };
+
+  /**
+   * Selects the row a hit names, through the same paths a click would take: the activity table is
+   * re-rendered with the row selected and refocused, the WBS register runs `selectWbs`, and a
+   * register row is re-resolved in the live DOM (rows can shift as data reloads) and clicked so the
+   * window's own selection handler runs.
+   */
+  const revealFindHit = (menu: WorkspaceMenuKey, hit: FindHit): void => {
+    if (hit.key.startsWith("activity:")) {
+      const activityId = hit.key.slice("activity:".length);
+      pendingDesktopFocusSelector = `#cp-activity-grid tbody tr[data-activity-id="${activityId}"]`;
+      expandBandsForActivity(activityId);
+      renderApp(container, {
+        ...state,
+        selectedActivityId: activityId,
+        selectedActivityIds: [activityId],
+        selectionAnchorId: activityId,
+      }, persistence);
+      focusActivityRow(container, activityId);
+      return;
+    }
+    if (hit.key.startsWith("wbs:")) {
+      const wbsId = hit.key.slice("wbs:".length);
+      pendingDesktopFocusSelector = `[data-wbs-id="${wbsId}"]`;
+      renderApp(container, selectWbs(state, wbsId), persistence);
+      return;
+    }
+    if (!hit.key.startsWith("row:")) return;
+    const index = Number(hit.key.slice("row:".length));
+    const pane = findPaneForWindow(menu);
+    const row = pane ? findWindowRows(pane, menu)[index] : undefined;
+    if (!(row instanceof HTMLElement)) return;
+    row.scrollIntoView({ block: "nearest", inline: "nearest" });
+    row.click();
+    row.focus?.({ preventScroll: true });
+  };
+
+  /** Help's Find dialog box, opened for whichever window is active (pages.txt:5056 Edit > Find). */
+  const openFindDialog = (): void => {
+    const menu = state.activeMenu;
+    mountWorkspaceFindDialog({
+      window: menu,
+      windowTitle: translateWorkspaceUiText(state.locale, WINDOW_TITLES[menu].en, WINDOW_TITLES[menu].fa),
+      locale: state.locale,
+      // The activity table already holds a search string; Help's Replace starts from the text the
+      // Find box has, so Find starts from the text the window has.
+      seedValue: menu === "schedule" ? state.activityFilter : "",
+      collectHits: (criteria) => collectFindHits(menu, criteria),
+      revealHit: (hit) => revealFindHit(menu, hit),
+    });
+  };
+
   const runDesktopCommand = (command: DesktopCommand): void => {
     // Toolbar family visibility: hiding a family never disables its commands,
     // so the same entries remain reachable from the menus and the shortcuts.
@@ -2910,33 +3031,20 @@ function renderApp(
         void redoLayout();
         return;
       case "edit.find-next": {
-        // Help v26 documents Edit > Find Next (Alt+E, N and F3) as repeating the
-        // last Find. CUBI's Find is the activity-table filter, so the repeat steps
-        // the selection to the next row of the same result set and wraps at the
-        // end. With no activities loaded the row falls back to Find, which is what
-        // the user needs first.
-        const ids = visibleActivityIds();
-        if (!ids.length) {
-          pendingDesktopFocusSelector = "[data-activity-filter]";
-          activateWindow("schedule");
-          return;
-        }
-        const at = state.selectedActivityId ? ids.indexOf(state.selectedActivityId) : -1;
-        const nextId = ids[(at + 1) % ids.length] ?? ids[0] ?? null;
-        if (!nextId) return;
-        pendingDesktopFocusSelector = `#cp-activity-grid tbody tr[data-activity-id="${nextId}"]`;
-        renderApp(container, {
-          ...state,
-          selectedActivityId: nextId,
-          selectedActivityIds: [nextId],
-          selectionAnchorId: nextId,
-        }, persistence);
-        focusActivityRow(container, nextId);
+        // Help v26 pages.txt:3026-3029 and 5070-5073: Find Next "Finds the next occurrence of the
+        // search criteria you previously entered in the Find dialog box", bound to F3 and Alt+E, N.
+        // The remembered criteria wrap through workspace-find.ts, so the step works with the dialog
+        // closed. When this window has no remembered Find — or its rows no longer match — Help's
+        // Find dialog box is the honest answer, and that is what the command opens.
+        if (repeatWorkspaceFind(state.activeMenu)) return;
+        openFindDialog();
         return;
       }
       case "edit.find":
-        pendingDesktopFocusSelector = "[data-activity-filter]";
-        activateWindow("schedule");
+        // Help's window column for Find is `All` and the sentence says "the active window", so the
+        // dialog searches whichever window the user is standing in. The command no longer moves the
+        // operator to the Activities table to search there.
+        openFindDialog();
         return;
       case "edit.replace": {
         // Help v26 pages.txt:3030-3032: Replace takes the text found in the search results and

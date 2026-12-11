@@ -1,0 +1,706 @@
+#!/usr/bin/env node
+/**
+ * UTIL-002d — Edit > Find / Find Next over the active window, witnessed in the running preview.
+ *
+ * Help v26 states the rule twice and identically. On the Find Toolbar (printed p.30): "Find — Opens the
+ * Find dialog box. In this dialog box, you can search for a value you specify in the active window",
+ * with the row's window column `All` (pages.txt:3011-3015), and "Find Next — Finds the next occurrence
+ * of the search criteria you previously entered in the Find dialog box" (pages.txt:3026-3029). In
+ * Using Hot Keys (printed p.63) the same two sentences are bound to Ctrl+F / Edit > Find and
+ * F3 / Edit > Find Next (pages.txt:5056-5060, 5070-5073), and the Edit-menu table (printed p.14) gives
+ * the chords Alt-E, F and Alt-E, N (pages.txt:2089-2090). The corpus never says "global search"
+ * (`grep -c "global search"` over pages.txt is 0), so the surface must search the window the user
+ * stands in — which is what these scenarios measure rather than assert in a unit test.
+ *
+ * The harness proves, against the served bundle: that the command reaches from the menu, the rail and
+ * the shortcut catalogue; that Ctrl+F opens a dialog named for the active window while that window is
+ * a register, leaving the activity quick-search alone; that a Find in the activity table reaches a row
+ * the table has not painted (a collapsed WBS branch) and the reveal expands it and lands the selection
+ * on it; that Find Next keeps walking and wrapping after the dialog is closed; that Match case changes
+ * the result set; that a blank value and a missing value are refused without any write; that a register
+ * window searches its own rendered rows and names the cell that matched; that the WBS window searches
+ * code and name and selects the node; and that the Persian dialog is right-to-left with no English
+ * string left in it.
+ *
+ * Find is read-only: every /api/ POST the page makes is recorded and the scenarios assert the count
+ * they caused is zero, so the shared preview database cannot move.
+ *
+ * Usage:
+ *   CUBI_PREVIEW_URL=http://127.0.0.1:4377 \
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/edit-find-v26.mjs
+ */
+
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+
+const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4377";
+const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-11";
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+const PROJECT = "preview-rps-01";
+const DIALOG = "dialog[data-find-dialog]";
+const COMMAND = '[data-desktop-command="edit.find"]';
+// The register windows and the menu row that opens each, verified against workspace-desktop-shell.ts
+// and used by the DOM probe of 2026-12-11 (probe-find-dom.mjs) that fixed these markers in the code.
+const WINDOWS = {
+  schedule: null,
+  wbs: ["project", "project.wbs"],
+  calendars: ["organization", "org.calendars"],
+  resources: ["organization", "org.resources"],
+  roles: ["organization", "org.roles"],
+  risks: ["project", "project.risks-window"],
+  issues: ["project", "project.issues-window"],
+  documents: ["project", "project.documents-window"],
+  expenses: ["project", "project.expenses-window"],
+  thresholds: ["project", "project.thresholds"],
+  assignments: ["project", "project.assignments-window"],
+  reports: ["tools", "tools.reports.window"],
+};
+const outDir = join(artifactsDir, "edit-find-v26");
+const evidenceDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", `edit-find-v26-${evidenceDate}`);
+mkdirSync(outDir, { recursive: true });
+mkdirSync(evidenceDir, { recursive: true });
+
+const exceptions = [];
+const consoleErrors = [];
+const apiFailures = [];
+const writes = [];
+const scenarios = [];
+const screenshots = [];
+
+function log(message) {
+  process.stdout.write(`${message}\n`);
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+}
+
+function record(id, name, status, details = {}) {
+  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+  log(`  ${status.toUpperCase()} ${id}. ${name}`);
+}
+
+async function scenario(id, name, body) {
+  log(`\n[${id}] ${name}`);
+  try {
+    const details = (await body()) ?? {};
+    record(id, name, "pass", details);
+  } catch (error) {
+    record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) });
+    throw error;
+  }
+}
+
+async function capture(page, name) {
+  const file = `edit-find-v26/${name}.png`;
+  await page.screenshot(file);
+  copyFileSync(join(artifactsDir, file), join(evidenceDir, `${name}.png`));
+  screenshots.push(`${name}.png`);
+  return file;
+}
+
+async function key(page, keyName, code, keyCode, modifiers = 0) {
+  const base = { key: keyName, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers };
+  await page.cdp.send("Input.dispatchKeyEvent", { type: modifiers ? "rawKeyDown" : "keyDown", ...base });
+  await page.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
+  await sleep(300);
+}
+
+async function setLanguage(page, locale) {
+  const changed = await page.evaluate(`(() => {
+    const select = document.querySelector("[data-workspace-language]");
+    if (!select) return false;
+    select.value = ${JSON.stringify(locale)};
+    if (select.value !== ${JSON.stringify(locale)}) return false;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  assert(changed, `language selector did not accept ${locale}`);
+  await page.waitFor(`document.documentElement.lang === ${JSON.stringify(locale)}`, `${locale} language`);
+  await sleep(700);
+}
+
+async function loginAsPlanner(page) {
+  await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
+  const hasPersonas = await page.evaluate('Boolean(document.querySelector(".persona"))');
+  if (!hasPersonas) {
+    await page.evaluate('fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)', { awaitPromise: true });
+    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
+  }
+  const clicked = await page.evaluate(`(() => {
+    const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith("Planner"));
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(clicked, "Planner login button is missing");
+  await page.waitForSelector(`[data-project-id="${PROJECT}"]`, "project selection");
+  await page.click(`[data-project-id="${PROJECT}"]`);
+  await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows", 30000);
+  await sleep(900);
+}
+
+/** The window the shell considers active, straight from the workspace root's dataset. */
+function activeMenu() {
+  return `(() => document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null)()`;
+}
+
+/** Opens a window through its rail tab or its menu row, the way a user would. */
+async function openWindow(page, key) {
+  const via = WINDOWS[key];
+  const hasTab = await page.evaluate(`Boolean(document.querySelector('[data-window-open="${key}"]'))`);
+  if (hasTab) {
+    await page.click(`[data-window-open="${key}"]`);
+  } else {
+    assert(via, `${key} has no known menu route`);
+    const [menuId, itemId] = via;
+    const triggered = await page.evaluate(`(() => {
+      const trigger = document.querySelector('[data-desktop-menu="${menuId}"]');
+      if (!trigger) return false;
+      trigger.click();
+      return true;
+    })()`);
+    assert(triggered, `${menuId} menu bar item is missing`);
+    await page.waitFor(`document.querySelector('[data-desktop-popup="${menuId}"]')?.hidden === false`, `${menuId} popup`, 8000);
+    const opened = await page.evaluate(`(() => {
+      const item = document.querySelector('[data-desktop-item="${itemId}"]');
+      if (!item || item.hasAttribute("disabled")) return false;
+      item.click();
+      return true;
+    })()`);
+    assert(opened, `${itemId} menu row is missing or disabled`);
+  }
+  await page.waitFor(`${JSON.stringify(activeMenu())} === ${JSON.stringify(key)}`, `${key} becomes the active window`, 12000);
+  await sleep(900);
+}
+
+async function commandReach(page) {
+  return page.evaluate(`(() => {
+    const found = [...document.querySelectorAll(${JSON.stringify(COMMAND)})];
+    const paint = (element) => element ? {
+      tag: element.tagName.toLowerCase(),
+      text: (element.textContent || "").trim().slice(0, 60),
+      title: element.getAttribute("title") ?? "",
+      visible: element.getClientRects().length > 0,
+      disabled: Boolean(element.disabled) || element.getAttribute("aria-disabled") === "true",
+      access: element.dataset.desktopItemAccess ?? "",
+    } : null;
+    const menu = found.find((item) => item.hasAttribute("data-desktop-item-access")) ?? null;
+    const toolbar = found.find((item) => !item.hasAttribute("data-desktop-item-access")) ?? null;
+    return { menu: paint(menu), toolbar: paint(toolbar), count: found.length };
+  })()`);
+}
+
+/** Help's two chords are only real if the shortcut catalogue lists them against this command. */
+async function shortcutRows(page) {
+  const opened = await page.evaluate(`(() => {
+    const trigger = document.querySelector('[data-desktop-command="help.shortcuts"]');
+    if (!trigger) return false;
+    trigger.click();
+    return true;
+  })()`);
+  assert(opened, "no control runs help.shortcuts");
+  await page.waitFor('Boolean(document.querySelector(\'dialog[data-desktop-dialog="shortcuts"]\')?.open)', "shortcut catalogue", 10000);
+  const rows = await page.evaluate(`(() => {
+    const dialog = document.querySelector('dialog[data-desktop-dialog="shortcuts"]');
+    return ["shortcut.find", "shortcut.find-next"].map((id) => {
+      const row = dialog.querySelector("[data-shortcut-id=\"" + id + "\"]");
+      return row ? {
+        id,
+        keys: row.querySelector("kbd")?.textContent?.trim() ?? "",
+        label: (row.querySelector("td")?.textContent ?? "").trim(),
+        unavailable: row.classList.contains("is-unavailable"),
+      } : { id, keys: "", label: "", unavailable: null };
+    });
+  })()`);
+  await page.evaluate(`(() => {
+    document.querySelector('dialog[data-desktop-dialog="shortcuts"] .cp-shortcut-footer button')?.click();
+    return true;
+  })()`);
+  await page.waitFor('!document.querySelector(\'dialog[data-desktop-dialog="shortcuts"]\')?.open', "shortcut catalogue closed", 8000);
+  await sleep(300);
+  return rows;
+}
+
+async function openFind(page, via = "key") {
+  await page.evaluate('(() => { document.querySelector("[data-context-menu-portal]")?.remove(); })()');
+  if (via === "key") {
+    await key(page, "f", "KeyF", 70, 2);
+  } else if (via === "chord") {
+    await key(page, "e", "KeyE", 69, 1);
+    await page.waitFor('Boolean(document.querySelector(\'[data-desktop-popup="edit"]:not([hidden])\'))', "Edit menu after Alt+E", 8000);
+    await key(page, "f", "KeyF", 70);
+  } else {
+    await page.evaluate('(() => { document.querySelector(\'[data-desktop-menu="edit"]\')?.click(); return true; })()');
+    await page.waitFor('Boolean(document.querySelector(\'[data-desktop-popup="edit"]\')?.hidden === false)', "Edit menu popup", 8000);
+    const clicked = await page.evaluate(`(() => {
+      const items = [...document.querySelectorAll(${JSON.stringify(`${COMMAND}[data-desktop-item-access]`)})]
+        .filter((item) => item.getClientRects().length > 0 && !item.disabled);
+      if (items.length === 0) return false;
+      items[0].click();
+      return true;
+    })()`);
+    assert(clicked, "the Edit > Find menu row is missing or disabled");
+  }
+  await page.waitFor(`Boolean(document.querySelector(${JSON.stringify(DIALOG)}))`, "Find dialog", 10000);
+  await sleep(400);
+}
+
+async function closeFind(page) {
+  await page.evaluate(`(() => { document.querySelector(${JSON.stringify(`${DIALOG} [data-find-action="close"]`)})?.click(); })()`);
+  await page.waitFor(`!document.querySelector(${JSON.stringify(DIALOG)})`, "Find dialog closed", 8000);
+  await sleep(350);
+}
+
+async function findState(page) {
+  return page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+    if (!dialog) return null;
+    const text = (selector) => {
+      const node = dialog.querySelector(selector);
+      return node ? (node.textContent || "").trim() : null;
+    };
+    const box = dialog.getBoundingClientRect();
+    return {
+      dir: dialog.getAttribute("dir") ?? "",
+      ariaLabel: dialog.getAttribute("aria-label") ?? "",
+      windowName: dialog.querySelector("[data-find-window]")?.dataset.findWindow ?? null,
+      windowLine: text("[data-find-window]"),
+      labels: [...dialog.querySelectorAll(".cp-find-form > label, .cp-find-form legend")].map((node) => (node.textContent ?? "").trim()),
+      value: dialog.querySelector("[data-find-value]")?.value ?? null,
+      caseChecked: dialog.querySelector("[data-find-case]")?.checked ?? null,
+      note: text("[data-find-note]"),
+      noteKind: dialog.querySelector("[data-find-note]")?.dataset.findNote ?? null,
+      matched: text("[data-find-matched]"),
+      current: text("[data-find-current]"),
+      counts: text(".cp-find-counts"),
+      hits: [...dialog.querySelectorAll("[data-find-hit]")].map((row) => ({
+        key: row.dataset.findKey,
+        label: (row.querySelector("[data-find-goto]")?.textContent ?? "").trim(),
+        field: (row.querySelector(".cp-find-hit-field")?.textContent ?? "").trim(),
+        current: row.classList.contains("is-current"),
+      })),
+      buttons: [...dialog.querySelectorAll("[data-find-action]")].map((button) => ({
+        action: button.dataset.findAction,
+        text: (button.textContent || "").trim(),
+      })),
+      overflow: Math.round(box.right - document.documentElement.clientWidth),
+      open: Boolean(dialog.open),
+    };
+  })()`);
+}
+
+/** Types a needle (and the case option) into the live dialog, through the input events the app reads. */
+async function setCriteria(page, { value, caseSensitive }) {
+  const done = await page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+    if (!dialog) return false;
+    const box = dialog.querySelector("[data-find-value]");
+    if (!box) return false;
+    box.value = ${JSON.stringify(value ?? "")};
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    if (${JSON.stringify(caseSensitive !== undefined)}) {
+      const toggle = dialog.querySelector("[data-find-case]");
+      if (!toggle) return false;
+      const wanted = ${JSON.stringify(Boolean(caseSensitive))};
+      if (toggle.checked !== wanted) {
+        toggle.checked = wanted;
+        toggle.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+    return true;
+  })()`);
+  assert(done, "the Find dialog lost its value box or its case option");
+  await sleep(250);
+}
+
+async function press(page, action) {
+  const clicked = await page.evaluate(`(() => {
+    const button = document.querySelector(${JSON.stringify(`${DIALOG} [data-find-action="${action}"]`)});
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(clicked, `the ${action} control is missing or disabled`);
+  await sleep(600);
+}
+
+/** The row the activity table currently marks selected, plus which element holds focus. */
+function selectedActivity() {
+  return `(() => {
+    const row = document.querySelector('#cp-activity-grid tbody tr[data-activity-id][aria-selected="true"]');
+    const active = document.activeElement;
+    return {
+      id: row?.dataset.activityId ?? null,
+      focused: active?.dataset?.activityId ?? (active?.closest?.("tr[data-activity-id]")?.dataset.activityId ?? null),
+      tabindex: row?.getAttribute("tabindex") ?? null,
+    };
+  })()`;
+}
+
+async function paintedActivities(page) {
+  return page.evaluate(`(() => {
+    const rows = [...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")];
+    return rows.map((row) => ({
+      id: row.dataset.activityId,
+      text: (row.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 120),
+    }));
+  })()`);
+}
+
+async function activityCounts(page) {
+  return page.evaluate(`(() => {
+    const host = document.querySelector("[data-activity-counts]");
+    if (!host) return null;
+    return {
+      total: Number(host.dataset.countTotal ?? -1),
+      visible: Number(host.dataset.countVisible ?? -1),
+      search: Number(host.dataset.countSearch ?? -1),
+      painted: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]").length,
+      label: host.querySelector("[data-activity-count]")?.textContent?.trim() ?? "",
+    };
+  })()`);
+}
+
+async function clickControl(page, selector) {
+  const clicked = await page.evaluate(`(() => {
+    const element = document.querySelector(${JSON.stringify(selector)});
+    if (!element || element.disabled) return false;
+    element.click();
+    return true;
+  })()`);
+  assert(clicked, `${selector} is missing or disabled`);
+  await sleep(800);
+}
+
+function writeReport() {
+  const report = {
+    kind: "edit-find-v26",
+    help: "G57535-02 v26 pages.txt:3011-3029 (printed p.30), 5056-5073 (printed p.63), 2089-2090 (printed p.14)",
+    command: "edit.find / edit.find-next",
+    registerKeys: ["K011", "K012"],
+    baseUrl,
+    project: PROJECT,
+    testedCodeSha,
+    generatedAt: new Date().toISOString(),
+    scenarios,
+    screenshots,
+    exceptions,
+    consoleErrors,
+    apiFailures,
+    writes,
+  };
+  writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(join(evidenceDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  const failed = scenarios.filter((entry) => entry.status !== "pass").length;
+  log(`\nreport: ${scenarios.length - failed}/${scenarios.length} scenarios passed -> ${join(outDir, "report.json")}`);
+}
+
+async function main() {
+  const health = await waitForHttp(`${baseUrl}/preview/health`, 40000);
+  if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+
+  const chrome = await launchChrome();
+  const page = new Page(chrome.cdp);
+  await page.initialize();
+  page.cdp.on("Runtime.exceptionThrown", (params) => {
+    exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
+  });
+  page.cdp.on("Runtime.consoleAPICalled", (params) => {
+    if (params.type !== "error") return;
+    consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+  });
+  page.cdp.on("Network.responseReceived", (params) => {
+    const response = params.response ?? {};
+    if (response.status < 400) return;
+    apiFailures.push({ url: response.url, status: response.status });
+  });
+  page.cdp.on("Network.requestWillBeSent", (params) => {
+    if (params.request?.method !== "POST") return;
+    if (!/\/api\//.test(params.request.url ?? "")) return;
+    writes.push({ url: params.request.url, post: (params.request.postData ?? "").slice(0, 200) });
+  });
+
+  try {
+    await page.navigate(`${baseUrl}/app?view=live`, null, "first load");
+    await loginAsPlanner(page);
+
+    await scenario("01", "Edit > Find reaches the menu, the rail and the shortcut catalogue", async () => {
+      const reach = await commandReach(page);
+      assert(reach.count >= 2, `only ${reach.count} Find controls rendered`);
+      assert(reach.menu && !reach.menu.disabled, `menu row is ${JSON.stringify(reach.menu)}`);
+      assert(reach.menu.access === "f", `menu access letter is ${JSON.stringify(reach.menu.access)}, Help's Edit > Find is F (pages.txt:2089)`);
+      assert(/^find/i.test(reach.menu.text), `menu row reads ${JSON.stringify(reach.menu.text)}, Help's word is Find`);
+      assert(reach.toolbar && !reach.toolbar.disabled, `toolbar button is ${JSON.stringify(reach.toolbar)}`);
+      assert(/find|جست/i.test(reach.toolbar.text + reach.toolbar.title), `toolbar label is ${reach.toolbar.text}`);
+      const catalogue = await shortcutRows(page);
+      const byId = new Map(catalogue.map((row) => [row.id, row]));
+      const find = byId.get("shortcut.find");
+      const next = byId.get("shortcut.find-next");
+      assert(find && find.keys === "Ctrl+F", `the catalogue lists Find as ${JSON.stringify(find)}, Help's hot key page binds Ctrl+F (pages.txt:5056-5060)`);
+      assert(next && next.keys === "F3", `the catalogue lists Find Next as ${JSON.stringify(next)}, Help's hot key page binds F3 (pages.txt:5070-5073)`);
+      assert(find.unavailable === false && next.unavailable === false, `the catalogue marks the pair unavailable: ${JSON.stringify(catalogue)}`);
+      await capture(page, "01-edit-find-reach");
+      return {
+        menu: reach.menu.text,
+        access: reach.menu.access,
+        toolbar: reach.toolbar.text,
+        toolbarTitle: reach.toolbar.title,
+        controls: reach.count,
+        catalogue: catalogue.map((row) => `${row.id}=${row.keys}`),
+      };
+    });
+
+    await scenario("02", "Ctrl+F opens the dialog for the active window, not the activity filter", async () => {
+      await openWindow(page, "calendars");
+      await page.waitFor('Boolean(document.querySelector("[data-calendar-row]"))', "calendar rows", 15000);
+      const filterBefore = await page.evaluate('(() => document.querySelector("[data-activity-filter]")?.value ?? null)()');
+      await key(page, "f", "KeyF", 70, 2);
+      await page.waitFor(`Boolean(document.querySelector(${JSON.stringify(DIALOG)}))`, "Find dialog on Ctrl+F", 10000);
+      await sleep(400);
+      const state = await findState(page);
+      const menu = await page.evaluate(activeMenu());
+      assert(state, "Ctrl+F opened no dialog");
+      assert(menu === "calendars", `the active window moved to ${menu}`);
+      assert(/calendar/i.test(state.windowName ?? ""), `the dialog searches ${JSON.stringify(state.windowName)}, the active window is calendars`);
+      assert(/search in window/i.test(state.windowLine ?? ""), `the dialog line is ${JSON.stringify(state.windowLine)}`);
+      assert(state.labels.some((label) => /find value/i.test(label)), `labels are ${state.labels.join(" | ")}`);
+      assert(state.labels.some((label) => /match case/i.test(label)), `labels are ${state.labels.join(" | ")}`);
+      assert(state.buttons.map((button) => button.action).join(",") === "find,next,close", `buttons are ${JSON.stringify(state.buttons)}`);
+      const filterAfter = await page.evaluate('(() => document.querySelector("[data-activity-filter]")?.value ?? null)()');
+      assert(filterAfter === filterBefore, `the activity quick-search changed from ${filterBefore} to ${filterAfter}`);
+      await capture(page, "02-find-in-register-window");
+      await closeFind(page);
+      return { window: state.windowName, line: state.windowLine, labels: state.labels, buttons: state.buttons.map((button) => button.action), filter: filterAfter };
+    });
+
+    await scenario("03", "Find reaches an activity row the table has not painted, and the reveal opens its branch", async () => {
+      await openWindow(page, "schedule");
+      await clickControl(page, "[data-wbs-expand-all]");
+      const counts = await activityCounts(page);
+      assert(counts, "the activity table publishes no counts");
+      const before = await paintedActivities(page);
+      assert(before.length >= 3, `only ${before.length} activity rows are painted`);
+      const target = before[before.length - 1];
+      await clickControl(page, "[data-wbs-collapse-all]");
+      const hidden = await paintedActivities(page);
+      assert(!hidden.some((row) => row.id === target.id), `${target.id} stayed painted after collapse; the scenario needs a hidden row`);
+      assert(hidden.length < before.length, `collapse painted ${hidden.length} of ${before.length} rows`);
+      const writesBefore = writes.length;
+      await openFind(page);
+      await setCriteria(page, { value: target.id });
+      await press(page, "find");
+      const state = await findState(page);
+      const hit = state.hits.find((entry) => entry.key === `activity:${target.id}`);
+      assert(hit, `the collapsed row ${target.id} is not in ${JSON.stringify(state.hits.map((entry) => entry.key))}`);
+      assert(Number(state.matched) >= 1, `the dialog reports ${state.matched} matches for a row that exists in the model`);
+      const revealed = await page.evaluate(selectedActivity());
+      assert(revealed.id === target.id, `the reveal selected ${JSON.stringify(revealed.id)}, expected ${target.id}`);
+      const after = await paintedActivities(page);
+      assert(after.some((row) => row.id === target.id), `${target.id} is still unpainted after the reveal`);
+      assert(revealed.focused === target.id, `focus is on ${JSON.stringify(revealed.focused)}`);
+      assert(writes.length === writesBefore, `Find caused ${writes.length - writesBefore} API writes`);
+      await capture(page, "03-find-reveals-unpainted-row");
+      await closeFind(page);
+      await clickControl(page, "[data-wbs-expand-all]");
+      return {
+        counts,
+        paintedBefore: before.length,
+        paintedCollapsed: hidden.length,
+        target: { id: target.id, text: target.text.slice(0, 60) },
+        hitField: hit.field,
+        paintedAfterReveal: after.length,
+        apiWrites: writes.length - writesBefore,
+      };
+    });
+
+    await scenario("04", "Find Next walks the occurrences and wraps after the dialog is closed", async () => {
+      const painted = await paintedActivities(page);
+      const tokens = painted.slice(0, 8).flatMap((row) => (row.text.match(/[A-Za-z][A-Za-z-]{2,}/gu) ?? []).slice(0, 2));
+      let picked = null;
+      await openFind(page);
+      for (const candidate of [...new Set(tokens)]) {
+        await setCriteria(page, { value: candidate });
+        await press(page, "find");
+        const state = await findState(page);
+        const matched = Number(state.matched ?? 0);
+        if (matched >= 3) {
+          picked = { candidate, matched, keys: state.hits.map((hit) => hit.key), current: state.current };
+          break;
+        }
+      }
+      assert(picked, `no token among ${tokens.slice(0, 12).join(", ")} matched three rows`);
+      assert(Number(picked.current) === 1, `the first Find left the current marker at ${picked.current}`);
+      const revealedFirst = await page.evaluate(selectedActivity());
+      assert(revealedFirst.id === picked.keys[0].slice("activity:".length), `the first hit revealed ${JSON.stringify(revealedFirst.id)}`);
+      await closeFind(page);
+      const order = [];
+      for (let step = 0; step < picked.keys.length; step += 1) {
+        await key(page, "F3", "F3", 114);
+        const row = await page.evaluate(selectedActivity());
+        order.push(row.id);
+      }
+      const expected = picked.keys.slice(1).map((key) => key.slice("activity:".length)).concat(picked.keys[0].slice("activity:".length));
+      assert(order.length === expected.length, `F3 answered ${order.length} times, expected ${expected.length}`);
+      assert(order.every((id, index) => id === expected[index]), `F3 walked ${JSON.stringify(order)}, the hit order wrapped is ${JSON.stringify(expected)}`);
+      await capture(page, "04-find-next-wraps");
+      return { needle: picked.candidate, matched: picked.matched, hitKeys: picked.keys, f3Order: order };
+    });
+
+    await scenario("05", "Match case is the user's choice, and changes the result set", async () => {
+      const painted = await paintedActivities(page);
+      const word = (painted[0]?.text.match(/[A-Za-z][a-z]{2,}/u) ?? [null])[0];
+      assert(word, "the first painted row has no word to test case on");
+      const needle = word.toLowerCase() === word ? word.toUpperCase() : word.toLowerCase();
+      await openFind(page);
+      await setCriteria(page, { value: needle, caseSensitive: false });
+      await press(page, "find");
+      const insensitive = await findState(page);
+      await setCriteria(page, { value: needle, caseSensitive: true });
+      await press(page, "find");
+      const sensitive = await findState(page);
+      assert(insensitive.hits.length > sensitive.hits.length, `Match case left the count at ${insensitive.matched} -> ${sensitive.matched} for ${needle}`);
+      assert(sensitive.noteKind === "none" || Number(sensitive.matched) === 0, `${needle} still matched ${sensitive.matched} rows case-sensitively`);
+      await capture(page, "05-find-match-case");
+      await closeFind(page);
+      return { needle, insensitive: insensitive.matched, sensitive: sensitive.matched, sensitiveNote: sensitive.noteKind };
+    });
+
+    await scenario("06", "a blank value refuses, an absent value says so, and neither writes", async () => {
+      const writesBefore = writes.length;
+      await openFind(page);
+      await setCriteria(page, { value: "   " });
+      await press(page, "find");
+      const blank = await findState(page);
+      assert(blank.noteKind === "blank", `a blank needle produced ${JSON.stringify(blank.noteKind)}: ${blank.note}`);
+      assert(/enter a value/i.test(blank.note ?? ""), `the refusal reads ${JSON.stringify(blank.note)}`);
+      assert(blank.hits.length === 0, "the blank refusal still listed rows");
+      await setCriteria(page, { value: "zz-util002d-no-such-value" });
+      await press(page, "find");
+      const none = await findState(page);
+      assert(none.noteKind === "none", `an absent needle produced ${JSON.stringify(none.noteKind)}`);
+      assert(/no occurrence in this window/i.test(none.note ?? ""), `the refusal reads ${JSON.stringify(none.note)}`);
+      assert(none.hits.length === 0 && none.matched === null, `the empty result still reported ${none.matched} matches`);
+      assert(writes.length === writesBefore, `Find caused ${writes.length - writesBefore} API writes`);
+      await capture(page, "06-find-refusals");
+      await closeFind(page);
+      return { blank: blank.note, none: none.note, apiWrites: writes.length - writesBefore };
+    });
+
+    await scenario("07", "a register window searches its own rows and names the cell that matched", async () => {
+      await openWindow(page, "calendars");
+      await page.waitFor('Boolean(document.querySelector("[data-calendar-row]"))', "calendar rows", 15000);
+      const rows = await page.evaluate(`(() => {
+        const rows = [...document.querySelectorAll("[data-calendar-row]")];
+        return rows.map((row, index) => ({
+          index,
+          id: row.dataset.calendarId ?? "",
+          cells: [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").replace(/\\s+/g, " ").trim()),
+        }));
+      })()`);
+      assert(rows.length >= 2, `the calendars window painted ${rows.length} rows`);
+      const needle = (rows[0].cells[1] ?? rows[0].cells[0]).split(/[^A-Za-z0-9]+/u).filter((part) => part.length >= 4)[0];
+      assert(needle, `no searchable text in ${JSON.stringify(rows[0].cells)}`);
+      await openFind(page);
+      await setCriteria(page, { value: needle });
+      await press(page, "find");
+      const state = await findState(page);
+      const hit = state.hits[0];
+      assert(hit, `the calendars window found no ${needle} in ${JSON.stringify(rows.map((row) => row.cells))}`);
+      assert(/^row:\d+$/u.test(hit.key), `a register hit must name its row index, got ${hit.key}`);
+      assert(hit.field.includes(needle) || hit.label.includes(needle), `the hit is ${JSON.stringify(hit)}`);
+      assert(state.windowName && !/activit|schedule/i.test(state.windowName), `the dialog claims the window is ${JSON.stringify(state.windowName)}`);
+      await page.evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(`${DIALOG} [data-find-goto="${state.hits.indexOf(hit)}"]`)});
+        button?.click();
+        return true;
+      })()`);
+      await sleep(700);
+      const selected = await page.evaluate(`(() => {
+        const row = document.querySelector('[data-calendar-row][aria-selected="true"]');
+        return row ? { id: row.dataset.calendarId ?? "", cls: row.className } : null;
+      })()`);
+      assert(selected, "the reveal left no calendar row selected");
+      assert(selected.id === rows[Number(hit.key.slice(4))].id, `the reveal selected ${selected.id}, the hit named ${rows[Number(hit.key.slice(4))].id}`);
+      await capture(page, "07-find-register-rows");
+      await closeFind(page);
+      return { window: state.windowName, needle, rows: rows.length, hits: state.hits.length, hit, selected };
+    });
+
+    await scenario("08", "the WBS window searches code and name and selects the node", async () => {
+      await openWindow(page, "wbs");
+      await page.waitFor('Boolean(document.querySelector("tr[data-wbs-id]"))', "wbs rows", 15000);
+      const painted = await page.evaluate(`(() => {
+        const rows = [...document.querySelectorAll("tr[data-wbs-id]")];
+        return rows.map((row) => ({ id: row.dataset.wbsId, text: (row.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 80) }));
+      })()`);
+      assert(painted.length >= 2, `the WBS window painted ${painted.length} rows`);
+      const code = (painted[0].text.match(/\b[A-Za-z]{1,3}\d+\b/u) ?? [null])[0];
+      assert(code, `no code to search in ${JSON.stringify(painted[0].text)}`);
+      await openFind(page);
+      await setCriteria(page, { value: code });
+      await press(page, "find");
+      const state = await findState(page);
+      assert(state.hits.length >= 1, `the WBS window found no ${code}: ${JSON.stringify(state)}`);
+      assert(state.hits.every((hit) => /^wbs:/u.test(hit.key)), `WBS hits must be node keys, got ${JSON.stringify(state.hits.map((hit) => hit.key))}`);
+      assert(/wbs|structure/i.test(state.windowName ?? ""), `the dialog claims the window is ${JSON.stringify(state.windowName)}`);
+      const paintedIds = new Set(painted.map((row) => row.id));
+      const modelOnly = state.hits.filter((hit) => !paintedIds.has(hit.key.slice("wbs:".length)));
+      const target = state.hits.find((hit) => paintedIds.has(hit.key.slice("wbs:".length))) ?? state.hits[0];
+      await page.evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(`${DIALOG} [data-find-goto="${state.hits.indexOf(target)}"]`)});
+        button?.click();
+        return true;
+      })()`);
+      await sleep(800);
+      const wbsId = target.key.slice("wbs:".length);
+      const selected = await page.evaluate(`(() => {
+        const row = document.querySelector('tr[data-wbs-id="${wbsId}"]');
+        const node = document.querySelector('.cp-wbs-node[data-wbs-id="${wbsId}"]');
+        return {
+          row: row ? { selected: row.getAttribute("aria-selected"), cls: row.className } : null,
+          node: node ? { current: node.getAttribute("aria-current"), cls: node.className } : null,
+        };
+      })()`);
+      assert(selected.node && /is-selected/.test(selected.node.cls), `the reveal left the WBS node at ${JSON.stringify(selected)}`);
+      assert(selected.node.current === "true", `aria-current is ${JSON.stringify(selected.node.current)}`);
+      await capture(page, "08-find-wbs-node");
+      await closeFind(page);
+      return { code, window: state.windowName, painted: painted.length, hits: state.hits.length, hitsOutsidePaintedRows: modelOnly.length, target: target.key };
+    });
+
+    await scenario("09", "the Persian dialog reads right-to-left and carries no English string", async () => {
+      await openWindow(page, "schedule");
+      await setLanguage(page, "fa");
+      await openFind(page, "menu");
+      const state = await findState(page);
+      assert(state.dir === "rtl", `direction is ${state.dir}`);
+      assert(/جست/i.test(state.labels.join(" ") + state.ariaLabel), `labels are ${state.labels.join(" | ")} / ${state.ariaLabel}`);
+      assert(state.buttons.every((button) => /[؀-ۿ]/.test(button.text)), `buttons are ${JSON.stringify(state.buttons.map((button) => button.text))}`);
+      assert(!/Find Next|Match case|Search in window/i.test(JSON.stringify(state)), "an English UI string survived in the Persian dialog");
+      await setCriteria(page, { value: "zz-no-value-here" });
+      await press(page, "find");
+      const none = await findState(page);
+      assert(none.noteKind === "none", `the blank refusal path broke in Persian: ${JSON.stringify(none.noteKind)}`);
+      assert(/هیچ موردی در این پنجره پیدا نشد/u.test(none.note ?? ""), `the refusal reads ${JSON.stringify(none.note)}`);
+      assert(/[؀-ۿ]/.test(none.windowLine ?? ""), `the window line is ${JSON.stringify(none.windowLine)}`);
+      assert(state.overflow <= 1, `the dialog overflows by ${state.overflow}px`);
+      await capture(page, "09-find-fa-rtl");
+      await closeFind(page);
+      await setLanguage(page, "en");
+      return { dir: state.dir, labels: state.labels, buttons: state.buttons.map((button) => button.text), note: none.note };
+    });
+
+    log(`\nAll ${scenarios.length} edit-find scenarios passed`);
+  } catch (error) {
+    exceptions.push(String(error && error.stack ? error.stack : error));
+    process.exitCode = 1;
+  } finally {
+    writeReport();
+    await chrome.stop();
+  }
+}
+
+await main();
