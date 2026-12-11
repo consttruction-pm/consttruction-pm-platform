@@ -1171,11 +1171,16 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
             },
           ],
         },
-        { id: "edit.find", label: { en: "Find activities…", fa: "یافتن فعالیت‌ها…" }, command: "edit.find", shortcut: "Ctrl+F" },
-        // Help v26 lists Find (Alt+E, F) and Find Next (Alt+E, N) as separate Edit
-        // rows, and F3 repeats the Find. Both run real commands here: Find places
-        // the caret in the activity filter, Find Next steps through the filtered
-        // result set the grid is showing.
+        // Help v26 prints Find as "Opens the Find dialog box… you can search for a value you specify
+        // in the active window" with the window column `All` (pages.txt:3011-3015, printed p.30, and
+        // the same sentence against Ctrl+F / Edit > Find on printed p.63 at pages.txt:5056-5060). The
+        // Edit-menu table on printed p.14 gives the chord `Alt-E, F` (pages.txt:2089). The row is
+        // therefore labelled Find, not "Find activities": it searches whichever window is active.
+        { id: "edit.find", label: { en: "Find…", fa: "یافتن…" }, command: "edit.find", shortcut: "Ctrl+F" },
+        // Help v26 lists Find Next (Alt-E, N, pages.txt:2090, and F3, pages.txt:5070) as a separate
+        // Edit row that repeats "the search criteria you previously entered in the Find dialog box".
+        // Both rows run real commands here: Find opens the dialog for the active window, Find Next
+        // steps to the next occurrence of that remembered criteria and wraps at the last one.
         { id: "edit.find-next", label: { en: "Find Next", fa: "یافتن مورد بعدی" }, command: "edit.find-next", shortcut: "F3" },
         // Help v26 pages.txt:3030-3032 and 5074-5076 keep Replace with Find: it replaces the text
         // found in the search results, so it is disabled on a surface with no rows to search.
@@ -1522,7 +1527,10 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, window: "issues" },
         separator("tools.sep1"),
         { id: "tools.forms", label: { en: "Forms & Workflows…", fa: "فرم‌ها و گردش‌کار…" }, command: "forms.open" },
-        { id: "tools.search", label: { en: "Search activities", fa: "جست‌وجوی فعالیت‌ها" }, command: "edit.find", shortcut: "Ctrl+F" },
+        // The Tools row runs the same command as Edit > Find, and Help's Find searches "a value you
+        // specify in the active window" (pages.txt:3011-3015), so the row cannot promise a search of
+        // activities only — it opens whatever window the user is standing in.
+        { id: "tools.search", label: { en: "Find…", fa: "یافتن…" }, command: "edit.find", shortcut: "Ctrl+F" },
         { id: "tools.preferences", label: { en: "User Preferences…", fa: "ترجیحات کاربر…" }, command: "dialog.user-preferences" },
         // Help p.16 makes Tools > Reports a flyout with three real rows: Reports
         // (the stored-definition window), Report Groups and Batch Reports. All
@@ -1651,7 +1659,7 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.copy", label: { en: "Copy", fa: "کپی" }, title: { en: "Copy the selected activities", fa: "کپی فعالیت‌های انتخاب‌شده" }, command: "edit.copy", shortcut: "Ctrl+C", disabledReason: editSelectionReason, icon: "copy", group: "edit", windows: ["schedule"] },
     { id: "toolbar.paste", label: { en: "Paste", fa: "چسباندن" }, title: { en: "Paste the clipboard into the selected WBS", fa: "چسباندن کلیپ‌بورد در WBS انتخاب‌شده" }, command: "edit.paste", shortcut: "Ctrl+V", disabledReason: pasteReason, icon: "paste", group: "edit", windows: ["schedule"] },
     { id: "toolbar.delete", label: { en: "Delete", fa: "حذف" }, title: { en: "Delete the selected activities", fa: "حذف فعالیت‌های انتخاب‌شده" }, command: "edit.delete", shortcut: "Del", disabledReason: editSelectionReason, icon: "delete", group: "edit", windows: ["schedule"] },
-    { id: "toolbar.find", label: { en: "Find", fa: "یافتن" }, title: { en: "Find activities", fa: "یافتن فعالیت‌ها" }, command: "edit.find", shortcut: "Ctrl+F", icon: "find", group: "edit" },
+    { id: "toolbar.find", label: { en: "Find", fa: "یافتن" }, title: { en: "Find in the active window", fa: "یافتن در پنجرهٔ فعال" }, command: "edit.find", shortcut: "Ctrl+F", icon: "find", group: "edit" },
     // Help v26 pages.txt:3030 puts Replace on the Find Toolbar, available in all windows, so it
     // follows Find here rather than the row-selection buttons that only make sense in a schedule.
     { id: "toolbar.replace", label: { en: "Replace", fa: "جایگزینی" }, title: { en: "Replace text found in the search results", fa: "جایگزینی متن یافت‌شده در نتایج جست‌وجو" }, command: "edit.replace", shortcut: "Ctrl+R", icon: "replace", group: "edit", disabledReason: caps.hasActivities ? undefined : why(REASONS.replace) },
@@ -1918,7 +1926,7 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   { id: "shortcut.paste", label: { en: "Paste", fa: "چسباندن" }, keys: "Ctrl+V", chord: { key: "v", ctrlOrMeta: true }, command: "edit.paste", requires: { test: (caps) => caps.canWrite && caps.hasClipboard, reason: REASONS.clipboard } },
   { id: "shortcut.delete", label: { en: "Delete activity", fa: "حذف فعالیت" }, keys: "Del", chord: { key: "Delete" }, command: "edit.delete", requires: { test: (caps) => caps.canWrite && caps.hasSelectedActivity, reason: REASONS.noSelection } },
   { id: "shortcut.insert", label: { en: "Insert activity", fa: "درج فعالیت" }, keys: "Ins", chord: { key: "Insert" }, command: "project.add-activity", requires: { test: (caps) => caps.hasWbs, reason: REASONS.noWbs } },
-  { id: "shortcut.find", label: { en: "Find activities", fa: "یافتن فعالیت‌ها" }, keys: "Ctrl+F", chord: { key: "f", ctrlOrMeta: true }, command: "edit.find" },
+  { id: "shortcut.find", label: { en: "Find in the active window", fa: "یافتن در پنجرهٔ فعال" }, keys: "Ctrl+F", chord: { key: "f", ctrlOrMeta: true }, command: "edit.find" },
   { id: "shortcut.select-all", label: { en: "Select all visible activities", fa: "انتخاب همهٔ فعالیت‌های نمایان" }, keys: "Ctrl+A", chord: { key: "a", ctrlOrMeta: true }, command: "edit.select-all", requires: { test: (caps) => caps.hasActivities, reason: REASONS.noActivities } },
   { id: "shortcut.find-next", label: { en: "Find next", fa: "یافتن مورد بعدی" }, keys: "F3", chord: { key: "F3" }, command: "edit.find-next" },
   { id: "shortcut.refresh", label: { en: "Refresh project data", fa: "به‌روزرسانی داده‌های پروژه" }, keys: "F5", chord: { key: "F5" }, command: "workspace.refresh" },
