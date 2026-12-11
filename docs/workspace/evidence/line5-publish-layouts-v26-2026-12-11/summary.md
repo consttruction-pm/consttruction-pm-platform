@@ -90,3 +90,12 @@ but Help's own key path to them is unreachable (the parent letter is spoken for 
 extension)" then "Click Open" (pages.txt:22918-22919 and 22927-22928) - have no
 counterpart: the browser's download folder is the location. Both remain proposals for the owner (flip path: a
 `ROW_DISPOSITIONS` entry with `basis: "PROBED"`, or a re-baselined `stage*` cascade artifact), not a quiet pass.
+
+Re-render this file from the artifact it reports on and check the diff:
+
+```
+node docs/qa/tools/v26-help-parity-audit/publish-layouts-evidence-summary.mjs \
+  docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/publish-layouts-v26.json \
+  docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11 \
+  docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md
+```
