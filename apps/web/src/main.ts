@@ -64,6 +64,7 @@ import {
   readWorkspaceBottomLayout,
   readWorkspaceTopLayout,
   renderMainWorkspace,
+  refreshOpenProjectRowMenu,
   storeWorkspaceBottomLayout,
   storeWorkspaceTopLayout,
   type ScenarioContextCommand,
@@ -379,7 +380,12 @@ async function prefetchScenarioMenuStates(only?: string): Promise<void> {
         { tenant_id: project.tenant_id, project_id: project.project_id, revision: project.revision },
         project.project_id,
       );
-      if (result.ok) scenarioMenuStates.set(project.project_id, result.data);
+      if (result.ok) {
+        scenarioMenuStates.set(project.project_id, result.data);
+        // The read was started by a right-click, so the menu may still be on screen showing
+        // the previous answer. Hand it the new one rather than making the user reopen it.
+        refreshOpenProjectRowMenu(project.project_id);
+      }
     } finally {
       scenarioMenuPending.delete(project.project_id);
     }

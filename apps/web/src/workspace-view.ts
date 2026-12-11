@@ -77,7 +77,7 @@ import {
   wbsClipboardText,
   type WorkspaceWbsClipboardEntry,
 } from "./workspace-wbs-clipboard.js";
-import { anchorPoint, openContextMenu, type ContextMenuItem } from "./workspace-context-menu.js";
+import { anchorPoint, openContextMenu, refreshContextMenuItems, type ContextMenuItem } from "./workspace-context-menu.js";
 import { clampNetworkZoom, NETWORK_ZOOM_MAX, NETWORK_ZOOM_MIN, readNetworkZoom, renderActivityNetwork, storeNetworkZoom } from "./workspace-network.js";
 import { readTraceLogicDepths, renderTraceLogic, storeTraceLogicDepths } from "./workspace-trace-logic.js";
 import {
@@ -2566,7 +2566,7 @@ function openWorkspaceContextMenu(
   const items = workspaceMenuItems(record, context);
   if (!items.length) return;
   const label = CONTEXT_MENU_LABELS[context.kind];
-  openContextMenu({
+  const menu = openContextMenu({
     x,
     y,
     anchor,
@@ -2577,6 +2577,31 @@ function openWorkspaceContextMenu(
     items,
     onCommand: (command) => runWorkspaceMenuCommand(container, context, command),
   });
+  openProjectRowMenuTarget = context.kind === "project-row" && menu && context.projectId
+    ? { host: container, projectId: context.projectId }
+    : null;
+}
+
+/**
+ * The pp.24-25 read that a right-click started has answered. If that project's row menu is
+ * still open, its rows have to show the answer now: Help p.24-25 describes the greyed entry
+ * with the service's own sentence, and the state that earns the grey is only known once the
+ * read lands. Nothing is invented here — the rows are rebuilt from exactly the projection the
+ * next right-click would build from the same cached answer, so an entry can only ever change
+ * in the direction the service named (DEC-014). The record is looked up again through the host
+ * that owns it, so a register that re-rendered underneath the menu is not repainted from an
+ * object the page no longer uses.
+ */
+let openProjectRowMenuTarget: { host: HTMLElement; projectId: string } | null = null;
+
+export function refreshOpenProjectRowMenu(projectId: string): void {
+  const held = openProjectRowMenuTarget;
+  if (!held || held.projectId !== projectId) return;
+  const record = workspaceRenderRecords.get(held.host);
+  if (!record) return;
+  const items = projectRowMenuItems(record, projectId);
+  if (!items.length) return;
+  if (!refreshContextMenuItems("project-row", items)) openProjectRowMenuTarget = null;
 }
 
 function openActivityUsageProfileOptions(container: HTMLElement, event: MouseEvent): void {
