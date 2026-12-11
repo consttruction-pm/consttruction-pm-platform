@@ -75,37 +75,40 @@ Everything in this section is copied out of `roundtrip.json` by
 
 | field | value |
 | --- | --- |
-| HEAD | `cba538bc25a9a293063605d447084a8e8d548689` |
+| HEAD | `5df89b1e5fd4146ea644ae95a4d57c1b351f46a4` |
 | branch | `feat/stage2-ai-assistant-v1-completion` |
-| generated at | `2026-12-11T21:09:05.575632+00:00` |
+| generated at | `2026-12-11T22:35:15.496252+00:00` |
 | python | 3.13.9 |
 | runtime | construction_pm preview runtime (SQLite), authenticated demo users through the real HTTP routes |
-| dirty paths | 14 |
-| source export | `508402538905dc9a885f04893a0428b0c76c57ae3cdaa45ca1158bf84217a0c8` (16161 bytes) |
-| re-export | `7897e1850604507db6ed487b70dd660cb1a3c6bca80cddb41768cc6ff2161ba2` (16234 bytes) |
+| dirty paths | 9 |
+| source export | `c38be988b9f42f311806f036cb75e87a552b56ac12160b3d23fff465cf35f9e2` (18042 bytes) |
+| re-export | `b44b8213f28ca73c1f6cd06012446fcaed9ad2b6ec2aa558e95520d92747ab8d` (18115 bytes) |
 
 The working tree was dirty while this increment was under test, so the run also pinned
-the bytes of the thirteen sources it executed:
+the bytes of the sixteen sources it executed:
 
 | measured source | sha256 |
 | --- | --- |
-| `docs/qa/tools/workbook-roundtrip-witness/witness.py` | `093c2e904c79db775e6ac557c45bcb868bef4b545afb2788f559189cedb1e2b6` |
+| `docs/qa/tools/workbook-roundtrip-witness/witness.py` | `71cf5857744ac189357fb08343da3f1b3ace0865450177d3538226c026af31a7` |
 | `src/construction_pm/constraint_master_repository.py` | `150947a8febafcf15321ebc510833d26b61fc0a8640c4a384e4ce51633c88ce1` |
-| `src/construction_pm/deployment/production_runtime.py` | `6365da5179a119626563fabcb4248b3cdfd2706d71c1c27166a3c8d52d495b57` |
+| `src/construction_pm/deployment/production_runtime.py` | `dd7d3510e92ba155a9e2b9cf3b034568ab054e67c18606888f12ae5129d246b9` |
 | `src/construction_pm/exchange_api.py` | `beff86912bcfb54d03564a03630cea5826249ef679bbeb44d63ee27d0a0532b0` |
-| `src/construction_pm/exchange_application.py` | `8b3c961cea7d8205ceaa2708e485dc440ef84b4c53e26e3e23bf2178295daa36` |
+| `src/construction_pm/exchange_application.py` | `109ceaa1f83bb686a4b7f7b52225c6eff0df44b45302738cdd0c30e4c9e36cd5` |
 | `src/construction_pm/http/project_lifecycle_routes.py` | `97f0d18d8267dae73b2b7e1bde5111aaa1c5be835d204100c891d77c8acf227d` |
 | `src/construction_pm/importing/round_trip_verification.py` | `9c721eb65915ee67cf08ec5983e3228be6daa0881e108975e1a4271aa4fcc30c` |
 | `src/construction_pm/importing/staging_workflow.py` | `1f22ba6a26ba9616ea1ef39fde0f892b789f7853728f7a676a047d2c66e1c1e3` |
+| `src/construction_pm/p6_code_api.py` | `5a233492f7c52b5b214ee3dbdc2287c208c2bf6876c3d00a4695dfd33459ed17` |
+| `src/construction_pm/p6_code_assignment_repository.py` | `e2d2f3d7cd2b85a6f8f6d8255e1fdc7b2d752f2dbe1aa5c5068305557e66eb9c` |
+| `src/construction_pm/p6_code_repository.py` | `875040866c537afcae9cbbc4d58559ff8796498d87a1001ae4b6e5454777320d` |
 | `src/construction_pm/p6_constraint_api.py` | `1e79018934c84cac5c9a09483b1d9e09f4161092e4dea1fd2bf0adcf7208e81a` |
 | `src/construction_pm/p6_resource_master_repository.py` | `03bb33cc180a2fe5b0865c95192baa0ef1dbebd77ea8f16c0999adfd944ba92e` |
-| `src/construction_pm/preview/runtime.py` | `755a32572ec02c2bf451898ee0b02b810bbebcc5724380e0405845fd5aab22be` |
-| `tests/test_exchange_workbook.py` | `c1b27e4b04d56786be2ccfdfb94732f111d2d6248531b59c1e9680734442a715` |
+| `src/construction_pm/preview/runtime.py` | `127a07b6a220ff2d8e66ec991a8e833dc9fe436d3342429489fcf2ba76a71089` |
+| `tests/test_exchange_workbook.py` | `66c4e9e9c02595d875d245a123c631e3c69fd73de08d35ebf08c26a383d6d423` |
 | `tests/test_p6_constraint_api.py` | `1172acb57e71a100ff9c6292bd94a919194bdb414a34070af5c488769e3a64f0` |
 
 ### sheets in the file that was exported and re-exported
 
-Export order: `project`, `calendars`, `resources`, `wbs`, `activities`, `constraints`, `assignments`, `costs`, `relationships`, `risks`, `manifest`. The `manifest` sheet is the eleventh
+Export order: `project`, `calendars`, `resources`, `wbs`, `activities`, `constraints`, `code_definitions`, `code_assignments`, `assignments`, `costs`, `relationships`, `risks`, `manifest`. The `manifest` sheet is the thirteenth
 sheet and does not appear as a row of its own.
 
 | sheet | rows in the source export | rows in the target re-export |
@@ -113,9 +116,11 @@ sheet and does not appear as a row of its own.
 | `activities` | 4 | 4 |
 | `assignments` | 2 | 2 |
 | `calendars` | 5 | 6 |
+| `code_assignments` | 4 | 4 |
+| `code_definitions` | 6 | 6 |
 | `constraints` | 6 | 6 |
 | `costs` | 2 | 2 |
-| `manifest` | 16 | 16 |
+| `manifest` | 18 | 18 |
 | `project` | 1 | 1 |
 | `relationships` | 4 | 4 |
 | `resources` | 3 | 3 |
@@ -133,6 +138,8 @@ target's root row.
 | `activities` | `activity_id` | 10 | 4 / 4 | 4 | 4 | 40 | 40 | 0 | 0 | **0** |
 | `assignments` | `assignment_id` | 13 | 2 / 2 | 2 | 2 | 26 | 26 | 0 | 0 | **0** |
 | `calendars` | `calendar_id` | 18 | 5 / 5 | 6 | 5 | 90 | 90 | 0 | 0 | **0** |
+| `code_assignments` | composite | 5 | 4 / 4 | 4 | 4 | 20 | 20 | 0 | 0 | **0** |
+| `code_definitions` | composite | 8 | 6 / 6 | 6 | 6 | 48 | 48 | 0 | 0 | **0** |
 | `constraints` | `constraint_id` | 4 | 6 / 6 | 6 | 6 | 24 | 24 | 0 | 0 | **0** |
 | `costs` | `expense_id` | 11 | 2 / 2 | 2 | 2 | 22 | 22 | 0 | 0 | **0** |
 | `relationships` | `relationship_id` | 6 | 4 / 4 | 4 | 4 | 24 | 24 | 0 | 0 | **0** |
@@ -143,15 +150,17 @@ target's root row.
 tables, followed by the fixture's declared row count. "fields" is the number of contract
 columns the workbook carries for that dataset, and "field values compared" is the number
 of individual values the `RoundTripVerifier` actually read from both sides and matched.
+The two code sheets use a composite identity: `(code_id, value_id)` for definitions and
+`(code_id, value_id, owner_type, owner_id)` for assignments.
 
 ### totals
 
 | measurement | value |
 | --- | --- |
-| source rows in the fixture | 30 |
-| rows compared | 29 |
-| field values compared | 268 |
-| exact match | 266 |
+| source rows in the fixture | 40 |
+| rows compared | 39 |
+| field values compared | 336 |
+| exact match | 334 |
 | documented semantic transformation | 2 |
 | unsupported with explicit warning | 0 |
 | unexplained mismatch | **0** |
@@ -178,6 +187,8 @@ rather than averaged away.
 | `activities` | `activity_master` | 24 - 4 scope | 10 | 11 | `actual_finish`, `remaining_duration`, `remaining_start`, `percent_complete_type`, `planned_finish`, `leveling_priority`, `original_duration`, `status_code`, `duration_type`, `short_name`, `cost_account_id` | 1 | `wbs_id` |
 | `assignments` | `p6_resource_assignment` | 22 - 3 scope | 13 | 6 | `note`, `calendar_version`, `is_driving`, `units_per_time`, `units_per_time_period`, `hours_per_units_time_period` | 0 | none |
 | `calendars` | `calendar_master` | 11 - 4 scope | 18 | 0 | none | 11 | `definition_present`, `system`, `working_weekdays`, `holidays`, `daily_intervals`, `hours_per_day`, `hours_per_week`, `hours_per_month`, `hours_per_year`, `exceptions`, `work_hours` |
+| `code_assignments` | `p6_code_assignment` | 8 - 3 scope | 5 | 0 | none | 0 | none |
+| `code_definitions` | `p6_code_definition` | 9 - 3 scope | 8 | 1 | `values_json` | 3 | `value_id`, `value`, `description` |
 | `constraints` | `constraint_master` | 8 - 4 scope | 4 | 0 | none | 0 | none |
 | `costs` | `p6_expense` | 19 - 4 scope | 11 | 4 | `cost_account_id`, `accrual_type`, `idempotency_key`, `fingerprint` | 0 | none |
 | `relationships` | `relationship_master` | 10 - 4 scope | 6 | 0 | none | 0 | none |
@@ -198,12 +209,14 @@ table: for `calendars` they are derived from the stored calendar definition, and
 | 4 | `wbs` | yes | 5 | 4 | — |
 | 5 | `activities` | yes | 10 | 4 | — |
 | 6 | `constraints` | yes | 4 | 6 | — |
-| 7 | `assignments` | yes | 13 | 2 | — |
-| 8 | `costs` | yes | 11 | 2 | — |
-| 9 | `relationships` | yes | 6 | 4 | — |
-| 10 | `risks` | no | 11 | 0 | `WORKBOOK_SHEET_DATASET_READ_ONLY` |
+| 7 | `code_definitions` | yes | 8 | 6 | — |
+| 8 | `code_assignments` | yes | 5 | 4 | — |
+| 9 | `assignments` | yes | 13 | 2 | — |
+| 10 | `costs` | yes | 11 | 2 | — |
+| 11 | `relationships` | yes | 6 | 4 | — |
+| 12 | `risks` | no | 11 | 0 | `WORKBOOK_SHEET_DATASET_READ_ONLY` |
 
-`manifest` is the eleventh sheet (`WORKBOOK_SHEET_MANIFEST_READONLY`) and carries 16 rows.
+`manifest` is the thirteenth sheet (`WORKBOOK_SHEET_MANIFEST_READONLY`) and carries 18 rows.
 The same file declares, as its own rows, the entities it does not carry:
 
 | entity not exported | manifest code |
@@ -211,11 +224,12 @@ The same file declares, as its own rows, the entities it does not carry:
 | `baselines` | `WORKBOOK_ENTITY_NOT_EXPORTED` |
 | `baseline_activity_values` | `WORKBOOK_ENTITY_NOT_EXPORTED` |
 | `user_defined_fields` | `WORKBOOK_ENTITY_NOT_EXPORTED` |
-| `activity_codes` | `WORKBOOK_ENTITY_NOT_EXPORTED` |
 | `roles` | `WORKBOOK_ENTITY_NOT_EXPORTED` |
 
-`activity_constraints` is no longer one of them: the run above exported six
-constraints — one per `ConstraintType` value — from the source project, imported them
+`activity_codes` is no longer one of them: the run above exported six code definitions
+(three dictionaries with a total of six values) and four code assignments from the source
+project, imported them into the target, and re-exported them with all 68 field values
+matching exactly.
 into a second project, and read them back with all 24 values equal.
 
 ### staging session returned by apply
@@ -225,28 +239,29 @@ into a second project, and read them back with all 24 values equal.
 | stages reached | `upload` → `mapping` → `validation` → `conflict_detection` → `preview` → `commit` → `results` |
 | session status | `completed` |
 | current stage | `results` |
-| upload | {"file_format": "xlsx", "file_name": "wb-rt-dst-exchange.xlsx", "sheet_count": 11, "total_rows": 30} |
-| mapping | {"entity_mappings_applied": 8, "fields_mapped": 76, "fields_unmapped": 0} |
-| validation | {"errors": 0, "passed": 30, "total_checks": 30, "warnings": 2} |
+| upload | {"file_format": "xlsx", "file_name": "wb-rt-dst-exchange.xlsx", "sheet_count": 13, "total_rows": 40} |
+| mapping | {"entity_mappings_applied": 10, "fields_mapped": 89, "fields_unmapped": 0} |
+| validation | {"errors": 0, "passed": 40, "total_checks": 40, "warnings": 2} |
 | conflict detection | {"baseline_conflicts": 0, "blocked_operations": 0, "calendar_conflicts": 0} |
-| preview | {"estimated_duration_seconds": 0.0, "total_records": 30} |
-| commit | {"committed_at": "2026-12-12T00:38:59.603177+03:30", "records_persisted": 29, "rolled_back": false, "transaction_id": "6a43710d258616ff"} |
-| results | {"completed_at": "2026-12-12T00:38:59.603299+03:30", "final_status": "completed", "total_errors": 0, "total_warnings": 0} |
+| preview | {"estimated_duration_seconds": 0.0, "total_records": 40} |
+| commit | {"committed_at": "2026-12-12T02:05:08.436207+03:30", "records_persisted": 36, "rolled_back": false, "transaction_id": "5f0513baa7341900"} |
+| results | {"completed_at": "2026-12-12T02:05:08.436366+03:30", "final_status": "completed", "total_errors": 0, "total_warnings": 0} |
 | audit entries | 13 |
 
 The preview of the same file reported the two read-only sheets instead of importing them:
-["project: 1 row(s) not imported (WORKBOOK_SHEET_PROJECT_IDENTITY_READONLY)", "manifest: 16 row(s) not imported (WORKBOOK_SHEET_MANIFEST_READONLY)"].
+["project: 1 row(s) not imported (WORKBOOK_SHEET_PROJECT_IDENTITY_READONLY)", "manifest: 18 row(s) not imported (WORKBOOK_SHEET_MANIFEST_READONLY)"].
 
 ### failure, replay and authorization scenarios
 
 | scenario | observed result |
 | --- | --- |
-| idempotent replay | same key + same payload → HTTP `200`, `replayed: True`, created `29` again in the response only (no second write) |
+| idempotent replay | same key + same payload → HTTP `200`, `replayed: True`, created `36` again in the response only (no second write) |
 | idempotency key reuse | same key + other policy → HTTP `409` `EXCHANGE_IDEMPOTENCY_KEY_REUSE` |
-| commit failure | HTTP `400` `ACTIVITY_PERSISTENCE_FAULT`, `rolled_back: True`, nothing written: `True`; same-key retry after the fault: HTTP `200`, rows `29` |
+| commit failure | HTTP `400` `ACTIVITY_PERSISTENCE_FAULT`, `rolled_back: True`, nothing written: `True`; same-key retry after the fault: HTTP `200`, rows `36` |
 | constraint refusals per row | preview HTTP `200` valid `False`; apply HTTP `400`, staging `blocked`, nothing written: `True` — `CONSTRAINT_ACTIVITY_NOT_FOUND` (row 8 `CON-WIT-1`), `DUPLICATE_CONSTRAINT_TYPE` (rows 9 `CON-WIT-2`, 10 `CON-WB-1`), `CONSTRAINT_ID_DUPLICATE_IN_FILE` (row 10 `CON-WB-1`), `CONSTRAINT_ACTIVITY_TYPE_UNSUPPORTED:Level of Effort` (row 11 `CON-WIT-3`), `INVALID_CONSTRAINT_TYPE` + `CONSTRAINT_DATE_REQUIRED` (row 12 `CON-WIT-4`) |
 | constraint on a pending activity | row 13 `CON-WIT-5` points at `ACT-WB-PEND`, an activity the same file creates: 0 errors reported for that row, so the refusals above are about the data |
 | constraint write after two stored rows | `P6ConstraintAPI.create` faulted on its 3rd call: HTTP `400` `CONSTRAINT_PERSISTENCE_FAULT`, `rolled_back: True`, `constraint_master` for the sink project back to `0` — the two rows written before the fault did not survive; same-key retry: HTTP `200`, all six constraints exported from the sink with the type, date and activity link the source recorded |
+| code refusals per row | preview HTTP `200` valid `False`; apply HTTP `400`, staging `blocked`, nothing written: `True` — `CODE_DEFINITION_CONFLICT_IN_FILE`, `DUPLICATE_CODE_VALUE`, `CODE_ALREADY_EXISTS`, `CODE_VALUE_ID_REQUIRED`, `CODE_DEFINITION_MIXED_ROWS`, `CODE_ASSIGNMENT_CODE_NOT_FOUND`, `CODE_ASSIGNMENT_VALUE_NOT_FOUND`, `CODE_ASSIGNMENT_OWNER_NOT_FOUND`, `CODE_ASSIGNMENT_DUPLICATE_IN_FILE` |
 | invalid reference | HTTP `400` `ACTIVITY_WBS_NOT_FOUND`, valid: `False`, table counts unchanged: `True` |
 | unknown sheet / malformed row | HTTP `200`, valid: `False`, `ACTIVITY_WBS_NOT_FOUND, EXCHANGE_COLUMN_UNKNOWN, EXCHANGE_ROW_ARITY, WORKBOOK_SHEET_UNKNOWN`, table counts unchanged: `True` |
 | cross-tenant access | foreign export → HTTP `403`, foreign preview → HTTP `403` |
@@ -256,22 +271,20 @@ The preview of the same file reported the two read-only sheets instead of import
 ### regression gate, per module
 
 The witness attaches only the pytest logs it was handed, so this table is the set that
-was re-executed for this run at HEAD `cba538bc2`:
+was re-executed for this run at HEAD `5df89b1e5`:
 
 | module (own pytest invocation) | test functions | passed | failed | skipped | errors | exit code | wall clock |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `test_exchange_workbook` | 9 | 9 | 0 | 0 | 0 | 0 | 63.48s |
-| `test_exchange_api` | 9 | 9 | 0 | 0 | 0 | 0 | 57.03s |
-| `test_exchange_registers` | 5 | 5 | 0 | 0 | 0 | 0 | 25.84s |
-| `test_exchange_calendar_relationship` | 8 | 8 | 0 | 0 | 0 | 0 | 50.58s |
-| `test_p6_constraint_api` | 6 | 6 | 0 | 0 | 0 | 0 | 0.93s |
-| `test_exchange_wbs_root_policy` | 9 | 9 | 0 | 0 | 0 | 0 | 48.74s |
+| `test_exchange_workbook` | 10 | 10 | 0 | 0 | 0 | 0 | 58.39s |
+| `test_exchange_api` | 9 | 9 | 0 | 0 | 0 | 0 | 61.69s |
+| `test_exchange_registers` | 5 | 5 | 0 | 0 | 0 | 0 | 24.95s |
+| `test_exchange_calendar_relationship` | 8 | 8 | 0 | 0 | 0 | 0 | 72.49s |
+| `test_p6_constraint_api` | 6 | 6 | 0 | 0 | 0 | 0 | 5.23s |
+| `test_exchange_wbs_root_policy` | 9 | 9 | 0 | 0 | 0 | 0 | 57.77s |
 
 All six exited zero: `True`. Each module ran as its own pytest invocation; the matrix
 reports them per module and must not add them together. `test_exchange_workbook` grew
-from 8 to 9 functions because the constraint-sheet row gate was added, and
-`test_p6_constraint_api` from 5 to 6 because the register's commit ownership gained a
-regression test.
+from 9 to 10 functions because the code-sheet refusal gate was added.
 
 The modules below were last executed for the 2026-12-11 run at HEAD `b26cc97fa`. They
 are continuity, not measurements of this head; the combined integration gate re-runs

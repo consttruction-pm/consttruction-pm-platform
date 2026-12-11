@@ -64,6 +64,16 @@ from .p6_constraint_api import (
     P6ConstraintAPI,
 )
 from .p6_data_limits import P6DataLimitError
+from .p6_code_api import P6CodeAPI, P6CodeAssignmentAPI
+from .p6_code_assignment_repository import (
+    P6CodeAssignment,
+    P6CodeAssignmentPersistenceError,
+)
+from .p6_code_repository import (
+    P6CodeDefinition,
+    P6CodePersistenceError,
+    P6CodeValue,
+)
 from .p6_expense_repository import P6Expense, P6ExpenseApplicationService
 from .p6_relationship_api import P6RelationshipAPI
 from .p6_resource_assignment_repository import (
@@ -192,6 +202,30 @@ CONSTRAINT_COLUMNS = (
     "constraint_type",
     "constraint_date",
 )
+# A code dictionary is stored as one immutable record whose values keep their
+# order, so the sheet is one row per *value* with the dictionary's own identity
+# repeated. Row order is the dictionary order, which a single flat row per code
+# could not carry.
+CODE_DEFINITION_COLUMNS = (
+    "code_id",
+    "value_id",
+    "name",
+    "subject_area",
+    "scope_kind",
+    "scope_key",
+    "value",
+    "description",
+)
+# The assignment key is the full primary key of the register; no surrogate id
+# exists in the canonical model, so none is invented here.
+CODE_ASSIGNMENT_COLUMNS = (
+    "code_id",
+    "value_id",
+    "owner_type",
+    "owner_id",
+    "metadata",
+)
+CODE_SCOPE_KINDS = frozenset({"GLOBAL", "PROJECT", "EPS"})
 # How an import resolves the file's WBS root against the one project-parent
 # node the target project is allowed to have.
 WBS_ROOT_POLICIES = ("reject", "map")
@@ -209,6 +243,8 @@ EXCHANGE_DATASETS: dict[str, dict[str, Any]] = {
     "calendars": {"columns": CALENDAR_COLUMNS, "importable": True},
     "relationships": {"columns": RELATIONSHIP_COLUMNS, "importable": True},
     "constraints": {"columns": CONSTRAINT_COLUMNS, "importable": True},
+    "code_definitions": {"columns": CODE_DEFINITION_COLUMNS, "importable": True},
+    "code_assignments": {"columns": CODE_ASSIGNMENT_COLUMNS, "importable": True},
 }
 MAX_IMPORT_CHARS = 1_000_000
 MAX_XLSX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
@@ -302,6 +338,8 @@ WORKBOOK_IMPORT_ORDER = (
     "wbs",
     "activities",
     "constraints",
+    "code_definitions",
+    "code_assignments",
     "assignments",
     "costs",
     "relationships",
@@ -330,7 +368,6 @@ WORKBOOK_UNEXPORTED_ENTITIES = (
     {"entity": "baselines", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
     {"entity": "baseline_activity_values", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
     {"entity": "user_defined_fields", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
-    {"entity": "activity_codes", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
     {"entity": "roles", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
 )
 WORKBOOK_SCHEMA_VERSION = "p6-exchange-workbook.v1"
@@ -345,6 +382,8 @@ _KNOWN_APPLY_ERRORS = (
     ActivityPersistenceError,
     RelationshipPersistenceError,
     ConstraintPersistenceError,
+    P6CodePersistenceError,
+    P6CodeAssignmentPersistenceError,
     CalendarPersistenceError,
     P6CalendarAPIError,
     P6DataLimitError,
@@ -972,6 +1011,18 @@ def _row_error(row: int, field: str, code: str) -> dict[str, Any]:
     return {"row": row, "field": field, "code": code}
 
 
+def _code_assignment_key(row: Mapping[str, Any]) -> str:
+    """The register's own primary key as one reportable string.
+
+    ``p6_code_assignment`` has no surrogate id, so an import names a written row
+    by the four columns that make it unique rather than inventing a fifth.
+    """
+    return "|".join(
+        str(row[field])
+        for field in ("code_id", "value_id", "owner_type", "owner_id")
+    )
+
+
 @dataclass(frozen=True)
 class ExchangeService:
     store: ExchangeStore
@@ -992,6 +1043,8 @@ class ExchangeService:
     calendar_api: P6CalendarAPI | None = None
     relationship_api: P6RelationshipAPI | None = None
     constraint_api: P6ConstraintAPI | None = None
+    code_api: P6CodeAPI | None = None
+    code_assignment_api: P6CodeAssignmentAPI | None = None
     metrics: OperationalMetrics | None = None
     logger: StructuredEventLogger | None = None
 
@@ -1271,6 +1324,73 @@ class ExchangeService:
                 )
             ]
             return CONSTRAINT_COLUMNS, rows, warnings
+        if dataset == "code_definitions":
+            if self.code_api is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            # ``list`` is ordered by code_id and each definition keeps its values in
+            # stored order, so the sheet's row order *is* the dictionary order. The
+            # rows are deliberately not re-sorted by value_id.
+            rows = []
+            for dto in self.code_api.list(scope, auth_context=context):
+                code = dto["code"]
+                if not code["values"]:
+                    rows.append(
+                        {
+                            "code_id": code["code_id"],
+                            "value_id": "",
+                            "name": code["name"],
+                            "subject_area": code["subject_area"],
+                            "scope_kind": code["scope_kind"],
+                            "scope_key": code["scope_key"],
+                            "value": "",
+                            "description": "",
+                        }
+                    )
+                    continue
+                for item in code["values"]:
+                    rows.append(
+                        {
+                            "code_id": code["code_id"],
+                            "value_id": item["value_id"],
+                            "name": code["name"],
+                            "subject_area": code["subject_area"],
+                            "scope_kind": code["scope_kind"],
+                            "scope_key": code["scope_key"],
+                            "value": item["value"],
+                            # A missing description is a real state, not an empty
+                            # one, so it is written as an empty cell and read back
+                            # as None.
+                            "description": item["description"] or "",
+                        }
+                    )
+            return CODE_DEFINITION_COLUMNS, rows, warnings
+        if dataset == "code_assignments":
+            if self.code_assignment_api is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            rows = [
+                {
+                    "code_id": item["code_id"],
+                    "value_id": item["value_id"],
+                    "owner_type": item["owner_type"],
+                    "owner_id": item["owner_id"],
+                    "metadata": item["metadata"] or "",
+                }
+                for item in sorted(
+                    (
+                        dto["assignment"]
+                        for dto in self.code_assignment_api.list(
+                            scope, auth_context=context
+                        )
+                    ),
+                    key=lambda item: (
+                        item["code_id"],
+                        item["value_id"],
+                        item["owner_type"],
+                        item["owner_id"],
+                    ),
+                )
+            ]
+            return CODE_ASSIGNMENT_COLUMNS, rows, warnings
         stored = sorted(
             self.risk_store.list_risks(scope.tenant_id, scope.project_id),
             key=lambda item: item.risk.risk_id,
@@ -2419,6 +2539,74 @@ class ExchangeService:
             self._verify_constraints(scope, rows, context)
             return created
 
+        if dataset == "code_definitions":
+            if self.code_api is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            # One row per value, one write per dictionary: the register stores a
+            # definition together with its ordered value list and refuses to amend
+            # it later, so the rows of a code are folded back into that record.
+            order: list[str] = []
+            shapes: dict[str, tuple[str, str, str, str]] = {}
+            values: dict[str, list[P6CodeValue]] = {}
+            for row in rows:
+                code_id = row["code_id"]
+                if code_id not in shapes:
+                    order.append(code_id)
+                    shapes[code_id] = (
+                        row["name"],
+                        row["subject_area"],
+                        row["scope_kind"],
+                        row["scope_key"],
+                    )
+                    values[code_id] = []
+                if row["value_id"]:
+                    values[code_id].append(
+                        P6CodeValue(
+                            value_id=row["value_id"],
+                            value=row["value"],
+                            # An empty cell is the register's NULL, not a string.
+                            description=(
+                                None if not row["description"] else row["description"]
+                            ),
+                        )
+                    )
+            created = []
+            for code_id in order:
+                name, subject_area, scope_kind, scope_key = shapes[code_id]
+                self.code_api.create(
+                    P6CodeDefinition(
+                        scope=scope,
+                        code_id=code_id,
+                        name=name,
+                        subject_area=subject_area,
+                        scope_kind=scope_kind,
+                        scope_key=scope_key,
+                        values=tuple(values[code_id]),
+                    ),
+                    auth_context=context,
+                )
+                created.append(code_id)
+            self._verify_code_definitions(scope, rows, context)
+            return created
+
+        if dataset == "code_assignments":
+            if self.code_assignment_api is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            created = []
+            for row in rows:
+                assignment = P6CodeAssignment(
+                    scope=scope,
+                    code_id=row["code_id"],
+                    value_id=row["value_id"],
+                    owner_type=row["owner_type"],
+                    owner_id=row["owner_id"],
+                    metadata=row["metadata"],
+                )
+                self.code_assignment_api.create(assignment, auth_context=context)
+                created.append(_code_assignment_key(row))
+            self._verify_code_assignments(scope, rows, context)
+            return created
+
         if self.expense_service is None:
             raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
         created = []
@@ -2543,6 +2731,77 @@ class ExchangeService:
                 row["constraint_date"],
             ):
                 raise ExchangeError("EXCHANGE_CONSTRAINT_VERIFICATION_FAILED")
+
+    def _verify_code_definitions(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        context: AuthorizationContext,
+    ) -> None:
+        """Re-read each dictionary, its fields and its value order, after writing.
+
+        Value order is part of what the sheet claims to carry, so it is compared as
+        a sequence and not as a set.
+        """
+        assert self.code_api is not None
+        stored = {
+            dto["code"]["code_id"]: dto["code"]
+            for dto in self.code_api.list(scope, auth_context=context)
+        }
+        expected: dict[str, list[tuple[str, str, str | None]]] = {}
+        for row in rows:
+            slot = expected.setdefault(row["code_id"], [])
+            if row["value_id"]:
+                slot.append(
+                    (
+                        row["value_id"],
+                        row["value"],
+                        row["description"] or None,
+                    )
+                )
+        for row in rows:
+            item = stored.get(row["code_id"])
+            if item is None:
+                raise ExchangeError("EXCHANGE_CODE_NOT_PERSISTED")
+            if (
+                item["name"],
+                item["subject_area"],
+                item["scope_kind"],
+                item["scope_key"],
+            ) != (
+                row["name"],
+                row["subject_area"],
+                row["scope_kind"],
+                row["scope_key"],
+            ):
+                raise ExchangeError("EXCHANGE_CODE_VERIFICATION_FAILED")
+        for code_id, wanted in expected.items():
+            item = stored[code_id]
+            got = [
+                (value["value_id"], value["value"], value["description"])
+                for value in item["values"]
+            ]
+            if got != wanted:
+                raise ExchangeError("EXCHANGE_CODE_VALUE_ORDER_FAILED")
+
+    def _verify_code_assignments(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        context: AuthorizationContext,
+    ) -> None:
+        """Re-read the assignment register so a silent write defect cannot pass."""
+        assert self.code_assignment_api is not None
+        stored = {
+            _code_assignment_key(dto["assignment"]): dto["assignment"]
+            for dto in self.code_assignment_api.list(scope, auth_context=context)
+        }
+        for row in rows:
+            item = stored.get(_code_assignment_key(row))
+            if item is None:
+                raise ExchangeError("EXCHANGE_CODE_ASSIGNMENT_NOT_PERSISTED")
+            if (item["metadata"] or "") != (row["metadata"] or ""):
+                raise ExchangeError("EXCHANGE_CODE_ASSIGNMENT_VERIFICATION_FAILED")
 
     def imports(
         self,
@@ -2737,6 +2996,8 @@ class ExchangeService:
             "calendars": self._validate_calendar_row,
             "relationships": self._validate_relationship_row,
             "constraints": self._validate_constraint_row,
+            "code_definitions": self._validate_code_definition_row,
+            "code_assignments": self._validate_code_assignment_row,
         }[dataset]
         for offset, raw in rows:
             row, row_errors = validator(offset, raw)
@@ -2759,6 +3020,12 @@ class ExchangeService:
             self._check_relationships(scope, parsed, errors, pending=pending)
         elif dataset == "constraints":
             self._check_constraints(
+                scope, parsed, errors, pending=pending, pending_rows=pending_rows
+            )
+        elif dataset == "code_definitions":
+            self._check_code_definitions(scope, parsed, errors)
+        elif dataset == "code_assignments":
+            self._check_code_assignments(
                 scope, parsed, errors, pending=pending, pending_rows=pending_rows
             )
         else:
@@ -3449,6 +3716,202 @@ class ExchangeService:
             },
             errors,
         )
+
+    def _validate_code_definition_row(
+        self, line: int, raw: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        errors: list[dict[str, Any]] = []
+        code_id = _raw_text(raw, "code_id")
+        if not code_id:
+            errors.append(_row_error(line, "code_id", "INVALID_CODE_ID"))
+        name = _raw_text(raw, "name")
+        if not name:
+            errors.append(_row_error(line, "name", "INVALID_NAME"))
+        subject_area = _raw_text(raw, "subject_area")
+        if not subject_area:
+            errors.append(_row_error(line, "subject_area", "INVALID_SUBJECT_AREA"))
+        scope_kind = _raw_text(raw, "scope_kind")
+        if scope_kind not in CODE_SCOPE_KINDS:
+            errors.append(_row_error(line, "scope_kind", "INVALID_SCOPE_KIND"))
+        scope_key = _raw_text(raw, "scope_key")
+        if not scope_key:
+            errors.append(_row_error(line, "scope_key", "INVALID_SCOPE_KEY"))
+        # A row with no value_id is the dictionary on its own, which the register
+        # can store; a row with a value but no value_id cannot be stored.
+        value_id = _raw_text(raw, "value_id")
+        value = _raw_text(raw, "value")
+        description = _raw_text(raw, "description")
+        if not value_id:
+            if value or description:
+                errors.append(
+                    _row_error(line, "value_id", "CODE_VALUE_ID_REQUIRED")
+                )
+        elif not value:
+            errors.append(_row_error(line, "value", "INVALID_VALUE"))
+        return (
+            {
+                "_row": line,
+                "code_id": code_id,
+                "value_id": value_id,
+                "name": name,
+                "subject_area": subject_area,
+                "scope_kind": scope_kind,
+                "scope_key": scope_key,
+                "value": value,
+                "description": description,
+            },
+            errors,
+        )
+
+    def _validate_code_assignment_row(
+        self, line: int, raw: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        errors: list[dict[str, Any]] = []
+        row: dict[str, Any] = {"_row": line}
+        for field, code in (
+            ("code_id", "INVALID_CODE_ID"),
+            ("value_id", "INVALID_VALUE_ID"),
+            ("owner_type", "INVALID_OWNER_TYPE"),
+            ("owner_id", "INVALID_OWNER_ID"),
+        ):
+            value = _raw_text(raw, field)
+            if not value:
+                errors.append(_row_error(line, field, code))
+            row[field] = value
+        # Metadata is the one column the register stores as NULL, so an empty cell
+        # is a value here and not a missing one.
+        row["metadata"] = _raw_text(raw, "metadata") or None
+        return row, errors
+
+    def _check_code_definitions(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        errors: list[dict[str, Any]],
+    ) -> None:
+        """Refuse, per row, what the immutable register refuses on apply.
+
+        The register stores a definition with its whole ordered value list and
+        refuses any later change to it, so a file that gives one ``code_id`` two
+        different names, or repeats a value inside one dictionary, cannot be
+        applied without discarding something. Both are refused here instead.
+        """
+        if self.code_api is None:
+            raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+        existing = {item.code_id for item in self.code_api.service.list(scope)}
+        shapes: dict[str, tuple[str, str, str, str]] = {}
+        values: dict[str, dict[str, str]] = {}
+        ids: dict[str, set[str]] = {}
+        blank_rows: dict[str, int] = {}
+        valued: set[str] = set()
+        for row in rows:
+            code_id = row["code_id"]
+            shape = (
+                row["name"],
+                row["subject_area"],
+                row["scope_kind"],
+                row["scope_key"],
+            )
+            if code_id in shapes and shapes[code_id] != shape:
+                errors.append(
+                    _row_error(
+                        row["_row"], "code_id", "CODE_DEFINITION_CONFLICT_IN_FILE"
+                    )
+                )
+            shapes.setdefault(code_id, shape)
+            if code_id in existing:
+                errors.append(
+                    _row_error(row["_row"], "code_id", "CODE_ALREADY_EXISTS")
+                )
+            value_id = row["value_id"]
+            if not value_id:
+                # A value-less row is a dictionary on its own. If the same code
+                # also has value rows, one of them is being ignored, so the file
+                # is refused rather than quietly resolved in favour of the values.
+                blank_rows.setdefault(code_id, row["_row"])
+                continue
+            valued.add(code_id)
+            seen_ids = ids.setdefault(code_id, set())
+            seen_values = values.setdefault(code_id, {})
+            if value_id in seen_ids or row["value"] in seen_values:
+                errors.append(
+                    _row_error(row["_row"], "value_id", "DUPLICATE_CODE_VALUE")
+                )
+            seen_ids.add(value_id)
+            seen_values.setdefault(row["value"], value_id)
+        for code_id, line in sorted(blank_rows.items()):
+            if code_id in valued:
+                errors.append(
+                    _row_error(line, "value_id", "CODE_DEFINITION_MIXED_ROWS")
+                )
+
+    def _check_code_assignments(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        errors: list[dict[str, Any]],
+        *,
+        pending: Mapping[str, Iterable[str]] | None = None,
+        pending_rows: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> None:
+        """Resolve every assignment against stored codes and the file's own sheets.
+
+        An assignment names a value inside a dictionary, so identity alone is not
+        enough: the value has to belong to the code the row points at. A code or an
+        activity the same file is about to create counts as present.
+        """
+        if self.code_api is None or self.code_assignment_api is None:
+            raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+        stored_values = {
+            item.code_id: {value.value_id for value in item.values}
+            for item in self.code_api.service.list(scope)
+        }
+        sheet = (pending_rows or {}).get("code_definitions") or {}
+        for row in sheet.get("parsed_rows", ()):
+            if row["value_id"]:
+                stored_values.setdefault(row["code_id"], set()).add(row["value_id"])
+        owners: dict[str, set[str]] = {
+            "ACTIVITY": {item.activity_id for item in self.activity_repository.list(scope)}
+        }
+        activity_sheet = (pending_rows or {}).get("activities") or {}
+        for row in activity_sheet.get("parsed_rows", ()):
+            owners["ACTIVITY"].add(row["activity_id"])
+        stored_pairs = {
+            (
+                item.code_id,
+                item.value_id,
+                item.owner_type,
+                item.owner_id,
+            )
+            for item in self.code_assignment_api.service.list(scope)
+        }
+        seen: set[tuple[str, str, str, str]] = set()
+        for row in rows:
+            key = (row["code_id"], row["value_id"], row["owner_type"], row["owner_id"])
+            if key in stored_pairs:
+                errors.append(
+                    _row_error(row["_row"], "code_id", "CODE_ASSIGNMENT_ALREADY_EXISTS")
+                )
+            if key in seen:
+                errors.append(
+                    _row_error(row["_row"], "code_id", "CODE_ASSIGNMENT_DUPLICATE_IN_FILE")
+                )
+            seen.add(key)
+            if row["code_id"] not in stored_values:
+                errors.append(
+                    _row_error(row["_row"], "code_id", "CODE_ASSIGNMENT_CODE_NOT_FOUND")
+                )
+            elif row["value_id"] not in stored_values[row["code_id"]]:
+                errors.append(
+                    _row_error(
+                        row["_row"], "value_id", "CODE_ASSIGNMENT_VALUE_NOT_FOUND"
+                    )
+                )
+            owner_kind = row["owner_type"].strip().upper()
+            if owner_kind in owners and row["owner_id"] not in owners[owner_kind]:
+                errors.append(
+                    _row_error(row["_row"], "owner_id", "CODE_ASSIGNMENT_OWNER_NOT_FOUND")
+                )
 
     def _validate_activity_row(
         self, line: int, raw: Mapping[str, Any]

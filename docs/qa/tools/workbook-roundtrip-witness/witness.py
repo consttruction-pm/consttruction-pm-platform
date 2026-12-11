@@ -132,6 +132,9 @@ MEASURED_SOURCES = (
     "src/construction_pm/importing/round_trip_verification.py",
     "src/construction_pm/p6_constraint_api.py",
     "src/construction_pm/constraint_master_repository.py",
+    "src/construction_pm/p6_code_api.py",
+    "src/construction_pm/p6_code_repository.py",
+    "src/construction_pm/p6_code_assignment_repository.py",
     "src/construction_pm/preview/runtime.py",
     "src/construction_pm/deployment/production_runtime.py",
     "tests/test_exchange_workbook.py",
@@ -141,6 +144,20 @@ MEASURED_SOURCES = (
 
 
 def _identity(rows: list[dict[str, str]], dataset: str) -> dict[str, dict[str, str]]:
+    # A code dictionary spreads over several rows but is one record keyed by
+    # ``code_id``; an assignment's primary key is the four-tuple. The witness
+    # therefore builds a composite key for those two sheets so the verifier can
+    # still compare them field by field.
+    if dataset == "code_definitions":
+        for row in rows:
+            row["_witness_key"] = f"{row['code_id']}|{row['value_id']}"
+        return {row["_witness_key"]: row for row in rows}
+    if dataset == "code_assignments":
+        for row in rows:
+            row["_witness_key"] = "|".join(
+                row[field] for field in ("code_id", "value_id", "owner_type", "owner_id")
+            )
+        return {row["_witness_key"]: row for row in rows}
     key = ex.EXCHANGE_DATASETS[dataset]["columns"][0]
     return {row[key]: row for row in rows}
 
@@ -151,7 +168,10 @@ def _compare_dataset(
     dataset: str,
 ) -> dict[str, object]:
     """Field-level classification of one dataset through the product's verifier."""
-    key = ex.EXCHANGE_DATASETS[dataset]["columns"][0]
+    if dataset in ("code_definitions", "code_assignments"):
+        key = "_witness_key"
+    else:
+        key = ex.EXCHANGE_DATASETS[dataset]["columns"][0]
     verifier = RoundTripVerifier()
     for field_name, (_left, _right, description) in DOCUMENTED.get(dataset, {}).items():
         verifier.register_documented_transformation(
@@ -172,6 +192,12 @@ def _compare_dataset(
         source_format="xlsx/canonical export",
         target_format="xlsx/canonical export",
     )
+    # The composite-identity sheets carry a synthetic ``_witness_key`` that the
+    # verifier counts as a field; subtract it so the reported total reflects
+    # only the contract's real columns.
+    if dataset in ("code_definitions", "code_assignments"):
+        report.total_fields_compared -= len(shared)
+        report.exact_matches -= len(shared)
     # A registered transformation is only true if the observed pair is exactly the
     # documented one; otherwise the registration would be hiding a mismatch.
     declared = {

@@ -20,6 +20,8 @@ from construction_pm.activity_master_repository import ActivityPersistenceError
 from construction_pm.exchange_application import (
     ACTIVITY_COLUMNS,
     ASSIGNMENT_COLUMNS,
+    CODE_ASSIGNMENT_COLUMNS,
+    CODE_DEFINITION_COLUMNS,
     CONSTRAINT_COLUMNS,
     COST_COLUMNS,
     EXCHANGE_DATASETS,
@@ -64,6 +66,23 @@ SOURCE_TABLES = {
     "costs": "p6_expense",
     "relationships": "relationship_master",
     "constraints": "constraint_master",
+    "code_definitions": "p6_code_definition",
+    "code_assignments": "p6_code_assignment",
+}
+# A code dictionary is keyed by more than one column: the register stores the
+# values of a code inside the code, and an assignment's primary key is the pair
+# (code value, owner). Identity for those two sheets is therefore a tuple, while
+# every other sheet keeps its single canonical id.
+IDENTITY_FIELDS = {
+    "code_definitions": ("code_id", "value_id"),
+    "code_assignments": ("code_id", "value_id", "owner_type", "owner_id"),
+}
+# The register's primary key for a code dictionary is just ``code_id`` (values
+# live inside that row as an ordered JSON list), so the table lookup uses a
+# different identity from the sheet comparison.
+REGISTER_KEYS = {
+    "code_definitions": ("code_id",),
+    "code_assignments": ("code_id", "value_id", "owner_type", "owner_id"),
 }
 # Values that a spreadsheet would evaluate if it read them as a formula. Export
 # escapes them and import has to give them back untouched.
@@ -155,6 +174,83 @@ def _apply_ok(app, cookie: str, project_id: str, dataset: str, content: str, key
     status, result = _apply(app, cookie, project_id, dataset, content, key)
     assert status == 200, (dataset, json.dumps(result.get("errors"), ensure_ascii=False)[:1200])
     return result
+
+
+def _seed_code_registers(app, cookie: str, project_id: str) -> None:
+    """Seed code dictionaries and assignments through the canonical code routes.
+
+    The source side is deliberately written by ``/p6/codes`` and
+    ``/p6/code-assignments``, not by the exchange importer, so the workbook is
+    compared against a record the product already trusted rather than against a
+    copy of its own output. The fixture is built to catch a lossy sheet:
+    ``DISC`` and ``ZONE`` differ in case and in stored value order, ``ZONE`` is a
+    GLOBAL dictionary beside a PROJECT one that must not merge into it, ``POOL``
+    has no values at all, and one value and one code name begin with characters a
+    spreadsheet would evaluate.
+    """
+    codes = (
+        {
+            "code_id": "DISC",
+            "name": "Discipline",
+            "subject_area": "Activity",
+            "scope_kind": "PROJECT",
+            "scope_key": project_id,
+            "values": [
+                {"value_id": "VAL-A", "value": "Structural",
+                 "description": "Load-bearing scope"},
+                # No description at all: the register stores NULL, which is not the
+                # same state as the empty string the sheet carries.
+                {"value_id": "VAL-B", "value": "Electrical"},
+                {"value_id": "VAL-C", "value": "-Earth works",
+                 "description": "Escapes the formula guard"},
+            ],
+        },
+        {
+            "code_id": "ZONE",
+            "name": "Work zone",
+            "subject_area": "activity",
+            "scope_kind": "GLOBAL",
+            "scope_key": "GLOBAL",
+            # Stored in an order a re-sorting sheet would destroy.
+            "values": [
+                {"value_id": "Z-2", "value": "South"},
+                {"value_id": "Z-1", "value": "North", "description": "Northern site"},
+            ],
+        },
+        {
+            "code_id": "POOL",
+            "name": "=Resource pool tag",
+            "subject_area": "resource",
+            "scope_kind": "PROJECT",
+            "scope_key": project_id,
+            "values": [],
+        },
+    )
+    for payload in codes:
+        status, body, _headers = _request(
+            app, "POST", f"/api/projects/{project_id}/p6/codes",
+            body=payload, cookie=cookie,
+        )
+        assert status == 200, (payload["code_id"], body[:400])
+
+    assignments = (
+        {"code_id": "DISC", "value_id": "VAL-A", "owner_type": "ACTIVITY",
+         "owner_id": "ACT-WB-1"},
+        # Two values of one dictionary on one activity: the pair, not the code, is
+        # the record, so both rows have to survive.
+        {"code_id": "DISC", "value_id": "VAL-C", "owner_type": "ACTIVITY",
+         "owner_id": "ACT-WB-1"},
+        {"code_id": "ZONE", "value_id": "Z-1", "owner_type": "ACTIVITY",
+         "owner_id": "ACT-WB-2", "metadata": {"source": "p6-import"}},
+        {"code_id": "DISC", "value_id": "VAL-B", "owner_type": "ACTIVITY",
+         "owner_id": "ACT-WB-3"},
+    )
+    for payload in assignments:
+        status, body, _headers = _request(
+            app, "POST", f"/api/projects/{project_id}/p6/code-assignments",
+            body=payload, cookie=cookie,
+        )
+        assert status == 200, (payload, body[:400])
 
 
 def _seed_entities(app, cookie: str, project_id: str) -> None:
@@ -307,6 +403,7 @@ def _seed_entities(app, cookie: str, project_id: str) -> None:
         COST_COLUMNS,
     )
     _apply_ok(app, cookie, project_id, "costs", costs, "wb-costs")
+    _seed_code_registers(app, cookie, project_id)
 
 
 def _projects(app, cookie: str) -> None:
@@ -330,9 +427,16 @@ def _fingerprints(snapshot: dict[str, list[dict[str, str]]]) -> dict[str, str]:
     }
 
 
-def _by_id(rows: list[dict[str, str]], dataset: str) -> dict[str, dict[str, str]]:
-    key = EXCHANGE_DATASETS[dataset]["columns"][0]
-    return {row[key]: row for row in rows}
+def _identity_fields(dataset: str) -> tuple[str, ...]:
+    return IDENTITY_FIELDS.get(dataset, (EXCHANGE_DATASETS[dataset]["columns"][0],))
+
+
+def _identity_of(dataset: str, row: dict[str, str]) -> tuple[str, ...]:
+    return tuple(str(row.get(field, "")) for field in _identity_fields(dataset))
+
+
+def _by_id(rows: list[dict[str, str]], dataset: str) -> dict[tuple[str, ...], dict[str, str]]:
+    return {_identity_of(dataset, row): row for row in rows}
 
 
 def _diff(
@@ -348,11 +452,10 @@ def _diff(
     ``field_transforms`` registers a change the product documents rather than
     loses: a value may differ only in exactly the stated source-to-target pair.
     """
-    key = EXCHANGE_DATASETS[dataset]["columns"][0]
     src = _by_id(source, dataset)
     dst = _by_id(target, dataset)
     problems: list[str] = []
-    source_only = sorted(set(src) - set(dst))
+    source_only = sorted(" | ".join(identity) for identity in set(src) - set(dst))
     if source_only != sorted(source_only_expected):
         problems.append(f"{dataset}: unexpected source-only rows {source_only}")
     for identity in sorted(set(src) & set(dst)):
@@ -365,20 +468,28 @@ def _diff(
             if documented is not None and (left, right) == documented:
                 continue
             problems.append(
-                f"{dataset}:{identity}.{field} = {left!r} -> {right!r}"
+                f"{dataset}:{' | '.join(identity)}.{field} = {left!r} -> {right!r}"
             )
     return problems
 
 
 def _register(
-    runtime, dataset: str, project_id: str, identity: str
+    runtime, dataset: str, project_id: str, identity: str | tuple[str, ...]
 ) -> dict[str, object]:
-    """Read one record straight from the canonical table it was written to."""
+    """Read one record straight from the canonical table it was written to.
+
+    The register key is not always the sheet identity: a code dictionary spreads
+    over several rows but is one record keyed by ``code_id``, whose values the table
+    holds as an ordered list inside that row.
+    """
     table = SOURCE_TABLES[dataset]
-    key = EXCHANGE_DATASETS[dataset]["columns"][0]
+    fields = REGISTER_KEYS.get(dataset, (EXCHANGE_DATASETS[dataset]["columns"][0],))
+    values = (identity,) if isinstance(identity, str) else tuple(identity)
+    assert len(values) == len(fields), (dataset, identity)
+    where = " AND ".join(f"{field} = ?" for field in fields)
     cursor = runtime.connection.execute(
-        f"SELECT * FROM {table} WHERE project_id = ? AND {key} = ?",
-        (project_id, identity),
+        f"SELECT * FROM {table} WHERE project_id = ? AND {where}",
+        (project_id, *values),
     )
     names = [column[0] for column in cursor.description]
     row = cursor.fetchone()
@@ -569,6 +680,45 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
         assert _register(runtime, "wbs", DST, "WBS-WB-A")["parent_wbs_id"] == f"WBS-{DST}"
         assert _register(runtime, "wbs", DST, "WBS-WB-B")["parent_wbs_id"] == "WBS-WB-A"
 
+        # A code is one record holding an ordered value list, so the sheet cannot
+        # prove itself: read the register and require the order, the case, the NULL
+        # description and the GLOBAL/PROJECT split exactly as the source stored them.
+        assert json.loads(_register(runtime, "code_definitions", DST, "DISC")[
+            "values_json"
+        ]) == [
+            ["VAL-A", "Structural", "Load-bearing scope"],
+            ["VAL-B", "Electrical", None],
+            ["VAL-C", "-Earth works", "Escapes the formula guard"],
+        ]
+        zone = _register(runtime, "code_definitions", DST, "ZONE")
+        assert json.loads(zone["values_json"]) == [
+            ["Z-2", "South", None],
+            ["Z-1", "North", "Northern site"],
+        ]
+        assert (zone["scope_kind"], zone["scope_key"], zone["subject_area"]) == (
+            "GLOBAL", "GLOBAL", "activity",
+        )
+        assert (
+            _register(runtime, "code_definitions", DST, "DISC")["subject_area"]
+            == "Activity"
+        )
+        assert (
+            _register(runtime, "code_definitions", DST, "POOL")["name"]
+            == "=Resource pool tag"
+        )
+        assert json.loads(_register(runtime, "code_definitions", DST, "POOL")[
+            "values_json"
+        ]) == []
+        assert (
+            _register(runtime, "code_assignments", DST,
+                      ("DISC", "VAL-C", "ACTIVITY", "ACT-WB-1"))["metadata"]
+            is None
+        )
+        assert json.loads(
+            _register(runtime, "code_assignments", DST,
+                      ("ZONE", "Z-1", "ACTIVITY", "ACT-WB-2"))["metadata"]
+        ) == {"source": "p6-import"}
+
         # The source project is untouched by having been exported and imported.
         assert _fingerprints(_snapshot(runtime.app, cookie, SRC)) == _fingerprints(
             before_source
@@ -589,10 +739,15 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
         extras: dict[str, list[str]] = {}
         for dataset in WORKBOOK_IMPORT_ORDER:
             original = _table(content)[dataset]
-            key = EXCHANGE_DATASETS[dataset]["columns"][0]
-            position = original[0].index(key)
-            imported = {row[position] for row in original[1]}
-            written = {row[position] for row in reexport[dataset][1]}
+            positions = [original[0].index(field) for field in _identity_fields(dataset)]
+            imported = {
+                " | ".join(str(row[position]) for position in positions)
+                for row in original[1]
+            }
+            written = {
+                " | ".join(str(row[position]) for position in positions)
+                for row in reexport[dataset][1]
+            }
             # Every identity the file brought is still there after the round trip,
             # except the one row whose absence is the documented root mapping.
             expected_gone = {f"WBS-{SRC}"} if dataset == "wbs" else set()
@@ -613,6 +768,22 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
             name.startswith("CUBI-") and name.endswith("-CAL")
             for name in extras["calendars"]
         ), extras
+        # Row order is part of a dictionary, and a sheet that re-sorted the values
+        # would still compare equal field by field, so the order is asserted on the
+        # file the target now exports. A value-less code keeps its one blank row.
+        assert reexport["code_definitions"][0] == list(CODE_DEFINITION_COLUMNS)
+        assert reexport["code_assignments"][0] == list(CODE_ASSIGNMENT_COLUMNS)
+        definition_rows = reexport["code_definitions"][1]
+        assert [row[:2] for row in definition_rows if row[0] == "DISC"] == [
+            ["DISC", "VAL-A"], ["DISC", "VAL-B"], ["DISC", "VAL-C"],
+        ]
+        assert [row[:2] for row in definition_rows if row[0] == "ZONE"] == [
+            ["ZONE", "Z-2"], ["ZONE", "Z-1"],
+        ]
+        assert [row[:2] for row in definition_rows if row[0] == "POOL"] == [
+            ["POOL", None]
+        ]
+        assert len(reexport["code_assignments"][1]) == 4
     finally:
         runtime.close()
 
@@ -1000,9 +1171,9 @@ def test_workbook_import_of_an_edited_file_uses_the_dataset_importer(
         target = _by_id(
             _rows(_export(runtime.app, cookie, DST, "resources")), "resources"
         )
-        assert set(target) == {"RES-WB-1", "RES-WB-2", "RES-WB-3", "RES-WB-9"}
-        assert target["RES-WB-9"]["calendar_id"] == "CAL-BASE"
-        assert target["RES-WB-9"]["default_units_per_time"] == "4"
+        assert set(target) == {("RES-WB-1",), ("RES-WB-2",), ("RES-WB-3",), ("RES-WB-9",)}
+        assert target[("RES-WB-9",)]["calendar_id"] == "CAL-BASE"
+        assert target[("RES-WB-9",)]["default_units_per_time"] == "4"
         assert "CAL-BASE" in {
             row["calendar_id"]
             for row in _rows(_export(runtime.app, cookie, DST, "calendars"))
@@ -1048,6 +1219,116 @@ def test_workbook_payloads_over_the_published_bound_are_refused(tmp_path: Path) 
             )
             assert status == 400, (path, _json(body))
             assert _json(body)["code"] == "EXCHANGE_CONTENT_TOO_LARGE", _json(body)
+        assert _table_counts(runtime, DST) == before
+    finally:
+        runtime.close()
+
+
+def test_workbook_code_rows_refuse_conflicts_and_dangling_references(
+    tmp_path: Path,
+) -> None:
+    """The code sheets refuse what the register refuses on apply.
+
+    A code dictionary is immutable, so a file that gives one ``code_id`` two
+    different names, repeats a value, or points an assignment at a code that
+    does not exist cannot be applied without discarding something. The preview
+    reports each case as a per-row error and writes nothing.
+    """
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        _seed_entities(runtime.app, cookie, SRC)
+        content = _workbook_bytes(runtime.app, cookie, SRC)
+        # Apply the clean file first so the target owns the same dictionaries; a
+        # refusal for "already exists" only fires when the register already has
+        # the code the file is trying to create.
+        status, applied = _wb_apply(runtime.app, cookie, DST, content, "wb-code-seed")
+        assert status == 200, applied
+        assert applied["valid"] is True
+        before = _table_counts(runtime, DST)
+
+        bad = _append_sheet_rows(
+            content,
+            {
+                "code_definitions": [
+                    # Same code_id, different name: the register stores one name
+                    # per dictionary, so the file cannot be applied as written.
+                    {"code_id": "DISC", "value_id": "", "name": "Renamed",
+                     "subject_area": "Activity", "scope_kind": "PROJECT",
+                     "scope_key": SRC, "value": "", "description": ""},
+                    # Same value_id inside one dictionary: the register refuses
+                    # the duplicate on apply, so the preview refuses it too.
+                    {"code_id": "DISC", "value_id": "VAL-A", "name": "Discipline",
+                     "subject_area": "Activity", "scope_kind": "PROJECT",
+                     "scope_key": SRC, "value": "Different", "description": ""},
+                    # A code_id the project already owns: create-only contract.
+                    {"code_id": "ZONE", "value_id": "", "name": "Work zone",
+                     "subject_area": "activity", "scope_kind": "GLOBAL",
+                     "scope_key": "GLOBAL", "value": "", "description": ""},
+                    # A value with no value_id: the register cannot store it, so
+                    # the sheet refuses it instead of guessing.
+                    {"code_id": "DISC", "value_id": "", "name": "Discipline",
+                     "subject_area": "Activity", "scope_kind": "PROJECT",
+                     "scope_key": SRC, "value": "Ghost", "description": ""},
+                    # A value-less row beside value rows: the register cannot
+                    # tell which is authoritative, so the file is refused.
+                    {"code_id": "ZONE", "value_id": "", "name": "Work zone",
+                     "subject_area": "activity", "scope_kind": "GLOBAL",
+                     "scope_key": "GLOBAL", "value": "", "description": ""},
+                ],
+                "code_assignments": [
+                    # An assignment pointing at a code the project does not own.
+                    {"code_id": "MISSING", "value_id": "V1",
+                     "owner_type": "ACTIVITY", "owner_id": "ACT-WB-1",
+                     "metadata": ""},
+                    # A value that does not belong to the code the row names.
+                    {"code_id": "DISC", "value_id": "NOPE",
+                     "owner_type": "ACTIVITY", "owner_id": "ACT-WB-1",
+                     "metadata": ""},
+                    # An owner the project does not have.
+                    {"code_id": "DISC", "value_id": "VAL-A",
+                     "owner_type": "ACTIVITY", "owner_id": "ACT-NOPE",
+                     "metadata": ""},
+                    # A duplicate of a row already in the file.
+                    {"code_id": "DISC", "value_id": "VAL-A",
+                     "owner_type": "ACTIVITY", "owner_id": "ACT-WB-1",
+                     "metadata": ""},
+                ],
+            },
+        )
+
+        status, preview = _wb_preview(runtime.app, cookie, DST, bad)
+        assert status == 200, preview
+        assert preview["valid"] is False
+        codes = {
+            entry["sheet"]: entry
+            for entry in preview["datasets"]
+            if entry["sheet"] in ("code_definitions", "code_assignments")
+        }
+        definition_errors = [
+            err["code"] for err in codes["code_definitions"]["errors"]
+        ]
+        assignment_errors = [
+            err["code"] for err in codes["code_assignments"]["errors"]
+        ]
+        assert "CODE_DEFINITION_CONFLICT_IN_FILE" in definition_errors
+        assert "DUPLICATE_CODE_VALUE" in definition_errors
+        assert "CODE_ALREADY_EXISTS" in definition_errors
+        assert "CODE_VALUE_ID_REQUIRED" in definition_errors
+        assert "CODE_DEFINITION_MIXED_ROWS" in definition_errors
+        assert "CODE_ASSIGNMENT_CODE_NOT_FOUND" in assignment_errors
+        assert "CODE_ASSIGNMENT_VALUE_NOT_FOUND" in assignment_errors
+        assert "CODE_ASSIGNMENT_OWNER_NOT_FOUND" in assignment_errors
+        assert "CODE_ASSIGNMENT_DUPLICATE_IN_FILE" in assignment_errors
+
+        status, applied = _wb_apply(runtime.app, cookie, DST, bad, "wb-code-refuse")
+        assert status == 400, applied
+        assert applied["valid"] is False
+        assert applied["staging"]["status"] == "blocked"
+        # The apply never reached commit, so the failed batch wrote nothing; the
+        # tables stay exactly where the earlier clean apply left them.
         assert _table_counts(runtime, DST) == before
     finally:
         runtime.close()

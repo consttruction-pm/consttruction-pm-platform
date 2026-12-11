@@ -103,6 +103,8 @@ def test_catalogue_and_exports_use_authoritative_rows(tmp_path: Path) -> None:
             "calendars",
             "relationships",
             "constraints",
+            "code_definitions",
+            "code_assignments",
         }
         assert datasets["resources"]["importable"] is True
         assert datasets["activities"]["importable"] is True

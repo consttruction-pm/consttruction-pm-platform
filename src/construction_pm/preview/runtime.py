@@ -2471,6 +2471,15 @@ def open_preview_runtime(
                 repositories.activities,
                 checkout_lease=checkout_lease,
             ),
+            # The workbook's code sheets write through the same canonical code
+            # services that /p6/codes and /p6/code-assignments use, so an import
+            # cannot bypass the immutability or count rules of a code dictionary.
+            code_api=P6CodeAPI(
+                repositories.code_service, policy, data_limits=data_limits_policy
+            ),
+            code_assignment_api=P6CodeAssignmentAPI(
+                repositories.code_assignment_service, policy
+            ),
         )
     )
     # The same append-only central audit register production uses, on the
