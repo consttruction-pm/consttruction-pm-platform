@@ -61,7 +61,7 @@ Rule: a dialog may be built before its backend, but it must state its implementa
 | Store Period Performance | Financial period, project | Missing |
 | Global Change | Specification register: fields, operators, statements in order, if/where clauses, preview and run history | Implemented (Line 3 register unit) - Tools > Global Change runs `workspace-global-changes.ts` over the `/p6/global-change-definitions` family; the catalogue read decides which fields and operators the window offers |
 | Monitor Thresholds / Issue Navigator | Scope and results | Missing |
-| Reports runner | Report, parameters, preview, export | Missing |
+| Reports runner | Report, parameters, preview, export | Missing (the runner only) - the surfaces that hold the data are built and were witnessed on `96e8eeba2` (`docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md`): the Reports window over stored definitions (`apps/web/src/workspace-reports.ts`), Report Groups and Batch Reports over the stored outline/registry (`workspace-report-organizations.ts`), and the Report Wizard over `GET /reports/catalogue` (`workspace-report-wizard.ts`); Tools > Reports carries Help's own `P`/`G`/`B` letters and `Alt-T, W` runs the wizard (ENG-KEY-K098-K101). Absent: turning a stored definition into previewed or exported output. |
 
 ## Administration
 

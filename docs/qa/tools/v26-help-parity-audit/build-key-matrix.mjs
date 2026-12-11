@@ -480,33 +480,46 @@ const ROW_DISPOSITIONS = new Map([
     cite: `${DISPOSITIONS.checkpoint} + ${DISPOSITIONS.globalChangeRequest}`,
     why: "Global Change stays absent until the data contract is agreed. §UTIL-001 says explicitly not to expose Tools > Global Change as a fake window, so the shortcut must stay unbound.",
   }],
+  /* Tools > Reports (Alt-T, P, then P/G/B) and Report Wizard (Alt-T, W) were dispositioned
+     BLOCKED here off the 2026-12-01 catalogue: model PARENT_NOT_SUBMENU, "flyout opened by
+     P: no", third key not consumed, and the dialog inventory's "Reports runner - Missing"
+     read as though CUBI had no reports surface at all. Both premises are falsified by the
+     CB-26 cascade, which pressed the keys in a real Chrome against the served build and
+     read the registers back from the server: the flyout exists carrying Help's own letters,
+     each row opens the surface Help names, and the writes persist. The runner is still
+     absent, so these four rows are VERIFIED for the key path and the registers only - no
+     row here claims a previewed or exported report. */
   ["K098", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing`,
-    why: "No report-runner surface exists in CUBI, so the shortcut would open nothing.",
-    ask: "Schedule the report runner slice.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB26",
+    cite: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md scenarios S1-S3 + S7 (artifact docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/reports-cascade-v26.json); apps/web/src/workspace-desktop-shell.test.ts line 1839 "Tools > Reports is Help's flyout and Report Wizard runs the dialog"; apps/web/src/workspace-reports.ts; ${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing (the runner, not these surfaces)`,
+    why: 'Alt+T opens the Tools menu and p opens the tools.reports flyout, whose rows carry Help\'s own letters (Reports[p] / Report Groups…[g] / Batch Reports…[b]) with nothing greyed; P then opens the Reports window over the stored report register, which states its own emptiness ("No report definitions are stored for this project.") instead of painting a fake row, and holds the definition the wizard stores later in the same cascade. Escape from the cascade leaves every menu closed and writes nothing (S7 writes 0).',
+    ask: "None for this row. The gap it does not close: nothing turns a stored definition into previewed or exported output, so workspace-dialog-inventory.md row 64 stays Missing and no row here claims a generated report.",
+    basis: "PROBED (this cascade, apps/web/e2e/reports-cascade-v26.mjs S1-S7 on 96e8eeba2)",
   }],
   ["K099", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing`,
-    why: "See K098: report groups depend on the same missing runner.",
-    ask: "Schedule the report runner slice.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB26",
+    cite: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md scenarios S1-S2 + S4; apps/web/src/workspace-desktop-shell.test.ts line 1859; apps/web/src/workspace-report-organizations.ts (the stored group outline)`,
+    why: 'Alt-T, P, G opens the Report Groups dialog over the stored group register: 0 groups at open, one write through the dialog, 1 group after, and the dialog then lists GRP-CB26-96E8EEB22322 - the name this run stored, read back rather than painted locally. The 2026-12-01 reading ("no submenu on Tools > Reports, G not consumed") is superseded by that run.',
+    ask: "None for this row; groups store and list. Producing report output is the runner gap named on K098.",
+    basis: "PROBED (this cascade, apps/web/e2e/reports-cascade-v26.mjs S1-S7 on 96e8eeba2)",
   }],
   ["K100", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing`,
-    why: "See K098: batch reports need a runner to submit to.",
-    ask: "Schedule the report runner slice.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB26",
+    cite: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md scenarios S1-S2 + S6; apps/web/src/workspace-desktop-shell.test.ts line 1861; apps/web/src/workspace-report-organizations.ts (the stored batch registry)`,
+    why: 'Alt-T, P, B opens the Batch Reports dialog over the stored batch register: 0 batches at open, 1 after the run built a batch whose member is the very definition the wizard stored earlier in this cascade (members RPT-CB26-96E8EEB22322), and the dialog carries its run control. The 2026-12-01 reading ("no row on B, key not consumed") is superseded by that run.',
+    ask: "None for this row; batches store and list their members. What the run control would produce is the runner gap named on K098.",
+    basis: "PROBED (this cascade, apps/web/e2e/reports-cascade-v26.mjs S1-S7 on 96e8eeba2)",
   }],
   ["K101", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing`,
-    why: "See K098: the wizard builds a report definition the missing runner would execute.",
-    ask: "Schedule the report runner slice.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB26",
+    cite: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md scenarios S1 + S5 and "The wizard\'s own read-back"; apps/web/src/workspace-desktop-shell.test.ts line 1866; apps/web/src/workspace-report-wizard.ts (GET /reports/catalogue)`,
+    why: 'Alt-T, W opens the Report Wizard on the server catalogue: 3 subjects, counted the same from the list route and the catalogue route, and Finish writes a definition the run read back from the register ("Subject: Activities / Columns (8): Activity ID, ... Percent Complete / Filter: no parameter") while the Reports window moved to 1 row. The 2026-12-01 reading had W on a disabled tools.generate-report showing a German disabled reason; the row now owns W and the command is live and writes.',
+    ask: "None for this row; the wizard builds and stores the definition. Executing it is the runner gap named on K098.",
+    basis: "PROBED (this cascade, apps/web/e2e/reports-cascade-v26.mjs S1-S7 on 96e8eeba2)",
   }],
   ["K103", {
     status: "DOCUMENTED DIVERGENCE",

@@ -7,7 +7,7 @@ environment and is deliberately not used here (AGENTS.md). Generated tables:
 | file | role |
 | --- | --- |
 | `docs/qa/tools/v26-help-parity-audit/help-toolbar-register.tsv` | the 139 Help toolbar rows (toolbar, menu path, printed page, shortcut) |
-| `docs/qa/tools/v26-help-parity-audit/cubi-command-register.tsv` | the canonical CUBI catalogue: 112 rail commands / 23 families, parsed from `apps/web/src/workspace-toolbar-registry.ts` |
+| `docs/qa/tools/v26-help-parity-audit/cubi-command-register.tsv` | the canonical CUBI catalogue: 123 rail commands / 23 families, parsed from `apps/web/src/workspace-toolbar-registry.ts` |
 | `docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv` | this audit's determination per Help row (status, CUBI target, evidence) |
 | `docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv` | the joined output, rebuilt by `build-toolbar-parity.mjs`; `--check` fails on any drift |
 
@@ -31,18 +31,18 @@ Rows: **139** Help toolbar commands across **17** Help toolbars.
 
 | status | rows |
 | --- | --- |
-| MATCH | 71 |
-| GAP | 32 |
-| PARTIAL | 19 |
+| MATCH | 78 |
+| GAP | 27 |
+| PARTIAL | 18 |
 | ENTERPRISE_SCOPE | 7 |
-| DOCUMENTED_DIVERGENCE | 6 |
+| DOCUMENTED_DIVERGENCE | 5 |
 | P6_DESKTOP_ONLY | 4 |
 
 Per toolbar (MATCH / PARTIAL / GAP / ENTERPRISE_SCOPE / P6_DESKTOP_ONLY / DIVERGENCE):
 
 | toolbar | rows | MATCH | PARTIAL | GAP | ENTERPRISE | DESKTOP | DIVERGENCE |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Action | 13 | 7 | 1 | 1 | 3 | 0 | 1 |
+| Action | 13 | 9 | 1 | 0 | 3 | 0 | 0 |
 | Assign | 6 | 5 | 1 | 0 | 0 | 0 | 0 |
 | Bottom Layout | 7 | 5 | 2 | 0 | 0 | 0 | 0 |
 | Dictionaries | 10 | 1 | 4 | 5 | 0 | 0 | 0 |
@@ -55,9 +55,9 @@ Per toolbar (MATCH / PARTIAL / GAP / ENTERPRISE_SCOPE / P6_DESKTOP_ONLY / DIVERG
 | Print | 4 | 1 | 0 | 2 | 0 | 0 | 1 |
 | Project | 12 | 8 | 2 | 1 | 0 | 0 | 1 |
 | Publish | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
-| Reports | 3 | 0 | 0 | 3 | 0 | 0 | 0 |
-| Standard | 5 | 3 | 2 | 0 | 0 | 0 | 0 |
-| Tools | 19 | 4 | 4 | 11 | 0 | 0 | 0 |
+| Reports | 3 | 0 | 3 | 0 | 0 | 0 | 0 |
+| Standard | 5 | 4 | 1 | 0 | 0 | 0 | 0 |
+| Tools | 19 | 8 | 1 | 10 | 0 | 0 | 0 |
 | Top Layout | 4 | 1 | 0 | 3 | 0 | 0 | 0 |
 
 ## Ledger correction - 2026-12-03
@@ -79,6 +79,42 @@ credit for the new MATCH is visible in the Activity Codes topic's audit evidence
 The administrative rows that wait on the missing Administration Guide (G57530-01) are
 listed with their closure criteria in
 [`CUBI_V26_ADMIN_GUIDE_GAP_G57530-01_2026-12-03.md`](CUBI_V26_ADMIN_GUIDE_GAP_G57530-01_2026-12-03.md).
+
+## Ledger correction - 2026-12-11 (CB-26 reports witness)
+
+Three Reports Toolbar rows, one Enterprise reason and the §3 disabled-command list were stale
+against the tree the CB-26 cascade ran on (`96e8eeba2`). The chapter-2 cut described a CUBI with no
+report store at all; the cascade pressed `Alt-T, P, P/G/B` and `Alt-T, W` in a real Chrome against
+the served build and read the registers back from the server, so the surfaces exist, state their own
+emptiness, and write.
+
+| row | before | after | evidence |
+| --- | --- | --- | --- |
+| Reports Toolbar > Report Wizard | GAP ("no report renderer or template store exists"; rail row disabled with `REASONS.reports`) | **PARTIAL** | `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/reports-cascade-v26.json` S1 + S5: the shell row `tools.generate-report` is enabled and runs `dialog.report-wizard`; the wizard offers 3 catalogue subjects agreeing across the wizard wait (activities, resources, risks), the list route (3) and the catalogue route (3), 8 columns for subject "activities", and Finish moved the stored register 0 -> 1 with the definition read back in the Reports window (1 row) |
+| Reports Toolbar > Report Groups | GAP ("the missing report store depends on it") | **PARTIAL** | same artifact S4: `dialog.report-groups` opens over the stored outline, states its emptiness at open ("No groups stored yet. Add names the outline below the Reports window r"), and one POST takes the register 0 -> 1 with ["GRP-CB26-96E8EEB22322"] listed in the dialog afterwards |
+| Reports Toolbar > Batch Reports | GAP ("a job queue that does not exist") | **PARTIAL** | same artifact S5 + S6: the member-add control accepts the definition the wizard stored in the same run ("RPT-CB26-96E8EEB22322"), create is gated until it is in the draft, and the read-back batch holds `members: ["RPT-CB26-96E8EEB22322"]` after 0 -> 1 |
+| Enterprise Toolbar > Reports | MATCH with an unevidenced reason | MATCH (witnessed) | same artifact S3 + S5: the Reports window tab opens over `serverRows 0` with the empty-register note ("No report definitions are stored for this project."), and lists 1 row after the wizard write |
+
+What the flip does not claim: no stored definition was previewed or exported, and no batch was run
+- the `Run` control's presence is proved (`runControl true`), its outcome is not. So the renderer and
+the run queue stay in the GAP register below, and `workspace-dialog-inventory.md` row 64
+"Reports runner" stays Missing.
+
+`node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs` and `--check` both pass at 139
+rows / 139 verdicts. The two tally tables in this file were rebuilt from that generated TSV, and the
+drift measured before the rebuild was four status labels (MATCH 71 -> 78, GAP 32 -> 27, PARTIAL 19 ->
+18, DOCUMENTED_DIVERGENCE 6 -> 5) and four toolbar rows (Action, Reports, Standard, Tools): earlier
+units flipped verdicts without recounting this file. `cubi-command-register.tsv` was regenerated by
+`extract-cubi-commands.mjs` and now reads 123 commands / 23 families with 54 carrying a disabled
+reason, of which 9 carry `disabledReason: always(...)`.
+
+The GAP register carried two more rows that other units had already closed. "currency dictionary in
+`administration_persistence.py`" is shipped - `toolbar-verdicts.tsv` line 13 is MATCH on PR #2280 - and
+what is actually dead is the `enterprise.currencies` rail command, which still carries
+`disabledReason: always(R.currencies)`; the row is restated as that. "Level Resources dialog bound to the
+existing leveling resolver (RES-002 MAPPED_NOT_PROVEN, Issue #1468)" is CB-16's closed work - line 120 is
+MATCH, the dialog reads and writes the resolver, and `ENG-KEY-K133` is VERIFIED on Help's `Shift+F9` chord -
+so the row now names only the five Help leveling rows the engine does not apply.
 
 ## Fixes shipped in this wave
 
@@ -152,25 +188,28 @@ command performs delete-and-join.
 
 ## Inactive commands, all determined (§3)
 
-The catalogue holds 112 rail commands; `cubi-command-register.tsv` records 54 of them as carrying a disabled reason.
-Two mechanisms produce those:
+The catalogue holds 123 rail commands across 23 families; `node docs/qa/tools/v26-help-parity-audit/extract-cubi-commands.mjs` regenerates
+`cubi-command-register.tsv` from `apps/web/src/workspace-toolbar-registry.ts`, and it records 54 of them as carrying a disabled reason.
+Those split into:
 
 | class | count | how it was settled |
 | --- | --- | --- |
-| unconditional (`disabledReason: always(...)`) | 15 | each one is listed below with the surface that owns the behaviour or the contract that is missing |
-| conditional (`whenWindow(...)`, capability callbacks, `adminOnly` role gate) | the remaining 39 | correct by design; a test asserts a window-scoped command states its reason outside its windows ("a command shown outside the window it can act on explains why") and another asserts an administrator command is refused for a non-administrator |
+| unconditional (`disabledReason: always(...)`) | 9 | each one is listed below with the surface that owns the behaviour or the contract that is missing |
+| conditional (`whenWindow(...)`, capability callbacks, `adminOnly` role gate) | the remaining 45 | correct by design; a test asserts a window-scoped command states its reason outside its windows ("a command shown outside the window it can act on explains why") and another asserts an administrator command is refused for a non-administrator |
 
-The 15 permanently disabled rail commands and their disposition: `project.additional-activities`
-(DIVERGENCE: one canonical Activities window, window tabs), `edit.fill-down` (DIVERGENCE: per-record editing in
-Activity Details), `edit.dissolve` (GAP, see fix 5), `enterprise.users` (DIVERGENCE: Global Administration owns it,
-§9 blocks platform rights for the Engineering persona), `enterprise.audit` (GAP: `/api/admin/audit` is read by
-Global Administration, no workspace surface), `enterprise.currencies` (GAP: no currency dictionary in
-`DICTIONARY_CODES`), `enterprise.udfs` (PARTIAL: the Administration User Defined Fields tab defines and updates
-fields for Activity, Project, Resource, Resource Assignment and WBS; Indicator, deletion and the remaining Help
-subject areas have no registry contract),
-`dict.activity-codes`, `dict.resource-codes`, `dict.project-codes` (GAP: no code dictionaries),
-`print.page-setup` (GAP: browser print dialog), `publish.pdf`, `publish.excel`, `publish.web` (ENTERPRISE_SCOPE),
-`reports.wizard` (GAP: no report renderer).
+The 9 commands that still carry `disabledReason: always(...)` - read out of the registry rather than recalled - and their disposition:
+`project.additional-activities` (DIVERGENCE: one canonical Activities window, window tabs), `edit.fill-down`
+(DIVERGENCE: per-record editing in Activity Details), `edit.dissolve` (GAP, see fix 5), `enterprise.currencies`
+(GAP: no `currency` code in `DICTIONARY_CODES`, `src/construction_pm/administration_persistence.py:230-241`),
+`dict.resource-codes`, `dict.project-codes` (GAP: no code dictionaries),
+`publish.pdf`, `publish.excel`, `publish.web` (ENTERPRISE_SCOPE).
+
+Six rows this list carried as permanently disabled no longer carry `disabledReason: always(...)`:
+`enterprise.users` (command:admin.users), `enterprise.audit` (command:admin.audit), `enterprise.udfs` (command:admin.udfs), `dict.activity-codes` (command:tools.activity-codes), `print.page-setup` (command:dialog.page-setup), `reports.wizard` (command:dialog.report-wizard). Each is dispositioned by its own verdict row
+in `toolbar-verdicts.tsv` instead. The registry's own wording for `enterprise.currencies` ("a currency
+dictionary has no server contract") is not settled here: `src/construction_pm/administration_api.py:385-528`
+stores currencies with the G57530-01 §6 fields, so that reason string needs its own unit before it is
+repeated as a gap.
 
 ## GAP register: what has to be built (§10 remaining items)
 
@@ -178,10 +217,10 @@ subject areas have no registry contract),
 | --- | --- |
 | code dictionaries (activity / resource / project) with value rows | Dictionaries x3, Assign Activity Codes |
 | UDF deletion, Indicator data type and the Activity Steps / Expenses / Issues / Work Products subject areas; the definition editor over `POST /p6/udfs/{version}` now ships on the Administration UDF tab | Dictionaries User Defined Fields (row stays PARTIAL) |
-| currency dictionary in `administration_persistence.py` | Action Currencies |
+| the `enterprise.currencies` rail command still carries `disabledReason: always(R.currencies)`, though the currency dictionary itself ships (`toolbar-verdicts.tsv` line 13 is MATCH on PR #2280: `src/construction_pm/administration_persistence.py` AdminCurrency, `administration_api.py:385-528`) - the rail path is dead, not the capability | Action Currencies (Enterprise rail) |
 | resource shifts, step-template browser, resource curves | Dictionaries x3 |
-| report store + renderer + batch scheduler | Reports x3, Edit Spell Check target |
-| Level Resources dialog bound to the existing leveling resolver (RES-002 MAPPED_NOT_PROVEN, Issue #1468) | Tools Level Resources |
+| report renderer and the batch run queue (the definition store, the group outline and the batch registry exist and were written on `96e8eeba2`: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/reports-cascade-v26.json` S4-S6) | Reports x3 (all three PARTIAL), Edit Spell Check target |
+| the five of Help's thirteen Level Resources rows that the leveling engine does not apply (the dialog and the eight applied controls shipped with CB-16, which left the verdict row MATCH: `toolbar-verdicts.tsv` line 120, `docs/workspace/architecture/workspace-dialog-inventory.md` "Level Resources - Implemented (CB-16)", `ENG-KEY-K133` VERIFIED on the `Shift+F9` chord) | Tools Level Resources (residual behaviour only) |
 | Global Change rule store | Tools Global Change, Find Replace |
 | job queue (services and status) | Tools Job Services, Job Status |
 | visualizer, check-schedule validator, progress spotlight/line, apply actuals, period-cost recalculation, auto-reorganization | Tools x7 |
