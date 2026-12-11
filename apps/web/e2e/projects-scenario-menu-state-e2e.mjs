@@ -398,7 +398,7 @@ async function main() {
     });
 
     const checkout = await scenario("P3", "checking the source out greys the entry with the service's sentence, and the merge route refuses for the same reason", async () => {
-      const rows = await page.evaluate(`(async () => (await fetch("/api/projects")).then((r) => r.json()))()`, { awaitPromise: true });
+      const rows = await page.evaluate(`(async () => (await fetch("/api/projects")).json())()`, { awaitPromise: true });
       const sourceRow = (rows.projects ?? []).find((entry) => entry.project_id === SOURCE);
       assert(sourceRow && typeof sourceRow.settings_revision === "number", `source row for the checkout: ${JSON.stringify(sourceRow)}`);
       const out = await page.evaluate(`(async () => {
@@ -454,7 +454,7 @@ async function main() {
       }
 
       // Put it back: the grey must come off, which only a live read can do.
-      const reRead = await page.evaluate(`(async () => (await fetch("/api/projects/${SOURCE}")).then((r) => r.json()))()`, { awaitPromise: true });
+      const reRead = await page.evaluate(`(async () => (await fetch("/api/projects/${SOURCE}")).json())()`, { awaitPromise: true });
       const revision = reRead.project?.settings_revision ?? reRead.settings_revision;
       assert(typeof revision === "number", `source row for the check-in: ${JSON.stringify(reRead).slice(0, 200)}`);
       const back = await page.evaluate(`(async () => {
