@@ -324,13 +324,19 @@ export function mountWorkspaceFindDialog(options: WorkspaceFindOptions): void {
 
   const close = (): void => {
     if (typeof dialog.close === "function" && dialog.open) {
+      // `dialog.close()` leaves the element mounted (a closed <dialog> is hidden, not gone), so the
+      // node would still answer `[data-find-dialog]` after the user dismissed it. The listener below
+      // removes it.
       dialog.close();
       return;
     }
     dialog.remove();
     options.onClosed?.();
   };
-  dialog.addEventListener("close", () => options.onClosed?.());
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    options.onClosed?.();
+  });
 
   const render = (): void => {
     body.innerHTML = findDialogMarkup({
