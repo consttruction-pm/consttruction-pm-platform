@@ -1,0 +1,149 @@
+// Static pre-flight for a witness harness (`apps/web/e2e/*-v26.mjs`).
+//
+// A browser witness costs a RAM window: build, preview boot, Chrome, several minutes of chords. If one
+// selector or command id inside it was renamed by a merge, that whole window is spent discovering a
+// scenario failure. This script reads only text, so it runs for free, and answers the one question worth
+// asking before the window: does every DOM hook, command id and API route the harness asserts still exist
+// in the merged sources?
+//
+// It cannot answer whether the product behaves as the row claims. A hook can resolve and the scenario can
+// still fail; this only removes "the harness is stale" from the list of reasons.
+//
+// Usage:  node preflight-witness-hooks.mjs <harness.mjs> [apps/web/src dir]
+// Exit:   0 all references resolve   1 at least one stale reference (nothing was run in a browser)
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const harness = process.argv[2];
+if (!harness || !fs.existsSync(harness)) {
+  console.error("usage: node preflight-witness-hooks.mjs <harness.mjs> [apps/web/src dir]");
+  if (harness) console.error(`harness not found: ${harness}`);
+  process.exit(2);
+}
+// <repo>/docs/qa/tools/v26-help-parity-audit -> up four is the checkout root; apps/web/src and
+// src/construction_pm are both measured from there.
+const repoRoot = path.join(here, "..", "..", "..", "..");
+const webSrc = path.resolve(process.argv[3] ?? path.join(repoRoot, "apps", "web", "src"));
+const pyRoot = path.join(repoRoot, "src", "construction_pm");
+// An unreadable corpus would report every reference as stale, which reads like a renamed product rather
+// than a wrong path; say which side is missing and stop.
+for (const [label, dir] of [["apps/web/src", webSrc], ["src/construction_pm", pyRoot]]) {
+  if (!fs.existsSync(dir)) {
+    console.error(`PREFLIGHT UNUSABLE: ${label} not found at ${dir} - pass the src dir as the second argument`);
+    process.exit(2);
+  }
+}
+
+const raw = fs.readFileSync(harness, "utf8");
+// Comments and import lines are not assertions; dropping them stops prose such as "see /reports/groups"
+// inside a note from becoming a phantom reference.
+const text = raw
+  .split(/\r?\n/)
+  .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line) && !/^\s*import\s/.test(line))
+  .join("\n");
+
+// Recursive: apps/web/src also holds enterprise/ and workbench/, and a hook defined there is as real as
+// one at the top level. Skipping those directories would report a working harness as stale.
+const readTs = (dir) =>
+  fs
+    .readdirSync(dir, { withFileTypes: true })
+    .flatMap((entry) => {
+      const p = path.join(dir, entry.name);
+      if (entry.isDirectory()) return readTs(p);
+      return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [fs.readFileSync(p, "utf8")] : [];
+    })
+    .join("\n");
+const corpus = readTs(webSrc);
+// Routes are dispatched on path segments inside the lifecycle router (`parts == ["groups"]`), so a literal
+// "/reports/groups" never appears in Python; the segment check below is what makes that case resolvable.
+const serverCorpus = [
+  ...fs
+    .readdirSync(path.join(pyRoot, "http"))
+    .filter((n) => n.endsWith(".py"))
+    .map((n) => path.join(pyRoot, "http", n)),
+  path.join(pyRoot, "preview", "server.py"),
+]
+  .filter((p) => fs.existsSync(p))
+  .map((p) => fs.readFileSync(p, "utf8"))
+  .join("\n");
+
+const uniq = (xs) => [...new Set(xs)].sort();
+// Template placeholders and concatenation fragments are the harness's own variables, not product strings.
+const concrete = (s) => !/[$'"+{}|\\]/.test(s) && s.length > 1;
+
+const attrNames = uniq([...text.matchAll(/\[([a-z-]+)(?=["\]\s.:])/g)].map((m) => m[1])).filter(
+  (n) => n.startsWith("data-") || n === "name" || n === "type"
+);
+const attrValues = uniq([...text.matchAll(/\[([a-z-]+)="([^"]+)"\]/g)].map((m) => `${m[1]}="${m[2]}"`)).filter((s) =>
+  concrete(s.split(/="|"/g).join(""))
+);
+// Map to the captured string *before* uniq: a Set of match arrays dedupes nothing, and the same command
+// id appearing four times reads as four references that all resolved.
+const commands = uniq([
+  ...text.matchAll(/"((?:dialog|tools|project|admin|window|file|view|edit)\.[a-z-]+)"/g),
+].map((m) => m[1]));
+const apiRoutes = uniq(
+  [...text.matchAll(/["'`](\/(?:api|p6|reports|session|projects|preview)[a-z0-9/_-]*)/g)].map((m) => m[1])
+).filter((r) => concrete(r.replace(/\//g, "")) && !r.includes("${"));
+
+// An attribute the sources emit with interpolation (`data-desktop-menu="${menu.id}"`) can never match a
+// literal here, so a literal miss is not a stale hook. Classify instead of crying wolf: an interpolated
+// attribute only has to prove its value token exists.
+//
+// Selector arguments are quoted with ' or " and contain the other quote freely, so one character class
+// cannot read them; match up to the closing quote of the same kind.
+const quotedSelectors = [...text.matchAll(/querySelector(?:All)?\(\s*'([^']+)'|querySelector(?:All)?\(\s*"([^"]+)"/g)].map(
+  (m) => m[1] ?? m[2]
+);
+const valueTokenExists = (v) => corpus.includes(`"${v}"`) || corpus.includes(`'${v}'`);
+const classifyPair = (pair) => {
+  if (corpus.includes(pair)) return null;
+  const cut = pair.indexOf('="');
+  const name = pair.slice(0, cut);
+  const value = pair.slice(cut + 2, -1);
+  if (name.startsWith("data-") && corpus.includes(`${name}="\${`) && valueTokenExists(value)) return null;
+  // Inside an OR selector ("[a], [b]") one branch that resolves is enough to keep the step alive; the
+  // never-matching siblings are dead fallbacks worth reporting, but they cannot fail a scenario.
+  const covered = quotedSelectors.some((sel) => {
+    const alts = sel.split(",").map((s) => s.trim());
+    return (
+      alts.length > 1 &&
+      alts.some((a) => a.includes(pair) && !corpus.includes(a)) &&
+      alts.some((a) => !a.includes(pair) && corpus.includes(a))
+    );
+  });
+  return covered ? "fallback" : "stale";
+};
+
+const stale = [];
+const report = (label, items, missing) => {
+  console.log(`${label}: ${items.length - missing.length}/${items.length} resolved${missing.length ? " | STALE: " + missing.join(", ") : ""}`);
+  stale.push(...missing.map((x) => `${label}: ${x}`));
+};
+
+console.log("harness:", path.relative(process.cwd(), harness) || harness);
+console.log("web sources:", webSrc);
+report("attr names", attrNames, attrNames.filter((n) => !corpus.includes(n)));
+const pairClasses = attrValues.map((p) => [p, classifyPair(p)]);
+report(
+  "attr=value pairs",
+  attrValues,
+  pairClasses.filter(([, k]) => k === "stale").map(([p]) => p)
+);
+const fallbacks = pairClasses.filter(([, k]) => k === "fallback").map(([p]) => p);
+if (fallbacks.length) console.log(`  never-match fallbacks inside a resolved OR selector (harmless): ${fallbacks.join(", ")}`);
+report("command ids", commands, commands.filter((c) => !corpus.includes(c)));
+const routeMisses = apiRoutes.filter((r) => {
+  const segments = r.split("/").filter((s) => s && !["api", "projects", "preview"].includes(s) && !s.includes("${"));
+  return !segments.every((seg) => serverCorpus.includes(seg) || corpus.includes(seg));
+});
+report("api routes", apiRoutes, routeMisses);
+
+console.log(
+  stale.length
+    ? `PREFLIGHT RED: ${stale.length} stale reference(s) - fix the harness or say so in the PR, do not spend the window`
+    : "PREFLIGHT GREEN: every asserted hook, command id and route resolves in the merged sources"
+);
+process.exit(stale.length ? 1 : 0);
