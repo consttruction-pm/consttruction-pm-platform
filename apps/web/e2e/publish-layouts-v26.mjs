@@ -38,11 +38,19 @@
  * and every row contains a "1" somewhere. The term is now derived from the painted names and the narrowing is
  * asserted, so the scenario can only pass on a view that is genuinely smaller than the project.
  *
+ * Run 3 then read the wrong bytes. Pinning the download folder to this run's artifacts also pins it as the
+ * folder Chrome uses for its own background component downloads, and an 883 KB CRX blob named "downloads.htm"
+ * landed there a second after the snapshot, which a plain directory diff happily returned as the publish. The
+ * file a publish produced is therefore identified by the dialog's own note - which names the file and its
+ * rows x columns - and bytes are accepted only once they post-date the click, have held their size for a poll
+ * and contain a table. The note's counts are then cross-checked against the parsed file, so a disagreement is
+ * reported instead of published over.
+ *
  * Usage (against a preview running the bundles this checkout builds):
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/publish-layouts-v26.mjs
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -427,19 +435,107 @@ async function waitForRegister(page, dialogSelector, wantIds = [], timeoutMs = 2
 }
 
 /** The file the browser actually wrote, discovered by diffing the download folder. */
-async function waitForNewDownload(beforeFiles, timeoutMs = 25000) {
-  const deadline = Date.now() + timeoutMs;
-  const known = new Set(beforeFiles);
-  while (Date.now() < deadline) {
-    const fresh = readdirSync(downloadDir).filter((name) => !known.has(name) && !name.endsWith(".crdownload"));
-    if (fresh.length) {
-      const fileName = fresh[0];
-      const text = readFileSync(join(downloadDir, fileName), "utf8");
-      return { fileName, text, bytes: Buffer.byteLength(text, "utf8") };
-    }
-    await sleep(150);
+/**
+ * The file names the dialog itself announces, with the counts beside each one. publishLayoutWrittenNote
+ * renders `${fileName} (${rowCount} × ${columnCount})` (apps/web/src/workspace-dialogs.ts:2179-2189), so
+ * this is the product's own claim about what Select wrote - used to identify the file rather than guessing
+ * from whichever entry appeared in the download folder, and cross-checked against the parsed bytes.
+ */
+async function announcedFiles(page, dialogSelector) {
+  const note = await page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
+    return (dialog?.querySelector("[data-publish-layout-written]")?.textContent || "").trim();
+  })()`);
+  const announced = new Map();
+  for (const match of note.matchAll(/([^\s,()]+\.publish\.html)\s*\((\d+)\s*×\s*(\d+)\)/g)) {
+    announced.set(match[1], { rowCount: Number(match[2]), columnCount: Number(match[3]) });
   }
-  throw new Error(`no download appeared in ${downloadDir} within ${timeoutMs}ms: ${JSON.stringify(readdirSync(downloadDir))}`);
+  return { note, announced };
+}
+
+/** Waits for Select to add one announced file to the note and returns it with the counts the dialog gave. */
+async function waitForAnnouncedFile(page, dialogSelector, before, timeoutMs = 25000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const { note, announced } = await announcedFiles(page, dialogSelector);
+    const fresh = [...announced.keys()].filter((name) => !before.has(name));
+    if (fresh.length === 1) return { note, fileName: fresh[0], ...announced.get(fresh[0]) };
+    if (fresh.length > 1) throw new Error(`Select announced more than one new file at once: ${JSON.stringify(fresh)}`);
+    await sleep(200);
+  }
+  const last = await announcedFiles(page, dialogSelector);
+  throw new Error(`the dialog never announced a new snapshot within ${timeoutMs}ms: "${last.note}"`);
+}
+
+function mtimeMsOrNull(name) {
+  try {
+    return statSync(join(downloadDir, name)).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+function sizeOfOrNull(name) {
+  try {
+    return statSync(join(downloadDir, name)).size;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Chrome keeps its own numbering for a repeated download name ("Classic-Schedule-Layout (1).publish.html"),
+ * while the dialog's note always names the slug publishFileName() produced. Both are the same file for the
+ * purposes of this witness, so the expected name is matched exactly first and then as a numbered twin.
+ */
+function matchesExpected(name, expectedName) {
+  if (name === expectedName) return true;
+  const dot = expectedName.lastIndexOf(".");
+  const stem = dot < 0 ? expectedName : expectedName.slice(0, dot);
+  const ext = dot < 0 ? "" : expectedName.slice(dot);
+  return new RegExp(`^${escapeRegex(stem)} \\(\\d+\\)${escapeRegex(ext)}$`).test(name);
+}
+
+/**
+ * The snapshot bytes the dialog just announced. Three hazards this closes, all of them met in the earlier
+ * runs: Chrome writes background component downloads into the same folder and they surface as "new files"
+ * (`downloads.htm`, an 883 KB CRX blob, was read instead of the snapshot on run 3); a second publish of the
+ * same layout reuses the same file name, so a directory diff alone never sees it; and a file can be listed
+ * while it is still being written. So the caller names the expected file, only a modification after the
+ * click counts, the size must hold still for one poll, and the bytes must look like a snapshot table.
+ */
+async function waitForNewDownload(beforeFiles, options = {}) {
+  const expectedName = options.expectedName ?? null;
+  const sinceMs = (options.sinceMs ?? 0) - 1500;
+  const timeoutMs = options.timeoutMs ?? 30000;
+  const known = new Map(beforeFiles.map((name) => [name, mtimeMsOrNull(name)]));
+  const rejected = new Set();
+  const sizes = new Map();
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    for (const name of readdirSync(downloadDir)) {
+      if (rejected.has(name) || name.endsWith(".crdownload")) continue;
+      if (expectedName && !matchesExpected(name, expectedName)) continue;
+      const mtime = mtimeMsOrNull(name);
+      if (mtime === null || mtime < sinceMs) continue;
+      const before = known.get(name);
+      if (before !== undefined && before !== null && mtime <= before) continue;
+      const size = sizeOfOrNull(name);
+      if (!size) continue;
+      if (sizes.get(name) !== size) {
+        sizes.set(name, size);
+        continue;
+      }
+      const text = readFileSync(join(downloadDir, name), "utf8");
+      if (!text.includes("<table")) {
+        rejected.add(name);
+        continue;
+      }
+      return { fileName: name, text, bytes: Buffer.byteLength(text, "utf8"), rejected: [...rejected] };
+    }
+    await sleep(200);
+  }
+  throw new Error(`no snapshot named ${expectedName ?? "any"} appeared in ${downloadDir} within ${timeoutMs}ms: ${JSON.stringify(readdirSync(downloadDir))}`);
 }
 
 /** Tick a register row through its own checkbox, then wait for the gate Help's Select button reads. */
@@ -476,6 +572,21 @@ async function pressSelect(page, dialogSelector) {
     return true;
   })()`);
   assert(clicked, "the Select button was missing or disabled at click time");
+}
+
+/**
+ * Clicks Select and returns the bytes of the file the dialog announced, together with the counts the dialog
+ * claimed beside that name. Every publish in this witness goes through here so the file identity always comes
+ * from the product's own note rather than from whichever entry the download folder happened to show first.
+ */
+async function selectAndCollect(page, dialogSelector) {
+  const { announced } = await announcedFiles(page, dialogSelector);
+  const beforeFiles = readdirSync(downloadDir);
+  const sinceMs = Date.now();
+  await pressSelect(page, dialogSelector);
+  const claim = await waitForAnnouncedFile(page, dialogSelector, announced);
+  const file = await waitForNewDownload(beforeFiles, { expectedName: claim.fileName, sinceMs });
+  return { ...file, claimedRows: claim.rowCount, claimedColumns: claim.columnCount };
 }
 
 /** One snapshot row per `<tr>` that carries cells; the header row is `<th>` only, so it drops out. */
@@ -819,10 +930,8 @@ async function main() {
       assert(rowId, `no register row to publish: ${JSON.stringify(shown)}`);
       const gate = await pickLayout(page, ACTIVITY_DIALOG, rowId, true);
       assert(gate.checked.includes(rowId), `the pick never reached the form: ${JSON.stringify(gate)}`);
-      const beforeFiles = readdirSync(downloadDir);
-      await pressSelect(page, ACTIVITY_DIALOG);
-      const file = await waitForNewDownload(beforeFiles);
-      downloads.push({ kind: "activity", layoutId: rowId, fileName: file.fileName, bytes: file.bytes });
+      const file = await selectAndCollect(page, ACTIVITY_DIALOG);
+      downloads.push({ kind: "activity", layoutId: rowId, fileName: file.fileName, bytes: file.bytes, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns });
       const settled = await waitForRegister(page, ACTIVITY_DIALOG, [rowId]);
       const headings = snapshotHeadings(file.text);
       const body = snapshotBodyRows(file.text);
@@ -846,6 +955,8 @@ async function main() {
         `snapshot headings ${JSON.stringify(headings)} are not the stored layout's visible columns in its own order ${JSON.stringify(expected)}`);
       assert(checks.hiddenColumnAbsent, `a column the layout hides reached the file: ${JSON.stringify({ headings, hidden: before.project.hiddenColumns })}`);
       assert(body.length === view.total, `snapshot wrote ${body.length} rows, the read model holds ${view.total} and the grid painted ${view.paintedRows}`);
+      assert(body.length === file.claimedRows && headings.length === file.claimedColumns,
+        `the dialog's note claims ${file.claimedRows} × ${file.claimedColumns} for ${file.fileName}, the bytes hold ${body.length} × ${headings.length}`);
       assert(checks.rowWidth, "a snapshot row does not line up with its headings");
       const values = body.flat().filter((cell) => cell !== "");
       assert(values.length > 0, "the snapshot has no values at all, so the cells were not read from the model");
@@ -911,14 +1022,15 @@ async function main() {
       await resetSurface(page);
       await sendChord(page, "Alt-T, <Publish letter>, A (while the grid is narrowed)", [altLetter("t"), publishParentKey, letterKey("a")]);
       const shown = await waitForRegister(page, ACTIVITY_DIALOG);
-      const beforeFiles = readdirSync(downloadDir);
-      await pickLayout(page, ACTIVITY_DIALOG, shown.rows[0], true);
-      await pressSelect(page, ACTIVITY_DIALOG);
-      const file = await waitForNewDownload(beforeFiles);
+      const pick = await pickLayout(page, ACTIVITY_DIALOG, shown.rows[0], true);
+      assert(pick.checked.includes(shown.rows[0]), `the pick never reached the form while narrowed: ${JSON.stringify(pick)}`);
+      const file = await selectAndCollect(page, ACTIVITY_DIALOG);
       const body = snapshotBodyRows(file.text);
-      downloads.push({ kind: "activity-while-narrowed", fileName: file.fileName, bytes: file.bytes, bodyRows: body.length, gridSearchMatched: narrowed.searchMatched, gridSearchTerm: term });
+      downloads.push({ kind: "activity-while-narrowed", fileName: file.fileName, bytes: file.bytes, bodyRows: body.length, gridSearchMatched: narrowed.searchMatched, gridSearchTerm: term, claimedRows: file.claimedRows });
       assert(body.length === wide.total,
         `snapshot wrote ${body.length} rows while the grid showed ${narrowed.searchMatched} of ${wide.total}: Help publishes all elements regardless of the view`);
+      assert(body.length === file.claimedRows,
+        `the note claims ${file.claimedRows} rows for ${file.fileName} while the bytes hold ${body.length}`);
       await page.evaluate(`(() => {
         const box = document.querySelector("[data-activity-filter]");
         if (!box) return false;
@@ -995,10 +1107,8 @@ async function main() {
       assert(shown.displayTypes[shown.rows.indexOf(tableLayout.layout_id)] === "Project Table",
         `the register row lost its Display Type before Select: ${JSON.stringify(shown.displayTypes)}`);
       await pickLayout(page, TRACKING_DIALOG, tableLayout.layout_id, true);
-      const beforeFiles = readdirSync(downloadDir);
-      await pressSelect(page, TRACKING_DIALOG);
-      const file = await waitForNewDownload(beforeFiles);
-      downloads.push({ kind: "tracking", layoutId: tableLayout.layout_id, fileName: file.fileName, bytes: file.bytes });
+      const file = await selectAndCollect(page, TRACKING_DIALOG);
+      downloads.push({ kind: "tracking", layoutId: tableLayout.layout_id, fileName: file.fileName, bytes: file.bytes, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns });
       const settled = await waitForRegister(page, TRACKING_DIALOG, [tableLayout.layout_id]);
       const headings = snapshotHeadings(file.text);
       const body = snapshotBodyRows(file.text);
@@ -1014,6 +1124,8 @@ async function main() {
       assert(headings.includes("activity.unlabelled_probe"), "a column with no stored label was not headed by its field id");
       assert(!headings.includes("Never published") && !headings.includes("activity.hidden_probe"), "a hidden column reached the snapshot");
       assert(body.length === restored.total, `snapshot wrote ${body.length} rows, the read model holds ${restored.total}`);
+      assert(body.length === file.claimedRows && headings.length === file.claimedColumns,
+        `the dialog's note claims ${file.claimedRows} × ${file.claimedColumns} for ${file.fileName}, the bytes hold ${body.length} × ${headings.length}`);
       assert(body.every((cells) => cells.length === headings.length), "a snapshot row does not line up with its headings");
       assert(body.some((cells) => cells.some((cell) => cell !== "")), "the snapshot has no values at all");
       assert(settled.writtenNote.includes(file.fileName), `the dialog's note does not report the file: "${settled.writtenNote}"`);
