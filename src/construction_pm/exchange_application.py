@@ -21,7 +21,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from .application.authorization import (
     AuthorizationContext,
@@ -250,6 +250,85 @@ CALENDAR_EXCEPTION_MODES = frozenset(
     }
 )
 
+# -- whole-project workbook ---------------------------------------------------
+# The workbook is a container over the datasets above: one sheet per dataset,
+# named exactly like its dataset code, so a file carries the same columns whether
+# it arrives as a sheet or as its own upload, and every sheet is validated by the
+# same ``_validate_import`` path.
+PROJECT_COLUMNS = (
+    "project_id",
+    "name",
+    "description",
+    "start_date",
+    "date_system",
+    "primary_calendar_id",
+    "status",
+    "business_domain",
+    "obs_responsible_manager",
+    "website_url",
+    "default_activity_type",
+    "default_percent_complete_type",
+    "default_duration_type",
+    "activity_id_prefix",
+    "activity_id_suffix",
+    "activity_id_increment",
+    "increment_activity_id",
+    "checkout_state",
+)
+# Every reference a row points at has to exist before the row is written.
+WORKBOOK_IMPORT_ORDER = (
+    "calendars",
+    "resources",
+    "wbs",
+    "activities",
+    "assignments",
+    "costs",
+    "relationships",
+)
+WORKBOOK_SHEET_ORDER = ("project",) + WORKBOOK_IMPORT_ORDER + ("risks",)
+WORKBOOK_MANIFEST_SHEET = "manifest"
+MANIFEST_COLUMNS = (
+    "kind",
+    "name",
+    "fields",
+    "field_count",
+    "row_count",
+    "importable",
+    "note",
+)
+# Sheets that travel with the workbook for provenance but are never written by an
+# import. Saying so is what stops a skipped sheet from being a silent discard.
+WORKBOOK_READ_ONLY_SHEETS = {
+    "project": "WORKBOOK_SHEET_PROJECT_IDENTITY_READONLY",
+    "risks": "WORKBOOK_SHEET_DATASET_READ_ONLY",
+    "manifest": "WORKBOOK_SHEET_MANIFEST_READONLY",
+}
+# Entities the mission asks a round trip to carry but no dataset covers yet. They
+# are stated in the manifest so their absence is a known gap, not a hidden one.
+WORKBOOK_UNEXPORTED_ENTITIES = (
+    {"entity": "baselines", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
+    {"entity": "baseline_activity_values", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
+    {"entity": "activity_constraints", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
+    {"entity": "user_defined_fields", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
+    {"entity": "activity_codes", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
+    {"entity": "roles", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
+)
+WORKBOOK_SCHEMA_VERSION = "p6-exchange-workbook.v1"
+_TYPED_XLSX_COLUMNS["project"] = (
+    frozenset({"activity_id_increment"}),
+    frozenset({"start_date"}),
+)
+# Domain errors whose message is a stable code the caller can act on. An apply
+# failure outside this set is reported as a generic apply failure.
+_KNOWN_APPLY_ERRORS = (
+    WBSPersistenceError,
+    ActivityPersistenceError,
+    RelationshipPersistenceError,
+    CalendarPersistenceError,
+    P6CalendarAPIError,
+    P6DataLimitError,
+)
+
 
 class ExchangeError(ValueError):
     """Raised when a dataset, request or file violates the exchange contract."""
@@ -274,6 +353,18 @@ def _iso(value: object) -> str | None:
 def _literal(text: str) -> str:
     if text.startswith(_FORMULA_PREFIXES):
         return "'" + text
+    return text
+
+
+def _unliteral(text: str) -> str:
+    """Reverse :func:`_literal` so an escaped value arrives unchanged.
+
+    Export prefixes a quote to anything a spreadsheet would evaluate, so without
+    the matching strip here a name beginning with ``-`` or ``=`` comes back
+    carrying a character that was never part of the stored record.
+    """
+    if text.startswith("'") and text[1:2] in _FORMULA_PREFIXES:
+        return text[1:]
     return text
 
 
@@ -506,11 +597,18 @@ def _validate_work_hour_rule(
     )
 
 
+def _pending_ids(
+    pending: Mapping[str, Iterable[str]] | None, dataset: str
+) -> set[str]:
+    """Identities another sheet of the same workbook is about to write."""
+    return set(pending.get(dataset, ())) if pending else set()
+
+
 def _raw_text(raw: Mapping[str, Any], field: str) -> str:
     value = raw.get(field)
     if value is None:
         return ""
-    return str(value).strip()
+    return _unliteral(str(value).strip())
 
 
 def _decimal_field_value(
@@ -562,6 +660,17 @@ def _cell_text(value: object) -> str:
     return str(value)
 
 
+@dataclass(frozen=True)
+class _SheetSpec:
+    """One worksheet: a sheet name, its canonical columns and its rows."""
+
+    name: str
+    columns: Sequence[str]
+    rows: Sequence[Mapping[str, object]]
+    numeric: frozenset[str] = frozenset()
+    dates: frozenset[str] = frozenset()
+
+
 def _xlsx_cell(
     value: object, *, numeric: bool, date_value: bool
 ) -> object:
@@ -575,7 +684,15 @@ def _xlsx_cell(
             number = Decimal(text)
         except (InvalidOperation, ValueError):
             return _literal(text)
-        return int(number) if number == number.to_integral_value() else float(number)
+        typed: object = (
+            int(number) if number == number.to_integral_value() else float(number)
+        )
+        # A numeric cell is only safe when it reads back as the same text the
+        # register holds: 10.50 written as a number comes back as 10.5, which is
+        # the same quantity in a different scale, and the register keeps scale.
+        if str(typed) != text:
+            return _literal(text)
+        return typed
     if date_value:
         try:
             return date.fromisoformat(text[:10])
@@ -584,22 +701,26 @@ def _xlsx_cell(
     return _literal(text)
 
 
-def _xlsx(
-    columns: Sequence[str],
-    rows: Sequence[Mapping[str, object]],
-    *,
-    numeric: frozenset[str] = frozenset(),
-    dates: frozenset[str] = frozenset(),
-) -> bytes:
+def _openpyxl():
     try:
         from openpyxl import Workbook
         from openpyxl.styles import Font
         from openpyxl.utils import get_column_letter
     except ImportError as exc:  # pragma: no cover - declared dependency
         raise ExchangeError("EXCHANGE_XLSX_UNAVAILABLE") from exc
-    workbook = Workbook()
-    sheet = workbook.active
-    sheet.title = "exchange"
+    return Workbook, Font, get_column_letter
+
+
+def _fill_sheet(
+    sheet,
+    columns: Sequence[str],
+    rows: Sequence[Mapping[str, object]],
+    *,
+    numeric: frozenset[str],
+    dates: frozenset[str],
+    Font,
+    get_column_letter,
+) -> None:
     sheet.append(list(columns))
     for cell in sheet[1]:
         cell.font = Font(bold=True)
@@ -621,9 +742,47 @@ def _xlsx(
     sheet.freeze_panes = "A2"
     if rows:
         sheet.auto_filter.ref = sheet.dimensions
+
+
+def _workbook(sheets: Sequence[_SheetSpec]) -> bytes:
+    """Write every sheet of a workbook through one writer.
+
+    A sheet with no rows is still written: an absent sheet cannot be told apart
+    from a sheet the writer dropped, and the manifest is meant to be trustworthy.
+    """
+    Workbook, Font, get_column_letter = _openpyxl()
+    workbook = Workbook()
+    for index, spec in enumerate(sheets):
+        sheet = workbook.active if index == 0 else workbook.create_sheet()
+        sheet.title = spec.name
+        _fill_sheet(
+            sheet,
+            spec.columns,
+            spec.rows,
+            numeric=spec.numeric,
+            dates=spec.dates,
+            Font=Font,
+            get_column_letter=get_column_letter,
+        )
     output = io.BytesIO()
     workbook.save(output)
     return output.getvalue()
+
+
+def _xlsx(
+    columns: Sequence[str],
+    rows: Sequence[Mapping[str, object]],
+    *,
+    numeric: frozenset[str] = frozenset(),
+    dates: frozenset[str] = frozenset(),
+) -> bytes:
+    return _workbook(
+        [
+            _SheetSpec(
+                "exchange", columns, rows, numeric=numeric, dates=dates
+            )
+        ]
+    )
 
 
 def _assert_xlsx_inflates_within_bound(archive: zipfile.ZipFile) -> None:
@@ -654,13 +813,14 @@ def _assert_xlsx_inflates_within_bound(archive: zipfile.ZipFile) -> None:
             raise ExchangeError("EXCHANGE_XLSX_INVALID") from exc
 
 
-def _decode_xlsx(content: str) -> tuple[list[str], list[dict[str, Any]]]:
-    """Decode a base64 XLSX payload into headers and DictReader-shaped rows.
+def _xlsx_values(content: str) -> tuple[int, list[tuple[str, list[tuple[Any, ...]]]]]:
+    """Decode a base64 XLSX payload into ``(active_index, [(sheet, rows), ...])``.
 
     The archive is inspected before openpyxl loads it: a workbook whose
     declared or actual uncompressed payload exceeds the bound is refused,
-    macro projects are refused, and row iteration stops at a fixed limit. This
-    keeps a small compressed payload from expanding without bound in memory.
+    macro projects are refused, and row iteration stops at a fixed limit that
+    covers the whole workbook rather than one sheet. This keeps a small
+    compressed payload from expanding without bound in memory.
     """
     try:
         payload = base64.b64decode(content, validate=True)
@@ -692,18 +852,67 @@ def _decode_xlsx(content: str) -> tuple[list[str], list[dict[str, Any]]]:
         )
     except Exception as exc:  # noqa: BLE001 - bounded file boundary
         raise ExchangeError("EXCHANGE_XLSX_INVALID") from exc
-    sheet = workbook.active
-    values: list[tuple[Any, ...]] = []
-    for row in sheet.iter_rows(values_only=True):
-        if len(values) >= MAX_XLSX_ROWS:
-            raise ExchangeError("EXCHANGE_XLSX_TOO_MANY_ROWS")
-        values.append(row)
+    try:
+        sheets: list[tuple[str, list[tuple[Any, ...]]]] = []
+        budget = MAX_XLSX_ROWS
+        for sheet in workbook.worksheets:
+            values: list[tuple[Any, ...]] = []
+            for row in sheet.iter_rows(values_only=True):
+                if budget <= 0:
+                    raise ExchangeError("EXCHANGE_XLSX_TOO_MANY_ROWS")
+                budget -= 1
+                values.append(row)
+            sheets.append((str(sheet.title), values))
+        try:
+            active_index = workbook.index(workbook.active)
+        except Exception:  # noqa: BLE001 - fall back to declaration order
+            active_index = 0
+        return active_index, sheets
+    finally:
+        close = getattr(workbook, "close", None)
+        if callable(close):
+            close()
+
+
+def _used_width(values: Sequence[tuple[Any, ...]]) -> int:
+    """The widest column any row of the sheet actually fills."""
+    width = 0
+    for row in values:
+        for index, value in enumerate(row):
+            if index >= width and value is not None and _cell_text(value) != "":
+                width = index + 1
+    return width
+
+
+def _sheet_rows(
+    values: Sequence[tuple[Any, ...]],
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Turn raw sheet values into headers plus DictReader-shaped rows.
+
+    A spreadsheet reader pads every row to the widest one in the sheet, so the
+    header row can end in empty cells while a lower row still fills that column.
+    Such a value has no label rather than a broken label: it is reported per row
+    as a shape problem, which keeps the refusal with the line the operator can fix.
+    A blank label *between* labelled columns does break the mapping, so that sheet
+    is refused outright.
+    """
     if not values:
         return [], []
-    headers = [_cell_text(value).strip() for value in values[0]]
-    if any(not header for header in headers):
+    header_row = values[0]
+    width = _used_width(values)
+    headers = [
+        _cell_text(header_row[index]).strip() if index < len(header_row) else ""
+        for index in range(width)
+    ]
+    labelled = 0
+    while labelled < width and headers[labelled]:
+        labelled += 1
+    if labelled == 0 and width > 0:
         raise ExchangeError("EXCHANGE_XLSX_INVALID_HEADERS")
-    if len(set(headers)) != len(headers):
+    if any(header for header in headers[labelled:]):
+        raise ExchangeError("EXCHANGE_XLSX_INVALID_HEADERS")
+    names = headers[:labelled]
+    if len(set(names)) != len(names):
         raise ExchangeError("EXCHANGE_XLSX_DUPLICATE_HEADERS")
     rows: list[dict[str, Any]] = []
     for values_row in values[1:]:
@@ -711,15 +920,23 @@ def _decode_xlsx(content: str) -> tuple[list[str], list[dict[str, Any]]]:
             continue
         raw = {
             header: _cell_text(value)
-            for header, value in zip(headers, values_row)
+            for header, value in zip(names, values_row)
         }
         if any(
             value is not None and _cell_text(value) != ""
-            for value in values_row[len(headers):]
+            for value in values_row[len(names):]
         ):
             raw[None] = "extra"
         rows.append(raw)
-    return headers, rows
+    return names, rows
+
+
+def _decode_xlsx(content: str) -> tuple[list[str], list[dict[str, Any]]]:
+    """Decode the active sheet of a base64 XLSX payload."""
+    active_index, sheets = _xlsx_values(content)
+    if not sheets:
+        return [], []
+    return _sheet_rows(sheets[active_index][1] if active_index < len(sheets) else [])
 
 
 def _format(value: object) -> str:
@@ -1107,6 +1324,682 @@ class ExchangeService:
             "work_hours": _json_text(work_hours),
         }
 
+    # -- whole-project workbook -----------------------------------------------
+
+    def export_workbook(
+        self,
+        *,
+        scope: BackendScope,
+        context: AuthorizationContext,
+        generated_at: datetime,
+        project: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        """Write one workbook with a sheet per exchange dataset.
+
+        A dataset with no rows keeps its sheet: a sheet that vanished from the
+        file cannot be told apart from one the writer never tried to write, and
+        the manifest is supposed to be readable on its own.
+        """
+        self._check(scope, context, Permission.PROJECT_READ)
+        specs: list[_SheetSpec] = []
+        entries: list[dict[str, Any]] = []
+        warnings: list[str] = []
+        for name in WORKBOOK_SHEET_ORDER:
+            numeric, dates = _TYPED_XLSX_COLUMNS.get(name, (frozenset(), frozenset()))
+            if name == "project":
+                columns: Sequence[str] = PROJECT_COLUMNS
+                rows: list[dict[str, object]] = [
+                    {column: project.get(column, "") for column in PROJECT_COLUMNS}
+                ]
+                sheet_warnings: list[str] = []
+                importable = False
+            else:
+                columns, rows, sheet_warnings = self._export_rows(scope, name, context)
+                importable = bool(EXCHANGE_DATASETS[name]["importable"])
+            warnings.extend(f"{name}: {text}" for text in sheet_warnings)
+            specs.append(_SheetSpec(name, columns, rows, numeric=numeric, dates=dates))
+            entries.append(
+                {
+                    "sheet": name,
+                    "dataset": name,
+                    "fields": list(columns),
+                    "field_count": len(columns),
+                    "row_count": len(rows),
+                    "importable": importable,
+                    "warnings": [f"{name}: {text}" for text in sheet_warnings],
+                    **(
+                        {"reason": WORKBOOK_READ_ONLY_SHEETS[name]}
+                        if name in WORKBOOK_READ_ONLY_SHEETS
+                        else {}
+                    ),
+                }
+            )
+        manifest_rows = [
+            {
+                "kind": "schema",
+                "name": WORKBOOK_SCHEMA_VERSION,
+                "fields": "",
+                "field_count": 0,
+                "row_count": 0,
+                "importable": "false",
+                "note": f"project_revision={scope.project_revision}",
+            }
+        ]
+        for entry in entries:
+            manifest_rows.append(
+                {
+                    "kind": "sheet",
+                    "name": entry["sheet"],
+                    "fields": ",".join(entry["fields"]),
+                    "field_count": entry["field_count"],
+                    "row_count": entry["row_count"],
+                    "importable": "true" if entry["importable"] else "false",
+                    "note": entry.get("reason") or "; ".join(entry["warnings"]),
+                }
+            )
+        for item in WORKBOOK_UNEXPORTED_ENTITIES:
+            manifest_rows.append(
+                {
+                    "kind": "unsupported_entity",
+                    "name": item["entity"],
+                    "fields": "",
+                    "field_count": 0,
+                    "row_count": 0,
+                    "importable": "false",
+                    "note": item["code"],
+                }
+            )
+        specs.append(
+            _SheetSpec(WORKBOOK_MANIFEST_SHEET, MANIFEST_COLUMNS, manifest_rows)
+        )
+        document = _workbook(specs)
+        content_type = _XLSX_CONTENT_TYPE
+        result: dict[str, Any] = {
+            "kind": "workbook",
+            "schema_version": WORKBOOK_SCHEMA_VERSION,
+            "format": "xlsx",
+            "generated_at": generated_at.isoformat(),
+            "project_revision": scope.project_revision,
+            "manifest": {
+                "sheets": entries,
+                "sheet_count": len(specs),
+                "dataset_count": len(entries) - 1,
+                "total_records": sum(
+                    int(entry["row_count"])
+                    for entry in entries
+                    if entry["sheet"] != "project"
+                ),
+                "unsupported_entities": [dict(item) for item in WORKBOOK_UNEXPORTED_ENTITIES],
+                "warnings": warnings,
+            },
+            "content_type": content_type,
+            "content_base64": base64.b64encode(document).decode("ascii"),
+            "content_sha256": hashlib.sha256(document).hexdigest(),
+        }
+        self._record_exchange(
+            "export",
+            "workbook",
+            status="succeeded",
+            result={"format": "xlsx", "row_count": result["manifest"]["total_records"]},
+            content_sha256=result["content_sha256"],
+        )
+        return result
+
+    def _validate_workbook(
+        self,
+        scope: BackendScope,
+        content: str,
+        *,
+        root_policy: str,
+    ) -> dict[str, Any]:
+        """Validate every sheet through the single-dataset importer.
+
+        Each sheet is re-encoded as canonical CSV before it reaches
+        ``_validate_import`` because that is the product's only importer: giving
+        the validation code a second entry shape would be the competing
+        architecture. The re-encode keeps the sheet's own headers, so a missing or
+        unknown column is reported by exactly the code that reports it for a
+        standalone upload.
+        """
+        if root_policy not in WBS_ROOT_POLICIES:
+            raise ExchangeError("EXCHANGE_WBS_ROOT_POLICY_UNKNOWN")
+        # The catalogue publishes one payload bound and the standalone importer
+        # enforces it, so the workbook is held to the same limit before any of its
+        # sheets are decoded.
+        if len(content) > MAX_IMPORT_CHARS:
+            raise ExchangeError("EXCHANGE_CONTENT_TOO_LARGE")
+        _, sheets = _xlsx_values(content)
+        entries: dict[str, dict[str, Any]] = {}
+        sheet_order: list[str] = []
+        parsed: dict[str, dict[str, Any]] = {}
+        errors: list[dict[str, Any]] = []
+        warnings: list[str] = []
+        pending: dict[str, set[str]] = {}
+        sheets_by_dataset: dict[str, tuple[list[str], list[list[Any]]]] = {}
+        seen: set[str] = set()
+        for title, values in sheets:
+            name = title.strip().lower()
+            if name in seen:
+                errors.append(
+                    {
+                        "sheet": title,
+                        "dataset": name,
+                        "row": 1,
+                        "field": "sheet",
+                        "code": "WORKBOOK_SHEET_DUPLICATE",
+                    }
+                )
+                continue
+            seen.add(name)
+            sheet_order.append(name)
+            headers, rows = _sheet_rows(values)
+            if name in WORKBOOK_READ_ONLY_SHEETS:
+                entries[name] = {
+                    "sheet": name,
+                    "dataset": name,
+                    "columns": headers,
+                    "row_count": len(rows),
+                    "importable": False,
+                    "valid": True,
+                    "accepted": 0,
+                    "rejected": 0,
+                    "errors": [],
+                    "warnings": [],
+                    "reason": WORKBOOK_READ_ONLY_SHEETS[name],
+                }
+                if rows:
+                    warnings.append(
+                        f"{name}: {len(rows)} row(s) not imported "
+                        f"({WORKBOOK_READ_ONLY_SHEETS[name]})"
+                    )
+                continue
+            if name not in EXCHANGE_DATASETS:
+                errors.append(
+                    {
+                        "sheet": title,
+                        "dataset": name,
+                        "row": 1,
+                        "field": "sheet",
+                        "code": "WORKBOOK_SHEET_UNKNOWN",
+                    }
+                )
+                continue
+            for index, row in enumerate(rows, start=2):
+                if None in row:
+                    errors.append(
+                        {
+                            "sheet": name,
+                            "dataset": name,
+                            "row": index,
+                            "field": "row",
+                            "code": "EXCHANGE_ROW_ARITY",
+                        }
+                    )
+            if not headers:
+                entries[name] = {
+                    "sheet": name,
+                    "dataset": name,
+                    "columns": list(EXCHANGE_DATASETS[name]["columns"]),
+                    "row_count": 0,
+                    "importable": True,
+                    "valid": True,
+                    "accepted": 0,
+                    "rejected": 0,
+                    "errors": [],
+                    "warnings": [],
+                    "mapped_columns": 0,
+                    "unknown_columns": [],
+                    "missing_columns": list(EXCHANGE_DATASETS[name]["columns"]),
+                }
+                warnings.append(f"{name}: sheet has no header row, nothing to import")
+                continue
+            sheets_by_dataset[name] = (headers, rows)
+
+        # Producers are validated ahead of the sheets that point at them, so a row
+        # may reference an identity another sheet of the same file creates. The
+        # report keeps the file's own sheet order; only validation is sequenced.
+        for dataset in WORKBOOK_IMPORT_ORDER:
+            sheet = sheets_by_dataset.pop(dataset, None)
+            if sheet is None:
+                continue
+            headers, rows = sheet
+            numeric = _TYPED_XLSX_COLUMNS.get(dataset, (frozenset(), frozenset()))[0]
+            result = self._validate_import(
+                scope,
+                dataset,
+                _csv(headers, rows, numeric=numeric),
+                "csv",
+                # Only the WBS sheet holds a project-parent row, so only it can
+                # take a root policy; the importer refuses the pair elsewhere.
+                root_policy=root_policy if dataset == "wbs" else "reject",
+                pending={name: set(identities) for name, identities in pending.items()},
+            )
+            canonical = list(EXCHANGE_DATASETS[dataset]["columns"])
+            mapped = [column for column in headers if column in canonical]
+            entry = {
+                "sheet": dataset,
+                "dataset": dataset,
+                "columns": canonical,
+                "row_count": int(result["row_count"]),
+                "importable": True,
+                "valid": bool(result["valid"]),
+                "accepted": int(result["accepted"]),
+                "rejected": int(result["rejected"]),
+                "errors": [
+                    {**error, "sheet": dataset, "dataset": dataset}
+                    for error in result["errors"]
+                ],
+                "warnings": [],
+                "mapped_columns": len(mapped),
+                "unknown_columns": [
+                    column for column in headers if column not in canonical
+                ],
+                "missing_columns": [
+                    column for column in canonical if column not in headers
+                ],
+            }
+            if result.get("wbs_root") is not None:
+                entry["wbs_root"] = result["wbs_root"]
+            entries[dataset] = entry
+            errors.extend(entry["errors"])
+            parsed[dataset] = result
+            identity = canonical[0]
+            written = {str(row[identity]) for row in result["parsed_rows"]}
+            root_plan = result.get("root_plan")
+            if root_plan is not None and root_plan["action"] != "create":
+                # The file's root row is folded into the target's own root, so no
+                # node in the target will ever carry the id the file gave it.
+                written.discard(str(root_plan["source_root_id"]))
+            pending[dataset] = written
+        ordered = [entries[name] for name in sheet_order if name in entries]
+        totals = {
+            field: sum(
+                int(entry.get(field, 0))
+                for entry in ordered
+                if entry.get("importable", False)
+            )
+            for field in ("row_count", "accepted", "rejected")
+        }
+        return {
+            "kind": "workbook",
+            "schema_version": WORKBOOK_SCHEMA_VERSION,
+            "format": "xlsx",
+            "sheets": [entry["sheet"] for entry in ordered],
+            "datasets": ordered,
+            "row_count": totals["row_count"],
+            "accepted": totals["accepted"],
+            "rejected": totals["rejected"],
+            "valid": not errors and all(bool(entry["valid"]) for entry in ordered),
+            "errors": errors,
+            "warnings": warnings,
+            "parsed_rows": parsed,
+        }
+    def _calendar_conflicts(
+        self,
+        scope: BackendScope,
+        context: AuthorizationContext,
+        parsed: Mapping[str, Mapping[str, Any]],
+    ):
+        """Protect the calendars already stored in the target, if any are incoming.
+
+        Versioned calendars are additions rather than replacements, and
+        ``_check_calendars`` already refuses an exact identity, so a conflict here
+        is evidence the operator reads, not a new refusal.
+        """
+        from .importing.calendar_baseline_protection import (
+            CalendarBaselineProtector,
+            CalendarIdentity,
+        )
+
+        rows = list((parsed.get("calendars") or {}).get("parsed_rows") or [])
+        if not rows or self.calendar_api is None:
+            return None
+
+        def identity(row: Mapping[str, Any]) -> CalendarIdentity:
+            def sequence(field: str) -> list[Any]:
+                value = row.get(field)
+                if isinstance(value, str):
+                    try:
+                        value = json.loads(value or "[]")
+                    except (TypeError, ValueError):
+                        value = []
+                return list(value) if isinstance(value, (list, tuple)) else []
+
+            base = row.get("base_calendar_id")
+            return CalendarIdentity(
+                calendar_id=str(row.get("calendar_id") or ""),
+                name=str(row.get("name") or ""),
+                working_weekdays=tuple(
+                    int(item) for item in sequence("working_weekdays")
+                ),
+                holiday_count=len(sequence("holidays")),
+                hours_per_day=str(row.get("hours_per_day") or ""),
+                parent_calendar_id=None if not base else str(base),
+                scope_tenant=scope.tenant_id,
+                scope_project=scope.project_id,
+            )
+
+        existing_rows = self._export_rows(scope, "calendars", context)[1]
+        protector = CalendarBaselineProtector(
+            existing_calendars={
+                str(row["calendar_id"]): identity(row) for row in existing_rows
+            }
+        )
+        return protector.run_full_check(
+            [identity(row) for row in rows], [], authorized_calendar_overwrites=()
+        )
+
+    def _stage_workbook(
+        self,
+        *,
+        scope: BackendScope,
+        session_id: str,
+        checked: Mapping[str, Any],
+        outcome: str,
+        protection_report=None,
+        created: Mapping[str, Sequence[str]] | None = None,
+        reason: str | None = None,
+    ) -> dict[str, Any]:
+        """Drive the seven staging stages from counters the run really produced.
+
+        The staging workflow records what happened; it does not decide what
+        happens. COMMIT is only completed for a batch that was written, and a
+        rolled-back batch stops at COMMIT with the rollback in its audit trail.
+        """
+        from .importing.calendar_baseline_protection import (
+            CalendarBaselineProtectionReport,
+        )
+        from .importing.staging_workflow import ImportStagingWorkflow, StagingStage
+
+        entries = list(checked["datasets"])
+        importable = [entry for entry in entries if entry.get("importable", False)]
+        workflow = ImportStagingWorkflow(
+            session_id=session_id,
+            project_id=scope.project_id,
+            tenant_id=scope.tenant_id,
+        )
+        workflow.complete_upload(
+            file_name=f"{scope.project_id}-exchange.xlsx",
+            file_format="xlsx",
+            sheet_count=len(entries),
+            total_rows=int(checked["row_count"]),
+        )
+        workflow.advance_to(StagingStage.MAPPING)
+        unmapped = [
+            {"entity": entry["dataset"], "field": field, "reason": "SOURCE_FIELD_UNKNOWN"}
+            for entry in importable
+            for field in entry.get("unknown_columns", [])
+        ] + [
+            {"entity": entry["dataset"], "field": field, "reason": "TARGET_COLUMN_MISSING"}
+            for entry in importable
+            for field in entry.get("missing_columns", [])
+        ]
+        workflow.complete_mapping(
+            entity_mappings_applied=len(importable),
+            fields_mapped=sum(int(entry.get("mapped_columns", 0)) for entry in importable),
+            fields_unmapped=len(unmapped),
+            unmapped_fields=unmapped,
+        )
+        workflow.advance_to(StagingStage.VALIDATION)
+        # One row is one validation pass: the row is the unit the importer accepts
+        # or refuses. Error counts stay at the file level, because a missing column
+        # is a defect of the sheet rather than of any row in it.
+        workflow.complete_validation(
+            total_checks=sum(int(entry["row_count"]) for entry in importable),
+            passed=sum(int(entry["accepted"]) for entry in importable),
+            warnings=len(checked.get("warnings", [])),
+            errors=len(checked.get("errors", [])),
+        )
+        if outcome == "blocked":
+            return self._staging_dict(workflow)
+        workflow.advance_to(StagingStage.CONFLICT_DETECTION)
+        workflow.complete_conflict_detection(
+            protection_report=(
+                protection_report
+                if protection_report is not None
+                else CalendarBaselineProtectionReport()
+            )
+        )
+        workflow.advance_to(StagingStage.PREVIEW)
+        workflow.complete_preview(
+            entities_to_import={
+                entry["dataset"]: int(entry["accepted"])
+                for entry in importable
+                if int(entry["accepted"])
+            },
+            total_records=int(checked["accepted"]),
+        )
+        if outcome == "preview":
+            # A preview stops at the tab the operator is still deciding on.
+            # Advancing it to COMMIT would write a completion for a batch that
+            # nothing persisted.
+            return self._staging_dict(workflow)
+        workflow.advance_to(StagingStage.COMMIT)
+        if outcome == "rolled_back":
+            # Nothing was committed, so the trail records the refusal rather than a
+            # completion that the transaction undid.
+            workflow.rollback_commit(reason or "EXCHANGE_APPLY_FAILED")
+            return self._staging_dict(workflow)
+        written = {str(key): list(value) for key, value in (created or {}).items()}
+        workflow.complete_commit(
+            records_persisted=sum(len(value) for value in written.values()),
+            entities_persisted={key: len(value) for key, value in written.items()},
+            transaction_id=session_id,
+        )
+        workflow.advance_to(StagingStage.RESULTS)
+        workflow.complete_results()
+        return self._staging_dict(workflow)
+
+    @staticmethod
+    def _staging_dict(workflow) -> dict[str, Any]:
+        """Serialize a staging session with its audit trail.
+
+        ``to_dict`` omits the session's own ``audit_log`` unless a results summary
+        was produced, and the trail is the part this run has to keep.
+        """
+        payload = workflow.session.to_dict()
+        payload["audit_entries"] = list(workflow.session.audit_log)
+        return payload
+
+    def preview_workbook(
+        self,
+        *,
+        scope: BackendScope,
+        content: str,
+        context: AuthorizationContext,
+        occurred_at: datetime,
+        wbs_root_policy: str = "reject",
+    ) -> dict[str, Any]:
+        self._check(scope, context, Permission.PROJECT_READ)
+        result = self._validate_workbook(scope, content, root_policy=wbs_root_policy)
+        parsed = result.pop("parsed_rows")
+        report = self._calendar_conflicts(scope, context, parsed)
+        result["conflicts"] = (
+            [] if report is None else [conflict.to_dict() for conflict in report.conflicts]
+        )
+        result["staging"] = self._stage_workbook(
+            scope=scope,
+            session_id=self._request_sha("workbook", content, "xlsx", wbs_root_policy)[:16],
+            checked=result,
+            outcome="preview" if result["valid"] else "blocked",
+            protection_report=report,
+        )
+        self._record_run(
+            scope=scope,
+            dataset="workbook",
+            mode="preview",
+            content=content,
+            import_format="xlsx",
+            actor_id=context.user_id,
+            occurred_at=occurred_at,
+            result=result,
+            idempotency_key=None,
+            root_policy=wbs_root_policy,
+        )
+        self._record_exchange(
+            "preview", "workbook", status="succeeded" if result["valid"] else "failed",
+            result={"format": "xlsx", "valid": result["valid"],
+                    "row_count": result["row_count"], "accepted": result["accepted"],
+                    "rejected": result["rejected"]},
+        )
+        return result
+
+    def apply_workbook(
+        self,
+        *,
+        scope: BackendScope,
+        content: str,
+        idempotency_key: str,
+        context: AuthorizationContext,
+        occurred_at: datetime,
+        wbs_root_policy: str = "reject",
+    ) -> dict[str, Any]:
+        self._check(scope, context, Permission.PROJECT_WRITE)
+        if not isinstance(idempotency_key, str) or not idempotency_key.strip():
+            raise ExchangeError("EXCHANGE_IDEMPOTENCY_KEY_REQUIRED")
+        key = idempotency_key.strip()
+        request_sha = self._request_sha("workbook", content, "xlsx", wbs_root_policy)
+        session_id = request_sha[:16]
+        existing = self.store.read_idempotency(scope.tenant_id, scope.project_id, key)
+        if existing is not None:
+            if existing.request_sha256 != request_sha:
+                raise ExchangeIdempotencyReuse("EXCHANGE_IDEMPOTENCY_KEY_REUSE")
+            run = self.store.read_run(scope.tenant_id, scope.project_id, existing.run_id)
+            if run is None:
+                raise ExchangeError("EXCHANGE_RUN_NOT_FOUND")
+            self._record_exchange(
+                "apply", "workbook", status="replayed", run_id=run.run_id
+            )
+            return {**run.result, "run_id": run.run_id, "replayed": True}
+
+        checked = self._validate_workbook(
+            scope, content, root_policy=wbs_root_policy
+        )
+        parsed = checked.pop("parsed_rows")
+        report = self._calendar_conflicts(scope, context, parsed)
+        checked["conflicts"] = (
+            [] if report is None else [conflict.to_dict() for conflict in report.conflicts]
+        )
+        if not checked["valid"]:
+            checked["atomic"] = True
+            checked["replayed"] = False
+            # Nothing was written, so there was nothing to undo: this is the
+            # difference between a refused file and a rolled-back transaction.
+            checked["rolled_back"] = False
+            checked["staging"] = self._stage_workbook(
+                scope=scope,
+                session_id=session_id,
+                checked=checked,
+                outcome="blocked",
+            )
+            self._record_run(
+                scope=scope,
+                dataset="workbook",
+                mode="apply",
+                content=content,
+                import_format="xlsx",
+                actor_id=context.user_id,
+                occurred_at=occurred_at,
+                result=checked,
+                idempotency_key=key,
+                root_policy=wbs_root_policy,
+            )
+            self._record_exchange("apply", "workbook", status="failed", result=checked)
+            return checked
+        if self.transaction_manager is None:
+            raise ExchangeError("EXCHANGE_TRANSACTION_UNAVAILABLE")
+
+        try:
+            with self.transaction_manager.transaction():
+                created: dict[str, list[str]] = {}
+                for dataset in WORKBOOK_IMPORT_ORDER:
+                    entry = parsed.get(dataset)
+                    if entry is None or not entry["parsed_rows"]:
+                        continue
+                    created[dataset] = self._apply_rows(
+                        scope,
+                        dataset,
+                        entry["parsed_rows"],
+                        context,
+                        root_plan=entry.get("root_plan"),
+                    )
+                applied = dict(checked)
+                applied["created"] = created
+                applied["created_count"] = sum(len(rows) for rows in created.values())
+                applied["atomic"] = True
+                applied["replayed"] = False
+                applied["valid"] = True
+                applied["staging"] = self._stage_workbook(
+                    scope=scope,
+                    session_id=session_id,
+                    checked=checked,
+                    outcome="committed",
+                    protection_report=report,
+                    created=created,
+                )
+                run = self._record_run(
+                    scope=scope,
+                    dataset="workbook",
+                    mode="apply",
+                    content=content,
+                    import_format="xlsx",
+                    actor_id=context.user_id,
+                    occurred_at=occurred_at,
+                    result=applied,
+                    idempotency_key=key,
+                    commit=False,
+                    root_policy=wbs_root_policy,
+                )
+        except Exception as exc:  # noqa: BLE001 - the whole workbook is one unit
+            known_code = (
+                str(exc)
+                if isinstance(exc, _KNOWN_APPLY_ERRORS)
+                else "EXCHANGE_APPLY_FAILED"
+            )
+            failed = self._invalid(
+                "workbook",
+                (),
+                int(checked.get("row_count", 0)),
+                [],
+                [{"row": 0, "field": "apply", "code": known_code}],
+            )
+            failed["kind"] = "workbook"
+            failed["format"] = "xlsx"
+            failed["atomic"] = True
+            failed["rolled_back"] = True
+            failed["datasets"] = checked["datasets"]
+            failed["conflicts"] = checked["conflicts"]
+            failed["warnings"] = checked["warnings"]
+            failed["staging"] = self._stage_workbook(
+                scope=scope,
+                session_id=session_id,
+                checked=checked,
+                outcome="rolled_back",
+                protection_report=report,
+                reason=known_code,
+            )
+            # A rolled-back workbook does not reserve the key: the operator fixes
+            # the sheet and retries with the same one.
+            self._record_run(
+                scope=scope,
+                dataset="workbook",
+                mode="apply",
+                content=content,
+                import_format="xlsx",
+                actor_id=context.user_id,
+                occurred_at=occurred_at,
+                result=failed,
+                idempotency_key=None,
+                root_policy=wbs_root_policy,
+            )
+            self._record_exchange("apply", "workbook", status="failed", result=failed)
+            return failed
+        applied["run_id"] = run.run_id
+        self._record_exchange(
+            "apply", "workbook", status="succeeded", result=applied, run_id=run.run_id
+        )
+        return applied
+
     # -- import ---------------------------------------------------------------
 
     def preview_import(
@@ -1137,6 +2030,7 @@ class ExchangeService:
             occurred_at=occurred_at,
             result=result,
             idempotency_key=None,
+            root_policy=root_policy,
         )
         self._record_exchange(
             "preview", dataset, status="succeeded" if result["valid"] else "failed", result=result
@@ -1191,6 +2085,7 @@ class ExchangeService:
                 occurred_at=occurred_at,
                 result=result,
                 idempotency_key=key,
+                root_policy=root_policy,
             )
             self._record_exchange("apply", dataset, status="failed", result=result)
             return result
@@ -1226,23 +2121,14 @@ class ExchangeService:
                     result=applied,
                     idempotency_key=key,
                     commit=False,
+                    root_policy=root_policy,
                 )
         except Exception as exc:  # noqa: BLE001 - the batch is rolled back as a unit
             # A known domain error carries a stable code the caller can act on;
             # anything else is reported as a generic apply failure.
             known_code = (
                 str(exc)
-                if isinstance(
-                    exc,
-                    (
-                        WBSPersistenceError,
-                        ActivityPersistenceError,
-                        RelationshipPersistenceError,
-                        CalendarPersistenceError,
-                        P6CalendarAPIError,
-                        P6DataLimitError,
-                    ),
-                )
+                if isinstance(exc, _KNOWN_APPLY_ERRORS)
                 else "EXCHANGE_APPLY_FAILED"
             )
             failed = self._invalid(
@@ -1276,6 +2162,7 @@ class ExchangeService:
                 occurred_at=occurred_at,
                 result=failed,
                 idempotency_key=None,
+                root_policy=root_policy,
             )
             self._record_exchange("apply", dataset, status="failed", result=failed)
             return failed
@@ -1591,7 +2478,16 @@ class ExchangeService:
         content: str,
         import_format: str = "csv",
         root_policy: str = "reject",
+        pending: Mapping[str, Iterable[str]] | None = None,
     ) -> dict[str, Any]:
+        """Validate one register.
+
+        ``pending`` is the set of identities a whole-workbook run has already
+        accepted in the sheets ahead of this one. A standalone upload has none,
+        so a reference to an id the file has not created yet stays an error; a
+        workbook sheet may point at a row its own calendar, WBS, resource or
+        activity sheet is about to write.
+        """
         spec = EXCHANGE_DATASETS.get(dataset)
         if spec is None:
             raise ExchangeError("EXCHANGE_DATASET_UNKNOWN")
@@ -1641,11 +2537,11 @@ class ExchangeService:
 
         if dataset == "resources":
             parsed, row_errors, root_plan = self._validate_resource_dataset(
-                scope, clean_rows
+                scope, clean_rows, pending=pending
             )
         else:
             parsed, row_errors, root_plan = self._validate_register_dataset(
-                scope, dataset, clean_rows, root_policy=root_policy
+                scope, dataset, clean_rows, root_policy=root_policy, pending=pending
             )
         errors.extend(row_errors)
 
@@ -1671,12 +2567,21 @@ class ExchangeService:
         return result
 
     def _validate_resource_dataset(
-        self, scope: BackendScope, rows: Sequence[tuple[int, Mapping[str, Any]]]
+        self,
+        scope: BackendScope,
+        rows: Sequence[tuple[int, Mapping[str, Any]]],
+        *,
+        pending: Mapping[str, Iterable[str]] | None = None,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], None]:
         errors: list[dict[str, Any]] = []
         parsed: list[dict[str, Any]] = []
+        known_calendars = {
+            item.calendar_id for item in self.resource_api.calendar_repository.list(scope)
+        } | _pending_ids(pending, "calendars")
         for offset, raw in rows:
-            row, row_errors = self._validate_resource_row(scope, offset, raw)
+            row, row_errors = self._validate_resource_row(
+                scope, offset, raw, known_calendars=known_calendars
+            )
             errors.extend(row_errors)
             if not row_errors:
                 parsed.append(row)
@@ -1722,6 +2627,7 @@ class ExchangeService:
         rows: Sequence[tuple[int, Mapping[str, Any]]],
         *,
         root_policy: str = "reject",
+        pending: Mapping[str, Iterable[str]] | None = None,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
         errors: list[dict[str, Any]] = []
         parsed: list[dict[str, Any]] = []
@@ -1741,24 +2647,28 @@ class ExchangeService:
 
         root_plan: dict[str, Any] | None = None
         if dataset == "activities":
-            self._check_activities(scope, parsed, errors)
+            self._check_activities(scope, parsed, errors, pending=pending)
         elif dataset == "wbs":
             root_plan = self._check_wbs(
                 scope, parsed, errors, root_policy=root_policy
             )
         elif dataset == "assignments":
-            self._check_assignments(scope, parsed, errors)
+            self._check_assignments(scope, parsed, errors, pending=pending)
         elif dataset == "calendars":
             self._check_calendars(scope, parsed, errors)
         elif dataset == "relationships":
-            self._check_relationships(scope, parsed, errors)
+            self._check_relationships(scope, parsed, errors, pending=pending)
         else:
-            self._check_costs(scope, parsed, errors)
+            self._check_costs(scope, parsed, errors, pending=pending)
         return parsed, errors, root_plan
 
     def _check_activities(
-        self, scope: BackendScope, rows: Sequence[Mapping[str, Any]],
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
         errors: list[dict[str, Any]],
+        *,
+        pending: Mapping[str, Iterable[str]] | None = None,
     ) -> None:
         existing = {item.activity_id for item in self.activity_repository.list(scope)}
         wbs_ids = {
@@ -1768,7 +2678,7 @@ class ExchangeService:
                 if self.wbs_repository is not None
                 else ()
             )
-        }
+        } | _pending_ids(pending, "wbs")
         seen: set[str] = set()
         for row in rows:
             activity_id = row["activity_id"]
@@ -1945,21 +2855,27 @@ class ExchangeService:
         return plan
 
     def _check_assignments(
-        self, scope: BackendScope, rows: Sequence[Mapping[str, Any]],
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
         errors: list[dict[str, Any]],
+        *,
+        pending: Mapping[str, Iterable[str]] | None = None,
     ) -> None:
         if self.assignment_service is None:
             raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
         existing = {
             item.assignment_id for item in self.assignment_service.list(scope)
         }
-        activity_ids = {item.activity_id for item in self.activity_repository.list(scope)}
+        activity_ids = {
+            item.activity_id for item in self.activity_repository.list(scope)
+        } | _pending_ids(pending, "activities")
         resource_ids = {
             item.resource_id
             for item in self.resource_repository.list(
                 scope.tenant_id, scope.project_id, scope.project_revision
             )
-        }
+        } | _pending_ids(pending, "resources")
         seen: set[str] = set()
         for row in rows:
             assignment_id = row["assignment_id"]
@@ -1984,13 +2900,19 @@ class ExchangeService:
                 )
 
     def _check_costs(
-        self, scope: BackendScope, rows: Sequence[Mapping[str, Any]],
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
         errors: list[dict[str, Any]],
+        *,
+        pending: Mapping[str, Iterable[str]] | None = None,
     ) -> None:
         if self.expense_service is None:
             raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
         existing = {item.expense_id for item in self.expense_service.list(scope)}
-        activity_ids = {item.activity_id for item in self.activity_repository.list(scope)}
+        activity_ids = {
+            item.activity_id for item in self.activity_repository.list(scope)
+        } | _pending_ids(pending, "activities")
         wbs_ids = {
             item.wbs_id
             for item in (
@@ -1998,7 +2920,7 @@ class ExchangeService:
                 if self.wbs_repository is not None
                 else ()
             )
-        }
+        } | _pending_ids(pending, "wbs")
         seen: set[str] = set()
         for row in rows:
             expense_id = row["expense_id"]
@@ -2081,14 +3003,20 @@ class ExchangeService:
                 cursor = bases.get(cursor)
 
     def _check_relationships(
-        self, scope: BackendScope, rows: Sequence[Mapping[str, Any]],
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
         errors: list[dict[str, Any]],
+        *,
+        pending: Mapping[str, Iterable[str]] | None = None,
     ) -> None:
         if self.relationship_api is None:
             raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
         existing = list(self.relationship_api.repository.list(scope))
         existing_ids = {item.relationship_id for item in existing}
-        activity_ids = {item.activity_id for item in self.activity_repository.list(scope)}
+        activity_ids = {
+            item.activity_id for item in self.activity_repository.list(scope)
+        } | _pending_ids(pending, "activities")
         links = {
             (item.predecessor_id, item.successor_id, item.relationship_type.value)
             for item in existing
@@ -2480,13 +3408,17 @@ class ExchangeService:
         )
 
     def _validate_resource_row(
-        self, scope: BackendScope, line: int, raw: Mapping[str, Any]
+        self,
+        scope: BackendScope,
+        line: int,
+        raw: Mapping[str, Any],
+        *,
+        known_calendars: set[str] | None = None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         errors: list[dict[str, Any]] = []
 
         def text(field: str) -> str | None:
-            value = (raw.get(field) or "").strip()
-            return value or None
+            return _raw_text(raw, field) or None
 
         resource_id = text("resource_id")
         if resource_id is None or len(resource_id) > 64:
@@ -2500,10 +3432,14 @@ class ExchangeService:
         parent = text("parent_resource_id")
         calendar_id = text("calendar_id")
         if calendar_id is not None:
-            known = {
-                item.calendar_id
-                for item in self.resource_api.calendar_repository.list(scope)
-            }
+            known = (
+                {
+                    item.calendar_id
+                    for item in self.resource_api.calendar_repository.list(scope)
+                }
+                if known_calendars is None
+                else known_calendars
+            )
             if calendar_id not in known:
                 errors.append(
                     _row_error(line, "calendar_id", "RESOURCE_CALENDAR_NOT_FOUND")
@@ -2610,6 +3546,7 @@ class ExchangeService:
         result: Mapping[str, Any],
         idempotency_key: str | None,
         commit: bool = True,
+        root_policy: str = "reject",
     ) -> ExchangeImportRun:
         content_sha = hashlib.sha256(content.encode("utf-8")).hexdigest()
         stored_result = {
@@ -2640,7 +3577,9 @@ class ExchangeService:
                     tenant_id=scope.tenant_id,
                     project_id=scope.project_id,
                     idempotency_key=idempotency_key,
-                    request_sha256=self._request_sha(dataset, content, import_format),
+                    request_sha256=self._request_sha(
+                        dataset, content, import_format, root_policy
+                    ),
                     run_id=run.run_id,
                     occurred_at=occurred_at.isoformat(),
                 )

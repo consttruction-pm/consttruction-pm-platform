@@ -1,0 +1,876 @@
+"""Whole-project XLSX exchange: export, staging, persisted cross-project round trip.
+
+Every assertion here goes through the authenticated HTTP routes of the preview
+runtime, so the workbook is proved as an application capability rather than as a
+library function: a file is downloaded, edited or replayed, uploaded again, and
+the rows are read back from the canonical tables.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+from construction_pm.activity_master_repository import ActivityPersistenceError
+from construction_pm.exchange_application import (
+    ACTIVITY_COLUMNS,
+    ASSIGNMENT_COLUMNS,
+    COST_COLUMNS,
+    EXCHANGE_DATASETS,
+    MANIFEST_COLUMNS,
+    MAX_IMPORT_CHARS,
+    PROJECT_COLUMNS,
+    RELATIONSHIP_COLUMNS,
+    RESOURCE_COLUMNS,
+    WBS_COLUMNS,
+    WORKBOOK_IMPORT_ORDER,
+    WORKBOOK_MANIFEST_SHEET,
+    WORKBOOK_READ_ONLY_SHEETS,
+    WORKBOOK_SCHEMA_VERSION,
+    WORKBOOK_SHEET_ORDER,
+    WORKBOOK_UNEXPORTED_ENTITIES,
+)
+from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
+from construction_pm.preview.runtime import open_preview_runtime
+from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
+from test_exchange_calendar_relationship import (
+    _apply,
+    _create_project,
+    _csv,
+    _export,
+    _json,
+    _rows,
+    _seed_source_calendars,
+)
+
+
+SRC = "wb-rt-src"
+DST = "wb-rt-dst"
+XLSX_CONTENT_TYPE = (
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+)
+SOURCE_TABLES = {
+    "calendars": "calendar_master",
+    "resources": "p6_resource_master",
+    "wbs": "wbs_master",
+    "activities": "activity_master",
+    "assignments": "p6_resource_assignment",
+    "costs": "p6_expense",
+    "relationships": "relationship_master",
+}
+# Values that a spreadsheet would evaluate if it read them as a formula. Export
+# escapes them and import has to give them back untouched.
+FORMULA_NAMES = ("-Site works", "=Crew lead", "+Setting out", "@Access road")
+
+
+def _request(app, method: str, path: str, *, body: dict | None = None, cookie: str):
+    raw = b"" if body is None else json.dumps(body).encode()
+    captured: dict[str, object] = {}
+
+    def start_response(status, headers) -> None:
+        captured["status"] = status
+        captured["headers"] = dict(headers)
+
+    environ = {
+        "REQUEST_METHOD": method,
+        "PATH_INFO": path.partition("?")[0],
+        "QUERY_STRING": path.partition("?")[2],
+        "CONTENT_LENGTH": str(len(raw)),
+        "wsgi.input": io.BytesIO(raw),
+        "HTTP_COOKIE": f"cp_session={cookie}",
+    }
+    chunks = b"".join(app(environ, start_response))
+    return int(str(captured["status"]).split(" ", 1)[0]), chunks, captured["headers"]
+
+
+def _workbook(app, cookie: str, project_id: str):
+    return _request(
+        app, "GET", f"/api/projects/{project_id}/exchange/workbook", cookie=cookie
+    )
+
+
+def _workbook_bytes(app, cookie: str, project_id: str) -> bytes:
+    status, body, headers = _workbook(app, cookie, project_id)
+    assert status == 200, body[:400]
+    assert headers["Content-Type"] == XLSX_CONTENT_TYPE
+    assert headers["Content-Disposition"].endswith(f"{project_id}-exchange.xlsx")
+    assert headers["X-Content-SHA256"] == hashlib.sha256(body).hexdigest()
+    return body
+
+
+def _table(content: bytes) -> dict[str, tuple[list[str], list[list[object]]]]:
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(io.BytesIO(content), read_only=True)
+    try:
+        tables: dict[str, tuple[list[str], list[list[object]]]] = {}
+        for name in workbook.sheetnames:
+            rows = [
+                [cell.value for cell in line] for line in workbook[name].iter_rows()
+            ]
+            headers = [str(value) for value in (rows[0] if rows else [])]
+            tables[name] = (headers, rows[1:])
+        return tables
+    finally:
+        workbook.close()
+
+
+def _wb_preview(app, cookie: str, project_id: str, content: bytes, policy: str = "map"):
+    status, body, _ = _request(
+        app,
+        "POST",
+        f"/api/projects/{project_id}/exchange/workbook/preview",
+        body={"content": base64.b64encode(content).decode("ascii"),
+              "wbs_root_policy": policy},
+        cookie=cookie,
+    )
+    return status, _json(body)
+
+
+def _wb_apply(
+    app, cookie: str, project_id: str, content: bytes, key: str, policy: str = "map"
+):
+    status, body, _ = _request(
+        app,
+        "POST",
+        f"/api/projects/{project_id}/exchange/workbook",
+        body={
+            "content": base64.b64encode(content).decode("ascii"),
+            "idempotency_key": key,
+            "wbs_root_policy": policy,
+        },
+        cookie=cookie,
+    )
+    return status, _json(body)
+
+
+def _apply_ok(app, cookie: str, project_id: str, dataset: str, content: str, key: str) -> dict:
+    status, result = _apply(app, cookie, project_id, dataset, content, key)
+    assert status == 200, (dataset, json.dumps(result.get("errors"), ensure_ascii=False)[:1200])
+    return result
+
+
+def _seed_entities(app, cookie: str, project_id: str) -> None:
+    """Build a source project through the ordinary application write paths."""
+    _seed_source_calendars(app, cookie, project_id)
+    root = f"WBS-{project_id}"
+    resources = _csv(
+        [
+            {
+                "resource_id": "RES-WB-1",
+                "name": "Earthworks crew",
+                "resource_type": "labor",
+                "calendar_id": "CAL-SHIFT",
+                "default_units_per_time": "8",
+                "unit_of_measure": "hours",
+                "email": "crew@cubi.example",
+                "is_active": "true",
+            },
+            {
+                "resource_id": "RES-WB-2",
+                "name": "=Crew lead",
+                "resource_type": "labor",
+                "parent_resource_id": "RES-WB-1",
+                "calendar_id": "CAL-CHILD",
+                # A scale the numeric cell cannot carry: it must survive as text.
+                "default_units_per_time": "0.50",
+                "unit_of_measure": "hour",
+                "is_active": "true",
+            },
+            {
+                "resource_id": "RES-WB-3",
+                "name": "Tower crane",
+                "resource_type": "nonlabor",
+                "default_units_per_time": "1",
+                "unit_of_measure": "each",
+                "is_active": "false",
+            },
+        ],
+        RESOURCE_COLUMNS,
+    )
+    _apply_ok(app, cookie, project_id, "resources", resources, "wb-resources")
+
+    wbs = _csv(
+        [
+            {"wbs_id": "WBS-WB-A", "code": "2", "name": "-Site works",
+             "parent_wbs_id": root, "sequence_number": "10"},
+            {"wbs_id": "WBS-WB-B", "code": "2.1", "name": "Foundation",
+             "parent_wbs_id": "WBS-WB-A", "sequence_number": "11"},
+            {"wbs_id": "WBS-WB-C", "code": "3", "name": "@Access road",
+             "parent_wbs_id": root, "sequence_number": "12"},
+        ],
+        WBS_COLUMNS,
+    )
+    _apply_ok(app, cookie, project_id, "wbs", wbs, "wb-wbs")
+
+    activities = _csv(
+        [
+            {"activity_id": "ACT-WB-1", "name": "Clearing",
+             "activity_type": "Task Dependent", "status": "In Progress",
+             "actual_start": "2026-01-05", "expected_finish": "2026-01-09",
+             "duration_value": "5", "duration_unit": "working-day",
+             "percent_complete": "40", "wbs_id": "WBS-WB-A"},
+            {"activity_id": "ACT-WB-2", "name": "+Setting out",
+             "activity_type": "Resource Dependent", "status": "Not Started",
+             "duration_value": "3.5", "duration_unit": "working-day",
+             "percent_complete": "0", "wbs_id": "WBS-WB-B"},
+            {"activity_id": "ACT-WB-3", "name": "Excavation",
+             "activity_type": "Task Dependent", "status": "Completed",
+             "actual_start": "2026-01-10", "expected_finish": "2026-01-12",
+             "duration_value": "2", "duration_unit": "working-hour",
+             "percent_complete": "100", "wbs_id": "WBS-WB-C"},
+            {"activity_id": "ACT-WB-4", "name": "Backfill",
+             "activity_type": "Start Milestone", "status": "Not Started",
+             "duration_value": "0", "duration_unit": "working-day",
+             "percent_complete": "0", "wbs_id": "WBS-WB-B"},
+        ],
+        ACTIVITY_COLUMNS,
+    )
+    _apply_ok(app, cookie, project_id, "activities", activities, "wb-activities")
+
+    relationships = _csv(
+        [
+            {"relationship_id": "REL-WB-1", "predecessor_id": "ACT-WB-1",
+             "successor_id": "ACT-WB-2", "relationship_type": "FS",
+             "lag_value": "2", "lag_unit": "working-day"},
+            {"relationship_id": "REL-WB-2", "predecessor_id": "ACT-WB-1",
+             "successor_id": "ACT-WB-3", "relationship_type": "SS",
+             "lag_value": "-1", "lag_unit": "working-day"},
+            {"relationship_id": "REL-WB-3", "predecessor_id": "ACT-WB-2",
+             "successor_id": "ACT-WB-3", "relationship_type": "FF",
+             "lag_value": "0", "lag_unit": "working-day"},
+            {"relationship_id": "REL-WB-4", "predecessor_id": "ACT-WB-2",
+             "successor_id": "ACT-WB-4", "relationship_type": "SF",
+             "lag_value": "1.5", "lag_unit": "working-hour"},
+        ],
+        RELATIONSHIP_COLUMNS,
+    )
+    _apply_ok(app, cookie, project_id, "relationships", relationships, "wb-rels")
+
+    assignments = _csv(
+        [
+            {"assignment_id": "RA-WB-1", "activity_id": "ACT-WB-1",
+             "resource_id": "RES-WB-1", "units": "10.50", "actual_units": "2.25",
+             "remaining_units": "8.25", "planned_cost": "100.10",
+             "actual_cost": "20.05", "remaining_cost": "80.05",
+             "unit": "hours", "currency": "USD", "calendar_id": "CAL-SHIFT"},
+            {"assignment_id": "RA-WB-2", "activity_id": "ACT-WB-2",
+             "resource_id": "RES-WB-3", "units": "1", "actual_units": "0",
+             "remaining_units": "1", "planned_cost": "0", "actual_cost": "0",
+             "remaining_cost": "0", "currency": "USD"},
+        ],
+        ASSIGNMENT_COLUMNS,
+    )
+    _apply_ok(app, cookie, project_id, "assignments", assignments, "wb-ras")
+
+    costs = _csv(
+        [
+            {"expense_id": "EXP-WB-1", "name": "Haulage", "category": "Other",
+             "activity_id": "ACT-WB-1", "expense_date": "2026-01-06",
+             "planned_cost": "100.10", "actual_cost": "20.05",
+             "remaining_cost": "80.05", "currency": "USD", "note": "imported"},
+            {"expense_id": "EXP-WB-2", "name": "-Plant standby", "category": "Equipment",
+             "wbs_id": "WBS-WB-A", "expense_date": "2026-01-07",
+             "planned_cost": "12", "actual_cost": "0", "remaining_cost": "12",
+             "currency": "USD", "note": ""},
+        ],
+        COST_COLUMNS,
+    )
+    _apply_ok(app, cookie, project_id, "costs", costs, "wb-costs")
+
+
+def _projects(app, cookie: str) -> None:
+    _create_project(app, cookie, SRC, "Workbook round trip source")
+    _create_project(app, cookie, DST, "Workbook round trip target")
+
+
+def _snapshot(app, cookie: str, project_id: str) -> dict[str, list[dict[str, str]]]:
+    return {
+        dataset: _rows(_export(app, cookie, project_id, dataset))
+        for dataset in WORKBOOK_IMPORT_ORDER
+    }
+
+
+def _fingerprints(snapshot: dict[str, list[dict[str, str]]]) -> dict[str, str]:
+    return {
+        dataset: hashlib.sha256(
+            json.dumps(rows, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        for dataset, rows in snapshot.items()
+    }
+
+
+def _by_id(rows: list[dict[str, str]], dataset: str) -> dict[str, dict[str, str]]:
+    key = EXCHANGE_DATASETS[dataset]["columns"][0]
+    return {row[key]: row for row in rows}
+
+
+def _diff(
+    source: list[dict[str, str]],
+    target: list[dict[str, str]],
+    dataset: str,
+    *,
+    source_only_expected: list[str],
+    field_transforms: dict[str, tuple[str, str]] | None = None,
+) -> list[str]:
+    """Field-level comparison of one dataset, keyed by its canonical identity.
+
+    ``field_transforms`` registers a change the product documents rather than
+    loses: a value may differ only in exactly the stated source-to-target pair.
+    """
+    key = EXCHANGE_DATASETS[dataset]["columns"][0]
+    src = _by_id(source, dataset)
+    dst = _by_id(target, dataset)
+    problems: list[str] = []
+    source_only = sorted(set(src) - set(dst))
+    if source_only != sorted(source_only_expected):
+        problems.append(f"{dataset}: unexpected source-only rows {source_only}")
+    for identity in sorted(set(src) & set(dst)):
+        for field in EXCHANGE_DATASETS[dataset]["columns"]:
+            left = src[identity].get(field, "")
+            right = dst[identity].get(field, "")
+            if left == right:
+                continue
+            documented = (field_transforms or {}).get(field)
+            if documented is not None and (left, right) == documented:
+                continue
+            problems.append(
+                f"{dataset}:{identity}.{field} = {left!r} -> {right!r}"
+            )
+    return problems
+
+
+def _register(
+    runtime, dataset: str, project_id: str, identity: str
+) -> dict[str, object]:
+    """Read one record straight from the canonical table it was written to."""
+    table = SOURCE_TABLES[dataset]
+    key = EXCHANGE_DATASETS[dataset]["columns"][0]
+    cursor = runtime.connection.execute(
+        f"SELECT * FROM {table} WHERE project_id = ? AND {key} = ?",
+        (project_id, identity),
+    )
+    names = [column[0] for column in cursor.description]
+    row = cursor.fetchone()
+    assert row is not None, f"{dataset}:{identity} was never stored"
+    return dict(zip(names, row))
+
+
+def _table_counts(runtime, project_id: str) -> dict[str, int]:
+    return {
+        dataset: int(
+            runtime.connection.execute(
+                f"SELECT COUNT(*) FROM {table} WHERE project_id = ?", (project_id,)
+            ).fetchone()[0]
+        )
+        for dataset, table in SOURCE_TABLES.items()
+    }
+
+
+def test_workbook_export_writes_every_sheet_and_a_manifest(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        _create_project(runtime.app, cookie, "wb-only", "Seeded only")
+        _seed_entities(runtime.app, cookie, SRC)
+        body = _workbook_bytes(runtime.app, cookie, SRC)
+        tables = _table(body)
+
+        assert list(tables) == [*WORKBOOK_SHEET_ORDER, WORKBOOK_MANIFEST_SHEET]
+        for dataset in WORKBOOK_IMPORT_ORDER:
+            assert tables[dataset][0] == list(EXCHANGE_DATASETS[dataset]["columns"])
+        assert tables["project"][0] == list(PROJECT_COLUMNS)
+        # An empty register is still a sheet: a missing sheet cannot be told
+        # apart from a sheet the writer dropped.
+        assert tables["risks"][0] == list(EXCHANGE_DATASETS["risks"]["columns"])
+        assert tables["risks"][1] == []
+        assert {row[0] for row in tables["project"][1]} == {SRC}
+
+        headers, rows = tables[WORKBOOK_MANIFEST_SHEET]
+        assert headers == list(MANIFEST_COLUMNS)
+        schema = [row for row in rows if row[0] == "schema"]
+        assert len(schema) == 1
+        assert schema[0][MANIFEST_COLUMNS.index("name")] == WORKBOOK_SCHEMA_VERSION
+        assert "project_revision=" in str(
+            schema[0][MANIFEST_COLUMNS.index("note")]
+        )
+        sheet_rows = {row[1]: row for row in rows if row[0] == "sheet"}
+        # The manifest describes the sheets it ships beside, and itself is the
+        # last sheet a reader reaches.
+        assert sorted(sheet_rows) == sorted(set(tables) - {WORKBOOK_MANIFEST_SHEET})
+        for name, entry in sheet_rows.items():
+            declared = int(entry[MANIFEST_COLUMNS.index("row_count")])
+            assert declared == len(tables[name][1]), name
+        unsupported = {
+            row[1] for row in rows if row[0] == "unsupported_entity"
+        }
+        assert unsupported == {gap["entity"] for gap in WORKBOOK_UNEXPORTED_ENTITIES}
+        assert {
+            row[1]
+            for row in rows
+            if row[0] == "sheet"
+            and row[MANIFEST_COLUMNS.index("importable")] == "true"
+        } == set(WORKBOOK_IMPORT_ORDER)
+        for name in ("project", "risks"):
+            assert (
+                sheet_rows[name][MANIFEST_COLUMNS.index("note")]
+                == WORKBOOK_READ_ONLY_SHEETS[name]
+            ), name
+    finally:
+        runtime.close()
+
+
+def test_workbook_round_trip_between_projects_preserves_every_field(
+    tmp_path: Path,
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        _seed_entities(runtime.app, cookie, SRC)
+        before_source = _snapshot(runtime.app, cookie, SRC)
+        before_target = _table_counts(runtime, DST)
+        assert sum(len(rows) for rows in before_source.values()) > 0
+
+        content = _workbook_bytes(runtime.app, cookie, SRC)
+        status, preview = _wb_preview(runtime.app, cookie, DST, content)
+        assert status == 200, preview
+        assert preview["valid"] is True, preview["errors"]
+        assert preview["schema_version"] == WORKBOOK_SCHEMA_VERSION
+        assert preview["errors"] == []
+        entries = {entry["sheet"]: entry for entry in preview["datasets"]}
+        assert entries["project"]["importable"] is False
+        assert entries["project"]["reason"] == WORKBOOK_READ_ONLY_SHEETS["project"]
+        assert entries["manifest"]["reason"] == WORKBOOK_READ_ONLY_SHEETS["manifest"]
+        assert any("project:" in warning for warning in preview["warnings"])
+        staging = preview["staging"]
+        # A preview has no COMMIT: the operator has not confirmed the batch yet.
+        assert staging["current_stage"] == "preview"
+        assert staging["commit"] is None
+        assert staging["upload"]["sheet_count"] == len(preview["datasets"])
+        assert staging["validation"]["total_checks"] == preview["row_count"]
+        assert staging["validation"]["errors"] == 0
+        assert staging["preview"]["total_records"] == preview["accepted"]
+
+        status, applied = _wb_apply(runtime.app, cookie, DST, content, "wb-apply-1")
+        assert status == 200, applied
+        assert applied["valid"] is True and applied["replayed"] is False
+        assert applied["atomic"] is True
+        assert set(applied["created"]) == set(WORKBOOK_IMPORT_ORDER)
+        assert f"WBS-{SRC}" not in applied["created"]["wbs"]
+        assert applied["created_count"] == sum(
+            len(ids) for ids in applied["created"].values()
+        )
+        commit = applied["staging"]["commit"]
+        assert commit["records_persisted"] == applied["created_count"]
+        assert applied["staging"]["results"]["final_status"] == "completed"
+
+        after_target = _table_counts(runtime, DST)
+        assert {
+            dataset: after_target[dataset] - before_target[dataset]
+            for dataset in after_target
+        } == {dataset: len(ids) for dataset, ids in applied["created"].items()}
+
+        after_source = _snapshot(runtime.app, cookie, DST)
+        problems: list[str] = []
+        for dataset in WORKBOOK_IMPORT_ORDER:
+            if dataset == "wbs":
+                # ``map`` is the documented root handling: the file's root row is
+                # not written and its children attach to the target's own root.
+                expected_missing = [f"WBS-{SRC}"]
+                transforms = {
+                    "parent_wbs_id": (f"WBS-{SRC}", f"WBS-{DST}")
+                }
+            else:
+                expected_missing = []
+                transforms = None
+            problems.extend(
+                _diff(
+                    before_source[dataset],
+                    after_source[dataset],
+                    dataset,
+                    source_only_expected=expected_missing,
+                    field_transforms=transforms,
+                )
+            )
+        assert problems == []
+
+        # The spreadsheet guard is a property of the file, never of the record:
+        # the register holds the value the source project held.
+        assert _register(runtime, "wbs", DST, "WBS-WB-A")["name"] == "-Site works"
+        assert _register(runtime, "resources", DST, "RES-WB-2")["name"] == "=Crew lead"
+        assert _register(runtime, "activities", DST, "ACT-WB-2")["name"] == "+Setting out"
+        assert _register(runtime, "costs", DST, "EXP-WB-2")["name"] == "-Plant standby"
+        assert (
+            _register(runtime, "resources", DST, "RES-WB-2")[
+                "default_units_per_time"
+            ]
+            == "0.50"
+        )
+        assert str(
+            _register(runtime, "relationships", DST, "REL-WB-4")["lag_value"]
+        ) == "1.5"
+        # Only the row that hung off the source root is re-parented; the rest of the
+        # hierarchy keeps the parent the source project recorded.
+        assert _register(runtime, "wbs", DST, "WBS-WB-A")["parent_wbs_id"] == f"WBS-{DST}"
+        assert _register(runtime, "wbs", DST, "WBS-WB-B")["parent_wbs_id"] == "WBS-WB-A"
+
+        # The source project is untouched by having been exported and imported.
+        assert _fingerprints(_snapshot(runtime.app, cookie, SRC)) == _fingerprints(
+            before_source
+        )
+
+        replay_status, replay = _wb_apply(runtime.app, cookie, DST, content, "wb-apply-1")
+        assert replay_status == 200, replay
+        assert replay["replayed"] is True
+        assert _table_counts(runtime, DST) == after_target
+
+        reuse_status, reuse = _wb_apply(
+            runtime.app, cookie, DST, content, "wb-apply-1", policy="reject"
+        )
+        assert reuse_status == 409, reuse
+        assert reuse["code"] == "EXCHANGE_IDEMPOTENCY_KEY_REUSE"
+
+        reexport = _table(_workbook_bytes(runtime.app, cookie, DST))
+        extras: dict[str, list[str]] = {}
+        for dataset in WORKBOOK_IMPORT_ORDER:
+            original = _table(content)[dataset]
+            key = EXCHANGE_DATASETS[dataset]["columns"][0]
+            position = original[0].index(key)
+            imported = {row[position] for row in original[1]}
+            written = {row[position] for row in reexport[dataset][1]}
+            # Every identity the file brought is still there after the round trip,
+            # except the one row whose absence is the documented root mapping.
+            expected_gone = {f"WBS-{SRC}"} if dataset == "wbs" else set()
+            assert imported - written == expected_gone, (
+                dataset,
+                sorted(imported - written),
+            )
+            extras[dataset] = sorted(written - imported)
+        # The only surplus rows are the ones the target project owned before the
+        # import: its seeded default calendar and its own WBS root.
+        assert sorted(name for name, extra in extras.items() if extra) == [
+            "calendars",
+            "wbs",
+        ], extras
+        assert extras["wbs"] == [f"WBS-{DST}"]
+        assert extras["calendars"], extras
+        assert all(
+            name.startswith("CUBI-") and name.endswith("-CAL")
+            for name in extras["calendars"]
+        ), extras
+    finally:
+        runtime.close()
+
+
+def test_workbook_root_policy_decides_the_second_project_root(tmp_path: Path) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        _seed_entities(runtime.app, cookie, SRC)
+        content = _workbook_bytes(runtime.app, cookie, SRC)
+        before = _table_counts(runtime, DST)
+
+        status, rejected = _wb_preview(runtime.app, cookie, DST, content, policy="reject")
+        assert status == 200, rejected
+        assert rejected["valid"] is False
+        root_errors = [
+            error
+            for error in rejected["errors"]
+            if error["code"] == "WBS_ROOT_CONFLICT"
+        ]
+        assert [error["sheet"] for error in root_errors] == ["wbs"]
+        assert root_errors[0]["row"] > 1
+
+        status, refused = _wb_apply(
+            runtime.app, cookie, DST, content, "wb-reject-1", policy="reject"
+        )
+        assert status == 400, refused
+        assert refused["rolled_back"] is False
+        assert refused["staging"]["status"] == "blocked"
+        assert _table_counts(runtime, DST) == before
+
+        edited = _append_activity_on_the_source_root(content, SRC)
+        status, mapped = _wb_preview(runtime.app, cookie, DST, edited, policy="map")
+        assert status == 200, mapped
+        # Mapping the root row does not invent the source root id inside the
+        # target, so a row that still points at it is refused rather than
+        # silently re-parented or dropped.
+        assert mapped["valid"] is False
+        assert {"ACTIVITY_WBS_NOT_FOUND", "WBS_PARENT_NOT_FOUND"} & {
+            error["code"] for error in mapped["errors"]
+        }
+        status, blocked = _wb_apply(runtime.app, cookie, DST, edited, "wb-map-1")
+        assert status == 400, blocked
+        assert _table_counts(runtime, DST) == before
+    finally:
+        runtime.close()
+
+
+def _append_activity_on_the_source_root(content: bytes, project_id: str) -> bytes:
+    """Simulate the operator adding a row that hangs off the file's WBS root."""
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(io.BytesIO(content))
+    try:
+        sheet = workbook["activities"]
+        headers = [cell.value for cell in sheet[1]]
+        sheet.append(
+            [
+                {
+                    "activity_id": "ACT-WB-9",
+                    "name": "On the source root",
+                    "activity_type": "Task Dependent",
+                    "status": "Not Started",
+                    "duration_value": "1",
+                    "duration_unit": "working-day",
+                    "percent_complete": "0",
+                    "wbs_id": f"WBS-{project_id}",
+                }.get(str(header), "")
+                for header in headers
+            ]
+        )
+        output = io.BytesIO()
+        workbook.save(output)
+        return output.getvalue()
+    finally:
+        workbook.close()
+
+
+def test_workbook_apply_is_atomic_when_a_later_dataset_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        _seed_entities(runtime.app, cookie, SRC)
+        content = _workbook_bytes(runtime.app, cookie, SRC)
+        before = _table_counts(runtime, DST)
+        original = P6ActivityMasterAPI.create
+        state = {"fail": True}
+
+        def inject_fault(self, activity, *, auth_context):
+            if state["fail"]:
+                raise ActivityPersistenceError("ACTIVITY_PERSISTENCE_FAULT")
+            return original(self, activity, auth_context=auth_context)
+
+        monkeypatch.setattr(P6ActivityMasterAPI, "create", inject_fault)
+        status, failed = _wb_apply(runtime.app, cookie, DST, content, "wb-atomic-1")
+        assert status == 400, failed
+        assert failed["rolled_back"] is True
+        assert [error["code"] for error in failed["errors"]] == [
+            "ACTIVITY_PERSISTENCE_FAULT"
+        ]
+        assert _table_counts(runtime, DST) == before
+        staging = failed["staging"]
+        assert staging["status"] == "rolled_back"
+        assert staging["commit"] is None
+        assert "ROLLBACK:ACTIVITY_PERSISTENCE_FAULT" in {
+            entry["message"] for entry in staging["audit_entries"]
+        }
+        # Earlier datasets are not left behind as orphans, and the refused
+        # attempt does not burn the key the operator will retry with.
+        state["fail"] = False
+        status, retry = _wb_apply(runtime.app, cookie, DST, content, "wb-atomic-1")
+        assert status == 200, retry
+        assert retry["replayed"] is False
+        assert _table_counts(runtime, DST) != before
+        assert _table_counts(runtime, DST)["activities"] == (
+            before["activities"] + len(retry["created"]["activities"])
+        )
+    finally:
+        runtime.close()
+
+
+def test_workbook_upload_refuses_a_read_only_role_and_another_tenant_project(
+    tmp_path: Path,
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
+        newcomer = runtime.sessions.create(DEMO_USERS_BY_ROLE["newcomer"])
+        _projects(runtime.app, admin.session_id)
+        _seed_entities(runtime.app, admin.session_id, SRC)
+        content = _workbook_bytes(runtime.app, admin.session_id, SRC)
+
+        status, _body, _headers = _workbook(runtime.app, viewer.session_id, SRC)
+        assert status == 200
+        preview_status, preview = _wb_preview(runtime.app, viewer.session_id, DST, content)
+        assert preview_status == 200, preview
+        assert preview["valid"] is True
+
+        before = _table_counts(runtime, DST)
+        status, refused = _wb_apply(runtime.app, viewer.session_id, DST, content, "wb-viewer")
+        assert status == 403, refused
+        assert refused["code"] == "EXCHANGE_PERMISSION_DENIED"
+        assert _table_counts(runtime, DST) == before
+
+        outsider_status, outsider_body, _ = _workbook(
+            runtime.app, newcomer.session_id, SRC
+        )
+        assert outsider_status == 403, outsider_body[:300]
+        foreign_status, foreign = _wb_preview(
+            runtime.app, newcomer.session_id, SRC, content
+        )
+        assert foreign_status == 403, foreign
+    finally:
+        runtime.close()
+
+
+def test_workbook_reports_unknown_sheet_and_bad_rows_without_writing(
+    tmp_path: Path,
+) -> None:
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        from openpyxl import Workbook
+
+        workbook = Workbook()
+        notes = workbook.active
+        notes.title = "notes"
+        notes.append(["operator", "2026-01-02"])
+        activities = workbook.create_sheet("activities")
+        # One value sits past the last header, so the row is not the shape the
+        # sheet claims.
+        activities.append([*ACTIVITY_COLUMNS, "spare_column"])
+        activities.append(
+            ["ACT-BAD-1", "Orphan", "Task Dependent", "Not Started", "", "",
+             "3", "working-day", "0", "WBS-NOWHERE", "x", "y"]
+        )
+        output = io.BytesIO()
+        workbook.save(output)
+        content = output.getvalue()
+
+        status, checked = _wb_preview(runtime.app, cookie, DST, content)
+        assert status == 200, checked
+        assert checked["valid"] is False
+        codes = {error["code"] for error in checked["errors"]}
+        assert {
+            "WORKBOOK_SHEET_UNKNOWN",
+            "EXCHANGE_COLUMN_UNKNOWN",
+            "EXCHANGE_ROW_ARITY",
+            "ACTIVITY_WBS_NOT_FOUND",
+        } <= codes
+        # An unknown sheet is not imported, so it is reported as an error rather
+        # than presented as a sheet the operator could accept.
+        unknown = [
+            error for error in checked["errors"] if error["code"] == "WORKBOOK_SHEET_UNKNOWN"
+        ]
+        assert [error["sheet"] for error in unknown] == ["notes"], unknown
+        arity = [
+            error for error in checked["errors"] if error["code"] == "EXCHANGE_ROW_ARITY"
+        ]
+        assert [(error["sheet"], error["row"]) for error in arity] == [("activities", 2)]
+        before = _table_counts(runtime, DST)
+        status, refused = _wb_apply(runtime.app, cookie, DST, content, "wb-bad-1")
+        assert status == 400, refused
+        assert refused["staging"]["status"] == "blocked"
+        assert refused["staging"]["current_stage"] == "validation"
+        assert _table_counts(runtime, DST) == before
+        # Nothing was written, so the failed attempt left a run the operator can
+        # read back but not an idempotency reservation.
+        runs = _request(
+            runtime.app,
+            "GET",
+            f"/api/projects/{DST}/exchange/imports",
+            cookie=cookie,
+        )[1]
+        assert json.loads(runs)["runs"], runs[:400]
+    finally:
+        runtime.close()
+
+
+def test_workbook_import_of_an_edited_file_uses_the_dataset_importer(
+    tmp_path: Path,
+) -> None:
+    """The workbook and the standalone dataset upload share one importer."""
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        _seed_entities(runtime.app, cookie, SRC)
+        from openpyxl import load_workbook
+
+        workbook = load_workbook(io.BytesIO(_workbook_bytes(runtime.app, cookie, SRC)))
+        sheet = workbook["resources"]
+        sheet.append(
+            ["RES-WB-9", "Survey team", "labor", "", "CAL-BASE", "4", "hours",
+             "survey@cubi.example", "true"]
+        )
+        output = io.BytesIO()
+        workbook.save(output)
+        status, result = _wb_apply(
+            runtime.app, cookie, DST, output.getvalue(), "wb-edited-1"
+        )
+        assert status == 200, result
+        assert "RES-WB-9" in result["created"]["resources"]
+        target = _by_id(
+            _rows(_export(runtime.app, cookie, DST, "resources")), "resources"
+        )
+        assert set(target) == {"RES-WB-1", "RES-WB-2", "RES-WB-3", "RES-WB-9"}
+        assert target["RES-WB-9"]["calendar_id"] == "CAL-BASE"
+        assert target["RES-WB-9"]["default_units_per_time"] == "4"
+        assert "CAL-BASE" in {
+            row["calendar_id"]
+            for row in _rows(_export(runtime.app, cookie, DST, "calendars"))
+        }
+    finally:
+        runtime.close()
+
+
+def test_workbook_payloads_over_the_published_bound_are_refused(tmp_path: Path) -> None:
+    """One published payload bound covers the workbook routes too.
+
+    The catalogue advertises ``max_import_chars`` and the standalone importer
+    enforces it, so the workbook has to refuse an oversized file before any of its
+    sheets are decoded rather than after paying for a parse it will not use.
+    """
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        status, body, _ = _request(runtime.app, "GET", f"/api/projects/{SRC}/exchange/datasets", cookie=cookie)
+        assert status == 200, body[:300]
+        assert _json(body)["max_import_chars"] == MAX_IMPORT_CHARS
+
+        oversized = "U" * (MAX_IMPORT_CHARS + 1)
+        before = _table_counts(runtime, DST)
+        for path, payload in (
+            (
+                f"/api/projects/{DST}/exchange/workbook/preview",
+                {"content": oversized, "wbs_root_policy": "reject"},
+            ),
+            (
+                f"/api/projects/{DST}/exchange/workbook",
+                {
+                    "content": oversized,
+                    "idempotency_key": "wb-bound",
+                    "wbs_root_policy": "reject",
+                },
+            ),
+        ):
+            status, body, _ = _request(
+                runtime.app, "POST", path, body=payload, cookie=cookie
+            )
+            assert status == 400, (path, _json(body))
+            assert _json(body)["code"] == "EXCHANGE_CONTENT_TOO_LARGE", _json(body)
+        assert _table_counts(runtime, DST) == before
+    finally:
+        runtime.close()

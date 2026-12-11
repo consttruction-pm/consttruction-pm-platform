@@ -125,6 +125,69 @@ class ExchangeAPI:
             return _error_dto(exc)
         return {"contract_version": EXCHANGE_API_VERSION, **result}
 
+    def export_workbook(
+        self,
+        *,
+        scope: BackendScope,
+        context: AuthorizationContext,
+        generated_at: datetime,
+        project: dict[str, Any],
+    ) -> dict[str, Any]:
+        try:
+            result = self.service.export_workbook(
+                scope=scope,
+                context=context,
+                generated_at=generated_at,
+                project=project,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return _error_dto(exc)
+        return {"contract_version": EXCHANGE_API_VERSION, **result}
+
+    def preview_workbook(
+        self,
+        *,
+        scope: BackendScope,
+        content: str,
+        context: AuthorizationContext,
+        occurred_at: datetime,
+        wbs_root_policy: str = "reject",
+    ) -> dict[str, Any]:
+        try:
+            result = self.service.preview_workbook(
+                scope=scope,
+                content=content,
+                context=context,
+                occurred_at=occurred_at,
+                wbs_root_policy=wbs_root_policy,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return _error_dto(exc)
+        return {"contract_version": EXCHANGE_API_VERSION, **result}
+
+    def apply_workbook(
+        self,
+        *,
+        scope: BackendScope,
+        content: str,
+        idempotency_key: str,
+        context: AuthorizationContext,
+        occurred_at: datetime,
+        wbs_root_policy: str = "reject",
+    ) -> dict[str, Any]:
+        try:
+            result = self.service.apply_workbook(
+                scope=scope,
+                content=content,
+                idempotency_key=idempotency_key,
+                context=context,
+                occurred_at=occurred_at,
+                wbs_root_policy=wbs_root_policy,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return _error_dto(exc)
+        return {"contract_version": EXCHANGE_API_VERSION, **result}
+
     def imports(
         self,
         *,

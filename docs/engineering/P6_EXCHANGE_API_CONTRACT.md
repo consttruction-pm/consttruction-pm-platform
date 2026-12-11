@@ -12,6 +12,9 @@ scope; this document defines what the backend accepts and returns.
 | POST | `/api/projects/{project}/exchange/import/preview` | `PROJECT_READ` | Validate a file and return row diagnostics without writing. |
 | POST | `/api/projects/{project}/exchange/import` | `PROJECT_WRITE` | Validate and atomically apply a file; requires `idempotency_key`. |
 | GET | `/api/projects/{project}/exchange/imports` | `PROJECT_READ` | Newest-first run history. |
+| GET | `/api/projects/{project}/exchange/workbook` | `PROJECT_READ` | Whole-project workbook as one `.xlsx` file: `X-Content-SHA256` plus `Content-Disposition`; see below. |
+| POST | `/api/projects/{project}/exchange/workbook/preview` | `PROJECT_READ` | Validate a whole workbook and return the staging trail without writing. |
+| POST | `/api/projects/{project}/exchange/workbook` | `PROJECT_WRITE` | Atomically apply a whole workbook; requires `idempotency_key`. |
 
 Payload: `{dataset, content, format?, idempotency_key?}`. `format` is `csv`
 (default) or `xlsx`; XLSX `content` is base64 of the workbook bytes. Maximum
@@ -31,6 +34,82 @@ content length is 1,000,000 characters.
 Imports are create-only. Existing IDs are rejected (`*_ALREADY_EXISTS`), as are
 duplicate IDs inside the file. Identifiers stay text in XLSX; numeric and date
 columns use typed cells where the contract defines them.
+
+## Complete-project workbook (`p6-exchange-workbook.v1`)
+
+The dataset routes move one table at a time. The workbook routes move a whole
+project in one `.xlsx` and reuse the same catalogue, producers, field validators,
+conflict detection and `ImportStagingWorkflow`; they are not a second import or
+export implementation. Both workbook `POST` bodies are
+`{content, wbs_root_policy}` plus `idempotency_key` on apply, where `content` is
+base64 of the file bytes and is refused over `MAX_IMPORT_CHARS` (1,000,000
+characters) before any sheet is decoded — the same bound the catalogue publishes
+as `max_import_chars` and the standalone importer enforces.
+
+| Order | Sheet | Importable | Contract fields |
+| --- | --- | --- | --- |
+| 1 | `project` | no | 18 read-only identity columns |
+| 2 | `calendars` | yes | 18 |
+| 3 | `resources` | yes | 9 |
+| 4 | `wbs` | yes | 5 |
+| 5 | `activities` | yes | 10 |
+| 6 | `assignments` | yes | 13 |
+| 7 | `costs` | yes | 11 |
+| 8 | `relationships` | yes | 6 |
+| 9 | `risks` | no | 11 read-only columns |
+| 10 | `manifest` | no | `kind, name, fields, field_count, row_count, importable, note` |
+
+`WORKBOOK_IMPORT_ORDER` is fixed so every reference resolves before the row that
+needs it: calendars before resources and assignments, wbs before activities,
+activities and resources before assignments, activities/wbs before costs, and
+activities before relationships. The `manifest` sheet is written by the exporter
+and states, per sheet and per entity, the field count, the row count, whether the
+rows are importable, and a note for anything the reader must not assume.
+Unsupported sheets and read-only sheets are reported, never dropped:
+`project` and `risks` carry `WORKBOOK_SHEET_PROJECT_IDENTITY_READONLY` /
+`WORKBOOK_SHEET_DATASET_READ_ONLY`, and an unknown sheet fails validation with
+`WORKBOOK_SHEET_UNKNOWN`.
+
+`GET` answers with the file itself; the client checks the body's SHA-256 against
+`X-Content-SHA256` before it offers the download. A dataset with no rows keeps its
+sheet with `row_count: 0`, because a sheet that vanished cannot be told apart from
+one the writer never tried to write.
+
+Both `POST` routes return the `staging` session of the run they just drove: the
+seven stages `upload, mapping, validation, conflict_detection, preview, commit,
+results` with their counters, the workflow's own `current_stage` and `status`, and
+the audit entries. Preview stops at `preview`; apply is the only route that reaches
+`commit`, and a commit that fails is reported as `rolled_back` with
+`records_persisted: 0`. The client renders these values as they arrive and does not
+recount them.
+
+The workspace Import/Export page is the reference client
+(`apps/web/src/workspace-exchange.ts`: `downloadProjectWorkbook`,
+`previewWorkbook`, `applyWorkbook`, `parseWorkbookCheck`). It refuses a workbook
+whose `schema_version` it does not know instead of guessing, so an older or newer
+file cannot be half-applied.
+
+### WBS root policy
+
+A project root exists on both sides, so the file's root row cannot be written
+blindly. `wbs_root_policy` is `reject` (default) or `map`; any other value is
+`EXCHANGE_WBS_ROOT_POLICY_UNKNOWN`, and a non-`reject` policy on a non-`wbs`
+dataset is `EXCHANGE_WBS_ROOT_POLICY_NOT_APPLICABLE`. The plan the preview reports
+as `wbs_root` is one of four actions: `create` when the target project has no WBS
+root, `reuse` when the file root and the target root are the same node, `map` when
+the file root's children are re-parented onto the target's own root, and otherwise
+— `reject` with two different roots — a `WBS_ROOT_CONFLICT` row error on
+`parent_wbs_id`. `map` never overwrites the target root's code, name or sequence,
+and neither policy can create a second project root: the
+`uq_wbs_master_project_root` constraint stays in force.
+
+### Entities the workbook does not carry yet
+
+`baselines`, `baseline_activity_values`, `activity_constraints`,
+`user_defined_fields`, `activity_codes` and `roles` are listed in the manifest as
+`WORKBOOK_ENTITY_NOT_EXPORTED` (`WORKBOOK_UNEXPORTED_ENTITIES`). Export is
+therefore not a complete substitute for those entities, and no capability document
+may claim a persisted round trip for them.
 
 ## Validation
 

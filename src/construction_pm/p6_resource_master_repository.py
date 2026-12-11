@@ -254,6 +254,11 @@ class SQLiteP6ResourceRepository:
         self, resource: P6Resource, *, expected_revision: int | None = None
     ) -> P6Resource:
         resource.validate()
+        # A caller such as the workbook importer opens one transaction for a whole
+        # batch, so committing here would publish the rows it wrote before this one
+        # and leave a rejected batch partly applied. Only the writer that began the
+        # transaction may end it.
+        owns_transaction = not self.connection.in_transaction
         row = self.connection.execute(
             "SELECT project_revision,name,resource_type,parent_resource_id,calendar_id,"
             "default_units_per_time,unit_of_measure,email,is_active,record_revision "
@@ -296,7 +301,8 @@ class SQLiteP6ResourceRepository:
                     stored.record_revision,
                 ),
             )
-            self.connection.commit()
+            if owns_transaction:
+                self.connection.commit()
             return stored
         current = int(row[9])
         if expected_revision is not None and expected_revision != current:
@@ -342,7 +348,8 @@ class SQLiteP6ResourceRepository:
         )
         if self.connection.execute("SELECT changes()").fetchone()[0] != 1:
             raise ValueError("REVISION_CONFLICT")
-        self.connection.commit()
+        if owns_transaction:
+            self.connection.commit()
         return stored
 
     def get(
