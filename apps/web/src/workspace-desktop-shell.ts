@@ -816,7 +816,14 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "tools.reports.window": "p", // Help: Alt-T, P, P
   "tools.reports.groups": "g", // Help: Alt-T, P, G
   "tools.reports.batch": "b", // Help: Alt-T, P, B
-  "tools.publish": "u", // CUBI: Help gives Publish the same p as Reports
+  // Help p.16 gives Publish the parent letter P, which its own page also gives Reports
+  // (that collision is recorded on ENG-KEY-K102), and Tools already answers U to Update
+  // Progress, which Help binds at Alt+T, U. So the row keeps the next free letter of its own
+  // label. It is declared rather than left to the fallback below, because the fallback walks
+  // the rows in menu order and a row added earlier could take the letter without anyone
+  // noticing; `workspace-desktop-hotkeys.test.ts` pins it. The registers are therefore
+  // Alt-T, B, A and Alt-T, B, T - not Help's printed sequence, which stays a divergence.
+  "tools.publish": "b",
   "tools.publish.site": "p", // Help: Alt-T, P, P under Publish
   "tools.publish.activity-layouts": "a", // Help: Alt-T, P, A
   "tools.publish.tracking-layouts": "t", // Help: Alt-T, P, T
@@ -1496,7 +1503,9 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "tools.backup", label: { en: "Project Backup / Recovery…", fa: "پشتیبان‌گیری / بازیابی پروژه…" }, window: "backup" },
         { id: "tools.generate-report", label: { en: "Report Wizard…", fa: "جادوگر گزارش…" }, command: "dialog.report-wizard" },
         // Help p.16 lists Tools > Publish with Project Web Site, Activity Layouts and
-        // Tracking Layouts (pages.txt:2194-2195). The two layout rows open the
+        // Tracking Layouts (pages.txt:2194-2195), whose own children are P, A and T; the row
+        // letters below are the ones the shell can actually keep, and the parent letter is
+        // explained at ITEM_ACCESS_KEYS. The two layout rows open the
         // Select-Layouts-to-Publish registers of pages.txt:35611-35618 and
         // 36279-36286, which read the stored layout registers and hand back a snapshot file;
         // Project Web Site is the EPPM announcement, because this deployment has no web tier

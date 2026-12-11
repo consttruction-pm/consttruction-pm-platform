@@ -23,12 +23,14 @@
  *    publishing or by sorting.
  *
  * What this file deliberately does NOT claim. Help's parent letter for Publish is P, and CUBI binds P to
- * Tools > Reports (the collision is in Help itself, recorded on ENG-KEY-K102). The two rows therefore run
- * here on Alt-T, U, A / Alt-T, U, T - the shell's real path - and Help's literal Alt-T, P, A is measured
- * and recorded instead of asserted, so the register keeps its divergence note rather than being quietly
- * satisfied. Help's "specify a location for the new files and type a filename" step has no browser
- * equivalent either; the download folder is the location. Both stay proposals for the owner, not flips of
- * K104/K105.
+ * Tools > Reports (the collision is in Help itself, recorded on ENG-KEY-K102); U is not free either, because
+ * the shell answers it to Tools > Update Progress, which Help binds at Alt+T, U. So the parent letter is read
+ * from the live row at every open rather than written into this file - the first run hardcoded what a source
+ * comment claimed and pressed U, which ran Update Progress and closed the menu - and the run records the
+ * letter it actually used. Help's literal Alt-T, P, A is measured and recorded instead of asserted, so the
+ * register keeps its divergence note rather than being quietly satisfied. Help's "specify a location for the
+ * new files and type a filename" step has no browser equivalent either; the download folder is the location.
+ * Both stay proposals for the owner, not flips of K104/K105.
  *
  * Usage (against a preview running the bundles this checkout builds):
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/publish-layouts-v26.mjs
@@ -229,7 +231,10 @@ async function sendChord(page, label, keys) {
   })()`);
   assert(focused === "menubar trigger", `could not focus the shell for ${label}: ${focused}`);
   const steps = [];
-  for (const key of keys) {
+  for (const entry of keys) {
+    // A step may be a resolver instead of a fixed key, so a letter the shell advertises is read from
+    // the live row rather than copied from a comment.
+    const key = typeof entry === "function" ? await entry(page) : entry;
     const before = summarizeState(await menuState(page));
     await pressKey(page, key);
     await sleep(320);
@@ -238,6 +243,19 @@ async function sendChord(page, label, keys) {
     keyLog.push({ label, step: steps.length, sent: steps[steps.length - 1].sent, before, after });
   }
   return steps;
+}
+
+/** The letter the Publish row currently advertises, resolved inside an open Tools menu. */
+let publishParentLetter = null;
+async function publishParentKey(page) {
+  const state = await menuState(page);
+  const parent = state.tools?.items.find((item) => item.id === "tools.publish");
+  assert(parent?.access && /^[a-z]$/.test(parent.access),
+    `Tools > Publish advertises no usable access letter: ${JSON.stringify(parent)}`);
+  assert(!state.tools.items.some((item) => item.id !== "tools.publish" && item.access === parent.access),
+    `another Tools row shares Publish's letter ${parent.access}: ${JSON.stringify(state.tools.items.map((i) => `${i.id}=${i.access}`))}`);
+  publishParentLetter = parent.access;
+  return letterKey(parent.access);
 }
 
 async function resetSurface(page) {
@@ -607,7 +625,8 @@ async function main() {
     project: ENTRY_PROJECT,
     runTag,
     helpKeys: { activity: "Alt-T, P, A", tracking: "Alt-T, P, T" },
-    shippedKeys: { parent: "Alt-T, U", activity: "Alt-T, U, A", tracking: "Alt-T, U, T" },
+    // Filled in writeReport from the letter the row actually advertised during the run.
+    shippedKeys: null,
     seededTrackingLayouts: [],
     scenarios,
     screenshots,
@@ -622,6 +641,11 @@ async function main() {
   };
 
   function writeReport() {
+    report.shippedKeys = {
+      parentLetter: publishParentLetter,
+      activity: publishParentLetter ? `Alt-T, ${publishParentLetter.toUpperCase()}, A` : null,
+      tracking: publishParentLetter ? `Alt-T, ${publishParentLetter.toUpperCase()}, T` : null,
+    };
     report.scenarios = scenarios;
     report.passed = scenarios.filter((entry) => entry.status === "pass").length;
     report.failed = scenarios.filter((entry) => entry.status === "fail").length;
@@ -658,7 +682,7 @@ async function main() {
 
     await scenario("S1", "Tools models Publish as a flyout whose layout rows are commands, not announcements", async () => {
       await resetSurface(page);
-      const steps = await sendChord(page, "Alt-T, U", [altLetter("t"), letterKey("u")]);
+      const steps = await sendChord(page, "Alt-T, <Publish letter>", [altLetter("t"), publishParentKey]);
       const state = await menuState(page);
       const parent = state.tools?.items.find((item) => item.id === "tools.publish");
       assert(parent, `Tools has no Publish row: ${JSON.stringify(state.tools?.items.map((item) => item.id))}`);
@@ -674,10 +698,14 @@ async function main() {
         `Project Web Site row moved off the announcement: ${JSON.stringify(byId["tools.publish.site"])}`);
       assert(!flyout.items.some((item) => item.disabled), `a Publish row is greyed: ${JSON.stringify(flyout.items.filter((item) => item.disabled))}`);
       return {
-        // CUBI cannot take Help's P for this parent: ENG-KEY-K102 records that Help binds Alt-T, P to both
-        // Reports and Publish, and the shell gave the letter to Reports. Recorded, not asserted away.
+        // The letter is read off the live row, not hardcoded: Help p.16 gives Publish the parent letter P,
+        // which ENG-KEY-K102 records is already spent on Reports, and the shell's own declaration of U is
+        // dead because Update Progress is earlier in Tools and answers U at Alt-T, U (Help p.17). The
+        // dedupe in assignItemAccessKeys leaves Publish the next free letter of its label.
         parentAccess: parent.access,
         helpParentAccess: "p (bound to tools.reports, ENG-KEY-K102)",
+        declaredAccessKey: "b",
+        updateProgressAccess: state.tools.items.find((item) => item.id === "tools.update-progress")?.access,
         steps: steps.map((step) => `${step.sent}->${step.flyouts.join(",")}`),
         rows: flyout.items.map((item) => `${item.id}:${item.access}->${item.command}`),
       };
@@ -702,7 +730,7 @@ async function main() {
 
     await scenario("S3", "K104: the shipped chord opens Select Activity Layouts to Publish with Help's single column", async () => {
       await resetSurface(page);
-      const steps = await sendChord(page, "Alt-T, U, A", [altLetter("t"), letterKey("u"), letterKey("a")]);
+      const steps = await sendChord(page, "Alt-T, <Publish letter>, A", [altLetter("t"), publishParentKey, letterKey("a")]);
       const shown = await waitForRegister(page, ACTIVITY_DIALOG);
       const shape = await page.evaluate(`(() => {
         const dialog = document.querySelector(${JSON.stringify(ACTIVITY_DIALOG)});
@@ -718,7 +746,7 @@ async function main() {
         };
       })()`);
       assert(shape.open.length === 1 && shape.open[0] === "publish-activity-layouts",
-        `Alt-T, U, A left these surfaces open: ${JSON.stringify({ open: shape.open, steps: steps.map((s) => s.openDialogs) })}`);
+        `Alt-T, ${publishParentLetter?.toUpperCase()}, A left these surfaces open: ${JSON.stringify({ open: shape.open, steps: steps.map((s) => s.openDialogs) })}`);
       assert(shape.heading === "Select Activity Layouts to Publish", `dialog heading is "${shape.heading}"`);
       assert(shape.headers[0] === "Activity View Name" && shape.headers.length === 2,
         `Help p.147 gives this register one column; headers are ${JSON.stringify(shape.headers)}`);
@@ -852,7 +880,7 @@ async function main() {
       // Re-open through the keys: the claim is about the published file, and a register that survived a
       // re-render would make the "regardless of the view settings" evidence ambiguous.
       await resetSurface(page);
-      await sendChord(page, "Alt-T, U, A (while the grid is narrowed)", [altLetter("t"), letterKey("u"), letterKey("a")]);
+      await sendChord(page, "Alt-T, <Publish letter>, A (while the grid is narrowed)", [altLetter("t"), publishParentKey, letterKey("a")]);
       const shown = await waitForRegister(page, ACTIVITY_DIALOG);
       const beforeFiles = readdirSync(downloadDir);
       await pickLayout(page, ACTIVITY_DIALOG, shown.rows[0], true);
@@ -884,7 +912,7 @@ async function main() {
     await scenario("S5", "K105: the shipped chord opens Select Tracking Layouts to Publish over the stored layouts", async () => {
       await resetSurface(page);
       const stored = await serverRegisters(page);
-      const steps = await sendChord(page, "Alt-T, U, T", [altLetter("t"), letterKey("u"), letterKey("t")]);
+      const steps = await sendChord(page, "Alt-T, <Publish letter>, T", [altLetter("t"), publishParentKey, letterKey("t")]);
       const shown = await waitForRegister(page, TRACKING_DIALOG, [tableLayout.layout_id, barLayout.layout_id]);
       const shape = await page.evaluate(`(() => {
         const dialog = document.querySelector(${JSON.stringify(TRACKING_DIALOG)});
@@ -898,7 +926,7 @@ async function main() {
         };
       })()`);
       assert(shape.open.length === 1 && shape.open[0] === "publish-tracking-layouts",
-        `Alt-T, U, T left these surfaces open: ${JSON.stringify({ open: shape.open, steps: steps.map((step) => step.openDialogs) })}`);
+        `Alt-T, ${publishParentLetter?.toUpperCase()}, T left these surfaces open: ${JSON.stringify({ open: shape.open, steps: steps.map((step) => step.openDialogs) })}`);
       assert(shape.heading === "Select Tracking Layouts to Publish", `dialog heading is "${shape.heading}"`);
       assert(shape.headers[0] === "Tracking Layout" && shape.headers[1] === "Display Type",
         `Help p.161 gives this register Tracking Layout + Display Type; headers are ${JSON.stringify(shape.headers)}`);
@@ -1042,7 +1070,7 @@ async function main() {
       await resetSurface(page);
       const storedBefore = await serverRegisters(page);
       const writesBefore = apiCalls.length;
-      await sendChord(page, "Alt-T, U, A", [altLetter("t"), letterKey("u"), letterKey("a")]);
+      await sendChord(page, "Alt-T, <Publish letter>, A", [altLetter("t"), publishParentKey, letterKey("a")]);
       const opened = await waitForRegister(page, ACTIVITY_DIALOG);
       const cancelled = await page.evaluate(`(() => {
         const button = document.querySelector(${JSON.stringify(ACTIVITY_DIALOG)} + " [data-dialog-cancel]");
@@ -1066,7 +1094,7 @@ async function main() {
       // for Report Groups. No register row claims Escape behaviour, so it belongs to that reference row rather
       // than to K104.
       await resetSurface(page);
-      await sendChord(page, "Alt-T, U, A (second open, Escape during the read)", [altLetter("t"), letterKey("u"), letterKey("a")]);
+      await sendChord(page, "Alt-T, <Publish letter>, A (second open, Escape during the read)", [altLetter("t"), publishParentKey, letterKey("a")]);
       const atEscape = await page.evaluate(`(() => {
         const dialog = document.querySelector(${JSON.stringify(ACTIVITY_DIALOG)});
         return {
