@@ -27,7 +27,7 @@ from .application.authorization import (
     AuthorizationPolicy,
     Permission,
 )
-from .activity_master_repository import ActivityMaster
+from .activity_master_repository import ActivityMaster, ActivityPersistenceError
 from .backend_p0.models import BackendScope
 from .exchange_persistence import (
     ExchangeIdempotencyRecord,
@@ -48,7 +48,7 @@ from .p6_resource_master_repository import RESOURCE_TYPES, P6Resource
 from .p6_wbs_master_api import P6WBSMasterAPI
 from .scheduling.activity import ActivityStatus, ActivityType
 from .scheduling.time_duration import DurationUnit
-from .wbs_master_repository import WBSMaster, WBSParentKind
+from .wbs_master_repository import WBSMaster, WBSParentKind, WBSPersistenceError
 
 RESOURCE_COLUMNS = (
     "resource_id",
@@ -808,7 +808,14 @@ class ExchangeService:
                     idempotency_key=key,
                     commit=False,
                 )
-        except Exception:  # noqa: BLE001 - the batch is rolled back as a unit
+        except Exception as exc:  # noqa: BLE001 - the batch is rolled back as a unit
+            # A known domain error carries a stable code the caller can act on;
+            # anything else is reported as a generic apply failure.
+            known_code = (
+                str(exc)
+                if isinstance(exc, (WBSPersistenceError, ActivityPersistenceError))
+                else "EXCHANGE_APPLY_FAILED"
+            )
             failed = self._invalid(
                 dataset,
                 EXCHANGE_DATASETS[dataset]["columns"],
@@ -818,7 +825,7 @@ class ExchangeService:
                     {
                         "row": 0,
                         "field": "apply",
-                        "code": "EXCHANGE_APPLY_FAILED",
+                        "code": known_code,
                     }
                 ],
             )
