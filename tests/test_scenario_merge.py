@@ -267,12 +267,13 @@ def _added_activity(stack: Harness, reflection_id: str, activity_id: str, **chan
     )
 
 
-# ------------------------------------------------------------- selection (p.20-21)
+# ------------------------------------------------------------- selection (p.21-22)
 
 
 def test_a_default_merge_applies_every_changed_activity(stack: Harness) -> None:
-    """p.21: "if there are any activities with changes, all activity check boxes will
-    be marked", and Merge Changes writes them into the source project."""
+    """p.22 of 61: "By default, if there are any activities with changes, all activity
+    check boxes will be marked" (corpus 15508-15509, sheet footer `Page 22 of 61`
+    at 15554), and Merge Changes writes them into the source project."""
 
     session_id, reflection_id = _edited(stack)
     result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())

@@ -250,7 +250,8 @@ class EntityDifference:
     def merge_selectable(self) -> bool:
         """Whether the Merge column can carry this row.
 
-        Help p.20 marks check boxes per changed activity, and p.25 says a duplicate
+        Help p.21 gives check boxes to activity rows (corpus 15492-15493) and p.22
+        marks every changed one by default (15508-15509), while p.25 says a duplicate
         record is not resolved by merging, so a project-level row and a collision
         have nothing to mark even though they are still displayed.
         """

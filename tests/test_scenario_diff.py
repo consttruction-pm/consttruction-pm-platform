@@ -672,7 +672,9 @@ def test_both_groupings_come_from_one_difference_set(stack: Harness) -> None:
 
 
 def test_the_selection_defaults_to_every_changed_activity(stack: Harness) -> None:
-    """Help p.20: all check boxes are selected by default."""
+    """Help p.22 of 61: "By default, if there are any activities with changes, all
+    activity check boxes will be marked"; the dialog reference words the same state
+    as "Since all check boxes are selected by default" (printed p.113 of 187)."""
 
     session_id, reflection_id, service = _prepared(stack)
     _bump_activity(stack, reflection_id, "A100", duration_value=Decimal("30"))
@@ -906,9 +908,10 @@ def test_reading_a_difference_needs_read_access_not_add_projects(
 ) -> None:
     """Comparison writes no schedule data, so the Add Projects gate must not apply.
 
-    Help p.20 puts Preview Differences in the same workflow as creating a
-    reflection, but a viewer who can see both projects must still be able to see
-    what would change.
+    Help p.20 puts the *Preview Changes to Project* dialog in the same workflow as
+    creating a reflection (the printing procedure at corpus 15431-15436 opens it
+    through Merge Reflection into Source Project), but a viewer who can see both
+    projects must still be able to see what would change.
     """
 
     author = stack.sign_in("author-1", ("project_admin",))
