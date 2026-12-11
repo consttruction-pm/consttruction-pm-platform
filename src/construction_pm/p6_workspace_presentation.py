@@ -58,6 +58,17 @@ ACTIVITY_PRESENTATION_FIELD_IDS: tuple[str, ...] = (
     "activity.total_float",
     "activity.free_float",
     "activity.is_critical",
+    # RES-006. Help Ch. 3 "Primary Resources", printed page 49 of 66 (PDF 171): "P6
+    # Professional allows you to assign primary resources to activities. An activity's
+    # primary resource is typically the resource who is responsible for coordinating an
+    # activity's work." The activity's own Details General tab carries the field: Ch. 16
+    # "General tab - Activity Details" opens on printed page 27 of 79 and its "Primary
+    # Resource: The name of the selected activity's primary resource." line is on printed
+    # page 28 of 79 (PDF 764). The acceptance clause asks for it in the table too, which
+    # is only possible while both registry entries are in the seeded catalogue: the name
+    # resolves through the register, the id is what the editor writes.
+    "activity.primary_resource",
+    "activity.primary_resource_id",
 )
 
 
@@ -76,12 +87,18 @@ def ensure_project_presentation(
     """
 
     scope.validate()
-    if not field_repository.list_fields(scope, registry_version):
-        field_repository.ensure_catalog(
-            scope,
-            registry_version,
-            tuple(get_field(field_id) for field_id in ACTIVITY_PRESENTATION_FIELD_IDS),
-        )
+    # The curated catalogue grows with the product, so a project seeded before an
+    # addition must not be frozen at the set that existed on its first read. The read
+    # already happens as the guard, and ensure_catalog is idempotent per definition, so
+    # the backfill costs one insert pass only while something is genuinely missing.
+    seeded = {record.field.field_id for record in field_repository.list_fields(scope, registry_version)}
+    missing = tuple(
+        get_field(field_id)
+        for field_id in ACTIVITY_PRESENTATION_FIELD_IDS
+        if field_id not in seeded
+    )
+    if missing:
+        field_repository.ensure_catalog(scope, registry_version, missing)
     try:
         existing_layout = layout_repository.get(
             scope, PROJECT_LAYOUT_SCOPE, DEFAULT_ACTIVITY_LAYOUT_ID

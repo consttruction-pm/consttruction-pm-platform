@@ -3488,6 +3488,41 @@ class ProjectLifecycleHttpRoutes:
                             scope, cost_account_id, auth_context=auth
                         ) is None:
                             raise ValueError("P6_ACTIVITY_COST_ACCOUNT_NOT_FOUND")
+                    # RES-006: Ch. 5 printed pages 25-26 of 68 (PDF 219-220) set the
+                    # Primary Resource on the activity's own General tab, and Ch. 14
+                    # printed page 153 of 187 (PDF 674) offers
+                    # every resource of the organization in the dialog — so the value is
+                    # an activity-level reference resolved against the resource register,
+                    # never a fact derived from the assignment set. The PATCH rule is the
+                    # cost-account one: an omitted key preserves what is stored, an empty
+                    # string clears it, and an id the register does not have is refused.
+                    raw_primary_resource = payload.get(
+                        "primary_resource_id",
+                        existing.primary_resource_id if existing is not None else None,
+                    )
+                    if raw_primary_resource is not None:
+                        if not isinstance(raw_primary_resource, str):
+                            raise ValueError("INVALID_PRIMARY_RESOURCE_ID")
+                        raw_primary_resource = raw_primary_resource.strip() or None
+                    primary_resource_id = raw_primary_resource
+                    if primary_resource_id is not None:
+                        if len(primary_resource_id) > 120:
+                            raise ValueError("INVALID_PRIMARY_RESOURCE_ID")
+                        if self._p6_resource_api is None:
+                            raise ValueError("P6_RESOURCE_MASTER_UNAVAILABLE")
+                        if (
+                            self._p6_resource_api.get(
+                                context.tenant_id,
+                                context.project_id,
+                                context.revision,
+                                primary_resource_id,
+                                auth_context=auth,
+                            )
+                            is None
+                        ):
+                            raise ValueError(
+                                "P6_ACTIVITY_PRIMARY_RESOURCE_NOT_FOUND"
+                            )
                     return ActivityMaster(
                         scope=scope,
                         activity_id=activity_id,
@@ -3561,6 +3596,7 @@ class ProjectLifecycleHttpRoutes:
                             "wbs_id", existing.wbs_id if existing is not None else None
                         ),
                         cost_account_id=cost_account_id,
+                        primary_resource_id=primary_resource_id,
                     )
 
                 try:

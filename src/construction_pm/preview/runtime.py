@@ -418,6 +418,7 @@ from construction_pm.p6_user_defined_field_values_repository import (
     P6UserDefinedFieldValueApplicationService,
     SQLiteP6UserDefinedFieldValueRepository,
 )
+from construction_pm.p6_workspace_presentation import ensure_project_presentation
 from construction_pm.project_schedule_settings_repository import (
     ProjectScheduleSettings,
     SQLiteProjectScheduleSettingsRepository,
@@ -636,7 +637,19 @@ class PreviewRepositories:
         rate_service = P6ResourceRateApplicationService(rates, transaction_manager)
         settings = SQLiteProjectScheduleSettingsRepository(connection)
         fields = SQLiteP6FieldRegistryRepository(connection)
-        field_service = P6FieldRegistryApplicationService(fields, transaction_manager)
+        layouts = SQLiteP6LayoutRepository(connection)
+        # Production materializes the canonical activity catalogue and default layout
+        # on first read (deployment/production_runtime.py). The preview has to do the
+        # same or a project whose registry was never provisioned reads zero fields, and
+        # the Columns dialog cannot offer a field the catalogue lacks — RES-006's
+        # Primary Resource pair included.
+        field_service = P6FieldRegistryApplicationService(
+            fields,
+            transaction_manager,
+            presentation_initializer=lambda scope: ensure_project_presentation(
+                fields, layouts, scope
+            ),
+        )
         formula_definitions = SQLiteP6FormulaDefinitionRepository(connection)
         formula_definition_service = P6FormulaDefinitionApplicationService(
             formula_definitions, transaction_manager
@@ -654,7 +667,6 @@ class PreviewRepositories:
         mapping_service = P6MappingRegistryApplicationService(
             mappings, transaction_manager
         )
-        layouts = SQLiteP6LayoutRepository(connection)
         codes = SQLiteP6CodeRepository(connection)
         code_service = P6CodeApplicationService(codes, transaction_manager)
         code_assignments = SQLiteP6CodeAssignmentRepository(connection)
@@ -1681,6 +1693,10 @@ class PreviewWorkspaceReadProvider:
     formula_column_service: object | None = None
     wbs_repository: object | None = None
     relationship_repository: object | None = None
+    # RES-006: the resource register behind the preview store, so the workspace read can
+    # resolve an activity's Primary Resource id to its name instead of reporting the id
+    # under a name column.
+    resource_repository: object | None = None
 
     def read(
         self,
@@ -1708,6 +1724,7 @@ class PreviewWorkspaceReadProvider:
                 schedule_facts_provider=self.schedule_facts_provider,
                 wbs_repository=self.wbs_repository,  # type: ignore[arg-type]
                 relationship_repository=self.relationship_repository,  # type: ignore[arg-type]
+                resource_repository=self.resource_repository,  # type: ignore[arg-type]
             )
             return provider.read(scope, auth_context=auth_context)
         provider = PersistedWorkspaceReadProvider(
@@ -1717,6 +1734,7 @@ class PreviewWorkspaceReadProvider:
             formula_column_service=self.formula_column_service,  # type: ignore[arg-type]
             schedule_facts_provider=self.schedule_facts_provider,
             wbs_by_activity=self.store.wbs_for(scope.tenant_id, scope.project_id),
+            resource_repository=self.resource_repository,  # type: ignore[arg-type]
         )
         return provider.read(scope, auth_context=auth_context)
 
@@ -1981,6 +1999,7 @@ def open_preview_runtime(
         formula_column_service=repositories.formula_column_service,
         schedule_facts_provider=facts_provider,
         store=store,
+        resource_repository=repositories.resources,
     )
     workspace_service = WorkspaceControlRoomReadService(
         legacy_workspace_provider, policy
@@ -1994,6 +2013,7 @@ def open_preview_runtime(
         store=store,
         wbs_repository=repositories.wbs,
         relationship_repository=repositories.relationships,
+        resource_repository=repositories.resources,
     )
     workspace_v2_service = WorkspaceControlRoomReadService(
         canonical_workspace_provider, policy

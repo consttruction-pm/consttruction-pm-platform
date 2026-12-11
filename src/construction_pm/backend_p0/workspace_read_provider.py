@@ -33,6 +33,7 @@ from construction_pm.p6_layout_definition_repository import (
     PersistedP6Layout,
     P6LayoutRepository,
 )
+from construction_pm.p6_resource_master_repository import P6ResourceRepository
 from construction_pm.relationship_master_repository import (
     RelationshipMaster,
     RelationshipMasterRepository,
@@ -147,6 +148,12 @@ class PersistedWorkspaceReadProvider:
     schedule_facts_provider: WorkspaceScheduleFactsProvider | None = None
     wbs_repository: WBSMasterRepository | None = None
     relationship_repository: RelationshipMasterRepository | None = None
+    # RES-006: the resource register supplies the display name for the activity's own
+    # Primary Resource. It is optional because a deployment may project the workspace
+    # without resource access; when it is absent the name column stays unreported
+    # rather than being filled with the id, and activity.primary_resource_id — the value
+    # this record actually stores — is always available.
+    resource_repository: P6ResourceRepository | None = None
     wbs_by_activity: Mapping[str, str] = field(default_factory=dict)
     registry_version: str = "p6-field-registry.v1"
     layout_scope: str = "project"
@@ -189,12 +196,14 @@ class PersistedWorkspaceReadProvider:
                         "ACTIVITY_WBS_REFERENCE_INVALID",
                         "Activity WBS must resolve inside the requested project revision",
                     )
+        resource_names = self._resource_names(scope)
         activity_payloads = [
             _activity_payload(
                 activity,
                 facts,
                 self.wbs_by_activity,
                 wbs_by_id if canonical_wbs else None,
+                resource_names,
             )
             for activity in activities
         ]
@@ -248,6 +257,22 @@ class PersistedWorkspaceReadProvider:
             "purchase_orders": [],
             "procurement_commitments": [],
             "procurement_deliveries": [],
+        }
+
+    def _resource_names(self, scope: BackendScope) -> Mapping[str, str] | None:
+        """Resource id to display name for the register read, or None when unwired.
+
+        Read once per workspace read, not once per activity. A repository that fails
+        is a programming-level fault and propagates like the WBS read does: a name
+        column quietly missing is worse than a read that says why.
+        """
+        if self.resource_repository is None:
+            return None
+        return {
+            resource.resource_id: resource.name
+            for resource in self.resource_repository.list(
+                scope.tenant_id, scope.project_id, scope.project_revision
+            )
         }
 
     def _wbs_records(self, scope: BackendScope) -> tuple[WBSMaster, ...]:
@@ -503,6 +528,7 @@ def _activity_payload(
     facts: Mapping[str, object],
     wbs_by_activity: Mapping[str, str],
     wbs_nodes: Mapping[str, WBSMaster] | None = None,
+    resource_names: Mapping[str, str] | None = None,
 ) -> dict[str, object]:
     display_name = activity.name.strip() or activity.activity_id
     if wbs_nodes is not None:
@@ -528,6 +554,13 @@ def _activity_payload(
         "activity.type": _enum_text(activity.activity_type),
         "activity.duration_type": _enum_text(activity.duration_type),
         "activity.cost_account": activity.cost_account_id or "",
+        # RES-006: the registry carries two Primary Resource columns — the id this record
+        # stores (activity.primary_resource_id) and the name that id resolves to
+        # (activity.primary_resource). The id is persisted state, so it is always
+        # reported; the name is reported only when the register was read for this scope
+        # and contains the id, because the pane's contract is that a field the read model
+        # does not return is shown as unavailable rather than estimated from the id.
+        "activity.primary_resource_id": activity.primary_resource_id or "",
         "activity.status_code": _enum_text(activity.status_code),
         "activity.leveling_priority": _enum_text(activity.leveling_priority),
         "activity.wbs": wbs_display,
@@ -544,6 +577,10 @@ def _activity_payload(
         # converts it.
         "duration_unit": _enum_text(activity.duration_unit),
     }
+    if activity.primary_resource_id and resource_names is not None:
+        resolved_name = resource_names.get(activity.primary_resource_id)
+        if resolved_name:
+            cells["activity.primary_resource"] = resolved_name
     if activity.percent_complete is not None:
         cells["progress"] = activity.percent_complete
     for field_id, value in (

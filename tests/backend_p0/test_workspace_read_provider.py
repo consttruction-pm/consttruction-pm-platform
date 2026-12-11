@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from dataclasses import replace
 from decimal import Decimal
 import sqlite3
 
@@ -466,5 +467,75 @@ def test_provider_projects_formula_columns_from_persisted_cells() -> None:
         assert snapshot is not None
         cells = {row["id"]: row["cells"] for row in snapshot["workspace"]["activities"]}
         assert "formula.double_progress" not in cells["A-1"]
+    finally:
+        connection.close()
+
+
+def _primary_resource_provider(connection, activity_repository, field_service, layout_repository, *, with_register):
+    from construction_pm.p6_resource_master_repository import (
+        P6Resource,
+        SQLiteP6ResourceRepository,
+    )
+
+    resources = SQLiteP6ResourceRepository(connection)
+    resources.save(
+        P6Resource(
+            SCOPE.tenant_id, SCOPE.project_id, SCOPE.project_revision,
+            "R-ELECT", "Electrical Crew", "labor",
+        )
+    )
+    stored = activity_repository.save(
+        replace(activity_repository.get(SCOPE, "A-1"), primary_resource_id="R-ELECT"),
+        expected_revision=1,
+    )
+    assert stored.primary_resource_id == "R-ELECT"
+    return PersistedWorkspaceReadProvider(
+        activity_repository=activity_repository,
+        field_service=field_service,
+        layout_repository=layout_repository,
+        schedule_facts_provider=lambda scope, auth: None,
+        wbs_by_activity={"A-1": "WBS-1 Site works", "A-2": "WBS-1 Site works"},
+        resource_repository=resources if with_register else None,
+    )
+
+
+def test_provider_reports_the_persisted_primary_resource_and_resolves_its_name() -> None:
+    # RES-006: the grid's two registry columns come from one stored reference. The id is
+    # persisted state, so it is always projected; the name is projected only from the
+    # register that actually holds it.
+    connection = sqlite3.connect(":memory:")
+    try:
+        activity_repository, field_service, layout_repository = _fixture(connection)
+        provider = _primary_resource_provider(
+            connection, activity_repository, field_service, layout_repository,
+            with_register=True,
+        )
+        cells = {
+            row["id"]: row["cells"]
+            for row in provider.read(SCOPE, auth_context=AUTH)["workspace"]["activities"]
+        }
+        assert cells["A-1"]["activity.primary_resource_id"] == "R-ELECT"
+        assert cells["A-1"]["activity.primary_resource"] == "Electrical Crew"
+        # An activity with no reference reports the empty id and no invented name.
+        assert cells["A-2"]["activity.primary_resource_id"] == ""
+        assert "activity.primary_resource" not in cells["A-2"]
+    finally:
+        connection.close()
+
+
+def test_provider_without_a_resource_register_reports_the_id_and_leaves_the_name_unavailable() -> None:
+    connection = sqlite3.connect(":memory:")
+    try:
+        activity_repository, field_service, layout_repository = _fixture(connection)
+        provider = _primary_resource_provider(
+            connection, activity_repository, field_service, layout_repository,
+            with_register=False,
+        )
+        cells = {
+            row["id"]: row["cells"]
+            for row in provider.read(SCOPE, auth_context=AUTH)["workspace"]["activities"]
+        }
+        assert cells["A-1"]["activity.primary_resource_id"] == "R-ELECT"
+        assert "activity.primary_resource" not in cells["A-1"]
     finally:
         connection.close()

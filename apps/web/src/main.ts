@@ -82,6 +82,11 @@ import { applyActivityFilterState, createActivityFilterDateContext } from "./wor
 import { fitGanttScale } from "./workspace-gantt.js";
 import { renderWorkspaceStartup } from "./workspace-startup.js";
 import {
+  buildResourceChoices,
+  loadResourceDictionary,
+  type ResourceDictionaryEntry,
+} from "./resource-dictionary.js";
+import {
   getBootstrapLabels,
   getBootstrapErrorCopy,
   isSessionBootstrapError,
@@ -441,6 +446,17 @@ let activeProjectSummaryProjectId: string | null = null;
 let activeCostAccounts: CostAccountOption[] = [];
 let activeCostAccountsProjectId: string | null = null;
 const activeCostAccountsInflight = new Set<string>();
+/**
+ * RES-006: the project's resource master, read once per project from the same
+ * register the assignment panel uses. Ch. 5 printed p. 25 offers "Choose a
+ * resource, then click Select.", so the activity editor presents stored
+ * resources rather than free text, and a failed read leaves the stored id
+ * visible instead of inventing alternatives.
+ */
+let activeResourceDictionary: readonly ResourceDictionaryEntry[] = [];
+let activeResourceDictionaryProjectId: string | null = null;
+let activeResourceDictionaryError: string | null = null;
+const activeResourceDictionaryInflight = new Set<string>();
 /** Data Date published by the open project's schedule settings, never guessed. */
 let activeProjectDataDate: string | null = null;
 let activeProjectDataDateProjectId: string | null = null;
@@ -5902,6 +5918,7 @@ function renderApp(
             wbs_id: string | null;
             duration_type?: string;
             cost_account_id?: string | null;
+            primary_resource_id?: string | null;
             record_revision: number;
           };
         }>(`/api/projects/${encodeURIComponent(state.context.project_id)}/p6/activities/${encodeURIComponent(activityId)}`, state.context);
@@ -6004,6 +6021,44 @@ function renderApp(
         costAccountSelect.value = activity.cost_account_id ?? "";
         costAccountLabel.append(costAccountSelect);
         form.append(costAccountLabel);
+        // RES-006: Ch. 5 printed pages 25-26 of 68 (PDF 219-220) set the Primary Resource
+        // on the activity's own General tab, and Ch. 14 printed page 153 of 187 (PDF 674)
+        // lists "the ID of each resource in your
+        // organization", so the editor offers register entries and never free text. The
+        // stored id is kept selectable even when the register read failed or the resource
+        // is inactive, so opening the editor cannot silently drop the reference; the
+        // empty choice is the symmetric clear the route already implements.
+        const primaryResourceLabel = document.createElement("label");
+        primaryResourceLabel.append(document.createTextNode(t("Primary resource", "منبع اصلی") + " "));
+        const primaryResourceSelect = document.createElement("select");
+        primaryResourceSelect.name = "primary_resource_id";
+        const storedPrimaryResource = activity.primary_resource_id ?? "";
+        const noResourceOption = document.createElement("option");
+        noResourceOption.value = "";
+        noResourceOption.textContent = t("No primary resource", "بدون منبع اصلی");
+        primaryResourceSelect.append(noResourceOption);
+        const dictionaryChoices = activeResourceDictionaryProjectId === state.context.project_id
+          ? buildResourceChoices(activeResourceDictionary, storedPrimaryResource)
+          : (storedPrimaryResource ? [{ resourceId: storedPrimaryResource, label: storedPrimaryResource, isActive: false }] : []);
+        for (const choice of dictionaryChoices) {
+          const option = document.createElement("option");
+          option.value = choice.resourceId;
+          option.textContent = choice.isActive
+            ? choice.label
+            : `${choice.label} — ${t("unavailable", "در دسترس نیست")}`;
+          option.selected = choice.resourceId === storedPrimaryResource;
+          primaryResourceSelect.append(option);
+        }
+        primaryResourceSelect.value = storedPrimaryResource;
+        primaryResourceLabel.append(primaryResourceSelect);
+        form.append(primaryResourceLabel);
+        if (activeResourceDictionaryProjectId === state.context.project_id && activeResourceDictionaryError) {
+          const notice = document.createElement("p");
+          notice.dataset.activityResourceNotice = "true";
+          notice.setAttribute("role", "status");
+          notice.textContent = `${t("Stored resources could not be read", "خواندن منابع ذخیره‌شده ناموفق بود")} (${activeResourceDictionaryError})`;
+          form.append(notice);
+        }
         const save = document.createElement("button");
         save.type = "submit";
         save.textContent = t("Save changes", "ذخیره تغییرات");
@@ -6020,7 +6075,7 @@ function renderApp(
           try {
             if (!aiTransport.patch) throw new Error("PATCH_TRANSPORT_UNAVAILABLE");
             const updated = await aiTransport.patch<
-              { contract_version: string; expected_revision: number; name: string; duration_value: number; duration_unit: string; wbs_id: string; duration_type: string; cost_account_id: string | null },
+              { contract_version: string; expected_revision: number; name: string; duration_value: number; duration_unit: string; wbs_id: string; duration_type: string; cost_account_id: string | null; primary_resource_id: string | null },
               { activity: { activity_id: string } }
             >(`/api/projects/${encodeURIComponent(state.context.project_id)}/p6/activities/${encodeURIComponent(activity.activity_id)}`, {
               contract_version: "p6-activity-master-api.v1",
@@ -6031,6 +6086,7 @@ function renderApp(
               wbs_id: wbsId,
               duration_type: durationTypeSelect.value,
               cost_account_id: costAccountSelect.value || null,
+              primary_resource_id: primaryResourceSelect.value || null,
             }, state.context);
             if (!updated.ok) throw new Error(updated.error.code);
             // The edit is committed; the refreshed grid must not resurrect the
@@ -6737,6 +6793,32 @@ async function loadActiveCostAccounts(
 }
 
 /**
+ * Reads the project's resource master once per opened project so the activity
+ * editor's Primary Resource choices come from the register. A failure is kept as
+ * an error code and the editor still shows the stored id: the read model's rule is
+ * that an unavailable field is reported, not estimated.
+ */
+async function loadActiveResourceDictionary(
+  container: HTMLElement,
+  context: ProjectContext,
+): Promise<void> {
+  const projectId = context.project_id;
+  if (activeResourceDictionaryProjectId === projectId || activeResourceDictionaryInflight.has(projectId)) return;
+  activeResourceDictionaryInflight.add(projectId);
+  try {
+    const result = await loadResourceDictionary(new FetchApiTransport(window.location.origin), context);
+    const current = currentWorkspaceState;
+    if (!current || current.context.project_id !== projectId) return;
+    activeResourceDictionary = result.ok ? result.data : [];
+    activeResourceDictionaryError = result.ok ? null : result.error.code;
+    activeResourceDictionaryProjectId = projectId;
+    renderAppPreservingDrafts(container, current);
+  } finally {
+    activeResourceDictionaryInflight.delete(projectId);
+  }
+}
+
+/**
  * Reads the Data Date once per opened project from the schedule settings the
  * server owns. A missing or failed read leaves the Gantt without a Data Date
  * line instead of inventing a project reference date.
@@ -7042,6 +7124,11 @@ function renderBootstrapState(
       activeCostAccounts = [];
       activeCostAccountsProjectId = null;
     }
+    if (activeResourceDictionaryProjectId !== state.context.project_id) {
+      activeResourceDictionary = [];
+      activeResourceDictionaryProjectId = null;
+      activeResourceDictionaryError = null;
+    }
     if (activeProjectDataDateProjectId !== state.context.project_id) {
       activeProjectDataDate = null;
       activeProjectDataDateProjectId = null;
@@ -7074,6 +7161,7 @@ function renderBootstrapState(
     renderApp(container, applyRememberedMenu(state.workspace));
     void loadActiveProjectSummary(container, bootstrap, state.context.project_id);
     void loadActiveCostAccounts(container, bootstrap, state.context.project_id);
+    void loadActiveResourceDictionary(container, state.context);
     void loadActiveProjectDataDate(container, state.context);
     void loadActiveActivityDurationDefault(container, state.context);
     void loadActiveProjectBaseline(container, state.context);

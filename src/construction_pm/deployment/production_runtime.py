@@ -1391,6 +1391,9 @@ class ProductionRuntime:
             schedule_facts_provider=published_schedule_facts,
             wbs_repository=wbs_repository,
             relationship_repository=relationship_repository,
+            # RES-006: resolves an activity's stored Primary Resource id to its register
+            # name for the workspace grid (see PersistedWorkspaceReadProvider).
+            resource_repository=resource_repository,
         )
         workspace_read_service = WorkspaceControlRoomReadService(
             workspace_provider, policy

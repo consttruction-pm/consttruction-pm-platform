@@ -167,6 +167,24 @@ def _blocking_dependencies(
             (tenant_id, project_id, resource_id),
         ).fetchone()[0]
     )
+    # RES-006: an activity's Primary Resource is a reference held by the activity, not a
+    # fact about the resource, so a delete that left it behind would strand an id the
+    # table and the Details pane still show. It counts with the other blocking
+    # references (the loop above cannot carry it: the column is named per owning table).
+    # Help's Page 153 of 187 dialog offers "the ID of each resource in your
+    # organization" and says nothing about removal, so refusing rather than clearing is
+    # CUBI's integrity choice, recorded as an open decision in the unit's evidence.
+    if table_exists(connection, "activity_master"):
+        counts["activity_primary_resources"] = int(
+            connection.execute(
+                "SELECT COUNT(*) FROM activity_master "
+                f"WHERE tenant_id={placeholder} AND project_id={placeholder} "
+                f"AND primary_resource_id={placeholder}",
+                (tenant_id, project_id, resource_id),
+            ).fetchone()[0]
+        )
+    else:
+        counts["activity_primary_resources"] = 0
     return counts
 
 

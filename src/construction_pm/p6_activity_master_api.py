@@ -68,6 +68,9 @@ def _dto(item: ActivityMaster) -> dict[str, Any]:
             "duration_unit": item.duration_unit.value,
             "duration_type": item.duration_type.value,
             "cost_account_id": item.cost_account_id,
+            # RES-006: the activity's own primary resource reference, carried beside
+            # the assignment set rather than derived from it.
+            "primary_resource_id": item.primary_resource_id,
             "actual_start": _optional_iso(item.actual_start),
             "actual_finish": _optional_iso(item.actual_finish),
             "remaining_duration": item.remaining_duration,
