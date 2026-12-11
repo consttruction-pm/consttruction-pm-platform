@@ -5902,6 +5902,8 @@ function renderApp(
             wbs_id: string | null;
             duration_type?: string;
             cost_account_id?: string | null;
+            suspend_date?: string | null;
+            resume_date?: string | null;
             record_revision: number;
           };
         }>(`/api/projects/${encodeURIComponent(state.context.project_id)}/p6/activities/${encodeURIComponent(activityId)}`, state.context);
@@ -6004,6 +6006,26 @@ function renderApp(
         costAccountSelect.value = activity.cost_account_id ?? "";
         costAccountLabel.append(costAccountSelect);
         form.append(costAccountLabel);
+        // Help Ch. 6 *Updating Projects* > *Suspend or resume an activity's progress*,
+        // printed page 16 of 61 (PDF page 278): "In the Status tab, enter a Suspend
+        // date. When the activity resumes, enter a Resume date." The inputs are
+        // optional -- Help makes the pair a modifier on an activity that already has
+        // an actual start -- and an empty one is sent as an explicit null, because the
+        // route preserves an omitted key and clears a null one.
+        const addDateInput = (name: string, labelText: string, value: string | null | undefined) => {
+          const label = document.createElement("label");
+          label.append(document.createTextNode(labelText + " "));
+          const input = document.createElement("input");
+          input.name = name;
+          input.type = "date";
+          input.required = false;
+          input.value = value ? value.slice(0, 10) : "";
+          label.append(input);
+          form.append(label);
+          return input;
+        };
+        const suspendInput = addDateInput("suspend_date", t("Suspend date", "تاریخ توقف"), activity.suspend_date);
+        const resumeInput = addDateInput("resume_date", t("Resume date", "تاریخ ازسرگیری"), activity.resume_date);
         const save = document.createElement("button");
         save.type = "submit";
         save.textContent = t("Save changes", "ذخیره تغییرات");
@@ -6020,7 +6042,7 @@ function renderApp(
           try {
             if (!aiTransport.patch) throw new Error("PATCH_TRANSPORT_UNAVAILABLE");
             const updated = await aiTransport.patch<
-              { contract_version: string; expected_revision: number; name: string; duration_value: number; duration_unit: string; wbs_id: string; duration_type: string; cost_account_id: string | null },
+              { contract_version: string; expected_revision: number; name: string; duration_value: number; duration_unit: string; wbs_id: string; duration_type: string; cost_account_id: string | null; suspend_date: string | null; resume_date: string | null },
               { activity: { activity_id: string } }
             >(`/api/projects/${encodeURIComponent(state.context.project_id)}/p6/activities/${encodeURIComponent(activity.activity_id)}`, {
               contract_version: "p6-activity-master-api.v1",
@@ -6031,6 +6053,8 @@ function renderApp(
               wbs_id: wbsId,
               duration_type: durationTypeSelect.value,
               cost_account_id: costAccountSelect.value || null,
+              suspend_date: suspendInput.value || null,
+              resume_date: resumeInput.value || null,
             }, state.context);
             if (!updated.ok) throw new Error(updated.error.code);
             // The edit is committed; the refreshed grid must not resurrect the
