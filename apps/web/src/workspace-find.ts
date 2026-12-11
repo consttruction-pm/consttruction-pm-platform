@@ -310,6 +310,10 @@ export function mountWorkspaceFindDialog(options: WorkspaceFindOptions): void {
   dialog.dataset.findDialog = "";
   dialog.setAttribute("dir", getWorkspaceLocaleDirection(options.locale));
   dialog.setAttribute("aria-label", findText(options.locale, "title"));
+  // The fallback branch of `render` can hand focus back to the dialog itself when the control the user
+  // was on has no identity to restore; a modally shown <dialog> is focusable, and this makes that true
+  // in every engine rather than relying on the modal rule.
+  dialog.tabIndex = -1;
   const body = document.createElement("div");
   body.dataset.findHost = "";
   const footer = document.createElement("div");
@@ -344,7 +348,23 @@ export function mountWorkspaceFindDialog(options: WorkspaceFindOptions): void {
     options.onClosed?.();
   });
 
+  /**
+   * Where the keyboard was inside the host before a re-render replaced it. `null` means focus was not
+   * in this region, so the render must not claim it; the empty string means it was on a control this
+   * function cannot name, which still counts as "inside the dialog".
+   */
+  const focusIdentity = (): string | null => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || !body.contains(active)) return null;
+    const index = active.dataset.findGoto;
+    if (index !== undefined) return `[data-find-goto="${index}"]`;
+    if (active.hasAttribute("data-find-value")) return "[data-find-value]";
+    if (active.hasAttribute("data-find-case")) return "[data-find-case]";
+    return "";
+  };
+
   const render = (): void => {
+    const restore = focusIdentity();
     body.innerHTML = findDialogMarkup({
       windowTitle: options.windowTitle,
       criteria: state.criteria,
@@ -367,6 +387,14 @@ export function mountWorkspaceFindDialog(options: WorkspaceFindOptions): void {
       if (!Number.isFinite(index)) continue;
       button.addEventListener("click", () => goto(index));
     }
+    // Stepping through the hit list rebuilds this region, and the button the user activated is gone with
+    // the old tree: focus would drop to `document.body`, out of a dialog that is still modal, and the
+    // keyboard would have nowhere to continue from. Put it back on the same control of the new tree.
+    if (!restore) {
+      if (restore === "") dialog.focus();
+      return;
+    }
+    body.querySelector<HTMLElement>(restore)?.focus();
   };
 
   const run = (reveal: boolean): void => {

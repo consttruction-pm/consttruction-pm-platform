@@ -204,13 +204,18 @@ async function commandReach(page) {
 
 /** Help's two chords are only real if the shortcut catalogue lists them against this command. */
 async function shortcutRows(page) {
+  // Four controls carry `help.shortcuts`: two are menu rows inside closed popups, where a programmatic
+  // click is ignored, and one is a toolbar button the current layout hides. The probe of 2026-12-11
+  // (`probe-shortcuts-open.mjs`) shows the catalogue opening from the visible one and never from a
+  // hidden row, so the witness activates what a user can actually see and records which it was.
   const opened = await page.evaluate(`(() => {
-    const trigger = document.querySelector('[data-desktop-command="help.shortcuts"]');
-    if (!trigger) return false;
+    const triggers = [...document.querySelectorAll('[data-desktop-command="help.shortcuts"]')];
+    const trigger = triggers.find((el) => el.getClientRects().length > 0 && !el.disabled && el.getAttribute("aria-disabled") !== "true");
+    if (!trigger) return null;
     trigger.click();
-    return true;
+    return { tag: trigger.tagName.toLowerCase(), text: (trigger.textContent || "").trim().slice(0, 40), candidates: triggers.length };
   })()`);
-  assert(opened, "no control runs help.shortcuts");
+  assert(opened, "no visible control runs help.shortcuts");
   await page.waitFor('Boolean(document.querySelector(\'dialog[data-desktop-dialog="shortcuts"]\')?.open)', "shortcut catalogue", 10000);
   // The selector is built with single quotes: an escaped double quote inside this template literal
   // collapses to a bare one on the page side, turning the argument into "[data-shortcut-id="" + id.
@@ -232,7 +237,7 @@ async function shortcutRows(page) {
   })()`);
   await page.waitFor('!document.querySelector(\'dialog[data-desktop-dialog="shortcuts"]\')?.open', "shortcut catalogue closed", 8000);
   await sleep(300);
-  return rows;
+  return { trigger: opened, rows };
 }
 
 async function openFind(page, via = "key") {
@@ -466,7 +471,7 @@ async function main() {
       assert(reach.toolbar && !reach.toolbar.disabled, `toolbar button is ${JSON.stringify(reach.toolbar)}`);
       assert(/find|جست/i.test(reach.toolbar.text + reach.toolbar.title), `toolbar label is ${reach.toolbar.text}`);
       const catalogue = await shortcutRows(page);
-      const byId = new Map(catalogue.map((row) => [row.id, row]));
+      const byId = new Map(catalogue.rows.map((row) => [row.id, row]));
       const find = byId.get("shortcut.find");
       const next = byId.get("shortcut.find-next");
       assert(find && find.keys === "Ctrl+F", `the catalogue lists Find as ${JSON.stringify(find)}, Help's hot key page binds Ctrl+F (pages.txt:5056-5060)`);
@@ -479,7 +484,8 @@ async function main() {
         toolbar: reach.toolbar.text,
         toolbarTitle: reach.toolbar.title,
         controls: reach.count,
-        catalogue: catalogue.map((row) => `${row.id}=${row.keys}`),
+        catalogueTrigger: `${catalogue.trigger.tag}:${catalogue.trigger.text}/${catalogue.trigger.candidates}`,
+        catalogue: catalogue.rows.map((row) => `${row.id}=${row.keys}`),
       };
     });
 
