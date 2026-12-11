@@ -382,6 +382,13 @@ async function main() {
 
     await scenario("01", "The table opens without a Primary Resource column, so the row is not assumed to be visible", async () => {
       const headers = await page.evaluate(`[...document.querySelectorAll("#cp-activity-grid thead th")].map((node) => node.textContent.replace(/\\s+/g, " ").trim())`);
+      // The claim is only worth making against a saved layout that still holds the
+      // default columns, which is what a freshly seeded preview database gives. Adding
+      // the pair in scenario 06 persists into that layout, so a repeat run against the
+      // same file would open with the columns already there and this assertion is the
+      // thing that says so instead of quietly passing.
+      const already = headers.filter((header) => header === "Primary Resource" || header === "Primary Resource ID");
+      assert(!already.length, `the table already carries ${JSON.stringify(already)}; run this witness against a fresh preview database`);
       const stored = await api(page, "GET", `/api/projects/${PROJECT}/p6/activities/${CURRENT_ACTIVITY}`);
       const activity = stored.payload?.activity ?? {};
       assert("primary_resource_id" in activity, "the served activity carries no primary_resource_id key");
@@ -416,6 +423,11 @@ async function main() {
       const baseRevision = before.payload.activity.record_revision;
       const patchesBefore = apiWrites.filter((entry) => entry.method === "PATCH" && entry.url.includes("/p6/activities/")).length;
       await pickPrimaryResource(page, CURRENT_ACTIVITY, chosen.resource_id);
+      // Captured before the save because that is the state this scenario is about: the
+      // picker holding the register entry the activity is about to point at. After the
+      // submit the form is removed and the frame is the plain grid again, which is
+      // indistinguishable from scenario 01.
+      await capture(page, "03-chosen-in-editor-en-1440");
       await submitEditor(page, CURRENT_ACTIVITY);
       const patches = apiWrites.filter((entry) => entry.method === "PATCH" && entry.url.includes("/p6/activities/"));
       assert(patches.length === patchesBefore + 1, `editor save issued ${patches.length - patchesBefore} PATCHes`);
@@ -426,7 +438,6 @@ async function main() {
       revisionAfterSet = activity.record_revision;
       assert(activity.primary_resource_id === chosen.resource_id, `stored ${activity.primary_resource_id}`);
       assert(activity.record_revision === baseRevision + 1, `revision ${baseRevision} -> ${activity.record_revision}`);
-      await capture(page, "03-stored-after-save-en-1440");
       return { resource: chosen.resource_id, revision: activity.record_revision, patchCount: patches.length };
     });
 
@@ -454,34 +465,34 @@ async function main() {
     });
 
     await scenario("06", "Adding both registry columns makes the reference visible in the table", async () => {
-      // The Columns dialog lists only fields the saved layout lacks, so a project that
-      // an earlier run already extended offers nothing to add. The scenario tolerates
-      // both states and records which one it met.
+      // The Columns dialog lists only fields the saved layout lacks, so this leg has to
+      // meet the default layout. Scenario 01 already proved both columns are absent
+      // there; arriving here with them already present would say nothing about whether
+      // the catalogue offers the pair, so the run fails instead of passing quietly.
       const wanted = [
         { fieldId: "activity.primary_resource", header: "Primary Resource" },
         { fieldId: "activity.primary_resource_id", header: "Primary Resource ID" },
       ];
       const headersBefore = await page.evaluate(`[...document.querySelectorAll("#cp-activity-grid thead th")].map((node) => node.textContent.replace(/\\s+/g, " ").trim())`);
       const missing = wanted.filter((entry) => !headersBefore.includes(entry.header));
+      assert(missing.length === wanted.length, "the saved layout already carries one of the Primary Resource columns; run this witness against a fresh preview database");
       let added = [];
-      if (missing.length) {
-        await page.click("[data-columns-open]");
-        await page.waitFor(
-          `(() => { const ids = [...document.querySelectorAll("[data-columns-available-id]")].map((node) => node.getAttribute("data-columns-available-id")); return ${JSON.stringify(missing.map((entry) => entry.fieldId))}.every((id) => ids.includes(id)); })()`,
-          "columns dialog offering both Primary Resource fields",
-          20000,
-        );
-        const catalogue = await page.evaluate(`[...document.querySelectorAll("[data-columns-available-id]")].length`);
-        for (const entry of missing) {
-          await page.click(`[data-columns-available-id="${entry.fieldId}"]`);
-          await sleep(150);
-          await page.click('[data-columns-action="add"]');
-          await sleep(250);
-        }
-        await page.click("[data-columns-apply]");
-        added = missing.map((entry) => entry.fieldId);
-        report.columnsCatalogueOffers = catalogue;
+      await page.click("[data-columns-open]");
+      await page.waitFor(
+        `(() => { const ids = [...document.querySelectorAll("[data-columns-available-id]")].map((node) => node.getAttribute("data-columns-available-id")); return ${JSON.stringify(missing.map((entry) => entry.fieldId))}.every((id) => ids.includes(id)); })()`,
+        "columns dialog offering both Primary Resource fields",
+        20000,
+      );
+      const catalogue = await page.evaluate(`[...document.querySelectorAll("[data-columns-available-id]")].length`);
+      report.columnsCatalogueOffers = catalogue;
+      for (const entry of missing) {
+        await page.click(`[data-columns-available-id="${entry.fieldId}"]`);
+        await sleep(150);
+        await page.click('[data-columns-action="add"]');
+        await sleep(250);
       }
+      await page.click("[data-columns-apply]");
+      added = missing.map((entry) => entry.fieldId);
       await page.waitFor(
         `(() => { const headers = [...document.querySelectorAll("#cp-activity-grid thead th")].map((node) => node.textContent.trim()); return headers.includes("Primary Resource") && headers.includes("Primary Resource ID"); })()`,
         "grid header with both Primary Resource columns",
