@@ -999,8 +999,11 @@ th {
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
-  /* Chart Box Template sizes each element on its own (Help v26 pages.txt:29789-29790), so the
-     box is only ever as narrow as its widest element and never capped below that. */
+  /* Chart Box Template sizes each element on its own and the box ends up exactly as wide as its
+     widest one (Help v26 pages.txt:29789-29791), so Help's Width has to be available to the text
+     instead of being eaten by the node's own padding and border, which the universal border-box
+     rule at the top of this file would do. */
+  box-sizing: content-box;
   min-width: var(--cp-wbs-chart-width, 160px);
   max-width: none;
   padding: 6px 9px;

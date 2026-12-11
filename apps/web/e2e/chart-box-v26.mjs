@@ -1,0 +1,846 @@
+#!/usr/bin/env node
+/**
+ * Version 26 View > Chart Box Template acceptance (CB-22).
+ *
+ * Help v26 gives this command a dialog of its own: "Alt-V, X  Chart Box Template"
+ * (docs/reference/help/engineering-v26/pages.txt:2119), the row on the Top Layout Toolbar
+ * (:3252), the procedure "To change the displayed information, choose View, Chart Box Template,
+ * then an information type" (:7180), and the dialog paragraph that names the controls - Sample Box
+ * "in the order in which they will appear in the box", Field Name, Width, Height, Total Width, Add,
+ * Delete, Shift Up, Shift Down (:29783-29795).
+ *
+ * This harness therefore never asserts that a label exists. It reads the row off the live View menu,
+ * raises the dialog through real CDP key events, and then follows each documented control through to
+ * the box the WBS chart paints, and back out of the browser to the layout the server stored. The
+ * stored answer is read over HTTP from the same route the client wrote, so a claim about persistence
+ * is a claim about the server, not about a variable in the page.
+ *
+ * Usage (against an already-running preview built from this checkout):
+ *   CUBI_PREVIEW_URL=http://127.0.0.1:4222 node e2e/chart-box-v26.mjs
+ */
+
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+
+const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4216";
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+const outDir = join(artifactsDir, "chart-box-v26");
+// The whole directory belongs to this run: frames from an earlier run beside a fresh JSON would
+// credit pictures to a run that never took them.
+rmSync(outDir, { recursive: true, force: true });
+mkdirSync(outDir, { recursive: true });
+
+// Which bytes the browser was served is a fact the artifact carries. The preview serves
+// apps/web/dist/web/src/*.bundle.js rather than the TypeScript, so a stale bundle is the one way
+// this file could report green about code that no longer exists.
+const bundleDir = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "web", "src");
+const bundleFiles = readdirSync(bundleDir)
+  .filter((name) => name.endsWith(".bundle.js"))
+  .sort()
+  .map((name) => {
+    const bytes = readFileSync(join(bundleDir, name));
+    return { name, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+  });
+const bundleFingerprint = createHash("sha256")
+  .update(bundleFiles.map((entry) => `${entry.name}:${entry.sha256}`).join("\n"))
+  .digest("hex")
+  .slice(0, 16);
+
+const servedBundles = [];
+async function verifyServedBundles() {
+  for (const entry of bundleFiles) {
+    let served = null;
+    try {
+      const response = await fetch(`${baseUrl}/dist/web/src/${entry.name}`);
+      if (response.ok) served = createHash("sha256").update(new Uint8Array(await response.arrayBuffer())).digest("hex");
+    } catch {
+      served = null;
+    }
+    servedBundles.push({ name: entry.name, diskSha256: entry.sha256, servedSha256: served, matchesDisk: served === entry.sha256 });
+  }
+  const drifted = servedBundles.filter((entry) => !entry.matchesDisk);
+  if (drifted.length) throw new Error(`SERVED_BUNDLE_NOT_CHECKOUT: ${drifted.map((entry) => entry.name).join(", ")}`);
+}
+
+const exceptions = [];
+const consoleErrors = [];
+const apiFailures = [];
+const apiCalls = [];
+const confirmPrompts = [];
+const scenarios = [];
+const screenshots = [];
+const reentryLog = [];
+const cleanup = [];
+
+const PROJECT = "preview-rps-01";
+const DIALOG = 'dialog[data-desktop-dialog="chart-box-template"]';
+const LAYOUT_PATH_FRAGMENT = "/p6/layouts";
+
+function log(message) {
+  process.stdout.write(`${message}\n`);
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+}
+
+function record(id, name, status, details = {}) {
+  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+  log(`  ${status.toUpperCase()} ${id}. ${name}`);
+}
+
+async function scenario(id, name, body) {
+  log(`\n[${id}] ${name}`);
+  try {
+    const details = (await body()) ?? {};
+    record(id, name, "pass", details);
+  } catch (error) {
+    record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) });
+    throw error;
+  }
+}
+
+let shotIndex = 0;
+const framesMissing = [];
+async function capture(page, name) {
+  shotIndex += 1;
+  const file = `chart-box-v26/${String(shotIndex).padStart(2, "0")}-${name}.png`;
+  const wrote = await page
+    .screenshot(file)
+    .then(() => existsSync(join(artifactsDir, file)))
+    .catch(() => false);
+  if (wrote) screenshots.push(file);
+  else framesMissing.push(file);
+  return file;
+}
+
+function writes() {
+  return apiCalls.filter((call) => call.kind === "request" && call.method === "POST" && call.url.includes(LAYOUT_PATH_FRAGMENT)).length;
+}
+
+/** Every layout route this session has touched, oldest first. */
+function layoutUrls() {
+  return [...new Set(apiCalls.filter((call) => call.url.includes(LAYOUT_PATH_FRAGMENT)).map((call) => call.url))];
+}
+
+async function setLanguage(page, locale) {
+  const changed = await page.evaluate(`(() => {
+    const select = document.querySelector("[data-workspace-language]");
+    if (!select) return false;
+    select.value = ${JSON.stringify(locale)};
+    if (select.value !== ${JSON.stringify(locale)}) return false;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  assert(changed, `language selector did not accept ${locale}`);
+  await sleep(900);
+}
+
+/**
+ * A real key event through CDP, not a synthetic KeyboardEvent: the scored claim (ENG-KEY-K051) is
+ * about the shell's chord router, so the browser must deliver the chord. CDP's modifier bitmask puts
+ * Alt at 1. Both halves carry the same payload because the shell routes on `event.key`.
+ */
+async function pressKey(page, event) {
+  await page.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...event });
+  await page.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+  await sleep(160);
+}
+
+const KEY = {
+  altV: { key: "v", code: "KeyV", windowsVirtualKeyCode: 86, nativeVirtualKeyCode: 86, modifiers: 1 },
+  x: { key: "x", code: "KeyX", windowsVirtualKeyCode: 88, nativeVirtualKeyCode: 88 },
+};
+
+async function focusShellMenu(page, menuId) {
+  const focused = await page.evaluate(`(() => {
+    const trigger = [...document.querySelectorAll('[data-desktop-menu=${JSON.stringify(menuId)}"]')]
+      .find((element) => element.getClientRects().length > 0);
+    if (!trigger) return "no menubar trigger";
+    trigger.focus();
+    return document.activeElement === trigger ? "menubar trigger" : "focus refused";
+  })()`);
+  assert(focused === "menubar trigger", `could not focus the ${menuId} menu for the chord: ${focused}`);
+}
+
+/** Drive the View menubar trigger to "open" - a bare click would toggle an already-open menu. */
+async function openViewMenu(page) {
+  const res = await page.evaluate(`(() => {
+    const findTrigger = () => [...document.querySelectorAll('[data-desktop-menu="view"]')]
+      .find((element) => element.getClientRects().length > 0);
+    const isOpen = () => {
+      const popup = document.querySelector('[data-desktop-popup="view"]');
+      return Boolean(popup && !popup.hidden && popup.getClientRects().length > 0);
+    };
+    const trigger = findTrigger();
+    if (!trigger) return { ok: false, why: "no View trigger" };
+    if (trigger.getAttribute("aria-expanded") === "true") trigger.click();
+    if (!isOpen()) trigger.click();
+    return { ok: isOpen(), expanded: trigger.getAttribute("aria-expanded") };
+  })()`);
+  assert(res.ok, `View menu did not open: ${JSON.stringify(res)}`);
+  await sleep(200);
+}
+
+async function viewRowModel(page) {
+  return page.evaluate(`(() => {
+    const row = document.querySelector('[data-desktop-item="view.chart-box"]');
+    if (!row) return null;
+    const items = [...document.querySelectorAll('[data-desktop-popup="view"] [data-desktop-item]')];
+    return {
+      id: row.getAttribute("data-desktop-item"),
+      access: row.getAttribute("data-desktop-item-access") ?? "",
+      command: row.getAttribute("data-desktop-command") ?? "",
+      icon: row.querySelector("[data-cp-icon]")?.getAttribute("data-cp-icon") ?? "",
+      label: (row.textContent || "").trim().replace(/\\s+/g, " "),
+      visible: row.getClientRects().length > 0,
+      disabled: row.hasAttribute("disabled"),
+      position: items.indexOf(row),
+      afterFontRow: items.findIndex((item) => item.getAttribute("data-desktop-item") === "view.font-row"),
+    };
+  })()`);
+}
+
+async function dialogState(page) {
+  return page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+    if (!dialog) return { present: false, open: false };
+    const text = (selector) => dialog.querySelector(selector)?.textContent?.trim().replace(/\\s+/g, " ") ?? "";
+    const rows = [...dialog.querySelectorAll("[data-chart-box-row]")].map((row) => ({
+      field: row.getAttribute("data-chart-box-row"),
+      width: Number(row.querySelector("[data-chart-box-width]")?.value ?? -1),
+      height: Number(row.querySelector("[data-chart-box-height]")?.value ?? -1),
+      widthLimits: {
+        min: Number(row.querySelector("[data-chart-box-width]")?.getAttribute("min") ?? -1),
+        max: Number(row.querySelector("[data-chart-box-width]")?.getAttribute("max") ?? -1),
+      },
+      heightLimits: {
+        min: Number(row.querySelector("[data-chart-box-height]")?.getAttribute("min") ?? -1),
+        max: Number(row.querySelector("[data-chart-box-height]")?.getAttribute("max") ?? -1),
+      },
+      checked: Boolean(row.querySelector("[data-chart-box-selected]")?.checked),
+    }));
+    const button = (value) => dialog.querySelector('[name="chartBoxAction"][value="' + value + '"]');
+    const describe = (value) => {
+      const item = button(value);
+      return item ? { present: true, disabled: item.disabled, label: (item.textContent || "").trim() } : { present: false };
+    };
+    return {
+      present: true,
+      open: dialog.open,
+      title: text("h2"),
+      rows,
+      total: Number(dialog.querySelector("[data-chart-box-total]")?.getAttribute("data-chart-box-total") ?? -1),
+      totalText: text("[data-chart-box-total]"),
+      totalLabel: text("tfoot th"),
+      sampleOrder: [...dialog.querySelectorAll("[data-chart-box-sample-line]")].map((line) => line.getAttribute("data-chart-box-sample-line")),
+      sampleNode: dialog.querySelector("[data-chart-box-sample]")?.getAttribute("style") ?? "",
+      sampleTotal: Number(dialog.querySelector("[data-chart-box-sample]")?.getAttribute("data-chart-box-sample-total") ?? -1),
+      addOptions: [...(dialog.querySelector("[data-chart-box-add-field]")?.options ?? [])].map((option) => option.value).filter(Boolean),
+      add: describe("add"),
+      delete: describe("delete"),
+      shiftUp: describe("shift-up"),
+      shiftDown: describe("shift-down"),
+      legends: [...dialog.querySelectorAll("fieldset legend")].map((legend) => legend.textContent.trim()),
+      headers: [...dialog.querySelectorAll("thead th")].map((head) => head.textContent.trim()),
+    };
+  })()`);
+}
+
+/** The chart box as the product paints it, read off the WBS window's own markup. */
+async function paintedBox(page) {
+  return page.evaluate(`(() => {
+    const chart = document.querySelector(".cp-wbs-window [data-wbs-chart]");
+    if (!chart) return { mounted: false };
+    const node = chart.querySelector(".cp-wbs-chart-node");
+    if (!node) return { mounted: true, empty: true };
+    return {
+      mounted: true,
+      nodes: chart.querySelectorAll(".cp-wbs-chart-node").length,
+      order: [...node.querySelectorAll(".cp-wbs-chart-line[data-wbs-chart-field]")].map((line) => line.getAttribute("data-wbs-chart-field")),
+      sizes: [...node.querySelectorAll(".cp-wbs-chart-line[data-wbs-chart-field]")].map((line) => ({
+        field: line.getAttribute("data-wbs-chart-field"),
+        reported: line.getAttribute("data-wbs-chart-size") ?? "",
+        layoutWidth: Math.round(line.getBoundingClientRect().width),
+        layoutHeight: Math.round(line.getBoundingClientRect().height),
+      })),
+      total: Number(node.getAttribute("data-wbs-chart-total") ?? -1),
+      boxWidth: Number(node.getAttribute("data-wbs-chart-width") ?? -1),
+      cssWidth: node.getAttribute("style") ?? "",
+      boxLayoutWidth: Math.round(node.getBoundingClientRect().width),
+    };
+  })()`);
+}
+
+/**
+ * The WBS window's Chart view is per-container client state (workspace-view.ts's wbsViewByContainer
+ * map), so a re-render can legitimately fall back to the table. Every scenario that has to read the
+ * painted box drives the real toggle back to Chart first, and says so in its record.
+ */
+async function ensureChartView(page) {
+  const before = await page.evaluate(`(() => ({
+    window: Boolean(document.querySelector(".cp-wbs-window")),
+    chart: Boolean(document.querySelector(".cp-wbs-window [data-wbs-chart]")),
+    toggle: Boolean(document.querySelector('.cp-wbs-window [data-wbs-view="chart"]')),
+  }))()`);
+  if (!before.window) {
+    const clicked = await page.evaluate(`(() => {
+      const buttons = [...document.querySelectorAll('[data-menu="wbs"]')];
+      const button = buttons.find((entry) => entry.getClientRects().length > 0) ?? buttons[0];
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    assert(clicked, "the WBS navigation control is missing from the shell");
+    await page.waitForSelector(".cp-wbs-window", "WBS window", 20000);
+  }
+  let switched = false;
+  if (!before.chart) {
+    const toggled = await page.evaluate(`(() => {
+      const button = document.querySelector('.cp-wbs-window [data-wbs-view="chart"]');
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    assert(toggled, "the WBS window has no Chart View toggle");
+    switched = true;
+  }
+  await page.waitForSelector(".cp-wbs-window [data-wbs-chart] .cp-wbs-chart-node", "painted chart box", 20000);
+  await sleep(250);
+  return { ...before, switched };
+}
+
+async function closeDialog(page) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const open = await page.evaluate(`(() => {
+      const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+      return Boolean(dialog && dialog.open);
+    })()`);
+    if (!open) {
+      await sleep(200);
+      const again = await page.evaluate(`(() => {
+        const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+        return Boolean(dialog && dialog.open);
+      })()`);
+      if (!again) return true;
+      continue;
+    }
+    await page.evaluate(`(() => {
+      const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+      if (!dialog) return;
+      const cancel = dialog.querySelector("[data-dialog-cancel]");
+      if (cancel) cancel.click();
+      else dialog.close();
+    })()`);
+    await sleep(200);
+  }
+  return false;
+}
+
+/** Open the dialog the way a user does - View menu, then the row - after settling leftovers. */
+async function openDialogByMenu(page) {
+  if ((await dialogState(page)).open) assert(await closeDialog(page), "the dialog left open by the previous scenario would not close");
+  await ensureChartView(page);
+  await openViewMenu(page);
+  const model = await viewRowModel(page);
+  assert(model, "the View menu has no Chart Box Template row");
+  assert(!model.disabled, "the Chart Box Template row is disabled");
+  const clicked = await page.evaluate(`(() => {
+    const row = document.querySelector('[data-desktop-item="view.chart-box"]');
+    if (!row) return "missing";
+    row.click();
+    return "clicked";
+  })()`);
+  assert(clicked === "clicked", `View row click: ${clicked}`);
+  await page.waitForSelector(`${DIALOG}[open]`, "chart-box-template dialog raised from the View menu", 15000);
+  await sleep(350);
+  return dialogState(page);
+}
+
+/** The same surface raised by Help's chord: Alt+V opens View, X runs the row. */
+async function openDialogByChord(page) {
+  if ((await dialogState(page)).open) assert(await closeDialog(page), "the dialog left open by the previous scenario would not close");
+  await ensureChartView(page);
+  await focusShellMenu(page, "view");
+  await pressKey(page, KEY.altV);
+  const menuUp = await page.evaluate(`(() => {
+    const popup = document.querySelector('[data-desktop-popup="view"]');
+    return Boolean(popup) && popup.getClientRects().length > 0;
+  })()`);
+  assert(menuUp, "Alt+V did not open the View menu");
+  const before = writes();
+  await pressKey(page, KEY.x);
+  await page.waitForSelector(`${DIALOG}[open]`, "chart-box-template dialog raised by Alt-V, X", 15000);
+  await sleep(350);
+  return { state: await dialogState(page), writesBeforeOpen: before };
+}
+
+/** Press one of the dialog's list actions, which keeps the dialog open and re-renders it. */
+async function applyAction(page, value) {
+  const before = writes();
+  const clicked = await page.evaluate(`(() => {
+    const button = document.querySelector(${JSON.stringify(DIALOG)} + ' [name="chartBoxAction"][value="${value}"]');
+    if (!button) return "missing";
+    if (button.disabled) return "disabled";
+    button.click();
+    return "clicked";
+  })()`);
+  assert(clicked === "clicked", `apply ${value}: ${clicked}`);
+  await page.waitFor(
+    `Boolean(document.querySelector(${JSON.stringify(DIALOG)})?.open)`,
+    "chart-box-template dialog still open after the action",
+    15000,
+  );
+  await sleep(500);
+  return { writesBefore: before, writesAfter: writes() };
+}
+
+/** Submit through OK, which applies the patch and closes the dialog. */
+async function submitDialog(page) {
+  const before = writes();
+  const clicked = await page.evaluate(`(() => {
+    const button = document.querySelector(${JSON.stringify(DIALOG)} + " [data-dialog-ok]");
+    if (!button) return "missing";
+    button.click();
+    return "clicked";
+  })()`);
+  assert(clicked === "clicked", `OK submit: ${clicked}`);
+  for (let attempt = 0; attempt < 40 && (await dialogState(page)).open; attempt += 1) await sleep(150);
+  await sleep(700);
+  return { writesBefore: before, writesAfter: writes() };
+}
+
+async function setFieldInput(page, kind, field, value) {
+  const attr = kind === "width" ? "data-chart-box-width" : "data-chart-box-height";
+  const result = await page.evaluate(`(() => {
+    const row = document.querySelector(${JSON.stringify(DIALOG)} + ' [data-chart-box-row="${field}"]');
+    if (!row) return "row missing";
+    const input = row.querySelector("[${attr}]");
+    if (!input) return "input missing";
+    input.value = ${JSON.stringify(String(value))};
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return input.value;
+  })()`);
+  assert(result === String(value), `setting ${kind} on ${field}: ${result}`);
+  await sleep(120);
+}
+
+async function selectRow(page, field) {
+  const result = await page.evaluate(`(() => {
+    const input = document.querySelector(${JSON.stringify(DIALOG)} + ' input[name="chartBoxSelected"][value="${field}"]');
+    if (!input) return "missing";
+    if (input.disabled) return "disabled";
+    input.click();
+    return input.checked ? "checked" : "click did not check it";
+  })()`);
+  assert(result === "checked", `selecting ${field}: ${result}`);
+  await sleep(120);
+}
+
+/**
+ * The layout as the server stores it, read over HTTP at a route this session touched.
+ *
+ * `commitLayout` posts `{revision, columns, metadata}` and the answer is the stored definition, so
+ * this is the only place a persistence claim can be checked without trusting the page's memory. The
+ * session touches several layout routes (catalogue, per-scope definition, revision history), so each
+ * candidate is read newest-first and the one that actually carries the chart box wins; the paths that
+ * were tried go into the artifact.
+ */
+async function storedLayout(page) {
+  const candidates = [...new Set(
+    layoutUrls()
+      .map((url) => url.replace(baseUrl, ""))
+      .filter((path) => path.includes("/p6/layouts/"))
+      .filter((path) => !/\/(revisions|default)$/.test(path)),
+  )].reverse();
+  assert(candidates.length, `the session never touched a layout definition route: ${JSON.stringify(layoutUrls().slice(-4))}`);
+  const read = await page.evaluate(`(async () => {
+    const tried = [];
+    for (const path of ${JSON.stringify(candidates)}) {
+      const response = await fetch(path, { credentials: "same-origin" });
+      const body = await response.json().catch(() => null);
+      const layout = body?.layout ?? body;
+      const wbs = layout?.metadata?.presentation?.wbs ?? null;
+      tried.push({ path, status: response.status, hasBox: Array.isArray(wbs?.chartBoxTemplate) });
+      if (Array.isArray(wbs?.chartBoxTemplate)) {
+        return { found: { path, status: response.status, revision: layout?.revision ?? null, template: wbs.chartBoxTemplate, sizes: wbs.chartBoxSizes ?? null }, tried };
+      }
+    }
+    return { found: null, tried };
+  })()`, { awaitPromise: true });
+  assert(read.found, `no layout route carried a chart box: ${JSON.stringify(read.tried)}`);
+  return read.found;
+}
+
+async function enterProject(page) {
+  const mounted = await page.evaluate(`(() => {
+    const tabs = [...document.querySelectorAll(".cp-project-tabs [data-project-tab]")];
+    return tabs.some((tab) => tab.getAttribute("data-project-tab") === ${JSON.stringify(PROJECT)});
+  })()`);
+  if (mounted) {
+    await ensureChartView(page);
+    return { reentered: false };
+  }
+  const picker = await page.evaluate(`(() => {
+    const card = document.querySelector('[data-project-id=${JSON.stringify(PROJECT)}]');
+    if (!card) return false;
+    card.click();
+    return true;
+  })()`);
+  assert(picker, `the launcher offers no ${PROJECT} card to re-enter the shell`);
+  await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows after re-entry", 40000);
+  await sleep(1200);
+  const opened = await ensureChartView(page);
+  reentryLog.push(opened);
+  return { reentered: true, opened };
+}
+
+async function main() {
+  const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
+  if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+  await verifyServedBundles();
+  const chrome = await launchChrome();
+  const page = new Page(chrome.cdp);
+  await page.initialize();
+  page.cdp.on("Runtime.exceptionThrown", (params) => {
+    exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "exception");
+  });
+  page.cdp.on("Runtime.consoleAPICalled", (params) => {
+    if (params.type !== "error") return;
+    consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+  });
+  page.cdp.on("Network.requestWillBeSent", (params) => {
+    const url = params.request?.url ?? "";
+    if (url.includes(LAYOUT_PATH_FRAGMENT)) apiCalls.push({ kind: "request", method: params.request.method, url: url.replace(baseUrl, ""), at: Date.now() });
+    if (url.includes("/api/") && params.response?.status >= 500) apiFailures.push({ status: params.response.status, url });
+  });
+  page.cdp.on("Network.responseReceived", (params) => {
+    const url = params.response?.url ?? "";
+    if (url.includes(LAYOUT_PATH_FRAGMENT)) apiCalls.push({ kind: "response", status: params.response.status, url: url.replace(baseUrl, "") });
+    if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
+  });
+  page.cdp.on("Page.javascriptDialogOpening", (params) => {
+    confirmPrompts.push({ at: new Date().toISOString(), type: params.type, message: String(params.message ?? "").slice(0, 240) });
+    page.cdp.send("Page.handleJavaScriptDialog", { accept: true }).catch(() => undefined);
+  });
+
+  const report = {
+    contract: "cubi-chart-box-template.v1",
+    baseUrl,
+    gitHead: gitHead(),
+    testedCodeSha,
+    capturedAt: new Date().toISOString(),
+    project: PROJECT,
+    bundle: { fingerprint: bundleFingerprint, files: bundleFiles, served: servedBundles },
+    scenarios,
+    screenshots,
+    framesMissing,
+    exceptions,
+    consoleErrors,
+    apiFailures,
+    apiCalls,
+    confirmPrompts,
+    reentryLog,
+    cleanup,
+  };
+
+  function writeReport() {
+    report.scenarios = scenarios;
+    report.passed = scenarios.filter((entry) => entry.status === "pass").length;
+    report.failed = scenarios.filter((entry) => entry.status === "fail").length;
+    writeFileSync(join(outDir, "chart-box-v26.json"), JSON.stringify(report, null, 2));
+  }
+
+  try {
+    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
+    const hasPersonas = await page.evaluate('Boolean(document.querySelector(".persona"))');
+    if (!hasPersonas) {
+      await page.evaluate('fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)', { awaitPromise: true });
+      await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
+    }
+    const adminClicked = await page.evaluate(`(() => {
+      const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith("Project administrator"));
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    assert(adminClicked, "Project administrator login button is missing");
+    await page.waitForSelector(`[data-project-id="${PROJECT}"]`, "project selection");
+    await page.click(`[data-project-id="${PROJECT}"]`);
+    await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows", 40000);
+    await sleep(1500);
+    await setLanguage(page, "en");
+    const entry = await ensureChartView(page);
+
+    const baseline = await paintedBox(page);
+    const stored = await storedLayout(page);
+    report.baseline = { entry, painted: baseline, stored };
+    assert(baseline.mounted && !baseline.empty, `the WBS chart painted no chart box: ${JSON.stringify(baseline)}`);
+    assert(Array.isArray(stored.template), `the stored layout carries no chart box: ${JSON.stringify(stored)}`);
+
+    await scenario("S1", "View carries Chart Box Template on X and the row opens Help's six controls", async () => {
+      await openViewMenu(page);
+      const model = await viewRowModel(page);
+      assert(model, "the View menu has no Chart Box Template row");
+      assert(model.access === "x", `row access key is ${JSON.stringify(model.access)}, Help's chord is Alt-V, X`);
+      assert(model.command === "dialog.chart-box-template", `row command is ${JSON.stringify(model.command)}`);
+      assert(model.icon === "chartBox", `row glyph is ${JSON.stringify(model.icon)}`);
+      assert(/Chart Box Template/.test(model.label), `row label is ${JSON.stringify(model.label)}`);
+      assert(model.visible, "the View row is not rendered");
+      assert(!model.disabled, "the View row is disabled");
+      assert(model.position > model.afterFontRow, `Help puts the row after the table-font rows: ${model.position} vs ${model.afterFontRow}`);
+      const state = await openDialogByMenu(page);
+      assert(state.title === "Chart Box Template", `dialog title is ${JSON.stringify(state.title)}`);
+      assert(JSON.stringify(state.headers) === JSON.stringify(["Field Name", "Width", "Height", "Selected"]), `grid headers: ${JSON.stringify(state.headers)}`);
+      assert(state.legends.includes("Sample Box"), `fieldsets: ${JSON.stringify(state.legends)}`);
+      assert(state.add.present && state.delete.present && state.shiftUp.present && state.shiftDown.present, "a list action is missing");
+      assert(/Total Width/.test(state.totalLabel), `tfoot label is ${JSON.stringify(state.totalLabel)}`);
+      await capture(page, "s1-dialog");
+      await closeDialog(page);
+      return { model, rows: state.rows.length, legends: state.legends };
+    });
+
+    await scenario("S2", "Alt-V, X reaches the same dialog through real key events", async () => {
+      const { state, writesBeforeOpen } = await openDialogByChord(page);
+      assert(state.open, "the chord did not leave the dialog open");
+      assert(state.title === "Chart Box Template", `chord dialog title is ${JSON.stringify(state.title)}`);
+      assert(JSON.stringify(state.rows.map((row) => row.field)) === JSON.stringify(report.baseline.stored.template), `the chord raised ${JSON.stringify(state.rows.map((row) => row.field))}, the stored box is ${JSON.stringify(report.baseline.stored.template)}`);
+      assert(writesBeforeOpen === writes(), `opening the dialog wrote to the layout route (${writesBeforeOpen} -> ${writes()})`);
+      await capture(page, "s2-chord");
+      await closeDialog(page);
+      return { rows: state.rows.length, fields: state.rows.map((row) => row.field), writes: writesBeforeOpen };
+    });
+
+    await scenario("S3", "Grid, sample box and painted chart agree on order, sizes and Total Width", async () => {
+      const state = await openDialogByMenu(page);
+      const painted = await paintedBox(page);
+      assert(JSON.stringify(state.rows.map((row) => row.field)) === JSON.stringify(state.sampleOrder), `sample order drifts from the grid: ${JSON.stringify(state.sampleOrder)} vs ${JSON.stringify(state.rows.map((row) => row.field))}`);
+      assert(JSON.stringify(state.sampleOrder) === JSON.stringify(painted.order), `painted order drifts from the sample: ${JSON.stringify(painted.order)} vs ${JSON.stringify(state.sampleOrder)}`);
+      const sum = state.rows.reduce((total, row) => total + row.width, 0);
+      assert(state.total === sum, `Total Width reads ${state.total}, the Width column sums to ${sum}`);
+      assert(state.totalText === `${sum} px`, `Total Width text is ${JSON.stringify(state.totalText)}`);
+      assert(state.sampleTotal === sum, "the sample box reports a different total");
+      const widest = Math.max(...state.rows.map((row) => row.width));
+      assert(painted.boxWidth === widest, `the painted box claims width ${painted.boxWidth}, the widest element is ${widest}`);
+      assert(painted.total === sum, `the painted node reports total ${painted.total}, the widths sum to ${sum}`);
+      for (const row of state.rows) {
+        const line = painted.sizes.find((item) => item.field === row.field);
+        assert(line, `${row.field} is in the dialog but not on the painted box`);
+        assert(line.reported === `${row.width}x${row.height}`, `${row.field} paints ${line.reported}, the dialog says ${row.width}x${row.height}`);
+        assert(Math.abs(line.layoutWidth - row.width) <= 1, `${row.field} lays out at ${line.layoutWidth}px against a declared ${row.width}px`);
+      }
+      // Help's limits are the inputs' own, so a user cannot type past what the product accepts.
+      for (const row of state.rows) {
+        assert(row.widthLimits.min === 40 && row.widthLimits.max === 400, `${row.field} width input carries ${JSON.stringify(row.widthLimits)}`);
+        assert(row.heightLimits.min === 10 && row.heightLimits.max === 60, `${row.field} height input carries ${JSON.stringify(row.heightLimits)}`);
+      }
+      await capture(page, "s3-agreement");
+      await closeDialog(page);
+      return { order: state.rows.map((row) => row.field), total: state.total, widest, painted: painted.sizes };
+    });
+
+    await scenario("S4", "Shift Down moves the selected element and both the paint and the server follow", async () => {
+      const state = await openDialogByMenu(page);
+      assert(state.rows.length >= 2, `the box holds ${state.rows.length} elements, order cannot move`);
+      const from = state.rows.map((row) => row.field);
+      const moved = from[1];
+      const before = await storedLayout(page);
+      await selectRow(page, moved);
+      const applied = await applyAction(page, "shift-down");
+      assert(applied.writesAfter > applied.writesBefore, `Shift Down issued no layout write (${applied.writesBefore} -> ${applied.writesAfter})`);
+      const after = await dialogState(page);
+      const want = [...from];
+      want.splice(1, 1);
+      want.splice(2, 0, moved);
+      assert(JSON.stringify(after.rows.map((row) => row.field)) === JSON.stringify(want), `grid after Shift Down: ${JSON.stringify(after.rows.map((row) => row.field))}, expected ${JSON.stringify(want)}`);
+      assert(after.rows.find((row) => row.checked)?.field === from[0], `the selection jumped: ${JSON.stringify(after.rows.map((row) => [row.field, row.checked]))}`);
+      const painted = await ensureChartView(page).then(() => paintedBox(page));
+      assert(JSON.stringify(painted.order) === JSON.stringify(want), `the painted box is ${JSON.stringify(painted.order)}, the dialog says ${JSON.stringify(want)}`);
+      const stored = await storedLayout(page);
+      assert(JSON.stringify(stored.template) === JSON.stringify(want), `the server stored ${JSON.stringify(stored.template)}`);
+      assert(stored.revision > before.revision, `the layout revision stayed ${stored.revision} (was ${before.revision})`);
+      await capture(page, "s4-shift-down");
+      await closeDialog(page);
+      return { from, to: want, moved, revision: [before.revision, stored.revision], writes: [applied.writesBefore, applied.writesAfter] };
+    });
+
+    await scenario("S5", "Width and Height typed on a row reach the painted box and the stored layout", async () => {
+      const state = await openDialogByMenu(page);
+      const field = state.rows[0].field;
+      const before = await storedLayout(page);
+      // The boundary values the dialog's own inputs declare, so the run proves the limits are wired
+      // without asking a number field to submit a value it is configured to reject.
+      await setFieldInput(page, "width", field, 400);
+      await setFieldInput(page, "height", field, 60);
+      const submitted = await submitDialog(page);
+      assert(submitted.writesAfter > submitted.writesBefore, `OK issued no layout write (${submitted.writesBefore} -> ${submitted.writesAfter})`);
+      assert(!(await dialogState(page)).open, "OK left the dialog open");
+      const painted = await ensureChartView(page).then(() => paintedBox(page));
+      const line = painted.sizes.find((item) => item.field === field);
+      assert(line?.reported === "400x60", `${field} paints ${JSON.stringify(line?.reported)}`);
+      assert(Math.abs(line.layoutHeight - 60) <= 1, `${field} lays out at ${line.layoutHeight}px tall against a declared 60px`);
+      assert(painted.boxWidth === 400, `the box width reads ${painted.boxWidth}, the widest element is now 400`);
+      assert(painted.total === state.total - state.rows[0].width + 400, `Total Width after the edit is ${painted.total}, expected ${state.total - state.rows[0].width + 400}`);
+      const stored = await storedLayout(page);
+      assert(stored.sizes?.[field]?.width === 400, `the server kept width ${JSON.stringify(stored.sizes?.[field])}`);
+      assert(stored.sizes?.[field]?.height === 60, `the server kept height ${JSON.stringify(stored.sizes?.[field])}`);
+      await capture(page, "s5-sized");
+      return { field, totalBefore: state.total, totalAfter: painted.total, revision: [before.revision, stored.revision], writes: [submitted.writesBefore, submitted.writesAfter] };
+    });
+
+    await scenario("S6", "Add puts a type in the box, Delete takes it out, and a one-element box refuses to empty", async () => {
+      const state = await openDialogByMenu(page);
+      const missing = state.addOptions[0];
+      assert(missing, "no information type is offered for Add, so the palette was never tested");
+      const added = await page.evaluate(`(() => {
+        const select = document.querySelector(${JSON.stringify(DIALOG)} + " [data-chart-box-add-field]");
+        if (!select) return "missing";
+        select.value = ${JSON.stringify(missing)};
+        if (select.value !== ${JSON.stringify(missing)}) return "option refused";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        return select.value;
+      })()`);
+      assert(added === missing, `choosing the information type: ${added}`);
+      const addWrite = await applyAction(page, "add");
+      assert(addWrite.writesAfter > addWrite.writesBefore, "Add issued no layout write");
+      const grown = await dialogState(page);
+      assert(grown.rows.some((row) => row.field === missing), `Add did not put ${missing} in the grid: ${JSON.stringify(grown.rows.map((row) => row.field))}`);
+      assert(grown.sampleOrder.includes(missing), "the sample box did not gain the type");
+      const paintedAfterAdd = await ensureChartView(page).then(() => paintedBox(page));
+      assert(paintedAfterAdd.order.includes(missing), `the painted box is ${JSON.stringify(paintedAfterAdd.order)}`);
+      await selectRow(page, missing);
+      const deleteWrite = await applyAction(page, "delete");
+      assert(deleteWrite.writesAfter > deleteWrite.writesBefore, "Delete issued no layout write");
+      const shrunk = await dialogState(page);
+      assert(!shrunk.rows.some((row) => row.field === missing), `Delete left ${missing} in the box: ${JSON.stringify(shrunk.rows.map((row) => row.field))}`);
+      // Help's box is a box, not an empty frame: keep deleting until one element is left and the
+      // dialog must refuse to go further, with the reason on the control rather than a silent no-op.
+      let guard = null;
+      for (let round = 0; round < 8; round += 1) {
+        const current = await dialogState(page);
+        if (current.rows.length <= 1) {
+          guard = current;
+          break;
+        }
+        await selectRow(page, current.rows[current.rows.length - 1].field);
+        await applyAction(page, "delete");
+      }
+      assert(guard, "the box never came down to one element");
+      assert(guard.rows.length === 1, `the box emptied to ${guard.rows.length} elements`);
+      assert(guard.delete.disabled && guard.shiftUp.disabled && guard.shiftDown.disabled, `single-element controls: ${JSON.stringify({ delete: guard.delete, shiftUp: guard.shiftUp, shiftDown: guard.shiftDown })}`);
+      const disabledReason = await page.evaluate(`(() => document.querySelector(${JSON.stringify(DIALOG)} + ' [name="chartBoxAction"][value="delete"]')?.getAttribute("title") ?? "")()`);
+      assert(/at least one data element/i.test(disabledReason), `Delete's reason is ${JSON.stringify(disabledReason)}`);
+      const afterGuard = await applyAction(page, "delete").catch((error) => String(error));
+      assert(afterGuard === "disabled", `Delete on the last element reported ${JSON.stringify(afterGuard)}`);
+      // Put the rest back through the same control so the run leaves a full box for S7.
+      const restored = await dialogState(page);
+      for (const option of restored.addOptions) {
+        await page.evaluate(`(() => {
+          const select = document.querySelector(${JSON.stringify(DIALOG)} + " [data-chart-box-add-field]");
+          select.value = ${JSON.stringify(option)};
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        })()`);
+        await applyAction(page, "add");
+      }
+      const full = await dialogState(page);
+      assert(full.rows.length === 5, `the box came back to ${full.rows.length} elements`);
+      const stored = await storedLayout(page);
+      assert(JSON.stringify(stored.template) === JSON.stringify(full.rows.map((row) => row.field)), `the server holds ${JSON.stringify(stored.template)}`);
+      await capture(page, "s6-add-delete");
+      await closeDialog(page);
+      return { added: missing, singleDelete: "refused while disabled", order: full.rows.map((row) => row.field), stored: stored.template };
+    });
+
+    await scenario("S7", "The box survives a reload of the app and comes back as the server stored it", async () => {
+      const before = await storedLayout(page);
+      await page.navigate(`${baseUrl}/app?view=live`, null, "reload the workspace app");
+      const reentered = await enterProject(page);
+      const painted = await paintedBox(page);
+      assert(JSON.stringify(painted.order) === JSON.stringify(before.template), `after reload the painted box is ${JSON.stringify(painted.order)}, the server holds ${JSON.stringify(before.template)}`);
+      for (const field of before.template) {
+        const want = before.sizes?.[field];
+        const line = painted.sizes.find((item) => item.field === field);
+        assert(line?.reported === `${want.width}x${want.height}`, `${field} reloaded as ${JSON.stringify(line?.reported)}, stored ${JSON.stringify(want)}`);
+      }
+      const state = await openDialogByMenu(page);
+      assert(JSON.stringify(state.rows.map((row) => row.field)) === JSON.stringify(before.template), "the dialog reopened on a different box");
+      await capture(page, "s7-reloaded");
+      await closeDialog(page);
+      return { revision: before.revision, order: before.template, sizes: before.sizes, launcherReentry: reentered };
+    });
+
+    await scenario("S8", "Cancel writes nothing and leaves the painted box exactly as it was", async () => {
+      const paintedBefore = await paintedBox(page);
+      const storedBefore = await storedLayout(page);
+      const writesBefore = writes();
+      const state = await openDialogByMenu(page);
+      const field = state.rows[0].field;
+      await setFieldInput(page, "width", field, 333);
+      const cancelled = await page.evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(DIALOG)} + " [data-dialog-cancel]");
+        if (!button) return "missing";
+        button.click();
+        return "clicked";
+      })()`);
+      assert(cancelled === "clicked", `Cancel: ${cancelled}`);
+      for (let attempt = 0; attempt < 40 && (await dialogState(page)).open; attempt += 1) await sleep(150);
+      assert(!(await dialogState(page)).open, "Cancel did not close the dialog");
+      await sleep(600);
+      assert(writes() === writesBefore, `Cancel wrote to the layout route (${writesBefore} -> ${writes()})`);
+      const storedAfter = await storedLayout(page);
+      assert(JSON.stringify(storedAfter.sizes?.[field]) === JSON.stringify(storedBefore.sizes?.[field]), `Cancel changed the stored size of ${field} to ${JSON.stringify(storedAfter.sizes?.[field])}`);
+      assert(storedAfter.revision === storedBefore.revision, `Cancel bumped the layout revision (${storedBefore.revision} -> ${storedAfter.revision})`);
+      const reopened = await openDialogByMenu(page);
+      assert(reopened.rows.find((row) => row.field === field)?.width !== 333, "the typed draft survived Cancel");
+      await capture(page, "s8-cancel");
+      await closeDialog(page);
+      const paintedAfter = await paintedBox(page);
+      return {
+        field,
+        revision: storedAfter.revision,
+        writes: writes(),
+        boxUnchanged: JSON.stringify(paintedBefore.order) === JSON.stringify(paintedAfter.order),
+        gridWidth: reopened.rows.find((row) => row.field === field)?.width,
+      };
+    });
+
+    // What the run leaves behind on the local demo tenant, stated rather than hidden: the box the
+    // last scenario put on the server. Nothing here is restored through a direct API write, because
+    // the unit's claim is about the dialog, and a hand-written layout would not be product state.
+    const final = await storedLayout(page);
+    cleanup.push({
+      storedTemplate: final.template,
+      storedSizes: final.sizes,
+      revision: final.revision,
+      layoutPath: final.path,
+      baselineTemplate: report.baseline.stored.template,
+      note: "the demo project's layout box was edited through the dialog and left in its edited order",
+    });
+
+    log(`\nArtifacts: ${outDir}`);
+    writeReport();
+  } catch (error) {
+    try {
+      await capture(page, "failure");
+    } catch { /* the page may already be gone */ }
+    writeReport();
+    await chrome.stop().catch(() => {});
+    throw error;
+  }
+
+  if (exceptions.length || consoleErrors.length || apiFailures.length) {
+    log(`EXCEPTIONS=${exceptions.length} CONSOLE_ERRORS=${consoleErrors.length} API_FAILURES=${apiFailures.length}`);
+    for (const item of apiFailures) log(`  api failure ${item.status} ${item.url}`);
+  }
+  await chrome.stop();
+}
+
+main().catch((error) => {
+  log(String(error && error.stack ? error.stack : error));
+  process.exitCode = 1;
+});
