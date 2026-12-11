@@ -1641,21 +1641,21 @@ pull request changes one file, `docs/deploy/PRODUCTION_VERCEL.md`, by appending 
 it audits at lines 220-275 is left exactly as written on 2026-11-13. Production write paths remain
 BLOCKED-BY-AUTHORIZATION.
 
-## 2026-12-11 01:08Z -> 01:25Z — the head of the same document: three build layouts, the origin the code bakes, and the bytes the gate answers with
+## 2026-12-11 01:08Z -> 01:59Z — the head of the same document: three build layouts, the origin the code bakes, and the bytes the gate answers with
 
 **What this row adds.** The section immediately above the one the previous row audited: `##
 Required environment variables` (lines 38-61) and `## Vercel project configuration` (lines 62-103).
 This is the operational head of `docs/deploy/PRODUCTION_VERCEL.md` — the part that tells a reader
-what the deployed project is and how it is built — and it was audited clause by clause against
-three read-only surfaces: the tree at `origin/main` (`24a3e277c`, the landing of the row above), a
-`vercel project inspect` record, and cookie-less GETs on the git-main alias. Nothing was edited in
-place; the row appends at the end of the file, because earlier rows cite this section by line
-number and an in-place edit would move those citations silently. The verdicts, in the order the
-paragraphs give them: the two clauses about the project record hold exactly, four of the five build
-steps hold verbatim, one sentence describes as equivalent two things that are not, one names one
-link of a five-link chain, and several clauses need precision rather than correction. No
-environment variable was read, by name or by value, and no build or deployment was triggered to
-obtain any of this.
+what the deployed project is and how it is built — and it was audited clause by clause against four
+read-only surfaces: the tree at `origin/main` (`24a3e277c`, the landing of the row above), a
+`vercel project inspect` record, `vercel inspect --json` on the two deployments the alias and the
+project domain resolve to, and cookie-less GETs on the git-main alias. Nothing was edited in place;
+the row appends at the end of the file, because earlier rows cite this section by line number and
+an in-place edit would move those citations silently. The verdicts, in the order the paragraphs
+give them: the two clauses about the project record hold exactly, four of the five build steps hold
+verbatim, one sentence describes as equivalent two things that are not, one names one link of a
+five-link chain, and several clauses need precision rather than correction. No environment variable
+was read, by name or by value, and no build or deployment was triggered to obtain any of this.
 
 **The two clauses that hold from the platform.** Line 64 says the deployed project is
 `cubi-web-preview` with id `prj_E1psnPyPs9doA82oZ4OcmiIqarle`, and line 65 says Vercel reports its
@@ -1686,19 +1686,30 @@ committed files do not even rewrite the same paths: 29 entries under `apps/web`,
 Calling them "equivalent" is the clause this row supersedes (@`head-clauses-0110.json`,
 `build-authority-0114.json`, `rewrite-table-0125.json`).
 
-**Which layout is effective is answered by behaviour, not by precedence tables.** The served
-surface matches `apps/web/vercel.json` and only that file. Its rewrite table has 29 entries, and
-`/app.html -> /api/shell?__path=app` is one of them; the alias answered `/app.html` with the
-application document, so the deployment is obeying that table. The functions import a staged
-runtime (`apps/web/api/index.py:23` reads `_RUNTIME = _WEB_ROOT / "vercel-runtime"`, and the file's
-own docstring names `scripts/prepare-vercel-runtime.mjs` as the stager), and that staging step
-appears in the committed `installCommand` and at `apps/web/scripts/vercel-project-build.mjs:59` —
-it appears nowhere in the project-level command string, whose output directory `.vercel-static` has
-no match anywhere under `apps/web` (`git grep` rc=1, count=0). So the project record's three fields
-are inert leftovers of an older layout. The limit of that reasoning is stated plainly: it is an
-inference from served behaviour, because `vercel logs` yields nothing for this project, so the
-build log cannot be quoted to name the command that actually ran
-(@`config-required-grep-0114.json`, `production-url-greps-0116.json`).
+**Which layout is effective is answered by the platform's own build record, and behaviour agrees
+with it.** The served surface matches `apps/web/vercel.json` and only that file. Its rewrite table
+has 29 entries, and `/app.html -> /api/shell?__path=app` is one of them; the alias answered
+`/app.html` with the application document, so the deployment is obeying that table. The functions
+import a staged runtime (`apps/web/api/index.py:23` reads `_RUNTIME = _WEB_ROOT /
+"vercel-runtime"`, and the file's own docstring names `scripts/prepare-vercel-runtime.mjs` as the
+stager), and that staging step appears in the committed `installCommand` and at
+`apps/web/scripts/vercel-project-build.mjs:59` — it appears nowhere in the project-level command
+string, whose output directory `.vercel-static` has no match anywhere under `apps/web` (`git grep`
+rc=1, count=0). That much was inference from behaviour. The stronger witness came after it: `vercel
+inspect --json` on the served production deployment `dpl_9ABbshjMjctMDGSNoUErVWufNhJf` records in
+`builds[0].config` exactly `buildCommand: node scripts/vercel-project-build.mjs`, `installCommand:
+npm ci --no-audit --no-fund && node scripts/prepare-vercel-runtime.mjs` and `outputDirectory:
+vercel-site` — the committed `apps/web/vercel.json` values, with `vercelConfigFile: vercel.json`,
+`nodeVersion: 22.x`, `entrypoint: .`, `createdIn: sfo1`, and the deployment's own
+`duration.timeToReady = 56,720 ms` (read 01:59:14Z) — not the project record's `.vercel-static` /
+`npm install`. So the project record's three fields are overridden by the committed file, and the
+same probe on the pinned 2026-11-22 preview records the identical build command (read 01:59:23Z,
+@`inspect-config-0159.json`). The reason no earlier row saw this is that build facts were looked
+for in the log surface, where they do not live: `vercel logs --deployment
+dpl_9ABbshjMjctMDGSNoUErVWufNhJf` returned 4,153 characters at 01:55:02Z and never contains the
+word "build", and the same command for the pinned preview answered `No runtime log entries` at
+01:52Z (@`build-log-availability-0153.json`, `logs-attempt.txt`; greps still from
+`config-required-grep-0114.json`, `production-url-greps-0116.json`).
 
 **The default origin: the doc names one link of a five-link chain.** Lines 78-80 describe step 2 as
 assembling "the same public site the Pages workflow validates (`scripts/assemble-pages-site.mjs`),
@@ -1748,17 +1759,21 @@ top-level key nor a per-project key here — in both files it sits inside `funct
 `apps/web/vercel.json` has exactly two function entries (`api/index.py`, `api/shell.py`), each with
 exactly one key, `includeFiles`. Lines 91-92 say per-function `memory`/`maxDuration` are
 intentionally not set: `maxDuration` has zero hits anywhere under `apps/web` and `memory` has zero
-hits in `apps/web/vercel.json` (both `git grep` rc=1). Line 90 says Python dependencies come from
-`apps/web/requirements.txt` (`psycopg[binary]`): the file is 258 bytes and pins two packages,
-`psycopg[binary]>=3.2,<3.4` *and* `openpyxl>=3.1,<3.2`, so the parenthetical is under-inclusive
-rather than wrong. Lines 94-97 describe the rewrites: `/api/:path* -> /api?__path=:path*` is
-present verbatim, `/app`, `/app/` and `/app.html` each map to `/api/shell?__path=app`, and `/login`
-maps to `/login.html`, so everything the section names is in the table with exactly the destination
-it describes. What it names is five of 29. The other 24 never appear in the section: three
-`/workbench` entries, three `/admin`, four `/cubi`, three `/ai-workbench`, two `/enterprise`, two
-`/preview`, two `/app/:path*`, one `/login/`, and the four `/dist/*` bundle aliases that map a flat
-path onto `/dist/web/src/*` (@`rewrite-table-0125.json`, which stores all 29 source/destination
-pairs and the substring test that puts five of them inside lines 94-97).
+hits in `apps/web/vercel.json` (both `git grep` rc=1) — and the served deployment shows what "plan
+defaults apply" resolves to: `builds[0].output` is exactly two lambdas, `api/index` and
+`api/shell`, each `runtime: python3.12`, `memorySize: 2048`, `timeout: 300`, of 26,369,037 and
+26,369,170 bytes (read 01:57:11Z, @`inspect-builds-0156.json`). Line 90 says Python dependencies
+come from `apps/web/requirements.txt` (`psycopg[binary]`): the file is 258 bytes and pins two
+packages, `psycopg[binary]>=3.2,<3.4` *and* `openpyxl>=3.1,<3.2`, so the parenthetical is
+under-inclusive rather than wrong. Lines 94-97 describe the rewrites: `/api/:path* ->
+/api?__path=:path*` is present verbatim, `/app`, `/app/` and `/app.html` each map to
+`/api/shell?__path=app`, and `/login` maps to `/login.html`, so everything the section names is in
+the table with exactly the destination it describes. What it names is five of 29. The other 24
+never appear in the section: three `/workbench` entries, three `/admin`, four `/cubi`, three
+`/ai-workbench`, two `/enterprise`, two `/preview`, two `/app/:path*`, one `/login/`, and the four
+`/dist/*` bundle aliases that map a flat path onto `/dist/web/src/*` (@`rewrite-table-0125.json`,
+which stores all 29 source/destination pairs and the substring test that puts five of them inside
+lines 94-97).
 
 **The `CONFIGURATION_REQUIRED` branch has a code witness and no live one.** Line 99-102 says that
 if the runtime configuration is missing, liveness still answers `{"status":"ok"}` while readiness,
@@ -1786,17 +1801,21 @@ inconsistent with a reader who clones the repository and types the documented co
 level. Recorded as a precision clause, not as a defect in the deployment
 (@`config-required-grep-0114.json`).
 
-**Artifacts, and what was not touched.** Six read-only artifacts back this row, all inside the
+**Artifacts, and what was not touched.** Nine read-only artifacts back this row, all inside the
 stated window: `head-clauses-0110.json` (01:10:11Z to 01:10:31Z: tree existence, both vercel.json
 files, the project inspect record, five live GETs), `build-authority-0114.json` (01:12:42Z: the
 numbered build steps and the scripts directory), `config-required-grep-0114.json` (01:14:57Z to
 01:15:00Z: nine greps, six path facts, both config summaries), `login-byte-identity-0117.json`
-(01:15:40Z), `production-url-greps-0116.json` (01:16:13Z) and `rewrite-table-0125.json` (01:25:39Z
-to 01:25:40Z: the 29 rewrite pairs, the root config's install command, the five/24 split). One
-older artifact is cited rather than re-read: `alias-inspect-2346.json`, whose 23:46Z deployment
-record is the witness for the pinned-preview facts above. No POST, PUT or DELETE went to any
-origin; no session was created or closed; no cookie was read; no environment variable or Secret was
-read by name or value; no alias, domain or deployment was created, renamed or redeployed; and no
-production setting was changed to make any clause hold. The 2026-11-13 section and this head
-section are both left exactly as written: the corrections live here, in dated rows, and production
-write paths remain `BLOCKED-BY-AUTHORIZATION`.
+(01:15:40Z), `production-url-greps-0116.json` (01:16:13Z), `rewrite-table-0125.json` (01:25:39Z to
+01:25:40Z: the 29 rewrite pairs, the root config's install command, the five/24 split),
+`build-log-availability-0153.json` (01:53Z to 01:55:02Z: the log surface on both deployments),
+`inspect-builds-0156.json` (01:56:52Z to 01:57:36Z: function paths, sizes, runtime, memory and
+timeout) and `inspect-config-0159.json` (01:59:14Z to 01:59:23Z: `builds[0].config` for both
+deployments, with secret-shaped keys recorded by presence only; the raw CLI attempt is in
+`logs-attempt.txt`). One older artifact is cited rather than re-read: `alias-inspect-2346.json`,
+whose 23:46Z deployment record is the witness for the pinned-preview facts above. No POST, PUT or
+DELETE went to any origin; no session was created or closed; no cookie was read; no environment
+variable or Secret was read by name or value; no alias, domain or deployment was created, renamed
+or redeployed; and no production setting was changed to make any clause hold. The 2026-11-13
+section and this head section are both left exactly as written: the corrections live here, in dated
+rows, and production write paths remain `BLOCKED-BY-AUTHORIZATION`.
