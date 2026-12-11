@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Version 26 File > Page Setup / Print Setup acceptance (CB-19) — DEBUG RUN.
+ * Version 26 File > Page Setup / Print Setup acceptance (CB-19).
  *
  * Two keyboard rows in docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv are still recorded
  * BLOCKED/STATIC from the 2026-12-01 stage41 cut, on premises this tree no longer satisfies:
@@ -89,6 +89,9 @@ const screenshots = [];
 // Every time a scenario had to walk the launcher to get back into the desktop shell, with the project
 // ids that refused to mount on the way. S5 reloads the page, so this is not a theoretical field.
 const reentryLog = [];
+// The storage key OK wrote in S4, kept so the reload in S5 can prove it restored the *same* record
+// rather than a fresh default that happens to look alike.
+let storedKeyAtOk = null;
 
 const dialogSelector = 'dialog[data-desktop-dialog="page-setup"]';
 const formSelector = '[data-dialog-form="page-setup"]';
@@ -294,25 +297,42 @@ async function helpFieldAudit(page) {
   return page.evaluate(`(() => {
     const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
     if (!dialog) return null;
-    const haystack = [
-      [...dialog.querySelectorAll("input, select, button, legend, label, span, p")]
-        .map((el) => String(el.getAttribute("name") ?? "") + " " + el.tagName + " " + String(el.textContent || "").trim()).join(" | "),
-      [...dialog.querySelectorAll("[data-desktop-tab], [role=tab], .cp-dialog-tabs button")]
-        .map((el) => "tab:" + String(el.textContent || "").trim()).join(" | "),
-    ].join(" || ").toLowerCase();
-    const named = [...dialog.querySelectorAll("[name]")].map((el) => el.getAttribute("name"));
+    const inNote = (el) => Boolean(el.closest && el.closest(".cp-dialog-note"));
+    const flat = (el) => String(el.textContent || "").replace(/\\s+/g, " ").trim();
+    // Capability is counted from controls only. The dialog's own note sentence names the tabs it does not
+    // offer ("Help's header and footer tabs are not offered"), so a word hit in that prose is not a control
+    // and must not be able to satisfy, or fake, an absence.
+    const controls = [...dialog.querySelectorAll("input, select, button, legend, label, [data-desktop-tab], [role=tab]")]
+      .filter((el) => !inNote(el));
+    const named = [...dialog.querySelectorAll("[name]")].filter((el) => !inNote(el)).map((el) => el.getAttribute("name"));
+    const haystack = controls
+      .map((el) => [String(el.getAttribute("name") ?? ""), String(el.getAttribute("data-desktop-tab") ?? ""), el.tagName, flat(el)].join(" "))
+      .join(" | ")
+      .toLowerCase();
+    const noteText = [...dialog.querySelectorAll(".cp-dialog-note")].map(flat).filter(Boolean).join(" || ");
     const words = (re) => (haystack.match(re) || []).length;
+    const noteWords = (re) => (noteText.toLowerCase().match(re) || []).length;
     return {
       controlNames: named,
+      controlCount: controls.length,
       paperSize: named.includes("pageSetupSize"),
       orientation: named.includes("pageSetupOrientation"),
       margins: ${JSON.stringify(MARGIN_EDGES)}.every((edge) => named.includes("pageSetupMargin" + edge)),
-      scalingHits: words(/scale|scaling|fit to|shrink/),
-      headerHits: words(/header/),
-      footerHits: words(/footer/),
-      optionsTabHits: words(/options tab|"options"|^options/),
-      tabs: [...dialog.querySelectorAll("[data-desktop-tab], [role=tab], .cp-dialog-tabs button")].map((el) => (el.textContent || "").trim().replace(/\\s+/g, " ")),
-      printerHits: words(/printer|paper source|property|properties/),
+      scalingControls: words(/scale|scaling|fit to|shrink/),
+      headerControls: words(/header/),
+      footerControls: words(/footer/),
+      optionsControls: words(/options/),
+      printerControls: words(/printer|paper source|propert/),
+      tabs: controls.filter((el) => el.matches("[data-desktop-tab], [role=tab]")).map(flat).filter(Boolean),
+      legends: controls.filter((el) => el.tagName === "LEGEND").map(flat).filter(Boolean),
+      noteText,
+      noteMentions: {
+        scaling: noteWords(/scale|scaling|fit to|shrink/),
+        header: noteWords(/header/),
+        footer: noteWords(/footer/),
+        options: noteWords(/options/),
+        printer: noteWords(/printer/),
+      },
     };
   })()`);
 }
@@ -491,7 +511,48 @@ async function openFirstProject(page, preferred) {
   assert(false, `no project in the register opened into a desktop tab; unopenable: ${JSON.stringify(tried)}`);
 }
 
+/**
+ * Where the page sits: the project whose desktop tab is mounted, and whether a register is on screen.
+ */
+async function surfaceState(page) {
+  return page.evaluate(`(() => ({
+    url: location.href.replace(location.origin, ""),
+    tab: document.querySelector(".cp-project-tabs [data-project-tab]")?.getAttribute("data-project-tab") ?? null,
+    rows: document.querySelectorAll("[data-project-row]").length,
+    cards: document.querySelectorAll(".cp-project-option[data-project-id]").length,
+    shell: document.querySelectorAll("[data-desktop-menu]").length,
+  }))()`);
+}
+
+/**
+ * Get back inside a project after a reload. Measured on the served build: reloading /app?view=live
+ * restores the last project by itself - within a few seconds the URL carries &project=<id> and the
+ * desktop tab is mounted with no register and no launcher card on screen. The witness accepts that
+ * restore as the reload's own answer and only falls back to the register when one appears.
+ */
+async function backInsideProject(page, preferred, budgetMs = 90000) {
+  for (let waited = 0; waited <= budgetMs; waited += 500) {
+    const state = await surfaceState(page);
+    if (state.tab) {
+      return {
+        id: state.tab,
+        reachedBy: state.tab === preferred ? "the reload restored the project itself" : `the reload restored ${state.tab}`,
+        state,
+        unopenable: [],
+      };
+    }
+    if (state.rows || state.cards) {
+      const opened = await openFirstProject(page, preferred);
+      return { id: opened.id, reachedBy: "opened from the register after the reload", state, unopenable: opened.unopenable };
+    }
+    await sleep(500);
+  }
+  const seen = await surfaceState(page);
+  assert(false, `${Math.round(budgetMs / 1000)}s after the reload there is neither a mounted project tab nor a project register: ${JSON.stringify(seen)}`);
+}
+
 async function openProjectFromRegister(page, projectId) {
+
   return page.evaluate(`(() => {
     const button = document.querySelector('[data-project-row="${projectId}"] [data-project-open]')
       || document.querySelector('[data-project-select="${projectId}"]')
@@ -654,14 +715,30 @@ async function main() {
       assert(audit.margins, "not all four margin controls are present");
       // Recorded, not asserted away: Help p.55 also promises scaling, a header and a footer, and the
       // Page Setup dialog box page (pages.txt:33748-33753) lists a Header, Footer and Options tab.
-      // Whatever the surface lacks is written into the artifact so the register cell can quote it.
+      // Whatever the surface lacks is written into the artifact so the register cell can quote it. The
+      // counts are control-level; the note sentence that names those same tabs is reported apart.
+      assert(audit.scalingControls === 0, `a scaling control exists: ${audit.scalingControls} hit(s)`);
+      assert(audit.headerControls === 0, `a header control exists: ${audit.headerControls} hit(s)`);
+      assert(audit.footerControls === 0, `a footer control exists: ${audit.footerControls} hit(s)`);
+      assert(audit.optionsControls === 0, `an options control exists: ${audit.optionsControls} hit(s)`);
+      assert(audit.tabs.length === 0, `the dialog renders tabs: ${JSON.stringify(audit.tabs)}`);
+      assert(audit.printerControls === 0, `a printer control exists inside Page Setup: ${audit.printerControls} hit(s)`);
       await capture(page, "s3-field-audit");
       return {
         controlNames: audit.controlNames,
+        controlCount: audit.controlCount,
         offered: { paperSize: audit.paperSize, orientation: audit.orientation, margins: audit.margins },
-        notOffered: { scalingHits: audit.scalingHits, headerHits: audit.headerHits, footerHits: audit.footerHits, optionsTabHits: audit.optionsTabHits },
+        notOffered: {
+          scaling: audit.scalingControls,
+          header: audit.headerControls,
+          footer: audit.footerControls,
+          options: audit.optionsControls,
+          printer: audit.printerControls,
+        },
         tabs: audit.tabs,
-        printerHits: audit.printerHits,
+        legends: audit.legends,
+        noteMentions: audit.noteMentions,
+        noteText: audit.noteText,
       };
     });
 
@@ -690,6 +767,7 @@ async function main() {
       // The paper contract is browser-local: no server route may be written by a Page Setup OK.
       const writesAfter = countWrites();
       assert(writesAfter === writesBefore, `OK issued ${writesAfter - writesBefore} API write(s); page setup is browser-local`);
+      storedKeyAtOk = paperAfter.keys[0].key;
       await capture(page, "s4-ok-writes-page-rule");
       return {
         key: paperAfter.keys[0].key,
@@ -704,14 +782,18 @@ async function main() {
 
     await scenario("S5", "A reload keeps the stored paper and re-injects the same rule without the user opening the dialog", async () => {
       await closeDialog(page);
-      await page.navigate(`${baseUrl}/app?view=live`, null, "launcher after reload");
-      const opened = await openFirstProject(page, ENTRY_PROJECT);
+      await page.navigate(`${baseUrl}/app?view=live`, null, "reload onto the same project");
+      const opened = await backInsideProject(page, ENTRY_PROJECT);
       reentryLog.push({ at: "S5-reload", id: opened.id, unopenable: opened.unopenable });
       const paper = await paperState(page);
       assert(paper.stylePresent, "no @page style element after the reload - the stored paper was not re-applied");
       assert(/size:\s*Legal\s*portrait/.test(paper.css), `the reloaded rule is ${JSON.stringify(paper.css)}`);
       assert(/margin:\s*20mm 15mm 20mm 15mm/.test(paper.css), `the reloaded margins are ${JSON.stringify(paper.css)}`);
       assert(paper.keys.some((entry) => entry.raw.includes('"Legal"')), `stored keys after reload: ${JSON.stringify(paper.keys)}`);
+      // The restored rule must belong to the record OK wrote, not to a default that reassembled alike.
+      assert(storedKeyAtOk, "S4 stored no page-setup key to follow through the reload");
+      assert(paper.keys.some((entry) => entry.key === storedKeyAtOk), `the reload reads a different record than OK wrote (${storedKeyAtOk}): ${JSON.stringify(paper.keys.map((entry) => entry.key))}`);
+      assert(storedKeyAtOk.endsWith(`:${opened.id}`), `the reload mounted project ${JSON.stringify(opened.id)} but the stored paper belongs to ${storedKeyAtOk}`);
       await capture(page, "s5-after-reload");
       // Re-open through the chord, so the restored values are read back through Help's own path.
       await openByChord(page, "u");
@@ -721,6 +803,9 @@ async function main() {
       await closeDialog(page);
       return {
         project: opened.id,
+        reachedBy: opened.reachedBy,
+        surface: opened.state,
+        storedKey: storedKeyAtOk,
         unopenableProjects: opened.unopenable,
         cssAfterReload: paper.css,
         reopened: { size: state.size, orientation: state.orientation, margins: state.margins.map((m) => m.value).join("/") },
