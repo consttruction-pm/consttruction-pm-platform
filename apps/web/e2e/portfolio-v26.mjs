@@ -21,18 +21,61 @@
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/portfolio-v26.mjs
  */
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4216";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const outDir = join(artifactsDir, "portfolio-v26");
+// The whole directory belongs to this run. Clearing only failure.png let frames from earlier runs
+// sit beside a fresh JSON, and the copy made into docs/ would have credited those pictures to a
+// run that never took them.
+rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
-// Same reason as the summarize harness: the gate script copies this directory into the witness
-// evidence, so a failure.png left by an older run would read as a scenario that did not pass.
-rmSync(join(outDir, "failure.png"), { force: true });
+
+// Which bytes the browser was served is a fact the artifact carries, not a claim a PR body makes.
+// The preview serves apps/web/dist/web/src/*.bundle.js rather than the TypeScript, so after a merge
+// that moves apps/web/src, a stale bundle is the one way this file could report green about code
+// that no longer exists. Every built bundle is hashed on disk and again over HTTP, a mismatch aborts
+// before Chrome starts, and the fingerprint goes into the JSON so a reader can reproduce it.
+const bundleDir = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "web", "src");
+const bundleFiles = readdirSync(bundleDir)
+  .filter((name) => name.endsWith(".bundle.js"))
+  .sort()
+  .map((name) => {
+    const bytes = readFileSync(join(bundleDir, name));
+    return { name, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+  });
+const bundleFingerprint = createHash("sha256")
+  .update(bundleFiles.map((entry) => `${entry.name}:${entry.sha256}`).join("\n"))
+  .digest("hex")
+  .slice(0, 16);
+
+const servedBundles = [];
+async function verifyServedBundles() {
+  for (const entry of bundleFiles) {
+    let served = null;
+    try {
+      const response = await fetch(`${baseUrl}/dist/web/src/${entry.name}`);
+      if (response.ok) {
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        served = createHash("sha256").update(bytes).digest("hex");
+      }
+    } catch {
+      served = null;
+    }
+    servedBundles.push({ name: entry.name, diskSha256: entry.sha256, servedSha256: served, matchesDisk: served === entry.sha256 });
+  }
+  const drifted = servedBundles.filter((entry) => !entry.matchesDisk);
+  if (drifted.length) {
+    // Refuse to run rather than record a verdict about code the server is not serving.
+    throw new Error(`SERVED_BUNDLE_NOT_CHECKOUT: ${drifted.map((entry) => entry.name).join(", ")}`);
+  }
+}
 
 const exceptions = [];
 const consoleErrors = [];
@@ -77,10 +120,23 @@ async function scenario(id, name, body) {
   }
 }
 
+let shotIndex = 0;
+const framesMissing = [];
 async function capture(page, name) {
-  const file = `portfolio-v26/${name}.png`;
-  await page.screenshot(file);
-  screenshots.push(`${name}.png`);
+  // Names are numbered in the order the frames were taken, so a reader can line the directory up
+  // against the scenario list without matching timestamps. A frame is listed only when the file
+  // exists; anything that failed to write is reported under framesMissing instead of being claimed.
+  shotIndex += 1;
+  const file = `portfolio-v26/${String(shotIndex).padStart(2, "0")}-${name}.png`;
+  const wrote = await page
+    .screenshot(file)
+    .then(() => existsSync(join(artifactsDir, file)))
+    .catch(() => false);
+  if (wrote) {
+    screenshots.push(file);
+  } else {
+    framesMissing.push(file);
+  }
   return file;
 }
 
@@ -449,6 +505,7 @@ async function openProjectFromRegister(page, projectId, options = {}) {
 async function main() {
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+  await verifyServedBundles();
   const chrome = await launchChrome();
   const page = new Page(chrome.cdp);
   await page.initialize();
@@ -487,8 +544,10 @@ async function main() {
     gitHead: gitHead(),
     testedCodeSha,
     capturedAt: new Date().toISOString(),
+    bundle: { fingerprint: bundleFingerprint, files: bundleFiles, served: servedBundles },
     scenarios,
     screenshots,
+    framesMissing,
     exceptions,
     consoleErrors,
     apiFailures,

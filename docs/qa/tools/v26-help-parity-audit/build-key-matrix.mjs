@@ -373,11 +373,12 @@ const ROW_DISPOSITIONS = new Map([
     why: "See K011: the pairing command of a retired checkout model.",
   }],
   ["K013", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 76 "Business Domains / Portfolios" - Missing`,
-    why: "Help's File > Select Project Portfolio needs the portfolio picker the inventory still records as Missing; CUBI's Alt+F, L is the Layout row, and the audit must not open a fake portfolio dialog to make the letter answer.",
-    ask: "Schedule the portfolio/business-domain surface, then bind Alt+F, L.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB20",
+    cite: `docs/workspace/evidence/line5-portfolio-v26-2026-12-11/summary.md scenarios S1-S8 (artifact docs/workspace/evidence/line5-portfolio-v26-2026-12-11/portfolio-v26.json, testedCodeSha c12761b40, bundle fingerprint 8b0fe101ce8ea952); apps/web/src/workspace-desktop-shell.ts line 743 gives L to file.select-portfolio; apps/web/src/workspace-dialogs.ts line 2347 titles the dialog "Select a Portfolio" and line 2301 carries its data-portfolio-source note; engineering-v26 pages.txt:2062 (Hot Keys, PDF p.43 / printed p.14), pages.txt:4081 (File menu table, PDF p.76 / printed p.47), pages.txt:35522 (Select a Portfolio dialog box, PDF p.666 / printed p.145); ${DISPOSITIONS.inventory} line 76 "Business Domains / Portfolios" - Missing (the authoring surface, not this picker)`,
+    why: `The row bound to L inside Alt+F is file.select-portfolio, command dialog.select-portfolio, label "Select Project Portfolio… Alt+F, L", visible and not greyed (S1), and the real chord raises the same dialog as a key cascade rather than a click (S3, session reads 4 -> 5, 4 rows). Its rows are the server's own register: 4 dialog rows = 4 server rows over 5 readable projects (all 5, industrial 2, infrastructure 2, oil_gas 1) (S1, S2). OK on Infrastructure writes the session once (0 -> 1) and leaves only that portfolio's projects available - register 2 rows = 2 server rows (S4); selecting All afterwards closes the one open project tab (tabs 1 -> 0) and restores the 5-row register (S5), which is Help's "All projects and project-related windows ... currently open will be closed" under "Change the current portfolio" (pages.txt:6757-6759, PDF p.121 / printed p.92). Cancel writes nothing (2 -> 2, S6), reload re-reads the session (18 -> 19) and keeps the draft the user was on (S7), and OK on the portfolio already current changes neither writes nor tabs (S8). The 2026-12-01 reading on this row - "row on L: file.open-layout" and "Select Project Portfolio is modelled as file.settings on E" - is falsified by S1 and S3 of this cascade.`,
+    ask: "None for this row; the picker, its letter, and its narrowing behaviour are measured. The gaps it does not close: Help's step 4 (\"Click Yes\", pages.txt:6754) has no counterpart because the cascade recorded zero confirm prompts, and portfolio authoring stays Missing at workspace-dialog-inventory.md line 76.",
+    basis: "PROBED (this cascade, apps/web/e2e/portfolio-v26.mjs S1-S8 on c12761b40)",
   }],
   ["K014", {
     status: "BLOCKED",
