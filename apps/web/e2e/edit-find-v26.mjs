@@ -433,7 +433,12 @@ function writeReport() {
     kind: "edit-find-v26",
     help: "G57535-02 v26 pages.txt:3011-3029 (printed p.30), 5056-5073 (printed p.63), 2089-2090 (printed p.14)",
     command: "edit.find / edit.find-next",
-    registerKeys: ["K011", "K012"],
+    keyboardRows: {
+      matrix: "docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv",
+      editMenu: ["ENG-KEY-K035", "ENG-KEY-K036"],
+      shortcuts: ["ENG-KEY-K127", "ENG-KEY-K128"],
+      stale: "K035 and K127 still measure focus-into-control:[data-activity-filter], the landing point this unit replaced.",
+    },
     baseUrl,
     project: PROJECT,
     testedCodeSha,
