@@ -1681,6 +1681,10 @@ class PreviewWorkspaceReadProvider:
     formula_column_service: object | None = None
     wbs_repository: object | None = None
     relationship_repository: object | None = None
+    # RES-006: the resource register behind the preview store, so the workspace read can
+    # resolve an activity's Primary Resource id to its name instead of reporting the id
+    # under a name column.
+    resource_repository: object | None = None
 
     def read(
         self,
@@ -1708,6 +1712,7 @@ class PreviewWorkspaceReadProvider:
                 schedule_facts_provider=self.schedule_facts_provider,
                 wbs_repository=self.wbs_repository,  # type: ignore[arg-type]
                 relationship_repository=self.relationship_repository,  # type: ignore[arg-type]
+                resource_repository=self.resource_repository,  # type: ignore[arg-type]
             )
             return provider.read(scope, auth_context=auth_context)
         provider = PersistedWorkspaceReadProvider(
@@ -1717,6 +1722,7 @@ class PreviewWorkspaceReadProvider:
             formula_column_service=self.formula_column_service,  # type: ignore[arg-type]
             schedule_facts_provider=self.schedule_facts_provider,
             wbs_by_activity=self.store.wbs_for(scope.tenant_id, scope.project_id),
+            resource_repository=self.resource_repository,  # type: ignore[arg-type]
         )
         return provider.read(scope, auth_context=auth_context)
 
@@ -1981,6 +1987,7 @@ def open_preview_runtime(
         formula_column_service=repositories.formula_column_service,
         schedule_facts_provider=facts_provider,
         store=store,
+        resource_repository=repositories.resources,
     )
     workspace_service = WorkspaceControlRoomReadService(
         legacy_workspace_provider, policy
@@ -1994,6 +2001,7 @@ def open_preview_runtime(
         store=store,
         wbs_repository=repositories.wbs,
         relationship_repository=repositories.relationships,
+        resource_repository=repositories.resources,
     )
     workspace_v2_service = WorkspaceControlRoomReadService(
         canonical_workspace_provider, policy
