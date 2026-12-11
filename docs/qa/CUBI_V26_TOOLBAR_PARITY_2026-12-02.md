@@ -183,7 +183,7 @@ Each entry follows the audit chain: expected from Help, BEFORE, root cause, fix,
 Help defines Edit > Dissolve as deleting the activity and joining its predecessor to its successor with a
 finish-to-start relationship (`pages.txt:4784`). CUBI's Dissolve rows model the WBS-band operation instead, so the
 rail button said "no server contract" for a capability that has nothing to do with the Help row. The registry reason
-(`apps/web/src/workspace-toolbar-registry.ts:127`) now states both facts; the row is reclassified GAP because no
+(`apps/web/src/workspace-toolbar-registry.ts:133`) now states both facts; the row is reclassified GAP because no
 command performs delete-and-join.
 
 ## Inactive commands, all determined (§3)
@@ -207,7 +207,7 @@ The 9 commands that still carry `disabledReason: always(...)` - read out of the 
 Six rows this list carried as permanently disabled no longer carry `disabledReason: always(...)`:
 `enterprise.users` (command:admin.users), `enterprise.audit` (command:admin.audit), `enterprise.udfs` (command:admin.udfs), `dict.activity-codes` (command:tools.activity-codes), `print.page-setup` (command:dialog.page-setup), `reports.wizard` (command:dialog.report-wizard). Each is dispositioned by its own verdict row
 in `toolbar-verdicts.tsv` instead. The registry's own wording for `enterprise.currencies` ("a currency
-dictionary has no server contract") is not settled here: `src/construction_pm/administration_api.py:385-528`
+dictionary has no server contract") is not settled here: `src/construction_pm/administration_api.py:462-582`
 stores currencies with the G57530-01 §6 fields, so that reason string needs its own unit before it is
 repeated as a gap.
 
@@ -217,7 +217,7 @@ repeated as a gap.
 | --- | --- |
 | code dictionaries (activity / resource / project) with value rows | Dictionaries x3, Assign Activity Codes |
 | UDF deletion, Indicator data type and the Activity Steps / Expenses / Issues / Work Products subject areas; the definition editor over `POST /p6/udfs/{version}` now ships on the Administration UDF tab | Dictionaries User Defined Fields (row stays PARTIAL) |
-| the `enterprise.currencies` rail command still carries `disabledReason: always(R.currencies)`, though the currency dictionary itself ships (`toolbar-verdicts.tsv` line 13 is MATCH on PR #2280: `src/construction_pm/administration_persistence.py` AdminCurrency, `administration_api.py:385-528`) - the rail path is dead, not the capability | Action Currencies (Enterprise rail) |
+| the `enterprise.currencies` rail command still carries `disabledReason: always(R.currencies)`, though the currency dictionary itself ships (`toolbar-verdicts.tsv` line 13 is MATCH on PR #2280: `src/construction_pm/administration_persistence.py` AdminCurrency, `administration_api.py:462-582`) - the rail path is dead, not the capability | Action Currencies (Enterprise rail) |
 | resource shifts, step-template browser, resource curves | Dictionaries x3 |
 | report renderer and the batch run queue (the definition store, the group outline and the batch registry exist and were written on `96e8eeba2`: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/reports-cascade-v26.json` S4-S6) | Reports x3 (all three PARTIAL), Edit Spell Check target |
 | the five of Help's thirteen Level Resources rows that the leveling engine does not apply (the dialog and the eight applied controls shipped with CB-16, which left the verdict row MATCH: `toolbar-verdicts.tsv` line 120, `docs/workspace/architecture/workspace-dialog-inventory.md` "Level Resources - Implemented (CB-16)", `ENG-KEY-K133` VERIFIED on the `Shift+F9` chord) | Tools Level Resources (residual behaviour only) |
