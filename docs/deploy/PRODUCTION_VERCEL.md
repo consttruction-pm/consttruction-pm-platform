@@ -1819,3 +1819,221 @@ variable or Secret was read by name or value; no alias, domain or deployment was
 or redeployed; and no production setting was changed to make any clause hold. The 2026-11-13
 section and this head section are both left exactly as written: the corrections live here, in dated
 rows, and production write paths remain `BLOCKED-BY-AUTHORIZATION`.
+
+## 2026-12-11 03:21Z -> 04:03Z — the Schema migrations section: 51 steps, a caller-owned commit, and a DROP CONSTRAINT the section denies
+
+**What this row adds.** The section directly above the one the previous row audited: `## Schema
+migrations`, lines 104-131 — the opening sentence and the five bullets that tell an operator what
+the migration registry is, what happens on a cold database, and how to run the migration by hand.
+It was audited against five read-only surfaces: the registry imported from a worktree at
+`origin/main` (path-guarded, so the import cannot resolve to another clone), blob-anchored greps of
+the source and document files the section names, the repository's own CI-executed Postgres
+integration test together with the Actions runs that executed it, `vercel inspect`/`vercel ls` plus
+four cookie-less GETs on the git-main alias, and the Help v26 corpus. Verdict: two of the five
+bullets are wrong, one is wrong as written and right in spirit, one needs precision, and the
+opening sentence misattributes the commit. The revision mechanism that explains part of this is
+already settled by the 2026-12-10 row for PR #2345, which this row cites rather than repeats;
+nothing was edited in place, because later rows cite this section by line number.
+
+**"Twelve steps" stopped being a count at twelve.** The registry has 51 entries, versions 1 through
+51 with no gap and no duplicate (`dense_from_one=true`, `last_version=51`), and exactly one step
+carries a revision above 1 — `5|project-lifecycle|2`, the case the #2345 row explains
+(@`mig-registry-0321.json`). Lines 113-116 are not misremembering: their twelve phrases, compared
+name by name against steps 1-12, match the registry's own `name` fields exactly and in order
+(`doc_twelve_matches_first_twelve=true`: identity, global-administration, enterprise-tasks,
+enterprise-organization-access, project-lifecycle, engineering-masters, presentation,
+scheduling-state, risk-register, forms-library, knowledge-assistant, ai-action-runtime). What is
+stale is the word "Twelve": 39 more steps follow, up to `51|oauth-authorization-server`, and the
+repository pins the number in a test — `tests/test_migrations_report_organizations.py:58` asserts
+`len(PRODUCTION_STEPS) == 51` (@`mig-provision-0339.json`,
+`fresh_schema_test.registry_count_assertions`). The sentence that says "Re-running applies zero
+steps" (line 120) is the one bullet that holds exactly: `applied` is empty and `already_applied`
+covers every version, asserted at :314 and :315 of the integration test (@`mig-anchors-0344.json`).
+
+**Lines 117-119 deny a statement that a registry step executes.** "there is no `DROP`, `TRUNCATE`
+or `RESET`" is contradicted by step 3: its wrapper reaches
+`PostgresEnterpriseTaskRepository.initialize()`, which at
+`src/construction_pm/enterprise_task_repository.py:106-109` runs `ALTER TABLE enterprise_task_audit
+DROP CONSTRAINT IF EXISTS enterprise_task_audit_tenant_id_task_id_fkey` before re-adding it `ON
+DELETE RESTRICT` at :110-113. The comment at :104-105 gives the reason — "audit rows must survive
+task lifecycle changes and must not cascade-delete" — so this is a deliberate constraint
+replacement that happens to sit inside an idempotent step, not an accident. It is also the only
+Postgres-reachable destructive statement found: the walk covered all 51 wrapper bodies plus
+everything reachable from them (39 of 51 reached at least one imported source, 12 contributed their
+own body only, 162,631 characters of corpus) and as *statements* returned DROP TABLE 0, DROP COLUMN
+0, DROP INDEX 0, TRUNCATE 0, DELETE FROM 0, VACUUM 0, RENAME TO 0, DROP CONSTRAINT 1
+(@`mig-ddl-reach2-0339.json`). The two apparent exceptions are not exceptions: step 31's `DROP
+TABLE user_security_profiles` and `RENAME TO` sit behind `if self.dialect == "sqlite":`
+(`src/construction_pm/security_profiles.py:579`, :617-618), and the four `RESET` substring hits are
+the identifier `identity_password_reset_tokens` in step 13, not the SQL command. Six steps keep
+their DDL in tuple constants that the first pass refused to expand (30, 44, 48, 49, 50); expanded
+with per-file blobs (`ea76d11053`, `efb9654e2b`, `d1dbb391ef`, `88c9370514`, `8f9bdab777`,
+`0b83f84e52`) they add 9 `CREATE TABLE IF NOT EXISTS`, 6 `CREATE INDEX IF NOT EXISTS` and 1 `CREATE
+OR REPLACE`, and zero destructive statements — their single `TRUNCATE` substring hit is the column
+`truncated BOOLEAN NOT NULL` in `global_change_persistence.py:657` (@`mig-ddl-const-0402.json`).
+What the bullet gets right is the idiom in aggregate: 106 `CREATE TABLE IF NOT EXISTS` lines, 53
+`ADD COLUMN IF NOT EXISTS`, 51 `CREATE INDEX IF NOT EXISTS`. And the module that owns the registry
+says "Never add destructive statements." as rule 3 (migrations.py:26-27), so the sentence is not
+merely stale — it disagrees with the code it summarizes.
+
+**The commit belongs to the caller, and the bootstrap is not request-only.** Lines 109-111 say "On
+the first request `initialize_production_schema` applies every pending step in one transaction and
+commits". Three precisions. (a) `apply_migrations` never commits: `runtime_version =
+registry[-1].version` at :1585 is a ledger value, the pending loop at :1586-1596 executes and
+records, and the only `commit()` in the bootstrap path is the caller's — `connection.commit()` at
+`src/construction_pm/deployment/production_runtime.py:2163`, immediately after
+`initialize_production_schema(connection)` at :2161, with the comment at :2162 explaining that the
+DDL must be committed before the pool can roll the connection back. (b)
+`initialize_production_schema` itself (`src/construction_pm/deployment/schema.py:40-51`) does one
+thing before applying: it takes `pg_advisory_xact_lock(0x4355424953434845)` at :48-49, the key
+`SCHEMA_BOOTSTRAP_LOCK_KEY` whose comment at :37 spells it "CUBISCH" as a 64-bit value, and whose
+purpose the comment states — without it, two cold instances of the same deployment read the same
+ledger, both run the new step's DDL, and one fails. That lock is tested
+(`tests/test_schema_bootstrap.py:25` and `:49`) and the section never mentions it. (c) "the first
+request" is narrower than the code: `_initialize()` is called from `_request()`
+(`production_runtime.py:2287`) *and* from `_readiness()` (:2222), so a probe of `/api/health/ready`
+migrates too. "records nothing" survives all of this, but by mechanism: the failure path releases
+the connection `healthy=False` (:2180), `Pool.release` (:706-731) closes and forgets an unhealthy
+connection and rolls back only a clean in-transaction one (:712-713), so an uncommitted bootstrap
+dies with the socket rather than being written off.
+
+**The ledger has eight columns; line 108 names six.** `_ensure_ledger` (migrations.py:1464-1489)
+issues `CREATE TABLE IF NOT EXISTS cubi_schema_migration` at :1466 with exactly `version INTEGER
+PRIMARY KEY, name TEXT NOT NULL, checksum TEXT NOT NULL, step_revision INTEGER NOT NULL, applied_at
+TIMESTAMPTZ NOT NULL DEFAULT now(), duration_ms INTEGER NOT NULL DEFAULT 0, runtime_version INTEGER
+NOT NULL, structure_hash TEXT`, then widens a pre-existing ledger with exactly two idempotent
+`ALTER TABLE ... ADD COLUMN IF NOT EXISTS` statements - `structure_hash` at :1484 and
+`step_revision` at :1487. Line 108's list, "version, name, per-step checksum, duration, runtime
+version, structural fingerprint", omits `applied_at` and `step_revision`, while the INSERT writes
+six columns: `(version, name, checksum, step_revision, duration_ms, runtime_version)` at :1594.
+Three readers exist and they do not read the same shape: `_ledger_rows` selects `version, name,
+checksum, structure_hash, step_revision` (:1493), `current_state` selects `version, name, checksum,
+step_revision, applied_at, duration_ms`, and the integration test uses a fifth combination
+(`version, name, checksum, step_revision, runtime_version`, test :320) - which is what its
+assertion `row[4] == top_version` at :324 checks. Two values are easy to misread: `runtime_version`
+is the newest registry version (`runtime_version = registry[-1].version`, :1585), not the
+interpreter version, and `structure_hash` is never written by the INSERT - only by the `UPDATE ...
+SET structure_hash=%s WHERE version=%s` inside `if applied:` at :1612-1617, so a database that has
+never applied a step legitimately holds NULL there.
+
+**"15 steps and 94 tables" is a number the repository's own CI disproves, and the JSON in the same
+bullet describes a body shape that has never existed.** The fresh-schema claim belongs to lines
+125-126; the instrument that contradicts it is
+`tests/integration/test_cubi_database_operationalization_postgres_live.py` (6,243 lines, blob
+`eeb109b761`), whose `test_migration_ledger_is_versioned_idempotent_and_reports_drift` at :299
+asserts `first.ledger_version == top_version` (:305), `len(first.applied) == step_count` (:306),
+`first.already_applied == ()` (:307), `first.table_count >= 114` (:310), `first.drift is None`
+(:311), and that a future ledger version raises `MIGRATION_HISTORY_UNKNOWN` (:340-342); :348
+`test_two_cold_starts_apply_every_step_exactly_once` asserts at :390 that the two runs' applied
+counts sum to `len(PRODUCTION_STEPS)`. `.github/workflows/postgres-integration.yml` (252 lines)
+runs exactly that file at its last line (:252) against `image: postgres:16` (:230) with the DSN at
+:251, and Actions run 4387 (`run_id 48682845780`, event `pull_request`, head `b86b41374`, whose
+`migrations.py` blob contains 51 `MigrationStep(` calls) finished with its single job `postgres`
+`completed`/`success` from 00:35:05Z to 00:36:46Z (@`mig-provision-0339.json`). So CI says 51 steps
+and at least 114 tables on an empty schema, and production says 51 and 154. The body shape: what
+the code writes is `{"components": ..., "pool": ..., "schema": {"version": ..., "tables": ...,
+"drift": ...}, "status": ...}` (`_readiness`, production_runtime.py:2216-2283), and the live reads
+returned exactly that - `status_body=ready`, `schema.version=51`, `schema.tables=154`, top-level
+keys `components/pool/schema/status`, `has_top_level_drift=false`, at 03:41:21Z to 03:41:27Z and
+again at 03:55:28Z, with `/api/session` and `/api/projects` at 401 `SESSION_REQUIRED`, `/login` at
+200 and `five_xx=[]` both rounds (@`mig-live-0339.json`, `mig-live2-0355.json`). `schema.drift` on
+that production database is a dict, not null: `policy="report"`, 0 checksum items, 1 revision item,
+`structural=[]`, `recorded_hash == current_hash == "871628a87bf8b686"` - the 16-character prefixes
+that `"recorded_hash": (previous_hash or "")[:16]` at migrations.py:1632 writes, and the one
+revision item is the `5|project-lifecycle` case the #2345 row explains. So the flat
+`{"version":15,"tables":94,"drift":null}` in line 126 is wrong twice over: the numbers and the
+nesting.
+
+**One clause needs precision, not correction.** Lines 123-124: "The default policy is `report`;
+`fail` stops readiness once a fingerprint mismatch is confirmed." The default holds —
+`DRIFT_POLICY_ENV = "CUBI_SCHEMA_DRIFT_POLICY"` and `DRIFT_POLICIES = frozenset({"report",
+"fail"})` at migrations.py:45-46, with `_drift_policy()` falling back to `"report"` at :1508-1511 —
+but the trigger is wider than a fingerprint mismatch. The raise is `if drift is not None and policy
+== "fail":` (:1647), and `drift` is the dict built when *any* of `checksum_drift or revision_drift
+or structural_drift` is non-empty (:1625-1634), so a checksum-only or revision-only finding stops
+readiness under `fail` even when the current structural fingerprint equals the recorded one.
+Structurally, `structural_drift` is appended only in the `elif` branch — when nothing was applied
+this run and the previous recorded hash differs (:1611-1620) — which is why a successful bootstrap
+can report drift-free hashes while a stale hash on an untouched database is a finding.
+
+**The provision sentence names a script that lives outside the deployed root, and links a document
+that repeats the stale pair.** Line 128 tells an operator to run `python
+scripts/provision_workspace.py init`. That script exists at the repository root - 272 lines, 9,911
+bytes, blob `dd7359bdcc` - with `build_parser()` at :233, the `init` subparser at :238 bound to
+`command_init` at :100, which calls `initialize_production_schema(connection)` at :102 and
+`connection.commit()` at :103 (the caller-owns-the-commit pattern again, this time in the operator
+path) and reads two environment variables by name, `CONSTRUCTION_PM_DATABASE_URL` and
+`CUBI_PROVISION_PASSWORD` (@`mig-anchors-0344.json`; values never read).
+`apps/web/scripts/provision_workspace.py` does not exist - `git cat-file -e` returns non-zero for
+that path at the tip - while the same document says the deployed project's root directory is
+`apps/web` at line 65, so the documented command is a repository-root command rather than one
+available inside the runtime root. The linked `docs/deploy/PREVIEW_SUPABASE_CONNECTION.md` exists
+(240 lines, blob `b8fd9302b4`) and carries the same pair at :109
+(`"schema":{"version":15,"tables":94,"drift":null}`) and :115 ("an empty schema applies 15 steps
+and creates 94 tables"). Running `init` writes schema to a database, so it was not executed
+anywhere for this row: the provision path stays `BLOCKED-BY-AUTHORIZATION`, and the claims above
+are code-and-CI claims.
+
+**Help v26 is silent on this whole subject, which is why the row leans on code, CI and live
+reads.** The corpus was counted per book over `pages.txt` at the eng-admin clone head `a6fd8e3cc` -
+five books (`engineering-v26` 43,089 lines, `user-guide-v26` 14,137, `visualizer-help-v26` 4,010,
+`reporting-guide-v26` 2,308, `licensing-v26` 702), each pinned by blob - for eleven terms: "schema
+migration", "schema migrations", `cubi_schema_migration`, "migration ledger",
+`MIGRATION_HISTORY_UNKNOWN`, `provision_workspace`, "readiness", `initialize_production_schema",
+"structural fingerprint", `TRUNCATE`, "advisory lock". Every term returns 0 hits in every book
+(`all_zero=true`, @`mig-help-silence-0348.json`). The section is therefore internal operator
+documentation, and no Help clause supports or contradicts the corrections above. The same stale
+pair also appears outside this document, in twelve lines across seven files, and this row flags
+those rather than editing them (blame scope): `docs/database/CUBI_DATABASE_ARCHITECTURE.md:207`,
+`docs/deploy/PREVIEW_SUPABASE_CONNECTION.md:109`/`:115`,
+`docs/deploy/PRODUCTION_VERCEL.md:125`/`:126`, `docs/ai-workbench/IMPLEMENTATION_STATUS.md:72`,
+`docs/architecture/AI_ASSISTANT_V1_MINIMUM_STANDARD_AND_GAP_EXECUTION.md:106`,
+`docs/governance/PROJECT_STATE_LEDGER.md:1460`/`:1473` and
+`docs/implementation/P0_STAGE0_REPOSITORY_AUDIT_2026-11-24.md:24`/`:203`/`:204`
+(@`mig-anchors-0344.json`, `stale_pair_census_docs`). A thirteenth line states the same staleness
+in other words and comes from a looser per-file scan in the same artifact:
+`docs/database/CUBI_DATABASE_ARCHITECTURE.md:75`, "A fresh schema migrates 93 application tables
+plus the ledger (94 total)."
+
+**Two of my own probes were wrong before they were right, and only the corrected versions are cited
+above.** First: the initial checksum probe (`mig-registry-0321.json`, `checksum_edit_blindness`)
+reported `same_checksum_for_different_body=false`. That was a probe artifact, not a property of the
+code — the payload is `f"{self.version}|{self.name}|{self.revision}|{module}.{qualname}"` at
+migrations.py:72, and the two probe functions had different `__qualname__`s, so their identity
+differed. The second probe pins identity: two functions with the same qualname and module but
+different bodies produce *equal* checksums, a rename changes it, a revision bump changes it,
+identical bodies are equal, and the digest is 64 hex characters of sha256
+(`different_bodies_same_identity_equal_checksum=true`, @`mig-ddl-reach2-0339.json`,
+`checksum_proof`). The honest reading is narrower than "the checksum is blind": it cannot see an
+edit to a step body at all, which is exactly why rule 1 at migrations.py:22-23 requires a
+`revision` bump, and why the #2345 row's drift split exists. Second: `mig-provision-0339.json`'s
+`fresh_schema_test.assertions` labels are one line too high (that slice enumerated with `start=299`
+and then added 1), so no line number from that field is quoted; every test line above (305, 306,
+307, 310, 311, 314, 315, 324, 340, 342, 348, 390) comes from the recomputation in
+`mig-anchors-0344.json`.
+
+**Artifacts, and what was not touched.** Eight read-only artifacts, all inside the stated window:
+`mig-registry-0321.json` (03:21:43Z: registry import, checksum formula, ledger DDL, doc-vs-registry
+comparison), `mig-ddl-reach2-0339.json` (03:39:53Z: the reachable-DDL walk, 39/51 steps expanded,
+162,631 characters, the pinned checksum probe), `mig-provision-0339.json` (03:39:55Z to 03:41:11Z:
+script existence, link target, workflow lines, Actions run 4387 and its job), `mig-live-0339.json`
+(03:41:21Z: alias attribution and four GETs), `mig-anchors-0344.json` (03:44:56Z: test anchors,
+provision body, pool release, the stale-pair census), `mig-help-silence-0348.json` (03:48:05Z to
+03:48:10Z), `mig-live2-0355.json` (03:55:06Z to 03:55:37Z: the alias still resolved to the
+deployment whose `meta.githubCommitSha` is `9833bda71`, `dpl_J859esvcVYnyudfiV1wE1po4iRNP`, and the
+new tip `96e8eeba2` had no production build row yet) and `mig-ddl-const-0402.json` (04:02:48Z to
+04:02:52Z: the six expanded constants). Every code fact was read at `9833bda71` and re-pinned at
+the tip this branch starts from: the ten files cited here — `migrations.py` `52e0f0242b`,
+`production_runtime.py` `d2702542f1`, `schema.py` `5bdd84ade8`, `enterprise_task_repository.py`
+`b7706c7e54`, `security_profiles.py` `6d49c72be3`, the integration test `eeb109b761`, the workflow
+`964b65a61b`, `provision_workspace.py` `dd7359bdcc`, `PREVIEW_SUPABASE_CONNECTION.md` `b8fd9302b4`
+and this document `b7a80ca1d3` — are byte-identical between `9833bda71` and `96e8eeba2`, and the
+document still has 1,821 lines, so no anchor in this row moves. Line counts in this row are newline
+counts (`wc -l` on the blob): the artifacts' `lines` fields split on newlines and therefore read
+one higher. Byte counts come from `git cat-file -s`, and the eight anchors this row added for
+migrations.py statements were re-pointed from the enclosing `def` to the statement itself. No
+migration was run, no database was connected to, no POST, PUT or DELETE went to any origin, no
+session was created or closed, no cookie was read, no environment variable was read by value, no
+Vercel setting, alias or deployment was touched, and no production setting was changed to make any
+clause hold. The section is left exactly as written; the corrections live here, in a dated row, and
+the provision and other write paths remain `BLOCKED-BY-AUTHORIZATION`.
