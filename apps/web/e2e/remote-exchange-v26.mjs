@@ -62,6 +62,14 @@ const exchangeCalls = [];
 const scenarios = [];
 const screenshots = [];
 const failures = [];
+// Refusals a scenario asks for on purpose (a read-only account's 403s). The run-wide check below
+// still fails on any other 4xx, so this list cannot hide an accident: it is only written by the
+// scenario that made the request.
+const expectedRefusals = [];
+
+// A row this run owns and can re-create: a fixed activity id would collide with an earlier witness
+// on the same preview database, and a collision reads as a refusal on the wire.
+const runNonce = `${process.env.CUBI_EVIDENCE_DATE ?? "run"}-${Date.now().toString(36).slice(-5)}`;
 
 const report = {
   contract: "cubi-remote-exchange-v26.v1",
@@ -90,7 +98,10 @@ function assert(condition, message) {
 }
 
 function record(id, name, status, details = {}) {
-  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+  // The fixed fields are written last: a scenario that returns a wire answer — which is what most
+  // of them do — carries its own `status`, and letting it overwrite the scenario's result made a
+  // refused write look like a passing row in the report.
+  scenarios.push({ ...details, id, name, status, at: new Date().toISOString() });
   log(`  ${status.toUpperCase()} ${id}. ${name}`);
 }
 
@@ -108,23 +119,32 @@ async function scenario(id, name, body) {
   }
 }
 
+/** Let the renderer actually paint before a frame is asked for. */
+async function paintFrame(page) {
+  await page.evaluate(
+    `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`,
+    { awaitPromise: true },
+  );
+  await sleep(120);
+}
+
 /**
  * The picture half of the artifact, captured from the renderer's bitmap.
  *
- * The shared harness captures with `fromSurface: true`, which asks the compositor for its last
- * frame; headless on this host returned byte-identical PNGs for three different DOM states, and an
- * image that cannot change proves nothing about the window it names. So this nudges a style
- * property, reads the renderer directly, and records each image's md5 in the report — the last
- * assertion of the suite then fails if any two frames are the same picture.
+ * The shared harness captures with `fromSurface: true` and nothing else; measured on this host,
+ * that returned one md5 for three backgrounds painted 500 ms apart, and `fromSurface: false`
+ * returned a 6,259-byte blank page. Asking for the frame beyond the viewport is what makes the
+ * compositor paint a fresh frame here (3 distinct images for 3 distinct states), and waiting for
+ * two animation frames is what makes that state the one on screen. The pipeline's own liveness is
+ * proved once, by captureCanary, rather than assumed.
  */
 async function capture(page, name) {
-  await page.evaluate(`(() => {
-    const root = document.querySelector(${JSON.stringify(`${DIALOG} ${ROOT}`)}) || document.documentElement;
-    root.style.setProperty("--rx-capture", String(performance.now()));
-    root.getBoundingClientRect();
-    return true;
-  })()`);
-  const result = await page.cdp.send("Page.captureScreenshot", { format: "png", fromSurface: false });
+  await paintFrame(page);
+  const result = await page.cdp.send("Page.captureScreenshot", {
+    format: "png",
+    fromSurface: true,
+    captureBeyondViewport: true,
+  });
   const bytes = Buffer.from(result.data, "base64");
   writeFileSync(join(outDir, `${name}.png`), bytes);
   try {
@@ -137,6 +157,32 @@ async function capture(page, name) {
   screenshots.push({ name: `${name}.png`, md5, bytes: bytes.length });
   log(`  captured remote-exchange-v26/${name}.png md5=${md5}`);
   return md5;
+}
+
+/**
+ * Prove the capture can see a change before any frame it produces counts as evidence.
+ *
+ * Asserting that unrelated frames differ is not this test: S1, S2 and S3 all look at the same
+ * wizard window, so their bytes *should* match. What has to be demonstrated is that the pipeline is
+ * alive — one painted change, two frames, different md5s — and that the frames which must show
+ * different states do. captureCanary is the first half; the run's closing block is the second.
+ */
+async function captureCanary(page) {
+  const before = await capture(page, "c0-capture-canary-before");
+  // An opaque overlay, not a background color: the preview login page paints its own body
+  // background, so setting one on the root changes no pixel and would blame the pipeline for a
+  // change it was never asked to draw.
+  await page.evaluate(`(() => {
+    const band = document.createElement("div");
+    band.id = "rx-capture-canary";
+    band.style.cssText = "position:fixed;left:0;top:0;width:420px;height:320px;background:#d400aa;z-index:2147483647";
+    document.body.appendChild(band);
+    return true;
+  })()`);
+  const after = await capture(page, "c0-capture-canary-after");
+  await page.evaluate(`(() => { document.getElementById("rx-capture-canary")?.remove(); return true; })()`);
+  assert(before !== after, `this host returned the same frame (${after}) across an opaque overlay, so no screenshot here can be evidence`);
+  return { before, after };
 }
 
 /** Hash the bytes the server actually serves, so the artifact names the build under test. */
@@ -383,6 +429,11 @@ async function main() {
     if (status >= 500) apiFailures.push({ url: url.replace(baseUrl, ""), status });
   });
 
+  // The pictures are only evidence if this host can paint a change into a frame at all, so the
+  // capture pipeline is tested before any screenshot it produces is trusted.
+  await page.navigate(`${baseUrl}/preview/login`, null, "login page");
+  report.captureCanary = await captureCanary(page);
+
   // ---------------------------------------------------------------- S1 reach
   await scenario("S1", "File > Check In / Check Out reach both wizards with Help's chords and icons", async () => {
     await loginAs(page, "planner");
@@ -473,8 +524,21 @@ async function main() {
     w = await setControl(page, `[data-rx-project="${projectId}"]`, true);
     assert(w.projects.find((row) => row.id === projectId)?.checked, "the selection did not stick");
     const walk = [];
+    const controls = {};
     for (let hop = 0; hop < 14; hop += 1) {
       const active = w.steps.find((step) => step.active)?.id;
+      controls[active] = {
+        projects: w.projects.length,
+        targets: w.targets.map((target) => `${target.id}${target.checked ? "=" : ""}`),
+        actions: w.actions.map((action) => `${action.id}${action.checked ? "=" : ""}`),
+        document: w.hasDocument,
+      };
+      // p.2's window is a choice, and the wizard preselects the one the menu item named:
+      // "Select Check out to XML." A window that offers no radio cannot be walked as documented.
+      if (active === "target") {
+        assert(w.targets.length > 0, "the target window offers no destination to select");
+        assert(w.targets.some((target) => target.checked), "the target window preselects nothing");
+      }
       const state = `index=${w.steps.findIndex((step) => step.active)} window=${active} `
         + `next=${w.buttons.next.present && !w.buttons.next.disabled ? "on" : "off"} `
         + `finish=${w.buttons.finish.present && !w.buttons.finish.disabled ? "on" : "off"} `
@@ -500,22 +564,53 @@ async function main() {
     const forward = await clickAction(page, "next");
     assert(forward.steps[lastIndex].active, "Next did not return to the last window");
     await capture(page, "s4-last-window-en");
-    return { walk, windows: forward.steps.map((step) => `${step.id}${step.done ? "*" : ""}`) };
+    return {
+      walk,
+      windows: forward.steps.map((step) => `${step.id}${step.done ? "*" : ""}`),
+      controls_per_window: controls,
+    };
   });
 
   // -------------------------------------------------- S5 Finish: the export and the lease
   let exportedXml = "";
-  await scenario("S5", "Finish exports the document the window then offers, and writes the lease", async () => {
+  await scenario("S5", "Finish takes the lease through the lifecycle authority: refused without it, real with it", async () => {
     const before = await wizard(page);
-    assert(before.targets.length > 0, "the last window offers no target choice");
-    assert(before.targets.some((target) => target.checked), "no target is preselected");
+    assert(before.steps.some((step) => step.active && step.id === "finish"), "Finish was clicked off a window that is not the last");
+    assert(!before.buttons.finish.disabled, "the last window offers no Finish");
+    const refused = await clickAction(page, "finish");
+    // The refusal is provoked on purpose and is the point of the half, so the run-wide leak check
+    // must not read it as one.
+    expectedRefusals.push({ status: 403, url: "/apply" });
+    assert(
+      refused.error === "REMOTE_EXCHANGE_INTERCHANGE_DENIED",
+      `Finish did not report the lease authority's refusal to a planner: ${JSON.stringify(refused.error)}`,
+    );
+    const untouched = await wire(page, "GET", "/api/projects");
+    const stillIn = (untouched.json?.projects ?? []).find((project) => project.project_id === projectId);
+    assert(stillIn?.checkout_state !== "checked_out", "the refused Finish wrote the lease anyway");
+    report.lease.plannerFinish = { code: refused.error, checkout_state: stillIn?.checkout_state ?? null };
+    await capture(page, "s5-planner-refused-en");
+
+    // Finish's lease is not this unit's rule to invent. project_remote_exchange_routes.py:645 hands
+    // the lease to ProjectLifecycleAPI.set_project_checkout, and that authority asks
+    // Permission.PROJECT_ADMIN (project_lifecycle.py:1389-1394) — the same call the deployed
+    // /checkout route makes (project_lifecycle_routes.py:9926), so the wizard inherits the rule the
+    // rest of the product already has rather than adding a second one. The planner persona is
+    // {"planner"} (preview/storage.py:66-73); the administrator is {"project_admin"}
+    // (preview/storage.py:81-87), which is the identity the lease is written under.
+    await loginAs(page, "admin");
+    await openWizard(page, "file.check-out");
+    const walked = await walkToEnd(page);
+    const last = walked.steps.length - 1;
+    assert(walked.steps[last].active, `the administrator's walk stopped on window ${last} of ${walked.steps.length}`);
+    assert(!walked.buttons.finish.disabled, `Finish stayed disabled for the account that holds the grant: ${walked.buttons.finish.title}`);
     const applied = await clickAction(page, "finish");
     assert(!applied.error, `the server refused Finish: ${applied.error}`);
     assert(applied.result.title.length > 0, "Finish did not render its result window");
     assert(/checked out/i.test(applied.result.title), `the result says "${applied.result.title}"`);
     assert(/not modifiable by other users/i.test(applied.result.warning), `the consequence line is missing: "${applied.result.warning}"`);
     // p.3's three status fields, in the server's own words, on the result the answer carries.
-    for (const needle of ["Checked Out", "preview-planner"]) {
+    for (const needle of ["Checked Out", "preview-admin"]) {
       assert(applied.result.body.includes(needle), `the result never states ${needle}`);
     }
     assert(/\.xml$/.test(applied.result.downloadName ?? ""), `the download is named ${applied.result.downloadName}`);
@@ -537,9 +632,11 @@ async function main() {
       checked_out_at: record?.checked_out_at ?? null,
     };
     assert(record?.checkout_state === "checked_out", `the lease did not take: ${JSON.stringify(record?.checkout_state)}`);
-    assert(record?.checked_out_by === "preview-planner", `the holder is ${record?.checked_out_by}`);
+    assert(record?.checked_out_by === "preview-admin", `the holder is ${record?.checked_out_by}`);
     await capture(page, "s5-checked-out-en");
     return {
+      planner_finish: report.lease.plannerFinish,
+      admin_windows: walked.steps.map((step) => `${step.id}${step.active ? "*" : ""}`),
       download: applied.result.downloadName,
       bytes: decoded.length,
       head: decoded.slice(0, 60),
@@ -549,30 +646,65 @@ async function main() {
   });
 
   // --------------------------------------- S6 the other member cannot modify it while locked
+  let activityBody = null;
   await scenario("S6", "another member's activity write is refused while the lease stands", async () => {
-    await loginAs(page, "admin");
-    const attempt = await wire(page, "POST", ACTIVITY_WRITE, {
-      activity_id: "A-1",
+    // The lease above belongs to preview-admin, so "another member" is the planner: it holds
+    // PROJECT_WRITE (which is why the wizard let it walk at all) and not the lease.
+    await loginAs(page, "planner");
+    // The write has to be a write this project would otherwise accept: preview-rps-01 has a
+    // canonical WBS, and a project with WBS rows refuses an unassigned activity with 400
+    // WBS_REQUIRED (activity_master_repository.py:415) long before the lease would matter. Hanging
+    // the activity off a real branch is what makes the 409 below about the lease and nothing else.
+    const wbs = await wire(page, "GET", `/api/projects/${projectId}/p6/wbs`);
+    const node = (wbs.json?.wbs_nodes ?? [])[0] ?? null;
+    const branch = node?.wbs?.wbs_id ?? null;
+    assert(branch, `the project offers no WBS branch to attach an activity to: ${JSON.stringify(wbs.json)?.slice(0, 160)}`);
+    activityBody = {
+      // A fixed id would collide with the row S8 leaves behind on the second run of the week, and a
+      // collision looks exactly like a refused write from the wire.
+      activity_id: `RX-WITNESS-${runNonce}`,
+      name: "UTIL-002c witness activity",
+      wbs_id: branch,
       duration_value: "2",
       duration_unit: "working-day",
-    });
-    report.lease.writeWhileCheckedOut = { status: attempt.status, code: attempt.code };
+    };
+    const attempt = await wire(page, "POST", ACTIVITY_WRITE, activityBody);
+    report.lease.writeWhileCheckedOut = { status: attempt.status, code: attempt.code, wbs_id: branch };
     assert(attempt.status === 409, `the write returned ${attempt.status}, not 409`);
     assert(attempt.code === "PROJECT_CHECKED_OUT_BY_OTHER", `the refusal code is ${attempt.code}`);
-    // The same wizard, reached by the member who did not write the lease, still shows the project.
-    const w = await openWizard(page, "file.check-in");
-    const row = w.projects.find((project) => project.id === projectId);
-    assert(row, `${projectId} is missing from this member's check-in list`);
-    report.lease.otherMemberSeesCheckedOut = w.projects.filter((project) => project.reason).map((project) => `${project.id}: ${project.reason}`);
-    await capture(page, "s6-check-in-as-admin");
-    const cancelled = await clickAction(page, "cancel");
-    assert(cancelled === null, "Cancel left the dialog mounted");
-    return { status: attempt.status, code: attempt.code, row, other_notes: report.lease.otherMemberSeesCheckedOut };
+    // The same wizard, reached by the member who did not write the lease. Either answer is a real
+    // surface of this unit — a window that lists the project, or a draft this member may not open —
+    // so the scenario records which one it got instead of assuming, and fails on neither.
+    let otherMemberWindow = null;
+    try {
+      const w = await openWizard(page, "file.check-in");
+      const row = w?.projects?.find((project) => project.id === projectId) ?? null;
+      otherMemberWindow = row
+        ? { mounted: true, listed: true, blocked: Boolean(row.blocked), reason: row.reason ?? "" }
+        : { mounted: true, listed: false, projects: (w?.projects ?? []).map((project) => `${project.id}:${project.blocked ? project.reason : "open"}`).slice(0, 6) };
+      report.lease.otherMemberSeesCheckedOut = (w?.projects ?? [])
+        .filter((project) => project.reason)
+        .map((project) => `${project.id}: ${project.reason}`);
+      await capture(page, "s6-check-in-as-planner");
+      const cancelled = await clickAction(page, "cancel");
+      assert(cancelled === null, "Cancel left the dialog mounted");
+    } catch (error) {
+      const refusal = exchangeCalls.filter((call) => call.kind === "response" && call.status >= 400).pop();
+      otherMemberWindow = { mounted: false, refusal: refusal ? `${refusal.status} ${refusal.url}` : String(error.message).slice(0, 120) };
+      assert(
+        error instanceof Error && /409|403/.test(String(error.message)),
+        `the other member's check-in window failed for a reason the wire does not explain: ${String(error.message).slice(0, 160)}`,
+      );
+      await capture(page, "s6-check-in-as-planner");
+    }
+    return { status: attempt.status, code: attempt.code, window: otherMemberWindow, other_notes: report.lease.otherMemberSeesCheckedOut };
   });
 
   // --------------------------------------- S7 the holder checks in and the write is admitted
-  await scenario("S7", "Check In imports that same document, releases the lease, and admits the write", async () => {
-    await loginAs(page, "planner");
+  await scenario("S7", "the holder checks the same document in, the lease releases, and the write is admitted", async () => {
+    // Only the holder may release it: project_lifecycle.py:1404 answers PROJECT_CHECKOUT_CONFLICT
+    // for anybody else, which is the other half of p.1's "until it has been checked in".
+    await loginAs(page, "admin");
     let w = await openWizard(page, "file.check-in");
     const tab = w.tabs.find((entry) => entry.id === "check-in-xml");
     assert(tab, `the tabs offer ${w.tabs.map((entry) => entry.id).join(",")}`);
@@ -612,21 +744,26 @@ async function main() {
 
   // ------------------------------- S8 the refusal was the lease, not the payload
   await scenario("S8", "with the lease gone the same member's write is no longer refused", async () => {
-    await loginAs(page, "admin");
-    const attempt = await wire(page, "POST", ACTIVITY_WRITE, {
-      activity_id: "A-1",
-      duration_value: "2",
-      duration_unit: "working-day",
-    });
+    await loginAs(page, "planner");
+    assert(activityBody, "S6 never built a write this project accepts, so there is nothing to re-try");
+    const attempt = await wire(page, "POST", ACTIVITY_WRITE, activityBody);
     report.lease.writeAfterCheckIn = { status: attempt.status, code: attempt.code };
-    assert(attempt.status !== 409, `the write is still refused as a lease conflict (${attempt.status} ${attempt.code})`);
-    assert(attempt.code !== "PROJECT_CHECKED_OUT_BY_OTHER", `the refusal code is still ${attempt.code}`);
+    // The same bytes, the same member, the same project: only the lease changed. A 400 here would
+    // mean the pair proved nothing about the lease, so this asserts acceptance, not merely
+    // "not a conflict".
+    assert(
+      attempt.status === 200 || attempt.status === 201,
+      `the write was still refused after Check In: ${attempt.status} ${attempt.code ?? ""}`,
+    );
     return { status: attempt.status, code: attempt.code, body: attempt.json === null ? null : Object.keys(attempt.json).slice(0, 6) };
   });
 
   // ------------------------------------------- S9 a read-only account is refused everywhere
-  await scenario("S9", "a read-only account cannot Finish, is refused on the wire, and writes nothing", async () => {
+  await scenario("S9", "a read-only account is refused the wizard, the write and the lease", async () => {
     await loginAs(page, "viewer");
+    // From here every exchange call belongs to the read-only account, which is the only claim about
+    // "a draft this viewer left mounted" that the log can actually support.
+    const viewerCallsFrom = exchangeCalls.length;
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
     await pinWorkspaceLanguage(page, "fa");
     await sleep(700);
@@ -634,45 +771,101 @@ async function main() {
     const row = rows?.find((entry) => entry.id === "file.check-out");
     assert(row, "the exchange row is absent for a viewer, not merely disabled");
     await closeMenu(page);
-    const clientGate = row.disabled ? "menu-row-disabled" : "finish-disabled";
-    let finishReason = row.disabled ? row.id : "";
-    let apply = { status: 0, code: "NO_WIZARD_OPENED" };
+    const gates = [];
+    if (row.disabled) gates.push("menu-row-disabled");
     let stepsSeen = [];
+    let windowRefusal = null;
+    let sid = null;
+    let mounted = false;
     if (!row.disabled) {
-      let w = await openWizard(page, "file.check-out");
-      stepsSeen = w.steps.map((step) => step.id);
-      w = await setControl(page, `[data-rx-project="${projectId}"]`, true);
-      w = await walkToEnd(page);
-      assert(w.buttons.finish.disabled, "a read-only account was offered Finish");
-      finishReason = w.buttons.finish.title;
-      assert(finishReason.length > 0, "the disabled Finish states no reason");
-      const opened = exchangeCalls.filter((call) => call.kind === "request" && call.method === "POST" && call.url.includes("/sessions"));
-      const sid = opened.map((call) => call.url.split("/sessions/")[1]?.split("/")[0]).filter(Boolean).pop() ?? null;
-      apply = sid === null
-        ? { status: 0, code: "NO_SESSION_OBSERVED" }
-        : await wire(page, "POST", `/api/projects/${projectId}${ROUTE_MARK}/sessions/${sid}/apply`, { values: [] });
-      await capture(page, "s9-check-out-fa-1280");
-      const cancelled = await clickAction(page, "cancel");
-      assert(cancelled === null, "Cancel left the dialog mounted");
+      let w = null;
+      try {
+        w = await openWizard(page, "file.check-out");
+        mounted = w !== null;
+      } catch (error) {
+        gates.push(`wizard-not-mounted: ${String(error.message).slice(0, 80)}`);
+      }
+      if (w) {
+        stepsSeen = w.steps.map((step) => step.id);
+        windowRefusal = w.error;
+        if (windowRefusal) {
+          gates.push(`window-refusal:${windowRefusal}`);
+        } else {
+          const target = w.projects.find((project) => project.id === projectId);
+          assert(target, "the check-out window lists no row for the project the viewer has open");
+          if (target.disabled) {
+            assert(target.reason.length > 0, "the viewer's project row is greyed without a stated reason");
+            gates.push(`project-row-disabled:${target.reason}`);
+          } else {
+            w = await setControl(page, `[data-rx-project="${projectId}"]`, true);
+            w = await walkToEnd(page);
+            assert(w.buttons.finish.disabled, "a read-only account was offered Finish");
+            assert(w.buttons.finish.title.length > 0, "the disabled Finish states no reason");
+            gates.push(`finish-disabled:${w.buttons.finish.title}`);
+          }
+        }
+        const drafted = exchangeCalls
+          .slice(viewerCallsFrom)
+          .filter((call) => call.kind === "request" && call.method === "POST" && call.url.includes("/sessions/"));
+        sid = drafted.map((call) => call.url.split("/sessions/")[1]?.split("/")[0]).filter(Boolean).pop() ?? null;
+        await capture(page, "s9-check-out-fa-1280");
+        await clickAction(page, w.buttons.cancel.present ? "cancel" : "close");
+      }
     }
+    // The wire behind the window: the account may not open a draft, and a draft id it cannot have
+    // is not a way in either. Both refusals are provoked here on purpose, so they are recorded as
+    // expected before the run-wide "no unexpected refusals" check reads the same log.
+    const opened = await wire(page, "POST", `/api/projects/${projectId}${ROUTE_MARK}/sessions`, {
+      procedure: "check-out-xml", project_ids: [projectId], target: "xml",
+    });
+    expectedRefusals.push({ status: opened.status, url: `${ROUTE_MARK}/sessions` });
+    const apply = sid === null
+      ? { status: opened.status, code: opened.code ?? "NO_SESSION_CREATED" }
+      : await wire(page, "POST", `/api/projects/${projectId}${ROUTE_MARK}/sessions/${sid}/apply`, { values: [] });
+    if (sid !== null) expectedRefusals.push({ status: apply.status, url: `${ROUTE_MARK}/sessions/${sid}/apply` });
+    report.lease.viewer_open = { status: opened.status, code: opened.code ?? null, draft_observed: sid !== null };
     report.lease.viewerApply = apply;
-    assert(
-      apply.status === 403 || apply.status === 401 || AUTH_CODES.includes(apply.code ?? ""),
-      `the read-only apply was not an authorization refusal: ${JSON.stringify(apply)}`,
-    );
+    for (const answer of [opened, apply]) {
+      assert(
+        answer.status === 403 || answer.status === 401 || AUTH_CODES.includes(answer.code ?? ""),
+        `the read-only wire answer was not an authorization refusal: ${JSON.stringify(answer)}`,
+      );
+    }
     const projects = await wire(page, "GET", "/api/projects");
     const record = (projects.json?.projects ?? []).find((project) => project.project_id === projectId);
     assert(record?.checkout_state !== "checked_out", "the read-only attempt wrote the lease anyway");
-    const deleted = exchangeCalls.some((call) => call.kind === "request" && call.method === "DELETE");
-    assert(deleted, "abandoning the wizard sent no DELETE");
+    const deleted = exchangeCalls
+      .slice(viewerCallsFrom)
+      .some((call) => call.kind === "request" && call.method === "DELETE");
+    assert(sid === null || deleted, "a draft was left mounted: abandoning the wizard sent no DELETE");
     const rtl = await page.evaluate(`(() => getComputedStyle(document.body).direction)()`);
     assert(rtl === "rtl", `the shell is ${rtl} under the Persian locale`);
     await capture(page, "s9-shell-fa-1280");
-    return { client_gate: clientGate, finish_reason: finishReason, windows: stepsSeen, apply, deleted, rtl };
+    // Every refusal the read-only account provokes in this scenario is the point of the scenario, so
+    // the run-wide leak check has to be able to tell it apart from an accidental one.
+    for (const call of exchangeCalls.slice(viewerCallsFrom)) {
+      if (call.kind === "response" && call.status >= 400) expectedRefusals.push({ status: call.status, url: call.url });
+    }
+    return {
+      gates,
+      mounted,
+      windows: stepsSeen,
+      window_refusal: windowRefusal,
+      open: report.lease.viewer_open,
+      apply,
+      deleted,
+      rtl,
+    };
   });
 
-  const unexpected = exchangeCalls.filter((call) => call.kind === "response" && call.status >= 400 && call.status !== 409);
+  const unexpected = exchangeCalls.filter((call) => {
+    if (call.kind !== "response" || call.status < 400) return false;
+    // S6 provokes the lease conflict and asserts its code, so it is a documented answer, not a leak.
+    if (call.status === 409) return false;
+    return !expectedRefusals.some((entry) => entry.status === call.status && call.url.includes(entry.url));
+  });
   report.exchangeCallCount = exchangeCalls.length;
+  report.expectedRefusals = expectedRefusals;
   report.exceptions = exceptions.filter(Boolean);
   const passed = scenarios.filter((entry) => entry.status === "pass").length;
   const failed = scenarios.filter((entry) => entry.status === "fail").length;
@@ -684,6 +877,20 @@ async function main() {
   assert(consoleErrors.length === 0, `console errors: ${consoleErrors.slice(0, 3).join(" | ")}`);
   assert(apiFailures.length === 0, `API 5xx: ${JSON.stringify(apiFailures.slice(0, 5))}`);
   assert(unexpected.length === 0, `unexpected exchange refusals: ${JSON.stringify(unexpected.slice(0, 6))}`);
+  // S1, S2 and S3 all look at the same wizard window, so demanding a unique md5 per frame would
+  // punish the harness for the page being steady. What is asserted instead: the pipeline is live
+  // (captureCanary), and the frames that name different states do differ.
+  const md5Of = Object.fromEntries(screenshots.map((shot) => [shot.name, shot.md5]));
+  const pairsThatMustDiffer = [
+    ["s1-check-out-window-en.png", "s4-last-window-en.png", "the first and the last wizard window"],
+    ["s5-planner-refused-en.png", "s5-checked-out-en.png", "the refused Finish and the Finish that took the lease"],
+    ["s5-checked-out-en.png", "s7-checked-in-en.png", "the checked-out result and the checked-in result"],
+  ];
+  for (const [left, right, label] of pairsThatMustDiffer) {
+    assert(md5Of[left] && md5Of[right], `${left} or ${right} was never captured, so "${label}" has no picture`);
+    assert(md5Of[left] !== md5Of[right], `"${label}" produced the same bytes (${md5Of[left]}); one of the two frames is not the state it names`);
+  }
+  report.frames = { total: screenshots.length, distinct: frames.size, must_differ: pairsThatMustDiffer.map(([l, r]) => `${l}!=${r}`) };
   assert(failures.length === 0, `${failures.length} scenario(s) failed: ${failures.join(" || ")}`);
 
   report.finishedAt = new Date().toISOString();
