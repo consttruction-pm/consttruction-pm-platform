@@ -241,6 +241,37 @@ export function isContextMenuOpen(): boolean {
   return active !== null;
 }
 
+/**
+ * Repaint the rows of the menu that is already open, without closing it or moving it.
+ *
+ * A right-click asks the service for the row's current state (workspace-view.ts, the
+ * pp.24-25 probe) and that read can answer after the menu is on screen. The rows then
+ * have to show the answer instead of waiting for the user to open the menu a second
+ * time. Position, the command handler and keyboard focus all stay where they are; only
+ * the rows are rebuilt from the fresh projection, and a row that lost its permission
+ * loses its click the way the next opening would have.
+ *
+ * A menu that carries flyouts is left alone: its submenu surfaces were built with the
+ * old rows. Returns false when no such menu is open, so the caller can ignore the event.
+ */
+export function refreshContextMenuItems(kind: string, items: readonly ContextMenuItem[]): boolean {
+  if (!active || !items.length || typeof document === "undefined") return false;
+  const menu = active.element;
+  if (menu.dataset.contextMenuKind !== kind || active.parents.size) return false;
+  const focused = document.activeElement as HTMLElement | null;
+  const hadFocus = Boolean(focused) && menu.contains(focused);
+  const focusedCommand = hadFocus
+    ? focused?.closest?.("[data-activity-menu-command]")?.getAttribute("data-activity-menu-command") ?? null
+    : null;
+  menu.innerHTML = items.map((item) => renderRow(item)).join("");
+  if (!hadFocus) return true;
+  const next = (focusedCommand
+    ? menu.querySelector<HTMLElement>(`[data-activity-menu-command="${escapeSelector(focusedCommand)}"]:not(:disabled)`)
+    : null) ?? focusableItems(menu)[0] ?? null;
+  next?.focus({ preventScroll: true });
+  return true;
+}
+
 function bindDocumentEvents(): void {
   if (documentBound || typeof document === "undefined") return;
   documentBound = true;

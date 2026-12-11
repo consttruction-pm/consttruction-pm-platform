@@ -64,6 +64,7 @@ import {
   readWorkspaceBottomLayout,
   readWorkspaceTopLayout,
   renderMainWorkspace,
+  refreshOpenProjectRowMenu,
   storeWorkspaceBottomLayout,
   storeWorkspaceTopLayout,
   type ScenarioContextCommand,
@@ -256,6 +257,10 @@ import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
+// UTIL-002c: File > Check Out / File > Check In (Help v26 pages.txt:2832 and :2849) open the Ch.13
+// wizard, which drives the served p6-remote-exchange.v1 contract.
+import { mountWorkspaceRemoteExchangeDialog } from "./workspace-remote-exchange.js";
+import type { RemoteExchangeProcedure } from "./remote-exchange-api.js";
 import { mountWorkspaceReplaceDialog } from "./workspace-replace.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
@@ -379,7 +384,12 @@ async function prefetchScenarioMenuStates(only?: string): Promise<void> {
         { tenant_id: project.tenant_id, project_id: project.project_id, revision: project.revision },
         project.project_id,
       );
-      if (result.ok) scenarioMenuStates.set(project.project_id, result.data);
+      if (result.ok) {
+        scenarioMenuStates.set(project.project_id, result.data);
+        // The read was started by a right-click, so the menu may still be on screen showing
+        // the previous answer. Hand it the new one rather than making the user reopen it.
+        refreshOpenProjectRowMenu(project.project_id);
+      }
     } finally {
       scenarioMenuPending.delete(project.project_id);
     }
@@ -397,15 +407,39 @@ async function prefetchScenarioMenuStates(only?: string): Promise<void> {
 const scenarioSourceLinks = new Map<string, ScenarioSourceLink>();
 let scenarioSourceLinksClient: ScenarioClient | null = null;
 let scenarioSourceLinksInflight: Promise<void> | null = null;
+/** Registers that asked for the column while a read was already in flight. */
+const scenarioSourceLinksWaiting = new Set<HTMLElement>();
+/** Set when a caller arrived mid-flight: the rows that appeared after that read was
+ * composed are not in its answer, so one more pass is needed before anyone is painted. */
+let scenarioSourceLinksFollowUp = false;
+
+function repaintWaitingRegisters(): void {
+  for (const host of scenarioSourceLinksWaiting) refreshProjectRegister(host);
+  scenarioSourceLinksWaiting.clear();
+}
 
 function prefetchScenarioSourceLinks(host?: HTMLElement | null): Promise<void> {
-  if (scenarioSourceLinksInflight) return scenarioSourceLinksInflight;
+  if (host) scenarioSourceLinksWaiting.add(host);
+  if (scenarioSourceLinksInflight) {
+    // The answer on its way was asked for the row list as it stood when it left, so it
+    // cannot name a reflection created since. Dropping this caller's host with it would
+    // leave the new row's Source Project field empty until the page reloads, which p.24
+    // does not allow: the field belongs to the row the session list already shows.
+    scenarioSourceLinksFollowUp = true;
+    return scenarioSourceLinksInflight;
+  }
   const run = (async () => {
     const bootstrap = currentBootstrap;
-    if (!bootstrap) return;
+    if (!bootstrap) {
+      scenarioSourceLinksWaiting.clear();
+      scenarioSourceLinksFollowUp = false;
+      return;
+    }
     const rows = bootstrap.openableProjects();
     if (!rows.length) {
       scenarioSourceLinks.clear();
+      scenarioSourceLinksFollowUp = false;
+      repaintWaitingRegisters();
       return;
     }
     scenarioSourceLinksClient ??= new ScenarioClient(new FetchApiTransport(window.location.origin));
@@ -414,18 +448,32 @@ function prefetchScenarioSourceLinks(host?: HTMLElement | null): Promise<void> {
       { tenant_id: first.tenant_id, project_id: first.project_id, revision: first.revision },
       rows.map((row) => row.project_id),
     );
-    if (!result.ok) return;
+    // A refusal leaves the cells that are already shown rather than guessing, and it is no
+    // reason to start a second read behind the caller's back.
+    if (!result.ok) {
+      scenarioSourceLinksWaiting.clear();
+      scenarioSourceLinksFollowUp = false;
+      return;
+    }
     scenarioSourceLinks.clear();
     for (const [projectId, link] of Object.entries(result.data.links)) {
       scenarioSourceLinks.set(projectId, link);
     }
-    // The register was painted before this answer existed, so the column is repainted
-    // here; a refusal leaves the cells that are already shown rather than guessing.
-    if (host) refreshProjectRegister(host);
+    // The register was painted before this answer existed, so every register that asked
+    // for the column is repainted here - including the one that asked while this read was
+    // already in flight (p.24).
+    if (scenarioSourceLinksFollowUp) return;
+    repaintWaitingRegisters();
   })();
   scenarioSourceLinksInflight = run;
   run.finally(() => {
     if (scenarioSourceLinksInflight === run) scenarioSourceLinksInflight = null;
+    if (scenarioSourceLinksFollowUp) {
+      scenarioSourceLinksFollowUp = false;
+      // The hosts that are still queued are painted by this pass, not by the answer they
+      // had to wait for.
+      void prefetchScenarioSourceLinks();
+    }
   });
   return run;
 }
@@ -2857,6 +2905,39 @@ function renderApp(
         activateWindow("project");
         openWorkspaceDrawer(container, "[data-tools-drawer]");
         return;
+      case "file.check-out":
+      case "file.check-in": {
+        // Help v26 File > Check Out "Starts the Check Out wizard. Use the Check Out wizard to check
+        // out any open project" (pages.txt:2849-2852) and File > Check In "…check in open projects
+        // you currently have checked out" (pages.txt:2832-2837). Both open the Ch.13 wizard on the
+        // procedure the menu row names, and the wizard reads its windows, its selectable projects and
+        // its Finish gate from the served p6-remote-exchange.v1 session rather than from this shell.
+        // The two inputs Finish needs come from the workspace's own state: the activities are the
+        // rows the interchange API exports (Ch.13's XML target is that same document), and the
+        // baseline names are the project's stored baselines, read before the dialog mounts because
+        // p.3 offers them as a selection rather than a free-text guess. A Finish writes the register's
+        // lease through ProjectLifecycleAPI, so the workspace is re-read on apply and on close, the
+        // same way the other write dialogs do it.
+        const procedure: RemoteExchangeProcedure =
+          command === "file.check-out" ? "check-out-xml" : "check-in-xml";
+        const transport = new FetchApiTransport(window.location.origin);
+        void (async () => {
+          const listed = await loadBaselines(transport, state.context);
+          mountWorkspaceRemoteExchangeDialog({
+            transport,
+            context: state.context,
+            locale: state.locale,
+            canRecord: canWriteProject(activeWorkspaceRoles),
+            projects: currentBootstrap?.openableProjects() ?? [],
+            activities: state.activities.map((activity) => ({ id: activity.id, name: activity.name })),
+            baselines: listed.ok ? listed.data.map((baseline) => baseline.name) : [],
+            initialProcedure: procedure,
+            onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+            onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          });
+        })();
+        return;
+      }
       case "file.print":
         window.print();
         return;

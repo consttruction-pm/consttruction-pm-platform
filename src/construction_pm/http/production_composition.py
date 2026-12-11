@@ -4,7 +4,11 @@ import os
 import sqlite3
 from typing import Callable, Mapping
 
-from construction_pm.application.authorization import AuthorizationContext, AuthorizationPolicy
+from construction_pm.application.authorization import (
+    AuthorizationContext,
+    AuthorizationPolicy,
+    RoleBasedAuthorizationPolicy,
+)
 from construction_pm.calendar_exception_repository import CalendarExceptionRepository
 from construction_pm.calendar_master_repository import CalendarMasterRepository
 from construction_pm.calendar_snapshot_repository import CalendarSnapshotRepository
@@ -153,6 +157,7 @@ from construction_pm.tracking_layout_persistence import (
     SQLiteTrackingLayoutStore,
 )
 from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
+from construction_pm.http.project_remote_exchange_routes import RemoteExchangeHttpRoutes
 from construction_pm.leveling_log_api import LevelingLogService
 from construction_pm.leveling_log_persistence import (
     PostgresLevelingLogStore,
@@ -363,6 +368,37 @@ def _build_tracking_layout_routes(
         ),
         sessions=lifecycle_api,
         administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_remote_exchange_routes(
+    *,
+    lifecycle_api: ProjectLifecycleAPI,
+    p6_interchange_api: P6InterchangeAPI | None,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    authorization_policy: RoleBasedAuthorizationPolicy | None,
+    clock: Clock | None,
+) -> RemoteExchangeHttpRoutes | None:
+    """The Ch.13 check-out / check-in wizard, on the two authorities it already owes.
+
+    UTIL-002c adds no store, so unlike the tracking-layout register there is no engine question
+    here: the wizard reads its open-project answer and its exclusive lease from the lifecycle API,
+    and serialises the payload through the interchange API that File > Import/Export already uses.
+    Without that API there is nothing for Finish to do, so the family is absent rather than mounted
+    half way -- the same posture as every other optional family, and the routes keep their own
+    ``INTERCHANGE_UNAVAILABLE`` answer for a deployment that loses the seam later.
+    """
+
+    if p6_interchange_api is None:
+        return None
+    return RemoteExchangeHttpRoutes(
+        sessions=lifecycle_api,
+        interchange_api=p6_interchange_api,
+        administration_api=administration_api,
+        authorization_policy=authorization_policy,
         audit_recorder=audit_recorder,
         clock=clock,
     )
@@ -1045,6 +1081,14 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    remote_exchange_routes = _build_remote_exchange_routes(
+        lifecycle_api=lifecycle_api,
+        p6_interchange_api=p6_interchange_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        authorization_policy=authorization_policy,
+        clock=clock,
+    )
     leveling_log_routes = _build_leveling_log_routes(
         service=leveling_log_service,
         lifecycle_api=lifecycle_api,
@@ -1222,6 +1266,7 @@ def build_project_lifecycle_wsgi_app(
                 global_change_routes,
                 global_change_definition_routes,
                 tracking_layout_routes,
+                remote_exchange_routes,
                 leveling_log_routes,
                 apply_actuals_routes,
                 update_progress_routes,

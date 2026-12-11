@@ -225,6 +225,15 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // rail button runs it instead of sitting disabled.
   cmd("project.set-default", { en: "Set Default Project", fa: "تنظیم پروژهٔ پیش‌فرض" }, "project", ["project"], run("project.set-default"), { tooltip: { en: "Open this project first in this browser", fa: "این پروژه را نخستین بازشدنی در همین مرورگر می‌کند" } }),
   cmd("project.interchange", { en: "Import / Export", fa: "ورود / خروجی" }, "exchange", ["project-tools", "tools", "project"], run("project.interchange")),
+  // Help v26 pages.txt:2832 and :2849 document File > Check In and File > Check Out as the two
+  // wizard launches, and pages.txt:4033/4062/4066 put both on the Action toolbar under
+  // "File > Check In" / "File > Check Out". The rail buttons run the same commands the menu rows do,
+  // which open the Ch.13 wizard in workspace-remote-exchange.ts; the wizard itself decides whether a
+  // project is open or already leased, so these rows are not pre-disabled. Persian reuses the
+  // checkout glossary the General tab already ships (bootstrap-labels.ts:293 "قفل کردن" /
+  // :294 "باز کردن قفل") instead of inventing a second word for the same lease.
+  cmd("project.check-out", { en: "Check Out", fa: "قفل کردن" }, "lock", ["project-tools", "tools"], run("file.check-out"), { tooltip: { en: "Start the Check Out wizard", fa: "ویزارد Check Out را باز می‌کند" } }),
+  cmd("project.check-in", { en: "Check In", fa: "باز کردن قفل" }, "unlock", ["project-tools", "tools"], run("file.check-in"), { tooltip: { en: "Start the Check In wizard", fa: "ویزارد Check In را باز می‌کند" } }),
   // Help chapter 2 puts "Baselines" on the Project Toolbar and in the Project
   // menu. The baseline surface is real: workspace-cost.ts renders the stored
   // baselines and the capture form that POSTs /p6/baselines/capture, main.ts reads

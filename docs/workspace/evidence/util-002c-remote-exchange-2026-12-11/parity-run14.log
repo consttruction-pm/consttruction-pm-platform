@@ -1,0 +1,6 @@
+CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.
+CHK_SHORTCUT_EXIT=0
+toolbar parity matches the register: 139 Help rows, 139 verdicts.
+CHK_TOOLBAR_EXIT=0
+cubi-command-register.tsv: 125 commands, 23 families
+CHK_REGISTER_EXIT=0
