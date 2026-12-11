@@ -1,0 +1,818 @@
+#!/usr/bin/env node
+/**
+ * Version 26 File > Page Setup / Print Setup acceptance (CB-19) — DEBUG RUN.
+ *
+ * Two keyboard rows in docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv are still recorded
+ * BLOCKED/STATIC from the 2026-12-01 stage41 cut, on premises this tree no longer satisfies:
+ *
+ *   ENG-KEY-K004 (Alt-F, U "Page Setup") - "the row bound to U is absent from the menu" and
+ *   "Page Setup is modelled as file.settings on E".
+ *   ENG-KEY-K005 (Alt-F, S "Print Setup") - "the row bound to S is file.save-layout command=layout.save".
+ *
+ * Help v26 gives both letters in *Using Hot Keys* (`docs/reference/help/engineering-v26/pages.txt:2043-2044`,
+ * PDF p.42 / printed p.13) and describes the surfaces in the File menu table (`:2758-2765` Page Setup -
+ * "define page size and orientation, set scaling options, change the size of margins, and define a header
+ * and footer", PDF p.55 / printed p.26 - and `:2766-2770` Print Setup - "select a printer and define
+ * printer properties"). This run measures what CUBI actually does on those two letters, and it measures
+ * the parts of Help's description that the surface does not carry, so the register cell quotes a run
+ * rather than a reading of the source.
+ *
+ * Nothing here asserts a native print sheet: `window.print` is replaced with a counter before the print
+ * rows are pressed, which proves the row reaches the browser's print pass and nothing more.
+ *
+ * Usage (against an already-running preview):
+ *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/print-letters-v26.mjs
+ */
+
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+
+const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4216";
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+const outDir = join(artifactsDir, "print-letters-v26");
+// The whole directory belongs to this run: a frame left behind by an earlier run would be copied into
+// docs/ as if this witness had taken it.
+rmSync(outDir, { recursive: true, force: true });
+mkdirSync(outDir, { recursive: true });
+
+// Which bytes the browser was served is a fact the artifact carries, not a claim a PR body makes.
+// The preview serves apps/web/dist/web/src/*.bundle.js rather than the TypeScript, so a stale bundle
+// is the one way this file could report green about code that no longer exists. Every built bundle is
+// hashed on disk and again over HTTP, a mismatch aborts before Chrome starts, and the fingerprint
+// goes into the JSON so a reader can reproduce it.
+const bundleDir = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "web", "src");
+const bundleFiles = readdirSync(bundleDir)
+  .filter((name) => name.endsWith(".bundle.js"))
+  .sort()
+  .map((name) => {
+    const bytes = readFileSync(join(bundleDir, name));
+    return { name, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+  });
+const bundleFingerprint = createHash("sha256")
+  .update(bundleFiles.map((entry) => `${entry.name}:${entry.sha256}`).join("\n"))
+  .digest("hex")
+  .slice(0, 16);
+
+const servedBundles = [];
+async function verifyServedBundles() {
+  for (const entry of bundleFiles) {
+    let served = null;
+    try {
+      const response = await fetch(`${baseUrl}/dist/web/src/${entry.name}`);
+      if (response.ok) {
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        served = createHash("sha256").update(bytes).digest("hex");
+      }
+    } catch {
+      served = null;
+    }
+    servedBundles.push({ name: entry.name, diskSha256: entry.sha256, servedSha256: served, matchesDisk: served === entry.sha256 });
+  }
+  const drifted = servedBundles.filter((entry) => !entry.matchesDisk);
+  if (drifted.length) {
+    // Refuse to run rather than record a verdict about code the server is not serving.
+    throw new Error(`SERVED_BUNDLE_NOT_CHECKOUT: ${drifted.map((entry) => entry.name).join(", ")}`);
+  }
+}
+
+const exceptions = [];
+const consoleErrors = [];
+const apiFailures = [];
+const apiCalls = [];
+const confirmPrompts = [];
+const scenarios = [];
+const screenshots = [];
+// Every time a scenario had to walk the launcher to get back into the desktop shell, with the project
+// ids that refused to mount on the way. S5 reloads the page, so this is not a theoretical field.
+const reentryLog = [];
+
+const dialogSelector = 'dialog[data-desktop-dialog="page-setup"]';
+const formSelector = '[data-dialog-form="page-setup"]';
+const STORAGE_PREFIX = "cubi:workspace-page-setup:v1";
+const STYLE_SELECTOR = "style[data-cubi-page-setup]";
+const MARGIN_EDGES = ["Top", "Right", "Bottom", "Left"];
+const ENTRY_PROJECT = "preview-rps-01";
+
+function log(message) {
+  process.stdout.write(`${message}\n`);
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+}
+
+function record(id, name, status, details = {}) {
+  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+  log(`  ${status.toUpperCase()} ${id}. ${name}`);
+}
+
+async function scenario(id, name, body) {
+  log(`\n[${id}] ${name}`);
+  try {
+    const details = (await body()) ?? {};
+    record(id, name, "pass", details);
+  } catch (error) {
+    record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) });
+    throw error;
+  }
+}
+
+let shotIndex = 0;
+const framesMissing = [];
+async function capture(page, name) {
+  // Names are numbered in the order the frames were taken, so a reader can line the directory up
+  // against the scenario list. A frame is listed only when the file exists; a frame that failed to
+  // write is reported under framesMissing instead of being claimed.
+  shotIndex += 1;
+  const file = `print-letters-v26/${String(shotIndex).padStart(2, "0")}-${name}.png`;
+  const wrote = await page
+    .screenshot(file)
+    .then(() => existsSync(join(artifactsDir, file)))
+    .catch(() => false);
+  if (wrote) {
+    screenshots.push(file);
+  } else {
+    framesMissing.push(file);
+  }
+  return file;
+}
+
+function countCalls(method, fragment) {
+  return apiCalls.filter((call) => call.kind === "request" && call.method === method && call.url.includes(fragment)).length;
+}
+
+/** Writes are counted separately because Help's Page Setup is a paper contract, not a data mutation. */
+function countWrites() {
+  return apiCalls.filter((call) => call.kind === "request" && ["POST", "PUT", "PATCH", "DELETE"].includes(call.method) && call.url.includes("/api/")).length;
+}
+
+async function setLanguage(page, locale) {
+  const changed = await page.evaluate(`(() => {
+    const select = document.querySelector("[data-workspace-language]");
+    if (!select) return false;
+    select.value = ${JSON.stringify(locale)};
+    if (select.value !== ${JSON.stringify(locale)}) return false;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  assert(changed, `language selector did not accept ${locale}`);
+  await sleep(900);
+}
+
+/**
+ * A real key event through CDP, not a synthetic KeyboardEvent: the claim is about the shell's chord
+ * router, so the browser must deliver the chord. `modifiers` uses CDP's bitmask (Alt 1, Ctrl 2,
+ * Meta 4, Shift 8). Both halves carry the same payload because the shell routes on `event.key`,
+ * which CDP fills from `key`.
+ */
+async function pressKey(page, event) {
+  await page.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...event });
+  await page.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+  await sleep(160);
+}
+
+const letter = (key, code, virtual) => ({ key, code, windowsVirtualKeyCode: virtual, nativeVirtualKeyCode: virtual });
+const KEY = {
+  altF: { key: "f", code: "KeyF", windowsVirtualKeyCode: 70, nativeVirtualKeyCode: 70, modifiers: 1 },
+  u: letter("u", "KeyU", 85),
+  s: letter("s", "KeyS", 83),
+  v: letter("v", "KeyV", 86),
+  p: letter("p", "KeyP", 80),
+};
+
+/** Focus something inside the shell host so a document-level chord has a target. */
+async function focusShell(page) {
+  const focused = await page.evaluate(`(() => {
+    const trigger = document.querySelector('[data-desktop-menu="workspace"]');
+    if (!trigger) return "no menubar trigger";
+    trigger.focus();
+    return document.activeElement === trigger ? "menubar trigger" : "focus refused";
+  })()`);
+  assert(focused === "menubar trigger", `could not focus the shell for the chord: ${focused}`);
+}
+
+async function openFileMenu(page) {
+  // The shell opens the focused menubar trigger (focus-follows-arrow), so the File menu may already
+  // be expanded when a scenario begins; a bare trigger.click() would TOGGLE it closed. Drive it to
+  // "open" idempotently, through the real click handler.
+  const res = await page.evaluate(`(() => {
+    const findTrigger = () => [...document.querySelectorAll('[data-desktop-menu="workspace"]')]
+      .find((e) => e.getClientRects().length > 0);
+    const isOpen = () => {
+      const popup = document.querySelector('[data-desktop-popup="workspace"]');
+      return Boolean(popup && !popup.hidden && popup.getClientRects().length > 0);
+    };
+    const trigger = findTrigger();
+    if (!trigger) return { ok: false, why: "no File trigger" };
+    if (trigger.getAttribute("aria-expanded") === "true") trigger.click();
+    if (!isOpen()) trigger.click();
+    const popup = document.querySelector('[data-desktop-popup="workspace"]');
+    return { ok: isOpen(), expanded: trigger.getAttribute("aria-expanded"),
+      hidden: popup ? popup.hidden : "no-popup", rects: popup ? popup.getClientRects().length : "n/a" };
+  })()`);
+  assert(res.ok, `File menu did not open: ${JSON.stringify(res)}`);
+  await sleep(200);
+}
+
+/** The whole File menu as the live shell renders it: id, access letter, command, shortcut, label. */
+async function fileMenuModel(page) {
+  return page.evaluate(`(() => {
+    const popup = document.querySelector('[data-desktop-popup="workspace"]');
+    if (!popup) return null;
+    return [...popup.querySelectorAll("[data-desktop-item]")].map((row) => ({
+      id: row.getAttribute("data-desktop-item"),
+      access: row.getAttribute("data-desktop-item-access") ?? "",
+      command: row.getAttribute("data-desktop-command") ?? "",
+      shortcut: (row.querySelector(".cp-menubar-item-shortcut")?.textContent ?? "").trim(),
+      label: (row.textContent || "").trim().replace(/\\s+/g, " "),
+      visible: row.getClientRects().length > 0,
+      disabled: row.hasAttribute("disabled"),
+    }));
+  })()`);
+}
+
+/** Read one row out of the live model, so a claim names the row it saw rather than a line of source. */
+function rowById(model, id) {
+  return (model || []).find((row) => row.id === id) ?? null;
+}
+
+async function dialogState(page) {
+  return page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
+    if (!dialog || !dialog.open) return { open: false };
+    const text = (selector) => dialog.querySelector(selector)?.textContent?.trim() ?? "";
+    const field = (name) => dialog.querySelector('[name="' + name + '"]');
+    const options = (name) => [...(field(name)?.querySelectorAll("option") ?? [])].map((o) => o.value);
+    const selected = (name) => field(name)?.value ?? null;
+    const margins = ${JSON.stringify(MARGIN_EDGES)}.map((edge) => {
+      const input = field("pageSetupMargin" + edge);
+      return { edge, name: "pageSetupMargin" + edge, value: input?.value ?? null, min: input?.getAttribute("min") ?? null, max: input?.getAttribute("max") ?? null, step: input?.getAttribute("step") ?? null, type: input?.getAttribute("type") ?? null };
+    });
+    const groups = [...dialog.querySelectorAll("fieldset legend")].map((legend) => (legend.textContent || "").trim().replace(/\\s+/g, " "));
+    return {
+      open: true,
+      title: text("h2"),
+      groups,
+      sizeOptions: options("pageSetupSize"),
+      orientationOptions: options("pageSetupOrientation"),
+      size: selected("pageSetupSize"),
+      orientation: selected("pageSetupOrientation"),
+      margins,
+      note: text(".cp-dialog-note"),
+      hasOk: Boolean(dialog.querySelector("[data-dialog-ok]")),
+      hasCancel: Boolean(dialog.querySelector("[data-dialog-cancel]")),
+      hasDefault: Boolean(dialog.querySelector("[data-dialog-default]")),
+      otherOpenDialogs: [...document.querySelectorAll("dialog")].filter((d) => d.open && d !== dialog).map((d) => d.getAttribute("data-desktop-dialog") ?? "anonymous"),
+    };
+  })()`);
+}
+
+/** What the print pass will read: the injected @page rule and every stored page-setup key. */
+async function paperState(page) {
+  return page.evaluate(`(() => {
+    const style = document.head.querySelector(${JSON.stringify(STYLE_SELECTOR)});
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(${JSON.stringify(STORAGE_PREFIX)})) continue;
+      keys.push({ key, raw: localStorage.getItem(key) });
+    }
+    return {
+      stylePresent: Boolean(style),
+      css: style ? String(style.textContent ?? "").replace(/\\s+/g, " ").trim() : null,
+      keys: keys.sort((a, b) => a.key.localeCompare(b.key)),
+    };
+  })()`);
+}
+
+/** Every control the dialog offers, so "Help's X is not offered" is a measurement rather than a guess. */
+async function helpFieldAudit(page) {
+  return page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
+    if (!dialog) return null;
+    const haystack = [
+      [...dialog.querySelectorAll("input, select, button, legend, label, span, p")]
+        .map((el) => String(el.getAttribute("name") ?? "") + " " + el.tagName + " " + String(el.textContent || "").trim()).join(" | "),
+      [...dialog.querySelectorAll("[data-desktop-tab], [role=tab], .cp-dialog-tabs button")]
+        .map((el) => "tab:" + String(el.textContent || "").trim()).join(" | "),
+    ].join(" || ").toLowerCase();
+    const named = [...dialog.querySelectorAll("[name]")].map((el) => el.getAttribute("name"));
+    const words = (re) => (haystack.match(re) || []).length;
+    return {
+      controlNames: named,
+      paperSize: named.includes("pageSetupSize"),
+      orientation: named.includes("pageSetupOrientation"),
+      margins: ${JSON.stringify(MARGIN_EDGES)}.every((edge) => named.includes("pageSetupMargin" + edge)),
+      scalingHits: words(/scale|scaling|fit to|shrink/),
+      headerHits: words(/header/),
+      footerHits: words(/footer/),
+      optionsTabHits: words(/options tab|"options"|^options/),
+      tabs: [...dialog.querySelectorAll("[data-desktop-tab], [role=tab], .cp-dialog-tabs button")].map((el) => (el.textContent || "").trim().replace(/\\s+/g, " ")),
+      printerHits: words(/printer|paper source|property|properties/),
+    };
+  })()`);
+}
+
+async function waitDialogOpen(page, label, timeoutMs = 15000) {
+  await page.waitForSelector(`${dialogSelector}[open]`, label, timeoutMs);
+  const state = await dialogState(page);
+  assert(state.open, `${label}: the dialog reports closed`);
+  return state;
+}
+
+async function closeDialog(page) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (!(await dialogState(page)).open) {
+      await sleep(250);
+      if (!(await dialogState(page)).open) return true;
+      continue;
+    }
+    await page.evaluate(`(() => {
+      const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
+      if (!dialog) return;
+      const cancel = dialog.querySelector("[data-dialog-cancel]");
+      if (cancel) cancel.click();
+      else dialog.close();
+    })()`);
+    await sleep(200);
+  }
+  return false;
+}
+
+/**
+ * Open Page Setup the way a user does - File menu, then the row - after settling any dialog an
+ * earlier scenario left on screen. A modal dialog owns the keyboard, so the File trigger cannot be
+ * clicked while one is open.
+ */
+async function openByMenu(page) {
+  if ((await dialogState(page)).open) {
+    const closed = await closeDialog(page);
+    assert(closed, "the Page Setup dialog left open by the previous scenario would not close");
+  }
+  const mounted = await page.evaluate(`(() => [...document.querySelectorAll('[data-desktop-menu="workspace"]')]
+    .some((element) => element.getClientRects().length > 0))()`);
+  if (!mounted) {
+    const reentry = await openFirstProject(page, ENTRY_PROJECT);
+    reentryLog.push({ at: "openByMenu", id: reentry.id, unopenable: reentry.unopenable });
+  }
+  await openFileMenu(page);
+  const row = rowById(await fileMenuModel(page), "file.page-setup");
+  assert(row, "the File menu has no Page Setup row");
+  assert(!row.disabled, "the Page Setup row is disabled");
+  const clicked = await page.evaluate(`(() => {
+    const element = document.querySelector('[data-desktop-item="file.page-setup"]');
+    if (!element) return "missing";
+    element.click();
+    return "clicked";
+  })()`);
+  assert(clicked === "clicked", `File row click: ${clicked}`);
+  return waitDialogOpen(page, "Page Setup dialog raised from the File menu");
+}
+
+/** The same surface raised by Help's chord: Alt+F opens File, U runs the row. */
+async function openByChord(page, key) {
+  if ((await dialogState(page)).open) {
+    const closed = await closeDialog(page);
+    assert(closed, "the Page Setup dialog left open by the previous scenario would not close");
+  }
+  const mounted = await page.evaluate(`(() => [...document.querySelectorAll('[data-desktop-menu="workspace"]')]
+    .some((element) => element.getClientRects().length > 0))()`);
+  if (!mounted) {
+    const reentry = await openFirstProject(page, ENTRY_PROJECT);
+    reentryLog.push({ at: "openByChord", id: reentry.id, unopenable: reentry.unopenable });
+  }
+  await focusShell(page);
+  await pressKey(page, KEY.altF);
+  const menuUp = await page.evaluate(`(() => {
+    const popup = document.querySelector('[data-desktop-popup="workspace"]');
+    return Boolean(popup) && popup.getClientRects().length > 0;
+  })()`);
+  assert(menuUp, "Alt+F did not open the File menu");
+  await pressKey(page, KEY[key]);
+  return { menuOpened: true };
+}
+
+/** Set a paper field the way a user does: focus, type/select, then blur so the control holds it. */
+async function setPaperField(page, name, value) {
+  const set = await page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(dialogSelector)});
+    if (!dialog || !dialog.open) return "dialog not open";
+    const field = dialog.querySelector('[name="' + ${JSON.stringify(name)} + '"]');
+    if (!field) return "missing";
+    if (field.tagName === "SELECT") {
+      field.value = ${JSON.stringify(value)};
+      if (field.value !== ${JSON.stringify(value)}) return "option " + ${JSON.stringify(value)} + " does not exist";
+    } else {
+      field.focus();
+      field.value = ${JSON.stringify(value)};
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+      field.blur();
+      if (field.value !== ${JSON.stringify(String(value))}) return "number rejected " + ${JSON.stringify(String(value))};
+    }
+    return "set";
+  })()`);
+  assert(set === "set", `setting ${name}=${value}: ${set}`);
+  await sleep(150);
+}
+
+async function clickDialogButton(page, attribute) {
+  const clicked = await page.evaluate(`(() => {
+    const button = document.querySelector(${JSON.stringify(dialogSelector)} + " [${attribute}]");
+    if (!button) return "missing";
+    if (button.disabled) return "disabled";
+    button.click();
+    return "clicked";
+  })()`);
+  assert(clicked === "clicked", `${attribute}: ${clicked}`);
+}
+
+/** After OK the app re-renders and reopens the freshly built dialog, so wait for the reopened one. */
+async function waitReopened(page, timeoutMs = 12000) {
+  for (let waited = 0; waited < timeoutMs; waited += 250) {
+    const state = await dialogState(page);
+    if (state.open) return state;
+    await sleep(250);
+  }
+  assert(false, `the Page Setup dialog did not reopen ${Math.round(timeoutMs / 1000)}s after OK`);
+}
+
+/** The project register as the product renders it, or the launcher cards it falls back to. */
+async function registerRows(page, timeoutMs = 20000) {
+  const shellRows = async () => page.evaluate(`(() => [...document.querySelectorAll("[data-project-row]")].map((row) => ({
+    id: row.getAttribute("data-project-row"),
+    domain: row.getAttribute("data-project-domain") ?? "",
+  })))()`);
+  for (let waited = 0; waited <= timeoutMs; waited += 250) {
+    if ((await shellRows()).length) return shellRows();
+    const launcher = await page.evaluate(`(() => [...document.querySelectorAll(".cp-project-option[data-project-id]")].map((b) => b.getAttribute("data-project-id")))()`);
+    if (launcher.length) return launcher.map((id) => ({ id, domain: "" }));
+    await sleep(250);
+  }
+  const seen = await page.evaluate(`(() => ({
+    cards: document.querySelectorAll(".cp-project-option[data-project-id]").length,
+    dialogs: [...document.querySelectorAll("dialog")].filter((d) => d.open).length,
+    body: (document.body.innerText || "").replace(/\\s+/g, " ").slice(0, 120),
+  }))()`);
+  assert(false, `no project register on either surface after ${Math.round(timeoutMs / 1000)}s: ${JSON.stringify(seen)}`);
+}
+
+/**
+ * Open a project that actually reaches the desktop shell, and report the ones that did not.
+ * A shared-reference project (CUBI-REF-*) does not mount - the launcher defect recorded as its own
+ * reference row - so the witness names the ids it had to skip instead of pretending they opened.
+ */
+async function openFirstProject(page, preferred) {
+  const tried = [];
+  for (let round = 0; round < 4; round += 1) {
+    const rows = await registerRows(page, round ? 75000 : 20000);
+    const order = preferred && rows.some((row) => row.id === preferred)
+      ? [preferred, ...rows.map((row) => row.id).filter((id) => id !== preferred)]
+      : rows.map((row) => row.id);
+    const candidateId = order.find((id) => !tried.includes(id));
+    if (!candidateId) break;
+    const clicked = await openProjectFromRegister(page, candidateId);
+    let mounted = false;
+    for (let waited = 0; waited <= 12000 && !mounted; waited += 250) {
+      mounted = await page.evaluate(`(() => Boolean(document.querySelector('[data-project-tab="${candidateId}"]')))()`);
+      if (!mounted) await sleep(250);
+    }
+    if (mounted) {
+      await sleep(1200);
+      return { id: candidateId, unopenable: tried, clicked };
+    }
+    tried.push(candidateId);
+    await page.navigate(`${baseUrl}/app?view=live`, null, "launcher after an unopenable project");
+  }
+  assert(false, `no project in the register opened into a desktop tab; unopenable: ${JSON.stringify(tried)}`);
+}
+
+async function openProjectFromRegister(page, projectId) {
+  return page.evaluate(`(() => {
+    const button = document.querySelector('[data-project-row="${projectId}"] [data-project-open]')
+      || document.querySelector('[data-project-select="${projectId}"]')
+      || document.querySelector('.cp-project-option[data-project-id="${projectId}"]');
+    if (!button) return "missing";
+    if (button.hasAttribute("disabled")) return "disabled";
+    button.click();
+    return "clicked";
+  })()`);
+}
+
+async function main() {
+  const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
+  if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+  await verifyServedBundles();
+  const chrome = await launchChrome();
+  const page = new Page(chrome.cdp);
+  await page.initialize();
+  page.cdp.on("Runtime.exceptionThrown", (params) => {
+    exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "exception");
+  });
+  page.cdp.on("Runtime.consoleAPICalled", (params) => {
+    if (params.type !== "error") return;
+    consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+  });
+  page.cdp.on("Network.requestWillBeSent", (params) => {
+    const url = params.request?.url ?? "";
+    if (url.includes("/api/")) {
+      apiCalls.push({ kind: "request", method: params.request.method, url: url.replace(baseUrl, ""), at: Date.now() });
+    }
+    if (url.includes("/api/") && params.response?.status >= 500) apiFailures.push({ status: params.response.status, url });
+  });
+  page.cdp.on("Network.responseReceived", (params) => {
+    const url = params.response?.url ?? "";
+    if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
+  });
+  // A confirm() would block the CDP calls that follow it, so it is answered here and recorded; S8
+  // has to be able to say whether the browser asked anything at all.
+  page.cdp.on("Page.javascriptDialogOpening", (params) => {
+    confirmPrompts.push({ at: new Date().toISOString(), type: params.type, message: String(params.message ?? "").slice(0, 240) });
+    page.cdp.send("Page.handleJavaScriptDialog", { accept: true }).catch(() => undefined);
+  });
+
+  const report = {
+    contract: "cubi-page-setup-print.v1",
+    baseUrl,
+    gitHead: gitHead(),
+    testedCodeSha,
+    capturedAt: new Date().toISOString(),
+    bundle: { fingerprint: bundleFingerprint, files: bundleFiles, served: servedBundles },
+    scenarios,
+    screenshots,
+    framesMissing,
+    exceptions,
+    consoleErrors,
+    apiFailures,
+    apiCalls,
+    confirmPrompts,
+    reentryLog,
+  };
+
+  function writeReport() {
+    report.scenarios = scenarios;
+    report.passed = scenarios.filter((entry) => entry.status === "pass").length;
+    report.failed = scenarios.filter((entry) => entry.status === "fail").length;
+    writeFileSync(join(outDir, "print-letters-v26.json"), JSON.stringify(report, null, 2));
+  }
+
+  try {
+    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
+    const hasPersonas = await page.evaluate('Boolean(document.querySelector(".persona"))');
+    if (!hasPersonas) {
+      await page.evaluate('fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)', { awaitPromise: true });
+      await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
+    }
+    const adminClicked = await page.evaluate(`(() => {
+      const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith("Project administrator"));
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    assert(adminClicked, "Project administrator login button is missing");
+    await page.waitForSelector('[data-project-id="preview-rps-01"]', "project selection");
+    await page.click('[data-project-id="preview-rps-01"]');
+    await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
+    await sleep(1500);
+    await setLanguage(page, "en");
+
+    // The starting point of every claim below: what the print pass reads before this run touches it.
+    report.baseline = {
+      paper: await paperState(page),
+      storedKeys: (await paperState(page)).keys.map((entry) => entry.key),
+    };
+
+    await scenario("S1", "File carries Page Setup on U and Print Setup on S, and neither row is the old premise", async () => {
+      await openFileMenu(page);
+      const model = await fileMenuModel(page);
+      assert(model && model.length, "the File menu rendered no rows");
+      const pageSetup = rowById(model, "file.page-setup");
+      const printSetup = rowById(model, "file.print-setup");
+      assert(pageSetup, "the File menu has no file.page-setup row");
+      assert(printSetup, "the File menu has no file.print-setup row");
+      assert(pageSetup.access === "u", `Page Setup access key is ${JSON.stringify(pageSetup.access)}, Help says u`);
+      assert(printSetup.access === "s", `Print Setup access key is ${JSON.stringify(printSetup.access)}, Help says s`);
+      assert(pageSetup.command === "dialog.page-setup", `Page Setup command is ${JSON.stringify(pageSetup.command)}`);
+      assert(pageSetup.visible && !pageSetup.disabled, `Page Setup row: visible=${pageSetup.visible} disabled=${pageSetup.disabled}`);
+      assert(printSetup.visible && !printSetup.disabled, `Print Setup row: visible=${printSetup.visible} disabled=${printSetup.disabled}`);
+      assert(/Alt\+F, ?U/i.test(pageSetup.shortcut), `Page Setup shortcut text is ${JSON.stringify(pageSetup.shortcut)}`);
+      assert(/Alt\+F, ?S/i.test(printSetup.shortcut), `Print Setup shortcut text is ${JSON.stringify(printSetup.shortcut)}`);
+      // The two premises the BLOCKED cells still recite: "the row bound to U is absent", and S is
+      // file.save-layout. Both are read here so the register's retired wording is answered by a
+      // measurement instead of by another reading of the source.
+      const onU = model.filter((row) => row.access === "u").map((row) => row.id);
+      const onS = model.filter((row) => row.access === "s").map((row) => row.id);
+      const saveLayout = rowById(model, "file.save-layout");
+      const settingsRow = rowById(model, "file.settings");
+      await capture(page, "s1-file-menu");
+      return {
+        rows: model.length,
+        pageSetup,
+        printSetup,
+        letters: { u: onU, s: onS },
+        saveLayout: saveLayout ? { id: saveLayout.id, access: saveLayout.access, command: saveLayout.command } : "no file.save-layout row",
+        settingsRow: settingsRow ? { id: settingsRow.id, access: settingsRow.access } : "no file.settings row in the File menu",
+        printPreview: rowById(model, "file.print-preview") ?? null,
+        print: rowById(model, "file.print") ?? null,
+      };
+    });
+
+    await scenario("S2", "Alt-F, U opens a real Page Setup dialog carrying Help's paper fields", async () => {
+      const before = await dialogState(page);
+      assert(!before.open, "the dialog was already open before the chord");
+      await openByChord(page, "u");
+      const state = await waitDialogOpen(page, "Page Setup dialog raised by Alt-F, U");
+      assert(state.title === "Page Setup", `dialog title is ${JSON.stringify(state.title)}`);
+      // Help's File-menu paragraph names page size, orientation and margins; the shipped option set
+      // is read off the live select rather than from PAGE_SETUP_SIZES, so the cell quotes the page.
+      assert(state.sizeOptions.length === 6, `paper sizes offered: ${JSON.stringify(state.sizeOptions)}`);
+      assert(state.orientationOptions.join("|") === "portrait|landscape", `orientations offered: ${JSON.stringify(state.orientationOptions)}`);
+      assert(state.margins.every((margin) => margin.type === "number" && margin.min === "0" && margin.max === "60"), `margin inputs: ${JSON.stringify(state.margins)}`);
+      assert(state.groups.length >= 2, `field groups: ${JSON.stringify(state.groups)}`);
+      assert(state.hasOk && state.hasCancel && state.hasDefault, `footer buttons: ok=${state.hasOk} cancel=${state.hasCancel} default=${state.hasDefault}`);
+      await capture(page, "s2-alt-f-u");
+      return {
+        title: state.title,
+        groups: state.groups,
+        sizeOptions: state.sizeOptions,
+        orientationOptions: state.orientationOptions,
+        opened: { size: state.size, orientation: state.orientation },
+        margins: state.margins.map((margin) => `${margin.edge}=${margin.value} (${margin.min}-${margin.max})`),
+        otherOpenDialogs: state.otherOpenDialogs,
+      };
+    });
+
+    await scenario("S3", "The dialog's control set, measured against what Help's paragraph promises", async () => {
+      const audit = await helpFieldAudit(page);
+      assert(audit, "the dialog closed between S2 and S3");
+      assert(audit.paperSize, "no page-size control although S2 read one");
+      assert(audit.orientation, "no orientation control although S2 read one");
+      assert(audit.margins, "not all four margin controls are present");
+      // Recorded, not asserted away: Help p.55 also promises scaling, a header and a footer, and the
+      // Page Setup dialog box page (pages.txt:33748-33753) lists a Header, Footer and Options tab.
+      // Whatever the surface lacks is written into the artifact so the register cell can quote it.
+      await capture(page, "s3-field-audit");
+      return {
+        controlNames: audit.controlNames,
+        offered: { paperSize: audit.paperSize, orientation: audit.orientation, margins: audit.margins },
+        notOffered: { scalingHits: audit.scalingHits, headerHits: audit.headerHits, footerHits: audit.footerHits, optionsTabHits: audit.optionsTabHits },
+        tabs: audit.tabs,
+        printerHits: audit.printerHits,
+      };
+    });
+
+    await scenario("S4", "OK stores the paper and rewrites the @page rule the print pass reads", async () => {
+      await setPaperField(page, "pageSetupSize", "Legal");
+      await setPaperField(page, "pageSetupOrientation", "portrait");
+      await setPaperField(page, "pageSetupMarginTop", "20");
+      await setPaperField(page, "pageSetupMarginRight", "15");
+      await setPaperField(page, "pageSetupMarginBottom", "20");
+      await setPaperField(page, "pageSetupMarginLeft", "15");
+      const paperBefore = await paperState(page);
+      const writesBefore = countWrites();
+      await clickDialogButton(page, "data-dialog-ok");
+      const state = await waitReopened(page);
+      const paperAfter = await paperState(page);
+      assert(state.size === "Legal", `the reopened dialog shows size ${JSON.stringify(state.size)}`);
+      assert(state.orientation === "portrait", `the reopened dialog shows orientation ${JSON.stringify(state.orientation)}`);
+      assert(state.margins.map((margin) => margin.value).join("/") === "20/15/20/15", `the reopened margins are ${JSON.stringify(state.margins)}`);
+      assert(paperAfter.keys.length >= 1, "OK wrote no page-setup record to storage");
+      const stored = JSON.parse(paperAfter.keys[0].raw);
+      assert(stored.size === "Legal" && stored.orientation === "portrait", `stored paper is ${paperAfter.keys[0].raw}`);
+      assert([stored.margins.top, stored.margins.right, stored.margins.bottom, stored.margins.left].join("/") === "20/15/20/15", `stored margins are ${JSON.stringify(stored.margins)}`);
+      assert(paperAfter.stylePresent, "no @page style element in document.head after OK");
+      assert(/size:\s*Legal\s*portrait/.test(paperAfter.css), `injected rule: ${JSON.stringify(paperAfter.css)}`);
+      assert(/margin:\s*20mm 15mm 20mm 15mm/.test(paperAfter.css), `injected margins: ${JSON.stringify(paperAfter.css)}`);
+      // The paper contract is browser-local: no server route may be written by a Page Setup OK.
+      const writesAfter = countWrites();
+      assert(writesAfter === writesBefore, `OK issued ${writesAfter - writesBefore} API write(s); page setup is browser-local`);
+      await capture(page, "s4-ok-writes-page-rule");
+      return {
+        key: paperAfter.keys[0].key,
+        stored: paperAfter.keys[0].raw,
+        cssBefore: paperBefore.css,
+        cssAfter: paperAfter.css,
+        reopened: { size: state.size, orientation: state.orientation, margins: state.margins.map((m) => m.value).join("/") },
+        apiWrites: [writesBefore, writesAfter],
+        note: state.note,
+      };
+    });
+
+    await scenario("S5", "A reload keeps the stored paper and re-injects the same rule without the user opening the dialog", async () => {
+      await closeDialog(page);
+      await page.navigate(`${baseUrl}/app?view=live`, null, "launcher after reload");
+      const opened = await openFirstProject(page, ENTRY_PROJECT);
+      reentryLog.push({ at: "S5-reload", id: opened.id, unopenable: opened.unopenable });
+      const paper = await paperState(page);
+      assert(paper.stylePresent, "no @page style element after the reload - the stored paper was not re-applied");
+      assert(/size:\s*Legal\s*portrait/.test(paper.css), `the reloaded rule is ${JSON.stringify(paper.css)}`);
+      assert(/margin:\s*20mm 15mm 20mm 15mm/.test(paper.css), `the reloaded margins are ${JSON.stringify(paper.css)}`);
+      assert(paper.keys.some((entry) => entry.raw.includes('"Legal"')), `stored keys after reload: ${JSON.stringify(paper.keys)}`);
+      await capture(page, "s5-after-reload");
+      // Re-open through the chord, so the restored values are read back through Help's own path.
+      await openByChord(page, "u");
+      const state = await waitDialogOpen(page, "Page Setup dialog raised by Alt-F, U after the reload");
+      assert(state.size === "Legal" && state.orientation === "portrait", `the reloaded dialog offers ${state.size} ${state.orientation}`);
+      assert(state.margins.map((margin) => margin.value).join("/") === "20/15/20/15", `the reloaded margins are ${JSON.stringify(state.margins)}`);
+      await closeDialog(page);
+      return {
+        project: opened.id,
+        unopenableProjects: opened.unopenable,
+        cssAfterReload: paper.css,
+        reopened: { size: state.size, orientation: state.orientation, margins: state.margins.map((m) => m.value).join("/") },
+      };
+    });
+
+    await scenario("S6", "Cancel stores nothing and leaves the printed page alone", async () => {
+      await openByMenu(page);
+      const before = await paperState(page);
+      await setPaperField(page, "pageSetupSize", "A3");
+      await setPaperField(page, "pageSetupMarginTop", "40");
+      await clickDialogButton(page, "data-dialog-cancel");
+      for (let attempt = 0; attempt < 40 && (await dialogState(page)).open; attempt += 1) await sleep(150);
+      assert(!(await dialogState(page)).open, "Cancel did not close the dialog");
+      const after = await paperState(page);
+      assert(after.keys.map((entry) => entry.raw).join("|") === before.keys.map((entry) => entry.raw).join("|"), `Cancel changed storage: ${JSON.stringify(after.keys)}`);
+      assert(after.css === before.css, `Cancel changed the print rule: ${JSON.stringify(before.css)} -> ${JSON.stringify(after.css)}`);
+      await capture(page, "s6-cancel");
+      return { attempted: { size: "A3", top: "40" }, css: after.css, keys: after.keys.length };
+    });
+
+    await scenario("S7", "Default restores Help's shipped paper through the same rule", async () => {
+      await openByMenu(page);
+      const before = await paperState(page);
+      assert(/Legal/.test(before.css ?? ""), `the dialog did not open on the applied paper: ${JSON.stringify(before.css)}`);
+      await clickDialogButton(page, "data-dialog-default");
+      const state = await waitReopened(page);
+      const after = await paperState(page);
+      assert(state.size === "A4", `Default left the paper size at ${JSON.stringify(state.size)}`);
+      assert(state.orientation === "landscape", `Default left the orientation at ${JSON.stringify(state.orientation)}`);
+      assert(state.margins.map((margin) => margin.value).join("/") === "10/10/10/10", `Default left the margins at ${JSON.stringify(state.margins)}`);
+      assert(/size:\s*A4\s*landscape/.test(after.css), `the rule after Default is ${JSON.stringify(after.css)}`);
+      assert(/margin:\s*10mm 10mm 10mm 10mm/.test(after.css), `the margins after Default are ${JSON.stringify(after.css)}`);
+      await capture(page, "s7-default");
+      await closeDialog(page);
+      return { cssBefore: before.css, cssAfter: after.css, restored: { size: state.size, orientation: state.orientation }, stored: after.keys[0]?.raw };
+    });
+
+    await scenario("S8", "Alt-F, S / V / P all dispatch the browser's print pass, and no CUBI dialog is raised", async () => {
+      // window.print is replaced with a counter: a headless browser cannot show a print sheet, and the
+      // claim this scenario supports is only that the row reaches the print path (main.ts handles
+      // file.print with window.print()). Nothing here claims a printer was chosen.
+      const installed = await page.evaluate(`(() => {
+        window.__cubiPrintProbe = { calls: 0, at: [] };
+        const native = window.print.bind(window);
+        window.nativePrintKept = typeof native === "function";
+        window.print = () => {
+          window.__cubiPrintProbe.calls += 1;
+          window.__cubiPrintProbe.at.push(new Date().toISOString());
+        };
+        return { replaced: typeof window.print === "function", native: window.nativePrintKept };
+      })()`);
+      assert(installed.replaced, `print probe could not be installed: ${JSON.stringify(installed)}`);
+      const results = {};
+      for (const key of ["s", "v", "p"]) {
+        const before = await page.evaluate('window.__cubiPrintProbe.calls');
+        await openByChord(page, key);
+        let fired = before;
+        for (let waited = 0; waited < 6000; waited += 200) {
+          fired = await page.evaluate('window.__cubiPrintProbe.calls');
+          if (fired > before) break;
+          await sleep(200);
+        }
+        const openDialogs = await page.evaluate(`(() => [...document.querySelectorAll("dialog")].filter((d) => d.open).map((d) => d.getAttribute("data-desktop-dialog") ?? "anonymous"))()`);
+        results[key] = { before, after: fired, openDialogs };
+        assert(fired === before + 1, `Alt+F, ${key.toUpperCase()} changed the print counter ${before} -> ${fired}`);
+        assert(openDialogs.length === 0, `Alt+F, ${key.toUpperCase()} raised an in-app surface: ${JSON.stringify(openDialogs)}`);
+        await sleep(400);
+      }
+      const probe = await page.evaluate('JSON.stringify(window.__cubiPrintProbe)');
+      await capture(page, "s8-print-rows");
+      return { results, probe: JSON.parse(probe), confirmPrompts: confirmPrompts.length };
+    });
+  } catch (error) {
+    try {
+      await capture(page, "failure");
+    } catch { /* the page may already be gone */ }
+    writeReport();
+    await chrome.stop().catch(() => {});
+    throw error;
+  }
+
+  writeReport();
+  log(`\nArtifacts: ${outDir}`);
+  if (exceptions.length || consoleErrors.length || apiFailures.length) {
+    log(`EXCEPTIONS=${exceptions.length} CONSOLE_ERRORS=${consoleErrors.length} API_FAILURES=${apiFailures.length}`);
+    for (const item of apiFailures) log(`  api failure ${item.status} ${item.url}`);
+  }
+  await chrome.stop();
+}
+
+main().catch((error) => {
+  log(String(error && error.stack ? error.stack : error));
+  process.exitCode = 1;
+});
