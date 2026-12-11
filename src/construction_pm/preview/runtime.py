@@ -2480,6 +2480,11 @@ def open_preview_runtime(
             code_assignment_api=P6CodeAssignmentAPI(
                 repositories.code_assignment_service, policy
             ),
+            # The workbook's UDF sheets write through the same canonical UDF
+            # services that /p6/udfs and /p6/udf-values use, so an import
+            # cannot bypass the definition immutability or typed value rules.
+            udf_definition_service=repositories.udf_service,
+            udf_value_service=repositories.udf_value_service,
         )
     )
     # The same append-only central audit register production uses, on the

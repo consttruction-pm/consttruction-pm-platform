@@ -75,6 +75,7 @@ from .p6_code_repository import (
     P6CodeValue,
 )
 from .p6_expense_repository import P6Expense, P6ExpenseApplicationService
+from .p6_field_registry import P6FieldType
 from .p6_relationship_api import P6RelationshipAPI
 from .p6_resource_assignment_repository import (
     P6ResourceAssignment,
@@ -82,6 +83,18 @@ from .p6_resource_assignment_repository import (
 )
 from .p6_resource_master_api import P6ResourceAPI
 from .p6_resource_master_repository import RESOURCE_TYPES, P6Resource
+from .p6_udf_value_api import P6UserDefinedFieldValueAPI
+from .p6_user_defined_field_values_repository import (
+    P6DurationValue,
+    P6UserDefinedFieldValue,
+    P6UserDefinedFieldValueApplicationService,
+    P6UserDefinedFieldValuePersistenceError,
+)
+from .p6_user_defined_fields_repository import (
+    P6UserDefinedFieldApplicationService,
+    P6UserDefinedFieldDefinition,
+    P6UserDefinedFieldPersistenceError,
+)
 from .p6_wbs_master_api import P6WBSMasterAPI
 from .relationship_master_repository import (
     RelationshipMaster,
@@ -226,6 +239,32 @@ CODE_ASSIGNMENT_COLUMNS = (
     "metadata",
 )
 CODE_SCOPE_KINDS = frozenset({"GLOBAL", "PROJECT", "EPS"})
+# UDF definitions are immutable per revision, so the sheet carries the full
+# definition metadata; allowed_values is a JSON array for ENUM types.
+UDF_DEFINITION_COLUMNS = (
+    "udf_id",
+    "subject_area",
+    "display_name",
+    "data_type",
+    "writable",
+    "nullable",
+    "unit",
+    "allowed_values",
+)
+# UDF values are keyed by (udf_id, object_type, object_id); value_type is the
+# discriminator that tells the importer how to decode the value column.
+UDF_VALUE_COLUMNS = (
+    "udf_id",
+    "object_type",
+    "object_id",
+    "value_type",
+    "value",
+)
+UDF_REGISTRY_VERSION = "p6-field-registry.v1"
+UDF_SUPPORTED_DATA_TYPES = frozenset({
+    "string", "date", "datetime", "duration", "decimal", "double", "cost",
+    "percentage", "integer", "boolean", "enum",
+})
 # How an import resolves the file's WBS root against the one project-parent
 # node the target project is allowed to have.
 WBS_ROOT_POLICIES = ("reject", "map")
@@ -245,6 +284,8 @@ EXCHANGE_DATASETS: dict[str, dict[str, Any]] = {
     "constraints": {"columns": CONSTRAINT_COLUMNS, "importable": True},
     "code_definitions": {"columns": CODE_DEFINITION_COLUMNS, "importable": True},
     "code_assignments": {"columns": CODE_ASSIGNMENT_COLUMNS, "importable": True},
+    "udf_definitions": {"columns": UDF_DEFINITION_COLUMNS, "importable": True},
+    "udf_values": {"columns": UDF_VALUE_COLUMNS, "importable": True},
 }
 MAX_IMPORT_CHARS = 1_000_000
 MAX_XLSX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
@@ -336,7 +377,9 @@ WORKBOOK_IMPORT_ORDER = (
     "calendars",
     "resources",
     "wbs",
+    "udf_definitions",
     "activities",
+    "udf_values",
     "constraints",
     "code_definitions",
     "code_assignments",
@@ -367,7 +410,6 @@ WORKBOOK_READ_ONLY_SHEETS = {
 WORKBOOK_UNEXPORTED_ENTITIES = (
     {"entity": "baselines", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
     {"entity": "baseline_activity_values", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
-    {"entity": "user_defined_fields", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
     {"entity": "roles", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
 )
 WORKBOOK_SCHEMA_VERSION = "p6-exchange-workbook.v1"
@@ -387,6 +429,8 @@ _KNOWN_APPLY_ERRORS = (
     CalendarPersistenceError,
     P6CalendarAPIError,
     P6DataLimitError,
+    P6UserDefinedFieldPersistenceError,
+    P6UserDefinedFieldValuePersistenceError,
 )
 
 
@@ -462,6 +506,66 @@ def _decimal_text(value: object) -> str | None:
     if value is None:
         return None
     return format(value, "f") if isinstance(value, Decimal) else str(value)
+
+
+def _encode_udf_value(data_type: P6FieldType, value: object) -> tuple[str, str]:
+    """Encode a typed UDF value for workbook transport.
+
+    Returns (value_type, value_text) where value_type is the discriminator and
+    value_text is the JSON-encoded value. The encoding matches the repository's
+    _encode_value so the round trip is lossless.
+    """
+    if value is None:
+        return "null", "null"
+    if data_type is P6FieldType.STRING:
+        return "string", json.dumps(value)
+    if data_type is P6FieldType.DATE:
+        return "date", json.dumps(value.isoformat())
+    if data_type is P6FieldType.DATETIME:
+        return "datetime", json.dumps(value.isoformat())
+    if data_type in {P6FieldType.DECIMAL, P6FieldType.DOUBLE, P6FieldType.COST, P6FieldType.PERCENTAGE}:
+        return "decimal", json.dumps(str(value))
+    if data_type is P6FieldType.INTEGER:
+        return "integer", json.dumps(value)
+    if data_type is P6FieldType.BOOLEAN:
+        return "boolean", json.dumps(value)
+    if data_type is P6FieldType.ENUM:
+        return "enum", json.dumps(value)
+    if data_type is P6FieldType.DURATION:
+        return "duration", json.dumps({"value": str(value.value), "unit": value.unit}, sort_keys=True)
+    return "unknown", "null"
+
+
+def _decode_udf_value(data_type: P6FieldType, value_type: str, value_text: str) -> object:
+    """Decode a typed UDF value from workbook transport.
+
+    The encoding matches the repository's _decode_value so the round trip is
+    lossless. Returns the typed Python value (str, date, datetime, Decimal, int,
+    bool, P6DurationValue, or None).
+    """
+    if value_type == "null" or value_text == "null":
+        return None
+    try:
+        raw = json.loads(value_text)
+    except (TypeError, ValueError):
+        raw = value_text
+    if data_type is P6FieldType.STRING:
+        return str(raw) if raw is not None else None
+    if data_type is P6FieldType.DATE:
+        return date.fromisoformat(str(raw))
+    if data_type is P6FieldType.DATETIME:
+        return datetime.fromisoformat(str(raw))
+    if data_type in {P6FieldType.DECIMAL, P6FieldType.DOUBLE, P6FieldType.COST, P6FieldType.PERCENTAGE}:
+        return Decimal(str(raw))
+    if data_type is P6FieldType.INTEGER:
+        return int(raw)
+    if data_type is P6FieldType.BOOLEAN:
+        return bool(raw)
+    if data_type is P6FieldType.ENUM:
+        return str(raw)
+    if data_type is P6FieldType.DURATION:
+        return P6DurationValue(Decimal(str(raw["value"])), str(raw["unit"]))
+    return None
 
 
 def _json_text(value: object) -> str:
@@ -1045,6 +1149,8 @@ class ExchangeService:
     constraint_api: P6ConstraintAPI | None = None
     code_api: P6CodeAPI | None = None
     code_assignment_api: P6CodeAssignmentAPI | None = None
+    udf_definition_service: P6UserDefinedFieldApplicationService | None = None
+    udf_value_service: P6UserDefinedFieldValueApplicationService | None = None
     metrics: OperationalMetrics | None = None
     logger: StructuredEventLogger | None = None
 
@@ -1391,6 +1497,60 @@ class ExchangeService:
                 )
             ]
             return CODE_ASSIGNMENT_COLUMNS, rows, warnings
+        if dataset == "udf_definitions":
+            if self.udf_definition_service is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            definitions = self.udf_definition_service.list_definitions(
+                scope, UDF_REGISTRY_VERSION, None
+            )
+            rows = [
+                {
+                    "udf_id": d.udf_id,
+                    "subject_area": d.subject_area,
+                    "display_name": d.display_name,
+                    "data_type": d.data_type.value,
+                    "writable": "true" if d.writable else "false",
+                    "nullable": "true" if d.nullable else "false",
+                    "unit": d.unit or "",
+                    "allowed_values": json.dumps(list(d.allowed_values)),
+                }
+                for d in sorted(definitions, key=lambda d: d.udf_id)
+            ]
+            return UDF_DEFINITION_COLUMNS, rows, warnings
+        if dataset == "udf_values":
+            if self.udf_value_service is None or self.udf_definition_service is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            definitions = self.udf_definition_service.list_definitions(
+                scope, UDF_REGISTRY_VERSION, None
+            )
+            activities = sorted(
+                self.activity_repository.list(scope),
+                key=lambda a: a.activity_id,
+            )
+            rows = []
+            for activity in activities:
+                for definition in definitions:
+                    if definition.subject_area.lower() != "activity":
+                        continue
+                    loaded = self.udf_value_service.read_value(
+                        scope, definition.udf_id, "activity", activity.activity_id
+                    )
+                    if loaded is None:
+                        continue
+                    value_type, value_text = _encode_udf_value(
+                        definition.data_type, loaded.value
+                    )
+                    rows.append(
+                        {
+                            "udf_id": definition.udf_id,
+                            "object_type": "activity",
+                            "object_id": activity.activity_id,
+                            "value_type": value_type,
+                            "value": value_text,
+                        }
+                    )
+            rows.sort(key=lambda r: (r["object_id"], r["udf_id"]))
+            return UDF_VALUE_COLUMNS, rows, warnings
         stored = sorted(
             self.risk_store.list_risks(scope.tenant_id, scope.project_id),
             key=lambda item: item.risk.risk_id,
@@ -2607,6 +2767,57 @@ class ExchangeService:
             self._verify_code_assignments(scope, rows, context)
             return created
 
+        if dataset == "udf_definitions":
+            if self.udf_definition_service is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            created = []
+            for row in sorted(rows, key=lambda item: item["udf_id"]):
+                data_type = P6FieldType(row["data_type"])
+                allowed_values_text = row["allowed_values"] or "[]"
+                try:
+                    allowed_values = tuple(json.loads(allowed_values_text))
+                except (TypeError, ValueError):
+                    allowed_values = ()
+                definition = P6UserDefinedFieldDefinition(
+                    scope=scope,
+                    registry_version=UDF_REGISTRY_VERSION,
+                    udf_id=row["udf_id"],
+                    subject_area=row["subject_area"],
+                    display_name=row["display_name"],
+                    data_type=data_type,
+                    writable=row["writable"] == "true",
+                    nullable=row["nullable"] == "true",
+                    unit=row["unit"] or None,
+                    allowed_values=allowed_values,
+                )
+                self.udf_definition_service.save_definition(definition)
+                created.append(row["udf_id"])
+            self._verify_udf_definitions(scope, rows)
+            return created
+
+        if dataset == "udf_values":
+            if self.udf_value_service is None or self.udf_definition_service is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            created = []
+            for row in rows:
+                definition = self.udf_definition_service.read_definition(
+                    scope, UDF_REGISTRY_VERSION, row["udf_id"]
+                )
+                if definition is None:
+                    raise ExchangeError("EXCHANGE_UDF_DEFINITION_NOT_FOUND")
+                value = _decode_udf_value(definition.data_type, row["value_type"], row["value"])
+                field_value = P6UserDefinedFieldValue(
+                    scope=scope,
+                    udf_id=row["udf_id"],
+                    object_type=row["object_type"],
+                    object_id=row["object_id"],
+                    value=value,
+                )
+                self.udf_value_service.save_value(field_value)
+                created.append(f"{row['udf_id']}|{row['object_type']}|{row['object_id']}")
+            self._verify_udf_values(scope, rows)
+            return created
+
         if self.expense_service is None:
             raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
         created = []
@@ -2803,6 +3014,52 @@ class ExchangeService:
             if (item["metadata"] or "") != (row["metadata"] or ""):
                 raise ExchangeError("EXCHANGE_CODE_ASSIGNMENT_VERIFICATION_FAILED")
 
+    def _verify_udf_definitions(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+    ) -> None:
+        """Re-read each UDF definition after writing so a silent defect cannot pass."""
+        assert self.udf_definition_service is not None
+        for row in rows:
+            stored = self.udf_definition_service.read_definition(
+                scope, UDF_REGISTRY_VERSION, row["udf_id"]
+            )
+            if stored is None:
+                raise ExchangeError("EXCHANGE_UDF_DEFINITION_NOT_PERSISTED")
+            if (
+                stored.subject_area != row["subject_area"]
+                or stored.display_name != row["display_name"]
+                or stored.data_type.value != row["data_type"]
+                or (stored.writable != (row["writable"] == "true"))
+                or (stored.nullable != (row["nullable"] == "true"))
+                or (stored.unit or "") != (row["unit"] or "")
+            ):
+                raise ExchangeError("EXCHANGE_UDF_DEFINITION_VERIFICATION_FAILED")
+
+    def _verify_udf_values(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+    ) -> None:
+        """Re-read each UDF value after writing so a silent defect cannot pass."""
+        assert self.udf_value_service is not None
+        assert self.udf_definition_service is not None
+        for row in rows:
+            definition = self.udf_definition_service.read_definition(
+                scope, UDF_REGISTRY_VERSION, row["udf_id"]
+            )
+            if definition is None:
+                raise ExchangeError("EXCHANGE_UDF_DEFINITION_NOT_PERSISTED")
+            stored = self.udf_value_service.read_value(
+                scope, row["udf_id"], row["object_type"], row["object_id"]
+            )
+            if stored is None:
+                raise ExchangeError("EXCHANGE_UDF_VALUE_NOT_PERSISTED")
+            value_type, value_text = _encode_udf_value(definition.data_type, stored.value)
+            if value_type != row["value_type"] or value_text != row["value"]:
+                raise ExchangeError("EXCHANGE_UDF_VALUE_VERIFICATION_FAILED")
+
     def imports(
         self,
         *,
@@ -2998,6 +3255,8 @@ class ExchangeService:
             "constraints": self._validate_constraint_row,
             "code_definitions": self._validate_code_definition_row,
             "code_assignments": self._validate_code_assignment_row,
+            "udf_definitions": self._validate_udf_definition_row,
+            "udf_values": self._validate_udf_value_row,
         }[dataset]
         for offset, raw in rows:
             row, row_errors = validator(offset, raw)
@@ -3026,6 +3285,12 @@ class ExchangeService:
             self._check_code_definitions(scope, parsed, errors)
         elif dataset == "code_assignments":
             self._check_code_assignments(
+                scope, parsed, errors, pending=pending, pending_rows=pending_rows
+            )
+        elif dataset == "udf_definitions":
+            self._check_udf_definitions(scope, parsed, errors)
+        elif dataset == "udf_values":
+            self._check_udf_values(
                 scope, parsed, errors, pending=pending, pending_rows=pending_rows
             )
         else:
@@ -3911,6 +4176,159 @@ class ExchangeService:
             if owner_kind in owners and row["owner_id"] not in owners[owner_kind]:
                 errors.append(
                     _row_error(row["_row"], "owner_id", "CODE_ASSIGNMENT_OWNER_NOT_FOUND")
+                )
+
+    def _validate_udf_definition_row(
+        self, line: int, raw: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        errors: list[dict[str, Any]] = []
+        udf_id = _raw_text(raw, "udf_id")
+        if not udf_id:
+            errors.append(_row_error(line, "udf_id", "INVALID_UDF_ID"))
+        subject_area = _raw_text(raw, "subject_area")
+        if not subject_area:
+            errors.append(_row_error(line, "subject_area", "INVALID_SUBJECT_AREA"))
+        display_name = _raw_text(raw, "display_name")
+        if not display_name:
+            errors.append(_row_error(line, "display_name", "INVALID_DISPLAY_NAME"))
+        data_type = _raw_text(raw, "data_type")
+        if data_type not in UDF_SUPPORTED_DATA_TYPES:
+            errors.append(_row_error(line, "data_type", "INVALID_DATA_TYPE"))
+        writable = _raw_text(raw, "writable") or "true"
+        if writable not in ("true", "false"):
+            errors.append(_row_error(line, "writable", "INVALID_WRITABLE"))
+        nullable = _raw_text(raw, "nullable") or "true"
+        if nullable not in ("true", "false"):
+            errors.append(_row_error(line, "nullable", "INVALID_NULLABLE"))
+        unit = _raw_text(raw, "unit")
+        allowed_values = _raw_text(raw, "allowed_values") or "[]"
+        return (
+            {
+                "_row": line,
+                "udf_id": udf_id,
+                "subject_area": subject_area,
+                "display_name": display_name,
+                "data_type": data_type,
+                "writable": writable,
+                "nullable": nullable,
+                "unit": unit,
+                "allowed_values": allowed_values,
+            },
+            errors,
+        )
+
+    def _validate_udf_value_row(
+        self, line: int, raw: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        errors: list[dict[str, Any]] = []
+        row: dict[str, Any] = {"_row": line}
+        for field, code in (
+            ("udf_id", "INVALID_UDF_ID"),
+            ("object_type", "INVALID_OBJECT_TYPE"),
+            ("object_id", "INVALID_OBJECT_ID"),
+            ("value_type", "INVALID_VALUE_TYPE"),
+        ):
+            value = _raw_text(raw, field)
+            if not value:
+                errors.append(_row_error(line, field, code))
+            row[field] = value
+        row["value"] = _raw_text(raw, "value")
+        return row, errors
+
+    def _check_udf_definitions(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        errors: list[dict[str, Any]],
+    ) -> None:
+        """Refuse, per row, what the immutable register refuses on apply.
+
+        The register stores a definition as immutable per revision, so a file
+        that defines the same udf_id twice or tries to redefine an existing one
+        is refused here instead of failing at apply time.
+        """
+        if self.udf_definition_service is None:
+            raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+        existing = {
+            d.udf_id
+            for d in self.udf_definition_service.list_definitions(
+                scope, UDF_REGISTRY_VERSION, None
+            )
+        }
+        seen: set[str] = set()
+        for row in rows:
+            udf_id = row["udf_id"]
+            if udf_id in existing:
+                errors.append(
+                    _row_error(row["_row"], "udf_id", "UDF_ALREADY_EXISTS")
+                )
+            if udf_id in seen:
+                errors.append(
+                    _row_error(row["_row"], "udf_id", "UDF_ID_DUPLICATE_IN_FILE")
+                )
+            seen.add(udf_id)
+
+    def _check_udf_values(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        errors: list[dict[str, Any]],
+        *,
+        pending: Mapping[str, Iterable[str]] | None = None,
+        pending_rows: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> None:
+        """Resolve every UDF value against stored definitions and the file's sheets.
+
+        A value references a definition by udf_id and an activity by object_id.
+        Both must exist (or be about to be created by the same file).
+        """
+        if self.udf_definition_service is None or self.udf_value_service is None:
+            raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+        stored_definitions = {
+            d.udf_id: d
+            for d in self.udf_definition_service.list_definitions(
+                scope, UDF_REGISTRY_VERSION, None
+            )
+        }
+        sheet = (pending_rows or {}).get("udf_definitions") or {}
+        for row in sheet.get("parsed_rows", ()):
+            if row["udf_id"] not in stored_definitions:
+                try:
+                    allowed_values = tuple(json.loads(row["allowed_values"] or "[]"))
+                except (TypeError, ValueError):
+                    allowed_values = ()
+                stored_definitions[row["udf_id"]] = P6UserDefinedFieldDefinition(
+                    scope=scope,
+                    registry_version=UDF_REGISTRY_VERSION,
+                    udf_id=row["udf_id"],
+                    subject_area=row["subject_area"],
+                    display_name=row["display_name"],
+                    data_type=P6FieldType(row["data_type"]),
+                    writable=row["writable"] == "true",
+                    nullable=row["nullable"] == "true",
+                    unit=row["unit"] or None,
+                    allowed_values=allowed_values,
+                )
+        activities = {item.activity_id for item in self.activity_repository.list(scope)}
+        activity_sheet = (pending_rows or {}).get("activities") or {}
+        for row in activity_sheet.get("parsed_rows", ()):
+            activities.add(row["activity_id"])
+        seen: set[tuple[str, str, str]] = set()
+        for row in rows:
+            key = (row["udf_id"], row["object_type"], row["object_id"])
+            if key in seen:
+                errors.append(
+                    _row_error(row["_row"], "udf_id", "UDF_VALUE_DUPLICATE_IN_FILE")
+                )
+            seen.add(key)
+            if row["udf_id"] not in stored_definitions:
+                errors.append(
+                    _row_error(row["_row"], "udf_id", "UDF_DEFINITION_NOT_FOUND")
+                )
+            owner_kind = row["object_type"].strip().lower()
+            if owner_kind == "activity" and row["object_id"] not in activities:
+                errors.append(
+                    _row_error(row["_row"], "object_id", "UDF_VALUE_OWNER_NOT_FOUND")
                 )
 
     def _validate_activity_row(

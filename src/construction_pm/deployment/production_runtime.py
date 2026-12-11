@@ -1788,6 +1788,8 @@ class ProductionRuntime:
                 ),
                 code_api=p6_code_api,
                 code_assignment_api=p6_code_assignment_api,
+                udf_definition_service=udf_service,
+                udf_value_service=udf_value_service,
             )
         )
         # Project Administration (preferences, dictionary, audit and the

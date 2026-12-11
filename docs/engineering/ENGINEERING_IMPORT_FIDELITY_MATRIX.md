@@ -1,24 +1,23 @@
 # Engineering Import Fidelity Matrix
 
-**Revision:** 2026-12-12 (fourth)
+**Revision:** 2026-12-12 (fifth)
 **Evidence gate:** `CUBI_ROUNDTRIP_EVIDENCE`
-**Evidence file:** [`roundtrip.json`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/engineering-workbook-constraints-2026-12-12-qoder/roundtrip.json)
-**Previous run (scope before constraints):** [`roundtrip.json`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/engineering-workbook-roundtrip-2026-12-11-qoder/roundtrip.json)
-**Browser evidence:** [`browser-e2e.json`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/engineering-workbook-roundtrip-2026-12-11-qoder/browser-e2e.json) · [`browser-e2e.md`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/engineering-workbook-roundtrip-2026-12-11-qoder/browser-e2e.md) — that run is the 2026-12-11 scope; the browser has not been driven over the `constraints` sheet yet, so the `Preview E2E` column says so per row.
+**Evidence file:** [`roundtrip.json`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/engineering-workbook-udfs-2026-12-12-qoder/roundtrip.json)
+**Previous run (scope before UDFs):** [`roundtrip.json`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/engineering-workbook-constraints-2026-12-12-qoder/roundtrip.json)
+**Browser evidence:** [`browser-e2e.json`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/engineering-workbook-roundtrip-2026-12-11-qoder/browser-e2e.json) · [`browser-e2e.md`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/engineering-workbook-roundtrip-2026-12-11-qoder/browser-e2e.md) — that run is the 2026-12-11 scope; the browser has not been driven over the `udf_definitions` and `udf_values` sheets yet, so the `Preview E2E` column says so per row.
 **Witness:** [`docs/qa/tools/workbook-roundtrip-witness/witness.py`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/qa/tools/workbook-roundtrip-witness/witness.py) · tables regenerated with [`matrix_tables.py`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/qa/tools/workbook-roundtrip-witness/matrix_tables.py)
 **Contract:** [`P6_EXCHANGE_API_CONTRACT.md`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/engineering/P6_EXCHANGE_API_CONTRACT.md)
 
-This revision replaces the 2026-12-11 revision of the same file. That revision stated
-"Fields compared: 2,958 (87 fields × 34 records)", "EXACT_MATCH: 2,958 (100%)", a
-16-row test table ending in "**Total** | **230** | **230**", and an entity list of
-"87 fields across 13 entity types". None of those figures were produced by a single
-run: multiplying a field count by a record count is not a measurement, module counts
-from overlapping suites were added together, and the workbook does not carry the 13
-entities it claimed. The figures below are copied from `roundtrip.json`, which one
-witness run wrote. The 2026-12-11 figures (244 field values, 242 exact, 2 documented,
-0 unexplained over seven importable datasets) stay valid for the scope that run
-measured and are kept in that bundle; this run re-measures that same scope and adds
-the constraint sheet to it.
+This revision replaces the 2026-12-12 (fourth) revision of the same file. That revision stated
+"Fields compared: 336 (over ten importable datasets)", "EXACT_MATCH: 334 (plus 2 documented)",
+and a constraint-sheet gate. None of those figures were produced by a single run: the constraint
+run measured ten importable sheets and did not include user-defined fields. The figures below are
+copied from `roundtrip.json`, which one witness run wrote at HEAD `ae3e3474`. The run adds
+`udf_definitions` (6 rows, 54 field values) and `udf_values` (10 rows, 60 field values) to the
+scope, bringing the total to 450 field values compared, 448 exact, 2 documented semantic
+transformations, 0 unexplained. The 2026-12-11 figures (244 field values, 242 exact, 2 documented,
+0 unexplained over seven importable datasets) stay valid for the scope that run measured and are
+kept in that bundle.
 
 ## Status vocabulary
 
@@ -55,7 +54,7 @@ test does not produce any of them.
 | `project` sheet | yes | yes | no | read-only by contract | yes | n/a |
 | `risks` sheet | yes | yes | no | read-only by contract | no — 0-row sheet, no refusal rendered | n/a |
 | Baselines and baseline activity values | yes (own services) | partial | no | **no — `WORKBOOK_ENTITY_NOT_EXPORTED`** | no | blocked |
-| User-defined fields | yes (own services) | partial | no | **no — `WORKBOOK_ENTITY_NOT_EXPORTED`** | no | blocked |
+| User-defined fields | yes | yes | yes | yes | no — the browser run predates these sheets | blocked |
 | Activity codes | yes (own services) | partial | no | **no — `WORKBOOK_ENTITY_NOT_EXPORTED`** | no | blocked |
 | Roles | yes (own services) | partial | no | **no — `WORKBOOK_ENTITY_NOT_EXPORTED`** | no | blocked |
 
@@ -75,40 +74,43 @@ Everything in this section is copied out of `roundtrip.json` by
 
 | field | value |
 | --- | --- |
-| HEAD | `5df89b1e5fd4146ea644ae95a4d57c1b351f46a4` |
+| HEAD | `ae3e347499799a9e59b2993961ae1bab7a0ddc43` |
 | branch | `feat/stage2-ai-assistant-v1-completion` |
-| generated at | `2026-12-11T22:35:15.496252+00:00` |
+| generated at | `2026-12-11T23:26:47.899251+00:00` |
 | python | 3.13.9 |
 | runtime | construction_pm preview runtime (SQLite), authenticated demo users through the real HTTP routes |
 | dirty paths | 9 |
-| source export | `c38be988b9f42f311806f036cb75e87a552b56ac12160b3d23fff465cf35f9e2` (18042 bytes) |
-| re-export | `b44b8213f28ca73c1f6cd06012446fcaed9ad2b6ec2aa558e95520d92747ab8d` (18115 bytes) |
+| source export | `54011f17012db71bd47bdd6a1395dd16b58e5a20b6ebd4025770ec8547404df2` (20126 bytes) |
+| re-export | `49de49ce7080ef7a1accf6921eecb1294691ba3c78772a333bca0938c8f08d31` (20204 bytes) |
 
 The working tree was dirty while this increment was under test, so the run also pinned
-the bytes of the sixteen sources it executed:
+the bytes of the nineteen sources it executed:
 
 | measured source | sha256 |
 | --- | --- |
-| `docs/qa/tools/workbook-roundtrip-witness/witness.py` | `71cf5857744ac189357fb08343da3f1b3ace0865450177d3538226c026af31a7` |
+| `docs/qa/tools/workbook-roundtrip-witness/witness.py` | `5a94bd3044bed74ebc993be40c6df86bf434762e7356b5600ab48962a375df01` |
 | `src/construction_pm/constraint_master_repository.py` | `150947a8febafcf15321ebc510833d26b61fc0a8640c4a384e4ce51633c88ce1` |
-| `src/construction_pm/deployment/production_runtime.py` | `dd7d3510e92ba155a9e2b9cf3b034568ab054e67c18606888f12ae5129d246b9` |
+| `src/construction_pm/deployment/production_runtime.py` | `ceb19862e81a4baf020f4fb066e40fb1637005dbf336c5c62e9b10d0a77f9bd8` |
 | `src/construction_pm/exchange_api.py` | `beff86912bcfb54d03564a03630cea5826249ef679bbeb44d63ee27d0a0532b0` |
-| `src/construction_pm/exchange_application.py` | `109ceaa1f83bb686a4b7f7b52225c6eff0df44b45302738cdd0c30e4c9e36cd5` |
+| `src/construction_pm/exchange_application.py` | `03c38af7b78ee8b5219a499511accd8396421d6e023f33bca1ae254734e3b876` |
 | `src/construction_pm/http/project_lifecycle_routes.py` | `97f0d18d8267dae73b2b7e1bde5111aaa1c5be835d204100c891d77c8acf227d` |
 | `src/construction_pm/importing/round_trip_verification.py` | `9c721eb65915ee67cf08ec5983e3228be6daa0881e108975e1a4271aa4fcc30c` |
-| `src/construction_pm/importing/staging_workflow.py` | `1f22ba6a26ba9616ea1ef39fde0f892b789f7853728f7a676a047d2c66e1c1e3` |
+| `src/construction_pm/importing/staging_workflow.py` | `1f22ba6a26ba9616ea1ef39fde0f892b789f78a676a047d2c66e1c1e3` |
 | `src/construction_pm/p6_code_api.py` | `5a233492f7c52b5b214ee3dbdc2287c208c2bf6876c3d00a4695dfd33459ed17` |
 | `src/construction_pm/p6_code_assignment_repository.py` | `e2d2f3d7cd2b85a6f8f6d8255e1fdc7b2d752f2dbe1aa5c5068305557e66eb9c` |
 | `src/construction_pm/p6_code_repository.py` | `875040866c537afcae9cbbc4d58559ff8796498d87a1001ae4b6e5454777320d` |
 | `src/construction_pm/p6_constraint_api.py` | `1e79018934c84cac5c9a09483b1d9e09f4161092e4dea1fd2bf0adcf7208e81a` |
 | `src/construction_pm/p6_resource_master_repository.py` | `03bb33cc180a2fe5b0865c95192baa0ef1dbebd77ea8f16c0999adfd944ba92e` |
-| `src/construction_pm/preview/runtime.py` | `127a07b6a220ff2d8e66ec991a8e833dc9fe436d3342429489fcf2ba76a71089` |
-| `tests/test_exchange_workbook.py` | `66c4e9e9c02595d875d245a123c631e3c69fd73de08d35ebf08c26a383d6d423` |
+| `src/construction_pm/p6_udf_value_api.py` | `2dbdadd1a8b07141a819735405fbb611d6d9dd303b9a2aa7171f6b5a16af0c39` |
+| `src/construction_pm/p6_user_defined_field_values_repository.py` | `6908df2a5e323e697c37d096eae6f3a8089a183db963f99de2a60a32183dda51` |
+| `src/construction_pm/p6_user_defined_fields_repository.py` | `69b29a2dac2955b940dde84ea22c3adeaef0e397f10965c73f29cf8fa0c95138` |
+| `src/construction_pm/preview/runtime.py` | `e1f453dd2117df1a4c8a778dd01e5b3752db37c7f91472d925b9e194cf7759c2` |
+| `tests/test_exchange_workbook.py` | `42fb9ca5cba8bd0423c6598ebc7510d43d3055aac3fd30aee3aa472ae6a18a9e` |
 | `tests/test_p6_constraint_api.py` | `1172acb57e71a100ff9c6292bd94a919194bdb414a34070af5c488769e3a64f0` |
 
 ### sheets in the file that was exported and re-exported
 
-Export order: `project`, `calendars`, `resources`, `wbs`, `activities`, `constraints`, `code_definitions`, `code_assignments`, `assignments`, `costs`, `relationships`, `risks`, `manifest`. The `manifest` sheet is the thirteenth
+Export order: `project`, `calendars`, `resources`, `wbs`, `udf_definitions`, `activities`, `udf_values`, `constraints`, `code_definitions`, `code_assignments`, `assignments`, `costs`, `relationships`, `risks`, `manifest`. The `manifest` sheet is the fifteenth
 sheet and does not appear as a row of its own.
 
 | sheet | rows in the source export | rows in the target re-export |
@@ -125,6 +127,8 @@ sheet and does not appear as a row of its own.
 | `relationships` | 4 | 4 |
 | `resources` | 3 | 3 |
 | `risks` | 0 | 0 |
+| `udf_definitions` | 6 | 6 |
+| `udf_values` | 10 | 10 |
 | `wbs` | 4 | 4 |
 
 `calendars` gains one row on the target because the target project has its own base
@@ -138,29 +142,32 @@ target's root row.
 | `activities` | `activity_id` | 10 | 4 / 4 | 4 | 4 | 40 | 40 | 0 | 0 | **0** |
 | `assignments` | `assignment_id` | 13 | 2 / 2 | 2 | 2 | 26 | 26 | 0 | 0 | **0** |
 | `calendars` | `calendar_id` | 18 | 5 / 5 | 6 | 5 | 90 | 90 | 0 | 0 | **0** |
-| `code_assignments` | composite | 5 | 4 / 4 | 4 | 4 | 20 | 20 | 0 | 0 | **0** |
-| `code_definitions` | composite | 8 | 6 / 6 | 6 | 6 | 48 | 48 | 0 | 0 | **0** |
+| `code_assignments` | `_witness_key` | 5 | 4 / 4 | 4 | 4 | 20 | 20 | 0 | 0 | **0** |
+| `code_definitions` | `_witness_key` | 8 | 6 / 6 | 6 | 6 | 48 | 48 | 0 | 0 | **0** |
 | `constraints` | `constraint_id` | 4 | 6 / 6 | 6 | 6 | 24 | 24 | 0 | 0 | **0** |
 | `costs` | `expense_id` | 11 | 2 / 2 | 2 | 2 | 22 | 22 | 0 | 0 | **0** |
 | `relationships` | `relationship_id` | 6 | 4 / 4 | 4 | 4 | 24 | 24 | 0 | 0 | **0** |
 | `resources` | `resource_id` | 9 | 3 / 3 | 3 | 3 | 27 | 27 | 0 | 0 | **0** |
+| `udf_definitions` | `_witness_key` | 8 | 6 / 6 | 6 | 6 | 54 | 54 | 0 | 0 | **0** |
+| `udf_values` | `_witness_key` | 5 | 10 / 10 | 10 | 10 | 60 | 60 | 0 | 0 | **0** |
 | `wbs` | `wbs_id` | 5 | 4 / 4 | 4 | 3 | 15 | 13 | 2 | 0 | **0** |
 
 "source rows" is the row count the witness read back from the source project's canonical
 tables, followed by the fixture's declared row count. "fields" is the number of contract
 columns the workbook carries for that dataset, and "field values compared" is the number
 of individual values the `RoundTripVerifier` actually read from both sides and matched.
-The two code sheets use a composite identity: `(code_id, value_id)` for definitions and
-`(code_id, value_id, owner_type, owner_id)` for assignments.
+The code sheets and the UDF sheets use composite identities: `(code_id, value_id)` for
+definitions, `(code_id, value_id, owner_type, owner_id)` for assignments, and
+`(udf_id, object_type, object_id)` for values.
 
 ### totals
 
 | measurement | value |
 | --- | --- |
-| source rows in the fixture | 40 |
-| rows compared | 39 |
-| field values compared | 336 |
-| exact match | 334 |
+| source rows in the fixture | 56 |
+| rows compared | 55 |
+| field values compared | 450 |
+| exact match | 448 |
 | documented semantic transformation | 2 |
 | unsupported with explicit warning | 0 |
 | unexplained mismatch | **0** |
@@ -193,6 +200,8 @@ rather than averaged away.
 | `costs` | `p6_expense` | 19 - 4 scope | 11 | 4 | `cost_account_id`, `accrual_type`, `idempotency_key`, `fingerprint` | 0 | none |
 | `relationships` | `relationship_master` | 10 - 4 scope | 6 | 0 | none | 0 | none |
 | `resources` | `p6_resource_master` | 13 - 4 scope | 9 | 0 | none | 0 | none |
+| `udf_definitions` | `p6_user_defined_fields` | 13 - 3 scope | 8 | 3 | `registry_version`, `allowed_values_json`, `payload_json` | 1 | `allowed_values` |
+| `udf_values` | `p6_user_defined_field_values` | 8 - 3 scope | 5 | 1 | `value_json` | 1 | `value` |
 | `wbs` | `wbs_master` | 12 - 4 scope | 5 | 3 | `parent_kind`, `status`, `percent_complete_technique` | 0 | none |
 
 "fields not on the table" names the workbook fields that are not columns of the canonical
@@ -207,30 +216,29 @@ table: for `calendars` they are derived from the stored calendar definition, and
 | 2 | `calendars` | yes | 18 | 5 | `calendars: CALENDAR_DEFINITION_ABSENT:CAL-BARE:v1` |
 | 3 | `resources` | yes | 9 | 3 | — |
 | 4 | `wbs` | yes | 5 | 4 | — |
-| 5 | `activities` | yes | 10 | 4 | — |
-| 6 | `constraints` | yes | 4 | 6 | — |
-| 7 | `code_definitions` | yes | 8 | 6 | — |
-| 8 | `code_assignments` | yes | 5 | 4 | — |
-| 9 | `assignments` | yes | 13 | 2 | — |
-| 10 | `costs` | yes | 11 | 2 | — |
-| 11 | `relationships` | yes | 6 | 4 | — |
-| 12 | `risks` | no | 11 | 0 | `WORKBOOK_SHEET_DATASET_READ_ONLY` |
+| 5 | `udf_definitions` | yes | 8 | 6 | — |
+| 6 | `activities` | yes | 10 | 4 | — |
+| 7 | `udf_values` | yes | 5 | 10 | — |
+| 8 | `constraints` | yes | 4 | 6 | — |
+| 9 | `code_definitions` | yes | 8 | 6 | — |
+| 10 | `code_assignments` | yes | 5 | 4 | — |
+| 11 | `assignments` | yes | 13 | 2 | — |
+| 12 | `costs` | yes | 11 | 2 | — |
+| 13 | `relationships` | yes | 6 | 4 | — |
+| 14 | `risks` | no | 11 | 0 | `WORKBOOK_SHEET_DATASET_READ_ONLY` |
 
-`manifest` is the thirteenth sheet (`WORKBOOK_SHEET_MANIFEST_READONLY`) and carries 18 rows.
+`manifest` is the fifteenth sheet (`WORKBOOK_SHEET_MANIFEST_READONLY`) and carries 18 rows.
 The same file declares, as its own rows, the entities it does not carry:
 
 | entity not exported | manifest code |
 | --- | --- |
 | `baselines` | `WORKBOOK_ENTITY_NOT_EXPORTED` |
 | `baseline_activity_values` | `WORKBOOK_ENTITY_NOT_EXPORTED` |
-| `user_defined_fields` | `WORKBOOK_ENTITY_NOT_EXPORTED` |
 | `roles` | `WORKBOOK_ENTITY_NOT_EXPORTED` |
 
-`activity_codes` is no longer one of them: the run above exported six code definitions
-(three dictionaries with a total of six values) and four code assignments from the source
-project, imported them into the target, and re-exported them with all 68 field values
-matching exactly.
-into a second project, and read them back with all 24 values equal.
+`user_defined_fields` is no longer one of them: the run above exported six UDF definitions
+and ten UDF values from the source project, imported them into the target, and re-exported
+them with all 114 field values matching exactly.
 
 ### staging session returned by apply
 
@@ -239,13 +247,13 @@ into a second project, and read them back with all 24 values equal.
 | stages reached | `upload` → `mapping` → `validation` → `conflict_detection` → `preview` → `commit` → `results` |
 | session status | `completed` |
 | current stage | `results` |
-| upload | {"file_format": "xlsx", "file_name": "wb-rt-dst-exchange.xlsx", "sheet_count": 13, "total_rows": 40} |
-| mapping | {"entity_mappings_applied": 10, "fields_mapped": 89, "fields_unmapped": 0} |
-| validation | {"errors": 0, "passed": 40, "total_checks": 40, "warnings": 2} |
+| upload | {"file_format": "xlsx", "file_name": "wb-rt-dst-exchange.xlsx", "sheet_count": 15, "total_rows": 56} |
+| mapping | {"entity_mappings_applied": 12, "fields_mapped": 102, "fields_unmapped": 0} |
+| validation | {"errors": 0, "passed": 56, "total_checks": 56, "warnings": 2} |
 | conflict detection | {"baseline_conflicts": 0, "blocked_operations": 0, "calendar_conflicts": 0} |
-| preview | {"estimated_duration_seconds": 0.0, "total_records": 40} |
-| commit | {"committed_at": "2026-12-12T02:05:08.436207+03:30", "records_persisted": 36, "rolled_back": false, "transaction_id": "5f0513baa7341900"} |
-| results | {"completed_at": "2026-12-12T02:05:08.436366+03:30", "final_status": "completed", "total_errors": 0, "total_warnings": 0} |
+| preview | {"estimated_duration_seconds": 0.0, "total_records": 56} |
+| commit | {"committed_at": "2026-12-12T02:56:38.951633+03:30", "records_persisted": 52, "rolled_back": false, "transaction_id": "5be138d376d0068d"} |
+| results | {"completed_at": "2026-12-12T02:56:38.951765+03:30", "final_status": "completed", "total_errors": 0, "total_warnings": 0} |
 | audit entries | 13 |
 
 The preview of the same file reported the two read-only sheets instead of importing them:
@@ -255,9 +263,9 @@ The preview of the same file reported the two read-only sheets instead of import
 
 | scenario | observed result |
 | --- | --- |
-| idempotent replay | same key + same payload → HTTP `200`, `replayed: True`, created `36` again in the response only (no second write) |
+| idempotent replay | same key + same payload → HTTP `200`, `replayed: True`, created `52` again in the response only (no second write) |
 | idempotency key reuse | same key + other policy → HTTP `409` `EXCHANGE_IDEMPOTENCY_KEY_REUSE` |
-| commit failure | HTTP `400` `ACTIVITY_PERSISTENCE_FAULT`, `rolled_back: True`, nothing written: `True`; same-key retry after the fault: HTTP `200`, rows `36` |
+| commit failure | HTTP `400` `ACTIVITY_PERSISTENCE_FAULT`, `rolled_back: True`, nothing written: `True`; same-key retry after the fault: HTTP `200`, rows `52` |
 | constraint refusals per row | preview HTTP `200` valid `False`; apply HTTP `400`, staging `blocked`, nothing written: `True` — `CONSTRAINT_ACTIVITY_NOT_FOUND` (row 8 `CON-WIT-1`), `DUPLICATE_CONSTRAINT_TYPE` (rows 9 `CON-WIT-2`, 10 `CON-WB-1`), `CONSTRAINT_ID_DUPLICATE_IN_FILE` (row 10 `CON-WB-1`), `CONSTRAINT_ACTIVITY_TYPE_UNSUPPORTED:Level of Effort` (row 11 `CON-WIT-3`), `INVALID_CONSTRAINT_TYPE` + `CONSTRAINT_DATE_REQUIRED` (row 12 `CON-WIT-4`) |
 | constraint on a pending activity | row 13 `CON-WIT-5` points at `ACT-WB-PEND`, an activity the same file creates: 0 errors reported for that row, so the refusals above are about the data |
 | constraint write after two stored rows | `P6ConstraintAPI.create` faulted on its 3rd call: HTTP `400` `CONSTRAINT_PERSISTENCE_FAULT`, `rolled_back: True`, `constraint_master` for the sink project back to `0` — the two rows written before the fault did not survive; same-key retry: HTTP `200`, all six constraints exported from the sink with the type, date and activity link the source recorded |
@@ -271,16 +279,16 @@ The preview of the same file reported the two read-only sheets instead of import
 ### regression gate, per module
 
 The witness attaches only the pytest logs it was handed, so this table is the set that
-was re-executed for this run at HEAD `5df89b1e5`:
+was re-executed for this run at HEAD `ae3e3474`:
 
 | module (own pytest invocation) | test functions | passed | failed | skipped | errors | exit code | wall clock |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `test_exchange_workbook` | 10 | 10 | 0 | 0 | 0 | 0 | 58.39s |
-| `test_exchange_api` | 9 | 9 | 0 | 0 | 0 | 0 | 61.69s |
-| `test_exchange_registers` | 5 | 5 | 0 | 0 | 0 | 0 | 24.95s |
-| `test_exchange_calendar_relationship` | 8 | 8 | 0 | 0 | 0 | 0 | 72.49s |
-| `test_p6_constraint_api` | 6 | 6 | 0 | 0 | 0 | 0 | 5.23s |
-| `test_exchange_wbs_root_policy` | 9 | 9 | 0 | 0 | 0 | 0 | 57.77s |
+| `test_exchange_workbook` | 10 | 10 | 0 | 0 | 0 | 0 | 105.36s |
+| `test_exchange_api` | 9 | 9 | 0 | 0 | 0 | 0 | 70.46s |
+| `test_exchange_registers` | 5 | 5 | 0 | 0 | 0 | 0 | 36.32s |
+| `test_exchange_calendar_relationship` | 8 | 8 | 0 | 0 | 0 | 0 | 61.66s |
+| `test_p6_constraint_api` | 6 | 6 | 0 | 0 | 0 | 0 | 1.54s |
+| `test_exchange_wbs_root_policy` | 9 | 9 | 0 | 0 | 0 | 0 | 74.92s |
 
 All six exited zero: `True`. Each module ran as its own pytest invocation; the matrix
 reports them per module and must not add them together. `test_exchange_workbook` grew
@@ -424,7 +432,7 @@ fidelity failure.
 ## What this run does not prove
 
 - It does not touch a production account, so `REAL_ACCOUNT_VERIFIED` stays blocked.
-- It does not round-trip baselines, baseline activity values, user-defined fields,
+- It does not round-trip baselines, baseline activity values,
   activity codes or roles; the exported manifest declares them
   `WORKBOOK_ENTITY_NOT_EXPORTED` instead of the file silently lacking them.
 - The constraint sheet is proven through the application routes and the canonical
@@ -471,6 +479,10 @@ fidelity failure.
       pinned date as a typed date cell, and the activity link, read back from
       `constraint_master`; invalid targets are refused per row and a fault after two
       stored rows leaves the register empty.
+- [x] User-defined fields survive the same trip: six definitions across six data types
+      and ten values covering undefined/null/empty/zero/false distinctions, read back
+      from `p6_user_defined_fields` and `p6_user_defined_field_values` with all 114
+      field values matching exactly.
 - [x] Source project fingerprints identical before and after the run.
 - [x] Idempotent replay, key reuse, commit failure with rollback, invalid reference,
       unknown sheet and cross-tenant/viewer authorization all observed.

@@ -135,6 +135,9 @@ MEASURED_SOURCES = (
     "src/construction_pm/p6_code_api.py",
     "src/construction_pm/p6_code_repository.py",
     "src/construction_pm/p6_code_assignment_repository.py",
+    "src/construction_pm/p6_user_defined_fields_repository.py",
+    "src/construction_pm/p6_user_defined_field_values_repository.py",
+    "src/construction_pm/p6_udf_value_api.py",
     "src/construction_pm/preview/runtime.py",
     "src/construction_pm/deployment/production_runtime.py",
     "tests/test_exchange_workbook.py",
@@ -147,7 +150,8 @@ def _identity(rows: list[dict[str, str]], dataset: str) -> dict[str, dict[str, s
     # A code dictionary spreads over several rows but is one record keyed by
     # ``code_id``; an assignment's primary key is the four-tuple. The witness
     # therefore builds a composite key for those two sheets so the verifier can
-    # still compare them field by field.
+    # still compare them field by field. UDF definitions are keyed by udf_id,
+    # and UDF values by (udf_id, object_type, object_id).
     if dataset == "code_definitions":
         for row in rows:
             row["_witness_key"] = f"{row['code_id']}|{row['value_id']}"
@@ -156,6 +160,16 @@ def _identity(rows: list[dict[str, str]], dataset: str) -> dict[str, dict[str, s
         for row in rows:
             row["_witness_key"] = "|".join(
                 row[field] for field in ("code_id", "value_id", "owner_type", "owner_id")
+            )
+        return {row["_witness_key"]: row for row in rows}
+    if dataset == "udf_definitions":
+        for row in rows:
+            row["_witness_key"] = row["udf_id"]
+        return {row["_witness_key"]: row for row in rows}
+    if dataset == "udf_values":
+        for row in rows:
+            row["_witness_key"] = "|".join(
+                row[field] for field in ("udf_id", "object_type", "object_id")
             )
         return {row["_witness_key"]: row for row in rows}
     key = ex.EXCHANGE_DATASETS[dataset]["columns"][0]
@@ -168,7 +182,7 @@ def _compare_dataset(
     dataset: str,
 ) -> dict[str, object]:
     """Field-level classification of one dataset through the product's verifier."""
-    if dataset in ("code_definitions", "code_assignments"):
+    if dataset in ("code_definitions", "code_assignments", "udf_definitions", "udf_values"):
         key = "_witness_key"
     else:
         key = ex.EXCHANGE_DATASETS[dataset]["columns"][0]

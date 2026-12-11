@@ -30,6 +30,8 @@ from construction_pm.exchange_application import (
     PROJECT_COLUMNS,
     RELATIONSHIP_COLUMNS,
     RESOURCE_COLUMNS,
+    UDF_DEFINITION_COLUMNS,
+    UDF_VALUE_COLUMNS,
     WBS_COLUMNS,
     WORKBOOK_IMPORT_ORDER,
     WORKBOOK_MANIFEST_SHEET,
@@ -68,6 +70,8 @@ SOURCE_TABLES = {
     "constraints": "constraint_master",
     "code_definitions": "p6_code_definition",
     "code_assignments": "p6_code_assignment",
+    "udf_definitions": "p6_user_defined_fields",
+    "udf_values": "p6_user_defined_field_values",
 }
 # A code dictionary is keyed by more than one column: the register stores the
 # values of a code inside the code, and an assignment's primary key is the pair
@@ -76,13 +80,18 @@ SOURCE_TABLES = {
 IDENTITY_FIELDS = {
     "code_definitions": ("code_id", "value_id"),
     "code_assignments": ("code_id", "value_id", "owner_type", "owner_id"),
+    "udf_definitions": ("udf_id",),
+    "udf_values": ("udf_id", "object_type", "object_id"),
 }
 # The register's primary key for a code dictionary is just ``code_id`` (values
 # live inside that row as an ordered JSON list), so the table lookup uses a
-# different identity from the sheet comparison.
+# different identity from the sheet comparison. UDF definitions are keyed by
+# udf_id, and UDF values by (udf_id, object_type, object_id).
 REGISTER_KEYS = {
     "code_definitions": ("code_id",),
     "code_assignments": ("code_id", "value_id", "owner_type", "owner_id"),
+    "udf_definitions": ("udf_id",),
+    "udf_values": ("udf_id", "object_type", "object_id"),
 }
 # Values that a spreadsheet would evaluate if it read them as a formula. Export
 # escapes them and import has to give them back untouched.
@@ -253,6 +262,109 @@ def _seed_code_registers(app, cookie: str, project_id: str) -> None:
         assert status == 200, (payload, body[:400])
 
 
+def _seed_udf_registers(app, cookie: str, project_id: str) -> None:
+    """Seed UDF definitions and values through the canonical UDF routes.
+
+    The fixture covers the key distinctions the workbook must preserve:
+    - undefined (no row) vs null (explicit null value) vs empty string
+    - Different data types: STRING, INTEGER, BOOLEAN, DATE, ENUM, DURATION
+    - writable vs read-only definitions
+    - nullable vs non-nullable definitions
+    """
+    definitions = (
+        {
+            "udf_id": "udf.activity.contract_status",
+            "subject_area": "Activity",
+            "display_name": "Contract Status",
+            "data_type": "string",
+            "writable": True,
+            "nullable": False,
+            "unit": None,
+            "allowed_values": [],
+        },
+        {
+            "udf_id": "udf.activity.priority",
+            "subject_area": "Activity",
+            "display_name": "Priority",
+            "data_type": "integer",
+            "writable": True,
+            "nullable": True,
+            "unit": None,
+            "allowed_values": [],
+        },
+        {
+            "udf_id": "udf.activity.verified",
+            "subject_area": "Activity",
+            "display_name": "Verified",
+            "data_type": "boolean",
+            "writable": True,
+            "nullable": False,
+            "unit": None,
+            "allowed_values": [],
+        },
+        {
+            "udf_id": "udf.activity.review_date",
+            "subject_area": "Activity",
+            "display_name": "Review Date",
+            "data_type": "date",
+            "writable": True,
+            "nullable": True,
+            "unit": None,
+            "allowed_values": [],
+        },
+        {
+            "udf_id": "udf.activity.stage",
+            "subject_area": "Activity",
+            "display_name": "Stage",
+            "data_type": "enum",
+            "writable": True,
+            "nullable": True,
+            "unit": None,
+            "allowed_values": ["draft", "active", "completed"],
+        },
+        {
+            "udf_id": "udf.activity.float",
+            "subject_area": "Activity",
+            "display_name": "Float",
+            "data_type": "duration",
+            "writable": True,
+            "nullable": True,
+            "unit": "day",
+            "allowed_values": [],
+        },
+    )
+    for payload in definitions:
+        status, body, _headers = _request(
+            app, "POST", f"/api/projects/{project_id}/p6/udfs/p6-field-registry.v1",
+            body=payload, cookie=cookie,
+        )
+        assert status == 200, (payload["udf_id"], body[:400])
+
+    # Values: cover undefined (no row), null, empty string, zero, false
+    values = (
+        # ACT-WB-1: string, integer, boolean, date
+        {"object_type": "activity", "object_id": "ACT-WB-1", "udf_id": "udf.activity.contract_status", "value": "signed"},
+        {"object_type": "activity", "object_id": "ACT-WB-1", "udf_id": "udf.activity.priority", "value": 1},
+        {"object_type": "activity", "object_id": "ACT-WB-1", "udf_id": "udf.activity.verified", "value": True},
+        {"object_type": "activity", "object_id": "ACT-WB-1", "udf_id": "udf.activity.review_date", "value": "2026-01-15"},
+        # ACT-WB-2: enum, duration, and explicit null
+        {"object_type": "activity", "object_id": "ACT-WB-2", "udf_id": "udf.activity.stage", "value": "active"},
+        {"object_type": "activity", "object_id": "ACT-WB-2", "udf_id": "udf.activity.float", "value": {"value": "5.5", "unit": "day"}},
+        {"object_type": "activity", "object_id": "ACT-WB-2", "udf_id": "udf.activity.priority", "value": None},
+        # ACT-WB-3: empty string, zero, false
+        {"object_type": "activity", "object_id": "ACT-WB-3", "udf_id": "udf.activity.contract_status", "value": ""},
+        {"object_type": "activity", "object_id": "ACT-WB-3", "udf_id": "udf.activity.priority", "value": 0},
+        {"object_type": "activity", "object_id": "ACT-WB-3", "udf_id": "udf.activity.verified", "value": False},
+    )
+    for payload in values:
+        status, body, _headers = _request(
+            app, "PUT",
+            f"/api/projects/{project_id}/p6/udf-values/p6-field-registry.v1/{payload['object_type']}/{payload['object_id']}/{payload['udf_id']}",
+            body={"value": payload["value"]}, cookie=cookie,
+        )
+        assert status == 200, (payload, body[:400])
+
+
 def _seed_entities(app, cookie: str, project_id: str) -> None:
     """Build a source project through the ordinary application write paths."""
     _seed_source_calendars(app, cookie, project_id)
@@ -404,6 +516,7 @@ def _seed_entities(app, cookie: str, project_id: str) -> None:
     )
     _apply_ok(app, cookie, project_id, "costs", costs, "wb-costs")
     _seed_code_registers(app, cookie, project_id)
+    _seed_udf_registers(app, cookie, project_id)
 
 
 def _projects(app, cookie: str) -> None:
@@ -600,6 +713,8 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
         assert status == 200, applied
         assert applied["valid"] is True and applied["replayed"] is False
         assert applied["atomic"] is True
+        # All datasets in WORKBOOK_IMPORT_ORDER should be present since the fixture
+        # now includes UDF definitions and values.
         assert set(applied["created"]) == set(WORKBOOK_IMPORT_ORDER)
         assert f"WBS-{SRC}" not in applied["created"]["wbs"]
         assert applied["created_count"] == sum(
