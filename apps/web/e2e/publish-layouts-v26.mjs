@@ -51,20 +51,22 @@
  * growth in that list, and the ten-write cap in main.ts is treated as a harness error instead of a silent
  * ceiling.
  *
- * Run 5 showed where the missing bytes actually went. The dialog announced both writes, but only the file from
- * the first press reached disk, because the harness pressed Select with `element.click()` and Chrome lets a
- * page start one automatic download without user activation while it suppresses every later one - and
- * `offerPublishDownload` (apps/web/src/workspace-publish-layouts.ts:339-353) is exactly such an anchor click.
- * That is a browser policy, not a product defect, so the fix is in the tool: Select is now pressed with real
- * CDP pointer events, which is both the activation Chrome requires and the gesture a user makes, and the
- * browser's own download events ride into the artifact so a suppressed write is visible instead of looking
- * like a file that never appeared.
+ * Run 5 lost the second publish's bytes and the reason was found in the browser's own events: the harness had
+ * pressed Select with `element.click()`, and Chrome starts only one automatic download for a page that has no
+ * user activation. That is a browser policy, not a product defect, so Select is now aimed with real CDP
+ * pointer events - the gesture a user makes - and the run records Chrome's download events beside each write.
+ * Run 6 then showed the remaining hazard is the harness's own reading order: the second publish of one layout
+ * reuses the same path (Chrome rewrote `Classic-Schedule-Layout.publish.html` and reported it completed), and
+ * the "before" timestamps were being captured after the click, so a write that had already landed looked like
+ * a stale leftover. The before-state is now read before the click, and every collected snapshot is archived
+ * under its scenario tag and deleted from the browser's folder, so each later publish has to create a file
+ * again and the ordering claim is `wroteAt >= clickAt` rather than a timestamp compared with itself.
  *
  * Usage (against a preview running the bundles this checkout builds):
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/publish-layouts-v26.mjs
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -81,6 +83,11 @@ rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 rmSync(downloadDir, { recursive: true, force: true });
 mkdirSync(downloadDir, { recursive: true });
+// Each collected snapshot is moved out of the folder the browser writes into and into the artifact tree, so
+// the next publish has to create a file again instead of overwriting one in place - the only trace of an
+// overwrite is a timestamp, and run 6 proved a timestamp can be read at the wrong moment.
+const downloadArchiveDir = join(outDir, "downloads");
+mkdirSync(downloadArchiveDir, { recursive: true });
 
 // Which bytes the browser was served is a fact the artifact has to carry. This witness only proves publish
 // behaviour on the code that is actually running, so the served bundles are hashed against the checkout's
@@ -520,18 +527,20 @@ function matchesExpected(name, expectedName) {
 }
 
 /**
- * The snapshot bytes the dialog just announced. Three hazards this closes, all of them met in the earlier
- * runs: Chrome writes background component downloads into the same folder and they surface as "new files"
+ * The snapshot bytes the dialog just announced. Four hazards this closes, all of them met in the earlier runs:
+ * Chrome writes background component downloads into the same folder and they surface as "new files"
  * (`downloads.htm`, an 883 KB CRX blob, was read instead of the snapshot on run 3); a second publish of the
- * same layout reuses the same file name, so a directory diff alone never sees it; and a file can be listed
- * while it is still being written. So the caller names the expected file, only a modification after the
- * click counts, the size must hold still for one poll, and the bytes must look like a snapshot table.
+ * same layout reuses the same path, so a directory diff alone never sees it; a file can be listed while it is
+ * still being written; and the "before" state has to be captured before the click - run 6 collected it after
+ * the browser had already rewritten the file, so the write it was waiting for looked like an untouched
+ * leftover. So the caller hands in the mtimes read before it pressed Select plus the name the dialog
+ * announced, only a modification strictly after that reading counts, the size must hold still for one poll,
+ * and the bytes must look like a snapshot table.
  */
-async function waitForNewDownload(beforeFiles, options = {}) {
+async function waitForNewDownload(beforeMtimes, options = {}) {
   const expectedName = options.expectedName ?? null;
   const sinceMs = (options.sinceMs ?? 0) - 1500;
   const timeoutMs = options.timeoutMs ?? 30000;
-  const known = new Map(beforeFiles.map((name) => [name, mtimeMsOrNull(name)]));
   const refused = new Map();
   const sizes = new Map();
   const deadline = Date.now() + timeoutMs;
@@ -548,9 +557,9 @@ async function waitForNewDownload(beforeFiles, options = {}) {
         refused.set(name, `mtime ${new Date(mtime).toISOString()} predates the click`);
         continue;
       }
-      const before = known.get(name);
+      const before = beforeMtimes.get(name);
       if (before !== undefined && before !== null && mtime <= before) {
-        refused.set(name, "still carries the mtime it had before the click");
+        refused.set(name, `mtime ${new Date(mtime).toISOString()} does not post-date the ${new Date(before).toISOString()} read before the click`);
         continue;
       }
       const size = sizeOfOrNull(name);
@@ -568,7 +577,13 @@ async function waitForNewDownload(beforeFiles, options = {}) {
         refused.set(name, "no table in the bytes (Chrome component download, not a snapshot)");
         continue;
       }
-      return { fileName: name, text, bytes: Buffer.byteLength(text, "utf8"), refused: [...refused].map(([file, why]) => `${file}: ${why}`) };
+      return {
+        fileName: name,
+        text,
+        bytes: Buffer.byteLength(text, "utf8"),
+        mtimeMs: mtime,
+        refused: [...refused].map(([file, why]) => `${file}: ${why}`),
+      };
     }
     await sleep(200);
   }
@@ -639,19 +654,41 @@ async function pressSelect(page, dialogSelector) {
 }
 
 /**
- * Clicks Select and returns the bytes of the file the dialog announced, together with the counts the dialog
- * claimed beside that name. Every publish in this witness goes through here so the file identity always comes
- * from the product's own note rather than from whichever entry the download folder happened to show first.
+ * Move a collected snapshot out of the browser's download folder and into the artifact tree under a tag.
+ * Without this, two publishes of one layout are separated only by a timestamp, and run 6 showed how easily
+ * that timestamp is misread. The archived copy is what the run keeps as evidence; the folder is left with
+ * whatever Chrome drops into it for other reasons.
  */
-async function selectAndCollect(page, dialogSelector) {
+function archiveSnapshot(file, tag) {
+  const source = join(downloadDir, file.fileName);
+  const kept = join(downloadArchiveDir, `${tag}-${file.fileName}`);
+  copyFileSync(source, kept);
+  let removed = false;
+  try {
+    unlinkSync(source);
+    removed = !existsSync(source);
+  } catch {
+    removed = false;
+  }
+  return { archivedTo: `publish-layouts-v26/downloads/${tag}-${file.fileName}`, removedFromDownloadFolder: removed };
+}
+
+/**
+ * Clicks Select and returns the bytes the dialog announced, together with the counts the dialog claimed beside
+ * that name. Every publish in this witness goes through here so the file identity always comes from the
+ * product's own note rather than from whichever entry the download folder happened to show first, and so the
+ * "before" state is always read before the browser is given the click.
+ */
+async function selectAndCollect(page, dialogSelector, tag) {
   const { entries, note: noteBefore } = await announcedFiles(page, dialogSelector);
-  const beforeFiles = readdirSync(downloadDir);
+  const beforeMtimes = new Map(readdirSync(downloadDir).map((name) => [name, mtimeMsOrNull(name)]));
   const eventsBefore = downloadEvents.length;
   const sinceMs = Date.now();
   await pressSelect(page, dialogSelector);
   const claim = await waitForAnnouncedFile(page, dialogSelector, entries.length);
-  const file = await waitForNewDownload(beforeFiles, { expectedName: claim.fileName, sinceMs });
+  const file = await waitForNewDownload(beforeMtimes, { expectedName: claim.fileName, sinceMs });
   const settled = await announcedFiles(page, dialogSelector);
+  const archive = archiveSnapshot(file, tag);
   return {
     ...file,
     claimedRows: claim.rowCount,
@@ -659,6 +696,9 @@ async function selectAndCollect(page, dialogSelector) {
     noteBefore,
     noteAfter: settled.note,
     writeCount: settled.entries.length,
+    clickAt: new Date(sinceMs).toISOString(),
+    wroteAt: new Date(file.mtimeMs).toISOString(),
+    ...archive,
     chromeEvents: downloadEvents.slice(eventsBefore).map((event) => `${event.method}:${event.suggestedFilename ?? "?"}:${event.state ?? "?"}`),
   };
 }
@@ -1022,8 +1062,8 @@ async function main() {
       assert(rowId, `no register row to publish: ${JSON.stringify(shown)}`);
       const gate = await pickLayout(page, ACTIVITY_DIALOG, rowId, true);
       assert(gate.checked.includes(rowId), `the pick never reached the form: ${JSON.stringify(gate)}`);
-      const file = await selectAndCollect(page, ACTIVITY_DIALOG);
-      downloads.push({ kind: "activity", layoutId: rowId, fileName: file.fileName, bytes: file.bytes, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns, chromeEvents: file.chromeEvents.join(" | ") });
+      const file = await selectAndCollect(page, ACTIVITY_DIALOG, "S4");
+      downloads.push({ kind: "activity", layoutId: rowId, fileName: file.fileName, bytes: file.bytes, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns, clickAt: file.clickAt, wroteAt: file.wroteAt, archivedTo: file.archivedTo, removedFromDownloadFolder: file.removedFromDownloadFolder, chromeEvents: file.chromeEvents.join(" | ") });
       const settled = await waitForRegister(page, ACTIVITY_DIALOG, [rowId]);
       const headings = snapshotHeadings(file.text);
       const body = snapshotBodyRows(file.text);
@@ -1116,11 +1156,17 @@ async function main() {
       const shown = await waitForRegister(page, ACTIVITY_DIALOG);
       const pick = await pickLayout(page, ACTIVITY_DIALOG, shown.rows[0], true);
       assert(pick.checked.includes(shown.rows[0]), `the pick never reached the form while narrowed: ${JSON.stringify(pick)}`);
-      const file = await selectAndCollect(page, ACTIVITY_DIALOG);
+      const file = await selectAndCollect(page, ACTIVITY_DIALOG, "S4b");
       const body = snapshotBodyRows(file.text);
-      downloads.push({ kind: "activity-while-narrowed", fileName: file.fileName, bytes: file.bytes, bodyRows: body.length, gridSearchMatched: narrowed.searchMatched, gridSearchTerm: term, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns, writesAnnounced: file.writeCount, noteBefore: file.noteBefore.slice(0, 200), noteAfter: file.noteAfter.slice(0, 260), chromeEvents: file.chromeEvents.join(" | ") });
+      downloads.push({ kind: "activity-while-narrowed", fileName: file.fileName, bytes: file.bytes, bodyRows: body.length, gridSearchMatched: narrowed.searchMatched, gridSearchTerm: term, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns, writesAnnounced: file.writeCount, noteBefore: file.noteBefore.slice(0, 200), noteAfter: file.noteAfter.slice(0, 260), clickAt: file.clickAt, wroteAt: file.wroteAt, archivedTo: file.archivedTo, removedFromDownloadFolder: file.removedFromDownloadFolder, chromeEvents: file.chromeEvents.join(" | ") });
       assert(body.length === wide.total,
         `snapshot wrote ${body.length} rows while the grid showed ${narrowed.searchMatched} of ${wide.total}: Help publishes all elements regardless of the view`);
+      // The second publish of one layout overwrites the same path, so the write is proved by its ordering:
+      // the file the run archived has to post-date the click that produced it.
+      assert(Date.parse(file.wroteAt) >= Date.parse(file.clickAt),
+        `the narrowed publish's file was last written ${file.wroteAt}, before the click at ${file.clickAt}`);
+      assert(file.bytes === statSync(join(downloadArchiveDir, `S4b-${file.fileName}`)).size,
+        `the archived snapshot does not hold the bytes that were read: ${JSON.stringify({ archivedTo: file.archivedTo, bytes: file.bytes })}`);
       assert(body.length === file.claimedRows,
         `the note claims ${file.claimedRows} rows for ${file.fileName} while the bytes hold ${body.length}`);
       await page.evaluate(`(() => {
@@ -1199,8 +1245,8 @@ async function main() {
       assert(shown.displayTypes[shown.rows.indexOf(tableLayout.layout_id)] === "Project Table",
         `the register row lost its Display Type before Select: ${JSON.stringify(shown.displayTypes)}`);
       await pickLayout(page, TRACKING_DIALOG, tableLayout.layout_id, true);
-      const file = await selectAndCollect(page, TRACKING_DIALOG);
-      downloads.push({ kind: "tracking", layoutId: tableLayout.layout_id, fileName: file.fileName, bytes: file.bytes, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns, chromeEvents: file.chromeEvents.join(" | ") });
+      const file = await selectAndCollect(page, TRACKING_DIALOG, "S6");
+      downloads.push({ kind: "tracking", layoutId: tableLayout.layout_id, fileName: file.fileName, bytes: file.bytes, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns, clickAt: file.clickAt, wroteAt: file.wroteAt, archivedTo: file.archivedTo, removedFromDownloadFolder: file.removedFromDownloadFolder, chromeEvents: file.chromeEvents.join(" | ") });
       const settled = await waitForRegister(page, TRACKING_DIALOG, [tableLayout.layout_id]);
       const headings = snapshotHeadings(file.text);
       const body = snapshotBodyRows(file.text);
