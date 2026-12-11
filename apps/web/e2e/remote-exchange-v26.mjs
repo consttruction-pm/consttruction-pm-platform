@@ -286,6 +286,9 @@ async function wizard(page) {
         id: input.dataset.rxAction, checked: input.checked, disabled: input.disabled,
       })),
       hasDocument: root?.querySelector("[data-rx-document]") !== null,
+      // The bytes the client is holding, not just the field: a pasted document that silently fell out
+      // of state would still show a textarea and pass a present/absent check.
+      documentLength: (root?.querySelector("[data-rx-document]")?.value ?? "").length,
       result: {
         title: resultHeading?.textContent?.trim() ?? "",
         warning: root?.querySelector(".cp-rx-warning")?.textContent?.trim() ?? "",
@@ -365,14 +368,63 @@ async function setDocument(page, text) {
   return wizard(page);
 }
 
-/** Walk Next until the register stops moving; returns the window the wizard ended on. */
-async function walkToEnd(page) {
+/** Walk Next until the register stops moving; returns the window the wizard ended on.
+ *
+ * `onWindow` runs on the window the wizard is standing on, before its Next is clicked, and may return
+ * a fresher wizard state. That is how a browser run answers a collecting window the way a person does
+ * — paste the document on p.3's source window, click the Import Action radio — instead of stuffing the
+ * answer into the opening body, which is exactly what let the server's early rule stay hidden.
+ */
+async function walkToEnd(page, { onWindow = null, hops = null } = {}) {
   let w = await wizard(page);
   for (let hop = 0; hop < 14; hop += 1) {
-    if (w.error || w.buttons.next.disabled) break;
+    const active = w?.steps?.find((step) => step.active)?.id ?? "unknown";
+    if (hops) hops.push(`${active} next=${w?.buttons?.next.disabled ? "off" : "on"} error=${w?.error ?? "-"}`);
+    if (!w || w.error || !w.buttons.next.present || w.buttons.next.disabled) break;
+    if (onWindow) {
+      const answered = await onWindow(w, active);
+      if (answered) w = answered;
+    }
     w = await clickAction(page, "next");
   }
   return w;
+}
+
+/** Walk one direction until the wizard stands on ``window``, hop by honest hop.
+ *
+ * The register is the unit under test, so landing somewhere is not enough: every hop has to be a hop
+ * the server allowed, and an answer has to be given by the control on the window that asks for it.
+ * This is the shape `walkToEnd` cannot take, because S7 has to stop on a middle window, be refused
+ * there, answer, then walk back to paste a document — the walk a person actually makes.
+ */
+async function walkToWindow(page, window, { direction = "next", hops = null, max = 10 } = {}) {
+  for (let hop = 0; hop < max; hop += 1) {
+    const w = await wizard(page);
+    assert(w, "the wizard unmounted mid-walk");
+    const active = w.steps.find((step) => step.active)?.id ?? "unknown";
+    if (active === window) return w;
+    assert(!w.error, `cannot walk ${direction} to ${window}: ${active} already answers ${w.error}`);
+    const control = direction === "next" ? w.buttons.next : w.buttons.prev;
+    assert(
+      control.present && !control.disabled,
+      `cannot walk ${direction} to ${window}: ${direction} is off on ${active} (${control.title})`,
+    );
+    const moved = await clickAction(page, direction);
+    const landed = moved?.steps?.find((step) => step.active)?.id ?? "unknown";
+    assert(landed !== active, `${active} ignored ${direction} and stayed itself`);
+    hops?.push(`${direction} ${active}->${landed}${moved?.error ? ` error=${moved.error}` : ""}`);
+  }
+  throw new Error(`walking ${direction} never reached ${window}`);
+}
+
+/** Cancel closes a `<dialog>`, and HTML queues its `close` event as a task, so the unmount is polled. */async function waitForDialogGone(page, timeoutMs = 6000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const mounted = await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(DIALOG)}))`);
+    if (!mounted) return true;
+    await sleep(200);
+  }
+  return false;
 }
 
 /* ------------------------------------------------------------------ persona */
@@ -676,6 +728,9 @@ async function main() {
     // surface of this unit — a window that lists the project, or a draft this member may not open —
     // so the scenario records which one it got instead of assuming, and fails on neither.
     let otherMemberWindow = null;
+    // Every exchange refusal this half provokes belongs to the scenario that asked for it, and only to
+    // the codes the assertions below accept. The run-wide leak check therefore has nothing to forgive.
+    const plannerCallsFrom = exchangeCalls.length;
     try {
       const w = await openWizard(page, "file.check-in");
       const row = w?.projects?.find((project) => project.id === projectId) ?? null;
@@ -686,8 +741,8 @@ async function main() {
         .filter((project) => project.reason)
         .map((project) => `${project.id}: ${project.reason}`);
       await capture(page, "s6-check-in-as-planner");
-      const cancelled = await clickAction(page, "cancel");
-      assert(cancelled === null, "Cancel left the dialog mounted");
+      await clickAction(page, "cancel");
+      assert(await waitForDialogGone(page), "Cancel abandoned the draft but left the modal mounted");
     } catch (error) {
       const refusal = exchangeCalls.filter((call) => call.kind === "response" && call.status >= 400).pop();
       otherMemberWindow = { mounted: false, refusal: refusal ? `${refusal.status} ${refusal.url}` : String(error.message).slice(0, 120) };
@@ -697,7 +752,24 @@ async function main() {
       );
       await capture(page, "s6-check-in-as-planner");
     }
-    return { status: attempt.status, code: attempt.code, window: otherMemberWindow, other_notes: report.lease.otherMemberSeesCheckedOut };
+    const provoked = exchangeCalls
+      .slice(plannerCallsFrom)
+      .filter((call) => call.kind === "response" && call.status >= 400);
+    for (const call of provoked) {
+      assert(
+        call.status === 403 || call.status === 409,
+        `the other member's check-in drew ${call.status} on ${call.url}, a refusal this scenario does not claim`,
+      );
+      expectedRefusals.push({ status: call.status, url: call.url });
+    }
+    report.lease.plannerExchangeRefusals = provoked.map((call) => `${call.status} ${call.url}`);
+    return {
+      status: attempt.status,
+      code: attempt.code,
+      window: otherMemberWindow,
+      other_notes: report.lease.otherMemberSeesCheckedOut,
+      provoked,
+    };
   });
 
   // --------------------------------------- S7 the holder checks in and the write is admitted
@@ -717,15 +789,57 @@ async function main() {
     assert(w.projects.length > 0, "the check-in window lists no projects");
     w = await setControl(page, `[data-rx-project="${projectId}"]`, true);
     assert(w.projects.find((project) => project.id === projectId)?.checked, "the check-in selection did not stick");
-    w = await walkToEnd(page);
-    assert(w.buttons.finish.present, "the check-in walk never reached a window offering Finish");
-    assert(w.buttons.finish.disabled, "Finish was offered with no document in hand");
-    assert(w.hasDocument, "the last check-in window has no document field");
+    // p.3 answers its own windows: the document is chosen at step 3, the Import Action is set at step 4,
+    // and Finish owes the payload at the last one. So the walk stops on each, takes the refusal the
+    // deployed dialog is supposed to give, answers it there, and only then moves on. Stuffing the
+    // answers into the opening body is what kept this rule invisible to the suites.
+    const hops = [];
+    w = await walkToWindow(page, "source-file", { hops });
+    assert(w.hasDocument, "the source window offers no document field, so p.3 step 3 has no surface");
+    await capture(page, "s7-source-file-en");
+    // The payload is owed at Finish, not at the window that names the file, so this hop is legal by
+    // design; the disabled Finish below is what proves the rule instead of an early refusal.
+    w = await walkToWindow(page, "import-action", { hops });
+    const offered = w.actions.map((action) => action.id);
+    assert(offered.length > 0, `the Import Action window offers nothing to pick: ${JSON.stringify(w.actions)}`);
+    assert(offered.includes("update-existing"), `the catalogue offers ${offered.join(",")}`);
+    const pick = "update-existing";
+    const refused = await clickAction(page, "next");
+    expectedRefusals.push({ status: 400, url: "/advance" });
+    assert(
+      refused.error === "REMOTE_EXCHANGE_IMPORT_ACTION_REQUIRED",
+      `Next off an unanswered Import Action returned ${refused.error ?? "no error"} instead of refusing`,
+    );
+    assert(
+      refused.steps.find((step) => step.active)?.id === "import-action",
+      "the refusal moved the walk off the window that asks for the answer",
+    );
+    await capture(page, "s7-import-action-refused-en");
+    w = await setControl(page, `[data-rx-action="${pick}"]`, true);
+    assert(w.actions.find((action) => action.id === pick)?.checked, "the Import Action selection did not stick");
+    assert(!w.error, `answering the window left its refusal on screen: ${w.error}`);
+    w = await walkToWindow(page, "finish", { hops });
+    const windows = w.steps.map((step) => `${step.id}${step.active ? "*" : ""}`);
+    // No EPPM connection was declared on Update Project Options, so p.3 step 7 leaves the Currency Type
+    // window off the road entirely rather than hiding it behind a refusal.
+    assert(
+      !w.steps.some((step) => step.id === "currency-type"),
+      `the register grew a Currency Type window with no connection: ${windows.join(",")}`,
+    );
+    assert(w.buttons.finish.disabled, "Finish was enabled with no document in hand");
+    assert(/document/i.test(w.buttons.finish.title), `the disabled Finish states no reason: "${w.buttons.finish.title}"`);
+    await capture(page, "s7-finish-needs-document-en");
+    // Prev is the only way back to the window that owns the file, so the walk also proves the register
+    // runs both ways before anything is pasted.
+    w = await walkToWindow(page, "source-file", { direction: "prev", hops });
     w = await setDocument(page, exportedXml);
-    assert(w.hasDocument, "the document field disappeared once it held the export");
-    assert(w.buttons.finish.disabled, `Finish ignored the missing Import Action: ${JSON.stringify(w.actions)}`);
-    const wanted = w.actions.some((action) => action.id === "update-existing") ? "[data-rx-action='update-existing']" : "[data-rx-action]";
-    w = await setControl(page, wanted, true);
+    assert(
+      w.documentLength === exportedXml.length,
+      `the document field kept ${w.documentLength} of the ${exportedXml.length} characters pasted`,
+    );
+    assert(w.buttons.finish.disabled, "Finish answered off its own window");
+    assert(/last window/i.test(w.buttons.finish.title), `the off-window Finish states no reason: "${w.buttons.finish.title}"`);
+    w = await walkToWindow(page, "finish", { hops });
     assert(!w.buttons.finish.disabled, `Finish is still disabled with a document and an action: ${w.buttons.finish.title}`);
     const applied = await clickAction(page, "finish");
     assert(!applied.error, `the server refused Check In Finish: ${applied.error}`);
@@ -739,7 +853,16 @@ async function main() {
     };
     assert(record?.checkout_state !== "checked_out", `the lease survived Check In: ${JSON.stringify(record)}`);
     await capture(page, "s7-checked-in-en");
-    return { title: applied.result.title, rows: (applied.result.body.match(/\d+ rows imported/) ?? [null])[0], lease: report.lease.afterCheckIn, document: exportedXml.length };
+    return {
+      title: applied.result.title,
+      rows: (applied.result.body.match(/\d+ rows imported/) ?? [null])[0],
+      lease: report.lease.afterCheckIn,
+      document: exportedXml.length,
+      windows,
+      hops,
+      import_action: pick,
+      refused_unanswered_hop: "REMOTE_EXCHANGE_IMPORT_ACTION_REQUIRED",
+    };
   });
 
   // ------------------------------- S8 the refusal was the lease, not the payload
@@ -860,16 +983,30 @@ async function main() {
 
   const unexpected = exchangeCalls.filter((call) => {
     if (call.kind !== "response" || call.status < 400) return false;
-    // S6 provokes the lease conflict and asserts its code, so it is a documented answer, not a leak.
-    if (call.status === 409) return false;
+    // Each provoking scenario (S5's planner Finish, S6's other member, S9's read-only account) lists
+    // the answer it asked for. Nothing is forgiven by status code alone.
     return !expectedRefusals.some((entry) => entry.status === call.status && call.url.includes(entry.url));
   });
   report.exchangeCallCount = exchangeCalls.length;
   report.expectedRefusals = expectedRefusals;
   report.exceptions = exceptions.filter(Boolean);
+  // Written before the closing asserts, so a run that fails on one of them still reports the counts
+  // that describe it instead of leaving the reader with a truncated file.
+  const responses = exchangeCalls.filter((call) => call.kind === "response");
+  report.exchangeCalls = {
+    total: exchangeCalls.length,
+    requests: exchangeCalls.filter((call) => call.kind === "request").length,
+    responses: responses.length,
+    byStatus: responses.reduce((tally, call) => ({ ...tally, [call.status]: (tally[call.status] ?? 0) + 1 }), {}),
+    byEndpoint: responses.reduce((tally, call) => {
+      const endpoint = call.url.replace(/^\/api\/projects\/[^/]+\/p6\/remote-exchange/, "").replace(/\/[0-9a-f-]{8,}\//g, "/<id>/");
+      return { ...tally, [endpoint]: (tally[endpoint] ?? 0) + 1 };
+    }, {}),
+  };
   const passed = scenarios.filter((entry) => entry.status === "pass").length;
   const failed = scenarios.filter((entry) => entry.status === "fail").length;
   const frames = new Set(screenshots.map((shot) => shot.md5));
+  report.frames = { total: screenshots.length, distinct: frames.size };
   console.log(`\nSCENARIOS ${passed} passed, ${failed} failed of ${scenarios.length}`
     + ` · exchange calls ${exchangeCalls.length} · frames ${screenshots.length}/${frames.size} distinct`);
   for (const entry of failures) console.log(`  FAILED ${entry}`);
@@ -890,14 +1027,27 @@ async function main() {
     assert(md5Of[left] && md5Of[right], `${left} or ${right} was never captured, so "${label}" has no picture`);
     assert(md5Of[left] !== md5Of[right], `"${label}" produced the same bytes (${md5Of[left]}); one of the two frames is not the state it names`);
   }
-  report.frames = { total: screenshots.length, distinct: frames.size, must_differ: pairsThatMustDiffer.map(([l, r]) => `${l}!=${r}`) };
+  report.frames.must_differ = pairsThatMustDiffer.map(([l, r]) => `${l}!=${r}`);
+  report.passed = passed;
+  report.failed = failed;
+  // The record is written before the closing asserts, so the run that failed is the run whose numbers
+  // the ledger can cite; a witness whose evidence disappears on failure is not a witness.
+  writeReports();
   assert(failures.length === 0, `${failures.length} scenario(s) failed: ${failures.join(" || ")}`);
 
   report.finishedAt = new Date().toISOString();
-  writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2));
-  writeFileSync(join(evidenceDir, "remote-exchange-v26.json"), JSON.stringify(report, null, 2));
+  writeReports();
   console.log(JSON.stringify({ ...report, scenarios: scenarios.map((entry) => `${entry.id}:${entry.status}`) }, null, 2));
   chrome.stop();
+}
+
+/** One copy next to the browser artifacts, one in the committed evidence directory. */
+function writeReports() {
+  const json = JSON.stringify(report, null, 2);
+  writeFileSync(join(outDir, "report.json"), json);
+  try {
+    writeFileSync(join(evidenceDir, "remote-exchange-v26.json"), json);
+  } catch { /* the artifacts copy is still on disk */ }
 }
 
 main().catch(async (error) => {
@@ -908,8 +1058,9 @@ main().catch(async (error) => {
   } catch { /* cleanup must not hide the real error */ }
   report.error = error instanceof Error ? error.message : String(error);
   report.scenarios = scenarios;
+  report.abortedAt = new Date().toISOString();
   try {
-    writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2));
+    writeReports();
   } catch { /* best effort */ }
   console.error(error);
   process.exitCode = 1;
