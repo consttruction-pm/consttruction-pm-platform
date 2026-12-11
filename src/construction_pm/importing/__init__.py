@@ -58,6 +58,33 @@ from .reference_projects import (
     validate_dataset,
 )
 
+from .calendar_baseline_protection import (
+    BaselineIdentity,
+    CalendarBaselineProtectionReport,
+    CalendarBaselineProtector,
+    CalendarIdentity,
+    ConflictKind,
+    ConflictResolution,
+    ImportConflict,
+)
+from .reverse_mapping import (
+    ExportReconciler,
+    ExportReconciliationReport,
+    ReverseMappingEngine,
+    TransformationLossKind,
+)
+from .round_trip_verification import (
+    MatchClassification,
+    RoundTripReport,
+    RoundTripVerifier,
+)
+from .staging_workflow import (
+    ImportStagingSession,
+    ImportStagingWorkflow,
+    StagingStage,
+    StagingStatus,
+)
+
 __all__ = [
     "CONTRACT_VERSION",
     "build_report",
@@ -102,4 +129,26 @@ __all__ = [
     "MsProjectXmlImportResult",
     "extract_msproject_xml_collections",
     "read_msproject_xml_with_fidelity",
+    # Slice 6: Calendar and Baseline Protection
+    "BaselineIdentity",
+    "CalendarBaselineProtectionReport",
+    "CalendarBaselineProtector",
+    "CalendarIdentity",
+    "ConflictKind",
+    "ConflictResolution",
+    "ImportConflict",
+    # Slice 7: Reverse Mapping and Export Reconciliation
+    "ExportReconciler",
+    "ExportReconciliationReport",
+    "ReverseMappingEngine",
+    "TransformationLossKind",
+    # Slice 8: Round-Trip Verification
+    "MatchClassification",
+    "RoundTripReport",
+    "RoundTripVerifier",
+    # Slice 9: Seven-Tab Staging Workflow
+    "ImportStagingSession",
+    "ImportStagingWorkflow",
+    "StagingStage",
+    "StagingStatus",
 ]
