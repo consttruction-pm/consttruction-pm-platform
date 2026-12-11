@@ -773,7 +773,8 @@ class ScenarioDifferenceService:
         # merge that honoured it would rename the source to "… - Reflection 1".
         # Every other Project Summary column is copied by the service, so a
         # difference here really is "changes have been made to a project"
-        # (G57535-02 p.112).
+        # (G57535-02 p.113 of 187, corpus 33852-33854; the CSH entry itself
+        # begins on p.112 at 33836).
         differences = _compare_records(
             source,
             reflection,
@@ -1319,8 +1320,9 @@ def _activity_band(row: EntityDifference) -> str:
 
     A change to an activity, or to logic that hangs off it, bands under the
     activity id. A WBS element or its milestones band under the element, and the
-    project's own metadata under the project, because Help p.112 says those
-    changes "will also be displayed in their respective banding".
+    project's own metadata under the project, because Help p.113 of 187
+    (corpus 33852-33854) says those changes "will also be displayed in their
+    respective banding".
     """
 
     if row.activity_id:

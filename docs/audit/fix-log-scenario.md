@@ -1221,7 +1221,7 @@ is printed **p.20**, while p.19 holds *"A reflection is a copy of a project"* (1
 (15376-15380) — which is why the ranges *p.19-20* elsewhere are correct and stayed. The CSH wording *"Since all
 check boxes are selected by default"* is at **33857**, under the `Page 113 of 187` footer at **33896**.
 
-**What moved.** 19 rules across 10 files: `tests/test_scenario_merge.py:270,274`, `tests/test_scenario_diff.py:675,909`,
+**What moved.** 24 rules across 10 files (19 in this pass, 5 in the completeness pass below): `tests/test_scenario_merge.py:270,274`, `tests/test_scenario_diff.py:675,909`,
 `tests/test_scenario_service.py:538`, `src/construction_pm/scenario_merge.py:19,1078`, `src/construction_pm/scenario_diff.py:253`,
 `src/construction_pm/scenario_api.py:22,96`, `apps/web/src/scenario-merge-dialog.ts:7,99`,
 `apps/web/src/scenario-merge-dialog.test.ts:111`, `apps/web/e2e/projects-scenario-e2e.mjs:713,1214,1289`, and
@@ -1232,7 +1232,8 @@ probe **assertion labels**. `test_scenario_diff.py:909` also lost a term the Hel
 
 **What was checked and deliberately left alone.** `scenario_merge.py:203,207,763,818` are **served** strings and their
 pages measure correct — p.113 for the manual-deletion reason, p.21 (15492-15493) with p.112 for the band-without-a-check-box
-reason, p.21 (15466-15470) with p.25 for the superuser and Exclusive-mode refusals — so this sweep changes no payload
+reason (p.112 is where the CSH *Preview Changes to Project* entry opens, 33836; the banding sentence it paraphrases is
+printed on p.113, and rewriting a served string is a behavior change this unit refuses to make without a witness), p.21 (15466-15470) with p.25 for the superuser and Exclusive-mode refusals — so this sweep changes no payload
 text and needs no new browser record. The refusal sentence *"if there are any changes to merge"* exists on both p.20
 (15435) and p.21 (15486), so citing p.21 there is right, not drift. `apps/web/src/workspace-administration.ts:4459`
 and the `p.21 step 4` / `p.22 step 2` comments in the financial-period files belong to a different chapter and a
@@ -1243,7 +1244,29 @@ different page band; they are outside this line's scenario surface and were not 
 | gate | result |
 | --- | --- |
 | behavior guard (`apply-sweep.py`) | 19/19 rules matched exactly once; the six touched Python files are **AST-identical with docstrings removed**, so no executable line, string literal or assertion moved; all ten files stay CRLF with `bareLF = 0` |
-| corpus check (`verify-citations.py`) | **9 rules, 0 failures** — each phrase found at the stated corpus line and the sheet's own footer there is the cited page |
+| corpus check (`verify-citations.py`) | **14 rules, 0 failures** — each phrase found at the stated corpus line and the sheet's own footer there is the cited page (9 rules at the first pass, 14 after the completeness pass) |
 | `audit-help-citations2.py` on this tree | `verified_pairs=14, agreeing=14, disagreeing=0` with this row in the tree (11/11/0 over the code files alone, measured before the append; the same script on main reports 10/7/3) |
 | `py -3 -m pytest -q --collect-only` on the three touched test files | **122 tests collected**, with `construction_pm.scenario_merge/.scenario_diff/.scenario_api` resolving inside this worktree's `src/` |
 | full backend suite, `web` leg, typecheck | GitHub CI on this PR's head — recorded in the PR when the legs land; the base head this branch was cut from is 24a3e277c |
+| completeness pass (`enumerate-cites.py` then `apply-sweep2.py`) | 466 `p.NN` cites enumerated over 33 files: 95 quote-checkable and measured against their own footers, 22 flagged and every one inspected by hand, 5 corrected; `verify-citations.py` **14 rules, 0 failures**; `audit-help-citations2.py` **14/14/0**; collect-only still **122 tests** |
+
+**Completeness pass.** The 19 rules above are the sites one narrow checker could see, so the sweep was re-run
+against the whole surface instead of against that checker: every `p.NN` token in 33 scenario files was
+enumerated, the Help phrase nearest each one was located in `pages.txt`, and the printed page was taken from the
+sheet's own closing footer. Two things came out of it. The first is a second class of error the checker cannot
+represent: the CSH entry *Preview Changes to Project dialog box* **opens** on p.112 of 187 (corpus 33836-33838,
+`Page 112 of 187` footer at 33843), but every field description quoted on this line — "if any changes have been
+made to a project or WBS, these will also be displayed in their respective banding" (33852-33854) and "Select
+All: Marks all check boxes" (33855-33858) — sits after that footer, on **p.113** (footer at 33896). Five cites
+said p.112 while quoting p.113 text, all of them prose: `scenario_diff.py:776,1322` and
+`test_scenario_diff.py:553,618,645`; `apply-sweep2.py` rewrote them under the same AST-identical and CRLF guards,
+and the re-enumeration returns no p.112 disagreement.
+
+The second result is negative and belongs on the record: 22 remaining flags were read line by line and
+none is a defect. Six are historical prose that quotes the *old* wrong page to explain the correction
+(`scenario_merge.py:2010,2011`, `test_scenario_merge.py:891`, fix-log 1085/1156 and the SC-21 row itself);
+four are the checker pairing a cite with a different sentence in the same window (p.22 for the baseline copy at
+15534-15536, p.25 for the superuser FAQ at 15687, p.21 for the identity-change note at 15466-15470, p.20 for the
+print-preview steps at 15437-15440 — all measured and correct); the rest are ranges, `pp.22-23`, and page
+mentions that carry no quoted Help sentence. Not one of them was silently accepted: each is named here with the
+corpus line that decides it.
