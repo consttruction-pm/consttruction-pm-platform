@@ -212,5 +212,38 @@ the account's build quota and not a check on this code.
 
 **What this does not claim.** No Preview browser session was opened for row SCH-007 on any of these heads,
 so the leveling-log window's rendered row stays unbrowsed and the row is `WIRED_WRITE`, not `VERIFIED`; and
-the merged-tree python numbers above are the gate for this branch's code, while the post-merge `main`
-state after the PR lands is by definition not recorded here.
+the merged-tree python numbers above are the gate for this branch's code as of `e4f9ecb07` — main moved
+again before the merge, and §8 records the head that actually merged.
+
+## 8. The head that merged, and the merge
+
+By the time every real check on §7's head was green, `origin/main` had advanced 29 further commits —
+including the merge of the CUBI Qoder Plugin integration and the migration-version reconciliation that
+renumbered OAuth to 51 (tracking-layout staying at 49, leveling-log at 50). That merge produced no conflict,
+and the witness was re-run on the resulting head rather than carried over from §7:
+
+| Run on the merged head | Printed result | Transcript |
+|---|---|---|
+| four leveling-log suites (§6's first command) | `63 passed in 14.23s` | `sch-007-final-group-a-leveling-log.txt` |
+| `tests/test_authoritative_schedule_snapshot_composer.py` | `39 passed in 38.67s` | `sch-007-final-group-b-composer.txt` |
+| constraint / type / resolver suites | `66 passed in 22.35s` | `sch-007-final-group-c-constraints.txt` |
+| the five migration suites the renumbering could break (`test_migrations_tracking_registers`, `_oauth_authorization`, `_baseline_registers`, `_global_change_registers`, `_consent_notices`) | `21 passed in 18.72s` | `sch-007-final-migrations.txt` |
+| `test_migrations_revision_drift.py`, `test_database_migration_parity.py` | `13 passed in 4.48s` | `sch-007-final-migration-drift-parity.txt` |
+| `python -m pytest -q`, whole suite | `8007 passed, 401 skipped, 33 warnings, 17 subtests passed in 4076.32s (1:07:56)`, exit code 0, `grep -cE "^FAILED\|^ERROR"` = `0` | `sch-007-final-pytest.txt` |
+
+The suite grew from 7,501 to 8,007 because main's incoming commits carry their own tests; that delta is
+main's, and this unit's contribution to the group-A count is unchanged at 63.
+
+CI on that same head: `ConstructionPM CI` completed/success with `test (3.11)`, `test (3.12)` and
+`test (3.13)` all success; `Client Typecheck` completed/success with all four typecheck jobs success; and —
+the only head in this unit's run to get one — the commit status `Vercel – cubi-web-preview` read
+`Deployment has completed` instead of the account's quota failure. So the merge condition held on the exact
+head: every real check green.
+
+**PR #2394 was squash-merged into `main` as `86854101ae4388580770cdcaa8e3d1b3bd6fd80b`.** The row's status
+does not move with the merge: SCH-007 is `WIRED_WRITE`, the five divergences in §5 are still the owner's,
+and nothing in this bundle claims a page witness.
+
+This §8 arrives as a documentation-only commit on `main`, so it does not re-gate anything: the numbers above
+were printed on the head that merged, and `git diff --name-only origin/main...HEAD` for this commit names
+files under `docs/` alone.
