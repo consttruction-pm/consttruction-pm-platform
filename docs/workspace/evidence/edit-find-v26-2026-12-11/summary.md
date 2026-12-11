@@ -37,7 +37,7 @@ rule caught a hazard worth recording for the next line that touches the corpus: 
 named `pages.txt`, and only `engineering-v26` has these rows — `user-guide-v26/pages.txt` line 3010 is
 "Calculating cost when using multiple resource rates" while its line 3011 is blank, and
 `administration-v26/pages.txt:3011` is "manager.". A citation number is meaningless without its file.
-`tools-verify-summary-quotes.cjs` re-runs that check over the 14 clauses quoted in this file and writes
+`tools-verify-summary-quotes.cjs` re-runs that check over the 15 clauses quoted in this file and writes
 `summary-quotes-check.txt` (`SUMMARY-QUOTES-OK`).
 
 ### A second "find, find next" in the same corpus, for a different surface
@@ -118,7 +118,7 @@ opens from the visible control, and its two Find rows read `Ctrl+F` and `F3`); a
 stored locale is Persian, so a label assertion written for English fails on «یافتن…» unless the run sets
 the language first — the report records `initialLocale` instead of assuming it.
 
-## Witness: `apps/web/e2e/edit-find-v26.mjs`, 9 of 9 on the merged head
+## Witness: `apps/web/e2e/edit-find-v26.mjs`, 9 of 9 on the final head
 
 Run against the local full-stack preview on `127.0.0.1:4377` — its own SQLite database at
 `.preview/cubi-preview.sqlite3`, the preview persona picker, project `preview-rps-01`. The report names
@@ -127,9 +127,9 @@ the bytes it ran rather than a path someone guessed: `servedBundle` is read insi
 `status 200`, `5217180` bytes and sha256 `19d368e94657a2b12bb9846600ef854a7938d7a340426ea6320a6b9247915181`
 — md5 `8aca5816888ff76dc8708c2fbe038c26`, the same hash as the file on disk and as the copy that answers
 under `/dist/web/src/main.bundle.js`. Every figure in the table below is from `report.json` in this
-folder, which is the merged-head run.
+folder, which is the last of the runs recorded here.
 
-### Three runs, and what the middle one taught
+### Five runs, and what the middle one taught
 
 Run 9 passed 9 of 9 on the pre-merge head (`report-run9-f5c5e00eb.json`, `witness-run9.log`). Run 10 —
 same browser, same server, on the tree after `origin/main` was merged — failed scenario 01 with
@@ -141,6 +141,14 @@ the visible `button:Help` — 28 rows, the Find row present, node `connected: tr
 the red run was the shell replacing the dialog node between click and paint, not a regression.
 `openDialog` says as much in its own comment: "A handler may re-render the shell, and a render replaces
 every dialog node it held."
+
+Run 11 was not the last word because the documentation kept being verified after it. Before the final run
+the preview process that had served runs 9–11 had stopped — its access log ends at the last request of run
+11 (`preview-stop-boundary.txt`) — so the server was restarted from the same command and the same SQLite
+file, and two more runs were taken: 12 on the head carrying the keyboard-row correction, and 13 on the head
+that also names those rows inside the report (`witness-run12-merged.log`, `witness-run13-final.log`). Both
+passed 9 of 9 with the same served-bundle sha256 as run 11, which is the point of hashing the bytes: two
+commits after the first merged-head pass, and the bundle the page loaded never changed.
 
 The harness was changed instead of the assertion. `shortcutRows` now waits after the click, and when the
 catalogue is not open it records a census of the miss (how many dialog nodes exist, which are open,
@@ -163,10 +171,10 @@ catalogue.
 | 08 | the WBS window | 14 painted nodes, 7 hits, 7 of them through the register's own columns, **0** hits outside the painted rows, node `wbs:WBS-RPS-ROOT` selected |
 | 09 | Persian | `dir="rtl"`, labels «مقدار مورد جست‌وجو» / «حساس به حروف بزرگ/کوچک», buttons «یافتن» / «یافتن مورد بعدی» / «بستن», note «هیچ موردی در این پنجره پیدا نشد.» and no English string |
 
-These are the merged-head figures: `report.json` records `generatedAt` 2026-12-11T09:04:42Z and a
-`testedCodeSha` that is the tree after `origin/main` was merged, so the witnessed bytes include the
-keyboard line's K013 work rather than only this unit's branch. 0 uncaught exceptions, 0 console errors,
-0 API failures. The only `/api/` POST recorded in the whole run
+These are the final-run figures: `report.json` records `generatedAt` 2026-12-11T22:49:11Z and a
+`testedCodeSha` that is the committed branch head, which itself contains the merge of `origin/main`, so the
+witnessed bytes include the keyboard line's K013 work rather than only this unit's branch. 0 uncaught
+exceptions, 0 console errors, 0 API failures. The only `/api/` POST recorded in the whole run
 is `POST /api/projects/preview-rps-01/open`, issued by the login step; scenarios 03 and 06 additionally
 assert zero writes across their own Find calls against a baseline taken before them. The account's stored
 locale is Persian, so `initialLocale: "fa"` is recorded rather than assumed — a label assertion written
@@ -181,7 +189,10 @@ is the wider reading; it is named on the verdict rows rather than written up as 
 The matrix cell that called this "global search" is corrected by this unit's own commit, because this
 unit is the evidence that contradicts it.
 
-The keyboard rows for this command are the keyboard line's to re-measure, and naming them correctly matters: `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` carries the pair as `ENG-KEY-K035` and `K036` for `Alt-E, F`/`Alt-E, N` and `ENG-KEY-K127` and `K128` for `Ctrl+F`/`<F3>`, all four marked VERIFIED. Two of them are stale in a way worth stating: K035's and K127's measured columns both name `focus-into-control:[data-activity-filter]` — the behaviour this unit removes, so the chord verdict records the old landing point rather than a failure of the new one. K036/K128 measure Find Next as selection stepping (`selection:A100->A110`) and as no visible effect without a prior search, which the remembered session still satisfies in kind. Their rows come from `build-key-matrix.mjs`, which this unit deliberately does not run or edit. `ENG-KEY-K011`/`K012`, by contrast, are File: Check In / Check Out and have nothing to do with Find.
+The keyboard rows for this command are the keyboard line's to re-measure, and naming them correctly matters: `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` carries the pair as `ENG-KEY-K035` and `K036` for `Alt-E, F`/`Alt-E, N` and `ENG-KEY-K127` and `K128` for `Ctrl+F`/`<F3>`, all four marked VERIFIED. Two of them are stale in a way worth stating: K035's and K127's measured columns both name `focus-into-control:[data-activity-filter]` — the behaviour this unit removes, so the chord verdict records the old landing point rather than a failure of the new one. K036/K128 measure Find Next as selection stepping (`selection:A100->A110`) and as no visible effect without a prior search, which the remembered session still satisfies in kind. Their rows come from `build-key-matrix.mjs`, which this unit deliberately does not run or edit. `ENG-KEY-K011`/`K012`, by contrast, are File: Check In / Check Out and have nothing to do with Find. The
+report itself carries the four ids in a `keyboardRows` field (`editMenu` K035/K036, `shortcuts`
+K127/K128) with the stale pair named there too, so the correction lives in the artifact and not only in
+this prose.
 
 The design/demo surface `apps/web/src/workspace-visual-demo.ts` still titles a mock
 window "Global Search" (lines 70, 972, 1185) — `renderVisualDemo` is imported only by tests, and
