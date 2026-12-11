@@ -919,3 +919,57 @@ and the print button reaches the report document's own print pass once on the sh
 `size: A4 landscape; margin: 10mm 10mm 10mm 10mm;` (application rule). No page-stepping control exists to click, which is the divergence
 this row records rather than a gap the operator has to discover; the two probe repairs the run itself
 demanded are recorded in the SC-11 fix-log row, not hidden by it.
+
+
+## DEC-018 — p.21's identity-field clause: one of its six fields can add a record, the other five have no reflection surface (DOCUMENTED DIVERGENCE)
+
+**Status: DOCUMENTED DIVERGENCE — recorded with a witness (Line 2, 2026-12-11).** Help lists six fields in one
+breath and predicts the same outcome for all of them, but the outcome it describes belongs to the tables those
+fields key, not to the activity row. CUBI's Scenario Service compares five domains and hands resources and
+costs to their own surfaces, so only the Activity ID case is reproducible by a reflection today. The divergence
+is recorded here with the measurement that shows it, and each of the five stays named rather than quietly
+dropped.
+
+**Question.** When a reflection changes Project ID, Activity ID, Resource ID, Role ID, Cost Account or
+Price/Unit, does the merge add new entries to the source project for all six?
+
+**Help evidence.** "Changes you make to the following fields in a reflection project will result in new entries
+being added to the source project when you merge a reflection into the source project: Project ID, Activity ID,
+Resource ID, Role ID, Cost Account, and Price/Unit. For example, assume that the source project contains an
+activity with an Activity ID of A1000. After creating a reflection, you change the Activity ID from A1000 to
+A1005 in the reflection project. Then, when you merge the reflection project into the source project, the
+source project now contains two activities, A1000 and A1005, which are identical except for the Activity ID."
+(corpus lines 15471-15478, sheet footer `Page 21 of 61` at 15501; the sheet is the 61-page reflections chapter
+of G57535-02, so the page number is meaningless without that size.)
+
+**Decision.** Field by field, following where the value is stored:
+
+- **Activity ID — Help's behavior, shipped.** `_ACTIVITY_FIELDS` (`scenario_merge.py:216-218`) is the record's
+  own field set *minus* `activity_id`, so a renamed id can never be written as an update; the only path that
+  carries it is `activity.create` for a row the source does not have (`:935-953`). A rename therefore leaves
+  the original activity in place and adds the new one — p.21's A1000/A1005 result, already witnessed by
+  `test_a_renamed_activity_id_becomes_a_new_source_record`.
+- **Cost Account — a column, not a record.** `ActivityMaster.cost_account_id` is one comparable column of the
+  activity row (`FIELD_LABELS` at `scenario_diff.py:155`, and the activity comparison skips only `name` and
+  `wbs_id`), and a column change travels `activity.update`, which rebuilds the *existing* source row
+  (`scenario_merge.py:972-983`). The merge applies the new account to the activity the user edited and adds no
+  second record. Costing Option B (an added row per changed column) shows why it is not taken: the row already
+  exists on both sides, so duplicating it on a column edit would fork the activity the moment a planner
+  reclassified costs, and every later difference run would compare two candidates for one id.
+- **Resource ID, Role ID, Price/Unit — no reflection surface.** Those fields key assignment and expense rows,
+  and `NOT_COMPARED_DOMAINS` (`scenario_diff.py:105-119`) declares resources owned by the resource surface and
+  costs owned by the cost surface (CMP-01 §6.5-§6.8). `ActivityMaster` has no column for any of three, so the
+  grid can neither offer the edit nor mark it, and the merge has nothing to add. The domains ride on the served
+  contract (`result["coverage"]["not_compared"]`) so the silence is stated, not implied.
+- **Project ID — the reflection's own identity.** `_PROJECT_VOLUME_FIELDS` (`scenario_diff.py:184-198`) holds
+  `project_id` precisely so that a difference there reads as two different projects rather than a change to
+  merge, and the project comparison skips that set (`:779`). The source keeps its id.
+
+**Consequence.** p.21's clause is covered for the one field whose record the Scenario Service owns, and the
+other five are recorded as divergences with their reason: a column that updates in place, three fields on
+domains the service does not read, and one field that is the reflection's identity. `default_cost_account_id`
+stays excluded from the project band for the reason already registered, and no existing assertion is relaxed:
+the rename test, the marked-band refusal and the duplicate-record handling all keep their witness.
+
+**Witness (measured on `f101773f0`).** `py -3 -m pytest tests/test_scenario_identity_fields.py` returned **5 pass records, 0 failures, 0 errors, 0 skips** in 15.889 s (junit `tests=5 failures=0 errors=0 skipped=0`, timestamp 2026-12-11T05:48:44.538129+03:30), from a clean worktree at that head. The five: `test_a_changed_cost_account_updates_the_source_activity_itself`, `test_the_activity_id_is_not_a_mergeable_field_at_all`, `test_resource_and_cost_rows_are_outside_the_difference_model`, `test_the_source_project_keeps_its_own_identity_after_a_merge`, `test_activity_master_has_no_column_for_the_p21_assignment_fields`. The Cost Account case is the measured half: after the merge the source still holds exactly `A100` and `A110`, with `A100.cost_account_id` carrying the reflection's new value, so no second record was added; the replay of the stored difference run reports the same row set as the live comparison.
+
