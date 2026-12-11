@@ -30,4 +30,5 @@ smoke ok: http://127.0.0.1:4173/zh/documentation/
 smoke ok: http://127.0.0.1:4173/ja/
 smoke ok: http://127.0.0.1:4173/features/scheduling/
 CUBI preview smoke passed (26 checks).
-ALL_DONE
+SMOKE_EXIT=0
+CHAINC_DONE

@@ -32,4 +32,4 @@
 11/11 scenarios passed; artifacts in C:\Users\SAAM FF\Documents\GitHub\cubi-line3-sch007\docs\workspace\evidence\line3-res006-primary-resource-2026-12-11
 
 11/11 scenarios passed
-exit=0
+BROWSER_EXIT=0

@@ -6,9 +6,13 @@ Acceptance clause: "Setting the primary resource persists under revision control
 appears in the table and Details, and clears symmetrically."
 
 Branch `feat/line3-res006-primary-resource`. Both witness records name the same tested head,
-`a22506c73` — `origin/main` merged into this branch after its last behavioural change — and the
-only commits after it touch this evidence bundle and the matrix row. The numbers in §4 and §5 are
-copied out of the JSON records that sit next to this file, not retyped from memory.
+`b4122a70a` — `origin/main` merged into this branch a second time, after line 5's UTIL-002c commit
+moved both `apps/web/src/main.ts` and `src/construction_pm/http/production_composition.py`, the
+files this clause writes through. The earlier head (`a22506c73`, which combined main up to the
+Publish-layouts commit) had the same witnesses passing; those records were replaced here rather than
+kept side by side, so every figure below describes the tree at that merge commit; the only commits
+after it touch this evidence bundle and the matrix row. §4 and §5 are copied out of the JSON and
+`.txt` records that sit next to this file, not retyped from memory.
 
 ## 1. What Help actually says, and where
 
@@ -61,7 +65,7 @@ the field on the activity's General tab, and the matrix clause asks for the tabl
 | `src/construction_pm/preview/runtime.py` | The preview now passes `presentation_initializer` to `P6FieldRegistryApplicationService`, as the deployed composition already did. Before this, a project whose registry was never provisioned read **zero** fields. |
 | `src/construction_pm/p6_field_registry_repository.py` | Comment only (`:496-501`): the field's own note claimed the preview leaves the initializer unset. That was the defect, not the design; the note now states that both compositions set it and the initializer only backfills. |
 | `src/construction_pm/deployment/production_runtime.py`, `src/construction_pm/http/production_composition.py` | Wiring so the activity route can reach the resource register in both compositions. |
-| `apps/web/src/main.ts` | `:5987-6024`: the inline activity editor offers a `select` named `primary_resource_id` built from the resource dictionary (`buildResourceChoices`), keeps the stored id selectable even when it is inactive or the register read failed, adds an explicit "No primary resource" clear, and `:6052` sends the value in the PATCH. Never a free-text box. |
+| `apps/web/src/main.ts` | `:6024-6061`: the inline activity editor offers a `select` named `primary_resource_id` built from the resource dictionary (`buildResourceChoices`), keeps the stored id selectable even when it is inactive or the register read failed, adds an explicit "No primary resource" clear, and `:6089` sends the value in the PATCH. Never a free-text box. (These two pointers moved when `origin/main` was merged into this branch — the numbers are from the head the witnesses ran on, which is why they are re-read rather than carried over.) |
 | `tests/` | 74 passing tests across the five files the clause touches (§4). |
 
 ## 4. Gates
@@ -71,22 +75,27 @@ files beside this document, and the command for each is §7.
 
 | Run | Printed result | Transcript |
 | --- | --- | --- |
-| the five suites the clause touches (`test_activity_master_repository`, `test_p6_activity_master_http_routes`, `test_p6_resource_http_routes`, `backend_p0/test_workspace_read_provider`, `test_p6_workspace_presentation`) | **74 passed in 11.15 s** | `res006-groupA.txt` |
+| the five suites the clause touches (`test_activity_master_repository`, `test_p6_activity_master_http_routes`, `test_p6_resource_http_routes`, `backend_p0/test_workspace_read_provider`, `test_p6_workspace_presentation`) | **74 passed in 15.70 s** | `res006-groupA.txt` |
 | `npm run typecheck` (tsc --noEmit) | exit 0, no diagnostics | `res006-typecheck.txt` |
-| `npm run build` | exit 0; the served bundle `dist/web/src/main.bundle.js` = **5,135,980 bytes**, placed before the browser witness because `/app` serves that bundle | `res006-build.txt` |
-| `py -3 -m pytest -q` — the whole suite, `testpaths = ["tests"]`, CPython 3.13.9 | **8025 passed, 394 skipped, 33 warnings, 17 subtests passed in 3811.16 s (1:03:31)**; the transcript contains no `FAILED` or `ERROR` line and no "short test summary info" section (each counted 0), and the 394 skips are the postgres families that self-skip without a DSN (§7) | `res006-pytest-merged.txt` |
-| `npm test` — `tsx --test src/*.test.ts`, then `node --test preview-server.test.mjs` | **2065 tests / 2065 pass / 0 fail**, then **16 tests / 16 pass / 0 fail** (the two halves print their own `ℹ` block; the file carries `ℹ fail 0` twice and no `✖` or `not ok` line) | `res006-npmtest.txt` |
+| `npm run build` | exit 0; the served bundle `dist/web/src/main.bundle.js` = **5,204,952 bytes** (the size of the file that run produced, listed after it; the log prints it as `5.0mb`), placed before the browser witness because `/app` serves that bundle | `res006-build.txt` |
+| `py -3 -m pytest -q` — the whole suite, `testpaths = ["tests"]`, CPython 3.13.9 | **8144 passed, 394 skipped, 33 warnings, 17 subtests passed in 3882.76 s (1:04:42)**; the transcript contains no `FAILED` or `ERROR` line and no "short test summary info" section (each counted 0), and the 394 skips are the postgres families that self-skip without a DSN (§7) | `res006-pytest-merged.txt` |
+| `npm test` — `tsx --test src/*.test.ts`, then `node --test preview-server.test.mjs` | **2107 tests / 2107 pass / 0 fail**, then **16 tests / 16 pass / 0 fail** (the two halves print their own `ℹ` block; the file carries `ℹ fail 0` twice and no `✖` or `not ok` line) | `res006-npmtest.txt` |
 | `npm run preview:smoke` | "CUBI preview smoke passed (26 checks)." — 26 `smoke ok` lines, no failure line | `res006-smoke.txt` |
 
-The client suites count 2,081 passing tests here against the 2,007 recorded for the
-Tracking-layouts unit on 2026-12-10: the difference is `origin/main`'s own added tests, not this
-branch's — this unit adds no `*.test.ts` file.
+Every one of those six runs, and both witnesses, ended in a transcript line the driving shell wrote
+after the step: `GROUPA_EXIT=0`, `TYPECHECK_EXIT=0`, `BUILD_EXIT=0`, `PYTEST_EXIT=0`,
+`NPMTEST_EXIT=0`, `SMOKE_EXIT=0`, `SERVED_EXIT=0`, `BROWSER_EXIT=0`. The verdicts therefore rest on
+both the printed summary line and an echoed exit status from the same invocation.
 
-One measurement caveat worth keeping: the detached `.cmd` wrapper was written with LF line endings,
-and `cmd` drops the `echo *_EXIT=%ERRORLEVEL%` lines in that form (the plain `echo` markers landed
-fine). So the gate verdicts above rest on the printed summary lines inside each transcript, which is
-what a green run of these tools is made of, not on an echoed exit code. The typecheck and build exit
-codes are from the shell that ran them directly and are present in their transcripts.
+The client suites count 2,107 + 16 passing tests here against the 2,007 recorded for the
+Tracking-layouts unit on 2026-12-10, and the python suite 8,144 against the 8,007 that the SCH-007
+entry recorded on its own merged tree the same day. The growth
+is `origin/main`'s own: line 5's Publish-layouts commit added `workspace-publish-layouts.test.ts`,
+`workspace-desktop-hotkeys.test.ts` and `workspace-desktop-shell.test.ts`, and UTIL-002c added
+`remote-exchange-api.test.ts` and `workspace-remote-exchange.test.ts` beside the server files
+`test_p6_remote_exchange.py`, `test_remote_exchange_routes.py` and
+`test_remote_exchange_production_composition.py`. This unit adds no `*.test.ts` file; its own tests
+are the five python files in the first row above.
 
 
 ## 5. Witnesses
@@ -94,26 +103,30 @@ codes are from the shell that ran them directly and are present in their transcr
 Both records next to this file carry the head they exercised (`tested_code_sha` in the
 served JSON, `testedCodeSha`/`gitHead` in the browser JSON), so the numbers below are read
 off runs of this tree rather than of a working directory. Both witnesses were re-run, not
-carried over, after `origin/main` was merged into this branch: the merge brought one commit
-(line 5's Publish-layouts witness, which also edits `apps/web/src/main.ts`), the client was
-rebuilt for it, and every figure in §4 and §5 is from that combined tree.
+carried over, after each merge of `origin/main`. The first brought line 5's Publish-layouts
+commit, which edits `apps/web/src/main.ts`. The second brought UTIL-002c, which edits
+`apps/web/src/main.ts` again and also `src/construction_pm/http/production_composition.py` —
+the composition that wires this route to the resource register. The client was rebuilt for
+that head before the browser run, and `res006-module-origin.txt` records the resolved
+`construction_pm.preview.server` path so the served witness can be shown to have exercised
+this checkout rather than the other clone that shares the interpreter.
 
 ### 5.1 Served witness — HTTP against `CUBI-REF-003`, 19 of 19 steps
 
 `res-006-served-witness.py` drives the preview runtime on loopback against the 180-activity
-reference project, seeding its resources through the register (`RES006035201`,
-`RES006B035201`; the ids carry the run's timestamp). Each row is a step name from
-`res-006-served.json` and the value it recorded.
+reference project, on activity `CUBI-REF-003-ACT-0001`, seeding its resources through the
+register (`RES006052825`, `RES006B052825`; the ids carry the run's timestamp). Each row is a
+step name from `res-006-served.json` and the value it recorded.
 
 | Half of the acceptance clause | Steps | Recorded value |
 | --- | --- | --- |
-| persists under revision control | `set-primary-resource-persists`, `read-back-persisted-and-revision-bumped` | 200; stored `RES006035201`; revision 1 → 2 |
+| persists under revision control | `set-primary-resource-persists`, `read-back-persisted-and-revision-bumped` | 200; stored `RES006052825`; revision 1 → 2 |
 | | `dto-carries-primary-resource` | before the write the DTO reads `null`, so "absent" is distinguishable from "cleared" |
 | a stale revision cannot overwrite it | `stale-revision-refused`, `refusal-kept-stored-value` | 409 `REVISION_CONFLICT`; stored value and revision 2 unchanged |
 | the id must belong to the register | `unknown-resource-refused`, `refusal-left-revision-unchanged` | 400 `P6_ACTIVITY_PRIMARY_RESOURCE_NOT_FOUND`; revision left at 2 |
-| an absent key preserves the value | `absent-key-preserves` | 200; still `RES006035201`; revision 3 |
-| appears in the read model | `read-model-carries-cells`, `read-model-resolves-name` | `activity.primary_resource_id` = `RES006035201`, `activity.primary_resource` = "RES-006 crew" |
-| clears symmetrically | `clear-by-empty-string`, `re-point-then-clear-by-null` | empty string → returned `null`; after a re-point, `null` → `null` |
+| an absent key preserves the value | `absent-key-preserves` | 200; still `RES006052825`; revision 3 |
+| appears in the read model | `read-model-carries-cells`, `read-model-resolves-name` | `primary_resource_id` = `RES006052825` with `primary_resource` = "RES-006 crew" — the registry cells `activity.primary_resource_id` and `activity.primary_resource` |
+| clears symmetrically | `clear-by-empty-string`, `re-point-then-clear-by-null` | empty string → returned `null`; after a re-point to `RES006B052825`, `null` → `null` |
 | the reference is real, not decorative | `delete-refused-while-referenced`, `delete-succeeds-after-clear` | 409 `RESOURCE_IN_USE` with `activity_primary_resources: 1`, then 200 once cleared |
 
 ### 5.2 Browser witness — Chrome over the served client, 11 of 11 scenarios
@@ -146,7 +159,20 @@ opens `preview-rps-01`, and works on activity `A100` with `RES006PRIM` ("RES-006
 An earlier run of this scenario set failed at 04, and the cause is recorded as §6.5 rather
 than hidden: the client's post-save repaint can replace a reopened editor. The passing run
 above is the one whose recorded head matches the tree, after the witness was made to wait for
-the client to go quiet instead of for its first read.
+the client to go quiet instead of for its first read. Both witnesses passed on the previous
+head too (`a22506c73`, 19/19 and 11/11); those records were overwritten by the runs above, so
+this bundle holds one head's evidence at a time and names it.
+
+### 5.3 CI on the same head
+
+`gh pr checks 2406` for `b4122a70a` returns nine check runs, all `SUCCESS`: `test (3.11)` 762 s,
+`test (3.12)` 772 s, `test (3.13)` 805 s (the CI mirror of §4's `python -m pytest -q`, and the run
+that exercises the postgres families against a service container), `postgres` 113 s,
+`ConstructionPM Web CI` 226 s, and the four `Client Typecheck` jobs (34–68 s). The only red on the
+head is the commit status `Vercel – cubi-web-preview`, whose recorded description is
+"Deployment rate limited — retry in 24 hours." — the account's build quota, the same state the
+SCH-007 entry met, and not a property of this code. CI ran on the merge commit; the commits after it
+touch only this bundle and the matrix row.
 
 
 ## 6. Open decisions, costed, owner-owned
@@ -182,12 +208,25 @@ Both witnesses run against the preview runtime on loopback, with the demo role p
 no owner credential is involved.
 
 ```
-# served witness (HTTP only)
-py -3 docs/workspace/evidence/line3-res006-primary-resource-2026-12-11/res-006-served-witness.py 4189 res-006-served.json
+# 0. pin the interpreter to THIS checkout's package, then prove it
+#    `construction_pm` is a namespace package and this machine also has it
+#    editable-installed from another clone, so an unpinned `py -3 -m
+#    construction_pm...` silently serves that other tree. Every witness run here
+#    therefore exports PYTHONPATH first and prints the resolved origin.
+export PYTHONPATH="<checkout>/src"
+py -3 -c "import importlib.util as u; print(u.find_spec('construction_pm.preview.server').origin)"
+# must print <checkout>/src/construction_pm/preview/server.py
 
-# browser witness — needs a FRESH preview database, because scenario 01 asserts the
-# default layout and scenario 06 persists the two columns into the saved layout
+# 1. browser witness needs a FRESH preview database, because scenario 01 asserts the
+#    default layout and scenario 06 persists the two columns into the saved layout.
+#    The served witness runs against the same instance, so it starts first.
 py -3 -m construction_pm.preview.server --database <temp>/res006-browser.sqlite3 --port 4189
+
+# 2. served witness (HTTP only) — pass the bundle path, a bare filename lands in the cwd
+py -3 docs/workspace/evidence/line3-res006-primary-resource-2026-12-11/res-006-served-witness.py \
+  4189 docs/workspace/evidence/line3-res006-primary-resource-2026-12-11/res-006-served.json
+
+# 3. browser witness — CUBI_TESTED_CODE_SHA names the commit the tree is at
 cd apps/web && CUBI_PREVIEW_URL=http://127.0.0.1:4189 CUBI_TESTED_CODE_SHA=<head> \
   node e2e/res006-primary-resource-v26.mjs
 ```

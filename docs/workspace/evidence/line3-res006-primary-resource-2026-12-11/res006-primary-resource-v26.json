@@ -1,11 +1,11 @@
 {
   "contract": "cubi-res006-primary-resource-v26.v1",
   "baseUrl": "http://127.0.0.1:4189",
-  "gitHead": "a22506c735511193810a166171e262758f336c96",
-  "testedCodeSha": "a22506c73",
+  "gitHead": "b4122a70a1c44f918449745a61527c6c825c6133",
+  "testedCodeSha": "b4122a70a",
   "evidenceCommitSha": null,
   "project": "preview-rps-01",
-  "capturedAt": "2026-12-11T03:53:55.020Z",
+  "capturedAt": "2026-12-11T05:29:12.611Z",
   "knownGaps": [
     {
       "id": "post-save-repaint-race",
@@ -25,7 +25,7 @@
       "id": "01",
       "name": "The table opens without a Primary Resource column, so the row is not assumed to be visible",
       "status": "pass",
-      "at": "2026-12-11T03:54:16.933Z"
+      "at": "2026-12-11T05:29:35.219Z"
     },
     {
       "label": "Primary resource No primary resourceRES-006 crew lead (RES006SECOND)RES-006 foreman (RES006PRIM)Riverside Civil Crew (RPS-CIVIL-CREW)",
@@ -36,7 +36,7 @@
       "id": "02",
       "name": "The editor's Primary Resource control is a register picker, never free text",
       "status": "pass",
-      "at": "2026-12-11T03:54:18.128Z"
+      "at": "2026-12-11T05:29:36.741Z"
     },
     {
       "resource": "RES006PRIM",
@@ -45,7 +45,7 @@
       "id": "03",
       "name": "Choosing a register resource PATCHes the activity and bumps its stored revision",
       "status": "pass",
-      "at": "2026-12-11T03:54:23.139Z"
+      "at": "2026-12-11T05:29:39.356Z"
     },
     {
       "value": "RES006PRIM",
@@ -53,7 +53,7 @@
       "id": "04",
       "name": "Reopening the editor preselects the stored reference",
       "status": "pass",
-      "at": "2026-12-11T03:54:23.898Z"
+      "at": "2026-12-11T05:29:40.410Z"
     },
     {
       "value": "RES-006 foreman",
@@ -61,7 +61,7 @@
       "id": "05",
       "name": "The Details General tab shows the name the stored id resolves to",
       "status": "pass",
-      "at": "2026-12-11T03:54:25.984Z"
+      "at": "2026-12-11T05:29:42.435Z"
     },
     {
       "nameAt": 8,
@@ -73,7 +73,7 @@
         "activity.primary_resource_id"
       ],
       "status": "pass",
-      "at": "2026-12-11T03:54:34.147Z"
+      "at": "2026-12-11T05:29:51.647Z"
     },
     {
       "status": "pass",
@@ -81,7 +81,7 @@
       "stored": "RES006PRIM",
       "id": "07",
       "name": "The served route refuses an id the register does not have, leaving the stored value",
-      "at": "2026-12-11T03:54:34.844Z"
+      "at": "2026-12-11T05:29:51.747Z"
     },
     {
       "kept": "RES006PRIM",
@@ -89,7 +89,7 @@
       "id": "08",
       "name": "An omitted key preserves the reference and a re-point follows the register",
       "status": "pass",
-      "at": "2026-12-11T03:54:55.793Z"
+      "at": "2026-12-11T05:29:55.749Z"
     },
     {
       "stored": null,
@@ -103,7 +103,7 @@
       "id": "09",
       "name": "Clearing the picker empties the field in the API, the table and the Details pane",
       "status": "pass",
-      "at": "2026-12-11T03:55:01.209Z"
+      "at": "2026-12-11T05:30:02.639Z"
     },
     {
       "label": "منبع اصلی بدون منبع اصلیRES-006 crew lead (RES006SECOND)RES-006 foreman (RES006PRIM)Riverside Civil Crew (RPS-CIVIL-CREW)",
@@ -113,7 +113,7 @@
       "id": "10",
       "name": "The field renders in fa/RTL with the register's own labels",
       "status": "pass",
-      "at": "2026-12-11T03:55:07.406Z"
+      "at": "2026-12-11T05:30:09.973Z"
     },
     {
       "exceptions": 0,
@@ -122,7 +122,7 @@
       "id": "11",
       "name": "The run produced no unexpected exception, console error or 5xx",
       "status": "pass",
-      "at": "2026-12-11T03:55:07.407Z"
+      "at": "2026-12-11T05:30:09.974Z"
     }
   ],
   "screenshots": [
