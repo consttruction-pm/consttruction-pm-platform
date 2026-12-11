@@ -35,7 +35,7 @@ SCRYPT_R = 8
 SCRYPT_P = 1
 SCRYPT_DKLEN = 32
 SCRYPT_MAXMEM = 64 * 1024 * 1024
-PASSWORD_MIN_LENGTH = 12
+PASSWORD_MIN_LENGTH = 6
 PASSWORD_MAX_LENGTH = 256
 
 # The HTTP route layer already reads this exact cookie name.
