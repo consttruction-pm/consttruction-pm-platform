@@ -1,0 +1,2648 @@
+/* ==========================================================================
+   CUBI prototype — application controller
+   Hash router, state, interactions, overlays. No network, no writes.
+   ========================================================================== */
+
+import { t, tr, fmtDate, fmtNum, money } from "./i18n.js";
+import { project, activities, links, activityMeta, activityCodeSets, udfDefs, wbsNodes, baselines, calendars } from "./data.js";
+import { workingDaysBetween, addWorkingDays } from "./i18n.js";
+import { renderWorkbench, statusBadge, esc, icon, DEMO_CAL_MONTH, weekdayName } from "./screens-core.js";
+import { renderEngineering, renderActivityDrawer, cmdbarRegistry, cmdbarLabel } from "./screens-eng.js";
+import { buildRows, rowsToActivities, nodesById, nodeChildren, topNodes, rebuildModel } from "./eng-model.js";
+import { validateLink, LAG_LIMIT } from "./cpm.js";
+import { calendarBook, CAL_SCOPES, EX_TYPES, exceptionIdOf } from "./calendars.js";
+import { renderEnterprise, renderScenario, renderReports, renderAssistantDrawer, renderAssistantPage, renderSettings, renderSystem } from "./screens-other.js";
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+const PREF_KEY = "cubi-design-proto:v1";
+const params = new URLSearchParams(location.search);
+
+function readPrefs() {
+  try { return JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); } catch { return {}; }
+}
+function writePrefs() {
+  try {
+    localStorage.setItem(PREF_KEY, JSON.stringify({
+      theme: state.theme, lang: state.lang, density: state.density,
+      device: state.device, motion: state.settings.motion, cmdBar: state.cmdBar,
+    }));
+  } catch { /* storage may be unavailable on file:// — prototype still works */ }
+}
+
+const stored = readPrefs();
+const prefersReduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const state = {
+  lang: params.get("lang") || stored.lang || "en",
+  theme: params.get("theme") || stored.theme || "light",
+  density: params.get("density") || stored.density || "compact",
+  device: params.get("device") || stored.device || "desktop",
+  /* Command Bar customization lives with the other preferences (the product keeps it in the user's
+     preference file), not in the session view state: a reload must not silently restore the bar. */
+  cmdBar: { text: true, hidden: [], order: [], locked: false },
+  settings: {
+    motion: params.get("motion") ? params.get("motion") === "reduced" : (stored.motion ?? prefersReduced),
+    focusRing: false,
+    confirmWrites: true,
+    compactDefault: false,
+    contextAccent: true,
+  },
+  route: { name: "workbench", sub: null },
+  eng: {
+    view: "split",
+    status: "all",
+    criticalOnly: false,
+    filter: "",
+    group: "wbs",
+    sort: { key: "id", dir: 1 },
+    selectedId: params.get("drawer") || "A220",
+    detailTab: "general",
+    zoom: "month",
+    scale: 1,
+    columns: { wbs: true, pct: true, baseline: false, cost: true, status: true, code: true, udf: true },
+    collapsed: {},
+    groupCollapsed: {},
+    groupLevels: ["wbs"],
+    codeFilter: "all",
+    barStyle: "status",
+    showLinks: true,
+    showLinkLabels: false,
+    showNonWork: true,
+    showLegend: true,
+    detailsOpen: false,
+    detailsWidth: 380,
+    toolbars: { command: true, filter: true, view: true },
+    edits: {},
+    clipMarked: [],
+    checked: [],
+    links: links.map((l) => ({ ...l })),
+    meta: JSON.parse(JSON.stringify(activityMeta)),
+    customCodes: { discipline: [], phase: [] },
+    relTypeFilter: "all",
+    /* Which calendar list and month the Calendars page is showing (view state, Help p.161). */
+    cal: { scope: "project", sel: null, month: DEMO_CAL_MONTH },
+  },
+  scenario: { assumptions: { crew2: true, overtime: true, resequence: true, buffer: false } },
+  assistant: { compact: false, asked: null },
+  columnsOpen: false,
+};
+
+if (stored.cmdBar && typeof stored.cmdBar === "object") {
+  state.cmdBar = {
+    text: stored.cmdBar.text !== false,
+    hidden: Array.isArray(stored.cmdBar.hidden) ? stored.cmdBar.hidden.filter((x) => typeof x === "string") : [],
+    order: Array.isArray(stored.cmdBar.order) ? stored.cmdBar.order.filter((x) => typeof x === "string") : [],
+    locked: Boolean(stored.cmdBar.locked),
+  };
+}
+
+const ENG_VIEW_KEY = "cubi-design-proto:eng-view:v1";
+function readEngView() {
+  try { return JSON.parse(sessionStorage.getItem(ENG_VIEW_KEY) || "{}"); } catch { return {}; }
+}
+const storedEng = readEngView();
+for (const key of ["collapsed", "groupCollapsed", "labels", "checked"]) {
+  if (storedEng[key] && typeof storedEng[key] === "object" && !Array.isArray(storedEng[key]) && key !== "checked") state.eng[key] = storedEng[key];
+}
+for (const key of ["groupLevels", "checked"]) {
+  if (Array.isArray(storedEng[key])) state.eng[key] = storedEng[key];
+}
+for (const key of ["group", "codeFilter", "barStyle", "detailTab", "zoom"]) {
+  if (typeof storedEng[key] === "string") state.eng[key] = storedEng[key];
+}
+/* The docked panel restores with the activity it was showing, so a reload cannot silently swap
+   the panel under the reader. A ?drawer= deep link still wins below. */
+if (typeof storedEng.selectedId === "string" && activities.some((a) => a.id === storedEng.selectedId)) state.eng.selectedId = storedEng.selectedId;
+if (storedEng.sort && typeof storedEng.sort.key === "string") state.eng.sort = { key: storedEng.sort.key, dir: storedEng.sort.dir === -1 ? -1 : 1 };
+for (const key of ["showLinks", "showLinkLabels", "showNonWork", "showLegend", "detailsOpen", "criticalOnly"]) {
+  if (typeof storedEng[key] === "boolean") state.eng[key] = storedEng[key];
+}
+if (Number.isFinite(storedEng.detailsWidth)) state.eng.detailsWidth = Math.max(310, Math.min(560, storedEng.detailsWidth));
+if (Number.isFinite(storedEng.scale)) state.eng.scale = Math.max(0.6, Math.min(2.4, storedEng.scale));
+if (storedEng.columns) state.eng.columns = { ...state.eng.columns, ...storedEng.columns };
+if (storedEng.meta && typeof storedEng.meta === "object") state.eng.meta = { ...state.eng.meta, ...storedEng.meta };
+if (typeof storedEng.relTypeFilter === "string") state.eng.relTypeFilter = storedEng.relTypeFilter;
+if (storedEng.cal && typeof storedEng.cal === "object") {
+  const sc = CAL_SCOPES.includes(storedEng.cal.scope) ? storedEng.cal.scope : "project";
+  state.eng.cal = {
+    scope: sc,
+    sel: typeof storedEng.cal.sel === "string" && calendars.some((c) => c.id === storedEng.cal.sel) ? storedEng.cal.sel : null,
+    month: /^\d{4}-\d{2}$/.test(String(storedEng.cal.month || "")) ? storedEng.cal.month : DEMO_CAL_MONTH,
+  };
+}
+if (storedEng.toolbars && typeof storedEng.toolbars === "object") {
+  state.eng.toolbars = { command: storedEng.toolbars.command !== false, filter: storedEng.toolbars.filter !== false, view: storedEng.toolbars.view !== false };
+}
+/* state.eng.edits is deliberately not restored: a pasted cell value lives only in this
+   browser session, so a reload always returns the untouched synthetic project data. */
+function saveEngView() {
+  try {
+    sessionStorage.setItem(ENG_VIEW_KEY, JSON.stringify({
+      collapsed: state.eng.collapsed, groupCollapsed: state.eng.groupCollapsed,
+      groupLevels: state.eng.groupLevels, group: state.eng.group, codeFilter: state.eng.codeFilter,
+      barStyle: state.eng.barStyle, detailTab: state.eng.detailTab, zoom: state.eng.zoom, scale: state.eng.scale,
+      sort: state.eng.sort, showLinks: state.eng.showLinks, showLinkLabels: state.eng.showLinkLabels,
+      showNonWork: state.eng.showNonWork, showLegend: state.eng.showLegend, detailsOpen: state.eng.detailsOpen,
+      detailsWidth: state.eng.detailsWidth, columns: state.eng.columns, criticalOnly: state.eng.criticalOnly, meta: state.eng.meta, relTypeFilter: state.eng.relTypeFilter,
+      selectedId: state.eng.selectedId,
+      cal: state.eng.cal,
+      toolbars: state.eng.toolbars,
+    }));
+  } catch { /* session storage can be unavailable; view still works in-memory */ }
+}
+const overlay = { activity: params.get("drawer") || null, assistant: params.get("assistant") === "1" };
+if (params.get("drawer")) { state.eng.detailsOpen = true; state.eng.selectedId = params.get("drawer"); }
+
+/* ============================== Routing ============================== */
+
+const SCREEN_ROUTES = {
+  workbench: ["workbench", null],
+  "engineering-activities": ["engineering", "activities"],
+  "engineering-wbs": ["engineering", "wbs"],
+  "engineering-gantt": ["engineering", "gantt"],
+  "engineering-resources": ["engineering", "resources"],
+  "engineering-costs": ["engineering", "costs"],
+  "engineering-progress": ["engineering", "progress"],
+  "engineering-baselines": ["engineering", "baselines"],
+  "engineering-calendars": ["engineering", "calendars"],
+  "engineering-relationships": ["engineering", "relationships"],
+  "engineering-reports": ["engineering", "reports"],
+  enterprise: ["enterprise", null],
+  scenario: ["scenario", null],
+  reports: ["reports", null],
+  assistant: ["assistant", null],
+  settings: ["settings", null],
+  system: ["system", null],
+};
+
+let screenOverride = Boolean(params.get("screen"));
+
+function routeFromHash() {
+  const screen = screenOverride ? params.get("screen") : null;
+  if (screen && SCREEN_ROUTES[screen]) {
+    const [name, sub] = SCREEN_ROUTES[screen];
+    return { name, sub };
+  }
+  const raw = location.hash.replace(/^#\/?/, "");
+  const parts = raw.split("/").filter(Boolean);
+  if (!parts.length) return { name: "workbench", sub: null };
+  const [head, sub] = parts;
+  if (head === "engineering") return { name: "engineering", sub: sub || "activities" };
+  if (["workbench", "enterprise", "scenario", "reports", "assistant", "settings", "system"].includes(head)) return { name: head, sub: null };
+  return { name: "workbench", sub: null };
+}
+
+function syncViewForRoute() {
+  if (state.route.name !== "engineering") return;
+  if (state.route.sub === "gantt") state.eng.view = "gantt";
+  else if (state.route.sub === "wbs") state.eng.view = "table";
+  else if (state.route.sub === "activities" && !state.eng.view) state.eng.view = "split";
+}
+
+function navigateTo(hash) {
+  screenOverride = false;
+  if (location.hash === hash) { state.route = routeFromHash(); syncViewForRoute(); render(); return; }
+  location.hash = hash;
+}
+
+function contextFor(route) {
+  if (!state.settings.contextAccent) return "engineering";
+  if (route.name === "enterprise") return "enterprise";
+  if (route.name === "scenario") return "scenario";
+  if (route.name === "assistant") return "ai";
+  return "engineering";
+}
+
+/* ============================== Render ============================== */
+
+let restoreFocus = false;
+
+function applyShell() {
+  const root = document.documentElement;
+  root.lang = state.lang;
+  root.dir = state.lang === "fa" ? "rtl" : "ltr";
+  root.dataset.theme = state.theme;
+  root.dataset.density = state.density;
+  root.dataset.context = contextFor(state.route);
+  root.dataset.motion = state.settings.motion ? "reduced" : "full";
+  root.dataset.focusRing = state.settings.focusRing ? "always" : "auto";
+  document.body.dataset.device = state.device;
+
+  const themeBtn = $("#theme-toggle");
+  if (themeBtn) {
+    const next = state.theme === "light" ? "dark" : "light";
+    themeBtn.setAttribute("aria-label", state.lang === "fa"
+      ? `تغییر به پوستهٔ ${next === "dark" ? "تیره" : "روشن"}`
+      : `Switch to ${next} theme`);
+    themeBtn.title = state.theme === "light" ? t(state.lang, "common.dark") : t(state.lang, "common.light");
+  }
+  const langSel = $("#lang-select");
+  if (langSel) langSel.value = state.lang;
+  const ctxSel = $("#context-select");
+  if (ctxSel) {
+    const map = { workbench: "workbench", engineering: "engineering", enterprise: "enterprise", scenario: "scenario", reports: "reports", assistant: "ai" };
+    ctxSel.value = map[state.route.name] || "workbench";
+  }
+  $$("[data-device-btn]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.deviceBtn === state.device)));
+
+  const meta = $("#statusbar-meta");
+  if (meta) {
+    const themeName = state.theme === "light" ? `Titanium Light · ${t(state.lang, "common.light")}` : `Deep Navy · ${t(state.lang, "common.dark")}`;
+    const dir = state.lang === "fa" ? "FA-RTL" : "EN-LTR";
+    meta.textContent = `${project.id} · ${themeName} · ${t(state.lang, `common.${state.density}`)} · ${dir} · ${t(state.lang, `common.${state.device}`)} · build proto-1.0`;
+  }
+  const demo = $(".statusbar__demo");
+  if (demo) demo.innerHTML = `<span class="statusbar__dot" aria-hidden="true"></span> ${esc(t(state.lang, "status.demo"))}`;
+}
+
+function screenHtml() {
+  switch (state.route.name) {
+    case "workbench": return renderWorkbench(state);
+    case "engineering": return renderEngineering(state, state.route.sub);
+    case "enterprise": return renderEnterprise(state);
+    case "scenario": return renderScenario(state);
+    case "reports": return renderReports(state);
+    case "assistant": return renderAssistantPage(state);
+    case "settings": return renderSettings(state);
+    case "system": return renderSystem(state);
+    default: return renderWorkbench(state);
+  }
+}
+
+function render() {
+  applyShell();
+  const view = $("#view");
+  view.innerHTML = screenHtml();
+  updateNav();
+  renderOverlays();
+  afterRender();
+  if (state.route.name === "engineering") saveEngView();
+}
+
+function updateNav() {
+  const key = state.route.name === "assistant" ? "ai" : state.route.name;
+  $$(".rail__item").forEach((a) => {
+    if (a.dataset.nav === key) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+}
+
+function afterRender() {
+  bindSplit();
+  bindDetailsResize();
+  bindGanttTimescaleDrag();
+  if (restoreFocus) {
+    const input = $('[data-role="eng-search"]');
+    if (input) {
+      input.focus();
+      const len = input.value.length;
+      try { input.setSelectionRange(len, len); } catch { /* type=search */ }
+    }
+    restoreFocus = false;
+  }
+}
+
+function renderOverlays() {
+  const drawerRoot = $("#drawer-root");
+  if (overlay.assistant) {
+    drawerRoot.innerHTML = renderAssistantDrawer(state);
+  } else {
+    drawerRoot.innerHTML = "";
+  }
+}
+
+/* ============================== Split pane behaviour ============================== */
+
+let splitCleanup = null;
+function bindSplit() {
+  if (splitCleanup) { splitCleanup(); splitCleanup = null; }
+  const split = $("#eng-split");
+  if (!split) return;
+  const left = $('[data-pane="left"]', split);
+  const right = $('[data-pane="gantt"]', split);
+  const resizer = $(".split__resizer", split);
+  if (!left || !right) return;
+
+  let syncing = false;
+  const onLeft = () => { if (syncing) return; syncing = true; right.scrollTop = left.scrollTop; syncing = false; };
+  const onRight = () => { if (syncing) return; syncing = true; left.scrollTop = right.scrollTop; syncing = false; };
+  left.addEventListener("scroll", onLeft, { passive: true });
+  right.addEventListener("scroll", onRight, { passive: true });
+
+  let dragging = false;
+  const onDown = (e) => {
+    if (!resizer) return;
+    dragging = true;
+    resizer.classList.add("is-dragging");
+    try { resizer.setPointerCapture?.(e.pointerId); } catch { /* synthetic or released pointer */ }
+    e.preventDefault();
+  };
+  const onMove = (e) => {
+    if (!dragging) return;
+    const rect = split.getBoundingClientRect();
+    const raw = document.documentElement.dir === "rtl"
+      ? ((rect.right - e.clientX) / rect.width) * 100
+      : ((e.clientX - rect.left) / rect.width) * 100;
+    const pct = Math.min(78, Math.max(26, raw));
+    split.style.gridTemplateColumns = `${pct}% 5px minmax(0,1fr)`;
+  };
+  const onUp = () => { dragging = false; resizer?.classList.remove("is-dragging"); };
+  resizer?.addEventListener("pointerdown", onDown);
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+
+  const onKey = (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const current = parseFloat(split.style.gridTemplateColumns) || 54;
+    const next = Math.min(78, Math.max(26, current + (e.key === "ArrowRight" ? 3 : -3)));
+    split.style.gridTemplateColumns = `${next}% 5px minmax(0,1fr)`;
+    e.preventDefault();
+  };
+  resizer?.addEventListener("keydown", onKey);
+
+  splitCleanup = () => {
+    left.removeEventListener("scroll", onLeft);
+    right.removeEventListener("scroll", onRight);
+    resizer?.removeEventListener("pointerdown", onDown);
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    resizer?.removeEventListener("keydown", onKey);
+  };
+}
+
+let detailsCleanup = null;
+function bindDetailsResize() {
+  if (detailsCleanup) { detailsCleanup(); detailsCleanup = null; }
+  const dock = $("#eng-dock");
+  const handle = dock ? $(".details-resizer", dock) : null;
+  if (!dock || !handle) return;
+  const clamp = (w) => Math.round(Math.max(310, Math.min(560, w)));
+  const apply = (w) => {
+    state.eng.detailsWidth = clamp(w);
+    dock.style.setProperty("--details-w", `${state.eng.detailsWidth}px`);
+  };
+  let dragging = false;
+  let startX = 0;
+  let startW = state.eng.detailsWidth;
+  const rtl = () => document.documentElement.dir === "rtl";
+  const onDown = (e) => {
+    dragging = true;
+    startX = e.clientX;
+    startW = state.eng.detailsWidth;
+    handle.classList.add("is-dragging");
+    try { handle.setPointerCapture?.(e.pointerId); } catch { /* synthetic or released pointer: window listeners still drive the drag */ }
+    e.preventDefault();
+  };
+  const onMove = (e) => {
+    if (!dragging) return;
+    const delta = rtl() ? startX - e.clientX : e.clientX - startX;
+    apply(startW + delta);
+  };
+  const onUp = () => {
+    if (!dragging) return;
+    dragging = false;
+    handle.classList.remove("is-dragging");
+    saveEngView();
+  };
+  const onKey = (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const step = e.key === "ArrowRight" ? 20 : -20;
+    apply(state.eng.detailsWidth + (rtl() ? -step : step));
+    saveEngView();
+    e.preventDefault();
+  };
+  handle.addEventListener("pointerdown", onDown);
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  handle.addEventListener("keydown", onKey);
+  detailsCleanup = () => {
+    handle.removeEventListener("pointerdown", onDown);
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    handle.removeEventListener("keydown", onKey);
+  };
+}
+
+/* ============================== Dialogs, menus, toasts ============================== */
+
+/* Timescale drag, the way P6 documents it (Help p.327): grab the minor time unit row and drag it
+   right to expand the visible area, left to contract it; grab the major time unit row to move the
+   visible timeperiod. The scale multiplier is session view state; the pan is plain scrolling.
+   The state lives outside the binder because a scale change re-renders the chart, and afterRender
+   re-binds the handlers in the middle of the drag. */
+let ganttDrag = null;
+let ganttDragCleanup = null;
+function bindGanttTimescaleDrag() {
+  if (ganttDragCleanup) { ganttDragCleanup(); ganttDragCleanup = null; }
+  const ticks = $('[data-gantt-drag="scale"]');
+  const months = $('[data-gantt-drag="pan"]');
+  const pane = $(".split__pane--gantt");
+  if (!ticks && !months) return;
+  const clampScale = (s) => Math.round(Math.max(0.6, Math.min(2.4, s)) * 1000) / 1000;
+  const down = (kind, el) => (e) => {
+    ganttDrag = { kind, startX: e.clientX, startScale: state.eng.scale, startScroll: pane ? pane.scrollLeft : 0 };
+    el.classList.add("is-gantt-dragging");
+    /* Capture is best-effort: a synthetic or already-released pointer has no active pointer id, and
+       a drag that cannot capture still tracks fine through the window listeners. */
+    try { el.setPointerCapture?.(e.pointerId); } catch { /* no active pointer */ }
+    e.preventDefault();
+  };
+  const move = (e) => {
+    if (!ganttDrag) return;
+    const dx = e.clientX - ganttDrag.startX;
+    if (ganttDrag.kind === "scale") {
+      const next = clampScale(ganttDrag.startScale + dx / 400);
+      if (next === state.eng.scale) return;
+      state.eng.scale = next;
+      render();
+    } else if (pane) {
+      pane.scrollLeft = Math.max(0, ganttDrag.startScroll - dx);
+    }
+  };
+  const up = () => {
+    if (!ganttDrag) return;
+    document.querySelectorAll(".is-gantt-dragging").forEach((n) => n.classList.remove("is-gantt-dragging"));
+    if (ganttDrag.kind === "scale") saveEngView();
+    ganttDrag = null;
+  };
+  const onScaleDown = ticks ? down("scale", ticks) : null;
+  const onPanDown = months ? down("pan", months) : null;
+  if (ticks) ticks.addEventListener("pointerdown", onScaleDown);
+  if (months) months.addEventListener("pointerdown", onPanDown);
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  ganttDragCleanup = () => {
+    ticks.removeEventListener("pointerdown", onScaleDown);
+    months.removeEventListener("pointerdown", onPanDown);
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+  };
+}
+
+let dialogState = null;
+
+function openDialog({ title, subtitle, body, iconName = "info", tone = "", confirmLabel = t(state.lang, "common.confirm"), cancelLabel = t(state.lang, "common.cancel"), onConfirm, autofocus = "cancel", wide = false, hideCancel = false, focus = null }) {
+  closeMenu();
+  dialogState = { onConfirm };
+  const root = $("#dialog-root");
+  root.innerHTML = `<div class="overlay is-visible" data-action="dialog-cancel"></div>
+    <div class="dialog ${wide ? "dialog--wide" : ""} is-open" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <div class="dialog__head">
+        <span class="dialog__icon ${tone}">${icon(iconName)}</span>
+        <div style="flex:1">
+          <h2 id="dialog-title">${esc(title)}</h2>
+          ${subtitle ? `<p class="sub">${esc(subtitle)}</p>` : ""}
+        </div>
+        <button class="icon-btn" type="button" data-action="dialog-cancel" aria-label="${esc(t(state.lang, "common.close"))}">${icon("close", "icon-sm")}</button>
+      </div>
+      <div class="dialog__body">${body}</div>
+      <div class="dialog__foot">
+        ${hideCancel ? "" : `<button class="btn btn--sm" type="button" data-action="dialog-cancel" data-autofocus="${autofocus === "cancel"}">${esc(cancelLabel)}</button>`}
+        <button class="btn btn--sm btn--primary" type="button" data-action="dialog-confirm" data-autofocus="${autofocus === "confirm" || hideCancel}">${esc(confirmLabel)}</button>
+      </div>
+    </div>`;
+  /* A dialog that rebuilds itself after each action (the Command Bar customizer) passes `focus` so the
+     control the user just used keeps focus instead of jumping to the footer button. */
+  const focusTarget = (focus ? $(focus, root) : null) || $(`[data-autofocus="true"]`, root) || $("button", root);
+  setTimeout(() => focusTarget?.focus(), 20);
+}
+
+function closeDialog() {
+  dialogState = null;
+  $("#dialog-root").innerHTML = "";
+}
+
+let menuState = null;
+function openMenu(x, y, items, meta = {}) {
+  closeMenu();
+  menuState = { items, meta };
+  const root = $("#menu-root");
+  const html = items.map((it, i) => {
+    if (it.sep) return '<div class="menu__sep"></div>';
+    if (it.labelOnly) return `<div class="menu__label">${esc(it.labelOnly)}</div>`;
+    return `<button type="button" class="menu__item" data-menu-index="${i}" ${it.disabled ? "disabled" : ""} ${it.title ? `title="${esc(it.title)}"` : ""}>
+      ${it.icon ? icon(it.icon, "icon-sm") : ""}<span>${esc(it.label)}</span>${it.kbd ? `<span class="menu__shortcut">${esc(it.kbd)}</span>` : ""}</button>`;
+  }).join("");
+  root.innerHTML = `<div class="menu" role="menu" style="left:${x}px;top:${y}px">${html}</div>`;
+  const menu = $(".menu", root);
+  const rect = menu.getBoundingClientRect();
+  menu.style.left = `${Math.min(x, window.innerWidth - rect.width - 8)}px`;
+  menu.style.top = `${Math.min(y, window.innerHeight - rect.height - 8)}px`;
+  setTimeout(() => menu.querySelector("button:not(:disabled)")?.focus(), 10);
+  document.addEventListener("click", onDocClickCloseMenu, true);
+  document.addEventListener("keydown", onMenuKey);
+}
+function onDocClickCloseMenu(e) {
+  if (!e.target.closest(".menu") && !e.target.closest("[data-action='context-menu']")) closeMenu();
+}
+function onMenuKey(e) {
+  if (e.key === "Escape") { closeMenu(); }
+}
+function closeMenu() {
+  menuState = null;
+  $("#menu-root").innerHTML = "";
+  document.removeEventListener("click", onDocClickCloseMenu, true);
+  document.removeEventListener("keydown", onMenuKey);
+}
+
+function toast(title, msg, tone = "success") {
+  const root = $("#toast-root");
+  const el = document.createElement("div");
+  el.className = `toast toast--${tone}`;
+  el.innerHTML = `${icon(tone === "warning" ? "alert" : tone === "info" ? "info" : "check")}<div><div class="toast__title">${esc(title)}</div>${msg ? `<div class="toast__msg">${esc(msg)}</div>` : ""}</div>`;
+  root.appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .2s"; setTimeout(() => el.remove(), 220); }, 4200);
+}
+
+function toastFor(code) {
+  const L = state.lang;
+  const map = {
+    schedule: [t(L, "wb.today"), t(L, "common.demoOnly")],
+    layout: [t(L, "eng.layout"), t(L, "common.demoOnly")],
+    share: [t(L, "eng.share"), L === "fa" ? "در محصول واقعی پیوند اشتراک ساخته می‌شود؛ اینجا چیزی ارسال نشد." : "A share link would be created in the product; nothing was sent here."],
+    export: [t(L, "common.export"), t(L, "rep.exportNote")],
+    period: [t(L, "common.period"), L === "fa" ? "دورهٔ نمایشی اکتبر ۲۰۲۶ ثابت است." : "The demo keeps the October 2026 period."],
+    template: [t(L, "rep.template"), t(L, "common.demoOnly")],
+    filter: [t(L, "common.filter"), L === "fa" ? "فیلترهای پیشرفته در این نمونه خلاصه شده‌اند." : "Advanced filters are simplified in this demo."],
+    attach: [t(L, "ai.attach"), L === "fa" ? "پیوست فایل متصل نیست." : "File attachments are not connected."],
+    thread: [t(L, "ai.newThread"), L === "fa" ? "مدیریت گفت‌وگو نمایشی است." : "Thread management is illustrative."],
+    locked: [t(L, "common.readOnly"), t(L, "eng.editDisabled")],
+    readonly: [t(L, "common.readOnly"), t(L, "eng.editDisabled")],
+    preference: [t(L, "sys.toastTitle"), t(L, "sys.toastMsg")],
+    copied: [t(L, "eng.copyId"), L === "fa" ? "شناسه در حافظه کپی شد." : "Activity ID copied to the clipboard."],
+    density: [t(L, "common.density"), t(L, "common.demoOnly")],
+    language: [t(L, "common.language"), t(L, "common.demoOnly")],
+    motion: [t(L, "set.reducedMotion"), t(L, "set.saved")],
+    help: [t(L, "common.details"), t(L, "login.note")],
+  };
+  const [title, msg] = map[code] || [t(L, "common.details"), t(L, "common.demoOnly")];
+  toast(title, msg, code === "locked" || code === "readonly" ? "warning" : "success");
+}
+
+/* ============================== Command palette ============================== */
+
+const PALETTE_ITEMS = [
+  ["workbench", "nav.workbench", "#/workbench", "home"],
+  ["engineering", "nav.engineering", "#/engineering/activities", "network"],
+  ["wbs", "eng.tabWbs", "#/engineering/wbs", "layers"],
+  ["gantt", "eng.tabGantt", "#/engineering/gantt", "gantt"],
+  ["resources", "eng.tabResources", "#/engineering/resources", "users"],
+  ["costs", "eng.tabCosts", "#/engineering/costs", "coins"],
+  ["progress", "eng.tabProgress", "#/engineering/progress", "chart"],
+  ["baselines", "eng.tabBaselines", "#/engineering/baselines", "flag"],
+  ["calendars", "eng.tabCalendars", "#/engineering/calendars", "calendar"],
+  ["relationships", "eng.tabRelationships", "#/engineering/relationships", "network"],
+  ["reports", "nav.reports", "#/reports", "doc"],
+  ["enterprise", "nav.enterprise", "#/enterprise", "building"],
+  ["scenario", "nav.scenario", "#/scenario", "branch"],
+  ["ai", "nav.ai", "#/assistant", "spark"],
+  ["settings", "nav.settings", "#/settings", "gear"],
+  ["system", "nav.system", "#/system", "grid"],
+];
+
+function openPalette() {
+  const L = state.lang;
+  const items = PALETTE_ITEMS.map(([, key, href, ic]) => `<button type="button" class="menu__item" data-palette-href="${href}" data-search="${esc(t(L, key).toLowerCase())} ${esc(ic)}">${icon(ic, "icon-sm")}<span>${esc(t(L, key))}</span><span class="menu__shortcut">${esc(href.replace("#/", ""))}</span></button>`).join("");
+  const acts = activities.map((a) => `<button type="button" class="menu__item" data-palette-activity="${a.id}" data-search="${esc(`${a.id} ${a.name.en} ${a.name.fa}`.toLowerCase())}">${icon("table", "icon-sm")}<span>${esc(a.id)} — ${esc(a.name[L] || a.name.en)}</span></button>`).join("");
+  openDialog({
+    title: t(L, "common.searchPlaceholder"),
+    body: `<label class="sr-only" for="palette-input">${esc(t(L, "common.search"))}</label>
+      <input class="input" id="palette-input" data-role="palette-input" placeholder="${esc(t(L, "common.searchPlaceholder"))}" autocomplete="off" data-autofocus="true" />
+      <div style="margin-top:10px;max-height:340px;overflow:auto" id="palette-list">
+        <div class="menu__label">${esc(t(L, "wb.envTitle"))}</div>${items}
+        <div class="menu__label">${esc(t(L, "eng.tabActivities"))}</div>${acts}
+      </div>`,
+    confirmLabel: t(L, "common.close"),
+    cancelLabel: t(L, "common.cancel"),
+    iconName: "search",
+    onConfirm: closeDialog,
+  });
+  setTimeout(() => $("#palette-input")?.focus(), 30);
+}
+
+/* ============================== Activity helpers ============================== */
+
+function selectActivity(id, { open = true, tab } = {}) {
+  state.eng.selectedId = id;
+  if (open) state.eng.detailsOpen = true;
+  if (tab) state.eng.detailTab = tab;
+  render();
+  if (open && state.device === "desktop") setTimeout(() => $('#details-panel [data-action="toggle-details"]')?.focus(), 30);
+}
+
+function openActivity(id, tab) {
+  overlay.assistant = false;
+  state.eng.selectedId = id;
+  state.eng.detailsOpen = true;
+  if (tab) state.eng.detailTab = tab;
+  render();
+  setTimeout(() => $('#details-panel [data-action="toggle-details"], .drawer [data-action="toggle-details"]')?.focus(), 30);
+}
+
+function closeDetails() {
+  state.eng.detailsOpen = false;
+  overlay.activity = null;
+  render();
+}
+
+function closeDrawers() {
+  overlay.activity = null;
+  overlay.assistant = false;
+  render();
+}
+
+/* Undo/redo for Engineering state — view keys and the session project data (activities, links,
+   per-activity meta). Data edits are session-only: a reload returns the shipped project (D-33). */
+let engUndo = [];
+let engRedo = [];
+const ENG_SNAPSHOT_KEYS = ["collapsed", "groupCollapsed", "groupLevels", "group", "sort", "filter", "status", "criticalOnly", "codeFilter", "barStyle", "detailsOpen", "detailsWidth", "selectedId", "columns", "showLinks", "showLinkLabels", "showNonWork", "showLegend", "toolbars", "edits", "clipMarked"];
+function dataSnapshot() {
+  return {
+    acts: activities.map((a) => ({ ...a, name: { ...a.name } })),
+    nodes: wbsNodes.map((n) => ({ ...n, name: { ...n.name } })),
+    links: state.eng.links.map((l) => ({ ...l })),
+    meta: JSON.parse(JSON.stringify(state.eng.meta || {})),
+    cals: calendars.map((c) => ({ ...c, name: { ...c.name }, workweek: [...c.workweek], exceptions: (c.exceptions || []).map((x) => ({ ...x, name: x.name ? { ...x.name } : x.name })) })),
+  };
+}
+function restoreData(d) {
+  activities.length = 0;
+  for (const a of d.acts) activities.push(a);
+  if (d.nodes) {
+    wbsNodes.length = 0;
+    for (const n of d.nodes) wbsNodes.push(n);
+  }
+  if (d.cals) {
+    calendars.length = 0;
+    for (const c of d.cals) calendars.push(c);
+  }
+  state.eng.links = d.links.map((l) => ({ ...l }));
+  state.eng.meta = JSON.parse(JSON.stringify(d.meta));
+  rebuildModel();
+}
+function pushUndo() {
+  const snap = {};
+  for (const k of ENG_SNAPSHOT_KEYS) snap[k] = JSON.parse(JSON.stringify(state.eng[k] ?? null));
+  snap.data = dataSnapshot();
+  engUndo.push(snap);
+  if (engUndo.length > 40) engUndo.shift();
+  engRedo = [];
+  return snap;
+}
+function undoEng() {
+  const snap = engUndo.pop();
+  if (!snap) { toast(t(state.lang, "eng.undo"), t(state.lang, "eng.undoEmpty"), "info"); return; }
+  engRedo.push({ keys: Object.fromEntries(ENG_SNAPSHOT_KEYS.map((k) => [k, JSON.parse(JSON.stringify(state.eng[k] ?? null))])), data: dataSnapshot() });
+  for (const [k, v] of Object.entries(snap)) if (k !== "data" && v !== null) state.eng[k] = v;
+  if (snap.data) restoreData(snap.data);
+  if (snap.rows) restoreRows(snap.rows);
+  saveEngView();
+  render();
+  toast(t(state.lang, "eng.undo"), t(state.lang, "eng.undoDone"), "success");
+}
+function redoEng() {
+  const snap = engRedo.pop();
+  if (!snap) { toast(t(state.lang, "eng.redo"), t(state.lang, "eng.redoEmpty"), "info"); return; }
+  engUndo.push({ ...snap.keys, data: dataSnapshot() });
+  for (const [k, v] of Object.entries(snap.keys)) if (v !== null) state.eng[k] = v;
+  restoreData(snap.data);
+  saveEngView();
+  render();
+  toast(t(state.lang, "eng.redo"), t(state.lang, "eng.redoDone"), "success");
+}
+function selectedEditIds() {
+  if (state.eng.checked.length) return [...state.eng.checked];
+  return state.eng.selectedId ? [state.eng.selectedId] : [];
+}
+/* Cell block the clipboard can carry. Durations and dates are produced by the
+   product scheduler, so the prototype copies values it can honestly show. */
+const CLIP_FIELDS = ["name", "pct", "cost"];
+let engClipboard = null;
+
+function actById(id) { return activities.find((x) => x.id === id) || null; }
+function clipValue(a, field) { return field === "name" ? { ...a.name } : a[field]; }
+function snapshotRows(ids) {
+  const map = {};
+  for (const id of ids) { const a = actById(id); if (a) map[id] = { name: { ...a.name }, pct: a.pct, cost: a.cost, status: a.status }; }
+  return map;
+}
+function restoreRows(map) {
+  for (const [id, vals] of Object.entries(map || {})) {
+    const a = actById(id);
+    if (a) { a.name = { ...vals.name }; a.pct = vals.pct; a.cost = vals.cost; a.status = vals.status; }
+  }
+}
+function markEdited(id, fields) {
+  const cur = state.eng.edits[id] || {};
+  for (const f of fields) cur[f] = true;
+  state.eng.edits[id] = cur;
+}
+function editedCellCount() {
+  return Object.values(state.eng.edits).reduce((n, row) => n + Object.keys(row).length, 0);
+}
+
+function copySelection(mode = "copy", kind = "cells") {
+  const L = state.lang;
+  const ids = selectedEditIds();
+  if (!ids.length) { toast(t(L, "eng.copy"), t(L, "eng.clipboardEmpty"), "warning"); return; }
+  const rows = ids.map(actById).filter(Boolean);
+  if (!rows.length) { toast(t(L, "eng.copy"), t(L, "eng.clipboardEmpty"), "warning"); return; }
+  const lines = rows.map((a) => [a.id, a.name.en, a.pct, a.cost].join("\t")).join("\n");
+  if (kind === "rows") {
+    /* Whole activities on the clipboard (Help p.208-209): Paste duplicates them, or moves them when the
+       clipboard came from Cut. The row payload carries the fields that define an activity, not a cell block. */
+    engClipboard = {
+      mode, kind: "rows", sourceIds: rows.map((a) => a.id), fields: [], text: lines,
+      rows: rows.map((a) => ({ name: { ...a.name }, node: a.node, kind: a.kind, duration: a.duration, start: a.start })),
+    };
+    copyText(lines, true);
+    if (mode === "cut") { pushUndo(); state.eng.clipMarked = rows.map((a) => a.id); render(); }
+    toast(t(L, mode === "cut" ? "eng.cut" : "eng.copy"), t(L, mode === "cut" ? "eng.cutActivities" : "eng.copiedActivities", { n: rows.length }), "success");
+    return;
+  }
+  const block = rows.map((a) => CLIP_FIELDS.map((f) => clipValue(a, f)));
+  engClipboard = { mode, kind: "cells", sourceIds: rows.map((a) => a.id), block, fields: [...CLIP_FIELDS], text: lines };
+  copyText(lines, true);
+  if (mode === "cut") { pushUndo(); state.eng.clipMarked = rows.map((a) => a.id); render(); }
+  toast(t(L, mode === "cut" ? "eng.cut" : "eng.copy"), t(L, mode === "cut" ? "eng.cutRows" : "eng.copiedRows", { n: rows.length }), "success");
+}
+
+function pasteClipboard() {
+  const L = state.lang;
+  if (!engClipboard) { toast(t(L, "eng.paste"), t(L, "eng.clipboardEmpty"), "warning"); return; }
+  const ids = selectedEditIds();
+  if (!ids.length) { toast(t(L, "eng.paste"), t(L, "eng.pasteNoTarget"), "warning"); return; }
+  const moving = engClipboard.mode === "cut";
+  const rowsKind = engClipboard.kind === "rows";
+  openDialog({
+    title: t(L, "eng.paste"),
+    subtitle: t(L, "common.sessionOnly"),
+    iconName: "paste",
+    body: rowsKind
+      ? `<p>${esc(t(L, "eng.pasteRowsBody", { n: engClipboard.rows.length, mode: t(L, moving ? "eng.cut" : "eng.copy") }))}</p>
+        ${moving ? `<p class="secondary">${esc(t(L, "eng.pasteRowsMoveNote"))}</p>` : ""}
+        <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.pasteSessionNote"))}</span></div>`
+      : `<p>${esc(t(L, "eng.pasteSessionBody", { rows: ids.length, cols: engClipboard.fields.length, from: engClipboard.sourceIds.length }))}</p>
+        ${moving ? `<p class="secondary">${esc(t(L, "eng.pasteMoves"))}</p>` : ""}
+        <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.pasteSessionNote"))}</span></div>`,
+    confirmLabel: t(L, "eng.paste"),
+    autofocus: "confirm",
+    onConfirm: () => { applyPaste(ids); closeDialog(); },
+  });
+}
+
+/* Paste of whole activities (Help p.208-209). Copy then Paste adds a duplicate of every copied activity
+   under the target's WBS element with a fresh ID; Cut then Paste moves the activities to that element
+   instead. Nothing is written outside the session and both paths are undoable. */
+function pasteActivityRows(targetIds) {
+  const L = state.lang;
+  const moving = engClipboard.mode === "cut";
+  const target = actById(targetIds[targetIds.length - 1]);
+  const node = target ? target.node : null;
+  const code = target && nodesById.get(node) ? nodesById.get(node).code : "";
+  let created = 0, moved = 0;
+  pushUndo();
+  engClipboard.rows.forEach((src, i) => {
+    if (moving) {
+      const a = actById(engClipboard.sourceIds[i]);
+      if (!a) return;
+      const to = node || a.node;
+      if (a.node !== to) { a.node = to; a.wbs = to; }
+      moved += 1;
+      return;
+    }
+    const model = actById(engClipboard.sourceIds[i]);
+    if (!model) return;
+    const copy = {
+      ...model, id: nextActivityId(), name: { ...src.name }, pct: 0, status: "planned",
+      critical: false, float: 0, node: node || src.node, kind: src.kind, duration: src.duration, start: src.start,
+    };
+    copy.wbs = copy.node;
+    copy.finish = finishOf(copy);
+    copy.baselineFinish = copy.finish;
+    activities.push(copy);
+    created += 1;
+  });
+  if (moving) {
+    state.eng.clipMarked = [];
+    engClipboard = { ...engClipboard, mode: "copy" };
+  }
+  rebuildModel();
+  render();
+  if (created) toast(t(L, "eng.paste"), t(L, "eng.pasteRowsDone", { n: created }), "success");
+  else if (moved) toast(t(L, "eng.paste"), t(L, "eng.pasteRowsMoved", { n: moved, code }), "success");
+  else toast(t(L, "eng.paste"), t(L, "eng.pasteRowsNoMove"), "warning");
+}
+
+function applyPaste(targetIds) {
+  if (!engClipboard) return;
+  if (engClipboard.kind === "rows") return pasteActivityRows(targetIds);
+  const before = snapshotRows([...targetIds, ...(engClipboard.mode === "cut" ? engClipboard.sourceIds : [])]);
+  const snap = pushUndo();
+  snap.rows = before;
+  targetIds.forEach((id, i) => {
+    const a = actById(id);
+    const row = engClipboard.block[i % engClipboard.block.length];
+    if (!a || !row) return;
+    engClipboard.fields.forEach((f, j) => {
+      if (f === "name") a.name = { ...row[j] };
+      else a[f] = row[j];
+      markEdited(id, [f]);
+    });
+    a.status = statusFromPct(a);
+  });
+  if (engClipboard.mode === "cut") {
+    for (const id of engClipboard.sourceIds) {
+      /* Cut then Paste is a move: every source row keeps nothing behind except on the rows that
+         are also the targets (that case is already covered by targetIds.includes(id)). */
+      const a = actById(id);
+      if (!a || targetIds.includes(id)) continue;
+      a.pct = 0; a.cost = 0; a.status = statusFromPct(a);
+      markEdited(id, ["pct", "cost"]);
+    }
+    state.eng.clipMarked = [];
+    engClipboard = { ...engClipboard, mode: "copy" };
+  }
+  render();
+  const n = targetIds.length * engClipboard.fields.length;
+  toast(t(state.lang, "eng.paste"), t(state.lang, "eng.pasteDone", { n }), "success");
+}
+
+function statusFromPct(a) {
+  if (a.pct >= 100) return "complete";
+  if (!a.pct) return a.status === "watch" ? "watch" : "planned";
+  return "active";
+}
+
+function deleteSelection() {
+  const L = state.lang;
+  const ids = selectedEditIds();
+  if (!ids.length) { toast(t(L, "eng.delete"), t(L, "eng.clipboardEmpty"), "warning"); return; }
+  openDialog({
+    title: t(L, "eng.delete"),
+    subtitle: t(L, "common.sessionOnly"),
+    iconName: "trash",
+    tone: "dialog__icon--warning",
+    body: `<p>${esc(t(L, "eng.deleteSessionBody", { n: ids.length }))}</p>
+      <div class="context-note" style="margin-top:10px">${icon("lock", "icon-sm")}<span>${esc(t(L, "eng.deleteSessionNote"))}</span></div>`,
+    confirmLabel: t(L, "eng.delete"),
+    autofocus: "confirm",
+    onConfirm: () => {
+      const before = snapshotRows(ids);
+      const snap = pushUndo();
+      snap.rows = before;
+      for (const id of ids) {
+        const a = actById(id);
+        if (!a) continue;
+        a.pct = 0; a.cost = 0; a.status = statusFromPct(a);
+        markEdited(id, ["pct", "cost"]);
+      }
+      closeDialog();
+      render();
+      toast(t(L, "eng.delete"), t(L, "eng.deleteDone", { n: ids.length }), "info");
+    },
+  });
+}
+
+function toolbarsDialog() {
+  const L = state.lang;
+  const s = state.eng.toolbars;
+  openDialog({
+    title: t(L, "eng.toolbars"),
+    subtitle: t(L, "eng.toolbarsNote"),
+    iconName: "layers",
+    body: `<div class="stack">
+      <label class="check"><input type="checkbox" data-field="tbCommand" ${s.command ? "checked" : ""} />${esc(t(L, "eng.toolbarCommand"))}</label>
+      <label class="check"><input type="checkbox" data-field="tbFilter" ${s.filter ? "checked" : ""} />${esc(t(L, "eng.toolbarFilter"))}</label>
+      <label class="check"><input type="checkbox" data-field="tbView" ${s.view ? "checked" : ""} />${esc(t(L, "eng.toolbarView"))}</label>
+    </div>
+    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.toolbarsSessionNote"))}</span></div>`,
+    confirmLabel: t(L, "common.apply"),
+    autofocus: "confirm",
+    onConfirm: (data) => {
+      pushUndo();
+      state.eng.toolbars = { command: Boolean(data.tbCommand), filter: Boolean(data.tbFilter), view: Boolean(data.tbView) };
+      saveEngView();
+      render();
+    },
+  });
+}
+
+function toggleToolbar(which) {
+  pushUndo();
+  state.eng.toolbars[which] = !state.eng.toolbars[which];
+  saveEngView();
+  render();
+}
+
+/* Tools ▸ Customize ▸ Toolbars, for the Engineering Command Bar (Help p.47–51): add a command to the
+   bar, take one off, move it inside its group, lock the positions, or return to the shipped bar.
+   The registry in screens-eng.js is the only source, so the dialog can never list a command the bar
+   does not draw. Choices are preferences — the product keeps them in the user's preference file — so
+   they survive a reload and are not part of the view Undo stack. */
+let barSel = null;
+
+const barSeqAll = () => {
+  const sub = state.route.sub || "activities";
+  const view = sub === "gantt" ? "gantt" : sub === "wbs" ? "wbs" : state.eng.view;
+  return cmdbarRegistry(state, sub, view);
+};
+function barSeq() {
+  const saved = Array.isArray(state.cmdBar.order) ? state.cmdBar.order : [];
+  const idx = (id) => { const i = saved.indexOf(id); return i < 0 ? 1e3 : i; };
+  return barSeqAll().slice().sort((a, b) => idx(a.id) - idx(b.id));
+}
+function barWrite() { writePrefs(); render(); }
+function barMaterialize() {
+  const saved = Array.isArray(state.cmdBar.order) ? state.cmdBar.order : [];
+  const seq = barSeq().map((c) => c.id);
+  state.cmdBar.order = [...seq, ...saved.filter((id) => !seq.includes(id))];
+}
+function barShow(id, show) {
+  if (!id) return toast(t(state.lang, "eng.customizeBar"), t(state.lang, "eng.barPickFirst"), "warning");
+  const hidden = new Set(state.cmdBar.hidden);
+  if (show) hidden.delete(id); else hidden.add(id);
+  /* One Engineering-wide preference, not one per sub-page: a command taken off the bar stays off
+     when the user walks to Baselines and back, so the list is kept as a set rather than trimmed to
+     the commands the current page happens to draw. */
+  state.cmdBar.hidden = Array.from(hidden);
+  barSel = { id, where: show ? "on" : "off" };
+  barWrite();
+  customizeBarDialog(`[data-action="bar-${show ? "add" : "remove"}"]`);
+}
+function barMove(id, dir) {
+  if (!id) return toast(t(state.lang, "eng.customizeBar"), t(state.lang, "eng.barPickFirst"), "warning");
+  if (state.cmdBar.locked) return toast(t(state.lang, "eng.customizeBar"), t(state.lang, "eng.barLocked"), "warning");
+  const seq = barSeq().filter((c) => !state.cmdBar.hidden.includes(c.id));
+  const i = seq.findIndex((c) => c.id === id);
+  if (i < 0) return;
+  let j = i + dir;
+  while (j >= 0 && j < seq.length && seq[j].group !== seq[i].group) j += dir;
+  if (j < 0 || j >= seq.length) return toast(t(state.lang, "eng.customizeBar"), t(state.lang, "eng.barEdge", { group: t(state.lang, seq[i].group) }), "info");
+  barMaterialize();
+  const a = state.cmdBar.order.indexOf(seq[i].id), b = state.cmdBar.order.indexOf(seq[j].id);
+  [state.cmdBar.order[a], state.cmdBar.order[b]] = [state.cmdBar.order[b], state.cmdBar.order[a]];
+  barWrite();
+  customizeBarDialog(`[data-action="bar-move"][data-dir="${dir}"]`);
+}
+function barReset() {
+  state.cmdBar = { text: true, hidden: [], order: [], locked: false };
+  barSel = null;
+  writePrefs();
+  render();
+  customizeBarDialog("[data-action=\"bar-reset\"]");
+  toast(t(state.lang, "eng.barReset"), t(state.lang, "eng.barResetDone"), "info");
+}
+
+function customizeBarDialog(focus = null) {
+  const L = state.lang;
+  const seq = barSeq();
+  const onBar = seq.filter((c) => !state.cmdBar.hidden.includes(c.id));
+  const offBar = seq.filter((c) => state.cmdBar.hidden.includes(c.id));
+  const picked = (c, where) => Boolean(barSel && barSel.id === c.id && barSel.where === where);
+  const item = (c, where) => `<button type="button" class="bar-item${picked(c, where) ? " is-sel" : ""}" data-action="bar-pick" data-cmd="${c.id}" data-where="${where}" aria-pressed="${picked(c, where)}">${icon(c.ic || "tool", "icon-xs")}<span>${esc(cmdbarLabel(state, c))}</span></button>`;
+  const list = (items, where) => `<div class="bar-list" data-bar-list="${where}" role="group" aria-label="${esc(t(L, where === "on" ? "eng.barOnBar" : "eng.barCommands"))}">${items.length ? items.map((c) => item(c, where)).join("") : `<span class="bar-empty">${esc(t(L, "eng.barEmpty"))}</span>`}</div>`;
+  const selOn = barSel && barSel.where === "on" ? barSel.id : null;
+  const selOff = barSel && barSel.where === "off" ? barSel.id : null;
+  const why = state.cmdBar.locked ? t(L, "eng.barLocked") : "";
+  /* Only a disabled button carries a reason; an enabled one must not ship an empty title attribute. */
+  const ttl = (v) => (v ? ` title="${esc(v)}"` : "");
+  openDialog({
+    title: t(L, "eng.customizeBar"),
+    subtitle: t(L, "eng.customizeBarNote"),
+    iconName: "gear",
+    wide: true,
+    focus,
+    body: `<div class="bar-cols">
+      <div class="bar-col"><span class="caps-label">${esc(t(L, "eng.barCommands"))}</span>${list(offBar, "off")}</div>
+      <div class="bar-col"><span class="caps-label">${esc(t(L, "eng.barOnBar"))} · ${onBar.length}</span>${list(onBar, "on")}</div>
+      <div class="bar-actions stack">
+        <button class="btn btn--sm" type="button" data-action="bar-add" ${selOff ? "" : "disabled"}${ttl(selOff ? "" : t(L, "eng.barPickFirst"))}>${esc(t(L, "eng.barAdd"))}</button>
+        <button class="btn btn--sm" type="button" data-action="bar-remove" ${selOn ? "" : "disabled"}${ttl(selOn ? "" : t(L, "eng.barPickFirst"))}>${esc(t(L, "eng.barRemove"))}</button>
+        <button class="btn btn--sm" type="button" data-action="bar-move" data-dir="-1" ${selOn && !state.cmdBar.locked ? "" : "disabled"}${ttl(state.cmdBar.locked ? why : selOn ? "" : t(L, "eng.barPickFirst"))}>${esc(t(L, "eng.barMoveUp"))}</button>
+        <button class="btn btn--sm" type="button" data-action="bar-move" data-dir="1" ${selOn && !state.cmdBar.locked ? "" : "disabled"}${ttl(state.cmdBar.locked ? why : selOn ? "" : t(L, "eng.barPickFirst"))}>${esc(t(L, "eng.barMoveDown"))}</button>
+        <button class="btn btn--sm" type="button" data-action="bar-reset">${esc(t(L, "eng.barReset"))}</button>
+      </div>
+    </div>
+    <div class="stack" style="margin-top:12px">
+      <label class="check"><input type="checkbox" data-action="bar-text" data-field="barText" ${state.cmdBar.text ? "checked" : ""} />${esc(t(L, "eng.barTextLabels"))}</label>
+      <label class="check"><input type="checkbox" data-action="bar-lock" data-field="barLock" ${state.cmdBar.locked ? "checked" : ""} />${esc(t(L, "eng.barLock"))}</label>
+    </div>
+    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.barPrefNote"))}</span></div>`,
+    confirmLabel: t(L, "common.apply"),
+    onConfirm: (data) => {
+      state.cmdBar.text = Boolean(data.barText);
+      state.cmdBar.locked = Boolean(data.barLock);
+      barWrite();
+    },
+  });
+}
+
+function shownActivities() {
+  return rowsToActivities(buildRows(state).rows);
+}
+
+function focusDetailsToggle() {
+  if (state.device !== "desktop") return;
+  setTimeout(() => $('#details-panel [data-action="toggle-details"]')?.focus(), 30);
+}
+
+function toggleWbsBranch(id, force) {
+  pushUndo();
+  const next = typeof force === "boolean" ? force : !state.eng.collapsed[id];
+  if (next) state.eng.collapsed[id] = true;
+  else delete state.eng.collapsed[id];
+  render();
+}
+
+function setAllBranches(collapsedAll) {
+  pushUndo();
+  if (collapsedAll) {
+    const map = {};
+    for (const n of wbsNodes) if ((nodeChildren.get(n.id) || []).length) map[n.id] = true;
+    state.eng.collapsed = map;
+  } else {
+    state.eng.collapsed = {};
+  }
+  state.eng.groupCollapsed = {};
+  render();
+}
+
+function ensureDetailsSelection() {
+  const list = shownActivities();
+  if (!list.some((a) => a.id === state.eng.selectedId)) {
+    state.eng.selectedId = list[0]?.id || activities[0]?.id || null;
+  }
+}
+
+function blockedWrite(titleKey = "common.readOnly") {
+  const L = state.lang;
+  openDialog({
+    title: t(L, titleKey),
+    iconName: "lock",
+    tone: "dialog__icon--warning",
+    hideCancel: true,
+    body: `<p>${esc(t(L, "eng.editDisabled"))}</p>
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.pasteBlocked"))}</span></div>`,
+    confirmLabel: t(L, "common.close"),
+    onConfirm: closeDialog,
+  });
+}
+
+function demoFeature(featureKey) {
+  const L = state.lang;
+  openDialog({
+    title: t(L, featureKey),
+    subtitle: t(L, "common.demoOnly"),
+    iconName: "info",
+    body: `<p>${esc(t(L, "eng.editDisabled"))}</p>
+      <div class="permission-line" style="margin-top:10px">${icon("lock", "icon-xs")}${esc(t(L, "eng.calendarNote"))}</div>`,
+    confirmLabel: t(L, "common.close"),
+    onConfirm: closeDialog,
+  });
+}
+
+/* ---------------- Relationship editing ---------------- */
+
+function addRelationship(from, to, type, lag, cal = "project") {
+  const L = state.lang;
+  const check = validateLink(state.eng.links, { from, to, type, lag, cal });
+  if (!check.ok) {
+    const key = { self: "eng.relSelf", duplicate: "eng.relDuplicate", cycle: "eng.relCycle", lag: "eng.lagInvalid", type: "eng.relTypeInvalid", calendar: "eng.calInvalid", invalid: "eng.relInvalid" }[check.error] || "eng.relInvalid";
+    return t(L, key);
+  }
+  pushUndo();
+  state.eng.links.push({ from, to, type, lag: Number(lag), cal: cal === "24h" ? "24h" : "project", critical: false });
+  render();
+  toast(t(L, "eng.addRelationship"), t(L, "eng.relAdded"));
+  return null;
+}
+
+function lagValue(raw) {
+  const text = String(raw ?? "").trim();
+  if (!/^-?\d{1,3}$/.test(text)) return null;
+  const n = Number.parseInt(text, 10);
+  return Math.abs(n) <= LAG_LIMIT ? n : null;
+}
+
+function addRelationshipDialog(dir = null, id = null) {
+  const L = state.lang;
+  const fixedFrom = dir === "succ" ? id : null;
+  const fixedTo = dir === "pred" ? id : null;
+  const picks = activities.filter((a) => a.id !== id);
+  const options = picks.map((a) => `<option value="${a.id}">${a.id} — ${esc(tr(L, a.name))}</option>`).join("");
+  const picker = (field, label, fixed) => (fixed
+    ? `<label class="field"><span class="field-label">${esc(label)}</span><input class="input" value="${esc(fixed)}" readonly /></label>`
+    : `<label class="field"><span class="field-label">${esc(label)}</span><select class="select" data-field="${field}">${options}</select></label>`);
+  openDialog({
+    title: t(L, "eng.addRelationship"),
+    subtitle: dir === "pred" ? t(L, "eng.addPredHint") : dir === "succ" ? t(L, "eng.addSuccHint") : t(L, "eng.relEditNote"),
+    iconName: "network",
+    body: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      ${picker("from", t(L, "common.predecessor"), fixedFrom)}
+      ${picker("to", t(L, "common.successor"), fixedTo)}
+      <label class="field"><span class="field-label">${esc(t(L, "eng.type"))}</span>
+        <select class="select" data-field="type"><option>FS</option><option>SS</option><option>FF</option><option>SF</option></select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.lag"))}</span>
+        <input class="input" type="text" inputmode="numeric" value="0" data-field="lag" /></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.lagCalendar"))}</span>
+        <select class="select" data-field="cal"><option value="project">${esc(t(L, "eng.calProject"))}</option><option value="24h">${esc(t(L, "eng.cal24"))}</option></select></label>
+    </div>
+    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.lagHint"))} ${esc(t(L, "eng.relEditNote"))}</span></div>`,
+    confirmLabel: t(L, "common.confirm"),
+    autofocus: "confirm",
+    onConfirm: (data) => {
+      const lag = lagValue(data.lag);
+      if (lag === null) {
+        toast(t(L, "eng.addRelationship"), t(L, "eng.lagInvalid"), "warning");
+        return;
+      }
+      const from = fixedFrom || data.from;
+      const to = fixedTo || data.to;
+      const error = addRelationship(from, to, data.type || "FS", lag, data.cal);
+      if (error) toast(t(L, "eng.addRelationship"), error, "warning");
+    },
+  });
+}
+
+function removeRelationship(from, to) {
+  pushUndo();
+  state.eng.links = state.eng.links.filter((l) => !(l.from === from && l.to === to));
+  render();
+  toast(t(state.lang, "eng.remove"), t(state.lang, "eng.relRemoved"), "info");
+}
+
+function updateRelationship(from, to, patch) {
+  const l = state.eng.links.find((x) => x.from === from && x.to === to);
+  if (!l) return;
+  pushUndo();
+  Object.assign(l, patch);
+  render();
+}
+
+/* ---------------- Dialogs: filters, grouping, bars, codes, UDF ---------------- */
+
+function filtersDialog() {
+  const L = state.lang;
+  const disciplines = activityCodeSets.find((s) => s.id === "discipline")?.values || [];
+  openDialog({
+    title: t(L, "eng.filtersTitle"),
+    subtitle: t(L, "eng.filtersDesc"),
+    iconName: "filter",
+    body: `<div class="stack">
+      <label class="field"><span class="field-label">${esc(t(L, "common.status"))}</span>
+        <select class="select" data-field="status">
+          ${["all", "planned", "active", "complete", "critical"].map((s) => `<option value="${s}" ${state.eng.status === s ? "selected" : ""}>${esc(s === "all" ? t(L, "eng.filterAll") : t(L, `common.${s}`) || s)}</option>`).join("")}
+        </select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.codeFilter"))}</span>
+        <select class="select" data-field="codeFilter">
+          <option value="all" ${state.eng.codeFilter === "all" ? "selected" : ""}>${esc(t(L, "eng.allCodes"))}</option>
+          ${disciplines.map((v) => `<option value="${esc(v.code)}" ${state.eng.codeFilter === v.code ? "selected" : ""}>${esc(v.code)} — ${esc(tr(L, v.name))}</option>`).join("")}
+        </select></label>
+      <label class="check"><input type="checkbox" data-field="criticalOnly" ${state.eng.criticalOnly ? "checked" : ""} />${esc(t(L, "eng.filterCritical"))}</label>
+    </div>`,
+    confirmLabel: t(L, "eng.applyFilters"),
+    autofocus: "confirm",
+    onConfirm: (data) => {
+      pushUndo();
+      state.eng.status = data.status || "all";
+      state.eng.codeFilter = data.codeFilter || "all";
+      state.eng.criticalOnly = Boolean(data.criticalOnly);
+      render();
+    },
+  });
+}
+
+function groupSortDialog() {
+  const L = state.lang;
+  const fields = [
+    ["wbs", "eng.groupByWbs"],
+    ["status", "common.status"],
+    ["discipline", "eng.barStyleCode"],
+    ["phase", "eng.groupPhase"],
+    ["critical", "eng.filterCritical"],
+    ["none", "eng.noGrouping"],
+  ];
+  const current = [...state.eng.groupLevels];
+  const level = (i) => `<label class="field"><span class="field-label">${esc(t(L, "eng.level", { n: i + 1 }))}</span>
+    <select class="select" data-field="level${i}">
+      ${fields.map(([k, key]) => `<option value="${k}" ${(current[i] || "none") === k ? "selected" : ""}>${esc(t(L, key))}</option>`).join("")}
+    </select></label>`;
+  const sortKeys = ["id", "name", "duration", "start", "finish", "pct", "float", "cost", "code"];
+  openDialog({
+    title: t(L, "eng.groupAndSort"),
+    subtitle: t(L, "eng.filtersDesc"),
+    iconName: "filter",
+    wide: true,
+    body: `<div class="detail-grid">
+      ${level(0)}${level(1)}${level(2)}
+      <label class="field"><span class="field-label">${esc(t(L, "eng.sortBy"))}</span>
+        <select class="select" data-field="sortKey">
+          ${sortKeys.map((k) => `<option value="${k}" ${state.eng.sort.key === k ? "selected" : ""}>${esc(k === "id" ? t(L, "common.activityId") : k === "name" ? t(L, "common.activityName") : t(L, `common.${k}`) || k)}</option>`).join("")}
+        </select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.sortDirection"))}</span>
+        <select class="select" data-field="sortDir">
+          <option value="1" ${state.eng.sort.dir === 1 ? "selected" : ""}>${esc(t(L, "eng.ascending"))}</option>
+          <option value="-1" ${state.eng.sort.dir === -1 ? "selected" : ""}>${esc(t(L, "eng.descending"))}</option>
+        </select></label>
+    </div>
+    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.groupLevels"))}: ${esc(t(L, "eng.returnWbs"))}</span></div>`,
+    confirmLabel: t(L, "eng.applyFilters"),
+    autofocus: "confirm",
+    onConfirm: (data) => {
+      pushUndo();
+      const levels = [data.level0, data.level1, data.level2].filter((x, i) => x && x !== "none" && [data.level0, data.level1, data.level2].indexOf(x) === i);
+      state.eng.groupLevels = levels.length ? levels : ["wbs"];
+      state.eng.sort = { key: data.sortKey || "id", dir: data.sortDir === "-1" ? -1 : 1 };
+      state.eng.groupCollapsed = {};
+      render();
+    },
+  });
+}
+
+function barStylesDialog() {
+  const L = state.lang;
+  const radios = [["status", "eng.barStyleStatus"], ["critical", "eng.barStyleCritical"], ["code", "eng.barStyleCode"]];
+  openDialog({
+    title: t(L, "eng.barStyles"),
+    subtitle: t(L, "eng.barStyleNote"),
+    iconName: "palette",
+    body: `<div class="stack">
+      ${radios.map(([v, key]) => `<label class="check"><input type="radio" name="barstyle" value="${v}" data-field="barStyle" ${state.eng.barStyle === v ? "checked" : ""} />${esc(t(L, key))}</label>`).join("")}
+      <hr class="divider" />
+      <label class="check"><input type="checkbox" data-field="showLinks" ${state.eng.showLinks ? "checked" : ""} />${esc(t(L, "eng.showLinks"))}</label>
+      <label class="check"><input type="checkbox" data-field="showLinkLabels" ${state.eng.showLinkLabels ? "checked" : ""} />${esc(t(L, "eng.showLinkLabels"))}</label>
+      <label class="check"><input type="checkbox" data-field="showNonWork" ${state.eng.showNonWork ? "checked" : ""} />${esc(t(L, "eng.nonWork"))}</label>
+      <label class="check"><input type="checkbox" data-field="showLegend" ${state.eng.showLegend !== false ? "checked" : ""} />${esc(t(L, "eng.showLegend"))}</label>
+    </div>`,
+    confirmLabel: t(L, "eng.applyFilters"),
+    autofocus: "confirm",
+    onConfirm: (data) => {
+      pushUndo();
+      state.eng.barStyle = data.barStyle || "status";
+      state.eng.showLinks = Boolean(data.showLinks);
+      state.eng.showLinkLabels = Boolean(data.showLinkLabels);
+      state.eng.showNonWork = Boolean(data.showNonWork);
+      state.eng.showLegend = Boolean(data.showLegend);
+      render();
+    },
+  });
+}
+
+function activityCodesDialog() {
+  const L = state.lang;
+  const sets = activityCodeSets.map((s) => `<div class="detail-section">
+    <div class="caps-label" style="margin-bottom:6px">${esc(tr(L, s.name))}</div>
+    <div class="row row--wrap">${s.values.concat(state.eng.customCodes[s.id] || []).map((v) => `<span class="code-chip" title="${esc(tr(L, v.name))}">${esc(v.code)} · ${esc(tr(L, v.name))}</span>`).join("")}</div>
+  </div>`).join("");
+  openDialog({
+    title: t(L, "eng.codesTitle"),
+    subtitle: t(L, "eng.codesDesc"),
+    iconName: "tag",
+    wide: true,
+    body: `${sets}
+      <div class="detail-section">
+        <div class="caps-label" style="margin-bottom:6px">${esc(L === "fa" ? "افزودن مقدار (نشستی)" : "Add a value (session only)")}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px">
+          <select class="select" data-field="codeSet" aria-label="${esc(t(L, "eng.codeSet"))}">
+            ${activityCodeSets.map((s) => `<option value="${s.id}">${esc(tr(L, s.name))}</option>`).join("")}
+          </select>
+          <input class="input" data-field="codeValue" placeholder="CODE" aria-label="${esc(t(L, "eng.codeValues"))}" />
+          <input class="input" data-field="codeName" placeholder="${esc(t(L, "common.name"))}" aria-label="${esc(t(L, "common.name"))}" />
+        </div>
+        <div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.codesDesc"))}</span></div>
+      </div>`,
+    confirmLabel: t(L, "common.add"),
+    autofocus: "confirm",
+    onConfirm: (data) => {
+      const code = (data.codeValue || "").trim();
+      if (!code) { toast(t(L, "eng.activityCodes"), t(L, "common.demoOnly"), "info"); return; }
+      state.eng.customCodes[data.codeSet] = [...(state.eng.customCodes[data.codeSet] || []), { code, name: { en: data.codeName || code, fa: data.codeName || code } }];
+      render();
+      toast(t(L, "eng.activityCodes"), `${code} · ${t(L, "common.demoOnly")}`);
+    },
+  });
+}
+
+function udfDialog() {
+  const L = state.lang;
+  openDialog({
+    title: t(L, "eng.udfTitle"),
+    subtitle: t(L, "eng.udfDesc"),
+    iconName: "grid",
+    body: `<div class="dt-wrap" style="max-height:220px"><table class="dt" style="min-width:0"><thead><tr><th>${esc(t(L, "common.name"))}</th><th>${esc(t(L, "eng.udfType"))}</th></tr></thead>
+      <tbody>${udfDefs.map((u) => `<tr><td>${esc(tr(L, u.name))}<div class="tertiary mono" style="font-size:10px">${esc(u.id)}</div></td><td>${esc(u.type)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.codesDesc"))}</span></div>`,
+    confirmLabel: t(L, "common.close"),
+    onConfirm: closeDialog,
+  });
+}
+
+function readDialogFields() {
+  const root = $("#dialog-root");
+  const out = {};
+  $$("[data-field]", root).forEach((el) => {
+    if (el.type === "radio" && !el.checked) return;
+    out[el.dataset.field] = el.type === "checkbox" ? el.checked : el.value;
+  });
+  return out;
+}
+
+function openAssistant() {
+  overlay.assistant = true;
+  overlay.activity = null;
+  state.assistant.compact = state.settings.compactDefault;
+  render();
+  setTimeout(() => $('[data-action="close-assistant"]')?.focus(), 30);
+}
+
+function columnDialog() {
+  const L = state.lang;
+  const cols = [
+    ["wbs", "common.wbs"],
+    ["pct", "common.pctComplete"],
+    ["baseline", "common.baseline"],
+    ["cost", "common.cost"],
+    ["status", "common.status"],
+  ];
+  openDialog({
+    title: t(L, "eng.columnsTitle"),
+    subtitle: t(L, "eng.columnsDesc"),
+    iconName: "columns",
+    body: `<div class="stack">${cols.map(([key, label]) => `<label class="check"><input type="checkbox" data-action="toggle-column" data-col="${key}" ${state.eng.columns[key] ? "checked" : ""} />${esc(t(L, label))}</label>`).join("")}</div>`,
+    confirmLabel: t(L, "common.close"),
+    onConfirm: closeDialog,
+  });
+}
+
+/* ---------------- Activity authoring (session-only CRUD) ---------------- */
+
+function nextActivityId() {
+  const nums = activities.map((a) => Number((a.id.match(/^A(\d+)$/) || [])[1])).filter(Number.isFinite);
+  return "A" + String(Math.max(0, ...nums, 600) + 10).padStart(3, "0");
+}
+
+/** Validate one or more edited fields; returns { error } or { patch, finishFrom } . */
+function activityPatch(fields, editingId) {
+  const L = state.lang;
+  const patch = {};
+  if ("id" in fields) {
+    const id = String(fields.id || "").trim().toUpperCase();
+    if (!/^[A-Z]\d{2,3}$/.test(id)) return { error: t(L, "eng.badActivityId") };
+    if (activities.some((a) => a.id === id && a.id !== editingId)) return { error: t(L, "eng.duplicateActivityId") };
+    patch.id = id;
+  }
+  if ("name" in fields) {
+    const name = String(fields.name || "").trim();
+    if (!name) return { error: t(L, "eng.badActivityName") };
+    patch.name = { en: name, fa: name };
+  }
+  if ("duration" in fields) {
+    const n = Number(fields.duration);
+    if (!Number.isInteger(n) || n < 0 || n > 999) return { error: t(L, "eng.badDuration") };
+    patch.duration = n;
+  }
+  if ("pct" in fields) {
+    const n = Number(fields.pct);
+    if (!Number.isInteger(n) || n < 0 || n > 100) return { error: t(L, "eng.badPct") };
+    patch.pct = n;
+  }
+  if ("start" in fields) {
+    const s = String(fields.start || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(Date.parse(`${s}T00:00:00Z`))) return { error: t(L, "eng.badDate") };
+    patch.start = s;
+  }
+  if ("finish" in fields) {
+    const f = String(fields.finish || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || Number.isNaN(Date.parse(f + "T00:00:00Z"))) return { error: t(L, "eng.badDate") };
+    const startIso = patch.start || (editingId ? activities.find((x) => x.id === editingId)?.start : null);
+    if (startIso && f < startIso) return { error: t(L, "eng.finishBeforeStart") };
+    patch.finish = f;
+  }
+  if ("node" in fields) {
+    if (!nodesById.has(fields.node)) return { error: t(L, "eng.badNode") };
+    patch.node = fields.node;
+    patch.wbs = fields.node;
+  }
+  if ("kind" in fields) {
+    if (!["task", "milestone"].includes(fields.kind)) return { error: t(L, "eng.badKind") };
+    patch.kind = fields.kind;
+    if (fields.kind === "milestone") patch.duration = 0;
+  }
+  return { patch };
+}
+
+function finishOf(a) {
+  return a.duration ? addWorkingDays(a.start, a.duration - 1) : a.start;
+}
+
+function addActivity(fields) {
+  const L = state.lang;
+  const check = activityPatch({ ...fields, id: fields.id || nextActivityId() }, null);
+  if (check.error) return check.error;
+  const p = check.patch;
+  pushUndo();
+  const a = {
+    id: p.id, wbs: p.node || "W6", name: p.name, duration: p.duration ?? 0, pct: p.pct ?? 0,
+    start: p.start, finish: "2026-09-21", baselineFinish: "2026-09-21", float: 0, cost: 0,
+    status: (p.pct || 0) >= 100 ? "complete" : (p.pct || 0) > 0 ? "active" : "planned",
+    critical: false, kind: p.kind || "task",
+  };
+  a.node = p.node || "W6";
+  a.finish = finishOf(a);
+  a.baselineFinish = a.finish;
+  activities.push(a);
+  rebuildModel();
+  render();
+  toast(t(L, "eng.activityEditor"), t(L, "eng.activityAdded", { id: a.id }));
+  return null;
+}
+
+function editActivity(id, fields) {
+  const L = state.lang;
+  const a = activities.find((x) => x.id === id);
+  if (!a) return t(L, "eng.activityMissing");
+  const check = activityPatch(fields, id);
+  if (check.error) return check.error;
+  pushUndo();
+  Object.assign(a, check.patch);
+  if (check.patch.finish) {
+    if (a.start > check.patch.finish) { a.start = check.patch.finish; }
+    a.finish = check.patch.finish;
+    a.duration = Math.max(1, workingDaysBetween(a.start, a.finish) + 1);
+    a.baselineFinish = a.finish;
+  } else if ("duration" in check.patch || "start" in check.patch || "kind" in check.patch) {
+    a.finish = finishOf(a);
+    a.baselineFinish = a.finish;
+  }
+  if (check.patch.pct !== undefined) {
+    a.status = a.pct >= 100 ? "complete" : a.pct > 0 ? "active" : "planned";
+  }
+  if (check.patch.id && state.eng.selectedId === id) state.eng.selectedId = check.patch.id;
+  rebuildModel();
+  render();
+  toast(t(L, "eng.activityEditor"), t(L, "eng.activitySaved"));
+  return null;
+}
+
+function deleteActivity(id) {
+  const L = state.lang;
+  const a = activities.find((x) => x.id === id);
+  if (!a) return;
+  const n = state.eng.links.filter((l) => l.from === id || l.to === id).length;
+  openDialog({
+    title: t(L, "eng.deleteActivity"),
+    subtitle: `${a.id} — ${tr(L, a.name)}`,
+    tone: "danger",
+    iconName: "trash",
+    body: `<p>${esc(t(L, "eng.deleteActivityNote", { n }))}</p>
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.sessionOnly"))}</span></div>`,
+    confirmLabel: t(L, "common.delete"),
+    autofocus: "cancel",
+    onConfirm: () => {
+      pushUndo();
+      const at = activities.findIndex((x) => x.id === id);
+      activities.splice(at, 1);
+      state.eng.links = state.eng.links.filter((l) => l.from !== id && l.to !== id);
+      if (state.eng.selectedId === id) state.eng.selectedId = activities[Math.min(at, activities.length - 1)]?.id || null;
+      rebuildModel();
+      render();
+      toast(t(L, "eng.deleteActivity"), t(L, "eng.activityDeleted", { id }));
+    },
+  });
+}
+
+function duplicateActivity(id) {
+  const L = state.lang;
+  const src = activities.find((x) => x.id === id);
+  if (!src) return;
+  pushUndo();
+  const copy = {
+    ...src, id: nextActivityId(),
+    name: { en: `${src.name.en} (copy)`, fa: `${src.name.fa} (کپی)` },
+    pct: 0, status: "planned", critical: false, float: 0,
+    start: src.start, finish: src.finish, baselineFinish: src.baselineFinish,
+  };
+  activities.push(copy);
+  state.eng.selectedId = copy.id;
+  rebuildModel();
+  render();
+  toast(t(L, "eng.duplicateActivity"), t(L, "eng.activityAdded", { id: copy.id }));
+}
+
+/* ---- WBS element authoring (Help p.190-194: add, edit and delete a WBS element) ----
+   The hierarchy is project data, so element edits follow the same session-only contract as
+   activity edits: they rebuild the indexes that the grid, the Gantt and the roll-ups read, they
+   are undoable, and a reload returns the shipped WBS. Deletion follows the reference product and
+   refuses an element that still has subordinate elements or assigned activities. */
+function nextWbsId() {
+  let max = 0;
+  for (const n of wbsNodes) { const m = /^W(\d+)/.exec(n.id); if (m) max = Math.max(max, Number(m[1])); }
+  return `W${max + 1}`;
+}
+
+function nextWbsCode(parentId) {
+  const parent = nodesById.get(parentId);
+  const prefix = parent ? String(parent.code).replace(/-?\d+\s*$/, "") : "";
+  const nums = wbsNodes
+    .filter((n) => prefix && n.code.startsWith(prefix))
+    .map((n) => Number(String(n.code).match(/(\d+)\s*$/)?.[1] || 0));
+  const value = (nums.length ? Math.max(...nums) : 0) + 10;
+  return `${prefix || "WBS"}-${value}`;
+}
+
+function isUnderNode(id, ancestorId) {
+  let cur = nodesById.get(id);
+  while (cur) { if (cur.id === ancestorId) return true; cur = cur.parent ? nodesById.get(cur.parent) : null; }
+  return false;
+}
+
+function wbsPatch(fields, editingId) {
+  const L = state.lang;
+  const patch = {};
+  const code = String(fields.code || "").trim();
+  if (!code || code.length > 40) return { error: t(L, "eng.badWbsCode") };
+  if (wbsNodes.some((n) => n.code === code && n.id !== editingId)) return { error: t(L, "eng.duplicateWbsCode") };
+  patch.code = code;
+  const name = String(fields.name || "").trim();
+  if (!name) return { error: t(L, "eng.badWbsName") };
+  patch.name = { en: name, fa: name };
+  if ("parent" in fields) {
+    const p = fields.parent || "";
+    if (p && !nodesById.has(p)) return { error: t(L, "eng.badWbsParent") };
+    if (editingId && p && (p === editingId || isUnderNode(p, editingId))) return { error: t(L, "eng.wbsCycle") };
+    patch.parent = p || null;
+  }
+  return { patch };
+}
+
+function addWbsNode(fields) {
+  const L = state.lang;
+  const check = wbsPatch(fields, null);
+  if (check.error) return check.error;
+  const id = String(fields.id || "").trim() || nextWbsId();
+  if (nodesById.has(id)) return t(L, "eng.duplicateWbsCode");
+  pushUndo();
+  const node = { id, parent: check.patch.parent || null, code: check.patch.code, name: check.patch.name };
+  wbsNodes.push(node);
+  rebuildModel();
+  render();
+  toast(t(L, "eng.wbsEditor"), t(L, "eng.wbsAdded", { code: node.code }));
+  return null;
+}
+
+function editWbsNode(id, fields) {
+  const L = state.lang;
+  const node = nodesById.get(id);
+  if (!node) return t(L, "eng.wbsMissing");
+  const check = wbsPatch(fields, id);
+  if (check.error) return check.error;
+  const before = node.parent;
+  pushUndo();
+  Object.assign(node, check.patch);
+  rebuildModel();
+  if (before !== node.parent && state.eng.collapsed) delete state.eng.collapsed[id];
+  render();
+  toast(t(L, "eng.wbsEditor"), t(L, "eng.wbsSaved"));
+  return null;
+}
+
+function deleteWbsNode(id) {
+  const L = state.lang;
+  const node = nodesById.get(id);
+  if (!node) return;
+  const kids = (nodeChildren.get(id) || []).length;
+  const assigned = activities.filter((a) => a.node === id).length;
+  if (kids || assigned) {
+    toast(t(L, "eng.deleteWbs"), t(L, kids ? "eng.wbsHasChildren" : "eng.wbsHasActivities", { n: kids || assigned }), "warning");
+    return;
+  }
+  openDialog({
+    title: t(L, "eng.deleteWbs"),
+    subtitle: `${node.code} — ${tr(L, node.name)}`,
+    tone: "danger",
+    iconName: "trash",
+    body: `<p>${esc(t(L, "eng.deleteWbsNote"))}</p>
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.sessionOnly"))}</span></div>`,
+    confirmLabel: t(L, "common.delete"),
+    autofocus: "cancel",
+    onConfirm: () => {
+      pushUndo();
+      const at = wbsNodes.findIndex((n) => n.id === id);
+      if (at !== -1) wbsNodes.splice(at, 1);
+      if (state.eng.collapsed) delete state.eng.collapsed[id];
+      rebuildModel();
+      render();
+      toast(t(L, "eng.deleteWbs"), t(L, "eng.wbsDeleted", { code: node.code }));
+    },
+  });
+}
+
+function wbsDialog(node, parentId) {
+  const L = state.lang;
+  const editing = Boolean(node);
+  const options = [`<option value="">${esc(t(L, "eng.wbsNoParent"))}</option>`]
+    .concat(wbsNodes.filter((n) => !editing || n.id !== node.id)
+      .map((n) => `<option value="${esc(n.id)}" ${((editing ? node.parent : parentId) || "") === n.id ? "selected" : ""}>${esc(n.code)} · ${esc(tr(L, n.name))}</option>`))
+    .join("");
+  openDialog({
+    title: t(L, editing ? "eng.editWbs" : "eng.addWbs"),
+    subtitle: `${project.id} · ${t(L, "eng.sessionOnlyShort")}`,
+    iconName: editing ? "tool" : "branch",
+    body: `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label class="field" style="grid-column:1/-1"><span class="field-label">${esc(t(L, "common.name"))}</span><input class="input" value="${esc(editing ? tr(L, node.name) : "")}" data-field="name" placeholder="${esc(t(L, "eng.wbsNameHint"))}" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "eng.wbsCode"))}</span><input class="input" value="${esc(editing ? node.code : nextWbsCode(parentId))}" data-field="code" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "eng.wbsParent"))}</span><select class="select" data-field="parent">${options}</select></label>
+      </div>
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.sessionOnly"))}</span></div>`,
+    confirmLabel: t(L, "common.save"),
+    onConfirm: (data) => {
+      const error = editing ? editWbsNode(node.id, data) : addWbsNode(data);
+      if (error) toast(t(L, editing ? "eng.editWbs" : "eng.addWbs"), error, "warning");
+    },
+    autofocus: "confirm",
+  });
+}
+
+function addActivityDialog() {
+  const L = state.lang;
+  const nodes = wbsNodes.map((n) => `<option value="${esc(n.id)}" ${n.id === "W6" ? "selected" : ""}>${esc(n.code)} · ${esc(tr(L, n.name))}</option>`).join("");
+  openDialog({
+    title: t(L, "eng.activityEditor"),
+    subtitle: `${project.id} · ${t(L, "eng.sessionOnlyShort")}`,
+    iconName: "plus",
+    body: `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label class="field"><span class="field-label">${esc(t(L, "common.activityId"))}</span><input class="input" value="${esc(nextActivityId())}" data-field="id" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "common.type"))}</span><select class="select" data-field="kind"><option value="task">${esc(t(L, "common.task"))}</option><option value="milestone">${esc(t(L, "common.milestone"))}</option></select></label>
+        <label class="field" style="grid-column:1/-1"><span class="field-label">${esc(t(L, "common.activityName"))}</span><input class="input" value="" data-field="name" placeholder="${esc(t(L, "eng.activityNameHint"))}" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "common.duration"))}</span><input class="input" value="10" inputmode="numeric" data-field="duration" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "common.start"))}</span><input class="input" value="${esc(project.dataDate)}" data-field="start" placeholder="YYYY-MM-DD" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "common.pctComplete"))}</span><input class="input" value="0" inputmode="numeric" data-field="pct" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "common.wbs"))}</span><select class="select" data-field="node">${nodes}</select></label>
+      </div>
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.sessionOnly"))}</span></div>`,
+    confirmLabel: t(L, "common.save"),
+    onConfirm: (data) => {
+      const error = addActivity(data);
+      if (error) toast(t(L, "eng.activityEditor"), error, "warning");
+    },
+    autofocus: "confirm",
+  });
+}
+
+function activityMenu(x, y, id) {
+  const L = state.lang;
+  openMenu(x, y, [
+    { action: "open", label: t(L, "eng.openDetails"), icon: "external", kbd: "↵" },
+    { action: "relationships", label: t(L, "eng.tabRelationships"), icon: "network" },
+    { action: "codes", label: t(L, "eng.codesTab"), icon: "tag" },
+    { sep: true },
+    { action: "cut", label: t(L, "eng.cut"), icon: "cut", title: t(L, "eng.cutActivitiesHint") },
+    { action: "copy", label: t(L, "eng.copy"), icon: "cite", title: t(L, "eng.copyActivitiesHint") },
+    { action: "paste", label: t(L, "eng.paste"), icon: "paste", disabled: !engClipboard, title: engClipboard ? t(L, "eng.pasteActivitiesHint") : t(L, "eng.clipboardEmpty") },
+    { action: "duplicate", label: t(L, "eng.duplicateActivity"), icon: "copy" },
+    { action: "copyid", label: t(L, "eng.copyId"), icon: "cite" },
+    { sep: true },
+    { action: "baseline", label: t(L, "eng.setBaseline"), icon: "flag" },
+    { action: "delete-activity", label: t(L, "eng.deleteActivity"), icon: "trash" },
+  ], { type: "activity", id });
+}
+
+function nodeMenu(x, y, id) {
+  const L = state.lang;
+  const node = nodesById.get(id);
+  const collapsedNow = Boolean(state.eng.collapsed[id]);
+  openMenu(x, y, [
+    { action: "toggle", label: collapsedNow ? t(L, "eng.expand") : t(L, "eng.collapse"), icon: collapsedNow ? "expand" : "collapse" },
+    { action: "expandAll", label: t(L, "eng.expandAll"), icon: "expand" },
+    { action: "collapseAll", label: t(L, "eng.collapseAll"), icon: "collapse" },
+    { sep: true },
+    { action: "activities", label: t(L, "eng.tabActivities"), icon: "table" },
+    { labelOnly: node ? node.code : "" },
+    { sep: true },
+    { action: "wbs-add", label: t(L, "eng.addWbsChild"), icon: "branch" },
+    { action: "wbs-edit", label: t(L, "eng.editWbs"), icon: "tool" },
+    { action: "wbs-delete", label: t(L, "eng.deleteWbs"), icon: "trash" },
+  ], { type: "node", id });
+}
+
+/* ---------------- Calendars (Help v26 p.159–170) ----------------
+   The Calendars window lists the three scopes on one surface, exactly as Help does
+   ("Choose Enterprise, Calendars, then choose Project/Global/Resource"), and every figure on it —
+   working days, hours per day/week/month, inherited exceptions, assignments — comes from
+   calendars.js rather than from a fixture. Authoring follows the session write contract (D-42):
+   one Undo step per action, a reload returns the shipped calendars. */
+
+const CAL_YEAR_MIN = 2026;
+const CAL_YEAR_MAX = 2028;
+const CAL_ERROR_KEYS = {
+  name: "eng.calErrName", hours: "eng.calErrHours", base: "eng.calErrBase",
+  duplicate: "eng.calErrDuplicate", noworkday: "eng.calErrNoWorkday", date: "eng.calErrDate",
+};
+const calBook = () => calendarBook(calendars, activities);
+const calView = () => (state.eng.cal || (state.eng.cal = { scope: "project", sel: null, month: DEMO_CAL_MONTH }));
+const calScopeLabel = (sc) => t(state.lang, `eng.calScope_${sc}`);
+const calErrorKey = (code) => CAL_ERROR_KEYS[code] || "eng.calErrName";
+
+function calSelected() {
+  const book = calBook();
+  const view = calView();
+  const scoped = book.scoped(view.scope);
+  return scoped.find((c) => c.id === view.sel) || book.defaultCal(view.scope) || scoped[0] || null;
+}
+
+function calSetScope(scope) {
+  if (!CAL_SCOPES.includes(scope)) return;
+  const view = calView();
+  view.scope = scope;
+  view.sel = null;
+  saveEngView();
+  render();
+}
+
+function calSelectRow(id) {
+  const cal = calBook().of(id);
+  if (!cal) return;
+  const view = calView();
+  view.scope = cal.scope;
+  view.sel = cal.id;
+  saveEngView();
+  render();
+}
+
+/** Month navigation on the calendar grid; kept inside the demo's planning window. */
+function calShiftMonth(dir) {
+  const view = calView();
+  const d = new Date(`${view.month}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + (dir > 0 ? 1 : -1));
+  const next = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  const y = Number(next.slice(0, 4));
+  if (y < CAL_YEAR_MIN || y > CAL_YEAR_MAX) return;
+  view.month = next;
+  saveEngView();
+  render();
+}
+
+function calGotoActivity(id) {
+  const L = state.lang;
+  if (!actById(id)) { toast(t(L, "eng.calAssignments"), t(L, "eng.activityMissing"), "warning"); return; }
+  navigateTo("#/engineering/activities");
+  openActivity(id);
+}
+
+/** Re-derive one activity's stored finish from the calendar now assigned to it. A completed
+    activity keeps its actual finish (D-39: progress is not recomputed by a calendar edit). */
+function calApplyDates(a) {
+  if (!a || a.status === "complete") return false;
+  const next = calBook().finish(calBook().forActivity(a), a.start, a.duration);
+  if (!next || next === a.finish) return false;
+  a.finish = next;
+  markEdited(a.id, ["finish"]);
+  return true;
+}
+
+/** Help p.163: changing a calendar affects the activities assigned to it. */
+function calRescheduleAssigned(cal) {
+  let moved = 0;
+  for (const a of calBook().assignmentsOf(cal.id)) if (calApplyDates(a)) moved += 1;
+  return moved;
+}
+
+/** Clicking a weekday label switches that weekday for the whole calendar (Help p.162–163). */
+function calToggleColumn(dow) {
+  const L = state.lang;
+  const cal = calSelected();
+  if (!cal || !Number.isInteger(dow) || dow < 0 || dow > 6) return;
+  const next = [...cal.workweek];
+  next[dow] = !next[dow];
+  if (!next.some(Boolean)) { toast(t(L, "eng.calWorkweek"), t(L, "eng.calErrNoWorkday"), "warning"); return; }
+  pushUndo();
+  cal.workweek = next;
+  const moved = calRescheduleAssigned(cal);
+  rebuildModel();
+  render();
+  toast(t(L, "eng.calWorkweek"),
+    `${weekdayName(L, dow)}: ${t(L, next[dow] ? "eng.calExWork" : "eng.calExNonwork")}${moved ? ` · ${t(L, "eng.calRecomputed", { n: fmtNum(L, moved) })}` : ""}`,
+    "success");
+}
+
+function assignActivityCalendar(id, ref) {
+  const L = state.lang;
+  const a = actById(id);
+  if (!a) { toast(t(L, "eng.calAssignActivity"), t(L, "eng.activityMissing"), "warning"); return; }
+  const book = calBook();
+  const cal = ref ? book.of(ref) : null;
+  if (ref && !cal) {
+    render();
+    toast(t(L, "eng.calAssignActivity"), t(L, "eng.calCalendarMissing"), "warning");
+    return;
+  }
+  pushUndo();
+  a.calendar = cal ? cal.id : null;
+  const moved = calApplyDates(a);
+  rebuildModel();
+  render();
+  toast(t(L, "eng.calAssignActivity"), `${t(L, "eng.calAssignedOk", { id })}${moved ? ` ${t(L, "eng.calRecomputed", { n: fmtNum(L, 1) })}` : ""}`, "success");
+}
+
+/* Draft-based Add/Modify dialog: workweek toggles and the exception editor mutate a draft so an
+   invalid calendar can never reach the model, and the preview figures are computed on the draft. */
+let calDraft = null;
+
+function calDraftBook() {
+  if (!calDraft) return calBook();
+  return calendarBook(calendars.filter((c) => c.id !== calDraft.cal.id).concat([calDraft.cal]), activities);
+}
+
+/** Keep the typed fields in the draft before the dialog is rebuilt or committed. */
+function calDraftSync() {
+  const root = $("#dialog-root");
+  if (!root || !calDraft) return;
+  const f = readDialogFields();
+  if (f.calName !== undefined) calDraft.cal.name = { ...calDraft.cal.name, en: f.calName };
+  if (f.calHours !== undefined && f.calHours !== "") calDraft.cal.hoursPerDay = Number(f.calHours);
+  if (f.calBase !== undefined) calDraft.cal.base = f.calBase;
+  if (f.calDefault !== undefined) calDraft.cal.default = Boolean(f.calDefault);
+  if (f.calShared !== undefined) calDraft.cal.shared = Boolean(f.calShared);
+}
+
+function calDialog(mode, id) {
+  const L = state.lang;
+  const book = calBook();
+  if (mode === "edit") {
+    const src = book.of(id) || calSelected();
+    if (!src) { toast(t(L, "eng.calModify"), t(L, "eng.calCalendarMissing"), "warning"); return; }
+    calDraft = { mode, cal: JSON.parse(JSON.stringify(src)) };
+    calDialogRender();
+    return;
+  }
+  const scope = calView().scope;
+  calDraft = {
+    mode: "add",
+    cal: {
+      id: book.nextId(scope), scope, default: false, base: "",
+      name: { en: "", fa: "" }, workweek: [false, true, true, true, true, true, false],
+      hoursPerDay: 8, exceptions: [],
+      ...(scope === "resource" ? { shared: true } : {}),
+    },
+  };
+  calDialogRender('[data-field="calName"]');
+}
+
+function calDialogRender(focus = null) {
+  const L = state.lang;
+  const d = calDraft;
+  if (!d) return;
+  const cal = d.cal;
+  const book = calDraftBook();
+  const globals = book.scoped("global").filter((g) => g.id !== cal.id);
+  const baseOptions = [`<option value="">${esc(t(L, "eng.calBaseNone"))}</option>`]
+    .concat(globals.map((g) => `<option value="${esc(g.id)}" ${cal.base === g.id ? "selected" : ""}>${esc(tr(L, g.name))}</option>`)).join("");
+  const chips = cal.workweek.map((on, dow) => `<button type="button" class="btn btn--sm cal-col${on ? "" : " is-off"}" data-action="cal-draft-day" data-dow="${dow}" title="${esc(t(L, "eng.calColHint"))}">
+      <span class="caps-label">${esc(weekdayName(L, dow))}</span> ${on ? "✓" : "×"}</button>`).join("");
+  const exRows = book.exceptions(cal.id).map((x) => `<div class="row" style="justify-content:space-between;padding:4px 0">
+      <span>${esc(fmtDate(L, x.from))}${x.to !== x.from ? ` – ${esc(fmtDate(L, x.to))}` : ""}<div class="tertiary" style="font-size:9.5px">${esc(x.name ? tr(L, x.name) : t(L, "eng.calException"))}${x.inherited ? ` · ${esc(t(L, "eng.calInherited"))}` : ""}</div></span>
+      <span class="row" style="gap:6px"><span class="badge ${x.type === "nonwork" ? "badge--neutral" : "badge--info"}">${esc(t(L, x.type === "nonwork" ? "eng.calExNonwork" : x.type === "work" ? "eng.calExWork" : "eng.calExCustom"))}</span>
+        ${x.inherited ? "" : `<button class="btn btn--sm" type="button" data-action="cal-ex-del" data-ex="${esc(x.id)}">${esc(t(L, "eng.calExRemove"))}</button>`}</span></div>`).join("");
+  const monthFirst = `${calView().month}-01`;
+  const hp = { day: book.hoursPer(cal.id, "day").day, week: book.hoursPer(cal.id, "week", project.dataDate), month: book.hoursPer(cal.id, "month", monthFirst) };
+  openDialog({
+    title: t(L, d.mode === "add" ? "eng.calNewTitle" : "eng.calEditTitle", { scope: calScopeLabel(cal.scope) }),
+    subtitle: `${calScopeLabel(cal.scope)} · ${cal.id} · ${t(L, "eng.sessionOnlyShort")}`,
+    iconName: "calendar",
+    wide: true,
+    focus,
+    body: `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label class="field" style="grid-column:1/-1"><span class="field-label">${esc(t(L, "eng.calName"))}</span><input class="input" data-field="calName" value="${esc(cal.name?.en || "")}" placeholder="${esc(t(L, "eng.calName"))}" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "eng.calHoursDay"))}</span><input class="input" type="number" min="0" max="24" step="0.5" data-field="calHours" value="${esc(cal.hoursPerDay)}" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "eng.calInherits"))}</span><select class="select" data-field="calBase">${baseOptions}</select></label>
+        ${cal.scope === "global" ? `<label class="check" style="align-self:end"><input type="checkbox" data-field="calDefault" ${cal.default ? "checked" : ""} />${esc(t(L, "eng.calDefault"))}</label>` : ""}
+        ${cal.scope === "resource" ? `<label class="check" style="align-self:end"><input type="checkbox" data-field="calShared" ${cal.shared === false ? "" : "checked"} />${esc(t(L, "eng.calShared"))}</label>` : ""}
+      </div>
+      <div class="caps-label" style="margin-top:12px">${esc(t(L, "eng.calWorkweek"))}</div>
+      <div class="row row--wrap" style="gap:4px;margin-top:5px">${chips}</div>
+      <div class="row row--wrap" style="gap:12px;margin-top:9px;font-size:10.5px">
+        <span class="tertiary">${esc(t(L, "eng.calHoursPeriod"))}</span>
+        <span class="mono">${esc(fmtNum(L, hp.day))} / ${esc(t(L, "eng.calPerDayShort"))}</span>
+        <span class="mono">${esc(fmtNum(L, Math.round((hp.week.hours || 0) * 10) / 10))} / ${esc(t(L, "eng.calPerWeekShort"))}</span>
+        <span class="mono">${esc(fmtNum(L, hp.month.hours || 0))} / ${esc(t(L, "eng.calPerMonthShort"))}</span>
+      </div>
+      <div class="caps-label" style="margin-top:14px">${esc(t(L, "eng.exceptions"))}</div>
+      <div style="margin-top:4px">${exRows || `<p class="tertiary" style="font-size:10.5px;margin:2px 0">${esc(t(L, "eng.calNoExceptions"))}</p>`}</div>
+      <div class="row row--wrap" style="gap:6px;align-items:flex-end;margin-top:6px">
+        <label class="field"><span class="field-label">${esc(t(L, "eng.calExDate"))}</span><input class="input" type="date" data-field="calExDate" value="${esc(calView().month)}-15" /></label>
+        <label class="field"><span class="field-label">${esc(t(L, "eng.calExType"))}</span><select class="select" data-field="calExType">
+          ${EX_TYPES.map((ty) => `<option value="${ty}">${esc(t(L, ty === "nonwork" ? "eng.calExNonwork" : ty === "work" ? "eng.calExWork" : "eng.calExCustom"))}</option>`).join("")}</select></label>
+        <label class="field"><span class="field-label">${esc(t(L, "eng.calExHours"))}</span><input class="input" type="number" min="0" max="24" step="0.5" data-field="calExHours" value="8" /></label>
+        <button class="btn btn--sm" type="button" data-action="cal-ex-add">${icon("plus", "icon-xs")}${esc(t(L, "eng.calExAdd"))}</button>
+      </div>
+      <div class="context-note" style="margin-top:12px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.calDropHint"))}</span></div>`,
+    confirmLabel: t(L, "common.save"),
+    onConfirm: commitCalDraft,
+  });
+}
+
+function commitCalDraft(data) {
+  const L = state.lang;
+  const d = calDraft;
+  if (!d) return;
+  const cal = { ...d.cal, ...data };
+  const name = String(data.calName ?? d.cal.name?.en ?? "").trim();
+  cal.name = { en: name, fa: d.cal.name?.fa && name === d.cal.name.en ? d.cal.name.fa : name };
+  cal.hoursPerDay = data.calHours === "" || data.calHours === undefined ? d.cal.hoursPerDay : Number(data.calHours);
+  cal.base = data.calBase === undefined ? d.cal.base : data.calBase;
+  if (d.cal.scope === "global") cal.default = Boolean(data.calDefault);
+  if (d.cal.scope === "resource") cal.shared = data.calShared === undefined ? d.cal.shared !== false : Boolean(data.calShared);
+  delete cal.calName; delete cal.calHours; delete cal.calBase; delete cal.calDefault; delete cal.calShared;
+  delete cal.calExDate; delete cal.calExType; delete cal.calExHours;
+  const check = calBook().validate(cal, { id: d.mode === "edit" ? cal.id : null });
+  if (!check.ok) {
+    calDraft = { ...d, cal };
+    toast(t(L, d.mode === "add" ? "eng.calAdd" : "eng.calModify"), t(L, calErrorKey(check.error)), "warning");
+    calDialogRender(`[data-field="${check.error === "hours" ? "calHours" : check.error === "base" ? "calBase" : "calName"}"]`);
+    return;
+  }
+  pushUndo();
+  if (cal.default) for (const other of calendars) if (other !== cal && other.scope === cal.scope) other.default = false;
+  const at = calendars.findIndex((c) => c.id === cal.id);
+  if (at === -1) calendars.push(cal); else calendars[at] = cal;
+  const moved = calRescheduleAssigned(cal);
+  state.eng.cal = { ...calView(), scope: cal.scope, sel: cal.id };
+  calDraft = null;
+  saveEngView();
+  rebuildModel();
+  render();
+  toast(t(L, d.mode === "add" ? "eng.calAdd" : "eng.calModify"),
+    `${t(L, d.mode === "add" ? "eng.calCreated" : "eng.calSaved")}${moved ? ` ${t(L, "eng.calRecomputed", { n: fmtNum(L, moved) })}` : ""}`, "success");
+}
+
+function addCalDraftException() {
+  const L = state.lang;
+  if (!calDraft) return;
+  calDraftSync();
+  const f = readDialogFields();
+  const iso = String(f.calExDate || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || Number.isNaN(Date.parse(iso))) {
+    toast(t(L, "eng.calExAdd"), t(L, "eng.calErrDate"), "warning");
+    calDialogRender('[data-field="calExDate"]');
+    return;
+  }
+  const type = EX_TYPES.includes(f.calExType) ? f.calExType : "nonwork";
+  const hours = Number(f.calExHours);
+  if (type === "custom" && !(Number.isFinite(hours) && hours > 0 && hours <= 24)) {
+    toast(t(L, "eng.calExAdd"), t(L, "eng.calErrHours"), "warning");
+    calDialogRender('[data-field="calExHours"]');
+    return;
+  }
+  const ex = { id: exceptionIdOf(calDraft.cal), from: iso, to: iso, type };
+  if (type === "custom") ex.hours = hours;
+  calDraft.cal.exceptions = (calDraft.cal.exceptions || []).filter((x) => x.from !== iso || x.to !== iso).concat([ex]);
+  calDialogRender('[data-action="cal-ex-add"]');
+}
+
+function removeCalDraftException(id) {
+  if (!calDraft) return;
+  calDraftSync();
+  calDraft.cal.exceptions = (calDraft.cal.exceptions || []).filter((x) => x.id !== id);
+  calDialogRender('[data-action="cal-ex-add"]');
+}
+
+/** Help p.163/165/169: deleting offers to move the assignments to a calendar you select. */
+function calDeleteDialog(id) {
+  const L = state.lang;
+  const book = calBook();
+  const cal = book.of(id) || calSelected();
+  if (!cal) { toast(t(L, "eng.calDelete"), t(L, "eng.calCalendarMissing"), "warning"); return; }
+  const assigned = book.assignmentsOf(cal.id);
+  const targets = book.scoped(cal.scope).filter((c) => c.id !== cal.id);
+  openDialog({
+    title: t(L, "eng.calDeleteTitle"),
+    subtitle: `${tr(L, cal.name)} · ${calScopeLabel(cal.scope)} · ${t(L, "eng.sessionOnlyShort")}`,
+    tone: "danger",
+    iconName: "trash",
+    autofocus: "cancel",
+    body: `<p>${esc(t(L, "eng.calDeleteBody", { cal: tr(L, cal.name), n: fmtNum(L, assigned.length) }))}</p>
+      ${assigned.length ? `<label class="field" style="margin-top:10px"><span class="field-label">${esc(t(L, "eng.calMoveTo"))}</span>
+        <select class="select" data-field="calMoveTo"><option value="">${esc(t(L, "eng.calMoveDrop"))}</option>
+        ${targets.map((c) => `<option value="${esc(c.id)}">${esc(tr(L, c.name))}</option>`).join("")}</select></label>` : ""}
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.calSessionNote"))}</span></div>`,
+    confirmLabel: t(L, "eng.calDelete"),
+    onConfirm: (data) => deleteCalendar(cal.id, data?.calMoveTo || ""),
+  });
+}
+
+function deleteCalendar(id, moveTo) {
+  const L = state.lang;
+  const book = calBook();
+  const cal = book.of(id);
+  if (!cal) { toast(t(L, "eng.calDelete"), t(L, "eng.calCalendarMissing"), "warning"); return; }
+  const target = moveTo ? book.of(moveTo) : null;
+  if (moveTo && !target) { toast(t(L, "eng.calDelete"), t(L, "eng.calCalendarMissing"), "warning"); return; }
+  pushUndo();
+  const assigned = book.assignmentsOf(id);
+  const at = calendars.findIndex((c) => c.id === id);
+  if (at !== -1) calendars.splice(at, 1);
+  let moved = 0;
+  for (const a of assigned) {
+    a.calendar = target ? target.id : null;
+    if (calApplyDates(a)) moved += 1;
+  }
+  state.eng.cal = { ...calView(), scope: cal.scope, sel: target ? target.id : null };
+  saveEngView();
+  rebuildModel();
+  render();
+  const note = !assigned.length ? "" : target
+    ? ` ${t(L, "eng.calMoved", { n: fmtNum(L, assigned.length), cal: tr(L, target.name) })}`
+    : ` ${t(L, "eng.calCleared", { n: fmtNum(L, assigned.length) })}`;
+  toast(t(L, "eng.calDelete"),
+    `${t(L, "eng.calDeleted")}${moved ? ` ${t(L, "eng.calRecomputed", { n: fmtNum(L, moved) })}` : ""}${note}`, "success");
+}
+
+/* ============================== Event wiring ============================== */
+
+document.addEventListener("click", (e) => {
+  const deviceBtn = e.target.closest("[data-device-btn]");
+  if (deviceBtn) {
+    state.device = deviceBtn.dataset.deviceBtn;
+    writePrefs();
+    render();
+    return;
+  }
+  const menuIndex = e.target.closest("[data-menu-index]");
+  if (menuIndex && menuState) {
+    const item = menuState.items[Number(menuIndex.dataset.menuIndex)];
+    const meta = menuState.meta;
+    closeMenu();
+    if (!item || item.disabled) return;
+    if (meta.type === "activity") {
+      if (item.action === "open") openActivity(meta.id);
+      else if (item.action === "relationships") openActivity(meta.id, "relationships");
+      else if (item.action === "codes") openActivity(meta.id, "codes");
+      else if (item.action === "copyid") copyText(meta.id);
+      else if (item.action === "copy" || item.action === "cut") {
+        state.eng.checked = [meta.id];
+        copySelection(item.action, "rows");
+      } else if (item.action === "paste") {
+        state.eng.checked = [meta.id];
+        pasteClipboard();
+      } else if (item.action === "delete") {
+        state.eng.checked = [meta.id];
+        deleteSelection();
+      } else if (item.action === "delete-activity") deleteActivity(meta.id);
+      else if (item.action === "duplicate") duplicateActivity(meta.id);
+      else if (item.action === "baseline") blockedWrite("eng.setBaseline");
+    } else if (meta.type === "node") {
+      if (item.action === "toggle") toggleWbsBranch(meta.id);
+      else if (item.action === "expandAll") setAllBranches(false);
+      else if (item.action === "collapseAll") setAllBranches(true);
+      else if (item.action === "activities") navigateTo("#/engineering/activities");
+      else if (item.action === "wbs-add") wbsDialog(null, meta.id);
+      else if (item.action === "wbs-edit") wbsDialog(nodesById.get(meta.id));
+      else if (item.action === "wbs-delete") deleteWbsNode(meta.id);
+    }
+    return;
+  }
+  const paletteHref = e.target.closest("[data-palette-href]");
+  if (paletteHref) { closeDialog(); navigateTo(paletteHref.dataset.paletteHref); return; }
+  const paletteActivity = e.target.closest("[data-palette-activity]");
+  if (paletteActivity) { closeDialog(); openActivity(paletteActivity.dataset.paletteActivity); return; }
+
+  const el = e.target.closest("[data-action]");
+  /* A calendar row is selectable as a whole; its row buttons carry their own data-action. */
+  if (!el) {
+    const calRow = e.target.closest("[data-cal]");
+    if (calRow) calSelectRow(calRow.dataset.id);
+    return;
+  }
+  const action = el.dataset.action;
+
+  switch (action) {
+    case "dialog-cancel": closeDialog(); break;
+    case "dialog-confirm": {
+      const fn = dialogState?.onConfirm;
+      const data = readDialogFields();
+      closeDialog();
+      if (fn) fn(data);
+      break;
+    }
+    case "close-drawer":
+    case "close-assistant": closeDrawers(); break;
+    case "open-details": e.stopPropagation(); openActivity(el.dataset.id, el.dataset.tab); break;
+    case "toggle-wbs": toggleWbsBranch(el.dataset.node); break;
+    case "toggle-group-band": {
+      pushUndo();
+      const key = el.dataset.group;
+      if (state.eng.groupCollapsed[key]) delete state.eng.groupCollapsed[key];
+      else state.eng.groupCollapsed[key] = true;
+      render();
+      break;
+    }
+    case "expand-all": setAllBranches(false); break;
+    case "collapse-all": setAllBranches(true); break;
+    case "show-activities": navigateTo("#/engineering/activities"); break;
+    case "back-schedule": state.eng.view = "split"; navigateTo("#/engineering/activities"); break;
+    case "toggle-details": {
+      state.eng.detailsOpen = !state.eng.detailsOpen;
+      if (state.eng.detailsOpen) ensureDetailsSelection();
+      render();
+      if (state.eng.detailsOpen) focusDetailsToggle();
+      break;
+    }
+    case "undo": undoEng(); break;
+    case "redo": redoEng(); break;
+    case "cut": copySelection("cut"); break;
+    case "copy": copySelection("copy"); break;
+    case "paste": pasteClipboard(); break;
+    case "delete": deleteSelection(); break;
+    case "toolbars": toolbarsDialog(); break;
+    case "customize-bar": barSel = null; customizeBarDialog(); break;
+    case "bar-pick": barSel = { id: el.dataset.cmd, where: el.dataset.where }; customizeBarDialog(`[data-cmd="${el.dataset.cmd}"][data-where="${el.dataset.where}"]`); break;
+    case "bar-add": barShow(barSel && barSel.id, true); break;
+    case "bar-remove": barShow(barSel && barSel.id, false); break;
+    case "bar-move": barMove(barSel && barSel.id, Number(el.dataset.dir)); break;
+    case "bar-reset": barReset(); break;
+    case "toggle-toolbar": toggleToolbar(el.dataset.bar); break;
+    case "activity-codes": activityCodesDialog(); break;
+    case "udf": udfDialog(); break;
+    case "bar-styles": barStylesDialog(); break;
+    case "group-sort": groupSortDialog(); break;
+    case "filters": filtersDialog(); break;
+    case "add-relationship": addRelationshipDialog(); break;
+    case "rel-add": addRelationshipDialog(el.dataset.dir, el.dataset.id); break;
+    case "baselines": navigateTo("#/engineering/baselines"); break;
+    case "relationships": navigateTo("#/engineering/relationships"); break;
+    /* Calendars window: scope tabs, selection, month grid, authoring (Help p.159–170). */
+    case "cal-scope": calSetScope(el.dataset.scope); break;
+    case "cal-select": calSelectRow(el.dataset.id); break;
+    case "cal-month": calShiftMonth(Number(el.dataset.dir)); break;
+    case "cal-col": calToggleColumn(Number(el.dataset.dow)); break;
+    case "cal-add": calDialog("add"); break;
+    case "cal-modify": calDialog("edit", el.dataset.id); break;
+    case "cal-delete": calDeleteDialog(el.dataset.id); break;
+    case "cal-draft-day": {
+      if (!calDraft) break;
+      calDraftSync();
+      const dow = Number(el.dataset.dow);
+      calDraft.cal.workweek[dow] = !calDraft.cal.workweek[dow];
+      calDialogRender(`[data-action="cal-draft-day"][data-dow="${dow}"]`);
+      break;
+    }
+    case "cal-ex-add": addCalDraftException(); break;
+    case "cal-ex-del": removeCalDraftException(el.dataset.ex); break;
+    case "cal-goto-activity": calGotoActivity(el.dataset.id); break;
+    case "set-baseline": blockedWrite("eng.setBaseline"); break;
+    case "rel-remove": removeRelationship(el.dataset.from, el.dataset.to); break;
+    case "assign":
+    case "level":
+    case "accounts":
+    case "spotlight": demoFeature({ assign: "eng.resourcesTools", level: "eng.levelResources", accounts: "eng.costsTools", spotlight: "eng.progressTools" }[action]); break;
+    /* The calendar commands open the Calendars window itself (Help p.161: Enterprise → Calendars). */
+    case "add-calendar": navigateTo("#/engineering/calendars"); calDialog("add"); break;
+    case "exceptions": navigateTo("#/engineering/calendars"); break;
+    case "open-assistant": openAssistant(); break;
+    case "open-assistant-page": overlay.assistant = false; navigateTo("#/assistant"); break;
+    case "ai-compact": state.assistant.compact = !state.assistant.compact; render(); break;
+    case "ai-review": {
+      const L = state.lang;
+      openDialog({
+        title: t(L, "ai.actionTitle"),
+        body: `<p>${esc(t(L, "ai.actionBody"))}</p>
+          <ul class="consequence-list">
+            <li>${icon("check")}<span>${esc(t(L, "ai.proposalBody"))}</span></li>
+            <li>${icon("lock")}<span>${esc(t(L, "scn.applyDemo"))}</span></li>
+          </ul>
+          <div class="permission-line">${icon("lock", "icon-xs")}${esc(t(L, "ai.permission"))}</div>`,
+        iconName: "branch",
+        confirmLabel: t(L, "ai.actionConfirm"),
+        onConfirm: () => {
+          overlay.assistant = false;
+          navigateTo("#/scenario");
+          toast(t(L, "scn.simulation"), t(L, "ai.actionDone"), "info");
+        },
+      });
+      break;
+    }
+    case "ai-dismiss": {
+      const card = el.closest(".action-proposal");
+      if (card) card.style.display = "none";
+      toast(t(state.lang, "ai.dismiss"), t(state.lang, "common.demoOnly"), "info");
+      break;
+    }
+    case "apply-scenario": {
+      const L = state.lang;
+      openDialog({
+        title: t(L, "scn.applyTitle"),
+        subtitle: `${t(L, "scn.scenario")} · ${t(L, "scn.simulation")}`,
+        iconName: "alert",
+        tone: "dialog__icon--warning",
+        body: `<p>${esc(t(L, "scn.applyBody"))}</p>
+          <ul class="consequence-list">
+            <li>${icon("flag")}<span>${esc(t(L, "scn.applyConsequences"))}</span></li>
+            <li>${icon("history")}<span>${esc(t(L, "scn.applyConsequences2"))}</span></li>
+            <li>${icon("lock")}<span>${esc(t(L, "scn.applyDemo"))}</span></li>
+          </ul>
+          <div class="permission-line">${icon("lock", "icon-xs")}${esc(t(L, "scn.permission"))}</div>`,
+        confirmLabel: t(L, "common.confirm"),
+        onConfirm: () => toast(t(L, "scn.simulation"), t(L, "scn.applied"), "warning"),
+      });
+      break;
+    }
+    case "reset-scenario":
+      state.scenario.assumptions = { crew2: true, overtime: true, resequence: true, buffer: false };
+      render();
+      toast(t(state.lang, "common.reset"), t(state.lang, "common.demoOnly"), "info");
+      break;
+    case "columns": columnDialog(); break;
+    case "add-activity": addActivityDialog(); break;
+    case "add-wbs": wbsDialog(null, null); break;
+    case "select-activity":
+      selectActivity(el.dataset.id);
+      break;
+    case "row-select": {
+      e.stopPropagation();
+      const id = el.dataset.id;
+      state.eng.checked = el.checked
+        ? [...new Set([...state.eng.checked, id])]
+        : state.eng.checked.filter((x) => x !== id);
+      render();
+      break;
+    }
+    case "select-all": {
+      const visible = shownActivities().map((a) => a.id);
+      state.eng.checked = el.checked ? visible : [];
+      $$('input[data-action="row-select"]').forEach((cb) => { cb.checked = el.checked; });
+      break;
+    }
+    case "eng-status":
+      pushUndo();
+      state.eng.status = el.dataset.status;
+      state.eng.criticalOnly = false;
+      render();
+      break;
+    case "toggle-critical":
+      pushUndo();
+      state.eng.criticalOnly = !state.eng.criticalOnly;
+      if (state.eng.criticalOnly) state.eng.status = "all";
+      render();
+      break;
+    case "sort": {
+      pushUndo();
+      const key = el.dataset.key;
+      if (state.eng.sort.key === key) state.eng.sort.dir *= -1;
+      else state.eng.sort = { key, dir: 1 };
+      render();
+      break;
+    }
+    case "eng-view": {
+      pushUndo();
+      state.eng.view = el.dataset.view;
+      if (state.route.name === "engineering" && state.route.sub && state.route.sub !== "activities") {
+        navigateTo("#/engineering/activities");
+      } else {
+        render();
+      }
+      break;
+    }
+    case "gantt-zoom":
+      /* The segmented control picks the baseline scale, so it also clears any drag multiplier —
+         the keyboard-reachable way back from a dragged timescale. */
+      state.eng.zoom = el.dataset.zoom;
+      state.eng.scale = 1;
+      render();
+      toast(t(state.lang, "gantt.zoom"), el.dataset.zoom === "week" ? (state.lang === "fa" ? "نمای هفتگی در محصول، روزها را نشان می‌دهد." : "Week zoom shows daily ticks in the product.") : (state.lang === "fa" ? "نمای ماهانه" : "Month timescale"), "info");
+      break;
+    case "density":
+      state.density = el.dataset.density;
+      writePrefs();
+      render();
+      toast(t(state.lang, "common.density"), t(state.lang, `common.${state.density}`));
+      break;
+    case "clear-filters":
+      state.eng.filter = ""; state.eng.status = "all"; state.eng.criticalOnly = false; render();
+      break;
+    case "set-theme":
+      state.theme = el.dataset.value;
+      writePrefs();
+      render();
+      break;
+    case "set-lang":
+      state.lang = el.dataset.value;
+      writePrefs();
+      closeDialog();
+      render();
+      break;
+    case "detail-tab":
+      state.eng.detailTab = el.dataset.tab;
+      render();
+      setTimeout(() => $(`#details-panel [data-tab="${state.eng.detailTab}"], .drawer [data-tab="${state.eng.detailTab}"]`)?.focus(), 10);
+      break;
+    case "open-project": {
+      const code = el.dataset.code;
+      if (code === "PRJ-2401") navigateTo("#/engineering/activities");
+      else toast(t(state.lang, "common.project"), t(state.lang, "ent.onlyDemo"), "info");
+      break;
+    }
+    case "open-reports": navigateTo("#/reports"); break;
+    case "open-resources": navigateTo("#/engineering/resources"); break;
+    case "ai-prompt": {
+      state.assistant.asked = el.dataset.prompt;
+      render();
+      setTimeout(() => { const th = $("#ai-thread"); if (th) th.scrollTop = 0; }, 30);
+      break;
+    }
+    case "print": window.print(); break;
+    case "export": toastFor("export"); break;
+    case "demo-toast": toastFor(el.dataset.msg || "preference"); break;
+    case "demo-dialog": {
+      const L = state.lang;
+      openDialog({
+        title: t(L, "sys.demoDialogTitle"),
+        body: `<p>${esc(t(L, "sys.demoDialogBody"))}</p>
+          <ul class="consequence-list">
+            <li>${icon("check")}<span>${esc(t(L, "rep.footnote2"))}</span></li>
+            <li>${icon("lock")}<span>${esc(t(L, "common.demoOnly"))}</span></li>
+          </ul>`,
+        iconName: "alert",
+        tone: "dialog__icon--warning",
+        confirmLabel: t(L, "common.confirm"),
+        onConfirm: () => toast(t(L, "common.readOnly"), t(L, "common.demoOnly"), "warning"),
+      });
+      break;
+    }
+    case "demo-menu": {
+      const r = el.getBoundingClientRect();
+      openMenu(r.left, r.bottom + 4, [
+        { label: t(state.lang, "eng.openDetails"), icon: "external" },
+        { label: t(state.lang, "eng.addSuccessor"), icon: "plus", disabled: true, title: t(state.lang, "eng.editDisabled") },
+        { sep: true },
+        { label: t(state.lang, "common.delete"), icon: "close", disabled: true, title: t(state.lang, "eng.deleteBlocked") },
+      ]);
+      break;
+    }
+    case "context-menu": {
+      const r = el.getBoundingClientRect();
+      selectActivity(el.dataset.id);
+      activityMenu(r.left, r.bottom + 4, el.dataset.id);
+      break;
+    }
+    case "resize-start": break;
+    case "toggle-column": {
+      state.eng.columns[el.dataset.col] = el.checked;
+      render();
+      break;
+    }
+    case "toggle-setting": {
+      const key = el.dataset.setting;
+      if (key === "motion") state.settings.motion = el.checked;
+      else state.settings[key] = el.checked;
+      if (key === "motion") writePrefs();
+      render();
+      break;
+    }
+    case "scroll-to": {
+      const target = document.getElementById(el.dataset.target);
+      target?.scrollIntoView({ behavior: state.settings.motion ? "auto" : "smooth", block: "start" });
+      break;
+    }
+    default: break;
+  }
+});
+
+document.addEventListener("change", (e) => {
+  const el = e.target;
+  if (el.matches('[data-action="eng-group"]')) {
+    pushUndo();
+    state.eng.group = el.value;
+    state.eng.groupLevels = el.value === "none" ? ["none"] : [el.value];
+    state.eng.groupCollapsed = {};
+    render();
+  } else if (el.matches('[data-action="rel-type"]')) {
+    updateRelationship(el.dataset.from, el.dataset.to, { type: el.value });
+    toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.relUpdated"), "info");
+  } else if (el.matches('[data-action="rel-lag"]')) {
+    const lag = lagValue(el.value);
+    if (lag === null) {
+      /* Reject rather than clamp: the stored value is re-rendered so the field cannot keep an
+         out-of-range number that the logic never received. */
+      render();
+      toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.lagInvalid"), "warning");
+    } else {
+      updateRelationship(el.dataset.from, el.dataset.to, { lag });
+      toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.relUpdated"), "info");
+    }
+  } else if (el.matches('[data-action="rel-cal"]')) {
+    updateRelationship(el.dataset.from, el.dataset.to, { cal: el.value === "24h" ? "24h" : "project" });
+    toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.relUpdated"), "info");
+  } else if (el.matches('[data-action="cal-assign-activity"]')) {
+    assignActivityCalendar(el.dataset.id, el.value);
+  } else if (el.matches('[data-action="edit-activity"]')) {
+    const err = editActivity(el.dataset.id, { [el.dataset.field]: el.value });
+    if (err) { render(); toast(t(state.lang, "eng.activityEditor"), err, "warning"); }
+  } else if (el.matches('[data-action="rel-filter"]')) {
+    state.eng.relTypeFilter = el.value;
+    render();
+  } else if (el.matches('[data-action="set-meta"]')) {
+    pushUndo();
+    state.eng.meta[el.dataset.id] = { ...(state.eng.meta[el.dataset.id] || {}), [el.dataset.field]: el.value };
+    render();
+  } else if (el.matches('[data-action="set-meta-text"]')) {
+    pushUndo();
+    state.eng.meta[el.dataset.id] = { ...(state.eng.meta[el.dataset.id] || {}), [el.dataset.field]: el.value.trim() };
+    render();
+  } else if (el.matches('[data-action="assumption"]')) {
+    state.scenario.assumptions[el.dataset.id] = el.checked;
+    render();
+  } else if (el.matches('[data-action="bar-text"]') || el.matches('[data-action="bar-lock"]')) {
+    /* The customiser applies every choice as it is made, so these two ticks are not batched until
+       Apply: the dialog rebuilds itself on Add/Remove/Move, and a batched value would vanish with it. */
+    if (el.matches('[data-action="bar-text"]')) state.cmdBar.text = el.checked; else state.cmdBar.locked = el.checked;
+    barWrite();
+    customizeBarDialog(`[data-action="${el.dataset.action}"]`);
+  } else if (el.matches("#lang-select")) {
+    state.lang = el.value;
+    writePrefs();
+    render();
+  } else if (el.matches("#context-select")) {
+    const map = { workbench: "#/workbench", engineering: "#/engineering/activities", enterprise: "#/enterprise", scenario: "#/scenario", reports: "#/reports", ai: "#/assistant" };
+    navigateTo(map[el.value] || "#/workbench");
+  } else if (el.matches("#theme-toggle")) {
+    // handled as button
+  }
+});
+
+document.addEventListener("input", (e) => {
+  const el = e.target;
+  if (el.matches('[data-role="eng-search"]')) {
+    state.eng.filter = el.value;
+    restoreFocus = true;
+    render();
+  } else if (el.matches("#palette-input")) {
+    const q = el.value.trim().toLowerCase();
+    $$("#palette-list [data-search]").forEach((item) => {
+      item.style.display = !q || item.dataset.search.includes(q) ? "" : "none";
+    });
+  }
+});
+
+document.addEventListener("submit", (e) => {
+  const form = e.target.closest('[data-action="ai-submit"]');
+  if (!form) return;
+  e.preventDefault();
+  const input = $('[data-role="ai-input"]');
+  const value = input?.value.trim();
+  if (!value) { input?.focus(); return; }
+  state.assistant.asked = value;
+  input.value = "";
+  render();
+  setTimeout(() => { const th = $("#ai-thread"); if (th) th.scrollTop = 0; }, 30);
+});
+
+document.addEventListener("contextmenu", (e) => {
+  const row = e.target.closest("[data-ctx-activity]");
+  if (row) {
+    e.preventDefault();
+    const id = row.dataset.ctxActivity;
+    state.eng.selectedId = id;
+    render();
+    activityMenu(e.clientX, e.clientY, id);
+    return;
+  }
+  const wbs = e.target.closest("[data-ctx-node]");
+  if (wbs) {
+    e.preventDefault();
+    nodeMenu(e.clientX, e.clientY, wbs.dataset.ctxNode);
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  const tag = document.activeElement?.tagName;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    openPalette();
+    return;
+  }
+  if (e.key === "Escape") {
+    if (dialogState) { closeDialog(); return; }
+    if (menuState) { closeMenu(); return; }
+    if (overlay.assistant) { closeDrawers(); return; }
+    if (state.route.name === "engineering" && state.eng.detailsOpen && state.device !== "desktop") { closeDetails(); return; }
+  }
+  if (state.route.name === "engineering" && !dialogState && !menuState && !["INPUT", "TEXTAREA", "SELECT"].includes(tag)) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.shiftKey) { e.preventDefault(); redoEng(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undoEng(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redoEng(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); copySelection("copy"); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "x") { e.preventDefault(); copySelection("cut"); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") { e.preventDefault(); pasteClipboard(); return; }
+    if (e.key === "Delete") { e.preventDefault(); deleteSelection(); return; }
+  }
+  if (e.key === "Tab" && dialogState) {
+    const focusables = $$('.dialog button, .dialog input, .dialog select, .dialog textarea').filter((el) => !el.disabled);
+    if (!focusables.length) return;
+    const first = focusables[0]; const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(tag)) {
+    const search = $('[data-role="eng-search"]');
+    if (search) { e.preventDefault(); search.focus(); }
+  }
+});
+
+/* ============================== Topbar controls ============================== */
+
+$("#theme-toggle")?.addEventListener("click", () => {
+  state.theme = state.theme === "light" ? "dark" : "light";
+  writePrefs();
+  render();
+});
+$("#assistant-launch")?.addEventListener("click", openAssistant);
+$("#search-trigger")?.addEventListener("click", openPalette);
+$("#user-chip")?.addEventListener("click", () => {
+  const L = state.lang;
+  openDialog({
+    title: "Sara Ahmadi",
+    subtitle: "Project Controls Lead · CUBI EMEA",
+    iconName: "user",
+    body: `<div class="stack" style="gap:8px">
+      <div class="row" style="justify-content:space-between"><span>${esc(t(L, "common.project"))}</span><strong>${esc(project.id)}</strong></div>
+      <div class="row" style="justify-content:space-between"><span>${esc(t(L, "common.role") || "Role")}</span><strong>${esc(t(L, "ai.role"))}</strong></div>
+      <hr class="divider" />
+      <p class="field-hint">${esc(t(L, "login.note"))}</p>
+      <button class="btn btn--sm" type="button" disabled>${esc(t(L, "common.locked"))}</button>
+    </div>`,
+    confirmLabel: t(L, "common.close"),
+    onConfirm: closeDialog,
+  });
+});
+$("#mobile-menu")?.addEventListener("click", () => {
+  const L = state.lang;
+  const moreViews = ["wbs", "gantt", "resources", "costs", "progress", "calendars", "settings", "system"];
+  const links = PALETTE_ITEMS.filter(([id]) => moreViews.includes(id))
+    .map(([, key, href, ic]) => `<a class="menu__item" href="${href}" style="text-decoration:none">${icon(ic, "icon-sm")}<span>${esc(t(L, key))}</span></a>`).join("");
+  openDialog({
+    title: t(L, "common.more"),
+    iconName: "grid",
+    hideCancel: true,
+    body: `<div class="stack">
+      <div class="caps-label">${esc(t(L, "common.language"))}</div>
+      <div class="row" style="gap:6px" role="group" aria-label="${esc(t(L, "common.language"))}">
+        <button class="btn btn--sm ${state.lang === "en" ? "btn--primary" : ""}" type="button" data-action="set-lang" data-value="en" aria-pressed="${state.lang === "en"}">English</button>
+        <button class="btn btn--sm ${state.lang === "fa" ? "btn--primary" : ""}" type="button" data-action="set-lang" data-value="fa" aria-pressed="${state.lang === "fa"}">فارسی</button>
+      </div>
+      <div class="caps-label" style="margin-top:10px">${esc(t(L, "common.moreViews"))}</div>
+      ${links}
+    </div>`,
+    confirmLabel: t(L, "common.close"),
+    onConfirm: closeDialog,
+  });
+});
+
+function copyText(text, silent = false) {
+  const done = () => { if (!silent) toastFor("copied"); };
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(fallback);
+  } else fallback();
+  function fallback() {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch { /* noop */ }
+    ta.remove();
+    done();
+  }
+}
+
+/* ============================== Boot ============================== */
+
+state.route = routeFromHash();
+syncViewForRoute();
+
+if (params.get("drawer")) {
+  const id = params.get("drawer");
+  state.eng.selectedId = id;
+  overlay.activity = id;
+}
+
+window.addEventListener("hashchange", () => {
+  screenOverride = false;
+  state.route = routeFromHash();
+  syncViewForRoute();
+  closeDialog();
+  closeMenu();
+  render();
+});
+
+if (!location.hash && !params.get("screen")) {
+  history.replaceState(null, "", "#/workbench");
+}
+
+render();
