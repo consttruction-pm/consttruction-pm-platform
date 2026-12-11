@@ -176,7 +176,9 @@ def test_both_steps_are_registered_near_the_tail_of_a_contiguous_registry() -> N
     assert leveling.version == 50
     assert leveling.run is _initialize_leveling_log_register
     assert leveling.revision == 1
-    assert PRODUCTION_STEPS[-1].version == leveling.version
+    # Step 51 (the OAuth authorization server) follows these two, so the registry
+    # tail is not closed by the leveling step.
+    assert PRODUCTION_STEPS[-1].version > leveling.version
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
@@ -194,10 +196,14 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [49, 50]
+    # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
+    # 51 (the OAuth authorization server) all follow the global change step, and
+    # the registry runs in version order.
+    assert [step["version"] for step in report.applied] == [49, 50, 51]
     assert [step["name"] for step in report.applied] == [
         "tracking-layout-register",
         "leveling-log-register",
+        "oauth-authorization-server",
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 49))

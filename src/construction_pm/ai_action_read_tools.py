@@ -247,7 +247,10 @@ def build_evm_summary_tool(
                 "data_date": {"type": "string", "minLength": 10, "maxLength": 10},
                 "currency": {"type": "string", "minLength": 1},
                 "etc_method": {"type": "string", "minLength": 1},
-                "performance_factor": {"type": ["string", "number"]},
+                # The contract layer cannot advertise a union type, so the host
+                # must send the decimal as text; the validator still coerces a
+                # number for callers that reach it directly.
+                "performance_factor": {"type": "string", "minLength": 1},
             },
         },
     )

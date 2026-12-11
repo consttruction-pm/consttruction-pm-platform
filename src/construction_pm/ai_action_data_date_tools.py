@@ -114,6 +114,18 @@ def build_project_data_date_read_tool(
         "requires_human_approval": False,
         "validate_payload": validate_payload,
         "execute": execute,
+        "description": (
+            "Read the project's current data date - the point in time through "
+            "which actual progress is recorded - from its schedule settings. "
+            "Reports ``has_settings: false`` when the project has no schedule "
+            "settings row yet."
+        ),
+        "input_schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": [],
+            "properties": {},
+        },
     }
 
 
@@ -261,11 +273,25 @@ def build_project_data_date_update_tool(
 
     return {
         "tool_name": "project.data_date.update",
-        "action": "update",
+        "action": "write",
         "resource_domain": "project",
         "requires_human_approval": True,
         "validate_payload": validate_payload,
         "execute": execute,
+        "description": (
+            "Move the project's data date to an ISO calendar date, preserving "
+            "every other schedule option. Changing the data date triggers a "
+            "schedule recalculation and requires the project's schedule "
+            "permission plus human approval."
+        ),
+        "input_schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["data_date"],
+            "properties": {
+                "data_date": {"type": "string", "minLength": 10, "maxLength": 10},
+            },
+        },
     }
 
 

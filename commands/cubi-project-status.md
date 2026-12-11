@@ -1,3 +1,8 @@
+---
+description: Read a CUBI project's authoritative status - structure, schedule, EVM and report-register evidence - with the source of every figure
+argument-hint: <project_id> [revision]
+---
+
 # CUBI Project Status Command
 
 Use this command to get a comprehensive status report for a CUBI project.
@@ -7,6 +12,10 @@ Use this command to get a comprehensive status report for a CUBI project.
 ```
 /cubi-project-status <project_id>
 ```
+
+The project this command reports on is the argument above: `$ARGUMENTS`. If it is
+empty, ask for the project id instead of guessing one, and never read a project the
+caller has no membership row in.
 
 ## What it does
 
@@ -87,17 +96,42 @@ Health:
 
 ## Permissions
 
-- Requires: `viewer` or higher
-- Requires: project read permission
+Nothing here is granted by a role the caller claims. Each invoke re-checks the
+caller's membership row for the pinned project:
+
+| Grant level | What this command can read |
+| --- | --- |
+| `read` | Everything below, for the whole project |
+| `write` | Everything below, plus the WBS-limited scope still applies if set |
+| `limited_wbs_read` | Only activities under the granted WBS roots |
+| no membership row | Nothing — every tool answers `GATEWAY_PERMISSION_DENIED` |
+
+`global_admin` is the one documented exception and is not extended to any other
+account. Revoking a grant takes effect on the next invoke, not at login.
 
 ## Tools used
+
+Schedule and structure, from the composition the native assistant registers:
 
 - `wbs.tree` — WBS hierarchy
 - `schedule.critical_path` — critical activities
 - `evm.summary` — EVM metrics
 - `resource.capacity` — resource allocation
 - `baseline.variance` — baseline comparison
+- `project.data_date.read` — the data date every variance is measured against
 - `management.report` — aggregated report (optional)
+
+Report-register evidence, from the MCP connector composition, used to show the
+figures come from a stored run rather than from the model:
+
+- `report.catalogue` — which subjects and columns CUBI can actually report on
+- `report.list_definitions` — the definitions stored for this project
+- `report.run` — a run the engineer approves (it writes to the report register)
+- `report.list_runs` / `report.read_run` — the earlier runs and their rows
+- `report.export_run` — the same rows as XLSX or PDF
+
+Every figure in the output must name the tool that returned it. A number no tool
+returned is reported as unavailable, never estimated.
 
 ## Error handling
 

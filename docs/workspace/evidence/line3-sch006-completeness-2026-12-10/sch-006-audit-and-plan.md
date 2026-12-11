@@ -568,7 +568,12 @@ difference in the skip column (367 here, 24 there) is conditional skips resolvin
 and the runner rather than a suite mismatch.
 
 This is why the row merges on CI green and not on the local transcript alone: the local gate was the witness that
-hid the bug. §11's numbers stay as this machine's record; the merge waits for these three jobs to go green on the
-head that carries this section. Transcripts: `sch-006-ci-test311-failed.log`, `sch-006-ci-test312-failed.log`,
-`sch-006-ci-test313-failed.log` — GitHub's own failed-step logs for the three jobs, each carrying the tracebacks
-of the same three guards and its own summary line.
+hid the bug. §11's numbers stay as this machine's record. On the head that carries this section, CI went green on
+every real check — `test (3.11)` in 9m59s, `test (3.12)` in 7m24s, `test (3.13)` in 12m29s, `postgres` in 1m31s,
+`web` in 3m50s, and `typecheck (apps/client-sync)` / `(apps/desktop)` / `(apps/mobile)` / `(apps/web)` in 43s / 45s /
+51s / 1m18s — with the Vercel preview alone still reporting the account's build quota rather than a build failure.
+The pull request was squash-merged into main as `86d3218b0` on 2026-12-10, which is the base this audit's follow-up
+unit is cut from; the row's status is unchanged by the merge, because what the merge moves is the code's location
+and not the browser witness §12 still asks for. Transcripts: `sch-006-ci-test311-failed.log`,
+`sch-006-ci-test312-failed.log`, `sch-006-ci-test313-failed.log` — GitHub's own failed-step logs for the three jobs,
+each carrying the tracebacks of the same three guards and its own summary line.

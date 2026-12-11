@@ -532,6 +532,7 @@ def test_the_window_can_filter_the_history_by_the_verdict_it_is_asked_about():
             "float-limit",
             "resource-selection",
             "no-accepted-shift",
+            "assignment-placement-failed",
         ]
         assert catalogue["help_basis"]["log_to_file"] == {
             "page_index": 301,
