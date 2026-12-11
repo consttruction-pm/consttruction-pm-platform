@@ -187,6 +187,56 @@ const KEY = {
   p: letter("p", "KeyP", 80),
 };
 
+/**
+ * A token that changes every time the shell re-renders. The product rebuilds the whole desktop with
+ * `host.innerHTML = ...` (workspace-desktop-shell.ts:2188), which throws the old menubar away, so the
+ * identity of the `[data-desktop-shell]` node is a direct measure of "the page settled". The token is
+ * stamped on the node itself, so it survives an evaluate boundary without touching product code.
+ */
+async function shellRenderToken(page) {
+  return page.evaluate(`(() => {
+    const shell = document.querySelector("[data-desktop-shell]");
+    if (!shell) return null;
+    window.__cubiProbeSeq = (window.__cubiProbeSeq ?? 0) + 1;
+    if (!shell.__cubiProbeId) shell.__cubiProbeId = window.__cubiProbeSeq;
+    return shell.__cubiProbeId;
+  })()`);
+}
+
+/**
+ * Wait until the shell stops re-rendering. The boot reads land asynchronously after the project mounts,
+ * and each landing rebuilds the menubar - measured on the served build (cb19-settle-probe, 2026-12-11):
+ * five rebuilds in the 12 s after the activity grid first appears, with up to 1.8 s between two of them,
+ * which is what silently closed the File menu mid-measure and what can swallow a chord between Alt+F and
+ * the letter. So require stablePolls unchanged reads of the node identity, and report the render count:
+ * a settle wait that passed unnoticed is not a settle wait.
+ */
+async function waitForShellSettled(page, { stablePolls = 6, pollMs = 500, budgetMs = 90000 } = {}) {
+  const startedAt = Date.now();
+  let previous = null;
+  let stable = 0;
+  let renders = 0;
+  while (Date.now() - startedAt <= budgetMs) {
+    const token = await shellRenderToken(page);
+    if (token === null) {
+      stable = 0;
+      previous = null;
+      await sleep(pollMs);
+      continue;
+    }
+    if (token === previous) {
+      stable += 1;
+    } else {
+      renders += 1;
+      previous = token;
+      stable = 0;
+    }
+    if (stable >= stablePolls) return { renders, stablePolls: stable, settledAfterMs: Date.now() - startedAt };
+    await sleep(pollMs);
+  }
+  assert(false, `the shell was still re-rendering ${Math.round((Date.now() - startedAt) / 1000)}s in (${renders} renders seen)`);
+}
+
 /** Focus something inside the shell host so a document-level chord has a target. */
 async function focusShell(page) {
   const focused = await page.evaluate(`(() => {
@@ -198,33 +248,59 @@ async function focusShell(page) {
   assert(focused === "menubar trigger", `could not focus the shell for the chord: ${focused}`);
 }
 
-async function openFileMenu(page) {
-  // The shell opens the focused menubar trigger (focus-follows-arrow), so the File menu may already
-  // be expanded when a scenario begins; a bare trigger.click() would TOGGLE it closed. Drive it to
-  // "open" idempotently, through the real click handler.
-  const res = await page.evaluate(`(() => {
-    const findTrigger = () => [...document.querySelectorAll('[data-desktop-menu="workspace"]')]
-      .find((e) => e.getClientRects().length > 0);
-    const isOpen = () => {
-      const popup = document.querySelector('[data-desktop-popup="workspace"]');
-      return Boolean(popup && !popup.hidden && popup.getClientRects().length > 0);
-    };
-    const trigger = findTrigger();
-    if (!trigger) return { ok: false, why: "no File trigger" };
-    if (trigger.getAttribute("aria-expanded") === "true") trigger.click();
-    if (!isOpen()) trigger.click();
-    const popup = document.querySelector('[data-desktop-popup="workspace"]');
-    return { ok: isOpen(), expanded: trigger.getAttribute("aria-expanded"),
-      hidden: popup ? popup.hidden : "no-popup", rects: popup ? popup.getClientRects().length : "n/a" };
-  })()`);
-  assert(res.ok, `File menu did not open: ${JSON.stringify(res)}`);
-  await sleep(200);
+async function openFileMenu(page, { rounds = 12, settleMs = 700 } = {}) {
+  // The shell opens the focused menubar trigger (focus-follows-arrow), so the File menu may already be
+  // expanded when a scenario begins; a bare trigger.click() would TOGGLE it closed - drive it to "open"
+  // idempotently, through the real click handler. And because the shell rebuilds its entire menubar on
+  // every render (`host.innerHTML = ...`, workspace-desktop-shell.ts:2188) while the boot reads land
+  // asynchronously, a menu raised too early is quietly replaced by a hidden one: the rows keep their
+  // data-desktop-item attributes while getClientRects() drops to zero. So require that the menu is STILL
+  // open and painted a quarter-second after it was raised, and raise it again until it is. A row is only
+  // ever scored while a user could actually see it.
+  let last = null;
+  for (let round = 0; round < rounds; round += 1) {
+    const raised = await page.evaluate(`(() => {
+      const triggers = [...document.querySelectorAll('[data-desktop-menu="workspace"]')]
+        .filter((element) => element.getClientRects().length > 0);
+      if (!triggers.length) return { ok: false, why: "no visible File trigger", triggers: 0 };
+      const trigger = triggers[0];
+      const host = trigger.closest("[data-desktop-shell]")?.parentElement ?? document;
+      const popup = host.querySelector('[data-desktop-popup="workspace"]');
+      const isOpen = () => Boolean(popup && !popup.hidden && popup.getClientRects().length > 0);
+      if (trigger.getAttribute("aria-expanded") === "true") trigger.click();
+      if (!isOpen()) trigger.click();
+      return {
+        ok: isOpen(),
+        triggers: triggers.length,
+        expanded: trigger.getAttribute("aria-expanded"),
+        hidden: popup ? popup.hidden : "no-popup",
+        rows: popup ? popup.querySelectorAll("[data-desktop-item]").length : 0,
+      };
+    })()`);
+    if (!raised.ok) {
+      last = { raised, painted: 0 };
+      await sleep(settleMs);
+      continue;
+    }
+    await sleep(250);
+    const model = await fileMenuModel(page);
+    const painted = (model || []).filter((row) => row.visible).length;
+    last = { raised, rows: model ? model.length : "no popup a quarter-second later", painted };
+    if (painted > 0) return model;
+    await sleep(settleMs);
+  }
+  assert(false, `the File menu never stayed open with painted rows: ${JSON.stringify(last)}`);
 }
 
 /** The whole File menu as the live shell renders it: id, access letter, command, shortcut, label. */
 async function fileMenuModel(page) {
   return page.evaluate(`(() => {
-    const popup = document.querySelector('[data-desktop-popup="workspace"]');
+    const trigger = [...document.querySelectorAll('[data-desktop-menu="workspace"]')]
+      .find((element) => element.getClientRects().length > 0);
+    // Same host the product resolves (workspace-desktop-shell.ts:2281 popupFor), so a second shell
+    // instance in the document can never be the one measured.
+    const host = trigger ? (trigger.closest("[data-desktop-shell]")?.parentElement ?? document) : document;
+    const popup = host.querySelector('[data-desktop-popup="workspace"]');
     if (!popup) return null;
     return [...popup.querySelectorAll("[data-desktop-item]")].map((row) => ({
       id: row.getAttribute("data-desktop-item"),
@@ -379,8 +455,7 @@ async function openByMenu(page) {
     const reentry = await openFirstProject(page, ENTRY_PROJECT);
     reentryLog.push({ at: "openByMenu", id: reentry.id, unopenable: reentry.unopenable });
   }
-  await openFileMenu(page);
-  const row = rowById(await fileMenuModel(page), "file.page-setup");
+  const row = rowById(await openFileMenu(page), "file.page-setup");
   assert(row, "the File menu has no Page Setup row");
   assert(!row.disabled, "the Page Setup row is disabled");
   const clicked = await page.evaluate(`(() => {
@@ -405,6 +480,7 @@ async function openByChord(page, key) {
     const reentry = await openFirstProject(page, ENTRY_PROJECT);
     reentryLog.push({ at: "openByChord", id: reentry.id, unopenable: reentry.unopenable });
   }
+  await waitForShellSettled(page);
   await focusShell(page);
   await pressKey(page, KEY.altF);
   const menuUp = await page.evaluate(`(() => {
@@ -534,16 +610,19 @@ async function backInsideProject(page, preferred, budgetMs = 90000) {
   for (let waited = 0; waited <= budgetMs; waited += 500) {
     const state = await surfaceState(page);
     if (state.tab) {
+      const settle = await waitForShellSettled(page);
       return {
         id: state.tab,
         reachedBy: state.tab === preferred ? "the reload restored the project itself" : `the reload restored ${state.tab}`,
         state,
+        settle,
         unopenable: [],
       };
     }
     if (state.rows || state.cards) {
       const opened = await openFirstProject(page, preferred);
-      return { id: opened.id, reachedBy: "opened from the register after the reload", state, unopenable: opened.unopenable };
+      const settle = await waitForShellSettled(page);
+      return { id: opened.id, reachedBy: "opened from the register after the reload", state, settle, unopenable: opened.unopenable };
     }
     await sleep(500);
   }
@@ -642,15 +721,17 @@ async function main() {
     await setLanguage(page, "en");
 
     // The starting point of every claim below: what the print pass reads before this run touches it.
+    // Nothing is measured while the boot is still repainting the menubar.
+    report.shellSettle = await waitForShellSettled(page);
     report.baseline = {
       paper: await paperState(page),
       storedKeys: (await paperState(page)).keys.map((entry) => entry.key),
     };
 
     await scenario("S1", "File carries Page Setup on U and Print Setup on S, and neither row is the old premise", async () => {
-      await openFileMenu(page);
-      const model = await fileMenuModel(page);
+      const model = await openFileMenu(page);
       assert(model && model.length, "the File menu rendered no rows");
+      const painted = model.filter((row) => row.visible).length;
       const pageSetup = rowById(model, "file.page-setup");
       const printSetup = rowById(model, "file.print-setup");
       assert(pageSetup, "the File menu has no file.page-setup row");
@@ -672,6 +753,7 @@ async function main() {
       await capture(page, "s1-file-menu");
       return {
         rows: model.length,
+        paintedRows: painted,
         pageSetup,
         printSetup,
         letters: { u: onU, s: onS },
@@ -805,6 +887,7 @@ async function main() {
         project: opened.id,
         reachedBy: opened.reachedBy,
         surface: opened.state,
+        settle: opened.settle,
         storedKey: storedKeyAtOk,
         unopenableProjects: opened.unopenable,
         cssAfterReload: paper.css,
