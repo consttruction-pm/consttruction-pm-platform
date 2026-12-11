@@ -159,8 +159,11 @@ const KEY = {
 };
 
 async function focusShellMenu(page, menuId) {
+  // Quoting the selector here instead of around an interpolation inside the page script: an attribute
+  // value needs its own double quotes, and hand-assembling them is how a stray `"]` reached the page.
+  const menuSelector = JSON.stringify(`[data-desktop-menu="${menuId}"]`);
   const focused = await page.evaluate(`(() => {
-    const trigger = [...document.querySelectorAll('[data-desktop-menu=${JSON.stringify(menuId)}"]')]
+    const trigger = [...document.querySelectorAll(${menuSelector})]
       .find((element) => element.getClientRects().length > 0);
     if (!trigger) return "no menubar trigger";
     trigger.focus();
