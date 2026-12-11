@@ -109,7 +109,12 @@ async function installRunCapture(page) {
     window.fetch = async (...args) => {
       const response = await window.__sch006OriginalFetch(...args);
       try {
-        const url = typeof args[0] === "string" ? args[0] : ((args[0] && args[0].url) || "");
+        // The transport calls fetch(new URL(path, this.baseUrl), ...) — apps/web/src/client.ts:153 and
+        // :213 — so the first argument is a URL object: it has href, not url. A Request carries url.
+        // Reading only one of the two would silently capture nothing and the run would fail on its own
+        // guard instead of on the page. (No backticks in here: this whole body is a template literal.)
+        const first = args[0];
+        const url = typeof first === "string" ? first : ((first && (first.url || first.href)) || "");
         if (url.includes("/api/v1/schedule/query")) {
           const payload = await response.clone().json();
           const data = (payload.answer && payload.answer.data) || payload.data || payload;
