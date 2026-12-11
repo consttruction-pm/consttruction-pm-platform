@@ -54,6 +54,10 @@ from construction_pm.importing.round_trip_verification import (  # noqa: E402
 from construction_pm.p6_activity_master_api import (  # noqa: E402
     P6ActivityMasterAPI,
 )
+from construction_pm.constraint_master_repository import (  # noqa: E402
+    ConstraintPersistenceError,
+)
+from construction_pm.p6_constraint_api import P6ConstraintAPI  # noqa: E402
 from construction_pm.preview.runtime import open_preview_runtime  # noqa: E402
 from construction_pm.preview.storage import DEMO_USERS_BY_ROLE  # noqa: E402
 
@@ -126,7 +130,12 @@ MEASURED_SOURCES = (
     "src/construction_pm/p6_resource_master_repository.py",
     "src/construction_pm/importing/staging_workflow.py",
     "src/construction_pm/importing/round_trip_verification.py",
+    "src/construction_pm/p6_constraint_api.py",
+    "src/construction_pm/constraint_master_repository.py",
+    "src/construction_pm/preview/runtime.py",
+    "src/construction_pm/deployment/production_runtime.py",
     "tests/test_exchange_workbook.py",
+    "tests/test_p6_constraint_api.py",
     "docs/qa/tools/workbook-roundtrip-witness/witness.py",
 )
 
@@ -473,6 +482,15 @@ def run(work: Path, pytest_logs: list[tuple[str, Path]]) -> dict[str, object]:
             "relationships.REL-WB-4.lag_value": str(
                 harness._register(runtime, "relationships", DST, "REL-WB-4")["lag_value"]
             ),
+            "constraints.CON-WB-1.constraint_date": harness._register(
+                runtime, "constraints", DST, "CON-WB-1"
+            )["constraint_date"],
+            "constraints.CON-WB-3.constraint_type": harness._register(
+                runtime, "constraints", DST, "CON-WB-3"
+            )["constraint_type"],
+            "constraints.CON-WB-3.activity_id": harness._register(
+                runtime, "constraints", DST, "CON-WB-3"
+            )["activity_id"],
         }
 
         # --- refused writes: invalid reference in an edited file ---------------
@@ -516,6 +534,89 @@ def run(work: Path, pytest_logs: list[tuple[str, Path]]) -> dict[str, object]:
             app, cookie, SINK, junk_buffer.getvalue()
         )
         unknown_counts = harness._table_counts(runtime, SINK)
+
+        # --- refused writes: constraint rows the write boundary also refuses ----
+        # The row that points at an activity the same file creates is the control:
+        # if the sheet were simply unreadable, that row would be reported too.
+        bad_constraints = harness._append_sheet_rows(
+            workbook,
+            {
+                "activities": [
+                    {"activity_id": "ACT-WB-LOE", "name": "Effort bay",
+                     "activity_type": "Level of Effort", "status": "Not Started",
+                     "duration_value": "4", "duration_unit": "working-day",
+                     "percent_complete": "0", "wbs_id": "WBS-WB-A"},
+                    {"activity_id": "ACT-WB-PEND", "name": "Survey run",
+                     "activity_type": "Task Dependent", "status": "Not Started",
+                     "duration_value": "2", "duration_unit": "working-day",
+                     "percent_complete": "0", "wbs_id": "WBS-WB-A"},
+                ],
+                "constraints": [
+                    {"constraint_id": "CON-WIT-1", "activity_id": "ACT-NOWHERE",
+                     "constraint_type": "MANDATORY_FINISH",
+                     "constraint_date": "2026-03-04"},
+                    {"constraint_id": "CON-WIT-2", "activity_id": "ACT-WB-4",
+                     "constraint_type": "FINISH_NO_EARLIER_THAN",
+                     "constraint_date": "2026-03-05"},
+                    {"constraint_id": "CON-WB-1", "activity_id": "ACT-WB-1",
+                     "constraint_type": "START_NO_EARLIER_THAN",
+                     "constraint_date": "2026-03-06"},
+                    {"constraint_id": "CON-WIT-3", "activity_id": "ACT-WB-LOE",
+                     "constraint_type": "MANDATORY_START",
+                     "constraint_date": "2026-03-07"},
+                    {"constraint_id": "CON-WIT-4", "activity_id": "ACT-WB-2",
+                     "constraint_type": "Start On", "constraint_date": ""},
+                    {"constraint_id": "CON-WIT-5", "activity_id": "ACT-WB-PEND",
+                     "constraint_type": "FINISH_NO_LATER_THAN",
+                     "constraint_date": "2026-03-08"},
+                ],
+            },
+        )
+        bad_table = harness._table(bad_constraints)
+        bad_headers = bad_table["constraints"][0]
+        rows_by_line = {
+            line: str(row[bad_headers.index("constraint_id")])
+            for line, row in enumerate(bad_table["constraints"][1], start=2)
+        }
+        constraint_preview_status, constraint_preview = harness._wb_preview(
+            app, cookie, SINK, bad_constraints
+        )
+        codes: dict[str, list[dict[str, object]]] = {}
+        for error in constraint_preview.get("errors", []):
+            if error["sheet"] != "constraints":
+                continue
+            codes.setdefault(error["code"], []).append(
+                {
+                    "row": error["row"],
+                    "field": error["field"],
+                    "constraint_id": rows_by_line.get(error["row"]),
+                }
+            )
+        constraint_counts_before = harness._table_counts(runtime, SINK)
+        constraint_apply_status, constraint_apply = harness._wb_apply(
+            app, cookie, SINK, bad_constraints, "witness-constraint-refuse-1"
+        )
+        constraint_counts_after = harness._table_counts(runtime, SINK)
+        constraint_refusal_evidence = {
+            "preview_status": constraint_preview_status,
+            "preview_valid": constraint_preview.get("valid"),
+            "error_codes": {code: sorted(entries, key=str) for code, entries in sorted(codes.items())},
+            "well_formed_pending_row_errors": sorted(
+                (
+                    {"code": error["code"], "field": error["field"]}
+                    for error in constraint_preview.get("errors", [])
+                    if error["sheet"] == "constraints"
+                    and rows_by_line.get(error["row"]) == "CON-WIT-5"
+                ),
+                key=str,
+            ),
+            "apply_status": constraint_apply_status,
+            "apply_valid": constraint_apply.get("valid"),
+            "staging_status": (constraint_apply.get("staging") or {}).get("status"),
+            "table_counts_before": constraint_counts_before,
+            "table_counts_after_refusal": constraint_counts_after,
+            "nothing_written": constraint_counts_after == constraint_counts_before,
+        }
 
         # --- rolled back writes: mid-batch persistence fault -------------------
         rollback_runtime = open_preview_runtime(
@@ -570,6 +671,69 @@ def run(work: Path, pytest_logs: list[tuple[str, Path]]) -> dict[str, object]:
                 "retry_wrote_rows": sum(
                     after_retry[name] - before[name] for name in after_retry
                 ),
+            }
+
+            # --- rolled back writes: a fault after constraint rows were written --
+            # The register is the dataset that used to commit itself, so this is the
+            # proof that the two rows written before the fault were not durable.
+            harness._create_project(
+                rollback_app, rollback_cookie, SINK, "Witness constraint rollback sink"
+            )
+            sink_before = harness._table_counts(rollback_runtime, SINK)
+            original_constraint_create = P6ConstraintAPI.create
+            calls = {"count": 0}
+
+            def inject_constraint_fault(self, constraint, *, auth_context):
+                calls["count"] += 1
+                if calls["count"] == 3:
+                    raise ConstraintPersistenceError("CONSTRAINT_PERSISTENCE_FAULT")
+                return original_constraint_create(
+                    self, constraint, auth_context=auth_context
+                )
+
+            P6ConstraintAPI.create = inject_constraint_fault
+            try:
+                cr_status, cr_failed = harness._wb_apply(
+                    rollback_app, rollback_cookie, SINK, rollback_workbook,
+                    "witness-constraint-rollback-1",
+                )
+            finally:
+                P6ConstraintAPI.create = original_constraint_create
+            reached_before_fault = calls["count"]
+            calls["count"] = 0
+            cr_counts = harness._table_counts(rollback_runtime, SINK)
+            retry_c_status, retry_c = harness._wb_apply(
+                rollback_app, rollback_cookie, SINK, rollback_workbook,
+                "witness-constraint-rollback-1",
+            )
+            retry_c_counts = harness._table_counts(rollback_runtime, SINK)
+            sink_rows = harness._rows(
+                harness._export(rollback_app, rollback_cookie, SINK, "constraints")
+            )
+            constraint_rollback_evidence = {
+                "why": "a constraint INSERT that committed on its own would leave two "
+                "rows durable while every other dataset rolled back",
+                "create_calls_reached_before_fault": reached_before_fault,
+                "apply_status": cr_status,
+                "rolled_back": cr_failed.get("rolled_back"),
+                "error_codes": [error["code"] for error in cr_failed.get("errors", [])],
+                "table_counts_before": sink_before,
+                "table_counts_after_failure": cr_counts,
+                "nothing_survives_the_rollback": cr_counts == sink_before,
+                "same_key_retry_status": retry_c_status,
+                "same_key_retry_replayed": retry_c.get("replayed"),
+                "retry_created_constraints": (retry_c.get("created") or {}).get(
+                    "constraints"
+                ),
+                "table_counts_after_retry": retry_c_counts,
+                "sink_exported_constraints": {
+                    row["constraint_id"]: {
+                        "activity_id": row["activity_id"],
+                        "constraint_type": row["constraint_type"],
+                        "constraint_date": row["constraint_date"],
+                    }
+                    for row in sorted(sink_rows, key=lambda item: item["constraint_id"])
+                },
             }
         finally:
             rollback_runtime.close()
@@ -717,6 +881,8 @@ def run(work: Path, pytest_logs: list[tuple[str, Path]]) -> dict[str, object]:
                     "table_counts_unchanged": unknown_counts == unknown_before,
                 },
                 "rollback": rollback_evidence,
+                "constraint_refusals": constraint_refusal_evidence,
+                "constraint_rollback": constraint_rollback_evidence,
                 "authorization": authorization,
             },
             "source_untouched": {
@@ -780,10 +946,17 @@ def main() -> int:
     )
     print("source_only_unexpected=", evidence["comparison"]["source_only_unexpected"])
     print("source_untouched=", evidence["source_untouched"]["unchanged"])
+    refusals = evidence["scenarios"]["constraint_refusals"]
+    cr_rollback = evidence["scenarios"]["constraint_rollback"]
+    print("constraint_refusal_codes=", sorted(refusals["error_codes"]))
+    print("constraint_rollback_clean=", cr_rollback["nothing_survives_the_rollback"])
     return 0 if (
         totals[MatchClassification.UNEXPLAINED_MISMATCH.value] == 0
         and not evidence["comparison"]["source_only_unexpected"]
         and evidence["source_untouched"]["unchanged"]
+        and refusals["nothing_written"]
+        and not refusals["well_formed_pending_row_errors"]
+        and cr_rollback["nothing_survives_the_rollback"]
     ) else 1
 
 

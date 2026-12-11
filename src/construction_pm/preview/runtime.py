@@ -2465,6 +2465,12 @@ def open_preview_runtime(
                 repositories.activities,
                 checkout_lease=checkout_lease,
             ),
+            constraint_api=P6ConstraintAPI(
+                repositories.constraints,
+                policy,
+                repositories.activities,
+                checkout_lease=checkout_lease,
+            ),
         )
     )
     # The same append-only central audit register production uses, on the

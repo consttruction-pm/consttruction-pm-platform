@@ -20,6 +20,7 @@ from construction_pm.activity_master_repository import ActivityPersistenceError
 from construction_pm.exchange_application import (
     ACTIVITY_COLUMNS,
     ASSIGNMENT_COLUMNS,
+    CONSTRAINT_COLUMNS,
     COST_COLUMNS,
     EXCHANGE_DATASETS,
     MANIFEST_COLUMNS,
@@ -62,6 +63,7 @@ SOURCE_TABLES = {
     "assignments": "p6_resource_assignment",
     "costs": "p6_expense",
     "relationships": "relationship_master",
+    "constraints": "constraint_master",
 }
 # Values that a spreadsheet would evaluate if it read them as a formula. Export
 # escapes them and import has to give them back untouched.
@@ -232,6 +234,29 @@ def _seed_entities(app, cookie: str, project_id: str) -> None:
         ACTIVITY_COLUMNS,
     )
     _apply_ok(app, cookie, project_id, "activities", activities, "wb-activities")
+
+    constraints = _csv(
+        [
+            # Two different constraint kinds on one activity are legal; the same
+            # kind twice is the duplicate the write boundary refuses.
+            {"constraint_id": "CON-WB-1", "activity_id": "ACT-WB-1",
+             "constraint_type": "START_NO_EARLIER_THAN", "constraint_date": "2026-01-06"},
+            {"constraint_id": "CON-WB-2", "activity_id": "ACT-WB-1",
+             "constraint_type": "START_NO_LATER_THAN", "constraint_date": "2026-01-12"},
+            {"constraint_id": "CON-WB-3", "activity_id": "ACT-WB-2",
+             "constraint_type": "MANDATORY_START", "constraint_date": "2026-01-13"},
+            {"constraint_id": "CON-WB-4", "activity_id": "ACT-WB-3",
+             "constraint_type": "FINISH_NO_LATER_THAN", "constraint_date": "2026-01-20"},
+            {"constraint_id": "CON-WB-5", "activity_id": "ACT-WB-4",
+             "constraint_type": "FINISH_NO_EARLIER_THAN", "constraint_date": "2026-01-15"},
+            # Every value of ConstraintType is in the fixture, so the round trip
+            # proves the whole enum and not a sample of it.
+            {"constraint_id": "CON-WB-6", "activity_id": "ACT-WB-2",
+             "constraint_type": "MANDATORY_FINISH", "constraint_date": "2026-01-26"},
+        ],
+        CONSTRAINT_COLUMNS,
+    )
+    _apply_ok(app, cookie, project_id, "constraints", constraints, "wb-constraints")
 
     relationships = _csv(
         [
@@ -518,6 +543,27 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
         assert str(
             _register(runtime, "relationships", DST, "REL-WB-4")["lag_value"]
         ) == "1.5"
+        # The constraint register holds the type and the pinned date the source
+        # project recorded, not a reformatted or recalculated pair.
+        assert (
+            _register(runtime, "constraints", DST, "CON-WB-3")["constraint_type"]
+            == "MANDATORY_START"
+        )
+        assert (
+            _register(runtime, "constraints", DST, "CON-WB-1")["constraint_date"]
+            == "2026-01-06"
+        )
+        assert _register(runtime, "constraints", DST, "CON-WB-2")["activity_id"] == "ACT-WB-1"
+        # All six ConstraintType values are in the fixture, so the sixth row closes
+        # the enum instead of leaving one type proved only at the API level.
+        assert (
+            _register(runtime, "constraints", DST, "CON-WB-6")["constraint_type"]
+            == "MANDATORY_FINISH"
+        )
+        assert (
+            _register(runtime, "constraints", DST, "CON-WB-6")["constraint_date"]
+            == "2026-01-26"
+        )
         # Only the row that hung off the source root is re-parented; the rest of the
         # hierarchy keeps the parent the source project recorded.
         assert _register(runtime, "wbs", DST, "WBS-WB-A")["parent_wbs_id"] == f"WBS-{DST}"
@@ -567,6 +613,137 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
             name.startswith("CUBI-") and name.endswith("-CAL")
             for name in extras["calendars"]
         ), extras
+    finally:
+        runtime.close()
+
+
+def _append_sheet_rows(content: bytes, additions: dict) -> bytes:
+    """Add operator-edited rows to the named sheets of an exported workbook."""
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(io.BytesIO(content))
+    try:
+        for name, rows in additions.items():
+            sheet = workbook[name]
+            headers = [str(cell.value) for cell in sheet[1]]
+            for values in rows:
+                sheet.append([values.get(header, "") for header in headers])
+        output = io.BytesIO()
+        workbook.save(output)
+        return output.getvalue()
+    finally:
+        workbook.close()
+
+
+def test_workbook_constraint_rows_refuse_bad_targets_and_trust_pending_ones(
+    tmp_path: Path,
+) -> None:
+    """A constraint sheet is validated against the activities it can point at.
+
+    The refused cases are the ones the write boundary also refuses, so an
+    operator sees them as per-row errors in the preview instead of as a batch
+    that fails on apply; a row that points at an activity the same file is
+    about to create is a legitimate reference and has to survive.
+    """
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        _seed_entities(runtime.app, cookie, SRC)
+        content = _workbook_bytes(runtime.app, cookie, SRC)
+        new_tasks = [
+            {"activity_id": "ACT-WB-7", "name": "Effort bay",
+             "activity_type": "Level of Effort", "status": "Not Started",
+             "duration_value": "4", "duration_unit": "working-day",
+             "percent_complete": "0", "wbs_id": "WBS-WB-A"},
+            {"activity_id": "ACT-WB-8", "name": "Survey run",
+             "activity_type": "Task Dependent", "status": "Not Started",
+             "duration_value": "2", "duration_unit": "working-day",
+             "percent_complete": "0", "wbs_id": "WBS-WB-A"},
+        ]
+        edited = _append_sheet_rows(
+            content,
+            {
+                "activities": new_tasks,
+                # Exported rows occupy 2..7, so each appended row has a known
+                # line number to be reported against. The appended ids are a
+                # separate family so only the deliberate collision is a collision.
+                "constraints": [
+                    {"constraint_id": "CON-TST-1", "activity_id": "ACT-WB-7",
+                     "constraint_type": "MANDATORY_START", "constraint_date": "2026-02-02"},
+                    {"constraint_id": "CON-TST-2", "activity_id": "ACT-WB-8",
+                     "constraint_type": "START_NO_EARLIER_THAN", "constraint_date": "2026-02-03"},
+                    {"constraint_id": "CON-TST-3", "activity_id": "ACT-NOWHERE",
+                     "constraint_type": "MANDATORY_FINISH", "constraint_date": "2026-02-04"},
+                    {"constraint_id": "CON-WB-1", "activity_id": "ACT-WB-1",
+                     "constraint_type": "START_NO_EARLIER_THAN", "constraint_date": "2026-02-05"},
+                    {"constraint_id": "CON-TST-4", "activity_id": "ACT-WB-2",
+                     "constraint_type": "MANDATORY_START", "constraint_date": "2026-02-06"},
+                    {"constraint_id": "CON-TST-5", "activity_id": "ACT-WB-3",
+                     "constraint_type": "Start On", "constraint_date": ""},
+                ],
+            },
+        )
+
+        status, checked = _wb_preview(runtime.app, cookie, DST, edited)
+        assert status == 200, checked
+        assert checked["valid"] is False
+        placed: dict[str, list[tuple[int, str]]] = {}
+        for error in checked["errors"]:
+            if error["sheet"] != "constraints":
+                continue
+            placed.setdefault(error["code"], []).append((error["row"], error["field"]))
+        assert placed["CONSTRAINT_ACTIVITY_TYPE_UNSUPPORTED:Level of Effort"] == [
+            (8, "activity_id")
+        ], placed
+        assert placed["CONSTRAINT_ACTIVITY_NOT_FOUND"] == [(10, "activity_id")], placed
+        assert placed["CONSTRAINT_ID_DUPLICATE_IN_FILE"] == [(11, "constraint_id")], placed
+        assert sorted(placed["DUPLICATE_CONSTRAINT_TYPE"]) == [
+            (11, "constraint_type"),
+            (12, "constraint_type"),
+        ], placed
+        assert placed["INVALID_CONSTRAINT_TYPE"] == [(13, "constraint_type")], placed
+        assert placed["CONSTRAINT_DATE_REQUIRED"] == [(13, "constraint_date")], placed
+        # The one well-formed new row is not reported, so the refusals above are
+        # about the data and not about the sheet being unreadable.
+        assert not [
+            error
+            for error in checked["errors"]
+            if error["sheet"] == "constraints" and error["row"] == 9
+        ], checked["errors"]
+
+        before = _table_counts(runtime, DST)
+        status, refused = _wb_apply(runtime.app, cookie, DST, edited, "wb-con-1")
+        assert status == 400, refused
+        assert refused["staging"]["status"] == "blocked"
+        assert _table_counts(runtime, DST) == before
+
+        clean = _append_sheet_rows(
+            content,
+            {"activities": new_tasks[1:], "constraints": [
+                {"constraint_id": "CON-TST-2", "activity_id": "ACT-WB-8",
+                 "constraint_type": "START_NO_EARLIER_THAN", "constraint_date": "2026-02-03"},
+            ]},
+        )
+        status, applied = _wb_apply(runtime.app, cookie, DST, clean, "wb-con-2")
+        assert status == 200, applied
+        assert "CON-TST-2" in applied["created"]["constraints"], applied["created"]
+        stored = _register(runtime, "constraints", DST, "CON-TST-2")
+        assert stored["activity_id"] == "ACT-WB-8"
+        assert stored["constraint_date"] == "2026-02-03"
+        assert stored["constraint_type"] == "START_NO_EARLIER_THAN"
+
+        problems = _diff(
+            _snapshot(runtime.app, cookie, SRC)["constraints"],
+            _snapshot(runtime.app, cookie, DST)["constraints"],
+            "constraints",
+            source_only_expected=[],
+        )
+        assert problems == [], problems
+        # The source project still holds exactly the constraints it started with.
+        assert _register(runtime, "constraints", SRC, "CON-WB-1")["constraint_date"] == "2026-01-06"
+        assert _table_counts(runtime, SRC)["constraints"] == 6
     finally:
         runtime.close()
 

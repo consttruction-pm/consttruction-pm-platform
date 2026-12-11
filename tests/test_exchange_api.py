@@ -6,6 +6,7 @@ import json
 from io import BytesIO
 from pathlib import Path
 
+from construction_pm.exchange_application import CONSTRAINT_COLUMNS
 from construction_pm.preview.runtime import open_preview_runtime
 from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
 
@@ -101,6 +102,7 @@ def test_catalogue_and_exports_use_authoritative_rows(tmp_path: Path) -> None:
             "costs",
             "calendars",
             "relationships",
+            "constraints",
         }
         assert datasets["resources"]["importable"] is True
         assert datasets["activities"]["importable"] is True
@@ -110,6 +112,8 @@ def test_catalogue_and_exports_use_authoritative_rows(tmp_path: Path) -> None:
         assert datasets["risks"]["importable"] is False
         assert datasets["calendars"]["importable"] is True
         assert datasets["relationships"]["importable"] is True
+        assert datasets["constraints"]["importable"] is True
+        assert datasets["constraints"]["columns"] == list(CONSTRAINT_COLUMNS)
         # Only the WBS import can decide how the project root is resolved, and a
         # caller has to be able to discover the options from the catalogue.
         assert datasets["wbs"]["root_policies"] == ["reject", "map"]

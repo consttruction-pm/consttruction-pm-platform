@@ -45,6 +45,10 @@ from .calendar_work_hours_repository import (
     WORK_HOUR_KINDS,
     CalendarWorkHourRule,
 )
+from .constraint_master_repository import (
+    ConstraintMaster,
+    ConstraintPersistenceError,
+)
 from .exchange_persistence import (
     ExchangeIdempotencyRecord,
     ExchangeIdempotencyReuse,
@@ -55,6 +59,10 @@ from .observability import OperationalMetrics
 from .production_readiness import StructuredEventLogger
 from .p6_activity_master_api import P6ActivityMasterAPI
 from .p6_calendar_api import P6CalendarAPI, P6CalendarAPIError
+from .p6_constraint_api import (
+    CONSTRAINT_UNSUPPORTED_ACTIVITY_TYPES,
+    P6ConstraintAPI,
+)
 from .p6_data_limits import P6DataLimitError
 from .p6_expense_repository import P6Expense, P6ExpenseApplicationService
 from .p6_relationship_api import P6RelationshipAPI
@@ -71,6 +79,7 @@ from .relationship_master_repository import (
 )
 from .scheduling.activity import ActivityStatus, ActivityType
 from .scheduling.calendar_system import CalendarSystem
+from .scheduling.constraints import ConstraintType
 from .scheduling.relationships import RelationshipType
 from .scheduling.time_duration import DurationUnit
 from .wbs_master_repository import WBSMaster, WBSParentKind, WBSPersistenceError
@@ -174,6 +183,15 @@ RELATIONSHIP_COLUMNS = (
     "lag_value",
     "lag_unit",
 )
+# A constraint is a scheduling *input* that pins one activity to one date. It is
+# kept in its own sheet, never folded into the activity row, so a stored
+# constraint stays distinguishable from the dates the scheduler calculates.
+CONSTRAINT_COLUMNS = (
+    "constraint_id",
+    "activity_id",
+    "constraint_type",
+    "constraint_date",
+)
 # How an import resolves the file's WBS root against the one project-parent
 # node the target project is allowed to have.
 WBS_ROOT_POLICIES = ("reject", "map")
@@ -190,6 +208,7 @@ EXCHANGE_DATASETS: dict[str, dict[str, Any]] = {
     "costs": {"columns": COST_COLUMNS, "importable": True},
     "calendars": {"columns": CALENDAR_COLUMNS, "importable": True},
     "relationships": {"columns": RELATIONSHIP_COLUMNS, "importable": True},
+    "constraints": {"columns": CONSTRAINT_COLUMNS, "importable": True},
 }
 MAX_IMPORT_CHARS = 1_000_000
 MAX_XLSX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
@@ -237,6 +256,7 @@ _TYPED_XLSX_COLUMNS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
         frozenset(),
     ),
     "relationships": (frozenset({"lag_value"}), frozenset()),
+    "constraints": (frozenset(), frozenset({"constraint_date"})),
 }
 CALENDAR_KINDS = frozenset({"working-day", "working-time"})
 CALENDAR_TYPES = frozenset({"global", "resource", "project"})
@@ -281,6 +301,7 @@ WORKBOOK_IMPORT_ORDER = (
     "resources",
     "wbs",
     "activities",
+    "constraints",
     "assignments",
     "costs",
     "relationships",
@@ -308,7 +329,6 @@ WORKBOOK_READ_ONLY_SHEETS = {
 WORKBOOK_UNEXPORTED_ENTITIES = (
     {"entity": "baselines", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
     {"entity": "baseline_activity_values", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
-    {"entity": "activity_constraints", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
     {"entity": "user_defined_fields", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
     {"entity": "activity_codes", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
     {"entity": "roles", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
@@ -324,6 +344,7 @@ _KNOWN_APPLY_ERRORS = (
     WBSPersistenceError,
     ActivityPersistenceError,
     RelationshipPersistenceError,
+    ConstraintPersistenceError,
     CalendarPersistenceError,
     P6CalendarAPIError,
     P6DataLimitError,
@@ -970,6 +991,7 @@ class ExchangeService:
     transaction_manager: object | None = None
     calendar_api: P6CalendarAPI | None = None
     relationship_api: P6RelationshipAPI | None = None
+    constraint_api: P6ConstraintAPI | None = None
     metrics: OperationalMetrics | None = None
     logger: StructuredEventLogger | None = None
 
@@ -1228,6 +1250,27 @@ class ExchangeService:
                 )
             ]
             return RELATIONSHIP_COLUMNS, rows, warnings
+        if dataset == "constraints":
+            if self.constraint_api is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            rows = [
+                {
+                    "constraint_id": item["constraint_id"],
+                    "activity_id": item["activity_id"],
+                    "constraint_type": item["constraint_type"],
+                    "constraint_date": item["constraint_date"],
+                }
+                for item in sorted(
+                    (
+                        dto["constraint"]
+                        for dto in self.constraint_api.list(
+                            scope, auth_context=context
+                        )
+                    ),
+                    key=lambda item: item["constraint_id"],
+                )
+            ]
+            return CONSTRAINT_COLUMNS, rows, warnings
         stored = sorted(
             self.risk_store.list_risks(scope.tenant_id, scope.project_id),
             key=lambda item: item.risk.risk_id,
@@ -1573,6 +1616,7 @@ class ExchangeService:
                 # take a root policy; the importer refuses the pair elsewhere.
                 root_policy=root_policy if dataset == "wbs" else "reject",
                 pending={name: set(identities) for name, identities in pending.items()},
+                pending_rows=parsed,
             )
             canonical = list(EXCHANGE_DATASETS[dataset]["columns"])
             mapped = [column for column in headers if column in canonical]
@@ -2358,6 +2402,23 @@ class ExchangeService:
             self._verify_relationships(scope, rows, context)
             return created
 
+        if dataset == "constraints":
+            if self.constraint_api is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            created = []
+            for row in sorted(rows, key=lambda item: item["constraint_id"]):
+                constraint = ConstraintMaster(
+                    scope=scope,
+                    constraint_id=row["constraint_id"],
+                    activity_id=row["activity_id"],
+                    constraint_type=ConstraintType(row["constraint_type"]),
+                    constraint_date=_parse_date(row["constraint_date"]),
+                )
+                self.constraint_api.create(constraint, auth_context=context)
+                created.append(row["constraint_id"])
+            self._verify_constraints(scope, rows, context)
+            return created
+
         if self.expense_service is None:
             raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
         created = []
@@ -2456,6 +2517,33 @@ class ExchangeService:
             ):
                 raise ExchangeError("EXCHANGE_RELATIONSHIP_VERIFICATION_FAILED")
 
+    def _verify_constraints(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        context: AuthorizationContext,
+    ) -> None:
+        """Re-read the stored constraints so a silent write defect cannot pass."""
+        assert self.constraint_api is not None
+        stored = {
+            dto["constraint"]["constraint_id"]: dto["constraint"]
+            for dto in self.constraint_api.list(scope, auth_context=context)
+        }
+        for row in rows:
+            item = stored.get(row["constraint_id"])
+            if item is None:
+                raise ExchangeError("EXCHANGE_CONSTRAINT_NOT_PERSISTED")
+            if (
+                item["activity_id"],
+                item["constraint_type"],
+                item["constraint_date"],
+            ) != (
+                row["activity_id"],
+                row["constraint_type"],
+                row["constraint_date"],
+            ):
+                raise ExchangeError("EXCHANGE_CONSTRAINT_VERIFICATION_FAILED")
+
     def imports(
         self,
         *,
@@ -2479,6 +2567,7 @@ class ExchangeService:
         import_format: str = "csv",
         root_policy: str = "reject",
         pending: Mapping[str, Iterable[str]] | None = None,
+        pending_rows: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """Validate one register.
 
@@ -2487,6 +2576,9 @@ class ExchangeService:
         so a reference to an id the file has not created yet stays an error; a
         workbook sheet may point at a row its own calendar, WBS, resource or
         activity sheet is about to write.
+
+        ``pending_rows`` carries those sheets' parsed rows, for a check that
+        needs a referenced record's attributes rather than only its identity.
         """
         spec = EXCHANGE_DATASETS.get(dataset)
         if spec is None:
@@ -2541,7 +2633,12 @@ class ExchangeService:
             )
         else:
             parsed, row_errors, root_plan = self._validate_register_dataset(
-                scope, dataset, clean_rows, root_policy=root_policy, pending=pending
+                scope,
+                dataset,
+                clean_rows,
+                root_policy=root_policy,
+                pending=pending,
+                pending_rows=pending_rows,
             )
         errors.extend(row_errors)
 
@@ -2628,6 +2725,7 @@ class ExchangeService:
         *,
         root_policy: str = "reject",
         pending: Mapping[str, Iterable[str]] | None = None,
+        pending_rows: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
         errors: list[dict[str, Any]] = []
         parsed: list[dict[str, Any]] = []
@@ -2638,6 +2736,7 @@ class ExchangeService:
             "costs": self._validate_cost_row,
             "calendars": self._validate_calendar_row,
             "relationships": self._validate_relationship_row,
+            "constraints": self._validate_constraint_row,
         }[dataset]
         for offset, raw in rows:
             row, row_errors = validator(offset, raw)
@@ -2658,6 +2757,10 @@ class ExchangeService:
             self._check_calendars(scope, parsed, errors)
         elif dataset == "relationships":
             self._check_relationships(scope, parsed, errors, pending=pending)
+        elif dataset == "constraints":
+            self._check_constraints(
+                scope, parsed, errors, pending=pending, pending_rows=pending_rows
+            )
         else:
             self._check_costs(scope, parsed, errors, pending=pending)
         return parsed, errors, root_plan
@@ -3064,6 +3167,72 @@ class ExchangeService:
                     _row_error(row["_row"], "predecessor_id", "RELATIONSHIP_CYCLE")
                 )
 
+    def _check_constraints(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        errors: list[dict[str, Any]],
+        *,
+        pending: Mapping[str, Iterable[str]] | None = None,
+        pending_rows: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> None:
+        """Refuse, per row, what the write boundary would refuse on apply.
+
+        A constraint's target may be a row the same file's activity sheet is
+        about to write, so the sheet's parsed rows are read for the activity
+        *type* as well as its identity: pinning a level-of-effort or summary
+        row is a combination the scheduler cannot honour.
+        """
+        if self.constraint_api is None:
+            raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+        existing = list(self.constraint_api.repository.list(scope))
+        existing_ids = {item.constraint_id for item in existing}
+        pairs = {
+            (item.activity_id, item.constraint_type.value) for item in existing
+        }
+        targets = {
+            item.activity_id: _enum(item.activity_type)
+            for item in self.activity_repository.list(scope)
+        }
+        activity_sheet = (pending_rows or {}).get("activities") or {}
+        for row in activity_sheet.get("parsed_rows", ()):
+            targets.setdefault(row["activity_id"], row["activity_type"])
+        seen: set[str] = set()
+        for row in rows:
+            constraint_id = row["constraint_id"]
+            if constraint_id in existing_ids:
+                errors.append(
+                    _row_error(row["_row"], "constraint_id", "CONSTRAINT_ALREADY_EXISTS")
+                )
+            if constraint_id in seen:
+                errors.append(
+                    _row_error(
+                        row["_row"],
+                        "constraint_id",
+                        "CONSTRAINT_ID_DUPLICATE_IN_FILE",
+                    )
+                )
+            seen.add(constraint_id)
+            activity_id = row["activity_id"]
+            if activity_id not in targets:
+                errors.append(
+                    _row_error(row["_row"], "activity_id", "CONSTRAINT_ACTIVITY_NOT_FOUND")
+                )
+            elif targets[activity_id] in CONSTRAINT_UNSUPPORTED_ACTIVITY_TYPES:
+                errors.append(
+                    _row_error(
+                        row["_row"],
+                        "activity_id",
+                        f"CONSTRAINT_ACTIVITY_TYPE_UNSUPPORTED:{targets[activity_id]}",
+                    )
+                )
+            pair = (activity_id, row["constraint_type"])
+            if pair in pairs:
+                errors.append(
+                    _row_error(row["_row"], "constraint_type", "DUPLICATE_CONSTRAINT_TYPE")
+                )
+            pairs.add(pair)
+
     def _validate_calendar_row(
         self, line: int, raw: Mapping[str, Any]
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -3244,6 +3413,39 @@ class ExchangeService:
                 "relationship_type": relationship_type,
                 "lag_value": lag_value if lag_value is not None else "0",
                 "lag_unit": lag_unit,
+            },
+            errors,
+        )
+
+    def _validate_constraint_row(
+        self, line: int, raw: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        errors: list[dict[str, Any]] = []
+        constraint_id = _raw_text(raw, "constraint_id")
+        if not constraint_id or len(constraint_id) > 64:
+            errors.append(_row_error(line, "constraint_id", "INVALID_CONSTRAINT_ID"))
+        activity_id = _raw_text(raw, "activity_id")
+        if not activity_id or len(activity_id) > 64:
+            errors.append(_row_error(line, "activity_id", "INVALID_ACTIVITY_ID"))
+        # Unlike a relationship, whose type P6 defaults to finish-to-start, a
+        # constraint row without a type has no meaning to infer.
+        constraint_type = _raw_text(raw, "constraint_type")
+        if constraint_type not in {item.value for item in ConstraintType}:
+            errors.append(
+                _row_error(line, "constraint_type", "INVALID_CONSTRAINT_TYPE")
+            )
+        # The canonical record cannot store a constraint without the date it
+        # pins to, so an empty cell is refused here rather than guessed at.
+        constraint_date = _date_text(raw, "constraint_date", line, errors)
+        if constraint_date is None and not _raw_text(raw, "constraint_date"):
+            errors.append(_row_error(line, "constraint_date", "CONSTRAINT_DATE_REQUIRED"))
+        return (
+            {
+                "_row": line,
+                "constraint_id": constraint_id,
+                "activity_id": activity_id,
+                "constraint_type": constraint_type,
+                "constraint_date": constraint_date or "",
             },
             errors,
         )
@@ -3625,6 +3827,7 @@ __all__ = [
     "ACTIVITY_COLUMNS",
     "ASSIGNMENT_COLUMNS",
     "CALENDAR_COLUMNS",
+    "CONSTRAINT_COLUMNS",
     "COST_COLUMNS",
     "EXCHANGE_DATASETS",
     "ExchangeAuthorizationError",

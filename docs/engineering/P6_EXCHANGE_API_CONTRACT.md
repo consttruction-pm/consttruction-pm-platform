@@ -29,6 +29,7 @@ content length is 1,000,000 characters.
 | `wbs` | yes | `wbs_id, code, name, parent_wbs_id, sequence_number` |
 | `assignments` | yes | `assignment_id, activity_id, resource_id, role_id, units, actual_units, remaining_units, planned_cost, actual_cost, remaining_cost, unit, currency, calendar_id` |
 | `costs` | yes | `expense_id, name, category, activity_id, wbs_id, expense_date, planned_cost, actual_cost, remaining_cost, currency, note` |
+| `constraints` | yes | `constraint_id, activity_id, constraint_type, constraint_date` |
 | `risks` | no | `risk_id, title, category, status, probability, impact, score, exposure, owner, response_strategy, date_identified` |
 
 Imports are create-only. Existing IDs are rejected (`*_ALREADY_EXISTS`), as are
@@ -53,16 +54,18 @@ as `max_import_chars` and the standalone importer enforces.
 | 3 | `resources` | yes | 9 |
 | 4 | `wbs` | yes | 5 |
 | 5 | `activities` | yes | 10 |
-| 6 | `assignments` | yes | 13 |
-| 7 | `costs` | yes | 11 |
-| 8 | `relationships` | yes | 6 |
-| 9 | `risks` | no | 11 read-only columns |
-| 10 | `manifest` | no | `kind, name, fields, field_count, row_count, importable, note` |
+| 6 | `constraints` | yes | 4 |
+| 7 | `assignments` | yes | 13 |
+| 8 | `costs` | yes | 11 |
+| 9 | `relationships` | yes | 6 |
+| 10 | `risks` | no | 11 read-only columns |
+| 11 | `manifest` | no | `kind, name, fields, field_count, row_count, importable, note` |
 
 `WORKBOOK_IMPORT_ORDER` is fixed so every reference resolves before the row that
 needs it: calendars before resources and assignments, wbs before activities,
-activities and resources before assignments, activities/wbs before costs, and
-activities before relationships. The `manifest` sheet is written by the exporter
+activities before constraints, assignments and costs, activities and resources
+before assignments, activities/wbs before costs, and activities before
+relationships. The `manifest` sheet is written by the exporter
 and states, per sheet and per entity, the field count, the row count, whether the
 rows are importable, and a note for anything the reader must not assume.
 Unsupported sheets and read-only sheets are reported, never dropped:
@@ -103,10 +106,32 @@ the file root's children are re-parented onto the target's own root, and otherwi
 and neither policy can create a second project root: the
 `uq_wbs_master_project_root` constraint stays in force.
 
+### Constraint sheet
+
+`CONSTRAINT_COLUMNS` is `constraint_id · activity_id · constraint_type ·
+constraint_date`. A constraint travels in its own sheet and is never folded into the
+activity row, because the stored pin is a scheduling *input* while the activity's
+early and late dates are scheduler *output*: exporting them together would make the
+two indistinguishable on the far side. The sheet therefore carries no computed dates.
+`constraint_date` is written as a typed date cell and read back as `YYYY-MM-DD`.
+
+Row validation refuses, per row, what the write boundary refuses on apply:
+`INVALID_CONSTRAINT_ID`, `INVALID_ACTIVITY_ID`, `INVALID_CONSTRAINT_TYPE` (there is
+nothing to infer, unlike a relationship type), `INVALID_CONSTRAINT_DATE` and
+`CONSTRAINT_DATE_REQUIRED`. Reference checks add `CONSTRAINT_ALREADY_EXISTS`,
+`CONSTRAINT_ID_DUPLICATE_IN_FILE`, `CONSTRAINT_ACTIVITY_NOT_FOUND`,
+`DUPLICATE_CONSTRAINT_TYPE` and
+`CONSTRAINT_ACTIVITY_TYPE_UNSUPPORTED:<activity type>`. The activity a row points at
+may be one the same file is about to create, so the activities sheet is consulted for
+its *type* and not only its identity, and a level-of-effort or WBS-summary target is
+refused at preview instead of failing the batch. Apply re-reads the register after
+writing and reports `EXCHANGE_CONSTRAINT_NOT_PERSISTED` or
+`EXCHANGE_CONSTRAINT_VERIFICATION_FAILED` if a stored tuple drifted.
+
 ### Entities the workbook does not carry yet
 
-`baselines`, `baseline_activity_values`, `activity_constraints`,
-`user_defined_fields`, `activity_codes` and `roles` are listed in the manifest as
+`baselines`, `baseline_activity_values`, `user_defined_fields`, `activity_codes` and
+`roles` are listed in the manifest as
 `WORKBOOK_ENTITY_NOT_EXPORTED` (`WORKBOOK_UNEXPORTED_ENTITIES`). Export is
 therefore not a complete substitute for those entities, and no capability document
 may claim a persisted round trip for them.
@@ -121,6 +146,9 @@ may claim a persisted round trip for them.
 - Activities: WBS is required; dates and percentages are validated.
 - Assignments: activity and resource must exist; decimals must be finite.
 - Costs: activity/WBS references must exist; expense date is ISO.
+- Constraints: the target activity must exist in the project or in the same file, its
+  type must be one the scheduler can pin, and one activity cannot carry the same
+  constraint type twice.
 - Cross-tenant/project references never resolve; every read and write is scoped.
 - Spreadsheet formula injection is neutralised on export (leading `= + - @ TAB CR`
   becomes an apostrophe-prefixed literal); imports store text as data.
@@ -129,7 +157,10 @@ may claim a persisted round trip for them.
 
 Apply validates the full dependency graph first, then writes inside one
 application-owned transaction. A failing row, repository exception, constraint
-violation or stale reference rolls back the entire batch. The run record and the
+violation or stale reference rolls back the entire batch. A register written inside
+that transaction does not commit for itself: it detects the open transaction and
+leaves the commit, and with it the durability of every earlier row of the batch, to
+the caller. The run record and the
 idempotency reservation are part of the same transaction, so a rolled-back batch
 does not reserve its key. Same key + same normalized payload returns the stored
 run with `replayed: true`; same key + different payload returns HTTP 409

@@ -141,6 +141,7 @@ from ..p6_activity_master_api import P6ActivityMasterAPI
 from ..p6_wbs_master_api import P6WBSMasterAPI
 from ..p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
 from ..p6_relationship_api import P6RelationshipAPI
+from ..p6_constraint_api import P6ConstraintAPI
 from ..p6_baseline_activity_api import P6BaselineActivityAPI
 from ..p6_baseline_activity_repository import PostgresP6BaselineActivityRepository
 from ..p6_baseline_api import P6BaselineAPI
@@ -1775,6 +1776,12 @@ class ProductionRuntime:
                 ),
                 relationship_api=P6RelationshipAPI(
                     relationship_repository,
+                    policy,
+                    activity_repository,
+                    checkout_lease=checkout_lease,
+                ),
+                constraint_api=P6ConstraintAPI(
+                    constraint_repository,
                     policy,
                     activity_repository,
                     checkout_lease=checkout_lease,
