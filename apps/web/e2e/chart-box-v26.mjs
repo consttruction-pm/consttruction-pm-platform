@@ -75,6 +75,8 @@ const scenarios = [];
 const screenshots = [];
 const reentryLog = [];
 const cleanup = [];
+// The layout routes the last storedLayout() read checked, kept for the message needStored() raises.
+let lastStoredTried = [];
 
 const PROJECT = "preview-rps-01";
 const DIALOG = 'dialog[data-desktop-dialog="chart-box-template"]';
@@ -272,6 +274,15 @@ async function paintedBox(page) {
       boxWidth: Number(node.getAttribute("data-wbs-chart-width") ?? -1),
       cssWidth: node.getAttribute("style") ?? "",
       boxLayoutWidth: Math.round(node.getBoundingClientRect().width),
+      // Help's Width is the width of the data element (pages.txt:29789), so the room the box gives its
+      // content - not the border it draws around that content - is what has to equal the widest
+      // element. clientWidth carries the padding, hence the subtraction.
+      contentWidth: Math.round(
+        node.clientWidth
+        - Number.parseFloat(getComputedStyle(node).paddingLeft || 0)
+        - Number.parseFloat(getComputedStyle(node).paddingRight || 0),
+      ),
+      boxSizing: getComputedStyle(node).boxSizing,
     };
   })()`);
 }
@@ -450,6 +461,10 @@ async function selectRow(page, field) {
  * session touches several layout routes (catalogue, per-scope definition, revision history), so each
  * candidate is read newest-first and the one that actually carries the chart box wins; the paths that
  * were tried go into the artifact.
+ *
+ * A box the user never applied is legitimately absent - Help's template then comes from the product's
+ * defaults rather than from storage - so an absent box answers `null` and carries the stored
+ * presentation's own keys for the record. Callers that need a stored box say so.
  */
 async function storedLayout(page) {
   const candidates = [...new Set(
@@ -465,16 +480,35 @@ async function storedLayout(page) {
       const response = await fetch(path, { credentials: "same-origin" });
       const body = await response.json().catch(() => null);
       const layout = body?.layout ?? body;
-      const wbs = layout?.metadata?.presentation?.wbs ?? null;
-      tried.push({ path, status: response.status, hasBox: Array.isArray(wbs?.chartBoxTemplate) });
+      const presentation = layout?.metadata?.presentation ?? null;
+      const wbs = presentation?.wbs ?? null;
+      tried.push({
+        path,
+        status: response.status,
+        hasBox: Array.isArray(wbs?.chartBoxTemplate),
+        presentationKeys: presentation ? Object.keys(presentation).sort() : [],
+        wbsKeys: wbs ? Object.keys(wbs).sort() : [],
+        revision: layout?.revision ?? null,
+      });
       if (Array.isArray(wbs?.chartBoxTemplate)) {
         return { found: { path, status: response.status, revision: layout?.revision ?? null, template: wbs.chartBoxTemplate, sizes: wbs.chartBoxSizes ?? null }, tried };
       }
     }
     return { found: null, tried };
   })()`, { awaitPromise: true });
-  assert(read.found, `no layout route carried a chart box: ${JSON.stringify(read.tried)}`);
+  if (!read.found) {
+    lastStoredTried = read.tried;
+    return null;
+  }
+  lastStoredTried = read.tried;
+  read.found.tried = read.tried;
   return read.found;
+}
+
+/** Scenarios that have applied something need a stored box; say which routes were checked if not. */
+function needStored(value, claim) {
+  assert(value, `${claim}: no layout definition this session touched carried a chart box (tried ${JSON.stringify(lastStoredTried)})`);
+  return value;
 }
 
 async function enterProject(page) {
@@ -579,9 +613,9 @@ async function main() {
 
     const baseline = await paintedBox(page);
     const stored = await storedLayout(page);
-    report.baseline = { entry, painted: baseline, stored };
+    report.baseline = { entry, painted: baseline, stored, storedTried: stored?.tried ?? null };
     assert(baseline.mounted && !baseline.empty, `the WBS chart painted no chart box: ${JSON.stringify(baseline)}`);
-    assert(Array.isArray(stored.template), `the stored layout carries no chart box: ${JSON.stringify(stored)}`);
+    assert(baseline.order.length, `the painted box carries no elements: ${JSON.stringify(baseline)}`);
 
     await scenario("S1", "View carries Chart Box Template on X and the row opens Help's six controls", async () => {
       await openViewMenu(page);
@@ -609,7 +643,10 @@ async function main() {
       const { state, writesBeforeOpen } = await openDialogByChord(page);
       assert(state.open, "the chord did not leave the dialog open");
       assert(state.title === "Chart Box Template", `chord dialog title is ${JSON.stringify(state.title)}`);
-      assert(JSON.stringify(state.rows.map((row) => row.field)) === JSON.stringify(report.baseline.stored.template), `the chord raised ${JSON.stringify(state.rows.map((row) => row.field))}, the stored box is ${JSON.stringify(report.baseline.stored.template)}`);
+      // The chord must raise the box the chart is actually painting, whether that box came from
+      // storage or from the product's defaults - either way it is the same effective template.
+      const effective = report.baseline.stored?.template ?? report.baseline.painted.order;
+      assert(JSON.stringify(state.rows.map((row) => row.field)) === JSON.stringify(effective), `the chord raised ${JSON.stringify(state.rows.map((row) => row.field))}, the effective box is ${JSON.stringify(effective)}`);
       assert(writesBeforeOpen === writes(), `opening the dialog wrote to the layout route (${writesBeforeOpen} -> ${writes()})`);
       await capture(page, "s2-chord");
       await closeDialog(page);
@@ -634,6 +671,10 @@ async function main() {
         assert(line.reported === `${row.width}x${row.height}`, `${row.field} paints ${line.reported}, the dialog says ${row.width}x${row.height}`);
         assert(Math.abs(line.layoutWidth - row.width) <= 1, `${row.field} lays out at ${line.layoutWidth}px against a declared ${row.width}px`);
       }
+      // Help's Width is the width of the data element and the box is as wide as its widest one
+      // (pages.txt:29789-29791), so the room the box leaves for its content has to be exactly that
+      // figure - the measurement a border-box node would fail by its own padding and border.
+      assert(Math.abs(painted.contentWidth - widest) <= 1, `the painted box gives its content ${painted.contentWidth}px, the widest element is ${widest}px (box-sizing ${painted.boxSizing})`);
       // Help's limits are the inputs' own, so a user cannot type past what the product accepts.
       for (const row of state.rows) {
         assert(row.widthLimits.min === 40 && row.widthLimits.max === 400, `${row.field} width input carries ${JSON.stringify(row.widthLimits)}`);
@@ -641,7 +682,7 @@ async function main() {
       }
       await capture(page, "s3-agreement");
       await closeDialog(page);
-      return { order: state.rows.map((row) => row.field), total: state.total, widest, painted: painted.sizes };
+      return { order: state.rows.map((row) => row.field), total: state.total, widest, painted: painted.sizes, contentWidth: painted.contentWidth, boxLayoutWidth: painted.boxLayoutWidth, boxSizing: painted.boxSizing };
     });
 
     await scenario("S4", "Shift Down moves the selected element and both the paint and the server follow", async () => {
@@ -661,12 +702,12 @@ async function main() {
       assert(after.rows.find((row) => row.checked)?.field === from[0], `the selection jumped: ${JSON.stringify(after.rows.map((row) => [row.field, row.checked]))}`);
       const painted = await ensureChartView(page).then(() => paintedBox(page));
       assert(JSON.stringify(painted.order) === JSON.stringify(want), `the painted box is ${JSON.stringify(painted.order)}, the dialog says ${JSON.stringify(want)}`);
-      const stored = await storedLayout(page);
+      const stored = needStored(await storedLayout(page), "Shift Down never stored a chart box");
       assert(JSON.stringify(stored.template) === JSON.stringify(want), `the server stored ${JSON.stringify(stored.template)}`);
-      assert(stored.revision > before.revision, `the layout revision stayed ${stored.revision} (was ${before.revision})`);
+      assert(stored.revision > (before?.revision ?? 0), `the layout revision stayed ${stored.revision} (was ${before?.revision ?? "unset"})`);
       await capture(page, "s4-shift-down");
       await closeDialog(page);
-      return { from, to: want, moved, revision: [before.revision, stored.revision], writes: [applied.writesBefore, applied.writesAfter] };
+      return { from, to: want, moved, revision: [before?.revision ?? null, stored.revision], writes: [applied.writesBefore, applied.writesAfter] };
     });
 
     await scenario("S5", "Width and Height typed on a row reach the painted box and the stored layout", async () => {
@@ -686,11 +727,11 @@ async function main() {
       assert(Math.abs(line.layoutHeight - 60) <= 1, `${field} lays out at ${line.layoutHeight}px tall against a declared 60px`);
       assert(painted.boxWidth === 400, `the box width reads ${painted.boxWidth}, the widest element is now 400`);
       assert(painted.total === state.total - state.rows[0].width + 400, `Total Width after the edit is ${painted.total}, expected ${state.total - state.rows[0].width + 400}`);
-      const stored = await storedLayout(page);
+      const stored = needStored(await storedLayout(page), "the typed sizes never reached storage");
       assert(stored.sizes?.[field]?.width === 400, `the server kept width ${JSON.stringify(stored.sizes?.[field])}`);
       assert(stored.sizes?.[field]?.height === 60, `the server kept height ${JSON.stringify(stored.sizes?.[field])}`);
       await capture(page, "s5-sized");
-      return { field, totalBefore: state.total, totalAfter: painted.total, revision: [before.revision, stored.revision], writes: [submitted.writesBefore, submitted.writesAfter] };
+      return { field, totalBefore: state.total, totalAfter: painted.total, revision: [before?.revision ?? null, stored.revision], writes: [submitted.writesBefore, submitted.writesAfter] };
     });
 
     await scenario("S6", "Add puts a type in the box, Delete takes it out, and a one-element box refuses to empty", async () => {
@@ -749,7 +790,7 @@ async function main() {
       }
       const full = await dialogState(page);
       assert(full.rows.length === 5, `the box came back to ${full.rows.length} elements`);
-      const stored = await storedLayout(page);
+      const stored = needStored(await storedLayout(page), "the Add/Delete round-trip left no stored box");
       assert(JSON.stringify(stored.template) === JSON.stringify(full.rows.map((row) => row.field)), `the server holds ${JSON.stringify(stored.template)}`);
       await capture(page, "s6-add-delete");
       await closeDialog(page);
@@ -757,7 +798,7 @@ async function main() {
     });
 
     await scenario("S7", "The box survives a reload of the app and comes back as the server stored it", async () => {
-      const before = await storedLayout(page);
+      const before = needStored(await storedLayout(page), "nothing was stored for the reload to read back");
       await page.navigate(`${baseUrl}/app?view=live`, null, "reload the workspace app");
       const reentered = await enterProject(page);
       const painted = await paintedBox(page);
@@ -776,7 +817,7 @@ async function main() {
 
     await scenario("S8", "Cancel writes nothing and leaves the painted box exactly as it was", async () => {
       const paintedBefore = await paintedBox(page);
-      const storedBefore = await storedLayout(page);
+      const storedBefore = needStored(await storedLayout(page), "Cancel had no stored box to leave alone");
       const writesBefore = writes();
       const state = await openDialogByMenu(page);
       const field = state.rows[0].field;
@@ -792,7 +833,7 @@ async function main() {
       assert(!(await dialogState(page)).open, "Cancel did not close the dialog");
       await sleep(600);
       assert(writes() === writesBefore, `Cancel wrote to the layout route (${writesBefore} -> ${writes()})`);
-      const storedAfter = await storedLayout(page);
+      const storedAfter = needStored(await storedLayout(page), "the stored box vanished during Cancel");
       assert(JSON.stringify(storedAfter.sizes?.[field]) === JSON.stringify(storedBefore.sizes?.[field]), `Cancel changed the stored size of ${field} to ${JSON.stringify(storedAfter.sizes?.[field])}`);
       assert(storedAfter.revision === storedBefore.revision, `Cancel bumped the layout revision (${storedBefore.revision} -> ${storedAfter.revision})`);
       const reopened = await openDialogByMenu(page);
@@ -812,13 +853,14 @@ async function main() {
     // What the run leaves behind on the local demo tenant, stated rather than hidden: the box the
     // last scenario put on the server. Nothing here is restored through a direct API write, because
     // the unit's claim is about the dialog, and a hand-written layout would not be product state.
-    const final = await storedLayout(page);
+    const final = needStored(await storedLayout(page), "the run ended without a stored box");
     cleanup.push({
       storedTemplate: final.template,
       storedSizes: final.sizes,
       revision: final.revision,
       layoutPath: final.path,
-      baselineTemplate: report.baseline.stored.template,
+      baselineTemplate: report.baseline.stored?.template ?? null,
+      baselineHadStoredBox: Boolean(report.baseline.stored),
       note: "the demo project's layout box was edited through the dialog and left in its edited order",
     });
 
