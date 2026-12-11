@@ -97,8 +97,8 @@ display.expand-all	Expand All	بازکردن همه	display	command:view.expand-
 display.collapse-all	Collapse All	بستن همه	display	command:view.collapse-all	schedule+wbs	no	yes	yes
 display.collapse-to	Collapse To	بستن تا	display+critical-check	command:view.collapse-to	schedule+wbs	no	yes	yes
 display.fullscreen	Full Screen	تمام‌صفحه	display	fullscreen		no	yes	no
-find.find	Find	یافتن	find	command:edit.find	schedule	no	yes	yes
-find.next	Find Next	یافتن مورد بعدی	find	command:edit.find-next	schedule	no	yes	yes
+find.find	Find	یافتن	find	command:edit.find		no	yes	no
+find.next	Find Next	یافتن مورد بعدی	find	command:edit.find-next		no	yes	no
 dict.activity-codes	Activity Codes	کدهای فعالیت	dictionaries	command:tools.activity-codes	schedule	no	yes	yes
 dict.resource-codes	Resource Codes	کدهای منابع	dictionaries	command:admin.language		no	yes	yes
 dict.project-codes	Project Codes	کدهای پروژه	dictionaries	command:admin.language		no	yes	yes
