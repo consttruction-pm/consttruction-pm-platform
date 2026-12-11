@@ -174,7 +174,7 @@ head is the commit status `Vercel – cubi-web-preview`, whose recorded descript
 SCH-007 entry met, and not a property of this code. The docs-only commit that followed this bundle
 (`16129e4f9`) changes nothing outside `docs/`, and on it every leg returned green together, including
 `Vercel – cubi-web-preview` = `success` once that rate-limit window passed.
-On the next docs-only head `d6556c956` the same nine check runs came back `SUCCESS` and the commit status went back to "Deployment rate limited — retry in 24 hours." – the account quota again, not this code. Every CI claim on this row is therefore tied to a named head: `b4122a70a` (code), `16129e4f9` (docs, all legs green including Vercel) and `d6556c956` (docs, nine legs green, Vercel rate-limited).
+On the next docs-only head `d6556c956` the same nine check runs came back `SUCCESS` and the commit status went back to "Deployment rate limited — retry in 24 hours." – the account quota again, not this code. Every CI claim on this row is therefore tied to a named head: `b4122a70a` (code), `16129e4f9` (docs, all legs green including Vercel) and `d6556c956` (docs, nine legs green, Vercel rate-limited) and `cdb33e7d5` (docs, the same pair: nine `SUCCESS` runs, Vercel back on the quota text). The pair moves with the account, not with the tree.
 
 
 ## 6. Open decisions, costed, owner-owned
