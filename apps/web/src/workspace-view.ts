@@ -4113,7 +4113,14 @@ export function refreshProjectRegister(container: HTMLElement): void {
     : active?.dataset.projectSelect !== undefined ? `project:${active.dataset.projectSelect}`
     : null;
   const caret = active instanceof HTMLInputElement && focusKind === "search" ? active.selectionStart : null;
+  // The pp.23-24 operation notice is prepended inside this very section (main.ts mounts it on
+  // the register the command belongs to), so the swap has to carry the live node over. Without
+  // this the sentence that tells the operator what Create Reflection or the merge just did would
+  // vanish the moment the async column read landed - the notice, not the column, is the older
+  // promise this function has to keep.
+  const heldNotice = section.querySelector<HTMLElement>("[data-scenario-operation-notice]");
   section.outerHTML = renderProjectRegister(host, record.state, record.options);
+  if (heldNotice) host.querySelector<HTMLElement>("[data-project-register]")?.prepend(heldNotice);
   if (!focusKind) return;
   const selector = focusKind === "search" ? "[data-project-search]"
     : focusKind === "domain" ? "[data-project-domain-filter]"
