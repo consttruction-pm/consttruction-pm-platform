@@ -923,3 +923,94 @@ resolution the way it was taught K133. The re-point moved the head citations to 
 `capturedAt` those rows carry still named the earlier rehearsal run (`13:03:58Z`), so the six places
 that said it now say the run's own timestamp `16:11:20Z`, re-measured against the artifact rather than
 recalled from the previous entry.
+
+### CB-26 - the Tools > Reports flyout shipped, but four register rows still recorded it as absent
+
+Help v26, *Using Hot Keys* (PDF p.45 / printed p.16), binds `Alt-T, P` to the Reports window,
+`Alt-T, P, G` to Report Groups, `Alt-T, P, B` to Batch Reports and `Alt-T, W` to the Report Wizard.
+`K098`-`K101` carried those four rows as BLOCKED / `STATIC` from the 2026-12-01 stage41 cut on
+premises CUBI wrote for itself: `PARENT_NOT_SUBMENU` with the flyout "not opened by P" and the key
+"not consumed", "no submenu on Tools > Reports", "no row on B", and `W` bound to a disabled
+`tools.generate-report`. `CUBI_V26_TOOLBAR_PARITY_2026-12-02.md` and the verdict rows repeated the
+same premise as a GAP: "No report renderer or template store exists" on the wizard row, and Batch
+Reports left waiting on "the same missing report store and on a job queue that does not exist". CB-15 had
+already shipped
+the flyout, the wizard and the stored group/batch contracts (#2288, #2297), and the registers had not
+moved with it.
+
+What this unit adds is the witness and then the correction, in that order:
+
+- `apps/web/e2e/reports-cascade-v26.mjs` - a seven-scenario keyboard-only cascade, no clicks: the
+  Tools menu models Reports as a flyout whose three rows carry Help's own letters, `P` / `G` / `B` /
+  `W` each reach the surface Help names, the writes persist to the server, and `Escape` leaves nothing
+  open and stores nothing. `docs/qa/tools/v26-help-parity-audit/reports-flyout-evidence-summary.mjs`
+  renders the artifact into `summary.md`, so the committed prose is generated rather than typed.
+- The four keyboard rows flipped BLOCKED -> VERIFIED with a `PROBED (this cascade, ...)` basis,
+  composed through the generator's own `applyDisposition()` field order; the four
+  `toolbar-verdicts.tsv` rows re-composed from the artifact; `help-toolbar-parity.tsv` regenerated
+  (139 Help rows / 139 verdicts, `--check` clean) and the parity MD's tallies rebuilt from that TSV;
+  the coverage ledger re-checked against its inputs (974 Help topics);
+  `cubi-command-register.tsv` at 125 commands across 23 families.
+- Register drift the flip uncovered and repaired: five MD rows (`K089`, `K090`, `K091`, `K130`,
+  `K133`) and the `Divergence classes` line had been hand-edited away from the TSV. The whole mirror
+  is now regenerated from the TSV - 136 rows plus both generated header lines - and the pass refuses
+  to call itself done until every MD row reproduces byte for byte. Post-flip tally over those 136
+  rows: 92 VERIFIED, 15 BLOCKED, 29 DOCUMENTED DIVERGENCE.
+- Two citations repaired by measurement rather than memory:
+  `workspace-toolbar-registry.ts:127` had drifted to `:133` under main's merge, and
+  `administration_api.py:385-528` was the wrong span when it was written - the currency routes are at
+  `:462-582`, measured by isolating the `def currencies` block.
+
+The witness had to be re-recorded, not inherited. `origin/main` moved to `4223ae865`, and merging it
+(`fa359ec8b`) changes `workspace-toolbar-registry.ts` and `workspace-desktop-shell.ts` - the exact
+surfaces S1 asserts - so the earlier run on `96e8eeba2` (7/0, bundle fingerprint `e73d8b3fc6c4d134`)
+describes a tree this line no longer has. The first re-run produced an artifact that was then
+rejected: its build gate never fired, because a PowerShell function that echoes two diagnostic
+strings and then returns a boolean hands back a three-element array, and `if ((ReportBundles "PRE"))`
+is true for any non-empty array - so it printed `SKIP BUILD: every bundle already postdates every
+source at this clean head` and opened the browser over whatever `dist` already held. The tell was the
+unchanged fingerprint: the rejected run reported
+`gitHead == testedCodeSha == 6d7f1d91a` with bundle fingerprint `e73d8b3fc6c4d134` - the fingerprint
+of the pre-merge `96e8eeba2` run, which no rebuild over the merged sources can reproduce - and the
+bundles on disk carried none of the three merged tokens that the second pass then proved present.
+An artifact that names a merged commit but tested
+pre-merge bytes is not a cheap witness, it is an invalid one, so the flow was rewritten in bash with
+an unconditional build and a proof over `dist` before the browser opens: no `apps/web/src/*.ts` newer
+than the oldest bundle, and `check-in-xml` / `check-out-xml` / `file.check-in` present in
+`main.bundle.js`.
+
+Gates and witness, measured on `6d7f1d91a`:
+
+- `npm run build` exit 0 ("Done in 3759ms"). Dist proof: newest source
+  `workspace-remote-exchange.ts` 2026-12-11T05:01:42Z against oldest bundle
+  `ai-workbench-entry.bundle.js` 2026-12-11T05:28:40Z - 5 bundles, 3 merged tokens present.
+- `npm test` in `apps/web` (`tsc -p tsconfig.test.json`, then `tsx --test src/*.test.ts`, then
+  `node --test preview-server.test.mjs`): 2107 tests / 2107 passed / 0 failed in 267.85 s, then
+  16 tests / 16 passed / 0 failed in 2.43 s; `WEB_EXIT=0`. The same command measured 2065 tests
+  before the merge, and this branch changes no file under `apps/`, `src/` or `tests/`
+  (`git diff --name-only 4223ae865...HEAD` over those paths is empty), so the 42-test difference is
+  main's, not this unit's.
+- Preview on `127.0.0.1:4216`, healthy after 12 s, against a private store in
+  `%LOCALAPPDATA%\Temp\cb26-merged-<sha>.sqlite3`. `--reset` was deliberately not used: four sibling
+  lines' previews hold the shared `.preview/cubi-preview.sqlite3`.
+- Cascade: 7 passed / 0 failed, `gitHead == testedCodeSha == 6d7f1d91a`, bundle fingerprint
+  `8b0fe101ce8ea952` (changed, as it must be once the tree is rebuilt), 8 frames in capture order,
+  23 keystrokes, 578 API calls, 0 API failures, 0 console errors, 0 exceptions, 0 confirm prompts,
+  0 frames missing, 0 served-vs-disk bundle drift, `capturedAt 2026-12-11T05:29:17.131Z`. The run's
+  own ids are `RPT-CB26-6D7F1D952841`, `GRP-CB26-6D7F1D952841`, `BAT-CB26-6D7F1D952841`; the
+  registers moved 0 -> 1 report, 0 -> 1 group and 0 -> 1 batch, and S7 wrote nothing. Evidence:
+  `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/`.
+- What the run read back, which is what the register rows now quote: 20 Tools items with
+  `tools.reports(3)` and rows `Reports[p] / Report Groups…[g] / Batch Reports…[b]`; the Reports
+  window opening over an empty register with its note verbatim ("No report definitions are stored for
+  this project."); the wizard's subjects agreeing at 3 across the wait, the list route and the
+  catalogue route (`activities, resources, risks`); subject `activities` offering 8 columns; and the
+  batch's member being the very definition the wizard stored earlier in the same cascade.
+
+Named gaps this unit does not close, recorded so the next row cannot inherit them as silence: nothing
+turns a stored definition into previewed or exported output, so
+`docs/workspace/architecture/workspace-dialog-inventory.md` line 64 ("Reports runner") stays Missing
+and `Tools > Job Status` stays GAP; the Batch Reports dialog exposes a Run control (`runControl true`)
+and pressing it is unproved; the run stores a group, not a report placed inside one. The code half of
+the unit is PR #2392, merged into `main` as `fe36b86ff`; this entry records the register half, whose
+witness is now the merged tree.

@@ -83,21 +83,21 @@ listed with their closure criteria in
 ## Ledger correction - 2026-12-11 (CB-26 reports witness)
 
 Three Reports Toolbar rows, one Enterprise reason and the §3 disabled-command list were stale
-against the tree the CB-26 cascade ran on (`96e8eeba2`). The chapter-2 cut described a CUBI with no
+against the tree the CB-26 cascade ran on (`6d7f1d91a`). The chapter-2 cut described a CUBI with no
 report store at all; the cascade pressed `Alt-T, P, P/G/B` and `Alt-T, W` in a real Chrome against
 the served build and read the registers back from the server, so the surfaces exist, state their own
 emptiness, and write.
 
 | row | before | after | evidence |
 | --- | --- | --- | --- |
-| Reports Toolbar > Report Wizard | GAP ("no report renderer or template store exists"; rail row disabled with `REASONS.reports`) | **PARTIAL** | `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/reports-cascade-v26.json` S1 + S5: the shell row `tools.generate-report` is enabled and runs `dialog.report-wizard`; the wizard offers 3 catalogue subjects agreeing across the wizard wait (activities, resources, risks), the list route (3) and the catalogue route (3), 8 columns for subject "activities", and Finish moved the stored register 0 -> 1 with the definition read back in the Reports window (1 row) |
-| Reports Toolbar > Report Groups | GAP ("the missing report store depends on it") | **PARTIAL** | same artifact S4: `dialog.report-groups` opens over the stored outline, states its emptiness at open ("No groups stored yet. Add names the outline below the Reports window r"), and one POST takes the register 0 -> 1 with ["GRP-CB26-96E8EEB22322"] listed in the dialog afterwards |
-| Reports Toolbar > Batch Reports | GAP ("a job queue that does not exist") | **PARTIAL** | same artifact S5 + S6: the member-add control accepts the definition the wizard stored in the same run ("RPT-CB26-96E8EEB22322"), create is gated until it is in the draft, and the read-back batch holds `members: ["RPT-CB26-96E8EEB22322"]` after 0 -> 1 |
+| Reports Toolbar > Report Wizard | GAP ("No report renderer or template store exists"; rail row disabled with `REASONS.reports`) | **PARTIAL** | `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/reports-cascade-v26.json` S1 + S5: the shell row `tools.generate-report` is enabled and runs `dialog.report-wizard`; the wizard offers 3 catalogue subjects agreeing across the wizard wait (activities, resources, risks), the list route (3) and the catalogue route (3), 8 columns for subject "activities", and Finish moved the stored register 0 -> 1 with the definition read back in the Reports window (1 row) |
+| Reports Toolbar > Report Groups | GAP ("Report groups organise saved reports, which the missing report store depends on") | **PARTIAL** | same artifact S4: `dialog.report-groups` opens over the stored outline, states its emptiness at open ("No groups stored yet. Add names the outline below the Reports window r"), and one POST takes the register 0 -> 1 with ["GRP-CB26-6D7F1D952841"] listed in the dialog afterwards |
+| Reports Toolbar > Batch Reports | GAP ("a job queue that does not exist") | **PARTIAL** | same artifact S5 + S6: the member-add control accepts the definition the wizard stored in the same run ("RPT-CB26-6D7F1D952841"), create is gated until it is in the draft, and the read-back batch holds `members: ["RPT-CB26-6D7F1D952841"]` after 0 -> 1 |
 | Enterprise Toolbar > Reports | MATCH with an unevidenced reason | MATCH (witnessed) | same artifact S3 + S5: the Reports window tab opens over `serverRows 0` with the empty-register note ("No report definitions are stored for this project."), and lists 1 row after the wizard write |
 
 What the flip does not claim: no stored definition was previewed or exported, and no batch was run
 - the `Run` control's presence is proved (`runControl true`), its outcome is not. So the renderer and
-the run queue stay in the GAP register below, and `workspace-dialog-inventory.md` row 64
+the run queue stay in the GAP register below, and `workspace-dialog-inventory.md` line 64
 "Reports runner" stays Missing.
 
 `node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs` and `--check` both pass at 139
@@ -219,7 +219,7 @@ repeated as a gap.
 | UDF deletion, Indicator data type and the Activity Steps / Expenses / Issues / Work Products subject areas; the definition editor over `POST /p6/udfs/{version}` now ships on the Administration UDF tab | Dictionaries User Defined Fields (row stays PARTIAL) |
 | the `enterprise.currencies` rail command still carries `disabledReason: always(R.currencies)`, though the currency dictionary itself ships (`toolbar-verdicts.tsv` line 13 is MATCH on PR #2280: `src/construction_pm/administration_persistence.py` AdminCurrency, `administration_api.py:462-582`) - the rail path is dead, not the capability | Action Currencies (Enterprise rail) |
 | resource shifts, step-template browser, resource curves | Dictionaries x3 |
-| report renderer and the batch run queue (the definition store, the group outline and the batch registry exist and were written on `96e8eeba2`: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/reports-cascade-v26.json` S4-S6) | Reports x3 (all three PARTIAL), Edit Spell Check target |
+| report renderer and the batch run queue (the definition store, the group outline and the batch registry exist and were written on `6d7f1d91a`: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/reports-cascade-v26.json` S4-S6) | Reports x3 (all three PARTIAL), Edit Spell Check target |
 | the five of Help's thirteen Level Resources rows that the leveling engine does not apply (the dialog and the eight applied controls shipped with CB-16, which left the verdict row MATCH: `toolbar-verdicts.tsv` line 120, `docs/workspace/architecture/workspace-dialog-inventory.md` "Level Resources - Implemented (CB-16)", `ENG-KEY-K133` VERIFIED on the `Shift+F9` chord) | Tools Level Resources (residual behaviour only) |
 | Global Change rule store | Tools Global Change, Find Replace |
 | job queue (services and status) | Tools Job Services, Job Status |

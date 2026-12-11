@@ -90,7 +90,7 @@ The reference product exposes 18 toolbars. CUBI does not need 18 visible strips 
 | Dictionaries | Dictionaries toolbar | Activity codes, resource codes, role codes, project codes, UDFs, calendars, shifts, step templates, cost accounts, funding, curves | Missing |
 | Administration | Administrator toolbar | Users, security profiles, preferences, categories, currencies, financial periods | Missing |
 | Assign | Assign toolbar | Resources, resources by role, roles, codes, predecessors, successors, step templates | Missing |
-| Reports | Reports toolbar | Run report, run batch, modify, import, export, wizard, groups, batches | Partial - the wizard, the group outline, the batch registry and the Reports window hold stored data and were witnessed on `96e8eeba2` (`docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md`, ENG-KEY-K098-K101). Absent: run report, run batch, modify, import and export - nothing renders a stored definition |
+| Reports | Reports toolbar | Run report, run batch, modify, import, export, wizard, groups, batches | Partial - the wizard, the group outline, the batch registry and the Reports window hold stored data and were witnessed on `6d7f1d91a` (`docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md`, ENG-KEY-K098-K101). Absent: run report, run batch, modify, import and export - nothing renders a stored definition |
 | Find | Find toolbar | Find, find next, replace | Missing |
 | Move | Move toolbar | Move up/down/left/right in hierarchy | Missing (WBS needs it) |
 | Print | Print toolbar | Print, preview, page setup, print setup | Missing |

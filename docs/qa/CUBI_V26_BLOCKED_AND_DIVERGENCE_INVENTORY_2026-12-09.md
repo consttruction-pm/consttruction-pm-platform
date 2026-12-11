@@ -115,10 +115,10 @@ the labels actually mean, counted from the cause strings:
 - Disposition: build queue - implementation + test + operational witness
 
 Closed by witness since this register was cut: `K098`-`K101` (the Tools > Reports flyout and the Report
-Wizard) are now VERIFIED on `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md` - the 2026-12-11 cascade on `96e8eeba2`,
+Wizard) are now VERIFIED on `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md` - the 2026-12-11 cascade on `6d7f1d91a`,
 7 scenarios / 0 failures, apiFailures 0, consoleErrors 0, exceptions 0, confirmPrompts 0. Their `BLOCKED_MISSING_SURFACE` premise ("No report-runner surface exists in CUBI, so the shortcut would open nothing.") is
 falsified by that run: the flyout exists with Help's own letters, every row opens the surface Help names, and
-the writes persist. The runner itself is still absent, so row 64 of
+the writes persist. The runner itself is still absent, so line 64 of
 `docs/workspace/architecture/workspace-dialog-inventory.md` stays Missing, and no row here claims a previewed or
 exported report. The five rows whose MD cells had drifted from the TSV (K089, K090, K091, K130, K133) were
 regenerated from the TSV in the same pass, and the matrix's own `Divergence classes` line was rebuilt from it.

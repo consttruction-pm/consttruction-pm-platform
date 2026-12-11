@@ -7,8 +7,8 @@ Authority: Oracle P6 Professional Help v26 (G57535-02), "Using Hot Keys", printe
 
 ## What this run is
 
-A functional witness on the served build: `http://127.0.0.1:4216`, `gitHead 96e8eeba272e24e46435494fbdc4208c7c9ff795`,
-`testedCodeSha 96e8eeba272e24e46435494fbdc4208c7c9ff795`, captured `2026-12-11T03:50:37.248Z`. Project `preview-rps-01`.
+A functional witness on the served build: `http://127.0.0.1:4216`, `gitHead 6d7f1d91ab6b277a8d9f6c72635b46cc051e3c0b`,
+`testedCodeSha 6d7f1d91ab6b277a8d9f6c72635b46cc051e3c0b`, captured `2026-12-11T05:29:17.131Z`. Project `preview-rps-01`.
 Result **7 pass / 0 fail** with `apiFailures 0`,
 `consoleErrors 0`, `exceptions 0`,
 `confirmPrompts 0`, `framesMissing 0`.
@@ -35,18 +35,18 @@ disabled - so "no row greyed" is a measured outcome here, not an assumption.
 
 ## Bundle provenance
 
-- fingerprint `e73d8b3fc6c4d134` over 5 built bundles, hashed on disk and
+- fingerprint `8b0fe101ce8ea952` over 5 built bundles, hashed on disk and
   again over HTTP from the preview; **0** of them served differently from this checkout's build:
-  `ai-workbench-entry.bundle.js c7955937`, `enterprise-entry.bundle.js 31e3c06c`, `global-assistant-launcher.bundle.js 69f10d36`, `landing-entry.bundle.js 8b47b3a9`, `main.bundle.js 88bdd2e7`.
+  `ai-workbench-entry.bundle.js c7955937`, `enterprise-entry.bundle.js 31e3c06c`, `global-assistant-launcher.bundle.js 69f10d36`, `landing-entry.bundle.js 8b47b3a9`, `main.bundle.js 3301d3c5`.
 - frames this run wrote: **8** - `01-S1.png`, `02-S2.png`, `03-S3.png`, `04-S4.png`, `05-S5.png`, `06-S6.png`, `07-S7.png`, `08-final.png`.
 
 ## What the server held before and after
 
 | register | at open | at close | written this run |
 | --- | --- | --- | --- |
-| report definitions | 0 | 1 | `RPT-CB26-96E8EEB22322` |
-| report groups | 0 | 1 | `GRP-CB26-96E8EEB22322` |
-| batch reports | 0 | 1 | `BAT-CB26-96E8EEB22322` |
+| report definitions | 0 | 1 | `RPT-CB26-6D7F1D952841` |
+| report groups | 0 | 1 | `GRP-CB26-6D7F1D952841` |
+| batch reports | 0 | 1 | `BAT-CB26-6D7F1D952841` |
 
 The run opened on empty registers (`baseline` above: 0 reports, 0 groups,
 0 batches) while the server's catalogue offered 3 subjects, so every
@@ -61,9 +61,9 @@ on that empty register: `No report definitions are stored for this project.`, wi
 | S1 | Tools models Reports as a flyout whose three rows carry Help's letters, and W carries the wizard | `toolsItems=20`, `flyoutRows=tools.reports.window:p->reports / tools.reports.groups:g->dialog.report-groups / tools.reports.batch:b->dialog.report-batches`, `wizard=w->dialog.report-wizard` |
 | S2 | Alt-T then P opens the Reports flyout with no click anywhere | `steps={"sent":"Alt+T","toolsOpen":true,"flyouts":[],"openDialogs":[],"windowTabs":["schedule","project"]} / {"sent":"p","toolsOpen":true,"flyouts":["tools.reports(3)"],"openDialogs":[],"windowTabs":["schedule","project"]}`, `rows=Reports[p] / Report Groups…[g] / Batch Reports…[b]` |
 | S3 | K098: Alt-T, P, P opens the Reports window over the stored report register | `steps=schedule\|project / tools.reports(3)\|schedule\|project / project\|schedule\|reports`, `domRows=[]`, `serverRows=0`, `convergedInMs=0`, `tabLabel=Reports ×`, `headers=[]`, `emptyNote=No report definitions are stored for this project.` |
-| S4 | K099: Alt-T, P, G opens Report Groups over the stored groups and stores a new one | `steps=report-groups`, `serverBefore=0`, `serverAfter=1`, `dialogRowsAfter=GRP-CB26-96E8EEB22322`, `convergedInMs=0`, `reReadInMs=0`, `emptyStateAtOpen={"empty":true,"note":"No groups stored yet. Add names the outline below the Reports window r"}`, `posts=1` |
+| S4 | K099: Alt-T, P, G opens Report Groups over the stored groups and stores a new one | `steps=report-groups`, `serverBefore=0`, `serverAfter=1`, `dialogRowsAfter=GRP-CB26-6D7F1D952841`, `convergedInMs=0`, `reReadInMs=0`, `emptyStateAtOpen={"empty":true,"note":"No groups stored yet. Add names the outline below the Reports window r"}`, `posts=1` |
 | S5 | K101: Alt-T, W opens the Report Wizard on the server catalogue and Finish stores a report | `steps=report-wizard`, `catalogueSubjects=3`, `subjectsFromListRoute=3`, `subjectsFromCatalogueRoute=3`, `subjectsInMs=0`, `subject=activities`, `fieldsOffered=8`, `columns=activity_id / name / activity_type / status / actual_start / expected_finish / duration / percent_complete`, `definitionReadBack=Subject: ActivitiesColumns (8): Activity ID, Activity Name, Activity Type, Status, Actual Start, Expected Finish, Duration, Percent CompleteFilter: no parameter`, `serverReportsBefore=0`, `serverReportsAfter=1`, `windowRows=1` |
-| S6 | K100: Alt-T, P, B opens Batch Reports and a batch built from stored reports persists | `steps=report-batches`, `reportUsed=RPT-CB26-96E8EEB22322`, `serverBefore=0`, `serverAfter=1`, `members=RPT-CB26-96E8EEB22322`, `runControl=true`, `convergedInMs=0`, `existingBatches={"existing":[],"empty":true}` |
+| S6 | K100: Alt-T, P, B opens Batch Reports and a batch built from stored reports persists | `steps=report-batches`, `reportUsed=RPT-CB26-6D7F1D952841`, `serverBefore=0`, `serverAfter=1`, `members=RPT-CB26-6D7F1D952841`, `runControl=true`, `convergedInMs=0`, `existingBatches={"existing":[],"empty":true}` |
 | S7 | Escape leaves nothing open and stores nothing | `opened=report-groups`, `afterEscape={"menus":[{"id":"workspace","access":"f","expanded":false},{"id":"edit","access":"e","expanded":false},{"id":"view","access":"v","expanded":false},{"id":"project","access":"p","expanded":false},{"id":"organization","access":"o","expanded":false},{"id":"tools","access":"t","expanded":false},{"id":"ad...`, `writes=0`, `steps=3`, `settledInMs=0`, `serverRows=1`, `escapeDuringLoad={"busyAtEscape":false,"rowsAtEscape":1,"closedAtEscape":true,"openAgainAfterRead":false}` |
 
 ## The wizard's own read-back
