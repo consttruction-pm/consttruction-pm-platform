@@ -418,6 +418,7 @@ from construction_pm.p6_user_defined_field_values_repository import (
     P6UserDefinedFieldValueApplicationService,
     SQLiteP6UserDefinedFieldValueRepository,
 )
+from construction_pm.p6_workspace_presentation import ensure_project_presentation
 from construction_pm.project_schedule_settings_repository import (
     ProjectScheduleSettings,
     SQLiteProjectScheduleSettingsRepository,
@@ -636,7 +637,19 @@ class PreviewRepositories:
         rate_service = P6ResourceRateApplicationService(rates, transaction_manager)
         settings = SQLiteProjectScheduleSettingsRepository(connection)
         fields = SQLiteP6FieldRegistryRepository(connection)
-        field_service = P6FieldRegistryApplicationService(fields, transaction_manager)
+        layouts = SQLiteP6LayoutRepository(connection)
+        # Production materializes the canonical activity catalogue and default layout
+        # on first read (deployment/production_runtime.py). The preview has to do the
+        # same or a project whose registry was never provisioned reads zero fields, and
+        # the Columns dialog cannot offer a field the catalogue lacks — RES-006's
+        # Primary Resource pair included.
+        field_service = P6FieldRegistryApplicationService(
+            fields,
+            transaction_manager,
+            presentation_initializer=lambda scope: ensure_project_presentation(
+                fields, layouts, scope
+            ),
+        )
         formula_definitions = SQLiteP6FormulaDefinitionRepository(connection)
         formula_definition_service = P6FormulaDefinitionApplicationService(
             formula_definitions, transaction_manager
@@ -654,7 +667,6 @@ class PreviewRepositories:
         mapping_service = P6MappingRegistryApplicationService(
             mappings, transaction_manager
         )
-        layouts = SQLiteP6LayoutRepository(connection)
         codes = SQLiteP6CodeRepository(connection)
         code_service = P6CodeApplicationService(codes, transaction_manager)
         code_assignments = SQLiteP6CodeAssignmentRepository(connection)

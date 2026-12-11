@@ -108,6 +108,36 @@ def test_fields_are_rescoped_after_a_project_revision_change() -> None:
     )
 
 
+def test_a_project_seeded_before_an_addition_receives_the_missing_fields() -> None:
+    """RES-006: the primary-resource pair joins the curated catalogue after the fact.
+
+    A project whose registry was seeded earlier keeps its rows and gains only the
+    definitions it lacks, so the Columns dialog can offer the new fields without a
+    migration and without re-pointing anything the user already has.
+    """
+    from construction_pm.p6_field_registry import get_field
+
+    connection = sqlite3.connect(":memory:")
+    fields = SQLiteP6FieldRegistryRepository(connection)
+    layouts = SQLiteP6LayoutRepository(connection)
+    legacy = tuple(
+        get_field(field_id)
+        for field_id in ACTIVITY_PRESENTATION_FIELD_IDS
+        if field_id not in {"activity.primary_resource", "activity.primary_resource_id"}
+    )
+    fields.ensure_catalog(SCOPE, PROJECT_FIELD_REGISTRY_VERSION, legacy)
+    assert len(fields.list_fields(SCOPE, PROJECT_FIELD_REGISTRY_VERSION)) == len(legacy)
+
+    ensure_project_presentation(fields, layouts, SCOPE)
+
+    listed = fields.list_fields(SCOPE, PROJECT_FIELD_REGISTRY_VERSION)
+    assert {record.field.field_id for record in listed} == set(ACTIVITY_PRESENTATION_FIELD_IDS)
+    # The backfill is additive: nothing the project already held is rewritten.
+    assert [column.field_id for column in layouts.get(SCOPE, PROJECT_LAYOUT_SCOPE, "activity").columns] == [
+        column.field_id for column in default_activity_columns()
+    ]
+
+
 def test_application_service_runs_the_initializer_on_list() -> None:
     connection, fields, layouts = _repositories()
     service = P6FieldRegistryApplicationService(
