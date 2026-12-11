@@ -77,7 +77,7 @@ import {
   wbsClipboardText,
   type WorkspaceWbsClipboardEntry,
 } from "./workspace-wbs-clipboard.js";
-import { anchorPoint, openContextMenu, type ContextMenuItem } from "./workspace-context-menu.js";
+import { anchorPoint, openContextMenu, refreshContextMenuItems, type ContextMenuItem } from "./workspace-context-menu.js";
 import { clampNetworkZoom, NETWORK_ZOOM_MAX, NETWORK_ZOOM_MIN, readNetworkZoom, renderActivityNetwork, storeNetworkZoom } from "./workspace-network.js";
 import { readTraceLogicDepths, renderTraceLogic, storeTraceLogicDepths } from "./workspace-trace-logic.js";
 import {
@@ -2566,7 +2566,7 @@ function openWorkspaceContextMenu(
   const items = workspaceMenuItems(record, context);
   if (!items.length) return;
   const label = CONTEXT_MENU_LABELS[context.kind];
-  openContextMenu({
+  const menu = openContextMenu({
     x,
     y,
     anchor,
@@ -2577,6 +2577,31 @@ function openWorkspaceContextMenu(
     items,
     onCommand: (command) => runWorkspaceMenuCommand(container, context, command),
   });
+  openProjectRowMenuTarget = context.kind === "project-row" && menu && context.projectId
+    ? { host: container, projectId: context.projectId }
+    : null;
+}
+
+/**
+ * The pp.24-25 read that a right-click started has answered. If that project's row menu is
+ * still open, its rows have to show the answer now: Help p.24-25 describes the greyed entry
+ * with the service's own sentence, and the state that earns the grey is only known once the
+ * read lands. Nothing is invented here — the rows are rebuilt from exactly the projection the
+ * next right-click would build from the same cached answer, so an entry can only ever change
+ * in the direction the service named (DEC-014). The record is looked up again through the host
+ * that owns it, so a register that re-rendered underneath the menu is not repainted from an
+ * object the page no longer uses.
+ */
+let openProjectRowMenuTarget: { host: HTMLElement; projectId: string } | null = null;
+
+export function refreshOpenProjectRowMenu(projectId: string): void {
+  const held = openProjectRowMenuTarget;
+  if (!held || held.projectId !== projectId) return;
+  const record = workspaceRenderRecords.get(held.host);
+  if (!record) return;
+  const items = projectRowMenuItems(record, projectId);
+  if (!items.length) return;
+  if (!refreshContextMenuItems("project-row", items)) openProjectRowMenuTarget = null;
 }
 
 function openActivityUsageProfileOptions(container: HTMLElement, event: MouseEvent): void {
@@ -4080,12 +4105,29 @@ function renderProjectRegister(container: HTMLElement, state: WorkspaceState, op
   </section>`;
 }
 
+/**
+ * The element whose render record this container's register has to be repainted from.
+ *
+ * `renderMainWorkspace` keys `workspaceRenderRecords` by the node it paints into, and the
+ * app's own entry point keeps that node as the `#workspace` child of the root it was given
+ * (main.ts). So a caller that holds the app root — which is every caller outside this file —
+ * asks for the register of a container that legitimately has no record of its own. Resolving
+ * the child here is what makes the record lookup the same question in both directions;
+ * without it the repaint below silently did nothing, and an async column read that landed
+ * after the paint could never reach the page.
+ */
+function workspaceRenderHost(container: HTMLElement): HTMLElement {
+  if (workspaceRenderRecords.has(container)) return container;
+  return container.querySelector<HTMLElement>("#workspace") ?? container;
+}
+
 /** Repaints only the Projects register section, keeping its filters and focus.
  * Exported for the async column reads (p.24 Source Project), which land after the
  * register was painted and must not disturb anything else on the page. */
 export function refreshProjectRegister(container: HTMLElement): void {
-  const record = workspaceRenderRecords.get(container);
-  const section = container.querySelector<HTMLElement>("[data-project-register]");
+  const host = workspaceRenderHost(container);
+  const record = workspaceRenderRecords.get(host);
+  const section = host.querySelector<HTMLElement>("[data-project-register]");
   if (!record || !section) return;
   const active = document.activeElement as HTMLElement | null;
   const focusKind = active?.dataset.projectSearch !== undefined ? "search"
@@ -4096,7 +4138,14 @@ export function refreshProjectRegister(container: HTMLElement): void {
     : active?.dataset.projectSelect !== undefined ? `project:${active.dataset.projectSelect}`
     : null;
   const caret = active instanceof HTMLInputElement && focusKind === "search" ? active.selectionStart : null;
-  section.outerHTML = renderProjectRegister(container, record.state, record.options);
+  // The pp.23-24 operation notice is prepended inside this very section (main.ts mounts it on
+  // the register the command belongs to), so the swap has to carry the live node over. Without
+  // this the sentence that tells the operator what Create Reflection or the merge just did would
+  // vanish the moment the async column read landed - the notice, not the column, is the older
+  // promise this function has to keep.
+  const heldNotice = section.querySelector<HTMLElement>("[data-scenario-operation-notice]");
+  section.outerHTML = renderProjectRegister(host, record.state, record.options);
+  if (heldNotice) host.querySelector<HTMLElement>("[data-project-register]")?.prepend(heldNotice);
   if (!focusKind) return;
   const selector = focusKind === "search" ? "[data-project-search]"
     : focusKind === "domain" ? "[data-project-domain-filter]"
@@ -4104,7 +4153,7 @@ export function refreshProjectRegister(container: HTMLElement): void {
     : focusKind === "sort" ? "[data-project-sort]"
     : focusKind.startsWith("domain:") ? `[data-project-domain-toggle="${CSS.escape(focusKind.slice(7))}"]`
     : `[data-project-select="${CSS.escape(focusKind.slice(8))}"]`;
-  const next = container.querySelector<HTMLElement>(selector);
+  const next = host.querySelector<HTMLElement>(selector);
   next?.focus({ preventScroll: true });
   if (next instanceof HTMLInputElement && caret !== null) {
     next.setSelectionRange(caret, caret);
