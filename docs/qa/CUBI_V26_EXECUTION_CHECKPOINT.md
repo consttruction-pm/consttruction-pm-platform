@@ -1946,8 +1946,11 @@ Date: 2026-11-12. Contract: `p6-exchange-api.v1`. Window: Import / Export (20th 
 
 - Only resources can be imported. Activities and risks are export-only readbacks; there is no
   activity, relationship, WBS, cost or assignment import.
-- There is no global search, “Find”, remote-project exchange or round-trip re-import of an edited
-  export; UTIL-002's search and remote-data-exchange requirements remain unimplemented.
+- There is no global search or “Find”, and no round-trip re-import of a document that was edited
+  outside CUBI: the remote-project exchange half of UTIL-002 was wired and witnessed on
+  2026-12-11 (`docs/workspace/evidence/util-002c-remote-exchange-2026-12-11/summary.md`), and the
+  check-in leg has only been driven with the bytes the check-out leg exported. UTIL-002's search
+  requirement stays unimplemented.
 - Validation covers the resource contract only: no cross-file reference checks beyond parents and
   calendars, no unit-of-measure or rate/limit import, no dry-run diff against current values, and
   previews are capped at 20 returned rows in the payload (counts cover the whole file).
