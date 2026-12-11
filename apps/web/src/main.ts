@@ -68,7 +68,7 @@ import {
   storeWorkspaceTopLayout,
   type ScenarioContextCommand,
 } from "./workspace-view.js";
-import { collapseAllWbsIds, getCollapsedWbsIds, setCollapsedWbsIds } from "./workspace-wbs-display.js";
+import { collapseAllWbsIds, getCollapsedWbsIds, setCollapsedWbsIds, wbsPathIds } from "./workspace-wbs-display.js";
 import { wbsClipboardLabels } from "./workspace-wbs-clipboard.js";
 import { wbsMovePlan } from "./workspace-wbs-hierarchy.js";
 import { filterAndSortActivities } from "./workspace-filter-sort.js";
@@ -2795,13 +2795,9 @@ function renderApp(
     if (!collapsed.length) return;
     const activity = state.activities.find((entry) => entry.id === activityId);
     if (!activity) return;
-    const byId = new Map(state.wbsNodes.map((node) => [node.id, node]));
-    const chain = new Set<string>();
-    let cursor = byId.get(activity.wbsId);
-    while (cursor) {
-      chain.add(cursor.id);
-      cursor = cursor.parentWbsId ? byId.get(cursor.parentWbsId) : undefined;
-    }
+    // The node plus every ancestor, from the same helper "Collapse To…" uses, so the reveal cannot
+    // drift from the way the register itself decides a branch is open.
+    const chain = wbsPathIds(activity.wbsId, state.wbsNodes);
     if (collapsed.every((id) => !chain.has(id))) return;
     setCollapsedWbsIds(state.context.project_id, collapsed.filter((id) => !chain.has(id)));
   };
@@ -2815,14 +2811,12 @@ function renderApp(
   const revealFindHit = (menu: WorkspaceMenuKey, hit: FindHit): void => {
     if (hit.key.startsWith("activity:")) {
       const activityId = hit.key.slice("activity:".length);
+      // selectActivity throws on an id the model no longer has; a hit gathered moments ago can still be
+      // stale if the schedule reloaded, and a stale Find must do nothing rather than break the shell.
+      if (!state.activities.some((activity) => activity.id === activityId)) return;
       pendingDesktopFocusSelector = `#cp-activity-grid tbody tr[data-activity-id="${activityId}"]`;
       expandBandsForActivity(activityId);
-      renderApp(container, {
-        ...state,
-        selectedActivityId: activityId,
-        selectedActivityIds: [activityId],
-        selectionAnchorId: activityId,
-      }, persistence);
+      renderApp(container, selectActivity(state, activityId), persistence);
       focusActivityRow(container, activityId);
       return;
     }

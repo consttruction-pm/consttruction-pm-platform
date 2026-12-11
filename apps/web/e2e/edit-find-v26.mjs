@@ -67,6 +67,9 @@ const consoleErrors = [];
 const apiFailures = [];
 const writes = [];
 let initialLocale = "";
+// Set to a real reset once the page exists; a scenario that fails must not leave an open dialog or a
+// collapsed tree for the next one to trip over.
+let recoverPage = async () => {};
 const scenarios = [];
 const screenshots = [];
 
@@ -90,7 +93,10 @@ async function scenario(id, name, body) {
     record(id, name, "pass", details);
   } catch (error) {
     record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) });
-    throw error;
+    // The walk continues after a failure so one run reports everything that is broken, the way the
+    // other v26 harnesses do; main() still exits 1 because a red scenario is a red witness. The page is
+    // put back to a known state first, so a failure here cannot be excused by the mess it left behind.
+    await recoverPage();
   }
 }
 
@@ -429,6 +435,17 @@ async function main() {
     writes.push({ url: params.request.url, post: (params.request.postData ?? "").slice(0, 200) });
   });
 
+  recoverPage = async () => {
+    await page
+      .evaluate(`(() => {
+        document.querySelectorAll("[data-find-dialog]").forEach((element) => element.remove());
+        document.querySelector("[data-wbs-expand-all]")?.click();
+        return document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null;
+      })()`)
+      .catch(() => {});
+    await sleep(600);
+  };
+
   try {
     // A fresh browser profile has no session cookie, and the preview answers /app with a redirect to
     // /login, so the first load is opportunistic: loginAsPlanner below is what establishes the session.
@@ -509,8 +526,32 @@ async function main() {
       const hit = state.hits.find((entry) => entry.key === `activity:${target.id}`);
       assert(hit, `the collapsed row ${target.id} is not in ${JSON.stringify(state.hits.map((entry) => entry.key))}`);
       assert(Number(state.matched) >= 1, `the dialog reports ${state.matched} matches for a row that exists in the model`);
+      // Find reveals its first hit, and the hit set matches the id as a *substring* (an id like A200 is
+      // contained in A2001), so the scenario steps to the exact row through that hit's own goto button.
+      const gotoIndex = state.hits.indexOf(hit);
+      const stepped = await page.evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(`${DIALOG} [data-find-goto="${gotoIndex}"]`)});
+        button?.click();
+        return Boolean(button);
+      })()`);
+      assert(stepped, `the dialog rendered no goto control for hit ${gotoIndex}`);
+      await sleep(900);
       const revealed = await page.evaluate(selectedActivity());
-      assert(revealed.id === target.id, `the reveal selected ${JSON.stringify(revealed.id)}, expected ${target.id}`);
+      const diag = await page.evaluate(`(() => {
+        const grid = document.querySelector("#cp-activity-grid");
+        const rows = [...(grid ? grid.querySelectorAll("tbody tr[data-activity-id]") : [])];
+        const dialog = document.querySelector("[data-find-dialog]");
+        return {
+          painted: rows.length,
+          hasTarget: rows.some((row) => row.dataset.activityId === ${JSON.stringify(target.id)}),
+          selectedAnywhere: [...document.querySelectorAll('tr[data-activity-id][aria-selected="true"]')]
+            .map((row) => row.dataset.activityId).slice(0, 3),
+          active: document.activeElement?.dataset?.activityId ?? document.activeElement?.tagName ?? null,
+          dialogOpen: Boolean(dialog && dialog.open),
+          activeMenu: document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null,
+        };
+      })()`);
+      assert(revealed.id === target.id, `the reveal selected ${JSON.stringify(revealed.id)}, expected ${target.id}; ${JSON.stringify(diag)}`);
       const after = await paintedActivities(page);
       assert(after.some((row) => row.id === target.id), `${target.id} is still unpainted after the reveal`);
       assert(revealed.focused === target.id, `focus is on ${JSON.stringify(revealed.focused)}`);
@@ -525,6 +566,7 @@ async function main() {
         target: { id: target.id, text: target.text.slice(0, 60) },
         hitField: hit.field,
         paintedAfterReveal: after.length,
+        reveal: diag,
         apiWrites: writes.length - writesBefore,
       };
     });
@@ -722,7 +764,13 @@ async function main() {
       return { dir: state.dir, labels: state.labels, buttons: state.buttons.map((button) => button.text), note: none.note };
     });
 
-    log(`\nAll ${scenarios.length} edit-find scenarios passed`);
+    const failed = scenarios.filter((entry) => entry.status === "fail");
+    if (failed.length) {
+      process.exitCode = 1;
+      log(`\n${scenarios.length - failed.length}/${scenarios.length} edit-find scenarios passed, ${failed.length} failed: ${failed.map((entry) => entry.id).join(", ")}`);
+    } else {
+      log(`\nAll ${scenarios.length} edit-find scenarios passed`);
+    }
   } catch (error) {
     exceptions.push(String(error && error.stack ? error.stack : error));
     process.exitCode = 1;
