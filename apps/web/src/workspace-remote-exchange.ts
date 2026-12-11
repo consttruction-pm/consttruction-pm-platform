@@ -211,7 +211,7 @@ export function remoteExchangeFinishState(
   if (session.procedure === "check-in-xml" && session.import_action === null) {
     return {
       enabled: false,
-      reason: "p.3: double click the Import Action field to select how the project data is checked in.",
+      reason: 'p.3: "Double click the Import Action field to select how the project data is checked in."',
     };
   }
   if (
@@ -231,7 +231,8 @@ export function remoteExchangeFinishState(
   if (session.direction === "check-out" && session.target !== remoteExchangeImpliedTarget(session.procedure)) {
     return {
       enabled: false,
-      reason: "p.2: this wizard checks out to the destination its own title names.",
+      reason:
+        'p.2: "Select Check out to XML." — this wizard checks out to the destination its own title names.',
     };
   }
   return { enabled: true, reason: null };

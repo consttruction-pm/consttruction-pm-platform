@@ -274,7 +274,7 @@ def test_local_database_check_out_needs_a_confirmed_password() -> None:
 
 
 def test_local_database_check_out_names_the_file_after_its_source_database() -> None:
-    """p.2: "named as the database you are checking out from, with '_Local' added to the end"."""
+    """p.2: "named as the database you are checking out from, with ... added to the end of the name"."""
 
     selection = ProjectSelection(project_ids=("p-1",), open_project_ids=frozenset({"p-1"}))
     # The name is owed on the same window as the password, so it is judged from the same step.

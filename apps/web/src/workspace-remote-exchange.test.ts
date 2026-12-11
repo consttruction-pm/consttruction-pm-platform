@@ -1067,6 +1067,7 @@ test("the Help pages this wizard quotes really carry the sentences it quotes", (
   );
 
   assert.match(page(2), /To check out a project, it must be open\./);
+  assert.match(page(2), /Select Check out to XML\./);
   assert.match(
     page(2),
     /Optionally, for each project you selected to export, click Select\.\. in the Baselines to Export column, then select which baselines to export with the project\./,
@@ -1102,8 +1103,20 @@ test("the Help pages this wizard quotes really carry the sentences it quotes", (
     "readable but not modifiable",
     "Its bytes are posted verbatim",
     "The Delete checkbox applies only",
+    // The page attributions this unit carried before the quoted sentence was Help's own casing.
+    'p.3: double click the Import Action field',
   ]) {
     assert.ok(!moduleSource.includes(invented), `"${invented}" is not Help's wording`);
+  }
+  // Every page attribution that quotes Help is checked against the page it names, read out of the
+  // module rather than listed here by hand: a reason string added later cannot pass unverified.
+  const cited = [...moduleSource.matchAll(/p\.(\d+):\s*"([^"]+)"/g)];
+  assert.ok(cited.length >= 4, `the module cites only ${cited.length} quoted Help spans`);
+  for (const [, printed, span] of cited) {
+    assert.ok(
+      page(Number(printed)).includes(span.replace(/\s+/g, " ").trim()),
+      `p.${printed} does not carry the sentence the module quotes it for: "${span}"`,
+    );
   }
   // Citations in this unit are printed pages, never PDF positions.
   assert.doesNotMatch(moduleSource, /p\.\d{3}/, "cite the printed footer, not a PDF page index");
