@@ -67,6 +67,9 @@ const consoleErrors = [];
 const apiFailures = [];
 const writes = [];
 let initialLocale = "";
+// The bytes the page actually loaded, hashed inside the browser from the URL its script tag used. A run
+// that cannot name them cannot claim it witnessed this build.
+let servedBundle = null;
 // Set to a real reset once the page exists; a scenario that fails must not leave an open dialog or a
 // collapsed tree for the next one to trip over.
 let recoverPage = async () => {};
@@ -205,22 +208,56 @@ async function commandReach(page) {
 /** Help's two chords are only real if the shortcut catalogue lists them against this command. */
 async function shortcutRows(page) {
   // Four controls carry `help.shortcuts`: two are menu rows inside closed popups, where a programmatic
-  // click is ignored, and one is a toolbar button the current layout hides. The probe of 2026-12-11
-  // (`probe-shortcuts-open.mjs`) shows the catalogue opening from the visible one and never from a
-  // hidden row, so the witness activates what a user can actually see and records which it was.
-  const opened = await page.evaluate(`(() => {
+  // click is ignored, and one is a toolbar button the current layout hides. The probes of 2026-12-11
+  // (`probe-shortcuts-open.mjs`, `probe-shortcuts-merged.mjs`) show the catalogue opening from the
+  // visible Help toolbar button and never from a hidden row, so the witness activates what a user can
+  // actually see and records which it was.
+  const activate = () => page.evaluate(`(() => {
     const triggers = [...document.querySelectorAll('[data-desktop-command="help.shortcuts"]')];
     const trigger = triggers.find((el) => el.getClientRects().length > 0 && !el.disabled && el.getAttribute("aria-disabled") !== "true");
     if (!trigger) return null;
     trigger.click();
     return { tag: trigger.tagName.toLowerCase(), text: (trigger.textContent || "").trim().slice(0, 40), candidates: triggers.length };
   })()`);
-  assert(opened, "no visible control runs help.shortcuts");
-  await page.waitFor('Boolean(document.querySelector(\'dialog[data-desktop-dialog="shortcuts"]\')?.open)', "shortcut catalogue", 10000);
+  // What the page holds at the moment of a miss: how many catalogue nodes exist, which are open, which
+  // are still attached to the document, and what else is modal. A shell re-render replaces every dialog
+  // node it held, so `connected: false` on an open node and a fresh closed node are the same event.
+  const census = () => page.evaluate(`(() => {
+    const dialogs = [...document.querySelectorAll('dialog[data-desktop-dialog="shortcuts"]')];
+    return {
+      dialogs: dialogs.map((el) => ({ open: el.open, connected: el.isConnected, rows: el.querySelectorAll("[data-shortcut-id]").length })),
+      openModals: [...document.querySelectorAll("dialog[open]")].map((el) =>
+        el.dataset.desktopDialog ?? (el.hasAttribute("data-find-dialog") ? "find" : el.tagName.toLowerCase())),
+      lang: document.documentElement.lang,
+      activeWindow: document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null,
+    };
+  })()`);
+  const catalogueOpen = 'Boolean(document.querySelector(\'dialog[data-desktop-dialog="shortcuts"]\')?.open)';
+  // Run 10 (merged head `692f59275`) timed out here although `apps/web/src` is byte-identical to the
+  // head that passed 9/9 and the served bundle hashes the same as the one on disk. The retry is not a
+  // blind second click: the witness waits out the re-render, records the census above, and only then
+  // activates again, so the flake stays in the report instead of being smoothed over.
+  const first = await activate();
+  assert(first, "no visible control runs help.shortcuts");
+  await sleep(1200);
+  let censusAfterMiss = null;
+  let activated = first;
+  if (!(await page.evaluate(catalogueOpen))) {
+    censusAfterMiss = await census();
+    await sleep(1500);
+    activated = await activate();
+    assert(activated, "no visible control runs help.shortcuts on the second activation");
+  }
+  await page.waitFor(catalogueOpen, "shortcut catalogue", 10000);
+  if (censusAfterMiss) {
+    await capture(page, "01b-shortcuts-catalogue-after-retry");
+  }
   // The selector is built with single quotes: an escaped double quote inside this template literal
   // collapses to a bare one on the page side, turning the argument into "[data-shortcut-id="" + id.
+  // `[open]` is required, not decoration: after a re-render the closed node and the opened one can both
+  // exist, and the keyboard line's own witness queries the open one for the same reason.
   const rows = await page.evaluate(`(() => {
-    const dialog = document.querySelector('dialog[data-desktop-dialog="shortcuts"]');
+    const dialog = document.querySelector('dialog[data-desktop-dialog="shortcuts"][open]');
     return ["shortcut.find", "shortcut.find-next"].map((id) => {
       const row = dialog.querySelector('[data-shortcut-id="' + id + '"]');
       return row ? {
@@ -232,12 +269,12 @@ async function shortcutRows(page) {
     });
   })()`);
   await page.evaluate(`(() => {
-    document.querySelector('dialog[data-desktop-dialog="shortcuts"] .cp-shortcut-footer button')?.click();
+    document.querySelector('dialog[data-desktop-dialog="shortcuts"][open] .cp-shortcut-footer button')?.click();
     return true;
   })()`);
   await page.waitFor('!document.querySelector(\'dialog[data-desktop-dialog="shortcuts"]\')?.open', "shortcut catalogue closed", 8000);
   await sleep(300);
-  return { trigger: opened, rows };
+  return { trigger: activated, rows, catalogueMissAfterFirstClick: Boolean(censusAfterMiss), censusAfterMiss };
 }
 
 async function openFind(page, via = "key") {
@@ -401,6 +438,7 @@ function writeReport() {
     project: PROJECT,
     testedCodeSha,
     initialLocale,
+    servedBundle,
     generatedAt: new Date().toISOString(),
     scenarios,
     screenshots,
@@ -461,8 +499,28 @@ async function main() {
     // purpose. The value the run started from is recorded instead of assumed.
     initialLocale = await page.evaluate('(() => document.documentElement.lang ?? "")()');
     await setLanguage(page, "en");
+    servedBundle = await page.evaluate(`(async () => {
+      // Hash the file the document actually points at, read out of the DOM instead of assumed: the
+      // preview serves the bundle at the src in app.html:29 (/dist/main.bundle.js), and an identical
+      // copy answers under /dist/web/src/ (same md5 8aca5816888ff76dc8708c2fbe038c26 on 2026-12-11), so
+      // a hardcoded path could name bytes the page never loaded.
+      const script = document.querySelector('script[src*="main.bundle"]');
+      if (!script) return null;
+      const requested = new URL(script.getAttribute("src"), location.href).href;
+      const response = await fetch(requested);
+      const buffer = await response.arrayBuffer();
+      const digest = await crypto.subtle.digest("SHA-256", buffer);
+      return {
+        src: script.getAttribute("src"),
+        url: response.url,
+        status: response.status,
+        bytes: buffer.byteLength,
+        sha256: [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join(""),
+      };
+    })()`, { awaitPromise: true });
 
     await scenario("01", "Edit > Find reaches the menu, the rail and the shortcut catalogue", async () => {
+      assert(servedBundle && servedBundle.status === 200 && servedBundle.sha256, `the bundle the page loaded is not identified: ${JSON.stringify(servedBundle)}`);
       const reach = await commandReach(page);
       assert(reach.count >= 2, `only ${reach.count} Find controls rendered`);
       assert(reach.menu && !reach.menu.disabled, `menu row is ${JSON.stringify(reach.menu)}`);
@@ -486,6 +544,7 @@ async function main() {
         controls: reach.count,
         catalogueTrigger: `${catalogue.trigger.tag}:${catalogue.trigger.text}/${catalogue.trigger.candidates}`,
         catalogue: catalogue.rows.map((row) => `${row.id}=${row.keys}`),
+        catalogueRetry: catalogue.catalogueMissAfterFirstClick ? catalogue.censusAfterMiss : null,
       };
     });
 
