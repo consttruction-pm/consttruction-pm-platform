@@ -1,6 +1,12 @@
 # CUBI AI Project Controls Assistant — Cumulative V1 Contract
 
-**Status:** Mandatory V1 release contract.  
+**Status:** SUPERSEDED — 2026-12-08  
+**Superseded by:** `AI_ASSISTANT_SCOPE_RECONCILIATION_2026-12-08.md` and Owner Master Directive 2026-12-08  
+**Historical note:** This document previously required a "model/provider abstraction layer" and "local model/runtime abstraction for Desktop". These requirements contradict Principle 13 (PRODUCT_PRINCIPLES.md:144) and have been retired. The native CUBI assistant is now provider-free and uses deterministic command parsing. See the reconciliation document for the full decision record.
+
+---
+
+**Original status (historical):** Mandatory V1 release contract.  
 **Governance:** Principles 1–11 in `docs/architecture/PRODUCT_PRINCIPLES.md`; product-owner scope in #1423, #1530 and #1540.  
 **Purpose:** Consolidate previously approved assistant requirements in one traceable place. This document is additive: it does not remove, replace, defer or reduce any approved CUBI capability, client scope, calculation rule, security requirement or release gate.
 
