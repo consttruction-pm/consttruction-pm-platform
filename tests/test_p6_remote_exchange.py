@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -588,6 +589,119 @@ def test_the_currency_window_is_a_branch_of_the_register_not_a_refusal() -> None
     assert taken_back.at_finish is True
     over_claimed = WizardSteps(procedure=Procedure.CHECK_IN_XML, index=99)
     assert over_claimed.current == "finish"
+
+
+def test_the_currency_window_selects_a_currency_the_dictionary_offers() -> None:
+    """Step 7 of p.3 asks for a selection: "select the currency for the projects in the Currency
+    Type dialog box". A window with a heading and no control is the decorative shape this unit is not
+    allowed to ship, so the dialog collects a code and the contract owes it once the walk is past it.
+    """
+
+    names = WizardSteps(procedure=Procedure.CHECK_IN_XML, connected_to_eppm=True).names
+    on_window = _document(
+        procedure=Procedure.CHECK_IN_XML,
+        selection=ProjectSelection(project_ids=("p-1",), checked_out_ids=frozenset({"p-1"})),
+        target=Target.XML,
+        import_action=ImportAction.UPDATE_EXISTING,
+        connected_to_eppm=True,
+        available_currencies=("USD", "IRR"),
+        step_index=names.index("currency-type"),
+    )
+    # Standing on the window is legal: the answer belongs to it, not to the walk before it.
+    on_window.validate()
+    assert on_window.check_in_summary()["currency_type"] is None
+    owed = replace(on_window, step_index=len(names) - 1)
+    with pytest.raises(ExchangeError, match="CURRENCY_TYPE_REQUIRED"):
+        owed.validate()
+    with pytest.raises(ExchangeError, match="CURRENCY_TYPE_NOT_OFFERED:EUR"):
+        replace(owed, currency_type="EUR").validate()
+    chosen = replace(owed, currency_type="IRR")
+    chosen.validate()
+    summary = chosen.check_in_summary()
+    assert summary["currency_type"] == "IRR"
+    assert summary["currency_type_offered"] is True
+    # An unreadable dictionary strands nobody: with nothing to select, Finish is not gated on an
+    # answer the wizard never offered, and the summary records that no list reached the window.
+    blind = replace(on_window, available_currencies=(), step_index=len(names) - 1)
+    blind.validate()
+    assert blind.check_in_summary()["currency_type_offered"] is False
+    # The obligation is the XML check-in's own: a checked-out walk never owes a currency, and neither
+    # does the disconnected XML check-in, whose register has no such window.
+    check_out = _document(step_index=len(WizardSteps(procedure=Procedure.CHECK_OUT_XML).names) - 1)
+    check_out.validate()
+    assert check_out.check_out_summary()["exchanges_data"] is True
+    disconnected = _document(
+        procedure=Procedure.CHECK_IN_XML,
+        selection=ProjectSelection(project_ids=("p-1",), checked_out_ids=frozenset({"p-1"})),
+        target=Target.XML,
+        import_action=ImportAction.UPDATE_EXISTING,
+        connected_to_eppm=False,
+        available_currencies=("USD", "IRR"),
+        step_index=len(WizardSteps(procedure=Procedure.CHECK_IN_XML).names) - 1,
+    )
+    disconnected.validate()
+    assert disconnected.check_in_summary()["currency_type"] is None
+
+
+def test_next_and_prev_keep_the_windows_the_connection_granted() -> None:
+    """The connection belongs to the road, not to the window it opens.
+
+    Rebuilding the register without it at the hop is the shape that made the connected check-in return
+    a successful Next which never moved: the short register ends one window earlier, so the clamp
+    silently put the walk back on Currency Type and Finish became unreachable.
+    """
+
+    connected = WizardSteps(
+        procedure=Procedure.CHECK_IN_XML,
+        index=WizardSteps(procedure=Procedure.CHECK_IN_XML, connected_to_eppm=True).names.index(
+            "currency-type"
+        ),
+        connected_to_eppm=True,
+    )
+    assert connected.names.index("currency-type") == len(connected.names) - 2
+    forward = connected.next()
+    assert forward.connected_to_eppm is True
+    assert forward.names == connected.names
+    assert forward.current == "finish" and forward.at_finish is True
+    with pytest.raises(ExchangeError, match="NO_NEXT_WINDOW"):
+        forward.next()
+    back = forward.prev()
+    assert back.names == connected.names
+    assert back.current == "currency-type"
+    # The short register still ends where it did, and Prev off the first window is still a refusal.
+    plain = WizardSteps(procedure=Procedure.CHECK_IN_XML)
+    assert plain.next().names == plain.names
+    assert plain.next().current == plain.names[1]
+    with pytest.raises(ExchangeError, match="NO_PREVIOUS_WINDOW"):
+        plain.prev()
+
+
+def test_an_un_offered_currency_is_refused_at_the_window_that_offers_it() -> None:
+    """The edit route carries the selection, so a code outside the dictionary is a defect in flight.
+
+    ``past()`` decides when an answer is owed; a value submitted while the user stands on the window
+    that would show it is already in scope, and storing it to refuse at the next hop would let the
+    draft carry a currency the dictionary never named.
+    """
+
+    names = WizardSteps(procedure=Procedure.CHECK_IN_XML, connected_to_eppm=True).names
+    on_window = _document(
+        procedure=Procedure.CHECK_IN_XML,
+        selection=ProjectSelection(project_ids=("p-1",), checked_out_ids=frozenset({"p-1"})),
+        target=Target.XML,
+        import_action=ImportAction.UPDATE_EXISTING,
+        connected_to_eppm=True,
+        available_currencies=("USD", "IRR"),
+        step_index=names.index("currency-type"),
+    )
+    with pytest.raises(ExchangeError, match="CURRENCY_TYPE_NOT_OFFERED:EUR"):
+        replace(on_window, currency_type="EUR").validate()
+    on_window.validate()
+    replace(on_window, currency_type="IRR").validate()
+    # Back on the previous window the draft may still hold the code it carried there, because the walk
+    # is being navigated, not answered; the obligation resumes the moment the window is left.
+    before = replace(on_window, step_index=names.index("currency-type") - 1)
+    before.validate()
 
 
 def test_unsupported_contract_id_is_refused() -> None:

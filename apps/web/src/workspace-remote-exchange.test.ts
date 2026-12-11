@@ -9,6 +9,7 @@
  * fixture is a mirror of the wire, so a rule that drifts between the two files fails.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
@@ -28,6 +29,8 @@ import {
 const context: ProjectContext = { tenant_id: "T-1", project_id: "P-1", revision: 7 };
 const SID = "rx-0f2c1a4b";
 const BASE = `/api/projects/${context.project_id}/p6/remote-exchange`;
+/** The administration currency dictionary this fake serves; a test empties it to prove the branch. */
+const CURRENCY_TYPES = ["IRR", "USD", "EUR"];
 
 const WINDOWS: Record<string, readonly string[]> = {
   "check-out-xml": ["open-projects", "file-check-out", "project-selection", "baselines-to-export", "target", "finish"],
@@ -112,6 +115,8 @@ type Wizard = {
   loseLeaseOnce: () => void;
   /** The register revision the fake will hand to the next re-read. */
   currentRevision: () => number;
+  /** Empty the administration currency dictionary, the way a project with no rows reads. */
+  setCurrencies: (list: string[]) => void;
 };
 
 /** A mirror of the routes: window list, position, lease token and answers all come from the body. */
@@ -121,6 +126,7 @@ function wizardFixture(): Wizard {
   let revision = 7;
   let conflictPending = false;
   let conflictsLeft = 0;
+  let offeredCurrencies = CURRENCY_TYPES;
 
   const windows = (): string[] => [...(WINDOWS[String(draft?.procedure ?? "check-out-xml")] ?? [])];
   const atFinish = (): boolean => Boolean(draft) && Number(draft?.step_index ?? 0) === windows().length - 1;
@@ -152,6 +158,9 @@ function wizardFixture(): Wizard {
       delete_data_types: draft?.delete_data_types ?? [],
       source_database: String(draft?.source_database ?? ""),
       connected_to_eppm: Boolean(draft?.connected_to_eppm),
+      // p.3, step 7: the dictionary the wizard offered at open time, and the code picked from it.
+      currency_types: offeredCurrencies,
+      currency_type: (draft?.currency_type as string | null | undefined) ?? null,
       status_field_exchanges_data: false,
       expires_at: "2026-12-11T09:30:00+00:00",
     };
@@ -182,6 +191,7 @@ function wizardFixture(): Wizard {
         delete_data_types: [],
         source_database: "",
         connected_to_eppm: false,
+        currency_type: null,
         delete_unreferenced: false,
         step_index: 0,
       };
@@ -224,6 +234,8 @@ function wizardFixture(): Wizard {
         global_data_effect: { existing_global_data_updated: false, new_global_data_added: true },
         check_in: {
           import_action: draft.import_action ?? null,
+          currency_type: draft.currency_type ?? null,
+          currency_type_offered: offeredCurrencies.length > 0,
           delete_unreferenced: Boolean(draft.delete_unreferenced),
           delete_data_types: draft.delete_data_types ?? [],
           baselines: draft.baselines ?? [],
@@ -322,6 +334,7 @@ function wizardFixture(): Wizard {
       "delete_data_types",
       "source_database",
       "connected_to_eppm",
+      "currency_type",
       "delete_unreferenced",
     ] as const) {
       if (payload[key] !== undefined) {
@@ -353,6 +366,9 @@ function wizardFixture(): Wizard {
       conflictPending = true;
     },
     currentRevision: () => revision,
+    setCurrencies: (list: string[]) => {
+      offeredCurrencies = list;
+    },
   };
 }
 
@@ -549,6 +565,9 @@ test("Finish is gated by the server's position, the role, and what the contract 
     procedure: "check-in-xml",
     target: "xml",
     import_action: "update-existing",
+    connected_to_eppm: false,
+    currency_types: CURRENCY_TYPES,
+    currency_type: null,
   };
   assert.equal(remoteExchangeFinishState(checkIn as never, true, false, false).enabled, false);
   assert.match(
@@ -562,6 +581,23 @@ test("Finish is gated by the server's position, the role, and what the contract 
   );
   assert.equal(remoteExchangeFinishState({ ...checkIn, import_action: null } as never, true, false, true).enabled, false);
   assert.equal(remoteExchangeFinishState(checkIn as never, true, false, true).enabled, true);
+
+  // p.3, step 7 is a selection, and it is owed only on the connected XML road whose dictionary offered
+  // a code. A disconnected walk, an empty dictionary and a chosen code all reach Finish; the
+  // connected walk with nothing chosen does not.
+  const connected = { ...checkIn, connected_to_eppm: true };
+  assert.equal(remoteExchangeFinishState(connected as never, true, false, true).enabled, false);
+  assert.match(
+    String(remoteExchangeFinishState(connected as never, true, false, true).reason ?? ""),
+    /Currency Type dialog box/,
+    "the tooltip names the window Help sends the user back to",
+  );
+  assert.equal(remoteExchangeFinishState({ ...connected, currency_type: "EUR" } as never, true, false, true).enabled, true);
+  assert.equal(remoteExchangeFinishState({ ...connected, currency_types: [] } as never, true, false, true).enabled, true);
+  assert.equal(
+    remoteExchangeFinishState({ ...connected, currency_type: "EUR", currency_types: [] } as never, true, false, true).enabled,
+    true,
+  );
 });
 
 // ------------------------------------------------------------- the mounted wizard
@@ -852,22 +888,105 @@ test("the update-project-options window can only name the catalogue's scope", as
   assert.match(mounted.html(), /Global data types are not affected by this setting/);
 });
 
-test("the currency window reports the connection the contract needs to accept it", async () => {
+/** Walk the check-in wizard to one of its windows, clicking Next the way the user must. */
+async function walkToCheckInWindow(
+  mounted: { find: (selector: string) => FakeEl | null; html: () => string },
+  fixture: Wizard,
+  window: string,
+  hops: number,
+): Promise<void> {
+  for (let step = 0; step < hops; step += 1) {
+    mounted.find('[data-rx-action="next"]')?.fire("click");
+    await drain();
+    if (fixture.served().window === window) return;
+  }
+  assert.fail(`never reached ${window}; stopped on ${String(fixture.served().window)}`);
+}
+
+test("the currency window selects a currency the dictionary offers", async () => {
   const fixture = wizardFixture();
   const mounted = mount({ fixture, initialProcedure: "check-in-xml" });
   await drain();
-  for (let step = 0; step < 6; step += 1) {
-    mounted.find('[data-rx-action="next"]')?.fire("click");
-    await drain();
-  }
-  assert.equal(fixture.served().window, "currency-type");
-  assert.match(mounted.html(), /If you are connected to a P6 EPPM database/);
+
+  // p.3 walks Check in from XML through its own windows; the document and the Import Action come
+  // first, because Finish owes all three answers and the window order is the wizard's.
+  await walkToCheckInWindow(mounted, fixture, "source-file", 2);
+  const box = mounted.find("[data-rx-document]");
+  assert.ok(box);
+  box!.value = "<APIBusinessObjects><Project/></APIBusinessObjects>";
+  box!.fire("input");
+  await walkToCheckInWindow(mounted, fixture, "import-action", 1);
+  const action = mounted.find('input[data-rx-action="update-existing"]');
+  assert.ok(action);
+  action!.checked = true;
+  action!.fire("change");
+  await drain();
+  await walkToCheckInWindow(mounted, fixture, "baselines-to-import", 1);
+  await walkToCheckInWindow(mounted, fixture, "update-project-options", 1);
+  assert.match(mounted.html(), /select the currency for the projects in the Currency Type dialog box/);
   const eppm = mounted.find('[data-rx-eppm]');
   assert.ok(eppm);
   eppm!.checked = true;
   eppm!.fire("change");
   await drain();
   assert.equal(fixture.served().connected_to_eppm, true);
+
+  await walkToCheckInWindow(mounted, fixture, "currency-type", 1);
+  const select = mounted.find("select[data-rx-currency]");
+  assert.ok(select, "p.3, step 7 asks for a selection, so the window carries a control");
+  for (const code of CURRENCY_TYPES) assert.match(mounted.html(), new RegExp(`>${code}</option>`));
+  assert.match(mounted.html(), /<option value="" selected>/, "nothing is chosen for the user");
+  assert.equal(fixture.served().currency_type, null);
+
+  // Finish knows the debt before the user finds it in a refusal.
+  await walkToCheckInWindow(mounted, fixture, "finish", 1);
+  const blocked = tagOf(mounted.html(), "data-rx-action", "finish");
+  assert.match(blocked, /disabled/, "an unchosen currency leaves Finish disabled");
+  assert.match(blocked, /Currency Type dialog box/);
+
+  // Prev is the only way back (p.2), and the choice is an edit, not a click on Finish.
+  mounted.find('[data-rx-action="prev"]')?.fire("click");
+  await drain();
+  assert.equal(fixture.served().window, "currency-type");
+  const back = mounted.find("select[data-rx-currency]");
+  assert.ok(back);
+  back!.value = "EUR";
+  back!.fire("change");
+  await drain();
+  const edit = fixture.calls.filter((call) => call.method === "PUT").at(-1);
+  assert.equal(edit?.body.currency_type, "EUR");
+  assert.equal(fixture.served().currency_type, "EUR");
+  assert.deepEqual(fixture.served().currency_types, CURRENCY_TYPES);
+
+  await walkToCheckInWindow(mounted, fixture, "finish", 1);
+  assert.equal(/disabled/.test(tagOf(mounted.html(), "data-rx-action", "finish")), false);
+});
+
+test("an empty currency dictionary is stated, and costs no Finish", async () => {
+  const fixture = wizardFixture();
+  fixture.setCurrencies([]);
+  const mounted = mount({ fixture, initialProcedure: "check-in-xml" });
+  await drain();
+  await walkToCheckInWindow(mounted, fixture, "source-file", 2);
+  const box = mounted.find("[data-rx-document]");
+  box!.value = "<APIBusinessObjects/>";
+  box!.fire("input");
+  await walkToCheckInWindow(mounted, fixture, "import-action", 1);
+  const action = mounted.find('input[data-rx-action="update-existing"]');
+  action!.checked = true;
+  action!.fire("change");
+  await drain();
+  await walkToCheckInWindow(mounted, fixture, "baselines-to-import", 1);
+  await walkToCheckInWindow(mounted, fixture, "update-project-options", 1);
+  const eppm = mounted.find('[data-rx-eppm]');
+  eppm!.checked = true;
+  eppm!.fire("change");
+  await drain();
+  await walkToCheckInWindow(mounted, fixture, "currency-type", 1);
+  assert.equal(mounted.find("select[data-rx-currency]"), null, "no rows means no empty control");
+  assert.match(mounted.html(), /currency dictionary has no currency for this project/);
+  await walkToCheckInWindow(mounted, fixture, "finish", 1);
+  assert.equal(/disabled/.test(tagOf(mounted.html(), "data-rx-action", "finish")), false);
 });
 
 test("the baselines window offers only what the workspace actually stores", async () => {
@@ -879,7 +998,7 @@ test("the baselines window offers only what the workspace actually stores", asyn
     await drain();
   }
   assert.equal(fixture.served().window, "baselines-to-export");
-  assert.match(mounted.html(), /Optionally select the baselines to export/);
+  assert.match(mounted.html(), /Baselines to Export column/);
   const box = mounted.find('[data-rx-baseline="Baseline 1 - Original"]');
   assert.ok(box);
   box!.checked = true;
@@ -922,4 +1041,70 @@ test("the local-database wizard carries the credential edit and names the file p
   await drain();
   const edit = fixture.calls.filter((call) => call.method === "PUT").at(-1);
   assert.deepEqual(edit?.body.local_database_credential, { new_password: "s3cret", confirm_password: "s3cret" });
+});
+
+// The window attributes sentences to Ch.13 pages, so the attribution is tested against the corpus
+// rather than trusted. Chapter 13 of G57535-02 starts at `\f` chunk index 503, so index n carries the
+// footer `Page {n-502} of 18`; the rule is proved from those footers before any quote is checked. A
+// paraphrase presented as Help's wording — which this unit has already caught twice — fails here.
+test("the Help pages this wizard quotes really carry the sentences it quotes", () => {
+  const corpus = readFileSync(
+    new URL("../../../docs/reference/help/engineering-v26/pages.txt", import.meta.url),
+    "utf8",
+  );
+  const chunks = corpus.split("\f");
+  const chapterStart = 503;
+  const page = (printed: number): string => {
+    const chunk = chunks[chapterStart + printed - 1] ?? "";
+    assert.match(chunk, new RegExp(`Page ${printed} of 18`), `chunk for printed page ${printed}`);
+    return chunk.replace(/\s+/g, " ");
+  };
+  assert.match(page(1), /Working with remote projects/, "printed page 1 opens the chapter");
+  assert.match(page(1), /Once a project is checked out, it can no longer be modified until it has been checked in\./);
+  assert.match(
+    page(1),
+    /While you have projects checked out, other users will be able to open the projects in the EPPM database but will not be able to modify them\./,
+  );
+
+  assert.match(page(2), /To check out a project, it must be open\./);
+  assert.match(
+    page(2),
+    /Optionally, for each project you selected to export, click Select\.\. in the Baselines to Export column, then select which baselines to export with the project\./,
+  );
+  assert.match(page(2), /To move between different wizard windows, click Prev or Next\./);
+
+  assert.match(page(3), /Browse to and select Check in from XML, then select the file you want to check in\./);
+  assert.match(page(3), /Double click the Import Action field to select how the project data is checked in\./);
+  assert.match(
+    page(3),
+    /The Delete field applies only to relationships to external projects, thresholds, activities, activity relationships, and activity resource assignments\./,
+  );
+  assert.match(page(3), /Global data types are not affected by this setting\./);
+  assert.match(
+    page(3),
+    /If you are connected to a P6 EPPM database, select the currency for the projects in the Currency Type dialog box\./,
+  );
+  assert.match(
+    page(3),
+    /Changing the status of a project to Checked Out or Checked In, in the General tab, does not export project information or import updated project information\./,
+  );
+
+  assert.match(page(4), /To move between different wizard windows, click Prev or Next\./);
+  assert.match(page(4), /Select Check in from P6 Pro local database \(SQLite\) and click Next\./);
+  assert.match(page(4), /Enter the Login name and Password for the local database\./);
+  assert.match(page(4), /Optionally select the baselines to import with the checked in projects and click Next\./);
+
+  const moduleSource = readFileSync(new URL("./workspace-remote-exchange.ts", import.meta.url), "utf8");
+  // Wordings this unit used before the corpus was read; re-adding one re-breaks the citation.
+  for (const invented of [
+    "choose the currency to convert to",
+    "does not exchange any data",
+    "readable but not modifiable",
+    "Its bytes are posted verbatim",
+    "The Delete checkbox applies only",
+  ]) {
+    assert.ok(!moduleSource.includes(invented), `"${invented}" is not Help's wording`);
+  }
+  // Citations in this unit are printed pages, never PDF positions.
+  assert.doesNotMatch(moduleSource, /p\.\d{3}/, "cite the printed footer, not a PDF page index");
 });

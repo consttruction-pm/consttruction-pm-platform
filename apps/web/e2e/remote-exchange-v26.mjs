@@ -285,6 +285,17 @@ async function wizard(page) {
       actions: [...(root?.querySelectorAll("input[data-rx-action]") ?? [])].map((input) => ({
         id: input.dataset.rxAction, checked: input.checked, disabled: input.disabled,
       })),
+      // p.3 step 7 lives on a select, not a radio: the codes the deployed dictionary really offered,
+      // the code the draft holds, and the note the window shows when the dictionary has none.
+      currency: {
+        select: root?.querySelector("select[data-rx-currency]") !== null,
+        codes: [...(root?.querySelectorAll("select[data-rx-currency] option") ?? [])]
+          .map((option) => option.value)
+          .filter(Boolean),
+        value: root?.querySelector("select[data-rx-currency]")?.value ?? null,
+        emptyNote: root?.querySelector(".cp-rx-empty")?.textContent?.trim() ?? "",
+        connected: root?.querySelector("[data-rx-eppm]")?.checked ?? null,
+      },
       hasDocument: root?.querySelector("[data-rx-document]") !== null,
       // The bytes the client is holding, not just the field: a pasted document that silently fell out
       // of state would still show a textarea and pass a present/absent check.
@@ -349,6 +360,21 @@ async function setControl(page, selector, checked) {
     return true;
   })()`);
   assert(done, `no editable control for ${selector}`);
+  await waitQuiet(page);
+  return wizard(page);
+}
+
+/** Picks an option on a `<select>` the way a person does: set the value, then let change fire. */
+async function setSelect(page, selector, value) {
+  const done = await page.evaluate(`(() => {
+    const node = document.querySelector(${JSON.stringify(`${DIALOG} ${ROOT} ${selector}`)});
+    if (!node || node.disabled) return false;
+    node.value = ${JSON.stringify(String(value))};
+    if (node.value !== ${JSON.stringify(String(value))}) return false;
+    node.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  assert(done, `no selectable option ${value} for ${selector}`);
   await waitQuiet(page);
   return wizard(page);
 }
@@ -660,7 +686,10 @@ async function main() {
     assert(!applied.error, `the server refused Finish: ${applied.error}`);
     assert(applied.result.title.length > 0, "Finish did not render its result window");
     assert(/checked out/i.test(applied.result.title), `the result says "${applied.result.title}"`);
-    assert(/not modifiable by other users/i.test(applied.result.warning), `the consequence line is missing: "${applied.result.warning}"`);
+    assert(
+      /will not be able to modify them/i.test(applied.result.warning),
+      `the consequence line is missing: "${applied.result.warning}"`,
+    );
     // p.3's three status fields, in the server's own words, on the result the answer carries.
     for (const needle of ["Checked Out", "preview-admin"]) {
       assert(applied.result.body.includes(needle), `the result never states ${needle}`);
@@ -818,13 +847,76 @@ async function main() {
     w = await setControl(page, `[data-rx-action="${pick}"]`, true);
     assert(w.actions.find((action) => action.id === pick)?.checked, "the Import Action selection did not stick");
     assert(!w.error, `answering the window left its refusal on screen: ${w.error}`);
+    // p.3 step 7 is a branch of the register, not a window that stands on the road: with no connection
+    // declared the Currency Type window is absent, and declaring it on the window that carries the
+    // checkbox inserts it between Update Project Options and Finish. Both shapes are walked, in order.
+    w = await walkToWindow(page, "update-project-options", { hops });
+    const unconnected = w.steps.map((step) => step.id);
+    assert(
+      !unconnected.includes("currency-type"),
+      `the register offered Currency Type with no connection: ${unconnected.join(",")}`,
+    );
+    assert(w.currency.connected === false, "the connection checkbox arrived already checked");
+    await capture(page, "s7-update-options-no-connection-en");
+    w = await setControl(page, "[data-rx-eppm]", true);
+    const declared = w.steps.map((step) => `${step.id}${step.active ? "*" : ""}`);
+    assert(w.currency.connected === true, "the connection declaration did not stick");
+    assert(
+      declared.includes("currency-type"),
+      `declaring the connection never inserted the Currency Type window: ${declared.join(",")}`,
+    );
+    assert(
+      declared.indexOf("currency-type") === declared.indexOf("finish") - 1,
+      `Currency Type does not sit immediately before Finish: ${declared.join(",")}`,
+    );
+    w = await walkToWindow(page, "currency-type", { hops });
+    const codes = w.currency.codes;
+    const currency = {
+      branch: codes.length ? "offered" : "empty",
+      offered_codes: codes,
+      select_on_window: w.currency.select,
+      register_before_declaration: unconnected,
+      register_after_declaration: declared,
+    };
+    await capture(page, "s7-currency-type-en");
+    if (codes.length) {
+      // The hop off an unanswered window is the server's own refusal, and it stays on the window that
+      // asks — the deployed half of the rule the route test pins at unit level.
+      const unpaid = await clickAction(page, "next");
+      expectedRefusals.push({ status: 400, url: "/advance" });
+      assert(
+        unpaid.error === "REMOTE_EXCHANGE_CURRENCY_TYPE_REQUIRED",
+        `Next off an unanswered Currency Type returned ${unpaid.error ?? "no error"} instead of refusing`,
+      );
+      assert(
+        unpaid.steps.find((step) => step.active)?.id === "currency-type",
+        "the refusal moved the walk off the window that asks for the answer",
+      );
+      await capture(page, "s7-currency-refused-en");
+      // The second code where the dictionary has two: a selection that silently fell back to the leading
+      // option would still report a value.
+      const chosenCode = codes.length > 1 ? codes[1] : codes[0];
+      w = await setSelect(page, "select[data-rx-currency]", chosenCode);
+      assert(w.currency.value === chosenCode, `the select kept "${w.currency.value}" instead of ${chosenCode}`);
+      assert(!w.error, `answering the window left its refusal on screen: ${w.error}`);
+      // Prev and Next across the inserted window prove the register runs both ways with it and that the
+      // answer survives the round trip rather than being re-defaulted by the hop.
+      w = await walkToWindow(page, "update-project-options", { direction: "prev", hops });
+      w = await walkToWindow(page, "currency-type", { hops });
+      assert(w.currency.value === chosenCode, `the round trip lost the selection: "${w.currency.value}"`);
+      currency.chosen = chosenCode;
+    } else {
+      // Nothing to select: the window says so, and the walk is not gated on an answer the deployed
+      // dictionary never offered. Recorded as the empty branch so this run cannot be read as the
+      // collecting path.
+      assert(/no currency/i.test(w.currency.emptyNote), `an empty dictionary is stated as "${w.currency.emptyNote}"`);
+      currency.empty_note = w.currency.emptyNote;
+    }
     w = await walkToWindow(page, "finish", { hops });
     const windows = w.steps.map((step) => `${step.id}${step.active ? "*" : ""}`);
-    // No EPPM connection was declared on Update Project Options, so p.3 step 7 leaves the Currency Type
-    // window off the road entirely rather than hiding it behind a refusal.
     assert(
-      !w.steps.some((step) => step.id === "currency-type"),
-      `the register grew a Currency Type window with no connection: ${windows.join(",")}`,
+      windows.includes("currency-type"),
+      `Finish was reached without the window the connection granted: ${windows.join(",")}`,
     );
     assert(w.buttons.finish.disabled, "Finish was enabled with no document in hand");
     assert(/document/i.test(w.buttons.finish.title), `the disabled Finish states no reason: "${w.buttons.finish.title}"`);
@@ -841,6 +933,35 @@ async function main() {
     assert(/last window/i.test(w.buttons.finish.title), `the off-window Finish states no reason: "${w.buttons.finish.title}"`);
     w = await walkToWindow(page, "finish", { hops });
     assert(!w.buttons.finish.disabled, `Finish is still disabled with a document and an action: ${w.buttons.finish.title}`);
+    // The wire behind the panel. Both halves are asserted because each would pass alone on a defect: a
+    // panel that echoes the draft the browser holds, and a route that stored nothing.
+    const s7sid = exchangeCalls
+      .filter((call) => call.kind === "request" && /\/sessions\/[^/]+\/advance/.test(call.url))
+      .pop()?.url?.split("/sessions/")[1]?.split("/")[0] ?? null;
+    assert(s7sid, "the check-in walk never posted an advance, so no session id reached the call log");
+    const served = await wire(page, "GET", `/api/projects/${projectId}${ROUTE_MARK}/sessions/${s7sid}`);
+    currency.session_status = served.status;
+    currency.served_currency_types = (served.json?.currency_types ?? []).slice(0, 8);
+    currency.served_currency_type = served.json?.currency_type ?? null;
+    if (currency.chosen) {
+      assert(
+        served.json?.currency_type === currency.chosen,
+        `the deployed route holds ${JSON.stringify(served.json?.currency_type)}, not ${currency.chosen}`,
+      );
+      assert(
+        (served.json?.currency_types ?? []).includes(currency.chosen),
+        "the select offered a code the route's own dictionary does not carry",
+      );
+      assert(/Currency|ارز/.test(w.result.body), `Finish prints no currency line: "${w.result.body.slice(0, 300)}"`);
+      assert(
+        w.result.body.includes(currency.chosen),
+        `Finish does not print the selected code ${currency.chosen}: "${w.result.body.slice(0, 300)}"`,
+      );
+    } else {
+      assert(served.json?.currency_type === null, `the empty dictionary answered ${JSON.stringify(served.json?.currency_type)}`);
+      assert((served.json?.currency_types ?? []).length === 0, "the window said empty while the route served a list");
+    }
+    report.currency = currency;
     const applied = await clickAction(page, "finish");
     assert(!applied.error, `the server refused Check In Finish: ${applied.error}`);
     assert(/checked in/i.test(applied.result.title), `the result says "${applied.result.title}"`);
@@ -861,7 +982,9 @@ async function main() {
       windows,
       hops,
       import_action: pick,
+      currency,
       refused_unanswered_hop: "REMOTE_EXCHANGE_IMPORT_ACTION_REQUIRED",
+      refused_unanswered_currency_hop: currency.chosen ? "REMOTE_EXCHANGE_CURRENCY_TYPE_REQUIRED" : null,
     };
   });
 

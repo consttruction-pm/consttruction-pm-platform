@@ -252,6 +252,36 @@ class _StubAdministration:
         )
 
 
+class _StubCurrencyAdministration(_StubAdministration):
+    """The seam that also reads Admin, Currencies — the list p.3's step 7 sends the user to pick from.
+
+    Only the shape ``AdministrationAPI.currencies`` answers with is mirrored here: a contract version
+    plus rows keyed by ``currency_id``. The wizard reads the codes, so a row whose id is missing or
+    oddly cased is the dictionary's problem to state, and this stub states it the way the API does.
+    """
+
+    def __init__(self, *, codes: tuple[str, ...] = ("IRR", "USD"), **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.codes = list(codes)
+        self.reads: list[dict] = []
+
+    def currencies(self, *, tenant_id: str, project_id: str, context) -> dict:
+        self.reads.append({"tenant_id": tenant_id, "project_id": project_id, "context": context})
+        return {
+            "contract_version": "p6-administration.v1",
+            "currencies": [
+                {
+                    "currency_id": code,
+                    "name": f"{code} name",
+                    "symbol": code,
+                    "exchange_rate": 1.0 if index == 0 else 42.0,
+                    "is_base": index == 0,
+                }
+                for index, code in enumerate(self.codes)
+            ],
+        }
+
+
 class _StubAudit:
     def __init__(self) -> None:
         self.events: list[dict] = []
@@ -338,6 +368,27 @@ def _walk_to(routes, sid: str, procedure: Procedure, window: str) -> tuple[str, 
         walked = payload["session_id"]
     assert payload["window"] == window
     return walked, payload
+
+
+def _hop_to(routes, sid: str, window: str) -> dict:
+    """Clicks Next until the *served* register says the wizard stands on ``window``.
+
+    The envelope's own window list is the route, because the Currency Type window joins or leaves it
+    with the declared connection (p.3). Counting hops off a static register would walk a road the
+    draft is not on, which is the mistake this helper exists to avoid.
+    """
+
+    served = _body(_call(routes, "GET", f"{RX}/sessions/{sid}"))
+    assert window in served["windows"], served["windows"]
+    hops = served["windows"].index(window) - served["step_index"]
+    assert hops >= 0, f"{window} is behind the draft, which stands on {served['window']}"
+    payload = served
+    for _ in range(hops):
+        response = _call(routes, "POST", f"{RX}/sessions/{sid}/advance", {"direction": "next"})
+        assert response[0] == 200, (window, _body(response))
+        payload = _body(response)
+    assert payload["window"] == window
+    return payload
 
 
 def _to_finish(routes, sid: str, procedure: Procedure) -> None:
@@ -830,6 +881,83 @@ def test_the_currency_window_appears_only_when_the_connection_is_declared() -> N
     revoked = _body(_call(routes, "PUT", f"{RX}/sessions/{walked}", {"connected_to_eppm": False}))
     assert revoked["window"] == "finish"
     assert revoked["at_finish"] is True
+
+
+def test_the_currency_window_selects_a_code_the_dictionary_offers() -> None:
+    """p.3, step 7: "select the currency for the projects in the Currency Type dialog box"."""
+
+    admin = _StubCurrencyAdministration(codes=("IRR", "USD"))
+    audit = _StubAudit()
+    sessions = _StubSessions(leases={PROJECT: "u1"})
+    routes = _routes(sessions=sessions, administration_api=admin, audit=audit)
+    sid = _opened(routes, CHECK_IN_BODY)
+
+    # Nothing is read until the connection is declared: the dictionary belongs to the connected road.
+    opened = _body(_call(routes, "GET", f"{RX}/sessions/{sid}"))
+    assert opened["currency_types"] == []
+    assert opened["currency_type"] is None
+    assert admin.reads == []
+
+    _hop_to(routes, sid, "update-project-options")
+    declared = _body(_call(routes, "PUT", f"{RX}/sessions/{sid}", {"connected_to_eppm": True}))
+    assert declared["currency_types"] == ["IRR", "USD"]
+    assert len(admin.reads) == 1, "the dictionary is read for the branch, not for every window"
+    assert admin.reads[0]["tenant_id"] and admin.reads[0]["project_id"] == PROJECT
+    assert declared["window"] == "update-project-options"
+
+    on_dialog = _hop_to(routes, sid, "currency-type")
+    assert on_dialog["currency_types"] == ["IRR", "USD"]
+
+    # A code the dictionary does not hold is refused, and named.
+    invented = _call(routes, "PUT", f"{RX}/sessions/{sid}", {"currency_type": "EUR"})
+    assert invented[0] == 400
+    assert _body(invented)["code"] == "REMOTE_EXCHANGE_CURRENCY_TYPE_NOT_OFFERED"
+    assert _body(_call(routes, "GET", f"{RX}/sessions/{sid}"))["currency_type"] in (None, "")
+
+    # Leaving the window unanswered is refused on the way out, which is where Help puts the choice.
+    unanswered = _call(routes, "POST", f"{RX}/sessions/{sid}/advance", {"direction": "next"})
+    assert unanswered[0] == 400
+    assert _body(unanswered)["code"] == "REMOTE_EXCHANGE_CURRENCY_TYPE_REQUIRED"
+    assert _body(_call(routes, "GET", f"{RX}/sessions/{sid}"))["window"] == "currency-type"
+
+    chosen = _body(_call(routes, "PUT", f"{RX}/sessions/{sid}", {"currency_type": "USD"}))
+    assert chosen["currency_type"] == "USD"
+    on_finish = _hop_to(routes, sid, "finish")
+    assert on_finish["at_finish"] is True
+    applied = _body(_call(routes, "POST", f"{RX}/sessions/{sid}/apply", {"document": "<PRJ/>"}))
+    assert applied["summary"]["currency_type"] == "USD"
+    assert applied["summary"]["currency_type_offered"] is True
+    checked_in = [event for event in audit.events if event["action"] == "remote_exchange.checked_in"]
+    assert checked_in[0]["detail"]["currency_type"] == "USD"
+
+
+def test_a_seam_that_offers_no_currency_blocks_nothing() -> None:
+    """An unreadable or empty dictionary is no rows to select, not a Finish nobody can reach.
+
+    The administration seam this family is mounted with is a gate, not necessarily a reader: it may
+    hold no currencies method at all. The wizard then states an empty offer and lets the walk finish,
+    because refusing here would strand the user on a window with nothing on it.
+    """
+
+    admin = _StubCurrencyAdministration(codes=())
+    routes = _routes(sessions=_StubSessions(leases={PROJECT: "u1"}), administration_api=admin)
+    sid = _opened(routes, CHECK_IN_BODY)
+    _hop_to(routes, sid, "update-project-options")
+    declared = _body(_call(routes, "PUT", f"{RX}/sessions/{sid}", {"connected_to_eppm": True}))
+    assert declared["currency_types"] == []
+    _hop_to(routes, sid, "finish")
+    applied = _body(_call(routes, "POST", f"{RX}/sessions/{sid}/apply", {"document": "<PRJ/>"}))
+    assert applied["summary"]["currency_type"] is None
+    assert applied["summary"]["currency_type_offered"] is False
+
+    plain = _routes(sessions=_StubSessions(leases={PROJECT: "u1"}))
+    other = _opened(plain, CHECK_IN_BODY)
+    _hop_to(plain, other, "update-project-options")
+    assert _body(_call(plain, "PUT", f"{RX}/sessions/{other}", {"connected_to_eppm": True}))[
+        "currency_types"
+    ] == []
+    _hop_to(plain, other, "finish")
+    assert _call(plain, "POST", f"{RX}/sessions/{other}/apply", {"document": "<PRJ/>"})[0] == 200
 
 
 def test_a_wizard_becomes_illegal_under_a_foot_and_says_so() -> None:

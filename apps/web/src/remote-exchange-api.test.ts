@@ -157,6 +157,9 @@ function sessionDocument(overrides: Record<string, unknown> = {}) {
     delete_data_types: [],
     source_database: "",
     connected_to_eppm: false,
+    // p.3 step 7: the server answers these two on every session, and the check-out road offers none.
+    currency_types: [],
+    currency_type: null,
     status_field_exchanges_data: false,
     expires_at: "2026-12-11T09:30:00+00:00",
     ...overrides,
@@ -189,6 +192,8 @@ function previewDocument(overrides: Record<string, unknown> = {}) {
       delete_data_types: [],
       baselines: ["Baseline 1 - Original"],
       local_database_login_required: false,
+      currency_type: null,
+      currency_type_offered: false,
       global_data_effect: { existing_global_data_updated: false, new_global_data_added: true },
       exchanges_data: true,
     },
@@ -253,6 +258,8 @@ function checkInApplied(overrides: Record<string, unknown> = {}) {
       delete_data_types: [],
       baselines: [],
       local_database_login_required: false,
+      currency_type: null,
+      currency_type_offered: false,
       global_data_effect: { existing_global_data_updated: false, new_global_data_added: true },
       exchanges_data: true,
     },
@@ -341,6 +348,28 @@ test("a session the contract would refuse never reaches the dialog's state", () 
   assert.equal(parseRemoteExchangeSession(sessionDocument({ window: "" })), null);
   assert.equal(parseRemoteExchangeSession(sessionDocument({ expires_at: "" })), null);
   assert.equal(parseRemoteExchangeSession({ ...sessionDocument(), expected_revision: "7" }), null);
+  // p.3 step 7: an absent offer list is a server that stopped answering the window, not an empty
+  // dictionary — the empty one is `currency_types: []`, which parses. `null` is the answer to "has the
+  // user picked yet", so a non-string there is a defect the dialog must not guess around.
+  const { currency_types: dropped, ...noOffer } = sessionDocument({ currency_types: ["USD"] });
+  assert.equal(dropped.length, 1);
+  assert.equal(parseRemoteExchangeSession(noOffer), null);
+  assert.equal(parseRemoteExchangeSession(sessionDocument({ currency_types: "USD" })), null);
+  assert.equal(parseRemoteExchangeSession(sessionDocument({ currency_types: [null] })), null);
+  assert.equal(parseRemoteExchangeSession(sessionDocument({ currency_type: 5 })), null);
+  const offered = parseRemoteExchangeSession(
+    sessionDocument({
+      procedure: "check-in-xml",
+      direction: "check-in",
+      connected_to_eppm: true,
+      currency_types: ["IRR", "USD"],
+      currency_type: "USD",
+    })
+  );
+  assert.ok(offered);
+  assert.deepEqual(offered.currency_types, ["IRR", "USD"]);
+  assert.equal(offered.currency_type, "USD");
+  assert.equal(parseRemoteExchangeSession(sessionDocument({ currency_type: undefined })), null);
 });
 
 test("the preview's missing check-out half is read from the same envelope's lists", () => {
@@ -364,6 +393,29 @@ test("a preview without either summary half or without its scope is not a promis
   assert.equal(parseRemoteExchangePreview(noCheckIn), null);
   assert.equal(parseRemoteExchangePreview(previewDocument({ apply_order: "" })), null);
   assert.equal(parseRemoteExchangePreview({ ...previewDocument(), scope: { tenant_id: "T-1" } }), null);
+  // Finish's currency line prints either a code or the absence of one, so the summary has to say which
+  // it read: a check_in half that stopped answering the dictionary is a drifted contract.
+  const { currency_type_offered: _offered, ...blindHalf } = previewDocument().check_in;
+  assert.equal(
+    parseRemoteExchangePreview(previewDocument({ check_in: blindHalf })),
+    null,
+  );
+  assert.equal(
+    parseRemoteExchangePreview(
+      previewDocument({ check_in: { ...previewDocument().check_in, currency_type: 7 } })
+    ),
+    null,
+  );
+  const chosen = parseRemoteExchangePreview(
+    previewDocument({
+      procedure: "check-in-xml",
+      direction: "check-in",
+      check_in: { ...previewDocument().check_in, import_action: "update-existing", currency_type: "USD", currency_type_offered: true },
+    })
+  );
+  assert.ok(chosen);
+  assert.equal(chosen.check_in.currency_type, "USD");
+  assert.equal(chosen.check_in.currency_type_offered, true);
 });
 
 test("Finish's answer keeps both halves distinguishable", () => {
