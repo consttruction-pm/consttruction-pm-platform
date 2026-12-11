@@ -2270,3 +2270,281 @@ value - the two variable names the probes set were written by the probe itself a
 echoed; no Vercel setting, alias or deployment was touched; and no production setting was
 changed to make any clause hold. The section stays exactly as written, the corrections live
 here in a dated row, and the provisioning path itself remains `BLOCKED-BY-AUTHORIZATION`.
+
+## 2026-12-11 09:08Z -> 23:23Z, written 23:44Z — Session and security model: 9 bullets anchored, one preview sentence false, /login served elsewhere
+
+**What this row adds.** `## Session and security model`, lines 158-192 of this document: 9 bullets.
+Each was resolved against `identity_session.py` (1120 lines), `deployment/production_web.py` (1046)
+and `deployment/production_runtime.py` (2429) plus eight smaller files at head `1ea620f0dc`, and
+four of the claims were then read live on the served production build. Reading was `git show`/`git
+grep` at one fixed revision and unauthenticated GETs: 67 anchor lines were re-resolved mechanically
+before this text was written and 0 failed (@sess-pins-0923.json), and head and `origin/main` were
+re-read before this write so the pins, the heading line and the bullet count still name the same
+text (@sess-rowbuild-2344.json). No code was executed, no DSN entered any environment, no cookie
+was sent or stored, no session was created. Verdict: 7 of the 9 bullets are true exactly as written
+and are now anchored; bullet 7 and bullet 9 each contain one sentence that measurement contradicts;
+and two of the 7 still need a note - one clause of bullet 4 cannot be closed read-only, and bullet
+6's word "permissions" spans two mechanisms. The contradiction in bullet 9 sits inside the
+directory the sentence names, and the one in bullet 7 is the difference between a header being
+documented and a header being yours to change. Nothing was edited in place, because later rows cite
+this section by line number.
+
+**Bullet 1 - the cookie, its lifetime and its flags - is true, and every number is a named
+constant.** `SESSION_COOKIE_NAME = "cp_session"` and `CSRF_COOKIE_NAME = "cubi_csrf"` sit at
+identity_session.py:42-43 with `CSRF_HEADER_NAME = "X-CSRF-Token"` at :44; the lifetimes are
+`DEFAULT_SESSION_TTL = timedelta(hours=12)` (:46), `DEFAULT_IDLE_TIMEOUT = timedelta(hours=2)`
+(:47) and `TOUCH_INTERVAL = timedelta(seconds=60)` (:51), the last one enforced by `if now -
+stored.last_seen_at >= TOUCH_INTERVAL:` (:538). "Opaque 256-bit token" is
+`secrets.token_urlsafe(32)` (:190) - 32 bytes. The `Max-Age` a browser receives is not the constant
+but the issued session: `max_age = max(1, int((issued.expires_at -
+issued.created_at).total_seconds()))` (production_web.py:583), and `expires_at` is built at
+identity_session.py:386. `HttpOnly` and `SameSite=Lax` are in the session builder (:1072 of
+identity_session.py) and are deliberately *absent* from the CSRF builder (:1082), which is what
+"readable JavaScript" requires. The `Secure` half of the bullet is correct but its proof spans two
+files, and only one of them is the one the sentence describes. `load_identity_settings` sets
+`secure = True` (:1109) and consults `CONSTRUCTION_PM_INSECURE_COOKIES` only when the origin does
+not start with `https://` (:1110-1115) - it never looks at the host, so "only applies to a loopback
+HTTP harness" is not a statement that function can carry. The loopback test is in the app:
+`_origin_is_acceptable` accepts `https://` anything, else `split.hostname in {"127.0.0.1",
+"localhost", "::1"}` (production_web.py:374-377), and the constructor raises
+`PUBLIC_ORIGIN_MUST_BE_HTTPS` (:393-394) - so a non-loopback HTTP origin can be configured into
+insecure cookies by the settings function and will then be refused at construction. 18 sites read
+`secure_cookies` across `src/` and `apps/`, and the flag appears 4 times in the whole repository.
+
+**Bullet 2 - only the hash is stored - is true, and the response body is the second proof.**
+`token_hash()` is `hashlib.sha256(...).hexdigest()` (identity_session.py:193-196) and the stored
+row takes `token_hash=token_hash(token)` (:380) while the raw token travels only in `IssuedSession`
+(:393-394). The login success body is exactly four keys - `user_id`, `tenant_id`, `roles`,
+`expires_at` (production_web.py:598-606). A census of `"token"` and `'token'` over `deployment/`
+and `http/` returned 2 hits, both in `http/oauth_routes.py` (:321, :334) reading a request
+parameter; neither is a response field.
+
+**Bullet 3 - the CSRF token - is true: HMAC-SHA256 over `f"csrf:{token}"`
+(identity_session.py:199-205), recomputed and compared with `hmac.compare_digest` (:552-556),
+enforced at three call sites in the web layer** (:657, :687, :751 of production_web.py) - 12 lines
+mention CSRF in that file.
+
+**Bullet 4 - throttling - is true, with one literal that is not derived from anything.** The
+thresholds are `DEFAULT_MAX_EMAIL_FAILURES = 5` and `DEFAULT_MAX_IP_FAILURES = 20` over
+`DEFAULT_FAILURE_WINDOW = timedelta(minutes=15)` (identity_session.py:48-50); the service raises
+`AUTHENTICATION_THROTTLED` (:355-356) and the web layer answers 429 at production_web.py:575-581
+and :633-634. `Retry-After` is the string `"900"` written twice (:580, :634) while the window is a
+constant at identity_session.py:50 - the two agree because 900 is 15 minutes, not because one
+follows the other, so changing the window would leave the header lying. The generic failure is
+`_json(401, {"code": "AUTHENTICATION_FAILED"} ...)` (:582); adjacent to it are three `400
+LOGIN_REQUEST_INVALID` returns (:560, :562, :570) that distinguish a malformed body from bad
+credentials, a shape the section does not mention - it discloses request form, never account
+existence. Unknown-account timing is real: `_DUMMY_HASH =
+hash_password("cubi-dummy-password-not-a-credential")` is computed once at import
+(identity_session.py:302) and spent at :349 (identifier cannot be normalised) and :365 (no such
+user, inactive, or account not open), the second one carrying the intent comment at :363-364. The
+client address is x-real-ip first (production_web.py:257), then the first `x-forwarded-for` entry
+(:260-262), then `REMOTE_ADDR` (:263); it is keyed as `hmac.new(secret, ip,
+sha256).hexdigest()[:32]` (identity_session.py:1055-1061) so raw addresses are not stored, and
+wired into login at production_web.py:571, :629 and :703 (11 sites). **One clause of this bullet is
+not witnessed and cannot be witnessed read-only:** "the platform overwrites that header, so a
+client cannot rotate it to bypass the limit" is a property of Vercel, and the only test is a login
+POST carrying a spoofed `x-real-ip` - a production write that also risks the 900-second throttle on
+the shared test account. `BLOCKED-BY-AUTHORIZATION`; the same claim is repeated at line 872 of this
+document and is equally unwitnessed there.
+
+**Bullet 5 - tenant and scope - is true, and shows the header is an assertion, not a selector.**
+`X-Tenant-Id` is read at http/project_lifecycle_routes.py:1330, the authoritative tenant comes from
+`open_project(session_id, project_id, now=now)` (:1342), and a mismatch answers `403
+CROSS_SCOPE_ACCESS` (:1347-1348); the response echoes `context.tenant_id` (:1488, :1514), so the
+session's scope is the only one that ever reaches the client. The stale-revision half is true
+through *two* enforcement points, one per read version: the HTTP layer conditions the equality on
+`is_v2_workspace_read` (:1349) and returns `409 STALE_WORKSPACE_READ_SCOPE` (:1354), while v1
+enforces it inside the service - `context.get("revision") != scope.project_revision` at
+backend_p0/workspace_read.py:205-215, category CONFLICT, `retryable=True`. An operator debugging a
+v1 409 will not find the check at the route, which is worth a sentence the section does not have. 9
+references to the code name exist across `src/`, `tests/` and `docs/deploy/`.
+
+**Bullet 6 - roles and permissions - is true by set membership, next to three other role
+vocabularies.** `ENGINEERING_READ_ROLES = frozenset({"viewer", "planner", "project_admin"})` and
+`ENGINEERING_WRITE_ROLES = frozenset({"planner", "project_admin"})` at
+application/authorization.py:385-386 make the viewer read-only structurally; the roles ride on the
+stored session (`roles=user.roles`, identity_session.py:383) and are re-serialised in the login
+body (production_web.py:603). Nearby, and easy to confuse: `ai_workbench/envelope.py:22` defines
+`WRITE_ROLES` as `{"project_admin", "planner", "global_admin", "scheduler"}` - four names, two of
+them not in this section; `administration_api.py:79` calls the same token `LEGACY_ADMIN_ROLE`;
+application/authorization.py:110 maps `"planner"` to an account type; and the *collaboration
+levels* at :189-218 are `read`/`write`/`limited_wbs_read`, where `Permission.PROJECT_WRITE` appears
+in the write level (:200) rather than in any viewer row. The bullet holds; the word "permissions"
+is doing duty for two mechanisms.
+
+**Bullet 7 - the `/login` headers - is live-true, but the tuple the reader would blame does not
+produce them.** `_SECURITY_HEADERS` has 5 members - X-Content-Type-Options, X-Frame-Options,
+Referrer-Policy, Permissions-Policy, Cross-Origin-Opener-Policy (production_web.py:82-88, verified
+by parsing the tuple in the blob) - and the section names three of them. No paragraph mentions
+HSTS, which the response wrapper adds at :463-468. Live, on the served build
+`dpl_2jBh3StPRPNakXrFZzmpWx8Utwf8` @sess-headers-0917.json (09:17-09:17Z): the three API routes
+carry all five names, `/login` carries X-Content-Type-Options, X-Frame-Options and Referrer-Policy
+and carries **neither Permissions-Policy nor Cross-Origin-Opener-Policy**; HSTS differs by layer
+too - `/login` sent `max-age=63072000; includeSubDomains; preload` while the API routes sent it
+without `preload`. `/login` also carried etag, accept-ranges, `content-disposition: inline;
+filename="login.html"`, `access-control-allow-origin: *` and `x-robots-tag: noindex`, and the
+runtime has no `/login` route at all: 0 occurrences of the literal `path == "/login"` in 1046
+lines. So all four documented headers are genuinely on the response, and they are put there by the
+static/CDN layer - changing the Python tuple would not move the sign-in page.
+
+**Bullet 7's closing clause - "never cached" - holds for the client and fails for the edge.** All
+four live responses carried `cache-control: no-store` (59 sites in the module keep that default),
+so the browser contract is as documented. But `/login` answered `x-vercel-cache: HIT` with `age:
+10858`, 10965 and 10966 on three reads spread over two minutes, on an object whose `last-modified`
+is 06:16:40Z - the platform stores the sign-in document and re-serves it for hours. The served body
+is the committed file byte for byte: 22,054 B, sha256[:12] `d9c226465e6e`, blob `87aaf6b849`
+identical at `7ed076c13` (serving) and `1ea620f0dc` (this row's head) @sess-login-layer-0919.json.
+
+**The edge cache key ignores the query string, and that is only measurable on a warm entry.** The
+09:19Z read used a never-before-seen query value (`/login?line4cb=0919`) and still got HIT at `age:
+10965`, which already says the query is not in the key - but one read cannot separate "key ignores
+the query" from "some other reader filled that entry", and the same trick at 23:20Z returned MISS,
+so it proves nothing about the key. The alias moved to a new deployment at 23:11:27Z and the entry
+went cold, so the discriminator was run properly: the MISS that created the new entry is
+@sess-login-layer-2320.json (23:20:27Z, `/login?line4cb=2320`, 200, 22,054 B, `age: 0`), and four
+reads beginning 23:21:56Z - one query value twice, a second value, and the plain path - all
+returned 200 HIT against **one** entry: `age` 88, 89, 91, 93 in that order, one sha256[:12]
+`d9c226465e6e`, one etag, one `last-modified` 23:20:29Z, and no `vary` header on any of them
+@login-cachekey-2321.json. Four distinct request URIs, one stored object, and no way for an
+operator to force a fresh origin read by editing the query. Recommendation, not applied: the clause
+should read "not cached by the client".
+
+**Dated instrument note, and one open question closed.** The standing duty loop recorded `/login`
+200 with an **898-byte** body at 06:16:09Z (@duty-round-duty-7ed076c13-0616.json), thirty-one
+seconds before this object's `last-modified` timestamp, and three reads at 09:17Z-09:19Z all
+returned 22,054 bytes/HIT, which made the 898 look like a second served document. It is not one:
+`duty-round.py:71` does `resp.read()[:900]` and `:98` reports `len(text)` of that truncation, so
+every `length` in a duty artifact is a cap, not a page size - the same trap this register records
+for itself at line 1602, and the quota watcher's 22:47:02Z round reproduces the value exactly
+(`/login 200 length 898`, @quota-round-2247.json). Nothing about the served document is in doubt:
+the only `/login` sizes claimed above are the 09:17Z-09:19Z artifacts.
+
+**Bullet 8 - liveness and readiness - is true at four anchors and one of them is not the file the
+reader expects.** `/api/health/live` returns `{"status": "ok"}` from the router with no store call
+(production_web.py:490-491) - live 200, 15 bytes. `/api/health/ready` delegates to `self.readiness`
+(:492-495, `200 if ready else 503`), which is wired at production_runtime.py:2149 to `_readiness`
+(:2216); that method runs `connection.execute("SELECT 1")` (:2255, `_VALIDATION_SQL` at :551) and
+returns `status: not_ready` dicts at :2230, :2250 and :2268 instead of raising. The
+application-route outage body is `{"code":"SERVICE_UNAVAILABLE","status":"not_ready"}` (:2376) -
+the section quotes only the `code` half, and line 1787 of this document already records the second
+key. Live ready answered 200 with 491 bytes, `components` database healthy and `pool` max 2/pooled
+1/live 1/idle 1.
+
+**Bullet 9 - the composition claim - is false for the directory it names and true for the two
+modules that serve production.** "no preview persona module is imported by `deployment/`" is
+contradicted inside that package: deployment/vercel_preview.py:31 imports
+`construction_pm.preview.runtime`, :32 imports `.preview.server`, and :37 imports
+`DEMO_USERS_BY_ROLE` - the persona table at preview/storage.py:121-123, built from demo users whose
+role literals are planner (:71), viewer (:78) and admin (:85). The import-pattern census at this
+revision returns 3 hits and all three are in that one file; `production_runtime.py` (199 import
+statements) and `production_web.py` import no preview module (14 lines use the *word* preview
+without importing it). The entrypoint reaches it lazily and behind a flag:
+`apps/web/api/index.py:101` inside `_preview()`, entered only through
+`_canonical_preview_selected()` (:122), with :105-115 keeping a preview failure inside the preview
+path. `vercel_preview` has 28 references repository-wide. `operational_endpoints=False` is real
+(production_runtime.py:2101) while the builder's default is `True`
+(http/production_composition.py:783) and gates the mount at :1267 - the guarantee is the caller's
+argument, not the module's default, which is worth knowing before anyone writes a new composition.
+A suggested wording, deliberately not applied: "no production module under `deployment/` imports a
+preview persona; `vercel_preview.py` does, and only the preview route loads it."
+
+**Anchor stability: ten of eleven files are pinned identical, and the eleventh has already moved.**
+All cited files were pinned at `1ea620f0dc` and at `origin/main` `ae555db11`
+(@sess-pins-0923.json): `identity_session.py` `e1cdad0b42` at both, `deployment/production_web.py`
+`bc09fdc9c7`, `deployment/production_runtime.py` `d2702542f1`, `deployment/vercel_preview.py`
+`557f909118`, `http/project_lifecycle_routes.py` `de2b55717e`, `backend_p0/workspace_read.py`
+`add34a10ca`, `application/authorization.py` `b804cb845a`, `preview/storage.py` `6a30179a48`,
+`apps/web/api/index.py` `b4f1acaf7c`, `apps/web/login.html` `87aaf6b849`. The exception is
+`http/production_composition.py`: main's `ae555db11` added +46/-1 to it, so the two citations above
+shift: in production_composition.py :783 is :819 and :1267 is :1312 at that revision. In the
+combined tree - `git merge-tree --write-tree HEAD origin/main`, recomputed after the commit and
+recorded in @sess-verify-final.json - the composition side is main's, blob `89f870b2f8`, with the
+two patterns at 819 and 1312, so the shift is a property of #2410 rather than of this row: my own
+text is line-stable. Nothing else in this row moves.
+
+**Gate.** This row stacks on #2407 (`1ea620f0dc`), whose base is #2405's branch, and a stacked head
+gets no CI in this repository: `pull_request` is bound to `branches: ["main"]` at ci.yml:9-10,
+client-typecheck.yml:10-11 and web.yml:7-8, and the single unfiltered trigger
+(postgres-sync-state.yml:7-13) path-filters to `src/construction_pm/client_sync/**`. Instead of
+reporting a green gate that cannot exist, two measurements bound what it would have covered: `git
+diff --numstat e151fa3cd..HEAD` is 1 files - 1 documentation and 0 non-documentation - and `git
+grep -rln PRODUCTION_VERCEL` at this head across `tests/`, `.github/`, `src/`, `apps/` and
+`scripts/` returns 0 files, so nothing executable reads the register and no CI outcome can differ
+from #2405's eight rows, all completed and all success, read at 04:40:47Z in `ci-2405-gate.json`.
+The sequence for real gates is unchanged: owner's word naming the PR, merge #2405, `gh pr edit 2407
+--base main`, read the rows on that head, then merge here.
+
+**Production context at write time (23:44Z).** The static reading happened at 09:08Z-09:25Z and the
+first live reads at 09:17Z-09:23Z, so everything below was re-measured later rather than carried
+forward: 22:44:47Z and 22:45:36Z (@served-gap-2244.json, @served-ready-2245.json), then 23:16:16Z,
+23:18:01Z, 23:20:27Z, 23:21:56Z and 23:23:24Z (@main-move-2316.json, @alias-now-2318.json,
+@sess-login-layer-2320.json, @login-cachekey-2321.json, @alias-deploy-2323.json), because both
+sides moved under this row.
+
+**Main moved.** #2411 merged 23:09:58Z as `8a9a7a7f3` - UTIL-002d, 45 files of which 41 are
+non-markdown (@main-move-2316.json, @alias-deploy-2323.json) - so `origin/main` is now past both
+tips this row first described. The register did not move with it: blob `b7a80ca1d3`, 1,821 lines,
+the audited heading still at line 158, still 9 bullets, and the section body byte-identical to the
+text cited above. That identity, not tip equality, is what makes the line-number citations in this
+row safe on both sides. Ten of the eleven paths this row cites by name are identical blobs at
+`1ea620f0dc` and `8a9a7a7f3`; the eleventh is http/production_composition.py:783, whose blob went
+`a60227cebd` -> `89f870b2f8` and whose length went 1,281 -> 1,326 lines, shifting the two anchors
+this row cites - the stability paragraph above records where they land.
+
+**The rate-limit ceiling was per-commit, not global, and it lifted for the new commit only.**
+Vercel's single status context reads `success` / `Deployment has completed` for `8a9a7a7f3`, and
+still `failure` carrying the immutable text `Deployment rate limited — retry in 24 hours.` for
+`ae555db11` (#2410, 09:02:13Z) and `70f4ca32d` (#2409, 07:11:28Z) @main-move-2316.json. Measured to
+the new build's READY at 23:11:27Z, `landed; not served` therefore ran 14 h 09 m 14 s for #2410 and
+15 h 59 m 59 s for #2409, while `7ed076c13` held the alias for 16 h 57 m 13 s @alias-now-2318.json.
+The new commit's build instead went created 23:10:02Z to READY 23:11:27Z: timeToReady 81,935 ms,
+timeToContainerExit 94,569 ms.
+
+**Alias-to-deployment identity now has three independent reads, none of them a write.** `vercel
+inspect` on the alias returns `dpl_EMnWDrQbGj8vPS7VtskA1DGc7tnY`, created 23:10:02Z, timeToReady
+81,935 ms, and nulls for `alias`, `deployTarget` and the commit, so the alias direction alone
+cannot name a commit @alias-now-2318.json; `vercel inspect` on the deployment id taken from the
+tip's `target_url` reports readyState READY and `aliases:
+["cubi-web-preview-git-main-foroughichamshir-7811.vercel.app"]` @alias-deploy-2323.json; and the
+watcher's own listing agrees from a third code path - `production_count_listed=3`, commit
+`8a9a7a7f3`, created 23:10:02Z, ready 23:11:27Z, state READY @duty-round-duty-8a9a7a7f3-2321.json.
+My `vercel ls --json --limit 20` still does not return a list from here, so it stays unusable as a
+per-commit listing, exactly as the 22:44:47Z read found.
+
+**The audited section's live behavior survived the redeploy, and the build change is still
+visible.** At 23:18:01Z the alias answered `/api/health/live` 200 / 15 B in 1.04 s and
+`/api/health/ready` 200 / 491 B in 0.64 s: `status: ready`, `schema.version=51`,
+`schema.tables=154`, `checksum_items=0`, `current_hash == recorded_hash == 871628a87bf8b686`, one
+`project-lifecycle` revision item recorded 1 against registry 2, pool `{"idle": 1, "live": 1,
+"max": 2, "pooled": 1}`, `components[0]` database healthy, `cache-control: no-store`, no 5xx, and
+the 23:16:16Z read of that same build adds `drift.policy=report` @main-move-2316.json - the same
+values 22:44:47Z and 22:45:36Z returned from `7ed076c13`, so neither the alias move nor 41 non-doc
+files changed anything this section claims. The build behind the alias did move, and the sign-in
+asset says so: its `last-modified` was 06:16:40Z on the `7ed076c13` object and is 23:20:29Z on
+every read above, with the body unchanged - sha256[:12] `d9c226465e6e`, the committed blob
+`87aaf6b849` @sess-login-layer-2320.json. The watcher's runtime-log window 23:16:59Z-23:18:19Z
+attributes all 4 records to `dpl_EMnWDrQbGj8vPS7VtskA1DGc7tnY` with zero failure lines, zero 503,
+zero 5xx-other and zero request records @watch-503-duty-8a9a7a7f3-2321.json, and its 23:21:37Z duty
+round on that build got `/api/session` and `/api/projects` 401 `SESSION_REQUIRED`,
+`/api/health/ready` 200 ready and `/login` 200 length 898 - the read cap, not a page size
+@duty-round-duty-8a9a7a7f3-2321.json.
+
+**Watchers were read, not trusted.** The duty loop exhausted its 12 attempts against `ae555db11`
+and printed `NO PRODUCTION BUILD for ae555db11 after 30min` at 23:18:23Z; it was re-armed at
+23:21:24Z with `seen=46 entries; poll=600s stop=07:21:22Z`, saw the new tip at 23:21:29Z, named its
+build at 23:21:36Z and wrote the two artifacts above by 23:21:59Z (duty-503.log). The quota loop
+was retired instead of re-armed: it emitted two rounds 19 s apart, 22:46:48Z and 22:47:07Z, inside
+a `poll=600s` setting, which means two copies were running the same round, and its last live
+artifact was frozen as @quota-round-2247.json (22:47:02Z) so the 898-byte citation has a stable
+file behind it. Every live number in this row belongs to `7ed076c13` before 23:11:27Z and to
+`8a9a7a7f3` after it; the two unserved tips get no deployed-behavior claim. None of this used a
+write path: no promotion, no rollback, no redeploy, no alias change, no environment touch - lifting
+the rate limit stays the owner's decision.
+
+**Constraints held.** No POST, PUT or DELETE went to any origin; no session was created, closed or
+read; no cookie was sent, stored or inspected; no environment variable was read by value and no
+credential file was opened; no Vercel setting, alias or deployment was touched; nothing executed
+against a database and no DSN entered any process environment. The section stays exactly as
+written, the corrections live in this row, and the throttle-rotation clause stays
+`BLOCKED-BY-AUTHORIZATION`.
