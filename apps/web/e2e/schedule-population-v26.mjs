@@ -43,6 +43,11 @@ const PROJECT = "preview-rps-01";
 const CONTRACT = "cubi-schedule-completeness.v1";
 const EXPECTED_POPULATION = { stored: 2100, snapshot: 2100, calculated: 2100, returned: 2100, cpmNetworkExcluded: 105 };
 const EXPECTED_SOURCE = "activity_master_count";
+// §12 names the control by its label, in both locales: "press the button whose label is **Calculate and
+// show results** … in Persian «محاسبه و نمایش نتیجه»". apps/web/src/schedule-cycle.ts:1443 renders
+// <button type="button" data-run-schedule>${safe(labels.calculate)}</button>, so the trimmed text of the
+// node is exactly the label — the probe asserts that instead of trusting the attribute alone.
+const EXPECTED_RUN_LABEL = { en: "Calculate and show results", fa: "محاسبه و نمایش نتیجه" };
 const CLIENT_LINE_FILE = join(
   repoRoot, "docs", "workspace", "evidence", "line3-sch006-completeness-2026-12-10", "sch-006-client-line-2100.txt",
 );
@@ -252,6 +257,8 @@ async function openSchedulePanel(page, url, locale) {
     return { label: button?.textContent?.trim() ?? null, insideScheduleRun: Boolean(section),
       sectionId: section?.id ?? null, disabled: Boolean(button?.disabled) };
   })()`);
+  assert(control.label === EXPECTED_RUN_LABEL[locale],
+    `the ${locale} run control is labelled ${JSON.stringify(control.label)}, not §12's ${JSON.stringify(EXPECTED_RUN_LABEL[locale])}`);
   return { personas, adminPersonaIndex: admin.index, adminPersonaTitle: admin.title, needsPick, pinned, shell, control };
 }
 
