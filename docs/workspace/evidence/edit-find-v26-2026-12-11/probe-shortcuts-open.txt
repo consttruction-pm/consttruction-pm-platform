@@ -1,0 +1,169 @@
+lang fa
+BEFORE {
+ "label": "before",
+ "triggers": [
+  {
+   "tag": "button",
+   "text": "کلیدهای میانبر",
+   "visible": false,
+   "disabled": false,
+   "inPopup": true,
+   "popupHidden": true,
+   "connectedHost": false
+  },
+  {
+   "tag": "button",
+   "text": "کلیدهای میانبر",
+   "visible": false,
+   "disabled": false,
+   "inPopup": true,
+   "popupHidden": true,
+   "connectedHost": false
+  },
+  {
+   "tag": "button",
+   "text": "راهنما",
+   "visible": true,
+   "disabled": false,
+   "inPopup": false,
+   "popupHidden": null,
+   "connectedHost": false
+  },
+  {
+   "tag": "button",
+   "text": "راهنما",
+   "visible": false,
+   "disabled": false,
+   "inPopup": false,
+   "popupHidden": null,
+   "connectedHost": false
+  }
+ ],
+ "dialogs": [
+  {
+   "open": false,
+   "connected": true,
+   "rects": 0,
+   "rows": 28,
+   "findRow": true,
+   "nextRow": true,
+   "parent": "cp-desktop-host"
+  }
+ ],
+ "openModals": [],
+ "active": "BODY"
+}
+CLICK clicked
+AFTER {
+ "label": "after",
+ "triggers": [
+  {
+   "tag": "button",
+   "text": "کلیدهای میانبر",
+   "visible": false,
+   "disabled": false,
+   "inPopup": true,
+   "popupHidden": true,
+   "connectedHost": false
+  },
+  {
+   "tag": "button",
+   "text": "کلیدهای میانبر",
+   "visible": false,
+   "disabled": false,
+   "inPopup": true,
+   "popupHidden": true,
+   "connectedHost": false
+  },
+  {
+   "tag": "button",
+   "text": "راهنما",
+   "visible": true,
+   "disabled": false,
+   "inPopup": false,
+   "popupHidden": null,
+   "connectedHost": false
+  },
+  {
+   "tag": "button",
+   "text": "راهنما",
+   "visible": false,
+   "disabled": false,
+   "inPopup": false,
+   "popupHidden": null,
+   "connectedHost": false
+  }
+ ],
+ "dialogs": [
+  {
+   "open": false,
+   "connected": true,
+   "rects": 0,
+   "rows": 28,
+   "findRow": true,
+   "nextRow": true,
+   "parent": "cp-desktop-host"
+  }
+ ],
+ "openModals": [],
+ "active": "BODY"
+}
+TOOLBAR clicked 1 visible
+AFTER2 {
+ "label": "after2",
+ "triggers": [
+  {
+   "tag": "button",
+   "text": "کلیدهای میانبر",
+   "visible": false,
+   "disabled": false,
+   "inPopup": true,
+   "popupHidden": true,
+   "connectedHost": false
+  },
+  {
+   "tag": "button",
+   "text": "کلیدهای میانبر",
+   "visible": false,
+   "disabled": false,
+   "inPopup": true,
+   "popupHidden": true,
+   "connectedHost": false
+  },
+  {
+   "tag": "button",
+   "text": "راهنما",
+   "visible": true,
+   "disabled": false,
+   "inPopup": false,
+   "popupHidden": null,
+   "connectedHost": false
+  },
+  {
+   "tag": "button",
+   "text": "راهنما",
+   "visible": false,
+   "disabled": false,
+   "inPopup": false,
+   "popupHidden": null,
+   "connectedHost": false
+  }
+ ],
+ "dialogs": [
+  {
+   "open": true,
+   "connected": true,
+   "rects": 1,
+   "rows": 28,
+   "findRow": true,
+   "nextRow": true,
+   "parent": "cp-desktop-host"
+  }
+ ],
+ "openModals": [
+  "find"
+ ],
+ "active": "INPUT"
+}
+PAGE_ERRORS []
+PROBE-DONE
