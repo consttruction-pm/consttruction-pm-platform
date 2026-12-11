@@ -1101,3 +1101,112 @@ close-all step is the browser's tab strip, not a server-side project close, and 
 prompts rather than as a pass on that step; and the portfolios are this tenant's four domain keys, so the
 row claims no band/display-option behaviour from Help's dialog page (`pages.txt:35522`).
 
+### CB-19 - the File print letters were scored against a menu the letter pass had already replaced
+
+Help v26, *Using Hot Keys* (PDF p.42 / printed p.13), binds `Alt-F, U` to File > Page Setup
+(`pages.txt:2043`) and `Alt-F, S` to File > Print Setup (`pages.txt:2044`). The File-menu table says the
+first row "Opens the Page Setup dialog box. In the Page Setup dialog box, you can define page size and
+orientation, set scaling options, change the size of margins, and define a header and footer"
+(`pages.txt:2758-2765`, PDF p.55 / printed p.26) and the second "Opens the Print Setup dialog box. In the
+Print Setup dialog box, you can select a printer and define printer properties" (`:2766-2770`); *Page
+Setup dialog box* lists the tabs a complete surface carries - Page, Margins, Header, Footer, Options
+(`pages.txt:33748-33753`, PDF p.632 / printed p.111).
+
+Both keyboard rows still recited the 2026-12-01 stage41 reading. `ENG-KEY-K004` was `BLOCKED` / `STATIC`,
+cause `BLOCKED_MISSING_DEPENDENCY`, measured "row on U: none" and "Page Setup is modelled as file.settings
+on E", and its ask was "Approve a print-profile API". `ENG-KEY-K005` carried "row on S: file.save-layout"
+and its ask "Same decision as K004." Neither premise describes this tree: `48c6c8b8ab` (2026-12-04) gave
+`file.page-setup` Help's U (`workspace-desktop-shell.ts:729`), `bea119ccfb` (2026-12-04) gave
+`file.print-setup` Help's S and moved CUBI's own Save Layout row to Y (`:735`, `:745`), and `file.settings`
+sits on E (`:747`). As in CB-20, the surfaces landed and the register did not move - and this time two
+committed registers disagreed, because `workspace-dialog-inventory.md` line 16 still called
+"Print Preview / Print / Page Setup" *Missing* with the dependency "Print profile API (not built)" while
+the Page Setup dialog had been shipping for a week.
+
+A re-point was not honest without a fresh witness: the stage41 measurement was a static read, and the
+rows make claims about a live dialog. So the unit is the harness first and the register second.
+
+- `apps/web/e2e/print-letters-v26.mjs` (contract `cubi-page-setup-print.v1`) carries S1-S8: the File
+  model read from the live row set, the chord, the dialog's field groups, a control-level audit of what
+  the dialog offers versus what Help's paragraph promises, OK/Cancel/Default, a full reload, and the
+  three print rows under a `window.print` counter (a headless browser shows no print sheet, so the
+  scenario claims only that each row reaches the print path and raises no in-app surface).
+- Two harness defects had to be fixed before any of it could be trusted. `41b426e4c`: the S3 control
+  audit counted the dialog's own disclaimer note, which *names the tabs it says are missing*, so Help's
+  header and footer words appeared "offered" - the note (`.cp-dialog-note`) is now excluded from the
+  capability count and reported separately, and the S5 reload path had to accept the preview's own
+  project restore instead of forcing a project the reload had already restored. `edcd33637`: the File
+  menu was being read while the shell was still rebuilding its menubar, so the row model could be
+  mid-render; the harness now waits on the node-identity render token until it stops changing (1 render
+  seen, 6 stable polls, settled after 3262 ms) and requires painted rows before accepting the model.
+- `docs/qa/tools/v26-help-parity-audit/print-letters-v26-evidence-summary.mjs` is the committed renderer
+  for the evidence directory. It reads only artifact fields and aborts, writing nothing, on a failed
+  scenario, an exception, a console error, an API failure, a confirm prompt, a missing frame, a non-commit
+  `testedCodeSha`, a `gitHead` that is not the tested code, or a bundle served differently from this
+  checkout; a clean render is byte-idempotent. Proven both directions before the real run: 8 synthetic
+  pollutions all abort, the clean artifact renders twice identically, and the committed `summary.md` is
+  that render. Three prose defects the first pass produced were repaired in the renderer rather than in
+  the output (a scalar storage count that printed "0 key(s)" for one record, an ambiguous "control nodes
+  were read, named", and "1 re-entries").
+- The witness: 8 scenarios / 0 failures (`S1`-`S8` all pass), `gitHead == testedCodeSha == edcd33637`,
+  captured `2026-12-11T07:50:44.549Z`, bundle fingerprint `8b0fe101ce8ea952` over 5 bundles each hashed on
+  disk and again as the preview served it, 8 frames in capture order, 0 frames missing, 155 recorded
+  `/api/` calls, 0 API failures, 0 console errors, 0 exceptions, 0 confirm prompts, 1 launcher re-entry.
+  It ran against a private preview store in `%LOCALAPPDATA%\Temp`, not the shared `.preview` database,
+  because sibling previews hold it.
+- What the run read back, which is what the rows now quote: the File menu the live shell renders has 19
+  rows, 18 painted while the model was read; U is `file.page-setup` / `dialog.page-setup` ("Page Setup…
+  Alt+F, U", visible, not disabled) and S is `file.print-setup` / `file.print` ("Print Setup… Alt+F, S"),
+  with `file.save-layout` on `y` and `file.settings` on `e` (S1). The chord raises `Page Setup` over
+  groups `Paper` and `Margins (mm)` with sizes `A3`/`A4`/`A5`/`Letter`/`Legal`/`Tabloid`, orientations
+  portrait/landscape, four margin inputs at `10 (0-60)`, opened on `A4 landscape`, no other dialog open,
+  OK/Cancel/Default present (S2). 18 control nodes, 6 carrying a name (`pageSetupSize`,
+  `pageSetupOrientation`, `pageSetupMarginTop`/`Right`/`Bottom`/`Left`), with scaling, header, footer,
+  Options and printer all absent at control level and no tab rendered (S3) - measured, not assumed. OK
+  wrote `cubi:workspace-page-setup:v1:preview-admin:preview-rps-01` = Legal portrait 20/15/20/15 and
+  moved `style[data-cubi-page-setup]` from `@page { size: A4 landscape; margin: 10mm … }` to
+  `size: Legal portrait; margin: 20mm 15mm 20mm 15mm`, with API writes flat at 1 -> 1 because a server
+  write here would have been the bug (S4); a full reload re-injected that rule with the dialog never
+  opened and the chord read the same paper back (S5); Cancel after choosing A3 / top 40 left 1 record and
+  the rule untouched (S6); Default restored A4 landscape 10 mm and stored it (S7). `window.print` went
+  0 -> 1 on `Alt-F, S`, 1 -> 2 on `Alt-F, V`, 2 -> 3 on `Alt-F, P`, with no dialog left open and no
+  confirm prompt (S8).
+- The register move: `K004` `BLOCKED` -> `VERIFIED`, coded `RESOLVED_BY_CB19`, basis `PROBED (this
+  cascade, apps/web/e2e/print-letters-v26.mjs S1-S8 on edcd33637)`, composed through the generator's own
+  `applyDisposition()` field order and keeping the superseded chain plus the retired premise verbatim.
+  `K005` stays `BLOCKED` / `BLOCKED_MISSING_DEPENDENCY` with both options costed, because whether CUBI
+  should raise its own Print Setup surface is the owner's decision: (A) score the browser's print sheet as
+  CUBI's Print Setup - one register edit, since the binding and the print path are already witnessed here;
+  (B) require a print-profile surface - a server API that does not exist, a printer catalogue no browser
+  API can enumerate, and a reporting-stack change outside this audit's permission scope. Post-move tally
+  over the same 136 rows: 94 VERIFIED, 13 BLOCKED, 29 DOCUMENTED DIVERGENCE. The MD mirror was regenerated
+  whole through the generator's own projection widths (0 rows that do not reproduce, tally and classes
+  lines reproduce), the blocked/divergence inventory was recounted from the TSV
+  (`BLOCKED_MISSING_DEPENDENCY` 2 -> 1, header 93/14 -> 94/13), its `### ENG-KEY-K004` section replaced by
+  the closure note quoting the retired measurement verbatim, and its K005 section rebuilt from the ledger
+  cells. `build-key-matrix.mjs` `ROW_DISPOSITIONS` for both rows were re-emitted from the committed TSV
+  text, so a future full rebuild reproduces these rows instead of drifting from them.
+  `workspace-dialog-inventory.md` line 16 moves Missing -> Partial on this witness, with the printer
+  surface named as the open K005 decision, and the generator's `inventoryLines` was updated to match.
+- Deliberately not done: `build-key-matrix.mjs` was not run for real. It rebuilds every row from the
+  stale stage41 probes and writes the committed ledgers by absolute path, so `DRY=1` is the only safe
+  invocation; the targeted-cell path above keeps the witnessed rows and leaves the other 134 alone. The
+  citation form was repaired on this unit's lines only (`row 16` -> `line 16`). The p.66 anchor stays
+  theirs: it is in CB-02's and CB-11's own lines - `workspace-desktop-shell.ts:727` and `:730`, the
+  assertion message at `workspace-desktop-shell.test.ts:348`, and the merge-register rows at this file's
+  lines 303 and 305 - and page 66 on either count is inside *Working with Toolbars and Menus*
+  (`pages.txt:3427` is PDF p.66, `:5237` is printed p.66), not the Hot Keys table these rows bind
+  (`pages.txt:2043`, `:2044`, PDF p.42 / printed p.13).
+
+Local gates on the same tree, after the witness: `npm test` in `apps/web` is green in its two disjoint
+invocations - `tsx --test src/*.test.ts` at 2107/2107 passed and `node --test preview-server.test.mjs` at
+16/16, 2123 cases with no file in both sets - and the shell suite run alone, `npx tsx --test
+src/workspace-desktop-shell.test.ts`, is 72/72, which is where these two letters are pinned in code. The
+full pytest is not the measure for this branch: it touches `apps/web/e2e`, `docs/qa` and `docs/workspace`
+only, with no `src/construction_pm` file, and the product code the rows assert was witnessed running.
+
+Named gaps this unit does not close, recorded so the next row cannot inherit them as silence: Help's
+scaling, header, footer and Options tab stay absent from the Page Setup dialog at control level (S3), so
+K004's parity is the key binding plus the paper contract and not Help's whole dialog; no printer is
+chosen anywhere in the product, which is the open K005 decision above; and `Tools > Print` / the reporting
+stack stays outside this audit's permission scope, so nothing here approves a print-profile API.
