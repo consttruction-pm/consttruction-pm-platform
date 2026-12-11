@@ -2037,3 +2037,236 @@ session was created or closed, no cookie was read, no environment variable was r
 Vercel setting, alias or deployment was touched, and no production setting was changed to make any
 clause hold. The section is left exactly as written; the corrections live here, in a dated row, and
 the provision and other write paths remain `BLOCKED-BY-AUTHORIZATION`.
+
+## 2026-12-11 05:10Z -> 05:35Z — the First-run provisioning section: step 2 dies as written, and the numbered order is inverted
+
+**What this row adds.** `## First-run provisioning`, lines 132-157 of this document: the
+opening sentence, the three numbered commands, and the two closing sentences about the
+password. Six surfaces were used - the script and the identity module read as blobs at both
+`e151fa3cd` and `origin/main` (`4223ae865`), the CLI's own `--help` output, seven local
+subprocess runs against a deliberately unreachable DSN
+(`postgresql://nobody@127.0.0.1:1/nodb`, so no database was contacted and nothing was
+written anywhere), the repository's test and workflow census, and the Help v26 corpus.
+Verdict: the step-2 command fails before it reaches the database; the numbering states a
+dependency that does not exist and omits the one that does; one clause of the opening
+sentence is contradicted by the very bootstrap it describes; and the two password sentences
+are true - one of them CI-pinned twice - but incomplete in ways an operator acts on. Nothing
+was edited in place, because later rows cite this section by line number.
+
+**Step 2 does not do what line 147 tells it to do.** The redirect `< /path/to/password.txt`
+(line 147) puts a file on stdin, but `_password()` reads stdin only when
+`args.password_stdin` is set (`provision_workspace.py:81`); without the flag it falls
+through to the environment (:84), and when that is empty it tests `if not
+sys.stdin.isatty():` (:86) and raises `SystemExit("Provide --password-stdin or
+CUBI_PROVISION_PASSWORD")` (:87-89). A redirect is not a tty, so the documented command is
+precisely the case the guard rejects. Run verbatim at head `e151fa3cd` - script blob
+`dd7359bdcc`, 272 lines, 9,911 bytes - with all five documented flags and the same stdin
+form, the process exited 1 with exactly that line on stderr and no traceback: it died before
+`_connect` was reached (@prov-probe-0521.json, `doc-step2-as-written`, 05:21:00Z). The flag
+is the whole difference. The same command with `--password-stdin` (defined at :247) passed
+the guard and failed later at the socket - `psycopg.OperationalError: connection failed:
+connection to server at "127.0.0.1", port 1 failed: Connection refused`
+(@prov-probe2-0523.json) - and so did the environment alternative that line 143 mentions
+(:84). Two places in the repository already write step 2 correctly: the script's own
+docstring example (:14) and `docs/deploy/PREVIEW_SUPABASE_CONNECTION.md:143`
+(`--password-stdin < /secure/password.txt`). The document's prose agrees with itself and
+with the code - line 143 says "the password is read from stdin" and lines 259-260 say the
+password is "passed to `scripts/provision_workspace.py` on stdin" - only the command line is
+missing the switch that makes stdin mean anything.
+
+**The numbering states a dependency that does not exist and misses the one that does.** `#
+1. Schema only` is accurate about that command: `command_init` calls
+`initialize_production_schema(connection)` (:102), commits (:103) and prints `schema ready`
+(:104). But it is not a prerequisite for what follows, because `command_user` bootstraps the
+schema itself at :119 and `command_project` at :191, each committing on its own (:131, :224)
+- and the health probe bootstraps too: `_readiness` (`production_runtime.py:2216`) calls
+`self._initialize()` at :2222, and `_initialize` runs
+`initialize_production_schema(connection)` at :2161. One copy-paste of lines 138-152
+therefore walks the same 51-step registry up to three times. The real ordering between steps
+2 and 3: `command_project` selects the member by normalized email (:192-195) and raises
+`member must be an existing user in the same tenant` when the row is absent or belongs to
+another tenant (:196-197). `project` cannot precede `user`, and the section never says so;
+it says the opposite thing by implying that only the schema step is load-bearing.
+
+**"without dropping or rewriting rows" is half a sentence.** The creating half holds: the
+bootstrap is additive (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT
+EXISTS`), and the DDL walk recorded in the previous row - 51 wrapper bodies plus their
+reachable sources, 162,631 characters - found no `UPDATE`, `TRUNCATE` or `RESET`, so
+"rewriting rows" is right. "Without dropping" is not: migration step 3 runs an unguarded
+`ALTER TABLE enterprise_task_audit DROP CONSTRAINT IF EXISTS`, which is the statement lines
+117-119 deny and `migrations.py:26-27` forbids. What this section adds to that finding is
+reachability from the operator path: every one of the three documented commands calls the
+bootstrap, so following lines 141, 144 and 150 executes that statement up to three times
+from the shell. The strongest version of the claim lives in another file -
+`PREVIEW_SUPABASE_CONNECTION.md:134-135`, "no `DROP`, `TRUNCATE` or `RESET`" - and that file
+is outside this row's blame scope, so it is flagged below rather than edited.
+
+**"The password must be at least 12 characters" is true and stops short.**
+`PASSWORD_MIN_LENGTH = 12` (`identity_session.py:38`) is the whole length floor, applied
+through `password_policy_error()` (:133-141), which the script calls at :94 before hashing.
+CI pins it: `tests/test_production_identity_session.py:104-108` asserts `PASSWORD_REQUIRED`
+for the empty string, `PASSWORD_TOO_SHORT` for "short", `PASSWORD_TOO_LONG` for 300
+characters and `None` for a normal one. Two halves of the rule are missing from the section:
+an upper bound of 256 characters (:39, refused again inside `hash_password` at :83-84), and
+the absence of any composition requirement - twelve identical characters passes, and no
+digit, class or breached-password rule exists in that function. The local witness shows both
+ends: an 11-character line on stdin exited 1 with `Password rejected: PASSWORD_TOO_SHORT`,
+and a 16-character line passed (:94-96, @prov-probe-0521.json). The same predicate governs
+the HTTP paths (`user_directory.py:75`, `security_privileges.py:1092`/`:1166`,
+`apps/web/src/workspace-administration.ts:3329`), so the sentence describes the platform
+rule and not merely a script rule - it is just narrower than it reads.
+
+**"hashed with scrypt (n=2^14, r=8, p=1)" is exact, and the parameters travel in the hash.**
+`SCRYPT_N = 2**14`, `SCRYPT_R = 8`, `SCRYPT_P = 1` at :33-35; importing the audited tree
+printed `N 16384 / R 8 / P 1` from
+`cubi-l4-provisioning-audit\src\construction_pm\identity_session.py` (@prov-probe-0521.json
+`module_origin`), and `tests/test_production_identity_session.py:83` asserts
+`encoded.startswith("scrypt$16384$8$1$")`, so the numbers are CI-pinned as well as read.
+Three parameters the section does not give are `SCRYPT_DKLEN = 32` and `SCRYPT_MAXMEM = 64 *
+1024 * 1024` (:36-37) and the 16-byte fresh salt (:85); the encoded string carries the
+parameters (:96). The consequence is that the section describes what new hashes get, not
+what the server will refuse: `verify_password` parses `n`, `r` and `p` out of the stored
+value (:107-113) and accepts any `n` in `2**12 .. 2**20` (:116) before a
+`hmac.compare_digest` (:130). No other text in the repository contradicts the claim -
+`apps/web/site/locales/en.mjs:451` and `apps/web/public/security/index.html:63` say only
+that passwords are "stored as salted scrypt hashes, never in plain text" and
+`production_web.py:678` that "only a scrypt hash is stored" - and none of them states
+parameters, so the section is the only place a reader learns them.
+
+**"and never printed" held in every step tried.** The script has exactly three `print`
+calls: `schema ready` (:104), the user JSON carrying `user_id`, `tenant_id`, `email`,
+`roles` and `active` (:132-138), and the project JSON carrying `tenant_id`, `project_id`,
+`member` and `seeded_presentation` (:225-230). None of them contains a password, a hash or a
+DSN, and in the interactive branch the value is collected twice through `getpass` (:90-91)
+so it never echoes. Across all seven probe steps the witness records
+`password_in_stdout=false` and `password_in_stderr=false` (@prov-probe-0521.json). The
+obvious worry - that a password file written on Windows would smuggle a carriage return into
+the secret, since :82 strips only `"\n"` - was tested and came back false: text-mode stdin
+already translates the line ending, so an 11-character line plus CRLF still returned
+`PASSWORD_TOO_SHORT` (`short-crlf`). No caveat is needed in the section, and none was added
+to it here.
+
+**Two names the section uses, and the prerequisite it never states.**
+`CONSTRUCTION_PM_DATABASE_URL` is read at :68, and the error text at :70 names only that
+variable even when the operator passed the top-level `--dsn` (:235), which is the other half
+of the same expression. `CUBI_PROVISION_PASSWORD` is read at :84 and quoted at :88; census:
+the name exists in exactly four places repo-wide, twice in the script and twice in this
+document (line 143 and line 1966 of the previous row), so no test and no other document uses
+it (@prov-anchors-0544.json). What the section never mentions is that the operator machine
+needs a database driver: `_connect` imports `psycopg` inside the function (:75) and connects
+with `connect_timeout=15` (:77), while this document's only psycopg sentence is line 90,
+about `apps/web/requirements.txt` - the deployed server's dependency, not a laptop's. The
+witness host happened to have psycopg 3.3.10 (@prov-probe2-0523.json `psycopg`); a clean
+machine following lines 137-152 meets `ModuleNotFoundError` first, and the section gives no
+line to fix it.
+
+**Eight flags the examples never mention, and the defaults they hide.** `user --help`
+reports `--tenant --email --roles --user-id --display-name --password-stdin --inactive` and
+`project --help` reports `--tenant --project-id --name --member --description --start-date
+--date-system --status --business-domain --seed-presentation`, plus the top-level `--dsn`
+(@prov-anchors-0544.json `flag_surface`). The section uses nine flag names, so eight exist
+that it does not name - and one of them is the flag that makes step 2 work. The silent ones
+bear on "an authorized project": `--date-system` defaults to `gregorian` although `jalali`
+is a legal choice (:258), `--status` defaults to `active` (:259), `--business-domain`
+defaults to empty out of seven values (:260), `--start-date` is only validated as ISO
+(:184-189) and otherwise stays NULL, and the insert writes `revision 0`, `settings_revision
+0` and `primary_calendar_id NULL` literally (:199-203). A Jalali tenant created by following
+the example verbatim is a Gregorian project with no calendar row, and no line of the section
+mentions either field.
+
+**"the curated field registry and layout" has a size, and it is 20 and 20.**
+`_seed_presentation` (:141-170) writes one registry row per id in `CURATED_FIELD_IDS`
+(:145-146) and then one layout built from `LAYOUT_COLUMNS` (:147-170). Resolved without a
+database from the audited tree (fixtures blob `4ecbd08e93`, `p6_field_registry.py` blob
+`033c2ca828`): 20 curated ids, 20 of 20 resolve through `get_field`, 0 failures; the layout
+has exactly 20 columns over 20 unique field ids, and no column id lies outside the curated
+set; the scope is `REGISTRY_VERSION="p6-field-registry.v1"`, `LAYOUT_SCOPE="project"`,
+`LAYOUT_VIEW="activity"`, with `revision=1` and metadata `{"source":
+"cubi-production-provisioning", "layoutName": "Classic Schedule Layout"}` (:143-168),
+applied to `BackendScope(tenant, project_id, 0)` (:222) whose third field is
+`project_revision` (`backend_p0/models.py` blob `7d1d97f074`) (@prov-anchors-0544.json
+`seed_constants`). The phrase is accurate; it was simply unmeasurable until now.
+
+**"Create" means create-once, in three separate ways.** The project insert ends `ON CONFLICT
+(tenant_id, project_id) DO NOTHING` (:203) and the membership insert `ON CONFLICT DO
+NOTHING` (:217), so a second run cannot correct a mistyped `--name`, `--status` or
+`--business-domain`. `_seed_presentation` returns as soon as the registry lists any field
+for that scope (:143), so a partially seeded or hand-edited project is neither topped up nor
+repaired. `command_user` is the exception in behaviour and in the parser's own wording:
+`upsert_user` (:120) is defined on the shared store base (`_SqlIdentityStore` :573,
+`SQLiteIdentityStore.upsert_user` :906, `PostgresIdentityStore.upsert_user` :1030) and does
+update, which is why the subparser help reads "create or update a real user" (:241) while
+line 135 says only "Create the first real identity and project". Re-running step 3 is
+therefore silent rather than self-healing: an operator who gets a project attribute wrong
+sees no error and no change.
+
+**No automated thing runs this section.** `git grep -rnoE provision_workspace tests/
+.github/ docs/deploy/ apps/` at head returns 13 hits: 0 under `tests/`, 0 under `.github/`,
+12 in the two deploy documents (3 in `PREVIEW_SUPABASE_CONNECTION.md` at :129/:141/:146, and
+9 in this file - 5 above the register at :128/:141/:144/:150/:259 and 4 written by the
+previous row) and 1 in `apps/web/e2e/production-login-server.py:46` (@prov-anchors-0544.json
+`provision_references`); the same grep on the working tree returns 19, because this row
+itself names the script six times. All eight workflow files were read and none mentions the
+script (`workflows_mentioning_provision=[]`; `ci.yml` blob `6744ea8a63`, 50 lines, runs
+`python -m pytest -q`). The one code consumer does not use the CLI either: line 46 imports
+the private helper - `from scripts.provision_workspace import _seed_presentation` - and
+creates its two identities by calling `upsert_user` directly (:81, :93). So the parser, the
+stdin guard and the member precondition have never been exercised by any test in this
+repository, which is exactly how the step-2 defect survived: every password claim in the
+section is CI-pinned and every command claim is not.
+
+**Help v26 has no opinion about any of this.** The corpus was counted per book over
+`pages.txt` at the eng-admin clone head `a6fd8e3cc`, five books pinned by blob
+(`engineering-v26` `45e98cc3`, 43,090 lines; `user-guide-v26` `9e6e10ea`, 14,138;
+`visualizer-help-v26` `5e58e3e2`, 4,011; `reporting-guide-v26` `60e3f823`, 2,309;
+`licensing-v26` `c0ad0bce`, 703) for 21 terms (@prov-help-silence-0520.json). Every term
+belonging to this section returns 0 in every book: `provision_workspace`, `password-stdin`,
+`CUBI_PROVISION_PASSWORD`, `CONSTRUCTION_PM_DATABASE_URL`, `scrypt`, `16384`, `2^14`, "12
+characters", "twelve characters", `project_admin`, `identity_users`,
+`initialize_production_schema`, "curated field", "field registry", "seed-presentation",
+"first real user", "first production account", "display-name", "tenant id", "password is
+read from stdin". Two terms are non-zero and both are noise for this subject: "provision" 9
+times, all in `engineering-v26` and all about the EPPM privilege "Provision Users from LDAP"
+(Chapter 12, printed "Page 29 of 49" and "Page 31 of 49"), and the phrase "Your Project" 93
+times as ordinary prose (48/40/5 across three books). No Help clause supports or contradicts
+the corrections above, so they rest on code, CI and the local witnesses.
+
+**Flagged, not edited.** Two neighbouring claims are stale but outside lines 132-157. The
+verification table at :198-200 states 23, 27 and 6 passed for three files, while `pytest
+--collect-only -q` at head collects 26, 58 and 11 (95 in total, @prov-collect-0533.json);
+collected is not passed, so this is recorded as a count that needs a re-run, not as a wrong
+number. And `PREVIEW_SUPABASE_CONNECTION.md:129` prefixes the documented command with
+`PYTHONPATH=src`, which the script does not need: lines 31-33 insert `<repo>/src` into
+`sys.path` themselves, and the probe ran the script from another directory with no
+`PYTHONPATH` set and imported `construction_pm.identity_session` from the audited tree
+(@prov-probe-0521.json `module_origin`). Neither file was touched, and the twelve stale-pair
+lines flagged by the previous row remain flagged.
+
+**Artifacts, and what was not touched.** Five read-only artifacts, all inside the stated
+window: `prov-census-0510.json` (05:10Z: script anatomy - subparsers, defs, environment
+names by name only, the commit/rollback/print census, and the scrypt file list),
+`prov-help-silence-0520.json` (05:20Z: 21 terms across 5 pinned books),
+`prov-probe-0521.json` (05:21:00Z to 05:21:40Z: module origin, both `--help` surfaces, seven
+steps, per-step leak booleans), `prov-anchors-0544.json` (05:30Z, re-run to 05:44:30Z: blob
+pins for 20 files at two revisions, the seed constants, the flag surface, and the reference
+census grepped both at head and in the working tree) and `prov-collect-0533.json` (05:33Z:
+collected counts for the three table rows). All 19 files pinned for this row are
+byte-identical between `e151fa3cd` and `origin/main` `4223ae865` - `provision_workspace.py`
+`dd7359bdcc`, `identity_session.py` `e1cdad0b42`, `fixtures.py` `4ecbd08e93`,
+`p6_field_registry.py` `033c2ca828`, `models.py` `7d1d97f074`, `production_runtime.py`
+`d2702542f1`, `schema.py` `5bdd84ade8`, `migrations.py` `52e0f0242b`, `user_directory.py`
+`e0276948dd`, `security_privileges.py` `5900df803c`, `production_web.py` `bc09fdc9c7`,
+`test_production_identity_session.py` `accde34b4c`, `test_security_profiles_v26.py`
+`f9ecf96654`, `ci.yml` `6744ea8a63`, `PREVIEW_SUPABASE_CONNECTION.md` `b8fd9302b4`, `en.mjs`
+`abab20e089`, `security/index.html` `8a874f0fea`, `workspace-administration.ts` `7228d3b48f`
+and `production-login-server.py` `a840da062c` - so no anchor in this row moves between the
+gitted tree and the landing tree; only this document differs, by this row. Line counts are
+`wc -l` on the blob, so the artifacts' newline-split counts read one higher. No real DSN was
+ever put in the environment of a probe, no provisioning command reached a database, and no
+schema, user, project, field or layout row was created anywhere: every step stopped at the
+password guard or at a refused socket on port 1. No POST, PUT or DELETE went to any origin;
+no session was created or closed; no cookie was read; no environment variable was read by
+value - the two variable names the probes set were written by the probe itself and never
+echoed; no Vercel setting, alias or deployment was touched; and no production setting was
+changed to make any clause hold. The section stays exactly as written, the corrections live
+here in a dated row, and the provisioning path itself remains `BLOCKED-BY-AUTHORIZATION`.
