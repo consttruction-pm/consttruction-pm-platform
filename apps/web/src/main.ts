@@ -47,6 +47,7 @@ import {
   setCalendarMode,
   setGanttScale,
   setGanttRelationshipsVisible,
+  type WorkspaceActivityRow,
   type WorkspaceActivityGroupLevel,
   type WorkspaceActivitySortLevel,
   type WorkspaceLocale,
@@ -206,6 +207,7 @@ import {
   LAYOUT_SELECTION_STORAGE_PREFIX,
   layoutDisplayName,
   layoutHasUnsavedChanges,
+  layoutScopeLabel,
   loadLayoutCatalog,
   mountWorkspaceLayoutSelector,
   parseLayoutDocument,
@@ -216,6 +218,31 @@ import {
   type LayoutSelection,
   type StoredLayoutScope,
 } from "./workspace-layout-selector.js";
+import {
+  layoutAvailabilityLabel,
+} from "./workspace-tracking-layouts.js";
+import {
+  TRACKING_LAYOUT_LIST_LIMIT_MAX,
+  listTrackingLayouts,
+  openTrackingLayout,
+} from "./tracking-layout-api.js";
+import {
+  activityPublishRows,
+  defaultPublishLayoutsDraft,
+  nextPublishLayoutSort,
+  offerPublishDownload,
+  publishFileName,
+  publishSnapshotByteSize,
+  publishSnapshotDocument,
+  trackingPublishRows,
+  trackingLayoutSections,
+  type PublishLayoutColumn,
+  type PublishLayoutKind,
+  type PublishLayoutRow,
+  type PublishLayoutWritten,
+  type PublishLayoutsAction,
+  type PublishLayoutsDialogState,
+} from "./workspace-publish-layouts.js";
 import { mountWorkspaceExpensesPage } from "./workspace-expenses.js";
 import { mountWorkspaceRisksPage } from "./workspace-risks.js";
 import { mountWorkspaceReportsPage } from "./workspace-reports.js";
@@ -229,6 +256,10 @@ import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
+// UTIL-002c: File > Check Out / File > Check In (Help v26 pages.txt:2832 and :2849) open the Ch.13
+// wizard, which drives the served p6-remote-exchange.v1 contract.
+import { mountWorkspaceRemoteExchangeDialog } from "./workspace-remote-exchange.js";
+import type { RemoteExchangeProcedure } from "./remote-exchange-api.js";
 import { mountWorkspaceReplaceDialog } from "./workspace-replace.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
@@ -526,6 +557,16 @@ let portfolioLoading = false;
 let summarizeState: SummarizeDialogState | null = null;
 let summarizeKey = "";
 let summarizeLoading = false;
+/**
+ * Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and 161 of
+ * 187): one register state per dialog, host-owned like every other dialog's, plus the scope
+ * key they were read for and a per-kind in-flight flag. The registers are read-only here:
+ * publishing writes a file, never a layout.
+ */
+let publishActivityLayoutsState: PublishLayoutsDialogState | null = null;
+let publishTrackingLayoutsState: PublishLayoutsDialogState | null = null;
+let publishLayoutsKey = "";
+const publishLayoutsLoading: Record<PublishLayoutKind, boolean> = { activity: false, tracking: false };
 function currentReportGroupsState(): ReportGroupsDialogState {
   return reportGroupsState ?? defaultReportGroupsState();
 }
@@ -2820,6 +2861,39 @@ function renderApp(
         activateWindow("project");
         openWorkspaceDrawer(container, "[data-tools-drawer]");
         return;
+      case "file.check-out":
+      case "file.check-in": {
+        // Help v26 File > Check Out "Starts the Check Out wizard. Use the Check Out wizard to check
+        // out any open project" (pages.txt:2849-2852) and File > Check In "…check in open projects
+        // you currently have checked out" (pages.txt:2832-2837). Both open the Ch.13 wizard on the
+        // procedure the menu row names, and the wizard reads its windows, its selectable projects and
+        // its Finish gate from the served p6-remote-exchange.v1 session rather than from this shell.
+        // The two inputs Finish needs come from the workspace's own state: the activities are the
+        // rows the interchange API exports (Ch.13's XML target is that same document), and the
+        // baseline names are the project's stored baselines, read before the dialog mounts because
+        // p.3 offers them as a selection rather than a free-text guess. A Finish writes the register's
+        // lease through ProjectLifecycleAPI, so the workspace is re-read on apply and on close, the
+        // same way the other write dialogs do it.
+        const procedure: RemoteExchangeProcedure =
+          command === "file.check-out" ? "check-out-xml" : "check-in-xml";
+        const transport = new FetchApiTransport(window.location.origin);
+        void (async () => {
+          const listed = await loadBaselines(transport, state.context);
+          mountWorkspaceRemoteExchangeDialog({
+            transport,
+            context: state.context,
+            locale: state.locale,
+            canRecord: canWriteProject(activeWorkspaceRoles),
+            projects: currentBootstrap?.openableProjects() ?? [],
+            activities: state.activities.map((activity) => ({ id: activity.id, name: activity.name })),
+            baselines: listed.ok ? listed.data.map((baseline) => baseline.name) : [],
+            initialProcedure: procedure,
+            onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+            onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          });
+        })();
+        return;
+      }
       case "file.print":
         window.print();
         return;
@@ -3901,6 +3975,186 @@ function renderApp(
   };
 
   /**
+   * Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and 161
+   * of 187; procedures pages.txt:22913-22918 and 22922-22927). The rows are the two stored
+   * layout registers, read when the dialog opens — `activityPublishRows` over
+   * /p6/layouts/{project,user}/activity, `trackingPublishRows` over the /p6/tracking-layouts
+   * list, whose own row shape carries the name and the kind Help calls Display Type.
+   *
+   * Select produces Help's published layout as far as this deployment can: one snapshot
+   * document per chosen layout, whose columns are the ones the stored layout defines and
+   * whose body is the project's activity rows read through them, offered through the
+   * browser's own download. Help's "specify a location and type a filename" step cannot
+   * exist in a page, which is the DOCUMENTED DIVERGENCE recorded against K104/K105 rather
+   * than a claim that a web site was written. Sorting the Display Type column reorders the
+   * display and issues no request at all.
+   */
+  const publishLayoutsDialogName = (kind: PublishLayoutKind): "publish-activity-layouts" | "publish-tracking-layouts" =>
+    kind === "activity" ? "publish-activity-layouts" : "publish-tracking-layouts";
+  const currentPublishLayouts = (kind: PublishLayoutKind): PublishLayoutsDialogState =>
+    (kind === "activity" ? publishActivityLayoutsState : publishTrackingLayoutsState)
+    ?? { kind, rows: [], draft: defaultPublishLayoutsDraft(), busy: false, error: null, written: [] };
+  const storePublishLayouts = (kind: PublishLayoutKind, next: PublishLayoutsDialogState): void => {
+    if (kind === "activity") publishActivityLayoutsState = next;
+    else publishTrackingLayoutsState = next;
+  };
+  const publishLayoutsReopen = (kind: PublishLayoutKind): void => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, publishLayoutsDialogName(kind), { notify: false });
+  };
+  const publishLayoutsFailure = (kind: PublishLayoutKind, code: string): string =>
+    translateWorkspaceUiText(
+      state.locale,
+      `${kind === "activity" ? "Activity" : "Tracking"} layout register read failed (${code})`,
+      `خواندن رجیستر چیدمان‌های ${kind === "activity" ? "فعالیت" : "رهگیری"} شکست خورد (${code})`,
+    );
+  /** The rows Help publishes: the full read model, never the filtered or collapsed grid. */
+  const publishSnapshotActivities = (): readonly WorkspaceActivityRow[] =>
+    currentWorkspaceState?.activities ?? state.activities ?? [];
+  const readPublishLayoutRows = async (kind: PublishLayoutKind): Promise<{ rows: readonly PublishLayoutRow[]; error: string | null }> => {
+    if (kind === "activity") {
+      const catalog = await loadLayoutCatalog(aiTransport, state.context, "activity");
+      return { rows: activityPublishRows(catalog, state.locale), error: null };
+    }
+    const listed = await listTrackingLayouts(aiTransport, state.context, { limit: TRACKING_LAYOUT_LIST_LIMIT_MAX });
+    if (!listed.ok) return { rows: [], error: publishLayoutsFailure(kind, listed.error.code) };
+    return { rows: trackingPublishRows(listed.data.layouts, state.locale), error: null };
+  };
+  const openPublishLayouts = async (kind: PublishLayoutKind): Promise<void> => {
+    const key = `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
+    if (publishLayoutsKey !== key) {
+      // A pick list belongs to the project whose registers it names; carrying it across
+      // the boundary would offer an id the new project's register does not hold.
+      publishLayoutsKey = key;
+      publishActivityLayoutsState = null;
+      publishTrackingLayoutsState = null;
+    }
+    const current = currentPublishLayouts(kind);
+    if (publishLayoutsLoading[kind]) {
+      publishLayoutsReopen(kind);
+      return;
+    }
+    publishLayoutsLoading[kind] = true;
+    storePublishLayouts(kind, { ...current, busy: true, error: null });
+    publishLayoutsReopen(kind);
+    try {
+      const read = await readPublishLayoutRows(kind);
+      storePublishLayouts(kind, {
+        ...currentPublishLayouts(kind),
+        rows: read.rows,
+        // Rows the register no longer holds are dropped from the picks, so the Select
+        // button can never name a layout the server does not have.
+        draft: { ...currentPublishLayouts(kind).draft, selected: currentPublishLayouts(kind).draft.selected.filter((id) => read.rows.some((row) => row.id === id)) },
+        busy: false,
+        error: read.error,
+      });
+    } finally {
+      publishLayoutsLoading[kind] = false;
+      publishLayoutsReopen(kind);
+    }
+  };
+  /**
+   * One snapshot document per picked layout. The activity register already carries the
+   * columns; a tracking list row does not (the service returns `as_entry`), so its stored
+   * document is opened here and each visible pane becomes a section of the file.
+   */
+  const publishLayoutsSelect = async (kind: PublishLayoutKind, selected: readonly string[]): Promise<void> => {
+    const current = currentPublishLayouts(kind);
+    const picked = current.rows.filter((row) => selected.includes(row.id));
+    if (!picked.length) {
+      storePublishLayouts(kind, { ...current, draft: { ...current.draft, selected }, busy: false, error: null });
+      publishLayoutsReopen(kind);
+      return;
+    }
+    storePublishLayouts(kind, { ...current, draft: { ...current.draft, selected }, busy: true, error: null });
+    publishLayoutsReopen(kind);
+    const activities = publishSnapshotActivities();
+    const projectLabel = activeProjectLabel(state.context.project_id);
+    const written: PublishLayoutWritten[] = [];
+    let failure: string | null = null;
+    try {
+      for (const row of picked) {
+        let sections: { title: string; columns: readonly PublishLayoutColumn[] }[];
+        let scopeLabel: string | null = null;
+        if (kind === "activity") {
+          sections = [{ title: translateWorkspaceUiText(state.locale, "Activities", "فعالیت‌ها"), columns: row.columns }];
+          scopeLabel = layoutScopeLabel(row.id as StoredLayoutScope, state.locale);
+        } else {
+          const opened = await openTrackingLayout(aiTransport, state.context, row.id);
+          if (!opened.ok) {
+            failure = publishLayoutsFailure(kind, opened.error.code);
+            continue;
+          }
+          sections = trackingLayoutSections(opened.data.layout, state.locale);
+          scopeLabel = layoutAvailabilityLabel(opened.data.layout.available_to, state.locale);
+        }
+        if (!sections.some((section) => section.columns.length)) {
+          failure = translateWorkspaceUiText(
+            state.locale,
+            `The layout "${row.name}" defines no visible columns, so nothing was written for it.`,
+            `چیدمان «${row.name}» هیچ ستون آشکاری تعریف نمی‌کند، بنابراین برای آن چیزی نوشته نشد.`,
+          );
+          continue;
+        }
+        const text = publishSnapshotDocument({ kind, row, sections, activities, projectLabel, locale: state.locale, scopeLabel });
+        const fileName = publishFileName(row.name);
+        offerPublishDownload(fileName, text);
+        written.push({
+          layoutId: row.id,
+          layoutName: row.name,
+          fileName,
+          byteSize: publishSnapshotByteSize(text),
+          rowCount: activities.length,
+          columnCount: sections.reduce((total, section) => total + section.columns.length, 0),
+        });
+      }
+    } finally {
+      storePublishLayouts(kind, {
+        ...currentPublishLayouts(kind),
+        busy: false,
+        error: failure,
+        written: written.length
+          ? [...currentPublishLayouts(kind).written, ...written].slice(-10)
+          : currentPublishLayouts(kind).written,
+      });
+      publishLayoutsReopen(kind);
+    }
+  };
+  const applyPublishLayouts = async (
+    kind: PublishLayoutKind,
+    action: PublishLayoutsAction,
+    payload: { selected: readonly string[] },
+  ): Promise<void> => {
+    if (action === "reload") {
+      await openPublishLayouts(kind);
+      return;
+    }
+    if (action === "select") {
+      await publishLayoutsSelect(kind, payload.selected);
+      return;
+    }
+    if (action === "toggle") {
+      // Help's tick is a display-state change only: nothing is fetched and nothing is
+      // written, and the reopened dialog is what enables Select for the layouts picked.
+      const current = currentPublishLayouts(kind);
+      storePublishLayouts(kind, { ...current, draft: { ...current.draft, selected: payload.selected }, busy: false, error: null });
+      publishLayoutsReopen(kind);
+      return;
+    }
+    // Help p.161: "To sort the display, click the Display Type column label." That is a
+    // display order over the rows already read; the stored layout is untouched, and the
+    // witness proves it by re-reading the register after the click.
+    const current = currentPublishLayouts(kind);
+    storePublishLayouts(kind, {
+      ...current,
+      draft: { selected: payload.selected, sort: nextPublishLayoutSort(current.draft.sort) },
+      busy: false,
+      error: null,
+    });
+    publishLayoutsReopen(kind);
+  };
+
+  /**
    * Report Groups host half: open reloads the stored outline, every other
    * action writes through the group contract and re-reads it, so the dialog
    * never shows a row the server does not hold.
@@ -4601,6 +4855,11 @@ function renderApp(
       // and the draft the host owns; without this pass the dialog would forever show
       // its loading state.
       summarize: currentSummarizeState(),
+      // Tools > Publish > Activity Layouts / Tracking Layouts: the two stored layout
+      // registers the host read, the picks and sort of the open display, and the snapshot
+      // files this session wrote. Without this pass the dialogs show their loading state.
+      publishActivityLayouts: currentPublishLayouts("activity"),
+      publishTrackingLayouts: currentPublishLayouts("tracking"),
     },
     {
       onWindowOpen: activateWindow,
@@ -4706,6 +4965,10 @@ function renderApp(
         if (name === "level-resources") void openLevelResources();
         if (name === "select-portfolio") void openPortfolioPicker();
         if (name === "summarize") void openSummarize();
+        // Tools > Publish > Activity Layouts / Tracking Layouts read their own register on
+        // open, so the dialog never renders a layout the stored contract does not hold.
+        if (name === "publish-activity-layouts") void openPublishLayouts("activity");
+        if (name === "publish-tracking-layouts") void openPublishLayouts("tracking");
         // publish-announcement is static: the announcement dialog has no fetch.
       },
       onReportWizard: (action, payload) => {
@@ -4725,6 +4988,9 @@ function renderApp(
       },
       onSummarize: (action, payload) => {
         void applySummarize(action, payload);
+      },
+      onPublishLayouts: (kind, action, payload) => {
+        void applyPublishLayouts(kind, action, payload);
       },
       onHome: goWorkspaceHome,
       // Rebinding is a browser-local preference: persist it, then re-render so

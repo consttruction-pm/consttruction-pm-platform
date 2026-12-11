@@ -1,8 +1,9 @@
 # P6 v26 keyboard parity: the open rows, with cause and what closes each
 
-Measured on `e79f1f220` at the time this register was cut, straight from
-`docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv`: **136 rows** -
-**88 VERIFIED**, **19 BLOCKED**, **29 DOCUMENTED DIVERGENCE**.
+Recounted straight from `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` at this commit rather than
+from the cut: **136 rows** - **93 VERIFIED**, **14 BLOCKED**, **29 DOCUMENTED DIVERGENCE**. The register was cut on `e79f1f220`; rows have left BLOCKED on functional
+witnesses since, most recently `K098`-`K101` on the 2026-12-11 reports cascade recorded under
+`## The BLOCKED rows` below.
 
 The mission rule behind this file is that a row may stay BLOCKED only when the Help reference
 it is scored against does not exist, and that case has to be said out loud rather than left as a
@@ -17,7 +18,7 @@ the labels actually mean, counted from the cause strings:
 
 | Cause code | Rows | What it blocks on |
 | --- | --- | --- |
-| `BLOCKED_MISSING_SURFACE` | 9 | Help names a command with no CUBI surface behind it: nothing to bind the key to. |
+| `BLOCKED_MISSING_SURFACE` | 4 | Help names a command with no CUBI surface behind it: nothing to bind the key to. |
 | `BLOCKED_WRITE_CONTRACT` | 4 | The surface exists but the authoritative write operation it would have to call is not built. |
 | `BLOCKED_SURFACE_PARTIAL` | 3 | A surface answers the key but does not carry the control or the result Help describes. |
 | `BLOCKED_MISSING_DEPENDENCY` | 2 | The command exists but its dependency (the print/print-setup path) is not in the product. |
@@ -47,16 +48,19 @@ the labels actually mean, counted from the cause strings:
 - Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 16 "Print Preview / Print / Page Setup" - Missing, dependency "Print profile API (not built)"
 - Disposition: CB-19 re-probe on current main (the disposition predates surfaces that have since landed)
 
-### ENG-KEY-K013 - File: Select Project Portfolio (Alt-F, L)
+Closed by witness since this register was cut: `K013` is now VERIFIED on `docs/workspace/evidence/line5-portfolio-v26-2026-12-11/summary.md` - the
+`portfolio-v26.mjs` cascade on `c12761b40`, 8 scenarios / 0 failures, apiFailures 0, consoleErrors 0, exceptions 0, confirmPrompts 0, bundle
+fingerprint `8b0fe101ce8ea952`. Its retired premise, quoted verbatim from the row this script just
+flipped:
 
-- Help reference: Using Hot Keys, PDF p.43 / printed p.14
-- Expected: Alt+F then L executes "Select Project Portfolio"
-- Cause: `BLOCKED_MISSING_SURFACE`
-- Measured: menu opened by Alt+F: yes | row on L: file.open-layout | "Select Project Portfolio" is modelled as file.settings on E | ran: active-window+window-strip+dom-structure:13030->13122+dom-structure:13030->13142 | selection precondition: 1 row(s)
-- CUBI side today: menu "workspace" (13 rows) opens on Alt+F via apps/web/src/workspace-desktop-shell.ts; the row bound to L is file.open-layout command=layout.open
-- Needed to close: Schedule the portfolio/business-domain surface, then bind Alt+F, L.
-- Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 76 "Business Domains / Portfolios" - Missing
-- Disposition: build queue - implementation + test + operational witness
+> Help's File > Select Project Portfolio needs the portfolio picker the inventory still records as Missing; CUBI's Alt+F, L is the Layout row, and the audit must not open a fake portfolio dialog to make the letter answer.
+
+and its retired ask ("Schedule the portfolio/business-domain surface, then bind Alt+F, L.") are both falsified by that run: Alt+F,L raises the "Select a Portfolio"
+dialog over the session's own portfolio register, OK narrows the project register to that portfolio's
+projects, and switching portfolios closes the browser's open project tabs. What the row does not claim:
+portfolio authoring stays Missing at workspace-dialog-inventory.md line 76, and the close-all step is
+browser-local rather than a server-side project close, so Help's "Click Yes" confirmation (pages.txt:6754)
+has no CUBI counterpart - the run recorded zero confirm prompts.
 
 ### ENG-KEY-K014 - File: Commit Change (Alt-F, M)
 
@@ -113,71 +117,36 @@ the labels actually mean, counted from the cause strings:
 - Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 29 "Bar Chart Options" - Partial (link toggle only)
 - Disposition: build queue - implementation + test + operational witness
 
-### ENG-KEY-K098 - Tools: Reports (Alt-T, P, P)
-
-- Help reference: Using Hot Keys, PDF p.45 / printed p.16
-- Expected: Alt+T then P opens the submenu, then P executes "Reports"
-- Cause: `BLOCKED_MISSING_SURFACE`
-- Measured: model: PARENT_NOT_SUBMENU | flyout opened by P: no | row on P: none | third key ran: dom-structure:12744->12926, key not consumed
-- CUBI side today: apps/web/src/workspace-desktop-shell.ts: renderSubmenuItem publishes data-desktop-submenu-trigger and each row its own data-desktop-item-access; tools > no flyout for tools.reports
-- Needed to close: Schedule the report runner slice.
-- Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 64 "Reports runner" - Missing
-- Disposition: CB-19 re-probe on current main (the disposition predates surfaces that have since landed)
-
-### ENG-KEY-K099 - Tools: Report Groups (Alt-T, P, G)
-
-- Help reference: Using Hot Keys, PDF p.45 / printed p.16
-- Expected: Alt+T then P opens the submenu, then G executes "Report Groups"
-- Cause: `BLOCKED_MISSING_SURFACE`
-- Measured: model: PARENT_NOT_SUBMENU | flyout opened by P: no | row on G: none | third key ran: no, key not consumed
-- CUBI side today: apps/web/src/workspace-desktop-shell.ts: renderSubmenuItem publishes data-desktop-submenu-trigger and each row its own data-desktop-item-access; tools > no flyout for tools.reports
-- Needed to close: Schedule the report runner slice.
-- Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 64 "Reports runner" - Missing
-- Disposition: CB-19 re-probe on current main (the disposition predates surfaces that have since landed)
-
-### ENG-KEY-K100 - Tools: Batch Reports (Alt-T, P, B)
-
-- Help reference: Using Hot Keys, PDF p.45 / printed p.16
-- Expected: Alt+T then P opens the submenu, then B executes "Batch Reports"
-- Cause: `BLOCKED_MISSING_SURFACE`
-- Measured: model: PARENT_NOT_SUBMENU | flyout opened by P: no | row on B: none | third key ran: no, key not consumed
-- CUBI side today: apps/web/src/workspace-desktop-shell.ts: renderSubmenuItem publishes data-desktop-submenu-trigger and each row its own data-desktop-item-access; tools > no flyout for tools.reports
-- Needed to close: Schedule the report runner slice.
-- Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 64 "Reports runner" - Missing
-- Disposition: CB-19 re-probe on current main (the disposition predates surfaces that have since landed)
-
-### ENG-KEY-K101 - Tools: Report Wizard (Alt-T, W)
-
-- Help reference: Using Hot Keys, PDF p.45 / printed p.16
-- Expected: Alt+T then W executes "Report Wizard"
-- Cause: `BLOCKED_MISSING_SURFACE`
-- Measured: menu opened by Alt+T: yes | row on W: tools.generate-report (disabled) | "Report Wizard" is modelled as tools.period-performance on O | reason shown: Berichtserstellung ist in diesem Arbeitsbereich noch nicht verfügbar | selection precondition: 1 row(s)
-- CUBI side today: menu "tools" (15 rows) opens on Alt+T via apps/web/src/workspace-desktop-shell.ts; the row bound to W is tools.generate-report
-- Needed to close: Schedule the report runner slice.
-- Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 64 "Reports runner" - Missing
-- Disposition: CB-19 re-probe on current main (the disposition predates surfaces that have since landed)
+Closed by witness since this register was cut: `K098`-`K101` (the Tools > Reports flyout and the Report
+Wizard) are now VERIFIED on `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md` - the 2026-12-11 cascade on `6d7f1d91a`,
+7 scenarios / 0 failures, apiFailures 0, consoleErrors 0, exceptions 0, confirmPrompts 0. Their `BLOCKED_MISSING_SURFACE` premise ("No report-runner surface exists in CUBI, so the shortcut would open nothing.") is
+falsified by that run: the flyout exists with Help's own letters, every row opens the surface Help names, and
+the writes persist. The runner itself is still absent, so line 64 of
+`docs/workspace/architecture/workspace-dialog-inventory.md` stays Missing, and no row here claims a previewed or
+exported report. The five rows whose MD cells had drifted from the TSV (K089, K090, K091, K130, K133) were
+regenerated from the TSV in the same pass, and the matrix's own `Divergence classes` line was rebuilt from it.
 
 ### ENG-KEY-K104 - Tools: Activity Layouts (Alt-T, P, A)
 
-- Help reference: Using Hot Keys, PDF p.45 / printed p.16
+- Help reference: Using Hot Keys, PDF p.45 / printed p.16; "Publishing activity and tracking layouts" pages.txt:22790-22803; procedure "Publish Activity layouts" pages.txt:22913-22919; "Select Activity Layouts to Publish" dialog box pages.txt:35611-35617
 - Expected: Alt+T then P opens the submenu, then A executes "Activity Layouts"
 - Cause: `BLOCKED_SURFACE_PARTIAL`
-- Measured: model: PARENT_NOT_SUBMENU | flyout opened by P: no | row on A: none | third key ran: dom-structure:12744->12926, key not consumed
-- CUBI side today: apps/web/src/workspace-desktop-shell.ts: renderSubmenuItem publishes data-desktop-submenu-trigger and each row its own data-desktop-item-access; tools > no flyout for tools.reports
-- Needed to close: Schedule the layout manager slice, then bind Alt+T, P, A.
-- Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 32 "Layout Manager (New/Open/Save As/Delete/Import/Export)" - Partial (API + undo, no manager) + docs/workspace/architecture/p6-to-cubi-mapping-matrix.md > 'Commands retired from CUBI' row 126 "Layouts ~40%"
-- Disposition: CB-19 re-probe on current main (the disposition predates surfaces that have since landed)
+- Measured: CB-27 functional witness on the served build (`0fd7cbd03`, 10 scenarios, 0 failures): `Alt-T, B, A` opens the dialog headed "Select Activity Layouts to Publish" with Help's single "Activity View Name" column, and its rows are exactly the stored activity layouts (dialog names = register names = `Classic Schedule Layout`); Select wrote `Classic-Schedule-Layout.publish.html`, 3134 bytes, 14 body rows × 8 headings taken from that layout's own visible columns; narrowing the grid to 1 of 14 painted rows still published all 14 rows (Help pages.txt:22801); 0 register writes. The catalogue reading this row carried - `PARENT_NOT_SUBMENU`, no row on A, key not consumed - is superseded by that run.
+- CUBI side today: `apps/web/src/workspace-desktop-shell.ts` renders Tools > Publish as a flyout whose layout rows are real commands, and `apps/web/src/workspace-dialogs.ts` opens the picker; the picker carries no `Display Options bar` and no location-and-filename step, because the browser's download folder is the location.
+- Needed to close: Owner picks the route - re-letter Tools so Publish can hold Help's P (Reports and Update Progress move; cost is the shipped-letter tests plus rows K098-K102), or record `Alt-T, B, A` as the divergence and schedule the Display Options bar inside the publish picker.
+- Cite: docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md + docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/publish-layouts-v26.json + docs/workspace/architecture/workspace-dialog-inventory.md row 32 "Layout Manager (New/Open/Save As/Delete/Import/Export)" - Partial (API + undo, no manager)
+- Disposition: CB-27 witness on `0fd7cbd03`; the row stays `BLOCKED` with `evidence_basis` PROBED - the surface is proven, the two Help-described gaps are open. Not flipped on this witness alone.
 
 ### ENG-KEY-K105 - Tools: Tracking Layouts (Alt-T, P, T)
 
-- Help reference: Using Hot Keys, PDF p.45 / printed p.16
+- Help reference: Using Hot Keys, PDF p.45 / printed p.16; procedure "Publish tracking layouts" pages.txt:22922-22928; "Select Tracking Layouts to Publish" dialog box pages.txt:36279-36286
 - Expected: Alt+T then P opens the submenu, then T executes "Tracking Layouts"
 - Cause: `BLOCKED_SURFACE_PARTIAL`
-- Measured: model: PARENT_NOT_SUBMENU | flyout opened by P: no | row on T: none | third key ran: no, key not consumed
-- CUBI side today: apps/web/src/workspace-desktop-shell.ts: renderSubmenuItem publishes data-desktop-submenu-trigger and each row its own data-desktop-item-access; tools > no flyout for tools.reports
-- Needed to close: Approve the tracking-layout contract, then bind Alt+T, P, T.
-- Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 32 "Layout Manager" - Partial + docs/workspace/architecture/p6-tracking-layout-contract-request.md
-- Disposition: CB-19 re-probe on current main (the disposition predates surfaces that have since landed)
+- Measured: same witness: `Alt-T, B, T` opens "Select Tracking Layouts to Publish" with Help's own "Tracking Layout" and "Display Type" columns over 15 stored layouts (15 dialog rows = 15 server rows, including the 2 layouts the run seeded); Select wrote `CB27-Publish-Table-0FD7CBD84584.publish.html`, 2268 bytes, 14 rows × 4 headings, with the hidden pane absent from the file; clicking the Display Type label 3 times reordered the display while the stored register kept its order and revision and issued 0 writes. The catalogue reading this row carried - `PARENT_NOT_SUBMENU`, no row on T, key not consumed - is superseded by that run.
+- CUBI side today: the tracking-layout register is live through the same API and the publish picker reads it, so the contract request this row waited on is delivered; the picker still has no `Display Options bar` (Help pages.txt:36282 restricts it to fonts and colors) and no location-and-filename step.
+- Needed to close: Same route decision as K104 (the parent letter, and the Display Options bar in the publish picker). The tracking-layout contract request can be closed as delivered.
+- Cite: docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md + docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/publish-layouts-v26.json + docs/workspace/architecture/p6-tracking-layout-contract-request.md
+- Disposition: CB-27 witness on `0fd7cbd03`; the row stays `BLOCKED` with `evidence_basis` PROBED. Not flipped on this witness alone.
 
 ### ENG-KEY-K106 - Admin: Users (Alt-A, U)
 

@@ -1,0 +1,12 @@
+
+
+  dist\web\src\main.bundle.js                         4.9mb
+  dist\web\src\global-assistant-launcher.bundle.js  581.5kb
+  dist\web\src\ai-workbench-entry.bundle.js         545.4kb
+  dist\web\src\landing-entry.bundle.js              503.6kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 13121ms
+BUILD_EXIT=0
+5fc631c5d99cffcb878208da0b259116 *dist/web/src/main.bundle.js
+-rw-r--r-- 1 SAAM FF 197121 5173543 07:21 dist/web/src/main.bundle.js
