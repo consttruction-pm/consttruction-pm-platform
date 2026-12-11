@@ -18,7 +18,7 @@ This document defines how the Qoder plugin reports capability availability. It i
 | Command orchestration | Implemented foundation | Deterministic read/planning layer; not a full provider-backed operational assistant |
 | Risk register | WIRED_WRITE | Risk create/edit and audit; quantitative analysis coverage incomplete |
 | Project analysis | WIRED_READ | Canonical workspace/baseline/EVM read; resource/forecast not established |
-| Import staging | PARTIAL | Register-level exchange only; full project import/apply absent |
+| Import staging | WIRED_WRITE | Cell/field-level fidelity engines for Excel, P6 XER, P6 XML, MS Project XML; reverse mapping; calendar/baseline protection; round-trip verification; seven-tab staging workflow; 188 tests passing. Real-account tests BLOCKED (database). Reference workbook BLOCKED. |
 | Schedule scenarios | BLOCKED | Persisted revision-bound scenario service absent |
 | Decision & approval | PARTIAL | Enterprise approvals exist; Engineering exact-version proposal/execution lifecycle incomplete |
 | Enterprise assistant reuse | PLANNED | Requires stable shared contracts and Enterprise service coverage |
