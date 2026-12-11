@@ -32,6 +32,12 @@
  * new files and type a filename" step has no browser equivalent either; the download folder is the location.
  * Both stay proposals for the owner, not flips of K104/K105.
  *
+ * One more lesson the file carries so it is not repeated: S4b proves the published file ignores the view, so
+ * it must first narrow the view. The second run typed "1" and the grid stayed at 14/14 - correct behaviour,
+ * because the search haystack is id + code + name + WBS + every cell value (workspace-filter-sort.ts:19-27)
+ * and every row contains a "1" somewhere. The term is now derived from the painted names and the narrowing is
+ * asserted, so the scenario can only pass on a view that is genuinely smaller than the project.
+ *
  * Usage (against a preview running the bundles this checkout builds):
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/publish-layouts-v26.mjs
  */
@@ -496,6 +502,25 @@ function escapeRegex(value) {
 }
 
 /**
+ * A quick-search term that actually narrows the painted grid. searchableText() (apps/web/src/
+ * workspace-filter-sort.ts:19-27) folds the id, code, name, WBS id and every cell value into one
+ * lower-cased haystack, and the query is token-AND, so a lone digit matches every row: the first
+ * CB-27 run typed "1" and the view stayed at 14/14 for the correct reason. This walks the names the
+ * grid really showed and keeps a word that belongs to exactly one of them, so the narrowing S4b
+ * depends on is measured rather than assumed.
+ */
+function discriminatingToken(names) {
+  const words = (value) => String(value).toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 4);
+  const seen = new Map();
+  for (const name of names) {
+    for (const word of new Set(words(name))) seen.set(word, (seen.get(word) ?? 0) + 1);
+  }
+  const own = words(names[0] ?? "");
+  const unique = own.find((word) => seen.get(word) === 1);
+  return unique ?? String(names[0] ?? "").trim();
+}
+
+/**
  * The stored document is `newLayoutDocument`'s shape; the server assigns id, revision and owner. Rules read
  * from the contract module rather than guessed: a column list whose `order` is not contiguous from 0 is
  * refused (`TRACKING_LAYOUT_COLUMNS_NOT_NORMALIZED`), the top pane has to match the kind
@@ -862,12 +887,14 @@ async function main() {
       // Help p.146: "Regardless of the view settings, layouts are published with all project elements
       // expanded." So narrow the grid first, then publish and count the rows the file carries.
       const wide = await gridView(page);
+      const term = discriminatingToken(wide.names);
+      assert(term.length >= 4, `no quick-search term could be derived from the painted names: ${JSON.stringify(wide.names)}`);
       const applied = await page.evaluate(`(() => {
         const box = document.querySelector("[data-activity-filter]");
         if (!box) return { applied: false, reason: "no quick-search control" };
-        box.value = "1";
+        box.value = ${JSON.stringify(term)};
         box.dispatchEvent(new Event("input", { bubbles: true }));
-        return { applied: true };
+        return { applied: true, value: box.value };
       })()`);
       assert(applied.applied, `the view has no quick-search control to narrow it: ${JSON.stringify(applied)}`);
       let narrowed = wide;
@@ -875,8 +902,10 @@ async function main() {
         await sleep(250);
         narrowed = await gridView(page);
       }
-      assert(narrowed.searchMatched < wide.total, `the quick search narrowed nothing: ${JSON.stringify({ wide, narrowed })}`);
+      assert(narrowed.searchMatched < wide.total, `the quick search "${term}" narrowed nothing: ${JSON.stringify({ wide, narrowed })}`);
       assert(narrowed.total === wide.total, `narrowing the view changed the read model's total: ${JSON.stringify({ wide, narrowed })}`);
+      assert(narrowed.paintedRows < wide.paintedRows,
+        `the search scope shrank but the painted grid did not: ${JSON.stringify({ paintedWide: wide.paintedRows, paintedNarrow: narrowed.paintedRows, narrowed })}`);
       // Re-open through the keys: the claim is about the published file, and a register that survived a
       // re-render would make the "regardless of the view settings" evidence ambiguous.
       await resetSurface(page);
@@ -887,7 +916,7 @@ async function main() {
       await pressSelect(page, ACTIVITY_DIALOG);
       const file = await waitForNewDownload(beforeFiles);
       const body = snapshotBodyRows(file.text);
-      downloads.push({ kind: "activity-while-narrowed", fileName: file.fileName, bytes: file.bytes, bodyRows: body.length, gridSearchMatched: narrowed.searchMatched });
+      downloads.push({ kind: "activity-while-narrowed", fileName: file.fileName, bytes: file.bytes, bodyRows: body.length, gridSearchMatched: narrowed.searchMatched, gridSearchTerm: term });
       assert(body.length === wide.total,
         `snapshot wrote ${body.length} rows while the grid showed ${narrowed.searchMatched} of ${wide.total}: Help publishes all elements regardless of the view`);
       await page.evaluate(`(() => {
@@ -901,6 +930,7 @@ async function main() {
       const restored = await gridView(page);
       assert(restored.searchMatched === wide.total, `clearing the quick search did not restore the view: ${JSON.stringify({ wide, restored })}`);
       return {
+        searchTerm: term,
         gridWide: { total: wide.total, search: wide.searchMatched, painted: wide.paintedRows },
         gridNarrow: { total: narrowed.total, search: narrowed.searchMatched, visible: narrowed.visible, painted: narrowed.paintedRows },
         snapshotRows: body.length,
