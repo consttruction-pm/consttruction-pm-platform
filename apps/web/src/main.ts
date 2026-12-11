@@ -261,6 +261,10 @@ import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
+// UTIL-002c: File > Check Out / File > Check In (Help v26 pages.txt:2832 and :2849) open the Ch.13
+// wizard, which drives the served p6-remote-exchange.v1 contract.
+import { mountWorkspaceRemoteExchangeDialog } from "./workspace-remote-exchange.js";
+import type { RemoteExchangeProcedure } from "./remote-exchange-api.js";
 import { mountWorkspaceReplaceDialog } from "./workspace-replace.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
@@ -2873,6 +2877,39 @@ function renderApp(
         activateWindow("project");
         openWorkspaceDrawer(container, "[data-tools-drawer]");
         return;
+      case "file.check-out":
+      case "file.check-in": {
+        // Help v26 File > Check Out "Starts the Check Out wizard. Use the Check Out wizard to check
+        // out any open project" (pages.txt:2849-2852) and File > Check In "…check in open projects
+        // you currently have checked out" (pages.txt:2832-2837). Both open the Ch.13 wizard on the
+        // procedure the menu row names, and the wizard reads its windows, its selectable projects and
+        // its Finish gate from the served p6-remote-exchange.v1 session rather than from this shell.
+        // The two inputs Finish needs come from the workspace's own state: the activities are the
+        // rows the interchange API exports (Ch.13's XML target is that same document), and the
+        // baseline names are the project's stored baselines, read before the dialog mounts because
+        // p.3 offers them as a selection rather than a free-text guess. A Finish writes the register's
+        // lease through ProjectLifecycleAPI, so the workspace is re-read on apply and on close, the
+        // same way the other write dialogs do it.
+        const procedure: RemoteExchangeProcedure =
+          command === "file.check-out" ? "check-out-xml" : "check-in-xml";
+        const transport = new FetchApiTransport(window.location.origin);
+        void (async () => {
+          const listed = await loadBaselines(transport, state.context);
+          mountWorkspaceRemoteExchangeDialog({
+            transport,
+            context: state.context,
+            locale: state.locale,
+            canRecord: canWriteProject(activeWorkspaceRoles),
+            projects: currentBootstrap?.openableProjects() ?? [],
+            activities: state.activities.map((activity) => ({ id: activity.id, name: activity.name })),
+            baselines: listed.ok ? listed.data.map((baseline) => baseline.name) : [],
+            initialProcedure: procedure,
+            onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+            onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          });
+        })();
+        return;
+      }
       case "file.print":
         window.print();
         return;

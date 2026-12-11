@@ -97,7 +97,7 @@ Submenu mappings:
 
 | Reference command | Decision |
 | --- | --- |
-| Check In / Check Out | Retired: no checkout model |
+| Check In / Check Out | Retired: no checkout model — superseded 2026-12-11 for the wizard half: Help v26 Ch.13's remote-project exchange is mounted as the File-menu commands `file.check-out` / `file.check-in` (toolbar registrations `project.check-out` / `project.check-in`) over the served `p6-remote-exchange.v1` contract, PR #2398, evidence `docs/workspace/evidence/util-002c-remote-exchange-2026-12-11/`. Status `WIRED_WRITE`, not `VERIFIED` (the deployed witness still needs the owner's production test account). The keyboard-parity rows K011/K012 and the blocked-divergence inventory entries that quote this cell were measured before those menu rows existed and need the keyboard line's re-measurement. |
 | Send Project (XER email) | Retired |
 | Send to Unifier | Retired |
 | Job Services / Job Status | Retired from workspace |

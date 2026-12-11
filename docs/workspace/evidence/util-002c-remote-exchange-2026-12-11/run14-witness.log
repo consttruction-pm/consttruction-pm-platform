@@ -1,0 +1,390 @@
+HEAD=1f5ce666c0990dd46b21e6e3370903c0823b8823
+DISK_BUNDLE=cc9d4a0e0dd50a19e2d450bada7b9186 *apps/web/dist/web/src/main.bundle.js
+PORT_FREE=4377
+PREVIEW_PID=61197
+HEALTH=200 after 4 polls
+SERVED_MD5=cc9d4a0e0dd50a19e2d450bada7b9186 DISK_MD5=cc9d4a0e0dd50a19e2d450bada7b9186
+SERVED_BUNDLE_MATCHES=yes
+  captured remote-exchange-v26/c0-capture-canary-before.png md5=f520e5870d9289dbf08038c229bac055
+  captured remote-exchange-v26/c0-capture-canary-after.png md5=9dbad0ab2e071b401cb991be4877b64b
+
+[S1] File > Check In / Check Out reach both wizards with Help's chords and icons
+  captured remote-exchange-v26/s1-check-out-window-en.png md5=6872635855d7cbbcad658b152696235e
+  PASS S1. File > Check In / Check Out reach both wizards with Help's chords and icons
+
+[S2] the window shows the server's first window and the lease token of its session
+  WARNING s2-first-window-en.png is byte-identical to an earlier frame (6872635855d7cbbcad658b152696235e)
+  captured remote-exchange-v26/s2-first-window-en.png md5=6872635855d7cbbcad658b152696235e
+  PASS S2. the window shows the server's first window and the lease token of its session
+
+[S3] a project this session has not opened is greyed, as p.2 requires
+  WARNING s3-greyed-projects-en.png is byte-identical to an earlier frame (6872635855d7cbbcad658b152696235e)
+  captured remote-exchange-v26/s3-greyed-projects-en.png md5=6872635855d7cbbcad658b152696235e
+  PASS S3. a project this session has not opened is greyed, as p.2 requires
+
+[S4] Prev / Next walk the server's windows and Finish waits for the last one
+    hop 0: index=0 window=open-projects next=on finish=off busy=false error=- note="Lease token: 0 · windows: 6 · at Finish: no"
+    hop 1: index=1 window=file-check-out next=on finish=off busy=false error=- note="Lease token: 0 · windows: 6 · at Finish: no"
+    hop 2: index=2 window=project-selection next=on finish=off busy=false error=- note="Lease token: 0 · windows: 6 · at Finish: no"
+    hop 3: index=3 window=baselines-to-export next=on finish=off busy=false error=- note="Lease token: 0 · windows: 6 · at Finish: no"
+    hop 4: index=4 window=target next=on finish=off busy=false error=- note="Lease token: 0 · windows: 6 · at Finish: no"
+    hop 5: index=5 window=finish next=off finish=on busy=false error=- note="Lease token: 0 · windows: 6 · at Finish: yes"
+  captured remote-exchange-v26/s4-last-window-en.png md5=6e8495fac21645d04a8ff37dc5816350
+  PASS S4. Prev / Next walk the server's windows and Finish waits for the last one
+
+[S5] Finish takes the lease through the lifecycle authority: refused without it, real with it
+  captured remote-exchange-v26/s5-planner-refused-en.png md5=fe1a8ee93b5d172b2d9c2be3e3c158de
+  captured remote-exchange-v26/s5-checked-out-en.png md5=3397f0a94ad73d29aca595eaeed22d0b
+  PASS S5. Finish takes the lease through the lifecycle authority: refused without it, real with it
+
+[S6] another member's activity write is refused while the lease stands
+  captured remote-exchange-v26/s6-check-in-as-planner.png md5=de5ee0d283a61c6da5dce3430e9626da
+  PASS S6. another member's activity write is refused while the lease stands
+
+[S7] the holder checks the same document in, the lease releases, and the write is admitted
+  captured remote-exchange-v26/s7-source-file-en.png md5=3ffc4b12cfcddc562589e2c89d519b6c
+  captured remote-exchange-v26/s7-import-action-refused-en.png md5=05d9dc95f80d373554a0e7a8777d453d
+  captured remote-exchange-v26/s7-update-options-no-connection-en.png md5=ed5f55763cce91bb3d563d45e88e5eac
+  captured remote-exchange-v26/s7-currency-type-en.png md5=d106905a2ba61b0ed6615c8df1650340
+  captured remote-exchange-v26/s7-currency-refused-en.png md5=7334a8a0db3e3320309280a25080c24e
+  captured remote-exchange-v26/s7-finish-needs-document-en.png md5=b9c73f790b31d8e05c4d87324540129b
+  captured remote-exchange-v26/s7-checked-in-en.png md5=8e82646d7701cdfc4e3668fd5911eaa9
+  PASS S7. the holder checks the same document in, the lease releases, and the write is admitted
+
+[S8] with the lease gone the same member's write is no longer refused
+  PASS S8. with the lease gone the same member's write is no longer refused
+
+[S9] a read-only account is refused the wizard, the write and the lease
+  captured remote-exchange-v26/s9-check-out-fa-1280.png md5=540e416a26cd70089e1e9e53a043fe45
+  captured remote-exchange-v26/s9-shell-fa-1280.png md5=7296b41e041f35aeef6123d4120338f4
+  PASS S9. a read-only account is refused the wizard, the write and the lease
+
+SCENARIOS 9 passed, 0 failed of 9 · exchange calls 120 · frames 18/16 distinct
+{
+  "contract": "cubi-remote-exchange-v26.v1",
+  "url": "http://127.0.0.1:4377",
+  "testedCodeSha": "1f5ce666c0990dd46b21e6e3370903c0823b8823",
+  "gitHead": "1f5ce666c0990dd46b21e6e3370903c0823b8823",
+  "projectId": "preview-rps-01",
+  "capturedAt": "2026-12-11T04:09:39.974Z",
+  "bundle": [
+    {
+      "src": "/dist/main.bundle.js",
+      "bytes": 5201355,
+      "md5": "cc9d4a0e0dd50a19e2d450bada7b9186"
+    }
+  ],
+  "catalogue": {
+    "contract": "p6-remote-exchange.v1",
+    "procedures": [
+      {
+        "id": "check-out-xml",
+        "windows": [
+          "open-projects",
+          "file-check-out",
+          "project-selection",
+          "baselines-to-export",
+          "target",
+          "finish"
+        ],
+        "title": "Check out a project to XML",
+        "menu_path": "File > Check Out"
+      },
+      {
+        "id": "check-out-local-database",
+        "windows": [
+          "open-projects",
+          "file-check-out",
+          "project-selection",
+          "baselines-to-export",
+          "target",
+          "local-database-credentials",
+          "finish"
+        ],
+        "title": "Check out a project to P6 Pro Local Database",
+        "menu_path": "File > Check Out"
+      },
+      {
+        "id": "check-in-xml",
+        "windows": [
+          "open-projects",
+          "file-check-in",
+          "source-file",
+          "import-action",
+          "baselines-to-import",
+          "update-project-options",
+          "finish"
+        ],
+        "title": "Check in a project from XML",
+        "menu_path": "File > Check In"
+      },
+      {
+        "id": "check-in-local-database",
+        "windows": [
+          "login-eppm-database",
+          "open-projects",
+          "file-check-in",
+          "source-database",
+          "local-database-credentials",
+          "project-selection",
+          "baselines-to-import",
+          "finish"
+        ],
+        "title": "Check in a project from P6 Pro Local Database",
+        "menu_path": "File > Check In"
+      }
+    ]
+  },
+  "lease": {
+    "start": {
+      "checkout_state": "checked_in",
+      "checked_out_by": ""
+    },
+    "plannerFinish": {
+      "code": "REMOTE_EXCHANGE_INTERCHANGE_DENIED",
+      "checkout_state": "checked_in"
+    },
+    "afterCheckOut": {
+      "checkout_state": "checked_out",
+      "checked_out_by": "preview-admin",
+      "checked_out_at": "2026-12-11T04:10:33.535462+00:00"
+    },
+    "writeWhileCheckedOut": {
+      "status": 409,
+      "code": "PROJECT_CHECKED_OUT_BY_OTHER",
+      "wbs_id": "WBS-RPS-ROOT"
+    },
+    "otherMemberSeesCheckedOut": [
+      "CUBI-REF-003: This project is not checked out, so there is no lease to give back.",
+      "CUBI-REF-002: This project is not checked out, so there is no lease to give back.",
+      "CUBI-REF-001: This project is not checked out, so there is no lease to give back.",
+      "preview-nse-02: This project is not checked out, so there is no lease to give back."
+    ],
+    "plannerExchangeRefusals": [],
+    "afterCheckIn": {
+      "checkout_state": "checked_in",
+      "checked_out_by": ""
+    },
+    "writeAfterCheckIn": {
+      "status": 201,
+      "code": null
+    },
+    "viewer_open": {
+      "status": 403,
+      "code": "REMOTE_EXCHANGE_WRITE_NOT_AUTHORIZED",
+      "draft_observed": false
+    },
+    "viewerApply": {
+      "status": 403,
+      "code": "REMOTE_EXCHANGE_WRITE_NOT_AUTHORIZED"
+    }
+  },
+  "scenarios": [
+    "S1:pass",
+    "S2:pass",
+    "S3:pass",
+    "S4:pass",
+    "S5:pass",
+    "S6:pass",
+    "S7:pass",
+    "S8:pass",
+    "S9:pass"
+  ],
+  "screenshots": [
+    {
+      "name": "c0-capture-canary-before.png",
+      "md5": "f520e5870d9289dbf08038c229bac055",
+      "bytes": 421024
+    },
+    {
+      "name": "c0-capture-canary-after.png",
+      "md5": "9dbad0ab2e071b401cb991be4877b64b",
+      "bytes": 367489
+    },
+    {
+      "name": "s1-check-out-window-en.png",
+      "md5": "6872635855d7cbbcad658b152696235e",
+      "bytes": 243741
+    },
+    {
+      "name": "s2-first-window-en.png",
+      "md5": "6872635855d7cbbcad658b152696235e",
+      "bytes": 243741
+    },
+    {
+      "name": "s3-greyed-projects-en.png",
+      "md5": "6872635855d7cbbcad658b152696235e",
+      "bytes": 243741
+    },
+    {
+      "name": "s4-last-window-en.png",
+      "md5": "6e8495fac21645d04a8ff37dc5816350",
+      "bytes": 227467
+    },
+    {
+      "name": "s5-planner-refused-en.png",
+      "md5": "fe1a8ee93b5d172b2d9c2be3e3c158de",
+      "bytes": 227466
+    },
+    {
+      "name": "s5-checked-out-en.png",
+      "md5": "3397f0a94ad73d29aca595eaeed22d0b",
+      "bytes": 219606
+    },
+    {
+      "name": "s6-check-in-as-planner.png",
+      "md5": "de5ee0d283a61c6da5dce3430e9626da",
+      "bytes": 240050
+    },
+    {
+      "name": "s7-source-file-en.png",
+      "md5": "3ffc4b12cfcddc562589e2c89d519b6c",
+      "bytes": 213628
+    },
+    {
+      "name": "s7-import-action-refused-en.png",
+      "md5": "05d9dc95f80d373554a0e7a8777d453d",
+      "bytes": 221436
+    },
+    {
+      "name": "s7-update-options-no-connection-en.png",
+      "md5": "ed5f55763cce91bb3d563d45e88e5eac",
+      "bytes": 235665
+    },
+    {
+      "name": "s7-currency-type-en.png",
+      "md5": "d106905a2ba61b0ed6615c8df1650340",
+      "bytes": 220979
+    },
+    {
+      "name": "s7-currency-refused-en.png",
+      "md5": "7334a8a0db3e3320309280a25080c24e",
+      "bytes": 225557
+    },
+    {
+      "name": "s7-finish-needs-document-en.png",
+      "md5": "b9c73f790b31d8e05c4d87324540129b",
+      "bytes": 234531
+    },
+    {
+      "name": "s7-checked-in-en.png",
+      "md5": "8e82646d7701cdfc4e3668fd5911eaa9",
+      "bytes": 215376
+    },
+    {
+      "name": "s9-check-out-fa-1280.png",
+      "md5": "540e416a26cd70089e1e9e53a043fe45",
+      "bytes": 102466
+    },
+    {
+      "name": "s9-shell-fa-1280.png",
+      "md5": "7296b41e041f35aeef6123d4120338f4",
+      "bytes": 100748
+    }
+  ],
+  "failures": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "exchangeCallCount": 120,
+  "captureCanary": {
+    "before": "f520e5870d9289dbf08038c229bac055",
+    "after": "9dbad0ab2e071b401cb991be4877b64b"
+  },
+  "currency": {
+    "branch": "offered",
+    "offered_codes": [
+      "USD"
+    ],
+    "select_on_window": true,
+    "register_before_declaration": [
+      "open-projects",
+      "file-check-in",
+      "source-file",
+      "import-action",
+      "baselines-to-import",
+      "update-project-options",
+      "finish"
+    ],
+    "register_after_declaration": [
+      "open-projects",
+      "file-check-in",
+      "source-file",
+      "import-action",
+      "baselines-to-import",
+      "update-project-options*",
+      "currency-type",
+      "finish"
+    ],
+    "chosen": "USD",
+    "session_status": 200,
+    "served_currency_types": [
+      "USD"
+    ],
+    "served_currency_type": "USD",
+    "finish_panel_excerpt": "Finish will Import the document and give the project back (Import Action: update-existing, Currency: USD) Existing global data which is used in the project is not updated when you check in a project. Order: import-then-release Once a projec"
+  },
+  "expectedRefusals": [
+    {
+      "status": 403,
+      "url": "/apply"
+    },
+    {
+      "status": 400,
+      "url": "/advance"
+    },
+    {
+      "status": 400,
+      "url": "/advance"
+    },
+    {
+      "status": 403,
+      "url": "/p6/remote-exchange/sessions"
+    },
+    {
+      "status": 403,
+      "url": "/api/projects/preview-rps-01/p6/remote-exchange/sessions"
+    },
+    {
+      "status": 403,
+      "url": "/api/projects/preview-rps-01/p6/remote-exchange/sessions"
+    }
+  ],
+  "exceptions": [],
+  "exchangeCalls": {
+    "total": 120,
+    "requests": 60,
+    "responses": 60,
+    "byStatus": {
+      "200": 49,
+      "201": 5,
+      "204": 1,
+      "400": 2,
+      "403": 3
+    },
+    "byEndpoint": {
+      "/catalogue": 6,
+      "/sessions": 6,
+      "/sessions/93b3ebc248924abab7f381cb321c6ff3": 1,
+      "/sessions/<id>/advance": 33,
+      "/sessions/<id>/preview": 5,
+      "/sessions/<id>/apply": 3,
+      "/sessions/09f47dde9a044f5d933485f809e1f946": 1,
+      "/sessions/a72c1d2ec43749f583defa00c836c68e": 5
+    }
+  },
+  "frames": {
+    "total": 18,
+    "distinct": 16,
+    "must_differ": [
+      "s1-check-out-window-en.png!=s4-last-window-en.png",
+      "s5-planner-refused-en.png!=s5-checked-out-en.png",
+      "s5-checked-out-en.png!=s7-checked-in-en.png"
+    ]
+  },
+  "passed": 9,
+  "failed": 0,
+  "finishedAt": "2026-12-11T04:12:02.930Z"
+}
+WITNESS_EXIT=0
+PREVIEW_STOPPED
+WITNESS_STEP_EXIT=0
