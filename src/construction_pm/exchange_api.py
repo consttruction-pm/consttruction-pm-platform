@@ -82,6 +82,7 @@ class ExchangeAPI:
         context: AuthorizationContext,
         occurred_at: datetime,
         import_format: str = "csv",
+        root_policy: str = "reject",
     ) -> dict[str, Any]:
         try:
             result = self.service.preview_import(
@@ -91,6 +92,7 @@ class ExchangeAPI:
                 context=context,
                 occurred_at=occurred_at,
                 import_format=import_format,
+                root_policy=root_policy,
             )
         except Exception as exc:  # noqa: BLE001
             return _error_dto(exc)
@@ -106,6 +108,7 @@ class ExchangeAPI:
         context: AuthorizationContext,
         occurred_at: datetime,
         import_format: str = "csv",
+        root_policy: str = "reject",
     ) -> dict[str, Any]:
         try:
             result = self.service.apply_import(
@@ -116,6 +119,7 @@ class ExchangeAPI:
                 context=context,
                 occurred_at=occurred_at,
                 import_format=import_format,
+                root_policy=root_policy,
             )
         except Exception as exc:  # noqa: BLE001
             return _error_dto(exc)

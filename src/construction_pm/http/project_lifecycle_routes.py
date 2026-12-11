@@ -7557,6 +7557,9 @@ class ProjectLifecycleHttpRoutes:
                                         import_format=str(
                                             payload.get("format") or "csv"
                                         ),
+                                        root_policy=str(
+                                            payload.get("wbs_root_policy") or "reject"
+                                        ),
                                     )
                                 )
                             if method == "POST" and parts == ["import"]:
@@ -7571,6 +7574,9 @@ class ProjectLifecycleHttpRoutes:
                                     occurred_at=now,
                                     import_format=str(
                                         payload.get("format") or "csv"
+                                    ),
+                                    root_policy=str(
+                                        payload.get("wbs_root_policy") or "reject"
                                     ),
                                 )
                                 if (

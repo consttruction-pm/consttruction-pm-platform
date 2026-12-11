@@ -2451,6 +2451,20 @@ def open_preview_runtime(
             assignment_service=repositories.resource_assignment_service,
             expense_service=repositories.expense_service,
             transaction_manager=repositories.transaction_manager,
+            calendar_api=P6CalendarAPI(
+                repositories.calendars,
+                repositories.calendar_snapshots,
+                repositories.calendar_exceptions,
+                policy,
+                work_hours_repository=repositories.calendar_work_hours,
+                transaction_manager=repositories.transaction_manager,
+            ),
+            relationship_api=P6RelationshipAPI(
+                repositories.relationships,
+                policy,
+                repositories.activities,
+                checkout_lease=checkout_lease,
+            ),
         )
     )
     # The same append-only central audit register production uses, on the

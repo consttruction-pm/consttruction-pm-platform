@@ -16,9 +16,10 @@ import binascii
 import csv
 import hashlib
 import io
+import json
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping, Sequence
 
@@ -29,6 +30,21 @@ from .application.authorization import (
 )
 from .activity_master_repository import ActivityMaster, ActivityPersistenceError
 from .backend_p0.models import BackendScope
+from .calendar_exception_repository import (
+    EXCEPTION_DETAILED_WORK_HOURS,
+    EXCEPTION_NONWORK,
+    EXCEPTION_RESET_STANDARD,
+    EXCEPTION_TOTAL_WORK_HOURS,
+    CalendarException,
+)
+from .calendar_master_repository import (
+    CalendarMaster,
+    CalendarPersistenceError,
+)
+from .calendar_work_hours_repository import (
+    WORK_HOUR_KINDS,
+    CalendarWorkHourRule,
+)
 from .exchange_persistence import (
     ExchangeIdempotencyRecord,
     ExchangeIdempotencyReuse,
@@ -38,7 +54,10 @@ from .exchange_persistence import (
 from .observability import OperationalMetrics
 from .production_readiness import StructuredEventLogger
 from .p6_activity_master_api import P6ActivityMasterAPI
+from .p6_calendar_api import P6CalendarAPI, P6CalendarAPIError
+from .p6_data_limits import P6DataLimitError
 from .p6_expense_repository import P6Expense, P6ExpenseApplicationService
+from .p6_relationship_api import P6RelationshipAPI
 from .p6_resource_assignment_repository import (
     P6ResourceAssignment,
     P6ResourceAssignmentApplicationService,
@@ -46,7 +65,13 @@ from .p6_resource_assignment_repository import (
 from .p6_resource_master_api import P6ResourceAPI
 from .p6_resource_master_repository import RESOURCE_TYPES, P6Resource
 from .p6_wbs_master_api import P6WBSMasterAPI
+from .relationship_master_repository import (
+    RelationshipMaster,
+    RelationshipPersistenceError,
+)
 from .scheduling.activity import ActivityStatus, ActivityType
+from .scheduling.calendar_system import CalendarSystem
+from .scheduling.relationships import RelationshipType
 from .scheduling.time_duration import DurationUnit
 from .wbs_master_repository import WBSMaster, WBSParentKind, WBSPersistenceError
 
@@ -121,13 +146,50 @@ COST_COLUMNS = (
     "currency",
     "note",
 )
+CALENDAR_COLUMNS = (
+    "calendar_id",
+    "calendar_version",
+    "name",
+    "kind",
+    "calendar_type",
+    "base_calendar_id",
+    "base_calendar_version",
+    "definition_present",
+    "system",
+    "working_weekdays",
+    "holidays",
+    "daily_intervals",
+    "hours_per_day",
+    "hours_per_week",
+    "hours_per_month",
+    "hours_per_year",
+    "exceptions",
+    "work_hours",
+)
+RELATIONSHIP_COLUMNS = (
+    "relationship_id",
+    "predecessor_id",
+    "successor_id",
+    "relationship_type",
+    "lag_value",
+    "lag_unit",
+)
+# How an import resolves the file's WBS root against the one project-parent
+# node the target project is allowed to have.
+WBS_ROOT_POLICIES = ("reject", "map")
 EXCHANGE_DATASETS: dict[str, dict[str, Any]] = {
     "activities": {"columns": ACTIVITY_COLUMNS, "importable": True},
     "resources": {"columns": RESOURCE_COLUMNS, "importable": True},
     "risks": {"columns": RISK_COLUMNS, "importable": False},
-    "wbs": {"columns": WBS_COLUMNS, "importable": True},
+    "wbs": {
+        "columns": WBS_COLUMNS,
+        "importable": True,
+        "root_policies": WBS_ROOT_POLICIES,
+    },
     "assignments": {"columns": ASSIGNMENT_COLUMNS, "importable": True},
     "costs": {"columns": COST_COLUMNS, "importable": True},
+    "calendars": {"columns": CALENDAR_COLUMNS, "importable": True},
+    "relationships": {"columns": RELATIONSHIP_COLUMNS, "importable": True},
 }
 MAX_IMPORT_CHARS = 1_000_000
 MAX_XLSX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
@@ -168,7 +230,25 @@ _TYPED_XLSX_COLUMNS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
         frozenset({"planned_cost", "actual_cost", "remaining_cost"}),
         frozenset({"expense_date"}),
     ),
+    "calendars": (
+        frozenset(
+            {"hours_per_day", "hours_per_week", "hours_per_month", "hours_per_year"}
+        ),
+        frozenset(),
+    ),
+    "relationships": (frozenset({"lag_value"}), frozenset()),
 }
+CALENDAR_KINDS = frozenset({"working-day", "working-time"})
+CALENDAR_TYPES = frozenset({"global", "resource", "project"})
+CALENDAR_SYSTEMS = frozenset({"gregorian", "jalali"})
+CALENDAR_EXCEPTION_MODES = frozenset(
+    {
+        EXCEPTION_NONWORK,
+        EXCEPTION_TOTAL_WORK_HOURS,
+        EXCEPTION_DETAILED_WORK_HOURS,
+        EXCEPTION_RESET_STANDARD,
+    }
+)
 
 
 class ExchangeError(ValueError):
@@ -197,18 +277,33 @@ def _literal(text: str) -> str:
     return text
 
 
-def _csv_cell(value: object) -> str:
-    return _literal(_cell_text(value))
+def _csv_cell(value: object, *, numeric: bool = False) -> str:
+    text = _cell_text(value)
+    if numeric and _DECIMAL.match(text):
+        # A signed number is data, not a formula: escaping it would make the
+        # exported lead/lag unreadable on the way back in.
+        return text
+    return _literal(text)
 
 
-def _csv(columns: Sequence[str], rows: Sequence[Mapping[str, object]]) -> str:
+def _csv(
+    columns: Sequence[str],
+    rows: Sequence[Mapping[str, object]],
+    *,
+    numeric: frozenset[str] = frozenset(),
+) -> str:
     buffer = io.StringIO()
     writer = csv.DictWriter(
         buffer, fieldnames=list(columns), extrasaction="ignore", lineterminator="\n"
     )
     writer.writeheader()
     for row in rows:
-        writer.writerow({column: _csv_cell(row.get(column)) for column in columns})
+        writer.writerow(
+            {
+                column: _csv_cell(row.get(column), numeric=column in numeric)
+                for column in columns
+            }
+        )
     return buffer.getvalue()
 
 
@@ -216,6 +311,199 @@ def _decimal_text(value: object) -> str | None:
     if value is None:
         return None
     return format(value, "f") if isinstance(value, Decimal) else str(value)
+
+
+def _json_text(value: object) -> str:
+    return json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+
+
+def _json_field(
+    raw: Mapping[str, Any], field: str, line: int, errors: list[dict[str, Any]]
+) -> Any:
+    text = _raw_text(raw, field)
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except (TypeError, ValueError):
+        errors.append(_row_error(line, field, f"INVALID_{field.upper()}_JSON"))
+        return None
+
+
+def _reaches(adjacency: Mapping[str, set[str]], start: str, target: str) -> bool:
+    """Whether ``target`` is reachable from ``start`` over predecessor→successor edges."""
+    if start == target:
+        return True
+    seen: set[str] = set()
+    stack = [start]
+    while stack:
+        node = stack.pop()
+        if node in seen:
+            continue
+        seen.add(node)
+        for neighbour in adjacency.get(node, ()):
+            if neighbour == target:
+                return True
+            stack.append(neighbour)
+    return False
+
+
+def _validate_calendar_exception(
+    line: int, item: object
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    errors: list[dict[str, Any]] = []
+    if not isinstance(item, Mapping):
+        return None, [_row_error(line, "exceptions", "INVALID_CALENDAR_EXCEPTION")]
+    raw_date = item.get("date")
+    try:
+        parsed_date = date.fromisoformat(str(raw_date))
+    except (TypeError, ValueError):
+        parsed_date = None
+        errors.append(_row_error(line, "exceptions", "INVALID_EXCEPTION_DATE"))
+    mode = str(item.get("mode") or "")
+    if mode not in CALENDAR_EXCEPTION_MODES:
+        errors.append(_row_error(line, "exceptions", "INVALID_EXCEPTION_MODE"))
+    system = str(item.get("system") or "gregorian")
+    if system not in CALENDAR_SYSTEMS:
+        errors.append(_row_error(line, "exceptions", "INVALID_CALENDAR_SYSTEM"))
+    hours = item.get("total_work_hours")
+    if hours is not None:
+        try:
+            hours = format(Decimal(str(hours)), "f")
+        except (InvalidOperation, ValueError):
+            hours = None
+            errors.append(
+                _row_error(line, "exceptions", "INVALID_EXCEPTION_TOTAL_WORK_HOURS")
+            )
+    raw_intervals = item.get("intervals") or []
+    intervals: list[list[str]] = []
+    if not isinstance(raw_intervals, (list, tuple)):
+        errors.append(_row_error(line, "exceptions", "INVALID_EXCEPTION_INTERVALS"))
+    else:
+        for pair in raw_intervals:
+            if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                errors.append(
+                    _row_error(line, "exceptions", "INVALID_EXCEPTION_INTERVALS")
+                )
+                continue
+            try:
+                time.fromisoformat(str(pair[0]))
+                time.fromisoformat(str(pair[1]))
+            except ValueError:
+                errors.append(
+                    _row_error(line, "exceptions", "INVALID_EXCEPTION_INTERVALS")
+                )
+                continue
+            intervals.append([str(pair[0]), str(pair[1])])
+    # The stored model rejects a payload that does not match its mode; the file
+    # must say so before persistence instead of failing halfway through a batch.
+    if mode == EXCEPTION_TOTAL_WORK_HOURS:
+        if hours is None:
+            errors.append(_row_error(line, "exceptions", "TOTAL_WORK_HOURS_REQUIRED"))
+        if intervals:
+            errors.append(
+                _row_error(line, "exceptions", "TOTAL_WORK_HOURS_CANNOT_HAVE_INTERVALS")
+            )
+    elif mode == EXCEPTION_DETAILED_WORK_HOURS:
+        if not intervals:
+            errors.append(
+                _row_error(line, "exceptions", "DETAILED_WORK_HOURS_REQUIRED")
+            )
+        if hours is not None:
+            errors.append(
+                _row_error(line, "exceptions", "DETAILED_WORK_HOURS_CANNOT_HAVE_TOTAL")
+            )
+    elif hours is not None or intervals:
+        errors.append(_row_error(line, "exceptions", "EXCEPTION_PAYLOAD_NOT_ALLOWED"))
+    if errors:
+        return None, errors
+    return (
+        {
+            "date": parsed_date.isoformat(),
+            "mode": mode,
+            "system": system,
+            "total_work_hours": hours,
+            "intervals": intervals,
+        },
+        errors,
+    )
+
+
+def _validate_work_hour_rule(
+    line: int, item: object
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    errors: list[dict[str, Any]] = []
+    if not isinstance(item, Mapping):
+        return None, [_row_error(line, "work_hours", "INVALID_WORK_HOUR_RULE")]
+    kind = str(item.get("kind") or "")
+    if kind not in WORK_HOUR_KINDS:
+        errors.append(_row_error(line, "work_hours", "INVALID_WORK_HOUR_KIND"))
+    weekday = item.get("weekday")
+    if weekday is not None and (
+        isinstance(weekday, bool)
+        or not isinstance(weekday, int)
+        or not 0 <= weekday <= 6
+    ):
+        errors.append(_row_error(line, "work_hours", "INVALID_WEEKDAY"))
+        weekday = None
+    is_working_day = item.get("is_working_day")
+    if is_working_day is not None and not isinstance(is_working_day, bool):
+        errors.append(_row_error(line, "work_hours", "INVALID_WORKING_DAY"))
+        is_working_day = None
+    hours = item.get("total_work_hours")
+    if hours is not None:
+        try:
+            hours = format(Decimal(str(hours)), "f")
+        except (InvalidOperation, ValueError):
+            hours = None
+            errors.append(_row_error(line, "work_hours", "INVALID_TOTAL_WORK_HOURS"))
+    raw_intervals = item.get("intervals") or []
+    intervals: list[list[str]] = []
+    if not isinstance(raw_intervals, (list, tuple)):
+        errors.append(_row_error(line, "work_hours", "INVALID_WORK_HOUR_INTERVAL"))
+    else:
+        for pair in raw_intervals:
+            if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                errors.append(
+                    _row_error(line, "work_hours", "INVALID_WORK_HOUR_INTERVAL")
+                )
+                continue
+            intervals.append([str(pair[0]), str(pair[1])])
+    if hours is not None and Decimal(hours) < 0:
+        errors.append(_row_error(line, "work_hours", "INVALID_TOTAL_WORK_HOURS"))
+    for pair in intervals:
+        if pair[0] >= pair[1]:
+            errors.append(_row_error(line, "work_hours", "INVALID_WORK_HOUR_INTERVAL"))
+            break
+    for previous, following in zip(intervals, intervals[1:]):
+        if following[0] < previous[1]:
+            errors.append(_row_error(line, "work_hours", "OVERLAP_WORK_HOUR_INTERVAL"))
+            break
+    if kind in {"standard_work_week", "standard_detailed_work_hours", "detailed_work_hours"} and weekday is None:
+        errors.append(_row_error(line, "work_hours", "WEEKDAY_REQUIRED"))
+    if kind == "total_work_hours":
+        if weekday is not None:
+            errors.append(
+                _row_error(line, "work_hours", "TOTAL_WORK_HOURS_IS_CALENDAR_LEVEL")
+            )
+        if hours is None:
+            errors.append(_row_error(line, "work_hours", "TOTAL_WORK_HOURS_REQUIRED"))
+    if kind in {"standard_detailed_work_hours", "detailed_work_hours"} and not intervals:
+        errors.append(_row_error(line, "work_hours", "DETAILED_WORK_HOURS_REQUIRED"))
+    if errors:
+        return None, errors
+    return (
+        {
+            "kind": kind,
+            "weekday": weekday,
+            "is_working_day": is_working_day,
+            "total_work_hours": hours,
+            "intervals": intervals,
+        },
+        errors,
+    )
 
 
 def _raw_text(raw: Mapping[str, Any], field: str) -> str:
@@ -463,6 +751,8 @@ class ExchangeService:
     assignment_service: P6ResourceAssignmentApplicationService | None = None
     expense_service: P6ExpenseApplicationService | None = None
     transaction_manager: object | None = None
+    calendar_api: P6CalendarAPI | None = None
+    relationship_api: P6RelationshipAPI | None = None
     metrics: OperationalMetrics | None = None
     logger: StructuredEventLogger | None = None
 
@@ -518,6 +808,13 @@ class ExchangeService:
                 "dataset": code,
                 "columns": list(spec["columns"]),
                 "importable": bool(spec["importable"]),
+                # A caller has to be able to discover that the WBS import can
+                # resolve a root, otherwise the option is unusable.
+                **(
+                    {"root_policies": list(spec["root_policies"])}
+                    if "root_policies" in spec
+                    else {}
+                ),
             }
             for code, spec in EXCHANGE_DATASETS.items()
         )
@@ -533,7 +830,7 @@ class ExchangeService:
     ) -> dict[str, Any]:
         self._check(scope, context, Permission.PROJECT_READ)
         resolved = _format(export_format)
-        columns, rows = self._export_rows(scope, dataset)
+        columns, rows, warnings = self._export_rows(scope, dataset, context)
         result: dict[str, Any] = {
             "dataset": dataset,
             "format": resolved,
@@ -542,16 +839,15 @@ class ExchangeService:
             "row_count": len(rows),
             "generated_at": generated_at.isoformat(),
             "project_revision": scope.project_revision,
+            "warnings": warnings,
         }
+        numeric, dates = _TYPED_XLSX_COLUMNS.get(dataset, (frozenset(), frozenset()))
         if resolved == "csv":
-            content = _csv(columns, rows)
+            content = _csv(columns, rows, numeric=numeric)
             result["content"] = content
             result["content_type"] = "text/csv; charset=utf-8"
             result["content_sha256"] = hashlib.sha256(content.encode("utf-8")).hexdigest()
         else:
-            numeric, dates = _TYPED_XLSX_COLUMNS.get(
-                dataset, (frozenset(), frozenset())
-            )
             document = _xlsx(
                 columns, rows, numeric=numeric, dates=dates
             )
@@ -568,11 +864,12 @@ class ExchangeService:
         return result
 
     def _export_rows(
-        self, scope: BackendScope, dataset: str
-    ) -> tuple[tuple[str, ...], list[dict[str, object]]]:
+        self, scope: BackendScope, dataset: str, context: AuthorizationContext
+    ) -> tuple[tuple[str, ...], list[dict[str, object]], list[str]]:
         spec = EXCHANGE_DATASETS.get(dataset)
         if spec is None:
             raise ExchangeError("EXCHANGE_DATASET_UNKNOWN")
+        warnings: list[str] = []
         if dataset == "activities":
             rows = [
                 {
@@ -594,7 +891,7 @@ class ExchangeService:
                     key=lambda item: item.activity_id,
                 )
             ]
-            return ACTIVITY_COLUMNS, rows
+            return ACTIVITY_COLUMNS, rows, warnings
         if dataset == "resources":
             rows = [
                 {
@@ -615,7 +912,7 @@ class ExchangeService:
                     key=lambda item: item.resource_id,
                 )
             ]
-            return RESOURCE_COLUMNS, rows
+            return RESOURCE_COLUMNS, rows, warnings
         if dataset == "wbs":
             if self.wbs_repository is None:
                 raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
@@ -632,7 +929,7 @@ class ExchangeService:
                     key=lambda item: item.wbs_id,
                 )
             ]
-            return WBS_COLUMNS, rows
+            return WBS_COLUMNS, rows, warnings
         if dataset == "assignments":
             if self.assignment_service is None:
                 raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
@@ -657,7 +954,7 @@ class ExchangeService:
                     key=lambda item: item.assignment_id,
                 )
             ]
-            return ASSIGNMENT_COLUMNS, rows
+            return ASSIGNMENT_COLUMNS, rows, warnings
         if dataset == "costs":
             if self.expense_service is None:
                 raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
@@ -680,7 +977,40 @@ class ExchangeService:
                     key=lambda item: item.expense_id,
                 )
             ]
-            return COST_COLUMNS, rows
+            return COST_COLUMNS, rows, warnings
+        if dataset == "calendars":
+            if self.calendar_api is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            rows = []
+            for item in self.calendar_api.list(scope, auth_context=context)[
+                "calendars"
+            ]:
+                rows.append(self._calendar_row(scope, item, context, warnings))
+            rows.sort(key=lambda row: (row["calendar_id"], row["calendar_version"]))
+            return CALENDAR_COLUMNS, rows, warnings
+        if dataset == "relationships":
+            if self.relationship_api is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            rows = [
+                {
+                    "relationship_id": item["relationship_id"],
+                    "predecessor_id": item["predecessor_id"],
+                    "successor_id": item["successor_id"],
+                    "relationship_type": item["relationship_type"],
+                    "lag_value": item["lag_value"],
+                    "lag_unit": item["lag_unit"],
+                }
+                for item in sorted(
+                    (
+                        dto["relationship"]
+                        for dto in self.relationship_api.list(
+                            scope, auth_context=context
+                        )
+                    ),
+                    key=lambda item: item["relationship_id"],
+                )
+            ]
+            return RELATIONSHIP_COLUMNS, rows, warnings
         stored = sorted(
             self.risk_store.list_risks(scope.tenant_id, scope.project_id),
             key=lambda item: item.risk.risk_id,
@@ -701,7 +1031,81 @@ class ExchangeService:
             }
             for item in stored
         ]
-        return RISK_COLUMNS, rows
+        return RISK_COLUMNS, rows, warnings
+
+    def _calendar_row(
+        self,
+        scope: BackendScope,
+        item: Mapping[str, Any],
+        context: AuthorizationContext,
+        warnings: list[str],
+    ) -> dict[str, object]:
+        """Flatten one stored calendar, keeping every fact the target must restore."""
+        assert self.calendar_api is not None
+        calendar_id = str(item["calendar_id"])
+        calendar_version = str(item["calendar_version"])
+        definition = self.calendar_api.get_definition(
+            scope, calendar_id, calendar_version, auth_context=context
+        )
+        snapshot = None if definition is None else definition["definition"]
+        if snapshot is None:
+            warnings.append(f"CALENDAR_DEFINITION_ABSENT:{calendar_id}:{calendar_version}")
+        exceptions = [
+            {
+                "date": exception["date"],
+                "mode": exception["mode"],
+                "system": exception["system"],
+                "total_work_hours": exception["total_work_hours"],
+                "intervals": exception["intervals"],
+            }
+            for exception in self.calendar_api.list_exceptions(
+                scope, calendar_id, calendar_version, auth_context=context
+            )
+        ]
+        work_hours: list[dict[str, object]] = []
+        try:
+            for kind in sorted(WORK_HOUR_KINDS):
+                work_hours.extend(
+                    {
+                        "kind": rule["kind"],
+                        "weekday": rule["weekday"],
+                        "is_working_day": rule["is_working_day"],
+                        "total_work_hours": rule["total_work_hours"],
+                        "intervals": rule["intervals"],
+                    }
+                    for rule in self.calendar_api.list_work_hours(
+                        scope, calendar_id, calendar_version, kind, auth_context=context
+                    )
+                )
+        except P6CalendarAPIError as exc:
+            # A deployment without the work-hour contract cannot carry those
+            # rules; the export says so instead of silently omitting them.
+            warnings.append(
+                f"CALENDAR_WORK_HOURS_UNAVAILABLE:{calendar_id}:{calendar_version}:{exc}"
+            )
+        factors = {} if snapshot is None else dict(snapshot.get("time_period_factors", {}))
+        return {
+            "calendar_id": calendar_id,
+            "calendar_version": calendar_version,
+            "name": item["name"],
+            "kind": item["kind"],
+            "calendar_type": item["calendar_type"],
+            "base_calendar_id": item["base_calendar_id"],
+            "base_calendar_version": item["base_calendar_version"],
+            "definition_present": "true" if snapshot is not None else "false",
+            "system": "" if snapshot is None else snapshot.get("system", ""),
+            "working_weekdays": "" if snapshot is None else _json_text(snapshot["working_weekdays"]),
+            "holidays": "" if snapshot is None else _json_text(snapshot["holidays"]),
+            "daily_intervals": (
+                "" if snapshot is None else _json_text(snapshot.get("daily_intervals", {}))
+            ),
+            "hours_per_day": factors.get("hours_per_day", ""),
+            "hours_per_week": factors.get("hours_per_week", ""),
+            "hours_per_month": factors.get("hours_per_month", ""),
+            "hours_per_year": factors.get("hours_per_year", ""),
+            "exceptions": _json_text(exceptions),
+            "work_hours": _json_text(work_hours),
+        }
 
     # -- import ---------------------------------------------------------------
 
@@ -714,9 +1118,15 @@ class ExchangeService:
         context: AuthorizationContext,
         occurred_at: datetime,
         import_format: str = "csv",
+        root_policy: str = "reject",
     ) -> dict[str, Any]:
         self._check(scope, context, Permission.PROJECT_READ)
-        result = self._validate_import(scope, dataset, content, import_format)
+        result = self._validate_import(
+            scope, dataset, content, import_format, root_policy=root_policy
+        )
+        # ``wbs_root`` is the caller-facing statement of the root decision;
+        # ``root_plan`` is the same fact in apply-internal form.
+        result.pop("root_plan", None)
         self._record_run(
             scope=scope,
             dataset=dataset,
@@ -743,12 +1153,15 @@ class ExchangeService:
         context: AuthorizationContext,
         occurred_at: datetime,
         import_format: str = "csv",
+        root_policy: str = "reject",
     ) -> dict[str, Any]:
         self._check(scope, context, Permission.PROJECT_WRITE)
         if not isinstance(idempotency_key, str) or not idempotency_key.strip():
             raise ExchangeError("EXCHANGE_IDEMPOTENCY_KEY_REQUIRED")
         key = idempotency_key.strip()
-        request_sha = self._request_sha(dataset, content, import_format)
+        request_sha = self._request_sha(
+            dataset, content, import_format, root_policy
+        )
         existing = self.store.read_idempotency(
             scope.tenant_id, scope.project_id, key
         )
@@ -763,7 +1176,9 @@ class ExchangeService:
             )
             return {**run.result, "run_id": run.run_id, "replayed": True}
 
-        result = self._validate_import(scope, dataset, content, import_format)
+        result = self._validate_import(
+            scope, dataset, content, import_format, root_policy=root_policy
+        )
         if not result["valid"]:
             result["atomic"] = True
             self._record_run(
@@ -785,12 +1200,16 @@ class ExchangeService:
         try:
             with self.transaction_manager.transaction():
                 created = self._apply_rows(
-                    scope, dataset, result["parsed_rows"], context
+                    scope,
+                    dataset,
+                    result["parsed_rows"],
+                    context,
+                    root_plan=result.get("root_plan"),
                 )
                 applied = {
                     field: value
                     for field, value in result.items()
-                    if field not in {"parsed_rows"}
+                    if field not in {"parsed_rows", "root_plan"}
                 }
                 applied["created"] = created
                 applied["valid"] = True
@@ -813,7 +1232,17 @@ class ExchangeService:
             # anything else is reported as a generic apply failure.
             known_code = (
                 str(exc)
-                if isinstance(exc, (WBSPersistenceError, ActivityPersistenceError))
+                if isinstance(
+                    exc,
+                    (
+                        WBSPersistenceError,
+                        ActivityPersistenceError,
+                        RelationshipPersistenceError,
+                        CalendarPersistenceError,
+                        P6CalendarAPIError,
+                        P6DataLimitError,
+                    ),
+                )
                 else "EXCHANGE_APPLY_FAILED"
             )
             failed = self._invalid(
@@ -831,6 +1260,10 @@ class ExchangeService:
             )
             failed["format"] = result.get("format", "csv")
             failed["atomic"] = True
+            if result.get("wbs_root") is not None:
+                # The rolled-back batch still says which root decision it acted
+                # on, so the failure is interpretable.
+                failed["wbs_root"] = result["wbs_root"]
             # A rolled-back batch does not reserve the idempotency key: the
             # caller can correct the file and retry with the same key.
             self._record_run(
@@ -858,6 +1291,7 @@ class ExchangeService:
         dataset: str,
         rows: Sequence[Mapping[str, Any]],
         context: AuthorizationContext,
+        root_plan: Mapping[str, Any] | None = None,
     ) -> list[str]:
         if dataset == "resources":
             created: list[str] = []
@@ -885,7 +1319,16 @@ class ExchangeService:
                 raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
             created = []
             for row in self._wbs_apply_order(rows):
-                parent = row["parent_wbs_id"]
+                parent = self._wbs_effective_parent(row, root_plan)
+                if (
+                    root_plan is not None
+                    and root_plan["action"] != "create"
+                    and row["wbs_id"] == root_plan["source_root_id"]
+                    and row["parent_wbs_id"] is None
+                ):
+                    # The project already has its one allowed root; the file's
+                    # root identity resolves onto it instead of being written.
+                    continue
                 item = WBSMaster(
                     scope,
                     row["wbs_id"],
@@ -950,6 +1393,84 @@ class ExchangeService:
                 created.append(row["assignment_id"])
             return created
 
+        if dataset == "calendars":
+            if self.calendar_api is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            created: list[str] = []
+            for row in self._calendar_apply_order(rows):
+                calendar_id = row["calendar_id"]
+                calendar_version = row["calendar_version"]
+                calendar = CalendarMaster(
+                    scope=scope,
+                    calendar_id=calendar_id,
+                    calendar_version=calendar_version,
+                    kind=row["kind"],
+                    name=row["name"],
+                    base_calendar_id=row["base_calendar_id"],
+                    base_calendar_version=row["base_calendar_version"],
+                    calendar_type=row["calendar_type"],
+                )
+                exceptions = tuple(
+                    CalendarException(
+                        scope,
+                        calendar_id,
+                        calendar_version,
+                        date.fromisoformat(item["date"]),
+                        item["mode"],
+                        item["total_work_hours"],
+                        tuple(
+                            (time.fromisoformat(start), time.fromisoformat(end))
+                            for start, end in item["intervals"]
+                        ),
+                        CalendarSystem(item["system"]),
+                    )
+                    for item in row["exceptions"]
+                )
+                rules = tuple(
+                    CalendarWorkHourRule(
+                        scope,
+                        calendar_id,
+                        calendar_version,
+                        item["kind"],
+                        item["weekday"],
+                        item["is_working_day"],
+                        None
+                        if item["total_work_hours"] is None
+                        else Decimal(item["total_work_hours"]),
+                        tuple((str(start), str(end)) for start, end in item["intervals"]),
+                    )
+                    for item in row["work_hours"]
+                )
+                self.calendar_api.import_calendar(
+                    scope,
+                    calendar=calendar,
+                    definition=row["definition"],
+                    exceptions=exceptions,
+                    work_hours=rules,
+                    auth_context=context,
+                )
+                created.append(f"{calendar_id}:{calendar_version}")
+            return created
+
+        if dataset == "relationships":
+            if self.relationship_api is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            created = []
+            for row in sorted(rows, key=lambda item: item["relationship_id"]):
+                relationship = RelationshipMaster(
+                    scope=scope,
+                    relationship_id=row["relationship_id"],
+                    predecessor_id=row["predecessor_id"],
+                    successor_id=row["successor_id"],
+                    relationship_type=RelationshipType(row["relationship_type"]),
+                    lag_value=Decimal(row["lag_value"]),
+                    lag_unit=DurationUnit(row["lag_unit"]),
+                )
+                self.relationship_api.create(relationship, auth_context=context)
+                created.append(row["relationship_id"])
+            self._verify_relationships(scope, rows, context)
+            return created
+
         if self.expense_service is None:
             raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
         created = []
@@ -988,6 +1509,66 @@ class ExchangeService:
 
         return sorted(rows, key=lambda row: (depth(row), row["wbs_id"]))
 
+    @staticmethod
+    def _calendar_apply_order(
+        rows: Sequence[Mapping[str, Any]]
+    ) -> list[Mapping[str, Any]]:
+        """Order calendars bases-first so an inheritance reference resolves."""
+        by_identity = {
+            (row["calendar_id"], row["calendar_version"]): row for row in rows
+        }
+
+        def depth(row: Mapping[str, Any]) -> int:
+            value = 0
+            cursor = (row["base_calendar_id"], row["base_calendar_version"])
+            seen: set[tuple[str, str]] = set()
+            while cursor in by_identity and cursor not in seen:
+                seen.add(cursor)
+                value += 1
+                parent = by_identity[cursor]
+                cursor = (parent["base_calendar_id"], parent["base_calendar_version"])
+            return value
+
+        return sorted(
+            rows,
+            key=lambda row: (
+                depth(row),
+                row["calendar_id"],
+                row["calendar_version"],
+            ),
+        )
+
+    def _verify_relationships(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        context: AuthorizationContext,
+    ) -> None:
+        """Re-read the stored network so a silent write defect cannot pass."""
+        assert self.relationship_api is not None
+        stored = {
+            dto["relationship"]["relationship_id"]: dto["relationship"]
+            for dto in self.relationship_api.list(scope, auth_context=context)
+        }
+        for row in rows:
+            item = stored.get(row["relationship_id"])
+            if item is None:
+                raise ExchangeError("EXCHANGE_RELATIONSHIP_NOT_PERSISTED")
+            if (
+                item["predecessor_id"],
+                item["successor_id"],
+                item["relationship_type"],
+                item["lag_value"],
+                item["lag_unit"],
+            ) != (
+                row["predecessor_id"],
+                row["successor_id"],
+                row["relationship_type"],
+                row["lag_value"],
+                row["lag_unit"],
+            ):
+                raise ExchangeError("EXCHANGE_RELATIONSHIP_VERIFICATION_FAILED")
+
     def imports(
         self,
         *,
@@ -1009,12 +1590,17 @@ class ExchangeService:
         dataset: str,
         content: str,
         import_format: str = "csv",
+        root_policy: str = "reject",
     ) -> dict[str, Any]:
         spec = EXCHANGE_DATASETS.get(dataset)
         if spec is None:
             raise ExchangeError("EXCHANGE_DATASET_UNKNOWN")
         if not spec["importable"]:
             raise ExchangeError("EXCHANGE_DATASET_READ_ONLY")
+        if root_policy not in WBS_ROOT_POLICIES:
+            raise ExchangeError("EXCHANGE_WBS_ROOT_POLICY_UNKNOWN")
+        if root_policy != "reject" and dataset != "wbs":
+            raise ExchangeError("EXCHANGE_WBS_ROOT_POLICY_NOT_APPLICABLE")
         resolved = _format(import_format)
         if not isinstance(content, str) or not content.strip():
             empty = self._invalid(dataset, spec["columns"], 0, [], [
@@ -1054,10 +1640,12 @@ class ExchangeService:
             clean_rows.append((offset, raw))
 
         if dataset == "resources":
-            parsed, row_errors = self._validate_resource_dataset(scope, clean_rows)
+            parsed, row_errors, root_plan = self._validate_resource_dataset(
+                scope, clean_rows
+            )
         else:
-            parsed, row_errors = self._validate_register_dataset(
-                scope, dataset, clean_rows
+            parsed, row_errors, root_plan = self._validate_register_dataset(
+                scope, dataset, clean_rows, root_policy=root_policy
             )
         errors.extend(row_errors)
 
@@ -1077,11 +1665,14 @@ class ExchangeService:
             ],
             "parsed_rows": parsed,
         }
+        if root_plan is not None:
+            result["root_plan"] = root_plan
+            result["wbs_root"] = {"policy": root_policy, **root_plan}
         return result
 
     def _validate_resource_dataset(
         self, scope: BackendScope, rows: Sequence[tuple[int, Mapping[str, Any]]]
-    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], None]:
         errors: list[dict[str, Any]] = []
         parsed: list[dict[str, Any]] = []
         for offset, raw in rows:
@@ -1122,11 +1713,16 @@ class ExchangeService:
                 errors.append(
                     _row_error(row["_row"], "parent_resource_id", "RESOURCE_HIERARCHY_CYCLE")
                 )
-        return parsed, errors
+        return parsed, errors, None
 
     def _validate_register_dataset(
-        self, scope: BackendScope, dataset: str, rows: Sequence[tuple[int, Mapping[str, Any]]]
-    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        self,
+        scope: BackendScope,
+        dataset: str,
+        rows: Sequence[tuple[int, Mapping[str, Any]]],
+        *,
+        root_policy: str = "reject",
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
         errors: list[dict[str, Any]] = []
         parsed: list[dict[str, Any]] = []
         validator = {
@@ -1134,6 +1730,8 @@ class ExchangeService:
             "wbs": self._validate_wbs_row,
             "assignments": self._validate_assignment_row,
             "costs": self._validate_cost_row,
+            "calendars": self._validate_calendar_row,
+            "relationships": self._validate_relationship_row,
         }[dataset]
         for offset, raw in rows:
             row, row_errors = validator(offset, raw)
@@ -1141,15 +1739,22 @@ class ExchangeService:
             if not row_errors:
                 parsed.append(row)
 
+        root_plan: dict[str, Any] | None = None
         if dataset == "activities":
             self._check_activities(scope, parsed, errors)
         elif dataset == "wbs":
-            self._check_wbs(scope, parsed, errors)
+            root_plan = self._check_wbs(
+                scope, parsed, errors, root_policy=root_policy
+            )
         elif dataset == "assignments":
             self._check_assignments(scope, parsed, errors)
+        elif dataset == "calendars":
+            self._check_calendars(scope, parsed, errors)
+        elif dataset == "relationships":
+            self._check_relationships(scope, parsed, errors)
         else:
             self._check_costs(scope, parsed, errors)
-        return parsed, errors
+        return parsed, errors, root_plan
 
     def _check_activities(
         self, scope: BackendScope, rows: Sequence[Mapping[str, Any]],
@@ -1182,12 +1787,32 @@ class ExchangeService:
                     _row_error(row["_row"], "wbs_id", "ACTIVITY_WBS_NOT_FOUND")
                 )
 
+    @staticmethod
+    def _wbs_effective_parent(
+        row: Mapping[str, Any], plan: Mapping[str, Any] | None
+    ) -> str | None:
+        """Where this row really hangs once the file root has been resolved."""
+
+        if plan is None:
+            return row["parent_wbs_id"]
+        if row["wbs_id"] == plan["source_root_id"] and row["parent_wbs_id"] is None:
+            # A project-parent node has no sibling-code rule, whatever the action.
+            return None
+        parent = row["parent_wbs_id"]
+        if plan["action"] == "map" and parent == plan["source_root_id"]:
+            return str(plan["target_root_id"])
+        return parent
+
     def _check_wbs(
-        self, scope: BackendScope, rows: Sequence[Mapping[str, Any]],
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
         errors: list[dict[str, Any]],
-    ) -> None:
+        *,
+        root_policy: str,
+    ) -> dict[str, Any] | None:
         existing = {
-            item.wbs_id
+            item.wbs_id: item
             for item in (
                 self.wbs_repository.list(scope)
                 if self.wbs_repository is not None
@@ -1195,16 +1820,90 @@ class ExchangeService:
             )
         }
         incoming = {row["wbs_id"]: row for row in rows}
+        roots = [row for row in rows if row["parent_wbs_id"] is None]
+        # ``uq_wbs_master_project_root`` allows exactly one project-parent node
+        # per project, so the file's root has to be resolved against the target
+        # root before any row is written: a conflict belongs in the preview,
+        # not in a rolled-back apply.
+        target_root = next(
+            (
+                item.wbs_id
+                for item in existing.values()
+                if item.parent_kind is WBSParentKind.PROJECT
+            ),
+            None,
+        )
+        plan: dict[str, Any] | None = None
+        if roots:
+            for extra in roots[1:]:
+                errors.append(
+                    _row_error(extra["_row"], "parent_wbs_id", "WBS_MULTIPLE_SOURCE_ROOTS")
+                )
+            root_row = roots[0]
+            root_id = str(root_row["wbs_id"])
+            if len(roots) == 1:
+                if target_root is None:
+                    plan = {
+                        "action": "create",
+                        "source_root_id": root_id,
+                        "target_root_id": root_id,
+                        "notes": [
+                            "the target project has no WBS root, so the file root "
+                            "becomes the project-parent node"
+                        ],
+                    }
+                elif root_id == target_root:
+                    plan = {
+                        "action": "reuse",
+                        "source_root_id": root_id,
+                        "target_root_id": root_id,
+                        "notes": [
+                            "the file root and the target project root are the same "
+                            "node; only its children are written"
+                        ],
+                    }
+                elif root_policy == "map":
+                    plan = {
+                        "action": "map",
+                        "source_root_id": root_id,
+                        "target_root_id": target_root,
+                        "notes": [
+                            "the file root row is not written; its children attach to "
+                            "the target project root " + str(target_root),
+                            "the target root keeps its own code, name and sequence: no "
+                            "existing WBS node is overwritten",
+                        ],
+                    }
+                else:
+                    errors.append(
+                        _row_error(root_row["_row"], "parent_wbs_id", "WBS_ROOT_CONFLICT")
+                    )
         seen: set[str] = set()
         for row in rows:
-            wbs_id = row["wbs_id"]
-            if wbs_id in existing:
-                errors.append(_row_error(row["_row"], "wbs_id", "WBS_ALREADY_EXISTS"))
+            wbs_id = str(row["wbs_id"])
+            claims_root = (
+                plan is not None
+                and wbs_id == plan["source_root_id"]
+                and row["parent_wbs_id"] is None
+            )
             if wbs_id in seen:
                 errors.append(
                     _row_error(row["_row"], "wbs_id", "WBS_ID_DUPLICATE_IN_FILE")
                 )
             seen.add(wbs_id)
+            if claims_root and wbs_id in existing and plan is not None:
+                if plan["action"] != "reuse":
+                    # The identity the file calls its root already belongs to an
+                    # ordinary node: absorbing it would re-parent live data.
+                    errors.append(
+                        _row_error(row["_row"], "wbs_id", "WBS_ROOT_IDENTITY_COLLISION")
+                    )
+            elif not claims_root and wbs_id == target_root:
+                errors.append(
+                    _row_error(row["_row"], "wbs_id", "WBS_ROOT_IDENTITY_COLLISION")
+                )
+            elif wbs_id in existing:
+                errors.append(_row_error(row["_row"], "wbs_id", "WBS_ALREADY_EXISTS"))
             parent = row["parent_wbs_id"]
             if parent is not None and parent not in existing and parent not in incoming:
                 errors.append(
@@ -1212,7 +1911,7 @@ class ExchangeService:
                 )
         parents: dict[str, str | None] = {wbs_id: None for wbs_id in existing}
         for row in rows:
-            parents[row["wbs_id"]] = row["parent_wbs_id"]
+            parents[str(row["wbs_id"])] = self._wbs_effective_parent(row, plan)
         for wbs_id in incoming:
             seen_path: set[str] = set()
             cursor: str | None = wbs_id
@@ -1227,6 +1926,23 @@ class ExchangeService:
                     break
                 seen_path.add(cursor)
                 cursor = parents.get(cursor)
+        sibling_codes: dict[str, set[str]] = {}
+        for item in existing.values():
+            if item.parent_kind is WBSParentKind.WBS and item.parent_wbs_id is not None:
+                sibling_codes.setdefault(item.parent_wbs_id, set()).add(item.code)
+        for row in rows:
+            parent = self._wbs_effective_parent(row, plan)
+            if parent is None:
+                continue
+            code = str(row["code"])
+            taken = sibling_codes.setdefault(parent, set())
+            if code in taken:
+                errors.append(
+                    _row_error(row["_row"], "code", "WBS_SIBLING_CODE_CONFLICT")
+                )
+            else:
+                taken.add(code)
+        return plan
 
     def _check_assignments(
         self, scope: BackendScope, rows: Sequence[Mapping[str, Any]],
@@ -1305,6 +2021,305 @@ class ExchangeService:
                 errors.append(
                     _row_error(row["_row"], "wbs_id", "EXPENSE_WBS_NOT_FOUND")
                 )
+
+    def _check_calendars(
+        self, scope: BackendScope, rows: Sequence[Mapping[str, Any]],
+        errors: list[dict[str, Any]],
+    ) -> None:
+        if self.calendar_api is None:
+            raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+        existing = {
+            (item.calendar_id, item.calendar_version)
+            for item in self.calendar_api.calendar_repository.list(scope)
+        }
+        incoming: dict[tuple[str, str], Mapping[str, Any]] = {}
+        for row in rows:
+            identity = (row["calendar_id"], row["calendar_version"])
+            if identity in existing:
+                errors.append(
+                    _row_error(row["_row"], "calendar_id", "CALENDAR_ALREADY_EXISTS")
+                )
+            if identity in incoming:
+                errors.append(
+                    _row_error(
+                        row["_row"], "calendar_id", "CALENDAR_ID_DUPLICATE_IN_FILE"
+                    )
+                )
+            incoming[identity] = row
+            base_id = row["base_calendar_id"]
+            base_version = row["base_calendar_version"]
+            if base_id is not None and (base_id, base_version) == identity:
+                errors.append(
+                    _row_error(
+                        row["_row"], "base_calendar_id", "CALENDAR_CANNOT_INHERIT_ITSELF"
+                    )
+                )
+            elif base_id is not None and (base_id, base_version) not in existing:
+                if (base_id, base_version) not in incoming:
+                    errors.append(
+                        _row_error(
+                            row["_row"], "base_calendar_id", "CALENDAR_BASE_NOT_FOUND"
+                        )
+                    )
+        bases = {
+            identity: (row["base_calendar_id"], row["base_calendar_version"])
+            for identity, row in incoming.items()
+        }
+        for identity, row in incoming.items():
+            if bases.get(identity) == identity:
+                # Already reported as self-inheritance; one defect, one error.
+                continue
+            seen = {identity}
+            cursor = bases.get(identity)
+            while cursor is not None and cursor in bases:
+                if cursor in seen:
+                    errors.append(
+                        _row_error(row["_row"], "base_calendar_id", "CALENDAR_BASE_CYCLE")
+                    )
+                    break
+                seen.add(cursor)
+                cursor = bases.get(cursor)
+
+    def _check_relationships(
+        self, scope: BackendScope, rows: Sequence[Mapping[str, Any]],
+        errors: list[dict[str, Any]],
+    ) -> None:
+        if self.relationship_api is None:
+            raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+        existing = list(self.relationship_api.repository.list(scope))
+        existing_ids = {item.relationship_id for item in existing}
+        activity_ids = {item.activity_id for item in self.activity_repository.list(scope)}
+        links = {
+            (item.predecessor_id, item.successor_id, item.relationship_type.value)
+            for item in existing
+        }
+        adjacency: dict[str, set[str]] = {}
+        for item in existing:
+            adjacency.setdefault(item.predecessor_id, set()).add(item.successor_id)
+        seen: set[str] = set()
+        for row in rows:
+            relationship_id = row["relationship_id"]
+            if relationship_id in existing_ids:
+                errors.append(
+                    _row_error(
+                        row["_row"], "relationship_id", "RELATIONSHIP_ALREADY_EXISTS"
+                    )
+                )
+            if relationship_id in seen:
+                errors.append(
+                    _row_error(
+                        row["_row"],
+                        "relationship_id",
+                        "RELATIONSHIP_ID_DUPLICATE_IN_FILE",
+                    )
+                )
+            seen.add(relationship_id)
+            for field in ("predecessor_id", "successor_id"):
+                if row[field] not in activity_ids:
+                    errors.append(
+                        _row_error(row["_row"], field, "RELATIONSHIP_ACTIVITY_NOT_FOUND")
+                    )
+            link = (
+                row["predecessor_id"],
+                row["successor_id"],
+                row["relationship_type"],
+            )
+            if link in links:
+                errors.append(
+                    _row_error(row["_row"], "relationship_type", "DUPLICATE_RELATIONSHIP")
+                )
+            links.add(link)
+            adjacency.setdefault(row["predecessor_id"], set()).add(row["successor_id"])
+        for row in rows:
+            if _reaches(adjacency, row["successor_id"], row["predecessor_id"]):
+                errors.append(
+                    _row_error(row["_row"], "predecessor_id", "RELATIONSHIP_CYCLE")
+                )
+
+    def _validate_calendar_row(
+        self, line: int, raw: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        errors: list[dict[str, Any]] = []
+        calendar_id = _raw_text(raw, "calendar_id")
+        calendar_version = _raw_text(raw, "calendar_version")
+        if not calendar_id or len(calendar_id) > 64:
+            errors.append(_row_error(line, "calendar_id", "INVALID_CALENDAR_ID"))
+        if not calendar_version or len(calendar_version) > 64:
+            errors.append(
+                _row_error(line, "calendar_version", "INVALID_CALENDAR_VERSION")
+            )
+        kind = _raw_text(raw, "kind")
+        if kind not in CALENDAR_KINDS:
+            errors.append(_row_error(line, "kind", "INVALID_CALENDAR_KIND"))
+        calendar_type = _raw_text(raw, "calendar_type") or "project"
+        if calendar_type not in CALENDAR_TYPES:
+            errors.append(_row_error(line, "calendar_type", "INVALID_CALENDAR_TYPE"))
+        base_id = _raw_text(raw, "base_calendar_id") or None
+        base_version = _raw_text(raw, "base_calendar_version") or None
+        if (base_id is None) != (base_version is None):
+            errors.append(
+                _row_error(
+                    line, "base_calendar_id", "INCOMPLETE_BASE_CALENDAR_REFERENCE"
+                )
+            )
+        present_text = _raw_text(raw, "definition_present").lower()
+        if present_text and present_text not in {"true", "1", "yes", "false", "0", "no"}:
+            errors.append(
+                _row_error(
+                    line, "definition_present", "INVALID_DEFINITION_PRESENT_FLAG"
+                )
+            )
+        definition_present = present_text in {"true", "1", "yes"}
+
+        definition: dict[str, Any] | None = None
+        if definition_present:
+            system = _raw_text(raw, "system") or "gregorian"
+            if system not in CALENDAR_SYSTEMS:
+                errors.append(_row_error(line, "system", "INVALID_CALENDAR_SYSTEM"))
+            weekdays = _json_field(raw, "working_weekdays", line, errors)
+            if (
+                not isinstance(weekdays, list)
+                or not weekdays
+                or any(
+                    isinstance(value, bool)
+                    or not isinstance(value, int)
+                    or not 0 <= value <= 6
+                    for value in weekdays
+                )
+            ):
+                errors.append(
+                    _row_error(line, "working_weekdays", "INVALID_WORKING_WEEKDAYS")
+                )
+                weekdays = []
+            holidays = _json_field(raw, "holidays", line, errors) or []
+            if not isinstance(holidays, list) or any(
+                not isinstance(value, str) for value in holidays
+            ):
+                errors.append(_row_error(line, "holidays", "INVALID_HOLIDAYS"))
+                holidays = []
+            intervals = _json_field(raw, "daily_intervals", line, errors) or {}
+            if not isinstance(intervals, dict):
+                errors.append(
+                    _row_error(line, "daily_intervals", "INVALID_DAILY_INTERVALS")
+                )
+                intervals = {}
+            if kind == "working-day" and intervals:
+                errors.append(
+                    _row_error(
+                        line,
+                        "daily_intervals",
+                        "CALENDAR_DAILY_INTERVALS_UNSUPPORTED_FOR_KIND",
+                    )
+                )
+            if kind == "working-time" and not intervals:
+                errors.append(
+                    _row_error(
+                        line, "daily_intervals", "CALENDAR_DEFINITION_INTERVALS_REQUIRED"
+                    )
+                )
+            factors: dict[str, str] = {}
+            for field in (
+                "hours_per_day",
+                "hours_per_week",
+                "hours_per_month",
+                "hours_per_year",
+            ):
+                value = _decimal_field_value(raw, field, line, errors)
+                if value is None:
+                    errors.append(
+                        _row_error(line, field, "CALENDAR_PERIOD_FACTOR_REQUIRED")
+                    )
+                    value = "0"
+                factors[field] = value
+            definition = {
+                "system": system,
+                "working_weekdays": sorted(set(weekdays)),
+                "holidays": holidays,
+                "time_period_factors": factors,
+            }
+            if kind == "working-time" and intervals:
+                definition["daily_intervals"] = intervals
+
+        raw_exceptions = _json_field(raw, "exceptions", line, errors) or []
+        exceptions: list[dict[str, Any]] = []
+        if not isinstance(raw_exceptions, list):
+            errors.append(_row_error(line, "exceptions", "INVALID_EXCEPTIONS"))
+            raw_exceptions = []
+        for item in raw_exceptions:
+            parsed_item, item_errors = _validate_calendar_exception(line, item)
+            errors.extend(item_errors)
+            if parsed_item is not None:
+                exceptions.append(parsed_item)
+
+        raw_rules = _json_field(raw, "work_hours", line, errors) or []
+        work_hours: list[dict[str, Any]] = []
+        if not isinstance(raw_rules, list):
+            errors.append(_row_error(line, "work_hours", "INVALID_WORK_HOURS"))
+            raw_rules = []
+        for item in raw_rules:
+            parsed_item, item_errors = _validate_work_hour_rule(line, item)
+            errors.extend(item_errors)
+            if parsed_item is not None:
+                work_hours.append(parsed_item)
+
+        return (
+            {
+                "_row": line,
+                "calendar_id": calendar_id,
+                "calendar_version": calendar_version,
+                "name": _raw_text(raw, "name"),
+                "kind": kind,
+                "calendar_type": calendar_type,
+                "base_calendar_id": base_id,
+                "base_calendar_version": base_version,
+                "definition": definition,
+                "exceptions": exceptions,
+                "work_hours": work_hours,
+            },
+            errors,
+        )
+
+    def _validate_relationship_row(
+        self, line: int, raw: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        errors: list[dict[str, Any]] = []
+        relationship_id = _raw_text(raw, "relationship_id")
+        if not relationship_id or len(relationship_id) > 64:
+            errors.append(_row_error(line, "relationship_id", "INVALID_RELATIONSHIP_ID"))
+        predecessor_id = _raw_text(raw, "predecessor_id")
+        successor_id = _raw_text(raw, "successor_id")
+        if not predecessor_id or not successor_id:
+            errors.append(
+                _row_error(line, "predecessor_id", "INVALID_RELATIONSHIP_ENDPOINT")
+            )
+        elif predecessor_id == successor_id:
+            errors.append(_row_error(line, "successor_id", "SELF_RELATIONSHIP"))
+        relationship_type = (
+            _raw_text(raw, "relationship_type") or RelationshipType.FS.value
+        )
+        if relationship_type not in {item.value for item in RelationshipType}:
+            errors.append(
+                _row_error(line, "relationship_type", "INVALID_RELATIONSHIP_TYPE")
+            )
+        lag_unit = _raw_text(raw, "lag_unit") or DurationUnit.WORKING_DAY.value
+        try:
+            DurationUnit(lag_unit)
+        except ValueError:
+            errors.append(_row_error(line, "lag_unit", "INVALID_LAG_UNIT"))
+        lag_value = _decimal_field_value(raw, "lag_value", line, errors)
+        return (
+            {
+                "_row": line,
+                "relationship_id": relationship_id,
+                "predecessor_id": predecessor_id,
+                "successor_id": successor_id,
+                "relationship_type": relationship_type,
+                "lag_value": lag_value if lag_value is not None else "0",
+                "lag_unit": lag_unit,
+            },
+            errors,
+        )
+
     def _validate_activity_row(
         self, line: int, raw: Mapping[str, Any]
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -1598,7 +2613,9 @@ class ExchangeService:
     ) -> ExchangeImportRun:
         content_sha = hashlib.sha256(content.encode("utf-8")).hexdigest()
         stored_result = {
-            key: value for key, value in result.items() if key != "parsed_rows"
+            key: value
+            for key, value in result.items()
+            if key not in {"parsed_rows", "root_plan"}
         }
         stored_result["format"] = import_format
         run = ExchangeImportRun(
@@ -1635,9 +2652,17 @@ class ExchangeService:
         return run
 
     @staticmethod
-    def _request_sha(dataset: str, content: str, import_format: str = "csv") -> str:
+    def _request_sha(
+        dataset: str,
+        content: str,
+        import_format: str = "csv",
+        root_policy: str = "reject",
+    ) -> str:
+        # The root policy changes what the same bytes would write, so it belongs
+        # in the request fingerprint: a replay must not answer for a different
+        # decision about the project root.
         return hashlib.sha256(
-            f"{dataset}\n{import_format}\n{content}".encode("utf-8")
+            f"{dataset}\n{import_format}\n{root_policy}\n{content}".encode("utf-8")
         ).hexdigest()
 
     def _check(
@@ -1660,12 +2685,15 @@ class ExchangeService:
 __all__ = [
     "ACTIVITY_COLUMNS",
     "ASSIGNMENT_COLUMNS",
+    "CALENDAR_COLUMNS",
     "COST_COLUMNS",
     "EXCHANGE_DATASETS",
     "ExchangeAuthorizationError",
     "ExchangeError",
     "ExchangeService",
+    "RELATIONSHIP_COLUMNS",
     "RESOURCE_COLUMNS",
     "RISK_COLUMNS",
     "WBS_COLUMNS",
+    "WBS_ROOT_POLICIES",
 ]

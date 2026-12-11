@@ -1765,6 +1765,20 @@ class ProductionRuntime:
                 assignment_service=resource_assignment_service,
                 expense_service=expense_service,
                 transaction_manager=transaction_manager,
+                calendar_api=P6CalendarAPI(
+                    calendar_master_repository,
+                    calendar_snapshot_repository,
+                    calendar_exception_repository,
+                    policy,
+                    work_hours_repository=calendar_work_hours_repository,
+                    transaction_manager=transaction_manager,
+                ),
+                relationship_api=P6RelationshipAPI(
+                    relationship_repository,
+                    policy,
+                    activity_repository,
+                    checkout_lease=checkout_lease,
+                ),
             )
         )
         # Project Administration (preferences, dictionary, audit and the

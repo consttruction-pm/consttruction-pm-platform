@@ -99,6 +99,8 @@ def test_catalogue_and_exports_use_authoritative_rows(tmp_path: Path) -> None:
             "wbs",
             "assignments",
             "costs",
+            "calendars",
+            "relationships",
         }
         assert datasets["resources"]["importable"] is True
         assert datasets["activities"]["importable"] is True
@@ -106,6 +108,12 @@ def test_catalogue_and_exports_use_authoritative_rows(tmp_path: Path) -> None:
         assert datasets["assignments"]["importable"] is True
         assert datasets["costs"]["importable"] is True
         assert datasets["risks"]["importable"] is False
+        assert datasets["calendars"]["importable"] is True
+        assert datasets["relationships"]["importable"] is True
+        # Only the WBS import can decide how the project root is resolved, and a
+        # caller has to be able to discover the options from the catalogue.
+        assert datasets["wbs"]["root_policies"] == ["reject", "map"]
+        assert "root_policies" not in datasets["activities"]
 
         status, body = _request(
             runtime.app,
