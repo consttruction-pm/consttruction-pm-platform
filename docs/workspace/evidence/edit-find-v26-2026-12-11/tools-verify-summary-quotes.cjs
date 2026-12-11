@@ -45,6 +45,7 @@ const wants = [
   ["hot-key Replace row", "63 of 93", "Replaces text found in Ctrl+R Edit > Replace"],
   ["Edit-menu Find chord", "14 of 93", "Alt-E, F Find"],
   ["Edit-menu Find Next chord", "14 of 93", "Alt-E, N Find Next"],
+  ["Reflection Differences find pair", "113 of 187", "operations: copy, select all, find, find next, print preview. expand all, and collapse all."],
 ];
 
 const results = [];

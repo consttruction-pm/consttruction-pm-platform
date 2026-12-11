@@ -8,15 +8,22 @@
   ],
   "baseUrl": "http://127.0.0.1:4377",
   "project": "preview-rps-01",
-  "testedCodeSha": "f5c5e00eb3995a098526a85a98f2badea1308d34",
+  "testedCodeSha": "db764f4a884c8a4d71cdde5c7be8236093495cc9",
   "initialLocale": "fa",
-  "generatedAt": "2026-12-11T08:33:17.100Z",
+  "servedBundle": {
+    "src": "/dist/main.bundle.js",
+    "url": "http://127.0.0.1:4377/dist/main.bundle.js",
+    "status": 200,
+    "bytes": 5217180,
+    "sha256": "19d368e94657a2b12bb9846600ef854a7938d7a340426ea6320a6b9247915181"
+  },
+  "generatedAt": "2026-12-11T09:04:42.459Z",
   "scenarios": [
     {
       "id": "01",
       "name": "Edit > Find reaches the menu, the rail and the shortcut catalogue",
       "status": "pass",
-      "at": "2026-12-11T08:32:16.727Z",
+      "at": "2026-12-11T09:03:39.540Z",
       "menu": "Find…\n    Ctrl+F",
       "access": "f",
       "toolbar": "Find",
@@ -26,13 +33,14 @@
       "catalogue": [
         "shortcut.find=Ctrl+F",
         "shortcut.find-next=F3"
-      ]
+      ],
+      "catalogueRetry": null
     },
     {
       "id": "02",
       "name": "Ctrl+F opens the dialog for the active window, not the activity filter",
       "status": "pass",
-      "at": "2026-12-11T08:32:21.257Z",
+      "at": "2026-12-11T09:03:42.680Z",
       "window": "Calendars",
       "line": "Search in window: Calendars",
       "labels": [
@@ -50,7 +58,7 @@
       "id": "03",
       "name": "Find reaches an activity row the table has not painted, and the reveal opens its branch",
       "status": "pass",
-      "at": "2026-12-11T08:32:30.332Z",
+      "at": "2026-12-11T09:03:52.865Z",
       "counts": {
         "total": 14,
         "visible": 14,
@@ -82,7 +90,7 @@
       "id": "04",
       "name": "Find Next walks the occurrences and wraps after the dialog is closed",
       "status": "pass",
-      "at": "2026-12-11T08:32:49.590Z",
+      "at": "2026-12-11T09:04:11.705Z",
       "needle": "and",
       "matched": 4,
       "hitKeys": [
@@ -120,7 +128,7 @@
       "id": "05",
       "name": "Match case is the user's choice, and changes the result set",
       "status": "pass",
-      "at": "2026-12-11T08:32:53.802Z",
+      "at": "2026-12-11T09:04:15.576Z",
       "needle": "project",
       "insensitive": "2",
       "sensitive": null,
@@ -133,7 +141,7 @@
       "id": "06",
       "name": "a blank value refuses, an absent value says so, and neither writes",
       "status": "pass",
-      "at": "2026-12-11T08:32:57.317Z",
+      "at": "2026-12-11T09:04:19.061Z",
       "blank": "Enter a value to find.",
       "none": "No occurrence in this window.",
       "apiWrites": 0
@@ -142,7 +150,7 @@
       "id": "07",
       "name": "a register window searches its own rows and names the cell that matched",
       "status": "pass",
-      "at": "2026-12-11T08:33:02.259Z",
+      "at": "2026-12-11T09:04:24.011Z",
       "window": "Calendars",
       "needle": "project",
       "rows": 2,
@@ -162,7 +170,7 @@
       "id": "08",
       "name": "the WBS window searches code and name and selects the node",
       "status": "pass",
-      "at": "2026-12-11T08:33:10.331Z",
+      "at": "2026-12-11T09:04:34.485Z",
       "code": "1",
       "revision": "R1",
       "window": "WBS",
@@ -176,7 +184,7 @@
       "id": "09",
       "name": "the Persian dialog reads right-to-left and carries no English string",
       "status": "pass",
-      "at": "2026-12-11T08:33:17.099Z",
+      "at": "2026-12-11T09:04:42.458Z",
       "dir": "rtl",
       "labels": [
         "مقدار مورد جست‌وجو",

@@ -37,8 +37,24 @@ rule caught a hazard worth recording for the next line that touches the corpus: 
 named `pages.txt`, and only `engineering-v26` has these rows — `user-guide-v26/pages.txt` line 3010 is
 "Calculating cost when using multiple resource rates" while its line 3011 is blank, and
 `administration-v26/pages.txt:3011` is "manager.". A citation number is meaningless without its file.
-`tools-verify-summary-quotes.cjs` re-runs that check over the 13 clauses quoted in this file and writes
+`tools-verify-summary-quotes.cjs` re-runs that check over the 14 clauses quoted in this file and writes
 `summary-quotes-check.txt` (`SUMMARY-QUOTES-OK`).
+
+### A second "find, find next" in the same corpus, for a different surface
+
+The words are not unique to this command, and the difference matters for the next reader of this row. On
+a page whose footer names `Page 113 of 187`, the Reflection Differences display lists among its
+operations: "copy, select all, find, find next, print preview. expand all, and collapse all"
+(`pages.txt:33859-33860`) — a *report* surface, where CUBI already implements its own search
+(`findInReport`/`nextFinding`, tested at `apps/web/src/scenario-difference-report.test.ts:210`) and where
+a collapsed band is deliberately not searched because the report only merges what it shows. Edit ▸ Find
+is a different command with its own scope sentence, and that sentence says *active window*, which is why
+this unit searches the window's model rather than its painted rows.
+
+That same page footer is the reason a citation here is keyed `N of M` and never `N`: this one `pages.txt`
+carries 15 different totals (5, 6, 16, 18, 28, 31, 48, 49, 61, 66, 68, 79, 93, 187 and 3), so "p.113" and
+"p.30" are not even pages of the same document. The verifier keys each page by its footer text, so a
+clause can only be found on the page that names itself.
 
 ## What was built
 
@@ -92,24 +108,52 @@ sequence, `R<n>` revision).
    The render now records where focus was inside the host and restores it on the equivalent control of
    the new tree (scenario 03 asserts it).
 
-Harness-side, the first runs found three failures of their own, all recorded so the next author does not
+Harness-side, the first runs found four failures of their own, all recorded so the next author does not
 repeat them: escaped double quotes inside a `page.evaluate` template literal collapse to bare quotes on
 the page side; `JSON.stringify` around a helper that returns page-side *source* compares a code string
-to a key, so no window ever became active; and the shortcut catalogue did not open from the first
+to a key, so no window ever became active; the shortcut catalogue did not open from the first
 `[data-desktop-command="help.shortcuts"]` match — two of those four controls are menu rows inside
 closed popups that ignore a programmatic click, which `probe-shortcuts-open.txt` shows (the catalogue
-opens from the visible control, and its two Find rows read `Ctrl+F` and `F3`).
+opens from the visible control, and its two Find rows read `Ctrl+F` and `F3`); and the preview account's
+stored locale is Persian, so a label assertion written for English fails on «یافتن…» unless the run sets
+the language first — the report records `initialLocale` instead of assuming it.
 
-## Witness: `apps/web/e2e/edit-find-v26.mjs`, 9 of 9
+## Witness: `apps/web/e2e/edit-find-v26.mjs`, 9 of 9 on the merged head
 
 Run against the local full-stack preview on `127.0.0.1:4377` — its own SQLite database at
-`.preview/cubi-preview.sqlite3`, the preview persona picker, project `preview-rps-01`, the bundle served
-from `dist/web/src/main.bundle.js` (md5 `8aca5816888ff76dc8708c2fbe038c26`, the same bytes the page
-loads). Every figure below is from `report.json` in this folder.
+`.preview/cubi-preview.sqlite3`, the preview persona picker, project `preview-rps-01`. The report names
+the bytes it ran rather than a path someone guessed: `servedBundle` is read inside the browser from the
+`src` attribute the document itself carries (`/dist/main.bundle.js`, app.html:29), and it reports
+`status 200`, `5217180` bytes and sha256 `19d368e94657a2b12bb9846600ef854a7938d7a340426ea6320a6b9247915181`
+— md5 `8aca5816888ff76dc8708c2fbe038c26`, the same hash as the file on disk and as the copy that answers
+under `/dist/web/src/main.bundle.js`. Every figure in the table below is from `report.json` in this
+folder, which is the merged-head run.
+
+### Three runs, and what the middle one taught
+
+Run 9 passed 9 of 9 on the pre-merge head (`report-run9-f5c5e00eb.json`, `witness-run9.log`). Run 10 —
+same browser, same server, on the tree after `origin/main` was merged — failed scenario 01 with
+`WAIT_TIMEOUT: shortcut catalogue` (`witness-run10-merged-red.log`), even though the merge changed no
+client source: `git diff f5c5e00eb..692f59275 -- apps/web/src` is empty and the rebuilt bundle hashed
+identically. `probe-shortcuts-merged.mjs` (output in `probe-shortcuts-merged.txt`) then reproduced the
+exact activation on that served build and got the catalogue open from the first programmatic click on
+the visible `button:Help` — 28 rows, the Find row present, node `connected: true`, no page errors — so
+the red run was the shell replacing the dialog node between click and paint, not a regression.
+`openDialog` says as much in its own comment: "A handler may re-render the shell, and a render replaces
+every dialog node it held."
+
+The harness was changed instead of the assertion. `shortcutRows` now waits after the click, and when the
+catalogue is not open it records a census of the miss (how many dialog nodes exist, which are open,
+whether they are still connected, what else is modal, the active window), waits out the render, activates
+once more, and screenshots the retry; `report.json` carries that as `catalogueRetry`, which is `null` in
+the passing run — the retry did not happen there. Rows and the close click are read from
+`dialog[data-desktop-dialog="shortcuts"][open]`, the same open-node selector the keyboard line's own
+witness uses (`activity-shortcuts-v26.mjs:130`), so a closed leftover node cannot be mistaken for the
+catalogue.
 
 | # | scenario | measured |
 |---|---|---|
-| 01 | the command is reachable | menu row `Find…` with access letter `f`, rail title "Find in the active window", 5 Find controls, catalogue rows `shortcut.find=Ctrl+F`, `shortcut.find-next=F3` |
+| 01 | the command is reachable | menu row `Find…` with access letter `f`, rail title "Find in the active window", 5 Find controls, catalogue opened by `button:Help` of 4 candidates with no retry (`catalogueRetry: null`), rows `shortcut.find=Ctrl+F`, `shortcut.find-next=F3` |
 | 02 | Ctrl+F searches the active window | active window `Calendars`, dialog line "Search in window: Calendars", buttons find/next/close, activity quick-search unchanged (`""` → `""`) |
 | 03 | a row the table has not painted | painted 14 → collapse-all → **0** painted, yet the dialog lists `A200`; the reveal paints 1 band, `aria-selected` on `A200`, dialog still open, 0 API writes |
 | 04 | Find Next walks and wraps | value `and` → 4 hits (`A120 A140 A180 A200`), F3 order `A140 → A180 → A200 → A120`, and the focused row matches that order with the dialog closed |
@@ -119,7 +163,10 @@ loads). Every figure below is from `report.json` in this folder.
 | 08 | the WBS window | 14 painted nodes, 7 hits, 7 of them through the register's own columns, **0** hits outside the painted rows, node `wbs:WBS-RPS-ROOT` selected |
 | 09 | Persian | `dir="rtl"`, labels «مقدار مورد جست‌وجو» / «حساس به حروف بزرگ/کوچک», buttons «یافتن» / «یافتن مورد بعدی» / «بستن», note «هیچ موردی در این پنجره پیدا نشد.» and no English string |
 
-0 uncaught exceptions, 0 console errors, 0 API failures. The only `/api/` POST recorded in the whole run
+These are the merged-head figures: `report.json` records `generatedAt` 2026-12-11T09:04:42Z and a
+`testedCodeSha` that is the tree after `origin/main` was merged, so the witnessed bytes include the
+keyboard line's K013 work rather than only this unit's branch. 0 uncaught exceptions, 0 console errors,
+0 API failures. The only `/api/` POST recorded in the whole run
 is `POST /api/projects/preview-rps-01/open`, issued by the login step; scenarios 03 and 06 additionally
 assert zero writes across their own Find calls against a baseline taken before them. The account's stored
 locale is Persian, so `initialLocale: "fa"` is recorded rather than assumed — a label assertion written
