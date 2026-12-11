@@ -66,6 +66,11 @@ const apiWrites = [];
 // Wall-clock of the last successful workspace control-room read, taken from the
 // browser's own network traffic. A write's repaint is only observable through it.
 let lastWorkspaceReadAt = 0;
+// The repaint after a save is not one request: the client also re-reads the field
+// registry and the layouts. Idling is measured against the last successful API *read*,
+// and request ids are filed by method because responseReceived has no method of its own.
+let lastClientReadAt = 0;
+const requestMethods = new Map();
 
 const log = (message) => process.stdout.write(`${message}\n`);
 
@@ -158,7 +163,14 @@ async function openEditor(page, activityId) {
     "inline activity editor with the Primary Resource picker",
     20000,
   );
-  await sleep(300);
+  // A repaint that lands after the click replaces the window body and takes the fresh
+  // form with it, which shows up here as a form that never appeared. Waiting for the
+  // editor to survive a beat turns that into a named failure instead of a timeout.
+  await sleep(350);
+  const survived = await page.evaluate(
+    `Boolean(document.querySelector('[data-activity-update-form=${JSON.stringify(activityId)}] select[name="primary_resource_id"]'))`,
+  );
+  assert(survived, `the editor opened and was then replaced by the client's repaint on ${activityId} (knownGap post-save-repaint-race)`);
 }
 
 async function pickPrimaryResource(page, activityId, resourceId) {
@@ -181,7 +193,15 @@ async function submitEditor(page, activityId) {
   const deadline = Date.now() + 25000;
   while (lastWorkspaceReadAt < savedAt && Date.now() < deadline) await sleep(200);
   assert(lastWorkspaceReadAt >= savedAt, `no workspace re-read followed the save on ${activityId}`);
-  await sleep(400);
+  // Idle means the save's whole read chain has *finished*: 900 ms without a single
+  // successful API read leaves nothing that could still repaint the window body.
+  while (Date.now() - lastClientReadAt < 900 && Date.now() < deadline) await sleep(100);
+  assert(Date.now() - lastClientReadAt >= 900, `the client was still reading the API 25s after the save on ${activityId}`);
+  await page.waitFor(
+    `Boolean(document.querySelector('[data-activity-edit="${activityId}"]'))`,
+    "repainted edit affordance for the saved activity",
+    20000,
+  );
 }
 
 async function editorError(page, activityId) {
@@ -266,9 +286,18 @@ async function main() {
   page.cdp.on("Network.responseReceived", (params) => {
     const url = params.response?.url ?? "";
     if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
+    // responseReceived carries no request method, so requestWillBeSent files it by id.
+    const method = requestMethods.get(params.requestId) ?? "";
+    requestMethods.delete(params.requestId);
+    if (url.includes("/api/") && method === "GET" && params.response.status < 400) {
+      lastClientReadAt = Date.now();
+    }
     if (url.includes("/workspace/control-room/read") && params.response.status >= 200 && params.response.status < 400) {
       lastWorkspaceReadAt = Date.now();
     }
+  });
+  page.cdp.on("Network.requestWillBeSent", (params) => {
+    requestMethods.set(params.requestId, params.request.method);
   });
   page.cdp.on("Network.requestWillBeSent", (params) => {
     if (params.request.method === "GET" || params.request.method === "OPTIONS") return;

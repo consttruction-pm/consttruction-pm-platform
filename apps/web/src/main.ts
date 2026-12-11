@@ -5755,8 +5755,9 @@ function renderApp(
         costAccountSelect.value = activity.cost_account_id ?? "";
         costAccountLabel.append(costAccountSelect);
         form.append(costAccountLabel);
-        // RES-006: Ch. 5 printed p. 25 sets the Primary Resource on the activity's own
-        // General tab and printed p. 153 lists "the ID of each resource in your
+        // RES-006: Ch. 5 printed pages 25-26 of 68 (PDF 219-220) set the Primary Resource
+        // on the activity's own General tab, and Ch. 14 printed page 153 of 187 (PDF 674)
+        // lists "the ID of each resource in your
         // organization", so the editor offers register entries and never free text. The
         // stored id is kept selectable even when the register read failed or the resource
         // is inactive, so opening the editor cannot silently drop the reference; the
