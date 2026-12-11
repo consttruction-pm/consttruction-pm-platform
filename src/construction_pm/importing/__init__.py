@@ -31,6 +31,11 @@ from .mapping import (
     detect_data_type,
     parse_value,
 )
+from .p6_xer_fidelity import (
+    XerImportResult,
+    extract_xer_tables,
+    read_xer_with_fidelity,
+)
 from .reference_projects import (
     CONTRACT_VERSION,
     build_report,
@@ -75,4 +80,8 @@ __all__ = [
     "detect_sheet_headers",
     "extract_sheet_data",
     "read_workbook_with_fidelity",
+    # P6 XER fidelity
+    "XerImportResult",
+    "extract_xer_tables",
+    "read_xer_with_fidelity",
 ]
