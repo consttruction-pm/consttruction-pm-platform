@@ -517,16 +517,19 @@ const ROW_DISPOSITIONS = new Map([
   ["K104", {
     status: "BLOCKED",
     code: "BLOCKED_SURFACE_PARTIAL",
-    cite: `${DISPOSITIONS.inventory} row 32 "Layout Manager (New/Open/Save As/Delete/Import/Export)" - Partial (API + undo, no manager) + ${DISPOSITIONS.mapping} row 126 "Layouts ~40%"`,
-    why: "Layout persistence exists, but the manager dialog Help's Activity Layouts row opens does not; the audit must not fake the window.",
-    ask: "Schedule the layout manager slice, then bind Alt+T, P, A.",
+    // CB-27 put a live browser on this row, so the verdict is no longer a 2026-12-01 catalogue reading.
+    basis: "PROBED (Tools > Publish > Activity Layouts on 0fd7cbd03, apps/web/e2e/publish-layouts-v26.mjs S1-S4b)",
+    cite: `${DISPOSITIONS.inventory} row 32 "Layout Manager (New/Open/Save As/Delete/Import/Export)" - Partial (API + undo, no manager) + docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md (Help "Publishing activity and tracking layouts" pages.txt:22790-22803, the procedure "Publish Activity layouts" pages.txt:22913-22919, and the dialog box "Select Activity Layouts to Publish" pages.txt:35611-35617)`,
+    why: "The premise this row carried is falsified - the shipped chord Alt-T, B, A opens Select Activity Layouts to Publish, whose rows are exactly the stored activity layouts under Help's single \"Activity View Name\" column, and Select writes real bytes (Classic-Schedule-Layout.publish.html, 3134 bytes, 14 body rows x 8 headings taken from the layout's own visible columns, and a grid narrowed to 1 of 14 still published all 14 rows, which is Help's \"Regardless of the view settings, layouts are published with all project elements expanded\"). It stays BLOCKED because two things Help describes are not here: the route Alt-T, P, A is unreachable - P answers Tools > Reports inside Help's own Hot Keys page (the collision is recorded on K102) and U answers Tools > Update Progress - and the dialog's Display Options bar (the filter plus the font/colour picker CUBI builds in tableEditor, apps/web/src/workspace-dialogs.ts:2544, but as one rail per window, apps/web/src/workspace-toolbar-registry.ts:270-271) is absent from the publish picker, as is Help's \"Specify a location for the new files and type a filename (with no extension)\" step, which a browser download folder cannot have.",
+    ask: "Pick the route: re-letter Tools so Publish can hold Help's P (Reports and Update Progress move; cost is the shipped-letter tests plus rows K098-K102), or accept Alt-T, B, A as the recorded divergence and schedule the Display Options bar inside the publish dialog. Either way K104 is not flipped on this witness alone.",
   }],
   ["K105", {
     status: "BLOCKED",
     code: "BLOCKED_SURFACE_PARTIAL",
-    cite: `${DISPOSITIONS.inventory} row 32 "Layout Manager" - Partial + ${DISPOSITIONS.trackingRequest}`,
-    why: "Tracking layouts need both the manager above and the tracking-layout contract this repository has requested but not received.",
-    ask: "Approve the tracking-layout contract, then bind Alt+T, P, T.",
+    basis: "PROBED (Tools > Publish > Tracking Layouts on 0fd7cbd03, apps/web/e2e/publish-layouts-v26.mjs S5-S7)",
+    cite: `docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md (Help "Publish tracking layouts" pages.txt:22922-22928 and the dialog box "Select Tracking Layouts to Publish" pages.txt:36279-36286, whose "To sort the display, click the Display Type column label" is the click S7 measures) + ${DISPOSITIONS.trackingRequest}`,
+    why: "The tracking-layout contract this row was waiting on is live and the surface exists - Alt-T, B, T opens Select Tracking Layouts to Publish with Help's own Tracking Layout and Display Type columns over 15 stored layouts, Select writes the visible pane only (2268 bytes, 14 rows x 4 headings, the hidden pane absent from the file), and clicking the Display Type label reorders the display while the stored register keeps its order and revision and issues no write. It stays BLOCKED on the same two gaps as K104, because Help's parent letter P is spoken for twice over and the publish picker carries neither Help's Display Options bar (fonts/colours) nor its location-and-filename step.",
+    ask: "Pick the route with K104: re-letter Tools for Help's P, or record Alt-T, B, T as the divergence and schedule the Display Options bar in the publish picker. The manager dialog is no longer the blocker and the tracking-layout request can be closed as delivered.",
   }],
   ["K106", {
     status: "BLOCKED",
