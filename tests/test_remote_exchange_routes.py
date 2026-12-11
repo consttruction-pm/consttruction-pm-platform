@@ -321,6 +321,25 @@ CHECK_OUT_DB_BODY = {
 }
 
 
+def _walk_to(routes, sid: str, procedure: Procedure, window: str) -> tuple[str, dict]:
+    """Clicks Next from the opening window until the wizard stands on ``window``.
+
+    One advance per window, because the draft opens on the first one: p.2 and p.4 give Prev and Next as
+    the only way between windows, so a walk that skips a window proves nothing about reaching it.
+    """
+
+    names = WizardSteps(procedure=procedure).names
+    walked = sid
+    payload: dict = {}
+    for expected in names[1 : names.index(window) + 1]:
+        response = _call(routes, "POST", f"{RX}/sessions/{walked}/advance", {"direction": "next"})
+        assert response[0] == 200, (expected, _body(response))
+        payload = _body(response)
+        walked = payload["session_id"]
+    assert payload["window"] == window
+    return walked, payload
+
+
 def _to_finish(routes, sid: str, procedure: Procedure) -> None:
     """Walks the wizard with the buttons p.2/p.4 document, in order, one window at a time.
 
@@ -553,11 +572,26 @@ def test_a_wizard_refuses_the_target_of_the_other_procedure() -> None:
 def test_a_local_database_wizard_needs_the_database_it_came_from() -> None:
     """p.2: the file is named after "the database you are checking out from"."""
 
-    body = dict(CHECK_OUT_DB_BODY)
-    del body["source_database"]
-    response = _call(_routes(), "POST", f"{RX}/sessions", body)
-    assert response[0] == 400
-    assert _body(response)["code"] == "REMOTE_EXCHANGE_SOURCE_DATABASE_REQUIRED"
+    routes = _routes()
+    # The name belongs to the credentials window (p.2 step 5), so the refusal has to arrive when the
+    # walk leaves it — an opening body cannot already owe an answer the user has not been shown.
+    sid = _opened(
+        routes,
+        {"procedure": CHECK_OUT_DB, "project_ids": [PROJECT], "target": "p6-pro-local-database"},
+    )
+    walked, _ = _walk_to(
+        routes, sid, Procedure.CHECK_OUT_LOCAL_DATABASE, "local-database-credentials"
+    )
+    answered = _call(
+        routes,
+        "PUT",
+        f"{RX}/sessions/{walked}",
+        {"local_database_credential": {"new_password": "s3cret", "confirm_password": "s3cret"}},
+    )
+    assert answered[0] == 200, _body(answered)
+    refused = _call(routes, "POST", f"{RX}/sessions/{walked}/advance", {"direction": "next"})
+    assert refused[0] == 400, _body(refused)
+    assert _body(refused)["code"] == "REMOTE_EXCHANGE_SOURCE_DATABASE_REQUIRED"
 
 
 def test_an_unsupported_procedure_or_action_is_named_not_invented() -> None:
@@ -680,6 +714,66 @@ def test_the_advance_answer_names_the_draft_the_next_click_is_already_using() ->
     assert payload["at_finish"] is True
     # The id the walk carried is still a draft: Finish reads it, not the one from `open`.
     assert _call(routes, "GET", f"{RX}/sessions/{walked[-1]}")[0] == 200
+
+
+def test_the_check_in_wizard_opens_before_it_asks_for_the_import_action() -> None:
+    """Help p.3 step 4 is where the Import Action is chosen, so step 1 cannot already owe it.
+
+    The deployed Check In window did already: the browser witness opened the draft without an action,
+    got 400 IMPORT_ACTION_REQUIRED, and never saw a second window. Every suite here passed because
+    ``CHECK_IN_BODY`` sets the action in the opening body, which no wizard on screen can do.
+    """
+
+    # A check-in needs a real lease, which the route reads from the lifecycle service, not the body.
+    routes = _routes(sessions=_StubSessions(leases={PROJECT: "u1"}))
+    response = _call(
+        routes, "POST", f"{RX}/sessions", {"procedure": CHECK_IN_XML, "project_ids": [PROJECT]}
+    )
+    assert response[0] == 201, _body(response)
+    sid = _body(response)["session_id"]
+    # The wizard reaches its own collection window before the rule can speak.
+    walked, _ = _walk_to(routes, sid, Procedure.CHECK_IN_XML, "import-action")
+    # Leaving that window is the moment the answer is owed, and the refusal names the field.
+    refused = _call(routes, "POST", f"{RX}/sessions/{walked}/advance", {"direction": "next"})
+    assert refused[0] == 400, _body(refused)
+    assert _body(refused)["code"] == "REMOTE_EXCHANGE_IMPORT_ACTION_REQUIRED"
+    assert _call(routes, "PUT", f"{RX}/sessions/{walked}", {"import_action": "replace-existing"})[0] == 200
+    moved = _call(routes, "POST", f"{RX}/sessions/{walked}/advance", {"direction": "next"})
+    assert moved[0] == 200, _body(moved)
+    assert _body(moved)["window"] == "baselines-to-import"
+
+
+def test_the_local_database_check_out_asks_for_its_password_on_its_own_window() -> None:
+    """p.2 step 5 is the Login name and Password window, so the walk to it must be possible."""
+
+    routes = _routes()
+    response = _call(
+        routes,
+        "POST",
+        f"{RX}/sessions",
+        {"procedure": CHECK_OUT_DB, "project_ids": [PROJECT], "target": "p6-pro-local-database"},
+    )
+    assert response[0] == 201, _body(response)
+    walked, _ = _walk_to(
+        routes, _body(response)["session_id"], Procedure.CHECK_OUT_LOCAL_DATABASE,
+        "local-database-credentials",
+    )
+    refused = _call(routes, "POST", f"{RX}/sessions/{walked}/advance", {"direction": "next"})
+    assert refused[0] == 400, _body(refused)
+    assert _body(refused)["code"] == "REMOTE_EXCHANGE_LOCAL_DATABASE_PASSWORD_REQUIRED"
+    edited = _call(
+        routes,
+        "PUT",
+        f"{RX}/sessions/{walked}",
+        {
+            "source_database": "EPPM_PROD",
+            "local_database_credential": {"new_password": "s3cret", "confirm_password": "s3cret"},
+        },
+    )
+    assert edited[0] == 200, _body(edited)
+    final = _call(routes, "POST", f"{RX}/sessions/{walked}/advance", {"direction": "next"})
+    assert final[0] == 200, _body(final)
+    assert _body(final)["at_finish"] is True
 
 
 def test_prev_walks_back_and_the_first_window_has_no_prev() -> None:

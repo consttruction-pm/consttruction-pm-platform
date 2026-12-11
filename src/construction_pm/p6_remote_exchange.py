@@ -166,6 +166,20 @@ class WizardSteps:
     def at_finish(self) -> bool:
         return self.index == len(self.names) - 1
 
+    def past(self, window: str) -> bool:
+        """True once the walk has left the window that collects this answer.
+
+        Help numbers the windows (printed pp.2-4), and an answer belongs to the window that asks for
+        it: the Login name and Password are step 5 of the local-database check-out, the Import Action
+        is step 4 of the XML check-in. A rule that fires before its window asks the user for something
+        they have not been shown yet, which would refuse the wizard at its first window.
+        """
+
+        names = self.names
+        if window not in names:
+            return True
+        return names.index(window) < self.index
+
     def next(self) -> "WizardSteps":
         if not self.can_advance:
             raise ExchangeError("NO_NEXT_WINDOW")
@@ -275,7 +289,12 @@ class RemoteExchangeDocument:
             if self.target is not expected:
                 raise ExchangeError(f"TARGET_MISMATCH:{self.procedure.value}:{expected.value}")
 
-        if self.procedure is Procedure.CHECK_OUT_LOCAL_DATABASE:
+        # The credentials window is step 5 of this procedure, so a document still walking toward it is
+        # a legal document; once the walk has left it, the password is owed.
+        if (
+            self.procedure is Procedure.CHECK_OUT_LOCAL_DATABASE
+            and self.steps().past("local-database-credentials")
+        ):
             if self.credential is None:
                 raise ExchangeError("LOCAL_DATABASE_PASSWORD_REQUIRED")
             self.credential.validate()
@@ -283,7 +302,15 @@ class RemoteExchangeDocument:
             # know that name cannot report what it wrote.
             local_database_name(self.source_database)
 
-        if self.procedure is Procedure.CHECK_IN_XML and self.import_action is None:
+        # Same rule, one window later: p.3 step 4 is where the Import Action is chosen, and opening the
+        # wizard at step 1 cannot already owe it. This is what made the deployed Check In window refuse
+        # to mount at all; the witness caught it, the suites did not because they set the action in the
+        # opening body.
+        if (
+            self.procedure is Procedure.CHECK_IN_XML
+            and self.import_action is None
+            and self.steps().past("import-action")
+        ):
             raise ExchangeError("IMPORT_ACTION_REQUIRED")
 
         # Help p.4: a local-database check-in "uses Update Existing rules at the project level";

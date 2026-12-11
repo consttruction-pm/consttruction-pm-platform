@@ -186,6 +186,51 @@ def _document(**overrides) -> RemoteExchangeDocument:
     return RemoteExchangeDocument(**base)
 
 
+def _step_after(procedure: Procedure, window: str) -> int:
+    """The walk position one window past the one that asks for this answer."""
+
+    return WizardSteps(procedure=procedure).names.index(window) + 1
+
+
+def test_an_answer_is_only_owed_after_the_window_that_asks_for_it() -> None:
+    """The browser witness caught this: a rule that fires early refuses the wizard at step 1.
+
+    p.3 step 4 is where the Import Action is chosen and p.2 step 5 is the Login name and Password, so a
+    document still walking toward either window is legal. ``CHECK_IN_BODY`` in the route suite sets the
+    action in its opening body, which is why no suite noticed that the deployed window never mounted.
+    """
+
+    checked_out = ProjectSelection(project_ids=("p-1",), checked_out_ids=frozenset({"p-1"}))
+    opened = ProjectSelection(project_ids=("p-1",), open_project_ids=frozenset({"p-1"}))
+    xml_names = WizardSteps(procedure=Procedure.CHECK_IN_XML).names
+    for step in range(0, xml_names.index("import-action") + 1):
+        _document(
+            procedure=Procedure.CHECK_IN_XML, selection=checked_out, step_index=step
+        ).validate()
+    with pytest.raises(ExchangeError, match="IMPORT_ACTION_REQUIRED"):
+        _document(
+            procedure=Procedure.CHECK_IN_XML,
+            selection=checked_out,
+            step_index=_step_after(Procedure.CHECK_IN_XML, "import-action"),
+        ).validate()
+
+    db_names = WizardSteps(procedure=Procedure.CHECK_OUT_LOCAL_DATABASE).names
+    for step in range(0, db_names.index("local-database-credentials") + 1):
+        _document(
+            procedure=Procedure.CHECK_OUT_LOCAL_DATABASE,
+            selection=opened,
+            target=Target.LOCAL_DATABASE,
+            step_index=step,
+        ).validate()
+    with pytest.raises(ExchangeError, match="LOCAL_DATABASE_PASSWORD_REQUIRED"):
+        _document(
+            procedure=Procedure.CHECK_OUT_LOCAL_DATABASE,
+            selection=opened,
+            target=Target.LOCAL_DATABASE,
+            step_index=_step_after(Procedure.CHECK_OUT_LOCAL_DATABASE, "local-database-credentials"),
+        ).validate()
+
+
 def test_document_carries_the_contract_id() -> None:
     document = _document()
     document.validate()
@@ -199,11 +244,14 @@ def test_check_out_wizard_refuses_the_other_target() -> None:
 
 def test_local_database_check_out_needs_a_confirmed_password() -> None:
     selection = ProjectSelection(project_ids=("p-1",), open_project_ids=frozenset({"p-1"}))
+    # The password is owed once the walk has left its own window (p.2 step 5).
+    at_finish = _step_after(Procedure.CHECK_OUT_LOCAL_DATABASE, "local-database-credentials")
     with pytest.raises(ExchangeError, match="LOCAL_DATABASE_PASSWORD_REQUIRED"):
         _document(
             procedure=Procedure.CHECK_OUT_LOCAL_DATABASE,
             selection=selection,
             target=Target.LOCAL_DATABASE,
+            step_index=at_finish,
         ).validate()
     with pytest.raises(ExchangeError, match="LOCAL_DATABASE_PASSWORD_MISMATCH"):
         _document(
@@ -211,6 +259,7 @@ def test_local_database_check_out_needs_a_confirmed_password() -> None:
             selection=selection,
             target=Target.LOCAL_DATABASE,
             credential=LocalDatabaseCredential(new_password="s3cret", confirm_password="s3cretx"),
+            step_index=at_finish,
         ).validate()
     _document(
         procedure=Procedure.CHECK_OUT_LOCAL_DATABASE,
@@ -218,7 +267,8 @@ def test_local_database_check_out_needs_a_confirmed_password() -> None:
         target=Target.LOCAL_DATABASE,
         credential=LocalDatabaseCredential(new_password="s3cret", confirm_password="s3cret"),
         source_database="EPPM_PROD",
-        step_index=1,
+        # Walked past the window, so the accepted password is actually being judged.
+        step_index=at_finish,
     ).validate()
 
 
@@ -226,11 +276,14 @@ def test_local_database_check_out_names_the_file_after_its_source_database() -> 
     """p.2: "named as the database you are checking out from, with '_Local' added to the end"."""
 
     selection = ProjectSelection(project_ids=("p-1",), open_project_ids=frozenset({"p-1"}))
+    # The name is owed on the same window as the password, so it is judged from the same step.
+    past_credentials = _step_after(Procedure.CHECK_OUT_LOCAL_DATABASE, "local-database-credentials")
     without_name = _document(
         procedure=Procedure.CHECK_OUT_LOCAL_DATABASE,
         selection=selection,
         target=Target.LOCAL_DATABASE,
         credential=LocalDatabaseCredential(new_password="s3cret", confirm_password="s3cret"),
+        step_index=past_credentials,
     )
     with pytest.raises(ExchangeError, match="SOURCE_DATABASE_REQUIRED"):
         without_name.validate()
@@ -240,6 +293,7 @@ def test_local_database_check_out_names_the_file_after_its_source_database() -> 
         target=Target.LOCAL_DATABASE,
         credential=LocalDatabaseCredential(new_password="s3cret", confirm_password="s3cret"),
         source_database="EPPM_PROD",
+        step_index=past_credentials,
     )
     document.validate()
     # The project id is not the database name, which is the mistake this rule exists to prevent.
@@ -265,16 +319,21 @@ def test_local_database_name_appends_the_help_suffix() -> None:
 
 def test_xml_check_in_must_pick_an_import_action() -> None:
     selection = ProjectSelection(project_ids=("p-1",), checked_out_ids=frozenset({"p-1"}))
+    # p.3 step 4 collects the action, so the rule is judged one window past it.
+    past_action = _step_after(Procedure.CHECK_IN_XML, "import-action")
     with pytest.raises(ExchangeError, match="IMPORT_ACTION_REQUIRED"):
         _document(
-            procedure=Procedure.CHECK_IN_XML, selection=selection, target=Target.XML, step_index=2
+            procedure=Procedure.CHECK_IN_XML,
+            selection=selection,
+            target=Target.XML,
+            step_index=past_action,
         ).validate()
     _document(
         procedure=Procedure.CHECK_IN_XML,
         selection=selection,
         target=Target.XML,
         import_action=ImportAction.REPLACE_EXISTING,
-        step_index=2,
+        step_index=past_action,
     ).validate()
 
 
@@ -519,11 +578,13 @@ def test_a_local_database_check_out_has_to_name_the_database_it_came_from() -> N
 
     selection = ProjectSelection(project_ids=("p-1",), open_project_ids=frozenset({"p-1"}))
     credential = LocalDatabaseCredential(new_password="s3cret", confirm_password="s3cret")
+    past_credentials = _step_after(Procedure.CHECK_OUT_LOCAL_DATABASE, "local-database-credentials")
     unnamed = _document(
         procedure=Procedure.CHECK_OUT_LOCAL_DATABASE,
         selection=selection,
         target=Target.LOCAL_DATABASE,
         credential=credential,
+        step_index=past_credentials,
     )
     with pytest.raises(ExchangeError, match="SOURCE_DATABASE_REQUIRED"):
         unnamed.validate()
@@ -533,9 +594,19 @@ def test_a_local_database_check_out_has_to_name_the_database_it_came_from() -> N
         target=Target.LOCAL_DATABASE,
         credential=credential,
         source_database="EPPM_PROD",
+        step_index=past_credentials,
     )
     named.validate()
     assert named.local_database() == "EPPM_PROD_Local"
+    # And on the window that collects it the wizard is still allowed to be blank.
+    _document(
+        procedure=Procedure.CHECK_OUT_LOCAL_DATABASE,
+        selection=selection,
+        target=Target.LOCAL_DATABASE,
+        step_index=WizardSteps(procedure=Procedure.CHECK_OUT_LOCAL_DATABASE).names.index(
+            "local-database-credentials"
+        ),
+    ).validate()
 
 
 def test_the_baselines_window_is_named_for_its_direction() -> None:
