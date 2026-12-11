@@ -90,19 +90,32 @@ function assert(condition, message) {
   if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
 }
 
-function record(id, name, status, details = {}) {
-  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+function record(id, name, status, details = {}, notes = []) {
+  scenarios.push({ id, name, status, at: new Date().toISOString(), ...(notes.length ? { notes } : {}), ...details });
   log(`  ${status.toUpperCase()} ${id}. ${name}`);
 }
 
+// A scenario that fails halfway still has to say what the page held at that moment, otherwise the
+// artifact shows an assertion string and the next run starts from a guess.
+let notes = [];
+function note(label, value) {
+  notes.push({ [label]: value });
+  log(`  note ${label}: ${JSON.stringify(value)}`);
+}
+
+const failures = [];
+
 async function scenario(id, name, body) {
   log(`\n[${id}] ${name}`);
+  notes = [];
   try {
     const details = (await body()) ?? {};
-    record(id, name, "pass", details);
+    record(id, name, "pass", details, notes);
   } catch (error) {
-    record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) });
-    throw error;
+    record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) }, notes);
+    // Later scenarios start from whatever the page holds, so one red row must not hide the seven
+    // that follow it; the run still exits non-zero because `failures` is checked at the end.
+    failures.push({ id, error: String(error && error.message ? error.message : error) });
   }
 }
 
@@ -717,10 +730,29 @@ async function main() {
       const state = await openDialogByMenu(page);
       const field = state.rows[0].field;
       const before = await storedLayout(page);
+      note("dialog rows", state.rows.map((row) => [row.field, row.width, row.height]));
+      note("stored sizes", before?.sizes ?? null);
       // The boundary values the dialog's own inputs declare, so the run proves the limits are wired
       // without asking a number field to submit a value it is configured to reject.
       await setFieldInput(page, "width", field, 400);
       await setFieldInput(page, "height", field, 60);
+      // What the page is about to send, read the way the shell reads it. The last run's stored sizes
+      // collapsed rows nobody edited, and only this line can say whether the DOM or the patch did it.
+      note("form at submit", await page.evaluate(`(() => {
+        const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+        if (!dialog) return "no dialog";
+        const form = dialog.querySelector("form") ?? dialog;
+        const data = new FormData(form);
+        return {
+          domFields: [...dialog.querySelectorAll("[name=chartBoxField]")].map((input) => input.value),
+          domWidths: [...dialog.querySelectorAll("[data-chart-box-width]")].map((input) => [input.value, input.name, input.disabled]),
+          domHeights: [...dialog.querySelectorAll("[data-chart-box-height]")].map((input) => [input.value, input.name, input.disabled]),
+          formFields: data.getAll("chartBoxField").map(String),
+          formWidths: data.getAll("chartBoxWidth").map(String),
+          formHeights: data.getAll("chartBoxHeight").map(String),
+          formEntries: [...data.entries()].map(([key, value]) => [key, String(value)]).slice(0, 40),
+        };
+      })()`));
       const submitted = await submitDialog(page);
       assert(submitted.writesAfter > submitted.writesBefore, `OK issued no layout write (${submitted.writesBefore} -> ${submitted.writesAfter})`);
       assert(!(await dialogState(page)).open, "OK left the dialog open");
@@ -883,6 +915,9 @@ async function main() {
     for (const item of apiFailures) log(`  api failure ${item.status} ${item.url}`);
   }
   await chrome.stop();
+  if (failures.length) {
+    throw new Error(`SCENARIOS_FAILED: ${failures.map((entry) => `${entry.id}: ${entry.error}`).join(" | ")}`);
+  }
 }
 
 main().catch((error) => {
