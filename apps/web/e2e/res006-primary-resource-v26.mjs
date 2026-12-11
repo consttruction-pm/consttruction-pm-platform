@@ -61,6 +61,9 @@ const consoleErrors = [];
 const designedConsoleErrors = [];
 const apiFailures = [];
 const apiWrites = [];
+// Wall-clock of the last successful workspace control-room read, taken from the
+// browser's own network traffic. A write's repaint is only observable through it.
+let lastWorkspaceReadAt = 0;
 
 const log = (message) => process.stdout.write(`${message}\n`);
 
@@ -151,7 +154,7 @@ async function openEditor(page, activityId) {
   await page.waitFor(
     `Boolean(document.querySelector('[data-activity-update-form=' + JSON.stringify(${JSON.stringify(activityId)}) + '] select[name="primary_resource_id"]'))`,
     "inline activity editor with the Primary Resource picker",
-    15000,
+    20000,
   );
   await sleep(300);
 }
@@ -161,6 +164,7 @@ async function pickPrimaryResource(page, activityId, resourceId) {
 }
 
 async function submitEditor(page, activityId) {
+  const savedAt = Date.now();
   await page.evaluate(`(() => {
     const form = document.querySelector('[data-activity-update-form="${activityId}"]');
     if (!form) return false;
@@ -168,7 +172,14 @@ async function submitEditor(page, activityId) {
     return true;
   })()`);
   await page.waitFor(`!document.querySelector('[data-activity-update-form="${activityId}"]')`, "editor to close", 15000);
-  await sleep(600);
+  // The save handler removes the form first and only then re-reads the workspace, and
+  // that re-read repaints the window body. An editor opened before the repaint lands is
+  // replaced by it, so the witness waits for the read it triggered (recorded from the
+  // network by the response listener) instead of guessing at a sleep.
+  const deadline = Date.now() + 25000;
+  while (lastWorkspaceReadAt < savedAt && Date.now() < deadline) await sleep(200);
+  assert(lastWorkspaceReadAt >= savedAt, `no workspace re-read followed the save on ${activityId}`);
+  await sleep(400);
 }
 
 async function editorError(page, activityId) {
@@ -253,6 +264,9 @@ async function main() {
   page.cdp.on("Network.responseReceived", (params) => {
     const url = params.response?.url ?? "";
     if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
+    if (url.includes("/workspace/control-room/read") && params.response.status >= 200 && params.response.status < 400) {
+      lastWorkspaceReadAt = Date.now();
+    }
   });
   page.cdp.on("Network.requestWillBeSent", (params) => {
     if (params.request.method === "GET" || params.request.method === "OPTIONS") return;
@@ -268,6 +282,13 @@ async function main() {
     evidenceCommitSha,
     project: PROJECT,
     capturedAt: new Date().toISOString(),
+    knownGaps: [
+      {
+        id: "post-save-repaint-race",
+        detail: "apps/web/src/main.ts removes the inline editor synchronously and awaits the workspace re-read afterwards, so an activity editor opened while that re-read is in flight is replaced when it lands. This predates RES-006 and applies to every field the editor writes; the witness waits for the re-read it triggered before reopening, and scenario 04 caught it live on a repeat run against the same database.",
+        owner: "pre-existing, not RES-006",
+      },
+    ],
     helpTopics: [
       "https://docs.oracle.com/cd/G48902_01/client_help/en_US/assigning_resources_and_roles_to_activities.htm",
       "https://docs.oracle.com/cd/G48902_01/client_help/en_US/select_primary_resource_dlg.htm",
