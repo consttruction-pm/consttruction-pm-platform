@@ -15,7 +15,7 @@ import {
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import { createWorkspaceState, setP6Presentation, withActivities, withRelationships, withWbsNodes } from "./workspace-model.js";
-import { DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
+import { DEFAULT_CHART_BOX_SIZES, DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
 import type { DisplayFormats, WorkspacePresentation } from "./workspace-presentation.js";
 import type { ProjectSummary } from "./session-api.js";
 import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
@@ -2840,8 +2840,10 @@ test("WBS chart format paints the back and box colours and the box template", ()
   // The surface keeps what it drew before these switches existed: a plain canvas,
   // a white box, and the chart's own typeface.
   assert.match(defaultHtml, /<div class="cp-wbs-chart" data-wbs-chart style="--cp-wbs-chart-back:#ffffff;--cp-wbs-chart-box:#ffffff;--cp-wbs-font-family:Tahoma, &quot;Segoe UI&quot;, sans-serif;--cp-wbs-font-size:11px">/);
-  // The default template shows code, name and the two record facts, in order.
-  assert.match(defaultHtml, /<span class="cp-wbs-chart-code" data-wbs-chart-field="code">1\.1<\/span><strong data-wbs-chart-field="name">Civil<\/strong><small data-wbs-chart-field="sequence">#10<\/small><small data-wbs-chart-field="revision">R1<\/small>/);
+  // The default template shows code, name and the two record facts, in order, and each line
+  // carries the size Chart Box Template stores for it (Help v26 pages.txt:29789-29790).
+  assert.match(defaultHtml, /data-wbs-chart-total="428" data-wbs-chart-width="184"[^>]*--cp-wbs-chart-width:184px/);
+  assert.match(defaultHtml, /<span class="cp-wbs-chart-line cp-wbs-chart-code" data-wbs-chart-field="code" data-wbs-chart-size="92x14" style="width:92px;min-height:14px">1\.1<\/span><strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="184x16" style="width:184px;min-height:16px">Civil<\/strong><small class="cp-wbs-chart-line" data-wbs-chart-field="sequence" data-wbs-chart-size="80x14" style="width:80px;min-height:14px">#10<\/small><small class="cp-wbs-chart-line" data-wbs-chart-field="revision" data-wbs-chart-size="72x14" style="width:72px;min-height:14px">R1<\/small>/);
   assert.doesNotMatch(defaultHtml, /data-wbs-chart-field="activities"/);
 
   const custom = wbsChartHtml({
@@ -2856,13 +2858,34 @@ test("WBS chart format paints the back and box colours and the box template", ()
   assert.match(custom, /style="--cp-wbs-chart-back:#102030;--cp-wbs-chart-box:#ffcc00;--cp-wbs-font-family:/);
   // Only the ticked information types appear, and the count is the loaded
   // activity count, singular or plural as in the rest of the shell.
-  assert.match(custom, /<strong data-wbs-chart-field="name">Earthwork<\/strong><small data-wbs-chart-field="activities">2 activities<\/small>/);
-  assert.match(custom, /<strong data-wbs-chart-field="name">Structure<\/strong><small data-wbs-chart-field="activities">1 activity<\/small>/);
+  assert.match(custom, /<strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="184x16" style="width:184px;min-height:16px">Earthwork<\/strong><small class="cp-wbs-chart-line" data-wbs-chart-field="activities" data-wbs-chart-size="104x14" style="width:104px;min-height:14px">2 activities<\/small>/);
+  assert.match(custom, /<strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="184x16" style="width:184px;min-height:16px">Structure<\/strong><small class="cp-wbs-chart-line" data-wbs-chart-field="activities" data-wbs-chart-size="104x14" style="width:104px;min-height:14px">1 activity<\/small>/);
+  // Two elements of 184 and 104 px: Total Width is their sum, the box is as wide as the widest.
+  assert.match(custom, /data-wbs-chart-total="288" data-wbs-chart-width="184"/);
   assert.doesNotMatch(custom, /data-wbs-chart-field="code"/);
   assert.doesNotMatch(custom, /data-wbs-chart-field="sequence"/);
   assert.doesNotMatch(custom, /data-wbs-chart-field="revision"/);
   // A box is still the element it names, so selection and the detail tabs keep working.
   assert.match(custom, /<button type="button" class="cp-wbs-chart-node" data-wbs-id="W-A1"/);
+
+  // A shifted and resized box paints in the order and size Chart Box Template saved: Revision
+  // first at 300x40, then a narrow Name (pages.txt:29786, :29789-29790, :29794-29795). Only the
+  // elements in the box add up to Total Width.
+  const shifted = wbsChartHtml({
+    ...DEFAULT_PRESENTATION,
+    wbs: {
+      ...DEFAULT_PRESENTATION.wbs,
+      chartBoxTemplate: ["revision", "name"],
+      chartBoxSizes: {
+        ...DEFAULT_CHART_BOX_SIZES,
+        revision: { width: 300, height: 40 },
+        name: { width: 60, height: 10 },
+      },
+    },
+  });
+  assert.match(shifted, /data-wbs-chart-total="360" data-wbs-chart-width="300"/);
+  assert.match(shifted, /<small class="cp-wbs-chart-line" data-wbs-chart-field="revision" data-wbs-chart-size="300x40" style="width:300px;min-height:40px">R1<\/small><strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="60x10" style="width:60px;min-height:10px">Earthwork<\/strong>/);
+  assert.doesNotMatch(shifted, /data-wbs-chart-field="code"/);
 });
 
 test("WBS band format applies its own font, ink, height and label selection", () => {

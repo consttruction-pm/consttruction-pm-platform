@@ -997,9 +997,12 @@ th {
 .cp-wbs-chart-node {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 1px;
-  min-width: 160px;
-  max-width: 280px;
+  /* Chart Box Template sizes each element on its own (Help v26 pages.txt:29789-29790), so the
+     box is only ever as narrow as its widest element and never capped below that. */
+  min-width: var(--cp-wbs-chart-width, 160px);
+  max-width: none;
   padding: 6px 9px;
   border: 1px solid var(--cubi-neutral-border);
   border-radius: 6px;
@@ -1025,6 +1028,16 @@ th {
   color: var(--cp-blue);
   font-variant-numeric: tabular-nums;
   font-size: 11px;
+}
+
+/* One data element line inside a chart box. Width and Height arrive inline from Chart Box
+   Template, so the rule only keeps the box model honest: the line respects its own width, wraps
+   inside it, and never pushes the card wider than the widest element. The Chart Box Template
+   Sample Box reuses this class so the preview cannot drift from the painted chart. */
+.cp-wbs-chart-line {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .cp-wbs-chart-node strong {
@@ -3937,6 +3950,26 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-dialog-row select { border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fff; color: #1f2d3d; font: inherit; font-size: 12px; }
 .cp-dialog-radios { display: flex; gap: 18px; margin-top: 8px; font-size: 12px; }
 .cp-dialog-radios label { display: inline-flex; align-items: center; gap: 5px; }
+/* Chart Box Template (Help v26 pages.txt:29783-29795): one row per data element, with Width and
+   Height fields that reach the painted box, a selected radio the list actions work on, and the
+   Total Width read-out under the column. */
+.cp-chart-box-grid { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cp-chart-box-grid th, .cp-chart-box-grid td { padding: 3px 6px; border-block-end: 1px solid var(--cp-ui-border); text-align: start; }
+.cp-chart-box-grid thead th { color: #46586d; font-size: 11px; font-weight: 700; }
+.cp-chart-box-grid input[type="number"] { width: 74px; min-height: 26px; padding: 2px 6px; border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fff; color: #1f2d3d; font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+.cp-chart-box-grid tfoot th { font-size: 11px; font-weight: 700; color: #2b3a4d; }
+.cp-chart-box-grid td[data-chart-box-total] { font-variant-numeric: tabular-nums; font-weight: 600; color: #1f2d3d; }
+.cp-dialog-radios select[name="chartBoxAddField"] { min-width: 150px; }
+.cp-chart-box-sample-wrap {
+  display: flex;
+  padding: 10px;
+  border: 1px dashed var(--cp-ui-border);
+  border-radius: 6px;
+  background: #fff;
+  overflow: auto;
+}
+/* The sample box borrows the chart's own class, so it must not read as clickable here. */
+.cp-chart-box-sample-wrap .cp-wbs-chart-node { cursor: default; }
 .cp-dialog-check { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
 .cp-dialog-buttons { display: flex; justify-content: flex-end; gap: 6px; }
 .cp-dialog-buttons button {

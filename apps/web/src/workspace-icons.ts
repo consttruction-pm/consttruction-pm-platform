@@ -17,6 +17,8 @@ export const WORKSPACE_ICON_NAMES = [
   "bars",
   "book",
   "calendar",
+  // View > Chart Box Template (Help v26 pages.txt:29783-29795): a box holding stacked lines.
+  "chartBox",
   "check",
   "chevronDown",
   "clock",
@@ -123,6 +125,8 @@ const PATHS: Record<WorkspaceIconName, string> = {
   bars: "M2 12h3V7h3v5h3V4h3",
   book: "M3 3h4a2 2 0 0 1 2 2v8a2 2 0 0 0-2-2H3z M13 3H9a2 2 0 0 0-2 2v8a2 2 0 0 1 2-2h4z",
   calendar: "M2 4h12v10H2z M2 7h12 M5 2v3 M11 2v3",
+  // A box with stacked lines of decreasing width: the chart box's element list.
+  chartBox: "M2 3h12v10H2z M4.5 6h7 M4.5 8.5h5 M4.5 11h3",
   check: "M3 8.5l3 3 7-7",
   chevronDown: "M4 6l4 4 4-4",
   clock: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z M8 4.5V8l2.5 1.5",

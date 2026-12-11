@@ -98,11 +98,15 @@ import {
 import type { EarnedValuePeriodSeriesSource } from "./workspace-evm-period-series.js";
 import { activityDurationDefault } from "./workspace-administration.js";
 import {
+  DEFAULT_CHART_BOX_SIZES,
   DEFAULT_PRESENTATION,
   GANTT_BAR_KINDS,
+  WBS_CHART_BOX_FIELDS,
   activityBarFacts,
   barKindMatchesFilter,
   barLabelText,
+  chartBoxBoxWidth,
+  chartBoxTotalWidth,
   ganttFinishIdName,
   hasActualDates,
   hasBaselineDates,
@@ -114,6 +118,7 @@ import {
   type GanttBarStyle,
   type GanttLabelFormat,
   type DisplayFormats,
+  type WbsChartBoxField,
   type WorkspacePresentation,
 } from "./workspace-presentation.js";
 
@@ -2872,28 +2877,43 @@ function renderWbsChart(
     `--cp-wbs-font-family:${presentationFontFamily(wbs.fontFamily)}`,
     `--cp-wbs-font-size:${wbs.fontSize}px`,
   ].join(";");
+  // Help v26 gives each element in the chart box its own Width and Height and reports the sum of
+  // the Width column as Total Width (pages.txt:29789-29791). The box is stacked, so each line
+  // paints at its own width — the widest one sets the box's floor — while the total stays
+  // observable on the node so the dialog's read-out can be checked against the chart.
+  const chartTotal = chartBoxTotalWidth(wbs.chartBoxTemplate, wbs.chartBoxSizes);
+  const chartWidth = chartBoxBoxWidth(wbs.chartBoxTemplate, wbs.chartBoxSizes);
+  const chartBoxStyles = WBS_CHART_BOX_FIELDS.reduce((acc, field) => {
+    const size = wbs.chartBoxSizes[field] ?? DEFAULT_CHART_BOX_SIZES[field];
+    // Width is the element's own box (text wraps inside it) and Height is its floor, which
+    // is what Help's Width/Height columns mean for a painted line. The size is echoed as a
+    // data attribute so the saved template can be read back off the painted box.
+    acc[field] = `data-wbs-chart-size="${size.width}x${size.height}" style="width:${size.width}px;min-height:${size.height}px"`;
+    return acc;
+  }, {} as Record<WbsChartBoxField, string>);
   const cards = rows.map(({ node, depth, hasChildren, orphan }) => {
     const selected = selectedWbsId === node.id;
     const lines = wbs.chartBoxTemplate.map((field) => {
+      const box = `class="cp-wbs-chart-line${field === "code" ? " cp-wbs-chart-code" : ""}" data-wbs-chart-field="${field}" ${chartBoxStyles[field]}`;
       switch (field) {
         case "code":
-          return `<span class="cp-wbs-chart-code" data-wbs-chart-field="code">${escapeHtml(node.localCode)}</span>`;
+          return `<span ${box}>${escapeHtml(node.localCode)}</span>`;
         case "name":
-          return `<strong data-wbs-chart-field="name">${escapeHtml(node.name)}</strong>`;
+          return `<strong ${box}>${escapeHtml(node.name)}</strong>`;
         case "activities": {
           const count = counts.get(node.id) ?? 0;
-          return `<small data-wbs-chart-field="activities">${count} ${escapeHtml(uiText(locale, count === 1 ? "activity" : "activities", "فعالیت"))}</small>`;
+          return `<small ${box}>${count} ${escapeHtml(uiText(locale, count === 1 ? "activity" : "activities", "فعالیت"))}</small>`;
         }
         case "sequence":
-          return `<small data-wbs-chart-field="sequence">#${node.sequenceNumber}</small>`;
+          return `<small ${box}>#${node.sequenceNumber}</small>`;
         case "revision":
-          return `<small data-wbs-chart-field="revision">R${node.recordRevision}</small>`;
+          return `<small ${box}>R${node.recordRevision}</small>`;
         default:
           return "";
       }
     }).join("");
     return `<li class="cp-wbs-chart-item" role="treeitem" aria-level="${depth}" aria-selected="${selected}"${hasChildren ? ' aria-expanded="true"' : ""}>
-      <button type="button" class="cp-wbs-chart-node${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" aria-current="${selected ? "true" : "false"}" style="margin-inline-start:${(depth - 1) * 22}px">${lines}</button>
+      <button type="button" class="cp-wbs-chart-node${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" data-wbs-chart-total="${chartTotal}" data-wbs-chart-width="${chartWidth}" aria-current="${selected ? "true" : "false"}" style="margin-inline-start:${(depth - 1) * 22}px;--cp-wbs-chart-width:${chartWidth}px">${lines}</button>
     </li>`;
   }).join("");
   return `<div class="cp-wbs-chart" data-wbs-chart style="${escapeAttribute(surface)}"><ul class="cp-wbs-chart-list" role="tree" aria-label="${escapeAttribute(uiText(locale, "WBS chart", "نمودار WBS"))}">${cards}</ul></div>`;

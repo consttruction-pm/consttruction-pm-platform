@@ -77,6 +77,12 @@ import {
   GANTT_TIMESCALE_INTERVALS,
   TABLE_FONT_FAMILIES,
   WBS_CHART_BOX_FIELDS,
+  CHART_BOX_HEIGHT_LIMITS,
+  CHART_BOX_WIDTH_LIMITS,
+  DEFAULT_CHART_BOX_SIZES,
+  chartBoxBoxWidth,
+  chartBoxTotalWidth,
+  cloneChartBoxSizes,
   isHexColor,
   isIsoDate,
   normalizeBarStyle,
@@ -90,6 +96,7 @@ import {
   type GanttTimescale,
   type TableFontFamily,
   type TablePresentation,
+  type WbsChartBoxField,
   type WorkspacePresentation,
 } from "./workspace-presentation.js";
 import { timescaleTickScale } from "./workspace-gantt.js";
@@ -2268,6 +2275,112 @@ export function publishTrackingLayoutsDialogMarkup(optionsInput: DialogOptions):
 }
 
 /**
+ * The five stored WBS facts, named the way the chart box names them. Both the User
+ * Preferences fieldset and View > Chart Box Template read this one table, so a field cannot
+ * be offered under two different names by two dialogs.
+ */
+const CHART_BOX_FIELD_LABELS: Record<WbsChartBoxField, [string, string]> = {
+  code: ["WBS Code", "کد WBS"],
+  name: ["WBS Name", "نام WBS"],
+  activities: ["Activities", "فعالیت‌ها"],
+  sequence: ["Sequence", "ترتیب"],
+  revision: ["Revision", "بازنگری"],
+};
+
+/**
+ * View > Chart Box Template (Help v26 "Using Hot Keys" Alt-V, X at
+ * docs/reference/help/engineering-v26/pages.txt:2119, PDF p.44 / printed p.15 of 93;
+ * the dialog itself is "Chart Box Template dialog box" at pages.txt:29783-29795, PDF
+ * p.555 / printed p.34 of 187; the procedure that puts it on the menu is
+ * pages.txt:7180, "To change the displayed information, choose View, Chart Box Template,
+ * then an information type").
+ *
+ * Help gives the dialog six named controls over an ordered list — Field Name, Width,
+ * Height, Total Width, and Add / Delete / Shift Up / Shift Down — plus a Sample Box that
+ * "Shows the data elements selected for the box, in the order in which they will appear in
+ * the box". Nothing here is decorative: every row reads and writes the presentation the
+ * WBS chart paints (apps/web/src/workspace-view.ts, renderWbsChart), the sample box uses
+ * the chart's own `.cp-wbs-chart-node` class so the preview cannot drift from the product,
+ * and each submit goes through readLayoutPatch, which saves the answer with the layout.
+ *
+ * The information types are the five stored WBS fields, because CUBI's chart box draws a
+ * stored fact per line. Help's own sentence for the same surface is honest about this: "To
+ * change the displayed information, choose View, Chart Box Template, then an information
+ * type" — the palette is the data the product has, never a list of names it cannot draw.
+ */
+export function chartBoxTemplateDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const wbs = optionsInput.presentation.wbs;
+  const template = wbs.chartBoxTemplate;
+  const remaining = WBS_CHART_BOX_FIELDS.filter((field) => !template.includes(field));
+  const total = chartBoxTotalWidth(template, wbs.chartBoxSizes);
+  const widest = chartBoxBoxWidth(template, wbs.chartBoxSizes);
+  const single = template.length <= 1;
+  const rows = template.map((field) => {
+    const size = wbs.chartBoxSizes[field] ?? DEFAULT_CHART_BOX_SIZES[field];
+    return `<tr data-chart-box-row="${esc(field)}">
+      <td data-chart-box-field-name><input type="hidden" name="chartBoxField" value="${esc(field)}">${esc(t(locale, ...CHART_BOX_FIELD_LABELS[field]))}</td>
+      <td><input type="number" name="chartBoxWidth" min="${CHART_BOX_WIDTH_LIMITS.min}" max="${CHART_BOX_WIDTH_LIMITS.max}" step="1" value="${size.width}" data-chart-box-width aria-label="${esc(t(locale, `${CHART_BOX_FIELD_LABELS[field][0]} width`, `عرض ${CHART_BOX_FIELD_LABELS[field][1]}`))}"></td>
+      <td><input type="number" name="chartBoxHeight" min="${CHART_BOX_HEIGHT_LIMITS.min}" max="${CHART_BOX_HEIGHT_LIMITS.max}" step="1" value="${size.height}" data-chart-box-height aria-label="${esc(t(locale, `${CHART_BOX_FIELD_LABELS[field][0]} height`, `ارتفاع ${CHART_BOX_FIELD_LABELS[field][1]}`))}"></td>
+      <td><input type="radio" name="chartBoxSelected" value="${esc(field)}"${template[0] === field ? " checked" : ""} data-chart-box-selected aria-label="${esc(t(locale, "Select this data element", "انتخاب این عنصر داده"))}"></td>
+    </tr>`;
+  }).join("");
+  const sample = template.map((field) => {
+    const size = wbs.chartBoxSizes[field] ?? DEFAULT_CHART_BOX_SIZES[field];
+    return `<span class="cp-wbs-chart-line" data-chart-box-sample-line="${esc(field)}" style="width:${size.width}px;min-height:${size.height}px">${esc(t(locale, ...CHART_BOX_FIELD_LABELS[field]))}</span>`;
+  }).join("");
+  const body = `<input type="hidden" name="chartBoxEditor" value="1">
+    <p class="cp-dialog-note">${esc(t(
+    locale,
+    "Customize the chart box content and appearance for the boxes this project draws. The order below is the order the box paints.",
+    "محتوا و ظاهر کادر نمودار را برای کادرهایی که این پروژه می‌کشد تنظیم کنید. ترتیبِ زیر همان ترتیبی است که کادر نقاشی می‌شود.",
+  ))}</p>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Data elements in the box", "عناصر داده در کادر"))}</legend>
+      <table class="cp-chart-box-grid" data-chart-box-grid>
+        <thead>
+          <tr>
+            <th scope="col">${esc(t(locale, "Field Name", "نام فیلد"))}</th>
+            <th scope="col">${esc(t(locale, "Width", "عرض"))}</th>
+            <th scope="col">${esc(t(locale, "Height", "ارتفاع"))}</th>
+            <th scope="col">${esc(t(locale, "Selected", "انتخاب‌شده"))}</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">${esc(t(locale, "Total Width", "مجموع عرض"))}</th>
+            <td colspan="3" data-chart-box-total="${total}">${total} px</td>
+          </tr>
+        </tfoot>
+      </table>
+      <div class="cp-dialog-radios" role="group" aria-label="${esc(t(locale, "Box list actions", "عملیات فهرست کادر"))}">
+        <label><span>${esc(t(locale, "Information type", "نوع اطلاعات"))}</span>
+          <select name="chartBoxAddField" data-chart-box-add-field${remaining.length ? "" : " disabled"}>
+            ${remaining.map((field) => `<option value="${esc(field)}">${esc(t(locale, ...CHART_BOX_FIELD_LABELS[field]))}</option>`).join("") || `<option value="">${esc(t(locale, "all types are in the box", "همهٔ انواع در کادر هستند"))}</option>`}
+          </select>
+        </label>
+        <button type="submit" class="cp-dialog-apply" name="chartBoxAction" value="add" data-dialog-apply data-chart-box-add${remaining.length ? "" : ` disabled title="${esc(t(locale, "Every stored WBS field is already in the box.", "همهٔ فیلدهای ذخیره‌شدهٔ WBS از قبل در کادر هستند."))}"`}>${esc(t(locale, "Add", "افزودن"))}</button>
+        <button type="submit" class="cp-dialog-apply" name="chartBoxAction" value="delete" data-dialog-apply data-chart-box-delete${single ? ` disabled title="${esc(t(locale, "A chart box keeps at least one data element.", "کادر نمودار دست‌کم یک عنصر داده را نگه می‌دارد."))}"` : ""}>${esc(t(locale, "Delete", "حذف"))}</button>
+        <button type="submit" class="cp-dialog-apply" name="chartBoxAction" value="shift-up" data-dialog-apply data-chart-box-shift-up${single ? " disabled" : ""}>${esc(t(locale, "Shift Up", "انتقال به بالا"))}</button>
+        <button type="submit" class="cp-dialog-apply" name="chartBoxAction" value="shift-down" data-dialog-apply data-chart-box-shift-down${single ? " disabled" : ""}>${esc(t(locale, "Shift Down", "انتقال به پایین"))}</button>
+      </div>
+      <p class="cp-dialog-note">${esc(t(
+      locale,
+      "Delete, Shift Up and Shift Down act on the selected row. Width and Height are in CSS pixels and reach the painted box; Total Width is the sum of the widths, and the box itself is as wide as its widest element.",
+      "حذف، انتقال به بالا و انتقال به پایین روی ردیفِ انتخاب‌شده اعمال می‌شوند. عرض و ارتفاع به پیکسل CSS هستند و روی کادرِ نقاشی‌شده اثر می‌کنند؛ مجموع عرض جمعِ عرض‌هاست و خودِ کادر به اندازهٔ پهناورترین عنصرش پهنا دارد.",
+    ))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Sample Box", "نمونهٔ کادر"))}</legend>
+      <div class="cp-chart-box-sample-wrap">
+        <span class="cp-wbs-chart-node" data-chart-box-sample data-chart-box-sample-total="${total}" style="--cp-wbs-chart-width:${widest}px">${sample}</span>
+      </div>
+    </fieldset>`;
+  return shell(locale, "chart-box-template", t(locale, "Chart Box Template", "الگو کادر نمودار"), body);
+}
+
+/**
  * File > Select Project Portfolio (Help v26 "Using Hot Keys" Alt-F, L at
  * docs/reference/help/engineering-v26/pages.txt:2062; dialog description
  * pages.txt:2853-2862; procedure pages.txt:6750-6759; the Open Project dialog's filter
@@ -2520,17 +2633,11 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
   // chart view owns a background colour, a box colour and the information types
   // drawn inside each box. All three are presentation-only and saved with the
   // layout, and an old layout keeps the box it draws today.
-  const chartFieldLabels: Record<(typeof WBS_CHART_BOX_FIELDS)[number], [string, string]> = {
-    code: ["WBS Code", "کد WBS"],
-    name: ["WBS Name", "نام WBS"],
-    activities: ["Activities", "فعالیت‌ها"],
-    sequence: ["Sequence", "ترتیب"],
-    revision: ["Revision", "بازنگری"],
-  };
+  const chartFieldLabels = CHART_BOX_FIELD_LABELS;
   const wbsChart = `<fieldset class="cp-dialog-group">
       <legend>${esc(t(locale, "WBS chart format", "قالب نمودار WBS"))}</legend>
       <input type="hidden" name="wbsChartFields" value="1">
-      <p class="cp-dialog-note">${esc(t(locale, "Chart View paints one box per WBS element. Back Color is the surface behind the boxes, Box Color is the fill of each box, and the template decides which of the stored WBS fields a box shows.", "نمای نمودار برای هر عنصر WBS یک کادر می‌کشد. رنگ پس‌زمینه سطح پشت کادرها، رنگ کادر پرکردن هر کادر است و الگو مشخص می‌کند کادر کدام فیلدهای ذخیره‌شدهٔ WBS را نشان دهد."))}</p>
+      <p class="cp-dialog-note">${esc(t(locale, "Chart View paints one box per WBS element. Back Color is the surface behind the boxes, Box Color is the fill of each box, and the template decides which of the stored WBS fields a box shows. Ticks only add or remove a type here - use View, Chart Box Template to set the order and the width and height of each element.", "نمای نمودار برای هر عنصر WBS یک کادر می‌کشد. رنگ پس‌زمینه سطح پشت کادرها، رنگ کادر پرکردن هر کادر است و الگو مشخص می‌کند کادر کدام فیلدهای ذخیره‌شدهٔ WBS را نشان دهد. این تیک‌ها فقط یک نوع را افزوده یا حذف می‌کنند؛ برای تنظیم ترتیب و عرض و ارتفاع هر عنصر از View, Chart Box Template استفاده کنید."))}</p>
       <label class="cp-dialog-row"><span>${esc(t(locale, "Chart back color", "رنگ پس‌زمینهٔ نمودار"))}</span>
         <input type="color" name="wbs.chartBackColor" value="${esc(wbs.chartBackColor)}" aria-label="${esc(t(locale, "WBS chart back colour", "رنگ پس‌زمینهٔ نمودار WBS"))}">
       </label>
@@ -2594,6 +2701,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     publishActivityLayoutsDialogMarkup(optionsInput),
     publishTrackingLayoutsDialogMarkup(optionsInput),
     selectPortfolioDialogMarkup(optionsInput),
+    chartBoxTemplateDialogMarkup(optionsInput),
   ].join("");
 }
 
@@ -2797,6 +2905,14 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
     for (const key of wbsKeys.filter((key) => /^wbs\.color\.\d+$/.test(key))) {
       levelColors[Number(key.slice("wbs.color.".length))] = data.get(key);
     }
+    // The Chart Font & Colors fieldset only documents which types are in the box, not the order
+    // (pages.txt:29798-29802), while Chart Box Template does (pages.txt:29786). So ticking a box
+    // here keeps the order the dedicated dialog established and adds a new type at the end.
+    const chartBoxTicks = WBS_CHART_BOX_FIELDS.filter((field) => data.get(`wbs.chartField.${field}`) === "on");
+    const chartBoxTickOrder = [
+      ...presentation.wbs.chartBoxTemplate.filter((field) => chartBoxTicks.includes(field)),
+      ...chartBoxTicks.filter((field) => !presentation.wbs.chartBoxTemplate.includes(field)),
+    ];
     presentation.wbs = normalizeWbs({
       ...(levelColors.length ? { levelColors } : {}),
       fontFamily: data.get("wbs.fontFamily"),
@@ -2817,10 +2933,49 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
       chartBoxColor: data.get("wbs.chartBoxColor"),
       // The same rule for the chart box template: the marker says the fieldset
       // was submitted, so an unticked information type is removed rather ignored.
-      chartBoxTemplate: data.has("wbsChartFields")
-        ? WBS_CHART_BOX_FIELDS.filter((field) => data.get(`wbs.chartField.${field}`) === "on")
-        : undefined,
+      chartBoxTemplate: data.has("wbsChartFields") ? chartBoxTickOrder : undefined,
     }, presentation.wbs);
+    presentationChanged = true;
+  }
+
+  // View > Chart Box Template (Help v26 pages.txt:29783-29795) edits the same stored
+  // presentation, but as an ordered list of sized elements rather than a set of ticks: the
+  // rows arrive in the order the dialog shows them, and Add / Delete / Shift Up / Shift Down
+  // are re-applied here because a submit re-renders the whole shell.
+  if (data.has("chartBoxEditor")) {
+    const fields = data.getAll("chartBoxField").map(String).filter((field): field is WbsChartBoxField =>
+      (WBS_CHART_BOX_FIELDS as readonly string[]).includes(field),
+    );
+    const widths = data.getAll("chartBoxWidth").map(String);
+    const heights = data.getAll("chartBoxHeight").map(String);
+    const sizes = cloneChartBoxSizes(presentation.wbs.chartBoxSizes);
+    fields.forEach((field, index) => {
+      sizes[field] = { width: Number(widths[index]), height: Number(heights[index]) };
+    });
+    const knownField = (value: string): WbsChartBoxField | null =>
+      ((WBS_CHART_BOX_FIELDS as readonly string[]).includes(value) ? (value as WbsChartBoxField) : null);
+    const selected = knownField(String(data.get("chartBoxSelected") ?? ""));
+    const action = String(data.get("chartBoxAction") ?? "");
+    let next = fields;
+    if (action === "add") {
+      const pick = knownField(String(data.get("chartBoxAddField") ?? ""));
+      if (pick && !next.includes(pick)) next = [...next, pick];
+    } else if (action === "delete") {
+      // The box never goes empty: a chart with no data element is not a layout CUBI can
+      // paint, and the dialog says so on the disabled button rather than silently.
+      next = fields.length > 1 && selected ? fields.filter((field) => field !== selected) : fields;
+    } else if (action === "shift-up" || action === "shift-down") {
+      const from = selected ? fields.indexOf(selected) : -1;
+      const to = action === "shift-up" ? from - 1 : from + 1;
+      if (from >= 0 && to >= 0 && to < fields.length) {
+        next = [...fields];
+        [next[from], next[to]] = [next[to], next[from]];
+      }
+    }
+    presentation.wbs = normalizeWbs(
+      { ...presentation.wbs, chartBoxTemplate: next, chartBoxSizes: sizes },
+      presentation.wbs,
+    );
     presentationChanged = true;
   }
 
@@ -2833,6 +2988,7 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
       levelColors: [...DEFAULT_PRESENTATION.wbs.levelColors],
       labels: { ...DEFAULT_PRESENTATION.wbs.labels },
       chartBoxTemplate: [...DEFAULT_PRESENTATION.wbs.chartBoxTemplate],
+      chartBoxSizes: cloneChartBoxSizes(DEFAULT_PRESENTATION.wbs.chartBoxSizes),
     };
     presentationChanged = true;
   }

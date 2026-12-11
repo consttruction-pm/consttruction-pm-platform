@@ -101,6 +101,8 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "view.timescale": "clock",
   "view.bars": "bars",
   "view.font-row": "font",
+  // View > Chart Box Template (Help v26 pages.txt:2119, dialog at :29783-29795).
+  "view.chart-box": "chartBox",
   "view.preferences": "settings",
   "view.line-numbers": "lineNumbers",
   "view.title-bar": "table",
