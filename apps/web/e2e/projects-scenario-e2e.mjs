@@ -63,7 +63,15 @@ function assert(condition, message) {
 }
 
 function record(id, name, status, details = {}) {
-  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+  // id, name and status belong to the recorder. A scenario body that returns a field of
+  // the same name (P5 returned the route's HTTP status as `status`) used to overwrite the
+  // verdict, so the bundle held a record whose status was the number 200. The metadata is
+  // written after the spread, and the details field keeps its own name.
+  const row = { id, name, at: new Date().toISOString(), ...details };
+  row.id = id;
+  row.name = name;
+  row.status = status;
+  scenarios.push(row);
   log(`  ${status.toUpperCase()} ${id}. ${name}`);
 }
 
@@ -1985,7 +1993,8 @@ async function main() {
       // corpus lines 15633-15643.
       await page.evaluate(`(() => {
         // If the probe reloaded the page, this is gone. Its survival at the end is the proof that the
-        // cell filled from the create's own re-read (main.ts:2436), not from a page the probe refreshed.
+        // cell filled from the create's own re-read (main.ts:2442 calls prefetchScenarioSourceLinks
+        // after the create on this head), not from a page the probe refreshed.
         window.__sc19NoReload = "set-before-create";
         return true;
       })()`);

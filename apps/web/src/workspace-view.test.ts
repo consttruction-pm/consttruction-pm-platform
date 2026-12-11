@@ -10,6 +10,7 @@ import {
   isWorkspaceTraceLogicAvailable,
   readWorkspaceBottomLayout,
   renderMainWorkspace,
+  refreshProjectRegister,
   workspaceMenuItems,
 } from "./workspace-view.js";
 import type { WorkspaceMenuKey } from "./workspace-model.js";
@@ -3399,9 +3400,11 @@ test("Projects register omits shared rows entirely when none are exposed", () =>
   assert.doesNotMatch(html, /shared reference projects/);
 });
 
-test("Projects register filters by the stored project status and clears it with the other filters", () => {
+test("Projects register filters by the stored project status and clears it with the other filters", (t) => {
   const listeners = new Map<string, ((event: Event) => void)[]>();
-  const section = { outerHTML: "" };
+  // The repaint writes this section's outerHTML and looks the pp.23-24 notice up inside it,
+  // so the stand-in carries the two DOM surfaces the product actually touches.
+  const section = { outerHTML: "", querySelector: () => null, prepend: () => {} };
   const container = {
     innerHTML: "",
     querySelectorAll: () => [],
@@ -3422,6 +3425,13 @@ test("Projects register filters by the stored project status and clears it with 
   renderMainWorkspace(container as unknown as HTMLElement, state, { projects: listed });
   (globalThis as { document?: unknown; HTMLInputElement?: unknown }).document = { activeElement: null };
   (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement = class {};
+  // Registered as a hook rather than as the last two statements: a mid-test throw used to leave
+  // the stand-in `document` installed, and every later renderMainWorkspace test then failed on
+  // bindWorkspaceEvents instead of on the thing that actually broke.
+  t.after(() => {
+    delete (globalThis as { document?: unknown }).document;
+    delete (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement;
+  });
 
   const select = { dataset: { projectStatusFilter: "" }, value: "planned", closest: () => select };
   dispatch("change", { target: select } as unknown as Event);
@@ -3443,8 +3453,57 @@ test("Projects register filters by the stored project status and clears it with 
   dispatch("click", { target: reset } as unknown as Event);
   assert.match(section.outerHTML, /3 of 3 projects/);
   assert.match(section.outerHTML, /<option value="__all__" selected>All project statuses<\/option>/);
-  delete (globalThis as { document?: unknown }).document;
-  delete (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement;
+});
+
+/**
+ * SC-19's two client defects, pinned at the unit level so a future repaint change cannot
+ * quietly restore either. The register's render record is keyed by the `#workspace` node that
+ * `renderMainWorkspace` paints into, while `main.ts` holds the app root: that mismatch is why
+ * S15's Source Project cell never filled without a page reload. And the pp.23-24 operation
+ * notice is mounted *inside* `[data-project-register]`, so the very swap that repaints the
+ * column also removes the notice - the failure S2 reported once the repaint actually landed.
+ */
+test("a register repaint finds its record through the #workspace host and keeps the operation notice", (t) => {
+  const carried: unknown[] = [];
+  const notice = { dataset: { scenarioOperationNotice: "" } };
+  const section = {
+    outerHTML: "",
+    querySelector: (selector: string) => (selector === "[data-scenario-operation-notice]" ? notice : null),
+    prepend: (node: unknown) => { carried.push(node); },
+  };
+  // The shape main.ts really has: the workspace renders into #workspace, the caller of the
+  // repaint only holds the app root.
+  const workspaceNode = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    querySelector: (selector: string) => (selector === "[data-project-register]" ? section : null),
+  };
+  const appRoot = {
+    querySelector: (selector: string) => (selector === "#workspace" ? workspaceNode : null),
+  };
+  const state = { ...createWorkspaceState({ tenant_id: "tenant-1", project_id: "p-1", revision: 3 }, "en"), activeMenu: "project" as const };
+  const listed: ProjectSummary[] = [
+    { project_id: "p-1", tenant_id: "tenant-1", name: "Metro Line", revision: 3 },
+    { project_id: "p-2", tenant_id: "tenant-1", name: "Depot", revision: 2 },
+  ];
+
+  renderMainWorkspace(workspaceNode as unknown as HTMLElement, state, { projects: listed });
+  (globalThis as { document?: unknown; HTMLInputElement?: unknown }).document = { activeElement: null };
+  (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement = class {};
+  t.after(() => {
+    delete (globalThis as { document?: unknown }).document;
+    delete (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement;
+  });
+
+  refreshProjectRegister(appRoot as unknown as HTMLElement);
+
+  // Not an early return: the section on screen now carries the rows the service listed.
+  assert.match(String(section.outerHTML), /data-project-row="p-1"/, "the repaint never reached the host");
+  assert.match(String(section.outerHTML), /data-project-row="p-2"/);
+  // And the notice is the same live node, moved across the swap rather than dropped.
+  assert.equal(carried.length, 1, "the repaint erased the pp.23-24 operation notice");
+  assert.equal(carried[0], notice);
 });
 
 test("Projects register renders empty and loading states without inventing rows", () => {
