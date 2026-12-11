@@ -1,0 +1,4497 @@
+{
+  "contract": "cubi-reports-flyout-v26.v1",
+  "baseUrl": "http://127.0.0.1:4216",
+  "gitHead": "96e8eeba272e24e46435494fbdc4208c7c9ff795",
+  "testedCodeSha": "96e8eeba272e24e46435494fbdc4208c7c9ff795",
+  "capturedAt": "2026-12-11T03:50:37.248Z",
+  "bundle": {
+    "fingerprint": "e73d8b3fc6c4d134",
+    "files": [
+      {
+        "name": "ai-workbench-entry.bundle.js",
+        "bytes": 558485,
+        "sha256": "c7955937ee73a4ecdce75fff9705a31ddf567d93a12dd2f60e30259d6b2bef74"
+      },
+      {
+        "name": "enterprise-entry.bundle.js",
+        "bytes": 500380,
+        "sha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1"
+      },
+      {
+        "name": "global-assistant-launcher.bundle.js",
+        "bytes": 595504,
+        "sha256": "69f10d36e9975596f103b7bc8137dad805cc10635f488601818c22100175a536"
+      },
+      {
+        "name": "landing-entry.bundle.js",
+        "bytes": 515650,
+        "sha256": "8b47b3a9e087bbd6eb618f781f032882b13c4f0436034ff0499dc2daa469e95c"
+      },
+      {
+        "name": "main.bundle.js",
+        "bytes": 5132383,
+        "sha256": "88bdd2e7c78320e4040e05f4ffb298142d100844ce51b0d77348e2994798d96f"
+      }
+    ],
+    "served": [
+      {
+        "name": "ai-workbench-entry.bundle.js",
+        "diskSha256": "c7955937ee73a4ecdce75fff9705a31ddf567d93a12dd2f60e30259d6b2bef74",
+        "servedSha256": "c7955937ee73a4ecdce75fff9705a31ddf567d93a12dd2f60e30259d6b2bef74",
+        "matchesDisk": true
+      },
+      {
+        "name": "enterprise-entry.bundle.js",
+        "diskSha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1",
+        "servedSha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1",
+        "matchesDisk": true
+      },
+      {
+        "name": "global-assistant-launcher.bundle.js",
+        "diskSha256": "69f10d36e9975596f103b7bc8137dad805cc10635f488601818c22100175a536",
+        "servedSha256": "69f10d36e9975596f103b7bc8137dad805cc10635f488601818c22100175a536",
+        "matchesDisk": true
+      },
+      {
+        "name": "landing-entry.bundle.js",
+        "diskSha256": "8b47b3a9e087bbd6eb618f781f032882b13c4f0436034ff0499dc2daa469e95c",
+        "servedSha256": "8b47b3a9e087bbd6eb618f781f032882b13c4f0436034ff0499dc2daa469e95c",
+        "matchesDisk": true
+      },
+      {
+        "name": "main.bundle.js",
+        "diskSha256": "88bdd2e7c78320e4040e05f4ffb298142d100844ce51b0d77348e2994798d96f",
+        "servedSha256": "88bdd2e7c78320e4040e05f4ffb298142d100844ce51b0d77348e2994798d96f",
+        "matchesDisk": true
+      }
+    ]
+  },
+  "project": "preview-rps-01",
+  "ids": {
+    "group": "GRP-CB26-96E8EEB22322",
+    "batch": "BAT-CB26-96E8EEB22322",
+    "report": "RPT-CB26-96E8EEB22322"
+  },
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "Tools models Reports as a flyout whose three rows carry Help's letters, and W carries the wizard",
+      "status": "pass",
+      "at": "2026-12-11T03:50:48.035Z",
+      "toolsItems": 20,
+      "flyoutRows": [
+        "tools.reports.window:p->reports",
+        "tools.reports.groups:g->dialog.report-groups",
+        "tools.reports.batch:b->dialog.report-batches"
+      ],
+      "wizard": "w->dialog.report-wizard"
+    },
+    {
+      "id": "S2",
+      "name": "Alt-T then P opens the Reports flyout with no click anywhere",
+      "status": "pass",
+      "at": "2026-12-11T03:50:50.593Z",
+      "steps": [
+        {
+          "sent": "Alt+T",
+          "toolsOpen": true,
+          "flyouts": [],
+          "openDialogs": [],
+          "windowTabs": [
+            "schedule",
+            "project"
+          ]
+        },
+        {
+          "sent": "p",
+          "toolsOpen": true,
+          "flyouts": [
+            "tools.reports(3)"
+          ],
+          "openDialogs": [],
+          "windowTabs": [
+            "schedule",
+            "project"
+          ]
+        }
+      ],
+      "rows": [
+        "Reports[p]",
+        "Report Groups…[g]",
+        "Batch Reports…[b]"
+      ]
+    },
+    {
+      "id": "S3",
+      "name": "K098: Alt-T, P, P opens the Reports window over the stored report register",
+      "status": "pass",
+      "at": "2026-12-11T03:50:54.482Z",
+      "steps": [
+        "schedule|project",
+        "tools.reports(3)|schedule|project",
+        "project|schedule|reports"
+      ],
+      "domRows": [],
+      "serverRows": 0,
+      "convergedInMs": 0,
+      "tabLabel": "Reports\n        ×",
+      "headers": [],
+      "emptyNote": "No report definitions are stored for this project."
+    },
+    {
+      "id": "S4",
+      "name": "K099: Alt-T, P, G opens Report Groups over the stored groups and stores a new one",
+      "status": "pass",
+      "at": "2026-12-11T03:51:00.118Z",
+      "steps": [
+        "report-groups"
+      ],
+      "serverBefore": 0,
+      "serverAfter": 1,
+      "dialogRowsAfter": [
+        "GRP-CB26-96E8EEB22322"
+      ],
+      "convergedInMs": 0,
+      "reReadInMs": 0,
+      "emptyStateAtOpen": {
+        "empty": true,
+        "note": "No groups stored yet. Add names the outline below the Reports window r"
+      },
+      "posts": 1
+    },
+    {
+      "id": "S5",
+      "name": "K101: Alt-T, W opens the Report Wizard on the server catalogue and Finish stores a report",
+      "status": "pass",
+      "at": "2026-12-11T03:51:15.527Z",
+      "steps": [
+        "report-wizard"
+      ],
+      "catalogueSubjects": 3,
+      "subjectsFromListRoute": 3,
+      "subjectsFromCatalogueRoute": 3,
+      "subjectsInMs": 0,
+      "subject": "activities",
+      "fieldsOffered": 8,
+      "columns": [
+        "activity_id",
+        "name",
+        "activity_type",
+        "status",
+        "actual_start",
+        "expected_finish",
+        "duration",
+        "percent_complete"
+      ],
+      "definitionReadBack": "Subject: ActivitiesColumns (8): Activity ID, Activity Name, Activity Type, Status, Actual Start, Expected Finish, Duration, Percent CompleteFilter: no parameter",
+      "serverReportsBefore": 0,
+      "serverReportsAfter": 1,
+      "windowRows": 1
+    },
+    {
+      "id": "S6",
+      "name": "K100: Alt-T, P, B opens Batch Reports and a batch built from stored reports persists",
+      "status": "pass",
+      "at": "2026-12-11T03:51:25.169Z",
+      "steps": [
+        "report-batches"
+      ],
+      "reportUsed": "RPT-CB26-96E8EEB22322",
+      "serverBefore": 0,
+      "serverAfter": 1,
+      "members": [
+        "RPT-CB26-96E8EEB22322"
+      ],
+      "runControl": true,
+      "convergedInMs": 0,
+      "existingBatches": {
+        "existing": [],
+        "empty": true
+      }
+    },
+    {
+      "id": "S7",
+      "name": "Escape leaves nothing open and stores nothing",
+      "status": "pass",
+      "at": "2026-12-11T03:51:39.411Z",
+      "opened": [
+        "report-groups"
+      ],
+      "afterEscape": {
+        "menus": [
+          {
+            "id": "workspace",
+            "access": "f",
+            "expanded": false
+          },
+          {
+            "id": "edit",
+            "access": "e",
+            "expanded": false
+          },
+          {
+            "id": "view",
+            "access": "v",
+            "expanded": false
+          },
+          {
+            "id": "project",
+            "access": "p",
+            "expanded": false
+          },
+          {
+            "id": "organization",
+            "access": "o",
+            "expanded": false
+          },
+          {
+            "id": "tools",
+            "access": "t",
+            "expanded": false
+          },
+          {
+            "id": "administration",
+            "access": "a",
+            "expanded": false
+          },
+          {
+            "id": "help",
+            "access": "h",
+            "expanded": false
+          }
+        ],
+        "tools": {
+          "hidden": true,
+          "expanded": false,
+          "items": [
+            {
+              "id": "tools.schedule",
+              "access": "s",
+              "command": "tools.run-schedule",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Schedule…"
+            },
+            {
+              "id": "tools.check-schedule",
+              "access": "h",
+              "command": "dialog.check-schedule",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Check Schedule…"
+            },
+            {
+              "id": "tools.level-resources",
+              "access": "v",
+              "command": "dialog.level-resources",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Level Resources…"
+            },
+            {
+              "id": "tools.apply-actuals",
+              "access": "a",
+              "command": "tools.apply-actuals",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Apply Actuals…"
+            },
+            {
+              "id": "tools.update-progress",
+              "access": "u",
+              "command": "tools.update-progress",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Update Progress…"
+            },
+            {
+              "id": "tools.period-performance",
+              "access": "o",
+              "command": "tools.period-performance",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Store Period Performance…"
+            },
+            {
+              "id": "tools.summarize",
+              "access": "z",
+              "command": "dialog.summarize",
+              "window": null,
+              "submenu": "tools.summarize",
+              "disabled": false,
+              "reason": "",
+              "label": "Summarize…"
+            },
+            {
+              "id": "tools.global-change",
+              "access": "g",
+              "command": "tools.global-change",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Global Change…"
+            },
+            {
+              "id": "tools.monitor-thresholds",
+              "access": "m",
+              "command": null,
+              "window": "thresholds",
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Monitor Thresholds…"
+            },
+            {
+              "id": "tools.issue-navigation",
+              "access": "i",
+              "command": null,
+              "window": "issues",
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Issue Navigation…"
+            },
+            {
+              "id": "tools.forms",
+              "access": "f",
+              "command": "forms.open",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Forms & Workflows…"
+            },
+            {
+              "id": "tools.search",
+              "access": "e",
+              "command": "edit.find",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Search activities"
+            },
+            {
+              "id": "tools.preferences",
+              "access": "r",
+              "command": "dialog.user-preferences",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "User Preferences…"
+            },
+            {
+              "id": "tools.reports",
+              "access": "p",
+              "command": null,
+              "window": null,
+              "submenu": "tools.reports",
+              "disabled": false,
+              "reason": "",
+              "label": "Reports"
+            },
+            {
+              "id": "tools.import-export",
+              "access": "j",
+              "command": null,
+              "window": "exchange",
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Project CSV Import / Export…"
+            },
+            {
+              "id": "tools.backup",
+              "access": "c",
+              "command": null,
+              "window": "backup",
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Project Backup / Recovery…"
+            },
+            {
+              "id": "tools.generate-report",
+              "access": "w",
+              "command": "dialog.report-wizard",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Report Wizard…"
+            },
+            {
+              "id": "tools.publish",
+              "access": "b",
+              "command": null,
+              "window": null,
+              "submenu": "tools.publish",
+              "disabled": false,
+              "reason": "",
+              "label": "Publish"
+            },
+            {
+              "id": "tools.language",
+              "access": "l",
+              "command": "admin.language",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Switch language"
+            },
+            {
+              "id": "tools.help",
+              "access": "k",
+              "command": "help.shortcuts",
+              "window": null,
+              "submenu": null,
+              "disabled": false,
+              "reason": "",
+              "label": "Keyboard shortcuts"
+            }
+          ]
+        },
+        "flyouts": [
+          {
+            "key": "file.recent",
+            "hidden": true,
+            "items": [
+              {
+                "id": "file.recent.preview-rps-01",
+                "access": "r",
+                "command": null,
+                "window": null,
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Riverside Pump Station Upgrade"
+              }
+            ]
+          },
+          {
+            "key": "edit.add",
+            "hidden": true,
+            "items": [
+              {
+                "id": "edit.add.activity",
+                "access": "a",
+                "command": "project.add-activity",
+                "window": null,
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Activity…"
+              },
+              {
+                "id": "edit.add.wbs",
+                "access": "w",
+                "command": "project.add-wbs",
+                "window": null,
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "WBS…"
+              }
+            ]
+          },
+          {
+            "key": "edit.assign",
+            "hidden": true,
+            "items": [
+              {
+                "id": "edit.assign.resources",
+                "access": "r",
+                "command": "activity.assign-resources",
+                "window": null,
+                "submenu": null,
+                "disabled": true,
+                "reason": "Select an activity in the grid first",
+                "label": "Resources…"
+              },
+              {
+                "id": "edit.assign.roles",
+                "access": "o",
+                "command": null,
+                "window": "roles",
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Roles…"
+              },
+              {
+                "id": "edit.assign.activity-codes",
+                "access": "c",
+                "command": "admin.dictionaries",
+                "window": null,
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Activity Codes (Dictionaries)…"
+              },
+              {
+                "id": "edit.assign.predecessors",
+                "access": "p",
+                "command": "activity.predecessors",
+                "window": null,
+                "submenu": null,
+                "disabled": true,
+                "reason": "Select an activity in the grid first",
+                "label": "Predecessors…"
+              },
+              {
+                "id": "edit.assign.successors",
+                "access": "s",
+                "command": "activity.successors",
+                "window": null,
+                "submenu": null,
+                "disabled": true,
+                "reason": "Select an activity in the grid first",
+                "label": "Successors…"
+              }
+            ]
+          },
+          {
+            "key": "view.windows",
+            "hidden": true,
+            "items": [
+              {
+                "id": "window.schedule",
+                "access": "a",
+                "command": null,
+                "window": "schedule",
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Activities"
+              },
+              {
+                "id": "window.project",
+                "access": "p",
+                "command": null,
+                "window": "project",
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Projects"
+              },
+              {
+                "id": "window.wbs",
+                "access": "w",
+                "command": null,
+                "window": "wbs",
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "WBS"
+              },
+              {
+                "id": "window.resources",
+                "access": "r",
+                "command": null,
+                "window": "resources",
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Resources"
+              },
+              {
+                "id": "window.assignments",
+                "access": "e",
+                "command": null,
+                "window": "assignments",
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Resource Assignments"
+              },
+              {
+                "id": "window.reports",
+                "access": "o",
+                "command": null,
+                "window": "reports",
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Reports"
+              },
+              {
+                "id": "window.tracking",
+                "access": "t",
+                "command": null,
+                "window": "tracking",
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Tracking"
+              }
+            ]
+          },
+          {
+            "key": "tools.summarize",
+            "hidden": true,
+            "items": [
+              {
+                "id": "tools.summarize.open-projects",
+                "access": "o",
+                "command": "dialog.summarize.open_projects",
+                "window": null,
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Open Projects"
+              },
+              {
+                "id": "tools.summarize.all-projects",
+                "access": "a",
+                "command": "dialog.summarize.all_projects",
+                "window": null,
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "All Projects"
+              }
+            ]
+          },
+          {
+            "key": "tools.reports",
+            "hidden": true,
+            "items": [
+              {
+                "id": "tools.reports.window",
+                "access": "p",
+                "command": null,
+                "window": "reports",
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Reports"
+              },
+              {
+                "id": "tools.reports.groups",
+                "access": "g",
+                "command": "dialog.report-groups",
+                "window": null,
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Report Groups…"
+              },
+              {
+                "id": "tools.reports.batch",
+                "access": "b",
+                "command": "dialog.report-batches",
+                "window": null,
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Batch Reports…"
+              }
+            ]
+          },
+          {
+            "key": "tools.publish",
+            "hidden": true,
+            "items": [
+              {
+                "id": "tools.publish.site",
+                "access": "p",
+                "command": "dialog.publish-announcement",
+                "window": null,
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Project Web Site"
+              },
+              {
+                "id": "tools.publish.activity-layouts",
+                "access": "a",
+                "command": "dialog.publish-activity-layouts",
+                "window": null,
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Activity Layouts"
+              },
+              {
+                "id": "tools.publish.tracking-layouts",
+                "access": "t",
+                "command": "dialog.publish-tracking-layouts",
+                "window": null,
+                "submenu": null,
+                "disabled": false,
+                "reason": "",
+                "label": "Tracking Layouts"
+              }
+            ]
+          }
+        ],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      },
+      "writes": 0,
+      "steps": 3,
+      "settledInMs": 0,
+      "serverRows": 1,
+      "escapeDuringLoad": {
+        "busyAtEscape": false,
+        "rowsAtEscape": 1,
+        "closedAtEscape": true,
+        "openAgainAfterRead": false
+      }
+    }
+  ],
+  "screenshots": [
+    "reports-cascade-v26/01-S1.png",
+    "reports-cascade-v26/02-S2.png",
+    "reports-cascade-v26/03-S3.png",
+    "reports-cascade-v26/04-S4.png",
+    "reports-cascade-v26/05-S5.png",
+    "reports-cascade-v26/06-S6.png",
+    "reports-cascade-v26/07-S7.png",
+    "reports-cascade-v26/08-final.png"
+  ],
+  "framesMissing": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "apiCalls": [
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects",
+      "at": 1796961039156
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects",
+      "at": 1796961039955
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects"
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open",
+      "at": 1796961040205
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/open"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961040351
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/snapshot",
+      "at": 1796961040467
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/snapshot"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/day-facts",
+      "at": 1796961040549
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/day-facts"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/fields/p6-field-registry.v1",
+      "at": 1796961040587
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1796961040587
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/fields/p6-field-registry.v1"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/CUBI-REF-003/scenario/menu-state",
+      "at": 1796961040711
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/CUBI-REF-002/scenario/menu-state",
+      "at": 1796961040711
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/scenario/menu-state",
+      "at": 1796961040712
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/CUBI-REF-001/scenario/menu-state",
+      "at": 1796961040712
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-nse-02/scenario/menu-state",
+      "at": 1796961040712
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1796961041549
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961041550
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961041550
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01",
+      "at": 1796961041551
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/cost-accounts",
+      "at": 1796961041551
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961041551
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/administration/preferences",
+      "at": 1796961041552
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/baselines",
+      "at": 1796961041552
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961041553
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961041553
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-assignment-periods",
+      "at": 1796961041553
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/CUBI-REF-003/scenario/menu-state"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/CUBI-REF-002/scenario/menu-state"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/scenario/menu-state"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/CUBI-REF-001/scenario/menu-state"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-nse-02/scenario/menu-state"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961042221
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961042221
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961042222
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961042222
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961042222
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/cost-accounts"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961042528
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961042528
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961042529
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961042529
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961042936
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961042937
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961042937
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961042937
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/administration/preferences"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/baselines"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-assignment-periods"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961043463
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961043463
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961043464
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961043464
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961043562
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961043562
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961043563
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961044165
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961044165
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961044166
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961044167
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961044546
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961044546
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961044546
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961044547
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961044756
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961044757
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961044757
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961044757
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961044757
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961044757
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961044943
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961045281
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961045560
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961045762
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961046208
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961046668
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961046816
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961046880
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961046944
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961047017
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961047134
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/catalogue",
+      "at": 1796961047285
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961047322
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/catalogue"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961047529
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961053352
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961053353
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961053353
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961053353
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961053353
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961053657
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961054053
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961054262
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961054690
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961054778
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961054907
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/catalogue",
+      "at": 1796961055066
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/catalogue"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961057005
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961057005
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961057005
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961057006
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961057006
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961057006
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961057123
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961057209
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961057720
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961057720
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961057721
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961057722
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961057722
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961057845
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961057944
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961058135
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961058593
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961058593
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961058593
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961058594
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961058594
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961058595
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961058727
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961058949
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961059008
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961059442
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961059442
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961059442
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961059442
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961059442
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961059593
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961059781
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961060019
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961060053
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961060063
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/catalogue",
+      "at": 1796961060074
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/catalogue"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961060093
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961060784
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961060799
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961060820
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/catalogue",
+      "at": 1796961060832
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/catalogue"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961061932
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961061933
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961061933
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961061934
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961061934
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961061935
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961062157
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961062409
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/catalogue",
+      "at": 1796961062556
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/catalogue"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961063101
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961063102
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961063102
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961063103
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961063103
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961063683
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961063683
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961063683
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961063683
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961063684
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961063868
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961063868
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961064074
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961064239
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961064919
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961064919
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961064919
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961064920
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961064920
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961065067
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961065258
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961066226
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961066227
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961066227
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961066228
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961066228
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961066390
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961066621
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961067426
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961067427
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961067427
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961067428
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961067428
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961067692
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961067883
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961068770
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961068770
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961068770
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961068771
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961068771
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961068772
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961069166
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961069388
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961070186
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/catalogue",
+      "at": 1796961070416
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961070632
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/catalogue"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961071321
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961071321
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961071322
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961071322
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961071322
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961071323
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961071524
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961072085
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961072121
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/catalogue",
+      "at": 1796961072280
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/catalogue"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961074850
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961074850
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961074851
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961074851
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961074852
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961075096
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961075361
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961075708
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961075854
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961075922
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/catalogue",
+      "at": 1796961076032
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/catalogue"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961077987
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961077989
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961077989
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961077990
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961077990
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961077991
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961077991
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961078401
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961078830
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961078854
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961079462
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961079462
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961079462
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961079463
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961079463
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961079991
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961079992
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961079992
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961079993
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961079994
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961080110
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961080110
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961080342
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961081381
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961081382
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961081382
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961081382
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961081382
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961081382
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961081660
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961082317
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961082336
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961082719
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961082947
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961083193
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961084027
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961084030
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961084045
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961084046
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961084046
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961084049
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961084594
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961084767
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961084866
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/catalogue",
+      "at": 1796961085053
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/catalogue"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961086013
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961086104
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961086173
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/catalogue",
+      "at": 1796961086233
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/catalogue"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961088008
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961088008
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961088009
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961088009
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961088009
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961088009
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961088163
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961088376
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961088953
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961088954
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961088954
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961088955
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961088955
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961088969
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961089330
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961089868
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961091321
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961091661
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961092119
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/catalogue",
+      "at": 1796961092580
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/catalogue"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961096366
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961096366
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961096366
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961096367
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961096368
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961096368
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961096576
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961096852
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings",
+      "at": 1796961097410
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars",
+      "at": 1796961097411
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961097412
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/formula-columns",
+      "at": 1796961097412
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities",
+      "at": 1796961097413
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/schedule/settings"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions",
+      "at": 1796961097691
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/formula-columns"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW",
+      "at": 1796961098030
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports",
+      "at": 1796961099814
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/groups",
+      "at": 1796961100316
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/groups"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/batches",
+      "at": 1796961100425
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/batches"
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/reports/catalogue",
+      "at": 1796961100465
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/reports/catalogue"
+    }
+  ],
+  "confirmPrompts": [],
+  "keyLog": [
+    {
+      "label": "Alt-T",
+      "step": 1,
+      "before": {
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "Alt+T",
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": [],
+        "windowTabs": [
+          "schedule",
+          "project"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P",
+      "step": 1,
+      "before": {
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "Alt+T",
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": [],
+        "windowTabs": [
+          "schedule",
+          "project"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P",
+      "step": 2,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "p",
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports(3)"
+        ],
+        "openDialogs": [],
+        "windowTabs": [
+          "schedule",
+          "project"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, P",
+      "step": 1,
+      "before": {
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "Alt+T",
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": [],
+        "windowTabs": [
+          "schedule",
+          "project"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, P",
+      "step": 2,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "p",
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports(3)"
+        ],
+        "openDialogs": [],
+        "windowTabs": [
+          "schedule",
+          "project"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, P",
+      "step": 3,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports"
+        ],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "p",
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, G",
+      "step": 1,
+      "before": {
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "Alt+T",
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, G",
+      "step": 2,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "p",
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports(3)"
+        ],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, G",
+      "step": 3,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports"
+        ],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "g",
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": [
+          "report-groups"
+        ],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, W",
+      "step": 1,
+      "before": {
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "Alt+T",
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, W",
+      "step": 2,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "w",
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": [
+          "report-wizard"
+        ],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, P (re-check)",
+      "step": 1,
+      "before": {
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "Alt+T",
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, P (re-check)",
+      "step": 2,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "p",
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports(3)"
+        ],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, P (re-check)",
+      "step": 3,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports"
+        ],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "p",
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, B",
+      "step": 1,
+      "before": {
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "Alt+T",
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, B",
+      "step": 2,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "p",
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports(3)"
+        ],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, B",
+      "step": 3,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports"
+        ],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "b",
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": [
+          "report-batches"
+        ],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, G then Escape",
+      "step": 1,
+      "before": {
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "Alt+T",
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, G then Escape",
+      "step": 2,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "p",
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports(3)"
+        ],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, G then Escape",
+      "step": 3,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports"
+        ],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "g",
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": [
+          "report-groups"
+        ],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, G (second open, Escape during the read)",
+      "step": 1,
+      "before": {
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "Alt+T",
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, G (second open, Escape during the read)",
+      "step": 2,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "p",
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports(3)"
+        ],
+        "openDialogs": [],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    },
+    {
+      "label": "Alt-T, P, G (second open, Escape during the read)",
+      "step": 3,
+      "before": {
+        "toolsOpen": true,
+        "flyouts": [
+          "tools.reports"
+        ],
+        "openDialogs": []
+      },
+      "after": {
+        "sent": "g",
+        "toolsOpen": false,
+        "flyouts": [],
+        "openDialogs": [
+          "report-groups"
+        ],
+        "windowTabs": [
+          "project",
+          "schedule",
+          "reports"
+        ]
+      }
+    }
+  ],
+  "baseline": {
+    "reports": [],
+    "groups": [],
+    "batches": [],
+    "catalogueSubjects": 3
+  },
+  "wizardWait": {
+    "opened": {
+      "subjects": [
+        "activities",
+        "resources",
+        "risks"
+      ],
+      "step": "subject",
+      "tabs": [
+        "subject",
+        "fields",
+        "filter",
+        "finish"
+      ],
+      "error": "",
+      "busy": false,
+      "selectDisabled": false,
+      "waitedMs": 0
+    },
+    "appCalls": [
+      {
+        "kind": "response",
+        "status": 200,
+        "url": "/api/projects/preview-rps-01/reports/catalogue"
+      },
+      {
+        "kind": "request",
+        "method": "GET",
+        "url": "/api/projects/preview-rps-01/reports",
+        "at": 1796961063102
+      }
+    ]
+  },
+  "tail": {
+    "reports": 1,
+    "groups": 1,
+    "batches": 1
+  },
+  "passed": 7,
+  "failed": 0
+}
