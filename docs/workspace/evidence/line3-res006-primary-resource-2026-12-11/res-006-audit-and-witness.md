@@ -171,8 +171,9 @@ that exercises the postgres families against a service container), `postgres` 11
 `ConstructionPM Web CI` 226 s, and the four `Client Typecheck` jobs (34–68 s). The only red on the
 head is the commit status `Vercel – cubi-web-preview`, whose recorded description is
 "Deployment rate limited — retry in 24 hours." — the account's build quota, the same state the
-SCH-007 entry met, and not a property of this code. CI ran on the merge commit; the commits after it
-touch only this bundle and the matrix row.
+SCH-007 entry met, and not a property of this code. The docs-only commit that followed this bundle
+(`16129e4f9`) changes nothing outside `docs/`, and on it every leg returned green together, including
+`Vercel – cubi-web-preview` = `success` once that rate-limit window passed.
 
 
 ## 6. Open decisions, costed, owner-owned
