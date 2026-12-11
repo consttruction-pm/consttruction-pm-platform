@@ -17,10 +17,11 @@
  *  - the register: the dialog's rows are the stored layouts read back from `/p6/layouts/{scope}/activity`
  *    and `/p6/tracking-layouts`, with Help's own columns - one column for activities, and the Display Type
  *    column that "displays only for tracking layouts";
- *  - the consequence: Select produces bytes. The file is whatever the browser actually saved into the run's
- *    download folder, its headings are the layout's own visible columns in the layout's own order, its rows
- *    are the project's full read model whatever the grid filters, and neither register is written by
- *    publishing or by sorting.
+ *  - the consequence: Select produces bytes. The button is pressed with real CDP pointer events, because the
+ *    publish is a browser download and Chrome only honours repeated ones from an activated page. The file is
+ *    whatever the browser actually saved into the run's download folder, its headings are the layout's own
+ *    visible columns in the layout's own order, its rows are the project's full read model whatever the grid
+ *    filters, and neither register is written by publishing or by sorting.
  *
  * What this file deliberately does NOT claim. Help's parent letter for Publish is P, and CUBI binds P to
  * Tools > Reports (the collision is in Help itself, recorded on ENG-KEY-K102); U is not free either, because
@@ -49,6 +50,15 @@
  * two identical entries - "Classic-Schedule-Layout.publish.html (14 × 8)" twice - so the new write is the
  * growth in that list, and the ten-write cap in main.ts is treated as a harness error instead of a silent
  * ceiling.
+ *
+ * Run 5 showed where the missing bytes actually went. The dialog announced both writes, but only the file from
+ * the first press reached disk, because the harness pressed Select with `element.click()` and Chrome lets a
+ * page start one automatic download without user activation while it suppresses every later one - and
+ * `offerPublishDownload` (apps/web/src/workspace-publish-layouts.ts:339-353) is exactly such an anchor click.
+ * That is a browser policy, not a product defect, so the fix is in the tool: Select is now pressed with real
+ * CDP pointer events, which is both the activation Chrome requires and the gesture a user makes, and the
+ * browser's own download events ride into the artifact so a suppressed write is visible instead of looking
+ * like a file that never appeared.
  *
  * Usage (against a preview running the bundles this checkout builds):
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/publish-layouts-v26.mjs
@@ -122,6 +132,9 @@ const apiFailures = [];
 const apiCalls = [];
 const confirmPrompts = [];
 const downloads = [];
+// Chrome's own account of the downloads it accepted, so "the note grew but the folder did not" can be read as
+// a suppressed download rather than a missing file.
+const downloadEvents = [];
 const scenarios = [];
 const screenshots = [];
 const framesMissing = [];
@@ -519,33 +532,52 @@ async function waitForNewDownload(beforeFiles, options = {}) {
   const sinceMs = (options.sinceMs ?? 0) - 1500;
   const timeoutMs = options.timeoutMs ?? 30000;
   const known = new Map(beforeFiles.map((name) => [name, mtimeMsOrNull(name)]));
-  const rejected = new Set();
+  const refused = new Map();
   const sizes = new Map();
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     for (const name of readdirSync(downloadDir)) {
-      if (rejected.has(name) || name.endsWith(".crdownload")) continue;
+      if (name.endsWith(".crdownload")) continue;
       if (expectedName && !matchesExpected(name, expectedName)) continue;
       const mtime = mtimeMsOrNull(name);
-      if (mtime === null || mtime < sinceMs) continue;
+      if (mtime === null) {
+        refused.set(name, "vanished between listings");
+        continue;
+      }
+      if (mtime < sinceMs) {
+        refused.set(name, `mtime ${new Date(mtime).toISOString()} predates the click`);
+        continue;
+      }
       const before = known.get(name);
-      if (before !== undefined && before !== null && mtime <= before) continue;
+      if (before !== undefined && before !== null && mtime <= before) {
+        refused.set(name, "still carries the mtime it had before the click");
+        continue;
+      }
       const size = sizeOfOrNull(name);
-      if (!size) continue;
+      if (!size) {
+        refused.set(name, "zero bytes");
+        continue;
+      }
       if (sizes.get(name) !== size) {
         sizes.set(name, size);
+        refused.set(name, `${size} bytes, size still moving`);
         continue;
       }
       const text = readFileSync(join(downloadDir, name), "utf8");
       if (!text.includes("<table")) {
-        rejected.add(name);
+        refused.set(name, "no table in the bytes (Chrome component download, not a snapshot)");
         continue;
       }
-      return { fileName: name, text, bytes: Buffer.byteLength(text, "utf8"), rejected: [...rejected] };
+      return { fileName: name, text, bytes: Buffer.byteLength(text, "utf8"), refused: [...refused].map(([file, why]) => `${file}: ${why}`) };
     }
     await sleep(200);
   }
-  throw new Error(`no snapshot named ${expectedName ?? "any"} appeared in ${downloadDir} within ${timeoutMs}ms: ${JSON.stringify(readdirSync(downloadDir))}`);
+  const seen = [...refused].map(([file, why]) => `${file} (${why})`).join(", ") || "no candidate name";
+  throw new Error(
+    `no snapshot named ${expectedName ?? "any"} appeared in ${downloadDir} within ${timeoutMs}ms: ` +
+      `folder=${JSON.stringify(readdirSync(downloadDir))}; refused ${seen}; ` +
+      `chrome download events so far=${JSON.stringify(downloadEvents.slice(-4))}`,
+  );
 }
 
 /** Tick a register row through its own checkbox, then wait for the gate Help's Select button reads. */
@@ -574,14 +606,36 @@ async function pickLayout(page, dialogSelector, rowId, picked = true) {
   throw new Error(`ASSERTION_FAILED: Select stayed unavailable after ${picked ? "ticking" : "unticking"} ${rowId}: ${JSON.stringify(gate)}`);
 }
 
+/**
+ * Press Select with a real pointer click. `element.click()` carries no user activation, and Chrome's
+ * automatic-download policy lets a page start one such download and suppresses the rest - which is what runs
+ * 3-5 hit: every announced write grew the dialog's note, but only the first file landed. The product's own
+ * trigger is an anchor click (workspace-publish-layouts.ts:339-353), so the honest way to drive it is the
+ * gesture a user makes. The gate is read first so a disabled control still fails as a disabled control.
+ */
 async function pressSelect(page, dialogSelector) {
-  const clicked = await page.evaluate(`(() => {
-    const select = document.querySelector(${JSON.stringify(dialogSelector)} + ' button[value="select"]');
-    if (!select || select.hasAttribute("disabled")) return false;
-    select.click();
-    return true;
+  const target = `${dialogSelector} button[value="select"]`;
+  const gate = await page.evaluate(`(() => {
+    const select = document.querySelector(${JSON.stringify(target)});
+    if (!select) return { exists: false, disabled: false, width: 0, height: 0, hit: null };
+    // A CDP pointer event is aimed at viewport coordinates, so the button has to be inside the viewport
+    // before its centre is measured.
+    select.scrollIntoView({ block: "center", inline: "center" });
+    const rect = select.getBoundingClientRect();
+    const center = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return {
+      exists: true,
+      disabled: select.hasAttribute("disabled"),
+      width: rect.width,
+      height: rect.height,
+      hit: center === select || select.contains(center) ? "select" : (center?.tagName || "nothing"),
+    };
   })()`);
-  assert(clicked, "the Select button was missing or disabled at click time");
+  assert(gate.exists, "the Select button was missing from the dialog");
+  assert(!gate.disabled, "the Select button was disabled at click time");
+  assert(gate.width > 0 && gate.height > 0, `the Select button has no painted box to aim a real click at: ${JSON.stringify(gate)}`);
+  assert(gate.hit === "select", `something else sits over the Select button at its center: ${gate.hit}`);
+  await page.realClick(target);
 }
 
 /**
@@ -592,12 +646,21 @@ async function pressSelect(page, dialogSelector) {
 async function selectAndCollect(page, dialogSelector) {
   const { entries, note: noteBefore } = await announcedFiles(page, dialogSelector);
   const beforeFiles = readdirSync(downloadDir);
+  const eventsBefore = downloadEvents.length;
   const sinceMs = Date.now();
   await pressSelect(page, dialogSelector);
   const claim = await waitForAnnouncedFile(page, dialogSelector, entries.length);
   const file = await waitForNewDownload(beforeFiles, { expectedName: claim.fileName, sinceMs });
   const settled = await announcedFiles(page, dialogSelector);
-  return { ...file, claimedRows: claim.rowCount, claimedColumns: claim.columnCount, noteBefore, noteAfter: settled.note, writeCount: settled.entries.length };
+  return {
+    ...file,
+    claimedRows: claim.rowCount,
+    claimedColumns: claim.columnCount,
+    noteBefore,
+    noteAfter: settled.note,
+    writeCount: settled.entries.length,
+    chromeEvents: downloadEvents.slice(eventsBefore).map((event) => `${event.method}:${event.suggestedFilename ?? "?"}:${event.state ?? "?"}`),
+  };
 }
 
 /** One snapshot row per `<tr>` that carries cells; the header row is `<th>` only, so it drops out. */
@@ -741,6 +804,23 @@ async function main() {
   await page.cdp.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: downloadDir }).catch(async () => {
     await page.cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloadDir, eventsEnabled: true });
   });
+  // Ask for the download events too. Older builds of the page-level command ignore the flag and newer ones
+  // report; either way the absence of events is not evidence, but their presence tells the run which
+  // publishes the browser actually accepted.
+  await page.cdp
+    .send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: downloadDir, eventsEnabled: true })
+    .catch(() => undefined);
+  for (const method of ["Page.downloadWillBegin", "Page.downloadProgress", "Browser.downloadWillBegin", "Browser.downloadProgress"]) {
+    page.cdp.on(method, (params) => {
+      downloadEvents.push({
+        method,
+        at: new Date().toISOString(),
+        suggestedFilename: params.suggestedFilename ?? null,
+        state: params.state ?? null,
+        guid: params.guid ?? null,
+      });
+    });
+  }
   page.cdp.on("Runtime.exceptionThrown", (params) => {
     exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "exception");
   });
@@ -785,6 +865,7 @@ async function main() {
     confirmPrompts,
     keyLog,
     downloads,
+    downloadEvents,
   };
 
   function writeReport() {
@@ -942,7 +1023,7 @@ async function main() {
       const gate = await pickLayout(page, ACTIVITY_DIALOG, rowId, true);
       assert(gate.checked.includes(rowId), `the pick never reached the form: ${JSON.stringify(gate)}`);
       const file = await selectAndCollect(page, ACTIVITY_DIALOG);
-      downloads.push({ kind: "activity", layoutId: rowId, fileName: file.fileName, bytes: file.bytes, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns });
+      downloads.push({ kind: "activity", layoutId: rowId, fileName: file.fileName, bytes: file.bytes, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns, chromeEvents: file.chromeEvents.join(" | ") });
       const settled = await waitForRegister(page, ACTIVITY_DIALOG, [rowId]);
       const headings = snapshotHeadings(file.text);
       const body = snapshotBodyRows(file.text);
@@ -1037,7 +1118,7 @@ async function main() {
       assert(pick.checked.includes(shown.rows[0]), `the pick never reached the form while narrowed: ${JSON.stringify(pick)}`);
       const file = await selectAndCollect(page, ACTIVITY_DIALOG);
       const body = snapshotBodyRows(file.text);
-      downloads.push({ kind: "activity-while-narrowed", fileName: file.fileName, bytes: file.bytes, bodyRows: body.length, gridSearchMatched: narrowed.searchMatched, gridSearchTerm: term, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns, writesAnnounced: file.writeCount, noteBefore: file.noteBefore.slice(0, 200), noteAfter: file.noteAfter.slice(0, 260) });
+      downloads.push({ kind: "activity-while-narrowed", fileName: file.fileName, bytes: file.bytes, bodyRows: body.length, gridSearchMatched: narrowed.searchMatched, gridSearchTerm: term, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns, writesAnnounced: file.writeCount, noteBefore: file.noteBefore.slice(0, 200), noteAfter: file.noteAfter.slice(0, 260), chromeEvents: file.chromeEvents.join(" | ") });
       assert(body.length === wide.total,
         `snapshot wrote ${body.length} rows while the grid showed ${narrowed.searchMatched} of ${wide.total}: Help publishes all elements regardless of the view`);
       assert(body.length === file.claimedRows,
@@ -1119,7 +1200,7 @@ async function main() {
         `the register row lost its Display Type before Select: ${JSON.stringify(shown.displayTypes)}`);
       await pickLayout(page, TRACKING_DIALOG, tableLayout.layout_id, true);
       const file = await selectAndCollect(page, TRACKING_DIALOG);
-      downloads.push({ kind: "tracking", layoutId: tableLayout.layout_id, fileName: file.fileName, bytes: file.bytes, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns });
+      downloads.push({ kind: "tracking", layoutId: tableLayout.layout_id, fileName: file.fileName, bytes: file.bytes, claimedRows: file.claimedRows, claimedColumns: file.claimedColumns, chromeEvents: file.chromeEvents.join(" | ") });
       const settled = await waitForRegister(page, TRACKING_DIALOG, [tableLayout.layout_id]);
       const headings = snapshotHeadings(file.text);
       const body = snapshotBodyRows(file.text);
