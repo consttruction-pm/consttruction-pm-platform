@@ -179,8 +179,11 @@ several views at once to the view the user selected. CUBI searches every row of 
 is the wider reading; it is named on the verdict rows rather than written up as parity.
 
 The matrix cell that called this "global search" is corrected by this unit's own commit, because this
-unit is the evidence that contradicts it. The keyboard register rows K011/K012 stay the keyboard line's
-to re-measure, and the design/demo surface `apps/web/src/workspace-visual-demo.ts` still titles a mock
+unit is the evidence that contradicts it.
+
+The keyboard rows for this command are the keyboard line's to re-measure, and naming them correctly matters: `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` carries the pair as `ENG-KEY-K035` and `K036` for `Alt-E, F`/`Alt-E, N` and `ENG-KEY-K127` and `K128` for `Ctrl+F`/`<F3>`, all four marked VERIFIED. Two of them are stale in a way worth stating: K035's and K127's measured columns both name `focus-into-control:[data-activity-filter]` — the behaviour this unit removes, so the chord verdict records the old landing point rather than a failure of the new one. K036/K128 measure Find Next as selection stepping (`selection:A100->A110`) and as no visible effect without a prior search, which the remembered session still satisfies in kind. Their rows come from `build-key-matrix.mjs`, which this unit deliberately does not run or edit. `ENG-KEY-K011`/`K012`, by contrast, are File: Check In / Check Out and have nothing to do with Find.
+
+The design/demo surface `apps/web/src/workspace-visual-demo.ts` still titles a mock
 window "Global Search" (lines 70, 972, 1185) — `renderVisualDemo` is imported only by tests, and
 `main.ts:7695-7698` canonicalizes legacy demo URLs with the comment that the demo module "is never
 mounted as a second application shell", so no deployed surface carries that wording.
