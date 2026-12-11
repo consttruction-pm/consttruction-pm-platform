@@ -847,8 +847,70 @@ targeted runs above, in the same shape SC-10's and SC-13's rows record, and the 
 result. The owed evidence is the rendered row menu: hidden/disabled states matching `menu_state()`'s answer
 for the same row, with screenshots and the JSON bundle under `docs/workspace/evidence/`. The `sc12-web` stage
 owns that run; when it lands it writes a witness document and a follow-up row here, and this section is not
-reopened.
+reopened. **It landed on 2026-12-11.** SC-19's witness stage ran this file after the mount probe, and the
+follow-up row — the executed 5 pass records (P1, P2, P3, P4, P5), no skips on `05d596c5a` — sits directly below, per this
+log's ordering rule that a row belongs where the units are numbered rather than at the end of the file.
 
+
+
+### SC-12 follow-up — the menu-state probe has an executed record now: 5 pass records (P1, P2, P3, P4, P5), no skips on `05d596c5a` (2026-12-11)
+
+**Why this row exists.** SC-12's deviation record says the file `projects-scenario-menu-state-e2e.mjs` was
+committed with **no executed pass record anywhere in this repository**, and that the stage owning the run
+would write a witness document and a follow-up row here rather than reopen that section. This is that row.
+It executes against SC-19's witness stage: one `npm run build`, then the mount probe, then this file, so one
+RAM window serves both owed rows. Contract `cubi-scenario-register-menu-state.v1`, probe head `c3b103faf`, captured 2026-12-11T07:36:22.126Z.
+
+**The run.** `node e2e/projects-scenario-menu-state-e2e.mjs` → exit 0, **5 pass records** (P1, P2, P3, P4, P5), no skips, 0 fail records,
+0 page exceptions, 0 console errors, 1 `/api/` 4xx of which
+none were unexpected — every one is an asserted refusal of the scenario itself.
+The bundle is `docs/workspace/evidence/scenario-register-menu-state-2026-12-10/projects-scenario-menu-state-evidence.json`
+with 5 screenshots (p1-source-row-menu.png, p2-reflection-menu-enabled.png, p3-checked-out-menu-disabled.png, p4-merged-menu-disabled.png, p5-shared-row-menu.png).
+
+**What each record actually witnessed** (every value below is a field of that record, not a paraphrase):
+
+* **P1** — the service's answer for an ordinary project is `scenario_menu_state` on
+  `preview-rps-01` with `what_if_status=False` and
+  `has_source_link=False`, so `merge_reflection.visible` is
+  **False** with
+  `hidden_reason=MENU_MERGE_HIDDEN_NOT_REFLECTION` and
+  `0` blockers — hidden, not blocked, which is the
+  distinction p.25 draws. The painted menu for that row carried **1 item**
+  (`scenario.create-reflection`, disabled=False), i.e. the menu and the route said the
+  same thing about the same row. Two reads of one row answered identically
+  (`repeatIdentical=True`), and all five stated
+  divergences
+  (MENU_HIDE_GROUP_BAND_NODE, MENU_HIDE_MULTI_PROJECT_SELECTION, MENU_CREATE_EPS_NODE_SCOPE, MENU_DISABLE_EXCLUSIVE_OPEN) are in the answer.
+* **P2** — a reflection created through the real row menu is `preview-rps-01`'s
+  What-If row (`link_status=open`), and the service enables the merge entry
+  (`0` blockers, `hidden_reason=`
+  `''`) with the entry painted as clickable and
+  reason-free on the screen.
+* **P3** — checking the source out as `preview-admin` turns the same entry grey with the
+  service's own sentence, the merge route refuses with `refusalCode=SCENARIO_SOURCE_CHECKED_OUT` naming
+  that holder, and checking it back in leaves `enabledAgain=True`. One block:
+  `SCENARIO_SOURCE_CHECKED_OUT`.
+* **P4** — after a real merge the entry is not removed but disabled. The executed pass covers the
+  scenario's own `link_status === "merged"`, `merge_reflection.visible === true` and
+  `merge_reflection.enabled === false` assertions (projects-scenario-menu-state-e2e.mjs:540-542); the
+  record carries the refusal the grey is built from — `SCENARIO_ALREADY_MERGED`, with
+  `detail.status=merged` naming `merged_by=preview-admin`.
+  DEC-014's read-only half is measured, not asserted:
+  and three further menu reads left the journal at `1 → 1` rows and
+  the source's duration at `9` — which is the value the merge applied, so the writes happened
+  once and only where they belonged.
+* **P5** — the staged shared-reference row's answer (HTTP 200) took entries away only: `create_reflection` painted disabled with the read-only sentence and no merge entry appeared (1 menu items read).
+
+**The limit the bundle declares itself.** `limitations.mergeFailureLogNotification` reads: "no UI-reachable apply failure on the preview composition; witnessed by unit tests, not claimed here".
+That is p.25's merge-failure log notification, which no UI-reachable refusal on this composition can produce;
+it stays pinned by `tests/test_scenario_merge.py` and `apps/web/src/scenario-merge-dialog.test.ts`, and this
+row does not claim it as a browser witness.
+
+**What this row does not change.** SC-12's analysis of the unit, its merged-PR history (#2359 → `6ce5e8c65`),
+and the numbers in its gate table are left exactly as written; only the pointer below the deviation record
+moved, because the owed evidence it described now exists. SC-18's post-merge notice is **not** closed by this
+run — P4 reads the notice only from inside the dialog, and the applied-merge notice lives on the workspace
+surface, so that row still waits for its own page witness.
 
 
 ### SC-13 — printed p.24's three open clauses: the Source Project column, the OBS assignment, and the Contributor module note (2026-12-10)
@@ -910,8 +972,8 @@ from the View ▸ Columns ▸ Customize dialog, which DEC-011 assigns to another
 | apps/web typecheck | `npx tsc --noEmit -p tsconfig.json` | clean (0 errors) |
 | the client parser | `npx tsx --test src/scenario-api.test.ts` | **10 passed, 0 failed** |
 | the rendered cell | `npx tsx --test src/workspace-view.test.ts` | **138 passed, 0 failed** |
-| full backend suite | `py -3 -m pytest -q` | pending — queued behind the resource gate, see below |
-| browser witness | register paints the Source Project cell from the route, and the cell matches `GET /api/projects/{id}/scenario` | pending — queued |
+| full backend suite | `py -3 -m pytest -q` | closed on CI instead of locally: `test (3.11)` **pass** 11m36s, `test (3.12)` **pass** 7m10s, `test (3.13)` **pass** 15m48s at SC-13's own branch head `a6ef8dc2e` (the three legs, read from the check-runs API on 2026-12-11) (the legs run the whole suite); the queued local re-run never happened, and this cell is not claimed as a local number |
+| browser witness | register paints the Source Project cell from the route, and the cell matches `GET /api/projects/{id}/scenario` | **closed by SC-19's S15** on `05d596c5a` (contract `cubi-scenario-register-mount.v8`, captured 2026-12-11T07:33:50.650Z): the cell reads `preview-rps-01` on `preview-rps-01-R7`, equals both the batch route and this per-row route, and carries `0` editor controls after a double-click, in a document that never reloaded |
 
 The two heavy rows are queued through `queue-stage.ps1 -MinFreeGB 2.6 -MaxSiblingSuites 0` because this host has not
 been able to run them honestly: the watcher's census for the SC-10 chain read `free=1.06GB heavy=1 chrome=18 node=1`
@@ -952,10 +1014,13 @@ merging on CI instead, which is the same fallback shape SC-10's row records. Num
 The changed-file intersection between the tested head and main is **one documentation file**
 (`docs/audit/fix-log-scenario.md`), so no code or test that CI validated changed underneath it; per the
 shared gate rule the targeted runs above plus that CI evidence carry forward with the crossing hash
-instead of a second full suite. **What is still owed to this row** is the UI witness itself: the cell's
-value equal to the per-row `/api/projects/{id}/scenario` answer and the cell not being editable, with its
-screenshots under `docs/workspace/evidence/`. The queued stage that owns it is `sc13-gates`; when the
-census clears it lands as a follow-up docs row against the merged main, not as a reopened unit.
+instead of a second full suite. **The UI witness this sentence promised exists now, and it is SC-19's S15** (`apps/web/e2e/projects-
+scenario-e2e.mjs`, contract `cubi-scenario-register-mount.v8`, probe head `c3b103faf`). It landed as a
+follow-up docs row against the merged main rather than a reopened unit, exactly as planned here, and the
+queued stage that was going to produce it is retired: the run that reported `SC13-GATES_REAL_EXIT=1`
+failed inside `consttruction-pm-platform\src\construction_pm\scenario_api.py` — the base clone, not a
+branch checkout — so no number from it was ever citable in either direction. See the SC-19 row for the
+measured cell, the two routes, and the read-only check.
 
 ### SC-14 — the reflection FAQ's answers are printed p.25, not p.24 (citation sweep, 2026-12-10)
 
@@ -1200,4 +1265,89 @@ selection (`test_scenario_diff`, `test_scenario_http_routes`, `test_scenario_mer
 record yet**: the Vercel deployment for this branch answered `Deployment rate limited — retry in 24 hours`, so the deployed-preview
 half of the witness is owed on the next window and is not substituted with a local number. The scenario probe's merge scenarios
 will carry it when that stage runs on this host.
+
+### SC-19 — the Source Project column is seen in the page: the cell, both routes, and the read-only clause (p.24 of 61, 2026-12-10)
+
+**What the unit is.** SC-13 merged the column with its own gate table reading *pending — queued*, and the
+queued stage failed in the base clone's checkout rather than on the branch's code. This unit supplies what
+that row owed and nothing else: probe scenario **S15** in `apps/web/e2e/projects-scenario-e2e.mjs`, contract
+`cubi-scenario-register-mount.v7` → `v8` (a new scenario is a new contract, the rule v4/v5/v6/v7 followed),
+on branch `line2/sc19-source-project-cell-2026-12-10` at head `c3b103faf`. The witness ran on
+`05d596c5a`, and the range between them is citable: 5 file(s) separate them: 4 under `docs/` (the re-rendered evidence this row cites and the fix-log itself), plus comment-only edits in `projects-scenario-e2e.mjs`; no file under `apps/web/src/` or `src/` moved and no executable line of either probe changed, so the bundle still describes the tree being merged. Current main `70f4ca32d` is already
+merged into the branch as a second parent, so nothing further has to move for the merge.
+
+**What the witness earned, in the product.** The first execution (head `a643a9d33`, parked as
+`red-2026-12-11T0431`) passed S1-S14 and timed out in S15 waiting for the cell. Two readings were available
+and only one survived measurement. The batch read was never at fault: replaying every `source-links` line of
+that run's access log against a copy of its own database (`sl-repro6.py`) shows the preview server gzips any
+response of 1024 bytes or more whose client advertises gzip and logs the **compressed** `Content-Length`
+(`src/construction_pm/preview/server.py` 426-437 and 447), so the red `353` is the gzip length of the
+1318-byte answer that carried 3 links and `440` of the 2745-byte answer that carried 7 — 8 of the 12 logged
+lines close under that rule. What failed was the client: `refreshProjectRegister` looked its render record up
+by the element the caller holds, while `renderMainWorkspace` keys that record by the `#workspace` node it
+paints into, so the lookup missed, the function returned early, and the column could only have filled after a
+page reload — which S15 deliberately forbids. The second execution (`ef1033d0c`) made the repaint land and S2
+then failed with `notice text: undefined`, the same path showing a second latent defect: the pp.23-24
+operation notice is mounted *inside* `[data-project-register]`, so the `outerHTML` swap that now ran erased it.
+`59c82d084` carries the live notice node into the repainted section, beside the focus and caret the function
+already restores. Context menus and dialogs are unaffected — both portal onto `document.body`
+(`workspace-context-menu.ts` 334/351, `scenario-merge-dialog.ts` 951).
+
+The third execution (`sc19-witness3.txt`, head `59c82d084`) passed the mount journey end to end — S1, S2,
+S2b, S3, S4, S4b, S5, S8, S9, S10, S11, S12, S13, S14, S15, S6, S7, `PROBE_EXIT=0` — and the menu journey
+failed P3 with `disabled:false, reason:null` while the service's own `menu-state` answer in that same
+scenario read `enabled:false` with `SCENARIO_SOURCE_CHECKED_OUT`. That is not the documented paint-from-cache
+divergence being re-argued: a context menu is built synchronously, and the read a right-click starts answers
+about a hundred milliseconds after the rows are on screen, so the grey landed one opening late. `58ab11b96`
+gives the late answer to the menu that asked for it — `refreshContextMenuItems` repaints the open menu's rows
+in place (same position, same command handler, focus kept on the same command, a menu with flyouts left
+alone) and `workspace-view.ts` remembers the host and row that menu belongs to, so an answer can update
+only the menu that started the read. Rows are rebuilt from the same cached answer the next right-click
+would read, so DEC-014's single direction is unchanged and no assertion was relaxed: P3 was made true, not
+smaller.
+
+The fourth execution (`sc19-witness4.txt`, head `ada3f26fa` — `origin/main` at `7ed076c13` merged in,
+because main's UTIL-002c wires the same File ▸ Check Out state P3 asserts) is the run that passed both
+journeys: `ALL SCENARIOS PASSED` twice, `PROBE_EXIT=0`, `MENUSTATE_EXIT=0`. Its CI leg is what the last
+commit on this branch answers: 11 subtests of `typecheck (apps/web)` were red from one cause — the
+register's fake section object lacked the DOM surface the repaint now uses, so that test threw *before*
+deleting its stand-in `document`, and ten later `renderMainWorkspace` tests died inside
+`bindWorkspaceEvents`. The test file now gives the fake the two members the product touches, moves that
+cleanup into `t.after` so a failure cannot leak into the rest of the file, and adds a unit test that pins
+both defects of this unit — record resolution through `#workspace` and the notice carried across the swap.
+The run this row cites re-measured both journeys on that head, and its menu bundle also records P5 properly:
+`record()` had been letting a scenario's own `status` field overwrite the verdict, so P5 came out as the
+number 200; the recorder now writes its metadata last and P5 keeps the route's status as `httpStatus`.
+
+**The executed witness.** `npm run build` (exit 0) then `node e2e/projects-scenario-e2e.mjs` on
+`05d596c5a`: the queued stage `2026-12-11T07:32:32Z → 2026-12-11T07:37:18Z`, admitted at `2.77GB` free and 0 sibling suites, exited 0 with 22 PASS lines and no FAIL line in its log, probe exit 0, **17 pass records** (S1, S2, S2b, S3, S4, S4b, S5, S8, S9, S10, S11, S12, S13, S14, S15, S6, S7), no skips, 0 fail records, 0 exceptions,
+0 console errors, 2 `/api/` 4xx (each one an asserted refusal of the scenario itself),
+captured 2026-12-11T07:33:50.650Z; the bundle is `docs/workspace/evidence/scenario-register-mount-2026-12-08/projects-scenario-evidence.json` and the screenshot `docs/workspace/evidence/scenario-source-project-column-2026-12-10/s15-source-project-column.png`.
+
+**What S15 actually asserts** (Help G57535-02, printed p.24 of 61; corpus 15633-15643 measured in
+`docs/reference/help/engineering-v26/pages.txt` against the `Page 24 of 61` footer at 15665):
+
+* A reflection is created through the real row menu (`preview-rps-01` → `preview-rps-01-R7`) and its
+  Source Project cell fills **in the same document** — a window marker set before the create is still set
+  after the cell appears, so this is `main.ts:2446`'s own post-create re-read and not a page the probe refreshed.
+* The cell reads `preview-rps-01` — the source's Project ID, in a `<code>`, at column index
+  `2`; the index is located from the header text *and* confirmed against the cell carrying
+  `data-project-source-link`, because SC-11's S2 proved what a hard index does when a column is inserted.
+* p.24's "this field is read-only" is tested: **0 editor controls** inside the cell, nothing
+  contenteditable, and the value and element kind survive a double-click (`code` → `code`).
+* Several reflections point at one source (corpus 15645-15646): `7` rows name
+  `preview-rps-01`, and every one of them is a What-If row; no ordinary row sprouts a source. Ordinary rows
+  (`preview-rps-01`, `preview-nse-02`, `CUBI-REF-001`) show the empty marker at the same index — `3` of them.
+* DEC-014's single authority, measured rather than asserted: the painted cell equals the batch read
+  `GET /api/scenario/source-links?projects=…` (which keeps the ordinary row in `unlinked`, not in `links`)
+  **and** the per-row `GET /api/projects/{id}/scenario` answer the merge dialog reads.
+
+**Gates.** CI's `web` leg ran on the tree the merge will produce: its own checkout line reads `HEAD is now at 915b090 Merge 05d596c5ab14559b8136666ef6d65c531b9d4664 into 70f4ca32db4e5d5bece79d393f6c13e706c45cf4` — this branch's `05d596c5a` against current main — and it reported **tests 2108, pass 2108, fail 0** plus the preview-server suite 16/16, with 0 `not ok` lines in the downloaded log. Above that head sit 5 file(s), all of them this branch's: the re-rendered evidence and fix-log under `docs/` plus comment-only lines in `projects-scenario-e2e.mjs`. All 9 check-runs on `05d596c5a` are completed/success (`Vercel Preview Comments`, `test (3.11)`, `test (3.12)`, `test (3.13)`, `typecheck (apps/client-sync)`, `typecheck (apps/desktop)`, `typecheck (apps/mobile)`, `typecheck (apps/web)`, `web`) from three workflow runs at attempt 1 (`Client Typecheck` 48736073660; `ConstructionPM CI` 48736073648; `ConstructionPM Web CI` 48736073642) — no re-attempt is cited. Disclosure of the one red in this branch's CI history: the `web` job on the earlier head `46558d166` died in the unrelated assistant-avatar browser step with `CHROME_DID_NOT_START` (a runner dbus error) after its suites reported `# fail 0`, and cleared on a plain retry; that attempt is not cited here, and the head cited above has no flake to re-attempt. **This branch carries product commits, and the row counts them rather than hiding them.** Measured against the crossing: the branch touches **31 files**, of which **4 are under the client source** (`apps/web/src/main.ts`, `apps/web/src/workspace-context-menu.ts`, `apps/web/src/workspace-view.test.ts`, `apps/web/src/workspace-view.ts`) — the rest are the probe, its contract bump, this row and the evidence. `main` moved once while this unit was running (`7ed076c13` → `70f4ca32d`, 17 files, CB-20's keyboard-parity witness); the branch merged it, so the merge-base against current main is `70f4ca32d` itself and main's delta against it is **0 file(s)** (nothing) — none of main's new files is one this branch touches, and the witness below runs on the merged tree rather than on the branch alone.
+
+**What is not claimed.** p.24's source-delete clause (15648-15649) has no user surface in CUBI — there is no
+delete-project path — so the page witness covers the *empty field* on rows that never had a link, while the
+*link that emptied* stays pinned in `tests/test_scenario_source_links.py` (`orphaned`) as SC-13 recorded. The
+visibility half (View ▸ Columns ▸ Customize, 15636-15641) stays DEC-015's documented divergence: the register
+shows the column unconditionally, and this unit does not pretend a column chooser exists. The deployed-preview
+half of the unit cycle is not claimed by this row either.
 
