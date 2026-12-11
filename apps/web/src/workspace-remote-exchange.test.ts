@@ -496,6 +496,41 @@ function mount(
 
 // ------------------------------------------------------------ the pure rules
 
+/**
+ * The window's own content, cut between the body marker and the button row. The stepper spells every
+ * window title — including Currency Type — so an assertion written against the whole markup can match
+ * a sentence the panel never printed. This helper is what makes "the panel says it" mean the panel.
+ */
+function bodyRegion(html: string): string {
+  const start = html.indexOf('<div class="cp-rx-body" data-rx-body>');
+  assert.ok(start >= 0, "the window renders no marked body region");
+  const end = html.indexOf('<div class="cp-dialog-buttons">', start);
+  assert.ok(end > start, "the marked body region is not closed by the button row");
+  return html.slice(start, end);
+}
+
+/** Hold every ``/preview`` POST on the wire so a test can read the window while it still owes its answer. */
+function holdingPreview(fixture: Wizard): { transport: ApiTransport; held: () => number; release: () => void } {
+  const inner = fixture.transport as unknown as Record<string, (...args: unknown[]) => Promise<ApiResult<unknown>>>;
+  const gates: (() => void)[] = [];
+  let held = 0;
+  const wrapped: Record<string, (...args: unknown[]) => Promise<ApiResult<unknown>>> = {};
+  for (const [method, send] of Object.entries(inner)) {
+    wrapped[method] = async (...args: unknown[]) => {
+      if (method === "post" && String(args[0]).endsWith("/preview")) {
+        held += 1;
+        await new Promise<void>((resolve) => gates.push(resolve));
+      }
+      return send(...args);
+    };
+  }
+  return {
+    transport: wrapped as unknown as ApiTransport,
+    held: () => held,
+    release: () => gates.shift()?.(),
+  };
+}
+
 test("Help's window titles, or the slug's own words when the chapter has none", () => {
   assert.equal(remoteExchangeWindowLabel("open-projects", "en"), "Open Projects");
   assert.equal(remoteExchangeWindowLabel("baselines-to-export", "en"), "Baselines to Export");
@@ -986,6 +1021,76 @@ test("an empty currency dictionary is stated, and costs no Finish", async () => 
   assert.equal(mounted.find("select[data-rx-currency]"), null, "no rows means no empty control");
   assert.match(mounted.html(), /currency dictionary has no currency for this project/);
   await walkToCheckInWindow(mounted, fixture, "finish", 1);
+  assert.equal(/disabled/.test(tagOf(mounted.html(), "data-rx-action", "finish")), false);
+});
+
+test("the Finish summary states the chosen currency inside the panel, not in the stepper", async () => {
+  const fixture = wizardFixture();
+  const mounted = mount({ fixture, initialProcedure: "check-in-xml" });
+  await drain();
+  await walkToCheckInWindow(mounted, fixture, "source-file", 2);
+  const box = mounted.find("[data-rx-document]");
+  assert.ok(box);
+  box!.value = "<APIBusinessObjects><Project/></APIBusinessObjects>";
+  box!.fire("input");
+  await walkToCheckInWindow(mounted, fixture, "import-action", 1);
+  const action = mounted.find('input[data-rx-action="update-existing"]');
+  assert.ok(action);
+  action!.checked = true;
+  action!.fire("change");
+  await drain();
+  await walkToCheckInWindow(mounted, fixture, "baselines-to-import", 1);
+  await walkToCheckInWindow(mounted, fixture, "update-project-options", 1);
+  const eppm = mounted.find('[data-rx-eppm]');
+  assert.ok(eppm);
+  eppm!.checked = true;
+  eppm!.fire("change");
+  await drain();
+  await walkToCheckInWindow(mounted, fixture, "currency-type", 1);
+  const select = mounted.find("select[data-rx-currency]");
+  assert.ok(select);
+  select!.value = "USD";
+  select!.fire("change");
+  await drain();
+  assert.equal(fixture.served().currency_type, "USD");
+
+  await walkToCheckInWindow(mounted, fixture, "finish", 1);
+  const panel = bodyRegion(mounted.html());
+  // The progress chips repeat every window title inside this same region, so a bare word proves
+  // nothing; the claim is written against the summary's own markup.
+  assert.match(panel, /Currency: <code>USD<\/code>/, "the Finish summary does not echo the chosen code");
+  assert.match(panel, /import-then-release/, "the Finish summary prints no apply order");
+  // And the stepper outside the region is not what was read: a whole-markup assertion could have
+  // satisfied "says Currency" from its labels alone, which is how the browser walk lost this rule.
+  assert.equal(mounted.html().indexOf('<div class="cp-rx-stepper">') < mounted.html().indexOf('data-rx-body'), true);
+  assert.doesNotMatch(panel, /cp-rx-step-active/, "the stepper is being read as the panel's content");
+});
+
+test("the Finish window is never idle while it still owes its own summary", async () => {
+  const fixture = wizardFixture();
+  const preview = holdingPreview(fixture);
+  const mounted = mount({ fixture, transport: preview.transport });
+  await drain();
+  for (let hop = 0; hop < 8; hop += 1) {
+    if (fixture.served().window === "finish") break;
+    mounted.find('[data-rx-action="next"]')?.fire("click");
+    await drain();
+  }
+  assert.equal(fixture.served().window, "finish", "the walk never reached the last window");
+  assert.equal(preview.held(), 1, "reaching Finish sent no preview read");
+
+  // The read is outstanding, so the window has to say so: both the walk and the user decide what to do
+  // next from the frame they can actually see.
+  assert.match(bodyRegion(mounted.html()), /Reading what Finish will do/, "the pending panel states no waiting");
+  assert.equal(/aria-busy="true"/.test(mounted.html()), true, "the window called itself idle with no summary");
+  assert.match(tagOf(mounted.html(), "data-rx-action", "finish"), /disabled/, "Finish was offered off an idle read");
+
+  preview.release();
+  await drain();
+  assert.equal(/aria-busy="true"/.test(mounted.html()), false, "the window stayed busy after the summary landed");
+  const panel = bodyRegion(mounted.html());
+  assert.match(panel, /Finish will/, "the settled panel prints no consequence");
+  assert.match(panel, /export-then-lease/, "the settled panel prints no apply order");
   assert.equal(/disabled/.test(tagOf(mounted.html(), "data-rx-action", "finish")), false);
 });
 

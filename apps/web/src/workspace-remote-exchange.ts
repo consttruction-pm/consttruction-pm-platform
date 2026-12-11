@@ -300,18 +300,34 @@ export function mountWorkspaceRemoteExchangePage(
     // Preview is a read of the promise, so it is refreshed with every window the user reaches;
     // apply is not, which is why Finish still needs its explicit click.
     state.preview = null;
+    if (!session.at_finish) {
+      state.busy = false;
+      render();
+      return;
+    }
+    // The Finish summary is a read this window still owes, so it belongs to being busy. Clearing the
+    // flag before the preview landed let an observer — the walk, or a person who stops reading at the
+    // first idle frame — take "Reading what Finish will do…" for the window's settled answer.
+    state.busy = true;
     render();
-    if (session.at_finish) void loadPreview();
+    void loadPreview();
   };
 
   async function loadPreview(): Promise<void> {
-    if (!sessionId()) return;
+    if (!sessionId()) {
+      state.busy = false;
+      render();
+      return;
+    }
     const result = await previewRemoteExchange(transport, context, sessionId());
     if (!result.ok) {
       setError(result.error.code);
+      state.busy = false;
+      render();
       return;
     }
     state.preview = result.data;
+    state.busy = false;
     render();
   }
 
@@ -325,11 +341,13 @@ export function mountWorkspaceRemoteExchangePage(
       project_ids: [context.project_id],
       target: targetFor(procedure),
     });
-    state.busy = false;
     if (!result.ok) {
+      state.busy = false;
       setError(result.error.code);
       return;
     }
+    // From here adopt owns the flag: it releases it on a settled window and holds it while the
+    // Finish preview is still on the wire.
     adopt(result.data);
   }
 
@@ -339,8 +357,8 @@ export function mountWorkspaceRemoteExchangePage(
     state.busy = true;
     render();
     const result = await advanceRemoteExchange(transport, context, session.session_id, direction);
-    state.busy = false;
     if (!result.ok) {
+      state.busy = false;
       setError(result.error.code);
       return;
     }
@@ -353,8 +371,8 @@ export function mountWorkspaceRemoteExchangePage(
     state.busy = true;
     render();
     const result = await editRemoteExchangeSession(transport, context, session.session_id, body);
-    state.busy = false;
     if (!result.ok) {
+      state.busy = false;
       setError(result.error.code);
       return;
     }
@@ -377,7 +395,6 @@ export function mountWorkspaceRemoteExchangePage(
             document: state.documentText,
             expected_revision: token,
           });
-    state.busy = false;
     if (!result.ok) {
       // A conflict is a real answer, not a dead end: the draft stays where the user walked it, and
       // an empty PUT re-reads the lease token so the next Finish can succeed. The refusal itself
@@ -388,12 +405,21 @@ export function mountWorkspaceRemoteExchangePage(
         if (refreshed.ok) {
           state.session = refreshed.data;
           state.preview = null;
-          if (refreshed.data.at_finish) await loadPreview();
+          if (refreshed.data.at_finish) {
+            // The re-read owes the same Finish summary, so it is still busy work; loadPreview is what
+            // releases the flag once the window can state its own consequence.
+            render();
+            await loadPreview();
+            setError(code);
+            return;
+          }
         }
       }
+      state.busy = false;
       setError(code);
       return;
     }
+    state.busy = false;
     state.applied = result.data;
     state.status = "applied";
     render();
@@ -768,8 +794,15 @@ export function mountWorkspaceRemoteExchangePage(
             )}</p>`
           : ""
       }
-      ${session && state.status !== "applied" ? windowBody(session) : ""}
-      ${state.status === "applied" ? appliedBody() : ""}
+      ${
+        // The window's own content is marked apart from its chrome, because the stepper names every
+        // window — including Currency Type — and a reader that cannot tell the two apart can "find" a
+        // line the panel never printed.
+        session && state.status !== "applied"
+          ? `<div class="cp-rx-body" data-rx-body>${windowBody(session)}</div>`
+          : ""
+      }
+      ${state.status === "applied" ? `<div class="cp-rx-body" data-rx-body>${appliedBody()}</div>` : ""}
       ${
         session && state.status !== "applied"
           ? `<div class="cp-dialog-buttons">

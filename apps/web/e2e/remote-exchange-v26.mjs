@@ -303,7 +303,10 @@ async function wizard(page) {
       result: {
         title: resultHeading?.textContent?.trim() ?? "",
         warning: root?.querySelector(".cp-rx-warning")?.textContent?.trim() ?? "",
-        body: root?.textContent ?? "",
+        // The panel's own content, not the section's text: the stepper spells every window title, so
+        // a whole-root match can "find" a summary line the panel never printed.
+        body: root?.querySelector("[data-rx-body]")?.textContent ?? "",
+        chrome: root?.textContent ?? "",
         downloadName: download?.getAttribute("download") ?? null,
         hrefLength: (download?.getAttribute("href") ?? "").length,
       },
@@ -878,6 +881,9 @@ async function main() {
       register_before_declaration: unconnected,
       register_after_declaration: declared,
     };
+    // Published before any later assertion, because a run that fails on the collecting path still has
+    // to say which path it was on; the object is mutated in place, so this stays the live record.
+    report.currency = currency;
     await capture(page, "s7-currency-type-en");
     if (codes.length) {
       // The hop off an unanswered window is the server's own refusal, and it stays on the window that
@@ -952,16 +958,21 @@ async function main() {
         (served.json?.currency_types ?? []).includes(currency.chosen),
         "the select offered a code the route's own dictionary does not carry",
       );
-      assert(/Currency|ارز/.test(w.result.body), `Finish prints no currency line: "${w.result.body.slice(0, 300)}"`);
+      // "Currency" alone is not evidence: the stepper and the finish chips both name the Currency Type
+      // window. The summary sentence is what only the panel's own answer prints.
+      currency.finish_panel_excerpt = w.result.body.replace(/\s+/g, " ").trim().slice(0, 240);
+      assert(
+        /Finish will|دکمهٔ Finish/.test(w.result.body),
+        `Finish's own panel prints no summary sentence: "${currency.finish_panel_excerpt}"`,
+      );
       assert(
         w.result.body.includes(currency.chosen),
-        `Finish does not print the selected code ${currency.chosen}: "${w.result.body.slice(0, 300)}"`,
+        `Finish does not print the selected code ${currency.chosen}: "${currency.finish_panel_excerpt}"`,
       );
     } else {
       assert(served.json?.currency_type === null, `the empty dictionary answered ${JSON.stringify(served.json?.currency_type)}`);
       assert((served.json?.currency_types ?? []).length === 0, "the window said empty while the route served a list");
     }
-    report.currency = currency;
     const applied = await clickAction(page, "finish");
     assert(!applied.error, `the server refused Check In Finish: ${applied.error}`);
     assert(/checked in/i.test(applied.result.title), `the result says "${applied.result.title}"`);
