@@ -1,0 +1,450 @@
+#!/usr/bin/env node
+/**
+ * Browser E2E for SCH-006's population line (§12 of Line 3's plan).
+ *
+ * The matrix row SCH-006 is `WIRED_WRITE` because every count it proves was read from a
+ * served answer and from a renderer call, but never off a painted page. This probe closes
+ * exactly that cell: it drives the real preview as the administrator persona, presses
+ * **Calculate and show results** (`[data-run-schedule]`) on the 2,100-activity
+ * `preview-rps-01` project, and reads `#cp-schedule-run .cp-schedule-population` out of the
+ * DOM — its text, its `data-schedule-population` state, and its `data-population-digest`.
+ *
+ * Nothing is mocked, and no expectation is relaxed to accommodate the browser:
+ *  - the digest is compared against the answer of *this* run, captured by wrapping the
+ *    page's own `fetch` before the click. A calculation run publishes a new snapshot under a
+ *    fresh id, so the digest is per-run by design (`_digest` hashes `identity`); it can never
+ *    be compared against a file from an earlier run, which is why the wrapper exists.
+ *  - the painted sentence is compared against `sch-006-client-line-2100.txt`, the rendered
+ *    line Line 3 measured from the same contract in the same revision, normalised through
+ *    this browser's own HTML parser so the comparison is markup-to-markup.
+ *  - the numbers are additionally compared against the served half (`served-2100-*.json`),
+ *    which runs the same three calls without a browser, so a divergence says whether the
+ *    server or the page moved.
+ *
+ * Usage:
+ *   CUBI_PREVIEW_URL=http://127.0.0.1:4199 \
+ *   SCH006_SERVED_DIR=%LOCALAPPDATA%\cubi-gates\sch006-build \
+ *     node e2e/schedule-population-v26.mjs
+ */
+
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = join(here, "..", "..", "..");
+const baseUrl = process.env.CUBI_PREVIEW_URL?.replace(/\/$/, "") || null;
+const servedDir = process.env.SCH006_SERVED_DIR || "";
+const locales = (process.env.SCH006_LOCALES || "en,fa").split(",").map((x) => x.trim()).filter(Boolean);
+
+const PROJECT = "preview-rps-01";
+const CONTRACT = "cubi-schedule-completeness.v1";
+const EXPECTED_POPULATION = { stored: 2100, snapshot: 2100, calculated: 2100, returned: 2100, cpmNetworkExcluded: 105 };
+const EXPECTED_SOURCE = "activity_master_count";
+const CLIENT_LINE_FILE = join(
+  repoRoot, "docs", "workspace", "evidence", "line3-sch006-completeness-2026-12-10", "sch-006-client-line-2100.txt",
+);
+const outDir = join(artifactsDir, "schedule-population");
+const evidenceDir = join(repoRoot, "docs", "workspace", "evidence", "line2-sch006-population-browser-2026-12-12");
+mkdirSync(outDir, { recursive: true });
+
+const exceptions = [];
+const consoleErrors = [];
+const apiFailures = [];
+const scenarios = [];
+const screenshots = [];
+
+function log(message) {
+  process.stdout.write(`${message}\n`);
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+}
+
+function record(id, name, status, details = {}) {
+  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+  log(`  ${status.toUpperCase()} ${id}. ${name}`);
+}
+
+async function scenario(id, name, body) {
+  log(`\n[${id}] ${name}`);
+  try {
+    const details = (await body()) ?? {};
+    if (details.__skipped) {
+      record(id, name, "skipped", { reason: details.__skipped });
+      return { skipped: true };
+    }
+    record(id, name, "pass", details);
+    return details;
+  } catch (error) {
+    record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) });
+    throw error;
+  }
+}
+
+function relative(path) {
+  return path.startsWith(repoRoot) ? path.slice(repoRoot.length + 1).replace(/\\/g, "/") : path;
+}
+
+async function capture(page, name) {
+  const file = `schedule-population/${name}.png`;
+  await page.screenshot(file);
+  screenshots.push(`${name}.png`);
+  return file;
+}
+
+/**
+ * Wrap the page's own fetch so the answer of the run that paints the line is readable after
+ * the paint. The client unwraps `answer.data` before it extracts the completeness block
+ * (apps/web/src/schedule-cycle.ts:168), so the same unwrap happens here — otherwise the probe
+ * would compare against a shape the product never used.
+ */
+async function installRunCapture(page) {
+  await page.evaluate(`(() => {
+    if (!window.__sch006OriginalFetch) window.__sch006OriginalFetch = window.fetch.bind(window);
+    window.__sch006Runs = [];
+    window.fetch = async (...args) => {
+      const response = await window.__sch006OriginalFetch(...args);
+      try {
+        const url = typeof args[0] === "string" ? args[0] : ((args[0] && args[0].url) || "");
+        if (url.includes("/api/v1/schedule/query")) {
+          const payload = await response.clone().json();
+          const data = (payload.answer && payload.answer.data) || payload.data || payload;
+          window.__sch006Runs.push({
+            at: new Date().toISOString(),
+            status: response.status,
+            completeness: data && data.schedule_completeness ? data.schedule_completeness : null,
+            activityCount: data ? data.activity_count ?? null : null,
+            runIdentity: data ? data.calculation_run_identity ?? null : null,
+          });
+        }
+      } catch {
+        window.__sch006Runs.push({ at: new Date().toISOString(), status: response.status, completeness: null,
+          captureError: "the response was not JSON" });
+      }
+      return response;
+    };
+    return true;
+  })()`);
+}
+
+async function capturedRuns(page) {
+  return page.evaluate(`(() => (window.__sch006Runs || []).map((run) => ({
+    at: run.at, status: run.status, activityCount: run.activityCount ?? null,
+    runIdentity: run.runIdentity ?? null, digest: run.completeness ? run.completeness.digest : null,
+    counts: run.completeness ? run.completeness.counts : null,
+    equality: run.completeness ? run.completeness.equality : null,
+    contract: run.completeness ? run.completeness.contract : null,
+    consistent: run.completeness ? run.completeness.consistent : null,
+    storedCountSource: run.completeness ? run.completeness.stored_count_source : null,
+    excluded: run.completeness ? (run.completeness.excluded || []).length : null,
+    unexplained: run.completeness ? (run.completeness.unexplained_activity_ids || []).length : null,
+    identity: run.completeness ? run.completeness.identity : null,
+    captureError: run.captureError ?? null,
+  })))()`);
+}
+
+/** Everything the painted page says about its own population, in one read. */
+async function readPaintedPopulation(page, expectedHtml) {
+  return page.evaluate(`(() => {
+    const host = document.createElement("div");
+    host.innerHTML = ${JSON.stringify(expectedHtml)};
+    const expected = host.firstElementChild;
+    const all = Array.from(document.querySelectorAll(".cp-schedule-population"));
+    const inside = all.filter((node) => Boolean(node.closest("#cp-schedule-run")));
+    const painted = inside[0] ?? null;
+    const norm = (node) => (node ? (node.textContent || "").replace(/\\s+/g, " ").trim() : null);
+    return {
+      paintedCount: painted ? 1 : 0,
+      totalOnPage: all.length,
+      insideScheduleRun: inside.length,
+      inResultsPanel: Boolean(painted && painted.closest("[data-run-results]")),
+      state: painted ? painted.getAttribute("data-schedule-population") : null,
+      digest: painted ? painted.getAttribute("data-population-digest") : null,
+      text: norm(painted),
+      html: painted ? painted.outerHTML : null,
+      expectedText: norm(expected),
+      expectedHtml: expected ? expected.outerHTML : null,
+      textEqual: Boolean(painted && expected && norm(painted) === norm(expected)),
+      htmlEqual: Boolean(painted && expected && painted.outerHTML === expected.outerHTML),
+      tableRows: document.querySelectorAll("[data-run-results] .cp-schedule-result-table tbody tr").length,
+      statusText: document.querySelector("[data-run-status]")?.textContent?.trim() ?? null,
+    };
+  })()`);
+}
+
+/** The renderer's own line for this locale, from the file Line 3 measured on the same contract. */
+function expectedLineFor(locale, digest) {
+  const doc = JSON.parse(readFileSync(CLIENT_LINE_FILE, "utf8"));
+  assert(doc.contract === CONTRACT, `client-line file carries ${doc.contract}, not ${CONTRACT}`);
+  const html = locale === "fa" ? doc.faLine : doc.line;
+  assert(typeof html === "string" && html.length > 40, `no ${locale} line in ${relative(CLIENT_LINE_FILE)}`);
+  assert(html.includes(doc.digest), `the ${locale} line does not carry the file's own digest`);
+  assert(/^[0-9a-f]{64}$/.test(String(digest)), `captured digest is not 64 hex: ${digest}`);
+  // Per-run by design: the file's digest belongs to the run that produced it, so only the
+  // digest token is swapped; every other byte of the expected line stays.
+  return { html: html.split(doc.digest).join(digest), fileDigest: doc.digest, rows: doc.rows };
+}
+
+async function openSchedulePanel(page, url, locale) {
+  // One signed-in administrator per locale run: the session is revoked through the product's
+  // own route first, so neither locale's painted line can inherit the other's cached run.
+  const cleared = await page.evaluate(`(async () => (await fetch(${JSON.stringify(url + "/api/session")}, {
+    method: "DELETE", credentials: "same-origin",
+  })).status)()`, { awaitPromise: true });
+  assert(cleared === 204 || cleared === 401 || cleared === 405, `sign-off before ${locale} returned ${cleared}`);
+  await page.navigate(`${url}/preview/login?next=%2Fapp%3Fview%3Dlive`, "form", `${locale} login`);
+  const personas = await page.evaluate(`(() => {
+    const forms = Array.from(document.querySelectorAll('form[action="/preview/login"]'));
+    return {
+      formCount: forms.length,
+      order: forms.map((form, index) => ({
+        index,
+        role: form.querySelector('button[name="role"]')?.value ?? null,
+        title: (form.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 120),
+      })),
+    };
+  })()`);
+  const admin = personas.order.find((entry) => entry.role === "admin");
+  assert(admin, `no admin persona form on the login page: ${JSON.stringify(personas)}`);
+  // §12 names the third persona form ("Project administrator مدیر پروژه"); the preview's
+  // persona order is fixture-owned (src/construction_pm/preview/storage.py), so a change here
+  // is a change to the click this witness describes.
+  assert(admin.index === 2, `the admin persona is form ${admin.index + 1}, not the third: ${JSON.stringify(personas.order.map((p) => p.role))}`);
+  const clicked = await page.evaluate(`(() => {
+    const button = document.querySelector('form.persona button[value="admin"]')
+      ?? Array.from(document.querySelectorAll('form[action="/preview/login"] button[value="admin"]'))[0];
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(clicked, "the admin persona control was not clickable");
+  await page.waitFor(`location.pathname !== "/preview/login" && location.pathname !== "/login"`,
+    `${locale} admin sign-in leaves the login page`, 20000);
+  await page.waitForSelector(".cp-project-selection, #cp-activity-grid", `${locale} workspace or picker`, 40000);
+  const needsPick = await page.evaluate(`Boolean(document.querySelector(".cp-project-selection"))`);
+  if (needsPick) {
+    await page.waitForSelector(`[data-project-id="${PROJECT}"]`, `${locale} project button`, 40000);
+    await page.click(`[data-project-id="${PROJECT}"]`);
+  }
+  await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", `${locale} activity rows`, 120000);
+  const pinned = await pinWorkspaceLanguage(page, locale);
+  const shell = await page.evaluate(`(() => ({
+    lang: document.documentElement.lang,
+    dir: document.documentElement.dir,
+    stored: (() => { try { return localStorage.getItem("cubi:workspace-locale"); } catch { return null; } })(),
+    runLabel: document.querySelector("[data-run-schedule]")?.textContent?.trim() ?? null,
+  }))()`);
+  await page.click('[data-menu="schedule"]');
+  await page.waitForSelector("[data-schedule-settings-form]", `${locale} schedule settings`);
+  await page.waitForSelector("[data-run-schedule]", `${locale} run control`);
+  const control = await page.evaluate(`(() => {
+    const button = document.querySelector("[data-run-schedule]");
+    const section = button?.closest("#cp-schedule-run");
+    return { label: button?.textContent?.trim() ?? null, insideScheduleRun: Boolean(section),
+      sectionId: section?.id ?? null, disabled: Boolean(button?.disabled) };
+  })()`);
+  return { personas, adminPersonaIndex: admin.index, adminPersonaTitle: admin.title, needsPick, pinned, shell, control };
+}
+
+async function main() {
+  let threw = null;
+  let report = null;
+  const url = baseUrl;
+  assert(url, "CUBI_PREVIEW_URL must point at the stage's preview server; this probe never starts its own runtime");
+  assert(servedDir, "SCH006_SERVED_DIR must point at the served half's output directory");
+  try {
+    const health = await waitForHttp(`${url}/preview/health`, 20000);
+    assert(health.status === "ok", `preview health: ${JSON.stringify(health)}`);
+    const chrome = await launchChrome();
+    const page = new Page(chrome.cdp);
+    await page.initialize();
+    page.cdp.on("Runtime.exceptionThrown", (params) => {
+      exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
+    });
+    page.cdp.on("Runtime.consoleAPICalled", (params) => {
+      if (params.type !== "error") return;
+      consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+    });
+    page.cdp.on("Network.responseReceived", (params) => {
+      const target = params.response?.url ?? "";
+      if (target.includes("/api/") && params.response.status >= 400) {
+        apiFailures.push({ status: params.response.status, url: target });
+      }
+    });
+    await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await sleep(400);
+
+    report = {
+      contract: "cubi-schedule-population-browser.v1",
+      baseUrl: url,
+      gitHead: gitHead(),
+      capturedAt: new Date().toISOString(),
+      project: PROJECT,
+      expectedPopulation: EXPECTED_POPULATION,
+      expectedSource: EXPECTED_SOURCE,
+      clientLineFile: relative(CLIENT_LINE_FILE),
+      servedDir,
+      locales,
+      runs: {},
+      scenarios,
+      screenshots,
+      exceptions,
+      consoleErrors,
+      apiFailures,
+    };
+
+    for (const locale of locales) {
+      const servedPath = join(servedDir, `served-2100-${locale}.json`);
+      let served = null;
+      try {
+        served = JSON.parse(readFileSync(servedPath, "utf8"));
+      } catch {
+        // A missing served half is declared below rather than assumed away.
+      }
+      let opened = null;
+      let painted = null;
+      let answer = null;
+      let expected = null;
+      await scenario(`B-${locale}`, `the ${locale} run paints the 2,100 population line inside #cp-schedule-run`, async () => {
+        opened = await openSchedulePanel(page, url, locale);
+        assert(opened.control.insideScheduleRun, "the run control is not inside #cp-schedule-run");
+        await installRunCapture(page);
+        const started = Date.now();
+        await page.click("[data-run-schedule]");
+        await page.waitFor(
+          `(() => {
+            const node = document.querySelector("#cp-schedule-run .cp-schedule-population");
+            if (!node) return false;
+            return /^[0-9a-f]{64}$/.test(node.getAttribute("data-population-digest") || "");
+          })()`,
+          `${locale} population line painted with a digest`,
+          180000,
+        );
+        const elapsedMs = Date.now() - started;
+        const runs = await capturedRuns(page);
+        const queries = runs.filter((entry) => entry.completeness);
+        assert(queries.length >= 1, `no /api/v1/schedule/query answer captured for ${locale}: ${JSON.stringify(runs)}`);
+        answer = queries[queries.length - 1];
+        expected = expectedLineFor(locale, answer.digest);
+        painted = await readPaintedPopulation(page, expected.html);
+        await capture(page, `b-${locale}-population-line`);
+
+        // The answer of this run, on its own terms.
+        assert(answer.status === 200, `${locale} query status ${answer.status}`);
+        assert(answer.contract === CONTRACT, `${locale} completeness contract ${answer.contract}`);
+        assert(answer.consistent === true, `${locale} answer is not consistent`);
+        assert(answer.storedCountSource === EXPECTED_SOURCE, `${locale} stored count source ${answer.storedCountSource}`);
+        assert(answer.excluded === 0 && answer.unexplained === 0,
+          `${locale} answer carries exclusions: ${answer.excluded}/${answer.unexplained}`);
+        assert(JSON.stringify(answer.equality) === JSON.stringify({
+          output_equals_facts: true, snapshot_equals_output: true, stored_equals_snapshot: true,
+        }), `${locale} equalities: ${JSON.stringify(answer.equality)}`);
+        const counts = answer.counts || {};
+        assert(counts.stored === EXPECTED_POPULATION.stored && counts.snapshot === EXPECTED_POPULATION.snapshot
+          && counts.output === EXPECTED_POPULATION.calculated && counts.returned_facts === EXPECTED_POPULATION.returned
+          && counts.cpm_network_excluded === EXPECTED_POPULATION.cpmNetworkExcluded,
+          `${locale} run counts: ${JSON.stringify(counts)}`);
+
+        // The painted page, against this run's own answer.
+        assert(painted.paintedCount === 1 && painted.insideScheduleRun === 1,
+          `population nodes painted: ${JSON.stringify({ count: painted.paintedCount, inside: painted.insideScheduleRun, total: painted.totalOnPage })}`);
+        assert(painted.inResultsPanel, `the line is not inside [data-run-results]: ${JSON.stringify(painted).slice(0, 200)}`);
+        assert(painted.state === "consistent", `${locale} data-schedule-population=${painted.state}`);
+        assert(painted.digest === answer.digest, `painted digest ${painted.digest} != this run's answer ${answer.digest}`);
+        assert(!painted.statusText, `${locale} run status still reports: ${painted.statusText}`);
+        assert(painted.textEqual,
+          `${locale} painted sentence differs from the renderer's line:\n  painted:  ${painted.text}\n  expected: ${painted.expectedText}`);
+        assert(painted.htmlEqual,
+          `${locale} painted markup differs from the renderer's line:\n  painted:  ${painted.html}\n  expected: ${painted.expectedHtml}`);
+
+        // The served half, so a divergence names the side that moved.
+        assert(served, `no served half at ${relative(servedPath)}`);
+        assert(JSON.stringify(served.counts) === JSON.stringify(counts),
+          `served counts ${JSON.stringify(served.counts)} != browser counts ${JSON.stringify(counts)}`);
+        assert(served.consistent === true, `served answer for ${locale} is not consistent`);
+        assert(served.stored_count_source === answer.storedCountSource, "served and browser disagree on the stored count source");
+        assert((served.project || {}).project_id === PROJECT, `served project ${(served.project || {}).project_id}`);
+        assert((answer.identity || {}).project_id === PROJECT, `answer identity project ${(answer.identity || {}).project_id}`);
+        assert((answer.identity || {}).project_revision === (served.project || {}).revision,
+          `revision drift: served ${(served.project || {}).revision} vs answer ${(answer.identity || {}).project_revision}`);
+        assert((answer.identity || {}).snapshot_id !== served.snapshot_id && (answer.identity || {}).snapshot_hash !== served.snapshot_hash,
+          "the browser run reused the served run's snapshot, so it is not an independent calculation");
+        assert(painted.digest !== served.digest,
+          "the painted digest equals the served file's digest, which would mean the page painted a cached answer");
+        return {
+          elapsedMs,
+          persona: { adminIndex: opened.adminPersonaIndex, adminTitle: opened.adminPersonaTitle, forms: opened.personas.formCount },
+          locale: opened.shell,
+          runControl: opened.control,
+          projectPick: opened.needsPick,
+          resultRows: painted.tableRows,
+          served: { digest: served.digest, revision: (served.project || {}).revision, snapshotId: served.snapshot_id,
+            counts: served.counts },
+          run: { status: answer.status, digest: answer.digest, counts: answer.counts, equality: answer.equality,
+            identity: answer.identity, activityCount: answer.activityCount, runIdentity: answer.runIdentity },
+          painted: { state: painted.state, digest: painted.digest, text: painted.text, tableRows: painted.tableRows },
+          comparisons: {
+            textEqual: painted.textEqual,
+            htmlEqual: painted.htmlEqual,
+            digestMatchesOwnRun: painted.digest === answer.digest,
+            countsMatchServed: JSON.stringify(served.counts) === JSON.stringify(counts),
+            expectedFileDigest: expected.fileDigest,
+            expectedRows: expected.rows,
+          },
+        };
+      });
+      if (report && report.runs) {
+        report.runs[locale] = {
+          servedFile: relative(servedPath),
+          servedPresent: Boolean(served),
+          opened,
+          painted,
+          answer,
+          expectedFileDigest: expected ? expected.fileDigest : null,
+        };
+      }
+    }
+
+    const untagged = apiFailures.filter((failure) => !failure.expected);
+    assert(untagged.length === 0, `unexpected API failures: ${JSON.stringify(untagged)}`);
+    assert(exceptions.length === 0, `page exceptions: ${JSON.stringify(exceptions)}`);
+    assert(consoleErrors.length === 0, `console errors: ${JSON.stringify(consoleErrors)}`);
+  } catch (error) {
+    threw = error;
+    throw error;
+  } finally {
+    if (report) {
+      const file = join(outDir, "schedule-population-evidence.json");
+      writeFileSync(file, JSON.stringify(report, null, 2));
+      mkdirSync(evidenceDir, { recursive: true });
+      copyFileSync(file, join(evidenceDir, "schedule-population-evidence.json"));
+      for (const shot of screenshots) {
+        try {
+          copyFileSync(join(artifactsDir, `schedule-population/${shot}`), join(evidenceDir, shot));
+        } catch {
+          // a missing screenshot is visible in the bundle's screenshots list
+        }
+      }
+      log(`\nEvidence: ${evidenceDir}`);
+    }
+  }
+  if (threw) throw threw;
+}
+
+main().then(
+  () => {
+    log("\nALL SCENARIOS PASSED");
+    process.exit(0);
+  },
+  (error) => {
+    log(`\nE2E FAILED: ${error?.message ?? error}`);
+    log(`exceptions: ${JSON.stringify(exceptions, null, 2)}`);
+    log(`apiFailures: ${JSON.stringify(apiFailures, null, 2)}`);
+    log(`consoleErrors: ${JSON.stringify(consoleErrors, null, 2)}`);
+    process.exit(1);
+  },
+);
