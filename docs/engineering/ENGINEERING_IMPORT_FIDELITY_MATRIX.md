@@ -51,8 +51,14 @@ Status vocabulary: `VERIFIED` (unit + integration tested), `SYNTHETIC_VERIFIED` 
 | P6 XER fidelity | 18 | 18 |
 | P6 XML fidelity | 15 | 15 |
 | MS Project XML fidelity | 13 | 13 |
-| Mapping engine | 19 | 19 |
-| **Total** | **212** | **212** |
+| Import fidelity (general) | 19 | 19 |
+| P6 interchange mapping | 7 | 7 |
+| P6 mapping API | 4 | 4 |
+| P6 mapping registry | 5 | 5 |
+| P6 mapping registry API | 2 | 2 |
+| **Total** | **230** | **230** |
+
+**Verified:** 230 tests passed in 41.97s (2026-12-11)
 
 ## Blockers
 
