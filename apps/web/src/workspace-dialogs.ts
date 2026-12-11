@@ -50,6 +50,10 @@ import {
   type SummarizeScope,
 } from "./workspace-summarize.js";
 import {
+  sortPublishRows,
+  type PublishLayoutsDialogState,
+} from "./workspace-publish-layouts.js";
+import {
   SCHEDULE_CHECK_TABS,
   SCHEDULE_CHECK_TARGET_MAX_PERCENT,
   SCHEDULE_CHECK_UNEVALUATED,
@@ -249,6 +253,15 @@ export type DialogOptions = {
    * which renders "nothing read yet" instead of a table of invented values.
    */
   summarize?: SummarizeDialogState | null;
+  /**
+   * Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and
+   * 161 of 187). Each state is one register read: the activity half comes from the two
+   * stored `/p6/layouts/{scope}/activity` documents, the tracking half from the
+   * `/p6/tracking-layouts` list. Absent means the dialog has not been opened this
+   * session, so the register renders "reading" rather than a table of invented layouts.
+   */
+  publishActivityLayouts?: PublishLayoutsDialogState | null;
+  publishTrackingLayouts?: PublishLayoutsDialogState | null;
 };
 
 function t(locale: string, en: string, persian: string): string {
@@ -2124,6 +2137,137 @@ export function publishAnnouncementDialogMarkup(optionsInput: DialogOptions): st
 }
 
 /**
+ * The register both Select-Layouts-to-Publish dialogs show. Help gives each dialog its
+ * own column set - `Activity View Name` for Activity Layouts (pages.txt:35611-35618,
+ * printed p.147 of 187), `Tracking Layout` and `Display Type` for Tracking Layouts
+ * (pages.txt:36279-36286, printed p.161 of 187) - so `kind` decides the header, and
+ * nothing else is rendered as a column. Every row comes from the stored register, and a
+ * register that returned nothing says so instead of showing an empty table.
+ */
+function publishLayoutRowsTable(state: PublishLayoutsDialogState, locale: string): string {
+  const kind = state.kind;
+  const ordered = sortPublishRows(state.rows, state.draft.sort);
+  if (!ordered.length) {
+    return `<p class="cp-dialog-note" data-publish-layouts-empty>${esc(
+      kind === "activity"
+        ? t(locale, "No activity layouts are stored for this project.", "هیچ چیدمان فعالیتی برای این پروژه ذخیره نشده است.")
+        : t(locale, "No tracking layouts are stored for this project.", "هیچ چیدمان رهگیری‌ای برای این پروژه ذخیره نشده است."),
+    )}</p>`;
+  }
+  const arrow = state.draft.sort === "asc" ? "▲" : state.draft.sort === "desc" ? "▼" : "";
+  const displayTypeHeader = kind === "tracking"
+    ? `<th><button type="submit" name="publishTrackingLayoutsAction" value="sort" data-publish-sort-display-type aria-label="${esc(t(locale, "Sort by Display Type", "ترتیب بر اساس نوع نمایش"))}">${esc(t(locale, "Display Type", "نوع نمایش"))}</button><span data-publish-sort-direction="${esc(state.draft.sort)}">${arrow}</span></th>`
+    : "";
+  const header = kind === "activity"
+    ? `<tr><th>${esc(t(locale, "Activity View Name", "نام نمای فعالیت"))}</th><th></th></tr>`
+    : `<tr><th>${esc(t(locale, "Tracking Layout", "چیدمان رهگیری"))}</th>${displayTypeHeader}<th></th></tr>`;
+  const rows = ordered
+    .map((row) => {
+      const picked = state.draft.selected.includes(row.id);
+      const cells = kind === "activity"
+        ? `<td>${esc(row.name)}</td>`
+        : `<td>${esc(row.name)}</td><td>${esc(row.displayType ?? "")}</td>`;
+      return `<tr data-publish-layout-row="${esc(row.id)}">
+        ${cells}
+        <td class="cp-dialog-actions"><label class="cp-dialog-row"><input type="checkbox" name="publishLayoutPick" value="${esc(row.id)}"${picked ? " checked" : ""}${state.busy ? " disabled" : ""} aria-label="${esc(t(locale, "Select", "انتخاب"))}: ${esc(row.name)}"></label></td>
+      </tr>`;
+    })
+    .join("");
+  return `<table class="cp-register-table" data-publish-layout-list><thead>${header}</thead><tbody>${rows}</tbody></table>`;
+}
+
+function publishLayoutWrittenNote(state: PublishLayoutsDialogState, locale: string): string {
+  if (!state.written.length) return "";
+  const files = state.written.map((item) => `${item.fileName} (${item.rowCount} × ${item.columnCount})`).join(", ");
+  return `<p class="cp-dialog-note" data-publish-layout-written>${esc(
+    t(
+      locale,
+      `Snapshot written this session: ${files}. The browser's download folder is the location; each file is the layout as of this moment and does not update with the schedule.`,
+      `عکس فوری نوشته‌شده در این نشست: ${files}. مقصد، پوشهٔ دانلود خودِ مرورگر است؛ هر پرونده همان چیدمان در این لحظه است و با زمان‌بندی به‌روز نمی‌شود.`,
+    ),
+  )}</p>`;
+}
+
+/**
+ * Tools > Publish > Activity Layouts (Help v26 printed p.147 of 187; the procedure is
+ * pages.txt:22913-22918). Help's Select button hands the chosen layouts to the publishing
+ * writer; this workspace has no web tier to write into, so Select writes one snapshot
+ * document per chosen layout through the browser's download - the same path the layout
+ * export and the activities workbook already use. That substitution is recorded against
+ * ENG-KEY-K104 as a proposed DOCUMENTED DIVERGENCE, not applied to the register.
+ */
+export function publishActivityLayoutsDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.publishActivityLayouts ?? null;
+  const body = state
+    ? `${publishLayoutRowsTable(state, locale)}
+      ${state.error ? `<p class="cp-dialog-error" data-publish-layouts-error>${esc(state.error)}</p>` : ""}
+      ${publishLayoutWrittenNote(state, locale)}
+      <p class="cp-dialog-note">${esc(
+        t(
+          locale,
+          "Pick the layouts to publish, then click Select. The columns of the published page are the ones the layout defines, and the rows are the project's activities whatever the current filters hide.",
+          "چیدمان‌های مورد نظر را علامت بزنید، سپس Select را بزنید. ستون‌های صفحهٔ منتشرشده همان‌هایی است که چیدمان تعریف می‌کند و ردیف‌ها فعالیت‌های پروژه‌اند، فارغ از اینکه فیلترهای فعلی چه چیزی را پنهان کرده‌اند.",
+        ),
+      )}</p>
+      ${state.busy ? `<p class="cp-dialog-note" data-publish-layouts-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`
+    : `<p class="cp-dialog-note" data-publish-layouts-loading>${esc(
+        t(locale, "Reading the stored activity layouts…", "در حال خواندن چیدمان‌های فعالیت ذخیره‌شده…"),
+      )}</p>`;
+  return shell(
+    locale,
+    "publish-activity-layouts",
+    t(locale, "Select Activity Layouts to Publish", "انتخاب چیدمان‌های فعالیت برای انتشار"),
+    body,
+    false,
+    `<div class="cp-dialog-buttons">
+      <button type="submit" class="cp-dialog-primary" name="publishActivityLayoutsAction" value="select"${state?.busy || !state?.draft.selected.length ? " disabled" : ""}>${esc(t(locale, "Select", "انتخاب"))}</button>
+      <button type="submit" name="publishActivityLayoutsAction" value="reload"${state?.busy ? " disabled" : ""}>${esc(t(locale, "Reload", "بازخوانی"))}</button>
+      <button type="button" data-dialog-cancel>${esc(t(locale, "Close", "بستن"))}</button>
+    </div>`,
+  );
+}
+
+/**
+ * Tools > Publish > Tracking Layouts (Help v26 printed p.161 of 187; the procedure is
+ * pages.txt:22922-22927). Help's own words for the second column - "Display Type: Lists
+ * each tracking layout's display type. To sort the display, click the Display Type column
+ * label" - are what the header button does: it reorders these rows and writes nothing,
+ * which the witness checks by re-reading the stored list after the sort.
+ */
+export function publishTrackingLayoutsDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.publishTrackingLayouts ?? null;
+  const body = state
+    ? `${publishLayoutRowsTable(state, locale)}
+      ${state.error ? `<p class="cp-dialog-error" data-publish-layouts-error>${esc(state.error)}</p>` : ""}
+      ${publishLayoutWrittenNote(state, locale)}
+      <p class="cp-dialog-note">${esc(
+        t(
+          locale,
+          "Pick the layouts to publish, then click Select. Click the Display Type label to sort this list; the stored layout is not changed by sorting.",
+          "چیدمان‌های مورد نظر را علامت بزنید، سپس Select را بزنید. برای ترتیب دادن این فهرست روی برچسب Display Type کلیک کنید؛ مرتب‌سازی چیدمان ذخیره‌شده را تغییر نمی‌دهد.",
+        ),
+      )}</p>
+      ${state.busy ? `<p class="cp-dialog-note" data-publish-layouts-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`
+    : `<p class="cp-dialog-note" data-publish-layouts-loading>${esc(
+        t(locale, "Reading the stored tracking layouts…", "در حال خواندن چیدمان‌های رهگیری ذخیره‌شده…"),
+      )}</p>`;
+  return shell(
+    locale,
+    "publish-tracking-layouts",
+    t(locale, "Select Tracking Layouts to Publish", "انتخاب چیدمان‌های رهگیری برای انتشار"),
+    body,
+    false,
+    `<div class="cp-dialog-buttons">
+      <button type="submit" class="cp-dialog-primary" name="publishTrackingLayoutsAction" value="select"${state?.busy || !state?.draft.selected.length ? " disabled" : ""}>${esc(t(locale, "Select", "انتخاب"))}</button>
+      <button type="submit" name="publishTrackingLayoutsAction" value="reload"${state?.busy ? " disabled" : ""}>${esc(t(locale, "Reload", "بازخوانی"))}</button>
+      <button type="button" data-dialog-cancel>${esc(t(locale, "Close", "بستن"))}</button>
+    </div>`,
+  );
+}
+
+/**
  * File > Select Project Portfolio (Help v26 "Using Hot Keys" Alt-F, L at
  * docs/reference/help/engineering-v26/pages.txt:2062; dialog description
  * pages.txt:2853-2862; procedure pages.txt:6750-6759; the Open Project dialog's filter
@@ -2447,6 +2591,8 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     levelResourcesDialogMarkup(optionsInput),
     summarizeDialogMarkup(optionsInput),
     publishAnnouncementDialogMarkup(optionsInput),
+    publishActivityLayoutsDialogMarkup(optionsInput),
+    publishTrackingLayoutsDialogMarkup(optionsInput),
     selectPortfolioDialogMarkup(optionsInput),
   ].join("");
 }

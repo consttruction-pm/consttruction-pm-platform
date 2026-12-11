@@ -1867,19 +1867,29 @@ test("Tools > Reports is Help's flyout and Report Wizard runs the dialog", () =>
   assert.equal(wizard?.disabledReason, undefined, "the wizard is a live command, not a reason");
   assert.equal(wizard?.accessKey, "w", "Help: Alt-T, W");
 
-  // Publish is documented with the same Alt-T, P letter as Reports; its rows
-  // open one announcement dialog that names what Help promises (layout
-  // snapshots to an EPPM project web site) and that this deployment implements
-  // no publishing endpoint - coarse announcement only, no publish write.
+  // CB-27 replaced the coarse announcement for the two layout rows with what
+  // Help actually documents: Alt-T, ?, A opens "Select Activity Layouts to
+  // Publish" and ?, T opens "Select Tracking Layouts to Publish", each writing
+  // the picked layouts to a file (witnessed in
+  // docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md).
+  // Project Web Site keeps the announcement because this deployment implements
+  // no EPPM publishing endpoint - coarse announcement only, no publish write.
+  // Publish's own letter is the shell's fallback "b", not Help's printed "p"
+  // (p belongs to Tools > Reports); that is pinned in
+  // workspace-desktop-hotkeys.test.ts, not here.
   const publish = byId.get("tools.publish");
   assert.equal(publish?.disabledReason, undefined, "the Publish flyout itself is reachable");
   assert.deepEqual(
-    publish?.submenu?.map((entry) => [entry.accessKey, entry.id]),
-    [["p", "tools.publish.site"], ["a", "tools.publish.activity-layouts"], ["t", "tools.publish.tracking-layouts"]],
+    publish?.submenu?.map((entry) => [entry.accessKey, entry.id, entry.command ?? "disabled"]),
+    [
+      ["p", "tools.publish.site", "dialog.publish-announcement"],
+      ["a", "tools.publish.activity-layouts", "dialog.publish-activity-layouts"],
+      ["t", "tools.publish.tracking-layouts", "dialog.publish-tracking-layouts"],
+    ],
   );
   assert.ok(
-    (publish?.submenu ?? []).every((entry) => entry.command === "dialog.publish-announcement" && !entry.disabledReason),
-    "publish rows run the announcement dialog instead of staying dead",
+    (publish?.submenu ?? []).every((entry) => !entry.disabledReason),
+    "publish rows run a dialog instead of staying dead",
   );
 });
 
