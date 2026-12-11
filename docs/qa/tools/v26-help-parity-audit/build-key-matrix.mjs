@@ -373,11 +373,12 @@ const ROW_DISPOSITIONS = new Map([
     why: "See K011: the pairing command of a retired checkout model.",
   }],
   ["K013", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 76 "Business Domains / Portfolios" - Missing`,
-    why: "Help's File > Select Project Portfolio needs the portfolio picker the inventory still records as Missing; CUBI's Alt+F, L is the Layout row, and the audit must not open a fake portfolio dialog to make the letter answer.",
-    ask: "Schedule the portfolio/business-domain surface, then bind Alt+F, L.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB20",
+    cite: `docs/workspace/evidence/line5-portfolio-v26-2026-12-11/summary.md scenarios S1-S8 (artifact docs/workspace/evidence/line5-portfolio-v26-2026-12-11/portfolio-v26.json, testedCodeSha c12761b40, bundle fingerprint 8b0fe101ce8ea952); apps/web/src/workspace-desktop-shell.ts line 743 gives L to file.select-portfolio; apps/web/src/workspace-dialogs.ts line 2347 titles the dialog "Select a Portfolio" and line 2301 carries its data-portfolio-source note; engineering-v26 pages.txt:2062 (Hot Keys, PDF p.43 / printed p.14), pages.txt:4081 (File menu table, PDF p.76 / printed p.47), pages.txt:35522 (Select a Portfolio dialog box, PDF p.666 / printed p.145); ${DISPOSITIONS.inventory} line 76 "Business Domains / Portfolios" - Missing (the authoring surface, not this picker)`,
+    why: `The row bound to L inside Alt+F is file.select-portfolio, command dialog.select-portfolio, label "Select Project Portfolio… Alt+F, L", visible and not greyed (S1), and the real chord raises the same dialog as a key cascade rather than a click (S3, session reads 4 -> 5, 4 rows). Its rows are the server's own register: 4 dialog rows = 4 server rows over 5 readable projects (all 5, industrial 2, infrastructure 2, oil_gas 1) (S1, S2). OK on Infrastructure writes the session once (0 -> 1) and leaves only that portfolio's projects available - register 2 rows = 2 server rows (S4); selecting All afterwards closes the one open project tab (tabs 1 -> 0) and restores the 5-row register (S5), which is Help's "All projects and project-related windows ... currently open will be closed" under "Change the current portfolio" (pages.txt:6757-6759, PDF p.121 / printed p.92). Cancel writes nothing (2 -> 2, S6), reload re-reads the session (18 -> 19) and keeps the draft the user was on (S7), and OK on the portfolio already current changes neither writes nor tabs (S8). The 2026-12-01 reading on this row - "row on L: file.open-layout" and "Select Project Portfolio is modelled as file.settings on E" - is falsified by S1 and S3 of this cascade.`,
+    ask: "None for this row; the picker, its letter, and its narrowing behaviour are measured. The gaps it does not close: Help's step 4 (\"Click Yes\", pages.txt:6754) has no counterpart because the cascade recorded zero confirm prompts, and portfolio authoring stays Missing at workspace-dialog-inventory.md line 76.",
+    basis: "PROBED (this cascade, apps/web/e2e/portfolio-v26.mjs S1-S8 on c12761b40)",
   }],
   ["K014", {
     status: "BLOCKED",
@@ -480,33 +481,46 @@ const ROW_DISPOSITIONS = new Map([
     cite: `${DISPOSITIONS.checkpoint} + ${DISPOSITIONS.globalChangeRequest}`,
     why: "Global Change stays absent until the data contract is agreed. §UTIL-001 says explicitly not to expose Tools > Global Change as a fake window, so the shortcut must stay unbound.",
   }],
+  /* Tools > Reports (Alt-T, P, then P/G/B) and Report Wizard (Alt-T, W) were dispositioned
+     BLOCKED here off the 2026-12-01 catalogue: model PARENT_NOT_SUBMENU, "flyout opened by
+     P: no", third key not consumed, and the dialog inventory's "Reports runner - Missing"
+     read as though CUBI had no reports surface at all. Both premises are falsified by the
+     CB-26 cascade, which pressed the keys in a real Chrome against the served build and
+     read the registers back from the server: the flyout exists carrying Help's own letters,
+     each row opens the surface Help names, and the writes persist. The runner is still
+     absent, so these four rows are VERIFIED for the key path and the registers only - no
+     row here claims a previewed or exported report. */
   ["K098", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing`,
-    why: "No report-runner surface exists in CUBI, so the shortcut would open nothing.",
-    ask: "Schedule the report runner slice.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB26",
+    cite: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md scenarios S1-S3 + S7 (artifact docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/reports-cascade-v26.json); apps/web/src/workspace-desktop-shell.test.ts line 1839 "Tools > Reports is Help's flyout and Report Wizard runs the dialog"; apps/web/src/workspace-reports.ts; ${DISPOSITIONS.inventory} line 64 "Reports runner" - Missing (the runner, not these surfaces)`,
+    why: 'Alt+T opens the Tools menu and p opens the tools.reports flyout, whose rows carry Help\'s own letters (Reports[p] / Report Groups…[g] / Batch Reports…[b]) with nothing greyed; P then opens the Reports window over the stored report register, which states its own emptiness ("No report definitions are stored for this project.") instead of painting a fake row, and holds the definition the wizard stores later in the same cascade. Escape from the cascade leaves every menu closed and writes nothing (S7 writes 0).',
+    ask: "None for this row. The gap it does not close: nothing turns a stored definition into previewed or exported output, so workspace-dialog-inventory.md line 64 stays Missing and no row here claims a generated report.",
+    basis: "PROBED (this cascade, apps/web/e2e/reports-cascade-v26.mjs S1-S7 on 6d7f1d91a)",
   }],
   ["K099", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing`,
-    why: "See K098: report groups depend on the same missing runner.",
-    ask: "Schedule the report runner slice.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB26",
+    cite: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md scenarios S1-S2 + S4; apps/web/src/workspace-desktop-shell.test.ts line 1859; apps/web/src/workspace-report-organizations.ts (the stored group outline)`,
+    why: 'Alt-T, P, G opens the Report Groups dialog over the stored group register: 0 groups at open, one write through the dialog, 1 group after, and the dialog then lists GRP-CB26-6D7F1D952841 - the name this run stored, read back rather than painted locally. The 2026-12-01 reading ("no submenu on Tools > Reports, G not consumed") is superseded by that run.',
+    ask: "None for this row; groups store and list. Producing report output is the runner gap named on K098.",
+    basis: "PROBED (this cascade, apps/web/e2e/reports-cascade-v26.mjs S1-S7 on 6d7f1d91a)",
   }],
   ["K100", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing`,
-    why: "See K098: batch reports need a runner to submit to.",
-    ask: "Schedule the report runner slice.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB26",
+    cite: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md scenarios S1-S2 + S6; apps/web/src/workspace-desktop-shell.test.ts line 1861; apps/web/src/workspace-report-organizations.ts (the stored batch registry)`,
+    why: 'Alt-T, P, B opens the Batch Reports dialog over the stored batch register: 0 batches at open, 1 after the run built a batch whose member is the very definition the wizard stored earlier in this cascade (members RPT-CB26-6D7F1D952841), and the dialog carries its run control. The 2026-12-01 reading ("no row on B, key not consumed") is superseded by that run.',
+    ask: "None for this row; batches store and list their members. What the run control would produce is the runner gap named on K098.",
+    basis: "PROBED (this cascade, apps/web/e2e/reports-cascade-v26.mjs S1-S7 on 6d7f1d91a)",
   }],
   ["K101", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing`,
-    why: "See K098: the wizard builds a report definition the missing runner would execute.",
-    ask: "Schedule the report runner slice.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB26",
+    cite: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md scenarios S1 + S5 and "The wizard\'s own read-back"; apps/web/src/workspace-desktop-shell.test.ts line 1866; apps/web/src/workspace-report-wizard.ts (GET /reports/catalogue)`,
+    why: 'Alt-T, W opens the Report Wizard on the server catalogue: 3 subjects, counted the same from the list route and the catalogue route, and Finish writes a definition the run read back from the register ("Subject: Activities / Columns (8): Activity ID, ... Percent Complete / Filter: no parameter") while the Reports window moved to 1 row. The 2026-12-01 reading had W on a disabled tools.generate-report showing a German disabled reason; the row now owns W and the command is live and writes.',
+    ask: "None for this row; the wizard builds and stores the definition. Executing it is the runner gap named on K098.",
+    basis: "PROBED (this cascade, apps/web/e2e/reports-cascade-v26.mjs S1-S7 on 6d7f1d91a)",
   }],
   ["K103", {
     status: "DOCUMENTED DIVERGENCE",
