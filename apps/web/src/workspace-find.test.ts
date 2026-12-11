@@ -168,6 +168,19 @@ test("the WBS window searches code and name together", () => {
   assert.deepEqual(wbsFindHits(nodes, criteria("pump")).map((hit) => hit.key), ["wbs:W2"]);
   assert.deepEqual(wbsFindHits(nodes, criteria("R1")).map((hit) => hit.key), ["wbs:W1"]);
   assert.deepEqual(wbsFindHits(nodes, criteria("active")).map((hit) => hit.key), ["wbs:W1"], "status is part of the row text");
+  assert.deepEqual(wbsFindHits(nodes, criteria("R3")).map((hit) => hit.key).sort(), ["wbs:W1", "wbs:W2"], "the revision column is searchable");
+  assert.deepEqual(wbsFindHits(nodes, criteria("2")).map((hit) => hit.key), ["wbs:W2"], "the sequence column is searchable");
+});
+
+/**
+ * The WBS search text mirrors the register's own cells, so the two cannot drift: the module that paints
+ * the row has to keep emitting the code cell, the name button and the `R<n>` revision the search reads.
+ */
+test("the WBS search text mirrors the cells the register paints", () => {
+  const source = readFileSync(new URL("./workspace-view.ts", import.meta.url), "utf8");
+  for (const fragment of ['class="cp-wbs-code-cell"', "cp-wbs-revision-cell", "R${node.recordRevision}", "${node.sequenceNumber}"]) {
+    assert.ok(source.includes(fragment), `the WBS register no longer paints ${fragment}`);
+  }
 });
 
 // ---------------------------------------------------------------- the rows of a window

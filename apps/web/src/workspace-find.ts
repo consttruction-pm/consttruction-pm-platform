@@ -103,11 +103,17 @@ export function activityFindHits(
   return hits;
 }
 
-/** The WBS window's rows are the structure nodes the register renders. */
+/**
+ * The WBS window's rows are the structure nodes the register renders, and Find searches the values that
+ * register displays: the code, the name, the status, and the two numeric columns the register prints as
+ * its own cells. `R${recordRevision}` is the revision cell's rendered form — `workspace-view.ts` writes
+ * `R${node.recordRevision}` into `td.cp-wbs-revision-cell`, and `workspace-find.test.ts` fails if that
+ * cell stops carrying the prefix, so the searched text cannot drift from the painted text.
+ */
 export function wbsFindHits(nodes: readonly WorkspaceWbsNode[], criteria: FindCriteria): FindHit[] {
   const hits: FindHit[] = [];
   for (const node of nodes) {
-    const text = `${node.localCode} ${node.name}${node.status ? ` ${node.status}` : ""}`;
+    const text = [node.localCode, node.name, node.status ?? "", String(node.sequenceNumber), `R${node.recordRevision}`].join(" ");
     if (matches(text, criteria)) {
       hits.push({ key: `wbs:${node.id}`, label: label(`${node.localCode} ${node.name}`), detail: node.localCode });
     }

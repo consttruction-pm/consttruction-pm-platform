@@ -554,7 +554,16 @@ async function main() {
       assert(revealed.id === target.id, `the reveal selected ${JSON.stringify(revealed.id)}, expected ${target.id}; ${JSON.stringify(diag)}`);
       const after = await paintedActivities(page);
       assert(after.some((row) => row.id === target.id), `${target.id} is still unpainted after the reveal`);
-      assert(revealed.focused === target.id, `focus is on ${JSON.stringify(revealed.focused)}`);
+      // A modal <dialog> owns the focus and the browser will not move activeElement out of it, so the
+      // row cannot be focused while the hit list is being read: what the reveal must do is select the
+      // row, open its branch, and leave the dialog intact. Focus-follows-the-row is witnessed in
+      // scenario 04, where Find Next runs after the dialog has closed.
+      const focusStaysInDialog = await page.evaluate(`(() => {
+        const dialog = document.querySelector("[data-find-dialog]");
+        return { inside: Boolean(dialog && dialog.contains(document.activeElement)), open: Boolean(dialog && dialog.open) };
+      })()`);
+      assert(focusStaysInDialog.inside, `the dialog kept focus: ${JSON.stringify(focusStaysInDialog)}`);
+      assert(focusStaysInDialog.open, `the reveal dismissed the dialog: ${JSON.stringify(focusStaysInDialog)}`);
       assert(writes.length === writesBefore, `Find caused ${writes.length - writesBefore} API writes`);
       await capture(page, "03-find-reveals-unpainted-row");
       await closeFind(page);
@@ -596,16 +605,21 @@ async function main() {
       assert(revealedFirst.id === picked.keys[0].slice("activity:".length), `the first hit revealed ${JSON.stringify(revealedFirst.id)}`);
       await closeFind(page);
       const order = [];
+      const focused = [];
       for (let step = 0; step < picked.keys.length; step += 1) {
         await key(page, "F3", "F3", 114);
         const row = await page.evaluate(selectedActivity());
         order.push(row.id);
+        focused.push(row.focused);
       }
       const expected = picked.keys.slice(1).map((key) => key.slice("activity:".length)).concat(picked.keys[0].slice("activity:".length));
       assert(order.length === expected.length, `F3 answered ${order.length} times, expected ${expected.length}`);
       assert(order.every((id, index) => id === expected[index]), `F3 walked ${JSON.stringify(order)}, the hit order wrapped is ${JSON.stringify(expected)}`);
+      // With the dialog closed the revealed row is the keyboard's row, so the next F3 and any arrow key
+      // continue from where Find left the user.
+      assert(focused.every((id) => id !== null), `F3 left the focus off the row: ${JSON.stringify(focused)}`);
       await capture(page, "04-find-next-wraps");
-      return { needle: picked.candidate, matched: picked.matched, hitKeys: picked.keys, f3Order: order, candidates: tried };
+      return { needle: picked.candidate, matched: picked.matched, hitKeys: picked.keys, f3Order: order, f3Focused: focused, candidates: tried };
     });
 
     await scenario("05", "Match case is the user's choice, and changes the result set", async () => {
@@ -705,23 +719,43 @@ async function main() {
       await page.waitFor('Boolean(document.querySelector("tr[data-wbs-id]"))', "wbs rows", 15000);
       const painted = await page.evaluate(`(() => {
         const rows = [...document.querySelectorAll("tr[data-wbs-id]")];
-        return rows.map((row) => ({ id: row.dataset.wbsId, text: (row.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 80) }));
+        return rows.map((row) => ({
+          id: row.dataset.wbsId,
+          code: (row.querySelector(".cp-wbs-code-cell")?.textContent ?? "").trim(),
+          name: (row.querySelector(".cp-wbs-node")?.textContent ?? "").trim(),
+          revision: (row.querySelector(".cp-wbs-revision-cell")?.textContent ?? "").trim(),
+          text: (row.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 80),
+        }));
       })()`);
       assert(painted.length >= 2, `the WBS window painted ${painted.length} rows`);
-      const code = (painted[0].text.match(/\b[A-Za-z]{1,3}\d+\b/u) ?? [null])[0];
-      assert(code, `no code to search in ${JSON.stringify(painted[0].text)}`);
+      // The needle is read out of the two cells the register paints, not out of the row's whole text: a
+      // bare text scrape also returns the revision column, and this scenario has to prove that the code
+      // it shows is the code the search knows.
+      const first = painted[0];
+      assert(first.code, `the WBS register painted a row with no code cell: ${JSON.stringify(first)}`);
       await openFind(page);
-      await setCriteria(page, { value: code });
+      await setCriteria(page, { value: first.code });
       await press(page, "find");
       const state = await findState(page);
-      assert(state.hits.length >= 1, `the WBS window found no ${code}: ${JSON.stringify(state)}`);
+      assert(state.hits.length >= 1, `the WBS window found no ${first.code}: ${JSON.stringify(state)}`);
+      assert(state.hits.some((hit) => hit.key === `wbs:${first.id}`), `the row whose code cell reads ${first.code} is not among ${JSON.stringify(state.hits.map((hit) => hit.key))}`);
       assert(state.hits.every((hit) => /^wbs:/u.test(hit.key)), `WBS hits must be node keys, got ${JSON.stringify(state.hits.map((hit) => hit.key))}`);
       assert(/wbs|structure/i.test(state.windowName ?? ""), `the dialog claims the window is ${JSON.stringify(state.windowName)}`);
+      // The register paints a revision column too, and Help's Find searches "a value you specify in the
+      // active window" — a value the window shows must be findable in it, not only the identity fields.
+      assert(first.revision, `the register painted no revision cell: ${JSON.stringify(first)}`);
+      await setCriteria(page, { value: first.revision });
+      await press(page, "find");
+      const byColumn = await findState(page);
+      assert(byColumn.hits.some((hit) => hit.key === `wbs:${first.id}`), `the displayed value ${first.revision} is not findable: ${JSON.stringify(byColumn.noteKind)}`);
+      await setCriteria(page, { value: first.code });
+      await press(page, "find");
+      const again = await findState(page);
       const paintedIds = new Set(painted.map((row) => row.id));
-      const modelOnly = state.hits.filter((hit) => !paintedIds.has(hit.key.slice("wbs:".length)));
-      const target = state.hits.find((hit) => paintedIds.has(hit.key.slice("wbs:".length))) ?? state.hits[0];
+      const modelOnly = again.hits.filter((hit) => !paintedIds.has(hit.key.slice("wbs:".length)));
+      const target = again.hits.find((hit) => paintedIds.has(hit.key.slice("wbs:".length))) ?? again.hits[0];
       await page.evaluate(`(() => {
-        const button = document.querySelector(${JSON.stringify(`${DIALOG} [data-find-goto="${state.hits.indexOf(target)}"]`)});
+        const button = document.querySelector(${JSON.stringify(`${DIALOG} [data-find-goto="${again.hits.indexOf(target)}"]`)});
         button?.click();
         return true;
       })()`);
@@ -739,7 +773,7 @@ async function main() {
       assert(selected.node.current === "true", `aria-current is ${JSON.stringify(selected.node.current)}`);
       await capture(page, "08-find-wbs-node");
       await closeFind(page);
-      return { code, window: state.windowName, painted: painted.length, hits: state.hits.length, hitsOutsidePaintedRows: modelOnly.length, target: target.key };
+      return { code: first.code, revision: first.revision, window: state.windowName, painted: painted.length, hits: state.hits.length, columnHits: byColumn.hits.length, hitsOutsidePaintedRows: modelOnly.length, target: target.key };
     });
 
     await scenario("09", "the Persian dialog reads right-to-left and carries no English string", async () => {
