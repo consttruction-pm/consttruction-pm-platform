@@ -1172,7 +1172,12 @@ async function main() {
   report.finishedAt = new Date().toISOString();
   writeReports();
   console.log(JSON.stringify({ ...report, scenarios: scenarios.map((entry) => `${entry.id}:${entry.status}`) }, null, 2));
-  chrome.stop();
+  // A passed run has to leave the machine. The CDP sockets are handles on the event loop, so a run that
+  // only fired chrome.stop() without them stayed alive with its browser attached and every gate queued
+  // behind it waited forever; the failure path was the one that always exited.
+  harness.page?.cdp?.close();
+  harness.chrome?.cdp?.close();
+  await chrome.stop();
 }
 
 /** One copy next to the browser artifacts, one in the committed evidence directory. */
