@@ -1,7 +1,7 @@
 # P6 v26 keyboard parity: the open rows, with cause and what closes each
 
 Recounted straight from `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` at this commit rather than
-from the cut: **136 rows** - **92 VERIFIED**, **15 BLOCKED**, **29 DOCUMENTED DIVERGENCE**. The register was cut on `e79f1f220`; rows have left BLOCKED on functional
+from the cut: **136 rows** - **93 VERIFIED**, **14 BLOCKED**, **29 DOCUMENTED DIVERGENCE**. The register was cut on `e79f1f220`; rows have left BLOCKED on functional
 witnesses since, most recently `K098`-`K101` on the 2026-12-11 reports cascade recorded under
 `## The BLOCKED rows` below.
 
@@ -18,7 +18,7 @@ the labels actually mean, counted from the cause strings:
 
 | Cause code | Rows | What it blocks on |
 | --- | --- | --- |
-| `BLOCKED_MISSING_SURFACE` | 5 | Help names a command with no CUBI surface behind it: nothing to bind the key to. |
+| `BLOCKED_MISSING_SURFACE` | 4 | Help names a command with no CUBI surface behind it: nothing to bind the key to. |
 | `BLOCKED_WRITE_CONTRACT` | 4 | The surface exists but the authoritative write operation it would have to call is not built. |
 | `BLOCKED_SURFACE_PARTIAL` | 3 | A surface answers the key but does not carry the control or the result Help describes. |
 | `BLOCKED_MISSING_DEPENDENCY` | 2 | The command exists but its dependency (the print/print-setup path) is not in the product. |
@@ -48,16 +48,19 @@ the labels actually mean, counted from the cause strings:
 - Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 16 "Print Preview / Print / Page Setup" - Missing, dependency "Print profile API (not built)"
 - Disposition: CB-19 re-probe on current main (the disposition predates surfaces that have since landed)
 
-### ENG-KEY-K013 - File: Select Project Portfolio (Alt-F, L)
+Closed by witness since this register was cut: `K013` is now VERIFIED on `docs/workspace/evidence/line5-portfolio-v26-2026-12-11/summary.md` - the
+`portfolio-v26.mjs` cascade on `c12761b40`, 8 scenarios / 0 failures, apiFailures 0, consoleErrors 0, exceptions 0, confirmPrompts 0, bundle
+fingerprint `8b0fe101ce8ea952`. Its retired premise, quoted verbatim from the row this script just
+flipped:
 
-- Help reference: Using Hot Keys, PDF p.43 / printed p.14
-- Expected: Alt+F then L executes "Select Project Portfolio"
-- Cause: `BLOCKED_MISSING_SURFACE`
-- Measured: menu opened by Alt+F: yes | row on L: file.open-layout | "Select Project Portfolio" is modelled as file.settings on E | ran: active-window+window-strip+dom-structure:13030->13122+dom-structure:13030->13142 | selection precondition: 1 row(s)
-- CUBI side today: menu "workspace" (13 rows) opens on Alt+F via apps/web/src/workspace-desktop-shell.ts; the row bound to L is file.open-layout command=layout.open
-- Needed to close: Schedule the portfolio/business-domain surface, then bind Alt+F, L.
-- Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 76 "Business Domains / Portfolios" - Missing
-- Disposition: build queue - implementation + test + operational witness
+> Help's File > Select Project Portfolio needs the portfolio picker the inventory still records as Missing; CUBI's Alt+F, L is the Layout row, and the audit must not open a fake portfolio dialog to make the letter answer.
+
+and its retired ask ("Schedule the portfolio/business-domain surface, then bind Alt+F, L.") are both falsified by that run: Alt+F,L raises the "Select a Portfolio"
+dialog over the session's own portfolio register, OK narrows the project register to that portfolio's
+projects, and switching portfolios closes the browser's open project tabs. What the row does not claim:
+portfolio authoring stays Missing at workspace-dialog-inventory.md line 76, and the close-all step is
+browser-local rather than a server-side project close, so Help's "Click Yes" confirmation (pages.txt:6754)
+has no CUBI counterpart - the run recorded zero confirm prompts.
 
 ### ENG-KEY-K014 - File: Commit Change (Alt-F, M)
 
