@@ -1,0 +1,35 @@
+[01] The table opens without a Primary Resource column, so the row is not assumed to be visible
+  captured res006-primary-resource-v26\01-grid-without-column-en-1440.png
+  PASS 01. The table opens without a Primary Resource column, so the row is not assumed to be visible
+[02] The editor's Primary Resource control is a register picker, never free text
+  captured res006-primary-resource-v26\02-editor-picker-open-en-1440.png
+  PASS 02. The editor's Primary Resource control is a register picker, never free text
+[03] Choosing a register resource PATCHes the activity and bumps its stored revision
+  captured res006-primary-resource-v26\03-chosen-in-editor-en-1440.png
+  PASS 03. Choosing a register resource PATCHes the activity and bumps its stored revision
+[04] Reopening the editor preselects the stored reference
+  captured res006-primary-resource-v26\04-editor-prefilled-en-1440.png
+  PASS 04. Reopening the editor preselects the stored reference
+[05] The Details General tab shows the name the stored id resolves to
+  captured res006-primary-resource-v26\05-details-general-name-en-1440.png
+  PASS 05. The Details General tab shows the name the stored id resolves to
+[06] Adding both registry columns makes the reference visible in the table
+  captured res006-primary-resource-v26\06-table-columns-en-1440.png
+  PASS 06. Adding both registry columns makes the reference visible in the table
+[07] The served route refuses an id the register does not have, leaving the stored value
+  PASS 07. The served route refuses an id the register does not have, leaving the stored value
+[08] An omitted key preserves the reference and a re-point follows the register
+  PASS 08. An omitted key preserves the reference and a re-point follows the register
+[09] Clearing the picker empties the field in the API, the table and the Details pane
+  captured res006-primary-resource-v26\09-cleared-en-1440.png
+  PASS 09. Clearing the picker empties the field in the API, the table and the Details pane
+[10] The field renders in fa/RTL with the register's own labels
+  captured res006-primary-resource-v26\10-editor-fa-1280.png
+  PASS 10. The field renders in fa/RTL with the register's own labels
+[11] The run produced no unexpected exception, console error or 5xx
+  PASS 11. The run produced no unexpected exception, console error or 5xx
+
+11/11 scenarios passed; artifacts in C:\Users\SAAM FF\Documents\GitHub\cubi-line3-sch007\docs\workspace\evidence\line3-res006-primary-resource-2026-12-11
+
+11/11 scenarios passed
+exit=0

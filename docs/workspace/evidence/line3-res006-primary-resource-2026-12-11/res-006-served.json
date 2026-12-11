@@ -1,0 +1,135 @@
+{
+  "witness": "res-006-served",
+  "port": 4189,
+  "tested_code_sha": "a22506c73",
+  "project_id": "CUBI-REF-003",
+  "activity_id": "CUBI-REF-003-ACT-0001",
+  "resource_id": "RES006035201",
+  "ran_at": "2026-12-11T03:52:55.142593+00:00",
+  "steps": [
+    {
+      "step": "login-as-admin",
+      "pass": true,
+      "status": 303
+    },
+    {
+      "step": "project-listed",
+      "pass": true,
+      "project_id": "CUBI-REF-003",
+      "count": 5
+    },
+    {
+      "step": "create-resource-through-register",
+      "pass": true,
+      "status": 200,
+      "resource_id": "RES006035201",
+      "error": null
+    },
+    {
+      "step": "activity-available",
+      "pass": true,
+      "activity_id": "CUBI-REF-003-ACT-0001",
+      "count": 180
+    },
+    {
+      "step": "read-activity-before",
+      "pass": true,
+      "status": 200,
+      "activity_id": "CUBI-REF-003-ACT-0001"
+    },
+    {
+      "step": "dto-carries-primary-resource",
+      "pass": true,
+      "value": null
+    },
+    {
+      "step": "set-primary-resource-persists",
+      "pass": true,
+      "status": 200,
+      "returned": "RES006035201",
+      "error": null
+    },
+    {
+      "step": "read-back-persisted-and-revision-bumped",
+      "pass": true,
+      "status": 200,
+      "stored": "RES006035201",
+      "revision": 2
+    },
+    {
+      "step": "stale-revision-refused",
+      "pass": true,
+      "status": 409,
+      "code": "REVISION_CONFLICT"
+    },
+    {
+      "step": "refusal-kept-stored-value",
+      "pass": true,
+      "stored": "RES006035201",
+      "revision": 2
+    },
+    {
+      "step": "unknown-resource-refused",
+      "pass": true,
+      "status": 400,
+      "code": "P6_ACTIVITY_PRIMARY_RESOURCE_NOT_FOUND"
+    },
+    {
+      "step": "refusal-left-revision-unchanged",
+      "pass": true,
+      "stored": "RES006035201",
+      "revision": 2
+    },
+    {
+      "step": "absent-key-preserves",
+      "pass": true,
+      "status": 200,
+      "stored": "RES006035201",
+      "revision": 3
+    },
+    {
+      "step": "read-model-carries-cells",
+      "pass": true,
+      "status": 200,
+      "primary_resource_id": "RES006035201",
+      "primary_resource": "RES-006 crew"
+    },
+    {
+      "step": "read-model-resolves-name",
+      "pass": true,
+      "primary_resource": "RES-006 crew"
+    },
+    {
+      "step": "delete-refused-while-referenced",
+      "pass": true,
+      "status": 409,
+      "code": "RESOURCE_IN_USE",
+      "dependencies": {
+        "activity_primary_resources": 1
+      }
+    },
+    {
+      "step": "clear-by-empty-string",
+      "pass": true,
+      "status": 200,
+      "returned": null,
+      "error": null
+    },
+    {
+      "step": "delete-succeeds-after-clear",
+      "pass": true,
+      "status": 200,
+      "code": null
+    },
+    {
+      "step": "re-point-then-clear-by-null",
+      "pass": true,
+      "second": "RES006B035201",
+      "repointed": "RES006B035201",
+      "cleared": null
+    }
+  ],
+  "failures": [],
+  "passed": 19,
+  "total": 19
+}

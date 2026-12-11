@@ -1,0 +1,33 @@
+
+> @construction-pm/web@0.1.0 preview:smoke
+> node preview-smoke.mjs
+
+CUBI Web Preview listening on http://localhost:4173
+smoke ok: http://127.0.0.1:4173/
+smoke ok: http://127.0.0.1:4173/styles.css
+smoke ok: http://127.0.0.1:4173/cubi-assistant-avatar.svg
+smoke ok: http://127.0.0.1:4173/client-sync/src/scheduling-adapter.js
+smoke ok: http://127.0.0.1:4173/platform/
+smoke ok: http://127.0.0.1:4173/solutions/
+smoke ok: http://127.0.0.1:4173/resources/
+smoke ok: http://127.0.0.1:4173/contact/
+smoke ok: http://127.0.0.1:4173/pricing/
+smoke ok: http://127.0.0.1:4173/pricing/
+smoke ok: http://127.0.0.1:4173/fa/
+smoke ok: http://127.0.0.1:4173/fa/
+smoke ok: http://127.0.0.1:4173/fa/platform/
+smoke ok: http://127.0.0.1:4173/fa/solutions/
+smoke ok: http://127.0.0.1:4173/fa/resources/
+smoke ok: http://127.0.0.1:4173/fa/contact/
+smoke ok: http://127.0.0.1:4173/fa/pricing/
+smoke ok: http://127.0.0.1:4173/fa/pricing/
+smoke ok: http://127.0.0.1:4173/fa/contact/
+smoke ok: http://127.0.0.1:4173/de/features/
+smoke ok: http://127.0.0.1:4173/de/features/
+smoke ok: http://127.0.0.1:4173/tr/pricing/
+smoke ok: http://127.0.0.1:4173/ar/features/
+smoke ok: http://127.0.0.1:4173/zh/documentation/
+smoke ok: http://127.0.0.1:4173/ja/
+smoke ok: http://127.0.0.1:4173/features/scheduling/
+CUBI preview smoke passed (26 checks).
+ALL_DONE

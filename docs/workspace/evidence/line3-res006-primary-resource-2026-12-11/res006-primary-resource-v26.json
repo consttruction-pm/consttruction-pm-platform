@@ -1,0 +1,165 @@
+{
+  "contract": "cubi-res006-primary-resource-v26.v1",
+  "baseUrl": "http://127.0.0.1:4189",
+  "gitHead": "a22506c735511193810a166171e262758f336c96",
+  "testedCodeSha": "a22506c73",
+  "evidenceCommitSha": null,
+  "project": "preview-rps-01",
+  "capturedAt": "2026-12-11T03:53:55.020Z",
+  "knownGaps": [
+    {
+      "id": "post-save-repaint-race",
+      "detail": "apps/web/src/main.ts removes the inline editor synchronously and awaits the workspace re-read afterwards, so an activity editor opened while that re-read is in flight is replaced when it lands. This predates RES-006 and applies to every field the editor writes; the witness waits for the re-read it triggered before reopening, and scenario 04 caught it live on a repeat run against the same database.",
+      "owner": "pre-existing, not RES-006"
+    }
+  ],
+  "helpTopics": [
+    "https://docs.oracle.com/cd/G48902_01/client_help/en_US/assigning_resources_and_roles_to_activities.htm",
+    "https://docs.oracle.com/cd/G48902_01/client_help/en_US/select_primary_resource_dlg.htm"
+  ],
+  "scenarios": [
+    {
+      "headers": 10,
+      "primary_resource_id": null,
+      "record_revision": 1,
+      "id": "01",
+      "name": "The table opens without a Primary Resource column, so the row is not assumed to be visible",
+      "status": "pass",
+      "at": "2026-12-11T03:54:16.933Z"
+    },
+    {
+      "label": "Primary resource No primary resourceRES-006 crew lead (RES006SECOND)RES-006 foreman (RES006PRIM)Riverside Civil Crew (RPS-CIVIL-CREW)",
+      "options": 3,
+      "selected": "",
+      "notice": null,
+      "overflow": 0,
+      "id": "02",
+      "name": "The editor's Primary Resource control is a register picker, never free text",
+      "status": "pass",
+      "at": "2026-12-11T03:54:18.128Z"
+    },
+    {
+      "resource": "RES006PRIM",
+      "revision": 2,
+      "patchCount": 1,
+      "id": "03",
+      "name": "Choosing a register resource PATCHes the activity and bumps its stored revision",
+      "status": "pass",
+      "at": "2026-12-11T03:54:23.139Z"
+    },
+    {
+      "value": "RES006PRIM",
+      "selectedLabel": "RES-006 foreman (RES006PRIM)",
+      "id": "04",
+      "name": "Reopening the editor preselects the stored reference",
+      "status": "pass",
+      "at": "2026-12-11T03:54:23.898Z"
+    },
+    {
+      "value": "RES-006 foreman",
+      "isEmpty": false,
+      "id": "05",
+      "name": "The Details General tab shows the name the stored id resolves to",
+      "status": "pass",
+      "at": "2026-12-11T03:54:25.984Z"
+    },
+    {
+      "nameAt": 8,
+      "idAt": 9,
+      "name": "Adding both registry columns makes the reference visible in the table",
+      "id": "06",
+      "addedFromDialog": [
+        "activity.primary_resource",
+        "activity.primary_resource_id"
+      ],
+      "status": "pass",
+      "at": "2026-12-11T03:54:34.147Z"
+    },
+    {
+      "status": "pass",
+      "code": "P6_ACTIVITY_PRIMARY_RESOURCE_NOT_FOUND",
+      "stored": "RES006PRIM",
+      "id": "07",
+      "name": "The served route refuses an id the register does not have, leaving the stored value",
+      "at": "2026-12-11T03:54:34.844Z"
+    },
+    {
+      "kept": "RES006PRIM",
+      "repointed": "RES006SECOND",
+      "id": "08",
+      "name": "An omitted key preserves the reference and a re-point follows the register",
+      "status": "pass",
+      "at": "2026-12-11T03:54:55.793Z"
+    },
+    {
+      "stored": null,
+      "details": "Not available",
+      "cells": {
+        "nameAt": 8,
+        "idAt": 9,
+        "name": "—",
+        "id": ""
+      },
+      "id": "09",
+      "name": "Clearing the picker empties the field in the API, the table and the Details pane",
+      "status": "pass",
+      "at": "2026-12-11T03:55:01.209Z"
+    },
+    {
+      "label": "منبع اصلی بدون منبع اصلیRES-006 crew lead (RES006SECOND)RES-006 foreman (RES006PRIM)Riverside Civil Crew (RPS-CIVIL-CREW)",
+      "options": 4,
+      "overflow": 0,
+      "viewport": "1280x720",
+      "id": "10",
+      "name": "The field renders in fa/RTL with the register's own labels",
+      "status": "pass",
+      "at": "2026-12-11T03:55:07.406Z"
+    },
+    {
+      "exceptions": 0,
+      "consoleErrors": 0,
+      "apiFailures": 0,
+      "id": "11",
+      "name": "The run produced no unexpected exception, console error or 5xx",
+      "status": "pass",
+      "at": "2026-12-11T03:55:07.407Z"
+    }
+  ],
+  "screenshots": [
+    "01-grid-without-column-en-1440.png",
+    "02-editor-picker-open-en-1440.png",
+    "03-chosen-in-editor-en-1440.png",
+    "04-editor-prefilled-en-1440.png",
+    "05-details-general-name-en-1440.png",
+    "06-table-columns-en-1440.png",
+    "09-cleared-en-1440.png",
+    "10-editor-fa-1280.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "designedConsoleErrors": [],
+  "apiFailures": [],
+  "writes": [],
+  "resourceSeed": {
+    "primary": {
+      "resource_id": "RES006PRIM",
+      "name": "RES-006 foreman"
+    },
+    "second": {
+      "resource_id": "RES006SECOND",
+      "name": "RES-006 crew lead"
+    }
+  },
+  "activityId": "A100",
+  "chosenResource": {
+    "resource_id": "RES006PRIM",
+    "name": "RES-006 foreman"
+  },
+  "otherResource": {
+    "resource_id": "RES006SECOND",
+    "name": "RES-006 crew lead"
+  },
+  "columnsCatalogueOffers": 2,
+  "passed": 11,
+  "failed": 0
+}
