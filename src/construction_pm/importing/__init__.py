@@ -31,6 +31,11 @@ from .mapping import (
     detect_data_type,
     parse_value,
 )
+from .msproject_xml_fidelity import (
+    MsProjectXmlImportResult,
+    extract_msproject_xml_collections,
+    read_msproject_xml_with_fidelity,
+)
 from .p6_xer_fidelity import (
     XerImportResult,
     extract_xer_tables,
@@ -93,4 +98,8 @@ __all__ = [
     "P6XmlImportResult",
     "extract_p6_xml_objects",
     "read_p6_xml_with_fidelity",
+    # MS Project XML fidelity
+    "MsProjectXmlImportResult",
+    "extract_msproject_xml_collections",
+    "read_msproject_xml_with_fidelity",
 ]
