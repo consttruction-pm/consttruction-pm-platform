@@ -1,0 +1,9 @@
+# Read-only production probe for Edit > Find / Find Next, 2026-12-11T07:45:24Z.
+# Base: https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app (the deployed main). Unauthenticated GETs only: no cookie, no POST, no project created, no setting changed.
+# Find is a client-side surface, so there is no Find route to probe; what a read-only pass can prove is the blocker.
+# The deployed /app HTML is served only after login (302), so no bundle-level evidence of the Find scope is obtainable without the owner's test account.
+
+GET /api/health/live                           -> {"status":"ok"} [200]
+GET /api/projects/cubi-hq/p6/remote-exchange/catalogue -> 401
+GET /app?project=cubi-hq&view=live             -> 302
+GET /api/session                               -> {"code":"SESSION_REQUIRED","retryable":false,"message_key":"error.session.required","available_actions":[]} [401]
