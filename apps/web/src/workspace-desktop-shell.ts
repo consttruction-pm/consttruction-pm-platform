@@ -62,6 +62,14 @@ import {
   type SummarizeDialogState,
   type SummarizeScope,
 } from "./workspace-summarize.js";
+import {
+  isPublishLayoutsAction,
+  readPublishLayoutsForm,
+  defaultPublishLayoutsDraft,
+  type PublishLayoutKind,
+  type PublishLayoutsAction,
+  type PublishLayoutsDialogState,
+} from "./workspace-publish-layouts.js";
 import { createActivityFilterDateContext, findActivityFilter, normalizeActivityFilter, optimizeActivityFilterCriteria, previewActivityFilter, type ActivityFilterCriterion, type ActivityFilterDefinition } from "./workspace-activity-filters.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
@@ -263,6 +271,13 @@ export type DesktopCommand =
   // Help p.16 Tools > Publish rows announce the EPPM web-site snapshot writer;
   // this deployment implements no publishing endpoint, so the dialog says so.
   | "dialog.publish-announcement"
+  // Help v26 printed p.16 of 187 gives Tools > Publish two more children:
+  // `Alt-T, P, A` Activity Layouts and `Alt-T, P, T` Tracking Layouts
+  // (pages.txt:2194-2195), and the action table names the dialog each one opens
+  // (pages.txt:3899, 3906). They are their own dialogs, not the Project Web Site
+  // announcement: Help describes a register of stored layouts with a Select button.
+  | "dialog.publish-activity-layouts"
+  | "dialog.publish-tracking-layouts"
   // Help v26 "Using Hot Keys" binds Alt-F, L to File > Select Project Portfolio
   // (pages.txt:2062) and the action table describes the dialog it opens
   // (pages.txt:2853-2862).
@@ -457,6 +472,13 @@ export type DesktopShellState = {
    * register held. The host owns every read and write; the shell renders.
    */
   summarize?: SummarizeDialogState | null;
+  /**
+   * Tools > Publish > Activity Layouts / Tracking Layouts: each register as the host read
+   * it, the picks and Display Type sort of the open display, and the snapshot files this
+   * session wrote. The host owns every read and the download; the shell renders.
+   */
+  publishActivityLayouts?: PublishLayoutsDialogState | null;
+  publishTrackingLayouts?: PublishLayoutsDialogState | null;
 };
 
 export type DesktopShellHandlers = {
@@ -530,6 +552,18 @@ export type DesktopShellHandlers = {
    * whichever control submits the form.
    */
   onSummarize?: (action: SummarizeAction, payload: SummarizeActionPayload) => void;
+  /**
+   * Tools > Publish > Activity Layouts / Tracking Layouts submit. "select" hands the
+   * picked rows to the snapshot writer (one browser download each, Help's "Select the
+   * layouts you want to publish" then "Click the Select button"), "reload" re-reads the
+   * stored register, and "sort" is Help's Display Type column-label click: it reorders
+   * this display and writes nothing. `selected` is the live pick list of the form.
+   */
+  onPublishLayouts?: (
+    kind: PublishLayoutKind,
+    action: PublishLayoutsAction,
+    payload: { selected: readonly string[] },
+  ) => void;
   /** A dialog is about to be shown; the host uses this to fetch what it renders. */
   onDialogOpen?: (name: DesktopDialogName) => void;
   onLocaleChange?: (locale: string) => void;
@@ -782,7 +816,14 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "tools.reports.window": "p", // Help: Alt-T, P, P
   "tools.reports.groups": "g", // Help: Alt-T, P, G
   "tools.reports.batch": "b", // Help: Alt-T, P, B
-  "tools.publish": "u", // CUBI: Help gives Publish the same p as Reports
+  // Help p.16 gives Publish the parent letter P, which its own page also gives Reports
+  // (that collision is recorded on ENG-KEY-K102), and Tools already answers U to Update
+  // Progress, which Help binds at Alt+T, U. So the row keeps the next free letter of its own
+  // label. It is declared rather than left to the fallback below, because the fallback walks
+  // the rows in menu order and a row added earlier could take the letter without anyone
+  // noticing; `workspace-desktop-hotkeys.test.ts` pins it. The registers are therefore
+  // Alt-T, B, A and Alt-T, B, T - not Help's printed sequence, which stays a divergence.
+  "tools.publish": "b",
   "tools.publish.site": "p", // Help: Alt-T, P, P under Publish
   "tools.publish.activity-layouts": "a", // Help: Alt-T, P, A
   "tools.publish.tracking-layouts": "t", // Help: Alt-T, P, T
@@ -1461,18 +1502,21 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "tools.import-export", label: { en: "Project CSV Import / Export…", fa: "ورود / خروجی CSV پروژه…" }, window: "exchange" },
         { id: "tools.backup", label: { en: "Project Backup / Recovery…", fa: "پشتیبان‌گیری / بازیابی پروژه…" }, window: "backup" },
         { id: "tools.generate-report", label: { en: "Report Wizard…", fa: "جادوگر گزارش…" }, command: "dialog.report-wizard" },
-        // Help p.16 also lists Tools > Publish with Project Web Site, Activity
-        // Layouts and Tracking Layouts. All three write layout snapshots to an
-        // EPPM project web site this deployment does not expose, so the rows
-        // open one announcement dialog that names what Help promises and what
-        // is genuinely absent — coarse announcement only, no publish write.
+        // Help p.16 lists Tools > Publish with Project Web Site, Activity Layouts and
+        // Tracking Layouts (pages.txt:2194-2195), whose own children are P, A and T; the row
+        // letters below are the ones the shell can actually keep, and the parent letter is
+        // explained at ITEM_ACCESS_KEYS. The two layout rows open the
+        // Select-Layouts-to-Publish registers of pages.txt:35611-35618 and
+        // 36279-36286, which read the stored layout registers and hand back a snapshot file;
+        // Project Web Site is the EPPM announcement, because this deployment has no web tier
+        // to publish into. No row performs a publish write.
         {
           id: "tools.publish",
           label: { en: "Publish", fa: "انتشار" },
           submenu: [
             { id: "tools.publish.site", label: { en: "Project Web Site", fa: "وب‌سایت پروژه" }, command: "dialog.publish-announcement" },
-            { id: "tools.publish.activity-layouts", label: { en: "Activity Layouts", fa: "چیدمان فعالیت‌ها" }, command: "dialog.publish-announcement" },
-            { id: "tools.publish.tracking-layouts", label: { en: "Tracking Layouts", fa: "چیدمان رهگیری" }, command: "dialog.publish-announcement" },
+            { id: "tools.publish.activity-layouts", label: { en: "Activity Layouts", fa: "چیدمان فعالیت‌ها" }, command: "dialog.publish-activity-layouts" },
+            { id: "tools.publish.tracking-layouts", label: { en: "Tracking Layouts", fa: "چیدمان رهگیری" }, command: "dialog.publish-tracking-layouts" },
           ],
         },
         { id: "tools.language", label: { en: "Switch language", fa: "تغییر زبان" }, command: "admin.language" },
@@ -2136,6 +2180,8 @@ export function renderDesktopShell(
     levelResources: state.levelResources ?? null,
     portfolio: state.portfolio ?? null,
     summarize: state.summarize ?? null,
+    publishActivityLayouts: state.publishActivityLayouts ?? null,
+    publishTrackingLayouts: state.publishTrackingLayouts ?? null,
   })}
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
@@ -2309,6 +2355,11 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // Help v26 Alt-F, L: File > Select Project Portfolio, a chooser over the projects this
   // session can read (pages.txt:2853-2862).
   | "select-portfolio"
+  // Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and
+  // 161 of 187): the two Select-…-to-Publish registers, each over its own stored layout
+  // list. Distinct from publish-announcement, which is the Project Web Site row (K103).
+  | "publish-activity-layouts"
+  | "publish-tracking-layouts"
   | "publish-announcement";
 
 type FilterDialogSnapshot = {
@@ -2611,6 +2662,8 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     // read, so mapping them to a second dialog name would be a fiction.
     case "dialog.summarize": return "summarize";
     case "dialog.publish-announcement": return "publish-announcement";
+    case "dialog.publish-activity-layouts": return "publish-activity-layouts";
+    case "dialog.publish-tracking-layouts": return "publish-tracking-layouts";
     case "dialog.select-portfolio": return "select-portfolio";
     default: return null;
   }
@@ -3263,6 +3316,28 @@ function bindHost(host: HTMLElement): void {
       }
       return;
     }
+    // Tools > Publish registers: Help's procedure is "Select the layouts you want to
+    // publish" and then "Click the Select button" (pages.txt:22913-22918), so the tick has to
+    // be what enables Select. That gate reads the dialog state's draft, and a draft only
+    // learns a tick when the form is read, so the change is folded through the same reader a
+    // submit uses and handed to the host - otherwise the documented primary action could not
+    // be reached without pressing the unrelated Reload first.
+    if (target instanceof HTMLInputElement && target.name === "publishLayoutPick") {
+      const publishDialog = target.closest<HTMLDialogElement>(
+        'dialog[data-desktop-dialog="publish-activity-layouts"], dialog[data-desktop-dialog="publish-tracking-layouts"]',
+      );
+      const runtime = publishDialog ? runtimeByHost.get(host) : null;
+      if (publishDialog && runtime) {
+        const kind: PublishLayoutKind = publishDialog.getAttribute("data-desktop-dialog") === "publish-activity-layouts" ? "activity" : "tracking";
+        const previous = kind === "activity"
+          ? runtime.state.publishActivityLayouts ?? null
+          : runtime.state.publishTrackingLayouts ?? null;
+        const data = new FormData(publishDialog.querySelector<HTMLFormElement>("[data-dialog-form]") ?? undefined);
+        const draft = readPublishLayoutsForm(data, previous?.draft ?? defaultPublishLayoutsDraft());
+        runtime.handlers.onPublishLayouts?.(kind, "toggle", { selected: draft.selected });
+      }
+      return;
+    }
     if (!(target instanceof HTMLSelectElement)) return;
     if (!target.matches("[data-workspace-language]")) return;
     const runtime = runtimeByHost.get(host);
@@ -3416,6 +3491,21 @@ function bindHost(host: HTMLElement): void {
         draft,
         scope: draft.scope,
       });
+      return;
+    }
+    // Tools > Publish > Activity Layouts / Tracking Layouts own the publish-register
+    // contract, not the layout patch: the picks, the Display Type sort and the snapshot
+    // writes all belong to the host, which reads the stored registers and offers the
+    // files. The shell never fetches and never claims a publish happened.
+    if (dialogName === "publish-activity-layouts" || dialogName === "publish-tracking-layouts") {
+      const kind: PublishLayoutKind = dialogName === "publish-activity-layouts" ? "activity" : "tracking";
+      const previous = kind === "activity"
+        ? runtime?.state.publishActivityLayouts ?? null
+        : runtime?.state.publishTrackingLayouts ?? null;
+      const draft = readPublishLayoutsForm(data, previous?.draft ?? defaultPublishLayoutsDraft());
+      const pressed = data.get(kind === "activity" ? "publishActivityLayoutsAction" : "publishTrackingLayoutsAction");
+      const action: PublishLayoutsAction = isPublishLayoutsAction(pressed) ? pressed : "reload";
+      runtime?.handlers.onPublishLayouts?.(kind, action, { selected: draft.selected });
       return;
     }
     if (dialogName === "report-groups") {
