@@ -3144,6 +3144,42 @@ def test_wsgi_keeps_default_limit_for_non_import_endpoints():
     assert b"REQUEST_BODY_TOO_LARGE" in result[0]
 
 
+def test_wsgi_gives_the_exchange_apply_the_import_limit():
+    """Ch.13's Finish carries the same document as the interchange import, so it gets its ceiling.
+
+    Without the branch the 15-byte body would be refused at the transport layer and the wizard
+    could never check in a real XML file.
+    """
+
+    routes = _WsgiRoutesStub()
+    app = ProjectLifecycleWsgiApp(routes, default_body_limit=10, p6_import_body_limit=20)
+    body = b"x" * 15
+    statuses = []
+    app(
+        _wsgi_environ("/api/projects/p1/p6/remote-exchange/sessions/s1/apply", body),
+        lambda status, headers: statuses.append(status),
+    )
+    assert statuses == ["200 OK"]
+    assert routes.calls == [("POST", "/api/projects/p1/p6/remote-exchange/sessions/s1/apply", body)]
+
+
+def test_wsgi_widens_only_the_apply_window_of_the_exchange_family():
+    """The rest of the family is JSON control traffic and stays on the default ceiling."""
+
+    routes = _WsgiRoutesStub()
+    app = ProjectLifecycleWsgiApp(routes, default_body_limit=10, p6_import_body_limit=20)
+    for path in (
+        "/api/projects/p1/p6/remote-exchange/sessions",
+        "/api/projects/p1/p6/remote-exchange/sessions/s1/preview",
+        "/api/projects/p1/p6/remote-exchange/sessions/s1/advance",
+    ):
+        statuses = []
+        result = app(_wsgi_environ(path, b"x" * 11), lambda status, headers: statuses.append(status))
+        assert statuses == ["413 Payload Too Large"], path
+        assert b"REQUEST_BODY_TOO_LARGE" in result[0]
+    assert routes.calls == []
+
+
 def change_claim_routes():
     now = datetime(2026, 10, 9, tzinfo=timezone.utc)
     session = AuthenticatedSession(

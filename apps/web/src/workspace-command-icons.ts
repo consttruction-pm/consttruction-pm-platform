@@ -53,6 +53,15 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "file.save-layout-as": "saveAs",
   "file.settings": "project",
   "file.interchange": "export",
+  // Help v26 pages.txt:2832 "Check In — Starts the Check In wizard. Use the Check In wizard to
+  // check in open projects you currently have checked out." and pages.txt:2849 "Check Out — Starts
+  // the Check Out wizard. Use the Check Out wizard to check out any open project."; pages.txt:4033
+  // puts both rows on the Action toolbar. Check-out locks the local copy (pages.txt:27169 "Once a
+  // project is checked out, it can no longer be modified until it has been checked" back in), so it
+  // carries the padlock the write fence reports; check-in gives the lease back, so it carries the
+  // open one. Both glyphs already exist in workspace-icons — no symbol was invented for this row.
+  "file.check-out": "lock",
+  "file.check-in": "unlock",
   "file.print": "print",
   // Help p.66 File > Page Setup uses the print glyph too: the dialog decides what
   // the Print rows put on paper.
