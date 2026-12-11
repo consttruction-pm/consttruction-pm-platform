@@ -397,15 +397,39 @@ async function prefetchScenarioMenuStates(only?: string): Promise<void> {
 const scenarioSourceLinks = new Map<string, ScenarioSourceLink>();
 let scenarioSourceLinksClient: ScenarioClient | null = null;
 let scenarioSourceLinksInflight: Promise<void> | null = null;
+/** Registers that asked for the column while a read was already in flight. */
+const scenarioSourceLinksWaiting = new Set<HTMLElement>();
+/** Set when a caller arrived mid-flight: the rows that appeared after that read was
+ * composed are not in its answer, so one more pass is needed before anyone is painted. */
+let scenarioSourceLinksFollowUp = false;
+
+function repaintWaitingRegisters(): void {
+  for (const host of scenarioSourceLinksWaiting) refreshProjectRegister(host);
+  scenarioSourceLinksWaiting.clear();
+}
 
 function prefetchScenarioSourceLinks(host?: HTMLElement | null): Promise<void> {
-  if (scenarioSourceLinksInflight) return scenarioSourceLinksInflight;
+  if (host) scenarioSourceLinksWaiting.add(host);
+  if (scenarioSourceLinksInflight) {
+    // The answer on its way was asked for the row list as it stood when it left, so it
+    // cannot name a reflection created since. Dropping this caller's host with it would
+    // leave the new row's Source Project field empty until the page reloads, which p.24
+    // does not allow: the field belongs to the row the session list already shows.
+    scenarioSourceLinksFollowUp = true;
+    return scenarioSourceLinksInflight;
+  }
   const run = (async () => {
     const bootstrap = currentBootstrap;
-    if (!bootstrap) return;
+    if (!bootstrap) {
+      scenarioSourceLinksWaiting.clear();
+      scenarioSourceLinksFollowUp = false;
+      return;
+    }
     const rows = bootstrap.openableProjects();
     if (!rows.length) {
       scenarioSourceLinks.clear();
+      scenarioSourceLinksFollowUp = false;
+      repaintWaitingRegisters();
       return;
     }
     scenarioSourceLinksClient ??= new ScenarioClient(new FetchApiTransport(window.location.origin));
@@ -414,18 +438,32 @@ function prefetchScenarioSourceLinks(host?: HTMLElement | null): Promise<void> {
       { tenant_id: first.tenant_id, project_id: first.project_id, revision: first.revision },
       rows.map((row) => row.project_id),
     );
-    if (!result.ok) return;
+    // A refusal leaves the cells that are already shown rather than guessing, and it is no
+    // reason to start a second read behind the caller's back.
+    if (!result.ok) {
+      scenarioSourceLinksWaiting.clear();
+      scenarioSourceLinksFollowUp = false;
+      return;
+    }
     scenarioSourceLinks.clear();
     for (const [projectId, link] of Object.entries(result.data.links)) {
       scenarioSourceLinks.set(projectId, link);
     }
-    // The register was painted before this answer existed, so the column is repainted
-    // here; a refusal leaves the cells that are already shown rather than guessing.
-    if (host) refreshProjectRegister(host);
+    // The register was painted before this answer existed, so every register that asked
+    // for the column is repainted here - including the one that asked while this read was
+    // already in flight (p.24).
+    if (scenarioSourceLinksFollowUp) return;
+    repaintWaitingRegisters();
   })();
   scenarioSourceLinksInflight = run;
   run.finally(() => {
     if (scenarioSourceLinksInflight === run) scenarioSourceLinksInflight = null;
+    if (scenarioSourceLinksFollowUp) {
+      scenarioSourceLinksFollowUp = false;
+      // The hosts that are still queued are painted by this pass, not by the answer they
+      // had to wait for.
+      void prefetchScenarioSourceLinks();
+    }
   });
   return run;
 }

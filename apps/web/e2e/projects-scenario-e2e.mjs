@@ -1985,7 +1985,7 @@ async function main() {
       // corpus lines 15633-15643.
       await page.evaluate(`(() => {
         // If the probe reloaded the page, this is gone. Its survival at the end is the proof that the
-        // cell filled from the create's own re-read (main.ts:2361), not from a page the probe refreshed.
+        // cell filled from the create's own re-read (main.ts:2436), not from a page the probe refreshed.
         window.__sc19NoReload = "set-before-create";
         return true;
       })()`);
