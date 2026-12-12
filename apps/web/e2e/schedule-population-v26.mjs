@@ -77,6 +77,11 @@ mkdirSync(outDir, { recursive: true });
 const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
+// The window of 04:27:19Z also showed the second defect: the probe's own sign-off answers 401 (no session
+// yet) or 204 (session revoked), and both are the probe's intent, not the page's fault — yet the end-of-run
+// gate treats every /api/ 4xx as a failure. `deliberateSignOff` is the only window in which an /api/session
+// answer is tagged expected, so a real rejection from the app's own session read can never hide inside it.
+let deliberateSignOff = 0;
 const scenarios = [];
 const screenshots = [];
 
@@ -221,10 +226,27 @@ function expectedLineFor(locale, digest) {
 async function openSchedulePanel(page, url, locale) {
   // One signed-in administrator per locale run: the session is revoked through the product's
   // own route first, so neither locale's painted line can inherit the other's cached run.
-  const cleared = await page.evaluate(`(async () => (await fetch(${JSON.stringify(url + "/api/session")}, {
-    method: "DELETE", credentials: "same-origin",
-  })).status)()`, { awaitPromise: true });
+  //
+  // The window of 04:27:19Z spent itself on this call and died in four seconds. `launchChrome` opens its tab
+  // on `about:blank` (preview-e2e.mjs:2430), so the first line of this function used to evaluate a fetch
+  // before any navigation: from that document the preview origin is cross-origin, Chrome sent the request,
+  // the server answered 401, and the page still got `TypeError: Failed to fetch` — the probe failed on its
+  // own harness, not on the painted page. The sign-off therefore now runs on the product's own relative
+  // path from a document that is already on the preview origin, after a first navigation.
+  await page.navigate(`${url}/preview/login?next=%2Fapp%3Fview%3Dlive`, "form", `${locale} pre sign-off`);
+  deliberateSignOff += 1;
+  let cleared;
+  try {
+    cleared = await page.evaluate(`(async () => (await fetch("/api/session", {
+      method: "DELETE", credentials: "same-origin",
+    })).status)()`, { awaitPromise: true });
+  } finally {
+    deliberateSignOff -= 1;
+  }
+  // 401 on the first locale (a fresh temp profile has no session to revoke), 204 on the second (the previous
+  // locale's admin session), 405 if the route ever stops accepting the verb.
   assert(cleared === 204 || cleared === 401 || cleared === 405, `sign-off before ${locale} returned ${cleared}`);
+  // Reload the picker so the persona click runs on a document that carries neither locale's cookie.
   await page.navigate(`${url}/preview/login?next=%2Fapp%3Fview%3Dlive`, "form", `${locale} login`);
   const personas = await page.evaluate(`(() => {
     const forms = Array.from(document.querySelectorAll('form[action="/preview/login"]'));
@@ -303,7 +325,10 @@ async function main() {
     page.cdp.on("Network.responseReceived", (params) => {
       const target = params.response?.url ?? "";
       if (target.includes("/api/") && params.response.status >= 400) {
-        apiFailures.push({ status: params.response.status, url: target });
+        apiFailures.push({
+          status: params.response.status, url: target,
+          expected: deliberateSignOff > 0 && target.split("?")[0].endsWith("/api/session"),
+        });
       }
     });
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
