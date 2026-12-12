@@ -107,6 +107,9 @@ def test_catalogue_and_exports_use_authoritative_rows(tmp_path: Path) -> None:
             "code_assignments",
             "udf_definitions",
             "udf_values",
+            "baselines",
+            "baseline_activity_values",
+            "roles",
         }
         assert datasets["resources"]["importable"] is True
         assert datasets["activities"]["importable"] is True
