@@ -993,6 +993,75 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
                       ("ZONE", "Z-1", "ACTIVITY", "ACT-WB-2"))["metadata"]
         ) == {"source": "p6-import"}
 
+        # Baselines: verify identity, project association, and metadata
+        # The source seeded 2 baselines: BL-WB-PRIMARY (PRIMARY) and BL-WB-SECONDARY (SECONDARY)
+        assert len(before_source["baselines"]) == 2, "Source must have 2 baselines"
+        assert len(after_source["baselines"]) == 2, "Target must have 2 baselines after import"
+        
+        primary_baseline = _register(runtime, "baselines", DST, "BL-WB-PRIMARY")
+        assert primary_baseline["name"] == "Primary Baseline"
+        assert primary_baseline["baseline_type"] == "PRIMARY"
+        assert primary_baseline["notes"] == "Initial project baseline"
+        assert primary_baseline["source_revision"] == 0
+        
+        secondary_baseline = _register(runtime, "baselines", DST, "BL-WB-SECONDARY")
+        assert secondary_baseline["name"] == "Secondary Baseline"
+        assert secondary_baseline["baseline_type"] == "SECONDARY"
+        assert secondary_baseline["notes"] is None
+        
+        # Baseline activity values: verify all values and their references
+        # The source seeded 3 baseline activity values across 2 baselines
+        assert len(before_source["baseline_activity_values"]) == 3, "Source must have 3 baseline activity values"
+        assert len(after_source["baseline_activity_values"]) == 3, "Target must have 3 baseline activity values after import"
+        
+        # Verify PRIMARY baseline has 2 activity values
+        primary_activities = [
+            row for row in after_source["baseline_activity_values"]
+            if row["baseline_id"] == "BL-WB-PRIMARY"
+        ]
+        assert len(primary_activities) == 2, "PRIMARY baseline must have 2 activity values"
+        
+        # Verify SECONDARY baseline has 1 activity value
+        secondary_activities = [
+            row for row in after_source["baseline_activity_values"]
+            if row["baseline_id"] == "BL-WB-SECONDARY"
+        ]
+        assert len(secondary_activities) == 1, "SECONDARY baseline must have 1 activity value"
+        
+        # Verify specific baseline activity value fields
+        primary_act1 = next(
+            row for row in primary_activities if row["activity_id"] == "ACT-WB-1"
+        )
+        assert primary_act1["planned_start"] == "2026-01-10"
+        assert primary_act1["planned_finish"] == "2026-01-15"
+        assert primary_act1["budgeted_cost"] == "10000.00"
+        assert primary_act1["currency"] == "USD"
+        assert primary_act1["wbs_id"] == "WBS-WB-A"
+        assert primary_act1["earned_value_technique"] == "ACTIVITY_PERCENT_COMPLETE"
+        
+        # Roles: verify identity and hierarchy
+        # The source seeded 3 roles with hierarchy: SUPERINTENDENT → FOREMAN → OPERATOR
+        assert len(before_source["roles"]) == 3, "Source must have 3 roles"
+        assert len(after_source["roles"]) == 3, "Target must have 3 roles after import"
+        
+        superintendent = _register(runtime, "roles", DST, "ROLE-WB-SUPERINTENDENT")
+        assert superintendent["name"] == "Site Superintendent"
+        assert superintendent["description"] == "Overall site management"
+        assert superintendent["parent_role_id"] is None
+        assert superintendent["calculate_costs_from_units"] == 1
+        
+        foreman = _register(runtime, "roles", DST, "ROLE-WB-FOREMAN")
+        assert foreman["name"] == "General Foreman"
+        assert foreman["description"] == "Crew supervision"
+        assert foreman["parent_role_id"] == "ROLE-WB-SUPERINTENDENT"
+        assert foreman["calculate_costs_from_units"] == 1
+        
+        operator = _register(runtime, "roles", DST, "ROLE-WB-OPERATOR")
+        assert operator["name"] == "Equipment Operator"
+        assert operator["description"] is None
+        assert operator["parent_role_id"] == "ROLE-WB-FOREMAN"
+        assert operator["calculate_costs_from_units"] == 0
+
         # The source project is untouched by having been exported and imported.
         assert _fingerprints(_snapshot(runtime.app, cookie, SRC)) == _fingerprints(
             before_source
@@ -1267,6 +1336,78 @@ def _append_activity_on_the_source_root(content: bytes, project_id: str) -> byte
         return output.getvalue()
     finally:
         workbook.close()
+
+
+def test_workbook_apply_rolls_back_baselines_and_roles_on_later_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Prove baselines, baseline activity values, and roles roll back on failure.
+    
+    The workbook import order is: calendars, resources, roles, wbs, udf_definitions,
+    activities, udf_values, constraints, code_definitions, code_assignments,
+    assignments, costs, relationships, baselines, baseline_activity_values.
+    
+    This test injects a fault in activities (after roles would be written but before
+    baselines) and verifies that all earlier datasets including roles are rolled back.
+    """
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        _seed_entities(runtime, runtime.app, cookie, SRC)
+        content = _workbook_bytes(runtime.app, cookie, SRC)
+        before = _table_counts(runtime, DST)
+        
+        # Verify source has roles and baselines
+        source_counts = _table_counts(runtime, SRC)
+        assert source_counts["roles"] > 0, "Source must have roles to test rollback"
+        assert source_counts["baselines"] > 0, "Source must have baselines to test rollback"
+        assert source_counts["baseline_activity_values"] > 0, "Source must have baseline activity values"
+        
+        original = P6ActivityMasterAPI.create
+        state = {"fail": True}
+
+        def inject_fault(self, activity, *, auth_context):
+            if state["fail"]:
+                raise ActivityPersistenceError("ACTIVITY_PERSISTENCE_FAULT")
+            return original(self, activity, auth_context=auth_context)
+
+        monkeypatch.setattr(P6ActivityMasterAPI, "create", inject_fault)
+        status, failed = _wb_apply(runtime.app, cookie, DST, content, "wb-atomic-baselines-1")
+        assert status == 400, failed
+        assert failed["rolled_back"] is True
+        
+        # Verify all datasets rolled back, including roles and baselines
+        after_rollback = _table_counts(runtime, DST)
+        assert after_rollback == before, (
+            f"Rollback failed. Before: {before}, After: {after_rollback}"
+        )
+        assert after_rollback["roles"] == before["roles"], "Roles not rolled back"
+        assert after_rollback["baselines"] == before["baselines"], "Baselines not rolled back"
+        assert after_rollback["baseline_activity_values"] == before["baseline_activity_values"], (
+            "Baseline activity values not rolled back"
+        )
+        
+        # Retry should succeed
+        state["fail"] = False
+        status, retry = _wb_apply(runtime.app, cookie, DST, content, "wb-atomic-baselines-1")
+        assert status == 200, retry
+        assert retry["replayed"] is False
+        
+        # Verify retry created all datasets including roles and baselines
+        after_retry = _table_counts(runtime, DST)
+        assert after_retry["roles"] == before["roles"] + len(retry["created"]["roles"]), (
+            "Roles not created on retry"
+        )
+        assert after_retry["baselines"] == before["baselines"] + len(retry["created"]["baselines"]), (
+            "Baselines not created on retry"
+        )
+        assert after_retry["baseline_activity_values"] == before["baseline_activity_values"] + len(
+            retry["created"]["baseline_activity_values"]
+        ), "Baseline activity values not created on retry"
+    finally:
+        runtime.close()
 
 
 def test_workbook_apply_is_atomic_when_a_later_dataset_fails(

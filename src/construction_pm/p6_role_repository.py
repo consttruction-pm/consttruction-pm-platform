@@ -226,56 +226,66 @@ class SQLiteP6RoleRepository:
 
     def save(self, role: P6Role, *, expected_revision: int | None = None) -> P6Role:
         role.validate()
-        row = self.connection.execute(
-            "SELECT project_revision,name,description,record_revision,parent_role_id,"
-            "calculate_costs_from_units FROM p6_role "
-            "WHERE tenant_id=? AND project_id=? AND role_id=?",
-            (role.tenant_id, role.project_id, role.role_id),
-        ).fetchone()
-        if row is None:
-            if expected_revision not in (None, 0):
+        was_in_transaction = self.connection.in_transaction
+        if not was_in_transaction:
+            self.connection.execute("BEGIN IMMEDIATE")
+        try:
+            row = self.connection.execute(
+                "SELECT project_revision,name,description,record_revision,parent_role_id,"
+                "calculate_costs_from_units FROM p6_role "
+                "WHERE tenant_id=? AND project_id=? AND role_id=?",
+                (role.tenant_id, role.project_id, role.role_id),
+            ).fetchone()
+            if row is None:
+                if expected_revision not in (None, 0):
+                    raise ValueError("REVISION_CONFLICT")
+                stored = P6Role(
+                    role.tenant_id, role.project_id, role.project_revision, role.role_id,
+                    role.name, role.description, 1, role.parent_role_id,
+                    role.calculate_costs_from_units,
+                )
+                self.connection.execute(
+                    f"INSERT INTO p6_role ({_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (
+                        stored.tenant_id, stored.project_id, stored.project_revision,
+                        stored.role_id, stored.name, stored.description,
+                        stored.record_revision, stored.parent_role_id,
+                        int(stored.calculate_costs_from_units),
+                    ),
+                )
+                if not was_in_transaction:
+                    self.connection.commit()
+                return stored
+            current = int(row[3])
+            if expected_revision is not None and expected_revision != current:
+                raise ValueError("REVISION_CONFLICT")
+            if int(row[0]) != role.project_revision:
                 raise ValueError("REVISION_CONFLICT")
             stored = P6Role(
                 role.tenant_id, role.project_id, role.project_revision, role.role_id,
-                role.name, role.description, 1, role.parent_role_id,
+                role.name, role.description, current + 1, role.parent_role_id,
                 role.calculate_costs_from_units,
             )
             self.connection.execute(
-                f"INSERT INTO p6_role ({_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?)",
+                "UPDATE p6_role SET name=?,description=?,project_revision=?,record_revision=?,"
+                "parent_role_id=?,calculate_costs_from_units=? "
+                "WHERE tenant_id=? AND project_id=? AND role_id=? AND record_revision=?",
                 (
-                    stored.tenant_id, stored.project_id, stored.project_revision,
-                    stored.role_id, stored.name, stored.description,
+                    stored.name, stored.description, stored.project_revision,
                     stored.record_revision, stored.parent_role_id,
-                    int(stored.calculate_costs_from_units),
+                    int(stored.calculate_costs_from_units), stored.tenant_id,
+                    stored.project_id, stored.role_id, current,
                 ),
             )
-            self.connection.commit()
+            if self.connection.execute("SELECT changes()").fetchone()[0] != 1:
+                raise ValueError("REVISION_CONFLICT")
+            if not was_in_transaction:
+                self.connection.commit()
             return stored
-        current = int(row[3])
-        if expected_revision is not None and expected_revision != current:
-            raise ValueError("REVISION_CONFLICT")
-        if int(row[0]) != role.project_revision:
-            raise ValueError("REVISION_CONFLICT")
-        stored = P6Role(
-            role.tenant_id, role.project_id, role.project_revision, role.role_id,
-            role.name, role.description, current + 1, role.parent_role_id,
-            role.calculate_costs_from_units,
-        )
-        self.connection.execute(
-            "UPDATE p6_role SET name=?,description=?,project_revision=?,record_revision=?,"
-            "parent_role_id=?,calculate_costs_from_units=? "
-            "WHERE tenant_id=? AND project_id=? AND role_id=? AND record_revision=?",
-            (
-                stored.name, stored.description, stored.project_revision,
-                stored.record_revision, stored.parent_role_id,
-                int(stored.calculate_costs_from_units), stored.tenant_id,
-                stored.project_id, stored.role_id, current,
-            ),
-        )
-        if self.connection.execute("SELECT changes()").fetchone()[0] != 1:
-            raise ValueError("REVISION_CONFLICT")
-        self.connection.commit()
-        return stored
+        except Exception:
+            if not was_in_transaction and self.connection.in_transaction:
+                self.connection.rollback()
+            raise
 
     def get(self, tenant_id: str, project_id: str, project_revision: int, role_id: str) -> P6Role | None:
         row = self.connection.execute(
@@ -302,19 +312,22 @@ class SQLiteP6RoleRepository:
         *,
         expected_revision: int,
     ) -> dict[str, int]:
-        row = self.connection.execute(
-            "SELECT project_revision,record_revision FROM p6_role "
-            "WHERE tenant_id=? AND project_id=? AND role_id=?",
-            (tenant_id, project_id, role_id),
-        ).fetchone()
-        if row is None:
-            raise ValueError("ROLE_NOT_FOUND")
-        if int(row[0]) != project_revision or int(row[1]) != expected_revision:
-            raise ValueError("REVISION_CONFLICT")
-        _assert_deletable(
-            self.connection, "?", _sqlite_table_exists, tenant_id, project_id, role_id
-        )
+        was_in_transaction = self.connection.in_transaction
+        if not was_in_transaction:
+            self.connection.execute("BEGIN IMMEDIATE")
         try:
+            row = self.connection.execute(
+                "SELECT project_revision,record_revision FROM p6_role "
+                "WHERE tenant_id=? AND project_id=? AND role_id=?",
+                (tenant_id, project_id, role_id),
+            ).fetchone()
+            if row is None:
+                raise ValueError("ROLE_NOT_FOUND")
+            if int(row[0]) != project_revision or int(row[1]) != expected_revision:
+                raise ValueError("REVISION_CONFLICT")
+            _assert_deletable(
+                self.connection, "?", _sqlite_table_exists, tenant_id, project_id, role_id
+            )
             removed = _delete_owned_facts(
                 self.connection, "?", _sqlite_table_exists, tenant_id, project_id, role_id
             )
@@ -326,12 +339,14 @@ class SQLiteP6RoleRepository:
             )
             if cursor.rowcount != 1:
                 raise ValueError("REVISION_CONFLICT")
-            self.connection.commit()
+            if not was_in_transaction:
+                self.connection.commit()
+            removed["p6_role"] = 1
+            return removed
         except Exception:
-            self.connection.rollback()
+            if not was_in_transaction and self.connection.in_transaction:
+                self.connection.rollback()
             raise
-        removed["p6_role"] = 1
-        return removed
 
 
 class PostgresP6RoleRepository:

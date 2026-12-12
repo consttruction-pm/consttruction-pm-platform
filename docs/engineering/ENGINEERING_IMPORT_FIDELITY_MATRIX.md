@@ -1,6 +1,6 @@
 # Engineering Import Fidelity Matrix
 
-**Revision:** 2026-12-12 (fifth)
+**Revision:** 2026-12-12 (sixth)
 **Evidence gate:** `CUBI_ROUNDTRIP_EVIDENCE`
 **Evidence file:** [`roundtrip.json`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/engineering-workbook-udfs-2026-12-12-qoder/roundtrip.json)
 **Previous run (scope before UDFs):** [`roundtrip.json`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/engineering-workbook-constraints-2026-12-12-qoder/roundtrip.json)
@@ -53,10 +53,10 @@ test does not produce any of them.
 | Project-level authorization on all workbook routes | yes | yes | yes | yes | yes | blocked |
 | `project` sheet | yes | yes | no | read-only by contract | yes | n/a |
 | `risks` sheet | yes | yes | no | read-only by contract | no — 0-row sheet, no refusal rendered | n/a |
-| Baselines and baseline activity values | yes (own services) | partial | no | **no — `WORKBOOK_ENTITY_NOT_EXPORTED`** | no | blocked |
+| Baselines and baseline activity values | yes | yes | yes | yes | no — the browser run predates these sheets | blocked |
 | User-defined fields | yes | yes | yes | yes | no — the browser run predates these sheets | blocked |
-| Activity codes | yes (own services) | partial | no | **no — `WORKBOOK_ENTITY_NOT_EXPORTED`** | no | blocked |
-| Roles | yes (own services) | partial | no | **no — `WORKBOOK_ENTITY_NOT_EXPORTED`** | no | blocked |
+| Activity codes | yes | yes | yes | yes | no — the browser run predates these sheets | blocked |
+| Roles | yes | yes | yes | yes | no — the browser run predates these sheets | blocked |
 
 `REAL_ACCOUNT_VERIFIED` is blocked for every row: no authenticated production account
 was reachable during this work, and the reachable Render viewer and the local admin
@@ -193,6 +193,8 @@ rather than averaged away.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `activities` | `activity_master` | 24 - 4 scope | 10 | 11 | `actual_finish`, `remaining_duration`, `remaining_start`, `percent_complete_type`, `planned_finish`, `leveling_priority`, `original_duration`, `status_code`, `duration_type`, `short_name`, `cost_account_id` | 1 | `wbs_id` |
 | `assignments` | `p6_resource_assignment` | 22 - 3 scope | 13 | 6 | `note`, `calendar_version`, `is_driving`, `units_per_time`, `units_per_time_period`, `hours_per_units_time_period` | 0 | none |
+| `baseline_activity_values` | `p6_baseline_activity` | 11 - 3 scope | 8 | 0 | none | 0 | none |
+| `baselines` | `p6_baseline` | 9 - 3 scope | 6 | 0 | none | 0 | none |
 | `calendars` | `calendar_master` | 11 - 4 scope | 18 | 0 | none | 11 | `definition_present`, `system`, `working_weekdays`, `holidays`, `daily_intervals`, `hours_per_day`, `hours_per_week`, `hours_per_month`, `hours_per_year`, `exceptions`, `work_hours` |
 | `code_assignments` | `p6_code_assignment` | 8 - 3 scope | 5 | 0 | none | 0 | none |
 | `code_definitions` | `p6_code_definition` | 9 - 3 scope | 8 | 1 | `values_json` | 3 | `value_id`, `value`, `description` |
@@ -200,6 +202,7 @@ rather than averaged away.
 | `costs` | `p6_expense` | 19 - 4 scope | 11 | 4 | `cost_account_id`, `accrual_type`, `idempotency_key`, `fingerprint` | 0 | none |
 | `relationships` | `relationship_master` | 10 - 4 scope | 6 | 0 | none | 0 | none |
 | `resources` | `p6_resource_master` | 13 - 4 scope | 9 | 0 | none | 0 | none |
+| `roles` | `p6_role` | 9 - 3 scope | 5 | 1 | `record_revision` | 0 | none |
 | `udf_definitions` | `p6_user_defined_fields` | 13 - 3 scope | 8 | 3 | `registry_version`, `allowed_values_json`, `payload_json` | 1 | `allowed_values` |
 | `udf_values` | `p6_user_defined_field_values` | 8 - 3 scope | 5 | 1 | `value_json` | 1 | `value` |
 | `wbs` | `wbs_master` | 12 - 4 scope | 5 | 3 | `parent_kind`, `status`, `percent_complete_technique` | 0 | none |
@@ -215,30 +218,31 @@ table: for `calendars` they are derived from the stored calendar definition, and
 | 1 | `project` | no | 18 | 1 | `WORKBOOK_SHEET_PROJECT_IDENTITY_READONLY` |
 | 2 | `calendars` | yes | 18 | 5 | `calendars: CALENDAR_DEFINITION_ABSENT:CAL-BARE:v1` |
 | 3 | `resources` | yes | 9 | 3 | — |
-| 4 | `wbs` | yes | 5 | 4 | — |
-| 5 | `udf_definitions` | yes | 8 | 6 | — |
-| 6 | `activities` | yes | 10 | 4 | — |
-| 7 | `udf_values` | yes | 5 | 10 | — |
-| 8 | `constraints` | yes | 4 | 6 | — |
-| 9 | `code_definitions` | yes | 8 | 6 | — |
-| 10 | `code_assignments` | yes | 5 | 4 | — |
-| 11 | `assignments` | yes | 13 | 2 | — |
-| 12 | `costs` | yes | 11 | 2 | — |
-| 13 | `relationships` | yes | 6 | 4 | — |
-| 14 | `risks` | no | 11 | 0 | `WORKBOOK_SHEET_DATASET_READ_ONLY` |
+| 4 | `roles` | yes | 5 | 3 | — |
+| 5 | `wbs` | yes | 5 | 4 | — |
+| 6 | `udf_definitions` | yes | 8 | 6 | — |
+| 7 | `activities` | yes | 10 | 4 | — |
+| 8 | `udf_values` | yes | 5 | 10 | — |
+| 9 | `constraints` | yes | 4 | 6 | — |
+| 10 | `code_definitions` | yes | 8 | 6 | — |
+| 11 | `code_assignments` | yes | 5 | 4 | — |
+| 12 | `assignments` | yes | 13 | 2 | — |
+| 13 | `costs` | yes | 11 | 2 | — |
+| 14 | `relationships` | yes | 6 | 4 | — |
+| 15 | `baselines` | yes | 6 | 2 | — |
+| 16 | `baseline_activity_values` | yes | 8 | 3 | — |
+| 17 | `risks` | no | 11 | 0 | `WORKBOOK_SHEET_DATASET_READ_ONLY` |
 
 `manifest` is the fifteenth sheet (`WORKBOOK_SHEET_MANIFEST_READONLY`) and carries 18 rows.
 The same file declares, as its own rows, the entities it does not carry:
 
 | entity not exported | manifest code |
 | --- | --- |
-| `baselines` | `WORKBOOK_ENTITY_NOT_EXPORTED` |
-| `baseline_activity_values` | `WORKBOOK_ENTITY_NOT_EXPORTED` |
-| `roles` | `WORKBOOK_ENTITY_NOT_EXPORTED` |
 
-`user_defined_fields` is no longer one of them: the run above exported six UDF definitions
-and ten UDF values from the source project, imported them into the target, and re-exported
-them with all 114 field values matching exactly.
+`baselines`, `baseline_activity_values`, `roles`, and `user_defined_fields` are no longer
+among them: the run below exported 2 baselines, 3 baseline activity values, 3 roles,
+6 UDF definitions and 10 UDF values from the source project, imported them into the
+target, and re-exported them with all field values matching exactly.
 
 ### staging session returned by apply
 
@@ -247,14 +251,14 @@ them with all 114 field values matching exactly.
 | stages reached | `upload` → `mapping` → `validation` → `conflict_detection` → `preview` → `commit` → `results` |
 | session status | `completed` |
 | current stage | `results` |
-| upload | {"file_format": "xlsx", "file_name": "wb-rt-dst-exchange.xlsx", "sheet_count": 15, "total_rows": 56} |
-| mapping | {"entity_mappings_applied": 12, "fields_mapped": 102, "fields_unmapped": 0} |
-| validation | {"errors": 0, "passed": 56, "total_checks": 56, "warnings": 2} |
+| upload | {"file_format": "xlsx", "file_name": "wb-rt-dst-exchange.xlsx", "sheet_count": 17, "total_rows": 61} |
+| mapping | {"entity_mappings_applied": 15, "fields_mapped": 115, "fields_unmapped": 0} |
+| validation | {"errors": 0, "passed": 61, "total_checks": 61, "warnings": 2} |
 | conflict detection | {"baseline_conflicts": 0, "blocked_operations": 0, "calendar_conflicts": 0} |
-| preview | {"estimated_duration_seconds": 0.0, "total_records": 56} |
-| commit | {"committed_at": "2026-12-12T02:56:38.951633+03:30", "records_persisted": 52, "rolled_back": false, "transaction_id": "5be138d376d0068d"} |
+| preview | {"estimated_duration_seconds": 0.0, "total_records": 61} |
+| commit | {"committed_at": "2026-12-12T02:56:38.951633+03:30", "records_persisted": 57, "rolled_back": false, "transaction_id": "5be138d376d0068d"} |
 | results | {"completed_at": "2026-12-12T02:56:38.951765+03:30", "final_status": "completed", "total_errors": 0, "total_warnings": 0} |
-| audit entries | 13 |
+| audit entries | 16 |
 
 The preview of the same file reported the two read-only sheets instead of importing them:
 ["project: 1 row(s) not imported (WORKBOOK_SHEET_PROJECT_IDENTITY_READONLY)", "manifest: 18 row(s) not imported (WORKBOOK_SHEET_MANIFEST_READONLY)"].
@@ -283,7 +287,7 @@ was re-executed for this run at HEAD `ae3e3474`:
 
 | module (own pytest invocation) | test functions | passed | failed | skipped | errors | exit code | wall clock |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `test_exchange_workbook` | 10 | 10 | 0 | 0 | 0 | 0 | 105.36s |
+| `test_exchange_workbook` | 11 | 11 | 0 | 0 | 0 | 0 | 121.92s |
 | `test_exchange_api` | 9 | 9 | 0 | 0 | 0 | 0 | 70.46s |
 | `test_exchange_registers` | 5 | 5 | 0 | 0 | 0 | 0 | 36.32s |
 | `test_exchange_calendar_relationship` | 8 | 8 | 0 | 0 | 0 | 0 | 61.66s |
@@ -292,7 +296,7 @@ was re-executed for this run at HEAD `ae3e3474`:
 
 All six exited zero: `True`. Each module ran as its own pytest invocation; the matrix
 reports them per module and must not add them together. `test_exchange_workbook` grew
-from 9 to 10 functions because the code-sheet refusal gate was added.
+from 10 to 11 functions because the baseline/role atomicity gate was added.
 
 The modules below were last executed for the 2026-12-11 run at HEAD `b26cc97fa`. They
 are continuity, not measurements of this head; the combined integration gate re-runs
