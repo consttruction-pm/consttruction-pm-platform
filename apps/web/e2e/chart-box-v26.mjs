@@ -991,7 +991,7 @@ async function main() {
       assert(/Total Width/.test(state.totalLabel), `tfoot label is ${JSON.stringify(state.totalLabel)}`);
       await capture(page, "s1-dialog");
       await closeDialog(page);
-      return { model, rows: state.rows.length, legends: state.legends };
+      return { model, rows: state.rows.length, headers: state.headers, legends: state.legends };
     });
 
     await scenario("S2", "Alt-V, X reaches the same dialog through real key events", async () => {

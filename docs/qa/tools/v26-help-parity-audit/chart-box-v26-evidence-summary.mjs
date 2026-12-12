@@ -325,7 +325,9 @@ p();
 if (S6.freed?.victim) {
   p(`The box already held all five information types when S6 opened, so the type to Add was made the way a`);
   p(`user makes one: Delete took \`${one(S6.freed.victim)}\` out at layout revision ${S6.freed.revision}, the`);
-  p(`palette offered it again, and the restore round then took ${len(S6.adds)} Add(s) through the same control.`);
+  // `adds` is the harness's count, not a list: len() would read a number as zero Add(s) and
+  // understate the very round this paragraph exists to report.
+  p(`palette offered it again, and the restore round then took ${Array.isArray(S6.adds) ? len(S6.adds) : (S6.adds ?? 0)} Add(s) through the same control.`);
   p(`Setup in the baseline was allowed to reopen the dialog through the menu; nothing in this row did.`);
   p();
 }
