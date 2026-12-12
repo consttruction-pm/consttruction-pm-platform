@@ -230,6 +230,12 @@ async function dialogState(page) {
     const text = (selector) => dialog.querySelector(selector)?.textContent?.trim().replace(/\\s+/g, " ") ?? "";
     const rows = [...dialog.querySelectorAll("[data-chart-box-row]")].map((row) => ({
       field: row.getAttribute("data-chart-box-row"),
+      // The rendered attribute beside the live property: a number input whose .value differs from
+      // its value="" attribute was rewritten after the render - the browser's own form restore does
+      // that too - and that is the one case where the grid can disagree with the Total Width the
+      // same render pass wrote.
+      widthAttr: row.querySelector("[data-chart-box-width]")?.getAttribute("value") ?? null,
+      heightAttr: row.querySelector("[data-chart-box-height]")?.getAttribute("value") ?? null,
       width: Number(row.querySelector("[data-chart-box-width]")?.value ?? -1),
       height: Number(row.querySelector("[data-chart-box-height]")?.value ?? -1),
       widthLimits: {
@@ -256,6 +262,10 @@ async function dialogState(page) {
       totalText: text("[data-chart-box-total]"),
       totalLabel: text("tfoot th"),
       sampleOrder: [...dialog.querySelectorAll("[data-chart-box-sample-line]")].map((line) => line.getAttribute("data-chart-box-sample-line")),
+      // The sample lines carry their width in an inline style written in the same render pass as the
+      // inputs, so they say which of the two the model actually produced.
+      sampleStyles: [...dialog.querySelectorAll("[data-chart-box-sample-line]")].map((line) => [line.getAttribute("data-chart-box-sample-line"), line.getAttribute("style")]),
+      dialogs: document.querySelectorAll(${JSON.stringify(DIALOG)}).length,
       sampleNode: dialog.querySelector("[data-chart-box-sample]")?.getAttribute("style") ?? "",
       sampleTotal: Number(dialog.querySelector("[data-chart-box-sample]")?.getAttribute("data-chart-box-sample-total") ?? -1),
       addOptions: [...(dialog.querySelector("[data-chart-box-add-field]")?.options ?? [])].map((option) => option.value).filter(Boolean),
@@ -730,8 +740,12 @@ async function main() {
       const state = await openDialogByMenu(page);
       const field = state.rows[0].field;
       const before = await storedLayout(page);
-      note("dialog rows", state.rows.map((row) => [row.field, row.width, row.height]));
+      note("dialog rows", state.rows.map((row) => [row.field, `attr ${row.widthAttr}x${row.heightAttr}`, `prop ${row.width}x${row.height}`]));
+      note("dialog render", { total: state.total, dialogs: state.dialogs, sample: state.sampleStyles });
       note("stored sizes", before?.sizes ?? null);
+      // The chart paints from the same stored presentation, so a grid that disagrees with the paint
+      // is a state problem in the shell rather than a value the server never got.
+      note("painted at open", await paintedBox(page));
       // The boundary values the dialog's own inputs declare, so the run proves the limits are wired
       // without asking a number field to submit a value it is configured to reject.
       await setFieldInput(page, "width", field, 400);
@@ -782,7 +796,15 @@ async function main() {
         return select.value;
       })()`);
       assert(added === missing, `choosing the information type: ${added}`);
-      const addWrite = await applyAction(page, "add");
+      note("open after the type is chosen", { open: (await dialogState(page)).open, writes: writes() });
+      const addWrite = await applyAction(page, "add").catch(async (error) => {
+        // The last run timed out here with the dialog gone, and the write had still landed. What the
+        // DOM looked like at that moment is the difference between a re-render that dropped the
+        // reopen and a change handler that submitted the form without the Apply marker.
+        const after = await dialogState(page);
+        note("Add submit left", { open: after.open, present: after.present, dialogs: after.dialogs, rows: after.rows.map((row) => [row.field, `attr ${row.widthAttr}x${row.heightAttr}`, `prop ${row.width}x${row.height}`]), writesNow: writes() });
+        throw error;
+      });
       assert(addWrite.writesAfter > addWrite.writesBefore, "Add issued no layout write");
       const grown = await dialogState(page);
       assert(grown.rows.some((row) => row.field === missing), `Add did not put ${missing} in the grid: ${JSON.stringify(grown.rows.map((row) => row.field))}`);
