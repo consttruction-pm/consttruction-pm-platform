@@ -155,6 +155,31 @@ function writes() {
   return apiCalls.filter((call) => call.kind === "request" && call.method === "POST" && call.url.includes(LAYOUT_PATH_FRAGMENT)).length;
 }
 
+/**
+ * Wait for the page's layout writes to stop arriving, then report how many were issued since a baseline.
+ * The baseline has to be read before the click that caused them: a publish starts the moment the control
+ * is pressed, so a count taken afterwards has already swallowed it - which is how the first version of
+ * this gate scored the priming submit as zero writes. A publish still in flight when the count is read
+ * belongs to this action too, which is exactly how the duplicate the serial publish turned away from a
+ * 409 was almost missed.
+ */
+async function settleWrites(page, { since = writes(), quietMs = 900, maxMs = 8000 } = {}) {
+  let last = writes();
+  let stableSince = Date.now();
+  const until = Date.now() + maxMs;
+  while (Date.now() < until) {
+    await sleep(300);
+    const now = writes();
+    if (now !== last) {
+      last = now;
+      stableSince = Date.now();
+      continue;
+    }
+    if (Date.now() - stableSince >= quietMs) break;
+  }
+  return { issued: last - since, total: last };
+}
+
 /** Each layout POST paired with the status the layout route answered it with. */
 function writeLedger() {
   return layoutWrites.map((write) => {
@@ -499,7 +524,12 @@ async function applyAction(page, value) {
     throw new Error(`${error.message} :: trace ${JSON.stringify(await dialogTrace(page))}`);
   });
   await sleep(500);
-  return { writesBefore: before, writesAfter: writes() };
+  const settled = await settleWrites(page, { since: before });
+  // One click of one of Help's six controls is one accepted write. A second write behind the first is
+  // the same edit published twice: before the serial publish it showed up as a refused revision, and
+  // after it it silently spends a layout revision, so the count is scored rather than the direction.
+  assert(settled.issued === 1, `apply ${value} issued ${settled.issued} layout write(s), not one (${settled.total} total)`);
+  return { writesBefore: before, writesAfter: settled.total, issued: settled.issued };
 }
 
 /** Submit through OK, which applies the patch and closes the dialog. */
@@ -514,7 +544,10 @@ async function submitDialog(page) {
   assert(clicked === "clicked", `OK submit: ${clicked}`);
   for (let attempt = 0; attempt < 40 && (await dialogState(page)).open; attempt += 1) await sleep(150);
   await sleep(700);
-  return { writesBefore: before, writesAfter: writes() };
+  const settled = await settleWrites(page, { since: before });
+  // The same rule as the six controls: pressing OK applies the dialog once.
+  assert(settled.issued === 1, `OK issued ${settled.issued} layout write(s), not one (${settled.total} total)`);
+  return { writesBefore: before, writesAfter: settled.total, issued: settled.issued };
 }
 
 async function setFieldInput(page, kind, field, value) {
@@ -1268,6 +1301,10 @@ async function main() {
 
     await scenario("S7", "The box survives a reload of the app and comes back as the server stored it", async () => {
       const before = needStored(await storedLayout(page), "nothing was stored for the reload to read back");
+      // Reading the stored box back is not a save. Every scenario above this line ends by waiting for
+      // the page's writes to settle, so anything counted from here on was issued by the reload, the
+      // re-entry, the reopen or the close - none of which Help documents as a write.
+      const writesAtStart = (await settleWrites(page)).total;
       await page.navigate(`${baseUrl}/app?view=live`, null, "reload the workspace app");
       const reentered = await enterProject(page);
       const painted = await paintedBox(page);
@@ -1281,13 +1318,15 @@ async function main() {
       assert(JSON.stringify(state.rows.map((row) => row.field)) === JSON.stringify(before.template), "the dialog reopened on a different box");
       await capture(page, "s7-reloaded");
       await closeDialog(page);
-      return { revision: before.revision, order: before.template, sizes: before.sizes, launcherReentry: reentered };
+      const wroteOnReload = (await settleWrites(page)).total - writesAtStart;
+      assert(wroteOnReload === 0, `the reload path issued ${wroteOnReload} layout write(s); Help's reload reads the stored box back and saves nothing`);
+      return { revision: before.revision, order: before.template, sizes: before.sizes, launcherReentry: reentered, writesOnReload: wroteOnReload };
     });
 
     await scenario("S8", "Cancel writes nothing and leaves the painted box exactly as it was", async () => {
       const paintedBefore = await paintedBox(page);
       const storedBefore = needStored(await storedLayout(page), "Cancel had no stored box to leave alone");
-      const writesBefore = writes();
+      const writesBefore = (await settleWrites(page)).total;
       const state = await openDialogByMenu(page);
       const field = state.rows[0].field;
       await setFieldInput(page, "width", field, 333);
@@ -1301,7 +1340,8 @@ async function main() {
       for (let attempt = 0; attempt < 40 && (await dialogState(page)).open; attempt += 1) await sleep(150);
       assert(!(await dialogState(page)).open, "Cancel did not close the dialog");
       await sleep(600);
-      assert(writes() === writesBefore, `Cancel wrote to the layout route (${writesBefore} -> ${writes()})`);
+      const writesAfterCancel = (await settleWrites(page)).total;
+      assert(writesAfterCancel === writesBefore, `Cancel wrote to the layout route (${writesBefore} -> ${writesAfterCancel})`);
       const storedAfter = needStored(await storedLayout(page), "the stored box vanished during Cancel");
       assert(JSON.stringify(storedAfter.sizes?.[field]) === JSON.stringify(storedBefore.sizes?.[field]), `Cancel changed the stored size of ${field} to ${JSON.stringify(storedAfter.sizes?.[field])}`);
       assert(storedAfter.revision === storedBefore.revision, `Cancel bumped the layout revision (${storedBefore.revision} -> ${storedAfter.revision})`);
