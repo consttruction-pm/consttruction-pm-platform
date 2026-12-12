@@ -58,6 +58,12 @@ from .exchange_persistence import (
 from .observability import OperationalMetrics
 from .production_readiness import StructuredEventLogger
 from .p6_activity_master_api import P6ActivityMasterAPI
+from .p6_baseline_api import P6BaselineAPI
+from .p6_baseline_repository import P6Baseline, P6BaselinePersistenceError
+from .p6_baseline_activity_repository import (
+    P6BaselineActivity,
+    P6BaselineActivityPersistenceError,
+)
 from .p6_calendar_api import P6CalendarAPI, P6CalendarAPIError
 from .p6_constraint_api import (
     CONSTRAINT_UNSUPPORTED_ACTIVITY_TYPES,
@@ -83,6 +89,7 @@ from .p6_resource_assignment_repository import (
 )
 from .p6_resource_master_api import P6ResourceAPI
 from .p6_resource_master_repository import RESOURCE_TYPES, P6Resource
+from .p6_role_repository import P6Role, P6RolePersistenceError
 from .p6_udf_value_api import P6UserDefinedFieldValueAPI
 from .p6_user_defined_field_values_repository import (
     P6DurationValue,
@@ -265,6 +272,38 @@ UDF_SUPPORTED_DATA_TYPES = frozenset({
     "string", "date", "datetime", "duration", "decimal", "double", "cost",
     "percentage", "integer", "boolean", "enum",
 })
+# A baseline is a named snapshot of project state at a point in time. The
+# baseline_type discriminator records whether it is the primary, secondary,
+# tertiary or user-selected baseline.
+BASELINE_COLUMNS = (
+    "baseline_id",
+    "name",
+    "baseline_type",
+    "source_revision",
+    "created_at",
+    "notes",
+)
+# A baseline activity value is the planned state of one activity as captured
+# when the baseline was taken. The identity is (baseline_id, activity_id).
+BASELINE_ACTIVITY_VALUE_COLUMNS = (
+    "baseline_id",
+    "activity_id",
+    "planned_start",
+    "planned_finish",
+    "budgeted_cost",
+    "currency",
+    "wbs_id",
+    "earned_value_technique",
+)
+# A role is a skill that can be assigned to activities before a named resource
+# is known. parent_role_id organises the dictionary as a hierarchy.
+ROLE_COLUMNS = (
+    "role_id",
+    "name",
+    "description",
+    "parent_role_id",
+    "calculate_costs_from_units",
+)
 # How an import resolves the file's WBS root against the one project-parent
 # node the target project is allowed to have.
 WBS_ROOT_POLICIES = ("reject", "map")
@@ -286,6 +325,9 @@ EXCHANGE_DATASETS: dict[str, dict[str, Any]] = {
     "code_assignments": {"columns": CODE_ASSIGNMENT_COLUMNS, "importable": True},
     "udf_definitions": {"columns": UDF_DEFINITION_COLUMNS, "importable": True},
     "udf_values": {"columns": UDF_VALUE_COLUMNS, "importable": True},
+    "baselines": {"columns": BASELINE_COLUMNS, "importable": True},
+    "baseline_activity_values": {"columns": BASELINE_ACTIVITY_VALUE_COLUMNS, "importable": True},
+    "roles": {"columns": ROLE_COLUMNS, "importable": True},
 }
 MAX_IMPORT_CHARS = 1_000_000
 MAX_XLSX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
@@ -376,6 +418,7 @@ PROJECT_COLUMNS = (
 WORKBOOK_IMPORT_ORDER = (
     "calendars",
     "resources",
+    "roles",
     "wbs",
     "udf_definitions",
     "activities",
@@ -386,6 +429,8 @@ WORKBOOK_IMPORT_ORDER = (
     "assignments",
     "costs",
     "relationships",
+    "baselines",
+    "baseline_activity_values",
 )
 WORKBOOK_SHEET_ORDER = ("project",) + WORKBOOK_IMPORT_ORDER + ("risks",)
 WORKBOOK_MANIFEST_SHEET = "manifest"
@@ -407,11 +452,7 @@ WORKBOOK_READ_ONLY_SHEETS = {
 }
 # Entities the mission asks a round trip to carry but no dataset covers yet. They
 # are stated in the manifest so their absence is a known gap, not a hidden one.
-WORKBOOK_UNEXPORTED_ENTITIES = (
-    {"entity": "baselines", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
-    {"entity": "baseline_activity_values", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
-    {"entity": "roles", "code": "WORKBOOK_ENTITY_NOT_EXPORTED"},
-)
+WORKBOOK_UNEXPORTED_ENTITIES = ()
 WORKBOOK_SCHEMA_VERSION = "p6-exchange-workbook.v1"
 _TYPED_XLSX_COLUMNS["project"] = (
     frozenset({"activity_id_increment"}),
@@ -431,6 +472,9 @@ _KNOWN_APPLY_ERRORS = (
     P6DataLimitError,
     P6UserDefinedFieldPersistenceError,
     P6UserDefinedFieldValuePersistenceError,
+    P6BaselinePersistenceError,
+    P6BaselineActivityPersistenceError,
+    P6RolePersistenceError,
 )
 
 
@@ -1151,6 +1195,9 @@ class ExchangeService:
     code_assignment_api: P6CodeAssignmentAPI | None = None
     udf_definition_service: P6UserDefinedFieldApplicationService | None = None
     udf_value_service: P6UserDefinedFieldValueApplicationService | None = None
+    baseline_api: P6BaselineAPI | None = None
+    baseline_activity_repository: object | None = None
+    role_repository: object | None = None
     metrics: OperationalMetrics | None = None
     logger: StructuredEventLogger | None = None
 
@@ -1551,6 +1598,65 @@ class ExchangeService:
                     )
             rows.sort(key=lambda r: (r["object_id"], r["udf_id"]))
             return UDF_VALUE_COLUMNS, rows, warnings
+        if dataset == "baselines":
+            if self.baseline_api is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            rows = [
+                {
+                    "baseline_id": dto["baseline"]["baseline_id"],
+                    "name": dto["baseline"]["name"],
+                    "baseline_type": dto["baseline"]["baseline_type"],
+                    "source_revision": dto["baseline"]["source_revision"],
+                    "created_at": dto["baseline"]["created_at"],
+                    "notes": dto["baseline"].get("notes") or "",
+                }
+                for dto in sorted(
+                    self.baseline_api.list(scope, auth_context=context),
+                    key=lambda dto: dto["baseline"]["baseline_id"],
+                )
+            ]
+            return BASELINE_COLUMNS, rows, warnings
+        if dataset == "baseline_activity_values":
+            if self.baseline_api is None or self.baseline_activity_repository is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            rows = []
+            for dto in self.baseline_api.list(scope, auth_context=context):
+                baseline_id = dto["baseline"]["baseline_id"]
+                values = self.baseline_activity_repository.list(scope, baseline_id)
+                for v in sorted(values, key=lambda v: v.activity_id):
+                    rows.append(
+                        {
+                            "baseline_id": baseline_id,
+                            "activity_id": v.activity_id,
+                            "planned_start": v.planned_start.isoformat(),
+                            "planned_finish": v.planned_finish.isoformat(),
+                            "budgeted_cost": _decimal_text(v.budgeted_cost),
+                            "currency": v.currency,
+                            "wbs_id": v.wbs_id or "",
+                            "earned_value_technique": v.earned_value_technique,
+                        }
+                    )
+            rows.sort(key=lambda r: (r["baseline_id"], r["activity_id"]))
+            return BASELINE_ACTIVITY_VALUE_COLUMNS, rows, warnings
+        if dataset == "roles":
+            if self.role_repository is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            rows = [
+                {
+                    "role_id": item.role_id,
+                    "name": item.name,
+                    "description": item.description or "",
+                    "parent_role_id": item.parent_role_id or "",
+                    "calculate_costs_from_units": "true" if item.calculate_costs_from_units else "false",
+                }
+                for item in sorted(
+                    self.role_repository.list(
+                        scope.tenant_id, scope.project_id, scope.project_revision
+                    ),
+                    key=lambda item: item.role_id,
+                )
+            ]
+            return ROLE_COLUMNS, rows, warnings
         stored = sorted(
             self.risk_store.list_risks(scope.tenant_id, scope.project_id),
             key=lambda item: item.risk.risk_id,
@@ -2818,6 +2924,67 @@ class ExchangeService:
             self._verify_udf_values(scope, rows)
             return created
 
+        if dataset == "baselines":
+            if self.baseline_api is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            created = []
+            for row in sorted(rows, key=lambda item: item["baseline_id"]):
+                baseline = P6Baseline(
+                    scope=scope,
+                    baseline_id=row["baseline_id"],
+                    name=row["name"],
+                    baseline_type=row["baseline_type"],
+                    source_revision=int(row["source_revision"]),
+                    created_at=row["created_at"],
+                    notes=row["notes"] or None,
+                )
+                self.baseline_api.create(baseline, auth_context=context)
+                created.append(row["baseline_id"])
+            return created
+
+        if dataset == "baseline_activity_values":
+            if self.baseline_activity_repository is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            # Group values by baseline_id so save_many can batch them.
+            by_baseline: dict[str, list[P6BaselineActivity]] = {}
+            created = []
+            for row in rows:
+                value = P6BaselineActivity(
+                    scope=scope,
+                    baseline_id=row["baseline_id"],
+                    activity_id=row["activity_id"],
+                    planned_start=date.fromisoformat(row["planned_start"]),
+                    planned_finish=date.fromisoformat(row["planned_finish"]),
+                    budgeted_cost=_parse_decimal(row["budgeted_cost"]),
+                    currency=row["currency"],
+                    wbs_id=row["wbs_id"] or None,
+                    earned_value_technique=row["earned_value_technique"],
+                )
+                by_baseline.setdefault(row["baseline_id"], []).append(value)
+                created.append(f"{row['baseline_id']}|{row['activity_id']}")
+            for baseline_id, values in by_baseline.items():
+                self.baseline_activity_repository.save_many(values)
+            return created
+
+        if dataset == "roles":
+            if self.role_repository is None:
+                raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+            created = []
+            for row in sorted(rows, key=lambda item: item["role_id"]):
+                role = P6Role(
+                    tenant_id=scope.tenant_id,
+                    project_id=scope.project_id,
+                    project_revision=scope.project_revision,
+                    role_id=row["role_id"],
+                    name=row["name"],
+                    description=row["description"] or None,
+                    parent_role_id=row["parent_role_id"] or None,
+                    calculate_costs_from_units=row["calculate_costs_from_units"] == "true",
+                )
+                self.role_repository.save(role)
+                created.append(row["role_id"])
+            return created
+
         if self.expense_service is None:
             raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
         created = []
@@ -3257,6 +3424,9 @@ class ExchangeService:
             "code_assignments": self._validate_code_assignment_row,
             "udf_definitions": self._validate_udf_definition_row,
             "udf_values": self._validate_udf_value_row,
+            "baselines": self._validate_baseline_row,
+            "baseline_activity_values": self._validate_baseline_activity_value_row,
+            "roles": self._validate_role_row,
         }[dataset]
         for offset, raw in rows:
             row, row_errors = validator(offset, raw)
@@ -3293,6 +3463,14 @@ class ExchangeService:
             self._check_udf_values(
                 scope, parsed, errors, pending=pending, pending_rows=pending_rows
             )
+        elif dataset == "baselines":
+            self._check_baselines(scope, parsed, errors)
+        elif dataset == "baseline_activity_values":
+            self._check_baseline_activity_values(
+                scope, parsed, errors, pending=pending
+            )
+        elif dataset == "roles":
+            self._check_roles(scope, parsed, errors)
         else:
             self._check_costs(scope, parsed, errors, pending=pending)
         return parsed, errors, root_plan
@@ -4329,6 +4507,184 @@ class ExchangeService:
             if owner_kind == "activity" and row["object_id"] not in activities:
                 errors.append(
                     _row_error(row["_row"], "object_id", "UDF_VALUE_OWNER_NOT_FOUND")
+                )
+
+    def _validate_baseline_row(
+        self, line: int, raw: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        errors: list[dict[str, Any]] = []
+        baseline_id = _raw_text(raw, "baseline_id")
+        if not baseline_id:
+            errors.append(_row_error(line, "baseline_id", "INVALID_BASELINE_ID"))
+        name = _raw_text(raw, "name")
+        if not name:
+            errors.append(_row_error(line, "name", "INVALID_BASELINE_NAME"))
+        baseline_type = _raw_text(raw, "baseline_type")
+        if baseline_type not in {"PRIMARY", "SECONDARY", "TERTIARY", "USER_SELECTED"}:
+            errors.append(_row_error(line, "baseline_type", "INVALID_BASELINE_TYPE"))
+        source_revision = _raw_text(raw, "source_revision")
+        if not source_revision:
+            errors.append(_row_error(line, "source_revision", "INVALID_SOURCE_REVISION"))
+        created_at = _raw_text(raw, "created_at")
+        if not created_at:
+            errors.append(_row_error(line, "created_at", "INVALID_CREATED_AT"))
+        return (
+            {
+                "_row": line,
+                "baseline_id": baseline_id,
+                "name": name,
+                "baseline_type": baseline_type,
+                "source_revision": source_revision,
+                "created_at": created_at,
+                "notes": _raw_text(raw, "notes"),
+            },
+            errors,
+        )
+
+    def _validate_baseline_activity_value_row(
+        self, line: int, raw: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        errors: list[dict[str, Any]] = []
+        row: dict[str, Any] = {"_row": line}
+        for field, code in (
+            ("baseline_id", "INVALID_BASELINE_ID"),
+            ("activity_id", "INVALID_ACTIVITY_ID"),
+            ("planned_start", "INVALID_PLANNED_START"),
+            ("planned_finish", "INVALID_PLANNED_FINISH"),
+            ("budgeted_cost", "INVALID_BUDGETED_COST"),
+            ("currency", "INVALID_CURRENCY"),
+            ("earned_value_technique", "INVALID_EARNED_VALUE_TECHNIQUE"),
+        ):
+            value = _raw_text(raw, field)
+            if not value:
+                errors.append(_row_error(line, field, code))
+            row[field] = value
+        row["wbs_id"] = _raw_text(raw, "wbs_id")
+        return row, errors
+
+    def _validate_role_row(
+        self, line: int, raw: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        errors: list[dict[str, Any]] = []
+        role_id = _raw_text(raw, "role_id")
+        if not role_id:
+            errors.append(_row_error(line, "role_id", "INVALID_ROLE_ID"))
+        name = _raw_text(raw, "name")
+        if not name:
+            errors.append(_row_error(line, "name", "INVALID_ROLE_NAME"))
+        calculate_costs = _raw_text(raw, "calculate_costs_from_units") or "true"
+        if calculate_costs not in ("true", "false"):
+            errors.append(_row_error(line, "calculate_costs_from_units", "INVALID_COST_FLAG"))
+        return (
+            {
+                "_row": line,
+                "role_id": role_id,
+                "name": name,
+                "description": _raw_text(raw, "description"),
+                "parent_role_id": _raw_text(raw, "parent_role_id"),
+                "calculate_costs_from_units": calculate_costs,
+            },
+            errors,
+        )
+
+    def _check_baselines(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        errors: list[dict[str, Any]],
+    ) -> None:
+        if self.baseline_api is None:
+            raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+        # Use the repository directly to avoid needing an AuthorizationContext.
+        if hasattr(self.baseline_api, 'service') and hasattr(self.baseline_api.service, 'list'):
+            existing = {
+                b.baseline_id
+                for b in self.baseline_api.service.list(scope)
+            }
+        else:
+            existing = set()
+        seen: set[str] = set()
+        for row in rows:
+            baseline_id = row["baseline_id"]
+            if baseline_id in existing:
+                errors.append(
+                    _row_error(row["_row"], "baseline_id", "BASELINE_ALREADY_EXISTS")
+                )
+            if baseline_id in seen:
+                errors.append(
+                    _row_error(row["_row"], "baseline_id", "BASELINE_ID_DUPLICATE_IN_FILE")
+                )
+            seen.add(baseline_id)
+
+    def _check_baseline_activity_values(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        errors: list[dict[str, Any]],
+        *,
+        pending: Mapping[str, Iterable[str]] | None = None,
+    ) -> None:
+        if self.baseline_api is None:
+            raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+        # Use the repository directly to avoid needing an AuthorizationContext.
+        if hasattr(self.baseline_api, 'service') and hasattr(self.baseline_api.service, 'list'):
+            baselines = {
+                b.baseline_id
+                for b in self.baseline_api.service.list(scope)
+            } | _pending_ids(pending, "baselines")
+        else:
+            baselines = set(_pending_ids(pending, "baselines"))
+        activities = {
+            item.activity_id for item in self.activity_repository.list(scope)
+        } | _pending_ids(pending, "activities")
+        seen: set[tuple[str, str]] = set()
+        for row in rows:
+            key = (row["baseline_id"], row["activity_id"])
+            if key in seen:
+                errors.append(
+                    _row_error(row["_row"], "activity_id", "BASELINE_ACTIVITY_DUPLICATE_IN_FILE")
+                )
+            seen.add(key)
+            if row["baseline_id"] not in baselines:
+                errors.append(
+                    _row_error(row["_row"], "baseline_id", "BASELINE_NOT_FOUND")
+                )
+            if row["activity_id"] not in activities:
+                errors.append(
+                    _row_error(row["_row"], "activity_id", "BASELINE_ACTIVITY_NOT_FOUND")
+                )
+
+    def _check_roles(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        errors: list[dict[str, Any]],
+    ) -> None:
+        if self.role_repository is None:
+            raise ExchangeError("EXCHANGE_DATASET_UNAVAILABLE")
+        existing = {
+            item.role_id
+            for item in self.role_repository.list(
+                scope.tenant_id, scope.project_id, scope.project_revision
+            )
+        }
+        seen: set[str] = set()
+        incoming = {row["role_id"]: row for row in rows}
+        for row in rows:
+            role_id = row["role_id"]
+            if role_id in existing:
+                errors.append(
+                    _row_error(row["_row"], "role_id", "ROLE_ALREADY_EXISTS")
+                )
+            if role_id in seen:
+                errors.append(
+                    _row_error(row["_row"], "role_id", "ROLE_ID_DUPLICATE_IN_FILE")
+                )
+            seen.add(role_id)
+            parent = row["parent_role_id"]
+            if parent and parent not in existing and parent not in incoming:
+                errors.append(
+                    _row_error(row["_row"], "parent_role_id", "ROLE_PARENT_NOT_FOUND")
                 )
 
     def _validate_activity_row(

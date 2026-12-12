@@ -42,6 +42,10 @@ class P6Role:
             raise ValueError("INVALID_ROLE_COST_FLAG")
 
 
+class P6RolePersistenceError(ValueError):
+    """Raised when role metadata is invalid or conflicts."""
+
+
 class P6RoleRepository(Protocol):
     def save(self, role: P6Role, *, expected_revision: int | None = None) -> P6Role: ...
     def get(self, tenant_id: str, project_id: str, project_revision: int, role_id: str) -> P6Role | None: ...

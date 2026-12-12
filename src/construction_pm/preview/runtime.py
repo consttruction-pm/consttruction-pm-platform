@@ -2485,6 +2485,11 @@ def open_preview_runtime(
             # cannot bypass the definition immutability or typed value rules.
             udf_definition_service=repositories.udf_service,
             udf_value_service=repositories.udf_value_service,
+            # The workbook's baseline and role sheets write through the same
+            # canonical services that the baseline and role APIs use.
+            baseline_api=baseline_api,
+            baseline_activity_repository=repositories.baseline_activities,
+            role_repository=repositories.roles,
         )
     )
     # The same append-only central audit register production uses, on the

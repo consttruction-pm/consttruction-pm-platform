@@ -1790,6 +1790,9 @@ class ProductionRuntime:
                 code_assignment_api=p6_code_assignment_api,
                 udf_definition_service=udf_service,
                 udf_value_service=udf_value_service,
+                baseline_api=p6_baseline_api,
+                baseline_activity_repository=baseline_activity_repository,
+                role_repository=role_repository,
             )
         )
         # Project Administration (preferences, dictionary, audit and the

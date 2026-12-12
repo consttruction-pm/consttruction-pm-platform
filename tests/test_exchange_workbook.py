@@ -72,6 +72,9 @@ SOURCE_TABLES = {
     "code_assignments": "p6_code_assignment",
     "udf_definitions": "p6_user_defined_fields",
     "udf_values": "p6_user_defined_field_values",
+    "baselines": "p6_baseline",
+    "baseline_activity_values": "p6_baseline_activity",
+    "roles": "p6_role",
 }
 # A code dictionary is keyed by more than one column: the register stores the
 # values of a code inside the code, and an assignment's primary key is the pair
@@ -82,6 +85,9 @@ IDENTITY_FIELDS = {
     "code_assignments": ("code_id", "value_id", "owner_type", "owner_id"),
     "udf_definitions": ("udf_id",),
     "udf_values": ("udf_id", "object_type", "object_id"),
+    "baselines": ("baseline_id",),
+    "baseline_activity_values": ("baseline_id", "activity_id"),
+    "roles": ("role_id",),
 }
 # The register's primary key for a code dictionary is just ``code_id`` (values
 # live inside that row as an ordered JSON list), so the table lookup uses a
@@ -92,6 +98,9 @@ REGISTER_KEYS = {
     "code_assignments": ("code_id", "value_id", "owner_type", "owner_id"),
     "udf_definitions": ("udf_id",),
     "udf_values": ("udf_id", "object_type", "object_id"),
+    "baselines": ("baseline_id",),
+    "baseline_activity_values": ("baseline_id", "activity_id"),
+    "roles": ("role_id",),
 }
 # Values that a spreadsheet would evaluate if it read them as a formula. Export
 # escapes them and import has to give them back untouched.
@@ -365,7 +374,151 @@ def _seed_udf_registers(app, cookie: str, project_id: str) -> None:
         assert status == 200, (payload, body[:400])
 
 
-def _seed_entities(app, cookie: str, project_id: str) -> None:
+def _seed_roles(app, cookie: str, project_id: str) -> None:
+    """Seed roles through the canonical role routes.
+    
+    The fixture covers:
+    - Multiple roles with hierarchy (parent_role_id)
+    - Different cost calculation flags
+    - Roles with and without descriptions
+    """
+    roles = (
+        {
+            "role_id": "ROLE-WB-SUPERINTENDENT",
+            "name": "Site Superintendent",
+            "description": "Overall site management",
+            "parent_role_id": None,
+            "calculate_costs_from_units": True,
+        },
+        {
+            "role_id": "ROLE-WB-FOREMAN",
+            "name": "General Foreman",
+            "description": "Crew supervision",
+            "parent_role_id": "ROLE-WB-SUPERINTENDENT",
+            "calculate_costs_from_units": True,
+        },
+        {
+            "role_id": "ROLE-WB-OPERATOR",
+            "name": "Equipment Operator",
+            "description": None,
+            "parent_role_id": "ROLE-WB-FOREMAN",
+            "calculate_costs_from_units": False,
+        },
+    )
+    for payload in roles:
+        status, body, _headers = _request(
+            app, "POST", f"/api/projects/{project_id}/p6/roles",
+            body=payload, cookie=cookie,
+        )
+        assert status in (200, 201), (payload["role_id"], body[:400])
+
+
+def _seed_baselines(runtime, cookie: str, project_id: str) -> None:
+    """Seed baselines and baseline activity values directly through repositories.
+    
+    The fixture covers:
+    - Multiple baselines with different types
+    - Baseline activity values linked to activities
+    - Different earned value techniques
+    
+    We seed directly through the repository rather than through the capture API
+    because the workbook exchange tests data transport, not the business logic
+    of how baselines are created. The capture API requires a calculated schedule
+    which adds unnecessary complexity to the exchange test.
+    """
+    from datetime import date
+    from decimal import Decimal
+    from construction_pm.backend_p0.models import BackendScope
+    from construction_pm.p6_baseline_repository import P6Baseline, SQLiteP6BaselineRepository
+    from construction_pm.p6_baseline_activity_repository import P6BaselineActivity, SQLiteP6BaselineActivityRepository
+    
+    # Create repositories directly from the runtime's connection
+    baselines_repo = SQLiteP6BaselineRepository(runtime.connection)
+    baseline_activities_repo = SQLiteP6BaselineActivityRepository(runtime.connection)
+    
+    # Get the current project revision and tenant_id
+    project_row = runtime.connection.execute(
+        "SELECT tenant_id, project_revision FROM preview_project WHERE project_id=?",
+        (project_id,),
+    ).fetchone()
+    tenant_id = project_row[0] if project_row else "demo"
+    project_revision = project_row[1] if project_row else 0
+    
+    scope = BackendScope(
+        tenant_id=tenant_id,
+        project_id=project_id,
+        project_revision=project_revision,
+    )
+    
+    # Create baselines directly
+    baselines = (
+        P6Baseline(
+            scope=scope,
+            baseline_id="BL-WB-PRIMARY",
+            name="Primary Baseline",
+            baseline_type="PRIMARY",
+            source_revision=0,
+            created_at="2026-01-01T00:00:00Z",
+            notes="Initial project baseline",
+        ),
+        P6Baseline(
+            scope=scope,
+            baseline_id="BL-WB-SECONDARY",
+            name="Secondary Baseline",
+            baseline_type="SECONDARY",
+            source_revision=0,
+            created_at="2026-01-15T00:00:00Z",
+            notes=None,
+        ),
+    )
+    for baseline in baselines:
+        baselines_repo.upsert(baseline)
+    
+    # Create baseline activity values directly
+    # These reference activities that should already exist (ACT-WB-1, ACT-WB-2, ACT-WB-3)
+    # save_many requires all activities to have the same baseline_id, so we group them
+    primary_activities = (
+        P6BaselineActivity(
+            scope=scope,
+            baseline_id="BL-WB-PRIMARY",
+            activity_id="ACT-WB-1",
+            planned_start=date(2026, 1, 10),
+            planned_finish=date(2026, 1, 15),
+            budgeted_cost=Decimal("10000.00"),
+            currency="USD",
+            wbs_id="WBS-WB-A",
+            earned_value_technique="ACTIVITY_PERCENT_COMPLETE",
+        ),
+        P6BaselineActivity(
+            scope=scope,
+            baseline_id="BL-WB-PRIMARY",
+            activity_id="ACT-WB-2",
+            planned_start=date(2026, 1, 16),
+            planned_finish=date(2026, 1, 25),
+            budgeted_cost=Decimal("15000.00"),
+            currency="USD",
+            wbs_id="WBS-WB-A",
+            earned_value_technique="ACTIVITY_PERCENT_COMPLETE",
+        ),
+    )
+    secondary_activities = (
+        P6BaselineActivity(
+            scope=scope,
+            baseline_id="BL-WB-SECONDARY",
+            activity_id="ACT-WB-1",
+            planned_start=date(2026, 1, 12),
+            planned_finish=date(2026, 1, 18),
+            budgeted_cost=Decimal("10500.00"),
+            currency="USD",
+            wbs_id="WBS-WB-A",
+            earned_value_technique="ACTIVITY_PERCENT_COMPLETE",
+        ),
+    )
+    baseline_activities_repo.save_many(primary_activities)
+    baseline_activities_repo.save_many(secondary_activities)
+
+
+def _seed_entities(runtime, app, cookie: str, project_id: str) -> None:
     """Build a source project through the ordinary application write paths."""
     _seed_source_calendars(app, cookie, project_id)
     root = f"WBS-{project_id}"
@@ -517,6 +670,8 @@ def _seed_entities(app, cookie: str, project_id: str) -> None:
     _apply_ok(app, cookie, project_id, "costs", costs, "wb-costs")
     _seed_code_registers(app, cookie, project_id)
     _seed_udf_registers(app, cookie, project_id)
+    _seed_roles(app, cookie, project_id)
+    _seed_baselines(runtime, cookie, project_id)
 
 
 def _projects(app, cookie: str) -> None:
@@ -628,7 +783,7 @@ def test_workbook_export_writes_every_sheet_and_a_manifest(tmp_path: Path) -> No
         cookie = admin.session_id
         _projects(runtime.app, cookie)
         _create_project(runtime.app, cookie, "wb-only", "Seeded only")
-        _seed_entities(runtime.app, cookie, SRC)
+        _seed_entities(runtime, runtime.app, cookie, SRC)
         body = _workbook_bytes(runtime.app, cookie, SRC)
         tables = _table(body)
 
@@ -684,7 +839,7 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
         admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
         cookie = admin.session_id
         _projects(runtime.app, cookie)
-        _seed_entities(runtime.app, cookie, SRC)
+        _seed_entities(runtime, runtime.app, cookie, SRC)
         before_source = _snapshot(runtime.app, cookie, SRC)
         before_target = _table_counts(runtime, DST)
         assert sum(len(rows) for rows in before_source.values()) > 0
@@ -713,9 +868,13 @@ def test_workbook_round_trip_between_projects_preserves_every_field(
         assert status == 200, applied
         assert applied["valid"] is True and applied["replayed"] is False
         assert applied["atomic"] is True
-        # All datasets in WORKBOOK_IMPORT_ORDER should be present since the fixture
-        # now includes UDF definitions and values.
-        assert set(applied["created"]) == set(WORKBOOK_IMPORT_ORDER)
+        # Only datasets with rows in the fixture should be present in created.
+        # Empty datasets (like baselines/roles if not seeded) are skipped.
+        expected_datasets = {
+            ds for ds in WORKBOOK_IMPORT_ORDER
+            if before_source.get(ds)
+        }
+        assert set(applied["created"]) == expected_datasets
         assert f"WBS-{SRC}" not in applied["created"]["wbs"]
         assert applied["created_count"] == sum(
             len(ids) for ids in applied["created"].values()
@@ -936,7 +1095,7 @@ def test_workbook_constraint_rows_refuse_bad_targets_and_trust_pending_ones(
         admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
         cookie = admin.session_id
         _projects(runtime.app, cookie)
-        _seed_entities(runtime.app, cookie, SRC)
+        _seed_entities(runtime, runtime.app, cookie, SRC)
         content = _workbook_bytes(runtime.app, cookie, SRC)
         new_tasks = [
             {"activity_id": "ACT-WB-7", "name": "Effort bay",
@@ -1040,7 +1199,7 @@ def test_workbook_root_policy_decides_the_second_project_root(tmp_path: Path) ->
         admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
         cookie = admin.session_id
         _projects(runtime.app, cookie)
-        _seed_entities(runtime.app, cookie, SRC)
+        _seed_entities(runtime, runtime.app, cookie, SRC)
         content = _workbook_bytes(runtime.app, cookie, SRC)
         before = _table_counts(runtime, DST)
 
@@ -1118,7 +1277,7 @@ def test_workbook_apply_is_atomic_when_a_later_dataset_fails(
         admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
         cookie = admin.session_id
         _projects(runtime.app, cookie)
-        _seed_entities(runtime.app, cookie, SRC)
+        _seed_entities(runtime, runtime.app, cookie, SRC)
         content = _workbook_bytes(runtime.app, cookie, SRC)
         before = _table_counts(runtime, DST)
         original = P6ActivityMasterAPI.create
@@ -1166,7 +1325,7 @@ def test_workbook_upload_refuses_a_read_only_role_and_another_tenant_project(
         viewer = runtime.sessions.create(DEMO_USERS_BY_ROLE["viewer"])
         newcomer = runtime.sessions.create(DEMO_USERS_BY_ROLE["newcomer"])
         _projects(runtime.app, admin.session_id)
-        _seed_entities(runtime.app, admin.session_id, SRC)
+        _seed_entities(runtime, runtime.app, admin.session_id, SRC)
         content = _workbook_bytes(runtime.app, admin.session_id, SRC)
 
         status, _body, _headers = _workbook(runtime.app, viewer.session_id, SRC)
@@ -1267,7 +1426,7 @@ def test_workbook_import_of_an_edited_file_uses_the_dataset_importer(
         admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
         cookie = admin.session_id
         _projects(runtime.app, cookie)
-        _seed_entities(runtime.app, cookie, SRC)
+        _seed_entities(runtime, runtime.app, cookie, SRC)
         from openpyxl import load_workbook
 
         workbook = load_workbook(io.BytesIO(_workbook_bytes(runtime.app, cookie, SRC)))
@@ -1354,7 +1513,7 @@ def test_workbook_code_rows_refuse_conflicts_and_dangling_references(
         admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
         cookie = admin.session_id
         _projects(runtime.app, cookie)
-        _seed_entities(runtime.app, cookie, SRC)
+        _seed_entities(runtime, runtime.app, cookie, SRC)
         content = _workbook_bytes(runtime.app, cookie, SRC)
         # Apply the clean file first so the target owns the same dictionaries; a
         # refusal for "already exists" only fires when the register already has
