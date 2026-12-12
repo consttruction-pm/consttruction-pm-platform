@@ -70,6 +70,11 @@ const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
 const apiCalls = [];
+// Every layout POST the page issued, with the revision it posted, the scenario it issued it in and the
+// bundle functions that asked for it. One Apply has to be one accepted write; this is the only record
+// that can say so, because a 409 leaves the page looking correct while it burns a revision.
+const layoutWrites = [];
+let currentScenario = "setup";
 const confirmPrompts = [];
 const scenarios = [];
 const screenshots = [];
@@ -111,11 +116,20 @@ let recover = async () => {};
 async function scenario(id, name, body) {
   log(`\n[${id}] ${name}`);
   notes = [];
+  currentScenario = id;
+  const writesFrom = layoutWrites.length;
   try {
     const details = (await body()) ?? {};
+    // Each row carries the layout writes it issued, with the revision it posted and the status it got.
+    details.layoutWrites = writeLedger().slice(writesFrom);
+    const rejected = details.layoutWrites.filter((write) => (write.status ?? 0) >= 400);
+    assert(!rejected.length, `${id} issued ${rejected.length} layout write(s) the server refused: ${JSON.stringify(rejected.map((write) => [write.revision, write.status, write.signature, write.initiatedBy]))}`);
     record(id, name, "pass", details, notes);
   } catch (error) {
-    record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) }, notes);
+    record(id, name, "fail", {
+      error: String(error && error.stack ? error.stack : error),
+      layoutWrites: writeLedger().slice(writesFrom),
+    }, notes);
     await recover().catch(() => {});
     // Later scenarios start from whatever the page holds, so one red row must not hide the seven
     // that follow it; the run still exits non-zero because `failures` is checked at the end.
@@ -139,6 +153,20 @@ async function capture(page, name) {
 
 function writes() {
   return apiCalls.filter((call) => call.kind === "request" && call.method === "POST" && call.url.includes(LAYOUT_PATH_FRAGMENT)).length;
+}
+
+/** Each layout POST paired with the status the layout route answered it with. */
+function writeLedger() {
+  return layoutWrites.map((write) => {
+    const answer = apiCalls.find((call) => call.kind === "response" && call.requestId === write.requestId);
+    return {
+      ...write,
+      status: answer?.status ?? null,
+      // How long the page waited on this write. The race CB-22 found is only visible as an overlap: a
+      // later Apply issued while this figure still covers the gap between the two clicks.
+      ...(answer && typeof answer.at === "number" && typeof write.at === "number" ? { inFlightMs: answer.at - write.at } : {}),
+    };
+  });
 }
 
 /** Every layout route this session has touched, oldest first. */
@@ -526,7 +554,7 @@ async function formSnapshot(page) {
       const height = row.querySelector("[data-chart-box-height]");
       return [
         row.getAttribute("data-chart-box-row"),
-        (width?.getAttribute("value") ?? "?") + "/" + (height?.getAttribute("value") ?? "?"),
+        (width?.getAttribute("value") ?? "?") + "x" + (height?.getAttribute("value") ?? "?"),
         (width?.value ?? "?") + "x" + (height?.value ?? "?"),
       ];
     });
@@ -681,12 +709,70 @@ async function main() {
   });
   page.cdp.on("Network.requestWillBeSent", (params) => {
     const url = params.request?.url ?? "";
-    if (url.includes(LAYOUT_PATH_FRAGMENT)) apiCalls.push({ kind: "request", method: params.request.method, url: url.replace(baseUrl, ""), at: Date.now() });
+    if (url.includes(LAYOUT_PATH_FRAGMENT)) {
+      const posted = (() => {
+        try {
+          return JSON.parse(params.request.postData ?? "{}");
+        } catch {
+          return null;
+        }
+      })();
+      const frames = (params.initiator?.stack?.callFrames ?? []).filter((frame) => String(frame.url).includes("/dist/"));
+      const shortName = (frame) => String(frame.url).replace(baseUrl, "").replace(/^\/?dist\//, "");
+      const caller = frames.slice(0, 4).map((frame) => frame.functionName || `line ${frame.lineNumber}`).join(" < ");
+      // Whichever layout value a POST carried, so a rejected write can be matched to the UI action that
+      // asked for it instead of being guessed at from the interval between the two calls.
+      const box = posted?.metadata?.presentation?.wbs ?? {};
+      const signature = {
+        template: Array.isArray(box.chartBoxTemplate) ? box.chartBoxTemplate.join(",") : null,
+        sizes: Object.keys(box.chartBoxSizes ?? {}).length,
+        columns: Array.isArray(posted?.columns) ? posted.columns.length : null,
+      };
+      const entry = {
+        kind: "request",
+        method: params.request.method,
+        url: url.replace(baseUrl, ""),
+        at: Date.now(),
+        requestId: params.requestId,
+        scenario: currentScenario,
+      };
+      if (params.request.method === "POST") {
+        entry.revision = posted?.revision ?? null;
+        entry.signature = `${signature.template}/${signature.sizes} sizes/${signature.columns} cols`;
+      }
+      if (caller) entry.initiatedBy = caller;
+      // Two writes that carry the same revision can only be told apart by the code that issued them, and
+      // the four names alone collapsed both of them to "request < post < save < save".
+      if (frames.length) entry.stack = frames.slice(0, 8).map((frame) => `${frame.functionName || "anonymous"} @ ${shortName(frame)}:${frame.lineNumber}:${frame.columnNumber}`);
+      apiCalls.push(entry);
+      if (params.request.method === "POST") layoutWrites.push({ ...entry });
+    }
     if (url.includes("/api/") && params.response?.status >= 500) apiFailures.push({ status: params.response.status, url });
   });
   page.cdp.on("Network.responseReceived", (params) => {
     const url = params.response?.url ?? "";
-    if (url.includes(LAYOUT_PATH_FRAGMENT)) apiCalls.push({ kind: "response", status: params.response.status, url: url.replace(baseUrl, "") });
+    if (url.includes(LAYOUT_PATH_FRAGMENT)) {
+      apiCalls.push({ kind: "response", status: params.response.status, url: url.replace(baseUrl, ""), requestId: params.requestId, at: Date.now() });
+      // A 409 on a layout POST is a save the server refused, whatever the page went on to display.
+      // Counting only 5xx here let a rejected write pass as a clean run, so the row that issued it is
+      // recorded beside the call stack the browser saw.
+      if (params.response.status >= 400) {
+        const write = layoutWrites.find((entry) => entry.requestId === params.requestId);
+        const failure = {
+          status: params.response.status,
+          url: url.replace(baseUrl, ""),
+          kind: write ? "layout-write-rejected" : "layout-request-failed",
+          ...(write ? { revision: write.revision, scenario: write.scenario, initiatedBy: write.initiatedBy, signature: write.signature } : {}),
+        };
+        apiFailures.push(failure);
+        // REVISION_CONFLICT and IMMUTABLE_LAYOUT_REVISION call for different fixes, and the page renders
+        // the same notice for both, so the refused body is read out of the network log itself.
+        void page.cdp
+          .send("Network.getResponseBody", { requestId: params.requestId })
+          .then((body) => { failure.body = String(body?.body ?? "").slice(0, 300); })
+          .catch(() => { failure.body = null; });
+      }
+    }
     if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
   });
   page.cdp.on("Page.javascriptDialogOpening", (params) => {
@@ -716,6 +802,7 @@ async function main() {
 
   function writeReport() {
     report.scenarios = scenarios;
+    report.layoutWrites = writeLedger();
     report.passed = scenarios.filter((entry) => entry.status === "pass").length;
     report.failed = scenarios.filter((entry) => entry.status === "fail").length;
     writeFileSync(join(outDir, "chart-box-v26.json"), JSON.stringify(report, null, 2));
@@ -750,17 +837,21 @@ async function main() {
 
     // Every size claim in this run is a per-element claim, and a layout whose rows all carry the same
     // size - or that has been driven down to one element by an earlier run - cannot show a flattening
-    // or a reordering defect at all. Set the box up through the dialog's own controls first: Add until
-    // the five information types are present, then give each one the product's default size. Setup is
-    // allowed to work around a dialog the shell drops (it reopens through the menu) and records what
-    // it had to do; the scored Add/Delete claims in S6 are held to the stricter rule.
+    // or a reordering defect at all. S5 also types the dialog's own boundary 400x60 on the first row, so
+    // a box that already holds that pair would score a change the user never caused. The run therefore
+    // starts from the product's documented defaults and types away from them. Setup is allowed to work
+    // around a dialog the shell drops (it reopens through the menu) and records what it had to do; the
+    // scored Add/Delete claims in S6 are held to the stricter rule.
     const DEFAULT_SIZES = {
       // apps/web/src/workspace-presentation.ts DEFAULT_CHART_BOX_SIZES.
       code: [92, 14], name: [184, 16], activities: [104, 14], sequence: [80, 14], revision: [72, 14],
     };
     const prime = await openDialogByMenu(page);
-    const flat = new Set(prime.rows.map((row) => `${row.width}x${row.height}`)).size < prime.rows.length;
-    if (flat || prime.rows.length < Object.keys(DEFAULT_SIZES).length) {
+    const offDefaults = (rows) =>
+      rows.length !== Object.keys(DEFAULT_SIZES).length
+      || new Set(rows.map((row) => `${row.width}x${row.height}`)).size < rows.length
+      || rows.some((row) => Number(row.width) !== DEFAULT_SIZES[row.field]?.[0] || Number(row.height) !== DEFAULT_SIZES[row.field]?.[1]);
+    if (offDefaults(prime.rows)) {
       const asFound = { rows: prime.rows.map((row) => [row.field, row.width, row.height]), stored: stored?.sizes ?? null };
       const setup = { adds: [], reopens: 0 };
       for (let round = 0; round < Object.keys(DEFAULT_SIZES).length; round += 1) {
@@ -962,6 +1053,9 @@ async function main() {
     await scenario("S5", "Width and Height typed on a row reach the painted box and the stored layout", async () => {
       const state = await openDialogByMenu(page);
       const field = state.rows[0].field;
+      // Typing a pair the row already holds would prove nothing, so the boundary values have to be a
+      // change from the state the run primed. This line is what keeps S5 from passing vacuously.
+      assert(state.rows[0].width !== 400 || state.rows[0].height !== 60, `${field} already held the boundary 400x60 before S5 typed it: ${JSON.stringify(state.rows[0])}`);
       const before = await storedLayout(page);
       note("dialog rows", state.rows.map((row) => [row.field, `attr ${row.widthAttr}x${row.heightAttr}`, `prop ${row.width}x${row.height}`]));
       note("dialog render", { total: state.total, dialogs: state.dialogs, sample: state.sampleStyles });
