@@ -510,6 +510,61 @@ function sizeMapOf(sizes) {
   return Object.entries(sizes ?? {}).map(([field, size]) => [field, `${size.width}x${size.height}`]);
 }
 
+/**
+ * The grid exactly as the submit will see it: every row's rendered value attribute beside its live
+ * property, plus the entries FormData hands the shell. A size claim that reaches the server has to
+ * survive this much, so a run that stores the wrong number can be pinned to the row whose property
+ * left its attribute, or to a field list that no longer zips with its width list, rather than to a
+ * theory about which render pass did it.
+ */
+async function formSnapshot(page) {
+  return page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+    if (!dialog) return { present: false };
+    const rows = [...dialog.querySelectorAll("[data-chart-box-row]")].map((row) => {
+      const width = row.querySelector("[data-chart-box-width]");
+      const height = row.querySelector("[data-chart-box-height]");
+      return [
+        row.getAttribute("data-chart-box-row"),
+        (width?.getAttribute("value") ?? "?") + "/" + (height?.getAttribute("value") ?? "?"),
+        (width?.value ?? "?") + "x" + (height?.value ?? "?"),
+      ];
+    });
+    const form = dialog.querySelector("form") ?? dialog;
+    const entries = [...new FormData(form).entries()];
+    const picked = (name) => entries.filter((entry) => entry[0] === name).map((entry) => entry[1]);
+    const trace = window.__cb22Trace;
+    let local = null;
+    try {
+      const raw = window.localStorage.getItem("cubi:workspace-visual-preferences");
+      local = raw ? (JSON.parse(raw)?.presentation?.wbs?.chartBoxSizes ?? null) : null;
+    } catch {
+      local = "unreadable";
+    }
+    return {
+      present: true,
+      open: dialog.open,
+      rows,
+      sample: [...dialog.querySelectorAll("[data-chart-box-sample-line]")].map((line) => [line.getAttribute("data-chart-box-sample-line"), line.getAttribute("style")]),
+      local,
+      fields: picked("chartBoxField"),
+      // The numbers a submit carries are read off the controls themselves, and the control names are
+      // reported beside them: a Width group that shares one name is what lets the browser spread a
+      // single value over every row, so the names belong in the evidence rather than in a guess.
+      widthNames: [...dialog.querySelectorAll("[data-chart-box-width]")].map((input) => input.name),
+      heightNames: [...dialog.querySelectorAll("[data-chart-box-height]")].map((input) => input.name),
+      widths: rows.map((row) => row[2].split("x")[0]),
+      heights: rows.map((row) => row[2].split("x")[1]),
+      postedWidths: picked("chartBoxWidth"),
+      selected: picked("chartBoxSelected"),
+      actions: picked("chartBoxAction"),
+      total: dialog.querySelector("[data-chart-box-total]")?.getAttribute("data-chart-box-total") ?? null,
+      dialogs: document.querySelectorAll(${JSON.stringify(DIALOG)}).length,
+      trace: trace ? { showModal: trace.showModal.length, close: trace.close.length, cancel: trace.cancel.length } : null,
+    };
+  })()`);
+}
+
 async function selectRow(page, field) {
   const result = await page.evaluate(`(() => {
     const input = document.querySelector(${JSON.stringify(DIALOG)} + ' input[name="chartBoxSelected"][value="${field}"]');
@@ -725,23 +780,38 @@ async function main() {
         setup.adds.push([option, step?.error ? "left the dialog" : "ok"]);
       }
       const shown = await dialogState(page);
+      await installDialogTrace(page);
+      const trail = [];
       for (const row of shown.rows) {
         const want = DEFAULT_SIZES[row.field];
         assert(want, `the dialog offers an element with no documented default size: ${row.field}`);
         await setFieldInput(page, "width", row.field, want[0]);
         await setFieldInput(page, "height", row.field, want[1]);
+        // Read the whole grid back after every row, not just the one typed: the claim this run has to
+        // make is that five same-named Width controls can hold five different numbers at once.
+        const after = await formSnapshot(page);
+        trail.push([row.field, (after.rows ?? []).map(([field, , held]) => `${field}=${held}`).join(" "), after.total, after.dialogs]);
       }
+      const atSubmit = await formSnapshot(page);
       const primed = await submitDialog(page);
       const paintedPrime = await ensureChartView(page).then(() => paintedBox(page));
       const storedPrime = needStored(await storedLayout(page), "the priming submit stored nothing");
-      for (const row of shown.rows) {
+      const wrong = shown.rows.filter((row) => {
         const kept = storedPrime.sizes?.[row.field];
-        assert(kept?.width === DEFAULT_SIZES[row.field][0] && kept?.height === DEFAULT_SIZES[row.field][1], `priming stored ${JSON.stringify(kept)} for ${row.field}`);
-      }
+        return kept?.width !== DEFAULT_SIZES[row.field][0] || kept?.height !== DEFAULT_SIZES[row.field][1];
+      });
       report.baseline.asFound = asFound;
-      report.baseline.primed = { writes: [primed.writesBefore, primed.writesAfter], revision: storedPrime.revision, sizes: storedPrime.sizes, setup };
+      report.baseline.primed = {
+        writes: [primed.writesBefore, primed.writesAfter], revision: storedPrime.revision, sizes: storedPrime.sizes,
+        setup, trail, atSubmit, afterSubmit: await formSnapshot(page), trace: await dialogTrace(page),
+      };
       report.baseline.painted = paintedPrime;
       report.baseline.stored = storedPrime;
+      assert(!wrong.length, `priming stored the wrong size for ${wrong.map((row) => `${row.field}: wanted ${DEFAULT_SIZES[row.field][0]}x${DEFAULT_SIZES[row.field][1]}, stored ${JSON.stringify(storedPrime.sizes?.[row.field])}`).join("; ")}`
+        + ` | typed trail ${JSON.stringify(trail)}`
+        + ` | grid at OK ${JSON.stringify(atSubmit.rows)} fields ${JSON.stringify(atSubmit.fields)} widths ${JSON.stringify(atSubmit.widths)} heights ${JSON.stringify(atSubmit.heights)} selected ${JSON.stringify(atSubmit.selected)} actions ${JSON.stringify(atSubmit.actions)}`
+        + ` | stored ${JSON.stringify(sizeMapOf(storedPrime.sizes))} revision ${storedPrime.revision}`
+        + ` | trace ${JSON.stringify(report.baseline.primed.trace)}`);
       log(`  primed ${shown.rows.length} elements at distinct sizes, setup ${JSON.stringify(setup)}`);
     }
 
@@ -852,11 +922,38 @@ async function main() {
       assert(JSON.stringify(stored.template) === JSON.stringify(want), `the server stored ${JSON.stringify(stored.template)}`);
       assert(stored.revision > (before?.revision ?? 0), `the layout revision stayed ${stored.revision} (was ${before?.revision ?? "unset"})`);
       // A reorder must not disturb the per-element sizes: the grid re-rendered after the write has to
-      // still show each element's own stored size, not one value shared by the whole list.
+      // still show each element's own stored size, not one value shared by the whole list. The
+      // rendered attribute is read beside the live property because those two disagreeing is itself
+      // the finding - it says the markup was written from one map and the control kept another.
+      const shifted = await formSnapshot(page);
+      // A second read once the page has settled: a control whose value moves after the render is
+      // being written by the browser rather than by the markup, and only a delayed read can tell.
+      const settled = await sleep(1500).then(() => formSnapshot(page));
+      note("shell vs server after Shift Down", { grid: shifted.rows, sample: shifted.sample, total: shifted.total, posts: { fields: shifted.fields, widths: shifted.widths, heights: shifted.heights }, local: shifted.local, trace: shifted.trace, server: stored.sizes, settledGrid: settled.rows, settledTotal: settled.total, settledNames: settled.widthNames, settledSample: settled.sample, settledPosts: { widths: settled.widths, heights: settled.heights } });
       for (const row of after.rows) {
         const want = stored.sizes?.[row.field];
-        assert(want && row.width === want.width && row.height === want.height, `Shift Down left ${row.field} showing ${row.width}x${row.height} while the server holds ${JSON.stringify(want)}`);
+        assert(
+          want && row.width === want.width && row.height === want.height,
+          `Shift Down left ${row.field} showing ${row.width}x${row.height} (its markup says ${row.widthAttr}x${row.heightAttr}) while the server holds ${JSON.stringify(want)}`
+          + ` | grid ${JSON.stringify(shifted.rows)} | total ${shifted.total} | sample ${JSON.stringify(shifted.sample)}`
+          + ` | posts fields ${JSON.stringify(shifted.fields)} widths ${JSON.stringify(shifted.widths)} heights ${JSON.stringify(shifted.heights)}`
+          + ` | local ${JSON.stringify(shifted.local)} | trace ${JSON.stringify(shifted.trace)}`,
+        );
       }
+      // The settled grid is the one a user reads and the one the next Apply posts, so the reorder has
+      // to survive to that point rather than to the first frame after the render. A value that differs
+      // from what the markup declared was written by the browser after the render, not by the product.
+      assert(settled.present && (settled.rows ?? []).length, `the grid vanished before it settled: ${JSON.stringify(settled)}`);
+      for (const [field, declared, shown] of settled.rows) {
+        const want = stored.sizes?.[field];
+        assert(want && shown === `${want.width}x${want.height}`, `Shift Down left ${field} settled at ${shown} (markup declares ${declared}) while the server holds ${JSON.stringify(want)}`
+          + ` | settled ${JSON.stringify(settled.rows)} | posts widths ${JSON.stringify(settled.widths)} for fields ${JSON.stringify(settled.fields)}`
+          + ` | control names ${JSON.stringify(settled.widthNames)} | total ${settled.total} | sample ${JSON.stringify(settled.sample)}`);
+        assert(declared === shown, `${field} settles at ${shown} but the render declared ${declared}: a control was rewritten after the markup was written`);
+      }
+      const settledWidths = settled.rows.map(([field]) => String(stored.sizes?.[field]?.width));
+      assert(JSON.stringify(settled.widths) === JSON.stringify(settledWidths), `the settled Width controls hold ${JSON.stringify(settled.widths)}, the stored per-element sizes are ${JSON.stringify(settledWidths)}`);
+      assert(!(settled.postedWidths ?? []).length, `the dialog renders its Width controls under one shared name (${JSON.stringify(settled.widthNames)}), which is how one remembered value reaches every row`);
       await capture(page, "s4-shift-down");
       await closeDialog(page);
       return { from, to: want, moved, revision: [before?.revision ?? null, stored.revision], writes: [applied.writesBefore, applied.writesAfter] };
@@ -888,8 +985,10 @@ async function main() {
           domWidths: [...dialog.querySelectorAll("[data-chart-box-width]")].map((input) => [input.value, input.name, input.disabled]),
           domHeights: [...dialog.querySelectorAll("[data-chart-box-height]")].map((input) => [input.value, input.name, input.disabled]),
           formFields: data.getAll("chartBoxField").map(String),
-          formWidths: data.getAll("chartBoxWidth").map(String),
-          formHeights: data.getAll("chartBoxHeight").map(String),
+          // Each row's own control read back out of the FormData the submit carries, so a value that
+          // wandered to another row cannot hide inside a name-ordered list.
+          formWidths: [...dialog.querySelectorAll("[data-chart-box-width]")].map((input) => String(data.get(input.name) ?? "")),
+          formHeights: [...dialog.querySelectorAll("[data-chart-box-height]")].map((input) => String(data.get(input.name) ?? "")),
           formEntries: [...data.entries()].map(([key, value]) => [key, String(value)]).slice(0, 40),
         };
       })()`));
@@ -940,10 +1039,18 @@ async function main() {
         note("freed a type with Delete", { victim, template: heldDelete.template, sizes: sizeMapOf(heldDelete.sizes), addOptions: grid.addOptions });
         assert(!heldDelete.template.includes(victim), `the server still holds ${victim}: ${JSON.stringify(heldDelete.template)}`);
         assert(grid.addOptions.includes(victim), `${victim} left the box but the palette never offered it again: ${JSON.stringify(grid.addOptions)}`);
-        // An element the user never touched keeps its own size across a Delete of a different one.
+        // An element the user never touched keeps its own size across a Delete of a different one -
+        // in the layout, and in the grid as it stands once the re-render has settled, which is the
+        // number the next Apply would post.
+        const afterDelete = await sleep(1200).then(() => formSnapshot(page));
+        note("grid after the freeing Delete", { rows: afterDelete.rows, widthNames: afterDelete.widthNames, total: afterDelete.total, sample: afterDelete.sample });
+        assert(!(afterDelete.rows ?? []).some(([field]) => field === victim), `the grid still lists ${victim} after the Delete: ${JSON.stringify(afterDelete.rows)}`);
         for (const row of state.rows.filter((item) => item.field !== victim)) {
           const kept = heldDelete.sizes?.[row.field];
           assert(kept && kept.width === row.width && kept.height === row.height, `Delete of ${victim} moved ${row.field} from ${row.width}x${row.height} to ${JSON.stringify(kept)}`);
+          const shown = (afterDelete.rows ?? []).find(([field]) => field === row.field);
+          assert(shown && shown[2] === `${row.width}x${row.height}`, `Delete of ${victim} left ${row.field} showing ${shown?.[2]} while the server holds ${JSON.stringify(kept)}`
+            + ` | settled ${JSON.stringify(afterDelete.rows)} | control names ${JSON.stringify(afterDelete.widthNames)} | total ${afterDelete.total}`);
         }
         missing = victim;
         freed = { victim, revision: heldDelete.revision };
@@ -984,6 +1091,15 @@ async function main() {
       const grown = await dialogState(page);
       assert(grown.rows.some((row) => row.field === missing), `Add did not put ${missing} in the grid: ${JSON.stringify(grown.rows.map((row) => row.field))}`);
       assert(grown.sampleOrder.includes(missing), "the sample box did not gain the type");
+      // And the grid keeps those numbers once the re-render has settled: a Width group the browser can
+      // rewrite is exactly what turns the next Apply into a flattened layout.
+      const grownSettled = await sleep(1200).then(() => formSnapshot(page));
+      note("grid settled after the Add", { rows: grownSettled.rows, widthNames: grownSettled.widthNames, total: grownSettled.total });
+      for (const [field, declared, shown] of grownSettled.rows ?? []) {
+        const want = afterAdd.sizes?.[field];
+        assert(want && shown === `${want.width}x${want.height}`, `Add left ${field} settled at ${shown} (markup declares ${declared}) while the layout holds ${JSON.stringify(want)}`
+          + ` | settled ${JSON.stringify(grownSettled.rows)} | control names ${JSON.stringify(grownSettled.widthNames)} | total ${grownSettled.total}`);
+      }
       const paintedAfterAdd = await ensureChartView(page).then(() => paintedBox(page));
       assert(paintedAfterAdd.order.includes(missing), `the painted box is ${JSON.stringify(paintedAfterAdd.order)}`);
       await selectRow(page, missing);

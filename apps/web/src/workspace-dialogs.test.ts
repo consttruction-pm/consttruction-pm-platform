@@ -297,14 +297,22 @@ test("Chart Box Template dialog shows Help's controls over the stored box", () =
   assert.equal(DEFAULT_PRESENTATION.wbs.chartBoxTemplate.join(","), "code,name,sequence,revision");
   assert.match(markup, /data-chart-box-total="428">428 px</);
   assert.match(markup, /data-chart-box-sample data-chart-box-sample-total="428" style="--cp-wbs-chart-width:184px"/);
-  // One row per element in the stored order, each with its own size and its selection radio.
-  const rows = [...markup.matchAll(/data-chart-box-row="(\w+)"[\s\S]*?name="chartBoxWidth" min="40" max="400" step="1" value="(\d+)"[\s\S]*?name="chartBoxHeight" min="10" max="60" step="1" value="(\d+)"/g)];
+  // One row per element in the stored order, each with its own size and its selection radio. The
+  // Width and Height controls carry their element in the name (chartBoxWidth-code) because a group
+  // of same-named controls is exactly what a browser reuses one remembered value for, so the name
+  // beside the row is part of Help's per-element claim rather than an implementation detail.
+  const rows = [...markup.matchAll(/data-chart-box-row="(\w+)"[\s\S]*?name="chartBoxWidth-\1" min="40" max="400" step="1" value="(\d+)"[\s\S]*?name="chartBoxHeight-\1" min="10" max="60" step="1" value="(\d+)"/g)];
   assert.deepEqual(rows.map((row) => [row[1], row[2], row[3]]), [
     ["code", "92", "14"],
     ["name", "184", "16"],
     ["sequence", "80", "14"],
     ["revision", "72", "14"],
   ]);
+  const widthNames = [...markup.matchAll(/name="chartBoxWidth-([a-z]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(widthNames, DEFAULT_PRESENTATION.wbs.chartBoxTemplate);
+  assert.equal(new Set(widthNames).size, widthNames.length, "two rows share one Width control name");
+  const heightNames = [...markup.matchAll(/name="chartBoxHeight-([a-z]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(heightNames, DEFAULT_PRESENTATION.wbs.chartBoxTemplate);
   assert.match(markup, /<span class="cp-wbs-chart-line" data-chart-box-sample-line="sequence" style="width:80px;min-height:14px">/);
   // Add / Delete / Shift Up / Shift Down, each a real submit so the answer reaches the layout.
   for (const action of ["add", "delete", "shift-up", "shift-down"]) {
@@ -317,6 +325,40 @@ test("Chart Box Template dialog shows Help's controls over the stored box", () =
   assert.match(markup, /<select name="chartBoxAddField" data-chart-box-add-field>\s*<option value="activities">/);
   assert.doesNotMatch(markup, /<option value="code">/);
   assert.match(markup, /name="chartBoxSelected" value="code" checked/);
+});
+
+test("Chart Box Template reads a size by its row rather than by the order controls arrive", () => {
+  // The dialog names each control for its element, so the row a number belongs to travels with the
+  // number. The shared-name group is posted here too, deliberately wrong: a read that fell back to
+  // positional order would flatten every element to 100x20, which is the defect CB-22's witness
+  // caught on the running preview (the grid re-rendered after a Shift Down showing 72x14 on all five
+  // rows while the layout route held each element's own size).
+  const patched = readLayoutPatch(form({
+    chartBoxEditor: "1",
+    chartBoxField: ["code", "name", "sequence", "revision"],
+    chartBoxWidth: ["100", "100", "100", "100"],
+    chartBoxHeight: ["20", "20", "20", "20"],
+    "chartBoxHeight-revision": "14",
+    "chartBoxWidth-revision": "72",
+    "chartBoxWidth-name": "184",
+    "chartBoxHeight-name": "16",
+    "chartBoxWidth-code": "92",
+    "chartBoxHeight-code": "14",
+    "chartBoxWidth-sequence": "80",
+    "chartBoxHeight-sequence": "14",
+    chartBoxSelected: "code",
+    chartBoxAction: "shift-down",
+  }), DEFAULT_PRESENTATION);
+  assert.deepEqual(patched.presentation?.wbs.chartBoxTemplate, ["name", "code", "sequence", "revision"]);
+  // Every stored element keeps its own number, including the type that is in the size map but not in
+  // this submit's rows - a positional read would have flattened the posted four to 100x20.
+  assert.deepEqual(patched.presentation?.wbs.chartBoxSizes, {
+    code: { width: 92, height: 14 },
+    name: { width: 184, height: 16 },
+    activities: { width: 104, height: 14 },
+    sequence: { width: 80, height: 14 },
+    revision: { width: 72, height: 14 },
+  });
 });
 
 test("Chart Box Template writes order, sizes and membership back to the layout", () => {

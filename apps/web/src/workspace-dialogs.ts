@@ -2316,12 +2316,20 @@ export function chartBoxTemplateDialogMarkup(optionsInput: DialogOptions): strin
   const total = chartBoxTotalWidth(template, wbs.chartBoxSizes);
   const widest = chartBoxBoxWidth(template, wbs.chartBoxSizes);
   const single = template.length <= 1;
+  // Help's Width and Height are numbers the user gives to one data element at a time
+  // (pages.txt:29786-29789), so each row's controls are named for that element. Naming them all
+  // `chartBoxWidth` is not a cosmetic choice: when the shell repaints after a layout write, the
+  // browser re-creates the same-named group and restores one remembered value across it, so every
+  // Width field silently shows the number the user typed last while the Sample Box and Total Width
+  // still read the real sizes - and the next Apply posts that flattened grid. A name per row removes
+  // the group the browser could spread, which is the only way the dialog can promise that what it
+  // displays is what it stores. readLayoutPatch accepts both spellings.
   const rows = template.map((field) => {
     const size = wbs.chartBoxSizes[field] ?? DEFAULT_CHART_BOX_SIZES[field];
     return `<tr data-chart-box-row="${esc(field)}">
       <td data-chart-box-field-name><input type="hidden" name="chartBoxField" value="${esc(field)}">${esc(t(locale, ...CHART_BOX_FIELD_LABELS[field]))}</td>
-      <td><input type="number" name="chartBoxWidth" min="${CHART_BOX_WIDTH_LIMITS.min}" max="${CHART_BOX_WIDTH_LIMITS.max}" step="1" value="${size.width}" data-chart-box-width aria-label="${esc(t(locale, `${CHART_BOX_FIELD_LABELS[field][0]} width`, `عرض ${CHART_BOX_FIELD_LABELS[field][1]}`))}"></td>
-      <td><input type="number" name="chartBoxHeight" min="${CHART_BOX_HEIGHT_LIMITS.min}" max="${CHART_BOX_HEIGHT_LIMITS.max}" step="1" value="${size.height}" data-chart-box-height aria-label="${esc(t(locale, `${CHART_BOX_FIELD_LABELS[field][0]} height`, `ارتفاع ${CHART_BOX_FIELD_LABELS[field][1]}`))}"></td>
+      <td><input type="number" name="chartBoxWidth-${esc(field)}" min="${CHART_BOX_WIDTH_LIMITS.min}" max="${CHART_BOX_WIDTH_LIMITS.max}" step="1" value="${size.width}" data-chart-box-width aria-label="${esc(t(locale, `${CHART_BOX_FIELD_LABELS[field][0]} width`, `عرض ${CHART_BOX_FIELD_LABELS[field][1]}`))}"></td>
+      <td><input type="number" name="chartBoxHeight-${esc(field)}" min="${CHART_BOX_HEIGHT_LIMITS.min}" max="${CHART_BOX_HEIGHT_LIMITS.max}" step="1" value="${size.height}" data-chart-box-height aria-label="${esc(t(locale, `${CHART_BOX_FIELD_LABELS[field][0]} height`, `ارتفاع ${CHART_BOX_FIELD_LABELS[field][1]}`))}"></td>
       <td><input type="radio" name="chartBoxSelected" value="${esc(field)}"${template[0] === field ? " checked" : ""} data-chart-box-selected aria-label="${esc(t(locale, "Select this data element", "انتخاب این عنصر داده"))}"></td>
     </tr>`;
   }).join("");
@@ -2382,18 +2390,18 @@ export function chartBoxTemplateDialogMarkup(optionsInput: DialogOptions): strin
 
 /**
  * Help's grid holds one Width and one Height per data element (pages.txt:29786-29789), so the row as
- * rendered is the answer the dialog must show. Chromium does not agree: it restores the values a user
- * last typed into controls that are re-created under the same name, and a submit posts the live
- * property rather than the value="" attribute. Because every list action re-renders the dialog and
- * all five Width inputs share the name `chartBoxWidth`, a reopened Chart Box Template would show -
- * and on the next Apply store - one remembered size on every row instead of the saved per-element
- * sizes. Resetting each control to what the render declared, and re-deriving the read-outs from those
- * same controls, is the only way the dialog can be trusted to display the layout it was given.
+ * rendered is the answer the dialog must show. Chromium does not agree: it restores values into
+ * controls that are re-created under a name it has seen, and a submit posts the live property rather
+ * than the value="" attribute - which is how a grid rendered from correct per-element sizes can end up
+ * displaying one size on every row, and store it on the next Apply. Naming each control for its
+ * element (see chartBoxTemplateDialogMarkup) removes the group the browser could spread; this helper
+ * still re-pins every control to what the render declared, and re-derives the read-outs from those
+ * same controls, so the dialog cannot display one number and post another.
  */
 export function syncChartBoxInputs(dialog: HTMLElement): void {
   const grid = dialog.querySelector<HTMLElement>("[data-chart-box-grid]");
   if (!grid) return;
-  for (const input of dialog.querySelectorAll<HTMLInputElement>('input[name="chartBoxWidth"], input[name="chartBoxHeight"]')) {
+  for (const input of dialog.querySelectorAll<HTMLInputElement>("input[data-chart-box-width], input[data-chart-box-height]")) {
     const declared = input.getAttribute("value") ?? "";
     if (declared && input.value !== declared) input.value = declared;
   }
@@ -2406,12 +2414,12 @@ export function syncChartBoxInputs(dialog: HTMLElement): void {
     if (first && addSelect.value !== first.value) addSelect.value = first.value;
   }
   const rows = [...grid.querySelectorAll<HTMLElement>("[data-chart-box-row]")];
-  const sizeOf = (row: HTMLElement | undefined, name: string) =>
-    Number(row?.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value);
+  const sizeOf = (row: HTMLElement | undefined, kind: "width" | "height") =>
+    Number(row?.querySelector<HTMLInputElement>(`input[data-chart-box-${kind}]`)?.value);
   let total = 0;
   let widest = 0;
   for (const row of rows) {
-    const width = sizeOf(row, "chartBoxWidth");
+    const width = sizeOf(row, "width");
     if (Number.isFinite(width)) {
       total += width;
       if (width > widest) widest = width;
@@ -2422,8 +2430,8 @@ export function syncChartBoxInputs(dialog: HTMLElement): void {
   for (const line of dialog.querySelectorAll<HTMLElement>("[data-chart-box-sample-line]")) {
     const row = rows.find((item) => item.dataset.chartBoxRow === line.dataset.chartBoxSampleLine);
     if (!row) continue;
-    const width = sizeOf(row, "chartBoxWidth");
-    const height = sizeOf(row, "chartBoxHeight");
+    const width = sizeOf(row, "width");
+    const height = sizeOf(row, "height");
     if (Number.isFinite(width)) line.style.width = `${width}px`;
     if (Number.isFinite(height)) line.style.minHeight = `${height}px`;
   }
@@ -3009,8 +3017,13 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
     const widths = data.getAll("chartBoxWidth").map(String);
     const heights = data.getAll("chartBoxHeight").map(String);
     const sizes = cloneChartBoxSizes(presentation.wbs.chartBoxSizes);
+    // Each row is read by the name the dialog gives it (chartBoxWidth-code), so a size can only land
+    // on the element it was typed for; the positional list is the fallback for a form that still
+    // posts the shared name, and the two cannot disagree because the dialog is the only producer.
     fields.forEach((field, index) => {
-      sizes[field] = { width: Number(widths[index]), height: Number(heights[index]) };
+      const width = data.get(`chartBoxWidth-${field}`) ?? widths[index];
+      const height = data.get(`chartBoxHeight-${field}`) ?? heights[index];
+      sizes[field] = { width: Number(width), height: Number(height) };
     });
     const knownField = (value: string): WbsChartBoxField | null =>
       ((WBS_CHART_BOX_FIELDS as readonly string[]).includes(value) ? (value as WbsChartBoxField) : null);
