@@ -955,13 +955,37 @@ async function main() {
       // sentence, never the served journalled one with its Help citation (scenario_merge.py:2013-2021).
       assert(!/G57535-02|Open and schedule the source project/.test(s5painted.text),
         `the notice pasted the served sentence instead of the client's own line: ${s5painted.text}`);
+      // Durability, not just a moment. The window of 05:48:20.890Z proved the apply was real (source duration
+      // 8, an `applied` entry in the merge history) and still could not read the notice: the source re-read the
+      // apply triggers ends in `renderApp`, which rebuilds the shell (main.ts:2151) and unmounts the paragraph
+      // `onMerged` had just painted. An operator who looks away for a second must still be able to finish
+      // reading p.23's instruction, so the witness reads it again once the repaint has had time to land.
+      await sleep(2500);
+      const again = await page.evaluate(`(() => {
+        const nodes = [...document.querySelectorAll("[data-scenario-operation-notice]")];
+        const node = nodes[0] ?? null;
+        const register = document.querySelector("[data-project-register]");
+        return {
+          nodes: nodes.length,
+          connected: Boolean(node && node.isConnected),
+          insideRegister: Boolean(node && register && register.contains(node)),
+          state: node ? (node.dataset.state ?? null) : null,
+          text: node ? (node.textContent || "").trim() : "",
+        };
+      })()`);
+      assert(again.nodes === 1 && again.connected && again.insideRegister && again.state === "ok",
+        `the post-merge notice did not survive the source refresh the apply caused: ${JSON.stringify(again)}`);
+      assert(again.text === expected,
+        `the notice changed after the repaint:\n  before: ${s5painted.text}\n  after:  ${again.text}`);
       await capture(page, "s5b-post-merge-notice-en");
       return {
         keys,
         operations: answer.counts?.operations ?? null,
         painted: s5painted,
+        durable: again,
         expected,
         equal: s5painted.text === expected,
+        durableEqual: again.text === expected,
       };
     });
 
@@ -2309,6 +2333,25 @@ async function main() {
       // localization must come from the id, which is what DEC-014 means.
       assert(!/G57535-02|Open and schedule the source project/.test(painted.text),
         `the fa notice pasted the served English sentence instead of localizing the id: ${painted.text}`);
+      // The durability read S5b makes, repeated here: the refresh the apply triggers is locale-independent, so
+      // a Persian line that only survived until the repaint would be a pass this witness must not award.
+      await sleep(2500);
+      const againFa = await page.evaluate(`(() => {
+        const nodes = [...document.querySelectorAll("[data-scenario-operation-notice]")];
+        const node = nodes[0] ?? null;
+        const register = document.querySelector("[data-project-register]");
+        return {
+          nodes: nodes.length,
+          connected: Boolean(node && node.isConnected),
+          insideRegister: Boolean(node && register && register.contains(node)),
+          state: node ? (node.dataset.state ?? null) : null,
+          text: node ? (node.textContent || "").trim() : "",
+        };
+      })()`);
+      assert(againFa.nodes === 1 && againFa.connected && againFa.insideRegister && againFa.state === "ok",
+        `the painted fa notice did not survive the source refresh the apply caused: ${JSON.stringify(againFa)}`);
+      assert(againFa.text === expected,
+        `the fa notice changed after the repaint:\n  before: ${painted.text}\n  after:  ${againFa.text}`);
       await capture(page, "s16-post-merge-notice-fa");
       return {
         locale: pinned?.lang ?? null,
@@ -2316,6 +2359,7 @@ async function main() {
         keys: answer.next_action_keys,
         operations: answer.counts?.operations ?? null,
         painted,
+        durable: againFa,
         expected,
         equal: painted.text === expected,
       };

@@ -2333,19 +2333,32 @@ function renderApp(
    * grid. The server stays the sole authority; every refusal is surfaced as
    * its stable error code with an honest bilingual line.
    */
-  const scenarioOperationNotice = (message: string, kind: "ok" | "error"): void => {
-    // The notice sits inside the Projects register, the window the command
-    // belongs to, mirroring the activity table's operation notice.
-    const host = container.querySelector<HTMLElement>("[data-project-register]") ?? container;
+  let lastScenarioOperationNotice: { message: string; kind: "ok" | "error" } | null = null;
+  const mountScenarioOperationNotice = (): void => {
+    // Paints the remembered line into whichever Projects register is currently mounted. `renderApp` rebuilds
+    // the whole shell (main.ts:2151), so a notice painted before a refresh exists only until that refresh
+    // repaints; this function is what makes it survive the repaint it caused.
+    const held = lastScenarioOperationNotice;
+    if (!held) return;
+    const register = container.querySelector<HTMLElement>("[data-project-register]");
+    // The operator has left the register the command belonged to; a stale line in another window would be a
+    // worse answer than no line, so the notice is simply not re-mounted there.
+    if (!register) return;
     let notice = container.querySelector<HTMLElement>("[data-scenario-operation-notice]");
     if (!notice) {
       notice = document.createElement("p");
       notice.dataset.scenarioOperationNotice = "true";
     }
-    notice.dataset.state = kind;
-    notice.setAttribute("role", kind === "error" ? "alert" : "status");
-    notice.textContent = message;
-    if (!notice.isConnected) host.prepend(notice);
+    notice.dataset.state = held.kind;
+    notice.setAttribute("role", held.kind === "error" ? "alert" : "status");
+    notice.textContent = held.message;
+    if (!notice.isConnected) register.prepend(notice);
+  };
+  const scenarioOperationNotice = (message: string, kind: "ok" | "error"): void => {
+    // The notice sits inside the Projects register, the window the command
+    // belongs to, mirroring the activity table's operation notice.
+    lastScenarioOperationNotice = { message, kind };
+    mountScenarioOperationNotice();
   };
   const runScenarioContextCommand = async (
     command: ScenarioContextCommand,
@@ -2444,7 +2457,13 @@ function renderApp(
         // open project; a background source must not hijack the workspace.
         const after = currentWorkspaceState;
         if (after && after.context.project_id === previewed.data.source.project_id) {
-          void refreshWorkspaceAfterWbsMutation(null);
+          // That re-read ends in `renderApp`, which rebuilds the shell (main.ts:2151) and unmounts the notice
+          // painted a line above. The witness of 05:48:20.890Z caught exactly this: the apply was real — source
+          // duration 8, an `applied` entry in the merge history — and p.23's instruction was gone from the
+          // register within the refresh, so no operator could read it. Re-mount it once the repaint lands.
+          void refreshWorkspaceAfterWbsMutation(null).then(mountScenarioOperationNotice, () => {
+            // The refresh reports its own refusal through the status line; the notice stays where it was.
+          });
         }
         // DEC-008: this reflection merges once, so its own row's merge entry has to go
         // disabled on the register without the user reloading the page (p.25).
