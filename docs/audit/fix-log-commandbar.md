@@ -1210,3 +1210,111 @@ scaling, header, footer and Options tab stay absent from the Page Setup dialog a
 K004's parity is the key binding plus the paper contract and not Help's whole dialog; no printer is
 chosen anywhere in the product, which is the open K005 decision above; and `Tools > Print` / the reporting
 stack stays outside this audit's permission scope, so nothing here approves a print-profile API.
+
+### CB-22 - `Alt-V, X` was documented, stored chart boxes were already painted, and neither had a surface
+
+Help v26 gives View > Chart Box Template a hot key (`pages.txt:2119`, *Using Hot Keys*, PDF p.44 /
+printed p.15), a Top Layout Toolbar row (`:3252-3253`), a procedure that makes it the way to change the
+information a chart shows (`:7180-7181`: "To change the displayed information, choose View, Chart Box
+Template, then an information type"), and a dialog box section that names its whole control set -
+Sample Box, Field Name, Width, Height, Total Width, Add, Delete, Shift Up, Shift Down (`:29783-29795`).
+CUBI already stored a chart box and painted one line per element: the layout record at
+`/api/projects/preview-rps-01/p6/layouts/project/activity` carries `wbs.chartBoxTemplate`,
+`wbs.chartBoxSizes`, `wbs.chartBoxColor`. What did not exist was any way to change it. The 2026-12-01
+registers said so honestly - `ENG-KEY-K051` was `BLOCKED` with "the row bound to X is absent from the
+menu" and the toolbar row was `GAP` with "Chart boxes (custom bar/shape templates) have no template store
+or renderer" - and both were right about that tree.
+
+The root of the missing surface was in the store, not the dialog. `normalizeChartBoxTemplate`
+(`workspace-presentation.ts:694`) rebuilt the stored list as `WBS_CHART_BOX_FIELDS.filter(...)`, i.e. in
+vocabulary order, so an ordered box was unrepresentable and Help's Shift Up / Shift Down could not have
+an effect worth persisting. `66a5e8183` replaced that with first-seen order over the submitted list, added
+`normalizeChartBoxSizes` (per-element Width/Height clamped to the range the dialog accepts), and shipped the
+surface Help describes: the `view.chart-box` row on X (`workspace-desktop-shell.ts:791`, `:1250`), the
+`toolbar.chart-box` rail control (`:1699`), `chartBoxTemplateDialogMarkup` (`workspace-dialogs.ts:2311`)
+with its six named controls and its own note (`:2378`), and `chartBoxBoxWidth` beside
+`chartBoxTotalWidth` in the renderer - the box is as wide as its widest element, which is CUBI's rule
+stated on the dialog, while Help's Total Width (`:29791`) stays the sum of the widths.
+
+Four defects then had to be found by driving the real dialog, because each one only appears once a user
+edits the same box twice:
+
+- `079ffff00` - a reopened dialog showed sizes it was not rendered with. Every list action re-renders the
+  dialog under the same control names, and Chromium hands the fresh inputs the values last typed rather
+  than the `value=""` attributes this render wrote; a submit posts the live property, so one remembered
+  size reached all five rows of the stored map. `syncChartBoxInputs` now re-pins the inputs to the markup.
+- `f192a8418` - five Width controls shared one `name`. The witness caught the flattened grid directly, so
+  each row's controls are named for that row (`chartBoxWidth-code`) and read by that name, and the grid is
+  scored once the page has settled rather than on the first frame after the repaint.
+- `f9b1aaf32` - the dialog vanished under the user. Help keeps it open across Add / Delete / Shift Up /
+  Shift Down; the shell carried it across the first repaint but not the second one a layout write causes
+  when the stored revision comes back, which the witness saw as a timed-out Apply whose write had landed.
+  `renderDesktopShell` now records the open dialog and re-shows the equivalent node, with `notify: false`
+  so a repaint it started itself never refetches.
+- `b226d9ff4` - a fast second Apply was refused. The next Apply computed its revision from the layout the
+  page held when the button was pressed, so two edits inside one round trip posted the same revision and
+  the server answered `409 IMMUTABLE_LAYOUT_REVISION`; the user's edit disappeared behind a conflict
+  notice for a change that very page had made seconds earlier. Writes are queued and each reads its base
+  revision from the head. This was witnessed twice on `f192a8418` before it was fixed (the record is in the
+  evidence directory as `chart-box-v26-prefix-runM.json` / `-runN.json`: 13 writes over 12 distinct
+  revisions, revision 103 twice, one 409 answered `request < post < save < save`, S6 failing on it).
+
+The witness is `apps/web/e2e/chart-box-v26.mjs` (contract `cubi-chart-box-template.v1`), nine scenarios,
+scored on the served build through CDP: S1 reads the live View model and Help's control set; S2 presses the
+chord as key events; S3 makes grid, sample box and painted chart agree on order, sizes and Total Width and
+reads the min/max off the inputs rather than a constant; S4 reorders; S5 types boundary sizes; S6 adds,
+deletes, and drives the box down to one element; S7 reloads `/app`; S8 cancels a draft; S9 clicks the rail
+control Help's toolbar row names. Before scoring, the run gives every element its documented default
+through the dialog itself, so a flattened map, a missing type or an already-boundary value cannot coincide
+with a correct one - which is why the five same-named Width controls and the remembered-value defect had to
+be measured rather than inferred.
+
+The witness run: 9 scenarios / 0 failures, `gitHead == testedCodeSha == 5c9439c76`, captured
+`2026-12-12T05:54:35.894Z`, bundle fingerprint `4ad2ba5d8ee55c6f` over 5 bundles each hashed on disk and
+again as the preview served it (0 served differently), 9 frames in capture order, 0 frames missing, 272
+recorded `/api/` calls, 0 API failures, 0 console errors, 0 exceptions, 0 confirm prompts, 1 launcher
+re-entry. A repeat run (`chart-box-v26-repeat.json`) is 9 / 0 again over revisions 303-315, and both runs'
+ledgers are complete: 13 layout writes each, stored revisions strictly increasing, every answer 200, one
+publish per list action, Cancel and reload moving no revision. `summary.md` in
+`docs/workspace/evidence/line5-chart-box-v26-2026-12-12/` is the committed renderer's own output
+(`chart-box-v26-evidence-summary.mjs`), which aborts rather than writing on a failed scenario, an exception,
+a console error, an API failure, a confirm prompt, a missing frame, a non-commit `testedCodeSha`, or a
+bundle served differently from this checkout. Three renderer defects were repaired in the renderer, not in
+its output: it counted only scenario-attached writes, so the priming publish was unreported and the ledger
+read 12 where the page sent 13; it asserted the shared-`name` flattening in the pre-fix section, which that
+older artifact does not show; and S6's one-element refusal was a memorised sentence, now the measured
+`[true,true,true]` disabled triple with the reason the control carries.
+
+The register move: `K051` `BLOCKED` -> `VERIFIED`, coded `RESOLVED_BY_CB22`, basis `PROBED (this cascade,
+apps/web/e2e/chart-box-v26.mjs S1-S9 on 5c9439c76)`, composed through `applyDisposition()`'s own field
+order and keeping the superseded chain (FAILED -> BLOCKED -> VERIFIED) plus the retired premise verbatim.
+`toolbar-verdicts.tsv` row 139 moves `GAP` -> `MATCH` on `dialog.chart-box-template` and the generated
+`help-toolbar-parity.tsv` was rebuilt until its own `--check` is green (MATCH 79 -> 80, GAP 26 -> 25). Post-move
+tally over the same 136 keyboard rows: 95 VERIFIED, 12 BLOCKED, 29 DOCUMENTED DIVERGENCE
+(`BLOCKED_SURFACE_PARTIAL` 3 -> 2). The MD mirror was regenerated row-by-row through the builder's own
+projection widths (drift 0 across all 136 rows), the blocked/divergence inventory was recounted from the TSV
+with its `### ENG-KEY-K051` section replaced by the closure note, and `workspace-dialog-inventory.md` line 29
+says in place that the chart box is a separate, now-witnessed surface while its own bar-style controls stay
+Partial. `build-key-matrix.mjs` `ROW_DISPOSITIONS` for the row was re-emitted from the committed TSV text, so
+a future rebuild reproduces it rather than drifting from it - and `DRY=1` stayed the only invocation for the
+same reason CB-19 recorded: the builder re-derives every other row from the stale stage41 probes and writes the
+committed ledgers by absolute path.
+
+Local gates on the final head: `npm test` in `apps/web` is green end to end (`tsc -p tsconfig.test.json`
+first, then the two disjoint sets - `tsx --test src/*.test.ts` at 2126/2126 passed and
+`node --test preview-server.test.mjs` at 16/16, 2142 cases with no file in both). The full pytest is not the
+measure for this branch: `git diff --name-only origin/main...HEAD` returns zero files under
+`src/construction_pm` or `tests` - the diff is `apps/web/**` and `docs/**` - and the product code these rows
+assert was witnessed running against the served build, with the Python suites still carried by CI's real
+checks on the PR.
+
+Named gaps this unit does not close, recorded so the next row cannot inherit them as silence: Help introduces
+this dialog for the Activity Network as well (`pages.txt:29784-29785`) and puts the same command on the
+Projects/Resources/WBS toolbar (`:3252-3253`), while this witness drives the WBS Chart View only - the
+network node is a fixed-size SVG today, so the template does not reach it and no row here claims it. Help's
+rule that the row is disabled when a table or Gantt Chart is the active window is honoured at window level
+(the run navigates to the chart through the real control), not per activity row. The rail label is CUBI's
+short form "Chart Box" against Help's "Chart Box Template". And the witness edits the demo project's own
+layout through the product: the committed record states the state it leaves behind (revision 302 at capture,
+`activities` 400x60, order `activities,code,name,sequence,revision`) rather than hand-restoring the box,
+because a hand-restored store is exactly what a witness must not pretend to have returned.
