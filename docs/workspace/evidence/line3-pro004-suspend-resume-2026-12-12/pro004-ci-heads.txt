@@ -1,0 +1,74 @@
+PRO-004 CI record, per head (queries run 2026-12-12 from this clone, `gh api`
+against consttruction-pm/consttruction-pm-platform). Recorded as returned; the
+two check surfaces are separate because check-runs and commit statuses disagree
+on which Vercel deployments ran.
+
+== head 59eaf38bb (the head every gate and witness in this bundle measured) ==
+check-runs: none (this commit predates PR #2415; the PR workflow only ran for the pushed PR heads)
+commit statuses: none; combined=pending
+Measured locally instead, all on this SHA: typecheck exit 0, client build exit 0,
+client suites 2,121 pass / 0 fail and a separate 16 pass / 0 fail (two runs over
+separate files, never summed), targeted per-clause suites 80 passed in 27.13 s,
+served HTTP witness 26/26 with tested_code_sha 59eaf38bb, page witness 9/9 with
+BROWSER_EXIT=0, full backend suite 8,159 passed / 394 skipped / 17 subtests in
+3,733.33 s with PYTEST_EXIT=0.
+
+== head c39ae7199 ==
+check-runs (9 of 9 completed):
+  Vercel Preview Comments                 completed/success
+  typecheck (apps/client-sync)            completed/success
+  typecheck (apps/desktop)                completed/success
+  typecheck (apps/mobile)                 completed/success
+  typecheck (apps/web)                    completed/success
+  test (3.11)                             completed/success
+  test (3.12)                             completed/success
+  test (3.13)                             completed/success
+  web                                     completed/success
+commit statuses: Vercel – cubi-web-preview=success,
+  Vercel – consttruction-pm-platform-web=failure,
+  Vercel – consttruction-pm-platform-public=failure; combined=failure
+The two failures are the unrelated deployments sharing the account's Vercel build
+quota, which the owner ruled a non-blocker; no source or test check failed.
+
+== head b6b01aec1 (the merged PR head) ==
+check-runs (9 of 9 completed):
+  Vercel Preview Comments                 completed/success
+  typecheck (apps/client-sync)            completed/success
+  typecheck (apps/desktop)                completed/success
+  typecheck (apps/mobile)                 completed/success
+  typecheck (apps/web)                     completed/success
+  test (3.11)                             completed/success
+  test (3.12)                             completed/success
+  test (3.13)                             completed/success
+  web                                     completed/success
+commit statuses: Vercel – cubi-web-preview=success; combined=success
+PR rollup at merge time: every check COMPLETED/SUCCESS, mergeable=MERGEABLE,
+mergeStateStatus=CLEAN.
+
+== merge ==
+PR #2415 squash-merged into main at 03668e184 (parent 8a9a7a7f3), i.e. the merged
+tree is main + this unit and nothing else. Content equivalence verified rather than
+assumed: `git diff --stat b6b01aec1 03668e184` is empty, so the tree that landed is
+byte-identical to the head every local gate and both witnesses measured, and no
+gate needed re-running for a tree change. origin/main had not moved past 8a9a7a7f3
+between the merge commit 578883fbc and the merge, and `git diff 8a9a7a7f3 origin/main
+-- src apps` was empty before merging.
+
+== post-merge, on main ==
+The matrix/audit record for this unit was pushed straight to main as fbad07fa5
+(docs only: the two files above plus this one). Queried on that SHA:
+check-runs (8 of 8 completed):
+  postgres-sync                             completed/success
+  test (3.11)                               completed/success
+  test (3.12)                               completed/success
+  test (3.13)                               completed/success
+  typecheck (apps/client-sync)              completed/success
+  typecheck (apps/desktop)                  completed/success
+  typecheck (apps/mobile)                   completed/success
+  typecheck (apps/web)                      completed/success
+commit statuses: Vercel – cubi-web-preview=success; combined=success
+postgres-sync appears here and not on the PR heads because the workflow path filters
+decide the check set, not the size of the diff; it was green anyway, which is the point:
+the docs record did not disturb main. The watcher log for this run is
+main-fbad07-ci-watch.txt under %LOCALAPPDATA%\cubi-gates (the numbers above come from a
+separate `gh api` re-query, not from the watcher's DONE line).
