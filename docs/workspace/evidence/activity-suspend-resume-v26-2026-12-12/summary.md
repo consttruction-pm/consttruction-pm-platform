@@ -291,7 +291,7 @@ rows are part of this commit. Every register citation was additionally re-mapped
 from `2e2bd038d` to this head and came back identity-mapped for all twelve cited files, so no row points at a
 line that the comment rewrite moved. Not measured locally: the Postgres suites — no server listens on
 `127.0.0.1:5433` in this session — so CI's `PostgreSQL Integration` job is the authority for that half, and
-CI's whole-suite jobs are the independent witness for these 842 files.
+CI's whole-suite jobs are the independent witness for these 842 files. **Landed:** PR [#2418](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2418) was squash-merged into main as `ef7b090ab` at 10:13:31Z with every check green on the head `91dbeab04` (10 check-runs `success`, `Vercel – cubi-web-preview` = success, `mergeable=MERGEABLE`), and `git diff 91dbeab04 ef7b090ab` is empty, so main now holds exactly the tree these figures describe. The row stays `WIRED_WRITE`: the production witness still needs the owner's test account.
 
 ## Divergences and limits, recorded rather than closed
 
