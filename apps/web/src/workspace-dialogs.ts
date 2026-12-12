@@ -2317,7 +2317,7 @@ export function chartBoxTemplateDialogMarkup(optionsInput: DialogOptions): strin
   const widest = chartBoxBoxWidth(template, wbs.chartBoxSizes);
   const single = template.length <= 1;
   // Help's Width and Height are numbers the user gives to one data element at a time
-  // (pages.txt:29786-29789), so each row's controls are named for that element. Naming them all
+  // (pages.txt:29789-29790), so each row's controls are named for that element. Naming them all
   // `chartBoxWidth` is not a cosmetic choice: when the shell repaints after a layout write, the
   // browser re-creates the same-named group and restores one remembered value across it, so every
   // Width field silently shows the number the user typed last while the Sample Box and Total Width
@@ -2389,7 +2389,7 @@ export function chartBoxTemplateDialogMarkup(optionsInput: DialogOptions): strin
 }
 
 /**
- * Help's grid holds one Width and one Height per data element (pages.txt:29786-29789), so the row as
+ * Help's grid holds one Width and one Height per data element (pages.txt:29789-29790), so the row as
  * rendered is the answer the dialog must show. Chromium does not agree: it restores values into
  * controls that are re-created under a name it has seen, and a submit posts the live property rather
  * than the value="" attribute - which is how a grid rendered from correct per-element sizes can end up

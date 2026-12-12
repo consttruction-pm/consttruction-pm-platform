@@ -1039,9 +1039,11 @@ async function main() {
         assert(line.reported === `${row.width}x${row.height}`, `${row.field} paints ${line.reported}, the dialog says ${row.width}x${row.height}`);
         assert(Math.abs(line.layoutWidth - row.width) <= 1, `${row.field} lays out at ${line.layoutWidth}px against a declared ${row.width}px`);
       }
-      // Help's Width is the width of the data element and the box is as wide as its widest one
-      // (pages.txt:29789-29791), so the room the box leaves for its content has to be exactly that
-      // figure - the measurement a border-box node would fail by its own padding and border.
+      // Help gives each element its own Width (:29789) and reports Total Width as the sum of them
+      // (:29791); that the box itself takes the width of its widest element is CUBI's own rendering
+      // rule, stated on the dialog's note at workspace-dialogs.ts:2378 rather than quoted from Help.
+      // Either way the room the box leaves for its content has to be exactly that figure - the
+      // measurement a border-box node would fail by its own padding and border.
       assert(Math.abs(painted.contentWidth - widest) <= 1, `the painted box gives its content ${painted.contentWidth}px, the widest element is ${widest}px (box-sizing ${painted.boxSizing})`);
       // Help's limits are the inputs' own, so a user cannot type past what the product accepts.
       for (const row of state.rows) {
@@ -1226,7 +1228,7 @@ async function main() {
         note("Add submit left", { open: after.open, present: after.present, dialogs: after.dialogs, rows: after.rows.map((row) => [row.field, `attr ${row.widthAttr}x${row.heightAttr}`, `prop ${row.width}x${row.height}`]), writesNow: writes() });
         throw error;
       });
-      // Help gives every element its own Width and Height (pages.txt:29786-29789), so Add brings one
+      // Help gives every element its own Width and Height (pages.txt:29789-29790), so Add brings one
       // line in and changes none of the others: each element already in the box keeps the size the
       // server held for it and the new one arrives at its documented default. Read off the stored
       // layout right after the write, because that is the map the next dialog render is built from.
