@@ -983,6 +983,10 @@ async function main() {
           trace: await dialogTrace(page).catch(() => null),
           dom: (await dialogState(page).catch(() => null))?.dialogs ?? null,
         }));
+        // Whether the server took the write is a separate question from whether the dialog came
+        // back, and the two have different causes: a rejected save leaves the shell on a stale
+        // revision, a dropped reopen only costs the run its dialog. Read the stored map, not the
+        // request counter, so the row says what the layout route actually holds.
         const held = await storedLayout(page).catch(() => null);
         addSteps.push([option, step?.error ?? "ok", held?.revision ?? null, sizeMap(held?.sizes), step?.trace ?? null]);
       }
