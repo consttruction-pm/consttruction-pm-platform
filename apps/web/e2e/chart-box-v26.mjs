@@ -505,6 +505,11 @@ async function setFieldInput(page, kind, field, value) {
   await sleep(120);
 }
 
+/** The stored size map as [field, "WxH"] pairs, which is how every size claim in the notes reads. */
+function sizeMapOf(sizes) {
+  return Object.entries(sizes ?? {}).map(([field, size]) => [field, `${size.width}x${size.height}`]);
+}
+
 async function selectRow(page, field) {
   const result = await page.evaluate(`(() => {
     const input = document.querySelector(${JSON.stringify(DIALOG)} + ' input[name="chartBoxSelected"][value="${field}"]');
@@ -584,6 +589,13 @@ async function enterProject(page) {
     await ensureChartView(page);
     return { reentered: false };
   }
+  // A reload lands on the launcher while its project cards are still being fetched, so the card is
+  // waited for rather than assumed missing: an absent card here is a shell state, not a product claim.
+  await page.waitFor(
+    `Boolean(document.querySelector('[data-project-id=${JSON.stringify(PROJECT)}]') || document.querySelector('.cp-project-tabs [data-project-tab=${JSON.stringify(PROJECT)}]'))`,
+    `${PROJECT} to appear in the launcher or the tab strip`,
+    20000,
+  ).catch(() => undefined);
   const picker = await page.evaluate(`(() => {
     const card = document.querySelector('[data-project-id=${JSON.stringify(PROJECT)}]');
     if (!card) return false;
@@ -780,6 +792,19 @@ async function main() {
       assert(JSON.stringify(state.rows.map((row) => row.field)) === JSON.stringify(state.sampleOrder), `sample order drifts from the grid: ${JSON.stringify(state.sampleOrder)} vs ${JSON.stringify(state.rows.map((row) => row.field))}`);
       assert(JSON.stringify(state.sampleOrder) === JSON.stringify(painted.order), `painted order drifts from the sample: ${JSON.stringify(painted.order)} vs ${JSON.stringify(state.sampleOrder)}`);
       const sum = state.rows.reduce((total, row) => total + row.width, 0);
+      // Whether the grid disagrees with its own Total Width in the rendered attribute or only in the
+      // live property says who is wrong: a value="" attribute that already reads one number is the
+      // shell rendering a flat presentation, while a correct attribute beside a different property
+      // means the inputs were rewritten after the render - and a submit posts the property, not the
+      // attribute, so the flat numbers would be what reaches storage.
+      note("grid at open", {
+        total: state.total,
+        sum,
+        rows: state.rows.map((row) => [row.field, `attr ${row.widthAttr}x${row.heightAttr}`, `prop ${row.width}x${row.height}`]),
+        dialogs: state.dialogs,
+        sample: state.sampleStyles,
+        painted: painted.sizes.map((line) => [line.field, line.reported]),
+      });
       assert(state.total === sum, `Total Width reads ${state.total}, the Width column sums to ${sum}`);
       assert(state.totalText === `${sum} px`, `Total Width text is ${JSON.stringify(state.totalText)}`);
       assert(state.sampleTotal === sum, "the sample box reports a different total");
@@ -886,7 +911,6 @@ async function main() {
 
     await scenario("S6", "Add puts a type in the box, Delete takes it out, and a one-element box refuses to empty", async () => {
       const state = await openDialogByMenu(page);
-      const missing = state.addOptions[0];
     // The last run's real cause sat in report.consoleErrors, where nothing read it: the layout route
     // answered IMMUTABLE_LAYOUT_REVISION, a rejected save that leaves the shell on a stale revision
     // and the dialog never reopened. Name the page's own errors inside the scenario that saw them.
@@ -926,8 +950,7 @@ async function main() {
       // layout right after the write, because that is the map the next dialog render is built from.
       const afterAdd = needStored(await storedLayout(page), "Add left nothing stored");
       const beforeSizes = Object.fromEntries(state.rows.map((row) => [row.field, [row.width, row.height]]));
-      const sizeMap = (sizes) => Object.entries(sizes ?? {}).map(([field, size]) => [field, `${size.width}x${size.height}`]);
-      note("sizes across the Add", { before: beforeSizes, after: sizeMap(afterAdd.sizes) });
+      note("sizes across the Add", { before: beforeSizes, after: sizeMapOf(afterAdd.sizes) });
       for (const [field, size] of Object.entries(beforeSizes)) {
         const kept = afterAdd.sizes?.[field];
         assert(kept && kept.width === size[0] && kept.height === size[1], `Add of ${missing} moved ${field} from ${size.join("x")} to ${JSON.stringify(kept)}`);
@@ -965,14 +988,18 @@ async function main() {
       // applyAction reports a disabled control by name, and a refused Delete must report exactly that
       // rather than write an empty box.
       assert(/apply delete: disabled/.test(afterGuard), `Delete on the last element reported ${JSON.stringify(afterGuard)}`);
-      // Put the rest back through the same control so the run leaves a full box for S7. An Add that
-      // loses the dialog is a real defect, and the run has to say what the page was doing at that
-      // moment rather than abort the scenario: the lifecycle trace names which dialog call closed it
-      // and the stored map says whether that submit also flattened the sizes.
-      const restored = await dialogState(page);
+      // Put the rest back through the same control so the run leaves a full box for S7. The palette is
+      // read again each round because Add changes it, and an Add that loses the dialog is a real
+      // defect: the run records what the page was doing (the lifecycle trace) and still fails the row.
       const addSteps = [];
-      for (const option of restored.addOptions) {
-        if (!(await dialogState(page)).open) await openDialogByMenu(page);
+      for (let round = 0; round < Object.keys(DEFAULT_SIZES).length; round += 1) {
+        let current = await dialogState(page);
+        if (!current.open) {
+          note("restore had to reopen", { round, addOptions: current.addOptions });
+          current = await openDialogByMenu(page);
+        }
+        const option = current.addOptions[0];
+        if (!option) break;
         await page.evaluate(`(() => {
           const select = document.querySelector(${JSON.stringify(DIALOG)} + " [data-chart-box-add-field]");
           select.value = ${JSON.stringify(option)};
@@ -988,7 +1015,7 @@ async function main() {
         // revision, a dropped reopen only costs the run its dialog. Read the stored map, not the
         // request counter, so the row says what the layout route actually holds.
         const held = await storedLayout(page).catch(() => null);
-        addSteps.push([option, step?.error ?? "ok", held?.revision ?? null, sizeMap(held?.sizes), step?.trace ?? null]);
+        addSteps.push([option, step?.error ?? "ok", held?.revision ?? null, sizeMapOf(held?.sizes), step?.trace ?? null]);
       }
       note("restore adds", addSteps);
       // Help keeps the dialog open across a list action so the box can be built up row by row
