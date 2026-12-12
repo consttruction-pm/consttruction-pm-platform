@@ -2571,3 +2571,103 @@ credential file was opened; no Vercel setting, alias or deployment was touched; 
 against a database and no DSN entered any process environment. The section stays exactly as
 written, the corrections live in this row, and the throttle-rotation clause stays
 `BLOCKED-BY-AUTHORIZATION`.
+
+## 2026-12-12 00:30Z -> 00:39Z — "What the deployment serves": the 404 sentence is the edge's, not the runtime's, and the handler column sits one layer shallow
+
+**Scope and instruments.** The audited section is lines 16-37 of this document as it stands at
+`b18dcf9000` : heading at :16, a 14-row table at :18-33, and the two closing sentences at :36-37.
+Two censuses were run read-only. The static one ( `@serve-rows-0035.json` ) reads 21 files from the
+blob store, probes one regex per table row (15 probes) and collects every quoted `/api` -prefixed
+literal; the live one ( `@serve-probe-0038.json` ) is 15 anonymous GETs against the git-main
+preview alias between 00:36:10Z and 00:36:30Z, redirects not followed, no cookie and no `Origin`
+header sent. `src` and `apps` are byte-identical between `origin/main` and this head, so a code
+anchor is also an anchor for what is being served.
+
+**The handler column is one layer shallow for 11 of the 14 rows.** `apps/web/api/index.py` is 142
+lines whose only path decision is `_unavailable` (:83-94) over an `app` callable at :118; the
+dispatch the table is describing is `production_web.py::_dispatch` at :487-545, 15 branches in
+order: `/api/health/live` :490, `/api/health/ready` :492, `POST /api/session` :496,
+`POST /api/signup` :498, `DELETE /api/session` :500, `POST /api/account/password` :502, the OAuth
+family :504, the `/api/` prefix :515, `/enterprise` :517-523, `/cubi` :524, `/ai-workbench` :526,
+the workspace block :532-540, `/login` :541, the static fallback :543-544, and a 405 at :545.
+
+**"Everything else returns 404" is false in both directions.** An unknown `/api/*` answers 401
+`SESSION_REQUIRED` before any route matching, at `project_lifecycle_routes.py:1125-1126` :
+`/api/projects` , `/api/session` , `/api/audit` and `/api/v2/workspace/control-room/read` all
+returned 401 (107 B) in `@serve-probe-0038.json` (t6, t7, t8, t14). `/api/mcp` answers 405 with a
+third body shape, 120 B keyed `error` , at `mcp_http_routes.py:149` for the endpoint constant at
+:35 (t5). `/workbench/` and `/admin/` answer 302 to `/login?next=…` and `/enterprise` answers 308
+to `/cubi/` (t10, t11, t12) - three served families the table does not list at all. And where a
+genuine 404 did appear it was not the runtime's: `/line4-no-such-page` returned 79 B of
+`text/plain` `NOT_FOUND` carrying 0 of the 5 `_SECURITY_HEADERS` members (:82-88) that `__call__`
+appends unconditionally at :461, which is Vercel's own error page, while the runtime's 404 body
+`{"code": "NOT_FOUND"}` at :990-991 appears in no read of this round.
+
+**Families the code answers that the table never names: 22.** Seventeen are `/api` families in
+`families_not_in_the_table` ( `@serve-rows-0035.json` ): `/api/signup` , `/api/account/password` ,
+`/api/oauth/` , `/api/mcp` , `/api/audit` , `/api/session/portfolio` , `/api/shared-projects` ,
+`/api/v1/sync/mutations` , `/api/v1/sync/revision/` , `/api/v1/schedule/query` ,
+`/api/v1/schedule/code-reference` , `/api/v1/schedule/projects/` , `/api/v1/schedule/worker/tick` ,
+`/api/v1/schedule/worker/status` , and the three bare aliases `/api` , `/api/index` ,
+`/api/index.py` , which :421 matches to recover the original path from a platform header and
+:430-432 rewrite bare `/api` onto `/api/__cubi_root` . Five more are not `/api` at all and come
+straight out of the dispatch: `/cubi` :524, `/workbench` :53, `/admin` :50, `/enterprise` :51 and
+`/preview` , rewritten at `apps/web/vercel.json:105-110` .
+
+**The served composition mounts 12 additive route families plus a knowledge middleware, and the
+table names 2 of them.** The tuple is `production_composition.py:1263-1281` , family names at
+:1266-1277, `if family is not None` at :1279; the knowledge middleware is attached at :1282-1288
+and intercepts on its own `owns()` at `knowledge/http_routes.py:72-81` . The table covers
+`p6/layouts` (tracking_layout_routes) and `knowledge` ; the other 11 families are invisible to a
+reader of this section.
+
+**OAuth is unreachable through this alias, so the table's silence understates it in the other
+direction.** `/.well-known/oauth-authorization-server` is a constant at `production_web.py:78` and
+dispatches at :504-506, yet none of the 40 rules in `apps/web/vercel.json` mention `well-known` (
+`well_known_rules: []` in `@serve-static2-0040.json` , which also counts 20 destinations to
+`/api/shell` and one `/api/:path*` -> `/api?__path=:path*` catch-all at :129-130). t4 therefore
+returned the platform 404 (79 B, 0 runtime headers) rather than the branch's own 404
+`OAUTH_SURFACE_DISABLED` at :506: the code answers a request the edge never routes.
+
+**The CSRF sentence is accurate, and carries three exemptions it does not state.** The gate is
+`_api` :746-755: unsafe means a method outside `GET` , `HEAD` , `OPTIONS` (:746), refusal
+`CSRF_ORIGIN_MISMATCH` at :748, and the compared value is derived from the caller's own session
+cookie ( `identity_session.py:552-556` , which HMAC-SHA256s `csrf:<session token>` under a secret
+of at least 32 characters at :199-205); the origin test is exact string equality with
+`public_origin` , with a Referer fallback and a refusal when neither header exists (
+`_origin_allowed` :1004-1015, `return False` at :1015). The exemptions: `OPTIONS` is never gated
+(:746); the token test reads `if token and not ...` at :751, so an anonymous unsafe call from the
+deployed origin passes this layer and is refused one layer down with 401 instead of 403; and the
+OAuth family is deliberately mounted with `browser_gate=False` at :514, one of only two `_api(`
+call sites in the file ( `@csrf-token-0037.json` ). Three further paths answer before the `/api/`
+branch and re-implement the same gate inline with a different code - `ORIGIN_NOT_ALLOWED` at :614,
+:653 and :682 versus `CSRF_ORIGIN_MISMATCH` at :748 - and they are not equally strict: `_signup`
+(:610-614) checks origin only, `_logout` (:649-658) is cookie-conditional like `_api` , and
+`_change_password` (:672-688) demands a session first (401 at :686) and only then verifies the
+token.
+
+**Two rows confirmed true.** Row 14 ( `@health-ready-0039.json` ): `/api/health/live` is 200, 15 B,
+`{"status":"ok"}` ; `/api/health/ready` is 200, 491 B, anonymous, and does expose the ledger
+version and table count and drift the sentence claims - `version=51` , `tables=154` , drift
+`policy=report` with all three drift arrays empty - plus a `pool` block (idle/live/max/pooled =
+1/1/2/1) and a `components` array that the row's wording never mentions. Row 3 (
+`@app-gate-0011.json` ): `/app` answers 302 with `Location=/login?next=/app%3Fview%3Dlive` and all
+5 runtime headers on a cache MISS, and the same gate repeats for paths the table omits,
+`/workbench/` -> `/login?next=/workbench` and `/admin/` -> `/login?next=/admin` .
+
+**One shape defect, registered here and left to its own unit.** The same refusal reaches clients in
+two formats. The canonical one is 107 bytes on the wire: compact separators, four keys in the
+insertion order code, retryable, message_key, available_actions ( `_error` defined at
+`project_lifecycle_routes.py:11991` , the literal at :12006-12010, written by `_json` at :11957
+whose `json.dumps` at :11961 passes no `sort_keys` ), with `retryable` set by `status >= 500` at
+:12005 and `message_key` spelled `error.session.required` with a dot. The knowledge middleware's is
+69 bytes: default separators, two keys only, and the same name spelled `error.session_required`
+with an underscore, built by `f"error.{code.lower()}"` at `knowledge/http_routes.py:541` from the
+401 emitted at :86. A third convention sits above both of them, because `production_web._json` does
+sort its keys, at :1025. Same host, 20 seconds apart, one error code in three serializers.
+
+**Constraints held.** Read-only throughout: 15 GETs at 00:36Z and 2 at 00:38Z, all anonymous,
+redirects not followed, no `Origin` header supplied, no POST, PUT or DELETE sent to any origin, no
+session created, closed or read, no cookie sent, stored or inspected, no environment value read, no
+Vercel setting, alias or deployment touched, nothing executed against a database. The audited
+section stays exactly as written and every correction lives in this row.
