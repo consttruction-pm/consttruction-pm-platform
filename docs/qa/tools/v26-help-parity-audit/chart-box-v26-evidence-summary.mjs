@@ -125,7 +125,7 @@ if (baseline.primed) {
   p(`${baseline.asFound?.stored ? `the server holding ${JSON.stringify(sizeOf(baseline.asFound.stored))}` : "no stored box at all"}). In that`);
   p("state a flattened map, a missing type or an already-boundary value is indistinguishable from a correct one,");
   p("and a typed value can coincide with what was there. Before scoring anything the run gave each element its");
-  p(`gave each element its documented default through the dialog itself, which wrote ${pair(baseline.primed.writes)}`);
+  p(`documented default through the dialog itself, which wrote ${pair(baseline.primed.writes)}`);
   p(`and left the layout at revision ${baseline.primed.revision}; from there the grid, the sample box, the paint and`);
   p(`the stored layout have four different numbers to agree on: ${JSON.stringify(sizeOf(baseline.primed.sizes))}.`);
   if (Array.isArray(baseline.primed.setup?.adds) || baseline.primed.setup?.reopens) {
@@ -162,7 +162,23 @@ p(`| id | claim | status |`);
 p(`| --- | --- | --- |`);
 for (const sc of scenarios) p(`| ${sc.id} | ${one(sc.name)} | ${sc.status} |`);
 p();
-const writeRows = scenarios.flatMap((sc) => (sc.layoutWrites ?? []).map((w) => [sc.id, w]));
+// The scenario lists carry the status and flight time each write was answered with, but the priming
+// publish the setup step issued sits outside any scenario, and summing only the scenario lists would
+// quietly report twelve writes where the page sent thirteen. Take every entry the artifact's own
+// ledger holds, answering the extras from the API log the way the harness answers them.
+const answered = scenarios.flatMap((sc) => (sc.layoutWrites ?? []).map((w) => [sc.id, w]));
+const seen = new Set(answered.map(([, w]) => w.requestId));
+const answeredFromLog = (w) => {
+  const response = (art.apiCalls || []).find((call) => call.kind === "response" && call.requestId === w.requestId);
+  return {
+    status: response?.status ?? w.status ?? null,
+    ...(response && typeof response.at === "number" && typeof w.at === "number" ? { inFlightMs: response.at - w.at } : {}),
+  };
+};
+const unattached = (Array.isArray(art.layoutWrites) ? art.layoutWrites : [])
+  .filter((w) => !seen.has(w.requestId))
+  .map((w) => [w.scenario ?? "setup", { ...w, ...answeredFromLog(w) }]);
+const writeRows = [...answered, ...unattached].sort((a, b) => (a[1].at ?? 0) - (b[1].at ?? 0));
 if (writeRows.length) {
   p("## The layout writes the page issued");
   p();
@@ -268,29 +284,55 @@ if (s4shift) {
     const head = before.testedCodeSha
       ? `measured on ${String(before.testedCodeSha).slice(0, 9)} before the fix`
       : `measured before the fix, as logged in \`${before.fromLog}\``;
-    p(`### What the shared name did, ${head}`);
-    p();
-    p(`That build gave every Width control the same \`name\`, so one remembered value could reach the whole`);
-    p(`group. Read after the page settled, the grid held one size for all five elements while the markup the`);
-    p(`render had written declared five different ones:`);
-    p();
-    p(`| element | markup declared | value the control held | the layout held |`);
-    p(`| --- | --- | --- | --- |`);
-    for (const [field, declared, shown] of beforeShift.settledGrid ?? beforeShift.grid ?? []) {
-      const want = (beforeShift.server ?? {})[field];
-      p(`| ${one(field)} | ${one(declared)} | ${one(shown)} | ${want ? `${want.width}x${want.height}` : "not stored"} |`);
+    // Two different defects ran through this harness: the shared `name` that flattened the grid, and a
+    // second publish left in flight for one action. Which one an older run recorded is read from that
+    // run's own numbers, because a document that asserts the other one is describing a build it never saw.
+    const shownSizes = (beforeShift.settledGrid ?? beforeShift.grid ?? []).map(([, , shown]) => shown);
+    const flattened = shownSizes.length > 1 && new Set(shownSizes).size < shownSizes.length;
+    const beforeWrites = Array.isArray(before.layoutWrites) ? before.layoutWrites : [];
+    const beforeRevs = beforeWrites.map((write) => write.revision);
+    const dupRevs = [...new Set(beforeRevs.filter((rev, i) => beforeRevs.indexOf(rev) !== i))];
+    const refused = beforeWrites.filter((write) => (write.status ?? 0) >= 400);
+    const failedRows = (before.scenarios ?? []).filter((entry) => entry.status !== "pass").map((entry) => [entry.id, String(entry.error ?? "").split("\n")[0]]);
+    if (flattened) {
+      p(`### What the shared name did, ${head}`);
+      p();
+      p(`That build gave every Width control the same \`name\`, so one remembered value could reach the whole`);
+      p(`group. Read after the page settled, the grid held one size for several elements while the markup the`);
+      p(`render had written declared different ones:`);
+      p();
+      p(`| element | markup declared | value the control held | the layout held |`);
+      p(`| --- | --- | --- | --- |`);
+      for (const [field, declared, shown] of beforeShift.settledGrid ?? beforeShift.grid ?? []) {
+        const want = (beforeShift.server ?? {})[field];
+        p(`| ${one(field)} | ${one(declared)} | ${one(shown)} | ${want ? `${want.width}x${want.height}` : "not stored"}` + ` |`);
+      }
+      p();
+      p(`Total Width read ${beforeShift.settledTotal ?? beforeShift.total} and the sample box read`);
+      p(`${JSON.stringify((beforeShift.sample ?? []).map(([field, style]) => `${field}:${style}`))} against that grid, and the layout route held`);
+      p(`${JSON.stringify(sizeOf(beforeShift.server))}, while the values the controls themselves carried were`);
+      p(`${JSON.stringify((beforeShift.settledPosts ?? beforeShift.posts)?.widths)} for ${JSON.stringify((beforeShift.settledPosts ?? beforeShift.posts)?.fields ?? beforeShift.posts?.fields)}. The dialog was`);
+      p(`therefore showing the user a grid its own preview contradicted, and the numbers the next Apply would`);
+      p(`store were the flattened ones. That run scored ${before.passed} pass / ${before.failed} fail; the settled`);
+      p(`read scored on ${String(art.testedCodeSha).slice(0, 9)} is what a user sees and posts, and naming each`);
+      p(`control for its element (apps/web/src/workspace-dialogs.ts:2331) is the fix.`);
+      p();
+    } else {
+      p(`### What the earlier run measured, on ${String(before.testedCodeSha ?? "the pre-fix build").slice(0, 9)}`);
+      p();
+      p(`That build's settled grid already carried ${new Set(shownSizes).size} distinct size(s) across`);
+      p(`${shownSizes.length} element(s) - ${JSON.stringify(shownSizes)} - so the shared-\`name\` flattening is not`);
+      p(`what this artifact records; giving each Width control its own name was already in the build it ran.`);
+      p(`What it does record is the publish this unit serialised: ${beforeWrites.length} layout write(s) over the`);
+      p(`${new Set(beforeRevs).size} distinct revision(s) ${beforeRevs[0]}-${beforeRevs[beforeRevs.length - 1]}, in which`);
+      p(`${dupRevs.length} revision(s) appear twice (${JSON.stringify(dupRevs)}), and ${refused.length} write(s) came back refused:`);
+      for (const write of refused) p(`- revision ${write.revision} answered ${write.status} from ${JSON.stringify(one(write.initiatedBy))} (${one(write.scenario)})`);
+      for (const [id, error] of failedRows) p(`- the run put the failure on ${id}: ${JSON.stringify(one(error))}`);
+      p(`The scored run on ${String(art.testedCodeSha).slice(0, 9)} issues ${writeRows.length} write(s) with no revision`);
+      p(`repeated and nothing refused (the ledger above), because a second Apply while one is in flight now waits`);
+      p(`for the first instead of racing it.`);
+      p();
     }
-    p();
-    p(`Total Width read ${beforeShift.settledTotal ?? beforeShift.total} and the sample box read`);
-    p(`${JSON.stringify((beforeShift.sample ?? []).map(([field, style]) => `${field}:${style}`))} against that grid, and the layout route held`);
-    p(`${JSON.stringify(sizeOf(beforeShift.server))}, while the values the controls themselves carried were`);
-    p(`${JSON.stringify((beforeShift.settledPosts ?? beforeShift.posts)?.widths)} for ${JSON.stringify((beforeShift.settledPosts ?? beforeShift.posts)?.fields ?? beforeShift.posts?.fields)}. The dialog was`);
-    p(`therefore showing the user a grid its own preview contradicted, and the numbers the next Apply would`);
-    p(`store were the flattened ones - which is how the earlier runs of this harness ended up with one size for`);
-    p(`the whole box. That run scored ${before.passed} pass / ${before.failed} fail only because its S4 read the`);
-    p(`grid before the browser rewrote it; the settled read scored on ${String(art.testedCodeSha).slice(0, 9)} is what`);
-    p(`a user sees and posts, and naming each control for its element is the fix.`);
-    p();
   }
 }
 p("## Sizes: Width and Height typed on a row (S5)");
@@ -321,7 +363,7 @@ p("## Add, Delete, and a one-element box that refuses to empty (S6)");
 p();
 const guard = S6.singleDelete && typeof S6.singleDelete === "object" ? S6.singleDelete : {};
 p(`Add put \`${one(S6.added)}\` in the box, Delete took it back out, and the box was then driven down to a single`);
-p(`element with the same control. At ${guard.rows} row left (\`${one(guard.survivor)}\`) Delete, Shift Up and Shift`);
+p(`element with the same control. Down to ${guard.rows} element (\`${one(guard.survivor)}\`) Delete, Shift Up and Shift`);
 p(`Down report disabled ${JSON.stringify([guard.deleteDisabled, guard.shiftUpDisabled, guard.shiftDownDisabled])} and Delete carries the`);
 p(`reason on the control (${JSON.stringify(one(guard.reason))}), so the refusal is stated rather than silent;`);
 p(`the Delete pressed anyway reported ${JSON.stringify(one(guard.refusedWith))}. Re-adding through the same control left ${JSON.stringify(S6.order)} in the grid and`);

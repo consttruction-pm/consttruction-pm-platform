@@ -1,0 +1,4875 @@
+{
+  "contract": "cubi-chart-box-template.v1",
+  "baseUrl": "http://127.0.0.1:4216",
+  "gitHead": "5c9439c7655cdf909e2f656d35f647898970ea73",
+  "testedCodeSha": "5c9439c7655cdf909e2f656d35f647898970ea73",
+  "capturedAt": "2026-12-12T05:57:19.756Z",
+  "project": "preview-rps-01",
+  "bundle": {
+    "fingerprint": "4ad2ba5d8ee55c6f",
+    "files": [
+      {
+        "name": "ai-workbench-entry.bundle.js",
+        "bytes": 557696,
+        "sha256": "23507da06e54af3636e91394e986a44c93f68f1decc8c7a30add1b7a6452abbf"
+      },
+      {
+        "name": "enterprise-entry.bundle.js",
+        "bytes": 500380,
+        "sha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1"
+      },
+      {
+        "name": "global-assistant-launcher.bundle.js",
+        "bytes": 594715,
+        "sha256": "7ed2464f5c3217948780b649e7a4b465cc0f5c8c299e4f35a2bc6b19ba29d646"
+      },
+      {
+        "name": "landing-entry.bundle.js",
+        "bytes": 514977,
+        "sha256": "56fe563387e85b50fb8391c937386bf008b3014893b587b840a335f36df2117c"
+      },
+      {
+        "name": "main.bundle.js",
+        "bytes": 5237651,
+        "sha256": "963c8038c0eecf03440fd69addfd961348015a8488428ad7bbad225ace34c49f"
+      }
+    ],
+    "served": [
+      {
+        "name": "ai-workbench-entry.bundle.js",
+        "diskSha256": "23507da06e54af3636e91394e986a44c93f68f1decc8c7a30add1b7a6452abbf",
+        "servedSha256": "23507da06e54af3636e91394e986a44c93f68f1decc8c7a30add1b7a6452abbf",
+        "matchesDisk": true
+      },
+      {
+        "name": "enterprise-entry.bundle.js",
+        "diskSha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1",
+        "servedSha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1",
+        "matchesDisk": true
+      },
+      {
+        "name": "global-assistant-launcher.bundle.js",
+        "diskSha256": "7ed2464f5c3217948780b649e7a4b465cc0f5c8c299e4f35a2bc6b19ba29d646",
+        "servedSha256": "7ed2464f5c3217948780b649e7a4b465cc0f5c8c299e4f35a2bc6b19ba29d646",
+        "matchesDisk": true
+      },
+      {
+        "name": "landing-entry.bundle.js",
+        "diskSha256": "56fe563387e85b50fb8391c937386bf008b3014893b587b840a335f36df2117c",
+        "servedSha256": "56fe563387e85b50fb8391c937386bf008b3014893b587b840a335f36df2117c",
+        "matchesDisk": true
+      },
+      {
+        "name": "main.bundle.js",
+        "diskSha256": "963c8038c0eecf03440fd69addfd961348015a8488428ad7bbad225ace34c49f",
+        "servedSha256": "963c8038c0eecf03440fd69addfd961348015a8488428ad7bbad225ace34c49f",
+        "matchesDisk": true
+      }
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "View carries Chart Box Template on X and the row opens Help's six controls",
+      "status": "pass",
+      "at": "2026-12-12T05:57:38.340Z",
+      "model": {
+        "id": "view.chart-box",
+        "access": "x",
+        "command": "dialog.chart-box-template",
+        "icon": "chartBox",
+        "label": "Chart Box Template…",
+        "visible": true,
+        "disabled": false,
+        "position": 6,
+        "afterFontRow": 5
+      },
+      "rows": 5,
+      "headers": [
+        "Field Name",
+        "Width",
+        "Height",
+        "Selected"
+      ],
+      "legends": [
+        "Data elements in the box",
+        "Sample Box"
+      ],
+      "layoutWrites": []
+    },
+    {
+      "id": "S2",
+      "name": "Alt-V, X reaches the same dialog through real key events",
+      "status": "pass",
+      "at": "2026-12-12T05:57:40.572Z",
+      "rows": 5,
+      "fields": [
+        "activities",
+        "code",
+        "name",
+        "sequence",
+        "revision"
+      ],
+      "writes": 1,
+      "layoutWrites": []
+    },
+    {
+      "id": "S3",
+      "name": "Grid, sample box and painted chart agree on order, sizes and Total Width",
+      "status": "pass",
+      "at": "2026-12-12T05:57:42.172Z",
+      "notes": [
+        {
+          "grid at open": {
+            "total": 532,
+            "sum": 532,
+            "rows": [
+              [
+                "activities",
+                "attr 104x14",
+                "prop 104x14"
+              ],
+              [
+                "code",
+                "attr 92x14",
+                "prop 92x14"
+              ],
+              [
+                "name",
+                "attr 184x16",
+                "prop 184x16"
+              ],
+              [
+                "sequence",
+                "attr 80x14",
+                "prop 80x14"
+              ],
+              [
+                "revision",
+                "attr 72x14",
+                "prop 72x14"
+              ]
+            ],
+            "dialogs": 1,
+            "sample": [
+              [
+                "activities",
+                "width:104px;min-height:14px"
+              ],
+              [
+                "code",
+                "width:92px;min-height:14px"
+              ],
+              [
+                "name",
+                "width:184px;min-height:16px"
+              ],
+              [
+                "sequence",
+                "width:80px;min-height:14px"
+              ],
+              [
+                "revision",
+                "width:72px;min-height:14px"
+              ]
+            ],
+            "painted": [
+              [
+                "activities",
+                "104x14"
+              ],
+              [
+                "code",
+                "92x14"
+              ],
+              [
+                "name",
+                "184x16"
+              ],
+              [
+                "sequence",
+                "80x14"
+              ],
+              [
+                "revision",
+                "72x14"
+              ]
+            ]
+          }
+        }
+      ],
+      "order": [
+        "activities",
+        "code",
+        "name",
+        "sequence",
+        "revision"
+      ],
+      "total": 532,
+      "widest": 184,
+      "painted": [
+        {
+          "field": "activities",
+          "reported": "104x14",
+          "layoutWidth": 104,
+          "layoutHeight": 14
+        },
+        {
+          "field": "code",
+          "reported": "92x14",
+          "layoutWidth": 92,
+          "layoutHeight": 16
+        },
+        {
+          "field": "name",
+          "reported": "184x16",
+          "layoutWidth": 184,
+          "layoutHeight": 16
+        },
+        {
+          "field": "sequence",
+          "reported": "80x14",
+          "layoutWidth": 80,
+          "layoutHeight": 14
+        },
+        {
+          "field": "revision",
+          "reported": "72x14",
+          "layoutWidth": 72,
+          "layoutHeight": 14
+        }
+      ],
+      "contentWidth": 184,
+      "boxLayoutWidth": 204,
+      "boxSizing": "content-box",
+      "layoutWrites": []
+    },
+    {
+      "id": "S4",
+      "name": "Shift Down moves the selected element and both the paint and the server follow",
+      "status": "pass",
+      "at": "2026-12-12T05:57:50.158Z",
+      "notes": [
+        {
+          "shell vs server after Shift Down": {
+            "grid": [
+              [
+                "activities",
+                "104x14",
+                "104x14"
+              ],
+              [
+                "name",
+                "184x16",
+                "184x16"
+              ],
+              [
+                "code",
+                "92x14",
+                "92x14"
+              ],
+              [
+                "sequence",
+                "80x14",
+                "80x14"
+              ],
+              [
+                "revision",
+                "72x14",
+                "72x14"
+              ]
+            ],
+            "sample": [
+              [
+                "activities",
+                "width:104px;min-height:14px"
+              ],
+              [
+                "name",
+                "width:184px;min-height:16px"
+              ],
+              [
+                "code",
+                "width:92px;min-height:14px"
+              ],
+              [
+                "sequence",
+                "width:80px;min-height:14px"
+              ],
+              [
+                "revision",
+                "width:72px;min-height:14px"
+              ]
+            ],
+            "total": "532",
+            "posts": {
+              "fields": [
+                "activities",
+                "name",
+                "code",
+                "sequence",
+                "revision"
+              ],
+              "widths": [
+                "104",
+                "184",
+                "92",
+                "80",
+                "72"
+              ],
+              "heights": [
+                "14",
+                "16",
+                "14",
+                "14",
+                "14"
+              ]
+            },
+            "local": {
+              "code": {
+                "width": 92,
+                "height": 14
+              },
+              "name": {
+                "width": 184,
+                "height": 16
+              },
+              "activities": {
+                "width": 104,
+                "height": 14
+              },
+              "sequence": {
+                "width": 80,
+                "height": 14
+              },
+              "revision": {
+                "width": 72,
+                "height": 14
+              }
+            },
+            "trace": {
+              "showModal": 7,
+              "close": 4,
+              "cancel": 0
+            },
+            "server": {
+              "activities": {
+                "height": 14,
+                "width": 104
+              },
+              "code": {
+                "height": 14,
+                "width": 92
+              },
+              "name": {
+                "height": 16,
+                "width": 184
+              },
+              "revision": {
+                "height": 14,
+                "width": 72
+              },
+              "sequence": {
+                "height": 14,
+                "width": 80
+              }
+            },
+            "settledGrid": [
+              [
+                "activities",
+                "104x14",
+                "104x14"
+              ],
+              [
+                "name",
+                "184x16",
+                "184x16"
+              ],
+              [
+                "code",
+                "92x14",
+                "92x14"
+              ],
+              [
+                "sequence",
+                "80x14",
+                "80x14"
+              ],
+              [
+                "revision",
+                "72x14",
+                "72x14"
+              ]
+            ],
+            "settledTotal": "532",
+            "settledNames": [
+              "chartBoxWidth-activities",
+              "chartBoxWidth-name",
+              "chartBoxWidth-code",
+              "chartBoxWidth-sequence",
+              "chartBoxWidth-revision"
+            ],
+            "settledSample": [
+              [
+                "activities",
+                "width:104px;min-height:14px"
+              ],
+              [
+                "name",
+                "width:184px;min-height:16px"
+              ],
+              [
+                "code",
+                "width:92px;min-height:14px"
+              ],
+              [
+                "sequence",
+                "width:80px;min-height:14px"
+              ],
+              [
+                "revision",
+                "width:72px;min-height:14px"
+              ]
+            ],
+            "settledPosts": {
+              "widths": [
+                "104",
+                "184",
+                "92",
+                "80",
+                "72"
+              ],
+              "heights": [
+                "14",
+                "16",
+                "14",
+                "14",
+                "14"
+              ]
+            }
+          }
+        }
+      ],
+      "from": [
+        "activities",
+        "code",
+        "name",
+        "sequence",
+        "revision"
+      ],
+      "to": [
+        "activities",
+        "name",
+        "code",
+        "sequence",
+        "revision"
+      ],
+      "moved": "code",
+      "revision": [
+        303,
+        304
+      ],
+      "writes": [
+        1,
+        2
+      ],
+      "publish": [
+        303,
+        304
+      ],
+      "layoutWrites": [
+        {
+          "kind": "request",
+          "method": "POST",
+          "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "at": 1797055064934,
+          "requestId": "22964.188",
+          "scenario": "S4",
+          "revision": 304,
+          "signature": "activities,name,code,sequence,revision/5 sizes/20 cols",
+          "initiatedBy": "request < post < save < save",
+          "stack": [
+            "request @ main.bundle.js:178:33",
+            "post @ main.bundle.js:73:20",
+            "save @ main.bundle.js:7323:37",
+            "save @ main.bundle.js:7255:42",
+            "commitLayout @ main.bundle.js:81859:38",
+            "publishPreference @ main.bundle.js:80755:16"
+          ],
+          "status": 200,
+          "inFlightMs": 131
+        }
+      ]
+    },
+    {
+      "id": "S5",
+      "name": "Width and Height typed on a row reach the painted box and the stored layout",
+      "status": "pass",
+      "at": "2026-12-12T05:57:56.649Z",
+      "notes": [
+        {
+          "dialog rows": [
+            [
+              "activities",
+              "attr 104x14",
+              "prop 104x14"
+            ],
+            [
+              "name",
+              "attr 184x16",
+              "prop 184x16"
+            ],
+            [
+              "code",
+              "attr 92x14",
+              "prop 92x14"
+            ],
+            [
+              "sequence",
+              "attr 80x14",
+              "prop 80x14"
+            ],
+            [
+              "revision",
+              "attr 72x14",
+              "prop 72x14"
+            ]
+          ]
+        },
+        {
+          "dialog render": {
+            "total": 532,
+            "dialogs": 1,
+            "sample": [
+              [
+                "activities",
+                "width:104px;min-height:14px"
+              ],
+              [
+                "name",
+                "width:184px;min-height:16px"
+              ],
+              [
+                "code",
+                "width:92px;min-height:14px"
+              ],
+              [
+                "sequence",
+                "width:80px;min-height:14px"
+              ],
+              [
+                "revision",
+                "width:72px;min-height:14px"
+              ]
+            ]
+          }
+        },
+        {
+          "stored sizes": {
+            "activities": {
+              "height": 14,
+              "width": 104
+            },
+            "code": {
+              "height": 14,
+              "width": 92
+            },
+            "name": {
+              "height": 16,
+              "width": 184
+            },
+            "revision": {
+              "height": 14,
+              "width": 72
+            },
+            "sequence": {
+              "height": 14,
+              "width": 80
+            }
+          }
+        },
+        {
+          "painted at open": {
+            "mounted": true,
+            "nodes": 7,
+            "order": [
+              "activities",
+              "name",
+              "code",
+              "sequence",
+              "revision"
+            ],
+            "sizes": [
+              {
+                "field": "activities",
+                "reported": "104x14",
+                "layoutWidth": 104,
+                "layoutHeight": 14
+              },
+              {
+                "field": "name",
+                "reported": "184x16",
+                "layoutWidth": 184,
+                "layoutHeight": 16
+              },
+              {
+                "field": "code",
+                "reported": "92x14",
+                "layoutWidth": 92,
+                "layoutHeight": 16
+              },
+              {
+                "field": "sequence",
+                "reported": "80x14",
+                "layoutWidth": 80,
+                "layoutHeight": 14
+              },
+              {
+                "field": "revision",
+                "reported": "72x14",
+                "layoutWidth": 72,
+                "layoutHeight": 14
+              }
+            ],
+            "total": 532,
+            "boxWidth": 184,
+            "cssWidth": "margin-inline-start:0px;--cp-wbs-chart-width:184px",
+            "boxLayoutWidth": 204,
+            "contentWidth": 184,
+            "boxSizing": "content-box"
+          }
+        },
+        {
+          "form at submit": {
+            "domFields": [
+              "activities",
+              "name",
+              "code",
+              "sequence",
+              "revision"
+            ],
+            "domWidths": [
+              [
+                "400",
+                "chartBoxWidth-activities",
+                false
+              ],
+              [
+                "184",
+                "chartBoxWidth-name",
+                false
+              ],
+              [
+                "92",
+                "chartBoxWidth-code",
+                false
+              ],
+              [
+                "80",
+                "chartBoxWidth-sequence",
+                false
+              ],
+              [
+                "72",
+                "chartBoxWidth-revision",
+                false
+              ]
+            ],
+            "domHeights": [
+              [
+                "60",
+                "chartBoxHeight-activities",
+                false
+              ],
+              [
+                "16",
+                "chartBoxHeight-name",
+                false
+              ],
+              [
+                "14",
+                "chartBoxHeight-code",
+                false
+              ],
+              [
+                "14",
+                "chartBoxHeight-sequence",
+                false
+              ],
+              [
+                "14",
+                "chartBoxHeight-revision",
+                false
+              ]
+            ],
+            "formFields": [
+              "activities",
+              "name",
+              "code",
+              "sequence",
+              "revision"
+            ],
+            "formWidths": [
+              "400",
+              "184",
+              "92",
+              "80",
+              "72"
+            ],
+            "formHeights": [
+              "60",
+              "16",
+              "14",
+              "14",
+              "14"
+            ],
+            "formEntries": [
+              [
+                "chartBoxEditor",
+                "1"
+              ],
+              [
+                "chartBoxField",
+                "activities"
+              ],
+              [
+                "chartBoxWidth-activities",
+                "400"
+              ],
+              [
+                "chartBoxHeight-activities",
+                "60"
+              ],
+              [
+                "chartBoxSelected",
+                "activities"
+              ],
+              [
+                "chartBoxField",
+                "name"
+              ],
+              [
+                "chartBoxWidth-name",
+                "184"
+              ],
+              [
+                "chartBoxHeight-name",
+                "16"
+              ],
+              [
+                "chartBoxField",
+                "code"
+              ],
+              [
+                "chartBoxWidth-code",
+                "92"
+              ],
+              [
+                "chartBoxHeight-code",
+                "14"
+              ],
+              [
+                "chartBoxField",
+                "sequence"
+              ],
+              [
+                "chartBoxWidth-sequence",
+                "80"
+              ],
+              [
+                "chartBoxHeight-sequence",
+                "14"
+              ],
+              [
+                "chartBoxField",
+                "revision"
+              ],
+              [
+                "chartBoxWidth-revision",
+                "72"
+              ],
+              [
+                "chartBoxHeight-revision",
+                "14"
+              ]
+            ]
+          }
+        }
+      ],
+      "field": "activities",
+      "totalBefore": 532,
+      "totalAfter": 828,
+      "revision": [
+        304,
+        305
+      ],
+      "writes": [
+        2,
+        3
+      ],
+      "layoutWrites": [
+        {
+          "kind": "request",
+          "method": "POST",
+          "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "at": 1797055072954,
+          "requestId": "22964.225",
+          "scenario": "S5",
+          "revision": 305,
+          "signature": "activities,name,code,sequence,revision/5 sizes/20 cols",
+          "initiatedBy": "request < post < save < save",
+          "stack": [
+            "request @ main.bundle.js:178:33",
+            "post @ main.bundle.js:73:20",
+            "save @ main.bundle.js:7323:37",
+            "save @ main.bundle.js:7255:42",
+            "commitLayout @ main.bundle.js:81859:38",
+            "publishPreference @ main.bundle.js:80755:16"
+          ],
+          "status": 200,
+          "inFlightMs": 354
+        }
+      ]
+    },
+    {
+      "id": "S6",
+      "name": "Add puts a type in the box, Delete takes it out, and a one-element box refuses to empty",
+      "status": "pass",
+      "at": "2026-12-12T05:58:35.028Z",
+      "notes": [
+        {
+          "page errors so far": []
+        },
+        {
+          "writes counted": 3
+        },
+        {
+          "shell vs server at S6 open": {
+            "grid": [
+              [
+                "activities",
+                "attr 400x60",
+                "prop 400x60"
+              ],
+              [
+                "name",
+                "attr 184x16",
+                "prop 184x16"
+              ],
+              [
+                "code",
+                "attr 92x14",
+                "prop 92x14"
+              ],
+              [
+                "sequence",
+                "attr 80x14",
+                "prop 80x14"
+              ],
+              [
+                "revision",
+                "attr 72x14",
+                "prop 72x14"
+              ]
+            ],
+            "server": [
+              [
+                "activities",
+                "400x60"
+              ],
+              [
+                "code",
+                "92x14"
+              ],
+              [
+                "name",
+                "184x16"
+              ],
+              [
+                "revision",
+                "72x14"
+              ],
+              [
+                "sequence",
+                "80x14"
+              ]
+            ]
+          }
+        },
+        {
+          "freed a type with Delete": {
+            "victim": "revision",
+            "publish": [
+              305,
+              306
+            ],
+            "template": [
+              "activities",
+              "name",
+              "code",
+              "sequence"
+            ],
+            "sizes": [
+              [
+                "activities",
+                "400x60"
+              ],
+              [
+                "code",
+                "92x14"
+              ],
+              [
+                "name",
+                "184x16"
+              ],
+              [
+                "revision",
+                "72x14"
+              ],
+              [
+                "sequence",
+                "80x14"
+              ]
+            ],
+            "addOptions": [
+              "revision"
+            ]
+          }
+        },
+        {
+          "grid after the freeing Delete": {
+            "rows": [
+              [
+                "activities",
+                "400x60",
+                "400x60"
+              ],
+              [
+                "name",
+                "184x16",
+                "184x16"
+              ],
+              [
+                "code",
+                "92x14",
+                "92x14"
+              ],
+              [
+                "sequence",
+                "80x14",
+                "80x14"
+              ]
+            ],
+            "widthNames": [
+              "chartBoxWidth-activities",
+              "chartBoxWidth-name",
+              "chartBoxWidth-code",
+              "chartBoxWidth-sequence"
+            ],
+            "total": "756",
+            "sample": [
+              [
+                "activities",
+                "width:400px;min-height:60px"
+              ],
+              [
+                "name",
+                "width:184px;min-height:16px"
+              ],
+              [
+                "code",
+                "width:92px;min-height:14px"
+              ],
+              [
+                "sequence",
+                "width:80px;min-height:14px"
+              ]
+            ]
+          }
+        },
+        {
+          "open after the type is chosen": {
+            "open": true,
+            "writes": 4
+          }
+        },
+        {
+          "sizes across the Add": {
+            "publish": [
+              306,
+              307
+            ],
+            "before": {
+              "activities": [
+                400,
+                60
+              ],
+              "name": [
+                184,
+                16
+              ],
+              "code": [
+                92,
+                14
+              ],
+              "sequence": [
+                80,
+                14
+              ]
+            },
+            "after": [
+              [
+                "activities",
+                "400x60"
+              ],
+              [
+                "code",
+                "92x14"
+              ],
+              [
+                "name",
+                "184x16"
+              ],
+              [
+                "revision",
+                "72x14"
+              ],
+              [
+                "sequence",
+                "80x14"
+              ]
+            ]
+          }
+        },
+        {
+          "grid settled after the Add": {
+            "rows": [
+              [
+                "activities",
+                "400x60",
+                "400x60"
+              ],
+              [
+                "name",
+                "184x16",
+                "184x16"
+              ],
+              [
+                "code",
+                "92x14",
+                "92x14"
+              ],
+              [
+                "sequence",
+                "80x14",
+                "80x14"
+              ],
+              [
+                "revision",
+                "72x14",
+                "72x14"
+              ]
+            ],
+            "widthNames": [
+              "chartBoxWidth-activities",
+              "chartBoxWidth-name",
+              "chartBoxWidth-code",
+              "chartBoxWidth-sequence",
+              "chartBoxWidth-revision"
+            ],
+            "total": "828"
+          }
+        },
+        {
+          "Delete published one revision": {
+            "revision": [
+              307,
+              308
+            ],
+            "writesRecorded": 1
+          }
+        },
+        {
+          "one-element guard": {
+            "rows": 1,
+            "survivor": "activities",
+            "deleteDisabled": true,
+            "shiftUpDisabled": true,
+            "shiftDownDisabled": true,
+            "reason": "A chart box keeps at least one data element.",
+            "refusedWith": "Error: ASSERTION_FAILED: apply delete: disabled"
+          }
+        },
+        {
+          "restore adds": [
+            [
+              "code",
+              "ok",
+              312,
+              [
+                [
+                  "activities",
+                  "400x60"
+                ],
+                [
+                  "code",
+                  "92x14"
+                ],
+                [
+                  "name",
+                  "184x16"
+                ],
+                [
+                  "revision",
+                  "72x14"
+                ],
+                [
+                  "sequence",
+                  "80x14"
+                ]
+              ],
+              null
+            ],
+            [
+              "name",
+              "ok",
+              313,
+              [
+                [
+                  "activities",
+                  "400x60"
+                ],
+                [
+                  "code",
+                  "92x14"
+                ],
+                [
+                  "name",
+                  "184x16"
+                ],
+                [
+                  "revision",
+                  "72x14"
+                ],
+                [
+                  "sequence",
+                  "80x14"
+                ]
+              ],
+              null
+            ],
+            [
+              "sequence",
+              "ok",
+              314,
+              [
+                [
+                  "activities",
+                  "400x60"
+                ],
+                [
+                  "code",
+                  "92x14"
+                ],
+                [
+                  "name",
+                  "184x16"
+                ],
+                [
+                  "revision",
+                  "72x14"
+                ],
+                [
+                  "sequence",
+                  "80x14"
+                ]
+              ],
+              null
+            ],
+            [
+              "revision",
+              "ok",
+              315,
+              [
+                [
+                  "activities",
+                  "400x60"
+                ],
+                [
+                  "code",
+                  "92x14"
+                ],
+                [
+                  "name",
+                  "184x16"
+                ],
+                [
+                  "revision",
+                  "72x14"
+                ],
+                [
+                  "sequence",
+                  "80x14"
+                ]
+              ],
+              null
+            ]
+          ]
+        }
+      ],
+      "added": "revision",
+      "freed": {
+        "victim": "revision",
+        "revision": 306
+      },
+      "singleDelete": {
+        "rows": 1,
+        "survivor": "activities",
+        "deleteDisabled": true,
+        "shiftUpDisabled": true,
+        "shiftDownDisabled": true,
+        "reason": "A chart box keeps at least one data element.",
+        "refusedWith": "Error: ASSERTION_FAILED: apply delete: disabled"
+      },
+      "order": [
+        "activities",
+        "code",
+        "name",
+        "sequence",
+        "revision"
+      ],
+      "stored": [
+        "activities",
+        "code",
+        "name",
+        "sequence",
+        "revision"
+      ],
+      "adds": 4,
+      "layoutWrites": [
+        {
+          "kind": "request",
+          "method": "POST",
+          "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "at": 1797055079047,
+          "requestId": "22964.262",
+          "scenario": "S6",
+          "revision": 306,
+          "signature": "activities,name,code,sequence/5 sizes/20 cols",
+          "initiatedBy": "request < post < save < save",
+          "stack": [
+            "request @ main.bundle.js:178:33",
+            "post @ main.bundle.js:73:20",
+            "save @ main.bundle.js:7323:37",
+            "save @ main.bundle.js:7255:42",
+            "commitLayout @ main.bundle.js:81859:38",
+            "publishPreference @ main.bundle.js:80755:16"
+          ],
+          "status": 200,
+          "inFlightMs": 116
+        },
+        {
+          "kind": "request",
+          "method": "POST",
+          "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "at": 1797055083740,
+          "requestId": "22964.298",
+          "scenario": "S6",
+          "revision": 307,
+          "signature": "activities,name,code,sequence,revision/5 sizes/20 cols",
+          "initiatedBy": "request < post < save < save",
+          "stack": [
+            "request @ main.bundle.js:178:33",
+            "post @ main.bundle.js:73:20",
+            "save @ main.bundle.js:7323:37",
+            "save @ main.bundle.js:7255:42",
+            "commitLayout @ main.bundle.js:81859:38",
+            "publishPreference @ main.bundle.js:80755:16"
+          ],
+          "status": 200,
+          "inFlightMs": 139
+        },
+        {
+          "kind": "request",
+          "method": "POST",
+          "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "at": 1797055088594,
+          "requestId": "22964.334",
+          "scenario": "S6",
+          "revision": 308,
+          "signature": "activities,name,code,sequence/5 sizes/20 cols",
+          "initiatedBy": "request < post < save < save",
+          "stack": [
+            "request @ main.bundle.js:178:33",
+            "post @ main.bundle.js:73:20",
+            "save @ main.bundle.js:7323:37",
+            "save @ main.bundle.js:7255:42",
+            "commitLayout @ main.bundle.js:81859:38",
+            "publishPreference @ main.bundle.js:80755:16"
+          ],
+          "status": 200,
+          "inFlightMs": 144
+        },
+        {
+          "kind": "request",
+          "method": "POST",
+          "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "at": 1797055091915,
+          "requestId": "22964.369",
+          "scenario": "S6",
+          "revision": 309,
+          "signature": "activities,name,code/5 sizes/20 cols",
+          "initiatedBy": "request < post < save < save",
+          "stack": [
+            "request @ main.bundle.js:178:33",
+            "post @ main.bundle.js:73:20",
+            "save @ main.bundle.js:7323:37",
+            "save @ main.bundle.js:7255:42",
+            "commitLayout @ main.bundle.js:81859:38",
+            "publishPreference @ main.bundle.js:80755:16"
+          ],
+          "status": 200,
+          "inFlightMs": 116
+        },
+        {
+          "kind": "request",
+          "method": "POST",
+          "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "at": 1797055095450,
+          "requestId": "22964.404",
+          "scenario": "S6",
+          "revision": 310,
+          "signature": "activities,name/5 sizes/20 cols",
+          "initiatedBy": "request < post < save < save",
+          "stack": [
+            "request @ main.bundle.js:178:33",
+            "post @ main.bundle.js:73:20",
+            "save @ main.bundle.js:7323:37",
+            "save @ main.bundle.js:7255:42",
+            "commitLayout @ main.bundle.js:81859:38",
+            "publishPreference @ main.bundle.js:80755:16"
+          ],
+          "status": 200,
+          "inFlightMs": 131
+        },
+        {
+          "kind": "request",
+          "method": "POST",
+          "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "at": 1797055098694,
+          "requestId": "22964.439",
+          "scenario": "S6",
+          "revision": 311,
+          "signature": "activities/5 sizes/20 cols",
+          "initiatedBy": "request < post < save < save",
+          "stack": [
+            "request @ main.bundle.js:178:33",
+            "post @ main.bundle.js:73:20",
+            "save @ main.bundle.js:7323:37",
+            "save @ main.bundle.js:7255:42",
+            "commitLayout @ main.bundle.js:81859:38",
+            "publishPreference @ main.bundle.js:80755:16"
+          ],
+          "status": 200,
+          "inFlightMs": 128
+        },
+        {
+          "kind": "request",
+          "method": "POST",
+          "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "at": 1797055102617,
+          "requestId": "22964.477",
+          "scenario": "S6",
+          "revision": 312,
+          "signature": "activities,code/5 sizes/20 cols",
+          "initiatedBy": "request < post < save < save",
+          "stack": [
+            "request @ main.bundle.js:178:33",
+            "post @ main.bundle.js:73:20",
+            "save @ main.bundle.js:7323:37",
+            "save @ main.bundle.js:7255:42",
+            "commitLayout @ main.bundle.js:81859:38",
+            "publishPreference @ main.bundle.js:80755:16"
+          ],
+          "status": 200,
+          "inFlightMs": 137
+        },
+        {
+          "kind": "request",
+          "method": "POST",
+          "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "at": 1797055105792,
+          "requestId": "22964.513",
+          "scenario": "S6",
+          "revision": 313,
+          "signature": "activities,code,name/5 sizes/20 cols",
+          "initiatedBy": "request < post < save < save",
+          "stack": [
+            "request @ main.bundle.js:178:33",
+            "post @ main.bundle.js:73:20",
+            "save @ main.bundle.js:7323:37",
+            "save @ main.bundle.js:7255:42",
+            "commitLayout @ main.bundle.js:81859:38",
+            "publishPreference @ main.bundle.js:80755:16"
+          ],
+          "status": 200,
+          "inFlightMs": 137
+        },
+        {
+          "kind": "request",
+          "method": "POST",
+          "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "at": 1797055109011,
+          "requestId": "22964.549",
+          "scenario": "S6",
+          "revision": 314,
+          "signature": "activities,code,name,sequence/5 sizes/20 cols",
+          "initiatedBy": "request < post < save < save",
+          "stack": [
+            "request @ main.bundle.js:178:33",
+            "post @ main.bundle.js:73:20",
+            "save @ main.bundle.js:7323:37",
+            "save @ main.bundle.js:7255:42",
+            "commitLayout @ main.bundle.js:81859:38",
+            "publishPreference @ main.bundle.js:80755:16"
+          ],
+          "status": 200,
+          "inFlightMs": 127
+        },
+        {
+          "kind": "request",
+          "method": "POST",
+          "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "at": 1797055112206,
+          "requestId": "22964.585",
+          "scenario": "S6",
+          "revision": 315,
+          "signature": "activities,code,name,sequence,revision/5 sizes/20 cols",
+          "initiatedBy": "request < post < save < save",
+          "stack": [
+            "request @ main.bundle.js:178:33",
+            "post @ main.bundle.js:73:20",
+            "save @ main.bundle.js:7323:37",
+            "save @ main.bundle.js:7255:42",
+            "commitLayout @ main.bundle.js:81859:38",
+            "publishPreference @ main.bundle.js:80755:16"
+          ],
+          "status": 200,
+          "inFlightMs": 100
+        }
+      ]
+    },
+    {
+      "id": "S7",
+      "name": "The box survives a reload of the app and comes back as the server stored it",
+      "status": "pass",
+      "at": "2026-12-12T05:58:42.483Z",
+      "revision": 315,
+      "revisionAfterReload": 315,
+      "order": [
+        "activities",
+        "code",
+        "name",
+        "sequence",
+        "revision"
+      ],
+      "sizes": {
+        "activities": {
+          "height": 60,
+          "width": 400
+        },
+        "code": {
+          "height": 14,
+          "width": 92
+        },
+        "name": {
+          "height": 16,
+          "width": 184
+        },
+        "revision": {
+          "height": 14,
+          "width": 72
+        },
+        "sequence": {
+          "height": 14,
+          "width": 80
+        }
+      },
+      "launcherReentry": {
+        "reentered": true,
+        "opened": {
+          "window": true,
+          "chart": false,
+          "toggle": true,
+          "switched": true
+        }
+      },
+      "writesOnReload": 0,
+      "layoutWrites": []
+    },
+    {
+      "id": "S8",
+      "name": "Cancel writes nothing and leaves the painted box exactly as it was",
+      "status": "pass",
+      "at": "2026-12-12T05:58:47.381Z",
+      "field": "activities",
+      "revision": 315,
+      "writes": 13,
+      "boxUnchanged": true,
+      "gridWidth": 400,
+      "layoutWrites": []
+    },
+    {
+      "id": "S9",
+      "name": "The Top Layout Toolbar control raises the same dialog and Cancel still writes nothing",
+      "status": "pass",
+      "at": "2026-12-12T05:58:50.587Z",
+      "notes": [
+        {
+          "rail model": {
+            "present": true,
+            "copies": 2,
+            "visible": true,
+            "command": "dialog.chart-box-template",
+            "label": "Chart Box",
+            "title": "Chart box elements, widths and order",
+            "disabled": false,
+            "group": "layout",
+            "icon": "chartBox"
+          }
+        }
+      ],
+      "model": {
+        "present": true,
+        "copies": 2,
+        "visible": true,
+        "command": "dialog.chart-box-template",
+        "label": "Chart Box",
+        "title": "Chart box elements, widths and order",
+        "disabled": false,
+        "group": "layout",
+        "icon": "chartBox"
+      },
+      "title": "Chart Box Template",
+      "fields": [
+        "activities",
+        "code",
+        "name",
+        "sequence",
+        "revision"
+      ],
+      "actions": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "revision": 315,
+      "revisionAfterCancel": 315,
+      "writesOnCancel": 0,
+      "layoutWrites": []
+    }
+  ],
+  "screenshots": [
+    "chart-box-v26/01-s1-dialog.png",
+    "chart-box-v26/02-s2-chord.png",
+    "chart-box-v26/03-s3-agreement.png",
+    "chart-box-v26/04-s4-shift-down.png",
+    "chart-box-v26/05-s5-sized.png",
+    "chart-box-v26/06-s6-add-delete.png",
+    "chart-box-v26/07-s7-reloaded.png",
+    "chart-box-v26/08-s8-cancel.png",
+    "chart-box-v26/09-s9-toolbar.png"
+  ],
+  "framesMissing": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "apiCalls": [
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055041692,
+      "requestId": "22964.25",
+      "scenario": "setup",
+      "initiatedBy": "request < get < load < load",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "load @ main.bundle.js:7312:37",
+        "load @ main.bundle.js:7250:36",
+        "loadP6Presentation @ main.bundle.js:7364:16",
+        "p6PresentationLoader @ main.bundle.js:84010:46",
+        "hydrateProject @ main.bundle.js:8677:52"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.25",
+      "at": 1797055041705
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055042415,
+      "requestId": "22964.32",
+      "scenario": "setup",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "renderBootstrapState @ main.bundle.js:83573:4",
+        "anonymous @ main.bundle.js:83852:18"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.32",
+      "at": 1797055042556
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055046272,
+      "requestId": "22964.138",
+      "scenario": "setup"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.138",
+      "at": 1797055046449
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055049990,
+      "requestId": "22964.141",
+      "scenario": "setup"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.141",
+      "at": 1797055050267
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055050536,
+      "requestId": "22964.142",
+      "scenario": "setup"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.142",
+      "at": 1797055050790
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055051060,
+      "requestId": "22964.143",
+      "scenario": "setup"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.143",
+      "at": 1797055051417
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055052214,
+      "requestId": "22964.151",
+      "scenario": "setup",
+      "revision": 303,
+      "signature": "activities,code,name,sequence,revision/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.151",
+      "at": 1797055052385
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055052634,
+      "requestId": "22964.155",
+      "scenario": "setup",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.155",
+      "at": 1797055053307
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055053937,
+      "requestId": "22964.170",
+      "scenario": "setup"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.170",
+      "at": 1797055054724
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055054966,
+      "requestId": "22964.174",
+      "scenario": "setup"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.174",
+      "at": 1797055055015
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055055273,
+      "requestId": "22964.175",
+      "scenario": "setup"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.175",
+      "at": 1797055055295
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055055809,
+      "requestId": "22964.176",
+      "scenario": "setup"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.176",
+      "at": 1797055055834
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055063439,
+      "requestId": "22964.177",
+      "scenario": "S4"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.177",
+      "at": 1797055063509
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055063681,
+      "requestId": "22964.178",
+      "scenario": "S4"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.178",
+      "at": 1797055063715
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055063981,
+      "requestId": "22964.179",
+      "scenario": "S4"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.179",
+      "at": 1797055064000
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055064248,
+      "requestId": "22964.180",
+      "scenario": "S4"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.180",
+      "at": 1797055064322
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055064934,
+      "requestId": "22964.188",
+      "scenario": "S4",
+      "revision": 304,
+      "signature": "activities,name,code,sequence,revision/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.188",
+      "at": 1797055065065
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055065307,
+      "requestId": "22964.192",
+      "scenario": "S4",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.192",
+      "at": 1797055065639
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055066445,
+      "requestId": "22964.210",
+      "scenario": "S4"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.210",
+      "at": 1797055066733
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055066971,
+      "requestId": "22964.211",
+      "scenario": "S4"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.211",
+      "at": 1797055067001
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055067255,
+      "requestId": "22964.212",
+      "scenario": "S4"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.212",
+      "at": 1797055067347
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055067911,
+      "requestId": "22964.213",
+      "scenario": "S4"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.213",
+      "at": 1797055067945
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055071196,
+      "requestId": "22964.214",
+      "scenario": "S5"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.214",
+      "at": 1797055071317
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055071671,
+      "requestId": "22964.215",
+      "scenario": "S5"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.215",
+      "at": 1797055071704
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055072034,
+      "requestId": "22964.216",
+      "scenario": "S5"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.216",
+      "at": 1797055072089
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055072327,
+      "requestId": "22964.217",
+      "scenario": "S5"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.217",
+      "at": 1797055072369
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055072954,
+      "requestId": "22964.225",
+      "scenario": "S5",
+      "revision": 305,
+      "signature": "activities,name,code,sequence,revision/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.225",
+      "at": 1797055073308
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055073543,
+      "requestId": "22964.231",
+      "scenario": "S5",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.231",
+      "at": 1797055073670
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055074906,
+      "requestId": "22964.247",
+      "scenario": "S5"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.247",
+      "at": 1797055075217
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055075460,
+      "requestId": "22964.248",
+      "scenario": "S5"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.248",
+      "at": 1797055075670
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055075914,
+      "requestId": "22964.249",
+      "scenario": "S5"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.249",
+      "at": 1797055075946
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055076450,
+      "requestId": "22964.250",
+      "scenario": "S5"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.250",
+      "at": 1797055076502
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055077698,
+      "requestId": "22964.251",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.251",
+      "at": 1797055077798
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055077973,
+      "requestId": "22964.252",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.252",
+      "at": 1797055078012
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055078244,
+      "requestId": "22964.253",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.253",
+      "at": 1797055078294
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055078526,
+      "requestId": "22964.254",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.254",
+      "at": 1797055078534
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055079047,
+      "requestId": "22964.262",
+      "scenario": "S6",
+      "revision": 306,
+      "signature": "activities,name,code,sequence/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.262",
+      "at": 1797055079163
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055079396,
+      "requestId": "22964.268",
+      "scenario": "S6",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.268",
+      "at": 1797055079519
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055080618,
+      "requestId": "22964.284",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.284",
+      "at": 1797055080682
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055080915,
+      "requestId": "22964.285",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.285",
+      "at": 1797055080932
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055081179,
+      "requestId": "22964.286",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.286",
+      "at": 1797055081257
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055081491,
+      "requestId": "22964.287",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.287",
+      "at": 1797055081499
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055082750,
+      "requestId": "22964.288",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.288",
+      "at": 1797055082799
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055083035,
+      "requestId": "22964.289",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.289",
+      "at": 1797055083060
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055083292,
+      "requestId": "22964.290",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.290",
+      "at": 1797055083299
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055083740,
+      "requestId": "22964.298",
+      "scenario": "S6",
+      "revision": 307,
+      "signature": "activities,name,code,sequence,revision/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.298",
+      "at": 1797055083879
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055084124,
+      "requestId": "22964.304",
+      "scenario": "S6",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.304",
+      "at": 1797055084250
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055085308,
+      "requestId": "22964.320",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.320",
+      "at": 1797055085313
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055085542,
+      "requestId": "22964.321",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.321",
+      "at": 1797055085565
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055085787,
+      "requestId": "22964.322",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.322",
+      "at": 1797055085794
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055086022,
+      "requestId": "22964.323",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.323",
+      "at": 1797055086027
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055087640,
+      "requestId": "22964.324",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.324",
+      "at": 1797055087646
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055087873,
+      "requestId": "22964.325",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.325",
+      "at": 1797055087877
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055088102,
+      "requestId": "22964.326",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.326",
+      "at": 1797055088107
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055088594,
+      "requestId": "22964.334",
+      "scenario": "S6",
+      "revision": 308,
+      "signature": "activities,name,code,sequence/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.334",
+      "at": 1797055088738
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055088968,
+      "requestId": "22964.340",
+      "scenario": "S6",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.340",
+      "at": 1797055089069
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055090149,
+      "requestId": "22964.356",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.356",
+      "at": 1797055090157
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055090380,
+      "requestId": "22964.357",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.357",
+      "at": 1797055090385
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055090622,
+      "requestId": "22964.358",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.358",
+      "at": 1797055090626
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055091005,
+      "requestId": "22964.359",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.359",
+      "at": 1797055091010
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055091234,
+      "requestId": "22964.360",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.360",
+      "at": 1797055091245
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055091467,
+      "requestId": "22964.361",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.361",
+      "at": 1797055091474
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055091915,
+      "requestId": "22964.369",
+      "scenario": "S6",
+      "revision": 309,
+      "signature": "activities,name,code/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.369",
+      "at": 1797055092031
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055092245,
+      "requestId": "22964.375",
+      "scenario": "S6",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.375",
+      "at": 1797055092260
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055093441,
+      "requestId": "22964.391",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.391",
+      "at": 1797055093447
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055093672,
+      "requestId": "22964.392",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.392",
+      "at": 1797055093678
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055093904,
+      "requestId": "22964.393",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.393",
+      "at": 1797055093910
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055094288,
+      "requestId": "22964.394",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.394",
+      "at": 1797055094306
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055094536,
+      "requestId": "22964.395",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.395",
+      "at": 1797055094547
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055094771,
+      "requestId": "22964.396",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.396",
+      "at": 1797055094778
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055095450,
+      "requestId": "22964.404",
+      "scenario": "S6",
+      "revision": 310,
+      "signature": "activities,name/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.404",
+      "at": 1797055095581
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055095958,
+      "requestId": "22964.408",
+      "scenario": "S6",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.408",
+      "at": 1797055096115
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055096973,
+      "requestId": "22964.426",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.426",
+      "at": 1797055097001
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055097224,
+      "requestId": "22964.427",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.427",
+      "at": 1797055097230
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055097452,
+      "requestId": "22964.428",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.428",
+      "at": 1797055097458
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055097819,
+      "requestId": "22964.429",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.429",
+      "at": 1797055097824
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055098056,
+      "requestId": "22964.430",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.430",
+      "at": 1797055098063
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055098290,
+      "requestId": "22964.431",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.431",
+      "at": 1797055098298
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055098694,
+      "requestId": "22964.439",
+      "scenario": "S6",
+      "revision": 311,
+      "signature": "activities/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.439",
+      "at": 1797055098822
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055099014,
+      "requestId": "22964.445",
+      "scenario": "S6",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.445",
+      "at": 1797055099147
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055100242,
+      "requestId": "22964.461",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.461",
+      "at": 1797055100247
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055100485,
+      "requestId": "22964.462",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.462",
+      "at": 1797055100490
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055100714,
+      "requestId": "22964.463",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.463",
+      "at": 1797055100719
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055100943,
+      "requestId": "22964.464",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.464",
+      "at": 1797055100949
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055101187,
+      "requestId": "22964.465",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.465",
+      "at": 1797055101194
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055101419,
+      "requestId": "22964.466",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.466",
+      "at": 1797055101424
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055101660,
+      "requestId": "22964.467",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.467",
+      "at": 1797055101664
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055101904,
+      "requestId": "22964.468",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.468",
+      "at": 1797055101909
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055102137,
+      "requestId": "22964.469",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.469",
+      "at": 1797055102141
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055102617,
+      "requestId": "22964.477",
+      "scenario": "S6",
+      "revision": 312,
+      "signature": "activities,code/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.477",
+      "at": 1797055102754
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055103014,
+      "requestId": "22964.483",
+      "scenario": "S6",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.483",
+      "at": 1797055103132
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055104156,
+      "requestId": "22964.499",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.499",
+      "at": 1797055104161
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055104387,
+      "requestId": "22964.500",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.500",
+      "at": 1797055104394
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055104632,
+      "requestId": "22964.501",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.501",
+      "at": 1797055104654
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055104885,
+      "requestId": "22964.502",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.502",
+      "at": 1797055104890
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055104896,
+      "requestId": "22964.503",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.503",
+      "at": 1797055104912
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055105136,
+      "requestId": "22964.504",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.504",
+      "at": 1797055105141
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055105368,
+      "requestId": "22964.505",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.505",
+      "at": 1797055105373
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055105792,
+      "requestId": "22964.513",
+      "scenario": "S6",
+      "revision": 313,
+      "signature": "activities,code,name/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.513",
+      "at": 1797055105929
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055106178,
+      "requestId": "22964.519",
+      "scenario": "S6",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.519",
+      "at": 1797055106338
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055107337,
+      "requestId": "22964.535",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.535",
+      "at": 1797055107342
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055107590,
+      "requestId": "22964.536",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.536",
+      "at": 1797055107608
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055107835,
+      "requestId": "22964.537",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.537",
+      "at": 1797055107888
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055108119,
+      "requestId": "22964.538",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.538",
+      "at": 1797055108124
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055108131,
+      "requestId": "22964.539",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.539",
+      "at": 1797055108140
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055108369,
+      "requestId": "22964.540",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.540",
+      "at": 1797055108373
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055108601,
+      "requestId": "22964.541",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.541",
+      "at": 1797055108606
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055109011,
+      "requestId": "22964.549",
+      "scenario": "S6",
+      "revision": 314,
+      "signature": "activities,code,name,sequence/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.549",
+      "at": 1797055109138
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055109382,
+      "requestId": "22964.555",
+      "scenario": "S6",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.555",
+      "at": 1797055109560
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055110551,
+      "requestId": "22964.571",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.571",
+      "at": 1797055110558
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055110784,
+      "requestId": "22964.572",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.572",
+      "at": 1797055110789
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055111017,
+      "requestId": "22964.573",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.573",
+      "at": 1797055111023
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055111256,
+      "requestId": "22964.574",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.574",
+      "at": 1797055111271
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055111287,
+      "requestId": "22964.575",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.575",
+      "at": 1797055111297
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055111544,
+      "requestId": "22964.576",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.576",
+      "at": 1797055111559
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055111785,
+      "requestId": "22964.577",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.577",
+      "at": 1797055111789
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055112206,
+      "requestId": "22964.585",
+      "scenario": "S6",
+      "revision": 315,
+      "signature": "activities,code,name,sequence,revision/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.585",
+      "at": 1797055112306
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055112515,
+      "requestId": "22964.591",
+      "scenario": "S6",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "commitLayout @ main.bundle.js:81869:6"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.591",
+      "at": 1797055112621
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055113744,
+      "requestId": "22964.607",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.607",
+      "at": 1797055113758
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055113993,
+      "requestId": "22964.608",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.608",
+      "at": 1797055114009
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055114237,
+      "requestId": "22964.609",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.609",
+      "at": 1797055114259
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055114483,
+      "requestId": "22964.610",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.610",
+      "at": 1797055114488
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055114493,
+      "requestId": "22964.611",
+      "scenario": "S6"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.611",
+      "at": 1797055114499
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055115030,
+      "requestId": "22964.612",
+      "scenario": "S7"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.612",
+      "at": 1797055115044
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055116716,
+      "requestId": "22964.645",
+      "scenario": "S7",
+      "initiatedBy": "request < get < load < load",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "load @ main.bundle.js:7312:37",
+        "load @ main.bundle.js:7250:36",
+        "loadP6Presentation @ main.bundle.js:7364:16",
+        "p6PresentationLoader @ main.bundle.js:84010:46",
+        "hydrateProject @ main.bundle.js:8677:52"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.645",
+      "at": 1797055116732
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "at": 1797055117139,
+      "requestId": "22964.655",
+      "scenario": "S7",
+      "initiatedBy": "request < get < loadP6LayoutRevisions < requestLayoutRevisions",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "get @ main.bundle.js:62:20",
+        "loadP6LayoutRevisions @ main.bundle.js:7338:33",
+        "requestLayoutRevisions @ main.bundle.js:81806:22",
+        "renderApp @ main.bundle.js:82931:35",
+        "renderBootstrapState @ main.bundle.js:83573:4",
+        "boot @ main.bundle.js:84035:15"
+      ]
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity/revisions",
+      "requestId": "22964.655",
+      "at": 1797055117248
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055121765,
+      "requestId": "22964.728",
+      "scenario": "S7"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.728",
+      "at": 1797055121770
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055121999,
+      "requestId": "22964.729",
+      "scenario": "S7"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.729",
+      "at": 1797055122006
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055122235,
+      "requestId": "22964.730",
+      "scenario": "S7"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.730",
+      "at": 1797055122245
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055122499,
+      "requestId": "22964.731",
+      "scenario": "S8"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.731",
+      "at": 1797055122508
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055125963,
+      "requestId": "22964.732",
+      "scenario": "S8"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.732",
+      "at": 1797055125968
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055127385,
+      "requestId": "22964.733",
+      "scenario": "S9"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.733",
+      "at": 1797055127390
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055129675,
+      "requestId": "22964.734",
+      "scenario": "S9"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.734",
+      "at": 1797055129816
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055130059,
+      "requestId": "22964.735",
+      "scenario": "S9"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.735",
+      "at": 1797055130092
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055130334,
+      "requestId": "22964.736",
+      "scenario": "S9"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.736",
+      "at": 1797055130367
+    },
+    {
+      "kind": "request",
+      "method": "GET",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055130601,
+      "requestId": "22964.737",
+      "scenario": "S9"
+    },
+    {
+      "kind": "response",
+      "status": 200,
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "22964.737",
+      "at": 1797055130631
+    }
+  ],
+  "confirmPrompts": [],
+  "reentryLog": [
+    {
+      "window": true,
+      "chart": false,
+      "toggle": true,
+      "switched": true
+    }
+  ],
+  "cleanup": [
+    {
+      "storedTemplate": [
+        "activities",
+        "code",
+        "name",
+        "sequence",
+        "revision"
+      ],
+      "storedSizes": {
+        "activities": {
+          "height": 60,
+          "width": 400
+        },
+        "code": {
+          "height": 14,
+          "width": 92
+        },
+        "name": {
+          "height": 16,
+          "width": 184
+        },
+        "revision": {
+          "height": 14,
+          "width": 72
+        },
+        "sequence": {
+          "height": 14,
+          "width": 80
+        }
+      },
+      "revision": 315,
+      "layoutPath": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "baselineTemplate": [
+        "activities",
+        "code",
+        "name",
+        "sequence",
+        "revision"
+      ],
+      "baselineHadStoredBox": true,
+      "note": "the demo project's layout box was edited through the dialog and left in its edited order"
+    }
+  ],
+  "baseline": {
+    "entry": {
+      "window": false,
+      "chart": false,
+      "toggle": false,
+      "switched": true
+    },
+    "painted": {
+      "mounted": true,
+      "nodes": 7,
+      "order": [
+        "activities",
+        "code",
+        "name",
+        "sequence",
+        "revision"
+      ],
+      "sizes": [
+        {
+          "field": "activities",
+          "reported": "104x14",
+          "layoutWidth": 104,
+          "layoutHeight": 14
+        },
+        {
+          "field": "code",
+          "reported": "92x14",
+          "layoutWidth": 92,
+          "layoutHeight": 16
+        },
+        {
+          "field": "name",
+          "reported": "184x16",
+          "layoutWidth": 184,
+          "layoutHeight": 16
+        },
+        {
+          "field": "sequence",
+          "reported": "80x14",
+          "layoutWidth": 80,
+          "layoutHeight": 14
+        },
+        {
+          "field": "revision",
+          "reported": "72x14",
+          "layoutWidth": 72,
+          "layoutHeight": 14
+        }
+      ],
+      "total": 532,
+      "boxWidth": 184,
+      "cssWidth": "margin-inline-start:0px;--cp-wbs-chart-width:184px",
+      "boxLayoutWidth": 204,
+      "contentWidth": 184,
+      "boxSizing": "content-box"
+    },
+    "stored": {
+      "path": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "status": 200,
+      "revision": 303,
+      "template": [
+        "activities",
+        "code",
+        "name",
+        "sequence",
+        "revision"
+      ],
+      "sizes": {
+        "activities": {
+          "height": 14,
+          "width": 104
+        },
+        "code": {
+          "height": 14,
+          "width": 92
+        },
+        "name": {
+          "height": 16,
+          "width": 184
+        },
+        "revision": {
+          "height": 14,
+          "width": 72
+        },
+        "sequence": {
+          "height": 14,
+          "width": 80
+        }
+      },
+      "tried": [
+        {
+          "path": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+          "status": 200,
+          "hasBox": true,
+          "presentationKeys": [
+            "bars",
+            "chrome",
+            "filters",
+            "formats",
+            "gantt",
+            "table",
+            "timescale",
+            "wbs"
+          ],
+          "wbsKeys": [
+            "chartBackColor",
+            "chartBoxColor",
+            "chartBoxSizes",
+            "chartBoxTemplate",
+            "fontFamily",
+            "fontSize",
+            "inkMode",
+            "labels",
+            "levelColors",
+            "rowHeight",
+            "textColor"
+          ],
+          "revision": 303
+        }
+      ]
+    },
+    "storedTried": [
+      {
+        "path": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+        "status": 200,
+        "hasBox": true,
+        "presentationKeys": [
+          "bars",
+          "chrome",
+          "filters",
+          "formats",
+          "gantt",
+          "table",
+          "timescale",
+          "wbs"
+        ],
+        "wbsKeys": [
+          "chartBackColor",
+          "chartBoxColor",
+          "chartBoxSizes",
+          "chartBoxTemplate",
+          "fontFamily",
+          "fontSize",
+          "inkMode",
+          "labels",
+          "levelColors",
+          "rowHeight",
+          "textColor"
+        ],
+        "revision": 302
+      }
+    ],
+    "asFound": {
+      "rows": [
+        [
+          "activities",
+          400,
+          60
+        ],
+        [
+          "code",
+          92,
+          14
+        ],
+        [
+          "name",
+          184,
+          16
+        ],
+        [
+          "sequence",
+          80,
+          14
+        ],
+        [
+          "revision",
+          72,
+          14
+        ]
+      ],
+      "stored": {
+        "activities": {
+          "height": 60,
+          "width": 400
+        },
+        "code": {
+          "height": 14,
+          "width": 92
+        },
+        "name": {
+          "height": 16,
+          "width": 184
+        },
+        "revision": {
+          "height": 14,
+          "width": 72
+        },
+        "sequence": {
+          "height": 14,
+          "width": 80
+        }
+      }
+    },
+    "primed": {
+      "writes": [
+        0,
+        1
+      ],
+      "revision": 303,
+      "sizes": {
+        "activities": {
+          "height": 14,
+          "width": 104
+        },
+        "code": {
+          "height": 14,
+          "width": 92
+        },
+        "name": {
+          "height": 16,
+          "width": 184
+        },
+        "revision": {
+          "height": 14,
+          "width": 72
+        },
+        "sequence": {
+          "height": 14,
+          "width": 80
+        }
+      },
+      "setup": {
+        "adds": [],
+        "reopens": 0
+      },
+      "trail": [
+        [
+          "activities",
+          "activities=104x14 code=92x14 name=184x16 sequence=80x14 revision=72x14",
+          "828",
+          1
+        ],
+        [
+          "code",
+          "activities=104x14 code=92x14 name=184x16 sequence=80x14 revision=72x14",
+          "828",
+          1
+        ],
+        [
+          "name",
+          "activities=104x14 code=92x14 name=184x16 sequence=80x14 revision=72x14",
+          "828",
+          1
+        ],
+        [
+          "sequence",
+          "activities=104x14 code=92x14 name=184x16 sequence=80x14 revision=72x14",
+          "828",
+          1
+        ],
+        [
+          "revision",
+          "activities=104x14 code=92x14 name=184x16 sequence=80x14 revision=72x14",
+          "828",
+          1
+        ]
+      ],
+      "atSubmit": {
+        "present": true,
+        "open": true,
+        "rows": [
+          [
+            "activities",
+            "400x60",
+            "104x14"
+          ],
+          [
+            "code",
+            "92x14",
+            "92x14"
+          ],
+          [
+            "name",
+            "184x16",
+            "184x16"
+          ],
+          [
+            "sequence",
+            "80x14",
+            "80x14"
+          ],
+          [
+            "revision",
+            "72x14",
+            "72x14"
+          ]
+        ],
+        "sample": [
+          [
+            "activities",
+            "width:400px;min-height:60px"
+          ],
+          [
+            "code",
+            "width:92px;min-height:14px"
+          ],
+          [
+            "name",
+            "width:184px;min-height:16px"
+          ],
+          [
+            "sequence",
+            "width:80px;min-height:14px"
+          ],
+          [
+            "revision",
+            "width:72px;min-height:14px"
+          ]
+        ],
+        "local": {
+          "code": {
+            "width": 92,
+            "height": 14
+          },
+          "name": {
+            "width": 184,
+            "height": 16
+          },
+          "activities": {
+            "width": 400,
+            "height": 60
+          },
+          "sequence": {
+            "width": 80,
+            "height": 14
+          },
+          "revision": {
+            "width": 72,
+            "height": 14
+          }
+        },
+        "fields": [
+          "activities",
+          "code",
+          "name",
+          "sequence",
+          "revision"
+        ],
+        "widthNames": [
+          "chartBoxWidth-activities",
+          "chartBoxWidth-code",
+          "chartBoxWidth-name",
+          "chartBoxWidth-sequence",
+          "chartBoxWidth-revision"
+        ],
+        "heightNames": [
+          "chartBoxHeight-activities",
+          "chartBoxHeight-code",
+          "chartBoxHeight-name",
+          "chartBoxHeight-sequence",
+          "chartBoxHeight-revision"
+        ],
+        "widths": [
+          "104",
+          "92",
+          "184",
+          "80",
+          "72"
+        ],
+        "heights": [
+          "14",
+          "14",
+          "16",
+          "14",
+          "14"
+        ],
+        "postedWidths": [],
+        "selected": [
+          "activities"
+        ],
+        "actions": [],
+        "total": "828",
+        "dialogs": 1,
+        "trace": {
+          "showModal": 0,
+          "close": 0,
+          "cancel": 0
+        }
+      },
+      "afterSubmit": {
+        "present": true,
+        "open": false,
+        "rows": [
+          [
+            "activities",
+            "104x14",
+            "104x14"
+          ],
+          [
+            "code",
+            "92x14",
+            "92x14"
+          ],
+          [
+            "name",
+            "184x16",
+            "184x16"
+          ],
+          [
+            "sequence",
+            "80x14",
+            "80x14"
+          ],
+          [
+            "revision",
+            "72x14",
+            "72x14"
+          ]
+        ],
+        "sample": [
+          [
+            "activities",
+            "width:104px;min-height:14px"
+          ],
+          [
+            "code",
+            "width:92px;min-height:14px"
+          ],
+          [
+            "name",
+            "width:184px;min-height:16px"
+          ],
+          [
+            "sequence",
+            "width:80px;min-height:14px"
+          ],
+          [
+            "revision",
+            "width:72px;min-height:14px"
+          ]
+        ],
+        "local": {
+          "code": {
+            "width": 92,
+            "height": 14
+          },
+          "name": {
+            "width": 184,
+            "height": 16
+          },
+          "activities": {
+            "width": 104,
+            "height": 14
+          },
+          "sequence": {
+            "width": 80,
+            "height": 14
+          },
+          "revision": {
+            "width": 72,
+            "height": 14
+          }
+        },
+        "fields": [
+          "activities",
+          "code",
+          "name",
+          "sequence",
+          "revision"
+        ],
+        "widthNames": [
+          "chartBoxWidth-activities",
+          "chartBoxWidth-code",
+          "chartBoxWidth-name",
+          "chartBoxWidth-sequence",
+          "chartBoxWidth-revision"
+        ],
+        "heightNames": [
+          "chartBoxHeight-activities",
+          "chartBoxHeight-code",
+          "chartBoxHeight-name",
+          "chartBoxHeight-sequence",
+          "chartBoxHeight-revision"
+        ],
+        "widths": [
+          "104",
+          "92",
+          "184",
+          "80",
+          "72"
+        ],
+        "heights": [
+          "14",
+          "14",
+          "16",
+          "14",
+          "14"
+        ],
+        "postedWidths": [],
+        "selected": [
+          "activities"
+        ],
+        "actions": [],
+        "total": "532",
+        "dialogs": 1,
+        "trace": {
+          "showModal": 0,
+          "close": 1,
+          "cancel": 0
+        }
+      },
+      "trace": {
+        "showModal": [],
+        "close": [
+          {
+            "dialog": "chart-box-template",
+            "inDocument": true,
+            "wasOpen": true,
+            "at": 1797055051715
+          }
+        ],
+        "cancel": [],
+        "dialogs": [
+          [
+            "filters",
+            false
+          ],
+          [
+            "group-sort",
+            false
+          ],
+          [
+            "timescale",
+            false
+          ],
+          [
+            "bars",
+            false
+          ],
+          [
+            "font-row",
+            false
+          ],
+          [
+            "user-preferences",
+            false
+          ],
+          [
+            "page-setup",
+            false
+          ],
+          [
+            "check-schedule",
+            false
+          ],
+          [
+            "report-wizard",
+            false
+          ],
+          [
+            "report-groups",
+            false
+          ],
+          [
+            "report-batches",
+            false
+          ],
+          [
+            "level-resources",
+            false
+          ],
+          [
+            "summarize",
+            false
+          ],
+          [
+            "publish-announcement",
+            false
+          ],
+          [
+            "publish-activity-layouts",
+            false
+          ],
+          [
+            "publish-tracking-layouts",
+            false
+          ],
+          [
+            "select-portfolio",
+            false
+          ],
+          [
+            "chart-box-template",
+            false
+          ],
+          [
+            "shortcuts",
+            false
+          ],
+          [
+            "about",
+            false
+          ],
+          [
+            "?",
+            false
+          ],
+          [
+            "?",
+            false
+          ]
+        ]
+      }
+    }
+  },
+  "layoutWrites": [
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055052214,
+      "requestId": "22964.151",
+      "scenario": "setup",
+      "revision": 303,
+      "signature": "activities,code,name,sequence,revision/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 171
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055064934,
+      "requestId": "22964.188",
+      "scenario": "S4",
+      "revision": 304,
+      "signature": "activities,name,code,sequence,revision/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 131
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055072954,
+      "requestId": "22964.225",
+      "scenario": "S5",
+      "revision": 305,
+      "signature": "activities,name,code,sequence,revision/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 354
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055079047,
+      "requestId": "22964.262",
+      "scenario": "S6",
+      "revision": 306,
+      "signature": "activities,name,code,sequence/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 116
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055083740,
+      "requestId": "22964.298",
+      "scenario": "S6",
+      "revision": 307,
+      "signature": "activities,name,code,sequence,revision/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 139
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055088594,
+      "requestId": "22964.334",
+      "scenario": "S6",
+      "revision": 308,
+      "signature": "activities,name,code,sequence/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 144
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055091915,
+      "requestId": "22964.369",
+      "scenario": "S6",
+      "revision": 309,
+      "signature": "activities,name,code/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 116
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055095450,
+      "requestId": "22964.404",
+      "scenario": "S6",
+      "revision": 310,
+      "signature": "activities,name/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 131
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055098694,
+      "requestId": "22964.439",
+      "scenario": "S6",
+      "revision": 311,
+      "signature": "activities/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 128
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055102617,
+      "requestId": "22964.477",
+      "scenario": "S6",
+      "revision": 312,
+      "signature": "activities,code/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 137
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055105792,
+      "requestId": "22964.513",
+      "scenario": "S6",
+      "revision": 313,
+      "signature": "activities,code,name/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 137
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055109011,
+      "requestId": "22964.549",
+      "scenario": "S6",
+      "revision": 314,
+      "signature": "activities,code,name,sequence/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 127
+    },
+    {
+      "kind": "request",
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "at": 1797055112206,
+      "requestId": "22964.585",
+      "scenario": "S6",
+      "revision": 315,
+      "signature": "activities,code,name,sequence,revision/5 sizes/20 cols",
+      "initiatedBy": "request < post < save < save",
+      "stack": [
+        "request @ main.bundle.js:178:33",
+        "post @ main.bundle.js:73:20",
+        "save @ main.bundle.js:7323:37",
+        "save @ main.bundle.js:7255:42",
+        "commitLayout @ main.bundle.js:81859:38",
+        "publishPreference @ main.bundle.js:80755:16"
+      ],
+      "status": 200,
+      "inFlightMs": 100
+    }
+  ],
+  "passed": 9,
+  "failed": 0
+}
