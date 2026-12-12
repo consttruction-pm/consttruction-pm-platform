@@ -911,11 +911,11 @@ async function main() {
 
     await scenario("S6", "Add puts a type in the box, Delete takes it out, and a one-element box refuses to empty", async () => {
       const state = await openDialogByMenu(page);
-    // The last run's real cause sat in report.consoleErrors, where nothing read it: the layout route
-    // answered IMMUTABLE_LAYOUT_REVISION, a rejected save that leaves the shell on a stale revision
-    // and the dialog never reopened. Name the page's own errors inside the scenario that saw them.
-    note("page errors so far", consoleErrors.slice(-4));
-    note("writes counted", writes());
+      // The last run's real cause sat in report.consoleErrors, where nothing read it: the layout route
+      // answered IMMUTABLE_LAYOUT_REVISION, a rejected save that leaves the shell on a stale revision
+      // and the dialog never reopened. Name the page's own errors inside the scenario that saw them.
+      note("page errors so far", consoleErrors.slice(-4));
+      note("writes counted", writes());
       // The rendered grid is the shell's own presentation and the layout route is the server's. Read
       // both before touching anything: if they already disagree here, the collapse was introduced
       // above, and the numbers below have to be attributed to the right submit.
@@ -924,6 +924,30 @@ async function main() {
         grid: state.rows.map((row) => [row.field, `attr ${row.widthAttr}x${row.heightAttr}`, `prop ${row.width}x${row.height}`]),
         server: Object.entries(storedBeforeS6 ?? {}).map(([field, size]) => [field, `${size.width}x${size.height}`]),
       });
+      // When every information type is already in the box the palette is legitimately empty (Help's
+      // Add has nothing left to offer), so the type this row re-adds is produced the way a user
+      // produces it: Delete takes one out through the same control, and Add has to put it back.
+      let grid = state;
+      let missing = grid.addOptions[0] ?? null;
+      let freed = null;
+      if (!missing) {
+        const victim = grid.rows[grid.rows.length - 1].field;
+        await selectRow(page, victim);
+        const freeWrite = await applyAction(page, "delete");
+        assert(freeWrite.writesAfter > freeWrite.writesBefore, "the freeing Delete issued no layout write");
+        const heldDelete = needStored(await storedLayout(page), "the freeing Delete left nothing stored");
+        grid = await dialogState(page);
+        note("freed a type with Delete", { victim, template: heldDelete.template, sizes: sizeMapOf(heldDelete.sizes), addOptions: grid.addOptions });
+        assert(!heldDelete.template.includes(victim), `the server still holds ${victim}: ${JSON.stringify(heldDelete.template)}`);
+        assert(grid.addOptions.includes(victim), `${victim} left the box but the palette never offered it again: ${JSON.stringify(grid.addOptions)}`);
+        // An element the user never touched keeps its own size across a Delete of a different one.
+        for (const row of state.rows.filter((item) => item.field !== victim)) {
+          const kept = heldDelete.sizes?.[row.field];
+          assert(kept && kept.width === row.width && kept.height === row.height, `Delete of ${victim} moved ${row.field} from ${row.width}x${row.height} to ${JSON.stringify(kept)}`);
+        }
+        missing = victim;
+        freed = { victim, revision: heldDelete.revision };
+      }
       assert(missing, "no information type is offered for Add, so the palette was never tested");
       const added = await page.evaluate(`(() => {
         const select = document.querySelector(${JSON.stringify(DIALOG)} + " [data-chart-box-add-field]");
@@ -949,7 +973,7 @@ async function main() {
       // server held for it and the new one arrives at its documented default. Read off the stored
       // layout right after the write, because that is the map the next dialog render is built from.
       const afterAdd = needStored(await storedLayout(page), "Add left nothing stored");
-      const beforeSizes = Object.fromEntries(state.rows.map((row) => [row.field, [row.width, row.height]]));
+      const beforeSizes = Object.fromEntries(grid.rows.map((row) => [row.field, [row.width, row.height]]));
       note("sizes across the Add", { before: beforeSizes, after: sizeMapOf(afterAdd.sizes) });
       for (const [field, size] of Object.entries(beforeSizes)) {
         const kept = afterAdd.sizes?.[field];
@@ -1029,7 +1053,7 @@ async function main() {
       assert(JSON.stringify(stored.template) === JSON.stringify(full.rows.map((row) => row.field)), `the server holds ${JSON.stringify(stored.template)}`);
       await capture(page, "s6-add-delete");
       await closeDialog(page);
-      return { added: missing, singleDelete: "refused while disabled", order: full.rows.map((row) => row.field), stored: stored.template };
+      return { added: missing, freed, singleDelete: "refused while disabled", order: full.rows.map((row) => row.field), stored: stored.template, adds: addSteps.length };
     });
 
     await scenario("S7", "The box survives a reload of the app and comes back as the server stored it", async () => {
