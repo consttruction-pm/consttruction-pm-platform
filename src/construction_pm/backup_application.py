@@ -356,6 +356,10 @@ class BackupService:
                 "actual_finish": _iso(item.actual_finish),
                 "remaining_duration": item.remaining_duration,
                 "remaining_start": _iso(item.remaining_start),
+                # A backup that omitted these would restore the activity with its interruption
+                # silently cleared, because the restore compares and skips an unchanged row.
+                "suspend_date": _iso(item.suspend_date),
+                "resume_date": _iso(item.resume_date),
                 "percent_complete": item.percent_complete,
                 "percent_complete_type": item.percent_complete_type.value,
                 "planned_finish": _iso(item.planned_finish),
@@ -616,6 +620,10 @@ class BackupService:
                 actual_finish=_date(raw.get("actual_finish")),
                 remaining_duration=_optional_int(raw.get("remaining_duration")),
                 remaining_start=_date(raw.get("remaining_start")),
+                # ``_date`` of a missing key is None, so an archive written before these
+                # columns existed restores as it did before rather than failing to read.
+                suspend_date=_date(raw.get("suspend_date")),
+                resume_date=_date(raw.get("resume_date")),
                 percent_complete=_optional_number(raw.get("percent_complete")),
                 percent_complete_type=PercentCompleteType(
                     _text(raw, "percent_complete_type")

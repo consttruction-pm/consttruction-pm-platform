@@ -3546,6 +3546,18 @@ class ProjectLifecycleHttpRoutes:
                         expected_finish=parse_activity_date(
                             "expected_finish", existing.expected_finish if existing is not None else None
                         ),
+                        # Help's Activity Details Status tab (printed p.16 of 61) and the field
+                        # dictionary (printed p.4 of 68) make these two the way P6 records an
+                        # interruption of progress. Omitted means unchanged and null means cleared,
+                        # exactly as for the other date fields here; the ordering, actual-start and
+                        # activity-type constraints are enforced once, in ActivityMaster.validate,
+                        # and reach the client as their stable SUSPEND_RESUME_* code.
+                        suspend_date=parse_activity_date(
+                            "suspend_date", existing.suspend_date if existing is not None else None
+                        ),
+                        resume_date=parse_activity_date(
+                            "resume_date", existing.resume_date if existing is not None else None
+                        ),
                         planned_finish=parse_activity_date(
                             "planned_finish", existing.planned_finish if existing is not None else None
                         ),

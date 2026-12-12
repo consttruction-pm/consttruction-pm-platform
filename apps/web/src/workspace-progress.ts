@@ -287,6 +287,154 @@ export async function saveProgress(
   }
 }
 
+/** The two whole days P6 records for an interruption of progress, together with what the Status tab
+ * needs to enter them honestly: the stored actual start (Help, printed p.4 of 68 — "The activity must
+ * have an actual start date before you can enter a suspend date"), the stored actual finish (an
+ * integrity guard this project derives from the recorded finish, not a Help sentence) and the
+ * revision the PATCH carries. */
+export type SuspendResumeRecord = {
+  activityId: string;
+  recordRevision: number;
+  actualStart: string | null;
+  actualFinish: string | null;
+  activityType: string;
+  suspendDate: string | null;
+  resumeDate: string | null;
+};
+
+export type SuspendResumeInput = {
+  suspendDate: string;
+  resumeDate: string;
+};
+
+function optionalStoredDay(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "string") throw new Error("INVALID_ACTIVITY_RECORD");
+  return value.slice(0, 10);
+}
+
+export function parseSuspendResume(value: unknown): SuspendResumeRecord {
+  if (!isRecord(value)) throw new Error("INVALID_ACTIVITY_RECORD");
+  if (value.contract_version !== ACTIVITY_API_VERSION) throw new Error("INVALID_ACTIVITY_RESPONSE");
+  if (value.kind !== "p6_activity_master") throw new Error("INVALID_ACTIVITY_RESPONSE");
+  const payload = value.activity;
+  if (!isRecord(payload)) throw new Error("INVALID_ACTIVITY_RESPONSE");
+  const { activity_id, record_revision, activity_type } = payload;
+  if (typeof activity_id !== "string" || !activity_id.trim()) throw new Error("INVALID_ACTIVITY_RECORD");
+  if (typeof record_revision !== "number" || !Number.isInteger(record_revision) || record_revision < 1) {
+    throw new Error("INVALID_ACTIVITY_RECORD");
+  }
+  if (typeof activity_type !== "string" || !activity_type.trim()) throw new Error("INVALID_ACTIVITY_RECORD");
+  return {
+    activityId: activity_id,
+    recordRevision: record_revision,
+    actualStart: optionalStoredDay(payload.actual_start),
+    actualFinish: optionalStoredDay(payload.actual_finish),
+    activityType: activity_type,
+    suspendDate: optionalStoredDay(payload.suspend_date),
+    resumeDate: optionalStoredDay(payload.resume_date),
+  };
+}
+
+/** Codes the server uses for the same rules, so a rejected entry reads the same here and there. */
+export const SUSPEND_RESUME_ERROR_CODES = {
+  resumeWithoutSuspend: "SUSPEND_RESUME_RESUME_WITHOUT_SUSPEND",
+  actualStartRequired: "SUSPEND_RESUME_ACTUAL_START_REQUIRED",
+  notAfterActualStart: "SUSPEND_RESUME_NOT_AFTER_ACTUAL_START",
+  notAfterSuspend: "SUSPEND_RESUME_NOT_AFTER_SUSPEND",
+  notBeforeActualFinish: "SUSPEND_RESUME_NOT_BEFORE_ACTUAL_FINISH",
+  activityTypeNotAllowed: "SUSPEND_RESUME_ACTIVITY_TYPE_NOT_ALLOWED",
+} as const;
+
+const SUSPEND_RESUME_WRITABLE_TYPES: readonly string[] = ["Task Dependent", "Resource Dependent"];
+
+export function suspendResumeBlockReason(
+  record: SuspendResumeRecord,
+  input: SuspendResumeInput,
+): string | null {
+  const suspend = input.suspendDate.trim();
+  const resume = input.resumeDate.trim();
+  // Help, printed p.16 of 61: only Task Dependent and Resource Dependent activities can be suspended.
+  if ((suspend || resume) && !SUSPEND_RESUME_WRITABLE_TYPES.includes(record.activityType)) {
+    return SUSPEND_RESUME_ERROR_CODES.activityTypeNotAllowed;
+  }
+  if (resume && !suspend) return SUSPEND_RESUME_ERROR_CODES.resumeWithoutSuspend;
+  if (suspend) {
+    if (!record.actualStart) return SUSPEND_RESUME_ERROR_CODES.actualStartRequired;
+    if (suspend <= record.actualStart) return SUSPEND_RESUME_ERROR_CODES.notAfterActualStart;
+  }
+  // Same order as suspend_resume_violation() on the server, so a blocked entry names the first rule
+  // both sides agree on.
+  if (resume) {
+    if (suspend && resume <= suspend) return SUSPEND_RESUME_ERROR_CODES.notAfterSuspend;
+    if (record.actualFinish && resume >= record.actualFinish) {
+      return SUSPEND_RESUME_ERROR_CODES.notBeforeActualFinish;
+    }
+  }
+  return null;
+}
+
+export function buildSuspendResumePayload(
+  record: SuspendResumeRecord,
+  input: SuspendResumeInput,
+): Record<string, unknown> {
+  const suspend = resolvedDate(input.suspendDate.trim(), record.suspendDate, "INVALID_SUSPEND_DATE");
+  const resume = resolvedDate(input.resumeDate.trim(), record.resumeDate, "INVALID_RESUME_DATE");
+  const blocked = suspendResumeBlockReason(record, { suspendDate: suspend ?? "", resumeDate: resume ?? "" });
+  if (blocked) throw new Error(blocked);
+  if (!Number.isInteger(record.recordRevision) || record.recordRevision < 1) {
+    throw new Error("EXPECTED_REVISION_REQUIRED");
+  }
+  // Both keys are always sent: the PATCH distinguishes an omitted field from an explicit null, and
+  // clearing a suspend date has to be expressible without also clearing the resume date by accident.
+  return {
+    contract_version: ACTIVITY_API_VERSION,
+    expected_revision: record.recordRevision,
+    suspend_date: suspend,
+    resume_date: resume,
+  };
+}
+
+export async function loadSuspendResume(
+  transport: ApiTransport,
+  context: ProjectContext,
+  activityId: string,
+): Promise<ApiResult<SuspendResumeRecord>> {
+  const result = await transport.get<unknown>(activitiesPath(context, activityId), context);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseSuspendResume(result.data) };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_ACTIVITY_RESPONSE");
+  }
+}
+
+export async function saveSuspendResume(
+  transport: ApiTransport,
+  context: ProjectContext,
+  record: SuspendResumeRecord,
+  input: SuspendResumeInput,
+): Promise<ApiResult<SuspendResumeRecord>> {
+  let payload: Record<string, unknown>;
+  try {
+    payload = buildSuspendResumePayload(record, input);
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_SUSPEND_DATE");
+  }
+  if (!transport.patch) return localError("PROGRESS_TRANSPORT_UNAVAILABLE");
+  const result = await transport.patch<Record<string, unknown>, unknown>(
+    activitiesPath(context, record.activityId),
+    payload,
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseSuspendResume(result.data) };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_ACTIVITY_RESPONSE");
+  }
+}
+
 function historyPath(context: ProjectContext, activityId: string): string {
   return `${activitiesPath(context, activityId)}/progress-history`;
 }

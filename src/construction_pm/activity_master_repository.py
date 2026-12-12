@@ -24,11 +24,27 @@ from .scheduling.activity import (
     ActivityType,
     PercentCompleteType,
 )
+from .scheduling.activity_suspend_resume import (
+    normalise_suspend_resume_day,
+    suspend_resume_violation,
+)
 from .scheduling.time_duration import DurationUnit
 
 
 class ActivityPersistenceError(ValueError):
     """Raised when an Activity Master record is invalid or conflicts."""
+
+
+def _suspend_resume_text(value: date | datetime | None) -> str | None:
+    """Persist a suspend/resume value as the day, which is what Help counts in.
+
+    Help defines both fields as "the date on which the activity's progress stopped" or resumed, and
+    says the activity is suspended or resumed at the beginning of the specified day. Storing the day
+    also keeps the value readable by the shared scheduling model, whose activity dates are days.
+    """
+
+    day = normalise_suspend_resume_day(value)
+    return None if day is None else day.isoformat()
 
 
 @dataclass(frozen=True)
@@ -56,6 +72,23 @@ class ActivityMaster:
     wbs_id: str | None = None
     duration_type: ActivityDurationType = ActivityDurationType.FIXED_DURATION_UNITS
     cost_account_id: str | None = None
+    # P6 stores an interruption of progress as two whole days on the activity itself (Activity field
+    # dictionary, printed p.4 of 68; the Status tab of Activity Details, printed p.16 of 61, is where
+    # they are entered). ``validate`` is the persistence half of the single rule set written once in
+    # ``scheduling.activity_suspend_resume``. Appended last so the callers that build a record with
+    # positional arguments keep meaning what they say.
+    suspend_date: date | datetime | None = None
+    resume_date: date | datetime | None = None
+
+    def __post_init__(self) -> None:
+        # Help: "When you enter a suspend date, the activity is suspended at the beginning of the
+        # specified day" (printed p.4 of 68), and the resume rule says the same. A caller that hands
+        # over a timestamp therefore holds a record whose value is the day, so the returned record,
+        # the stored text, and the shared scheduling model's date fields cannot disagree.
+        if self.suspend_date is not None:
+            object.__setattr__(self, "suspend_date", normalise_suspend_resume_day(self.suspend_date))
+        if self.resume_date is not None:
+            object.__setattr__(self, "resume_date", normalise_suspend_resume_day(self.resume_date))
 
     def validate(self) -> None:
         self.scope.validate()
@@ -102,6 +135,24 @@ class ActivityMaster:
                 raise ActivityPersistenceError("INVALID_REMAINING_DURATION")
         if self.remaining_start is not None and not isinstance(self.remaining_start, (date, datetime)):
             raise ActivityPersistenceError("INVALID_REMAINING_START")
+        if self.suspend_date is not None and not isinstance(self.suspend_date, (date, datetime)):
+            raise ActivityPersistenceError("INVALID_SUSPEND_DATE")
+        if self.resume_date is not None and not isinstance(self.resume_date, (date, datetime)):
+            raise ActivityPersistenceError("INVALID_RESUME_DATE")
+        if self.suspend_date is not None or self.resume_date is not None:
+            # One rule set for every writer: the HTTP route, the backup restore, the schedule
+            # composer and this dataclass all reach P6's constraints through the same function,
+            # and the raised text is Help's stable code rather than prose so an HTTP response can
+            # carry it without a second mapping table.
+            violation = suspend_resume_violation(
+                actual_start=self.actual_start,
+                actual_finish=self.actual_finish,
+                suspend_date=self.suspend_date,
+                resume_date=self.resume_date,
+                activity_type=self.activity_type,
+            )
+            if violation is not None:
+                raise ActivityPersistenceError(violation)
         if self.percent_complete is not None:
             if isinstance(self.percent_complete, bool) or not isinstance(self.percent_complete, (int, float)):
                 raise ActivityPersistenceError("INVALID_PERCENT_COMPLETE")
@@ -147,6 +198,8 @@ class ActivityMaster:
             self.short_name,
             self.duration_type.value,
             self.cost_account_id,
+            _suspend_resume_text(self.suspend_date),
+            _suspend_resume_text(self.resume_date),
         )
 
 
@@ -159,8 +212,19 @@ _ACTIVITY_MASTER_SELECT_COLUMNS = (
     "WHERE assignment.tenant_id=activity_master.tenant_id "
     "AND assignment.project_id=activity_master.project_id "
     "AND assignment.activity_id=activity_master.activity_id) AS wbs_id,"
-    "short_name,duration_type,cost_account_id"
+    "short_name,duration_type,cost_account_id,"
+    # Appended last on purpose: ``_from_row`` reads by position, and every call site that
+    # also selects ``project_revision`` reads it straight after this list. New columns go at
+    # the end so the existing positions stay what they are.
+    "suspend_date,resume_date"
 )
+
+# Positional contract with the SELECT list above. ``_from_row`` takes the first 24 columns,
+# and the repositories that also ask for the owning revision read it at index 24.
+_ROW_SUSPEND_DATE = 22
+_ROW_RESUME_DATE = 23
+_ROW_WIDTH = 24
+_ROW_PROJECT_REVISION = 24
 
 
 class ActivityMasterRepository(Protocol):
@@ -222,6 +286,26 @@ def _decode_planned_finish(value: object) -> date | datetime | None:
         return datetime.fromisoformat(text) if "T" in text else date.fromisoformat(text)
     except ValueError as exc:
         raise ActivityPersistenceError("INVALID_STORED_PLANNED_FINISH") from exc
+
+
+def _decode_suspend_date(value: object) -> date | datetime | None:
+    if value is None:
+        return None
+    text = str(value)
+    try:
+        return datetime.fromisoformat(text) if "T" in text else date.fromisoformat(text)
+    except ValueError as exc:
+        raise ActivityPersistenceError("INVALID_STORED_SUSPEND_DATE") from exc
+
+
+def _decode_resume_date(value: object) -> date | datetime | None:
+    if value is None:
+        return None
+    text = str(value)
+    try:
+        return datetime.fromisoformat(text) if "T" in text else date.fromisoformat(text)
+    except ValueError as exc:
+        raise ActivityPersistenceError("INVALID_STORED_RESUME_DATE") from exc
 
 
 def _decode_activity_leveling_priority(value: object) -> ActivityLevelingPriority:
@@ -314,6 +398,8 @@ def _from_row(scope: BackendScope, row: tuple[object, ...]) -> ActivityMaster:
                 if row[21] is None or not str(row[21]).strip()
                 else str(row[21])
             ),
+            suspend_date=_decode_suspend_date(row[_ROW_SUSPEND_DATE]),
+            resume_date=_decode_resume_date(row[_ROW_RESUME_DATE]),
         )
         result.validate()
         return result
@@ -340,6 +426,8 @@ class SQLiteActivityMasterRepository:
             duration_type TEXT NOT NULL DEFAULT 'Fixed Duration & Units',
             short_name TEXT,
             cost_account_id TEXT,
+            suspend_date TEXT,
+            resume_date TEXT,
             PRIMARY KEY (tenant_id, project_id, activity_id))""")
         columns = {row[1] for row in self.connection.execute("PRAGMA table_info(activity_master)").fetchall()}
         if "expected_finish" not in columns:
@@ -360,6 +448,8 @@ class SQLiteActivityMasterRepository:
             ("short_name", "TEXT"),
             ("duration_type", "TEXT NOT NULL DEFAULT 'Fixed Duration & Units'"),
             ("cost_account_id", "TEXT"),
+            ("suspend_date", "TEXT"),
+            ("resume_date", "TEXT"),
         ):
             if column not in columns:
                 self.connection.execute(f"ALTER TABLE activity_master ADD COLUMN {column} {definition}")
@@ -457,8 +547,9 @@ class SQLiteActivityMasterRepository:
                     "(tenant_id,project_id,project_revision,activity_id,duration_value,duration_unit,"
                     "actual_start,actual_finish,remaining_duration,remaining_start,percent_complete,"
                     "percent_complete_type,record_revision,expected_finish,planned_finish,leveling_priority,"
-                    "original_duration,name,activity_type,status,status_code,short_name,duration_type,cost_account_id) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "original_duration,name,activity_type,status,status_code,short_name,duration_type,cost_account_id,"
+                    "suspend_date,resume_date) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
                         stored.scope.tenant_id, stored.scope.project_id,
                         stored.scope.project_revision, stored.activity_id,
@@ -475,11 +566,13 @@ class SQLiteActivityMasterRepository:
                         stored.name, stored.activity_type.value, stored.status.value,
                         stored.status_code.value, stored.short_name,
                         stored.duration_type.value, stored.cost_account_id,
+                        _suspend_resume_text(stored.suspend_date),
+                        _suspend_resume_text(stored.resume_date),
                     ),
                 )
             else:
-                current = _from_row(activity.scope, row[:22])
-                if int(row[22]) != activity.scope.project_revision:
+                current = _from_row(activity.scope, row[:_ROW_WIDTH])
+                if int(row[_ROW_PROJECT_REVISION]) != activity.scope.project_revision:
                     raise ActivityPersistenceError("REVISION_CONFLICT")
                 if expected_revision is None or expected_revision != current.record_revision:
                     raise ActivityPersistenceError("REVISION_CONFLICT")
@@ -489,7 +582,7 @@ class SQLiteActivityMasterRepository:
                     "actual_start=?,actual_finish=?,remaining_duration=?,remaining_start=?,percent_complete=?,"
                     "percent_complete_type=?,record_revision=?,expected_finish=?,planned_finish=?,"
                     "leveling_priority=?,original_duration=?,name=?,activity_type=?,status=?,status_code=?,"
-                    "short_name=?,duration_type=?,cost_account_id=? "
+                    "short_name=?,duration_type=?,cost_account_id=?,suspend_date=?,resume_date=? "
                     "WHERE tenant_id=? AND project_id=? AND activity_id=? AND record_revision=?",
                     (
                         stored.scope.project_revision, str(stored.duration_value), stored.duration_unit.value,
@@ -502,6 +595,8 @@ class SQLiteActivityMasterRepository:
                         stored.leveling_priority.value, stored.original_duration, stored.name,
                         stored.activity_type.value, stored.status.value, stored.status_code.value,
                         stored.short_name, stored.duration_type.value, stored.cost_account_id,
+                        _suspend_resume_text(stored.suspend_date),
+                        _suspend_resume_text(stored.resume_date),
                         stored.scope.tenant_id, stored.scope.project_id, stored.activity_id,
                         current.record_revision,
                     ),
@@ -527,9 +622,9 @@ class SQLiteActivityMasterRepository:
             (scope.tenant_id, scope.project_id, activity_id)).fetchone()
         if row is None:
             return None
-        if int(row[22]) != scope.project_revision:
+        if int(row[_ROW_PROJECT_REVISION]) != scope.project_revision:
             raise ActivityPersistenceError("REVISION_CONFLICT")
-        result = _from_row(scope, row[:22])
+        result = _from_row(scope, row[:_ROW_WIDTH])
         self._validate_wbs_assignment(scope, result.wbs_id, require_assignment=False)
         return result
 
@@ -576,7 +671,7 @@ class PostgresActivityMasterRepository:
             "name TEXT NOT NULL DEFAULT '', activity_type TEXT NOT NULL DEFAULT 'Task Dependent', "
             "status TEXT NOT NULL DEFAULT 'Not Started', status_code TEXT NOT NULL DEFAULT 'Planned', "
             "short_name TEXT, duration_type TEXT NOT NULL DEFAULT 'Fixed Duration & Units', "
-            "cost_account_id TEXT, "
+            "cost_account_id TEXT, suspend_date TEXT, resume_date TEXT, "
             "PRIMARY KEY (tenant_id, project_id, activity_id))")
         self.connection.execute("ALTER TABLE activity_master ADD COLUMN IF NOT EXISTS expected_finish TEXT")
         self.connection.execute("ALTER TABLE activity_master ADD COLUMN IF NOT EXISTS planned_finish TEXT")
@@ -593,6 +688,8 @@ class PostgresActivityMasterRepository:
             "ALTER TABLE activity_master ADD COLUMN IF NOT EXISTS duration_type TEXT NOT NULL DEFAULT 'Fixed Duration & Units'"
         )
         self.connection.execute("ALTER TABLE activity_master ADD COLUMN IF NOT EXISTS cost_account_id TEXT")
+        self.connection.execute("ALTER TABLE activity_master ADD COLUMN IF NOT EXISTS suspend_date TEXT")
+        self.connection.execute("ALTER TABLE activity_master ADD COLUMN IF NOT EXISTS resume_date TEXT")
         self.connection.execute(
             "ALTER TABLE activity_master ALTER COLUMN leveling_priority SET DEFAULT 'Normal'"
         )
@@ -652,7 +749,7 @@ class PostgresActivityMasterRepository:
                 raise ActivityPersistenceError("REVISION_CONFLICT")
             revision = 1
             self.connection.execute(
-                "INSERT INTO activity_master (tenant_id,project_id,project_revision,activity_id,duration_value,duration_unit,actual_start,actual_finish,remaining_duration,remaining_start,percent_complete,percent_complete_type,record_revision,expected_finish,planned_finish,leveling_priority,original_duration,name,activity_type,status,status_code,short_name,duration_type,cost_account_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                "INSERT INTO activity_master (tenant_id,project_id,project_revision,activity_id,duration_value,duration_unit,actual_start,actual_finish,remaining_duration,remaining_start,percent_complete,percent_complete_type,record_revision,expected_finish,planned_finish,leveling_priority,original_duration,name,activity_type,status,status_code,short_name,duration_type,cost_account_id,suspend_date,resume_date) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                 (activity.scope.tenant_id, activity.scope.project_id, activity.scope.project_revision, activity.activity_id,
                  str(activity.duration_value), activity.duration_unit.value,
                  None if activity.actual_start is None else activity.actual_start.isoformat(),
@@ -667,19 +764,21 @@ class PostgresActivityMasterRepository:
                  activity.leveling_priority.value,
                  activity.original_duration,
                  activity.name, activity.activity_type.value, activity.status.value, activity.status_code.value,
-                 activity.short_name, activity.duration_type.value, activity.cost_account_id))
+                 activity.short_name, activity.duration_type.value, activity.cost_account_id,
+                 _suspend_resume_text(activity.suspend_date),
+                 _suspend_resume_text(activity.resume_date)))
             stored = replace(activity, record_revision=revision)
             self._sync_wbs_assignment(stored)
             return stored
-        current = _from_row(activity.scope, row[:22])
-        if int(row[22]) != activity.scope.project_revision:
+        current = _from_row(activity.scope, row[:_ROW_WIDTH])
+        if int(row[_ROW_PROJECT_REVISION]) != activity.scope.project_revision:
             raise ActivityPersistenceError("REVISION_CONFLICT")
         if expected_revision is None or expected_revision != current.record_revision:
             raise ActivityPersistenceError("REVISION_CONFLICT")
         revision = current.record_revision + 1
         stored = replace(activity, record_revision=revision)
         self.connection.execute(
-            "UPDATE activity_master SET project_revision=%s,duration_value=%s,duration_unit=%s,actual_start=%s,actual_finish=%s,remaining_duration=%s,remaining_start=%s,percent_complete=%s,percent_complete_type=%s,record_revision=%s,expected_finish=%s,planned_finish=%s,leveling_priority=%s,original_duration=%s,name=%s,activity_type=%s,status=%s,status_code=%s,short_name=%s,duration_type=%s,cost_account_id=%s WHERE tenant_id=%s AND project_id=%s AND activity_id=%s AND record_revision=%s",
+            "UPDATE activity_master SET project_revision=%s,duration_value=%s,duration_unit=%s,actual_start=%s,actual_finish=%s,remaining_duration=%s,remaining_start=%s,percent_complete=%s,percent_complete_type=%s,record_revision=%s,expected_finish=%s,planned_finish=%s,leveling_priority=%s,original_duration=%s,name=%s,activity_type=%s,status=%s,status_code=%s,short_name=%s,duration_type=%s,cost_account_id=%s,suspend_date=%s,resume_date=%s WHERE tenant_id=%s AND project_id=%s AND activity_id=%s AND record_revision=%s",
             (activity.scope.project_revision, str(activity.duration_value), activity.duration_unit.value,
              None if activity.actual_start is None else activity.actual_start.isoformat(),
              None if activity.actual_finish is None else activity.actual_finish.isoformat(),
@@ -694,6 +793,8 @@ class PostgresActivityMasterRepository:
              activity.original_duration,
              activity.name, activity.activity_type.value, activity.status.value, activity.status_code.value,
              activity.short_name, activity.duration_type.value, activity.cost_account_id,
+             _suspend_resume_text(activity.suspend_date),
+             _suspend_resume_text(activity.resume_date),
              activity.scope.tenant_id, activity.scope.project_id, activity.activity_id, current.record_revision))
         self._sync_wbs_assignment(stored)
         return stored
@@ -705,9 +806,9 @@ class PostgresActivityMasterRepository:
             (scope.tenant_id, scope.project_id, activity_id)).fetchone()
         if row is None:
             return None
-        if int(row[22]) != scope.project_revision:
+        if int(row[_ROW_PROJECT_REVISION]) != scope.project_revision:
             raise ActivityPersistenceError("REVISION_CONFLICT")
-        result = _from_row(scope, row[:22])
+        result = _from_row(scope, row[:_ROW_WIDTH])
         self._validate_wbs_assignment(scope, result.wbs_id, require_assignment=False)
         return result
 
