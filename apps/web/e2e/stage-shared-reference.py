@@ -37,11 +37,18 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from staging_checkout import assert_own_checkout, checkout_root  # noqa: E402
+
+ROOT = checkout_root(__file__)
 sys.path.insert(0, str(ROOT / "src"))
 
 from construction_pm.importing.reference_journal import SQLiteReferenceJournal  # noqa: E402
 from construction_pm.preview.storage import PREVIEW_TENANT_ID, PreviewStore  # noqa: E402
+
+# `parents[2]`, which this file had until now, is `apps`, so every module this helper used came from a different
+# checkout: measured, 379 `construction_pm` modules resolved outside this tree while 0 resolved inside it.
+# See `staging_checkout.py`.
+assert_own_checkout(ROOT)
 
 SHARED_PROJECT_ID = "CUBI-DAM-001"
 SHARED_PROJECT_NAME = "Dam Reference Build (shared)"
