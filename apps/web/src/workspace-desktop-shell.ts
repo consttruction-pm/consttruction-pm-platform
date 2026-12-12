@@ -2193,6 +2193,14 @@ export function renderDesktopShell(
   shortcutCaptureByHost.delete(host);
   const openFilter = host.querySelector<HTMLDialogElement>('dialog[data-desktop-dialog="filters"]');
   const filterSnapshot = openFilter?.open ? captureFilterDialog(openFilter) : null;
+  // A render replaces every dialog node it holds, and a layout write renders twice: once for the
+  // change and again when the stored revision comes back. The dialog submit handler reopens after
+  // the first of those, so the second one used to leave the user's open dialog closed underneath
+  // them - which is what a Chart Box Template Add/Delete looks like when it "works" and vanishes.
+  // Whatever was on screen is carried across the render onto the node this render produced, without
+  // notifying the host (the same boundary that keeps the wizard's reopen from recursing).
+  const openBeforeRender = host.querySelector<HTMLDialogElement>("dialog[data-desktop-dialog][open]");
+  const openNameBeforeRender = openBeforeRender?.dataset.desktopDialog ?? null;
   const layout = state.layout ?? { groupBy: state.capabilities.groupByWbs ? "wbs" : "none", ganttScale: "day", showRelationships: true, density: "compact" };
   const chrome = {
     locale: state.locale,
@@ -2247,6 +2255,10 @@ export function renderDesktopShell(
       restoreFilterDialog(dialog, filterSnapshot);
       if (!dialog.open) dialog.showModal();
     }
+  }
+  if (openNameBeforeRender && openNameBeforeRender !== "filters") {
+    const again = host.querySelector<HTMLDialogElement>(`dialog[data-desktop-dialog="${openNameBeforeRender}"]`);
+    if (again && !again.open) openDialog(host, openNameBeforeRender as DesktopDialogName, { notify: false });
   }
   syncFullscreenControls();
 }
