@@ -1,0 +1,4 @@
+head=59eaf38bb59d30d33c38e4467d462ff615527200
+branch=feat/line3-pro004-suspend-resume
+merge_base=8a9a7a7f3feadd830b4ea73bbfbac8525ba59ffc
+measured=client gates, targeted suites, served witness and page witness all stamped on this head

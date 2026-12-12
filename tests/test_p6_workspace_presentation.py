@@ -19,6 +19,7 @@ from construction_pm.p6_workspace_presentation import (
     PROJECT_FIELD_REGISTRY_VERSION,
     PROJECT_LAYOUT_SCOPE,
     ensure_project_presentation,
+    get_field,
 )
 
 SCOPE = BackendScope("tenant-a", "project-a", 0)
@@ -124,3 +125,48 @@ def test_application_service_runs_the_initializer_on_list() -> None:
     assert {record.field.field_id for record in listed} == set(
         ACTIVITY_PRESENTATION_FIELD_IDS
     )
+
+
+def test_curated_catalogue_offers_the_suspend_resume_pair() -> None:
+    """PRO-004: Help's Tip says the dates "can show as columns" (printed 16 of 61, PDF 278).
+
+    A column reaches the grid only through the Columns dialog, and the dialog offers a
+    field only if the curated catalogue lists it -- so membership is the guarantee.
+    """
+
+    assert "activity.suspend_date" in ACTIVITY_PRESENTATION_FIELD_IDS
+    assert "activity.resume_date" in ACTIVITY_PRESENTATION_FIELD_IDS
+
+    _, fields, layouts = _repositories()
+    ensure_project_presentation(fields, layouts, SCOPE)
+
+    seeded = {
+        record.field.field_id for record in fields.list_fields(SCOPE, PROJECT_FIELD_REGISTRY_VERSION)
+    }
+    assert {"activity.suspend_date", "activity.resume_date"} <= seeded
+
+
+def test_fields_added_after_a_project_was_seeded_backfill_on_the_next_read() -> None:
+    """First-write-wins seeding would make a later catalogue addition unreachable forever."""
+
+    _, fields, layouts = _repositories()
+    legacy_ids = tuple(
+        field_id
+        for field_id in ACTIVITY_PRESENTATION_FIELD_IDS
+        if field_id not in {"activity.suspend_date", "activity.resume_date"}
+    )
+    fields.ensure_catalog(
+        SCOPE,
+        PROJECT_FIELD_REGISTRY_VERSION,
+        tuple(get_field(field_id) for field_id in legacy_ids),
+    )
+    before = [record.field.field_id for record in fields.list_fields(SCOPE, PROJECT_FIELD_REGISTRY_VERSION)]
+    assert "activity.suspend_date" not in before
+    assert len(before) == len(legacy_ids)
+
+    ensure_project_presentation(fields, layouts, SCOPE)
+    ensure_project_presentation(fields, layouts, SCOPE)
+
+    after = [record.field.field_id for record in fields.list_fields(SCOPE, PROJECT_FIELD_REGISTRY_VERSION)]
+    assert {"activity.suspend_date", "activity.resume_date"} <= set(after)
+    assert len(after) == len(set(after)) == len(ACTIVITY_PRESENTATION_FIELD_IDS)

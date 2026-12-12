@@ -1843,8 +1843,9 @@ test("each mapped shortcut also links to its official P6 Help topic", () => {
   assert.match(html, /class="cp-shortcut-help" href="https:\/\/docs\.oracle\.com\/cd\/G48902_01\/client_help\/en_US\/managing_projects_using_the_eps\.htm"/);
   assert.match(html, /aria-label="Help: Managing projects using the EPS"/);
   assert.match(html, /target="_blank" rel="noopener noreferrer"/);
-  // An unmapped CUBI-only command stays without a link instead of citing a guess.
-  assert.match(html, /data-shortcut-id="shortcut\.find"><td>Find activities<\/td><td><kbd>Ctrl\+F<\/kbd><\/td><td class="cp-shortcut-actions">[^<]*<button[^>]*>Change<\/button><\/td><td class="cp-shortcut-help-cell"><\/td>/);
+  // An unmapped CUBI-only command stays without a link instead of citing a guess. Help's Find row
+  // searches the active window (pages.txt:3011-3015), so the catalogue names the window, not activities.
+  assert.match(html, /data-shortcut-id="shortcut\.find"><td>Find in the active window<\/td><td><kbd>Ctrl\+F<\/kbd><\/td><td class="cp-shortcut-actions">[^<]*<button[^>]*>Change<\/button><\/td><td class="cp-shortcut-help-cell"><\/td>/);
 });
 
 test("Tools > Check Schedule runs Help's dialog and is enabled on the Activities window", () => {

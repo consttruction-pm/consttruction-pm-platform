@@ -1,0 +1,229 @@
+{
+  "kind": "edit-find-v26",
+  "help": "G57535-02 v26 pages.txt:3011-3029 (printed p.30), 5056-5073 (printed p.63), 2089-2090 (printed p.14)",
+  "command": "edit.find / edit.find-next",
+  "keyboardRows": {
+    "matrix": "docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv",
+    "editMenu": [
+      "ENG-KEY-K035",
+      "ENG-KEY-K036"
+    ],
+    "shortcuts": [
+      "ENG-KEY-K127",
+      "ENG-KEY-K128"
+    ],
+    "stale": "K035 and K127 still measure focus-into-control:[data-activity-filter], the landing point this unit replaced."
+  },
+  "baseUrl": "http://127.0.0.1:4377",
+  "project": "preview-rps-01",
+  "testedCodeSha": "22618cfc0e7ddef8e25ddea448ddb6082c5f3511",
+  "initialLocale": "fa",
+  "servedBundle": {
+    "src": "/dist/main.bundle.js",
+    "url": "http://127.0.0.1:4377/dist/main.bundle.js",
+    "status": 200,
+    "bytes": 5217180,
+    "sha256": "19d368e94657a2b12bb9846600ef854a7938d7a340426ea6320a6b9247915181"
+  },
+  "generatedAt": "2026-12-11T22:49:11.221Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "Edit > Find reaches the menu, the rail and the shortcut catalogue",
+      "status": "pass",
+      "at": "2026-12-11T22:48:17.263Z",
+      "menu": "Find…\n    Ctrl+F",
+      "access": "f",
+      "toolbar": "Find",
+      "toolbarTitle": "Find in the active window",
+      "controls": 5,
+      "catalogueTrigger": "button:Help/4",
+      "catalogue": [
+        "shortcut.find=Ctrl+F",
+        "shortcut.find-next=F3"
+      ],
+      "catalogueRetry": null
+    },
+    {
+      "id": "02",
+      "name": "Ctrl+F opens the dialog for the active window, not the activity filter",
+      "status": "pass",
+      "at": "2026-12-11T22:48:20.504Z",
+      "window": "Calendars",
+      "line": "Search in window: Calendars",
+      "labels": [
+        "Find value",
+        "Match case"
+      ],
+      "buttons": [
+        "find",
+        "next",
+        "close"
+      ],
+      "filter": ""
+    },
+    {
+      "id": "03",
+      "name": "Find reaches an activity row the table has not painted, and the reveal opens its branch",
+      "status": "pass",
+      "at": "2026-12-11T22:48:28.499Z",
+      "counts": {
+        "total": 14,
+        "visible": 14,
+        "search": 14,
+        "painted": 14,
+        "label": "14 / 14 activities shown"
+      },
+      "paintedBefore": 14,
+      "paintedCollapsed": 0,
+      "target": {
+        "id": "A200",
+        "text": "A200QA/QC and handover3——2026-11-272026-12-010A190 FSEdit ac"
+      },
+      "hitField": "Activity ID field",
+      "paintedAfterReveal": 1,
+      "reveal": {
+        "painted": 1,
+        "hasTarget": true,
+        "selectedAnywhere": [
+          "A200"
+        ],
+        "active": "INPUT",
+        "dialogOpen": true,
+        "activeMenu": "schedule"
+      },
+      "apiWrites": 0
+    },
+    {
+      "id": "04",
+      "name": "Find Next walks the occurrences and wraps after the dialog is closed",
+      "status": "pass",
+      "at": "2026-12-11T22:48:43.580Z",
+      "needle": "and",
+      "matched": 4,
+      "hitKeys": [
+        "activity:A120",
+        "activity:A140",
+        "activity:A180",
+        "activity:A200"
+      ],
+      "f3Order": [
+        "A140",
+        "A180",
+        "A200",
+        "A120"
+      ],
+      "f3Focused": [
+        "A140",
+        "A180",
+        "A200",
+        "A120"
+      ],
+      "candidates": [
+        "Project=2",
+        "kickoff=1",
+        "Mobilization=1",
+        "FSEdit=0",
+        "closeout=1",
+        "Site=2",
+        "survey=1",
+        "Earthworks=1",
+        "Piling=1",
+        "and=4"
+      ]
+    },
+    {
+      "id": "05",
+      "name": "Match case is the user's choice, and changes the result set",
+      "status": "pass",
+      "at": "2026-12-11T22:48:47.019Z",
+      "needle": "project",
+      "insensitive": "2",
+      "sensitive": null,
+      "sensitiveNote": "none",
+      "attempts": [
+        "project: 2 -> null"
+      ]
+    },
+    {
+      "id": "06",
+      "name": "a blank value refuses, an absent value says so, and neither writes",
+      "status": "pass",
+      "at": "2026-12-11T22:48:50.547Z",
+      "blank": "Enter a value to find.",
+      "none": "No occurrence in this window.",
+      "apiWrites": 0
+    },
+    {
+      "id": "07",
+      "name": "a register window searches its own rows and names the cell that matched",
+      "status": "pass",
+      "at": "2026-12-11T22:48:56.217Z",
+      "window": "Calendars",
+      "needle": "project",
+      "rows": 2,
+      "hits": 2,
+      "hit": {
+        "key": "row:0",
+        "label": "CUBI-RPS-CALRiverside Mon-Fri (Gregorian)project11",
+        "field": "project field",
+        "current": true
+      },
+      "selected": {
+        "id": "CUBI-RPS-CAL",
+        "cls": "is-selected"
+      }
+    },
+    {
+      "id": "08",
+      "name": "the WBS window searches code and name and selects the node",
+      "status": "pass",
+      "at": "2026-12-11T22:49:04.521Z",
+      "code": "1",
+      "revision": "R1",
+      "window": "WBS",
+      "painted": 14,
+      "hits": 7,
+      "columnHits": 7,
+      "hitsOutsidePaintedRows": 0,
+      "target": "wbs:WBS-RPS-ROOT"
+    },
+    {
+      "id": "09",
+      "name": "the Persian dialog reads right-to-left and carries no English string",
+      "status": "pass",
+      "at": "2026-12-11T22:49:11.220Z",
+      "dir": "rtl",
+      "labels": [
+        "مقدار مورد جست‌وجو",
+        "حساس به حروف بزرگ/کوچک"
+      ],
+      "buttons": [
+        "یافتن",
+        "یافتن مورد بعدی",
+        "بستن"
+      ],
+      "note": "هیچ موردی در این پنجره پیدا نشد."
+    }
+  ],
+  "screenshots": [
+    "01-edit-find-reach.png",
+    "02-find-in-register-window.png",
+    "03-find-reveals-unpainted-row.png",
+    "04-find-next-wraps.png",
+    "05-find-match-case.png",
+    "06-find-refusals.png",
+    "07-find-register-rows.png",
+    "08-find-wbs-node.png",
+    "09-find-fa-rtl.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "writes": [
+    {
+      "url": "http://127.0.0.1:4377/api/projects/preview-rps-01/open",
+      "post": ""
+    }
+  ]
+}

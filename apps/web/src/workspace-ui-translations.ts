@@ -24,7 +24,7 @@ export const UI_TRANSLATIONS: Readonly<Record<string, UiTranslation>> = {
   "Edit": ["Bearbeiten", "编辑"],
   "Undo layout change": ["Layoutänderung rückgängig machen", "撤销布局更改"],
   "Redo layout change": ["Layoutänderung wiederholen", "重做布局更改"],
-  "Find activities…": ["Aktivitäten suchen…", "查找活动…"],
+  "Find…": ["Suchen…", "查找…"],
   "Group by WBS": ["Nach WBS gruppieren", "按 WBS 分组"],
   "Reverse sort direction": ["Sortierrichtung umkehren", "反转排序方向"],
   "View": ["Ansicht", "视图"],
@@ -66,7 +66,6 @@ export const UI_TRANSLATIONS: Readonly<Record<string, UiTranslation>> = {
   "Assign predecessors…": ["Vorgänger zuweisen…", "分配前置活动…"],
   "Assign successors…": ["Nachfolger zuweisen…", "分配后续活动…"],
   "Tools": ["Werkzeuge", "工具"],
-  "Search activities": ["Aktivitäten suchen", "搜索活动"],
   "Preferences…": ["Einstellungen…", "首选项…"],
   "Keyboard shortcuts": ["Tastenkürzel", "键盘快捷键"],
   "Visual workspace demo": ["Visuelle Arbeitsbereich-Demo", "可视化工作区演示"],
@@ -634,6 +633,11 @@ export const COLUMN_LABEL_TRANSLATIONS: Readonly<Record<string, { fa: string; de
   "Expected Finish": { fa: "پایان مورد انتظار", de: "Erwartetes Ende", zh: "预计完成" },
   "Remaining Start": { fa: "شروع باقی‌مانده", de: "Verbleibender Beginn", zh: "剩余开始" },
   "Duration % Complete": { fa: "درصد مدت تکمیل‌شده", de: "Dauer zu % abgeschlossen", zh: "工期完成百分比" },
+  // Help Ch. 6 *Suspend or resume an activity's progress*, printed page 16 of 61
+  // (PDF page 278): "You can show suspend and resume dates as columns." The registry
+  // labels are the English keys here (p6_field_registry.py:359-360).
+  "Suspend Date": { fa: "تاریخ توقف", de: "Aussetzdatum", zh: "暂停日期" },
+  "Resume Date": { fa: "تاریخ ازسرگیری", de: "Wiederaufnahmedatum", zh: "恢复日期" },
 };
 
 export function translateColumnLabel(locale: string, label: string): string {

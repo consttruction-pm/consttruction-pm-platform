@@ -115,7 +115,7 @@ The approved visual-demo catalogue in `apps/web/src/workspace-visual-demo.ts` co
 | 44 | `command-dictionaries` | In-shell help/reference tool | Requires governed command dictionary source |
 | 45 | `smart-guide` | Existing Smart Guide/control surface | Verify project-context binding and every action |
 | 46 | `assistant` | Existing authenticated assistant/avatar panel | Keep in-shell; no geometry-changing separate app |
-| 47 | `search` | Existing in-shell find/search tooling | Global search not proven; verify scope and results |
+| 47 | `search` | Existing in-shell find/search tooling | Help v26 documents Find as searching "a value you specify in the active window" (`engineering-v26/pages.txt:3011-3015`, printed p.30), and the corpus says "global search" 0 times, so the scope is the active window; `edit.find` / `edit.find-next` are implemented there and witnessed 9/9 by `apps/web/e2e/edit-find-v26.mjs` (2026-12-11, `docs/workspace/evidence/edit-find-v26-2026-12-11/`), including a row found while the table paints 0 rows and revealed through the register's own branch chain; production still WIRED_WRITE |
 | 48 | `comments` | Existing workspace comments/notebook panel | Preserve in-shell; verify persistence and non-overlap |
 
 ### 3.2 Authenticated window catalogue (18)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 import sqlite3
@@ -466,5 +467,55 @@ def test_provider_projects_formula_columns_from_persisted_cells() -> None:
         assert snapshot is not None
         cells = {row["id"]: row["cells"] for row in snapshot["workspace"]["activities"]}
         assert "formula.double_progress" not in cells["A-1"]
+    finally:
+        connection.close()
+
+
+def test_suspend_and_resume_dates_reach_the_read_model_and_clear_symmetrically() -> None:
+    """PRO-004: the read model serves the Status-tab pair as stored dates.
+
+    Help (G57535-02), Ch. 6 *Updating Projects* > *Suspend or resume an activity's
+    progress*, printed page 16 of 61 (PDF page 278), and Ch. 5's date-field table
+    (printed page 4 of 68) put both dates on the Status tab and allow them as columns,
+    so the grid needs the stored value and -- once the user clears it -- must fall back
+    to an empty cell instead of a stale date. That is the same shape
+    ``activity.actual_start`` already takes, which is why both halves are asserted here.
+    """
+
+    connection = sqlite3.connect(":memory:")
+    try:
+        activity_repository, field_service, layout_repository = _fixture(connection)
+        provider = PersistedWorkspaceReadProvider(
+            activity_repository=activity_repository,
+            field_service=field_service,
+            layout_repository=layout_repository,
+            schedule_facts_provider=lambda scope, auth_context: FACTS,
+            wbs_by_activity={"A-1": "WBS-1 Site works", "A-2": "WBS-1 Site works"},
+        )
+
+        stored_activity = activity_repository.get(SCOPE, "A-1")
+        assert stored_activity is not None
+        suspended = activity_repository.save(
+            replace(
+                stored_activity,
+                actual_start=date(2026, 10, 5),
+                actual_finish=date(2026, 10, 20),
+                suspend_date=date(2026, 10, 8),
+                resume_date=date(2026, 10, 14),
+            ),
+            stored_activity.record_revision,
+        )
+        cells = provider.read(SCOPE)["workspace"]["activities"][0]["cells"]
+        assert cells["activity.suspend_date"] == "2026-10-08"
+        assert cells["activity.resume_date"] == "2026-10-14"
+
+        cleared = activity_repository.save(
+            replace(suspended, suspend_date=None, resume_date=None),
+            suspended.record_revision,
+        )
+        assert cleared.record_revision == suspended.record_revision + 1
+        after = provider.read(SCOPE)["workspace"]["activities"][0]["cells"]
+        assert "activity.suspend_date" not in after
+        assert "activity.resume_date" not in after
     finally:
         connection.close()
