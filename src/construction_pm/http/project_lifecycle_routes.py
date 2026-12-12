@@ -3578,13 +3578,13 @@ class ProjectLifecycleHttpRoutes:
                             "wbs_id", existing.wbs_id if existing is not None else None
                         ),
                         cost_account_id=cost_account_id,
-                        # PRO-004 (Help Ch. 6, printed 16 of 61, PDF 278): the Status tab
-                        # holds a Suspend date and, once work restarts, a Resume date.
-                        # Both use this route's existing date semantics -- an omitted key
-                        # preserves the stored value and an explicit null clears it -- and
-                        # the ordering rules live in ActivityMaster.validate(), which calls
-                        # the same scheduler helper Ch. 5's date-field table (printed 4 of
-                        # 68) describes, so a refusal answers 400 without touching the row.
+                        # Help's Activity Details Status tab (printed p.16 of 61) and the field
+                        # dictionary (printed p.4 of 68) make these two the way P6 records an
+                        # interruption of progress. Both keep this route's existing date semantics --
+                        # an omitted key preserves the stored value and an explicit null clears it --
+                        # and the ordering, actual-start and activity-type constraints are enforced
+                        # once, in ActivityMaster.validate, reaching the client as the released
+                        # SUSPEND_DATE_* / RESUME_DATE_* codes, so a refusal answers 400 untouched.
                         suspend_date=suspend_date,
                         resume_date=resume_date,
                     )

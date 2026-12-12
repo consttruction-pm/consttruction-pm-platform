@@ -1,0 +1,9 @@
+......................F................................................. [ 73%]
+..........................                                               [100%]
+================================== FAILURES ===================================
+E   AssertionError: assert datetime.datetime(2026, 11, 6, 17, 30) == datetime.date(2026, 11, 6)
+     +  where datetime.datetime(2026, 11, 6, 17, 30) = ActivityMaster(scope=BackendScope(tenant_id='T-PRO004', project_id='P-PRO004', project_revision=3), activity_id='A-SUS...account_id=None, suspend_date=datetime.datetime(2026, 11, 6, 17, 30), resume_date=datetime.datetime(2026, 11, 9, 8, 0)).suspend_date
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_activity_suspend_resume_wiring.py:107: AssertionError: assert datetime.datetime(2026, 11, 6, 17, 30) == datetime.date(2026, 11, 6)
+=========================== short test summary info ===========================
+FAILED tests/test_activity_suspend_resume_wiring.py::test_the_store_keeps_the_interruption_days_as_whole_days
+1 failed, 97 passed in 9.19s

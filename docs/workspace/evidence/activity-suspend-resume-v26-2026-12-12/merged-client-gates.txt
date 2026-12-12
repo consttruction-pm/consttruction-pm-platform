@@ -1,0 +1,79 @@
+# PRO-004 client gates on the combined tree. Stages ran on the merge commit 2e2bd038d (launcher
+# C:/Users/SAAM FF/AppData/Local/cubi-pro004/merged-client/../run-client-merged.sh; the raw stage logs stay in the unit scratch directory beside it).
+# Carried forward to the head this PR merges (b5c1203cf) by the inert-delta proof at the bottom.
+
+## stage status (verbatim)
+HEAD 2e2bd038d76c7f53bba42384a569717d29537723
+NPMTEST START 04:19:43
+NPMTEST rc=0  at 04:22:41
+TYPECHECK START 04:22:41
+TYPECHECK rc=0 errs=0 at 04:23:37
+BUILD START 04:23:37
+BUILD rc=0 at 04:25:05
+ls: cannot access 'dist/main.bundle.js': No such file or directory
+sha256sum: dist/main.bundle.js: No such file or directory
+CLIENT-DONE 04:25:05
+
+## npm test summary blocks (verbatim, two runners, never summed)
+ℹ tests 2132
+ℹ suites 11
+ℹ pass 2132
+ℹ fail 0
+ℹ cancelled 0
+ℹ duration_ms 118758.1431
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ duration_ms 2171.8075
+
+## typecheck (verbatim, 0 error TS lines)
+
+> @construction-pm/web@0.1.0 typecheck
+> tsc --noEmit
+
+## build (verbatim)
+
+> @construction-pm/web@0.1.0 build
+> tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle
+
+
+  dist\web\src\main.bundle.js                         5.0mb
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         544.6kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 9342ms
+
+## served bundle identity, re-read from disk at 06:07:49Z and from the run-7 witness report
+5,231,713 bytes (apps/web/dist/web/src/main.bundle.js, mtime 04:25:05Z = the build above)
+8f1b636daf1f3499bc89453b77dc66ee5dfbb93966fe8a005a3f83291d4b904a *dist/w
+report.json testedCodeSha=b5c1203cf633a00b9655f0cb6207e730a683f64e
+report.json servedBundle={"src":"/dist/main.bundle.js","url":"http://127.0.0.1:4395/dist/main.bundle.js","status":200,"bytes":5231713,"sha256":"8f1b636daf1f3499bc89453b77dc66ee5dfbb93966fe8a005a3f83291d4b904a"}
+report.json scenarios=10 pass=10 exceptions=0 consoleErrors=0 unexpectedApiFailures=0
+
+## inert-delta proof 2e2bd038d..b5c1203cf (why the three client stages above describe the merged head)
+git diff --name-only 2e2bd038d..b5c1203cf:
+    src/construction_pm/http/project_lifecycle_routes.py
+apps/web files changed: 0   tests files changed: 0
+blob size: 684286 bytes at 2e2bd038d, 684286 bytes at b5c1203cf; 68 bytes differ, in 7 runs, all inside the comment block
+    0x311c4-311c4  ...i...
+    0x311c6-311c8  ... st...
+    0x311ca-311cc  ...ble...
+    0x311f0-311f7  ...RESUME_*...
+    0x311f9-3120d  ...code, so a refusal an...
+    0x3120f-31228  ...wers 400 without touching ...
+    0x3122a-3122f  ...he row...
+old comment lines: ['                        # and the ordering, actual-start and activity-type constraints are enforced', '                        # once, in ActivityMaster.validate, reaching the client as their stable', '                        # SUSPEND_RESUME_* code, so a refusal answers 400 without touching the row.', '                        suspend_date=suspend_date,']
+new comment lines: ['                        # and the ordering, actual-start and activity-type constraints are enforced', '                        # once, in ActivityMaster.validate, reaching the client as the released', '                        # SUSPEND_DATE_* / RESUME_DATE_* codes, so a refusal answers 400 untouched.', '                        suspend_date=suspend_date,']
+ast.parse equality: AST dumps identical = True
+source positions: 48098 nodes, identical = True
+file length: 12040 lines at 2e2bd038d, 12040 lines at b5c1203cf
+compile(source) -> marshal sha256 at 2e2bd038d: 6cd30607a7ab8b1b5024cd7314e507e710eb617c21724314967b195dd7cc9dc7
+compile(source) -> marshal sha256 at b5c1203cf: 6cd30607a7ab8b1b5024cd7314e507e710eb617c21724314967b195dd7cc9dc7   identical = True
+py_compile at the head: rc=0
+# Compiling the two sources with their comments changed yields byte-identical code, so the 22 pytest
+# chunks measured on 2e2bd038d and the three client stages describe b5c1203cf as well; the delta is
+# 2 comment lines for 2 comment lines, 68 bytes inside one comment, 0 files under apps/web or tests.

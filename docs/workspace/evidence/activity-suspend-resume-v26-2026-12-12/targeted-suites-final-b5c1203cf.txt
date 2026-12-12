@@ -1,0 +1,30 @@
+# Targeted suspend suites on the final head b5c1203cf (the head this PR merges).
+# Three disjoint groups, one pytest process each, PYTHONPATH=src, run 2026-12-12 05:27:14Z-05:29:11Z.
+
+HEAD b5c1203cf633a00b9655f0cb6207e730a683f64e
+GROUP A START 05:27:14 nfiles=5
+GROUP A rc=0 98 passed in 16.30s at 05:27:43
+GROUP B START 05:27:44 nfiles=3
+GROUP B rc=0 56 passed in 19.80s at 05:28:17
+GROUP C START 05:28:18 nfiles=7
+GROUP C rc=0 63 passed in 46.90s at 05:29:11
+TARGETED-FINAL-DONE 05:29:11
+
+# provenance
+PROVENANCE C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\src\construction_pm
+
+# FAILED/ERROR line counts per group transcript
+C:/Users/SAAM FF/AppData/Local/cubi-pro004/final-targeted/group-A.log:0
+C:/Users/SAAM FF/AppData/Local/cubi-pro004/final-targeted/group-B.log:0
+C:/Users/SAAM FF/AppData/Local/cubi-pro004/final-targeted/group-C.log:0
+
+=== group A transcript (tail) ===
+........................................................................ [ 73%]
+..........................                                               [100%]
+98 passed in 16.30s
+=== group B transcript (tail) ===
+........................................................                 [100%]
+56 passed in 19.80s
+=== group C transcript (tail) ===
+...............................................................          [100%]
+63 passed in 46.90s
