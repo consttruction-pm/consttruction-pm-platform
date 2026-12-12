@@ -255,7 +255,7 @@ Whole-suite runs are SIGKILLed on this host, so each chunk printed its own summa
 `merged-pytest-chunks.txt` — the head it collected, the chunk's file count, its `rc`, its verbatim pytest
 summary line, and the `FAILED`/`ERROR` grep count over its full transcript — the moment it finished:
 **8,176 passed / 394 skipped / 17 subtests passed / 0 failed over 842 files**, every chunk `rc=0`, and the per-chunk failure count is 0 in all 22. The 22 result lines span
-04:32:15Z–05:45:48Z (4,413 s of wall clock) and the chunk summaries themselves sum to 4392.18 s of pytest time run one
+04:32:15Z–05:45:48Z (4,413 s of wall clock) and the chunk summaries themselves sum to 4,392.18 s of pytest time run one
 at a time. The full `-q` transcripts (≈4.4 MB) stay beside this folder in the unit's scratch directory rather
 than in the repository; the committed digest is what the numbers here are read from. The sum is legitimate
 because the chunks are slices of one list — 21 × 40 + 2 = 842 — and a set comparison over the 22 chunk files
