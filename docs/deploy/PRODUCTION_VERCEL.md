@@ -2579,8 +2579,15 @@ with :37 blank and :38 opening the next section. Two censuses were run read-only
 (`@serve-rows-0035.json`) reads 21 files from the blob store, probes one regex per table row (15
 probes) and collects every quoted `/api`-prefixed literal; the live one (`@serve-probe-0038.json`)
 is 15 anonymous GETs against the git-main preview alias between 00:36:10Z and 00:36:30Z, redirects
-not followed, no cookie and no `Origin` header sent. `src` and `apps` are byte-identical between
-`origin/main` and this head, so a code anchor is also an anchor for what is being served.
+not followed, no cookie and no `Origin` header sent. Revision discipline decides which code is
+quoted: `origin/main` sits at `8a9a7a7f3f`, 24 files away from this docs branch under `src` and
+`apps` (merge-base `96e8eeba27`), and two of them are files this row anchors -
+`production_composition.py` at +46/-1 and `wsgi.py` at +9 (`@serve-rows-main-0041.json`). Every
+code anchor below was therefore read from `origin/main`, which is what the deployment builds;
+`production_web.py`, `project_lifecycle_routes.py`, `knowledge/http_routes.py`,
+`mcp_http_routes.py`, `identity_session.py`, `apps/web/api/index.py`, `apps/web/api/shell.py` and
+`apps/web/vercel.json` are byte-identical between the two revisions, so their line numbers hold on
+either side.
 **The handler column is one layer shallow for 11 of the 14 rows.** `apps/web/api/index.py` is 142
 lines whose only path decision is `_unavailable` (:83-94) over an `app` callable at :118; the
 dispatch the table is describing is `production_web.py::_dispatch` at :487-545, 15 branches in
@@ -2599,22 +2606,26 @@ genuine 404 did appear it was not the runtime's: `/line4-no-such-page` returned 
 `text/plain` `NOT_FOUND` carrying 0 of the 5 `_SECURITY_HEADERS` members (:82-88) that `__call__`
 appends unconditionally at :461, which is Vercel's own error page, while the runtime's 404 body
 `{"code": "NOT_FOUND"}` at :990-991 appears in no read of this round.
-**Families the code answers that the table never names: 22.** Seventeen are `/api` families in
-`families_not_in_the_table` (`@serve-rows-0035.json`): `/api/signup`, `/api/account/password`,
+**Families the code answers that the table never names: 22.** Seventeen are `/api` families listed
+under `families_not_in_the_table` and re-derived blob-for-blob on the served revision
+(`@serve-rows-0035.json`, `@serve-rows-main-0041.json`): `/api/signup`, `/api/account/password`,
 `/api/oauth/`, `/api/mcp`, `/api/audit`, `/api/session/portfolio`, `/api/shared-projects`,
 `/api/v1/sync/mutations`, `/api/v1/sync/revision/`, `/api/v1/schedule/query`,
 `/api/v1/schedule/code-reference`, `/api/v1/schedule/projects/`, `/api/v1/schedule/worker/tick`,
 `/api/v1/schedule/worker/status`, and the three bare aliases `/api`, `/api/index`, `/api/index.py`,
-which :421 matches to recover the original path from a platform header and :430-432 rewrite bare
+which :421 matches to recover the original path from a platform header and :429-431 rewrite bare
 `/api` onto `/api/__cubi_root`. Five more are not `/api` at all and come straight out of the
 dispatch: `/cubi`:524, `/workbench`:53, `/admin`:50, `/enterprise`:51 and `/preview`, rewritten at
 `apps/web/vercel.json:105-110`.
 **The served composition mounts 12 additive route families plus a knowledge middleware, and the
-table names 2 of them.** The tuple is `production_composition.py:1263-1281`, family names at
-:1266-1277, `if family is not None` at :1279; the knowledge middleware is attached at :1282-1288
-and intercepts on its own `owns()` at `knowledge/http_routes.py:72-81`. The table covers
-`p6/layouts` (tracking_layout_routes) and `knowledge`; the other 11 families are invisible to a
-reader of this section.
+table names 1 of them.** The tuple is `production_composition.py:1263-1281` on the served revision,
+family names at :1266-1277 with `remote_exchange_routes` at :1269, `if family is not None` at
+:1279; the knowledge middleware is attached at :1282-1288 and intercepts on its own `owns()` at
+`knowledge/http_routes.py:72-81`. On this docs branch's older copy of the same file the tuple sits
+at :1219-1235 and lists 11 families, because remote exchange arrived on main after the merge-base -
+the reason the paragraph above re-read the served blobs. The table's `p6/layouts` row is the only
+one of the twelve it names: the other 11, `/api/mcp` and the whole OAuth family among them, are
+invisible to a reader of this section.
 **OAuth is unreachable through this alias, so the table's silence understates it in the other
 direction.** `/.well-known/oauth-authorization-server` is a constant at `production_web.py:78` and
 dispatches at :504-506, yet none of the 40 rules in `apps/web/vercel.json` mention `well-known`
