@@ -77,10 +77,10 @@ mkdirSync(outDir, { recursive: true });
 const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
-// The window of 04:27:19Z also showed the second defect: the probe's own sign-off answers 401 (no session
-// yet) or 204 (session revoked), and both are the probe's intent, not the page's fault — yet the end-of-run
-// gate treats every /api/ 4xx as a failure. `deliberateSignOff` is the only window in which an /api/session
-// answer is tagged expected, so a real rejection from the app's own session read can never hide inside it.
+// When this run inherits a session it signs out through the product's own route first; that round trip can
+// answer 401 on a session read the app makes between the two documents. It is the probe's intent, not the
+// page's fault, so `deliberateSignOff` is the only window in which those two routes are tagged expected — a
+// rejection the app itself hits outside that window stays untagged and still fails the run.
 let deliberateSignOff = 0;
 const scenarios = [];
 const screenshots = [];
@@ -91,6 +91,14 @@ function log(message) {
 
 function assert(condition, message) {
   if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+}
+
+/**
+ * One line per step of the journey. Both failed windows said only `B-en FAIL`; a scarce window should report
+ * the step it died in, which is what the sibling probes' console output already gives their reader.
+ */
+function step(locale, message) {
+  log(`  [${locale}] ${message}`);
 }
 
 function record(id, name, status, details = {}) {
@@ -224,29 +232,33 @@ function expectedLineFor(locale, digest) {
 }
 
 async function openSchedulePanel(page, url, locale) {
-  // One signed-in administrator per locale run: the session is revoked through the product's
-  // own route first, so neither locale's painted line can inherit the other's cached run.
-  //
-  // The window of 04:27:19Z spent itself on this call and died in four seconds. `launchChrome` opens its tab
-  // on `about:blank` (preview-e2e.mjs:2430), so the first line of this function used to evaluate a fetch
-  // before any navigation: from that document the preview origin is cross-origin, Chrome sent the request,
-  // the server answered 401, and the page still got `TypeError: Failed to fetch` — the probe failed on its
-  // own harness, not on the painted page. The sign-off therefore now runs on the product's own relative
-  // path from a document that is already on the preview origin, after a first navigation.
-  await page.navigate(`${url}/preview/login?next=%2Fapp%3Fview%3Dlive`, "form", `${locale} pre sign-off`);
-  deliberateSignOff += 1;
-  let cleared;
-  try {
-    cleared = await page.evaluate(`(async () => (await fetch("/api/session", {
-      method: "DELETE", credentials: "same-origin",
-    })).status)()`, { awaitPromise: true });
-  } finally {
-    deliberateSignOff -= 1;
+  // One signed-in administrator per locale run, and the isolation is the shipped probes' own method:
+  // progress-history-v26.mjs:204-214 navigates to the persona picker first and only signs out, through the
+  // product's `/preview/logout`, when the picker is missing — which is the observable fact that a session was
+  // already live. Two windows died before that pattern was read: the first evaluated a fetch on
+  // `about:blank` (preview-e2e.mjs:2430 opens there), where the preview origin is cross-origin and Chrome
+  // rejects the response; the second evaluated the same call with `awaitPromise` and got no CDP answer inside
+  // the helper's 30 s (`Runtime.evaluate: timeout after 30000ms`), which is what a promise dropped by a
+  // navigation commit looks like. Neither is a fact about the painted page, and neither is paid for twice:
+  // a fresh `launchChrome` profile has no cookie, so the fetch is not issued at all unless it is needed.
+  step(locale, "persona picker");
+  await page.navigate(`${url}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, `${locale} first contact`);
+  const hasPersonas = await page.evaluate(
+    `Boolean(document.querySelector('form[action="/preview/login"]'))`);
+  let signedOut = null;
+  if (!hasPersonas) {
+    deliberateSignOff += 1;
+    try {
+      signedOut = await page.evaluate(
+        `fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)`,
+        { awaitPromise: true },
+      );
+    } finally {
+      deliberateSignOff -= 1;
+    }
+    assert([0, 200, 302, 303].includes(signedOut), `sign-out before ${locale} returned ${signedOut}`);
+    step(locale, `inherited session signed out (${signedOut})`);
   }
-  // 401 on the first locale (a fresh temp profile has no session to revoke), 204 on the second (the previous
-  // locale's admin session), 405 if the route ever stops accepting the verb.
-  assert(cleared === 204 || cleared === 401 || cleared === 405, `sign-off before ${locale} returned ${cleared}`);
-  // Reload the picker so the persona click runs on a document that carries neither locale's cookie.
   await page.navigate(`${url}/preview/login?next=%2Fapp%3Fview%3Dlive`, "form", `${locale} login`);
   const personas = await page.evaluate(`(() => {
     const forms = Array.from(document.querySelectorAll('form[action="/preview/login"]'));
@@ -265,6 +277,7 @@ async function openSchedulePanel(page, url, locale) {
   // persona order is fixture-owned (src/construction_pm/preview/storage.py), so a change here
   // is a change to the click this witness describes.
   assert(admin.index === 2, `the admin persona is form ${admin.index + 1}, not the third: ${JSON.stringify(personas.order.map((p) => p.role))}`);
+  step(locale, `persona picker: ${personas.formCount} forms, admin is #${admin.index + 1}`);
   const clicked = await page.evaluate(`(() => {
     const button = document.querySelector('form.persona button[value="admin"]')
       ?? Array.from(document.querySelectorAll('form[action="/preview/login"] button[value="admin"]'))[0];
@@ -275,14 +288,18 @@ async function openSchedulePanel(page, url, locale) {
   assert(clicked, "the admin persona control was not clickable");
   await page.waitFor(`location.pathname !== "/preview/login" && location.pathname !== "/login"`,
     `${locale} admin sign-in leaves the login page`, 20000);
+  step(locale, "signed in as admin");
   await page.waitForSelector(".cp-project-selection, #cp-activity-grid", `${locale} workspace or picker`, 40000);
   const needsPick = await page.evaluate(`Boolean(document.querySelector(".cp-project-selection"))`);
   if (needsPick) {
     await page.waitForSelector(`[data-project-id="${PROJECT}"]`, `${locale} project button`, 40000);
     await page.click(`[data-project-id="${PROJECT}"]`);
+    step(locale, `picked ${PROJECT}`);
   }
   await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", `${locale} activity rows`, 120000);
+  step(locale, "activity grid painted");
   const pinned = await pinWorkspaceLanguage(page, locale);
+  step(locale, `workspace language pinned to ${locale}`);
   const shell = await page.evaluate(`(() => ({
     lang: document.documentElement.lang,
     dir: document.documentElement.dir,
@@ -292,6 +309,7 @@ async function openSchedulePanel(page, url, locale) {
   await page.click('[data-menu="schedule"]');
   await page.waitForSelector("[data-schedule-settings-form]", `${locale} schedule settings`);
   await page.waitForSelector("[data-run-schedule]", `${locale} run control`);
+  step(locale, "schedule panel open");
   const control = await page.evaluate(`(() => {
     const button = document.querySelector("[data-run-schedule]");
     const section = button?.closest("#cp-schedule-run");
@@ -300,19 +318,20 @@ async function openSchedulePanel(page, url, locale) {
   })()`);
   assert(control.label === EXPECTED_RUN_LABEL[locale],
     `the ${locale} run control is labelled ${JSON.stringify(control.label)}, not §12's ${JSON.stringify(EXPECTED_RUN_LABEL[locale])}`);
-  return { personas, adminPersonaIndex: admin.index, adminPersonaTitle: admin.title, needsPick, pinned, shell, control };
+  return { personas, signedOut, adminPersonaIndex: admin.index, adminPersonaTitle: admin.title, needsPick, pinned, shell, control };
 }
 
 async function main() {
   let threw = null;
   let report = null;
+  let chrome = null;
   const url = baseUrl;
   assert(url, "CUBI_PREVIEW_URL must point at the stage's preview server; this probe never starts its own runtime");
   assert(servedDir, "SCH006_SERVED_DIR must point at the served half's output directory");
   try {
     const health = await waitForHttp(`${url}/preview/health`, 20000);
     assert(health.status === "ok", `preview health: ${JSON.stringify(health)}`);
-    const chrome = await launchChrome();
+    chrome = await launchChrome();
     const page = new Page(chrome.cdp);
     await page.initialize();
     page.cdp.on("Runtime.exceptionThrown", (params) => {
@@ -325,6 +344,8 @@ async function main() {
     page.cdp.on("Network.responseReceived", (params) => {
       const target = params.response?.url ?? "";
       if (target.includes("/api/") && params.response.status >= 400) {
+        // Only /api/ answers are recorded here, so the /preview/logout round trip itself never appears;
+        // what it can leave behind is a 401 on the app's session read, inside this window only.
         apiFailures.push({
           status: params.response.status, url: target,
           expected: deliberateSignOff > 0 && target.split("?")[0].endsWith("/api/session"),
@@ -369,8 +390,10 @@ async function main() {
         opened = await openSchedulePanel(page, url, locale);
         assert(opened.control.insideScheduleRun, "the run control is not inside #cp-schedule-run");
         await installRunCapture(page);
+        step(locale, "fetch capture installed");
         const started = Date.now();
         await page.click("[data-run-schedule]");
+        step(locale, "Calculate and show results pressed");
         await page.waitFor(
           `(() => {
             const node = document.querySelector("#cp-schedule-run .cp-schedule-population");
@@ -381,6 +404,7 @@ async function main() {
           180000,
         );
         const elapsedMs = Date.now() - started;
+        step(locale, `population line painted after ${elapsedMs}ms`);
         const runs = await capturedRuns(page);
         const queries = runs.filter((entry) => entry.completeness);
         assert(queries.length >= 1, `no /api/v1/schedule/query answer captured for ${locale}: ${JSON.stringify(runs)}`);
@@ -489,6 +513,20 @@ async function main() {
         }
       }
       log(`\nEvidence: ${evidenceDir}`);
+    }
+    // No path out of this probe used to release the browser: `launchChrome` spawns a child that survives the
+    // node process, and both failed windows ended in `process.exit`. The census of 04:57:40Z found
+    // `ORPHAN_HEADLESS_COUNT=0`, so nothing was left held this time, but the release should not depend on
+    // that. The teardown is progress-history-v26.mjs:492-496's — close the socket, then stop the tree.
+    try {
+      chrome?.cdp?.close?.();
+    } catch {
+      // the socket may already be gone; stopping the tree below is what frees the memory
+    }
+    try {
+      await chrome?.stop?.();
+    } catch {
+      // stopProcessTree tolerates an already-exited child
     }
   }
   if (threw) throw threw;
