@@ -1,8 +1,8 @@
 # P6 v26 keyboard parity: the open rows, with cause and what closes each
 
 Recounted straight from `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` at this commit rather than
-from the cut: **136 rows** - **94 VERIFIED**, **13 BLOCKED**, **29 DOCUMENTED DIVERGENCE**. The register was cut on `e79f1f220`; rows have left BLOCKED on functional
-witnesses since, most recently `K004` on the 2026-12-11 Page Setup cascade recorded under
+from the cut: **136 rows** - **95 VERIFIED**, **12 BLOCKED**, **29 DOCUMENTED DIVERGENCE**. The register was cut on `e79f1f220`; rows have left BLOCKED on functional
+witnesses since, most recently `K051` on the 2026-12-12 Chart Box Template cascade recorded under
 `## The BLOCKED rows` below.
 
 The mission rule behind this file is that a row may stay BLOCKED only when the Help reference
@@ -20,7 +20,7 @@ the labels actually mean, counted from the cause strings:
 | --- | --- | --- |
 | `BLOCKED_MISSING_SURFACE` | 4 | Help names a command with no CUBI surface behind it: nothing to bind the key to. |
 | `BLOCKED_WRITE_CONTRACT` | 4 | The surface exists but the authoritative write operation it would have to call is not built. |
-| `BLOCKED_SURFACE_PARTIAL` | 3 | A surface answers the key but does not carry the control or the result Help describes. |
+| `BLOCKED_SURFACE_PARTIAL` | 2 | A surface answers the key but does not carry the control or the result Help describes. |
 | `BLOCKED_MISSING_DEPENDENCY` | 1 | The command exists and reaches a real path, but the surface Help scores it against (a printer and its properties behind Print Setup) is not in the product, and no browser API enumerates printers. |
 | `BLOCKED_ENVIRONMENT_SPLIT` | 1 | The command is served by a different surface than the preview the matrix probes, so the chord cannot be observed end to end. |
 
@@ -110,16 +110,21 @@ control level (S3, counted over 18 control nodes), and no printer is chosen anyw
 - Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 34 "Find / Replace" - Missing + apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason) entry replace
 - Disposition: build queue - implementation + test + operational witness
 
-### ENG-KEY-K051 - View: Chart Box Template (Alt-V, X)
+Closed by witness since this register was cut: `K051` is now VERIFIED on `docs/workspace/evidence/line5-chart-box-v26-2026-12-12/summary.md` - the
+`chart-box-v26.mjs` cascade on `5c9439c76`, 9 scenarios / 0 failures, apiFailures 0, consoleErrors 0, exceptions 0, confirmPrompts 0, framesMissing 0,
+bundle fingerprint `4ad2ba5d8ee55c6f`, and a repeat run (`chart-box-v26-repeat.json`) at 9 / 0 over layout
+revisions 303-315. Its retired premise, quoted verbatim from the row this flip replaced:
 
-- Help reference: Using Hot Keys, PDF p.44 / printed p.15
-- Expected: Alt+V then X executes "Chart Box Template"
-- Cause: `BLOCKED_SURFACE_PARTIAL`
-- Measured: menu opened by Alt+V: yes | row on X: none | "Chart Box Template" is modelled as view.fields on O | selection precondition: 1 row(s)
-- CUBI side today: menu "view" (49 rows) opens on Alt+V via apps/web/src/workspace-desktop-shell.ts; the row bound to X is absent from the menu
-- Needed to close: Schedule the bar-options slice, then bind the key.
-- Cite: docs/workspace/architecture/workspace-dialog-inventory.md row 29 "Bar Chart Options" - Partial (link toggle only)
-- Disposition: build queue - implementation + test + operational witness
+> A chart-box template needs the bar-style model the inventory still lists as partial; there is nothing for the key to open honestly today.
+
+and its retired ask ("Schedule the bar-options slice, then bind the key.") are both falsified by that run:
+Alt-V,X raises "Chart Box Template" over the stored WBS chart box, the grid, the sample box and the painted
+chart agree on order and on five distinct sizes with Help's Total Width as their sum (532 = 104+92+184+80+72),
+and every edit publishes through the layout route - 13 writes from revision 290 to 302, each answered 200,
+none repeated. What the row does not claim: Help also opens this dialog from the Activity Network window
+(pages.txt:29784-29785), which the cascade does not drive, and "Bar Chart Options" stays Partial at
+workspace-dialog-inventory.md row 29 - the closure never depended on it, because the chart box renders stored
+WBS fields rather than bar styles.
 
 Closed by witness since this register was cut: `K098`-`K101` (the Tools > Reports flyout and the Report
 Wizard) are now VERIFIED on `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md` - the 2026-12-11 cascade on `6d7f1d91a`,
