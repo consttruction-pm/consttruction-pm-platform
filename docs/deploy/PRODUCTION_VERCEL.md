@@ -2271,8 +2271,7 @@ echoed; no Vercel setting, alias or deployment was touched; and no production se
 changed to make any clause hold. The section stays exactly as written, the corrections live
 here in a dated row, and the provisioning path itself remains `BLOCKED-BY-AUTHORIZATION`.
 
-## 2026-12-11 09:08Z -> 23:23Z, written 23:44Z — Session and security model: 9 bullets anchored, one preview sentence false, /login served elsewhere
-
+## 2026-12-11 09:08Z -> 2026-12-12 00:15Z — Session and security model: 9 bullets anchored, one preview sentence false, /login served by config (rev 2)
 **What this row adds.** `## Session and security model`, lines 158-192 of this document: 9 bullets.
 Each was resolved against `identity_session.py` (1120 lines), `deployment/production_web.py` (1046)
 and `deployment/production_runtime.py` (2429) plus eight smaller files at head `1ea620f0dc`, and
@@ -2383,10 +2382,30 @@ carry all five names, `/login` carries X-Content-Type-Options, X-Frame-Options a
 and carries **neither Permissions-Policy nor Cross-Origin-Opener-Policy**; HSTS differs by layer
 too - `/login` sent `max-age=63072000; includeSubDomains; preload` while the API routes sent it
 without `preload`. `/login` also carried etag, accept-ranges, `content-disposition: inline;
-filename="login.html"`, `access-control-allow-origin: *` and `x-robots-tag: noindex`, and the
-runtime has no `/login` route at all: 0 occurrences of the literal `path == "/login"` in 1046
-lines. So all four documented headers are genuinely on the response, and they are put there by the
-static/CDN layer - changing the Python tuple would not move the sign-in page.
+filename="login.html"`, `access-control-allow-origin: *` and `x-robots-tag: noindex`. All four
+documented headers are genuinely on the response, and they are put there by the config and the
+static layer - changing the Python tuple would not move the sign-in page - but this paragraph first
+gave a reason for that which measurement does not support, and the reason is corrected immediately
+below.
+
+**Correction to this row's own instrument, measured 00:10Z-00:11Z @login-branch-0010.json
+@app-gate-0011.json.** The sentence this replaces read "the runtime has no `/login` route at all: 0
+occurrences of the literal `path == "/login"` in 1046 lines". The literal search is the wrong
+instrument: the module binds `LOGIN_PATH = "/login"` at production_web.py:47 and compares against
+the constant at :541, whose handler `_login_page` (:962) answers 405 for a method outside GET/HEAD
+(:966), 303 to the workbench for a live session (:974), 503 `LOGIN_PAGE_MISSING` when the document
+is absent (:980) and 200 with the file bytes otherwise (:981); LOGIN_PATH appears at 6 sites in the
+file, not 0. What the header asymmetry does establish is narrower and still material: that branch
+never runs for this path under the shipped config, because apps/web/vercel.json:101-102 rewrites
+`/login` to `/login.html` before the function, and the headers rule at :177-197 of the same file
+sets exactly Cache-Control `no-store` (:181), X-Content-Type-Options `nosniff` (:185),
+X-Frame-Options `DENY` (:189) and Referrer-Policy `no-referrer` (:193) - the three names the
+section lists plus no-store, which is precisely the live header set, with the runtime-only pair
+absent. Same host, same minute: `/app` reaches the function (302, `Location:
+/login?next=/app%3Fview%3Dlive`, all five names present, `x-vercel-cache: MISS`) and so does
+`/api/health/live` (200, 15 B, all five), so the two missing names belong to the path and not to
+the alias. `/app/activities` is redirected with the deep link intact (`next=/app/activities`),
+which is the `/app` row of the table behaving as documented.
 
 **Bullet 7's closing clause - "never cached" - holds for the client and fails for the edge.** All
 four live responses carried `cache-control: no-store` (59 sites in the module keep that default),
@@ -2418,7 +2437,9 @@ returned 22,054 bytes/HIT, which made the 898 look like a second served document
 every `length` in a duty artifact is a cap, not a page size - the same trap this register records
 for itself at line 1602, and the quota watcher's 22:47:02Z round reproduces the value exactly
 (`/login 200 length 898`, @quota-round-2247.json). Nothing about the served document is in doubt:
-the only `/login` sizes claimed above are the 09:17Z-09:19Z artifacts.
+every `/login` size claimed above comes from an artifact that reads the whole body, the
+09:17Z-09:19Z set and the 00:10Z-00:11Z set (@app-gate-0011.json gives 22,054 B, sha256[:12]
+`d9c226465e6e`, HIT).
 
 **Bullet 8 - liveness and readiness - is true at four anchors and one of them is not the file the
 reader expects.** `/api/health/live` returns `{"status": "ok"}` from the router with no store call
@@ -2480,7 +2501,9 @@ first live reads at 09:17Z-09:23Z, so everything below was re-measured later rat
 forward: 22:44:47Z and 22:45:36Z (@served-gap-2244.json, @served-ready-2245.json), then 23:16:16Z,
 23:18:01Z, 23:20:27Z, 23:21:56Z and 23:23:24Z (@main-move-2316.json, @alias-now-2318.json,
 @sess-login-layer-2320.json, @login-cachekey-2321.json, @alias-deploy-2323.json), because both
-sides moved under this row.
+sides moved under this row. The correction pass added two more reads the next morning, at 00:10Z
+and 00:11Z (@login-branch-0010.json, @app-gate-0011.json), both on the build that took the alias at
+23:11:27Z.
 
 **Main moved.** #2411 merged 23:09:58Z as `8a9a7a7f3` - UTIL-002d, 45 files of which 41 are
 non-markdown (@main-move-2316.json, @alias-deploy-2323.json) - so `origin/main` is now past both
