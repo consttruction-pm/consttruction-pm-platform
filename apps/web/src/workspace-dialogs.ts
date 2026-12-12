@@ -2381,6 +2381,66 @@ export function chartBoxTemplateDialogMarkup(optionsInput: DialogOptions): strin
 }
 
 /**
+ * Help's grid holds one Width and one Height per data element (pages.txt:29786-29789), so the row as
+ * rendered is the answer the dialog must show. Chromium does not agree: it restores the values a user
+ * last typed into controls that are re-created under the same name, and a submit posts the live
+ * property rather than the value="" attribute. Because every list action re-renders the dialog and
+ * all five Width inputs share the name `chartBoxWidth`, a reopened Chart Box Template would show -
+ * and on the next Apply store - one remembered size on every row instead of the saved per-element
+ * sizes. Resetting each control to what the render declared, and re-deriving the read-outs from those
+ * same controls, is the only way the dialog can be trusted to display the layout it was given.
+ */
+export function syncChartBoxInputs(dialog: HTMLElement): void {
+  const grid = dialog.querySelector<HTMLElement>("[data-chart-box-grid]");
+  if (!grid) return;
+  for (const input of dialog.querySelectorAll<HTMLInputElement>('input[name="chartBoxWidth"], input[name="chartBoxHeight"]')) {
+    const declared = input.getAttribute("value") ?? "";
+    if (declared && input.value !== declared) input.value = declared;
+  }
+  const radios = [...dialog.querySelectorAll<HTMLInputElement>('input[name="chartBoxSelected"]')];
+  const wanted = radios.find((radio) => radio.hasAttribute("checked")) ?? radios[0];
+  for (const radio of radios) radio.checked = radio === wanted;
+  const addSelect = dialog.querySelector<HTMLSelectElement>('select[name="chartBoxAddField"]');
+  if (addSelect && !addSelect.disabled) {
+    const first = [...addSelect.options].find((option) => option.value);
+    if (first && addSelect.value !== first.value) addSelect.value = first.value;
+  }
+  const rows = [...grid.querySelectorAll<HTMLElement>("[data-chart-box-row]")];
+  const sizeOf = (row: HTMLElement | undefined, name: string) =>
+    Number(row?.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value);
+  let total = 0;
+  let widest = 0;
+  for (const row of rows) {
+    const width = sizeOf(row, "chartBoxWidth");
+    if (Number.isFinite(width)) {
+      total += width;
+      if (width > widest) widest = width;
+    }
+  }
+  // The Sample Box is Help's preview of this very grid, so it follows the controls rather than the
+  // numbers the render happened to start from.
+  for (const line of dialog.querySelectorAll<HTMLElement>("[data-chart-box-sample-line]")) {
+    const row = rows.find((item) => item.dataset.chartBoxRow === line.dataset.chartBoxSampleLine);
+    if (!row) continue;
+    const width = sizeOf(row, "chartBoxWidth");
+    const height = sizeOf(row, "chartBoxHeight");
+    if (Number.isFinite(width)) line.style.width = `${width}px`;
+    if (Number.isFinite(height)) line.style.minHeight = `${height}px`;
+  }
+  const totalCell = grid.querySelector<HTMLElement>("[data-chart-box-total]");
+  if (totalCell) {
+    totalCell.setAttribute("data-chart-box-total", String(total));
+    totalCell.textContent = `${total} px`;
+  }
+  const sample = dialog.querySelector<HTMLElement>("[data-chart-box-sample]");
+  if (sample) {
+    sample.setAttribute("data-chart-box-sample-total", String(total));
+    // The node is the chart's own class, so the box width travels the same way the product sets it.
+    sample.style.setProperty("--cp-wbs-chart-width", `${widest}px`);
+  }
+}
+
+/**
  * File > Select Project Portfolio (Help v26 "Using Hot Keys" Alt-F, L at
  * docs/reference/help/engineering-v26/pages.txt:2062; dialog description
  * pages.txt:2853-2862; procedure pages.txt:6750-6759; the Open Project dialog's filter

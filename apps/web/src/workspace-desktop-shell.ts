@@ -7,7 +7,7 @@ import {
   readPageSetupForm,
   type PageSetup,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
   defaultScheduleCheckSettings,
   isScheduleCheckTab,
@@ -2671,6 +2671,10 @@ function openDialog(
   // The preferences dialog previews its Examples and Samples live, so it has to
   // be rendered from the current controls the moment it opens.
   if (name === "user-preferences") syncPreferenceSamples(dialog);
+  // The chart box grid is the same case one step further on: every list action re-renders the
+  // dialog under the same control names, and the browser hands the new inputs the values the user
+  // last typed rather than the ones this render declared. The dialog is shown from its own markup.
+  if (name === "chart-box-template") syncChartBoxInputs(dialog);
 }
 
 /** Opens a layout dialog from another region (for example the Gantt command bar). */
