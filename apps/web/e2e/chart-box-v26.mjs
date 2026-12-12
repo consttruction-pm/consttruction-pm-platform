@@ -104,6 +104,9 @@ function note(label, value) {
 }
 
 const failures = [];
+// Set once the page exists: put the shell back into a state the next row can use, so a scenario that
+// died with its dialog open cannot also make the following rows red.
+let recover = async () => {};
 
 async function scenario(id, name, body) {
   log(`\n[${id}] ${name}`);
@@ -113,6 +116,7 @@ async function scenario(id, name, body) {
     record(id, name, "pass", details, notes);
   } catch (error) {
     record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) }, notes);
+    await recover().catch(() => {});
     // Later scenarios start from whatever the page holds, so one red row must not hide the seven
     // that follow it; the run still exits non-zero because `failures` is checked at the end.
     failures.push({ id, error: String(error && error.message ? error.message : error) });
@@ -643,6 +647,42 @@ async function main() {
     assert(baseline.mounted && !baseline.empty, `the WBS chart painted no chart box: ${JSON.stringify(baseline)}`);
     assert(baseline.order.length, `the painted box carries no elements: ${JSON.stringify(baseline)}`);
 
+    // Every size claim in this run is a per-element claim, and a layout whose rows all carry the same
+    // size cannot show a flattening defect at all - which is exactly how a previous run's damage hid
+    // one. Give each element the product's own default size through the dialog, so from here on the
+    // grid, the sample box, the paint and the stored layout have four different numbers to agree on.
+    const DEFAULT_SIZES = {
+      // apps/web/src/workspace-presentation.ts DEFAULT_CHART_BOX_SIZES.
+      code: [92, 14], name: [184, 16], activities: [104, 14], sequence: [80, 14], revision: [72, 14],
+    };
+    const prime = await openDialogByMenu(page);
+    if (new Set(prime.rows.map((row) => `${row.width}x${row.height}`)).size < prime.rows.length) {
+      const asFound = { rows: prime.rows.map((row) => [row.field, row.width, row.height]), stored: stored?.sizes ?? null };
+      for (const row of prime.rows) {
+        const want = DEFAULT_SIZES[row.field];
+        assert(want, `the dialog offers an element with no documented default size: ${row.field}`);
+        await setFieldInput(page, "width", row.field, want[0]);
+        await setFieldInput(page, "height", row.field, want[1]);
+      }
+      const primed = await submitDialog(page);
+      const paintedPrime = await ensureChartView(page).then(() => paintedBox(page));
+      const storedPrime = needStored(await storedLayout(page), "the priming submit stored nothing");
+      for (const row of prime.rows) {
+        const kept = storedPrime.sizes?.[row.field];
+        assert(kept?.width === DEFAULT_SIZES[row.field][0] && kept?.height === DEFAULT_SIZES[row.field][1], `priming stored ${JSON.stringify(kept)} for ${row.field}`);
+      }
+      report.baseline.asFound = asFound;
+      report.baseline.primed = { writes: [primed.writesBefore, primed.writesAfter], revision: storedPrime.revision, sizes: storedPrime.sizes };
+      report.baseline.painted = paintedPrime;
+      report.baseline.stored = storedPrime;
+      log(`  primed distinct sizes: ${JSON.stringify(storedPrime.sizes)}`);
+    }
+
+    recover = async () => {
+      if ((await dialogState(page)).open) await closeDialog(page);
+      await ensureChartView(page).catch(() => {});
+    };
+
     await scenario("S1", "View carries Chart Box Template on X and the row opens Help's six controls", async () => {
       await openViewMenu(page);
       const model = await viewRowModel(page);
@@ -731,6 +771,12 @@ async function main() {
       const stored = needStored(await storedLayout(page), "Shift Down never stored a chart box");
       assert(JSON.stringify(stored.template) === JSON.stringify(want), `the server stored ${JSON.stringify(stored.template)}`);
       assert(stored.revision > (before?.revision ?? 0), `the layout revision stayed ${stored.revision} (was ${before?.revision ?? "unset"})`);
+      // A reorder must not disturb the per-element sizes: the grid re-rendered after the write has to
+      // still show each element's own stored size, not one value shared by the whole list.
+      for (const row of after.rows) {
+        const want = stored.sizes?.[row.field];
+        assert(want && row.width === want.width && row.height === want.height, `Shift Down left ${row.field} showing ${row.width}x${row.height} while the server holds ${JSON.stringify(want)}`);
+      }
       await capture(page, "s4-shift-down");
       await closeDialog(page);
       return { from, to: want, moved, revision: [before?.revision ?? null, stored.revision], writes: [applied.writesBefore, applied.writesAfter] };
@@ -834,7 +880,9 @@ async function main() {
       const disabledReason = await page.evaluate(`(() => document.querySelector(${JSON.stringify(DIALOG)} + ' [name="chartBoxAction"][value="delete"]')?.getAttribute("title") ?? "")()`);
       assert(/at least one data element/i.test(disabledReason), `Delete's reason is ${JSON.stringify(disabledReason)}`);
       const afterGuard = await applyAction(page, "delete").catch((error) => String(error));
-      assert(afterGuard === "disabled", `Delete on the last element reported ${JSON.stringify(afterGuard)}`);
+      // applyAction reports a disabled control by name, and a refused Delete must report exactly that
+      // rather than write an empty box.
+      assert(/apply delete: disabled/.test(afterGuard), `Delete on the last element reported ${JSON.stringify(afterGuard)}`);
       // Put the rest back through the same control so the run leaves a full box for S7.
       const restored = await dialogState(page);
       for (const option of restored.addOptions) {
