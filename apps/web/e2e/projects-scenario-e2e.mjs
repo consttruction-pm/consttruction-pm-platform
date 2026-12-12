@@ -38,7 +38,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -189,6 +189,113 @@ async function clickMenuItem(page, command) {
 
 const SHARED_PROJECT = "CUBI-DAM-001";
 const SHARED_READ_ONLY_REASON = "Shared reference projects are read-only and cannot be reflected.";
+
+// ---------------------------------------------------------------------------
+// SC-18's post-merge notice, as the product words it.
+//
+// These four strings are copied from apps/web/src/scenario-merge-dialog.ts:
+// nextActionSentences (open_and_schedule_source / delete_listed_records_manually, both locales) and
+// postMergeNotice's head template (both locales). check-merge-notice.py compares them byte-for-byte with
+// that source on the same head and aborts on any difference, so this probe asserts the product's own
+// sentence rather than a paraphrase of it, and a drift in the client fails the check rather than the run.
+// The join is postMergeNotice's: the head first, then each instruction the service's ids named, with a
+// single space — Help v26 p.23's advice riding on the applied answer, in the workspace's locale.
+// ---------------------------------------------------------------------------
+const POST_MERGE_HEAD = {
+  en: (operations, projectId) => `Merge applied: ${operations} record operations written to ${projectId}.`,
+  fa: (operations, projectId) => `ادغام اعمال شد: ${operations} عملیات روی رکوردها در پروژهٔ ${projectId} نوشته شد.`,
+};
+const NEXT_ACTION_SENTENCES = {
+  en: {
+    open_and_schedule_source: "We suggest opening and scheduling the source project after merging changes into it.",
+    delete_listed_records_manually: "Delete the listed records from the source project by hand; a merge leaves them in place.",
+  },
+  fa: {
+    open_and_schedule_source: "توصیه می‌شود پس از ادغام تغییرات در پروژهٔ مبدأ، آن پروژه را باز کنید و زمان‌بندی‌اش را اجرا کنید.",
+    delete_listed_records_manually: "رکوردهای فهرست‌شده را به‌صورت دستی از پروژهٔ مبدأ حذف کنید؛ ادغام آن‌ها را از بین نمی‌برد.",
+  },
+};
+
+/**
+ * The sentence the register must paint, built the way postMergeNotice builds it.
+ *
+ * An id the table does not know falls back to the sentence the service paired with it, exactly as
+ * postMergeInstructions does; that fallback is what keeps a new server-side instruction visible, and the
+ * probe asserts it rather than assuming the table covers everything.
+ */
+function expectedMergeNotice(locale, response) {
+  const head = POST_MERGE_HEAD[locale](response.counts?.operations ?? 0, response.source?.project_id ?? "");
+  const keys = response.next_action_keys ?? [];
+  const sentences = response.next_actions ?? [];
+  if (!keys.length) return [head, ...sentences].join(" ");
+  const lines = [];
+  keys.forEach((key, index) => {
+    const line = NEXT_ACTION_SENTENCES[locale]?.[key] ?? sentences[index] ?? "";
+    if (line) lines.push(line);
+  });
+  return [head, ...lines].join(" ");
+}
+
+/**
+ * Captures the page's own merge-apply answer.
+ *
+ * The notice has to be compared against the answer of *this* apply, so the response is read off the wire.
+ * The transport calls fetch with a URL object (apps/web/src/client.ts:153, :213), which has href and not
+ * url, so both shapes are read; keying on only one captures nothing and the scenario then fails on its own
+ * guard with the page looking guilty.
+ */
+async function installMergeCapture(page) {
+  const installed = await page.evaluate(`(() => {
+    if (window.__sch18Merge) return true;
+    const native = window.fetch;
+    window.__sch18Merge = [];
+    window.fetch = async (...args) => {
+      const response = await native.apply(window, args);
+      const first = args[0];
+      const url = typeof first === "string" ? first : ((first && (first.url || first.href)) || "");
+      const method = ((args[1] && args[1].method) || (first && first.method) || "GET").toUpperCase();
+      // /scenario/merge is the apply; /scenario/merge/preview and /merge/history are other doors.
+      if (method === "POST" && url.includes("/scenario/merge") && !url.includes("/preview") && !url.includes("/history")) {
+        let body = null;
+        try { body = await response.clone().json(); } catch { body = null; }
+        window.__sch18Merge.push({ at: new Date().toISOString(), url, status: response.status, body });
+      }
+      return response;
+    };
+    return true;
+  })()`);
+  assert(installed, "the merge capture could not be installed");
+}
+
+/** Reads the painted answer out of the DOM: the node the register prepends, not a copy of the response. */
+async function readPaintedNotice(page) {
+  // The apply and dialog.close() share the merge() microtask (scenario-merge-dialog.ts:1148-1150 closes
+  // first, then calls onMerged), so the paint lands a beat after the loop below sees the dialog gone.
+  // Waiting for the node is timing, not judgement: the element, its state and its text are all still
+  // asserted in full afterwards, and waitFor throws if the notice never appears.
+  await page.waitFor(
+    `Boolean(document.querySelector('[data-scenario-operation-notice][data-state="ok"]'))`,
+    "register post-merge operation notice",
+    10000,
+  );
+  return page.evaluate(`(() => {
+    const nodes = [...document.querySelectorAll("[data-scenario-operation-notice]")];
+    const node = nodes[0] ?? null;
+    const register = document.querySelector("[data-project-register]");
+    const raw = node ? (node.textContent || "") : "";
+    return {
+      nodes: nodes.length,
+      tag: node ? node.tagName.toLowerCase() : null,
+      state: node ? (node.dataset.state ?? null) : null,
+      role: node ? node.getAttribute("role") : null,
+      insideRegister: Boolean(node && register && register.contains(node)),
+      // Trim only: the product assigns textContent, so collapsing whitespace here would hide a
+      // double space the client actually paints, and the byte comparison below is the claim.
+      text: raw.trim(),
+      length: raw.length,
+    };
+  })()`);
+}
 
 // Same rule the managed runtime uses to pick the interpreter, so the staging step
 // runs under the Python that the repository's own probes already trust.
@@ -769,8 +876,13 @@ async function main() {
       };
     });
 
+    let s5painted = null;
+    let s5apply = null;
     await scenario("S5", "Merge Changes applies the marked changes to the source project", async () => {
       assert(!dialog.merge.disabled, `Merge Changes unexpectedly disabled (canWrite=false): ${JSON.stringify(dialog.merge)}`);
+      // SC-18's witness needs the apply's own answer and the painted notice of the same moment, so the
+      // capture goes on before the click and the read happens as soon as the dialog is gone.
+      await installMergeCapture(page);
       await page.evaluate(`(() => {
         document.querySelector("[data-scenario-merge-dialog] [data-scenario-merge]")?.click();
         return true;
@@ -805,9 +917,52 @@ async function main() {
       assert(String(witness.duration) === "8", `source activity ${edit.activityId} duration after merge: ${JSON.stringify(witness.duration)} (expected 8)`);
       const applied = (witness.history.merges ?? []).filter((entry) => entry.outcome === "applied");
       assert(applied.length >= 1, `merge history records no applied entry: ${JSON.stringify(witness.history)}`);
+      // The notice exists only between the apply and the next register repaint, so it is read here and
+      // judged in S5b; reading it later would judge a DOM state the product never showed anyone.
+      s5painted = await readPaintedNotice(page);
+      const captured = await page.evaluate(`(() => (window.__sch18Merge || []).slice())()`);
+      s5apply = captured[captured.length - 1] ?? null;
       await closeMenu(page);
       await capture(page, "s5-merge-outcome");
-      return { dialogApplied: true, sourceDuration: witness.duration, appliedMerges: applied.length };
+      return { dialogApplied: true, sourceDuration: witness.duration, appliedMerges: applied.length,
+        painted: s5painted, applyStatus: s5apply ? s5apply.status : null };
+    });
+
+    await scenario("S5b", "the applied merge paints p.23's instruction on the register, in English", async () => {
+      assert(s5painted, "S5 never read the painted notice");
+      assert(s5apply && s5apply.status === 200, `no 200 apply answer captured: ${JSON.stringify(s5apply)}`);
+      const answer = s5apply.body ?? {};
+      // The service, not the page, decides which instructions apply — and p.23's is the one this unit exists for.
+      const keys = answer.next_action_keys ?? [];
+      assert(keys.includes("open_and_schedule_source"), `the apply answer carries no p.23 instruction id: ${JSON.stringify(keys)}`);
+      assert((answer.next_actions ?? []).length === keys.length,
+        `ids and sentences differ in length: ${JSON.stringify(answer.next_actions)} / ${JSON.stringify(keys)}`);
+      assert(!(answer.next_actions ?? []).some((s) => /p\.22/.test(s)),
+        `a served instruction still cites p.22: ${JSON.stringify(answer.next_actions)}`);
+      assert(s5painted.nodes === 1, `the register paints ${s5painted.nodes} operation notices`);
+      assert(s5painted.state === "ok" && s5painted.role === "status",
+        `notice state/role: ${JSON.stringify({ state: s5painted.state, role: s5painted.role })}`);
+      assert(s5painted.tag === "p" && s5painted.insideRegister,
+        `the notice is not the paragraph inside the register: ${JSON.stringify(s5painted)}`);
+      const expected = expectedMergeNotice("en", answer);
+      assert(s5painted.text === expected,
+        `the painted sentence differs from the client's own line:\n  painted:  ${s5painted.text}\n  expected: ${expected}`);
+      assert(s5painted.text.includes(NEXT_ACTION_SENTENCES.en.open_and_schedule_source),
+        "p.23's instruction is absent from the painted notice");
+      assert(/Merge applied: \d+ record operations written to preview-rps-01\./.test(s5painted.text),
+        `the notice does not lead with the applied answer: ${s5painted.text}`);
+      // The same rule as S16: the interface localizes from the id, so the painted line is the client's
+      // sentence, never the served journalled one with its Help citation (scenario_merge.py:2013-2021).
+      assert(!/G57535-02|Open and schedule the source project/.test(s5painted.text),
+        `the notice pasted the served sentence instead of the client's own line: ${s5painted.text}`);
+      await capture(page, "s5b-post-merge-notice-en");
+      return {
+        keys,
+        operations: answer.counts?.operations ?? null,
+        painted: s5painted,
+        expected,
+        equal: s5painted.text === expected,
+      };
     });
 
     const s8 = await scenario("S8", "the Prior-to-merging baseline box leaves a real baseline in the source project", async () => {
@@ -2048,6 +2203,121 @@ async function main() {
         service: { status: refusal.status, code: refusal.payload.code, message: refusal.payload.message, detail: refusal.payload.detail },
         reflectionsAfter: refusal.reflections,
         registerRows: { before: rowsBefore, after: afterForced.rows.length },
+      };
+    });
+
+    // S16 is last on purpose: it leaves the workspace in Persian, and every scenario above it judges
+    // English literals. It is the half SC-18 left owed — the fix-log pins both locales in
+    // apps/web/src/scenario-merge-dialog.test.ts, but nothing had read the notice off a painted page in
+    // either, and the Persian one is the sentence the operator in question actually sees.
+    await scenario("S16", "the same applied merge paints p.23's instruction in Persian", async () => {
+      const pinned = await pinWorkspaceLanguage(page, "fa");
+      const before = await page.evaluate(registerState);
+      assert(before.headers.length > 0, "the register lost its headers when the locale changed");
+      const known = before.rows.map((row) => row.id);
+
+      await openRowMenu(page, "preview-rps-01");
+      await clickMenuItem(page, "scenario.create-reflection");
+      await page.waitFor(
+        `Boolean(document.querySelector('[data-scenario-operation-notice][data-state="ok"]'))`,
+        "register operation notice (fa)",
+        30000,
+      );
+      await sleep(1200);
+      const created = await page.evaluate(registerState);
+      assert(created.notice?.text.startsWith("بازتاب ساخته شد"),
+        `the fa create notice is not the localized line: ${created.notice?.text}`);
+      const row = created.rows.find((entry) => !known.includes(entry.id));
+      assert(row, `no new register row appeared in fa; rows=${JSON.stringify(created.rows.map((e) => e.id))}`);
+      const faReflection = row.id;
+
+      // A fresh copy is identical to its source, so the difference is made the way S2b makes one: a real
+      // PATCH on the reflection, through the same endpoint the activity editor uses.
+      const edited = await page.evaluate(`(async () => {
+        const list = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(faReflection)}) + "/p6/activities").then((r) => r.json());
+        const items = (list.activities ?? []).map((item) => item.activity).filter(Boolean);
+        items.sort((a, b) => String(a.activity_id).localeCompare(String(b.activity_id)));
+        const activity = items[0];
+        if (!activity) return { ok: false, reason: "no activities on the reflection" };
+        const response = await fetch(
+          "/api/projects/" + encodeURIComponent(${JSON.stringify(faReflection)}) + "/p6/activities/" + encodeURIComponent(activity.activity_id),
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contract_version: "p6-activity-master-api.v1",
+              expected_revision: activity.record_revision,
+              name: activity.name,
+              duration_value: 11,
+              duration_unit: activity.duration_unit ?? "d",
+              wbs_id: activity.wbs_id,
+              duration_type: activity.duration_type ?? "fixed",
+              cost_account_id: activity.cost_account_id ?? null,
+            }),
+          },
+        );
+        return { ok: response.status === 200 || response.status === 201, status: response.status, id: activity.activity_id };
+      })()`, { awaitPromise: true });
+      assert(edited.ok, `fa reflection activity PATCH failed: ${JSON.stringify(edited)}`);
+
+      await openMergeDialog(page, faReflection);
+      let state = await page.evaluate(dialogState);
+      if (state.merge.disabled) {
+        state = await clickDialogAction(page, "select-all");
+      }
+      assert(state.merge.disabled === false, `Merge Changes stayed disabled in fa: ${JSON.stringify(state.merge)}`);
+      await installMergeCapture(page);
+      await page.evaluate(`(() => {
+        document.querySelector("[data-scenario-merge-dialog] [data-scenario-merge]")?.click();
+        return true;
+      })()`);
+      // Locale-free ending detection: the dialog unmounts on success, and stays open with its own refusal.
+      const ending = await page.evaluate(`(async () => {
+        const deadline = Date.now() + 30000;
+        while (Date.now() < deadline) {
+          const dialog = document.querySelector("[data-scenario-merge-dialog]");
+          if (!dialog || !dialog.open) return { applied: true };
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+        const dialog = document.querySelector("[data-scenario-merge-dialog]");
+        return { applied: false, notice: (dialog?.querySelector("[data-scenario-notice]")?.textContent || "").trim() };
+      })()`, { awaitPromise: true });
+      assert(ending.applied === true, `the fa merge neither applied nor refused: ${JSON.stringify(ending)}`);
+
+      const painted = await readPaintedNotice(page);
+      const captured = await page.evaluate(`(() => (window.__sch18Merge || []).slice())()`);
+      const apply = captured[captured.length - 1] ?? null;
+      assert(apply && apply.status === 200, `no fa 200 apply answer captured: ${JSON.stringify(apply)}`);
+      const answer = apply.body ?? {};
+      assert((answer.next_action_keys ?? []).includes("open_and_schedule_source"),
+        `the fa apply answer carries no p.23 instruction id: ${JSON.stringify(answer.next_action_keys)}`);
+      assert(answer.source?.project_id === "preview-rps-01", `fa merge source: ${JSON.stringify(answer.source)}`);
+      assert(painted.nodes === 1, `the fa register paints ${painted.nodes} operation notices`);
+      assert(painted.state === "ok" && painted.role === "status",
+        `fa notice state/role: ${JSON.stringify({ state: painted.state, role: painted.role })}`);
+      assert(painted.insideRegister, `the fa notice is not inside the register: ${JSON.stringify(painted)}`);
+      const expected = expectedMergeNotice("fa", answer);
+      assert(painted.text === expected,
+        `the painted fa sentence differs from the client's own line:\n  painted:  ${painted.text}\n  expected: ${expected}`);
+      assert(painted.text.includes(NEXT_ACTION_SENTENCES.fa.open_and_schedule_source),
+        "p.23's instruction is absent from the painted fa notice");
+      assert(!/Merge applied/.test(painted.text),
+        `the painted notice still carries the English head: ${painted.text}`);
+      // The service's sentences are journalled English with a Help citation attached
+      // (scenario_merge.py:2013-2021). Painting one in Persian would look like a pass to anyone who only
+      // checked "is there advice", so the citation and the served wording are ruled out explicitly: the
+      // localization must come from the id, which is what DEC-014 means.
+      assert(!/G57535-02|Open and schedule the source project/.test(painted.text),
+        `the fa notice pasted the served English sentence instead of localizing the id: ${painted.text}`);
+      await capture(page, "s16-post-merge-notice-fa");
+      return {
+        locale: pinned?.lang ?? null,
+        reflectionId: faReflection,
+        keys: answer.next_action_keys,
+        operations: answer.counts?.operations ?? null,
+        painted,
+        expected,
+        equal: painted.text === expected,
       };
     });
   } catch (error) {
