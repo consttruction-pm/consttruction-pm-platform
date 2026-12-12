@@ -1,8 +1,11 @@
 # PRO-004 — suspend and resume an activity's progress: clause-by-clause audit and build notes
 
-Branch `feat/line3-pro004-suspend-resume`, head `59eaf38bb` (base `origin/main` `8a9a7a7f3`,
-merged in at `578883fbc`), PR
-[#2415](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2415),
+Branch `feat/line3-pro004-suspend-resume`, code head `59eaf38bb` (base `origin/main` `8a9a7a7f3`,
+merged in at `578883fbc`), PR head `b6b01aec1` — two commits of witness script and evidence over
+the code head, no source line between them — PR
+[#2415](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2415), squash-merged
+into main as `03668e184` on 2026-12-12 with `git diff b6b01aec1 03668e184` empty, so the landed
+tree is the tree both witnesses measured.
 matrix row 118 of `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md`,
 2026-12-12. Work line 3. Owner of the remaining decisions: the platform owner.
 
@@ -167,6 +170,20 @@ reviewer will otherwise trip on: Activity Details puts the pair behind the **Sta
 (`#cp-details [data-detail-tab="status"]`, panel `[data-detail-panel="status"]`), and that panel
 renders the Duration section above the Status one, so the section heading must be read from the
 field's own `section`, not from the panel's first `h3`.
+
+**4.6 CI on the pushed heads and the merge** — `pro004-ci-heads.txt`, queried per SHA rather than
+read off a watcher line. `59eaf38bb` never ran on CI because it predates the PR: every gate and both
+witnesses in §4.1–§4.5 are local to that SHA. The PR workflow ran on the two pushed heads, and both
+returned 9 check-runs completed/success (`test (3.11/3.12/3.13)`, four typechecks, `web`,
+`Vercel Preview Comments`). Commit statuses differ between the heads: `c39ae7199` carried two red
+Vercel deployments for projects this unit does not touch, which is the account's build quota and the
+owner's standing non-blocker, while the merged head `b6b01aec1` shows `Vercel – cubi-web-preview` =
+success and combined = success. PR #2415 was then squash-merged into main as `03668e184` (single
+parent `8a9a7a7f3` — the same main the branch had merged in at `578883fbc`, so no foreign commit
+entered the tree between the measurement and the merge), and
+`git diff b6b01aec1 03668e184` was empty after the merge, which is why no gate or witness was re-run
+for a tree change: the tree that landed is the tree that was measured. The row stays WIRED_WRITE —
+merging a branch does not answer D2 or D3.
 
 ## 5. Open decisions for the owner (costed; nothing below was changed silently)
 
