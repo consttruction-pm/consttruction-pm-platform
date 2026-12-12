@@ -420,9 +420,41 @@ async function openDialogByChord(page) {
   return { state: await dialogState(page), writesBeforeOpen: before };
 }
 
+/**
+ * Wrap the dialog primitives on the page so a dialog that vanishes can be pinned to whoever did it.
+ * The shell re-renders on every write, which replaces the dialog node, and the reopen is a separate
+ * call from the render; without this the witness can only report "it is not open" and not which of
+ * close(), cancel or a skipped showModal() on a detached node left it that way.
+ */
+async function installDialogTrace(page) {
+  return page.evaluate(`(() => {
+    if (window.__cb22Trace) return "already";
+    const trace = window.__cb22Trace = { showModal: [], close: [], cancel: [] };
+    for (const method of ["showModal", "close"]) {
+      const original = HTMLDialogElement.prototype[method];
+      HTMLDialogElement.prototype[method] = function (...args) {
+        trace[method].push({ dialog: this.dataset?.desktopDialog ?? null, inDocument: document.contains(this), wasOpen: this.open, at: Date.now() });
+        return original.apply(this, args);
+      };
+    }
+    document.addEventListener("cancel", (event) => trace.cancel.push({ dialog: event.target?.dataset?.desktopDialog ?? null }), true);
+    return "installed";
+  })()`);
+}
+
+async function dialogTrace(page) {
+  return page.evaluate(`(() => {
+    const trace = window.__cb22Trace;
+    if (!trace) return null;
+    const tail = (list) => (list || []).slice(-6);
+    return { showModal: tail(trace.showModal), close: tail(trace.close), cancel: tail(trace.cancel), dialogs: [...document.querySelectorAll("dialog")].map((item) => [item.dataset?.desktopDialog ?? "?", item.open]) };
+  })()`);
+}
+
 /** Press one of the dialog's list actions, which keeps the dialog open and re-renders it. */
 async function applyAction(page, value) {
   const before = writes();
+  await installDialogTrace(page);
   const clicked = await page.evaluate(`(() => {
     const button = document.querySelector(${JSON.stringify(DIALOG)} + ' [name="chartBoxAction"][value="${value}"]');
     if (!button) return "missing";
@@ -433,9 +465,11 @@ async function applyAction(page, value) {
   assert(clicked === "clicked", `apply ${value}: ${clicked}`);
   await page.waitFor(
     `Boolean(document.querySelector(${JSON.stringify(DIALOG)})?.open)`,
-    "chart-box-template dialog still open after the action",
+    `chart-box-template dialog to be open again after ${value}`,
     15000,
-  );
+  ).catch(async (error) => {
+    throw new Error(`${error.message} :: trace ${JSON.stringify(await dialogTrace(page))}`);
+  });
   await sleep(500);
   return { writesBefore: before, writesAfter: writes() };
 }
@@ -648,17 +682,38 @@ async function main() {
     assert(baseline.order.length, `the painted box carries no elements: ${JSON.stringify(baseline)}`);
 
     // Every size claim in this run is a per-element claim, and a layout whose rows all carry the same
-    // size cannot show a flattening defect at all - which is exactly how a previous run's damage hid
-    // one. Give each element the product's own default size through the dialog, so from here on the
-    // grid, the sample box, the paint and the stored layout have four different numbers to agree on.
+    // size - or that has been driven down to one element by an earlier run - cannot show a flattening
+    // or a reordering defect at all. Set the box up through the dialog's own controls first: Add until
+    // the five information types are present, then give each one the product's default size. Setup is
+    // allowed to work around a dialog the shell drops (it reopens through the menu) and records what
+    // it had to do; the scored Add/Delete claims in S6 are held to the stricter rule.
     const DEFAULT_SIZES = {
       // apps/web/src/workspace-presentation.ts DEFAULT_CHART_BOX_SIZES.
       code: [92, 14], name: [184, 16], activities: [104, 14], sequence: [80, 14], revision: [72, 14],
     };
     const prime = await openDialogByMenu(page);
-    if (new Set(prime.rows.map((row) => `${row.width}x${row.height}`)).size < prime.rows.length) {
+    const flat = new Set(prime.rows.map((row) => `${row.width}x${row.height}`)).size < prime.rows.length;
+    if (flat || prime.rows.length < Object.keys(DEFAULT_SIZES).length) {
       const asFound = { rows: prime.rows.map((row) => [row.field, row.width, row.height]), stored: stored?.sizes ?? null };
-      for (const row of prime.rows) {
+      const setup = { adds: [], reopens: 0 };
+      for (let round = 0; round < Object.keys(DEFAULT_SIZES).length; round += 1) {
+        let current = await dialogState(page);
+        if (!current.open) {
+          current = await openDialogByMenu(page);
+          setup.reopens += 1;
+        }
+        const option = current.addOptions[0];
+        if (!option) break;
+        await page.evaluate(`(() => {
+          const select = document.querySelector(${JSON.stringify(DIALOG)} + " [data-chart-box-add-field]");
+          select.value = ${JSON.stringify(option)};
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        })()`);
+        const step = await applyAction(page, "add").catch((error) => ({ error: String(error && error.message ? error.message : error) }));
+        setup.adds.push([option, step?.error ? "left the dialog" : "ok"]);
+      }
+      const shown = await dialogState(page);
+      for (const row of shown.rows) {
         const want = DEFAULT_SIZES[row.field];
         assert(want, `the dialog offers an element with no documented default size: ${row.field}`);
         await setFieldInput(page, "width", row.field, want[0]);
@@ -667,15 +722,15 @@ async function main() {
       const primed = await submitDialog(page);
       const paintedPrime = await ensureChartView(page).then(() => paintedBox(page));
       const storedPrime = needStored(await storedLayout(page), "the priming submit stored nothing");
-      for (const row of prime.rows) {
+      for (const row of shown.rows) {
         const kept = storedPrime.sizes?.[row.field];
         assert(kept?.width === DEFAULT_SIZES[row.field][0] && kept?.height === DEFAULT_SIZES[row.field][1], `priming stored ${JSON.stringify(kept)} for ${row.field}`);
       }
       report.baseline.asFound = asFound;
-      report.baseline.primed = { writes: [primed.writesBefore, primed.writesAfter], revision: storedPrime.revision, sizes: storedPrime.sizes };
+      report.baseline.primed = { writes: [primed.writesBefore, primed.writesAfter], revision: storedPrime.revision, sizes: storedPrime.sizes, setup };
       report.baseline.painted = paintedPrime;
       report.baseline.stored = storedPrime;
-      log(`  primed distinct sizes: ${JSON.stringify(storedPrime.sizes)}`);
+      log(`  primed ${shown.rows.length} elements at distinct sizes, setup ${JSON.stringify(setup)}`);
     }
 
     recover = async () => {
@@ -832,6 +887,14 @@ async function main() {
     await scenario("S6", "Add puts a type in the box, Delete takes it out, and a one-element box refuses to empty", async () => {
       const state = await openDialogByMenu(page);
       const missing = state.addOptions[0];
+      // The rendered grid is the shell's own presentation and the layout route is the server's. Read
+      // both before touching anything: if they already disagree here, the collapse was introduced
+      // above, and the numbers below have to be attributed to the right submit.
+      const storedBeforeS6 = (await storedLayout(page))?.sizes ?? null;
+      note("shell vs server at S6 open", {
+        grid: state.rows.map((row) => [row.field, `attr ${row.widthAttr}x${row.heightAttr}`, `prop ${row.width}x${row.height}`]),
+        server: Object.entries(storedBeforeS6 ?? {}).map(([field, size]) => [field, `${size.width}x${size.height}`]),
+      });
       assert(missing, "no information type is offered for Add, so the palette was never tested");
       const added = await page.evaluate(`(() => {
         const select = document.querySelector(${JSON.stringify(DIALOG)} + " [data-chart-box-add-field]");
@@ -852,6 +915,20 @@ async function main() {
         throw error;
       });
       assert(addWrite.writesAfter > addWrite.writesBefore, "Add issued no layout write");
+      // Help gives every element its own Width and Height (pages.txt:29786-29789), so Add brings one
+      // line in and changes none of the others: each element already in the box keeps the size the
+      // server held for it and the new one arrives at its documented default. Read off the stored
+      // layout right after the write, because that is the map the next dialog render is built from.
+      const afterAdd = needStored(await storedLayout(page), "Add left nothing stored");
+      const beforeSizes = Object.fromEntries(state.rows.map((row) => [row.field, [row.width, row.height]]));
+      const sizeMap = (sizes) => Object.entries(sizes ?? {}).map(([field, size]) => [field, `${size.width}x${size.height}`]);
+      note("sizes across the Add", { before: beforeSizes, after: sizeMap(afterAdd.sizes) });
+      for (const [field, size] of Object.entries(beforeSizes)) {
+        const kept = afterAdd.sizes?.[field];
+        assert(kept && kept.width === size[0] && kept.height === size[1], `Add of ${missing} moved ${field} from ${size.join("x")} to ${JSON.stringify(kept)}`);
+      }
+      const newSize = afterAdd.sizes?.[missing];
+      assert(`${newSize?.width}x${newSize?.height}` === DEFAULT_SIZES[missing].join("x"), `Add stored ${JSON.stringify(newSize)} for ${missing}, Help's default is ${DEFAULT_SIZES[missing].join("x")}`);
       const grown = await dialogState(page);
       assert(grown.rows.some((row) => row.field === missing), `Add did not put ${missing} in the grid: ${JSON.stringify(grown.rows.map((row) => row.field))}`);
       assert(grown.sampleOrder.includes(missing), "the sample box did not gain the type");
@@ -883,16 +960,33 @@ async function main() {
       // applyAction reports a disabled control by name, and a refused Delete must report exactly that
       // rather than write an empty box.
       assert(/apply delete: disabled/.test(afterGuard), `Delete on the last element reported ${JSON.stringify(afterGuard)}`);
-      // Put the rest back through the same control so the run leaves a full box for S7.
+      // Put the rest back through the same control so the run leaves a full box for S7. An Add that
+      // loses the dialog is a real defect, and the run has to say what the page was doing at that
+      // moment rather than abort the scenario: the lifecycle trace names which dialog call closed it
+      // and the stored map says whether that submit also flattened the sizes.
       const restored = await dialogState(page);
+      const addSteps = [];
       for (const option of restored.addOptions) {
+        if (!(await dialogState(page)).open) await openDialogByMenu(page);
         await page.evaluate(`(() => {
           const select = document.querySelector(${JSON.stringify(DIALOG)} + " [data-chart-box-add-field]");
           select.value = ${JSON.stringify(option)};
           select.dispatchEvent(new Event("change", { bubbles: true }));
         })()`);
-        await applyAction(page, "add");
+        const step = await applyAction(page, "add").catch(async (error) => ({
+          error: String(error && error.message ? error.message : error),
+          trace: await dialogTrace(page).catch(() => null),
+          dom: (await dialogState(page).catch(() => null))?.dialogs ?? null,
+        }));
+        const held = await storedLayout(page).catch(() => null);
+        addSteps.push([option, step?.error ?? "ok", held?.revision ?? null, sizeMap(held?.sizes), step?.trace ?? null]);
       }
+      note("restore adds", addSteps);
+      // Help keeps the dialog open across a list action so the box can be built up row by row
+      // (pages.txt:7180 is a repeated choose-then-edit procedure). An Add that dismisses it fails the
+      // unit even when the write landed, so the trace above is recorded and the claim is still made.
+      const dropped = addSteps.filter(([, outcome]) => outcome !== "ok");
+      assert(!dropped.length, `Add dismissed the chart box dialog ${dropped.length} time(s): ${JSON.stringify(dropped.map(([field, outcome]) => [field, outcome]))}`);
       const full = await dialogState(page);
       assert(full.rows.length === 5, `the box came back to ${full.rows.length} elements`);
       const stored = needStored(await storedLayout(page), "the Add/Delete round-trip left no stored box");
