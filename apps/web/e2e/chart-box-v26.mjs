@@ -180,6 +180,19 @@ async function settleWrites(page, { since = writes(), quietMs = 900, maxMs = 800
   return { issued: last - since, total: last };
 }
 
+/** The revision the layout route holds, polled until it stops moving so an in-flight publish is counted. */
+async function settledRevision(page) {
+  let last = null;
+  let stable = 0;
+  for (let attempt = 0; attempt < 14 && stable < 2; attempt += 1) {
+    const current = (await storedLayout(page).catch(() => null))?.revision ?? null;
+    if (current === last) stable += 1;
+    else { last = current; stable = 0; }
+    await sleep(220);
+  }
+  return last;
+}
+
 /** Each layout POST paired with the status the layout route answered it with. */
 function writeLedger() {
   return layoutWrites.map((write) => {
@@ -507,6 +520,8 @@ async function dialogTrace(page) {
 /** Press one of the dialog's list actions, which keeps the dialog open and re-renders it. */
 async function applyAction(page, value) {
   const before = writes();
+  const revisionBefore = await settledRevision(page);
+  const atBaseline = Date.now();
   await installDialogTrace(page);
   const clicked = await page.evaluate(`(() => {
     const button = document.querySelector(${JSON.stringify(DIALOG)} + ' [name="chartBoxAction"][value="${value}"]');
@@ -516,6 +531,7 @@ async function applyAction(page, value) {
     return "clicked";
   })()`);
   assert(clicked === "clicked", `apply ${value}: ${clicked}`);
+  const atClick = Date.now();
   await page.waitFor(
     `Boolean(document.querySelector(${JSON.stringify(DIALOG)})?.open)`,
     `chart-box-template dialog to be open again after ${value}`,
@@ -525,16 +541,23 @@ async function applyAction(page, value) {
   });
   await sleep(500);
   const settled = await settleWrites(page, { since: before });
-  // One click of one of Help's six controls is one accepted write. A second write behind the first is
-  // the same edit published twice: before the serial publish it showed up as a refused revision, and
-  // after it it silently spends a layout revision, so the count is scored rather than the direction.
-  assert(settled.issued === 1, `apply ${value} issued ${settled.issued} layout write(s), not one (${settled.total} total)`);
-  return { writesBefore: before, writesAfter: settled.total, issued: settled.issued };
+  // One click of one of Help's six controls is one accepted write. The stored revision, not the request
+  // counter, is what says so: this page's writes sit 1.4-2.1 s in flight, and a network event recorded
+  // that late can fall outside the settle window and read as no write at all (which is what run T did).
+  // The layout route moves exactly once per accepted publish whatever the event stream does, and a
+  // publish refused for a duplicate revision is caught by apiFailures rather than here.
+  const revisionAfter = await settledRevision(page);
+  assert(revisionAfter - revisionBefore === 1, `apply ${value} moved the stored layout revision ${revisionBefore} -> ${revisionAfter}, not the one accepted publish a click owes (${settled.issued} write(s) recorded ${atClick - atBaseline} ms after the baseline, ${settled.total} total)`);
+  return {
+    writesBefore: before, writesAfter: settled.total, issued: settled.issued,
+    revisionBefore, revisionAfter, clickAfterBaselineMs: atClick - atBaseline,
+  };
 }
 
 /** Submit through OK, which applies the patch and closes the dialog. */
 async function submitDialog(page) {
   const before = writes();
+  const revisionBefore = await settledRevision(page);
   const clicked = await page.evaluate(`(() => {
     const button = document.querySelector(${JSON.stringify(DIALOG)} + " [data-dialog-ok]");
     if (!button) return "missing";
@@ -545,9 +568,14 @@ async function submitDialog(page) {
   for (let attempt = 0; attempt < 40 && (await dialogState(page)).open; attempt += 1) await sleep(150);
   await sleep(700);
   const settled = await settleWrites(page, { since: before });
-  // The same rule as the six controls: pressing OK applies the dialog once.
-  assert(settled.issued === 1, `OK issued ${settled.issued} layout write(s), not one (${settled.total} total)`);
-  return { writesBefore: before, writesAfter: settled.total, issued: settled.issued };
+  // The same rule as the six controls, on the same measure: pressing OK applies the dialog once, which
+  // is the stored revision moving by exactly one.
+  const revisionAfter = await settledRevision(page);
+  assert(revisionAfter - revisionBefore === 1, `OK moved the stored layout revision ${revisionBefore} -> ${revisionAfter}, not the one accepted publish a submit owes (${settled.issued} write(s) recorded, ${settled.total} total)`);
+  return {
+    writesBefore: before, writesAfter: settled.total, issued: settled.issued,
+    revisionBefore, revisionAfter,
+  };
 }
 
 async function setFieldInput(page, kind, field, value) {
@@ -1033,7 +1061,6 @@ async function main() {
       const before = await storedLayout(page);
       await selectRow(page, moved);
       const applied = await applyAction(page, "shift-down");
-      assert(applied.writesAfter > applied.writesBefore, `Shift Down issued no layout write (${applied.writesBefore} -> ${applied.writesAfter})`);
       const after = await dialogState(page);
       const want = [...from];
       want.splice(1, 1);
@@ -1080,7 +1107,7 @@ async function main() {
       assert(!(settled.postedWidths ?? []).length, `the dialog renders its Width controls under one shared name (${JSON.stringify(settled.widthNames)}), which is how one remembered value reaches every row`);
       await capture(page, "s4-shift-down");
       await closeDialog(page);
-      return { from, to: want, moved, revision: [before?.revision ?? null, stored.revision], writes: [applied.writesBefore, applied.writesAfter] };
+      return { from, to: want, moved, revision: [before?.revision ?? null, stored.revision], writes: [applied.writesBefore, applied.writesAfter], publish: [applied.revisionBefore, applied.revisionAfter] };
     });
 
     await scenario("S5", "Width and Height typed on a row reach the painted box and the stored layout", async () => {
@@ -1120,7 +1147,6 @@ async function main() {
         };
       })()`));
       const submitted = await submitDialog(page);
-      assert(submitted.writesAfter > submitted.writesBefore, `OK issued no layout write (${submitted.writesBefore} -> ${submitted.writesAfter})`);
       assert(!(await dialogState(page)).open, "OK left the dialog open");
       const painted = await ensureChartView(page).then(() => paintedBox(page));
       const line = painted.sizes.find((item) => item.field === field);
@@ -1160,10 +1186,9 @@ async function main() {
         const victim = grid.rows[grid.rows.length - 1].field;
         await selectRow(page, victim);
         const freeWrite = await applyAction(page, "delete");
-        assert(freeWrite.writesAfter > freeWrite.writesBefore, "the freeing Delete issued no layout write");
         const heldDelete = needStored(await storedLayout(page), "the freeing Delete left nothing stored");
         grid = await dialogState(page);
-        note("freed a type with Delete", { victim, template: heldDelete.template, sizes: sizeMapOf(heldDelete.sizes), addOptions: grid.addOptions });
+        note("freed a type with Delete", { victim, publish: [freeWrite.revisionBefore, freeWrite.revisionAfter], template: heldDelete.template, sizes: sizeMapOf(heldDelete.sizes), addOptions: grid.addOptions });
         assert(!heldDelete.template.includes(victim), `the server still holds ${victim}: ${JSON.stringify(heldDelete.template)}`);
         assert(grid.addOptions.includes(victim), `${victim} left the box but the palette never offered it again: ${JSON.stringify(grid.addOptions)}`);
         // An element the user never touched keeps its own size across a Delete of a different one -
@@ -1201,14 +1226,13 @@ async function main() {
         note("Add submit left", { open: after.open, present: after.present, dialogs: after.dialogs, rows: after.rows.map((row) => [row.field, `attr ${row.widthAttr}x${row.heightAttr}`, `prop ${row.width}x${row.height}`]), writesNow: writes() });
         throw error;
       });
-      assert(addWrite.writesAfter > addWrite.writesBefore, "Add issued no layout write");
       // Help gives every element its own Width and Height (pages.txt:29786-29789), so Add brings one
       // line in and changes none of the others: each element already in the box keeps the size the
       // server held for it and the new one arrives at its documented default. Read off the stored
       // layout right after the write, because that is the map the next dialog render is built from.
       const afterAdd = needStored(await storedLayout(page), "Add left nothing stored");
       const beforeSizes = Object.fromEntries(grid.rows.map((row) => [row.field, [row.width, row.height]]));
-      note("sizes across the Add", { before: beforeSizes, after: sizeMapOf(afterAdd.sizes) });
+      note("sizes across the Add", { publish: [addWrite.revisionBefore, addWrite.revisionAfter], before: beforeSizes, after: sizeMapOf(afterAdd.sizes) });
       for (const [field, size] of Object.entries(beforeSizes)) {
         const kept = afterAdd.sizes?.[field];
         assert(kept && kept.width === size[0] && kept.height === size[1], `Add of ${missing} moved ${field} from ${size.join("x")} to ${JSON.stringify(kept)}`);
@@ -1231,7 +1255,7 @@ async function main() {
       assert(paintedAfterAdd.order.includes(missing), `the painted box is ${JSON.stringify(paintedAfterAdd.order)}`);
       await selectRow(page, missing);
       const deleteWrite = await applyAction(page, "delete");
-      assert(deleteWrite.writesAfter > deleteWrite.writesBefore, "Delete issued no layout write");
+      note("Delete published one revision", { revision: [deleteWrite.revisionBefore, deleteWrite.revisionAfter], writesRecorded: deleteWrite.issued });
       const shrunk = await dialogState(page);
       assert(!shrunk.rows.some((row) => row.field === missing), `Delete left ${missing} in the box: ${JSON.stringify(shrunk.rows.map((row) => row.field))}`);
       // Help's box is a box, not an empty frame: keep deleting until one element is left and the
@@ -1320,7 +1344,11 @@ async function main() {
       await closeDialog(page);
       const wroteOnReload = (await settleWrites(page)).total - writesAtStart;
       assert(wroteOnReload === 0, `the reload path issued ${wroteOnReload} layout write(s); Help's reload reads the stored box back and saves nothing`);
-      return { revision: before.revision, order: before.template, sizes: before.sizes, launcherReentry: reentered, writesOnReload: wroteOnReload };
+      // The counter above can only under-report a write that the page records late; the revision the
+      // layout route settles on cannot, so the read-only claim is scored on it too.
+      const revisionAfterReload = await settledRevision(page);
+      assert(revisionAfterReload === before.revision, `the reload path moved the stored layout revision ${before.revision} -> ${revisionAfterReload}; Help's reload reads the box back and saves nothing`);
+      return { revision: before.revision, revisionAfterReload, order: before.template, sizes: before.sizes, launcherReentry: reentered, writesOnReload: wroteOnReload };
     });
 
     await scenario("S8", "Cancel writes nothing and leaves the painted box exactly as it was", async () => {
