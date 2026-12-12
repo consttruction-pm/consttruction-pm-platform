@@ -1,0 +1,212 @@
+# Gantt `INVALID_GANTT_DATA` — Root-Cause Analysis and Fix
+
+**Date:** 2026-12-12
+**Branch:** `feat/stage2-ai-assistant-v1-completion`
+**Affected project:** `CUBI-REF-003` (Advanced Materials Manufacturing Facility), revision 1
+**Reported activities:** `CUBI-REF-003-ACT-0056`, `CUBI-REF-003-ACT-0140`
+**Owner slice:** Shared Core schedule calculation (`src/construction_pm/scheduling/forward_pass.py`)
+
+---
+
+## 1. Symptom
+
+Opening `/app?project=CUBI-REF-003` rendered no activity table. The workspace client
+aborted with `INVALID_GANTT_DATA`, thrown by `validateGanttData` in
+`apps/web/src/workspace-model.ts:1152-1167` when `finish < start`.
+
+Two activities published an inverted bar:
+
+| activity | gantt start | gantt finish | inverted |
+| --- | --- | --- | --- |
+| `CUBI-REF-003-ACT-0056` | 2025-10-20 | 2025-10-18 | yes |
+| `CUBI-REF-003-ACT-0140` | 2026-11-16 | 2026-11-14 | yes |
+
+This is **not** a workbook/XLSX serialization defect. The `activities` sheet has no
+column for computed early dates, so the inverted pair cannot be written to a file;
+the defect is produced by the schedule calculation and published through
+`GET /api/v2/workspace/control-room/read`.
+
+## 2. Root cause
+
+`forward_pass()` normalized a **completed** activity's recorded actual dates through
+the activity calendar, using two normalizations that move in opposite directions:
+
+```python
+# src/construction_pm/scheduling/forward_pass.py (before)
+if completed:
+    start = activity_resolver.normalize_start(activity.actual_start)    # -> next working day
+    finish = activity_resolver.normalize_finish(activity.actual_finish) # -> previous working day
+```
+
+- `normalize_start` (`scheduling/calendar.py:400-410`) moves a date **forward** to the
+  first working day.
+- `normalize_finish` (`scheduling/calendar.py:412-422`) moves a date **backward** to the
+  last working day.
+
+When a completed activity's actual start and actual finish both fall on the **same
+non-working day**, the two endpoints move apart in opposite directions and cross. The
+result is `start > finish` — an impossible interval that the client validator rejects.
+
+### Why these two activities
+
+Both are `Completed`, `percent_complete = 100`, `remaining_duration = 0`, planned
+duration 3 working days, and both are assigned to `CUBI-REF-003-CAL-SITE`, whose
+working week is **Monday–Saturday** (`working_weekdays = [0,1,2,3,4,5]`) with
+2026-01-01 as a holiday. Sunday is the only non-working weekday.
+
+Both recorded their actuals on a **Sunday**:
+
+| activity | actual start | actual finish | weekday | working day? |
+| --- | --- | --- | --- | --- |
+| `ACT-0056` | 2025-10-19 | 2025-10-19 | Sunday | no |
+| `ACT-0140` | 2026-11-15 | 2026-11-15 | Sunday | no |
+
+Normalization therefore produced:
+
+- `ACT-0056`: start → Mon 2025-10-20, finish → Sat 2025-10-18 (**inverted**)
+- `ACT-0140`: start → Mon 2026-11-16, finish → Sat 2026-11-14 (**inverted**)
+
+These are exactly the values the published snapshot returned.
+
+### Wider blast radius
+
+The same normalization silently corrupted the recorded actual finish of **70 of the
+139 completed activities** in this project (see `before-after.json`). Those bars were
+not inverted, so they never tripped the validator, but they published a finish date
+the project never recorded — for example `ACT-0001` recorded an actual finish of
+Sat 2025-02-08 and published Fri 2025-02-07.
+
+The two reported activities are the visible symptom of a systematic fidelity defect.
+
+## 3. Correct domain behaviour
+
+Actual dates are **recorded history, not schedule placements**. Work that already
+happened occurred on the recorded days even when the calendar marks them non-working;
+a completed activity cannot be moved to a different day. Normalizing them is wrong in
+principle and unsafe in practice, because the two endpoints are normalized in opposite
+directions.
+
+For a completed activity the early dates **are** its actual dates — this is the P6
+semantic (`Early Start = Actual Start`, `Early Finish = Actual Finish`). They are not
+"legitimately unavailable"; the scheduling engine was manufacturing an invalid interval
+from valid input.
+
+`Activity` already guarantees the recorded interval is valid
+(`activity.py:173-174`: `actual_finish must not precede actual_start`), so preserving
+the actuals verbatim can never produce an inversion.
+
+## 4. Fix
+
+`src/construction_pm/scheduling/forward_pass.py` — the completed branch now preserves
+the recorded actual dates:
+
+```python
+if completed:
+    if activity.actual_start is None or activity.actual_finish is None:
+        raise ValueError("completed activity requires actual dates")
+    # Actual dates are recorded history, not schedule placements. Work
+    # that is already finished happened on the recorded days even when
+    # the calendar marks them non-working, so they are never normalized.
+    # Normalizing them is unsafe in both directions at once:
+    # normalize_start moves forward and normalize_finish moves backward,
+    # so actuals on a non-working day cross and produce start > finish.
+    # Activity guarantees actual_finish >= actual_start, so the recorded
+    # interval is always valid and is preserved verbatim here.
+    start = activity.actual_start
+    finish = activity.actual_finish
+    remaining_start = None
+    remaining_finish = None
+```
+
+**Scope of the change:** the completed branch only. In-progress and not-started
+activities still normalize through the calendar, which is correct — their remaining
+work has not happened yet and must be placed on working days. Actual dates, remaining
+durations, relationships, constraints, calendars, baseline values, progress and
+out-of-sequence semantics are all untouched.
+
+**Why this is not a workaround:** no validation was weakened, no error suppressed, no
+date swapped, and no source data changed. The engine now publishes the dates the
+project actually recorded, which is what the domain requires.
+
+## 5. Verification
+
+### 5.1 Before / after on the two reported activities
+
+Live read route, `GET /api/v2/workspace/control-room/read`, project `CUBI-REF-003`:
+
+| activity | before (start → finish) | after (start → finish) | recorded actuals | total float |
+| --- | --- | --- | --- | --- |
+| `ACT-0056` | 2025-10-20 → 2025-10-18 (inverted) | 2025-10-19 → 2025-10-19 | 2025-10-19 → 2025-10-19 | 263 (unchanged) |
+| `ACT-0140` | 2026-11-16 → 2026-11-14 (inverted) | 2026-11-15 → 2026-11-15 | 2026-11-15 → 2026-11-15 | 2 (unchanged) |
+
+Late dates and total float are unchanged for both, so the backward pass and float
+calculation are unaffected.
+
+### 5.2 Project-wide consistency (live read route, 180 activities)
+
+| check | result |
+| --- | --- |
+| inverted bars | **0** (was 2) |
+| invalid `progressPercent` | 0 |
+| non-boolean `critical` | 0 |
+| inverted `activity.early_*` cells | 0 |
+| dangling relationship endpoints | 0 |
+| activities with unresolved `wbs_id` | 0 |
+| activities with negative float | 3 (valid, reportable) |
+
+Every bar now satisfies every condition `validateGanttData` applies.
+
+### 5.3 Tests
+
+`tests/scheduling/test_completed_activity_actual_dates.py` — 29 focused regression
+tests, all passing. They cover the two reported activities with the exact persisted
+calendar and dates, completed activities on non-working days and holidays, a 14-day
+sweep proving no day can invert, predecessor/successor interaction, out-of-sequence
+progress, negative float, the refusal path for a completed activity missing an actual
+date, the full `schedule()` path, and the workspace validator contract.
+
+**The tests were proved to catch the defect:** with the fix temporarily reverted,
+16 of the 29 fail; with the fix applied, all 29 pass.
+
+### 5.4 Gates
+
+| gate | command | result |
+| --- | --- | --- |
+| New regression suite | `pytest tests/scheduling/test_completed_activity_actual_dates.py` | 29 passed |
+| Scheduling suite | `pytest tests/scheduling/` | 1669 passed, 32 skipped |
+| p6 suite | `pytest tests/p6/` | 147 passed |
+| backend_p0 + architecture | `pytest tests/backend_p0/ tests/architecture/` | 142 passed |
+| Authoritative schedule | 6 schedule suites | 167 passed |
+| Progress / workspace / round-trip | 7 suites | 72 passed |
+| Exchange + fidelity | 6 suites | 89 passed |
+| TypeScript | `npm run typecheck` | clean |
+| Web tests | `npm test` | 2062 + 16 passed, 0 failed |
+| Production build | `npm run build` | 5 bundles emitted |
+
+## 6. Files changed
+
+| file | change |
+| --- | --- |
+| `src/construction_pm/scheduling/forward_pass.py` | completed branch preserves recorded actual dates |
+| `tests/scheduling/test_completed_activity_actual_dates.py` | new — 29 regression tests |
+| `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/before-after.json` | new — per-activity before/after evidence |
+| `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/ROOT-CAUSE.md` | new — this document |
+
+## 7. Remaining limitations
+
+1. **No browser screenshot.** The fix was verified over the live HTTP read route against
+   an isolated copy of the preview database, which is the surface that produced the
+   defective values. The client validator contract is asserted in a test rather than by
+   a rendered screenshot.
+2. **Preview verification used an isolated copy.** `.preview/cubi-preview.sqlite3` was
+   copied to a temporary path and the server was pointed at the copy; the user's source
+   project was never written to.
+3. **`workspace-model.ts` still aborts the whole workspace on a single invalid bar.**
+   The probe recorded this as a separate defect (`workspace-aborts-on-a-single-invalid-bar`):
+   `withActivities` validates every row up front, so one bad row prevents the table from
+   rendering instead of degrading that row. The scheduling fix removes the cause for this
+   project, but the client remains all-or-nothing. That is a separate slice and was not
+   changed here.
+4. **70 activities now publish a different (correct) finish date.** Any downstream
+   consumer that cached the previously truncated values will see a change; the new values
+   are the ones the project recorded.

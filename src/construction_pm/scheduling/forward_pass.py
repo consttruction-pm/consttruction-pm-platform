@@ -639,8 +639,16 @@ def forward_pass(
         if completed:
             if activity.actual_start is None or activity.actual_finish is None:
                 raise ValueError("completed activity requires actual dates")
-            start = activity_resolver.normalize_start(activity.actual_start)
-            finish = activity_resolver.normalize_finish(activity.actual_finish)
+            # Actual dates are recorded history, not schedule placements. Work
+            # that is already finished happened on the recorded days even when
+            # the calendar marks them non-working, so they are never normalized.
+            # Normalizing them is unsafe in both directions at once:
+            # normalize_start moves forward and normalize_finish moves backward,
+            # so actuals on a non-working day cross and produce start > finish.
+            # Activity guarantees actual_finish >= actual_start, so the recorded
+            # interval is always valid and is preserved verbatim here.
+            start = activity.actual_start
+            finish = activity.actual_finish
             remaining_start = None
             remaining_finish = None
         elif progressed:
