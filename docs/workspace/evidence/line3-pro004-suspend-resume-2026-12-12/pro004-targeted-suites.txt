@@ -1,0 +1,22 @@
+﻿........................................................................ [ 90%]
+........                                                                 [100%]
+80 passed in 27.13s
+TARGETED_EXIT=0
+py.exe : Traceback (most recent call last):
+At C:\Users\SAAM FF\AppData\Local\cubi-gates\pro004-run2.ps1:39 char:3
++   & py -3 -c "import construction_pm, pathlib; print('MODULE_ORIGIN=' ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Traceback (most recent call last)::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  File "<string>", line 1, in <module>
+    import construction_pm, pathlib; print('MODULE_ORIGIN=' + str(pathlib.Path(construction_pm.__file__)) )
+                                                                  ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\pathlib\_local.py", line 503, in __init__
+    super().__init__(*args)
+    ~~~~~~~~~~~~~~~~^^^^^^^
+  File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\pathlib\_local.py", line 132, in __init__
+    raise TypeError(
+    ...<2 lines>...
+        f"not {type(path).__name__!r}")
+TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'

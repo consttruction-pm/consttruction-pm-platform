@@ -255,3 +255,22 @@ test("every approved locale formats dates, numbers and sorting with its own conv
     assert.equal(sorted.length, 3, `${locale} collation`);
   }
 });
+
+test("suspend and resume column labels translate in every curated locale", async () => {
+  // Help Ch. 6 *Suspend or resume an activity's progress*, printed page 16 of 61
+  // (PDF page 278): "You can show suspend and resume dates as columns." A column the
+  // Persian planner cannot read is not a column they can use, so the header goes
+  // through the same lookup the rendered table uses.
+  const { localizeWorkspaceLabel } = await import("./workspace-localization.js");
+  const expected: Record<string, Record<string, string>> = {
+    fa: { "Suspend Date": "تاریخ توقف", "Resume Date": "تاریخ ازسرگیری" },
+    de: { "Suspend Date": "Aussetzdatum", "Resume Date": "Wiederaufnahmedatum" },
+    zh: { "Suspend Date": "暂停日期", "Resume Date": "恢复日期" },
+  };
+  for (const [locale, labels] of Object.entries(expected)) {
+    for (const [english, translated] of Object.entries(labels)) {
+      assert.equal(localizeWorkspaceLabel(locale as any, english), translated, `${locale} header for ${english}`);
+    }
+  }
+  assert.equal(localizeWorkspaceLabel("en", "Suspend Date"), "Suspend Date");
+});
