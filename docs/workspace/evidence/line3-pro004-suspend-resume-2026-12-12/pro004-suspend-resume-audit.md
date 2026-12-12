@@ -183,7 +183,9 @@ parent `8a9a7a7f3` — the same main the branch had merged in at `578883fbc`, so
 entered the tree between the measurement and the merge), and
 `git diff b6b01aec1 03668e184` was empty after the merge, which is why no gate or witness was re-run
 for a tree change: the tree that landed is the tree that was measured. The row stays WIRED_WRITE —
-merging a branch does not answer D2 or D3.
+merging a branch does not answer D2 or D3. The docs record that followed landed on main directly and
+its own CI is quoted in `pro004-ci-heads.txt` (8 check-runs completed/success, including
+`postgres-sync`, which the PR heads never ran because the workflow path filters decide the check set).
 
 ## 5. Open decisions for the owner (costed; nothing below was changed silently)
 

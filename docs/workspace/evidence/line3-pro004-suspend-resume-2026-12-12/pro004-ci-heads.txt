@@ -53,3 +53,22 @@ byte-identical to the head every local gate and both witnesses measured, and no
 gate needed re-running for a tree change. origin/main had not moved past 8a9a7a7f3
 between the merge commit 578883fbc and the merge, and `git diff 8a9a7a7f3 origin/main
 -- src apps` was empty before merging.
+
+== post-merge, on main ==
+The matrix/audit record for this unit was pushed straight to main as fbad07fa5
+(docs only: the two files above plus this one). Queried on that SHA:
+check-runs (8 of 8 completed):
+  postgres-sync                             completed/success
+  test (3.11)                               completed/success
+  test (3.12)                               completed/success
+  test (3.13)                               completed/success
+  typecheck (apps/client-sync)              completed/success
+  typecheck (apps/desktop)                  completed/success
+  typecheck (apps/mobile)                   completed/success
+  typecheck (apps/web)                      completed/success
+commit statuses: Vercel – cubi-web-preview=success; combined=success
+postgres-sync appears here and not on the PR heads because the workflow path filters
+decide the check set, not the size of the diff; it was green anyway, which is the point:
+the docs record did not disturb main. The watcher log for this run is
+main-fbad07-ci-watch.txt under %LOCALAPPDATA%\cubi-gates (the numbers above come from a
+separate `gh api` re-query, not from the watcher's DONE line).
