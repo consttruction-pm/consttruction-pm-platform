@@ -597,6 +597,7 @@ async function main() {
     await scenario("05", "a resume date without a suspend date is refused in the pane before any request", async () => {
       const patchesBefore = writes.filter((entry) => entry.method === "PATCH").length;
       await openStatusTab(page, TARGET);
+      const before = await serverRecord(page, TARGET);
       await enterDates(page, { suspend: "", resume: "2026-10-30" });
       await submitPane(page);
       const pane = await paneRead(page);
@@ -604,7 +605,11 @@ async function main() {
       assert(patches === patchesBefore, `a refused entry still sent ${patches - patchesBefore} PATCHes`);
       assert(/suspend date before a resume date/i.test(pane.form.message), `the refusal reads ${JSON.stringify(pane.form.message)}`);
       const stored = await serverRecord(page, TARGET);
-      assert(stored.suspend === RUN && stored.resume === RES, `the stored pair moved under a refused entry: ${JSON.stringify(stored)}`);
+      // Read against the record this scenario found, not the one scenario 03 wrote: a refusal must leave
+      // whatever the planner had stored exactly as it was.
+      assert(stored.suspend === before.suspend && stored.resume === before.resume
+        && stored.revision === before.revision,
+        `the stored pair moved under a refused entry: before ${JSON.stringify([before.suspend, before.resume, before.revision])}, after ${JSON.stringify([stored.suspend, stored.resume, stored.revision])}`);
       await capture(page, "05-resume-without-suspend");
       return { message: pane.form.message, patchCalls: patches - patchesBefore, stored: [stored.suspend, stored.resume] };
     });
@@ -641,6 +646,7 @@ async function main() {
     });
 
     await scenario("08", "the served route applies the same rules and answers with the codes the pane localises", async () => {
+      const untouched = await serverRecord(page, TARGET);
       const rejected = await page.evaluate(`(async () => {
         const path = ${JSON.stringify(`/api/projects/${PROJECT}/p6/activities/`)} + ${JSON.stringify(TARGET)};
         const read = await (await fetch(path, { credentials: "same-origin" })).json();
@@ -668,7 +674,9 @@ async function main() {
       assert(rejected.resumeWithoutSuspend.status === 400 && rejected.resumeWithoutSuspend.code === "SUSPEND_RESUME_RESUME_WITHOUT_SUSPEND", JSON.stringify(rejected.resumeWithoutSuspend));
       assert(rejected.notAfterSuspend.status === 400 && rejected.notAfterSuspend.code === "SUSPEND_RESUME_NOT_AFTER_SUSPEND", JSON.stringify(rejected.notAfterSuspend));
       const stored = await serverRecord(page, TARGET);
-      assert(stored.suspend === RUN && stored.resume === RES, `the rejected writes changed the record: ${JSON.stringify(stored)}`);
+      assert(stored.suspend === untouched.suspend && stored.resume === untouched.resume
+        && stored.revision === untouched.revision,
+        `the rejected writes changed the record: ${JSON.stringify(untouched)} became ${JSON.stringify(stored)}`);
       // Help's own window rule: a Level of Effort activity cannot hold the pair. The preview fixture has
       // one, so the code is read from the record the pane would have edited.
       const typeRule = await page.evaluate(`(async () => {

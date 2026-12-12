@@ -737,6 +737,86 @@ def test_materializer_preserves_activity_state_fields():
     assert activity.leveling_priority is ActivityLevelingPriority.HIGH
 
 
+def _suspend_snapshot(**activity_overrides):
+    """One progressed activity published the way Tools > Schedule publishes it, with the pair."""
+
+    suspend = activity_overrides.pop("suspend_date", date(2026, 9, 6))
+    resume = activity_overrides.pop("resume_date", date(2026, 9, 9))
+    fields = {
+        "actual_start": date(2026, 9, 1),
+        "status": ActivityStatus.IN_PROGRESS,
+        "activity_type": ActivityType.TASK_DEPENDENT,
+        "suspend_date": suspend,
+        "resume_date": resume,
+    }
+    fields.update(activity_overrides)
+    source = AuthoritativeScheduleInput(
+        snapshot_id="S-SUSPEND",
+        tenant_id="T-1",
+        project_id="P-1",
+        project_revision=2,
+        mode=AuthoritativeScheduleMode.DATE_BASED,
+        project_calendar=CalendarReference("CAL-A", "1"),
+        activities=(Activity("A", 10, name="Erect structural steel", **fields),),
+        relationships=(),
+        activity_calendar_assignments=(),
+        project_start=date(2026, 9, 1),
+    )
+    context = CalculationContext(
+        project_id="P-1", project_version=2, calendar_id="CAL-A", calendar_version="1",
+        rules_version="rules-1", engine_version="engine-1", timezone="UTC",
+        calculation_timestamp="2026-09-01T08:00:00+00:00",
+        input_snapshot_id="S-SUSPEND", tenant_id="T-1",
+    )
+    return build_snapshot(source, context, datetime(2026, 9, 1, 8, tzinfo=timezone.utc))
+
+
+def test_publishing_a_run_keeps_the_suspend_pair_on_the_materialized_activity():
+    # Help, *Manually Planning Future Period Assignments* FAQ, printed p.45 of 68: "any work that is
+    # planned to occur during the suspend time is pushed out to the resume date". The forward pass can
+    # only honour that sentence when the two days the Status tab stored survive the publish ->
+    # materialize hop that every authoritative schedule run takes, so this checks both halves of the
+    # hop: the payload names them and the rebuilt model carries them.
+    snapshot = _suspend_snapshot()
+    payload = json.loads(snapshot.canonical_payload)
+    assert payload["activities"][0]["suspend_date"] == "2026-09-06"
+    assert payload["activities"][0]["resume_date"] == "2026-09-09"
+    activity = materialize_schedule_snapshot(
+        snapshot, CalendarResolverRegistry()
+    ).schedule_input.activities[0]
+    assert activity.suspend_date == date(2026, 9, 6)
+    assert activity.resume_date == date(2026, 9, 9)
+
+
+def test_a_snapshot_published_before_the_suspend_days_still_materializes():
+    # Archive-era rows carry neither key (the same compatibility rule the backup restore follows);
+    # materializing one must not invent an interruption.
+    snapshot = _suspend_snapshot()
+    payload = json.loads(snapshot.canonical_payload)
+    for key in ("suspend_date", "resume_date"):
+        payload["activities"][0].pop(key)
+    activity = materialize_schedule_snapshot(
+        _snapshot_with_payload(snapshot, payload), CalendarResolverRegistry()
+    ).schedule_input.activities[0]
+    assert activity.suspend_date is None
+    assert activity.resume_date is None
+
+
+def test_the_materializer_names_a_corrupt_suspend_pair_with_its_own_code():
+    # ``Activity.__post_init__`` rejects the pair, which would escape as a bare ValueError; the
+    # snapshot boundary answers with the code the caller can act on instead.
+    snapshot = _suspend_snapshot()
+    payload = json.loads(snapshot.canonical_payload)
+    payload["activities"][0]["resume_date"] = "2026-09-04"
+    with pytest.raises(
+        SnapshotMaterializationError,
+        match="INVALID_ACTIVITY_SUSPEND_RESUME:SUSPEND_RESUME_NOT_AFTER_SUSPEND",
+    ):
+        materialize_schedule_snapshot(
+            _snapshot_with_payload(snapshot, payload), CalendarResolverRegistry()
+        )
+
+
 def test_materializer_rejects_non_finite_schedule_option_numbers():
     snapshot = make_snapshot()
     payload = json.loads(snapshot.canonical_payload)
