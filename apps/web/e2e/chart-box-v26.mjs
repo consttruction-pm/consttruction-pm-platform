@@ -887,6 +887,11 @@ async function main() {
     await scenario("S6", "Add puts a type in the box, Delete takes it out, and a one-element box refuses to empty", async () => {
       const state = await openDialogByMenu(page);
       const missing = state.addOptions[0];
+    // The last run's real cause sat in report.consoleErrors, where nothing read it: the layout route
+    // answered IMMUTABLE_LAYOUT_REVISION, a rejected save that leaves the shell on a stale revision
+    // and the dialog never reopened. Name the page's own errors inside the scenario that saw them.
+    note("page errors so far", consoleErrors.slice(-4));
+    note("writes counted", writes());
       // The rendered grid is the shell's own presentation and the layout route is the server's. Read
       // both before touching anything: if they already disagree here, the collapse was introduced
       // above, and the numbers below have to be attributed to the right submit.
