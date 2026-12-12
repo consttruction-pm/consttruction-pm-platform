@@ -10,7 +10,8 @@
  * Delete, Shift Up, Shift Down (:29783-29795).
  *
  * This harness therefore never asserts that a label exists. It reads the row off the live View menu,
- * raises the dialog through real CDP key events, and then follows each documented control through to
+ * raises the dialog through real CDP key events and through a click on the toolbar control Help names,
+ * and then follows each documented control through to
  * the box the WBS chart paints, and back out of the browser to the layout the server stored. The
  * stored answer is read over HTTP from the same route the client wrote, so a claim about persistence
  * is a claim about the server, not about a variable in the page.
@@ -291,6 +292,51 @@ async function viewRowModel(page) {
       afterFontRow: items.findIndex((item) => item.getAttribute("data-desktop-item") === "view.font-row"),
     };
   })()`);
+}
+
+/**
+ * Help's Top Layout Toolbar row "Chart Box Template" (pages.txt:3252-3253) is a toolbar control, not
+ * a menu row, so the rail is read as the page renders it: which copy of the control exists (the bar
+ * keeps a second one inside its "More" popup), which group it belongs to, and what it is bound to.
+ */
+async function railRowModel(page) {
+  return page.evaluate(`(() => {
+    const buttons = [...document.querySelectorAll('[data-toolbar-command="toolbar.chart-box"]')];
+    const bar = buttons.find((button) => button.closest(".cp-toolbar-scroll"));
+    if (!bar) return { present: false, copies: buttons.length, inPopupOnly: buttons.length > 0 };
+    const group = bar.closest("[data-toolbar-group]");
+    return {
+      present: true,
+      copies: buttons.length,
+      visible: bar.getClientRects().length > 0,
+      command: bar.getAttribute("data-desktop-command") ?? "",
+      label: (bar.textContent || "").trim().replace(/\\s+/g, " "),
+      title: bar.getAttribute("title") ?? "",
+      disabled: bar.hasAttribute("disabled"),
+      group: group?.getAttribute("data-toolbar-group") ?? "",
+      icon: bar.querySelector("[data-cp-icon]")?.getAttribute("data-cp-icon") ?? "",
+    };
+  })()`);
+}
+
+/** Open the dialog through a real click on the toolbar control, the path the toolbar row claims. */
+async function openDialogByRail(page) {
+  if ((await dialogState(page)).open) assert(await closeDialog(page), "the dialog left open by the previous scenario would not close");
+  await ensureChartView(page);
+  const writesBeforeOpen = writes();
+  const clicked = await page.evaluate(`(() => {
+    const bar = [...document.querySelectorAll('[data-toolbar-command="toolbar.chart-box"]')]
+      .find((button) => button.closest(".cp-toolbar-scroll"));
+    if (!bar) return "missing";
+    if (bar.hasAttribute("disabled")) return "disabled";
+    bar.scrollIntoView({ block: "center", inline: "center" });
+    bar.click();
+    return "clicked";
+  })()`);
+  assert(clicked === "clicked", `toolbar Chart Box control: ${clicked}`);
+  await page.waitForSelector(`${DIALOG}[open]`, "chart-box-template dialog raised from the Top Layout Toolbar", 15000);
+  await sleep(350);
+  return { state: await dialogState(page), writesBeforeOpen };
 }
 
 async function dialogState(page) {
@@ -1386,6 +1432,52 @@ async function main() {
         writes: writes(),
         boxUnchanged: JSON.stringify(paintedBefore.order) === JSON.stringify(paintedAfter.order),
         gridWidth: reopened.rows.find((row) => row.field === field)?.width,
+      };
+    });
+
+    // Help's Top Layout Toolbar names a "Chart Box Template" control beside the same View menu entry
+    // (pages.txt:3252-3253), so the toolbar row of the parity register is scored on the rail itself:
+    // a click there has to raise the same dialog the menu and the chord do, and has to leave the
+    // stored box alone when it is cancelled.
+    await scenario("S9", "The Top Layout Toolbar control raises the same dialog and Cancel still writes nothing", async () => {
+      const model = await railRowModel(page);
+      note("rail model", model);
+      assert(model.present, `the toolbar has no Chart Box control: ${JSON.stringify(model)}`);
+      assert(model.visible, "the toolbar control is rendered but not visible in the bar");
+      assert(!model.disabled, "the toolbar control is greyed");
+      assert(model.command === "dialog.chart-box-template", `toolbar control command is ${JSON.stringify(model.command)}`);
+      const storedBefore = needStored(await storedLayout(page), "the toolbar path had no stored box to compare against");
+      const { state, writesBeforeOpen } = await openDialogByRail(page);
+      assert(state.title === "Chart Box Template", `toolbar dialog title is ${JSON.stringify(state.title)}`);
+      assert(JSON.stringify(state.headers) === JSON.stringify(["Field Name", "Width", "Height", "Selected"]), `toolbar grid headers: ${JSON.stringify(state.headers)}`);
+      assert(state.legends.includes("Sample Box"), `toolbar fieldsets: ${JSON.stringify(state.legends)}`);
+      assert(state.add.present && state.delete.present && state.shiftUp.present && state.shiftDown.present, "the toolbar dialog is missing a list action");
+      // The rail raises the box the server holds, not a second copy of the surface.
+      assert(JSON.stringify(state.rows.map((row) => row.field)) === JSON.stringify(storedBefore.template), `the toolbar raised ${JSON.stringify(state.rows.map((row) => row.field))}, the stored box is ${JSON.stringify(storedBefore.template)}`);
+      assert(writesBeforeOpen === writes(), `opening the dialog from the toolbar wrote to the layout route (${writesBeforeOpen} -> ${writes()})`);
+      await capture(page, "s9-toolbar");
+      const cancelled = await page.evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(DIALOG)} + " [data-dialog-cancel]");
+        if (!button) return "missing";
+        button.click();
+        return "clicked";
+      })()`);
+      assert(cancelled === "clicked", `toolbar Cancel: ${cancelled}`);
+      for (let attempt = 0; attempt < 40 && (await dialogState(page)).open; attempt += 1) await sleep(150);
+      assert(!(await dialogState(page)).open, "the toolbar dialog stayed open after Cancel");
+      await sleep(600);
+      const wroteOnCancel = (await settleWrites(page)).total - writesBeforeOpen;
+      assert(wroteOnCancel === 0, `the toolbar path issued ${wroteOnCancel} layout write(s) for a dialog that was cancelled`);
+      const revisionAfterCancel = await settledRevision(page);
+      assert(revisionAfterCancel === storedBefore.revision, `the toolbar path moved the stored layout revision ${storedBefore.revision} -> ${revisionAfterCancel}`);
+      return {
+        model,
+        title: state.title,
+        fields: state.rows.map((row) => row.field),
+        actions: [state.add.present, state.delete.present, state.shiftUp.present, state.shiftDown.present],
+        revision: storedBefore.revision,
+        revisionAfterCancel,
+        writesOnCancel: wroteOnCancel,
       };
     });
 
