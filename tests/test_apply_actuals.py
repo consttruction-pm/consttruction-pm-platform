@@ -68,6 +68,8 @@ def activity(
     actual_finish: date | None = None,
     percent_complete: float | None = None,
     status: ActivityStatus = ActivityStatus.NOT_STARTED,
+    suspend_date: date | None = None,
+    resume_date: date | None = None,
 ) -> ActivityMaster:
     return ActivityMaster(
         scope=SCOPE,
@@ -82,6 +84,8 @@ def activity(
         percent_complete=percent_complete,
         status=status,
         status_code=ActivityStatusCode.PLANNED,
+        suspend_date=suspend_date,
+        resume_date=resume_date,
     )
 
 
@@ -374,6 +378,114 @@ def test_a_started_row_with_no_planned_units_measures_progress_in_elapsed_days()
     assert result.progress_basis == BASIS_ELAPSED_WORKING_DAYS
     assert result.progress_ratio == Decimal("1")  # clamped: the window is past the plan
     assert result.remaining_duration == 0
+
+
+# ------------------------------------------------------- PRO-004: the suspended interval
+
+SUSPEND_START = date(2026, 1, 1)
+
+
+def _elapsed_row(**overrides) -> ActivityActualInputs:
+    """A duration-driven row started on 2026-01-01, measured at 2026-01-31.
+
+    The unbounded counter makes 31 raw days elapse, so each assertion below can state
+    exactly how many of them Help's nonworktime sentence takes back.
+    """
+
+    return ActivityActualInputs(
+        activity=activity(
+            activity_id=overrides.pop("activity_id", "A120"),
+            duration_type=ActivityDurationType.FIXED_DURATION_UNITS,
+            duration_value=overrides.pop("duration_value", "40"),
+            actual_start=SUSPEND_START,
+            **overrides,
+        )
+    )
+
+
+def test_a_closed_suspension_is_counted_as_nonworktime_in_the_actual_duration() -> None:
+    """Help Ch. 6, printed page 16 of 61: "The amount of time an activity's progress is
+    suspended is considered nonworktime", and both dates bite "at the beginning of the
+    specified day" -- so 2026-01-04..2026-01-06 are lost and 2026-01-07 is work again."""
+
+    inputs = _elapsed_row(
+        suspend_date=date(2026, 1, 4), resume_date=date(2026, 1, 7)
+    )
+
+    result = remaining_duration_after_actuals(
+        inputs=inputs, mode=RECALCULATE_BY_DURATION_TYPE, measured_on=DATA_DATE
+    )
+
+    assert result.actual_duration_days == 28  # 31 elapsed - (01-04..01-06)
+    assert result.progress_basis == BASIS_ELAPSED_WORKING_DAYS
+    assert result.progress_ratio == Decimal(28) / Decimal(40)
+
+
+def test_an_open_suspension_reaches_the_data_date() -> None:
+    """No resume date means the activity is still suspended, so every day from the
+    suspend date to the data date is nonworktime rather than worked time."""
+
+    inputs = _elapsed_row(suspend_date=date(2026, 1, 25))
+
+    result = remaining_duration_after_actuals(
+        inputs=inputs, mode=RECALCULATE_BY_DURATION_TYPE, measured_on=DATA_DATE
+    )
+
+    assert result.actual_duration_days == 24  # 31 elapsed - (01-25..01-31)
+    assert result.progress_ratio == Decimal(24) / Decimal(40)
+
+
+def test_a_suspension_dated_after_the_data_date_excludes_nothing() -> None:
+    """A planned future interruption has consumed no elapsed time yet; counting it would
+    understate progress on a row that is still being worked."""
+
+    inputs = _elapsed_row(
+        suspend_date=date(2026, 2, 5), resume_date=date(2026, 2, 9)
+    )
+
+    result = remaining_duration_after_actuals(
+        inputs=inputs, mode=RECALCULATE_BY_DURATION_TYPE, measured_on=DATA_DATE
+    )
+
+    assert result.actual_duration_days == 31
+    assert result.progress_ratio == Decimal(31) / Decimal(40)
+
+
+def test_a_bound_calendar_counts_the_suspended_working_days_not_raw_days() -> None:
+    """The exclusion runs through the same resolver as the elapsed count, so a project
+    calendar decides how many working days the suspension costs."""
+
+    resolver = WeekdayCounter()
+    inputs = _elapsed_row(
+        suspend_date=date(2026, 1, 8), resume_date=date(2026, 1, 22)
+    )
+
+    result = remaining_duration_after_actuals(
+        inputs=inputs,
+        mode=RECALCULATE_BY_DURATION_TYPE,
+        measured_on=date(2026, 1, 29),
+        day_counter=CalendarDayCounter(resolver),
+    )
+
+    # count(01-01..01-29) = 21 working days, count(01-08..01-21) = 6 of them suspended.
+    assert result.actual_duration_days == 15
+    assert resolver.calls == [
+        (date(2026, 1, 1), date(2026, 1, 29)),
+        (date(2026, 1, 8), date(2026, 1, 21)),
+    ]
+
+
+def test_an_activity_with_no_suspension_reports_the_same_actual_duration_as_before() -> None:
+    """The clause only ever subtracts; a row without suspend dates is untouched, which is
+    what keeps PRO-002's certified arithmetic standing."""
+
+    inputs = _elapsed_row()
+
+    result = remaining_duration_after_actuals(
+        inputs=inputs, mode=RECALCULATE_BY_DURATION_TYPE, measured_on=DATA_DATE
+    )
+
+    assert result.actual_duration_days == 31
 
 
 def test_no_planned_units_and_no_percent_complete_says_so() -> None:

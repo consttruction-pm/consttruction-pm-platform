@@ -633,6 +633,11 @@ export const COLUMN_LABEL_TRANSLATIONS: Readonly<Record<string, { fa: string; de
   "Expected Finish": { fa: "پایان مورد انتظار", de: "Erwartetes Ende", zh: "预计完成" },
   "Remaining Start": { fa: "شروع باقی‌مانده", de: "Verbleibender Beginn", zh: "剩余开始" },
   "Duration % Complete": { fa: "درصد مدت تکمیل‌شده", de: "Dauer zu % abgeschlossen", zh: "工期完成百分比" },
+  // Help Ch. 6 *Suspend or resume an activity's progress*, printed page 16 of 61
+  // (PDF page 278): "You can show suspend and resume dates as columns." The registry
+  // labels are the English keys here (p6_field_registry.py:359-360).
+  "Suspend Date": { fa: "تاریخ توقف", de: "Aussetzdatum", zh: "暂停日期" },
+  "Resume Date": { fa: "تاریخ ازسرگیری", de: "Wiederaufnahmedatum", zh: "恢复日期" },
 };
 
 export function translateColumnLabel(locale: string, label: string): string {
