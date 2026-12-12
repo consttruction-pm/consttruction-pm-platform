@@ -338,12 +338,12 @@ export function parseSuspendResume(value: unknown): SuspendResumeRecord {
 
 /** Codes the server uses for the same rules, so a rejected entry reads the same here and there. */
 export const SUSPEND_RESUME_ERROR_CODES = {
-  resumeWithoutSuspend: "SUSPEND_RESUME_RESUME_WITHOUT_SUSPEND",
-  actualStartRequired: "SUSPEND_RESUME_ACTUAL_START_REQUIRED",
-  notAfterActualStart: "SUSPEND_RESUME_NOT_AFTER_ACTUAL_START",
-  notAfterSuspend: "SUSPEND_RESUME_NOT_AFTER_SUSPEND",
-  notBeforeActualFinish: "SUSPEND_RESUME_NOT_BEFORE_ACTUAL_FINISH",
-  activityTypeNotAllowed: "SUSPEND_RESUME_ACTIVITY_TYPE_NOT_ALLOWED",
+  resumeWithoutSuspend: "RESUME_DATE_WITHOUT_SUSPEND_DATE",
+  actualStartRequired: "SUSPEND_DATE_REQUIRES_ACTUAL_START",
+  notAfterActualStart: "SUSPEND_DATE_NOT_AFTER_ACTUAL_START",
+  notAfterSuspend: "RESUME_DATE_NOT_AFTER_SUSPEND_DATE",
+  notBeforeActualFinish: "RESUME_DATE_NOT_BEFORE_ACTUAL_FINISH",
+  activityTypeNotAllowed: "SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT",
 } as const;
 
 const SUSPEND_RESUME_WRITABLE_TYPES: readonly string[] = ["Task Dependent", "Resource Dependent"];

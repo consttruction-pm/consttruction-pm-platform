@@ -552,6 +552,12 @@ def _activity_payload(
         ("activity.actual_finish", _optional_iso(activity.actual_finish)),
         ("activity.remaining_start", _optional_iso(activity.remaining_start)),
         ("activity.expected_finish", _optional_iso(activity.expected_finish)),
+        # PRO-004: the Status-tab pair is served as stored dates, so a cleared
+        # suspend simply stops appearing as a cell -- the same shape actual_start
+        # already takes, and the reason the table shows an empty cell rather than
+        # a stale date after a clear.
+        ("activity.suspend_date", _optional_iso(activity.suspend_date)),
+        ("activity.resume_date", _optional_iso(activity.resume_date)),
         ("activity.planned_duration", _decimal_text(activity.duration_value)),
         ("activity.percent_complete", activity.percent_complete),
         ("activity.duration_percent_complete", activity.percent_complete),

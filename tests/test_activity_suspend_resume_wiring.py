@@ -56,12 +56,13 @@ from construction_pm.scheduling.authoritative_schedule import AuthoritativeSched
 from construction_pm.scheduling.calendar_context import CalendarReference
 from construction_pm.scheduling.calendar_system import CalendarSystem
 from construction_pm.scheduling.activity_suspend_resume import (
-    SUSPEND_RESUME_ACTIVITY_TYPE_NOT_ALLOWED,
-    SUSPEND_RESUME_ACTUAL_START_REQUIRED,
-    SUSPEND_RESUME_NOT_AFTER_ACTUAL_START,
-    SUSPEND_RESUME_NOT_AFTER_SUSPEND,
-    SUSPEND_RESUME_NOT_BEFORE_ACTUAL_FINISH,
-    SUSPEND_RESUME_RESUME_WITHOUT_SUSPEND,
+    SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT,
+    SUSPEND_DATE_REQUIRES_ACTUAL_START,
+    SUSPEND_DATE_NOT_AFTER_ACTUAL_START,
+    RESUME_DATE_NOT_AFTER_SUSPEND_DATE,
+    RESUME_DATE_NOT_BEFORE_ACTUAL_FINISH,
+    RESUME_DATE_WITHOUT_SUSPEND_DATE,
+    suspend_resume_violation,
 )
 from construction_pm.scheduling.calendar import WorkingCalendar
 from construction_pm.scheduling.schedule_options import ScheduleOptions
@@ -95,21 +96,44 @@ def _store() -> tuple[sqlite3.Connection, SQLiteActivityMasterRepository]:
     return connection, SQLiteActivityMasterRepository(connection)
 
 
-def test_the_store_keeps_the_interruption_days_as_whole_days() -> None:
+def test_the_store_keeps_the_entry_and_the_rules_read_it_as_a_day() -> None:
+    """Storage is verbatim, the day is a rule-level fact — the contract this repository serves.
+
+    Help says the activity is suspended "at the beginning of the specified day", which is a statement
+    about where the interruption falls in the schedule, not a licence to discard what the user typed.
+    The pair therefore round-trips untouched here, exactly as ``ActivityMaster`` stores every other
+    date, and the clock is dropped where the rule is computed: ``normalise_suspend_resume_day`` backs
+    the comparisons inside ``suspend_resume_violation``, so a suspend timestamp later on the actual
+    start's own day is still the same day Help counts and is refused for it.
+    """
     _connection, repository = _store()
     stored = repository.save(
         _record(
-            # A caller that hands over a timestamp is describing the same day Help names.
+            # A caller that hands over a timestamp gets that timestamp back, not a rewritten one.
             suspend_date=datetime(2026, 11, 6, 17, 30),
             resume_date=datetime(2026, 11, 9, 8, 0),
         )
     )
-    assert stored.suspend_date == SUSPEND
-    assert stored.resume_date == RESUME
+    assert stored.suspend_date == datetime(2026, 11, 6, 17, 30)
+    assert stored.resume_date == datetime(2026, 11, 9, 8, 0)
     read_back = repository.get(SCOPE, "A-SUS")
     assert read_back is not None
-    assert read_back.suspend_date == SUSPEND
-    assert read_back.resume_date == RESUME
+    assert read_back.suspend_date == datetime(2026, 11, 6, 17, 30)
+    assert read_back.resume_date == datetime(2026, 11, 9, 8, 0)
+
+    # The same day is the same day whatever the clock says, and Help's precondition is stated of it.
+    assert suspend_resume_violation(
+        actual_start=ACTUAL_START,
+        actual_finish=None,
+        suspend_date=datetime(2026, 11, 2, 17, 30),
+        resume_date=None,
+    ) == SUSPEND_DATE_NOT_AFTER_ACTUAL_START
+    assert suspend_resume_violation(
+        actual_start=ACTUAL_START,
+        actual_finish=None,
+        suspend_date=datetime(2026, 11, 3, 0, 0),
+        resume_date=None,
+    ) is None
 
     cleared = repository.save(
         _record(record_revision=stored.record_revision, suspend_date=None, resume_date=None),
@@ -124,25 +148,25 @@ def test_the_store_refuses_each_broken_pair_with_the_help_derived_code() -> None
     _connection, repository = _store()
     cases = {
         # resume without suspend
-        SUSPEND_RESUME_RESUME_WITHOUT_SUSPEND: {"suspend_date": None, "resume_date": RESUME},
+        RESUME_DATE_WITHOUT_SUSPEND_DATE: {"suspend_date": None, "resume_date": RESUME},
         # "The activity must have an actual start date before you can enter a suspend date."
-        SUSPEND_RESUME_ACTUAL_START_REQUIRED: {
+        SUSPEND_DATE_REQUIRES_ACTUAL_START: {
             "actual_start": None,
             "status": ActivityStatus.NOT_STARTED,
             "suspend_date": SUSPEND,
         },
         # the stop has to sit after the start it interrupts
-        SUSPEND_RESUME_NOT_AFTER_ACTUAL_START: {"suspend_date": ACTUAL_START},
+        SUSPEND_DATE_NOT_AFTER_ACTUAL_START: {"suspend_date": ACTUAL_START},
         # resume comes after suspend
-        SUSPEND_RESUME_NOT_AFTER_SUSPEND: {"suspend_date": RESUME, "resume_date": SUSPEND},
+        RESUME_DATE_NOT_AFTER_SUSPEND_DATE: {"suspend_date": RESUME, "resume_date": SUSPEND},
         # a finished activity cannot resume after it finished
-        SUSPEND_RESUME_NOT_BEFORE_ACTUAL_FINISH: {
+        RESUME_DATE_NOT_BEFORE_ACTUAL_FINISH: {
             "suspend_date": SUSPEND,
             "actual_finish": date(2026, 11, 8),
             "resume_date": date(2026, 11, 9),
         },
         # "You can only enter suspend and resume dates on Task Dependent and Resource Dependent activities."
-        SUSPEND_RESUME_ACTIVITY_TYPE_NOT_ALLOWED: {
+        SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT: {
             "activity_type": ActivityType.LEVEL_OF_EFFORT,
             "suspend_date": SUSPEND,
         },
@@ -310,7 +334,7 @@ def test_the_activity_patch_accepts_the_days_and_reports_a_broken_pair_by_code()
         },
     )
     assert status == "400 Bad Request", (status, rejected)
-    assert rejected["code"] == SUSPEND_RESUME_NOT_AFTER_ACTUAL_START
+    assert rejected["code"] == SUSPEND_DATE_NOT_AFTER_ACTUAL_START
 
     status, reread = _request(app, "GET", f"{path}/A-SUS")
     assert status == "200 OK"

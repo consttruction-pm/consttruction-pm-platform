@@ -810,7 +810,7 @@ def test_the_materializer_names_a_corrupt_suspend_pair_with_its_own_code():
     payload["activities"][0]["resume_date"] = "2026-09-04"
     with pytest.raises(
         SnapshotMaterializationError,
-        match="INVALID_ACTIVITY_SUSPEND_RESUME:SUSPEND_RESUME_NOT_AFTER_SUSPEND",
+        match="INVALID_ACTIVITY_SUSPEND_RESUME:RESUME_DATE_NOT_AFTER_SUSPEND_DATE",
     ):
         materialize_schedule_snapshot(
             _snapshot_with_payload(snapshot, payload), CalendarResolverRegistry()

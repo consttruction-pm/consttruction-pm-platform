@@ -698,9 +698,9 @@ async function main() {
         };
       })()`, { awaitPromise: true });
       assert(rejected.notAfterActualStart.status === 400, `the out-of-order stop returned ${JSON.stringify(rejected.notAfterActualStart)}`);
-      assert(rejected.notAfterActualStart.code === "SUSPEND_RESUME_NOT_AFTER_ACTUAL_START", JSON.stringify(rejected.notAfterActualStart));
-      assert(rejected.resumeWithoutSuspend.status === 400 && rejected.resumeWithoutSuspend.code === "SUSPEND_RESUME_RESUME_WITHOUT_SUSPEND", JSON.stringify(rejected.resumeWithoutSuspend));
-      assert(rejected.notAfterSuspend.status === 400 && rejected.notAfterSuspend.code === "SUSPEND_RESUME_NOT_AFTER_SUSPEND", JSON.stringify(rejected.notAfterSuspend));
+      assert(rejected.notAfterActualStart.code === "SUSPEND_DATE_NOT_AFTER_ACTUAL_START", JSON.stringify(rejected.notAfterActualStart));
+      assert(rejected.resumeWithoutSuspend.status === 400 && rejected.resumeWithoutSuspend.code === "RESUME_DATE_WITHOUT_SUSPEND_DATE", JSON.stringify(rejected.resumeWithoutSuspend));
+      assert(rejected.notAfterSuspend.status === 400 && rejected.notAfterSuspend.code === "RESUME_DATE_NOT_AFTER_SUSPEND_DATE", JSON.stringify(rejected.notAfterSuspend));
       const stored = await serverRecord(page, TARGET);
       assert(stored.suspend === untouched.suspend && stored.resume === untouched.resume
         && stored.revision === untouched.revision,
@@ -722,7 +722,7 @@ async function main() {
         return { activity: other.activity_id, type: other.activity_type, status: response.status, code: payload?.code ?? null };
       })()`, { awaitPromise: true });
       if (!typeRule.skipped) {
-        assert(typeRule.code === "SUSPEND_RESUME_ACTIVITY_TYPE_NOT_ALLOWED", `the type rule answered ${JSON.stringify(typeRule)}`);
+        assert(typeRule.code === "SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT", `the type rule answered ${JSON.stringify(typeRule)}`);
         assert(typeRule.status === 400, `the type rule returned ${typeRule.status}`);
       }
       await capture(page, "08-server-codes");

@@ -45,6 +45,10 @@ CURATED_FIELD_IDS: tuple[str, ...] = (
     "activity.planned_finish",
     "activity.actual_start",
     "activity.actual_finish",
+    # Help Ch. 6 *Suspend or resume an activity's progress*, printed page 16 of 61
+    # (PDF page 278): "You can show suspend and resume dates as columns."
+    "activity.suspend_date",
+    "activity.resume_date",
     "activity.remaining_duration",
     "activity.duration_percent_complete",
     "activity.early_start",

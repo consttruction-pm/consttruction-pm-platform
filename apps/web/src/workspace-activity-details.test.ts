@@ -141,6 +141,39 @@ test("status At Complete is never replaced by the scheduled-duration grid fact",
   }
 });
 
+test("status renders the suspend/resume pair from served cells and never a stale date", () => {
+  // Help Ch. 6, printed page 16 of 61: both dates live on the Status tab, and the same
+  // page's Tip allows them as columns. The pane reads the read model, so the pair has to
+  // render from the canonical ``activity.*`` cell ids and fall back to "Not available"
+  // once the stored value is cleared -- an empty cell, never a date the server dropped.
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { localStorage: { getItem: (key: string) => (key === ACTIVITY_DETAILS_STORAGE_KEY ? "status" : null) } },
+  });
+  try {
+    const renderWith = (cells: Record<string, string | number>): string => renderActivityDetailsPanel({
+      locale: "en",
+      activities: [{ id: "act-1", wbsId: "wbs-1", code: "A100", name: "Kickoff", cells }],
+      selectedActivityId: "act-1",
+      relationships: [],
+      projectName: "Shared Core",
+      dataDate: "2026-10-07",
+      calendarMode: "gregorian",
+    });
+    const rendered = renderWith({
+      "activity.suspend_date": "2026-10-08",
+      "activity.resume_date": "2026-10-14",
+    });
+    assert.match(rendered, /Suspend<\/span><span class="cp-detail-value"[^>]*>2026-10-08</);
+    assert.match(rendered, /Resume<\/span><span class="cp-detail-value"[^>]*>2026-10-14</);
+    const cleared = renderWith({});
+    assert.match(cleared, /Suspend<\/span><span class="cp-detail-value is-empty"[^>]*>Not available</);
+    assert.match(cleared, /Resume<\/span><span class="cp-detail-value is-empty"[^>]*>Not available</);
+  } finally {
+    Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
 test("status renders stored constraints and offers a typed write form only when authorized", () => {
   Object.defineProperty(globalThis, "window", {
     configurable: true,

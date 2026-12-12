@@ -22,24 +22,31 @@ from datetime import date, datetime
 # Stable, client-safe codes. The prose messages stay what they were so an existing caller that matched
 # on them keeps working; these are the codes an HTTP response is allowed to carry.
 #
+# The six strings below are the vocabulary the deployed API already serves: the five ordering codes are
+# the ones PR #2415 released through ``_SUSPEND_RESUME_CODES`` in the repository, and
+# ``SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT`` is the one its route raises for a disallowed
+# activity type. This module does not invent a second vocabulary; it takes the released one and is the
+# single place the rules are computed, so the persistence path, the route path and the client all read
+# the same code for the same broken rule.
+#
 # Help states the type rule, the actual-start precondition and the beginning-of-day placement in the
-# two pages quoted above. ``SUSPEND_RESUME_NOT_BEFORE_ACTUAL_FINISH`` is not a Help sentence: it is an
+# two pages quoted above. ``RESUME_DATE_NOT_BEFORE_ACTUAL_FINISH`` is not a Help sentence: it is an
 # integrity guard this project derives from a recorded finish date, and the ledger records it as
 # derived rather than as documented behaviour.
-SUSPEND_RESUME_RESUME_WITHOUT_SUSPEND = "SUSPEND_RESUME_RESUME_WITHOUT_SUSPEND"
-SUSPEND_RESUME_ACTUAL_START_REQUIRED = "SUSPEND_RESUME_ACTUAL_START_REQUIRED"
-SUSPEND_RESUME_NOT_AFTER_ACTUAL_START = "SUSPEND_RESUME_NOT_AFTER_ACTUAL_START"
-SUSPEND_RESUME_NOT_AFTER_SUSPEND = "SUSPEND_RESUME_NOT_AFTER_SUSPEND"
-SUSPEND_RESUME_NOT_BEFORE_ACTUAL_FINISH = "SUSPEND_RESUME_NOT_BEFORE_ACTUAL_FINISH"
-SUSPEND_RESUME_ACTIVITY_TYPE_NOT_ALLOWED = "SUSPEND_RESUME_ACTIVITY_TYPE_NOT_ALLOWED"
+RESUME_DATE_WITHOUT_SUSPEND_DATE = "RESUME_DATE_WITHOUT_SUSPEND_DATE"
+SUSPEND_DATE_REQUIRES_ACTUAL_START = "SUSPEND_DATE_REQUIRES_ACTUAL_START"
+SUSPEND_DATE_NOT_AFTER_ACTUAL_START = "SUSPEND_DATE_NOT_AFTER_ACTUAL_START"
+RESUME_DATE_NOT_AFTER_SUSPEND_DATE = "RESUME_DATE_NOT_AFTER_SUSPEND_DATE"
+RESUME_DATE_NOT_BEFORE_ACTUAL_FINISH = "RESUME_DATE_NOT_BEFORE_ACTUAL_FINISH"
+SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT = "SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT"
 
 _MESSAGE_BY_CODE: dict[str, str] = {
-    SUSPEND_RESUME_RESUME_WITHOUT_SUSPEND: "resume_date requires suspend_date",
-    SUSPEND_RESUME_ACTUAL_START_REQUIRED: "suspend_date requires actual_start",
-    SUSPEND_RESUME_NOT_AFTER_ACTUAL_START: "suspend_date must be later than actual_start",
-    SUSPEND_RESUME_NOT_AFTER_SUSPEND: "resume_date must be later than suspend_date",
-    SUSPEND_RESUME_NOT_BEFORE_ACTUAL_FINISH: "resume_date must be earlier than actual_finish",
-    SUSPEND_RESUME_ACTIVITY_TYPE_NOT_ALLOWED: (
+    RESUME_DATE_WITHOUT_SUSPEND_DATE: "resume_date requires suspend_date",
+    SUSPEND_DATE_REQUIRES_ACTUAL_START: "suspend_date requires actual_start",
+    SUSPEND_DATE_NOT_AFTER_ACTUAL_START: "suspend_date must be later than actual_start",
+    RESUME_DATE_NOT_AFTER_SUSPEND_DATE: "resume_date must be later than suspend_date",
+    RESUME_DATE_NOT_BEFORE_ACTUAL_FINISH: "resume_date must be earlier than actual_finish",
+    SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT: (
         "suspend/resume dates require a Task Dependent or Resource Dependent activity"
     ),
 }
@@ -90,19 +97,19 @@ def suspend_resume_violation(
     if activity_type is not None:
         typed = getattr(activity_type, "value", activity_type)
         if not isinstance(typed, str) or typed not in SUSPEND_RESUME_ACTIVITY_TYPES:
-            return SUSPEND_RESUME_ACTIVITY_TYPE_NOT_ALLOWED
+            return SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT
     if suspend_date is None and resume_date is not None:
-        return SUSPEND_RESUME_RESUME_WITHOUT_SUSPEND
+        return RESUME_DATE_WITHOUT_SUSPEND_DATE
     if suspend_date is not None:
         if actual_start is None:
-            return SUSPEND_RESUME_ACTUAL_START_REQUIRED
+            return SUSPEND_DATE_REQUIRES_ACTUAL_START
         if _day(suspend_date) <= _day(actual_start):
-            return SUSPEND_RESUME_NOT_AFTER_ACTUAL_START
+            return SUSPEND_DATE_NOT_AFTER_ACTUAL_START
     if resume_date is not None:
         if _day(resume_date) <= _day(suspend_date):
-            return SUSPEND_RESUME_NOT_AFTER_SUSPEND
+            return RESUME_DATE_NOT_AFTER_SUSPEND_DATE
         if actual_finish is not None and _day(resume_date) >= _day(actual_finish):
-            return SUSPEND_RESUME_NOT_BEFORE_ACTUAL_FINISH
+            return RESUME_DATE_NOT_BEFORE_ACTUAL_FINISH
     return None
 
 
