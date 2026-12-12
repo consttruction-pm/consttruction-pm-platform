@@ -1,0 +1,314 @@
+{
+  "kind": "activity-suspend-resume-v26",
+  "help": "G57535-02 v26 pages.txt:15181-15211 (printed p.16 of 61), 10820-10833 (printed p.4 of 68), 13069-13080 (printed p.45 of 68), 42320-42321 (printed p.64 of 79)",
+  "command": "Activity Details > Status > Suspend / Resume + Tools > Schedule (F9)",
+  "baseUrl": "http://127.0.0.1:4393",
+  "project": "preview-rps-01",
+  "targetActivity": "A130",
+  "testedCodeSha": "9b15a443c",
+  "initialLocale": "fa",
+  "servedBundle": {
+    "src": "/dist/main.bundle.js",
+    "url": "http://127.0.0.1:4393/dist/main.bundle.js",
+    "status": 200,
+    "bytes": 5230209,
+    "sha256": "e58de14120a8a773d2dc9d902570376c00c905e43cc97534c78017ae528bb5a8"
+  },
+  "interruption": {
+    "suspend": "2026-10-14",
+    "resume": "2026-10-19"
+  },
+  "expected": {
+    "baselineFinish": "2026-10-16",
+    "suspendedFinish": "2026-10-21",
+    "suspendedWorkingDays": 3,
+    "remainingDuration": 5
+  },
+  "generatedAt": "2026-12-12T01:17:45.812Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the Status tab reads the interruption instead of inventing it, and states Help's placement",
+      "status": "pass",
+      "at": "2026-12-12T01:16:57.344Z",
+      "selected": null,
+      "fields": [
+        {
+          "label": "Suspend",
+          "value": "Not available",
+          "empty": true
+        },
+        {
+          "label": "Resume",
+          "value": "Not available",
+          "empty": true
+        }
+      ],
+      "bundle": "e58de14120a8a773…/5230209",
+      "hint": "P6 suspends and resumes the activity at the beginning of the specified day. A resume date needs a suspend date, so clear",
+      "record": {
+        "status": 200,
+        "hasSuspendKey": true,
+        "hasResumeKey": true,
+        "suspend": null,
+        "resume": null,
+        "actualStart": "2026-10-07",
+        "actualFinish": null,
+        "activityType": "Task Dependent",
+        "remainingDuration": 5,
+        "revision": 1
+      }
+    },
+    {
+      "id": "02",
+      "name": "the unbroken schedule places the remaining work from the status date",
+      "status": "pass",
+      "at": "2026-12-12T01:17:02.643Z",
+      "statusDate": "2026-10-12",
+      "remainingDuration": 5,
+      "start": "2026-10-07",
+      "finish": "2026-10-16",
+      "snapshot": {
+        "snapshot": "c181b239-13b3-4471-9846-65d6b94c3b20",
+        "hash": "93c64e1958c746b8b5566ba496755624d84cf37716c43df2c213576b730a72ec"
+      },
+      "snapshotHash": "93c64e1958c746b8b5566ba496755624d84cf37716c43df2c213576b730a72ec",
+      "writes": 3
+    },
+    {
+      "id": "03",
+      "name": "a planner's suspend and resume dates save with one PATCH and come back from the route",
+      "status": "pass",
+      "at": "2026-12-12T01:17:07.856Z",
+      "url": "/api/projects/preview-rps-01/p6/activities/A130",
+      "payload": {
+        "contract_version": "p6-activity-master-api.v1",
+        "expected_revision": 1,
+        "suspend_date": "2026-10-14",
+        "resume_date": "2026-10-19"
+      },
+      "responseStatus": 200,
+      "fields": [
+        "2026-10-14",
+        "2026-10-19"
+      ],
+      "revision": 2
+    },
+    {
+      "id": "04",
+      "name": "the served forward pass pushes the interrupted work out to the resume date",
+      "status": "pass",
+      "at": "2026-12-12T01:17:11.115Z",
+      "start": "2026-10-07",
+      "finish": "2026-10-21",
+      "statusDate": "2026-10-12",
+      "remainingDuration": 5,
+      "suspendedWorkingDays": 3,
+      "workDaysBeforeStop": 2,
+      "gridDates": [
+        "2026-10-07",
+        "2026-10-21"
+      ],
+      "snapshot": {
+        "snapshot": "56fc0389-3cd1-43d8-80b8-772119a91624",
+        "hash": "1b214dcd313c95da448ff2036b88a874bc5758c59b94a88f002a3e819d16f691"
+      },
+      "snapshotHash": "1b214dcd313c95da448ff2036b88a874bc5758c59b94a88f002a3e819d16f691"
+    },
+    {
+      "id": "05",
+      "name": "a resume date without a suspend date is refused in the pane before any request",
+      "status": "pass",
+      "at": "2026-12-12T01:17:15.911Z",
+      "message": "Enter a suspend date before a resume date.",
+      "patchCalls": 0,
+      "stored": [
+        "2026-10-14",
+        "2026-10-19"
+      ]
+    },
+    {
+      "id": "06",
+      "name": "a stop that does not interrupt recorded progress is refused with Help's rule",
+      "status": "pass",
+      "at": "2026-12-12T01:17:21.247Z",
+      "message": "The suspend date must be later than the actual start date.",
+      "actualStart": "2026-10-07",
+      "patchCalls": 0
+    },
+    {
+      "id": "07",
+      "name": "an activity with no actual start cannot take a suspend date",
+      "status": "pass",
+      "at": "2026-12-12T01:17:25.828Z",
+      "activity": "A140",
+      "message": "The activity must have an actual start date before you can enter a suspend date.",
+      "patchCalls": 0
+    },
+    {
+      "id": "08",
+      "name": "the served route applies the same rules and answers with the codes the pane localises",
+      "status": "pass",
+      "at": "2026-12-12T01:17:26.483Z",
+      "beforeRevision": 2,
+      "notAfterActualStart": {
+        "status": 400,
+        "code": "SUSPEND_RESUME_NOT_AFTER_ACTUAL_START"
+      },
+      "resumeWithoutSuspend": {
+        "status": 400,
+        "code": "SUSPEND_RESUME_RESUME_WITHOUT_SUSPEND"
+      },
+      "notAfterSuspend": {
+        "status": 400,
+        "code": "SUSPEND_RESUME_NOT_AFTER_SUSPEND"
+      },
+      "activityTypeNotAllowed": null,
+      "typeRule": {
+        "skipped": "no non Task/Resource Dependent activity in the preview fixture"
+      },
+      "stillStored": [
+        "2026-10-14",
+        "2026-10-19"
+      ]
+    },
+    {
+      "id": "09",
+      "name": "clearing both dates restores the fixture and the schedule returns to its baseline",
+      "status": "pass",
+      "at": "2026-12-12T01:17:37.421Z",
+      "patch": {
+        "url": "/api/projects/preview-rps-01/p6/activities/A130",
+        "payload": {
+          "contract_version": "p6-activity-master-api.v1",
+          "expected_revision": 2,
+          "suspend_date": null,
+          "resume_date": null
+        },
+        "status": 200
+      },
+      "finish": "2026-10-16",
+      "fields": [
+        "Not available",
+        "Not available"
+      ]
+    },
+    {
+      "id": "10",
+      "name": "the Persian pane renders the pair, the rule and the refusal without an English remnant",
+      "status": "pass",
+      "at": "2026-12-12T01:17:45.811Z",
+      "dir": "rtl",
+      "message": "پیش از تاریخ ازسرگیری باید تاریخ توقف را وارد کنید.",
+      "hint": "پی‌سیکس فعالیت را از آغاز همان روزِ مشخص‌شده متوقف و ازسرگیری می‌کند. تاریخ ازسرگیری به تاریخ توقف نیاز دارد، پس با پاک "
+    }
+  ],
+  "screenshots": [
+    "01-status-tab-read.png",
+    "02-schedule-baseline.png",
+    "03-saved-dates.png",
+    "04-pushed-out-to-resume.png",
+    "05-resume-without-suspend.png",
+    "06-suspend-before-actual-start.png",
+    "07-actual-start-required.png",
+    "08-server-codes.png",
+    "09-cleared-restored.png",
+    "10-suspend-fa-rtl.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [
+    {
+      "url": "http://127.0.0.1:4393/api/projects/preview-rps-01/p6/activities/A130",
+      "status": 400
+    },
+    {
+      "url": "http://127.0.0.1:4393/api/projects/preview-rps-01/p6/activities/A130",
+      "status": 400
+    },
+    {
+      "url": "http://127.0.0.1:4393/api/projects/preview-rps-01/p6/activities/A130",
+      "status": 400
+    }
+  ],
+  "expectedApiFailures": [
+    "/api/projects/preview-rps-01/p6/activities/A130 400",
+    "/api/projects/preview-rps-01/p6/activities/A130 400",
+    "/api/projects/preview-rps-01/p6/activities/A130 400"
+  ],
+  "unexpectedApiFailures": [],
+  "writes": [
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open",
+      "body": "",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/snapshots",
+      "body": "{\"contract_version\":\"p6-schedule-snapshot-api.v1\",\"timezone\":\"Asia/Tehran\"}",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/schedule/query",
+      "body": "{\"contract_version\":\"schedule-query.v1\",\"query_id\":\"4240f957-030d-4e16-a45c-75242b534c7e\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"requested_by\":\"preview-planner\",\"query_text\":\"Show calculated schedule facts for this saved project snapshot.\",\"kind\":\"fact\",\"language\":\"en\",\"constraints\":{\"snapshot_id\":\"c181b239-13b3-4471-9846-65d6b94c3b20\"}}",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "url": "/api/projects/preview-rps-01/p6/activities/A130",
+      "body": "{\"contract_version\":\"p6-activity-master-api.v1\",\"expected_revision\":1,\"suspend_date\":\"2026-10-14\",\"resume_date\":\"2026-10-19\"}",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/snapshots",
+      "body": "{\"contract_version\":\"p6-schedule-snapshot-api.v1\",\"timezone\":\"Asia/Tehran\"}",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/schedule/query",
+      "body": "{\"contract_version\":\"schedule-query.v1\",\"query_id\":\"fd695c6c-dbf2-4ab6-a67b-f1bc3af03016\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"requested_by\":\"preview-planner\",\"query_text\":\"Show calculated schedule facts for this saved project snapshot.\",\"kind\":\"fact\",\"language\":\"en\",\"constraints\":{\"snapshot_id\":\"56fc0389-3cd1-43d8-80b8-772119a91624\"}}",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "url": "/api/projects/preview-rps-01/p6/activities/A130",
+      "body": "{\"contract_version\":\"p6-activity-master-api.v1\",\"expected_revision\":2,\"suspend_date\":\"2026-10-05\",\"resume_date\":null}",
+      "status": 400
+    },
+    {
+      "method": "PATCH",
+      "url": "/api/projects/preview-rps-01/p6/activities/A130",
+      "body": "{\"contract_version\":\"p6-activity-master-api.v1\",\"expected_revision\":2,\"suspend_date\":null,\"resume_date\":\"2026-10-30\"}",
+      "status": 400
+    },
+    {
+      "method": "PATCH",
+      "url": "/api/projects/preview-rps-01/p6/activities/A130",
+      "body": "{\"contract_version\":\"p6-activity-master-api.v1\",\"expected_revision\":2,\"suspend_date\":\"2026-10-19\",\"resume_date\":\"2026-10-14\"}",
+      "status": 400
+    },
+    {
+      "method": "PATCH",
+      "url": "/api/projects/preview-rps-01/p6/activities/A130",
+      "body": "{\"contract_version\":\"p6-activity-master-api.v1\",\"expected_revision\":2,\"suspend_date\":null,\"resume_date\":null}",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/p6/schedule/snapshots",
+      "body": "{\"contract_version\":\"p6-schedule-snapshot-api.v1\",\"timezone\":\"Asia/Tehran\"}",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "url": "/api/v1/schedule/query",
+      "body": "{\"contract_version\":\"schedule-query.v1\",\"query_id\":\"05ceace2-deb5-473b-b3c0-efd21d981525\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"requested_by\":\"preview-planner\",\"query_text\":\"Show calculated schedule facts for this saved project snapshot.\",\"kind\":\"fact\",\"language\":\"en\",\"constraints\":{\"snapshot_id\":\"6942a15d-5283-4e37-a87f-be8f0603728e\"}}",
+      "status": 200
+    }
+  ]
+}
