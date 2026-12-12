@@ -1,9 +1,10 @@
 # PRO-004 — suspend and resume an activity's progress: clause-by-clause audit and build notes
 
 Branch `feat/line3-pro004-suspend-resume`, head `59eaf38bb` (base `origin/main` `8a9a7a7f3`,
-merged in at `578883fbc`),
+merged in at `578883fbc`), PR
+[#2415](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2415),
 matrix row 118 of `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md`,
-2026-12-12. Line 3. Owner of the remaining decisions: the platform owner.
+2026-12-12. Work line 3. Owner of the remaining decisions: the platform owner.
 
 ## 1. The Help pages that decide this row
 
@@ -225,7 +226,11 @@ measures a different tree. The scripts record the imported module origin for exa
 
 The page witness has to run after `npm run build`: `construction_pm.preview.server` reads
 `apps/web/dist` from disk on each request, so an unbuilt tree serves a bundle without the editor
-inputs and the witness would be measuring a stale artifact rather than this head.
+inputs and the witness would be measuring a stale artifact rather than this head. The recorded 9/9
+run started from a preview database that had just been created (the server booted against a fresh
+SQLite file, `/preview/health` reporting 560 activities) after the full suite had finished, with no
+other test process on the machine and the owner's 4188 preview left untouched,
+and the witness is idempotent against a layout that already carries the two columns.
 
 ## 7. What this row still cannot claim
 
