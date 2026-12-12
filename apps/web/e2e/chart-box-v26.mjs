@@ -1327,6 +1327,18 @@ async function main() {
       // applyAction reports a disabled control by name, and a refused Delete must report exactly that
       // rather than write an empty box.
       assert(/apply delete: disabled/.test(afterGuard), `Delete on the last element reported ${JSON.stringify(afterGuard)}`);
+      // The refusal is carried into the artifact as the page reported it, not as a sentence the
+      // document already knows: which element survived, which controls were greyed, and the reason.
+      const guardState = {
+        rows: guard.rows.length,
+        survivor: guard.rows[0].field,
+        deleteDisabled: guard.delete.disabled,
+        shiftUpDisabled: guard.shiftUp.disabled,
+        shiftDownDisabled: guard.shiftDown.disabled,
+        reason: disabledReason,
+        refusedWith: String(afterGuard).split("\n")[0].slice(0, 120),
+      };
+      note("one-element guard", guardState);
       // Put the rest back through the same control so the run leaves a full box for S7. The palette is
       // read again each round because Add changes it, and an Add that loses the dialog is a real
       // defect: the run records what the page was doing (the lifecycle trace) and still fails the row.
@@ -1368,7 +1380,7 @@ async function main() {
       assert(JSON.stringify(stored.template) === JSON.stringify(full.rows.map((row) => row.field)), `the server holds ${JSON.stringify(stored.template)}`);
       await capture(page, "s6-add-delete");
       await closeDialog(page);
-      return { added: missing, freed, singleDelete: "refused while disabled", order: full.rows.map((row) => row.field), stored: stored.template, adds: addSteps.length };
+      return { added: missing, freed, singleDelete: guardState, order: full.rows.map((row) => row.field), stored: stored.template, adds: addSteps.length };
     });
 
     await scenario("S7", "The box survives a reload of the app and comes back as the server stored it", async () => {

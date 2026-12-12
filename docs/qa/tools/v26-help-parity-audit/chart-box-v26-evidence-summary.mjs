@@ -319,10 +319,12 @@ if (s5rows) {
 }
 p("## Add, Delete, and a one-element box that refuses to empty (S6)");
 p();
+const guard = S6.singleDelete && typeof S6.singleDelete === "object" ? S6.singleDelete : {};
 p(`Add put \`${one(S6.added)}\` in the box, Delete took it back out, and the box was then driven down to a single`);
-p(`element with the same control. At one element Delete, Shift Up and Shift Down are disabled and Delete carries`);
-p(`the reason on the control ("A chart box keeps at least one data element"), so the refusal is stated rather than`);
-p(`silent. Re-adding through the same control left ${JSON.stringify(S6.order)} in the grid and`);
+p(`element with the same control. At ${guard.rows} row left (\`${one(guard.survivor)}\`) Delete, Shift Up and Shift`);
+p(`Down report disabled ${JSON.stringify([guard.deleteDisabled, guard.shiftUpDisabled, guard.shiftDownDisabled])} and Delete carries the`);
+p(`reason on the control (${JSON.stringify(one(guard.reason))}), so the refusal is stated rather than silent;`);
+p(`the Delete pressed anyway reported ${JSON.stringify(one(guard.refusedWith))}. Re-adding through the same control left ${JSON.stringify(S6.order)} in the grid and`);
 p(`${JSON.stringify(S6.stored)} on the server.`);
 p();
 if (S6.freed?.victim) {
