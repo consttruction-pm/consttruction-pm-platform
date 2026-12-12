@@ -315,22 +315,39 @@ async function key(page, keyName, code, keyCode) {
   await sleep(900);
 }
 
-/** Reads the stored record straight from the served route, as the authority on what the pane wrote. */
+/** Reads the stored record straight from the served route, as the authority on what the pane wrote.
+ *  An absent key and a stored null are reported apart: the first would mean the read path does not
+ *  carry the pair at all, the second is an activity with no interruption. */
 async function serverRecord(page, activityId) {
   return page.evaluate(`(async () => {
     const response = await fetch(${JSON.stringify(`/api/projects/${PROJECT}/p6/activities/`)} + ${JSON.stringify(activityId)}, { credentials: "same-origin" });
     const body = await response.json().catch(() => null);
     const activity = body?.activity ?? null;
+    const day = (key) => !(key in (activity ?? {})) ? "(absent)" : activity[key];
     return {
       status: response.status,
-      suspend: activity?.suspend_date ?? "(absent)",
-      resume: activity?.resume_date ?? "(absent)",
+      hasSuspendKey: "suspend_date" in (activity ?? {}),
+      hasResumeKey: "resume_date" in (activity ?? {}),
+      suspend: day("suspend_date"),
+      resume: day("resume_date"),
       actualStart: activity?.actual_start ?? null,
       actualFinish: activity?.actual_finish ?? null,
       activityType: activity?.activity_type ?? null,
+      remainingDuration: activity?.remaining_duration ?? null,
       revision: activity?.record_revision ?? null,
     };
   })()`, { awaitPromise: true });
+}
+
+/** The status date the project is scheduled from, read the same way the Schedule panel reads it. */
+async function dataDate(page) {
+  const settings = await page.evaluate(`(async () => {
+    const response = await fetch(${JSON.stringify(`/api/projects/${PROJECT}/p6/schedule/settings`)}, { credentials: "same-origin" });
+    const body = await response.json().catch(() => null);
+    return { status: response.status, dataDate: body?.schedule_options?.data_date ?? body?.data_date ?? null };
+  })()`, { awaitPromise: true });
+  assert(settings.status === 200 && settings.dataDate, `the served settings carry no status date: ${JSON.stringify(settings)}`);
+  return settings.dataDate;
 }
 
 function writeCount() {
@@ -475,6 +492,7 @@ async function main() {
       assert(pane.suspendField && pane.resumeField, `the Status tab shows no Suspend/Resume pair: ${JSON.stringify(pane)}`);
       assert(pane.suspendField.value === "Not available" && pane.resumeField.value === "Not available",
         `the pane claims dates the record does not hold: ${JSON.stringify([pane.suspendField, pane.resumeField])}`);
+      assert(stored.hasSuspendKey && stored.hasResumeKey, `the served record does not carry the pair: ${JSON.stringify(stored)}`);
       assert(stored.suspend === null && stored.resume === null, `the served record is not the empty pair the pane shows: ${JSON.stringify(stored)}`);
       assert(pane.form, "the suspend/resume form is missing for a writable planner");
       const names = pane.form.inputs.map((input) => input.name);
@@ -492,14 +510,28 @@ async function main() {
       };
     });
 
-    await scenario("02", "the unbroken schedule places the remaining work before any interruption", async () => {
-      const before = await runSchedule(page);
-      assert(before.start === "2026-10-12", `the baseline remaining work starts ${before.start}, not the data date 2026-10-12`);
-      assert(before.finish === BASELINE_FINISH, `the baseline finish is ${before.finish}, not ${BASELINE_FINISH}`);
+    await scenario("02", "the unbroken schedule places the remaining work from the status date", async () => {
+      const statusDate = await dataDate(page);
       const stored = await serverRecord(page, TARGET);
+      const remaining = Number(stored.remainingDuration);
+      assert(remaining > 0, `${TARGET} has no remaining work to witness: ${JSON.stringify(stored)}`);
+      const baseline = addWorkingDays(statusDate, remaining);
+      const before = await runSchedule(page);
+      assert(before.start === stored.actualStart,
+        `the result row names ${before.start} as the start, not the recorded actual start ${stored.actualStart}`);
+      assert(before.finish === baseline, `the baseline finish is ${before.finish}, not ${baseline} (${remaining} working days from ${statusDate})`);
+      assert(before.finish === BASELINE_FINISH, `the baseline finish moved off the witnessed day ${BASELINE_FINISH}: ${before.finish}`);
       assert(stored.suspend === null && stored.resume === null, `the baseline run must not touch the dates: ${JSON.stringify(stored)}`);
       await capture(page, "02-schedule-baseline");
-      return { start: before.start, finish: before.finish, snapshot: before.snapshot, snapshotHash: before.snapshot.hash, writes: writeCount() };
+      return {
+        statusDate,
+        remainingDuration: remaining,
+        start: before.start,
+        finish: before.finish,
+        snapshot: before.snapshot,
+        snapshotHash: before.snapshot.hash,
+        writes: writeCount(),
+      };
     });
 
     await scenario("03", "a planner's suspend and resume dates save with one PATCH and come back from the route", async () => {
@@ -525,12 +557,20 @@ async function main() {
     });
 
     await scenario("04", "the served forward pass pushes the interrupted work out to the resume date", async () => {
+      const statusDate = await dataDate(page);
+      const stored = await serverRecord(page, TARGET);
+      const remaining = Number(stored.remainingDuration);
       const after = await runSchedule(page);
       const suspendedDays = workingDaysInclusive(RUN, shiftDays(RES, -1));
-      const availableBeforeStop = workingDaysInclusive("2026-10-12", shiftDays(RUN, -1));
-      const expected = addWorkingDays(RES, 5 - availableBeforeStop);
-      assert(after.start === "2026-10-12", `the interruption moved the start to ${after.start}; Help suspends progress, not the recorded start`);
-      assert(after.finish === expected, `the finish should be ${expected} (${5 - availableBeforeStop} working days from the resume date), got ${after.finish}`);
+      const workDaysBeforeStop = workingDaysInclusive(statusDate, shiftDays(RUN, -1));
+      const expected = addWorkingDays(RES, remaining - workDaysBeforeStop);
+      assert(workDaysBeforeStop > 0 && workDaysBeforeStop < remaining,
+        `the chosen window is not inside the remaining span: ${workDaysBeforeStop} of ${remaining} working days run before it`);
+      // Help suspends the progress, not the record: the start the panel and the result row name stays the
+      // actual start, and only the placement of the unfinished work moves.
+      assert(after.start === stored.actualStart, `the interruption moved the start to ${after.start} instead of leaving ${stored.actualStart}`);
+      assert(after.finish === expected,
+        `the finish should be ${expected} (${remaining - workDaysBeforeStop} working days from the resume date), got ${after.finish}`);
       assert(after.finish === SUSPENDED_FINISH, `the finish is ${after.finish}, not the witnessed ${SUSPENDED_FINISH}`);
       assert(workingDaysBetween(BASELINE_FINISH, after.finish) === suspendedDays,
         `the finish moved ${workingDaysBetween(BASELINE_FINISH, after.finish)} working days, the window held ${suspendedDays}`);
@@ -544,8 +584,10 @@ async function main() {
       return {
         start: after.start,
         finish: after.finish,
+        statusDate,
+        remainingDuration: remaining,
         suspendedWorkingDays: suspendedDays,
-        workDaysBeforeStop: availableBeforeStop,
+        workDaysBeforeStop,
         gridDates: grid,
         snapshot: after.snapshot,
         snapshotHash: after.snapshot.hash,
