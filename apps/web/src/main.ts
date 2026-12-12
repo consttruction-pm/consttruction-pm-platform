@@ -2088,6 +2088,22 @@ function renderAppPreservingDrafts(
 // own nested render queued, and both live in different invocations.
 let pendingLayoutRevisionRepaint: Promise<unknown> | null = null;
 
+// Layout writes this page issues are serial, and each one reads its base revision only when it runs.
+// Without the queue, a second Apply clicked while the first write is still in flight bumps the same
+// base: the server refuses it with IMMUTABLE_LAYOUT_REVISION, the shell reloads the head and the
+// user's second edit is gone - a refused save for an edit this very page made moments earlier.
+// A genuinely external conflict is untouched: this queue only orders this page's own writes, so a
+// head moved by another session still arrives as a stale revision and still fails closed.
+let pendingLayoutPublish: Promise<unknown> = Promise.resolve();
+
+/** Runs a layout publish after every layout publish already queued, keeping its result and failure. */
+function queueLayoutPublish<T>(publish: () => Promise<T>): Promise<T> {
+  const settled = () => undefined;
+  const result = pendingLayoutPublish.then(publish, publish);
+  pendingLayoutPublish = result.then(settled, settled);
+  return result;
+}
+
 function renderApp(
   container: HTMLElement,
   state: WorkspaceState,
@@ -3801,8 +3817,11 @@ function renderApp(
       const endRepaint = beginWorkspaceRepaint(workspace);
       renderApp(container, next, persistence);
       const publishPreference = async (): Promise<void> => {
-        if (next.p6Layout && next.p6FieldRegistry) {
-          const base = next.p6Layout;
+        // Read the layout when the write actually runs, not when the Apply was clicked: by then an
+        // earlier Apply's revision has landed, so this one appends instead of clashing with it.
+        const current = currentWorkspaceState ?? next;
+        if (current.p6Layout && current.p6FieldRegistry) {
+          const base = current.p6Layout;
           const bumped: LayoutDefinition = {
             ...base,
             revision: base.revision + 1,
@@ -3812,13 +3831,13 @@ function renderApp(
               presentationUpdatedAt: visualPreferences.updatedAt,
             },
           };
-          await commitLayout(setP6Presentation(next, next.p6FieldRegistry, bumped));
+          await commitLayout(setP6Presentation(current, current.p6FieldRegistry, bumped));
         }
         // A render before or during the write can already have started the
         // revision refetch; its repaint belongs to the same apply.
         await pendingLayoutRevisionRepaint;
       };
-      void publishPreference().finally(endRepaint);
+      void queueLayoutPublish(publishPreference).finally(endRepaint);
       return;
     }
     if (next !== state) renderApp(container, next, persistence);
@@ -5102,18 +5121,24 @@ function renderApp(
 
   const saveCurrentLayout = async (name?: string): Promise<void> => {
     if (!state.p6Layout || !state.p6FieldRegistry) return;
-    const base = state.p6Layout;
-    const bumped = withGroupSortMetadata({
-      ...base,
-      revision: base.revision + 1,
-      metadata: {
-        ...(base.metadata ?? {}),
-        ...(name ? { layoutName: name } : {}),
-        presentation: visualPreferences.presentation,
-        presentationUpdatedAt: visualPreferences.updatedAt,
-      },
-    }, state.activityGroupBy, state.activitySortLevels, Date.now(), state.activityGroupLevels);
-    const saved = await commitLayout(setP6Presentation(state, state.p6FieldRegistry, bumped));
+    const saved = await queueLayoutPublish(async () => {
+      // Same reason as the preference apply: the base has to be the revision this page holds when the
+      // write runs, so a Save pressed right after a dialog Apply appends rather than clashes.
+      const current = currentWorkspaceState ?? state;
+      if (!current.p6Layout || !current.p6FieldRegistry) return null;
+      const base = current.p6Layout;
+      const bumped = withGroupSortMetadata({
+        ...base,
+        revision: base.revision + 1,
+        metadata: {
+          ...(base.metadata ?? {}),
+          ...(name ? { layoutName: name } : {}),
+          presentation: visualPreferences.presentation,
+          presentationUpdatedAt: visualPreferences.updatedAt,
+        },
+      }, current.activityGroupBy, current.activitySortLevels, Date.now(), current.activityGroupLevels);
+      return commitLayout(setP6Presentation(current, current.p6FieldRegistry, bumped));
+    });
     if (saved) {
       layoutPreviewBase = null;
       layoutPreviewScope = null;
@@ -5355,11 +5380,16 @@ function renderApp(
   };
 
   const mutateLayout = (mutate: () => WorkspaceState): void => {
-    try {
-      void commitLayout(mutate());
-    } catch (error) {
-      void reportLayoutFailure(error);
-    }
+    void queueLayoutPublish(async () => {
+      try {
+        return await commitLayout(mutate());
+      } catch (error) {
+        // Queued work cannot reach the caller's try block, so the failure the caller used to report
+        // synchronously is reported here instead.
+        await reportLayoutFailure(error);
+        return null;
+      }
+    });
   };
 
   /**
