@@ -3583,9 +3583,8 @@ class ProjectLifecycleHttpRoutes:
                         # interruption of progress. Both keep this route's existing date semantics --
                         # an omitted key preserves the stored value and an explicit null clears it --
                         # and the ordering, actual-start and activity-type constraints are enforced
-                        # once, in ActivityMaster.validate, reaching the client as the same released
-                        # SUSPEND_DATE_* / RESUME_DATE_* codes the repository already answered with,
-                        # so a refusal answers 400 without touching the row.
+                        # once, in ActivityMaster.validate, reaching the client as the released
+                        # SUSPEND_DATE_* / RESUME_DATE_* codes, so a refusal answers 400 untouched.
                         suspend_date=suspend_date,
                         resume_date=resume_date,
                     )
