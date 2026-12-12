@@ -230,6 +230,30 @@ async function paneRead(page) {
   return page.evaluate(paneReadExpression());
 }
 
+/**
+ * Reads the pane until it says what the scenario expects.
+ *
+ * A save is not a re-render: the submit handler reloads the activity and the list from the project
+ * service before the Status tab repaints, which the probe measured at roughly two seconds on a cold
+ * seeded database. Reading once after a fixed sleep therefore races the reload rather than the feature,
+ * so every post-submit expectation polls within a bound and still asserts on the settled state.
+ */
+async function paneUntil(page, describe, predicate, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const pane = await paneRead(page);
+    if (predicate(pane)) return pane;
+    if (Date.now() >= deadline) {
+      assert(false, `${describe}; the pane settled at ${JSON.stringify({
+        suspend: pane.suspendField?.value ?? null,
+        resume: pane.resumeField?.value ?? null,
+        message: pane.form?.message ?? null,
+      })}`);
+    }
+    await sleep(400);
+  }
+}
+
 async function enterDates(page, { suspend, resume }) {
   const set = await page.evaluate(`(() => {
     const form = document.querySelector(${JSON.stringify(FORM)});
@@ -547,7 +571,8 @@ async function main() {
       assert(payload.suspend_date === RUN && payload.resume_date === RES, `the payload is ${sent.body}`);
       assert(payload.contract_version && payload.expected_revision !== undefined, `the payload lacks its contract or revision: ${sent.body}`);
       assert(sent.status === 200, `the served route answered ${sent.status} for a valid pair`);
-      const pane = await paneRead(page);
+      const pane = await paneUntil(page, "the pane shows the saved pair after its reload",
+        (state) => state.suspendField?.value === RUN && state.resumeField?.value === RES);
       assert(pane.suspendField.value === RUN && pane.resumeField.value === RES,
         `the pane shows ${JSON.stringify([pane.suspendField.value, pane.resumeField.value])} after the save`);
       const stored = await serverRecord(page, TARGET);
@@ -600,7 +625,8 @@ async function main() {
       const before = await serverRecord(page, TARGET);
       await enterDates(page, { suspend: "", resume: "2026-10-30" });
       await submitPane(page);
-      const pane = await paneRead(page);
+      const pane = await paneUntil(page, "the pane refuses a resume date with no suspend date",
+        (state) => /suspend date before a resume date/i.test(state.form?.message ?? ""));
       const patches = writes.filter((entry) => entry.method === "PATCH").length;
       assert(patches === patchesBefore, `a refused entry still sent ${patches - patchesBefore} PATCHes`);
       assert(/suspend date before a resume date/i.test(pane.form.message), `the refusal reads ${JSON.stringify(pane.form.message)}`);
@@ -621,7 +647,8 @@ async function main() {
       // interrupt work that has already started.
       await enterDates(page, { suspend: "2026-10-05", resume: "" });
       await submitPane(page);
-      const pane = await paneRead(page);
+      const pane = await paneUntil(page, "the pane refuses a stop that precedes the actual start",
+        (state) => /must be later than the actual start date/i.test(state.form?.message ?? ""));
       const patches = writes.filter((entry) => entry.method === "PATCH").length;
       assert(patches === patchesBefore, `an out-of-order stop still sent ${patches - patchesBefore} PATCHes`);
       assert(/must be later than the actual start date/i.test(pane.form.message), `the refusal reads ${JSON.stringify(pane.form.message)}`);
@@ -636,7 +663,8 @@ async function main() {
       assert(stored.actualStart === null, `${NOT_STARTED} already has an actual start: ${JSON.stringify(stored)}`);
       await enterDates(page, { suspend: "2026-10-14", resume: "2026-10-19" });
       await submitPane(page);
-      const pane = await paneRead(page);
+      const pane = await paneUntil(page, "the pane refuses a stop on an activity that never started",
+        (state) => /must have an actual start date before you can enter a suspend date/i.test(state.form?.message ?? ""));
       const patches = writes.filter((entry) => entry.method === "PATCH").length;
       assert(patches === patchesBefore, `a not-started activity sent ${patches - patchesBefore} PATCHes`);
       assert(/must have an actual start date before you can enter a suspend date/i.test(pane.form.message),
@@ -712,9 +740,8 @@ async function main() {
       const payload = JSON.parse(cleared.body);
       assert(payload.suspend_date === null && payload.resume_date === null, `the clear sent ${cleared.body}`);
       assert(cleared.status === 200, `the served route answered ${cleared.status} to the clear`);
-      const pane = await paneRead(page);
-      assert(pane.suspendField.value === "Not available" && pane.resumeField.value === "Not available",
-        `the pane still shows ${JSON.stringify([pane.suspendField.value, pane.resumeField.value])}`);
+      const pane = await paneUntil(page, "the pane shows the cleared pair after its reload",
+        (state) => state.suspendField?.value === "Not available" && state.resumeField?.value === "Not available");
       const after = await runSchedule(page);
       assert(after.finish === BASELINE_FINISH, `the schedule did not return to ${BASELINE_FINISH}, got ${after.finish}`);
       const stored = await serverRecord(page, TARGET);
@@ -733,7 +760,8 @@ async function main() {
       assert(/آغاز همان روز/.test(pane.hints.join(" ")), `the beginning-of-day sentence is not Persian: ${JSON.stringify(pane.hints)}`);
       await enterDates(page, { suspend: "", resume: "2026-10-30" });
       await submitPane(page);
-      const refused = await paneRead(page);
+      const refused = await paneUntil(page, "the Persian pane states the refusal",
+        (state) => /پیش از تاریخ ازسرگیری باید تاریخ توقف/.test(state.form?.message ?? ""));
       assert(/پیش از تاریخ ازسرگیری باید تاریخ توقف/.test(refused.form.message), `the Persian refusal reads ${JSON.stringify(refused.form.message)}`);
       assert(!/Enter a suspend date|beginning of the specified day/i.test(JSON.stringify(refused.form) + refused.hints),
         "an English UI string survived in the Persian pane");
