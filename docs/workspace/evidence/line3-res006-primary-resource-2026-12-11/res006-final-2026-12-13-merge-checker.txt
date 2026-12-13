@@ -1,0 +1,22 @@
+SELECT_ITEMS=25 PREFIX_WIDTH=25
+SELECT_TAIL=['cost_account_id', 'suspend_date', 'resume_date', 'primary_resource_id']
+INSERT_STATEMENTS=2 (expected 2: SQLite + Postgres)
+  INSERT cols=27 placeholders=27 tail=['suspend_date', 'resume_date', 'primary_resource_id'] style=qmark
+  INSERT cols=27 placeholders=27 tail=['suspend_date', 'resume_date', 'primary_resource_id'] style=format
+UPDATE_STATEMENTS=2 (expected 2: SQLite + Postgres)
+  UPDATE assigns=24 tail=['suspend_date', 'resume_date', 'primary_resource_id'] style=qmark
+  UPDATE assigns=24 tail=['suspend_date', 'resume_date', 'primary_resource_id'] style=format
+CREATE_TABLE_FRAGMENTS=2 (expected 2: SQLite + Postgres)
+  CREATE[0] len=1001 missing=[]
+  CREATE[1] len=1022 missing=[]
+SQLITE_LOOP_COLUMNS=10 PG_ALTER_COLUMNS=19
+  MIGRATION primary_resource_id sqlite_loop=True pg_alter=True
+  MIGRATION suspend_date sqlite_loop=True pg_alter=True
+  MIGRATION resume_date sqlite_loop=True pg_alter=True
+DATACLASS_FIELDS_OK=True
+HELPER=_decode_suspend_date(row[ index=22
+HELPER=_decode_resume_date(row[ index=23
+PRIMARY_ROW_INDEX=24
+POSITIONAL_BOUNDARY_LITERALS=['0', '5', '9'] STALE=[]
+RESULT=OK
+CHECKER_EXIT=0
