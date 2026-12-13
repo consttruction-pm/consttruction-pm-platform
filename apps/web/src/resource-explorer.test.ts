@@ -509,6 +509,36 @@ test("the pane states loading, refusal and empty states without inventing rows",
   );
 });
 
+test("the loaded pane keeps the read's own divergence, security and warning notices", () => {
+  // renderExplorerPane used to draw renderStatus only for loading and error, so a pane full of rows
+  // silently dropped the route's ENTERPRISE_FILTER_SCOPE_PROJECT statement and any security limit. The
+  // projection's honesty block has to sit beside the rows it qualifies.
+  const html = renderExplorerPane(
+    paneInput({
+      read: parseExplorerRead(
+        payload({
+          security: {
+            mode: "restricted",
+            reason: "resource_security_profile",
+            unrestricted: false,
+            visible_count: 2,
+          },
+          warnings: [{ code: "RESOURCE_EXPLORER_PERIOD_SOURCE_UNAVAILABLE", count: null, ids: [] }],
+        }),
+      ),
+    }),
+  );
+  assert.match(html, /data-explorer-basis/);
+  assert.match(html, /Filter scope is the current project\./);
+  assert.match(html, /Resource security limits this view/);
+  assert.match(html, /data-explorer-warning="RESOURCE_EXPLORER_PERIOD_SOURCE_UNAVAILABLE"/);
+  assert.match(html, /data-explorer-element="resource:R-CIV"/);
+  // The block is the read's own, not a fixed caption: with basis.periods wired, the "columns stay empty"
+  // sentence (resource-explorer.ts:873-874) must not appear, and it must appear exactly once.
+  assert.doesNotMatch(html, /Time-phased columns stay empty/);
+  assert.equal(html.split("data-explorer-basis>").length - 1, 1);
+});
+
 test("the customize filter editor exposes Parameter, Is and Value", () => {
   const html = renderExplorerPane(
     paneInput({

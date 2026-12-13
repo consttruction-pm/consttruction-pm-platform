@@ -913,8 +913,16 @@ export function explorerErrorText(code: string, locale: string): string {
 export function renderExplorerPane(input: ExplorerPaneInput): string {
   const { locale, status, read } = input;
   const say = (en: string, fa: string): string => text(locale, en, fa);
+  // The read's honesty block - divergence, security limit, missing period source, warnings - belongs to
+  // the loaded view as much as to the error one, because those notices qualify the rows the operator is
+  // looking at. While the loaded branch skipped renderStatus entirely, the pane showed rows while hiding
+  // the route's own ENTERPRISE_FILTER_SCOPE_PROJECT statement (resource_explorer.py:1175-1182 attaches it
+  // to every read). With a landed read renderStatus returns nothing but that block, so the loading and
+  // error branches below are unchanged.
   const body =
-    status === "loaded" && read ? `${renderTable(input)}${renderSelection(input)}` : renderStatus(input);
+    status === "loaded" && read
+      ? `${renderStatus(input)}${renderTable(input)}${renderSelection(input)}`
+      : renderStatus(input);
   const identity = read
     ? `${read.elements.length} ${say("rows", "سطر")}`
     : "";

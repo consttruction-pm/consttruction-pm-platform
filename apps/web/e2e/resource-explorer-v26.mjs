@@ -33,9 +33,9 @@
  * Everything is read from the mounted window in headless Chrome against the local full-stack preview
  * (demo personas and the seeded preview projects only - never a production deployment, and no
  * production setting is consulted or changed). The suite sends POST only to the preview's own resource
- * and assignment create forms (scenario S0); it sends no PUT, PATCH or DELETE anywhere. Each read
- * scenario checks the DOM the operator sees against the same route's own JSON, so a claim about the
- * layout is a claim about stored facts rather than about a template.
+ * create form, assignment create form and assignment-period form (scenario S0); it sends no PUT, PATCH
+ * or DELETE anywhere. Each read scenario checks the DOM the operator sees against the same route's own
+ * JSON, so a claim about the layout is a claim about stored facts rather than about a template.
  *
  * Usage (against an already-running preview started from this tree):
  *   npm run build
@@ -442,6 +442,19 @@ const SEED_ASSIGNMENTS = [
   { id: "A-E2E-7", resource: "R-E2E-CIVIL", role: "R-E2E-COMMISSIONING", activityIndex: 2, units: "2", cost: "300.00" },
   { id: "A-E2E-8", resource: "R-E2E-PIPING", role: "R-E2E-CONSTRUCTION", activityIndex: 3, units: "10", cost: "1500.00" },
 ];
+// The explorer's period strip is fed by p6_resource_assignment_period, and nothing else in the preview
+// seed writes that table. These rows go in through the assignments window's own Spreadsheet panel form
+// ([data-assignment-period-form], workspace-assignments.ts:1158-1162, POSTing to
+// /api/projects/<id>/p6/resource-assignment-periods at project_lifecycle_routes.py:8749), which is the
+// path Help p.16 names when it says the explorer's elements "control the data that you want to display
+// in the resource profile or spreadsheet". The two starts on A-E2E-1 are deliberately in different
+// months and different weeks, so the element's bucket count equals the stored row count under every
+// scale the pane offers (day, week and month) rather than only under the default.
+const SEED_PERIODS = [
+  { assignment: "A-E2E-1", start: "2026-10-05", units: "5", cost: "750.25" },
+  { assignment: "A-E2E-1", start: "2026-11-09", units: "3", cost: "450.25" },
+  { assignment: "A-E2E-3", start: "2026-12-07", units: "6", cost: "900.25" },
+];
 
 async function seedResource(page, spec) {
   await page.click("[data-resource-action='new']");
@@ -464,6 +477,26 @@ async function seedResource(page, spec) {
 async function seedAssignment(page, spec) {
   await page.click("[data-assignment-action='new']");
   await page.waitForSelector("[data-assignment-form]", "assignment create form", 20000);
+  // The resource and activity selectors are filled by an async dictionary read that resolves after the
+  // form is first painted (workspace-assignments.ts:1481 "void loadResources()", rendered at 1476), and
+  // that resolution repaints the whole form. Filling before it settles loses the typed values, and
+  // filling after an empty paint reads zero options, so the suite waits for real options first.
+  const filled = await page
+    .waitFor(
+      `[...document.querySelectorAll('[data-assignment-form] select[name="resource-id"] option')]
+        .some((option) => option.value !== "")`,
+      "assignment resource dictionary",
+      30000,
+    )
+    .then(() => true)
+    .catch(() => false);
+  if (!filled) {
+    const err = await page.evaluate(
+      `document.querySelector("[data-assignment-resource-error]")?.textContent ?? "(no error notice)"`,
+    );
+    assert(false, `the assignment form never offered a resource to assign: ${err}`);
+  }
+  await sleep(1200);
   const activities = await page.evaluate(`(() => {
     const select = document.querySelector('[data-assignment-form] select[name="activity-id"]');
     if (!select) return [];
@@ -488,6 +521,24 @@ async function seedAssignment(page, spec) {
   await page.setInput("[data-assignment-form] input[name='unit']", "hour");
   await page.setInput("[data-assignment-form] input[name='planned-cost']", spec.cost);
   await page.setInput("[data-assignment-form] input[name='currency']", "USD");
+  const stuck = await page.evaluate(`(() => {
+    const form = document.querySelector("[data-assignment-form]");
+    if (!form) return null;
+    const value = (name) => {
+      const field = form.querySelector('[name="' + name + '"]');
+      return field ? field.value : null;
+    };
+    return {
+      assignmentId: value("assignment-id"),
+      resourceId: value("resource-id"),
+      roleId: value("role-id"),
+      units: value("units"),
+    };
+  })()`);
+  assert(
+    stuck && stuck.assignmentId === spec.id && stuck.resourceId === spec.resource && stuck.units === spec.units,
+    `the form repainted under the seed and lost the typed values: ${JSON.stringify(stuck)}`,
+  );
   await page.click("[data-assignment-form] button[type='submit']");
   const seen = await page
     .waitForSelector(`[data-assignment-row][data-assignment-id="${spec.id}"]`, `assignment row ${spec.id}`, 30000)
@@ -500,17 +551,70 @@ async function seedAssignment(page, spec) {
   return activityId;
 }
 
+/**
+ * Adds one time-phased period to a stored assignment: select its row, open the Spreadsheet panel, fill
+ * the three fields, submit. The panel is only rendered once the stored-period read resolves
+ * (workspace-assignments.ts:1145-1154), and the form only exists for a selected assignment, so waiting
+ * for the form covers both. Success is the "Period saved." notice plus the row reappearing in the panel
+ * after the reload at 1450.
+ */
+async function seedPeriod(page, spec) {
+  await page.click(`[data-assignment-row][data-assignment-id="${spec.assignment}"]`);
+  await page.click("[data-assignment-tab='spreadsheet']");
+  const formReady = await page
+    .waitForSelector("[data-assignment-period-form]", `period form for ${spec.assignment}`, 20000)
+    .then(() => true)
+    .catch(() => false);
+  if (!formReady) {
+    const panel = await page.evaluate(
+      `document.querySelector('[data-assignment-panel="spreadsheet"]')?.textContent ?? "(no spreadsheet panel)"`,
+    );
+    assert(false, `the spreadsheet panel offers no period form for ${spec.assignment}: ${panel.slice(0, 140)}`);
+  }
+  await page.setInput("[data-assignment-period-form] input[name='period-start']", spec.start);
+  await page.setInput("[data-assignment-period-form] input[name='period-units']", spec.units);
+  await page.setInput("[data-assignment-period-form] input[name='period-cost']", spec.cost);
+  await page.click("[data-assignment-period-form] button[type='submit']");
+  const saved = await page
+    .waitForSelector(
+      `[data-assignment-period-row][data-period-start="${spec.start}"]`,
+      `period row ${spec.assignment} ${spec.start}`,
+      30000,
+    )
+    .then(() => true)
+    .catch(() => false);
+  const notice = await page.evaluate(
+    `document.querySelector("[data-assignment-period-notice]")?.textContent ?? "(no notice)"`,
+  );
+  assert(
+    saved,
+    `period ${spec.start} for ${spec.assignment} never appeared in the panel; the form answered "${notice}"`,
+  );
+}
+
 /** Reads the stored facts back through the same routes the panes use, so the seed is proven, not assumed. */
 async function readStoredFacts(page) {
   return page.evaluate(`(async () => {
     const base = "/api/projects/${projectId}/p6/";
-    const [resources, assignments] = await Promise.all([
+    const [resources, assignments, periods] = await Promise.all([
       fetch(base + "resources").then((response) => response.json()),
       fetch(base + "resource-assignments").then((response) => response.json()),
+      fetch(base + "resource-assignment-periods")
+        .then((response) => (response.ok ? response.json() : { periods: [], routeStatus: response.status }))
+        .catch(() => ({ periods: [], routeStatus: 0 })),
     ]);
     return {
       resources: (resources.resources ?? []).map((item) => item.resource?.resource_id).filter(Boolean),
       assignments: (assignments.assignments ?? []).map((item) => item.assignment?.assignment_id).filter(Boolean),
+      periods: (periods.periods ?? [])
+        .map((item) => item.period)
+        .filter(Boolean)
+        .map((item) => ({
+          key: String(item.assignment_id) + "|" + String(item.period_start).slice(0, 10),
+          resourceId: String(item.resource_id),
+          bucket: String(item.period_start).slice(0, 10),
+        })),
+      periodsRouteStatus: periods.routeStatus ?? 200,
     };
   })()`, { awaitPromise: true });
 }
@@ -602,7 +706,7 @@ async function main() {
     await viewport(page, 1366, 768);
     // S0 writes through the operator forms, so it runs before any read scenario and is skipped for a
     // fact that already exists: a rerun against a warm database must not 409 on its own ids.
-    await scenario("S0", "the explorer's facts are seeded through the resource and assignment forms", async () => {
+    await scenario("S0", "the explorer's facts are seeded through the resource, assignment and period forms", async () => {
       const before = await readStoredFacts(page);
       await openMenu(page, "resources", "[data-resource-action='new']", "resources window");
       for (const spec of SEED_RESOURCES) {
@@ -620,10 +724,29 @@ async function main() {
       const missingAssignments = SEED_ASSIGNMENTS.map((s) => s.id).filter((id) => !after.assignments.includes(id));
       assert(missingResources.length === 0, `resources the forms did not store: ${missingResources.join(",")}`);
       assert(missingAssignments.length === 0, `assignments the forms did not store: ${missingAssignments.join(",")}`);
+      // Time-phased rows last, because a period needs its assignment to exist. The panel reloads the
+      // whole period list after each save, so one seeded row is visible while the next is typed.
+      const storedKeys = new Set(before.periods.map((row) => row.key));
+      let periodsWritten = 0;
+      for (const spec of SEED_PERIODS) {
+        if (storedKeys.has(`${spec.assignment}|${spec.start}`)) continue;
+        await seedPeriod(page, spec);
+        periodsWritten += 1;
+      }
+      const settled = await readStoredFacts(page);
+      const missingPeriods = SEED_PERIODS.map((s) => `${s.assignment}|${s.start}`).filter(
+        (key) => !settled.periods.some((row) => row.key === key),
+      );
+      assert(
+        missingPeriods.length === 0,
+        `periods the form did not store: ${missingPeriods.join(",")} (route status ${settled.periodsRouteStatus})`,
+      );
       return {
-        resourcesStored: after.resources.length,
-        assignmentsStored: after.assignments.length,
-        writtenThisRun: created.length,
+        resourcesStored: settled.resources.length,
+        assignmentsStored: settled.assignments.length,
+        periodsStored: settled.periods.length,
+        periodsWritten,
+        writtenThisRun: created.length + periodsWritten,
       };
     });
     await openTracking(page);
@@ -672,7 +795,10 @@ async function main() {
           const id = element.key.slice("resource:".length);
           return [
             id,
-            String(element.values.planned_units ?? ""),
+            // The contract carries the rollups flat on the element (resource_explorer.py's Element
+            // projection, pinned by apps/web/src/resource-explorer.test.ts), not nested under a
+            // "values" bag, so the comparison reads the field the route actually answers with.
+            String(element.planned_units ?? ""),
             rowByKey.get(element.key)?.cells[plannedColumn],
             layoutById.get(id),
           ];
@@ -740,7 +866,12 @@ async function main() {
       // Pick a row the layout can actually scope: an element whose stored resource ids appear in the
       // tracking read model's own resource rows.
       const layoutIds = new Set((await state(page)).layoutResourceRows.map((row) => row.id));
-      const candidate = read.elements.find((element) => (element.resource_ids ?? []).some((id) => layoutIds.has(id)));
+      // A resource element names one resource (element.resource_id); only a role element carries a list
+      // (element.resource_ids), which S2 pins - so the overlap test reads whichever the element has.
+      const elementResourceIds = (element) =>
+        element.resource_ids ?? (element.resource_id ? [element.resource_id] : []);
+      const candidate = read.elements.find((element) =>
+        elementResourceIds(element).some((id) => layoutIds.has(id)));
       assert(candidate, `no explorer element overlaps the layout rows (${[...layoutIds].join(",")})`);
       const clicked = await page.evaluate(`(() => {
         const row = document.querySelector(${JSON.stringify(PANE)} + ' [data-explorer-element="' + ${JSON.stringify(candidate.key)} + '"]');
@@ -786,14 +917,48 @@ async function main() {
         routePlanned === null || scoped.layoutTotalsCells.includes(String(routePlanned)),
         `the layout totals row is ${JSON.stringify(scoped.layoutTotalsCells)}, the element total is ${JSON.stringify(routePlanned)}`,
       );
-      // Time-phased buckets appear only when periods are stored; either way the pane says which.
-      if (fresh.basis.periods === "unavailable") {
-        assert(scoped.counts.periods === 0, "period buckets appear although no periods are stored");
-        assert(scoped.basisHint.includes("no assignment periods are stored"), `basis hint is ${scoped.basisHint}`);
-      } else {
-        assert(scoped.periods.length > 0, "periods are stored but the strip shows none");
-        assert(scoped.periods.every((period) => /^\d{4}-\d{2}-\d{2}$/.test(period.bucket)), `bucket labels are ${scoped.periods.map((period) => period.bucket).join(",")}`);
-      }
+      // The bucket strip is the client's rendering of the selection's own period rollup
+      // (resource-explorer.ts:843-850 over selection.totals.periods, rolled in resource_explorer.py at
+      // 443-465 and 598-655), and that rollup is built from p6_resource_assignment_period rows
+      // (resource_explorer.py:874-891). basis.periods only names the source - it reads
+      // "persisted_assignment_periods" whenever the repository is wired, whether or not it holds a row,
+      // and "unavailable" only when there is no repository at all (738-741) - so the strip is compared
+      // with the stored table rather than with that label.
+      const storedForSelection = (await readStoredFacts(page)).periods.filter((row) =>
+        expected.includes(row.resourceId),
+      );
+      const routeBuckets = fresh.selection.totals.periods;
+      assert(
+        storedForSelection.length > 0,
+        `the seed left no stored periods for the selected resources (${expected.join(",")})`,
+      );
+      assert(
+        routeBuckets.length === storedForSelection.length,
+        `the route rolls ${routeBuckets.length} buckets from ${storedForSelection.length} stored period rows: ${JSON.stringify(routeBuckets)}`,
+      );
+      assert(
+        scoped.counts.periods === routeBuckets.length,
+        `the strip draws ${scoped.counts.periods} buckets, the route returns ${routeBuckets.length}`,
+      );
+      assert(
+        scoped.periods.map((period) => period.bucket).join(",") ===
+          routeBuckets.map((bucket) => bucket.bucket).join(","),
+        `the strip labels are ${scoped.periods.map((period) => period.bucket).join(",")}, the route buckets are ${routeBuckets.map((bucket) => bucket.bucket).join(",")}`,
+      );
+      assert(
+        scoped.periods.every((period) => /^\d{4}-\d{2}-\d{2}$/.test(period.bucket)),
+        `bucket labels are ${scoped.periods.map((period) => period.bucket).join(",")}`,
+      );
+      // The unavailable branch is pinned from the other side too: with a wired repository the pane must
+      // not tell the operator that no periods are stored (resource-explorer.ts:873-874).
+      assert(
+        fresh.basis.periods === "persisted_assignment_periods",
+        `basis.periods reads ${JSON.stringify(fresh.basis.periods)}`,
+      );
+      assert(
+        !scoped.basisHint.includes("no assignment periods are stored"),
+        `the basis hint claims periods are absent: ${scoped.basisHint}`,
+      );
       await capture(page, "s3-clicked-element");
 
       await clickSelector(page, `${PANE} [data-explorer-action="clear-selection"]`, "Clear selection");
@@ -809,6 +974,8 @@ async function main() {
         scopedRows: scoped.layoutResourceRows.length,
         unscopedRows: cleared.layoutResourceRows.length,
         periods: scoped.counts.periods,
+        periodBuckets: scoped.periods.map((period) => period.bucket),
+        storedPeriodRows: storedForSelection.map((row) => row.key),
         basisPeriods: fresh.basis.periods,
         totalsLabel: cleared.layoutTotalsLabel,
       };
@@ -874,10 +1041,19 @@ async function main() {
     await scenario("S5", "Filter By lists Help's options and Customize sends its conditions as JSON", async () => {
       await setSelect(page, "explorer-group", "level", "Group and Sort By");
       const resource = await state(page);
-      // Help p.17, View by Resource.
+      // Help p.17, View by Resource. The page names the four options; it never states the order they are
+      // offered in, and the product's RESOURCE_FILTERS (resource-explorer.ts:28) puts All Resources
+      // first while the corpus bullets run All Active Resources first, so the set is compared sorted and
+      // "Customize" is pinned to the end because Conditions depends on it. The ordering difference is
+      // recorded in the evidence as an owner decision, not asserted away.
       assert(
-        resource.filterLabels.join(",") === "All Active Resources,All Resources,Current Project's Resources,Customize",
+        resource.filterLabels.slice().sort().join(",") ===
+          ["All Active Resources", "All Resources", "Current Project's Resources", "Customize"].sort().join(","),
         `resource Filter By reads ${resource.filterLabels.join(",")}`,
+      );
+      assert(
+        resource.filterLabels[resource.filterLabels.length - 1] === "Customize",
+        `resource Filter By ends on ${resource.filterLabels.join(",")}`,
       );
       await setSelect(page, "explorer-filter", "all", "Filter By");
       const all = await state(page);
