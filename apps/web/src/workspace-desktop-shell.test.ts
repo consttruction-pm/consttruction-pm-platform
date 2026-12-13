@@ -338,6 +338,59 @@ test("File > Page Setup opens the dialog that writes the printed page", () => {
   assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="A4" selected>/);
 });
 
+test("View > Chart Box Template answers Help's letter and opens the sized box dialog", () => {
+  const viewMenu = getDesktopMenus(shellState()).find((menu) => menu.id === "view")!;
+  const row = viewMenu.items.find((item) => item.id === "view.chart-box");
+  assert.ok(row, "the View menu lost its Chart Box Template row");
+  assert.equal(row.command, "dialog.chart-box-template");
+  assert.equal(row.accessKey, "x", "Help's Using Hot Keys prints Alt-V, X for Chart Box Template");
+  assert.equal(row.disabledReason, undefined, "the row opens a dialog that really paints the box");
+  // The row sits with the other chart-format rows, after Table Font and Row.
+  const order = viewMenu.items.map((item) => item.id);
+  assert.ok(order.indexOf("view.font-row") < order.indexOf("view.chart-box"));
+
+  // Help p.63's Top Layout Toolbar row owns the same command in the window that paints the chart
+  // box, and carries the icon registered for it.
+  const toolbar = getDesktopToolbar({ ...shellState(), activeWindow: "wbs" });
+  const rail = toolbar.find((item) => item.id === "toolbar.chart-box");
+  assert.ok(rail, "the layout rail lost its Chart Box Template button");
+  assert.equal(rail.command, "dialog.chart-box-template");
+  assert.equal(rail.icon, "chartBox");
+  assert.equal(rail.group, "layout");
+  assert.deepEqual(rail.windows, ["wbs"]);
+  assert.ok(
+    getDesktopToolbar(shellState()).every((item) => item.id !== "toolbar.chart-box"),
+    "the button belongs to the window that paints the chart box",
+  );
+
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  const wbsState = { ...shellState({}, "en", DEFAULT_PRESENTATION_FOR_TEST), activeWindow: "wbs" as const };
+  renderDesktopShell(host as unknown as HTMLElement, wbsState, {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: () => {},
+  });
+  // The dialog is rendered with its documented controls, not a stub.
+  assert.match(host.innerHTML, /data-desktop-dialog="chart-box-template"/);
+  assert.match(host.innerHTML, /data-chart-box-grid/);
+  assert.match(host.innerHTML, /data-chart-box-total="428"/);
+  assert.match(host.innerHTML, /data-chart-box-add-field/);
+  assert.match(host.innerHTML, /data-chart-box-sample/);
+  // The letter Help prints is on the rendered row, and the row owns the chart-box glyph, so
+  // Alt+V, X walks to the same command the rail button fires.
+  const rowMarkup = /<button[^>]*data-desktop-item="view\.chart-box"[^>]*>[\s\S]*?<\/button>/.exec(host.innerHTML);
+  assert.ok(rowMarkup, "the View row must be rendered so Alt+V, X has a target");
+  assert.match(rowMarkup[0], /data-desktop-command="dialog\.chart-box-template"/);
+  assert.match(rowMarkup[0], /data-desktop-item-access="x"/);
+  assert.match(rowMarkup[0], /data-cp-icon="chartBox"/);
+});
+
 test("File > Print Setup takes Help's letter and opens the printer sheet", () => {
   const fileMenu = getDesktopMenus(shellState()).find((menu) => menu.id === "workspace")!;
   const byId = new Map(fileMenu.items.map((item) => [item.id, item]));

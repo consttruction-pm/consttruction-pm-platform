@@ -25,37 +25,11 @@ from .scheduling.activity import (
     PercentCompleteType,
 )
 from .scheduling.time_duration import DurationUnit
-from .scheduling.activity_suspend_resume import (
-    ActivitySuspendResumeError,
-    validate_activity_suspend_resume,
-)
+from .scheduling.activity_suspend_resume import suspend_resume_violation
 
 
 class ActivityPersistenceError(ValueError):
     """Raised when an Activity Master record is invalid or conflicts."""
-
-
-def _as_comparable(value: object) -> object:
-    """Help suspends at the beginning of the named day, so a bare date is midnight there.
-
-    The stored columns accept either a plain date or an intraday stamp; comparing the two
-    raises ``TypeError``, so both sides are widened to a naive datetime before the
-    suspend/resume ordering rule runs.
-    """
-
-    if value is None or isinstance(value, datetime):
-        return value
-    return datetime(value.year, value.month, value.day)
-
-
-# The scheduler helper reports its rule by sentence; the API needs a stable code per rule.
-_SUSPEND_RESUME_CODES = {
-    "resume_date requires suspend_date": "RESUME_DATE_WITHOUT_SUSPEND_DATE",
-    "suspend_date requires actual_start": "SUSPEND_DATE_REQUIRES_ACTUAL_START",
-    "suspend_date must be later than actual_start": "SUSPEND_DATE_NOT_AFTER_ACTUAL_START",
-    "resume_date must be later than suspend_date": "RESUME_DATE_NOT_AFTER_SUSPEND_DATE",
-    "resume_date must be earlier than actual_finish": "RESUME_DATE_NOT_BEFORE_ACTUAL_FINISH",
-}
 
 
 @dataclass(frozen=True)
@@ -157,17 +131,21 @@ class ActivityMaster:
         if self.resume_date is not None and not isinstance(self.resume_date, (date, datetime)):
             raise ActivityPersistenceError("INVALID_RESUME_DATE")
         if self.suspend_date is not None or self.resume_date is not None:
-            try:
-                validate_activity_suspend_resume(
-                    actual_start=_as_comparable(self.actual_start),
-                    actual_finish=_as_comparable(self.actual_finish),
-                    suspend_date=_as_comparable(self.suspend_date),
-                    resume_date=_as_comparable(self.resume_date),
-                )
-            except ActivitySuspendResumeError as exc:
-                raise ActivityPersistenceError(
-                    _SUSPEND_RESUME_CODES.get(str(exc), "INVALID_SUSPEND_RESUME")
-                ) from exc
+            # One rule set for every writer. The codes below are the ones this repository already
+            # served before the rule moved into ``scheduling.activity_suspend_resume``; the function
+            # now returns them directly, so the HTTP route, the backup restore, the schedule composer
+            # and this dataclass all refuse the same broken rule with the same string. The activity
+            # type joins the check here because Help's dictionary states it of the stored pair, not of
+            # one entry surface, and a writer that bypasses the route must not accept it.
+            violation = suspend_resume_violation(
+                actual_start=self.actual_start,
+                actual_finish=self.actual_finish,
+                suspend_date=self.suspend_date,
+                resume_date=self.resume_date,
+                activity_type=self.activity_type,
+            )
+            if violation is not None:
+                raise ActivityPersistenceError(violation)
 
     def payload(self) -> tuple[object, ...]:
         return (

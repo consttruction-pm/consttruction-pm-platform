@@ -571,6 +571,10 @@ def build_activity_update_tool(
             actual_finish=existing.actual_finish,
             remaining_duration=existing.remaining_duration,
             remaining_start=existing.remaining_start,
+            # The tool edits the fields it was given; an interruption of progress it was never asked
+            # about stays on the record instead of being wiped by the rewrite.
+            suspend_date=existing.suspend_date,
+            resume_date=existing.resume_date,
             percent_complete=existing.percent_complete,
             planned_finish=existing.planned_finish,
             original_duration=existing.original_duration,
