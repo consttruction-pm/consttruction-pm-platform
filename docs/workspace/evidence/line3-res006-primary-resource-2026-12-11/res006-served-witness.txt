@@ -1,0 +1,22 @@
+PASS login-as-admin :: {"status": 303}
+PASS project-listed :: {"project_id": "CUBI-REF-003", "count": 5}
+PASS create-resource-through-register :: {"status": 200, "resource_id": "RES006052825", "error": null}
+PASS activity-available :: {"activity_id": "CUBI-REF-003-ACT-0001", "count": 180}
+PASS read-activity-before :: {"status": 200, "activity_id": "CUBI-REF-003-ACT-0001"}
+PASS dto-carries-primary-resource :: {"value": null}
+PASS set-primary-resource-persists :: {"status": 200, "returned": "RES006052825", "error": null}
+PASS read-back-persisted-and-revision-bumped :: {"status": 200, "stored": "RES006052825", "revision": 2}
+PASS stale-revision-refused :: {"status": 409, "code": "REVISION_CONFLICT"}
+PASS refusal-kept-stored-value :: {"stored": "RES006052825", "revision": 2}
+PASS unknown-resource-refused :: {"status": 400, "code": "P6_ACTIVITY_PRIMARY_RESOURCE_NOT_FOUND"}
+PASS refusal-left-revision-unchanged :: {"stored": "RES006052825", "revision": 2}
+PASS absent-key-preserves :: {"status": 200, "stored": "RES006052825", "revision": 3}
+PASS read-model-carries-cells :: {"status": 200, "primary_resource_id": "RES006052825", "primary_resource": "RES-006 crew"}
+PASS read-model-resolves-name :: {"primary_resource": "RES-006 crew"}
+PASS delete-refused-while-referenced :: {"status": 409, "code": "RESOURCE_IN_USE", "dependencies": {"activity_primary_resources": 1}}
+PASS clear-by-empty-string :: {"status": 200, "returned": null, "error": null}
+PASS delete-succeeds-after-clear :: {"status": 200, "code": null}
+PASS re-point-then-clear-by-null :: {"second": "RES006B052825", "repointed": "RES006B052825", "cleared": null}
+
+19/19 steps passed; wrote docs\workspace\evidence\line3-res006-primary-resource-2026-12-11\res-006-served.json
+SERVED_EXIT=0

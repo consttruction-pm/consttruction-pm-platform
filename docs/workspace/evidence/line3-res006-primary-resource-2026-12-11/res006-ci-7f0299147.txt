@@ -1,0 +1,27 @@
+# CI on the witnessed final head 7f0299147, polled to settlement 2026-12-13T16:38:27Z
+# two separate objects: the check-runs API and the commit-status API
+
+=== check-runs ===
+TOTAL=10
+Vercel Preview Comments :: completed :: success :: 2026-12-13T16:22:26Z :: id=151142194722
+typecheck (apps/mobile) :: completed :: success :: 2026-12-13T16:21:57Z :: id=151141825818
+test (3.11) :: completed :: success :: 2026-12-13T16:37:44Z :: id=151141825757
+typecheck (apps/web) :: completed :: success :: 2026-12-13T16:22:47Z :: id=151141825734
+test (3.12) :: completed :: success :: 2026-12-13T16:30:31Z :: id=151141825730
+typecheck (apps/desktop) :: completed :: success :: 2026-12-13T16:22:08Z :: id=151141825685
+typecheck (apps/client-sync) :: completed :: success :: 2026-12-13T16:22:01Z :: id=151141825498
+test (3.13) :: completed :: success :: 2026-12-13T16:36:40Z :: id=151141825438
+postgres :: completed :: success :: 2026-12-13T16:23:00Z :: id=151141825223
+web :: completed :: success :: 2026-12-13T16:24:34Z :: id=151141825127
+
+=== commit status ===
+combined=success contexts=1
+Vercel – cubi-web-preview :: success :: Deployment has completed :: https://vercel.com/hasan-28ad/cubi-web-preview/FhtenoapTSFAo56tJhwXnFzogXQE
+
+=== watcher log tail ===
+typecheck (apps/client-sync) :: completed :: success :: 2026-12-13T16:22:01Z
+typecheck (apps/desktop) :: completed :: success :: 2026-12-13T16:22:08Z
+typecheck (apps/mobile) :: completed :: success :: 2026-12-13T16:21:57Z
+typecheck (apps/web) :: completed :: success :: 2026-12-13T16:22:47Z
+web :: completed :: success :: 2026-12-13T16:24:34Z
+WATCH_DONE_SHA=7f0299147
