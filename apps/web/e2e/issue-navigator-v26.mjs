@@ -506,12 +506,17 @@ async function main() {
       assert(state.rows.length === 0, `a resolution note matched the search: ${JSON.stringify(state.rows)}`);
       assert(/No issue matches the current filters/.test(state.empty ?? ""), `empty text is ${state.empty}`);
       await page.setInput('[data-issue-navigator-dialog] [data-nav-filter="search"]', "");
+      await waitNavigatorIdle(page);
       await page.setInput('[data-issue-navigator-dialog] [data-nav-filter="owner"]', foreignOwner);
       await waitNavigatorIdle(page);
       state = await page.evaluate(navState);
       assert(state.rows.map((row) => row.issue).join(",") === foreignIssue,
         `owner filter rows ${JSON.stringify(state.rows.map((row) => row.issue))}`);
+      const ownerRead = navigatorRequests[navigatorRequests.length - 1];
+      assert(new URL(ownerRead.url, baseUrl).searchParams.get("owner") === foreignOwner,
+        `owner read ${ownerRead.url}`);
       await page.setInput('[data-issue-navigator-dialog] [data-nav-filter="owner"]', "");
+      await waitNavigatorIdle(page);
       await page.setSelect('[data-issue-navigator-dialog] [data-nav-filter="priority"]', "critical");
       await waitNavigatorIdle(page);
       state = await page.evaluate(navState);
@@ -522,7 +527,7 @@ async function main() {
       await page.setSelect('[data-issue-navigator-dialog] [data-nav-filter="priority"]', "");
       await waitNavigatorIdle(page);
       await capture(page, "04-navigator-filters");
-      return { statusRead: statusRead.url, searchRead: searchRead.url, placeholder: state.searchPlaceholder };
+      return { statusRead: statusRead.url, searchRead: searchRead.url, ownerRead: ownerRead.url, placeholder: state.searchPlaceholder };
     });
 
     await scenario("05", "سوییچ «فقط همین پروژه» دامنهٔ خواندن را به یک پروژه کم می‌کند", async () => {

@@ -1149,9 +1149,11 @@ class ProjectLifecycleHttpRoutes:
         a project the navigator could not reach answers as its own ``skipped`` row instead
         of failing the read or vanishing.
 
-        Shared reference projects stay out of the set. They belong to another tenant, and
-        one window over two tenants has no Help-side behaviour to copy — the matrix asks for
-        multiple projects, not multiple accounts.
+        Shared reference projects are not filtered out by name here: the scan set is exactly
+        this session's own project list narrowed by its portfolio choice, which is what the
+        shell already shows. What keeps the window single-tenant is the read itself —
+        ``P6IssueAPI.navigator`` refuses a target set that spans tenants rather than joining
+        across them, and the preview runtime lists every project under one tenant.
         """
 
         if self._p6_issue_api is None:

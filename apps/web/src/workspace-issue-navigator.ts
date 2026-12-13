@@ -192,6 +192,7 @@ type PageState = {
   };
   scopeAllProjects: boolean;
   busy: boolean;
+  pendingReload: boolean;
 };
 
 /** Identity of a row across projects: the register's own id is only unique inside its project. */
@@ -245,6 +246,7 @@ export function mountWorkspaceIssueNavigatorPage(
     // reader sees the aggregation the acceptance row asks for, and this switch narrows it.
     scopeAllProjects: true,
     busy: false,
+    pendingReload: false,
   };
   const say = (en: string, fa: string): string => text(locale, en, fa);
   const labelFor = (value: string): string => value;
@@ -400,8 +402,16 @@ export function mountWorkspaceIssueNavigatorPage(
   }
 
   async function reload(): Promise<void> {
-    if (state.busy) return;
+    if (state.busy) {
+      // A control changed while a read was already in flight. Silently dropping that change would
+      // leave the table showing one filter while the field beside it shows another, so the settled
+      // read is re-run with the controls as they now stand. One change during a read costs one
+      // re-read, not a queue: repeated typing collapses into the same follow-up request.
+      state.pendingReload = true;
+      return;
+    }
     state.busy = true;
+    state.pendingReload = false;
     state.status = "loading";
     state.errorCode = null;
     render();
@@ -411,17 +421,18 @@ export function mountWorkspaceIssueNavigatorPage(
       state.status = "error";
       state.errorCode = result.error.code;
       render();
-      return;
+    } else {
+      state.status = "ready";
+      state.result = result.data;
+      // A reload that no longer contains the selected row must not leave the buttons pointing at a
+      // row the user cannot see, so the selection is dropped rather than kept silently.
+      if (state.selectedKey && !result.data.rows.some((row) =>
+        navigatorRowKey(row.project_id, row.issue.issueId) === state.selectedKey)) {
+        state.selectedKey = null;
+      }
+      render();
     }
-    state.status = "ready";
-    state.result = result.data;
-    // A reload that no longer contains the selected row must not leave the buttons pointing at a
-    // row the user cannot see, so the selection is dropped rather than kept silently.
-    if (state.selectedKey && !result.data.rows.some((row) =>
-      navigatorRowKey(row.project_id, row.issue.issueId) === state.selectedKey)) {
-      state.selectedKey = null;
-    }
-    render();
+    if (state.pendingReload) void reload();
   }
 
   host.addEventListener("change", (event) => {

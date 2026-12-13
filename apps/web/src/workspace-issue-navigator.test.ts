@@ -574,6 +574,43 @@ test("a cleared filter re-reads without that parameter, and the override adds st
     assert.equal(calls.gets[3], `${ISSUE_NAVIGATOR_PATH}?state=all`);
   }));
 
+test("a filter changed while a read is in flight is applied when that read settles", () =>
+  withFakeDom(async (body) => {
+    const calls: string[] = [];
+    let release!: (value: ApiResult<never>) => void;
+    const held: Promise<ApiResult<never>> = new Promise((resolve) => { release = resolve; });
+    const transport: ApiTransport = {
+      async get(path) {
+        calls.push(path);
+        return calls.length === 1 ? held : ({ ok: true, data: navigatorPayload() } as ApiResult<never>);
+      },
+      async post() {
+        throw new Error("the navigator reads only");
+      },
+      async put() {
+        throw new Error("the navigator reads only");
+      },
+      async delete() {
+        throw new Error("the navigator reads only");
+      },
+    };
+    mountWorkspaceIssueNavigatorDialog({ transport, context: CONTEXT, locale: "en", projects: [] });
+    await settle();
+    assert.deepEqual(calls, [ISSUE_NAVIGATOR_PATH], "the first read is still open");
+    const host = body.children[0].children.find((kid) => "issueNavigatorHost" in kid.dataset);
+    assert.ok(host);
+    host.dispatchEvent({
+      type: "change",
+      target: elementWithAttrs("input", { "data-nav-filter": "owner" }, { value: "u-owner" }),
+    });
+    await settle();
+    assert.deepEqual(calls, [ISSUE_NAVIGATOR_PATH], "a second read must not overlap the first");
+    release({ ok: true, data: navigatorPayload() } as ApiResult<never>);
+    await settle();
+    // The change survives the busy window instead of being dropped on the floor.
+    assert.deepEqual(calls, [ISSUE_NAVIGATOR_PATH, `${ISSUE_NAVIGATOR_PATH}?owner=u-owner`]);
+  }));
+
 test("the scope switch narrows the scan to the open project", () =>
   withFakeDom(async (body) => {
     const calls = emptyCalls();

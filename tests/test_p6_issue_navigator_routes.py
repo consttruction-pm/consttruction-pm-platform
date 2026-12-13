@@ -14,13 +14,19 @@ import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
-from construction_pm.application.authorization import default_project_policy
+import pytest
+
+from construction_pm.application.authorization import (
+    AuthorizationContext,
+    default_project_policy,
+)
 from construction_pm.application.project_lifecycle import (
     AuthenticatedSession,
     ProjectSummary,
     ProjectLifecycleService,
 )
 from construction_pm.application.project_lifecycle_api import ProjectLifecycleAPI
+from construction_pm.backend_p0.models import BackendScope
 from construction_pm.http.project_lifecycle_routes import ProjectLifecycleHttpRoutes
 from construction_pm.http.wsgi import ProjectLifecycleWsgiApp
 from construction_pm.p6_issue_api import (
@@ -28,7 +34,10 @@ from construction_pm.p6_issue_api import (
     P6_ISSUE_NAVIGATOR_VERSION,
     P6IssueAPI,
 )
-from construction_pm.p6_issue_repository import SQLiteP6IssueRepository
+from construction_pm.p6_issue_repository import (
+    P6IssuePersistenceError,
+    SQLiteP6IssueRepository,
+)
 
 NOW = datetime(2026, 11, 12, 9, 30, tzinfo=timezone.utc)
 NAVIGATOR = "/api/p6/issue-navigator"
@@ -243,6 +252,26 @@ def test_a_read_only_account_navigates_but_cannot_write_the_register() -> None:
     status, payload = _call(router, "GET", NAVIGATOR)
     assert status == 200, payload
     assert payload["scanned_projects"] == 2 and payload["issues"] == []
+
+
+def test_one_read_never_joins_two_tenants() -> None:
+    """The aggregated read stays inside one account, and says so with its own code.
+
+    The route builds its targets from the session's own project list, so a set that spans tenants
+    can only arrive from a caller that assembled scopes itself. Refusing it is the honest answer:
+    a project id is only unique inside its tenant, so a joined read could not name where a row came
+    from. The preview runtime keeps every listed project under one tenant, which is why the served
+    witness scans seven projects and never trips this guard.
+    """
+
+    register = P6IssueAPI(SQLiteP6IssueRepository(sqlite3.connect(":memory:")), default_project_policy())
+    targets = [
+        (BackendScope("t1", "p1", 2), AuthorizationContext("t1", "p1", "u1", frozenset({"planner"}))),
+        (BackendScope("t2", "p1", 4), AuthorizationContext("t2", "p1", "u1", frozenset({"planner"}))),
+    ]
+    with pytest.raises(P6IssuePersistenceError) as refused:
+        register.navigator(targets)
+    assert str(refused.value) == "NAVIGATOR_TENANT_MIXED"
 
 
 def test_the_route_answers_only_when_the_register_is_composed() -> None:
