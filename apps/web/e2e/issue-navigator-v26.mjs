@@ -51,6 +51,10 @@ const otherProject = `E2E-NAV-${stamp}`;
 const linkedIssue = `NAV-LINKED-${stamp}`;
 const resolvedIssue = `NAV-DONE-${stamp}`;
 const foreignIssue = `NAV-OTHER-${stamp}`;
+// The owner string and the note token exist so a filter can be proven against a value no seeded
+// reference row can collide with.
+const foreignOwner = "Navigator Owner C";
+const noteToken = `NAVNOTE-${stamp}`;
 // Scenario 01 stores the issue with these ids, and scenarios 07 and 08 require the same records to
 // land in the windows that own them, so they travel as module state instead of being re-read.
 const seed = { activityId: null, wbsId: null };
@@ -379,14 +383,14 @@ async function main() {
           status: "resolved",
           priority: "low",
           owner: "Navigator Owner B",
-          resolution_note: "Issued drawing revision C on site.",
+          resolution_note: `Issued drawing revision C on site. ${noteToken}`,
         })],
         [`/api/projects/${otherProject}/p6/issues`, issuePayload(foreignIssue, {
           title: "Long-lead pump late",
           issue_type: "scope",
           status: "in_progress",
           priority: "critical",
-          owner: "Navigator Owner C",
+          owner: foreignOwner,
           due_date: null,
         })],
       ];
@@ -418,19 +422,32 @@ async function main() {
       assert(state.ariaLabelledby === "cp-issue-navigator-heading", `aria-labelledby is ${state.ariaLabelledby}`);
       assert(state.heading === "Issue Navigator", `heading is ${state.heading}`);
       const keys = state.rows.map((row) => `${row.project}/${row.issue}`);
-      assert(JSON.stringify(keys) === JSON.stringify([`${otherProject}/${foreignIssue}`, `${PROJECT}/${linkedIssue}`]),
-        `rows are ${JSON.stringify(keys)}`);
+      // The preview runtime seeds its own reference projects, so the cross-project read is proven by
+      // containment plus order: both witness rows are listed, the resolved one is not, and the whole
+      // list keeps the store's ordering rather than the order the reads happened to arrive in.
+      for (const expected of [`${otherProject}/${foreignIssue}`, `${PROJECT}/${linkedIssue}`]) {
+        assert(keys.includes(expected), `the window lost ${expected}: ${JSON.stringify(keys)}`);
+      }
+      assert(!keys.includes(`${PROJECT}/${resolvedIssue}`),
+        `a resolved issue is listed by default: ${JSON.stringify(keys)}`);
       // The read orders by project then issue id, so the window's order cannot drift between reloads.
       assert(JSON.stringify(keys) === JSON.stringify([...keys].sort()), `rows are not in store order: ${JSON.stringify(keys)}`);
+      assert(new Set(state.rows.map((row) => row.project)).size > 1,
+        `one project only: ${JSON.stringify(keys)}`);
       // A row shows the project that owns it by name, since an issue id is only unique inside a project.
       assert(state.rows.every((row) => row.projectCell), `project column is empty: ${JSON.stringify(state.rows)}`);
-      assert(/2 projects scanned/.test(state.summary ?? ""), `summary is ${state.summary}`);
-      assert(/2 open issues/.test(state.summary ?? ""), `summary is ${state.summary}`);
       const calls = navigatorRequests.filter((entry) => entry.url.includes(NAVIGATOR_PATH));
       assert(calls.length === 1, `the window made ${calls.length} navigator reads`);
       // An open-only read omits the state parameter rather than sending a blank filter value.
       assert(!calls[0].url.includes("state="), `open read carries a state parameter: ${calls[0].url}`);
       assert(calls[0].status === 200, `navigator read status ${calls[0].status}`);
+      // The footer states the same numbers the served read carries, whatever the seeded corpus holds.
+      const served = await api(page, NAVIGATOR_PATH);
+      assert(served.status === 200, `served open read answered ${served.status}`);
+      assert(state.rows.length === served.body.issues.length,
+        `window lists ${state.rows.length} rows, the read returned ${served.body.issues.length}`);
+      assert(state.summary === `${served.body.issues.length} open issues · ${served.body.scanned_projects} projects scanned`,
+        `summary is ${JSON.stringify(state.summary)} against ${served.body.issues.length} rows in ${served.body.scanned_projects} projects`);
       await capture(page, "02-navigator-two-projects");
       return { rows: keys, projectCells: state.rows.map((row) => row.projectCell), summary: state.summary, read: calls[0].url };
     });
@@ -464,28 +481,32 @@ async function main() {
       await page.setSelect('[data-issue-navigator-dialog] [data-nav-filter="status"]', "resolved");
       await waitNavigatorIdle(page);
       let state = await page.evaluate(navState);
-      assert(state.rows.map((row) => row.issue).join(",") === resolvedIssue,
-        `status filter rows ${JSON.stringify(state.rows.map((row) => row.issue))}`);
       const statusRead = navigatorRequests[navigatorRequests.length - 1];
       assert(/[?&]state=all/.test(statusRead.url) && /[?&]status=resolved/.test(statusRead.url), `status read ${statusRead.url}`);
+      // The seeded reference projects hold resolved records of their own, so the filter is proven by
+      // consistency: every row it returns carries the filtered value, and the witness record is among them.
+      assert(state.rows.length > 0 && state.rows.every((row) => row.status === "resolved"),
+        `status filter rows ${JSON.stringify(state.rows.map((row) => [row.issue, row.status]))}`);
+      assert(state.rows.some((row) => row.issue === resolvedIssue),
+        `the witness record dropped out of its own status filter: ${JSON.stringify(state.rows.map((row) => row.issue))}`);
       await page.setSelect('[data-issue-navigator-dialog] [data-nav-filter="status"]', "");
       await waitNavigatorIdle(page);
-      await page.setInput('[data-issue-navigator-dialog] [data-nav-filter="search"]', "pump");
+      await page.setInput('[data-issue-navigator-dialog] [data-nav-filter="search"]', foreignIssue);
       await waitNavigatorIdle(page);
       state = await page.evaluate(navState);
       assert(state.rows.map((row) => row.issue).join(",") === foreignIssue,
         `search rows ${JSON.stringify(state.rows.map((row) => row.issue))}`);
       const searchRead = navigatorRequests[navigatorRequests.length - 1];
-      assert(/[?&]search=pump/.test(searchRead.url), `search read ${searchRead.url}`);
+      assert(new URL(searchRead.url, baseUrl).searchParams.get("search") === foreignIssue, `search read ${searchRead.url}`);
       // The placeholder names the columns the read really searches; a resolution note is not one of them.
       assert(state.searchPlaceholder === "ID, title, description or owner", `placeholder is ${state.searchPlaceholder}`);
-      await page.setInput('[data-issue-navigator-dialog] [data-nav-filter="search"]', "revision C");
+      await page.setInput('[data-issue-navigator-dialog] [data-nav-filter="search"]', noteToken);
       await waitNavigatorIdle(page);
       state = await page.evaluate(navState);
       assert(state.rows.length === 0, `a resolution note matched the search: ${JSON.stringify(state.rows)}`);
       assert(/No issue matches the current filters/.test(state.empty ?? ""), `empty text is ${state.empty}`);
       await page.setInput('[data-issue-navigator-dialog] [data-nav-filter="search"]', "");
-      await page.setSelect('[data-issue-navigator-dialog] [data-nav-filter="owner"]', "Navigator Owner C");
+      await page.setInput('[data-issue-navigator-dialog] [data-nav-filter="owner"]', foreignOwner);
       await waitNavigatorIdle(page);
       state = await page.evaluate(navState);
       assert(state.rows.map((row) => row.issue).join(",") === foreignIssue,
@@ -494,8 +515,10 @@ async function main() {
       await page.setSelect('[data-issue-navigator-dialog] [data-nav-filter="priority"]', "critical");
       await waitNavigatorIdle(page);
       state = await page.evaluate(navState);
-      assert(state.rows.map((row) => row.issue).join(",") === foreignIssue,
-        `priority filter rows ${JSON.stringify(state.rows.map((row) => row.issue))}`);
+      assert(state.rows.length > 0 && state.rows.every((row) => row.priority === "critical"),
+        `priority filter rows ${JSON.stringify(state.rows.map((row) => [row.issue, row.priority]))}`);
+      assert(state.rows.some((row) => row.issue === foreignIssue),
+        "the critical witness row dropped out of its own priority filter");
       await page.setSelect('[data-issue-navigator-dialog] [data-nav-filter="priority"]', "");
       await waitNavigatorIdle(page);
       await capture(page, "04-navigator-filters");
@@ -651,12 +674,15 @@ async function main() {
       await waitNavigatorIdle(page);
       const state = await page.evaluate(navState);
       assert(state.heading === "Issue Navigator", `accelerator opened ${state.heading}`);
-      assert(state.rows.length === 2, `accelerated window lists ${state.rows.length} rows`);
+      const accelerated = state.rows.map((row) => `${row.project}/${row.issue}`);
+      for (const expected of [`${otherProject}/${foreignIssue}`, `${PROJECT}/${linkedIssue}`]) {
+        assert(accelerated.includes(expected), `the accelerated window lost ${expected}: ${JSON.stringify(accelerated)}`);
+      }
       await capture(page, "10-accelerator-open");
       await closeNavigator(page);
       const frames = await page.evaluate('document.querySelectorAll("[data-issue-navigator-dialog]").length');
       assert(frames === 0, `closing left ${frames} navigator frames mounted`);
-      return { rows: state.rows.length, heading: state.heading };
+      return { rows: state.rows.length, heading: state.heading, projects: [...new Set(state.rows.map((row) => row.project))] };
     });
 
     await scenario("11", "پنجره در 1280×720 بدون سرریز از قاب مرورگر چیدمان می‌شود", async () => {
