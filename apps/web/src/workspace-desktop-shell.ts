@@ -512,9 +512,11 @@ export type DesktopShellHandlers = {
   /**
    * Page Setup form applied: the host stores it and re-applies the print rules. `tab` is which tab
    * of Help's dialog was showing, so Apply keeps the user where they were working; `null` means the
-   * form carried no tab field.
+   * form carried no tab field. `keepOpen` is Help's button split - only Apply keeps the dialog on
+   * screen (pages.txt:33755, "see your selections without closing this dialog box"), so OK applies
+   * and stays closed.
    */
-  onPageSetup?: (setup: PageSetup, tab: PageSetupTab | null) => void;
+  onPageSetup?: (setup: PageSetup, tab: PageSetupTab | null, keepOpen: boolean) => void;
   /**
    * Check Schedule submit. `action` is the pressed button's value: "run" runs
    * the analysis, "save" stores the sheet, "default" resets it, "copy" loads
@@ -3093,7 +3095,7 @@ function bindHost(host: HTMLElement): void {
           ...DEFAULT_PAGE_SETUP,
           margins: { ...DEFAULT_PAGE_SETUP.margins },
           scaling: { ...DEFAULT_PAGE_SETUP.scaling },
-        }, "page");
+        }, "page", true);
         return;
       }
       resetDialog?.close();
@@ -3536,6 +3538,7 @@ function bindHost(host: HTMLElement): void {
       runtime?.handlers.onPageSetup?.(
         readPageSetupForm(data, runtime.state.pageSetup ?? DEFAULT_PAGE_SETUP),
         isPageSetupTab(tabValue) ? tabValue : null,
+        keepOpen,
       );
       return;
     }

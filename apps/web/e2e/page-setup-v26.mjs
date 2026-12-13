@@ -630,6 +630,30 @@ async function main() {
       return { css: rule.css, sampleLabel: live.sampleLabel, stored: mine };
     });
 
+    await scenario("S8", "Cancel closes the dialog and leaves the applied page alone", async () => {
+      await openPageSetup(page, "rail");
+      const before = await printRule(page);
+      const storedBefore = await storedSetup(page);
+      const storedTopBefore = Object.values(storedBefore.values).map((value) => value?.margins?.top).filter((value) => typeof value === "number");
+      assert(before.css.includes("margin: 5mm 6mm 7mm 8mm;"), `the page S7 applied is not on screen: ${before.css}`);
+      await press(page, '[data-page-setup-tab="margins"]');
+      await typeNumber(page, "pageSetupMarginTop", 33);
+      // Cancel is Help's discard path: "Closes this dialog box without saving" (pages.txt:30296,
+      // :36870 spell the same button), so the typed 33 mm must reach neither the rule nor storage.
+      await press(page, "[data-dialog-cancel]");
+      await sleep(400);
+      const closed = await dialogState(page);
+      assert(closed.exists && !closed.open, "Cancel left the dialog open");
+      const after = await printRule(page);
+      assert(after.css === before.css, `Cancel changed the printed page to ${after.css}`);
+      assert(!after.css.includes("33mm"), `Cancel applied the discarded margin: ${after.css}`);
+      const storedAfter = await storedSetup(page);
+      const storedTopAfter = Object.values(storedAfter.values).map((value) => value?.margins?.top).filter((value) => typeof value === "number");
+      assert(JSON.stringify(storedTopAfter) === JSON.stringify(storedTopBefore), `Cancel stored margins ${JSON.stringify(storedTopAfter)}, was ${JSON.stringify(storedTopBefore)}`);
+      await capture(page, "s8-cancel-discarded");
+      return { before: before.css, after: after.css, storedTop: storedTopAfter };
+    });
+
     await closeDialog(page);
     assert(exceptions.length === 0, `page threw ${exceptions.length} exception(s): ${exceptions[0] ?? ""}`);
     assert(apiFailures.length === 0, `API 5xx during the run: ${apiFailures.map((item) => item.url).join(", ")}`);

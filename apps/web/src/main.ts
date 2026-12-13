@@ -5004,12 +5004,15 @@ function renderApp(
       // without closing this dialog box" adds one more step: the rules are re-applied
       // after this render, because a fit-to-pages number measured before the surface was
       // rebuilt measures the page the user has just changed.
-      onPageSetup: (setup, tab) => {
+      // The reopen belongs to Apply alone. The shell closes the dialog before it notifies for every
+      // other button, so reopening here undid OK: the press applied the contract and the dialog was
+      // on screen again in the same tick, which is why OK looked ineffective.
+      onPageSetup: (setup, tab, keepOpen) => {
         pageSetupTab = tab ?? pageSetupTab;
         storePageSetup(state.context.project_id, setup);
         renderAppPreservingDrafts(container, state, persistence);
         applyPageSetup(setup);
-        openDesktopDialog(desktopHost, "page-setup");
+        if (keepOpen) openDesktopDialog(desktopHost, "page-setup");
       },
       /**
        * Tools > Check Schedule. "run" saves the sheet, runs the authoritative
