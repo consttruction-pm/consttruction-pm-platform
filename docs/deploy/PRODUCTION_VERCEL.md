@@ -2903,7 +2903,7 @@ byte-identical at `origin/main` blob `b7a80ca1d3` and at this branch's base, and
 correction above is a proposal registered as DOCUMENTED DIVERGENCE for the owner to decide, not
 an edit to the section.
 
-## 2026-12-12 10:13Z -> 2026-12-13 03:15Z — "Verification (what was actually run)": Python cells reproduce at their tree, the browser cell has no evidence
+## 2026-12-12 10:13Z -> 2026-12-13 03:21Z — "Verification (what was actually run)": Python cells reproduce at their tree, the browser cell has no evidence
 
 **Scope and instruments.** The audited section is lines 194-218 of this document as it
 stands at `origin/main` `de337f6080` (blob `b7a80ca1d3`, 1,821 lines): heading :194, table
@@ -2915,8 +2915,8 @@ paragraph :214-218, next heading :220 (`next/ver-section.txt`, `@ver-section-005
 `@ver-merge-0066.json` 02:54:20Z, `@ver-figures-0067.json` 02:56:48Z,
 `@ver-1921-0068.json` 02:57:26Z, `@ver-runtime-0069.json` 03:00:56Z,
 `@ver-diff-0070.json` 03:01:52Z, `@ver-instr-0071.json` 03:02:32Z, `@ver-ci-0072.json`
-03:03:22Z, `@ver-maintip-0073.json` 03:03:53Z, `@ver-anchors-0075.json` 03:07:40Z,
-`@ver-helpv26-0076.json` 03:12:05Z, `@ver-drift-0078.json` 03:24:10Z) plus the collection
+03:03:22Z, `@ver-maintip-0073.json` 03:03:53Z, `@ver-anchors-0075.json` 03:07:51Z,
+`@ver-helpv26-0076.json` 03:09:55Z, `@ver-drift-0078.json` 03:18:53Z) plus the collection
 dumps (`ver-collect-tests-0061.txt`, `ver-collect-1919head-0062.txt`,
 `ver-collect-maintip-0074.txt`, `next/ver-harness.txt`). Every pytest command in this unit
 was `--collect-only`: no test was executed, no DSN entered any process environment, and no
@@ -2937,6 +2937,14 @@ One figure in the previous row of this register needs correcting alongside it: t
 `docs/reference/help`, the extra file being `docs/reference/help/README.md` outside any v26
 directory. The grep scope itself was right, and the README returns 0 hits for the same eight
 terms, so nothing in that row's conclusion moves.
+
+The same cross-check caught three clocks inside this row's own evidence list:
+`@ver-anchors-0075.json`, `@ver-helpv26-0076.json` and `@ver-drift-0078.json` were cited as
+03:07:40Z, 03:12:05Z and 03:24:10Z, while the stored `utc` fields read 03:07:51Z, 03:09:55Z and
+03:18:53Z, and the heading window closed at 03:15Z -- before the last measurement the row cites.
+All four figures are corrected here, and the verifier now re-derives every "@artifact HH:MM:SSZ"
+pair from the stored `utc` field (212 assertions, 0 failures), so the defect class is gated rather
+than apologised for.
 
 **The numbers are honest and they are old.** The section was created by the squash merge of
 PR #1919 (`ca4b3c8e4a`, 2026-11-13T20:31:28+03:30) reading 21 / 26 / 6 passed, "4176 passed,
@@ -3108,6 +3116,14 @@ the 6 assertions the prose omits. (5) Correct the entrypoint sentence to name
 directly. (6) For both unrunnable claims -- the gitignored JSON path and the staged-runtime
 drive -- either commit an artifact or state that they were one-time manual runs; the present
 tense is what makes them misleading, not the content.
+
+**How this row was checked.** `@ver-row-verify-0077.txt`: 212 assertions, FAILURES: 0 -- 62
+(path, line, substring) anchors re-resolved against `origin/main` plus three Help lines against
+the eng-admin clone `a6fd8e3ccd`, every quoted figure re-derived from the artifact it names, the
+16 `@artifact` names confirmed present on disk with each cited clock matched to the stored `utc`,
+and this row's own assertion count matched to the run that records it. The splice is idempotent:
+re-running it replaced the block in place and left the register at 3,079 lines and 33 headings
+with the audited section sha256 `1507e1ab16058ac9` byte-identical before and after.
 
 **Constraints held.** Read-only throughout: `git show`, `git grep`, `git log`, `git ls-tree` and
 `git diff` against `origin/main` and four pinned revisions; `--collect-only` in three detached
