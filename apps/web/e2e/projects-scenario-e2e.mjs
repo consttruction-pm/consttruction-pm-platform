@@ -237,6 +237,28 @@ function expectedMergeNotice(locale, response) {
 }
 
 /**
+ * The apply door: the POST whose *path* ends at `/scenario/merge`.
+ *
+ * The first rule excluded substrings (`!url.includes("/preview")`), meant to drop `/scenario/merge/preview`.
+ * On this fixture that silently dropped the apply itself: the seeded reflection is `preview-rps-01-R1`, so every
+ * real apply URL contains the word `preview` inside the project id. That is why 2026-12-12T10:21Z and
+ * 2026-12-13T03:50Z both recorded `captureState {array:true, length:0, patched:true}` and `cdpRows: []` while the
+ * merge demonstrably applied — the source duration moved, the history gained an `applied` entry, and the notice
+ * was painted from the answer. Matching the end of the path instead of the middle of the string keeps the three
+ * doors apart without caring what the project is called.
+ *
+ * The rule exists once, as this function. The in-page wrapper receives it by source text, so the browser and the
+ * probe cannot drift into running two different filters, and `check-merge-capture.py` runs this same text.
+ */
+function isMergeApplyUrl(url) {
+  if (typeof url !== "string" || !url) return false;
+  const path = url.replace(/^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/?#]*/, "").split(/[?#]/)[0];
+  return /\/scenario\/merge\/?$/.test(path);
+}
+
+const IS_MERGE_APPLY_RULE = isMergeApplyUrl.toString();
+
+/**
  * Captures the page's own merge-apply answer.
  *
  * The notice has to be compared against the answer of *this* apply, so the response is read off the wire.
@@ -246,6 +268,7 @@ function expectedMergeNotice(locale, response) {
  */
 async function installMergeCapture(page) {
   const installed = await page.evaluate(`(() => {
+    ${IS_MERGE_APPLY_RULE}
     if (window.__sch18Merge) return true;
     const native = window.fetch;
     window.__sch18Merge = [];
@@ -254,8 +277,8 @@ async function installMergeCapture(page) {
       const first = args[0];
       const url = typeof first === "string" ? first : ((first && (first.url || first.href)) || "");
       const method = ((args[1] && args[1].method) || (first && first.method) || "GET").toUpperCase();
-      // /scenario/merge is the apply; /scenario/merge/preview and /merge/history are other doors.
-      if (method === "POST" && url.includes("/scenario/merge") && !url.includes("/preview") && !url.includes("/history")) {
+      // One rule for both doors: this function's own text, injected above.
+      if (method === "POST" && isMergeApplyUrl(url)) {
         let body = null;
         try { body = await response.clone().json(); } catch { body = null; }
         window.__sch18Merge.push({ at: new Date().toISOString(), url, status: response.status, body });
@@ -265,12 +288,6 @@ async function installMergeCapture(page) {
     return true;
   })()`);
   assert(installed, "the merge capture could not be installed");
-}
-
-/** The apply door only: `/scenario/merge/preview` and `/merge/history` are different questions. */
-function isMergeApplyUrl(url) {
-  return typeof url === "string" && url.includes("/scenario/merge")
-    && !url.includes("/preview") && !url.includes("/history");
 }
 
 /**
