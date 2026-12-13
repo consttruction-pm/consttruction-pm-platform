@@ -3592,25 +3592,26 @@ type `sensitive`, targets `development` + `preview`), `CONSTRUCTION_PM_DB_CONNEC
 `CONSTRUCTION_PM_SESSION_SECRET` (7 entries, `sensitive`, `preview` + `production`). **Nine appear in no
 target at all:** `CONSTRUCTION_PM_DB_SCHEMA`, `CONSTRUCTION_PM_INSECURE_COOKIES`, `CUBI_WEB_ROOT`, and all
 six `CUBI_AI_*` names (`CUBI_AI_ENABLED`, `CUBI_AI_BASE_URL`, `CUBI_AI_API_KEY`, `CUBI_AI_MODEL`,
-`CUBI_AI_ACTIONS_ENABLED`, `CUBI_AI_REQUIRE_DISTINCT_APPROVER`). For four of those nine absence is the
-documented intent: `CONSTRUCTION_PM_INSECURE_COOKIES` is marked `never in production` at :56, whose purpose
-cell says only "the loopback E2E harness avoids it by constructing settings directly" - so the variable is not
-even the preview-side switch - and the loopback-only escape it describes is contradicted by what the live
-deployment actually sends. Inside the
-21:02:27Z-21:03:13Z session pass the cookies this origin issued carry `secure` in both `Set-Cookie`
-attribute lists
-(`cp_session`: `httponly, max-age, path, samesite, secure`; `cubi_csrf`: `max-age, path, samesite,
-secure`, HttpOnly deliberately absent so the page can read the token), and the logout pair repeats both
-lists with length 0, so the expiry write-down keeps the same flags (@`e2e-login-prod-68d744da5-1797195793.json`
-`steps.login.set_cookies`, `steps.logout.set_cookies`; the same artifact records `cp_session`
-`http_only: true`, `cubi_csrf` `http_only: false`, both expiring 2026-12-14T09:03:02Z). The artifact stores
-attribute *names*, not their values, so this row claims that `Secure` and `SameSite` are emitted and says
-nothing about which `SameSite` mode.
-`CONSTRUCTION_PM_DB_SCHEMA` is optional with "empty means the connection default", and its absence is a
-configuration choice rather than a contradiction. The six `CUBI_AI_*` names and `CUBI_WEB_ROOT` are
-different: they are listed as variables of a running deployment while no target sets any of them, so the
-assistant provider is never instantiated on Vercel and the documented fallback ("unset means the
-deterministic planner runs", :51) is the live behaviour on all three environments, not just on preview.
+`CUBI_AI_ACTIONS_ENABLED`, `CUBI_AI_REQUIRE_DISTINCT_APPROVER`). For three of those nine, absence is what the
+table itself sanctions: `CONSTRUCTION_PM_DB_SCHEMA` is `no` with "Empty means the connection default; used
+only to isolate a disposable test schema, never in production" (:50), `CONSTRUCTION_PM_INSECURE_COOKIES` is
+`never in production` at :56, whose purpose cell says the only thing that avoids the flag is "the loopback E2E
+harness ... by constructing settings directly", and `CUBI_WEB_ROOT` is an override with a stated default
+(:55). On the cookie row the table is not merely consistent with the deployment, it is witnessed: inside the
+21:02:27Z-21:03:13Z session pass both `Set-Cookie` lists the live alias emitted carry `secure` (`cp_session`:
+`httponly, max-age, path, samesite, secure`; `cubi_csrf`: `max-age, path, samesite, secure`, with HttpOnly
+deliberately absent so the page can read the token), and the logout pair repeats both lists at length 0
+(@`e2e-login-prod-68d744da5-1797195793.json` `steps.login.set_cookies`, `steps.logout.set_cookies`; the same
+artifact records `cp_session` `http_only: true`, `cubi_csrf` `http_only: false`, both expiring
+2026-12-14T09:03:02Z). The instrument stores attribute *names*, not values, so this row claims `Secure` and
+`SameSite` are emitted and says nothing about which `SameSite` mode. The remaining six are the `CUBI_AI_*`
+names. Each is marked `no`, :51 documents what unset means - "Unset means the deterministic planner runs and
+capability is reported honestly" - and the composition root at `production_composition.py:848-850` enables the
+assistant only when the value strips to one of `1`, `true`, `yes`, under a docstring at :844-845 that says the
+assistant "is provider-free and uses deterministic command parsing" and "is enabled only when
+CUBI_AI_ENABLED=true with a valid action runtime". No target sets any of the six, so on this project the
+planner is not a preview-side fallback but the only assistant that runs anywhere, while the same section still
+lists those names as variables of a running deployment.
 
 **The table's `Required: yes` column contradicts the project it describes.** Three names are marked
 `yes`: `CONSTRUCTION_PM_DATABASE_URL`, `CONSTRUCTION_PM_SESSION_SECRET`, `CONSTRUCTION_PM_PUBLIC_ORIGIN`.
