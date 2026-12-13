@@ -215,6 +215,40 @@ run 14 - head bfacab550f298c3ff9eacc57fb84aca13d5c7bdc - GREEN: counts {scenario
   security parity needs a configured deployment, and production parity needs the owner's test account
   (production-readonly-probe.txt), so the register row stays WIRED_WRITE.
 
+run 15 - head 36d8f3650013dec9490e34c0dfd1bdcdd24860d4 (main 5a07bec0a merged in) - GREEN: counts
+  {scenarios 9, passed 9, explorerCalls 29, exceptions 0, consoleErrors 0, apiFailures 0}, capturedAt
+  2026-12-13T17:55:37.938Z, gitHead and testedCodeSha both 36d8f3650, wrapper rc=0 at 17:57:13Z. Banked
+  as witness-report-run15.json and witness-run15-log.txt. The screenshots already banked in this folder
+  serve both runs: s1-pane-beside-rows.png 81b65621317e6292840549b9fb69b9a8, s4-primary-role.png
+  30f791df78268229896adcc341357a1e and s7-persian-rtl.png 021b0f82957ec1f2bc412966a3b72cad are identical
+  between run 14's artefacts and run 15's, because apps/web/src is byte-identical across
+  bfacab550..36d8f3650 (the commits between touch apps/web/e2e, docs and src/construction_pm only) and
+  the served bundle is the same build: /dist/main.bundle.js, HTTP 200, 5,302,548 bytes, sha256
+  12ad3d3298f1b26d76ac0ea741a0f8d33bfbdfc9cc2fd175cd9e37b4e050076c.
+  Why re-run at all: the combined head is what merges, and the commit between the two runs changed the
+  deployed composition rather than the pane. Green here means the witness result is read on the merged
+  tree, not extrapolated from run 14.
+
+the finding between runs 14 and 15 - the deployed route was unmounted. The relaunched full Python suite
+  reached tests/architecture/test_production_runtime_route_wiring.py in chunk 1/22 and went red
+  (1 failed, 244 passed): "these router surfaces are guarded but never mounted by the production runtime,
+  so their routes answer ROUTE_NOT_FOUND in the deployed app: resource_explorer_api (router guard
+  _resource_explorer_api)". Measured cause, not assumed: grep -c tracking
+  src/construction_pm/deployment/production_runtime.py returned 0; production_composition.py:970-989
+  builds ResourceExplorerAPI only when a tracking repository arrives; project_lifecycle_routes.py:4400
+  mounts the route only when that API exists. The preview passes the stores
+  (src/construction_pm/preview/runtime.py:2566-2573), which is why the same build served the pane at
+  :4299 while the deployed app 404'd the whole window - the shape of the Help-documented-404 class closed
+  by PR #2326/#2327, reopened by this unit. Fixed on a2b07fdf3 by passing the five repositories the
+  deployment already builds over the deployed connection, plus one shared resource_security object, and
+  classifying the guard as derived-in-composition the way the _tracking_read_api entry is already
+  classified. Pinned twice: tests/test_resource_explorer_production_composition.py runs 7 tests over real
+  SQLite repositories through the real build_project_lifecycle_wsgi_app, including the negative control
+  that reproduces the pre-fix 404 ROUTE_NOT_FOUND, and the architecture file's new test resolves each
+  tracking keyword to its Postgres* class and proves resource_security_from_connection is called exactly
+  once (16 passed / 0 failed). KNOWN_UNMOUNTED_SURFACES was not extended and no surface was exempted to
+  silence the gate; the gate is what found it.
+
 Attribution of "head" above: the report's gitHead field is resolved when the harness writes the report,
 so every report after the 12:58:06 checkpoint commit prints 893ee26d2; the launched value is
 testedCodeSha, which run 3 carried as e43291cee. The checkpoint commit is also why runs 3-7 print a

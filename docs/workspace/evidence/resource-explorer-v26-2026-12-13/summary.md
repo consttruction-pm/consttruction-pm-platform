@@ -1,0 +1,200 @@
+# TRK-003 — Resource Explorer window (Help Ch. 8), wired, witnessed, and mounted in production (2026-12-13)
+
+Roadmap unit after TRK-002 (PR #2350) and PRO-004 (PR #2418). Branch
+`enterprise/trk-003-resource-explorer`. Authority: Oracle Primavera P6 Professional Help v26
+(G57535-02), `docs/reference/help/engineering-v26/pages.txt`, chapter *8 Tracking Projects*,
+section *Project Gantt/Profile and Resource Analysis*:
+
+| Help topic | corpus lines | printed footer | register `printed_page` |
+| --- | --- | --- | --- |
+| Resource Explorer window | 20896-20898 then 20909-20924 | Page 12 of 31 (footer at 20904) then Page 13 of 31 (footer at 20958) | 383 |
+| Specify how resources are listed in the Resource Explorer window | 20927-20931 | Page 13 of 31 | 384 |
+| Group and sort resources in the Resource Explorer window | 21124 heading; 21134-21145 steps and Tip | Page 16 of 31 (footer at 21129); steps and Tip under Page 17 of 31 (footer at 21183) | 387 |
+| Filter resources in the Resource Explorer window | 21150-21165 | Page 17 of 31 | 388 |
+
+The register column is the corpus index page, not the footer number; both are stated in every
+verdict row so the two are never confused. The chapter's pages break inside topics: the *Resource
+Explorer window* sentence "You can choose to … arrange the resource information in this window" is
+split by the p.12/p.13 boundary, and the *Group and sort* heading sits on p.16 while its four options
+and its Tip are printed on p.17. A first draft of these rows attributed the whole window topic to
+p.12 and the listing topic to "pp.12-13 of 31"; the corpus's own footer lines say p.13 and p.16-17, so
+the rows were corrected from `citation-audit.txt` rather than left matching the register.
+
+## Delivered
+
+1. **Pane contract** — `apps/web/src/resource-explorer.ts` parses and pins
+   `resource-explorer.v1` (elements flat with `planned_units`, `actual_units`,
+   `remaining_units`, `planned_cost`, `actual_cost`, `remaining_cost`, `currency`, `periods`,
+   `in_master`, `group_key`, `tree_level`, `detached`), refuses a payload that contradicts its
+   own totals, and drives the tracking layout from a clicked element.
+2. **Display Options bar** — Select View (By Resource / By Role), Filter By (All / All Active /
+   Current Project's Resources / Customize; All / Current Project's Roles / Customize for roles),
+   Group and Sort By (Default (level) / List / Primary Role / Customize) with the Customize group
+   field, Sort, Direction, Columns and Refresh — each Help-named control present, in the labels
+   Help uses, bilingual (`resource-explorer.ts:545-566,718`).
+3. **Condition editor** — Parameter/Is/Value rows over the 14 `FILTER_OPERATORS`
+   (`resource-explorer.ts:91-106`), view-scoped field lists (`493-497`), unary operators projected
+   as `"value":null` with a blank value refused (`517-519`), and Apply commit-then-collapse with
+   the row restored on reopen (`apply-collapses-editor.txt`).
+4. **Server read** — `src/construction_pm/resource_explorer.py`: filter universes (670-713),
+   grouping with a rollup per bucket (984-997), numeric/text-aware sort (942-956), persisted
+   assignment-period buckets (874-891 inside `_aggregate`), the refusal of `group=primary_role` in
+   the role view (331-334), and the honest statements `basis`, `divergence`, `security`,
+   `warnings` on every read.
+5. **Production mount (this unit's real find)** — `src/construction_pm/deployment/production_runtime.py`
+   now passes `tracking_resource_repository`, `tracking_resource_assignment_repository`,
+   `tracking_resource_period_repository`, `tracking_role_repository`,
+   `tracking_role_dictionary_repository` and `tracking_resource_security` to
+   `build_project_lifecycle_wsgi_app`, and the resource-security grant is one named object shared
+   with `P6ResourceAPI` instead of a second inline call. See *The deployed route was unmounted*.
+6. **Evidence register** — four `PARTIAL` rows appended to
+   `docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv` (146 → 150 rows) and
+   `build-help-coverage-matrix.mjs` re-run: the four topics move `AREA_REVIEWED → AUDITED_ROW`
+   (chapter 8: 3 audited → 7; totals AUDITED_ROW 207 → 211, AREA_REVIEWED 703 → 699). The same
+   regeneration also corrects one pre-existing stale line, PRO-004's matrix row (its evidence
+   head `2e2bd038d` → `b5c1203cf`); that correction was already uncommitted in this worktree
+   before this unit's rows were added and is disclosed rather than hidden in the diff.
+6. **Citation pass** — `tools-citation-audit.py` searches every clause the four rows quote in the
+   committed corpus with line breaks normalised and attributes each hit to the footer that closes its
+   page: 23 needles, 0 missing, 0 wrong-page (`citation-audit.txt`, `CITATION-AUDIT-OK`). It is what
+   caught this unit's own page errors: the window topic's bullets are printed on p.13, not p.12, and
+   the group/sort steps and Tip are on p.17, not p.16; the rows were rewritten from that output.
+
+## The deployed route was unmounted
+
+The full Python suite caught what the browser witness could not. `tests/architecture/test_production_runtime_route_wiring.py::test_every_guarded_router_surface_is_mounted_or_declared`
+went red on `bfacab550`:
+
+```
+AssertionError: these router surfaces are guarded but never mounted by the production runtime,
+so their routes answer ROUTE_NOT_FOUND in the deployed app: resource_explorer_api
+(router guard _resource_explorer_api)
+```
+
+The router mounts `/tracking/resource-explorer` only when `resource_explorer_api` reaches it
+(`project_lifecycle_routes.py:4400`); the composition builds that API itself, but only when a
+tracking repository is present (`production_composition.py:970-989`); and `production_runtime.py`
+passed none of them — `grep -c tracking src/construction_pm/deployment/production_runtime.py` was
+**0**. So the deployed app answered `404 ROUTE_NOT_FOUND` for the whole window while the same
+build served the tracking page and the preview-mounted pane read correctly. No Help-documented
+404 line had been open since PR #2326/#2327 closed the previous ones; this unit had re-opened one
+by shipping a pane whose route existed only in the preview.
+
+Fixed by passing the five repositories the deployment already builds over the deployed
+connection, plus the security grant, and classified `_resource_explorer_api` as derived-in-composition
+in that test's exemption list — the classification the `_tracking_read_api` entry already uses,
+made honest by a new test that pins the repositories themselves.
+
+## Gates on the witnessed head
+
+Client gates are measured on `48a72f773244cde92eb0a265b6cf9c59bb658c2f`, the last head that
+touched `apps/web/src`; the commits after it touch `apps/web/e2e`, `docs` and
+`src/construction_pm` only, and the served bundle digest proves that.
+
+| gate | result | artefact |
+| --- | --- | --- |
+| typecheck | rc=0, 0 lines containing `error TS` | `typecheck-head-48a72f773.log` |
+| `npm test` | 2168 / 2168 pass / 0 fail (src runner) + 16 / 16 / 0 (preview-server runner) | `npmtest-head-48a72f773.log` |
+| `npm run build` | rc=0, bundle 5,302,548 bytes, sha256 `12ad3d3298f1b26d76ac0ea741a0f8d33bfbdfc9cc2fd175cd9e37b4e050076c` | `build-head-48a72f773.log` |
+| explorer unit suites | `resource-explorer.test.ts` 23/23; with `workspace-tracking.test.ts` 38/38 | `client-gates-head-48a72f773.txt` |
+
+The wrapper's first `TYPECHECK` line is **not** the measurement: `npm run typecheck` exited 126
+(`/usr/bin/env: 'bash': Permission denied`), so `tsc` never ran and the grep printed a vacuous 0.
+The gate was re-run with the shell spawn removed (`node node_modules/typescript/bin/tsc --noEmit`).
+
+Python, on the combined head `36d8f3650013dec9490e34c0dfd1bdcdd24860d4`:
+
+| gate | result |
+| --- | --- |
+| `tests/architecture/test_production_runtime_route_wiring.py` | 16 passed / 0 failed |
+| `tests/test_resource_explorer_production_composition.py` (new) | 7 passed / 0 failed |
+| full suite, 22 disjoint chunks over 845 files | 8258 / 394 / 0 (plus 17 subtests) — see *Closing numbers* |
+
+The new composition file runs the *real* `build_project_lifecycle_wsgi_app` over the real SQLite
+repositories and pins, among other things, the negative control that reproduces the pre-fix
+deployment state:
+
+```
+test_without_the_tracking_stores_the_route_is_not_mounted
+  -> 404 ROUTE_NOT_FOUND
+test_the_explorer_route_is_mounted_by_the_tracking_stores
+  -> 200, contract resource-explorer.v1, basis.scope=project,
+     divergence [ENTERPRISE_FILTER_SCOPE_PROJECT], elements [R-CREW, R-IDLE]
+```
+
+## Browser witness
+
+`apps/web/e2e/resource-explorer-v26.mjs`, nine scenarios S0-S8 against the local full-stack
+preview on 127.0.0.1:4299 (own SQLite seed), bundle identity verified from inside the page.
+Fifteen runs, the first thirteen of which stopped somewhere, each stop with its cause measured
+rather than guessed; the full per-run record is `witness-run-history.txt`. Run 14 reached green on
+`bfacab550` and run 15 re-confirmed it on the combined head:
+
+```
+run 15 - head 36d8f3650, capturedAt 2026-12-13T17:55:37Z, wrapper rc=0 at 17:57:13
+  counts {scenarios: 9, passed: 9, explorerCalls: 29, exceptions: 0, consoleErrors: 0, apiFailures: 0}
+  served bundle /dist/main.bundle.js, 200, 5,302,548 bytes, sha256 12ad3d32... (identical to the gate build)
+  all 29 explorer calls GET; the only non-2xx answer is the recorded S6 refusal probe
+  (400 RESOURCE_EXPLORER_GROUP_NOT_APPLICABLE on view=role&group=primary_role)
+```
+
+Two of the fourteen findings were product defects, not test bugs: the filter editor emitted 8
+literal `<select` against 7 `</select>`, so every condition row was parsed inside the unclosed
+combinator and was unreachable from the page (fixed on `48a72f773`, pinned by a structural client
+test that the old source fails); and `renderExplorerPane` chose between the table and the status
+block, so in the normal loaded state the pane dropped the route's divergence, security and
+warning notices (fixed on `215c67ea9`). The rest were harness premise errors, each replaced by a
+measurement (a read-only DOM probe, or a node reproduction of the exact failing URL) — and no
+threshold, timeout, setting or product option was changed to make a run pass.
+
+## Limits stated, not hidden by a pass
+
+- **Security narrowing is unproven.** The preview read answers
+  `{"mode":"unconfigured","reason":"unconfigured","unrestricted":true,"root_ids":[],"visible_count":null}`,
+  so what the witness proves is that the read names its basis and the pane shows it — not that a
+  limited grant narrows the rows. That needs a configured deployment.
+- **Production parity is blocked on the owner's test account.** The read-only probe
+  (`production-readonly-probe.txt`) got `/api/health/live` 200 and `SESSION_REQUIRED` 401 on every
+  session-gated route; nothing was written and no production setting was touched.
+- **Postgres route parity is pinned by name, not yet driven live.** The architecture test proves
+  `production_runtime` builds each tracking keyword from its `Postgres*` class and builds the
+  security grant exactly once over the Postgres connection; the explorer's own HTTP round-trip is
+  measured over SQLite repositories. A `tests/integration/test_production_resource_explorer_postgres_live.py`
+  in the shape of `test_production_baselines_postgres_live.py` is the follow-up.
+- **The register row stays `WIRED_WRITE`.** `help-topic-verdicts.tsv` verdicts are `PARTIAL`: the
+  enterprise scope, the cross-project accumulation and the code-dictionary grouping are documented
+  as gaps, and production is unproven.
+
+## Open owner decisions
+
+- Filter option order: Help lists *All Active Resources* first, the product declares
+  `all, all_active, current_project, customize`; no sentence on p.17 states the offered order
+  (`filter-option-order-divergence.txt`). No option was reordered and no assertion weakened.
+- Whether the resource-code grouping (Help's Tip) should be built as a code dictionary or stays
+  represented by `resource_type`.
+- Whether the cross-project resource accumulation is in scope for a project-scoped product.
+
+## Closing numbers
+
+Recorded when the measured run finishes; nothing here is a projection.
+
+- Full Python suite on `36d8f3650013dec9490e34c0dfd1bdcdd24860d4`, 22 disjoint chunks over 845
+  test files. The partition is what makes the sum legal: `files.txt` is
+  `git ls-files tests | grep -E '\.py$' | grep -E '(^|/)test_' | sort` (845 lines, `sort -u` also
+  845), split in order with `split -l 40`, so 21 chunks carry 40 files and the last 5 — and the
+  per-chunk `files=` counts in `status.txt` add to 845. Totals are summed from each chunk log's own
+  final pytest line by `$LOCALAPPDATA/cubi-pro004/sum-trk003.py`, never from the wrapper's exit
+  code: **8258 passed / 394 skipped / 0 failed / 0 errors, plus 17 subtests passed**, 1:39:56 of
+  pytest time in wall-clock 17:59:20-19:41:29 UTC. `PYTEST-ALL-DONE 19:41:30`, every chunk `rc=0`,
+  and `head_after.txt` still reads `36d8f3650013dec9490e34c0dfd1bdcdd24860d4`, so the number belongs
+  to the head the witness ran on. Per-chunk sums are 8258 because no test file was collected twice:
+  21 chunks of 40 files plus one of 5 = 845, and the generator re-asserts that identity before it
+  prints anything (`closing.json`).
+- The citation register was re-checked after this document was drafted: five `file:line` references
+  in the four new verdict rows and in the ledger's TRK-003 entry pointed one to three lines off the
+  live source (`resource-explorer.ts:110` for `DEFAULT_VISIBLE_COLUMNS`, which is 111; the
+  `primary_role` refusal at `resource_explorer.py:335-338`, which is 331-334; the period buckets at
+  `866-891`, which are 874-891; the Default hierarchy at `957-1064`, which is 1016-1069; and the
+  view refusal cited as `355-360`, which is `EXPLORER_VIEWS` at 69 refused in `validate` at 268).
+  All five are corrected in `help-topic-verdicts.tsv` and the matrix regenerated from it, so the
+  register now cites the code that is actually there. No claim changed, only its address.
