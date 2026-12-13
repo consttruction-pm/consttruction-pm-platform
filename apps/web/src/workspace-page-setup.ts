@@ -107,11 +107,21 @@ export function isPageSetupTab(value: unknown): value is PageSetupTab {
   return typeof value === "string" && (PAGE_SETUP_TABS as readonly string[]).includes(value);
 }
 
+/**
+ * The shipped scaling, held as the percent branch rather than as the union: normal size is the
+ * one mode that has a number a reader can name without narrowing, and the dialog and the form
+ * reader both fall back to it.
+ */
+export const DEFAULT_PAGE_SETUP_SCALING: Extract<PageSetupScaling, { mode: "percent" }> = {
+  mode: "percent",
+  percent: 100,
+};
+
 export const DEFAULT_PAGE_SETUP: PageSetup = {
   size: "A4",
   orientation: "landscape",
   margins: { top: 10, right: 10, bottom: 10, left: 10 },
-  scaling: { mode: "percent", percent: 100 },
+  scaling: DEFAULT_PAGE_SETUP_SCALING,
 };
 
 /** The marker the injected element carries, so re-applying replaces it. */
@@ -186,7 +196,7 @@ export function parsePageSetup(value: unknown): PageSetup | null {
     size: size as PageSetupSize,
     orientation: orientation as PageSetupOrientation,
     margins: { top, right, bottom, left },
-    scaling: scaling === "absent" ? { ...DEFAULT_PAGE_SETUP.scaling } : scaling,
+    scaling: scaling === "absent" ? { ...DEFAULT_PAGE_SETUP_SCALING } : scaling,
   };
 }
 
@@ -401,7 +411,7 @@ export function readPageSetupForm(data: FormData, previous: PageSetup = DEFAULT_
       percent: numberField(
         data.get("pageSetupScalingPercent"),
         PAGE_SETUP_PERCENT_LIMITS,
-        before ? before.percent : DEFAULT_PAGE_SETUP.scaling.percent,
+        before ? before.percent : DEFAULT_PAGE_SETUP_SCALING.percent,
       ),
     };
   }

@@ -269,7 +269,11 @@ test("the report prints on the paper the application is set to", () => {
   assert.deepEqual(parsePageSetupCss(sized)?.scaling, { mode: "percent", percent: 150 });
   assert.equal(declaredPrintPercent("body { color: red }"), null);
   assert.equal(declaredPrintPercent("#workspace { zoom: 150%; }"), null, "a rule for another surface is not the report's");
-  assert.equal(parsePageSetupCss("@page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; } #workspace { zoom: 5%; }"), null);
+  assert.equal(
+    parsePageSetupCss("@page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; } .cp-p6 #workspace { zoom: 5%; }"),
+    null,
+    "a zoom outside the band the dialog can reach is not a contract this module wrote",
+  );
   assert.equal(parsePageSetupCss("body { color: red }"), null, "a rule this module did not write is refused");
   assert.equal(parsePageSetupCss("@page { size: Tabloid portrait; margin: 5mm 5mm 5mm 5mm; }")?.size, "Tabloid");
 

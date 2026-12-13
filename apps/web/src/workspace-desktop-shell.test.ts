@@ -348,6 +348,9 @@ test("File > Page Setup opens the dialog that writes the printed page", () => {
   assert.match(host.innerHTML, /<output data-page-setup-paper-width>297 mm<\/output>/);
   assert.match(host.innerHTML, /<output data-page-setup-paper-height>210 mm<\/output>/);
   assert.match(host.innerHTML, /<output data-page-setup-scaling-value>100%<\/output>/);
+  // The dialog states the whole contract in one line, so the read-out and the form cannot disagree
+  // about which page printing would use.
+  assert.match(host.innerHTML, /<output data-page-setup-contract>A4 landscape · 10\/10\/10\/10 mm · 100%<\/output>/);
   // "Sample: Shows how the selected margins will appear on the printed page" (:33101-33110).
   assert.match(host.innerHTML, /--cp-page-sample-ratio:297\/210;/);
   assert.match(host.innerHTML, /data-page-setup-sample-text style="top:4\.76%;/);
@@ -1914,6 +1917,7 @@ test("the rendered shell carries the Check Schedule sheet and the stored Page Se
   // The modes that are not selected are disabled, so their stale numbers cannot be submitted.
   assert.match(host.innerHTML, /name="pageSetupScalingPercent" min="10" max="400" step="1" value="100" disabled/);
   assert.match(host.innerHTML, /data-page-setup-scaling="percent" aria-disabled="true"/);
+  assert.match(host.innerHTML, /<output data-page-setup-contract>Legal portrait · 20\/15\/20\/15 mm · fit 2x1<\/output>/);
 });
 
 /**

@@ -4,7 +4,10 @@ import { test } from "node:test";
 import {
   DEFAULT_PAGE_SETUP,
   PAGE_SETUP_PAPER_MM,
+  PAGE_SETUP_PRINT_TARGET,
+  PAGE_SETUP_PRINT_TARGETS,
   PAGE_SETUP_SIZES,
+  REPORT_PRINT_TARGET,
   applyPageSetup,
   formatPageSetupLabel,
   formatPageSetupScalingLabel,
@@ -171,6 +174,15 @@ test("page setup writes the @page rules the print pass reads", () => {
   // The default reproduces the stylesheet the app ships with, byte for byte.
   assert.ok(pageSetupCss(DEFAULT_PAGE_SETUP).includes("size: A4 landscape; margin: 10mm 10mm 10mm 10mm;"));
   assert.equal(pageSetupCss(DEFAULT_PAGE_SETUP).includes("zoom"), false, "normal size writes no zoom rule");
+  // A downloaded document has no workspace element, so the caller names the surface that exists
+  // there: the same zoom number, applied to the report's own root.
+  assert.ok(
+    pageSetupCss(setupWith({ scaling: { mode: "percent", percent: 150 } }), null, REPORT_PRINT_TARGET).includes(
+      "body.cp-difference-report main { zoom: 150%; }",
+    ),
+    pageSetupCss(setupWith({ scaling: { mode: "percent", percent: 150 } }), null, REPORT_PRINT_TARGET),
+  );
+  assert.deepEqual(PAGE_SETUP_PRINT_TARGETS, [PAGE_SETUP_PRINT_TARGET, REPORT_PRINT_TARGET]);
   // A number the print pass could not use is left out rather than half-written.
   assert.equal(pageSetupCss(DEFAULT_PAGE_SETUP, Number.NaN).includes("zoom"), false);
   assert.equal(pageSetupCss(DEFAULT_PAGE_SETUP, 0).includes("zoom"), false);

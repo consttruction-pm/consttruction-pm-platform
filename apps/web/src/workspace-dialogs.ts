@@ -8,12 +8,14 @@
 import type { ChromeLayoutState } from "./workspace-chrome.js";
 import {
   DEFAULT_PAGE_SETUP,
+  DEFAULT_PAGE_SETUP_SCALING,
   PAGE_SETUP_ORIENTATIONS,
   PAGE_SETUP_PERCENT_LIMITS,
   PAGE_SETUP_PAGE_LIMITS,
   PAGE_SETUP_SIZES,
   PAGE_SETUP_SCALING_MODES,
   PAGE_SETUP_TABS,
+  formatPageSetupLabel,
   formatPageSetupScalingLabel,
   isPageSetupTab,
   paperSizeDimensions,
@@ -1524,6 +1526,11 @@ export function syncPageSetupReadouts(dialog: HTMLElement | null): void {
   }
   const label = dialog.querySelector<HTMLElement>("[data-page-setup-sample-label]");
   if (label) label.textContent = pageSampleLabel({ size, orientation, margins, scaling });
+  // The one line that says what pressing the browser's print button would do, on the tab the user
+  // is standing on. It is the same string the helper defines, rendered rather than kept unused, so
+  // a read-out cannot drift from the contract the form writes: both come from this function.
+  const contractOut = dialog.querySelector<HTMLElement>("[data-page-setup-contract]");
+  if (contractOut) contractOut.textContent = formatPageSetupLabel({ size, orientation, margins, scaling });
   // The tab field carries no behaviour, but a document reload hands a named control back holding
   // whatever the browser remembered (CB-22's class), so it is re-pointed at the panel that is
   // actually showing. The dialog reopens on the tab the host stored, and the field follows it.
@@ -2897,7 +2904,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
         name: "pageSetupScalingPercent",
         en: "Percent of normal size",
         fa: "درصد اندازهٔ عادی",
-        value: pageSetupScaling.mode === "percent" ? pageSetupScaling.percent : DEFAULT_PAGE_SETUP.scaling.percent,
+        value: pageSetupScaling.mode === "percent" ? pageSetupScaling.percent : DEFAULT_PAGE_SETUP_SCALING.percent,
         limits: PAGE_SETUP_PERCENT_LIMITS,
       }],
     },
@@ -2977,7 +2984,10 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
         <output data-page-setup-paper-height>${pageSetupPaper.heightMm} mm</output>
       </p>
       <p class="cp-dialog-note">${esc(t(locale, "The available sizes correspond to the installed printer in P6; CUBI prints through the browser, so it offers the paper names the print pass accepts.", "در P6 اندازه‌ها به چاپگر نصب‌شده بستگی دارد؛ کابی از طریق مرورگر چاپ می‌کند، پس همان نام‌های کاغذی را نشان می‌دهد که قواعد چاپ مرورگر می‌پذیرد."))}</p>
-    </fieldset>`;
+    </fieldset>
+    <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Prints as", "چاپ به صورت"))}</span>
+      <output data-page-setup-contract>${esc(formatPageSetupLabel(pageSetup))}</output>
+    </p>`;
   const pageSetupMarginFields = ([
     { edge: "Top", label: t(locale, "Top", "بالا"), value: pageSetup.margins.top },
     { edge: "Right", label: t(locale, "Right", "راست"), value: pageSetup.margins.right },
