@@ -186,6 +186,106 @@ inspection:
   `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv`,
   `apps/web/e2e/issue-navigator-v26.mjs` and `served-http-witness.py` in this directory.
 
+## 4. Gates and witnesses, each from its own transcript
+
+Nothing below is carried over from an earlier commit, and no two counts are added together: the two
+`npm test` blocks are separate runs over separate files, the targeted suites are reported both combined
+and per file, and the witnesses each have their own transcript. Every gate and both witnesses ran on
+the merged head `425f4f678`, which is `c2a4f2209` (this unit's twelfth commit) with `origin/main`
+`69da22944` merged in — PRO-004's landing `ef7b090ab`, its record commit, and CB-22's Chart Box Template
+`69da22944`. Seven files changed on both sides (`apps/web/styles.css`, `apps/web/public/styles.css`,
+`apps/web/src/main.ts`, `apps/web/src/workspace-desktop-shell.ts` and its test, the generated
+`cubi-shortcut-catalogue.tsv`, and `src/construction_pm/http/project_lifecycle_routes.py`); all merged
+clean except the catalogue, which was resolved by re-running its own scanner over the merged shell rather
+than by hand, so `scan-shortcut-catalogue.mjs --check` prints `CHECK OK: 26 shortcut rows match
+DESKTOP_SHORTCUTS.` on the merged tree. The merge is measured, not assumed: `compile()` over every Python file in `de337f608...HEAD` — 23 files,
+which after the merge includes the Python that arrived with main — reports
+`COMPILE_SCANNED=23 COMPILE_FAILED=0` in `issue002-compile-sweep.txt`, and the two stylesheet copies are
+byte-identical on the merged tree (`2fcca88e…` each), which is what
+`apps/web/src/workspace-modal-register-css.test.ts` pins.
+
+**4.1 Client gates** — `issue002-client-gates.sh` stamps `HEAD=425f4f678` into each transcript.
+
+| command | result | transcript |
+| --- | --- | --- |
+| `npm run typecheck` (`tsc --noEmit`) | `TYPECHECK_EXIT=0`, no diagnostics | `typecheck-2026-12-13.txt` |
+| `npm run build` (`tsc -p tsconfig.build.json` + esbuild 0.28.2) | `BUILD_EXIT=0`, `Done in 1797ms`, five bundles | `build-2026-12-13.txt` |
+| `npm test`, workspace suite block | `tests 2169 / suites 11 / pass 2169 / fail 0`, 87,345 ms | `client-tests-2026-12-13.txt` |
+| `npm test`, preview-server block | `tests 16 / pass 16 / fail 0`, 377 ms | `client-tests-2026-12-13.txt` |
+
+The workspace block runs every `apps/web/src/*.test.ts` file, so on this tree it includes the suites
+that arrived with main; that is why its count is measured on the merged head and no figure is inherited
+from the branch's own earlier run. `issue002-client-per-file.txt` runs the five files this clause is
+credited to on their own — `workspace-issue-navigator.test.ts` 28, `workspace-issues.test.ts` 13,
+`workspace-modal-register-css.test.ts` 8, `workspace-desktop-shell.test.ts` 73,
+`workspace-shortcut-catalogue.test.ts` 4, each `fail 0` — as a breakdown of what the 2,169-block
+contains, not as tests additional to it.
+
+**4.2 Per-clause backend suites** — `issue002-targeted-suites.txt` ends `140 passed in 5.92s`,
+`TARGETED_EXIT=0`, stamped `HEAD=425f4f678`. `issue002-targeted-per-file.txt` runs the same four files
+apart: `test_p6_issue_navigator_routes.py` 10, `test_p6_issue_repository.py` 15,
+`test_p6_code_reference.py` 21, `test_privilege_gates_v26.py` 94 — which sum to the 140 exactly, so the
+combined figure contains no duplicate run of any test.
+
+**4.3 Which checkout the suites imported** — `issue002-module-origin.txt` prints
+`PROBE_HEAD=425f4f678` and `PACKAGE_PATHS=[…]`, and because `construction_pm` is a namespace package on
+this checkout (its own `__file__` is `None`), the proof is the three `MODULE_ORIGIN_*` lines:
+`p6_issue_repository.py`, `privilege_gates.py` and `p6_code_reference.py` all resolve inside
+`…\GitHub\cubi-line3-sch007\src\construction_pm`, with `PYTHONPATH` set to that same `src`. The second
+entry in `PACKAGE_PATHS` is the other clone's `src` from the editable install; it is listed, not used.
+
+**4.4 What the browser actually executed** — `served-bundle-proof.txt` names the artifact from the
+socket rather than from a path: `apps/web/app.html:29` loads `/dist/main.bundle.js`, and that URL answers
+`HTTP=200 BYTES=5274130 SHA256=e205d65ebd7112eb186b121c8613be7d1c686dc3a7a1aa3c37769856f7068b58`, which is
+the same hash as `/dist/web/src/main.bundle.js` and as `apps/web/dist/web/src/main.bundle.js` on disk. So
+the page walk below drove the build this head produced, not a stale bundle.
+
+**4.5 Served HTTP witness** — `served-http-witness-transcript.txt`, ending `SERVED_WITNESS_SUMMARY
+checks=32 passed=32 failed=0` and `SERVED_EXIT=0 SHA=425f4f678`. It runs
+`served-http-witness.py` from this directory (222 lines, `git status` clean against the commit that added
+it, so the executed file is the reviewed file) against the same preview process on port 4191 that the page
+witness uses, over real HTTP with no test harness. The statuses it recorded are 14×`200`, 1×`201`,
+1×`303`, 4×`400`, 1×`401`, 1×`404`, and the refused ones are the assertions: an unauthenticated scan
+answers `SESSION_REQUIRED`, each out-of-vocabulary filter answers `INVALID_*_FILTER`, and
+`/api/p6/issue-navigator/anything` answers `ROUTE_NOT_FOUND` instead of being matched by prefix.
+
+| matrix clause | witness checks | served answer |
+| --- | --- | --- |
+| one window, many projects | `one read lists both projects`, `the aggregated rows order by project then issue id` | rows from `CUBI-REF-001` and the witness project, ordered by project then issue id |
+| the scan is the session's own list | `the scan covers every project the session lists`, `nothing was skipped for a reader that can open them all` | `scanned=7 listed_after_create=7`, `skipped=[]` |
+| open work by default | `the default scan is the open vocabulary only`, `state=all reveals the resolved record` | `open`+`in_progress` rows, then `n=30` at `state=all` |
+| per-project counts agree with rows | `the per-project counts match the rows they describe` | `listed_by_project` tally equals the row grouping |
+| filters follow the stored vocabulary | `one status filter narrows the aggregate`, `the owner column is searchable across projects`, `a named project scopes the scan` | `resolved` rows only, one foreign owner, `scanned=1` |
+| an unreadable project is reported | `an unlisted project answers as its own skip row` | `200` with `skipped:[{project_id, error:"PROJECT_NOT_VISIBLE"}]` |
+| a bad filter is refused, not ignored | the four `INVALID_*_FILTER` checks | `400` with the code named in each line |
+| the bound is a bound, not a lie | `a meaningless limit falls back…`, `a limit above the cap is clamped…`, `the limit cuts after ordering and says so`, `a limit above the row count does not claim truncation` | `limit=200`, `limit=1000`, `n=1 truncated=True`, `n=30 truncated=False` |
+
+**4.6 Page witness** — `apps/web/e2e/issue-navigator-v26.mjs` (873 lines) drives Chromium against that
+bundle. `browser-witness-transcript.txt` ends `Scenarios: 13 passed, 0 failed`, `BROWSER_EXIT=0
+SHA=425f4f678`, and `browser/issue-navigator-v26.json` records `testedCodeSha 425f4f678`,
+`contract cubi-issue-navigator-v26.v1`, `baseUrl http://127.0.0.1:4191`, the seed
+`{activityId: "A100", wbsId: "WBS-RPS-ROOT"}`, `exceptions 0`, `consoleErrors 0`, `apiFailures 0`,
+25 requests to `/api/p6/issue-navigator` (24×`200`, 1×`400`), and 12 screenshots — all 12 with distinct
+`sha256`, so no scenario is a re-shoot of another. The PNGs live under `browser/`, named
+`01-two-projects-open` … `11-navigator-1280x720` and `13-viewer-navigator`; scenario 12 is the
+aggregate-versus-session-list comparison and has no frame to photograph.
+
+| scenario | what the page showed |
+| --- | --- |
+| 01 two projects, issues in both | the second project is created through the canonical route (`201`), its read model carries activities and WBS nodes, the issue writes answer `200`, and a reload lists the foreign project among the six the session reports |
+| 02 Tools ▸ Issue Navigator | the window is a `<dialog>` carrying `cp-modal-register` and `cp-desktop-dialog`, headed "Issue Navigator", rows come from more than one project with every project cell filled, and the single read (no `state=` parameter) matches the served list row for row and in store order |
+| 03 the default list is open work | the resolved witness issue is absent from the default rows, ticking Display Options sends `state=all` and reveals it, the box stays checked, and the summary stops calling the rows "open issues" |
+| 04 the window's filters | `status=resolved` and `state=all` arrive together and every row is resolved, the free-text box matches the foreign issue by id and nothing by resolution note (empty text `No issue matches the current filters`), the owner filter sends `owner=`, and `priority=critical` returns only critical rows |
+| 05 "this project only" | the scope select starts at `all` with options `all,current`, the scoped read sends `project=<open id>` only, every row belongs to that project, the summary says "one project", and switching back restores both projects |
+| 06 an armed row | clicking the linked row arms it, all three destination buttons are enabled and their titles say "Open this issue"; an unlinked row leaves Activities and WBS disabled with "no link for this view"; the armed row carries the selection class, a painted background distinct from its neighbours, an inset marker, and sits inside the table's visible band after the repaint |
+| 07 jump to Activities | the schedule window becomes active with exactly one row claiming the selection, that row is the issue's own `A100`, it holds focus, and no confirmation dialog interrupts the jump |
+| 08 jump to WBS | the WBS window becomes active and selects the connected node `WBS-RPS-ROOT` |
+| 09 jump from a foreign project | after the switch the Issues window is active, the foreign project is the active tab, one register row is selected (`NAV-OTHER-MXLJACXD`), it is `in_progress`, its caption is not "No selection", and no dialog frame survives |
+| 10 Alt+T then I | the accelerator opens the same window (heading "Issue Navigator", every control present) and closing leaves `0` navigator frames mounted |
+| 11 1280×720 | the dialog has a real layout box inside the viewport, the table box has height, rows survive, and the destination buttons still render |
+| 12 aggregate equals the session list | the read answers `p6-issue-navigator.v1` / `p6_issue_navigator`, `scanned_projects` equals the length of the session's own `/api/projects` list, nothing is skipped, every row's project is one of those ids with an integer project revision, the foreign row carries `record_revision 1`, an unlisted project returns `200` with a skip entry and no rows, a bad status returns `400 INVALID_STATUS_FILTER`, and `limit=1` reports `truncated` |
+| 13 a reviewer | the reader persona's read answers `200` over the same project set, the window opens with the served row count, the window renders no `submit` control, and the walk ends with `exceptions 0`, `consoleErrors 0`, `apiFailures 0` |
+
 ## 5. Open decisions for the owner (costed; nothing below was changed silently)
 
 **D1 — "the open project's issues" (singular) versus the matrix's plural.** §1.2 and §1.3 both say
@@ -204,8 +304,8 @@ says "Choose Tools, Issue Navigator", and the hot-key table (corpus line 2186, f
 93`) names the same command "Issue Navigation". The menu row follows the hot-key page and keeps the
 shell's `…` convention for a command that opens a dialog; the heading follows the dialog-box
 reference, which is what the window is called. If the owner wants Help's Ch.6 wording on the menu
-instead, the change is one label in `apps/web/src/workspace-desktop-shell.ts:1540` and its assertion in
-`workspace-desktop-shell.test.ts:1391`; nothing else in the tree names the row's text, because the
+instead, the change is one label in `apps/web/src/workspace-desktop-shell.ts:1553` and its assertion in
+`workspace-desktop-shell.test.ts:1444`; nothing else in the tree names the row's text, because the
 generated `cubi-shortcut-catalogue.tsv` covers only the `shortcut.*` ids in `DESKTOP_SHORTCUTS` and the
 parity matrix's `ENG-KEY-K096` records Help's own capability name rather than CUBI's label. No
 behaviour changes.
@@ -230,8 +330,8 @@ not have.
 **D5 — across projects, the Issue Details jump lands on the record; the other two open the window.**
 Inside the open project, the Activities and WBS buttons resolve the row the issue points at and select
 it. For a row in another project, `onJump` parks the Issue Details request one line earlier
-(`requestIssueReveal(row.project_id, row.issue.issueId)` at `main.ts:3800`), then runs the canonical
-project switch and returns (`main.ts:3801-3804`), so the foreign project's register consumes the
+(`requestIssueReveal(row.project_id, row.issue.issueId)` at `main.ts:3816`), then runs the canonical
+project switch and returns (`main.ts:3817-3820`), so the foreign project's register consumes the
 parked request on mount and the issue row is selected there — which is what browser scenario 09
 measures. The Activities and WBS cases have no park: their destination window opens at its own last
 selection and the user picks the row. Closing D5 means the same park-and-consume for the activity
@@ -285,7 +385,7 @@ CUBI_PREVIEW_URL=http://127.0.0.1:4191 CUBI_TESTED_CODE_SHA=<head> \
 The gates:
 
 ```bash
-cd apps/web && npm run typecheck && npm run build && npm test
+cd apps/web && npm run typecheck && npm run build && npm test && cd ../..
 PYTHONPATH="$PWD/src" python -m pytest -q -p no:cacheprovider
 ```
 
