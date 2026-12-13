@@ -86,14 +86,66 @@ a completed activity cannot be moved to a different day. Normalizing them is wro
 principle and unsafe in practice, because the two endpoints are normalized in opposite
 directions.
 
-For a completed activity the early dates **are** its actual dates — this is the P6
-semantic (`Early Start = Actual Start`, `Early Finish = Actual Finish`). They are not
-"legitimately unavailable"; the scheduling engine was manufacturing an invalid interval
-from valid input.
+For a completed activity there is no remaining work to place, so the published
+interval is the recorded one. They are not "legitimately unavailable"; the
+scheduling engine was manufacturing an invalid interval from valid input.
 
 `Activity` already guarantees the recorded interval is valid
 (`activity.py:173-174`: `actual_finish must not precede actual_start`), so preserving
 the actuals verbatim can never produce an inversion.
+
+### Authority for this behaviour
+
+Registering the governing clause per the Version 26 evidence protocol. Two sources
+agree, and an earlier draft of this document overstated one of them; that
+overstatement is corrected below.
+
+**1. CUBI shared-core contract (primary, binding on this repository).**
+`docs/engineering/CORE_COMPLETION_EXECUTION_LEDGER.md`, Stage 2 "Data Date and
+remaining-start anchoring": *"completed activities keep actual dates; remaining work
+starts at the Data Date; unstarted activities keep CPM early dates"*. The forward pass
+was violating its own approved contract. Commits recorded there: `dba5000b`,
+`68f9fc92`, `235aed7f`.
+
+**2. P6 Professional Help (G57535-02, dated 2026-10-09), Chapter 5 "Adding Activities
+to a Project", section "Activity dates".** Corpus page 196, in-chapter footer
+"Page 2 of 68". The date-field table defines the fields that feed the Gantt bar:
+
+- `Start` — for started activities, the Actual Start date.
+- `Finish` — for completed activities, the Actual Finish date.
+
+`Early Start` and `Early Finish` are defined separately as the earliest date the
+**remaining work** can begin or finish. A completed activity has no remaining work, so
+the early pair is not the field that carries its dates; `authoritative_schedule_query.py`
+builds the bar from `value.start` / `value.finish`, which is the `Start` / `Finish` pair.
+
+**Correction to an earlier draft of this document.** This section previously asserted
+"for a completed activity the early dates *are* its actual dates — this is the P6
+semantic (`Early Start = Actual Start`, `Early Finish = Actual Finish`)". That is not
+what the Help says: the Help assigns the actual dates to the `Start` and `Finish`
+fields, and reserves `Early Start`/`Early Finish` for remaining work. The implemented
+behaviour is unchanged — it is the bar's `start`/`finish` that now carry the recorded
+actuals — but the citation supporting it is the `Start`/`Finish` rows above, not an
+early-date identity.
+
+Per the register's rule that a UI guide alone is not sufficient evidence of numeric
+calculation parity, the claim rests first on the CUBI shared-core contract and only
+second on the Help field definitions.
+
+### Independent measurement of the normalization
+
+The root cause was confirmed without going through `forward_pass`, by feeding the two
+normalizers the dates and calendar exactly as persisted, read from
+`calendar_master_snapshot.snapshot_json` for `CUBI-REF-003-CAL-SITE`
+(`working_weekdays [0,1,2,3,4,5]`, `holidays ["2026-01-01"]`):
+
+| activity | recorded actuals | `normalize_start` | `normalize_finish` | result |
+| --- | --- | --- | --- | --- |
+| `ACT-0056` | Sun 2025-10-19 (= finish) | Mon 2025-10-20 (+1) | Sat 2025-10-18 (−1) | `start > finish` |
+| `ACT-0140` | Sun 2026-11-15 (= finish) | Mon 2026-11-16 (+1) | Sat 2026-11-14 (−1) | `start > finish` |
+
+These reproduce the two published bars exactly, from the persisted calendar alone.
+
 
 ## 4. Fix
 
@@ -118,15 +170,46 @@ if completed:
     remaining_finish = None
 ```
 
-**Scope of the change:** the completed branch only. In-progress and not-started
-activities still normalize through the calendar, which is correct — their remaining
-work has not happened yet and must be placed on working days. Actual dates, remaining
-durations, relationships, constraints, calendars, baseline values, progress and
-out-of-sequence semantics are all untouched.
+**Scope of the change:** the completed branches only — the task branch above and the
+level-of-effort branch in §4.1. In-progress and not-started activities still normalize
+through the calendar, which is correct — their remaining work has not happened yet and
+must be placed on working days. Actual dates, remaining durations, relationships,
+constraints, calendars, baseline values, progress and out-of-sequence semantics are all
+untouched.
 
 **Why this is not a workaround:** no validation was weakened, no error suppressed, no
 date swapped, and no source data changed. The engine now publishes the dates the
 project actually recorded, which is what the domain requires.
+
+### 4.1 Second site of the same root cause: level of effort
+
+`_schedule_level_of_effort` in the same module normalized recorded actuals the same way,
+but instead of publishing an inverted bar it **tripped its own guard and aborted the
+whole forward pass**:
+
+```python
+start = resolver.normalize_start(activity.actual_start)   # forward
+finish = resolver.normalize_finish(activity.actual_finish) # backward
+if finish < start:
+    raise ValueError(f"level-of-effort actual dates are invalid:{activity.id}")
+```
+
+Measured on the pre-fix tree: a completed LOE activity with actuals on Sun 2025-10-19
+raised `ValueError: level-of-effort actual dates are invalid:LOE-1`, failing the
+schedule for every activity in the project — a strictly worse outcome than the reported
+symptom. `CUBI-REF-003` carries no LOE activities (its 180 activities are all
+`Task Dependent`), which is why this site never surfaced there. No test in the
+repository had ever constructed a completed LOE activity, which is why it survived.
+
+The completed LOE branch now preserves the recorded actuals, and publishes
+`duration = 0`, matching the task branch, where `scheduled_duration` is already 0 for a
+completed activity. `duration = 0` is also the only defensible value here: working-day
+arithmetic cannot express a span resting entirely on non-working days —
+`DayIndex.duration_ordinal` normalizes its endpoints in the same opposite directions
+and raises `finish must not precede start` for exactly this input. That shared helper
+is left alone: for schedule placements, which is what every other caller passes it,
+working-day normalization is correct.
+
 
 ## 5. Verification
 

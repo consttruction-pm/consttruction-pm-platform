@@ -26,7 +26,7 @@ import pytest
 
 from construction_pm.scheduling.activity import Activity, ActivityStatus, ActivityType
 from construction_pm.scheduling.calendar import WorkingCalendar, WorkingTimeResolver
-from construction_pm.scheduling.forward_pass import forward_pass
+from construction_pm.scheduling.forward_pass import ScheduledActivity, forward_pass
 from construction_pm.scheduling.relationships import Relationship, RelationshipType
 from construction_pm.scheduling.schedule import schedule
 
@@ -327,3 +327,91 @@ def test_completed_activity_bar_satisfies_the_workspace_validator() -> None:
     assert not (finish < start)
     assert 0 <= gantt["progressPercent"] <= 100
     assert isinstance(gantt["critical"], bool)
+
+
+# --- Level of effort -----------------------------------------------------------
+# The level-of-effort branch normalized recorded actual dates the same way and
+# then *refused* the result, so a completed LOE activity resting on a non-working
+# day aborted the entire forward pass instead of publishing an inverted bar. No
+# test in the repository had constructed a completed LOE activity at all.
+
+
+def _loe(
+    activity_id: str, actual_start: date, actual_finish: date
+) -> Activity:
+    return Activity(
+        activity_id,
+        duration=3,
+        actual_start=actual_start,
+        actual_finish=actual_finish,
+        remaining_duration=0,
+        percent_complete=100.0,
+        status=ActivityStatus.COMPLETED,
+        activity_type=ActivityType.LEVEL_OF_EFFORT,
+    )
+
+
+def _loe_forward(activity: Activity) -> ScheduledActivity:
+    predecessor = Activity("P", duration=5)
+    return forward_pass(
+        [predecessor, activity],
+        [Relationship("P", activity.id, RelationshipType.FS)],
+        date(2025, 1, 1),
+        SITE_RESOLVER,
+        activity_resolvers={"P": SITE_RESOLVER, activity.id: SITE_RESOLVER},
+    )[activity.id]
+
+
+def test_completed_loe_on_a_non_working_day_does_not_abort_the_pass() -> None:
+    """Actuals on a Sunday are history; the LOE branch must publish them."""
+    sunday = date(2025, 10, 19)
+    assert not SITE_RESOLVER.is_working_day(sunday)
+
+    result = _loe_forward(_loe("LOE-1", sunday, sunday))
+
+    assert result.start == sunday
+    assert result.finish == sunday
+    assert result.start <= result.finish
+
+
+@pytest.mark.parametrize("offset", range(0, 14))
+def test_completed_loe_never_publishes_an_inverted_interval(offset: int) -> None:
+    """No day the actuals fall on may invert the bar or abort the pass."""
+    actual_start = date(2025, 10, 19) + timedelta(days=offset)
+    actual_finish = actual_start + timedelta(days=offset % 4)
+
+    result = _loe_forward(_loe("LOE-1", actual_start, actual_finish))
+
+    assert result.start == actual_start
+    assert result.finish == actual_finish
+    assert result.start <= result.finish
+
+
+def test_completed_loe_has_no_remaining_work() -> None:
+    """A finished activity publishes zero duration and no remaining window."""
+    result = _loe_forward(
+        _loe("LOE-1", date(2025, 10, 20), date(2025, 10, 22))
+    )
+
+    assert result.duration == 0
+    assert result.remaining_start is None
+    assert result.remaining_finish is None
+
+
+def test_completed_loe_on_a_holiday_preserves_its_actual_dates() -> None:
+    holiday = date(2026, 1, 1)
+    assert not SITE_RESOLVER.is_working_day(holiday)
+
+    result = _loe_forward(_loe("LOE-1", holiday, holiday))
+
+    assert (result.start, result.finish) == (holiday, holiday)
+
+
+def test_completed_loe_without_an_actual_start_is_refused() -> None:
+    """The early dates stay unavailable rather than being invented."""
+    activity = _loe("LOE-1", date(2025, 10, 19), date(2025, 10, 19))
+    object.__setattr__(activity, "actual_start", None)
+
+    with pytest.raises(ValueError, match="completed activity requires actual dates"):
+        _loe_forward(activity)
+
