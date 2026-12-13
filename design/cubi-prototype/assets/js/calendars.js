@@ -168,8 +168,9 @@ export function hoursPer(cal, byId, unit, anchor) {
 }
 
 /** One calendar against the current session list. */
-export function calendarBook(list, acts) {
+export function calendarBook(list, acts, res) {
   const byId = new Map((list || []).map((c) => [c.id, c]));
+  const resList = res || [];
   const of = (ref) => (ref && typeof ref === "object" ? ref : byId.get(ref) || null);
   const scoped = (scope) => (list || []).filter((c) => c.scope === scope);
   const defaultCal = (scope) => scoped(scope).find((c) => c.default) || scoped(scope)[0] || null;
@@ -196,7 +197,12 @@ export function calendarBook(list, acts) {
     return (acts || []).filter((a) => (a.calendar || null) === cal.id || (!a.calendar && (defaultCal("project") || {}).id === cal.id));
   };
 
-  const wouldDelete = (ref) => ({ keep: assignmentsOf(ref).map((a) => a.id) });
+  /** p.166–169 — resources that name this calendar in their own Calendar field. Resources with no
+      field set are scheduled on the project calendar, so they are not counted as an assignment here;
+      `assignmentsOf` stays activity-only because `reschedule()` works out finishes from it. */
+  const assignedResources = (ref) => resList.filter((r) => (r.calendar || null) === ref);
+
+  const wouldDelete = (ref) => ({ keep: assignmentsOf(ref).map((a) => a.id), resources: assignedResources(ref).map((r) => r.id) });
 
   const validate = (cal, { id = null } = {}) => {
     if (!cal || !String(cal.name?.en || "").trim()) return { ok: false, error: "name" };
@@ -240,6 +246,6 @@ export function calendarBook(list, acts) {
     between: (ref, a, b) => workdaysBetween(of(ref), a, b, byId),
     hoursIn: (ref, a, b) => hoursIn(of(ref), a, b, byId),
     hoursPer: (ref, unit, anchor) => hoursPer(of(ref), byId, unit, anchor),
-    assignmentsOf, wouldDelete, validate, nextId, reschedule,
+    assignmentsOf, assignedResources, wouldDelete, validate, nextId, reschedule,
   };
 }

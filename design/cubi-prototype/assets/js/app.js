@@ -4,13 +4,14 @@
    ========================================================================== */
 
 import { t, tr, fmtDate, fmtNum, money } from "./i18n.js";
-import { project, activities, links, activityMeta, activityCodeSets, udfDefs, wbsNodes, baselines, calendars } from "./data.js";
+import { project, activities, links, activityMeta, activityCodeSets, udfDefs, wbsNodes, baselines, calendars, resources, roles as resRoles, resourceAssignments, resourceShifts, DEMO_DATA_DATE, DEFAULT_PROJECT_CALENDAR } from "./data.js";
 import { workingDaysBetween, addWorkingDays } from "./i18n.js";
-import { renderWorkbench, statusBadge, esc, icon, DEMO_CAL_MONTH, weekdayName } from "./screens-core.js";
+import { renderWorkbench, statusBadge, esc, icon, DEMO_CAL_MONTH, weekdayName, resBook } from "./screens-core.js";
 import { renderEngineering, renderActivityDrawer, cmdbarRegistry, cmdbarLabel } from "./screens-eng.js";
 import { buildRows, rowsToActivities, nodesById, nodeChildren, topNodes, rebuildModel } from "./eng-model.js";
 import { validateLink, LAG_LIMIT } from "./cpm.js";
 import { calendarBook, CAL_SCOPES, EX_TYPES, exceptionIdOf } from "./calendars.js";
+import { RES_TYPE_LABEL, RATE_TYPES, RATE_SOURCES } from "./resources.js";
 import { renderEnterprise, renderScenario, renderReports, renderAssistantDrawer, renderAssistantPage, renderSettings, renderSystem } from "./screens-other.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -132,6 +133,15 @@ if (storedEng.cal && typeof storedEng.cal === "object") {
     month: /^\d{4}-\d{2}$/.test(String(storedEng.cal.month || "")) ? storedEng.cal.month : DEMO_CAL_MONTH,
   };
 }
+if (storedEng.res && typeof storedEng.res === "object") {
+  state.eng.res = {
+    mode: storedEng.res.mode === "list" ? "list" : "hierarchy",
+    tab: RES_TABS.includes(storedEng.res.tab) ? storedEng.res.tab : "details",
+    gran: RES_GRANS.includes(storedEng.res.gran) ? storedEng.res.gran : "month",
+    sel: typeof storedEng.res.sel === "string" && resources.some((r) => r.id === storedEng.res.sel) ? storedEng.res.sel : null,
+    filter: typeof storedEng.res.filter === "string" ? storedEng.res.filter.slice(0, 60) : "",
+  };
+}
 if (storedEng.toolbars && typeof storedEng.toolbars === "object") {
   state.eng.toolbars = { command: storedEng.toolbars.command !== false, filter: storedEng.toolbars.filter !== false, view: storedEng.toolbars.view !== false };
 }
@@ -148,6 +158,7 @@ function saveEngView() {
       detailsWidth: state.eng.detailsWidth, columns: state.eng.columns, criticalOnly: state.eng.criticalOnly, meta: state.eng.meta, relTypeFilter: state.eng.relTypeFilter,
       selectedId: state.eng.selectedId,
       cal: state.eng.cal,
+      res: state.eng.res,
       toolbars: state.eng.toolbars,
     }));
   } catch { /* session storage can be unavailable; view still works in-memory */ }
@@ -294,7 +305,7 @@ function afterRender() {
   bindDetailsResize();
   bindGanttTimescaleDrag();
   if (restoreFocus) {
-    const input = $('[data-role="eng-search"]');
+    const input = $('[data-role="eng-search"]') || $('[data-field="resFilter"]');
     if (input) {
       input.focus();
       const len = input.value.length;
@@ -665,6 +676,15 @@ function dataSnapshot() {
     links: state.eng.links.map((l) => ({ ...l })),
     meta: JSON.parse(JSON.stringify(state.eng.meta || {})),
     cals: calendars.map((c) => ({ ...c, name: { ...c.name }, workweek: [...c.workweek], exceptions: (c.exceptions || []).map((x) => ({ ...x, name: x.name ? { ...x.name } : x.name })) })),
+    /* The resource pool and its assignment table are project data too, so Undo has to cover them
+       on the same session-only contract as activities, WBS and calendars (D-42/D-43). */
+    resPool: resources.map((r) => ({
+      ...r, name: { ...r.name }, note: { ...(r.note || {}) }, parent: r.parent || null,
+      roles: (r.roles || []).map((x) => ({ ...x })),
+      rates: (r.rates || []).map((x) => ({ from: x.from, price: { ...x.price } })),
+      limits: (r.limits || []).map((x) => ({ ...x })),
+    })),
+    resRows: resourceAssignments.map((x) => ({ ...x })),
   };
 }
 function restoreData(d) {
@@ -677,6 +697,14 @@ function restoreData(d) {
   if (d.cals) {
     calendars.length = 0;
     for (const c of d.cals) calendars.push(c);
+  }
+  if (d.resPool) {
+    resources.length = 0;
+    for (const r of d.resPool) resources.push(r);
+  }
+  if (d.resRows) {
+    resourceAssignments.length = 0;
+    for (const x of d.resRows) resourceAssignments.push(x);
   }
   state.eng.links = d.links.map((l) => ({ ...l }));
   state.eng.meta = JSON.parse(JSON.stringify(d.meta));
@@ -1743,7 +1771,476 @@ const CAL_ERROR_KEYS = {
   name: "eng.calErrName", hours: "eng.calErrHours", base: "eng.calErrBase",
   duplicate: "eng.calErrDuplicate", noworkday: "eng.calErrNoWorkday", date: "eng.calErrDate",
 };
-const calBook = () => calendarBook(calendars, activities);
+const calBook = () => calendarBook(calendars, activities, resources);
+
+/* ---- Resources window (Help v26 p.170–186) -------------------------------- */
+const RES_TABS = ["details", "roles", "prices", "notes"];
+const RES_GRANS = ["month", "week"];
+const RES_ERROR_KEYS = {
+  resId: "eng.resErrId", name: "eng.resErrName", duplicate: "eng.resErrDuplicate",
+  type: "eng.resErrType", max: "eng.resErrMax", uom: "eng.resErrUom", perTimeUnit: "eng.resErrPerTimeUnit",
+  parent: "eng.resErrParent", rateDate: "eng.resErrRateDate", ratePrice: "eng.resErrRatePrice",
+  role: "eng.resErrRole", proficiency: "eng.resErrProficiency", primary: "eng.resErrPrimary",
+  limit: "eng.resErrLimit", empty: "eng.resErrId",
+};
+const resErrorKey = (code) => RES_ERROR_KEYS[code] || "eng.resErrId";
+/** Where a refused save puts the caret, so the user lands on the field Help asks them to correct. */
+const RES_ERROR_FIELDS = {
+  resId: '[data-field="resId"]', duplicate: '[data-field="resId"]', name: '[data-field="resName"]',
+  type: '[data-field="resType"]', parent: '[data-field="resParent"]', max: '[data-field="resMax"]',
+  uom: '[data-field="resUom"]', perTimeUnit: '[data-field="resPerTime"]',
+  rateDate: '[data-field="resNewRateFrom"]', ratePrice: '[data-field^="resRate-"]',
+};
+
+function resView() {
+  return state.eng.res || (state.eng.res = { mode: "hierarchy", tab: "details", sel: null, gran: "month", filter: "" });
+}
+
+/** The selected resource: the explicit pick, else the first leaf so the window is never empty. */
+function resSelected() {
+  const book = resBook();
+  const view = resView();
+  const rows = book.view(view.mode, view.filter || "");
+  return (view.sel && book.of(view.sel)) || rows.find((x) => !x.res.node)?.res || rows[0]?.res || null;
+}
+
+function resSet(patch) {
+  Object.assign(resView(), patch);
+  saveEngView();
+  render();
+}
+
+function resSelectRow(id) {
+  if (!resBook().of(id)) return;
+  resSet({ sel: id });
+}
+
+/** Command-bar and toolbar jump: open the activity's Details on its Resources tab (p.172, p.219). */
+function resGotoActivity(id, ref) {
+  const L = state.lang;
+  if (!actById(id)) { toast(t(L, "eng.resActivities"), t(L, "eng.activityMissing"), "warning"); return; }
+  const view = resView();
+  if (ref) view.sel = ref;
+  saveEngView();
+  navigateTo("#/engineering/activities");
+  state.eng.detailTab = "resources";
+  openActivity(id);
+}
+
+/* Draft-based Add/Modify dialog, like the calendar one: an invalid resource never reaches the pool. */
+let resDraft = null;
+
+function resDraftBook() {
+  if (!resDraft) return resBook();
+  const pool = resDraft.mode === "edit"
+    ? resources.map((r) => (r.id === resDraft.res.id ? resDraft.res : r))
+    : resources.filter((r) => r.id !== resDraft.res.id).concat([resDraft.res]);
+  return resBook({ resources: pool });
+}
+
+function resDialog(mode, id = null) {
+  const L = state.lang;
+  const src = mode === "edit" ? (resBook().of(id) || resSelected()) : null;
+  if (mode === "edit" && !src) { toast(t(L, "eng.resModify"), t(L, "eng.resMissing"), "warning"); return; }
+  resDraft = {
+    mode,
+    res: src ? JSON.parse(JSON.stringify(src)) : {
+      id: resBook().nextResourceId(), node: false, active: true, type: "labor",
+      name: { en: "", fa: "" }, parent: null, maxPerTime: 8, perTimeUnit: "h/d", uom: "",
+      calendar: "", shift: "", roles: [], rates: [], limits: [], note: { en: "", fa: "" },
+    },
+  };
+  resDialogRender(mode === "add" ? '[data-field="resName"]' : null);
+}
+
+function resDialogBody() {
+  const L = state.lang;
+  const d = resDraft;
+  if (!d) return "";
+  const r = d.res;
+  const calOpts = calendars.filter((c) => c.scope === "resource" || c.scope === "project");
+  const roll = d.mode === "edit" ? resBook().rollup(r.id) : { units: 0, cost: 0, assignments: 0, activities: [] };
+  const parents = resources.filter((x) => x.node && x.id !== r.id);
+  return `<div class="res-dialog-grid">
+      <label class="field"><span class="field-label">${esc(t(L, "eng.resIdField"))}</span>
+        <input class="input mono" data-field="resId" value="${esc(r.id)}" ${d.mode === "edit" ? "readonly" : ""} /></label>
+      <label class="field"><span class="field-label">${esc(t(L, "common.name"))}</span>
+        <input class="input" data-field="resName" value="${esc(r.name?.en || "")}" /></label>
+      <label class="field"><span class="field-label">${esc(t(L, "common.type"))}</span>
+        <select class="select" data-field="resType">${["labor", "nonlabor", "material"].map((ty) => `<option value="${ty}"${r.type === ty ? " selected" : ""}>${esc(t(L, RES_TYPE_LABEL[ty]))}</option>`).join("")}</select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.resParent"))}</span>
+        <select class="select" data-field="resParent"><option value="">${esc(t(L, "eng.resTop"))}</option>
+        ${parents.map((p) => `<option value="${esc(p.id)}"${r.parent === p.id ? " selected" : ""}>${esc(p.id)} · ${esc(tr(L, p.name))}</option>`).join("")}</select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.resMaxTime"))}</span>
+        <input class="input" type="number" min="0" step="0.5" data-field="resMax" value="${esc(r.maxPerTime)}" /></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.resTimeUnit"))}</span>
+        <select class="select" data-field="resPerTime">${["h/d", "d/d", "h/w", "h/m"].map((u) => `<option value="${u}"${(r.perTimeUnit || "h/d") === u ? " selected" : ""}>${esc(u)}</option>`).join("")}</select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.resUom"))}</span>
+        <input class="input" data-field="resUom" value="${esc(r.uom || "")}" placeholder="${esc(t(L, "eng.resUomHint"))}" /></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.resCalendar"))}</span>
+        <select class="select" data-field="resCalendar"><option value="">${esc(t(L, "eng.resProjectCal"))}</option>
+        ${calOpts.map((c) => `<option value="${esc(c.id)}"${r.calendar === c.id ? " selected" : ""}>${esc(tr(L, c.name))}${c.scope === "resource" && c.shared === false ? ` (${esc(t(L, "eng.calPersonal"))})` : ""}</option>`).join("")}</select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.resShift"))}</span>
+        <select class="select" data-field="resShift"><option value="">${esc(t(L, "common.none"))}</option>
+        ${resourceShifts.map((s) => `<option value="${esc(s.id)}"${r.shift === s.id ? " selected" : ""}>${esc(tr(L, s.name))}</option>`).join("")}</select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "common.status"))}</span>
+        <select class="select" data-field="resActive"><option value="1"${r.active !== false ? " selected" : ""}>${esc(t(L, "common.active"))}</option><option value="0"${r.active === false ? " selected" : ""}>${esc(t(L, "eng.resInactive"))}</option></select></label>
+    </div>
+    <div class="res-dialog-rates" style="margin-top:12px">
+      <div class="caps-label">${esc(t(L, "eng.resRates"))}</div>
+      <div class="dt-wrap" style="max-height:150px"><table class="dt">
+        <thead><tr><th>${esc(t(L, "eng.resEffectiveDate"))}</th><th class="num">${esc(t(L, "eng.resRate_standard"))}</th><th class="num">${esc(t(L, "eng.resRate_overtime"))}</th><th class="num">${esc(t(L, "eng.resRate_contract"))}</th><th></th></tr></thead>
+        <tbody>${(r.rates || []).map((x, i) => `<tr data-res-rate-row="${i}"><td><input class="input input--sm mono" type="date" data-field="resRateFrom-${i}" value="${esc(x.from)}" /></td>
+          ${RATE_TYPES.map((k) => `<td class="num"><input class="input input--sm" type="number" step="0.5" data-field="resRate-${k}-${i}" value="${esc((x.price || {})[k] ?? 0)}" /></td>`).join("")}
+          <td style="text-align:end"><button class="btn btn--sm" type="button" data-action="res-rate-del" data-i="${i}" aria-label="${esc(t(L, "common.delete"))}">${icon("trash", "icon-xs")}</button></td></tr>`).join("")
+          || `<tr><td colspan="5" class="tertiary">${esc(t(L, "eng.resNoRates"))}</td></tr>`}</tbody>
+      </table></div>
+      <div class="row" style="gap:6px;margin-top:8px">
+        <label class="field"><span class="field-label">${esc(t(L, "eng.resEffectiveDate"))}</span><input class="input input--sm mono" type="date" data-field="resNewRateFrom" value="${esc(DEMO_DATA_DATE)}" /></label>
+        <button class="btn btn--sm" type="button" data-action="res-rate-add">${icon("plus", "icon-xs")}${esc(t(L, "eng.resRateAdd"))}</button>
+        <span class="spacer"></span>
+        <span class="tertiary" style="font-size:10px">${esc(t(L, "eng.resRatesDialogNote"))}</span>
+      </div>
+    </div>
+    ${d.mode === "edit" ? `<div class="context-note" style="margin-top:12px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.resDraftImpact", { n: fmtNum(L, roll.assignments), a: fmtNum(L, roll.activities.length), units: fmtNum(L, roll.units), cost: money(L, roll.cost, { compact: true }) }))}</span></div>` : ""}`;
+}
+
+/** Field edits are mirrored into the draft before the dialog is redrawn or saved. The dialog
+    collects its fields before it closes, so commitResDraft passes them in rather than re-reading. */
+function resDraftSync(input = null) {
+  const f = input || readDialogFields();
+  const d = resDraft;
+  if (!d) return;
+  const r = d.res;
+  if (f.resId !== undefined) r.id = String(f.resId).trim().toUpperCase();
+  if (f.resName !== undefined) r.name = { ...r.name, en: f.resName, fa: r.name?.fa && f.resName === r.name.en ? r.name.fa : f.resName };
+  if (f.resType !== undefined) r.type = f.resType;
+  if (f.resParent !== undefined) r.parent = f.resParent || null;
+  if (f.resMax !== undefined && f.resMax !== "") r.maxPerTime = Number(f.resMax);
+  if (f.resPerTime !== undefined) r.perTimeUnit = r.type === "material" ? "" : f.resPerTime;
+  if (f.resUom !== undefined) r.uom = String(f.resUom).trim();
+  if (f.resCalendar !== undefined) r.calendar = f.resCalendar || "";
+  if (f.resShift !== undefined) r.shift = f.resShift || "";
+  if (f.resActive !== undefined) r.active = f.resActive !== "0";
+  (r.rates || []).forEach((x, i) => {
+    if (f[`resRateFrom-${i}`] !== undefined) x.from = String(f[`resRateFrom-${i}`]);
+    x.price = { ...(x.price || {}) };
+    RATE_TYPES.forEach((k) => { if (f[`resRate-${k}-${i}`] !== undefined) x.price[k] = Number(f[`resRate-${k}-${i}`]); });
+  });
+}
+
+function resDialogRender(focus = null) {
+  const L = state.lang;
+  if (!resDraft) return;
+  openDialog({
+    wide: true,
+    title: t(L, resDraft.mode === "add" ? "eng.resAddTitle" : "eng.resModifyTitle"),
+    subtitle: `${t(L, "eng.resPool")} · ${resDraft.res.id} · ${t(L, "eng.sessionOnlyShort")}`,
+    iconName: resDraft.mode === "add" ? "plus" : "edit",
+    confirmLabel: t(L, "common.save"),
+    focus,
+    body: resDialogBody(),
+    onConfirm: commitResDraft,
+  });
+}
+
+function addResDraftRate() {
+  const L = state.lang;
+  if (!resDraft) return;
+  resDraftSync();
+  const f = readDialogFields();
+  const iso = String(f.resNewRateFrom || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    toast(t(L, "eng.resRateAdd"), t(L, "eng.resErrRateDate"), "warning");
+    resDialogRender('[data-field="resNewRateFrom"]');
+    return;
+  }
+  const rates = resDraft.res.rates || (resDraft.res.rates = []);
+  if (rates.some((x) => x.from === iso)) {
+    toast(t(L, "eng.resRateAdd"), t(L, "eng.resErrRateDateDuplicate"), "warning");
+    resDialogRender('[data-field="resNewRateFrom"]');
+    return;
+  }
+  const last = rates[rates.length - 1];
+  rates.push({ from: iso, price: { standard: last?.price?.standard ?? 0, overtime: last?.price?.overtime ?? 0, contract: last?.price?.contract ?? 0 } });
+  rates.sort((a, b) => (a.from < b.from ? -1 : 1));
+  resDialogRender(`[data-action="res-rate-add"]`);
+}
+
+function removeResDraftRate(i) {
+  if (!resDraft) return;
+  resDraftSync();
+  resDraft.res.rates = (resDraft.res.rates || []).filter((_, idx) => idx !== Number(i));
+  resDialogRender('[data-action="res-rate-add"]');
+}
+
+function commitResDraft(data) {
+  const L = state.lang;
+  const d = resDraft;
+  if (!d) return;
+  resDraftSync(data);
+  const r = d.res;
+  if (r.type === "material") { r.perTimeUnit = ""; }
+  const book = resDraftBook();
+  const check = book.validateResource(r, { id: d.mode === "edit" ? r.id : null });
+  if (!check.ok) {
+    // Same contract as the calendar dialog: the draft survives, the dialog stays open on the
+    // offending field, and the pool is untouched — a refused Add/Modify is not a half-write.
+    toast(t(L, d.mode === "add" ? "eng.resAdd" : "eng.resModify"), t(L, resErrorKey(check.error)), "warning");
+    resDialogRender(RES_ERROR_FIELDS[check.error] || '[data-field="resId"]');
+    return false;
+  }
+  pushUndo();
+  r.limits = [{ from: (r.limits || [])[0]?.from || r.rates?.[0]?.from || "2026-09-01", max: Number(r.maxPerTime || 0) }];
+  const at = resources.findIndex((x) => x.id === r.id);
+  if (at === -1) resources.push(r); else resources[at] = r;
+  resDraft = null;
+  resSet({ sel: r.id, mode: resView().mode });
+  toast(t(L, d.mode === "add" ? "eng.resAdd" : "eng.resModify"), t(L, d.mode === "add" ? "eng.resCreated" : "eng.resSaved", { id: r.id }), "success");
+  return true;
+}
+
+/** p.176 — deleting reports the assignments and cost that move to the parent or leave the project. */
+function resDeleteDialog(id) {
+  const L = state.lang;
+  const book = resBook();
+  const res = book.of(id) || resSelected();
+  if (!res) { toast(t(L, "eng.resDelete"), t(L, "eng.resMissing"), "warning"); return; }
+  const impact = book.wouldDelete(res.id);
+  const children = book.list().filter((r) => r.parent === res.id);
+  openDialog({
+    title: t(L, "eng.resDeleteTitle"),
+    subtitle: `${res.id} · ${tr(L, res.name)} · ${t(L, "eng.sessionOnlyShort")}`,
+    tone: "danger",
+    iconName: "trash",
+    autofocus: "cancel",
+    body: `<p>${esc(t(L, impact.assignments ? "eng.resDeleteBody" : "eng.resDeleteEmpty", { id: res.id, n: fmtNum(L, impact.assignments), cost: money(L, impact.cost, { compact: true }), a: fmtNum(L, impact.activities.length) }))}</p>
+      ${impact.assignments ? `<ul class="res-impact" data-res-impact>
+        ${impact.activities.map((a) => `<li class="mono">${esc(a)}</li>`).join("")}</ul>
+        <label class="field" style="margin-top:10px"><span class="field-label">${esc(t(L, "eng.resDeleteMode"))}</span>
+        <select class="select" data-field="resDeleteMode">
+          <option value="assignments">${esc(t(L, "eng.resDeleteKeepActs"))}</option>
+          <option value="detach">${esc(t(L, res.parent ? "eng.resDeleteToParent" : "eng.resDeleteToRoot", { parent: res.parent || "—" }))}</option>
+        </select></label>` : ""}
+      ${children.length ? `<div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.resDeleteChildren", { n: fmtNum(L, children.length), list: children.map((c) => c.id).join(", ") }))}</span></div>` : ""}
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.resSessionNote"))}</span></div>`,
+    confirmLabel: t(L, "eng.resDelete"),
+    onConfirm: (data) => deleteResource(res.id, data?.resDeleteMode || "assignments"),
+  });
+}
+
+function deleteResource(id, mode) {
+  const L = state.lang;
+  const book = resBook();
+  const res = book.of(id);
+  if (!res) { toast(t(L, "eng.resDelete"), t(L, "eng.resMissing"), "warning"); return; }
+  pushUndo();
+  const at = resources.findIndex((r) => r.id === id);
+  if (at !== -1) resources.splice(at, 1);
+  if (mode === "detach") {
+    for (const child of resources) if (child.parent === id) child.parent = res.parent || null;
+  }
+  let removed = 0;
+  if (mode === "detach" && res.parent) {
+    /* Keep the work in the schedule by handing the rows to the parent resource (p.176). */
+    for (const row of resourceAssignments) if (row.ref === id) { row.ref = res.parent; removed += 1; }
+  } else {
+    for (let i = resourceAssignments.length - 1; i >= 0; i -= 1) {
+      if (resourceAssignments[i].ref === id) { resourceAssignments.splice(i, 1); removed += 1; }
+    }
+  }
+  resDraft = null;
+  resSet({ sel: res.parent || null });
+  toast(t(L, "eng.resDelete"), t(L, "eng.resDeleted", { id, n: fmtNum(L, removed) }), "success");
+}
+
+/* ---- Activity ↔ Resource assignment (Help p.219–224) ---------------------------------- */
+
+const RES_CURVES = ["even", "front", "back", "bell", "flat"];
+const RES_ASSIGN_ERRORS = {
+  resRef: "eng.resRefMissing", duplicate: "eng.resAssignDuplicate",
+  perTime: "eng.resErrMax", units: "eng.resErrMax",
+};
+const RES_ASSIGN_FIELDS = {
+  resRef: '[data-field="raRef"]', duplicate: '[data-field="raRef"]',
+  perTime: '[data-field="raPerTime"]', units: '[data-field="raUnits"]',
+  "eng.resRateNoResource": '[data-field="raRateSource"]',
+  "eng.resRateNoRole": '[data-field="raRateSource"]',
+  "eng.resRefMissing": '[data-field="raRef"]',
+};
+/** One draft per dialog, same contract as the calendar dialog: a refusal leaves the dialog open. */
+let resAssign = null;
+
+const resRowOf = (activityId, ref, kind) =>
+  resourceAssignments.find((x) => x.activity === activityId && x.ref === ref && (!kind || x.kind === kind)) || null;
+
+function resAssignDialog(id, kind = "resource") {
+  const L = state.lang;
+  const a = actById(id);
+  if (!a) { toast(t(L, "eng.resAssignAdd"), t(L, "eng.activityMissing"), "warning"); return; }
+  const book = resBook();
+  const pool = kind === "role" ? book.roles() : book.list().filter((r) => !r.node && r.active !== false);
+  if (!pool.length) { toast(t(L, kind === "role" ? "eng.resAssignRole" : "eng.resAssignAdd"), t(L, "eng.resPoolEmpty"), "warning"); return; }
+  const used = new Set(book.rowsOf(id).filter((x) => x.kind === kind).map((x) => x.ref));
+  const pool2 = pool.filter((r) => !used.has(r.id));
+  const first = pool2[0] || pool[0];
+  resAssign = {
+    activity: id,
+    kind,
+    refs: pool.map((r) => r.id),
+    roles: book.roles().map((r) => r.id),
+    row: {
+      activity: id, kind, ref: first.id, ...(first.type === "material" ? { units: 0 } : { perTime: 8 }),
+      rateType: "standard", rateSource: kind === "role" ? "role" : "resource",
+      role: kind === "role" ? (book.roles()[0]?.id || "") : "", curve: "even",
+    },
+  };
+  resAssignRender('[data-field="raRef"]');
+}
+
+function resAssignBody() {
+  const L = state.lang;
+  const d = resAssign;
+  if (!d) return "";
+  const r = d.row;
+  const book = resBook();
+  const chosen = book.any(r.ref) || {};
+  const isMaterial = chosen.type === "material";
+  const opt = (list, cur, label) => list.map((v) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(label ? label(v) : v)}</option>`).join("");
+  return `<div class="res-dialog-grid">
+      <label class="field"><span class="field-label">${esc(t(L, d.kind === "role" ? "eng.resRole" : "eng.resPool"))}</span>
+        <select class="select" data-field="raRef">${opt(d.kind === "role" ? d.roles : d.refs, r.ref)}</select></label>
+      ${d.kind === "resource" ? `<label class="field"><span class="field-label">${esc(t(L, "eng.resRole"))}</span>
+        <select class="select" data-field="raRole"><option value="">${esc(t(L, "common.none"))}</option>${opt(d.roles, r.role)}</select></label>` : ""}
+      <label class="field"><span class="field-label">${esc(t(L, isMaterial ? "common.units" : "eng.resUnitsTime"))}</span>
+        <input class="input" type="number" min="0" step="${isMaterial ? 1 : 0.5}" data-field="${isMaterial ? "raUnits" : "raPerTime"}" value="${esc(isMaterial ? (r.units || 0) : (r.perTime ?? 8))}" /></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.resRateType"))}</span>
+        <select class="select" data-field="raRateType">${opt(RATE_TYPES, r.rateType, (k) => t(L, `eng.resRate_${k}`))}</select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.resRateSource"))}</span>
+        <select class="select" data-field="raRateSource">${opt(RATE_SOURCES, r.rateSource, (k) => t(L, `eng.resSource_${k}`))}</select></label>
+      <label class="field"><span class="field-label">${esc(t(L, "eng.resCurveField"))}</span>
+        <select class="select" data-field="raCurve">${opt(RES_CURVES, r.curve, (k) => t(L, `eng.resCurve_${k}`))}</select></label>
+    </div>
+    <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.resAssignDialogNote", { id: d.activity, session: t(L, "eng.sessionOnlyShort") }))}</span></div>`;
+}
+
+function resAssignRender(focus = null) {
+  const L = state.lang;
+  if (!resAssign) return;
+  openDialog({
+    wide: true,
+    title: t(L, resAssign.kind === "role" ? "eng.resAssignRoleTitle" : "eng.resAssignAddTitle"),
+    subtitle: `${resAssign.activity} · ${t(L, "eng.resPool")}`,
+    iconName: resAssign.kind === "role" ? "users" : "plus",
+    confirmLabel: t(L, "common.assign"),
+    focus,
+    body: resAssignBody(),
+    onConfirm: commitResAssign,
+  });
+}
+
+function resAssignSync(f) {
+  const d = resAssign;
+  if (!d) return;
+  const book = resBook();
+  const prev = book.any(d.row.ref) || {};
+  if (f.raRef !== undefined) d.row.ref = String(f.raRef).trim();
+  if (f.raRole !== undefined) d.row.role = f.raRole;
+  if (f.raRateType !== undefined) d.row.rateType = f.raRateType;
+  if (f.raRateSource !== undefined) d.row.rateSource = f.raRateSource;
+  if (f.raCurve !== undefined) d.row.curve = f.raCurve;
+  const now = book.any(d.row.ref) || {};
+  if (f.raPerTime !== undefined && (now.type !== "material" || d.row.kind === "role")) d.row.perTime = Number(f.raPerTime);
+  if (f.raUnits !== undefined && now.type === "material") d.row.units = Number(f.raUnits);
+  if (prev.type === "material" && now.type !== "material") { delete d.row.units; if (d.row.perTime === undefined) d.row.perTime = 8; }
+  if (prev.type !== "material" && now.type === "material") { delete d.row.perTime; d.row.units = d.row.units || 0; }
+  if (d.row.kind === "role") { d.row.role = d.row.ref; delete d.row.units; if (d.row.perTime === undefined) d.row.perTime = 8; }
+}
+
+function commitResAssign(data) {
+  const L = state.lang;
+  const d = resAssign;
+  if (!d) return false;
+  resAssignSync(data || readDialogFields());
+  const book = resBook();
+  const isMaterial = (book.any(d.row.ref) || {}).type === "material" && d.row.kind !== "role";
+  const amount = isMaterial ? d.row.units : d.row.perTime;
+  let error = "";
+  if (!book.any(d.row.ref)) error = "resRef";
+  else if (!(Number(amount) > 0)) error = isMaterial ? "units" : "perTime";
+  else if (resRowOf(d.activity, d.row.ref, d.row.kind)) error = "duplicate";
+  if (!error) {
+    const check = book.validateRow({ ...d.row, activity: d.activity });
+    if (!check.ok) error = check.message;
+  }
+  if (error) {
+    toast(t(L, d.kind === "role" ? "eng.resAssignRole" : "eng.resAssignAdd"),
+      t(L, error.startsWith("eng.") ? error : (RES_ASSIGN_ERRORS[error] || "eng.resAssignInvalid")), "warning");
+    resAssignRender(RES_ASSIGN_FIELDS[error] || '[data-field="raRef"]');
+    return false;
+  }
+  pushUndo();
+  const row = { activity: d.activity, kind: d.row.kind, ref: d.row.ref, ...(isMaterial ? { units: Number(d.row.units) } : { perTime: Number(d.row.perTime) }), rateType: d.row.rateType, rateSource: d.row.rateSource, role: d.row.kind === "role" ? d.row.ref : (d.row.role || ""), curve: d.row.curve };
+  resourceAssignments.push(row);
+  const added = resBook().rowsOf(d.activity).length;
+  resAssign = null;
+  toast(t(L, row.kind === "role" ? "eng.resAssignRole" : "eng.resAssignAdd"), t(L, "eng.resAssignSaved", { id: row.ref, act: d.activity, n: fmtNum(L, added) }), "success");
+  render();
+  return true;
+}
+
+/** p.222 — the rate source is checked against the rows the activity actually has. */
+function updateResAssignRow(el) {
+  const L = state.lang;
+  const { id, ref, kind } = el.dataset;
+  const key = el.dataset.fieldName;
+  const row = resRowOf(id, ref, kind);
+  if (!row) { render(); toast(t(L, "eng.resAssignAdd"), t(L, "eng.resAssignMissingRow"), "warning"); return; }
+  const next = { ...row, [key]: key === "perTime" || key === "units" ? Number(el.value) : el.value };
+  const book = resBook();
+  const check = book.validateRow(next);
+  if (!check.ok) {
+    render();
+    toast(t(L, "eng.resAssignAdd"), t(L, check.message), "warning");
+    return;
+  }
+  if ((key === "perTime" || key === "units") && !(next[key] > 0)) {
+    render();
+    toast(t(L, "eng.resAssignAdd"), t(L, "eng.resErrMax"), "warning");
+    return;
+  }
+  pushUndo();
+  Object.assign(row, { [key]: next[key] });
+  render();
+  toast(t(L, "eng.resAssignAdd"), t(L, "eng.resAssignFieldSaved", { ref, field: t(L, `eng.resField_${key}`) }), "info");
+}
+
+function resRemoveDialog(id, ref, kind) {
+  const L = state.lang;
+  const row = resRowOf(id, ref, kind);
+  if (!row) { toast(t(L, "eng.resAssignRemove"), t(L, "eng.resAssignMissingRow"), "warning"); return; }
+  const book = resBook();
+  const kept = book.rowsOf(id).filter((x) => !(x.ref === ref && x.kind === kind));
+  openDialog({
+    title: t(L, "eng.resAssignRemoveTitle"),
+    subtitle: `${id} · ${ref} · ${t(L, "eng.sessionOnlyShort")}`,
+    tone: "danger", iconName: "trash", autofocus: "cancel",
+    confirmLabel: t(L, "eng.resAssignRemove"),
+    body: `<p>${esc(t(L, "eng.resAssignRemoveBody", { ref, act: id, units: fmtNum(L, Math.round(book.unitsOf(row) * 10) / 10), unit: book.unitLabel(book.any(ref)), cost: money(L, book.costOf(row), { compact: true }) }))}</p>
+      <ul class="res-impact" data-res-impact>${kept.map((x) => `<li class="mono">${esc(x.ref)}</li>`).join("") || `<li>${esc(t(L, "eng.resAssignNone"))}</li>`}</ul>
+      <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.resAssignRemoveNote", { n: fmtNum(L, kept.length) }))}</span></div>`,
+    onConfirm: () => {
+      pushUndo();
+      const at = resourceAssignments.indexOf(row);
+      if (at !== -1) resourceAssignments.splice(at, 1);
+      toast(t(L, "eng.resAssignRemove"), t(L, "eng.resAssignRemoved", { ref, act: id }), "success");
+      render();
+    },
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+
 const calView = () => (state.eng.cal || (state.eng.cal = { scope: "project", sel: null, month: DEMO_CAL_MONTH }));
 const calScopeLabel = (sc) => t(state.lang, `eng.calScope_${sc}`);
 const calErrorKey = (code) => CAL_ERROR_KEYS[code] || "eng.calErrName";
@@ -1792,6 +2289,15 @@ function calGotoActivity(id) {
   if (!actById(id)) { toast(t(L, "eng.calAssignments"), t(L, "eng.activityMissing"), "warning"); return; }
   navigateTo("#/engineering/activities");
   openActivity(id);
+}
+
+/** p.169 — the resource side of the same link: a resource that names this calendar opens in the
+    Resources window, where its Calendar field is the assignment itself. */
+function calGotoResource(id) {
+  const L = state.lang;
+  if (!resources.find((r) => r.id === id)) { toast(t(L, "eng.calAssignments"), t(L, "eng.resRefMissing"), "warning"); return; }
+  navigateTo("#/engineering/resources");
+  resSet({ sel: id, filter: "" });
 }
 
 /** Re-derive one activity's stored finish from the calendar now assigned to it. A completed
@@ -2019,6 +2525,8 @@ function calDeleteDialog(id) {
   const cal = book.of(id) || calSelected();
   if (!cal) { toast(t(L, "eng.calDelete"), t(L, "eng.calCalendarMissing"), "warning"); return; }
   const assigned = book.assignmentsOf(cal.id);
+  const usedBy = book.assignedResources(cal.id);
+  const total = assigned.length + usedBy.length;
   const targets = book.scoped(cal.scope).filter((c) => c.id !== cal.id);
   openDialog({
     title: t(L, "eng.calDeleteTitle"),
@@ -2026,8 +2534,9 @@ function calDeleteDialog(id) {
     tone: "danger",
     iconName: "trash",
     autofocus: "cancel",
-    body: `<p>${esc(t(L, "eng.calDeleteBody", { cal: tr(L, cal.name), n: fmtNum(L, assigned.length) }))}</p>
-      ${assigned.length ? `<label class="field" style="margin-top:10px"><span class="field-label">${esc(t(L, "eng.calMoveTo"))}</span>
+    body: `<p>${esc(t(L, "eng.calDeleteBody", { cal: tr(L, cal.name), n: fmtNum(L, total) }))}</p>
+      ${usedBy.length ? `<div class="row row--wrap" style="gap:4px;margin-top:8px"><span class="caps-label">${esc(t(L, "eng.calDeleteUsedBy"))}</span>${usedBy.map((r) => `<span class="badge">${esc(r.id)}</span>`).join("")}</div>` : ""}
+      ${total ? `<label class="field" style="margin-top:10px"><span class="field-label">${esc(t(L, "eng.calMoveTo"))}</span>
         <select class="select" data-field="calMoveTo"><option value="">${esc(t(L, "eng.calMoveDrop"))}</option>
         ${targets.map((c) => `<option value="${esc(c.id)}">${esc(tr(L, c.name))}</option>`).join("")}</select></label>` : ""}
       <div class="context-note" style="margin-top:10px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.calSessionNote"))}</span></div>`,
@@ -2045,6 +2554,8 @@ function deleteCalendar(id, moveTo) {
   if (moveTo && !target) { toast(t(L, "eng.calDelete"), t(L, "eng.calCalendarMissing"), "warning"); return; }
   pushUndo();
   const assigned = book.assignmentsOf(id);
+  const usedBy = book.assignedResources(id);
+  const total = assigned.length + usedBy.length;
   const at = calendars.findIndex((c) => c.id === id);
   if (at !== -1) calendars.splice(at, 1);
   let moved = 0;
@@ -2052,13 +2563,16 @@ function deleteCalendar(id, moveTo) {
     a.calendar = target ? target.id : null;
     if (calApplyDates(a)) moved += 1;
   }
+  /* p.169 — a resource calendar assigned to resources moves those links too, otherwise the delete
+     would leave the pool pointing at a record that no longer exists. */
+  for (const r of usedBy) r.calendar = target ? target.id : null;
   state.eng.cal = { ...calView(), scope: cal.scope, sel: target ? target.id : null };
   saveEngView();
   rebuildModel();
   render();
-  const note = !assigned.length ? "" : target
-    ? ` ${t(L, "eng.calMoved", { n: fmtNum(L, assigned.length), cal: tr(L, target.name) })}`
-    : ` ${t(L, "eng.calCleared", { n: fmtNum(L, assigned.length) })}`;
+  const note = !total ? "" : target
+    ? ` ${t(L, "eng.calMoved", { n: fmtNum(L, total), cal: tr(L, target.name) })}`
+    : ` ${t(L, "eng.calCleared", { n: fmtNum(L, total) })}`;
   toast(t(L, "eng.calDelete"),
     `${t(L, "eng.calDeleted")}${moved ? ` ${t(L, "eng.calRecomputed", { n: fmtNum(L, moved) })}` : ""}${note}`, "success");
 }
@@ -2195,6 +2709,20 @@ document.addEventListener("click", (e) => {
     case "cal-ex-add": addCalDraftException(); break;
     case "cal-ex-del": removeCalDraftException(el.dataset.ex); break;
     case "cal-goto-activity": calGotoActivity(el.dataset.id); break;
+    case "cal-goto-resource": calGotoResource(el.dataset.id); break;
+    /* Resources window: pool view, tabs, demand curve, authoring (Help p.170–186). */
+    case "res-select": resSelectRow(el.dataset.id); break;
+    case "res-mode": if (["hierarchy", "list"].includes(el.dataset.mode)) resSet({ mode: el.dataset.mode }); break;
+    case "res-tab": if (RES_TABS.includes(el.dataset.tab)) resSet({ tab: el.dataset.tab }); break;
+    case "res-gran": if (RES_GRANS.includes(el.dataset.gran)) resSet({ gran: el.dataset.gran }); break;
+    case "res-add": resDialog("add"); break;
+    case "res-modify": resDialog("edit", el.dataset.id); break;
+    case "res-delete": resDeleteDialog(el.dataset.id); break;
+    case "res-rate-add": addResDraftRate(); break;
+    case "res-rate-del": removeResDraftRate(Number(el.dataset.i)); break;
+    case "res-goto-activity": resGotoActivity(el.dataset.id, el.dataset.ref); break;
+    case "res-assign-add": resAssignDialog(el.dataset.id, el.dataset.kind || "resource"); break;
+    case "res-assign-del": resRemoveDialog(el.dataset.id, el.dataset.ref, el.dataset.kind); break;
     case "set-baseline": blockedWrite("eng.setBaseline"); break;
     case "rel-remove": removeRelationship(el.dataset.from, el.dataset.to); break;
     case "assign":
@@ -2440,6 +2968,17 @@ document.addEventListener("change", (e) => {
     toast(t(state.lang, "eng.tabRelationships"), t(state.lang, "eng.relUpdated"), "info");
   } else if (el.matches('[data-action="cal-assign-activity"]')) {
     assignActivityCalendar(el.dataset.id, el.value);
+  } else if (el.matches('[data-action="res-assign-field"]')) {
+    updateResAssignRow(el);
+  } else if (el.matches('[data-field="resNote"]')) {
+    /* p.177 — Enter comments about resources: the note is stored on the resource in the language
+       being edited, on the same session-only write contract as the rest of the pool. */
+    const res = resources.find((r) => r.id === (el.dataset.resId || resView().sel));
+    if (!res) { render(); toast(t(state.lang, "eng.resModify"), t(state.lang, "eng.resMissing"), "warning"); return; }
+    pushUndo();
+    res.note = { ...(res.note || {}), [state.lang]: el.value };
+    render();
+    toast(t(state.lang, "eng.resNotes"), t(state.lang, "eng.resNoteSaved", { id: res.id }), "success");
   } else if (el.matches('[data-action="edit-activity"]')) {
     const err = editActivity(el.dataset.id, { [el.dataset.field]: el.value });
     if (err) { render(); toast(t(state.lang, "eng.activityEditor"), err, "warning"); }
@@ -2479,6 +3018,12 @@ document.addEventListener("input", (e) => {
   const el = e.target;
   if (el.matches('[data-role="eng-search"]')) {
     state.eng.filter = el.value;
+    restoreFocus = true;
+    render();
+  } else if (el.matches('[data-field="resFilter"]')) {
+    /* Pool filter (Help p.172): match on ID or name, hierarchy kept around the hits. */
+    resView().filter = el.value;
+    saveEngView();
     restoreFocus = true;
     render();
   } else if (el.matches("#palette-input")) {

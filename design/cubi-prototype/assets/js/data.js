@@ -338,3 +338,290 @@ export const reports = {
     { name: { en: "Substantial completion", fa: "تکمیل اساسی" }, date: "2027-06-30", baseline: "2027-06-30", status: "onplan", variance: "0 wd" },
   ],
 };
+
+/**
+ * Resources, roles and assignments — Help v26 Chapter 3 "Defining Resources and
+ * Roles" (p.170–186) and Chapter 5 "Assigning Resources and Roles to Activities"
+ * (p.219–224). Synthetic; no customer resource, rate or contact data.
+ *
+ * Help's own definitions, kept literal in the model:
+ *  · "Resources include the personnel and equipment that perform work on
+ *    activities"; Labor and Nonlabor are time-based, Material "use[s] a unit of
+ *    measure you can specify" (p.171, p.177–178) — `type`, `uom`.
+ *  · "For each resource, set availability limits, unit prices, and a calendar to
+ *    define its standard worktime" (p.171) — `limits`, `rates`, `calendar`.
+ *  · Prices are time-varying on an Effective Date, with up to five rate types
+ *    (p.180–181) — `rates: [{ from, price: { standard, overtime, contract } }]`.
+ *  · "P6 Professional does not include expenses when leveling resources" (p.171),
+ *    so a resource cost is never the whole activity budget.
+ *  · `parent` is the resource hierarchy (Add/Copy/Cut-Paste/Delete-with-parent
+ *    all speak about it, p.171–176); `node: true` marks a grouping resource.
+ *  · Max Units/Time is "8.00h/d" — units per time, numeric plus a unit
+ *    (p.180) — `maxPerTime` plus `perTimeUnit`.
+ *  · Roles carry proficiency (Master, Expert, Skilled, Proficient, Inexperienced,
+ *    p.183) and a Primary Role flag (p.185).
+ */
+export const RESOURCE_TYPES = ["labor", "nonlabor", "material"];
+export const RATE_TYPES = ["standard", "overtime", "contract"];
+export const PROFICIENCY_LEVELS = ["Master", "Expert", "Skilled", "Proficient", "Inexperienced"];
+export const RATE_SOURCES = ["resource", "role", "override"];
+
+/**
+ * Project Details → Calculations, "Default Price/Unit for activities without
+ * resource or role Price/Units" (Help p.221 note). Synthetic demo value: rows
+ * that fall back to it print "^" beside the price in the Resources tab, and
+ * Recalculate Assignment Costs skips rows whose Rate Source is Override (p.223).
+ */
+export const DEFAULT_RESOURCE_PRICE_PER_UNIT = 45;
+
+export const resources = [
+  {
+    id: "RES-CIV", parent: null, node: true, active: true, type: "labor",
+    name: { en: "Site Crews", fa: "گروه‌های کارگاهی" },
+    maxPerTime: 0, perTimeUnit: "h/d", calendar: "", shift: "",
+    roles: [], rates: [], limits: [],
+    contact: { email: "", phone: "" },
+    note: { en: "Hierarchy node for field crews — assignments sit on the crews below it.", fa: "گره سلسله‌مراتب برای گروه‌های میدانی — تخصیص‌ها روی گروه‌های زیرمجموعه‌اند." },
+  },
+  {
+    id: "RES-PILE", parent: "RES-CIV", node: false, active: true, type: "labor",
+    name: { en: "Piling Crew A", fa: "گروه شمع‌کوبی الف" },
+    maxPerTime: 48, perTimeUnit: "h/d", calendar: "CAL-R-1", shift: "SHIFT-DAY",
+    roles: [{ role: "ROL-PIL", proficiency: "Expert", primary: true }],
+    rates: [
+      { from: "2026-09-01", price: { standard: 72, overtime: 108, contract: 65 } },
+      { from: "2027-01-01", price: { standard: 78, overtime: 117, contract: 70 } },
+    ],
+    limits: [{ from: "2026-09-01", max: 48 }, { from: "2027-03-01", max: 32 }],
+    contact: { email: "crew.a@northwind.example", phone: "+44 161 000 0101" },
+    overtimeFactor: 1.5,
+    note: { en: "Six operators; two rigs worked in parallel during foundations.", fa: "شش اپراتور؛ دو دستگاه به‌صورت موازی در مرحله فونداسیون." },
+  },
+  {
+    id: "RES-EARTH", parent: "RES-CIV", node: false, active: true, type: "labor",
+    name: { en: "Earthworks Crew", fa: "گروه خاک‌برداری" },
+    maxPerTime: 32, perTimeUnit: "h/d", calendar: "CAL-R-1", shift: "SHIFT-DAY",
+    roles: [{ role: "ROL-EQP", proficiency: "Skilled", primary: true }],
+    rates: [{ from: "2026-09-01", price: { standard: 58, overtime: 87, contract: 52 } }],
+    limits: [{ from: "2026-09-01", max: 32 }],
+    contact: { email: "earth@northwind.example", phone: "+44 161 000 0102" },
+    overtimeFactor: 1.5,
+    note: { en: "Excavation and haul-out crews for site preparation.", fa: "نیروی حفاری و حمل خاک برای آماده‌سازی سایت." },
+  },
+  {
+    id: "RES-UTIL", parent: "RES-CIV", node: false, active: true, type: "labor",
+    name: { en: "Utilities Subcontractor", fa: "پیمانکار تأسیسات" },
+    maxPerTime: 24, perTimeUnit: "h/d", calendar: "CAL-R-1", shift: "SHIFT-DAY",
+    roles: [{ role: "ROL-EQP", proficiency: "Proficient", primary: false }],
+    rates: [
+      { from: "2026-09-01", price: { standard: 88, overtime: 132, contract: 82 } },
+      { from: "2026-12-01", price: { standard: 96, overtime: 144, contract: 90 } },
+    ],
+    limits: [{ from: "2026-09-01", max: 24 }],
+    contact: { email: "utilities@sub.example", phone: "+44 161 000 0201" },
+    overtimeFactor: 1.5,
+    note: { en: "Diversion of existing water, power and comms lines.", fa: "انتقال خطوط آب، برق و مخابرات موجود." },
+  },
+  {
+    id: "RES-SURV", parent: null, node: false, active: true, type: "labor",
+    name: { en: "Site Survey Team", fa: "تیم برداری سایت" },
+    maxPerTime: 12, perTimeUnit: "h/d", calendar: "CAL-R-1", shift: "SHIFT-DAY",
+    roles: [{ role: "ROL-ENG", proficiency: "Skilled", primary: false }],
+    rates: [{ from: "2026-09-01", price: { standard: 46, overtime: 69, contract: 42 } }],
+    limits: [{ from: "2026-09-01", max: 12 }],
+    contact: { email: "survey@northwind.example", phone: "+44 161 000 0103" },
+    overtimeFactor: 1.5,
+    note: { en: "Control network and setting-out.", fa: "شبکه کنترل و جای‌گذاری." },
+  },
+  {
+    id: "RES-ENG", parent: null, node: false, active: true, type: "labor",
+    name: { en: "M. Okafor — Site Engineer", fa: "ام. اوکافور — مهندس سایت" },
+    maxPerTime: 8, perTimeUnit: "h/d", calendar: "CAL-R-2", shift: "",
+    roles: [{ role: "ROL-ENG", proficiency: "Expert", primary: true }],
+    rates: [{ from: "2026-09-01", price: { standard: 64, overtime: 96, contract: 60 } }],
+    limits: [{ from: "2026-09-01", max: 8 }],
+    contact: { email: "m.okafor@northwind.example", phone: "+44 161 000 0301" },
+    overtimeFactor: 1.5,
+    note: { en: "Personal resource calendar — Mon–Thu, six hours a day.", fa: "تقویم شخصی منابع — دوشنبه تا پنجشنبه، روزی شش ساعت." },
+  },
+  {
+    id: "RES-STEEL", parent: "RES-CIV", node: false, active: true, type: "labor",
+    name: { en: "Steel Erection Crew", fa: "گروه نصب سازه" },
+    maxPerTime: 40, perTimeUnit: "h/d", calendar: "CAL-R-1", shift: "SHIFT-DAY",
+    roles: [{ role: "ROL-STE", proficiency: "Expert", primary: true }],
+    rates: [{ from: "2026-09-01", price: { standard: 69, overtime: 104, contract: 63 } }],
+    limits: [{ from: "2026-09-01", max: 40 }],
+    contact: { email: "steel@northwind.example", phone: "+44 161 000 0104" },
+    overtimeFactor: 1.5,
+    note: { en: "Erects guideway girders and platform canopy steel.", fa: "تیرهای مسیر و سازه فلانی کانوپی سکوار." },
+  },
+  {
+    id: "RES-SIG", parent: null, node: false, active: true, type: "labor",
+    name: { en: "Signalling Team", fa: "تیم علائم‌گذاری" },
+    maxPerTime: 32, perTimeUnit: "h/d", calendar: "CAL-R-1", shift: "SHIFT-DAY",
+    roles: [{ role: "ROL-QC", proficiency: "Master", primary: true }],
+    rates: [{ from: "2026-09-01", price: { standard: 95, overtime: 143, contract: 88 } }],
+    limits: [{ from: "2026-09-01", max: 32 }],
+    contact: { email: "signalling@northwind.example", phone: "+44 161 000 0401" },
+    overtimeFactor: 1.5,
+    note: { en: "Integrates and tests trackside signalling equipment.", fa: "یکپارچه‌سازی و آزمون تجهیزات علائم خط." },
+  },
+  {
+    id: "RES-MEP", parent: null, node: false, active: true, type: "labor",
+    name: { en: "MEP Joint Venture", fa: "شرکت تعاونی مکانیکی/برقی" },
+    maxPerTime: 48, perTimeUnit: "h/d", calendar: "CAL-R-1", shift: "SHIFT-DAY",
+    roles: [{ role: "ROL-ELE", proficiency: "Skilled", primary: true }],
+    rates: [{ from: "2026-09-01", price: { standard: 61, overtime: 92, contract: 57 } }],
+    limits: [{ from: "2026-09-01", max: 48 }],
+    contact: { email: "mep@sub.example", phone: "+44 161 000 0501" },
+    overtimeFactor: 1.5,
+    note: { en: "First and second fix for stations and depots.", fa: "لوله‌کشی و سیم‌کشی مرحله اول و دوم ایستگاه‌ها و دپوها." },
+  },
+  {
+    id: "RES-INACT", parent: null, node: false, active: false, type: "labor",
+    name: { en: "Night Shift Crew (inactive)", fa: "گروه شیفت شب (غیرفعال)" },
+    maxPerTime: 24, perTimeUnit: "h/d", calendar: "CAL-P-2", shift: "SHIFT-NIGHT",
+    roles: [{ role: "ROL-EQP", proficiency: "Proficient", primary: false }],
+    rates: [{ from: "2026-09-01", price: { standard: 74, overtime: 111, contract: 70 } }],
+    limits: [{ from: "2026-09-01", max: 0 }],
+    contact: { email: "night@northwind.example", phone: "+44 161 000 0109" },
+    overtimeFactor: 1.5,
+    note: { en: "Stand-by crew; kept in the pool with Active cleared instead of deleted.", fa: "گروه ذخیره؛ به‌جای حذف، تیک فعال بودن آن برداشته شده است." },
+  },
+  {
+    id: "RES-RIG", parent: null, node: false, active: true, type: "nonlabor",
+    name: { en: "Piling rig — Bauer BG 28", fa: "دستگاه شمع‌کوبی Bauer BG 28" },
+    maxPerTime: 8, perTimeUnit: "h/d", calendar: "CAL-R-1", shift: "SHIFT-DAY",
+    roles: [{ role: "ROL-EQP", proficiency: "Expert", primary: false }],
+    rates: [{ from: "2026-09-01", price: { standard: 310, overtime: 465, contract: 280 } }],
+    limits: [{ from: "2026-09-01", max: 8 }],
+    contact: { email: "plant@northwind.example", phone: "+44 161 000 0601" },
+    overtimeFactor: 1.5,
+    note: { en: "Nonlabor plant — measured in time, priced by the hour.", fa: "تجهیزات غیرعمقی — بر حسب زمان سنجیده و ساعتی نرخ‌گذاری می‌شود." },
+  },
+  {
+    id: "RES-CRANE", parent: null, node: false, active: true, type: "nonlabor",
+    name: { en: "LC 1500 Crawler Crane", fa: "کران زنجیری LC 1500" },
+    maxPerTime: 10, perTimeUnit: "h/d", calendar: "CAL-R-1", shift: "SHIFT-DAY",
+    roles: [{ role: "ROL-EQP", proficiency: "Skilled", primary: false }],
+    rates: [{ from: "2026-09-01", price: { standard: 420, overtime: 630, contract: 395 } }],
+    limits: [{ from: "2026-09-01", max: 10 }],
+    contact: { email: "plant@northwind.example", phone: "+44 161 000 0602" },
+    overtimeFactor: 1.5,
+    note: { en: "Girder erection crane, hired for the superstructure window.", fa: "کران نصب تیر، اجاره‌شده برای پنجره روسازه." },
+  },
+  {
+    id: "RES-CONC", parent: null, node: false, active: true, type: "material",
+    name: { en: "Concrete supply — C35/45", fa: "تأمین بتن C35/45" },
+    maxPerTime: 0, perTimeUnit: "", uom: "m³", calendar: "CAL-R-1", shift: "",
+    roles: [],
+    rates: [
+      { from: "2026-09-01", price: { standard: 96, overtime: 0, contract: 91 } },
+      { from: "2027-01-01", price: { standard: 104, overtime: 0, contract: 98 } },
+    ],
+    limits: [],
+    contact: { email: "batching@sub.example", phone: "+44 161 000 0701" },
+    note: { en: "Material resource priced per cubic metre, not per hour.", fa: "منبع مصالحی که هر متر مکعب نرخ‌گذاری می‌شود، نه هر ساعت." },
+  },
+  {
+    id: "RES-STRS", parent: null, node: false, active: true, type: "material",
+    name: { en: "Structural steel — S355", fa: "فولاد سازه S355" },
+    maxPerTime: 0, perTimeUnit: "", uom: "t", calendar: "CAL-R-1", shift: "",
+    roles: [],
+    rates: [{ from: "2026-09-01", price: { standard: 1450, overtime: 0, contract: 1390 } }],
+    limits: [],
+    contact: { email: "steel@supply.example", phone: "+44 161 000 0702" },
+    note: { en: "Tonnes of fabricated girder and canopy steel.", fa: "تن سازه ساخت‌شده تیر و کانوپی." },
+  },
+];
+
+/** Roles — "project personnel job titles or skills" with limits and prices (p.182–184). */
+export const roles = [
+  {
+    id: "ROL-PIL", name: { en: "Piling Operator", fa: "اپراتور شمع‌کوبی" },
+    limits: [{ from: "2026-09-01", max: 48 }],
+    rates: [{ from: "2026-09-01", price: { standard: 70, overtime: 105, contract: 64 } }],
+    costFromUnits: true,
+  },
+  {
+    id: "ROL-EQP", name: { en: "Plant Operator", fa: "اپراتور تجهیزات" },
+    limits: [{ from: "2026-09-01", max: 40 }],
+    rates: [{ from: "2026-09-01", price: { standard: 55, overtime: 83, contract: 50 } }],
+    costFromUnits: true,
+  },
+  {
+    id: "ROL-ENG", name: { en: "Civil Engineer", fa: "مهندس عمران" },
+    limits: [{ from: "2026-09-01", max: 24 }],
+    rates: [{ from: "2026-09-01", price: { standard: 68, overtime: 102, contract: 62 } }],
+    costFromUnits: true,
+  },
+  {
+    id: "ROL-STE", name: { en: "Steel Erector", fa: "نصاب سازه فلزی" },
+    limits: [{ from: "2026-09-01", max: 40 }],
+    rates: [{ from: "2026-09-01", price: { standard: 66, overtime: 99, contract: 60 } }],
+    costFromUnits: true,
+  },
+  {
+    id: "ROL-ELE", name: { en: "Electrician", fa: "برقکار" },
+    limits: [{ from: "2026-09-01", max: 48 }],
+    rates: [{ from: "2026-09-01", price: { standard: 59, overtime: 89, contract: 54 } }],
+    costFromUnits: true,
+  },
+  {
+    id: "ROL-QC", name: { en: "QA/QC Inspector", fa: "بازرس کنترل کیفیت" },
+    limits: [{ from: "2026-09-01", max: 16 }, { from: "2027-03-01", max: 24 }],
+    rates: [{ from: "2026-09-01", price: { standard: 78, overtime: 117, contract: 72 } }],
+    costFromUnits: true,
+  },
+];
+
+/**
+ * Activity assignments — the Resources tab of Activity Details (p.219–224).
+ * `kind` is "resource" or "role"; time-based rows carry units/time and the cost
+ * follows the calendar's working days; material rows carry a quantity.
+ * `rateType` picks the price column, `rateSource` picks Resource, Role or
+ * Override (p.222), and `curve` is the resource distribution curve (p.224).
+ */
+export const resourceAssignments = [
+  { activity: "A100", kind: "resource", ref: "RES-ENG", perTime: 4, rateType: "standard", rateSource: "resource", role: "ROL-ENG", curve: "even" },
+  { activity: "A100", kind: "resource", ref: "RES-SURV", perTime: 4, rateType: "standard", rateSource: "resource", role: "", curve: "even" },
+  { activity: "A110", kind: "resource", ref: "RES-EARTH", perTime: 16, rateType: "standard", rateSource: "resource", role: "ROL-EQP", curve: "front" },
+  { activity: "A200", kind: "resource", ref: "RES-SURV", perTime: 12, rateType: "standard", rateSource: "resource", role: "ROL-ENG", curve: "bell" },
+  { activity: "A200", kind: "resource", ref: "RES-ENG", perTime: 4, rateType: "standard", rateSource: "resource", role: "ROL-ENG", curve: "even" },
+  { activity: "A210", kind: "resource", ref: "RES-EARTH", perTime: 32, rateType: "standard", rateSource: "resource", role: "ROL-EQP", curve: "even" },
+  { activity: "A220", kind: "resource", ref: "RES-PILE", perTime: 48, rateType: "standard", rateSource: "resource", role: "ROL-PIL", curve: "even" },
+  { activity: "A220", kind: "resource", ref: "RES-RIG", perTime: 8, rateType: "standard", rateSource: "resource", role: "ROL-EQP", curve: "even" },
+  { activity: "A220", kind: "resource", ref: "RES-CONC", units: 1480, rateType: "standard", rateSource: "resource", curve: "even" },
+  { activity: "A230", kind: "resource", ref: "RES-UTIL", perTime: 24, rateType: "standard", rateSource: "resource", role: "ROL-EQP", curve: "even" },
+  { activity: "A230", kind: "resource", ref: "RES-RIG", perTime: 4, rateType: "contract", rateSource: "resource", role: "ROL-EQP", curve: "back" },
+  { activity: "A240", kind: "resource", ref: "RES-STEEL", perTime: 40, rateType: "standard", rateSource: "resource", role: "ROL-STE", curve: "bell" },
+  { activity: "A240", kind: "resource", ref: "RES-CRANE", perTime: 10, rateType: "standard", rateSource: "resource", role: "ROL-EQP", curve: "bell" },
+  { activity: "A240", kind: "resource", ref: "RES-STRS", units: 1180, rateType: "standard", rateSource: "resource", curve: "even" },
+  { activity: "A300", kind: "resource", ref: "RES-ENG", perTime: 6, rateType: "standard", rateSource: "resource", role: "ROL-ENG", curve: "even" },
+  { activity: "A300", kind: "role", ref: "ROL-QC", perTime: 2, rateType: "standard", rateSource: "role", curve: "even" },
+  { activity: "A310", kind: "role", ref: "ROL-QC", perTime: 4, rateType: "standard", rateSource: "role", curve: "even" },
+  { activity: "A400", kind: "resource", ref: "RES-ENG", perTime: 4, rateType: "standard", rateSource: "resource", role: "ROL-ENG", curve: "even" },
+  { activity: "A400", kind: "role", ref: "ROL-STE", perTime: 8, rateType: "standard", rateSource: "role", curve: "even" },
+  { activity: "A410", kind: "role", ref: "ROL-STE", perTime: 24, rateType: "standard", rateSource: "role", curve: "even" },
+  { activity: "A500", kind: "resource", ref: "RES-MEP", perTime: 32, rateType: "standard", rateSource: "resource", role: "ROL-ELE", curve: "even" },
+  { activity: "A510", kind: "resource", ref: "RES-MEP", perTime: 24, rateType: "overtime", rateSource: "resource", role: "ROL-ELE", curve: "bell" },
+  { activity: "A600", kind: "resource", ref: "RES-SIG", perTime: 32, rateType: "standard", rateSource: "resource", role: "ROL-QC", curve: "even" },
+  { activity: "A610", kind: "resource", ref: "RES-SIG", perTime: 24, rateType: "standard", rateSource: "resource", role: "ROL-QC", curve: "bell" },
+  { activity: "A610", kind: "resource", ref: "RES-ENG", perTime: 8, rateType: "standard", rateSource: "resource", role: "ROL-ENG", curve: "even" },
+];
+
+/** Resource shifts — Enterprise, Resource Shifts (p.173): segments must total 24h. */
+export const resourceShifts = [
+  {
+    id: "SHIFT-DAY", name: { en: "Day Shift", fa: "شیفت روز" },
+    segments: [
+      { start: "07:00", hours: 9 }, { start: "16:00", hours: 3 }, { start: "19:00", hours: 12 },
+    ],
+  },
+  {
+    id: "SHIFT-NIGHT", name: { en: "Night Shift", fa: "شیفت شب" },
+    segments: [
+      { start: "19:00", hours: 12 }, { start: "07:00", hours: 12 },
+    ],
+  },
+];

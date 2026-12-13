@@ -1,0 +1,843 @@
+{
+  "generatedAt": "2026-12-05T19:01:06.040Z",
+  "engine": "design/cubi-prototype/assets/js/resources.js",
+  "run": "node docs/branding/design-system/evidence/engineering-resource-tests.mjs",
+  "pass": 24,
+  "total": 24,
+  "demo": {
+    "resources": 14,
+    "roles": 6,
+    "assignments": 25,
+    "overloaded": [
+      {
+        "id": "RES-RIG",
+        "month": "2026-11",
+        "units": 252,
+        "capacity": 168,
+        "over": 84
+      }
+    ],
+    "profiles": {
+      "RES-PILE": [
+        {
+          "label": "2026-09",
+          "month": "2026-09",
+          "from": "2026-09-21",
+          "to": "2026-09-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 48,
+          "capacity": 384,
+          "over": 0,
+          "workdays": 8
+        },
+        {
+          "label": "2026-10",
+          "month": "2026-10",
+          "from": "2026-10-01",
+          "to": "2026-10-31",
+          "units": 480,
+          "cost": 34560,
+          "perTime": 21.82,
+          "limit": 48,
+          "capacity": 1056,
+          "over": 0,
+          "workdays": 22
+        },
+        {
+          "label": "2026-11",
+          "month": "2026-11",
+          "from": "2026-11-01",
+          "to": "2026-11-30",
+          "units": 1008,
+          "cost": 72576,
+          "perTime": 48,
+          "limit": 48,
+          "capacity": 1008,
+          "over": 0,
+          "workdays": 21
+        },
+        {
+          "label": "2026-12",
+          "month": "2026-12",
+          "from": "2026-12-01",
+          "to": "2026-12-31",
+          "units": 432,
+          "cost": 31104,
+          "perTime": 19.64,
+          "limit": 48,
+          "capacity": 1056,
+          "over": 0,
+          "workdays": 22
+        },
+        {
+          "label": "2027-01",
+          "month": "2027-01",
+          "from": "2027-01-01",
+          "to": "2027-01-31",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 48,
+          "capacity": 960,
+          "over": 0,
+          "workdays": 20
+        },
+        {
+          "label": "2027-02",
+          "month": "2027-02",
+          "from": "2027-02-01",
+          "to": "2027-02-28",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 48,
+          "capacity": 960,
+          "over": 0,
+          "workdays": 20
+        },
+        {
+          "label": "2027-03",
+          "month": "2027-03",
+          "from": "2027-03-01",
+          "to": "2027-03-31",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 32,
+          "capacity": 736,
+          "over": 0,
+          "workdays": 23
+        },
+        {
+          "label": "2027-04",
+          "month": "2027-04",
+          "from": "2027-04-01",
+          "to": "2027-04-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 32,
+          "capacity": 704,
+          "over": 0,
+          "workdays": 22
+        },
+        {
+          "label": "2027-05",
+          "month": "2027-05",
+          "from": "2027-05-01",
+          "to": "2027-05-31",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 32,
+          "capacity": 672,
+          "over": 0,
+          "workdays": 21
+        },
+        {
+          "label": "2027-06",
+          "month": "2027-06",
+          "from": "2027-06-01",
+          "to": "2027-06-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 32,
+          "capacity": 704,
+          "over": 0,
+          "workdays": 22
+        }
+      ],
+      "RES-RIG": [
+        {
+          "label": "2026-09",
+          "month": "2026-09",
+          "from": "2026-09-21",
+          "to": "2026-09-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 8,
+          "capacity": 64,
+          "over": 0,
+          "workdays": 8
+        },
+        {
+          "label": "2026-10",
+          "month": "2026-10",
+          "from": "2026-10-01",
+          "to": "2026-10-31",
+          "units": 80,
+          "cost": 24800,
+          "perTime": 3.64,
+          "limit": 8,
+          "capacity": 176,
+          "over": 0,
+          "workdays": 22
+        },
+        {
+          "label": "2026-11",
+          "month": "2026-11",
+          "from": "2026-11-01",
+          "to": "2026-11-30",
+          "units": 252,
+          "cost": 75600,
+          "perTime": 12,
+          "limit": 8,
+          "capacity": 168,
+          "over": 84,
+          "workdays": 21
+        },
+        {
+          "label": "2026-12",
+          "month": "2026-12",
+          "from": "2026-12-01",
+          "to": "2026-12-31",
+          "units": 160,
+          "cost": 46960,
+          "perTime": 7.27,
+          "limit": 8,
+          "capacity": 176,
+          "over": 0,
+          "workdays": 22
+        },
+        {
+          "label": "2027-01",
+          "month": "2027-01",
+          "from": "2027-01-01",
+          "to": "2027-01-31",
+          "units": 20,
+          "cost": 5600,
+          "perTime": 1,
+          "limit": 8,
+          "capacity": 160,
+          "over": 0,
+          "workdays": 20
+        },
+        {
+          "label": "2027-02",
+          "month": "2027-02",
+          "from": "2027-02-01",
+          "to": "2027-02-28",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 8,
+          "capacity": 160,
+          "over": 0,
+          "workdays": 20
+        },
+        {
+          "label": "2027-03",
+          "month": "2027-03",
+          "from": "2027-03-01",
+          "to": "2027-03-31",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 8,
+          "capacity": 184,
+          "over": 0,
+          "workdays": 23
+        },
+        {
+          "label": "2027-04",
+          "month": "2027-04",
+          "from": "2027-04-01",
+          "to": "2027-04-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 8,
+          "capacity": 176,
+          "over": 0,
+          "workdays": 22
+        },
+        {
+          "label": "2027-05",
+          "month": "2027-05",
+          "from": "2027-05-01",
+          "to": "2027-05-31",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 8,
+          "capacity": 168,
+          "over": 0,
+          "workdays": 21
+        },
+        {
+          "label": "2027-06",
+          "month": "2027-06",
+          "from": "2027-06-01",
+          "to": "2027-06-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 8,
+          "capacity": 176,
+          "over": 0,
+          "workdays": 22
+        }
+      ],
+      "RES-ENG": [
+        {
+          "label": "2026-09",
+          "month": "2026-09",
+          "from": "2026-09-21",
+          "to": "2026-09-30",
+          "units": 16,
+          "cost": 1024,
+          "perTime": 2.29,
+          "limit": 8,
+          "capacity": 56,
+          "over": 0,
+          "workdays": 7
+        },
+        {
+          "label": "2026-10",
+          "month": "2026-10",
+          "from": "2026-10-01",
+          "to": "2026-10-31",
+          "units": 64,
+          "cost": 4096,
+          "perTime": 3.76,
+          "limit": 8,
+          "capacity": 136,
+          "over": 0,
+          "workdays": 17
+        },
+        {
+          "label": "2026-11",
+          "month": "2026-11",
+          "from": "2026-11-01",
+          "to": "2026-11-30",
+          "units": 110,
+          "cost": 7040,
+          "perTime": 6.47,
+          "limit": 8,
+          "capacity": 136,
+          "over": 0,
+          "workdays": 17
+        },
+        {
+          "label": "2026-12",
+          "month": "2026-12",
+          "from": "2026-12-01",
+          "to": "2026-12-31",
+          "units": 114,
+          "cost": 7296,
+          "perTime": 6,
+          "limit": 8,
+          "capacity": 152,
+          "over": 0,
+          "workdays": 19
+        },
+        {
+          "label": "2027-01",
+          "month": "2027-01",
+          "from": "2027-01-01",
+          "to": "2027-01-31",
+          "units": 72,
+          "cost": 4608,
+          "perTime": 4.5,
+          "limit": 8,
+          "capacity": 128,
+          "over": 0,
+          "workdays": 16
+        },
+        {
+          "label": "2027-02",
+          "month": "2027-02",
+          "from": "2027-02-01",
+          "to": "2027-02-28",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 8,
+          "capacity": 128,
+          "over": 0,
+          "workdays": 16
+        },
+        {
+          "label": "2027-03",
+          "month": "2027-03",
+          "from": "2027-03-01",
+          "to": "2027-03-31",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 8,
+          "capacity": 152,
+          "over": 0,
+          "workdays": 19
+        },
+        {
+          "label": "2027-04",
+          "month": "2027-04",
+          "from": "2027-04-01",
+          "to": "2027-04-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 8,
+          "capacity": 136,
+          "over": 0,
+          "workdays": 17
+        },
+        {
+          "label": "2027-05",
+          "month": "2027-05",
+          "from": "2027-05-01",
+          "to": "2027-05-31",
+          "units": 136,
+          "cost": 8704,
+          "perTime": 8,
+          "limit": 8,
+          "capacity": 136,
+          "over": 0,
+          "workdays": 17
+        },
+        {
+          "label": "2027-06",
+          "month": "2027-06",
+          "from": "2027-06-01",
+          "to": "2027-06-30",
+          "units": 24,
+          "cost": 1536,
+          "perTime": 1.33,
+          "limit": 8,
+          "capacity": 144,
+          "over": 0,
+          "workdays": 18
+        }
+      ],
+      "ROL-QC": [
+        {
+          "label": "2026-09",
+          "month": "2026-09",
+          "from": "2026-09-21",
+          "to": "2026-09-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 16,
+          "capacity": 128,
+          "over": 0,
+          "workdays": 8
+        },
+        {
+          "label": "2026-10",
+          "month": "2026-10",
+          "from": "2026-10-01",
+          "to": "2026-10-31",
+          "units": 20,
+          "cost": 1560,
+          "perTime": 0.91,
+          "limit": 16,
+          "capacity": 352,
+          "over": 0,
+          "workdays": 22
+        },
+        {
+          "label": "2026-11",
+          "month": "2026-11",
+          "from": "2026-11-01",
+          "to": "2026-11-30",
+          "units": 126,
+          "cost": 9828,
+          "perTime": 6,
+          "limit": 16,
+          "capacity": 336,
+          "over": 0,
+          "workdays": 21
+        },
+        {
+          "label": "2026-12",
+          "month": "2026-12",
+          "from": "2026-12-01",
+          "to": "2026-12-31",
+          "units": 138,
+          "cost": 10764,
+          "perTime": 6,
+          "limit": 16,
+          "capacity": 368,
+          "over": 0,
+          "workdays": 23
+        },
+        {
+          "label": "2027-01",
+          "month": "2027-01",
+          "from": "2027-01-01",
+          "to": "2027-01-31",
+          "units": 116,
+          "cost": 9048,
+          "perTime": 5.52,
+          "limit": 16,
+          "capacity": 336,
+          "over": 0,
+          "workdays": 21
+        },
+        {
+          "label": "2027-02",
+          "month": "2027-02",
+          "from": "2027-02-01",
+          "to": "2027-02-28",
+          "units": 80,
+          "cost": 6240,
+          "perTime": 4,
+          "limit": 16,
+          "capacity": 320,
+          "over": 0,
+          "workdays": 20
+        },
+        {
+          "label": "2027-03",
+          "month": "2027-03",
+          "from": "2027-03-01",
+          "to": "2027-03-31",
+          "units": 40,
+          "cost": 3120,
+          "perTime": 1.74,
+          "limit": 24,
+          "capacity": 552,
+          "over": 0,
+          "workdays": 23
+        },
+        {
+          "label": "2027-04",
+          "month": "2027-04",
+          "from": "2027-04-01",
+          "to": "2027-04-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 24,
+          "capacity": 528,
+          "over": 0,
+          "workdays": 22
+        },
+        {
+          "label": "2027-05",
+          "month": "2027-05",
+          "from": "2027-05-01",
+          "to": "2027-05-31",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 24,
+          "capacity": 504,
+          "over": 0,
+          "workdays": 21
+        },
+        {
+          "label": "2027-06",
+          "month": "2027-06",
+          "from": "2027-06-01",
+          "to": "2027-06-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 24,
+          "capacity": 528,
+          "over": 0,
+          "workdays": 22
+        }
+      ],
+      "RES-CONC": [
+        {
+          "label": "2026-09",
+          "month": "2026-09",
+          "from": "2026-09-21",
+          "to": "2026-09-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 0,
+          "capacity": null,
+          "over": 0,
+          "workdays": 8
+        },
+        {
+          "label": "2026-10",
+          "month": "2026-10",
+          "from": "2026-10-01",
+          "to": "2026-10-31",
+          "units": 370,
+          "cost": 35520,
+          "perTime": 16.82,
+          "limit": 0,
+          "capacity": null,
+          "over": 0,
+          "workdays": 22
+        },
+        {
+          "label": "2026-11",
+          "month": "2026-11",
+          "from": "2026-11-01",
+          "to": "2026-11-30",
+          "units": 777,
+          "cost": 74592,
+          "perTime": 37,
+          "limit": 0,
+          "capacity": null,
+          "over": 0,
+          "workdays": 21
+        },
+        {
+          "label": "2026-12",
+          "month": "2026-12",
+          "from": "2026-12-01",
+          "to": "2026-12-31",
+          "units": 333,
+          "cost": 31968,
+          "perTime": 15.14,
+          "limit": 0,
+          "capacity": null,
+          "over": 0,
+          "workdays": 22
+        },
+        {
+          "label": "2027-01",
+          "month": "2027-01",
+          "from": "2027-01-01",
+          "to": "2027-01-31",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 0,
+          "capacity": null,
+          "over": 0,
+          "workdays": 20
+        },
+        {
+          "label": "2027-02",
+          "month": "2027-02",
+          "from": "2027-02-01",
+          "to": "2027-02-28",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 0,
+          "capacity": null,
+          "over": 0,
+          "workdays": 20
+        },
+        {
+          "label": "2027-03",
+          "month": "2027-03",
+          "from": "2027-03-01",
+          "to": "2027-03-31",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 0,
+          "capacity": null,
+          "over": 0,
+          "workdays": 23
+        },
+        {
+          "label": "2027-04",
+          "month": "2027-04",
+          "from": "2027-04-01",
+          "to": "2027-04-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 0,
+          "capacity": null,
+          "over": 0,
+          "workdays": 22
+        },
+        {
+          "label": "2027-05",
+          "month": "2027-05",
+          "from": "2027-05-01",
+          "to": "2027-05-31",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 0,
+          "capacity": null,
+          "over": 0,
+          "workdays": 21
+        },
+        {
+          "label": "2027-06",
+          "month": "2027-06",
+          "from": "2027-06-01",
+          "to": "2027-06-30",
+          "units": 0,
+          "cost": 0,
+          "perTime": 0,
+          "limit": 0,
+          "capacity": null,
+          "over": 0,
+          "workdays": 22
+        }
+      ]
+    },
+    "a220": {
+      "rows": 3,
+      "cost": 379520,
+      "byKind": {
+        "labor": 138240,
+        "nonlabor": 99200,
+        "material": 142080,
+        "role": 0
+      },
+      "byUnit": {
+        "h": 2240,
+        "m³": 1480
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "R01",
+      "name": "Resource types are Labor, Nonlabor and Material, and material carries a unit of measure (p.177-178)",
+      "pass": true,
+      "detail": "types=labor,nonlabor,material material uom=m³,t"
+    },
+    {
+      "id": "R02",
+      "name": "The pool is a hierarchy; a node rolls up its children and carries no assignments (p.171-172)",
+      "pass": true,
+      "detail": "14 rows, 4 children under RES-CIV"
+    },
+    {
+      "id": "R03",
+      "name": "A resource has availability limits, prices over time and its own calendar (p.171)",
+      "pass": true,
+      "detail": "RES-PILE 48h/d on CAL-R-1 with 2 price rows"
+    },
+    {
+      "id": "R04",
+      "name": "Units of a time-based assignment = units/time × the working days it spans (p.180)",
+      "pass": true,
+      "detail": "A220 40 days on the crew calendar, 32 on the engineer's personal calendar"
+    },
+    {
+      "id": "R05",
+      "name": "Material units are the quantity, priced per unit in its own unit of measure (p.178, p.181)",
+      "pass": true,
+      "detail": "1480 m³ × 96 = 142080"
+    },
+    {
+      "id": "R06",
+      "name": "Cost across a price change is summed per day, not units × start price (p.180-181)",
+      "pass": true,
+      "detail": "21 days at 88 + 27 days at 96 = 106560"
+    },
+    {
+      "id": "R07",
+      "name": "The Help worked example: 16 h × $10 + 8 h × $30 = $400 (p.181)",
+      "pass": true,
+      "detail": "16 h at $10 + 8 h at $30 = 400"
+    },
+    {
+      "id": "R08",
+      "name": "A row with no defined rate prints the project default and is flagged ^ (p.221)",
+      "pass": true,
+      "detail": "2 days × 8 h × 45 = 720"
+    },
+    {
+      "id": "R09",
+      "name": "Roles have five pre-defined proficiency levels and a primary role per resource (p.183, p.185)",
+      "pass": true,
+      "detail": "4 refusals + 1 accept; ROL-PIL pool = RES-PILE"
+    },
+    {
+      "id": "R10",
+      "name": "Role limits and prices are dated, and a role without limits falls back to its primary resource (p.184)",
+      "pass": true,
+      "detail": "ROL-QC 16 → 24 h/d; role with no limits = 20 h/d from its primary resource"
+    },
+    {
+      "id": "R11",
+      "name": "Rate Source must match what is assigned to the activity (p.222)",
+      "pass": true,
+      "detail": "3 accepts, 2 refusals"
+    },
+    {
+      "id": "R12",
+      "name": "Rate Type picks the price column and Override keeps its own price (p.221-222)",
+      "pass": true,
+      "detail": "standard 61, overtime 92, override 137"
+    },
+    {
+      "id": "R13",
+      "name": "Assignment cost rolls up by kind with expenses kept out (p.171, p.223)",
+      "pass": true,
+      "detail": "A220 3 rows, cost 379520, units {\"h\":2240,\"m³\":1480}"
+    },
+    {
+      "id": "R14",
+      "name": "Leveling compares demand with Max Units/Time per period (p.299)",
+      "pass": true,
+      "detail": "RES-PILE 1008/1008 over 0; RES-RIG 252/168 over 84"
+    },
+    {
+      "id": "R15",
+      "name": "Material demand is a quantity over time, never a units/time overload (p.171, p.299)",
+      "pass": true,
+      "detail": "1480 m³ spread over 3 buckets, no overload reported"
+    },
+    {
+      "id": "R16",
+      "name": "The resource calendar drives availability, so a calendar change moves demand (p.161-163, p.174)",
+      "pass": true,
+      "detail": "5-day crew calendar 21 days → 4-day personal calendar 17 days in Nov"
+    },
+    {
+      "id": "R17",
+      "name": "Usage spreadsheet uses one price per window; the Resources tab sums rates over time (p.181 note)",
+      "pass": true,
+      "detail": "10 month buckets, 41 week buckets; assignment cost 106560 ≠ units × start price; Dec bucket 528 × 96"
+    },
+    {
+      "id": "R18",
+      "name": "Add Resource refuses a duplicate ID, a missing name, a bad type and a material without a unit (p.171, p.177-178)",
+      "pass": true,
+      "detail": "9 of 10 refused"
+    },
+    {
+      "id": "R19",
+      "name": "Delete Resource reports the assignments and the cost that move to the parent (p.176, p.185)",
+      "pass": true,
+      "detail": "RES-PILE: 1 assignment on A220 worth 138240; ROL-QC: 2"
+    },
+    {
+      "id": "R20",
+      "name": "A resource shift must total 24 hours with hourly segments of at least one hour (p.173)",
+      "pass": true,
+      "detail": "6 refusals + 2 accepts"
+    },
+    {
+      "id": "R21",
+      "name": "rollup() adds the subtree: a node reports its children's units, cost and activities (p.171-172)",
+      "pass": true,
+      "detail": "RES-CIV 4976 units / 372832 across 4 children"
+    },
+    {
+      "id": "R22",
+      "name": "Add / Remove Resource moves the activity totals by exactly the row it adds or drops (p.219-224)",
+      "pass": true,
+      "detail": "A220 3→4 rows on 40 working days: +240 h / +100800"
+    },
+    {
+      "id": "R23",
+      "name": "Removing one assignment row leaves the other rows' units and cost untouched (p.223)",
+      "pass": true,
+      "detail": "A230 2 rows: RES-RIG carries 192 h / 53760, the rest 1152 h / 106560"
+    },
+    {
+      "id": "R24",
+      "name": "A first role assignment is accepted and priced from the role's own rate table (p.219, p.224)",
+      "pass": true,
+      "detail": "A220 +ROL-QC 80 h @ 78 = 6240 on 40 working days"
+    }
+  ]
+}

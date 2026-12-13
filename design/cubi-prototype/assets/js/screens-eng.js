@@ -7,7 +7,8 @@
 import { t, tr, fmtNum, fmtDate, fmtDateShort, money, pct, workingDaysBetween } from "./i18n.js";
 import { project, activities, activityDetails, activityCodeSets, udfDefs, baselines, wbsNodes, calendars } from "./data.js";
 import { buildRows, nodeStats, nodesById, nodePath, metaValue, rowsToActivities, hasActiveFilter, topNodes, nodeChildren } from "./eng-model.js";
-import { esc, icon, statusBadge, renderResources, renderCosts, renderProgress, renderCalendars, renderEngReports } from "./screens-core.js";
+import { esc, icon, statusBadge, renderResources, renderCosts, renderProgress, renderCalendars, renderEngReports, resBook } from "./screens-core.js";
+import { RES_TYPE_LABEL, RATE_TYPES, RATE_SOURCES } from "./resources.js";
 import { lineChart } from "./charts.js";
 import { computeSchedule, logicReport, workdaysBetween } from "./cpm.js";
 import { calendarBook, CAL_SCOPES } from "./calendars.js";
@@ -802,10 +803,55 @@ function detailsBody(state, a, tab) {
     <div class="detail-section"><div class="context-note">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.codesDesc"))}</span></div></div>`;
   }
   if (tab === "resources") {
-    const res = d ? d.resources : [];
-    return `<div class="detail-section"><table class="detail-table"><thead><tr><th>${esc(t(L, "common.name"))}</th><th class="num">${esc(t(L, "common.units"))}</th><th class="num">${esc(t(L, "common.rate"))}</th><th class="num">${esc(t(L, "common.cost"))}</th></tr></thead>
-      <tbody>${res.map((r) => `<tr><td>${esc(tr(L, r.name))}<div class="tertiary" style="font-size:9.5px">${pct(L, r.pct)} ${esc(t(L, "common.complete"))}</div></td><td class="num">${r.units}</td><td class="num">${esc(r.rate)}</td><td class="num">${esc(money(L, r.cost, { compact: true }))}</td></tr>`).join("") || `<tr><td colspan="4" class="tertiary">${esc(t(L, "common.notAvailable"))}</td></tr>`}</tbody></table></div>
-      <div class="detail-section"><div class="context-note">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.calendarNote"))}</span></div></div>`;
+    /* Help p.219–224: the activity's resource list is the assignment table itself. Every column is
+       read from the model — units from Units/Time × the calendar's working days, cost from the rate
+       that is effective on each working day — so nothing here is a decorative fixture. */
+    const book = resBook();
+    const rows = book.rowsOf(a.id);
+    const totals = book.totalsOf(a.id);
+    const pool = book.list().filter((r) => !r.node);
+    const roleOpts = book.roles();
+    const field = (row, key, val, extra = "") => `<input class="input input--sm" value="${esc(val)}" data-action="res-assign-field" data-id="${esc(a.id)}" data-ref="${esc(row.ref)}" data-kind="${esc(row.kind)}" data-field-name="${key}" ${extra} />`;
+    const sel = (row, key, opts, cur) => `<select class="select select--sm" data-action="res-assign-field" data-id="${esc(a.id)}" data-ref="${esc(row.ref)}" data-kind="${esc(row.kind)}" data-field-name="${key}">${opts.map((o) => `<option value="${esc(o[0])}"${String(o[0]) === String(cur) ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`;
+    return `<div class="detail-section">
+      <div class="row" style="justify-content:space-between;gap:8px;margin-bottom:6px">
+        <span class="caps-label">${esc(t(L, "eng.resAssignTitle"))}</span>
+        <span class="row" style="gap:6px">
+          <button class="btn btn--sm btn--primary" type="button" data-action="res-assign-add" data-id="${esc(a.id)}" data-kind="resource">${icon("plus", "icon-xs")}${esc(t(L, "eng.resAssignAdd"))}</button>
+          <button class="btn btn--sm" type="button" data-action="res-assign-add" data-id="${esc(a.id)}" data-kind="role">${icon("users", "icon-xs")}${esc(t(L, "eng.resAssignRole"))}</button>
+        </span>
+      </div>
+      <div class="dt-wrap" style="max-height:220px"><table class="detail-table dt" data-act-res="${esc(a.id)}" data-act-res-rows="${rows.length}" data-act-res-cost="${Math.round(totals.cost)}"
+        data-act-res-units="${esc(Object.entries(totals.byUnit).map(([k, v]) => `${v}${k}`).join(" / "))}" data-act-res-kinds="${esc(JSON.stringify(totals.byKind))}">
+        <thead><tr><th>${esc(t(L, "eng.resPool"))}</th><th>${esc(t(L, "eng.resRole"))}</th><th class="num">${esc(t(L, "eng.resUnitsTime"))}</th><th class="num">${esc(t(L, "common.units"))}</th>
+          <th>${esc(t(L, "eng.resRateType"))}</th><th>${esc(t(L, "eng.resRateSource"))}</th><th class="num">${esc(t(L, "common.cost"))}</th><th></th></tr></thead>
+        <tbody>${rows.map((row) => {
+          const o = book.any(row.ref);
+          const flags = book.priceFlags(row);
+          return `<tr data-act-res-row="${esc(row.kind)}:${esc(row.ref)}" data-ref="${esc(row.ref)}" data-kind="${esc(row.kind)}"
+            data-role="${esc(row.kind === "role" ? row.ref : (row.role || ""))}" data-workdays="${book.workdays(a)}"
+            data-units="${Math.round(book.unitsOf(row) * 10) / 10}" data-cost="${Math.round(book.costOf(row))}"
+            data-rate-type="${esc(row.rateType || "standard")}" data-rate-source="${esc(row.rateSource || "resource")}"
+            data-curve="${esc(row.curve || "even")}" data-unit="${esc(book.unitLabel(o))}" data-flags="${esc(flags)}">
+            <td><span class="mono">${esc(row.ref)}</span><div class="tertiary" style="font-size:9.5px">${esc(o ? tr(L, o.name) : t(L, "eng.resRefMissing"))}</div></td>
+            <td>${row.kind === "role" ? `<span class="mono">${esc(row.ref)}</span>` : `<span class="mono">${esc(row.role || "—")}</span>`}</td>
+            <td class="num">${row.units !== undefined ? field(row, "units", row.units, 'inputmode="decimal"') : field(row, "perTime", row.perTime, 'type="number" min="0" step="0.5"')}</td>
+            <td class="num">${esc(fmtNum(L, book.unitsOf(row)))} ${esc(book.unitLabel(o))}${flags ? `<sup>${esc(flags)}</sup>` : ""}</td>
+            <td>${sel(row, "rateType", RATE_TYPES.map((k) => [k, t(L, `eng.resRate_${k}`)]), row.rateType || "standard")}</td>
+            <td>${sel(row, "rateSource", RATE_SOURCES.map((k) => [k, t(L, `eng.resSource_${k}`)]), row.rateSource || "resource")}</td>
+            <td class="num">${esc(money(L, book.costOf(row), { compact: true }))}</td>
+            <td style="text-align:end"><button class="btn btn--sm" type="button" data-action="res-assign-del" data-id="${esc(a.id)}" data-ref="${esc(row.ref)}" data-kind="${esc(row.kind)}" aria-label="${esc(t(L, "eng.resAssignRemove"))}">${icon("trash", "icon-xs")}</button></td>
+          </tr>`;
+        }).join("") || `<tr><td colspan="8" class="tertiary">${esc(t(L, "eng.resAssignNone"))}</td></tr>`}</tbody>
+      </table></div>
+      <div class="row" style="gap:10px;margin-top:8px;flex-wrap:wrap;font-size:10.5px;color:var(--cubi-text-tertiary)">
+        <span>${esc(t(L, "eng.resTotals"))}: ${Object.entries(totals.byUnit).map(([k, v]) => `${esc(fmtNum(L, v))} ${esc(k)}`).join(" · ") || "—"}</span>
+        <span>${esc(money(L, totals.cost, { compact: true }))}</span>
+        <span>${esc(t(L, "eng.resByKind"))}: ${esc(t(L, "eng.resTypeLabor"))} ${esc(money(L, totals.byKind.labor, { compact: true }))} · ${esc(t(L, "eng.resTypeNonlabor"))} ${esc(money(L, totals.byKind.nonlabor, { compact: true }))} · ${esc(t(L, "eng.resTypeMaterial"))} ${esc(money(L, totals.byKind.material, { compact: true }))}</span>
+      </div>
+      ${pool.length ? `<div class="context-note" style="margin-top:8px">${icon("info", "icon-sm")}<span>${esc(t(L, "eng.resAssignNote", { n: fmtNum(L, pool.length), r: fmtNum(L, roleOpts.length) }))}</span></div>` : ""}
+    </div>
+    <div class="detail-section"><div class="context-note">${icon("calendar", "icon-sm")}<span>${esc(t(L, "eng.resAssignCalNote", { cal: a.calendar || book.calFor({}), wd: fmtNum(L, book.workdays(a)) }))}</span></div></div>`;
   }
   if (tab === "costs") {
     const c = d ? d.cost : { budget: a.cost, actual: Math.round(a.cost * a.pct / 100), committed: 0, forecast: a.cost };

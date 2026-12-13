@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CUBI Engineering prototype — functional acceptance checks (A01…A108)
+   CUBI Engineering prototype — functional acceptance checks (A01…A113)
    --------------------------------------------------------------------------
    Runs inside the prototype page itself. No Playwright, no npm install, no
    build step: open the prototype at http://localhost:4173/#/engineering/activities,
@@ -27,7 +27,8 @@
 
    Expected counts come from the synthetic Northwind Rail dataset in
    design/cubi-prototype/assets/js/data.js: 19 WBS nodes, 17 activities,
-   16 relationships.
+   16 relationships, and on the resource side 14 pool entries (1 node), 6 roles
+   and 25 assignment rows.
    ========================================================================== */
 
 (() => {
@@ -1580,6 +1581,273 @@
           && (restats.assignments || "").split(",").filter(Boolean).length === 17,
         `assigned=${assigned.calAssigned} body="${body.slice(0, 60)}" options=${options} after=${after} toast="${toastText.slice(0, 60)}" moved=${moved.calAssigned}:${moved.calFinish} restored=${restored} defaultAssigned=${(restats.assignments || "").split(",").filter(Boolean).length}`);
     } },
+    { id: "A109", name: "The Resources window reads one model: pool rows, hierarchy, roll-ups, capacity and the resource calendar", run: async () => {
+      await resetView();
+      await go("#/engineering/resources");
+      const ids = () => $$(".res-row").map((r) => r.dataset.id).join(",");
+      const depth = (id) => { const r = $(`.res-row[data-id="${id}"]`); return r ? r.dataset.depth : ""; };
+      const panel = () => { const p = $("[data-res-panel]"); return p ? p.dataset : {}; };
+      const stats = () => { const s = $("[data-res-window-stats]"); return s ? s.dataset : {}; };
+      await click('[data-action="res-mode"][data-mode="hierarchy"]', "choose the hierarchy view");
+      await setVal('[data-field="resFilter"]', "", "clear the pool filter");
+      const hier = ids();
+      const dCiv = depth("RES-CIV"), dPile = depth("RES-PILE");
+      await click('.res-row[data-id="RES-PILE"]', "select the piling crew");
+      const pile = panel();
+      await click('[data-action="res-tab"][data-tab="prices"]', "open the Units & Prices tab");
+      const pileMonth = stats();
+      await click('[data-action="res-gran"][data-gran="week"]', "switch the curve to weekly buckets");
+      const pileWeek = stats();
+      await click('[data-action="res-gran"][data-gran="month"]', "switch the curve back to months");
+      const chart = !!$("[data-res-chart]");
+      await click('[data-action="res-tab"][data-tab="roles"]', "open the Roles tab");
+      const pileRoles = $$("[data-res-role]").map((r) => r.dataset.resRole).join(",");
+      await click('[data-action="res-tab"][data-tab="details"]', "back to the Details tab");
+      const pileLinks = $$('[data-action="res-goto-activity"]').length;
+      /* Over-allocation is detection only: the rig exceeds Max Units/Time in one month bucket. */
+      await click('.res-row[data-id="RES-RIG"]', "select the rig that is over-allocated");
+      const rig = panel();
+      await click('[data-action="res-tab"][data-tab="prices"]', "open its Units & Prices tab");
+      const rigStats = stats();
+      await click('[data-action="res-tab"][data-tab="details"]', "back to the Details tab");
+      /* A node rolls up the rows of everything under it (p.171–172). */
+      await click('.res-row[data-id="RES-CIV"]', "select the Civil Works node");
+      const node = panel();
+      /* Material resources carry a unit of measure and no time capacity (p.170–171). */
+      await click('.res-row[data-id="RES-CONC"]', "select the concrete material");
+      const conc = panel();
+      /* A resource calendar changes availability, and the pool row shows which one applies. */
+      await click('.res-row[data-id="RES-ENG"]', "select the engineering crew on its own calendar");
+      const eng = panel();
+      /* p.177 — the comment is stored on the resource, not in the box: it is read back after a tab
+         switch and Undo puts the shipped note back. */
+      await click('[data-action="res-tab"][data-tab="notes"]', "open the Notes tab");
+      const noteWas = $("[data-field=\"resNote\"]")?.value;
+      await setVal('[data-field="resNote"]', "QA note from the acceptance run", "type a comment on the resource");
+      const noteToast = toastNow();
+      await click('[data-action="res-tab"][data-tab="details"]', "switch to Details");
+      await click('[data-action="res-tab"][data-tab="notes"]', "and back to Notes");
+      const noteStored = $("[data-field=\"resNote\"]")?.value;
+      await click('[data-action="undo"]', "undo the comment so the pool is as shipped");
+      const noteUndone = $("[data-field=\"resNote\"]")?.value;
+      await click('[data-action="res-tab"][data-tab="details"]', "back to the Details tab");
+      /* List view flattens the same 14 rows; the filter narrows them without changing the numbers. */
+      await click('[data-action="res-mode"][data-mode="list"]', "choose the list view");
+      const listIds = ids();
+      const listDepth = $$(".res-row").map((r) => r.dataset.depth).join(",");
+      await click('[data-action="res-mode"][data-mode="hierarchy"]', "back to hierarchy");
+      await setVal('[data-field="resFilter"]', "crane", "filter the pool on crane");
+      const filtered = ids();
+      await setVal('[data-field="resFilter"]', "", "clear the pool filter");
+      /* The Details tab link is a real jump: it opens that activity on its Resources tab. */
+      await click('.res-row[data-id="RES-PILE"]', "select the piling crew again");
+      await click('[data-action="res-tab"][data-tab="details"]', "open its Details tab");
+      await click('[data-action="res-goto-activity"]', "jump to the activity the crew works on");
+      const jumped = location.hash === "#/engineering/activities" && ($("[data-act-res]") || {}).dataset.actRes === "A220"
+        && $$("#details-panel [data-act-res-row]").map((r) => r.dataset.ref).join(",") === "RES-PILE,RES-RIG,RES-CONC";
+      await go("#/engineering/resources");
+      return ok(hier === "RES-CIV,RES-PILE,RES-EARTH,RES-UTIL,RES-STEEL,RES-SURV,RES-ENG,RES-SIG,RES-MEP,RES-INACT,RES-RIG,RES-CRANE,RES-CONC,RES-STRS"
+          && dCiv === "0" && dPile === "1" && listIds === hier && /^0+$/.test(listDepth) && filtered === "RES-CRANE"
+          && pile.resId === "RES-PILE" && pile.type === "labor" && pile.units === "1920" && pile.cost === "138240"
+          && pile.assignments === "1" && pile.over === "0" && pile.calendar === "CAL-R-1" && pileLinks === 1 && chart
+          && pileRoles === "ROL-PIL"
+          && pileMonth.demand === "1920" && pileMonth.capacity === "8240" && pileMonth.overPeriods === "0"
+          && pileWeek.demand === pileMonth.demand && pileWeek.workdays === pileMonth.workdays && Number(pileMonth.workdays) > 0
+          && rig.resId === "RES-RIG" && rig.type === "nonlabor" && rig.units === "512" && rig.over === "1" && rig.assignments === "2"
+          && rigStats.demand === "512" && rigStats.capacity === "1608" && rigStats.overPeriods === "1"
+          && node.resId === "RES-CIV" && node.units === "4976" && node.cost === "372832" && node.assignments === "5"
+          && conc.resId === "RES-CONC" && conc.type === "material" && conc.units === "1480" && conc.cost === "142080"
+          && eng.resId === "RES-ENG" && eng.calendar === "CAL-R-2" && jumped
+          && /RES-ENG/.test(noteToast) && noteStored === "QA note from the acceptance run" && noteUndone === noteWas,
+        `rows=${hier.split(",").length} depth=${dCiv}/${dPile} listFlat=${listDepth.slice(0, 8)}… filter="${filtered}" pile=${pile.resId}/${pile.units}h/${pile.cost}/${pile.calendar} month=${JSON.stringify(pileMonth)} roles=${pileRoles} rig=${rig.resId}/${rig.units}/${rig.over} rigStats=${JSON.stringify(rigStats)} node=${node.units}/${node.cost}/${node.assignments} conc=${conc.type}/${conc.units} eng=${eng.calendar} note=${JSON.stringify(noteStored)}→${JSON.stringify(noteUndone)} jump=${jumped}`);
+    } },
+    { id: "A110", name: "A resource is created, edited and deleted for real, and Undo returns the shipped pool", run: async () => {
+      await resetView();
+      await go("#/engineering/resources");
+      const ids = () => $$(".res-row").map((r) => r.dataset.id).join(",");
+      const panel = () => { const p = $("[data-res-panel]"); return p ? p.dataset : {}; };
+      const open = () => !!$("#dialog-root .dialog");
+      await click('[data-action="res-mode"][data-mode="hierarchy"]', "make sure the pool is in hierarchy view");
+      await setVal('[data-field="resFilter"]', "", "clear the pool filter");
+      const before = ids();
+      await click('[data-action="res-add"]', "click Add on the Resources toolbar");
+      await setVal('#dialog-root [data-field="resName"]', "", "leave the name empty");
+      await confirm("new resource → Save with no name");
+      const nameBlocked = open() && /resource name/i.test(toastNow()) && ids() === before;
+      await setVal('#dialog-root [data-field="resId"]', "RES-PILE", "reuse a Resource ID that is already in the pool");
+      await setVal('#dialog-root [data-field="resName"]', "QA Bench Crew", "give it a name");
+      await confirm("new resource → Save with a duplicate ID");
+      const dupBlocked = open() && /already in the pool/i.test(toastNow()) && ids() === before;
+      await setVal('#dialog-root [data-field="resId"]', "RES-QA", "give the new resource a fresh ID");
+      await setVal('#dialog-root [data-field="resMax"]', "12000", "enter an out-of-range Max Units/Time");
+      await confirm("new resource → Save with 12000 units");
+      const maxBlocked = open() && /between 0 and 9999/i.test(toastNow()) && ids() === before;
+      await setVal('#dialog-root [data-field="resMax"]', "12", "set Max Units/Time to 12 h/d");
+      await confirm("new resource → Save");
+      const added = ids();
+      const created = panel();
+      await click('[data-action="res-modify"]', "click Modify with the new resource selected");
+      await setVal('#dialog-root [data-field="resName"]', "QA Bench Crew (edited)", "rename it");
+      await setVal('#dialog-root [data-field="resCalendar"]', "CAL-R-1", "put it on the shared resource calendar");
+      await confirm("modify resource → Save");
+      const edited = panel();
+      const editedName = txt($('.res-row[data-id="RES-QA"] td:nth-child(2)'));
+      await click('[data-action="res-delete"]', "click Delete with the new resource selected");
+      const delBody = txt($("#dialog-root .dialog__body"));
+      await confirm("delete resource → Delete");
+      const deleted = ids();
+      await click('[data-action="undo"]', "undo the delete");
+      const undoneDelete = ids();
+      await click('[data-action="undo"]', "undo the edit");
+      await click('[data-action="undo"]', "undo the add");
+      const undoneAll = ids();
+      await go("#/engineering/resources");
+      return ok(before === "RES-CIV,RES-PILE,RES-EARTH,RES-UTIL,RES-STEEL,RES-SURV,RES-ENG,RES-SIG,RES-MEP,RES-INACT,RES-RIG,RES-CRANE,RES-CONC,RES-STRS"
+          && nameBlocked && dupBlocked && maxBlocked
+          && added === `${before},RES-QA` && created.resId === "RES-QA" && created.type === "labor" && created.max === "12"
+          && created.assignments === "0" && created.units === "0" && /RES-QA/.test(delBody)
+          && edited.resId === "RES-QA" && edited.calendar === "CAL-R-1" && /edited/i.test(editedName)
+          && deleted === before && undoneDelete === added && undoneAll === before,
+        `before=${before.split(",").length} nameBlocked=${nameBlocked} dupBlocked=${dupBlocked} maxBlocked=${maxBlocked} added=${added.slice(-22)} created=${created.resId}/${created.type}/${created.max}h/${created.units}u/${created.assignments}r edit=${edited.resId}/${edited.calendar} name="${editedName.slice(0, 26)}" delete="${delBody.slice(0, 40)}" deleted=${deleted.split(",").length} undoDelete=${undoneDelete.split(",").length} undoAll=${undoneAll}`);
+    } },
+    { id: "A111", name: "Resources are assigned to an activity, priced from their own rates, and removed again", run: async () => {
+      await resetView();
+      await selectRow("A220", "click row A220");
+      await click('.row-activity[data-id="A220"] [data-action="open-details"]', "open A220 details");
+      await click('#details-panel [data-action="detail-tab"][data-tab="resources"]', "click the Resources tab");
+      const rows = () => $$("#details-panel [data-act-res-row]").map((r) => r.dataset.ref).join(",");
+      const st = () => { const s = $("[data-act-res]"); return s ? s.dataset : {}; };
+      const open = () => !!$("#dialog-root .dialog");
+      const first = st();
+      const pileRow = { ...$('[data-act-res-row="resource:RES-PILE"]').dataset };
+      const concRow = { ...$('[data-act-res-row="resource:RES-CONC"]').dataset };
+      const utilRow = { ...(($('[data-act-res-row="resource:RES-UTIL"]') || {}).dataset || {}) };
+      /* p.222 — a rate source has to match a row that actually exists on the activity. */
+      await setVal('[data-act-res-row="resource:RES-PILE"] [data-field-name="rateSource"]', "role", "set the rate source to Role although no role is assigned");
+      const srcBlocked = /rate source cannot be Role/i.test(toastNow()) && rows() === "RES-PILE,RES-RIG,RES-CONC"
+        && ($('[data-act-res-row="resource:RES-PILE"]') || {}).dataset.rateSource === "resource";
+      await setVal('[data-act-res-row="resource:RES-RIG"] [data-field-name="rateType"]', "overtime", "price the rig at the overtime rate");
+      const rigPriced = { ...$('[data-act-res-row="resource:RES-RIG"]').dataset };
+      await setVal('[data-act-res-row="resource:RES-RIG"] [data-field-name="rateType"]', "standard", "put the rig back on its standard rate");
+      const rigBack = { ...$('[data-act-res-row="resource:RES-RIG"]').dataset };
+      /* Add Resource writes one row into the same table the curve reads. */
+      await click('[data-action="res-assign-add"][data-kind="resource"]', "click Add Resource");
+      await setVal('#dialog-root [data-field="raRef"]', "RES-CRANE", "choose the crane");
+      await setVal('#dialog-root [data-field="raPerTime"]', "6", "assign 6 h/d");
+      await confirm("add resource → Assign");
+      const added = rows();
+      const addToast = toastNow();
+      const afterAdd = st();
+      const craneRow = { ...$('[data-act-res-row="resource:RES-CRANE"]').dataset };
+      const cranePerTime = $('[data-act-res-row="resource:RES-CRANE"] [data-field-name="perTime"]')?.value;
+      await click('[data-action="res-assign-add"][data-kind="resource"]', "click Add Resource again");
+      await setVal('#dialog-root [data-field="raRef"]', "RES-CRANE", "choose the resource that is already on the activity");
+      await confirm("add resource → Assign a duplicate");
+      const dupBlocked = open() && /already assigned/i.test(toastNow()) && rows() === added;
+      await cancel();
+      await click('[data-act-res-row="resource:RES-CRANE"] [data-action="res-assign-del"]', "remove the crane row");
+      const delBody = txt($("#dialog-root .dialog__body"));
+      await confirm("remove assignment → Remove Assignment");
+      const removed = rows();
+      const delToast = toastNow();
+      await click('[data-action="undo"]', "undo the removal");
+      const undoneRemove = rows();
+      await click('[data-action="undo"]', "undo the add, so the shipped assignment table is back");
+      const undoneAll = rows();
+      /* p.219 / p.224 — Assign by Role appends a role row priced from the role's own rate table, which is
+         how the first role line appears on an activity that has no role rows yet (validateRow must allow it). */
+      await click('[data-action="res-assign-add"][data-kind="role"]', "click Assign by Role");
+      await setVal('#dialog-root [data-field="raRef"]', "ROL-QC", "choose the QA/QC inspector role");
+      await setVal('#dialog-root [data-field="raPerTime"]', "2", "2 h/d of QC inspection");
+      await confirm("assign by role → Assign");
+      const roleAdded = rows();
+      const roleRow = { ...(($('[data-act-res-row="role:ROL-QC"]') || {}).dataset || {}) };
+      const rolePerTime = $('[data-act-res-row="role:ROL-QC"] [data-field-name="perTime"]')?.value;
+      const afterRole = st();
+      await click('[data-act-res-row="role:ROL-QC"] [data-action="res-assign-del"]', "remove the role row");
+      await confirm("remove assignment → Remove the role row");
+      const roleGone = rows();
+      await click('[data-action="undo"]', "undo the role removal");
+      await click('[data-action="undo"]', "undo the role assignment so A220 is exactly as shipped");
+      const shippedAgain = rows();
+      return ok(first.actRes === "A220" && first.actResRows === "3" && first.actResCost === "379520"
+          && first.actResUnits === "2240h / 1480m³" && pileRow.units === "1920" && pileRow.cost === "138240" && pileRow.unit === "h"
+          && concRow.units === "1480" && concRow.cost === "142080" && concRow.unit === "m³" && utilRow.ref === undefined
+          && srcBlocked && rigPriced.rateType === "overtime" && Number(rigPriced.cost) > Number(rigBack.cost) && rigBack.rateType === "standard"
+          && added === "RES-PILE,RES-RIG,RES-CONC,RES-CRANE" && /RES-CRANE/.test(addToast) && afterAdd.actResRows === "4"
+          && craneRow.units === "240" && craneRow.cost === "100800" && cranePerTime === "6"
+          && dupBlocked && /240/.test(delBody) && removed === "RES-PILE,RES-RIG,RES-CONC" && /RES-CRANE/.test(delToast)
+          && undoneRemove === added && undoneAll === "RES-PILE,RES-RIG,RES-CONC"
+          && roleAdded === "RES-PILE,RES-RIG,RES-CONC,ROL-QC" && roleRow.kind === "role" && roleRow.role === "ROL-QC"
+          && roleRow.units === "80" && roleRow.cost === "6240" && roleRow.workdays === "40" && rolePerTime === "2"
+          && afterRole.actResRows === "4" && afterRole.actResCost === "385760" && /"role":6240/.test(afterRole.actResKinds || "")
+          && roleGone === "RES-PILE,RES-RIG,RES-CONC" && shippedAgain === "RES-PILE,RES-RIG,RES-CONC",
+        `A220 ${first.actResRows}r/${first.actResCost}/${first.actResUnits} pile ${pileRow.units}h/${pileRow.cost} conc ${concRow.units}${concRow.unit}/${concRow.cost} src=${srcBlocked} ot ${rigPriced.cost}>${rigBack.cost} crane ${cranePerTime}h/d=${craneRow.units}h/${craneRow.cost} dup=${dupBlocked} del=${removed} undo=${undoneAll} role ${rolePerTime}h/d×${roleRow.workdays}wd=${roleRow.units}h/${roleRow.cost} →${afterRole.actResRows}r/${afterRole.actResCost} back=${shippedAgain}`);
+    } },
+    { id: "A113", name: "A resource calendar is created, marked shared or personal, assigned to a resource and deleted with its link", run: async () => {
+      /* The Calendars window and the Resources pool are one model: a resource-scope calendar is authored
+         on its own scope tab (p.166–169), assigned in Modify Resource (p.173–174) and moves with Delete
+         (p.169), so nothing is left pointing at a record that no longer exists. */
+      await resetView();
+      await go("#/engineering/calendars");
+      await click('[data-action="cal-scope"][data-scope="resource"]', "choose the Resource scope tab");
+      const ids = () => $$(".cal-row").map((r) => r.dataset.id).join(",");
+      const st = () => { const c = $("[data-cal-stats]"); return c ? c.dataset : {}; };
+      const shared = (id) => { const r = $(`.cal-row[data-id="${id}"]`); return r ? r.dataset.shared : ""; };
+      const panel = () => { const p = $("[data-res-panel]"); return p ? p.dataset : {}; };
+      const before = ids();
+      const shippedFlags = shared("CAL-R-1") === "true" && shared("CAL-R-2") === "false";
+      await click('.cal-row[data-id="CAL-R-2"]', "select the personal resource calendar");
+      const personal = st();
+      await click('[data-action="cal-add"]', "click Add while the Resource scope is showing");
+      await setVal('#dialog-root [data-field="calName"]', "QA Night Calendar", "name the new resource calendar");
+      await confirm("new resource calendar → Save");
+      const added = ids();
+      const created = st();
+      await click('[data-action="cal-modify"][data-id="CAL-R-3"]', "click Modify on the new resource calendar");
+      await click('#dialog-root [data-field="calShared"]', "switch the calendar from shared to personal");
+      await confirm("modify resource calendar → Save as personal");
+      const nowPersonal = shared("CAL-R-3") === "false" && /personal/i.test(txt($(`.cal-row[data-id="CAL-R-3"]`)));
+      await go("#/engineering/resources");
+      await click('.res-row[data-id="RES-CRANE"]', "select the crane resource");
+      await click('[data-action="res-modify"]', "click Modify Resource");
+      await setVal('#dialog-root [data-field="resCalendar"]', "CAL-R-3", "choose the new personal calendar");
+      await confirm("assign the resource calendar → Save");
+      const assigned = panel();
+      const assignToast = toastNow();
+      await go("#/engineering/calendars");
+      await click('[data-action="cal-scope"][data-scope="resource"]', "return to the Resource scope tab");
+      await click('.cal-row[data-id="CAL-R-3"]', "select the calendar the crane now uses");
+      const linked = st();
+      await click('[data-cal-res-row="RES-CRANE"] [data-action="cal-goto-resource"]', "open the resource from the calendar");
+      const jumped = !!$('.res-row[data-id="RES-CRANE"][data-selected="true"]');
+      await go("#/engineering/calendars");
+      await click('[data-action="cal-scope"][data-scope="resource"]', "return to the Resource scope tab again");
+      await click('.cal-row[data-id="CAL-R-3"]', "select the calendar to delete");
+      await click('[data-action="cal-delete"][data-id="CAL-R-3"]', "click Delete on the resource calendar");
+      const delBody = txt($("#dialog-root .dialog__body"));
+      await setVal('#dialog-root [data-field="calMoveTo"]', "CAL-R-1", "move the resource link to the shared calendar");
+      await confirm("delete resource calendar → Delete");
+      const afterDelete = ids();
+      await go("#/engineering/resources");
+      await click('.res-row[data-id="RES-CRANE"]', "read the crane's calendar after the move");
+      const moved = panel();
+      await click('[data-action="undo"]', "undo the calendar assignment");
+      await click('[data-action="undo"]', "undo the personal flag");
+      await click('[data-action="undo"]', "undo the add, so the shipped calendars are back");
+      const undone = ids();
+      await go("#/engineering/calendars");
+      await click('[data-action="cal-scope"][data-scope="resource"]', "leave the Resource scope selected");
+      return ok(before === "CAL-R-1,CAL-R-2" && shippedFlags
+          && personal.calId === "CAL-R-2" && personal.calScope === "resource" && personal.assignedResources === "RES-ENG"
+          && added === "CAL-R-1,CAL-R-2,CAL-R-3" && created.calId === "CAL-R-3" && created.calScope === "resource"
+          && (created.assignedResources || "") === "" && created.workweek === "0111110" && Number(created.hoursDay) === 8
+          && nowPersonal && assigned.calendar === "CAL-R-3" && /RES-CRANE/.test(assignToast)
+          && linked.assignedResources === "RES-CRANE" && jumped
+          && /RES-CRANE/.test(delBody) && /1/.test(delBody) && afterDelete === before
+          && moved.calendar === "CAL-R-1" && undone === before,
+        `resource scope ${before} shared=${shared("CAL-R-1")}/${shared("CAL-R-2")} usedBy=${personal.assignedResources} · add ${added} (${created.workweek}/${created.hoursDay}h) → personal=${shared("CAL-R-3")} · RES-CRANE→${assigned.calendar} linked=${linked.assignedResources} goto=${jumped} delete="${delBody.slice(0, 40)}" moved→${moved.calendar} undo=${undone}`);
+    } },
     { id: "A40prep", name: "Leave a reload probe in place", run: async () => {
       await resetView();
       await selectRow("A300", "click row A300");
@@ -1683,6 +1951,27 @@
           && assignedCount(p1) === 17 && assignedCount(p2) === 0 && p3.base === "CAL-G-1"
           && p3.exceptions === "3" && p3.exceptionsInherited === "2",
         `project=${projIds} global=${globalIds} resource=${resIds} p1=${p1.calId}:${p1.workweek}:${p1.hoursDay}h exc=${p1.exceptions} assigned=${assignedCount(p1)} p2assigned=${assignedCount(p2)} p3base=${p3.base} p3exc=${p3.exceptions}/${p3.exceptionsInherited}`);
+    } },
+    { id: "A112", name: "Resource pool and assignment writes are session-only: a reload restores the shipped data", run: async () => {
+      /* The main phase authored a resource (A110) and assignment rows (A111), so this is the reload
+         half of the D-42/D-43 contract on the resource model: only the view may survive. */
+      const SHIPPED = "RES-CIV,RES-PILE,RES-EARTH,RES-UTIL,RES-STEEL,RES-SURV,RES-ENG,RES-SIG,RES-MEP,RES-INACT,RES-RIG,RES-CRANE,RES-CONC,RES-STRS";
+      await go("#/engineering/resources");
+      const pool = $$(".res-row").map((r) => r.dataset.id).join(",");
+      await click('.res-row[data-id="RES-PILE"]', "select the piling crew");
+      const pile = ({ ...($("[data-res-panel]") || {}).dataset });
+      const view = (stored().res || {});
+      await go("#/engineering/activities");
+      await selectRow("A220", "click row A220");
+      await click('.row-activity[data-id="A220"] [data-action="open-details"]', "open A220 details");
+      await click('#details-panel [data-action="detail-tab"][data-tab="resources"]', "click the Resources tab");
+      const rows = $$("#details-panel [data-act-res-row]").map((r) => r.dataset.ref).join(",");
+      const st = { ...($("[data-act-res]") || {}).dataset };
+      return ok(pool === SHIPPED && !pool.includes("RES-QA")
+          && pile.resId === "RES-PILE" && pile.units === "1920" && pile.cost === "138240" && pile.calendar === "CAL-R-1"
+          && rows === "RES-PILE,RES-RIG,RES-CONC" && st.actResRows === "3" && st.actResCost === "379520"
+          && Object.keys(view).length > 0 && view.sel !== "RES-QA",
+        `pool=${pool.split(",").length} strayQA=${pool.includes("RES-QA")} pile=${pile.resId}:${pile.units}u/${pile.cost}/${pile.calendar} rows=${rows} cost=${st.actResCost} view=${JSON.stringify(view)}`);
     } },
   ];
 
