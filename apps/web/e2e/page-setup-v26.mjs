@@ -29,11 +29,26 @@ import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
+import { execFileSync } from "node:child_process";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4216";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-13";
-const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+// An abbreviated code commit cannot be compared with the 40-character head the report carries, and a
+// witness whose provenance cannot be checked is not evidence. The id is resolved here, in this
+// checkout, or the run refuses to start.
+function resolveCodeSha(value) {
+  if (!/^[0-9a-f]{7,40}$/i.test(String(value || ""))) throw new Error(`CUBI_TESTED_CODE_SHA "${value}" is not a commit id`);
+  let resolved = "";
+  try {
+    resolved = String(execFileSync("git", ["rev-parse", "--verify", `${value}^{commit}`], { encoding: "utf8" }).trim());
+  } catch {
+    throw new Error(`CUBI_TESTED_CODE_SHA "${value}" is not a commit in this checkout`);
+  }
+  if (!/^[0-9a-f]{40}$/.test(resolved)) throw new Error(`CUBI_TESTED_CODE_SHA "${value}" did not resolve to a commit in this checkout`);
+  return resolved;
+}
+const testedCodeSha = resolveCodeSha(process.env.CUBI_TESTED_CODE_SHA || gitHead());
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
 const outDir = join(artifactsDir, "page-setup-v26");
 const evidenceDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", `page-setup-v26-${evidenceDate}`);
