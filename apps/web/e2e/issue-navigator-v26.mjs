@@ -141,6 +141,9 @@ const navState = `(() => {
     },
     searchPlaceholder: dialog.querySelector("[data-nav-filter=search]")?.placeholder ?? null,
     jumps: { issues: jump("issues"), activities: jump("activities"), wbs: jump("wbs") },
+    // Help lists five destination buttons; three are deliberately not built (§5 D4), and the window
+    // must not fake them with dead controls.
+    jumpsAbsent: ["tracking", "resources", "notify"].filter((target) => jump(target).present),
     dialogBox: box(dialog),
     tableBox: box(dialog.querySelector(".cp-issue-nav-table")),
     innerWidth,
@@ -448,6 +451,8 @@ async function main() {
         `window lists ${state.rows.length} rows, the read returned ${served.body.issues.length}`);
       assert(state.summary === `${served.body.issues.length} open issues · ${served.body.scanned_projects} projects scanned`,
         `summary is ${JSON.stringify(state.summary)} against ${served.body.issues.length} rows in ${served.body.scanned_projects} projects`);
+      // The three buttons this unit does not build are absent, not present-and-inert.
+      assert(state.jumpsAbsent.length === 0, `the window renders buttons it cannot serve: ${state.jumpsAbsent}`);
       await capture(page, "02-navigator-two-projects");
       return { rows: keys, projectCells: state.rows.map((row) => row.projectCell), summary: state.summary, read: calls[0].url };
     });
@@ -629,6 +634,29 @@ async function main() {
         `document.querySelector(".cp-project-tab.is-active")?.dataset.projectTab === ${JSON.stringify(otherProject)}`,
         "the second project tab became active",
       );
+      // Sampled before the selection wait so a refused jump says what the destination looks like:
+      // whether the row is listed at all, and how many register hosts the switch left mounted.
+      const afterSwitch = await page.evaluate(`(() => {
+        const rows = [...document.querySelectorAll("[data-issue-row]")];
+        return {
+          activeMenu: document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null,
+          hosts: document.querySelectorAll("[data-issues-page]").length,
+          mounted: document.querySelectorAll("[data-issues-page][data-issues-mounted]").length,
+          rows: rows.map((row) => row.dataset.issueId + ":" + (row.classList.contains("is-selected") ? "sel" : "off")),
+          status: rows[0]?.querySelector("[data-status]")?.getAttribute("data-status") ?? null,
+        };
+      })()`);
+      log(`  after the switch: ${JSON.stringify(afterSwitch)}`);
+      await sleep(2500);
+      const afterSettle = await page.evaluate(`(() => {
+        const rows = [...document.querySelectorAll("[data-issue-row]")];
+        return {
+          hosts: document.querySelectorAll("[data-issues-page]").length,
+          mounted: document.querySelectorAll("[data-issues-page][data-issues-mounted]").length,
+          rows: rows.map((row) => row.dataset.issueId + ":" + (row.classList.contains("is-selected") ? "sel" : "off")),
+        };
+      })()`);
+      log(`  2.5s later: ${JSON.stringify(afterSettle)}`);
       await page.waitFor(
         `(() => {
           const row = document.querySelector('[data-issue-row][data-issue-id="${foreignIssue}"]');
