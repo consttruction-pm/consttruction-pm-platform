@@ -430,3 +430,166 @@ delta over `829611d48` is the single file `docs/deploy/PRODUCTION_VERCEL.md`. `g
 --write-tree --name-only HEAD origin/main` printed a tree OID and exited 0, so the merge onto that
 head is conflict-free, and §9 records the resulting final head together with the full set of
 measurements re-entered on it.
+
+## 9. The final head `7f0299147` — merged onto current main, and the closing measurement set
+
+### 9.1 What the restart broke, and how it was repaired
+
+`origin/main` had moved again while the host was offline, to `74a3db721`, and the C: cleanup had
+removed the sibling worktree `cubi-line3-sch006`. That mattered because this checkout's
+`apps/web/node_modules` was not a directory but a symlink into that sibling
+(`node_modules -> …/GitHub/cubi-line3-sch006/apps/web/node_modules`, created 2026-12-11), so the
+link was dangling and the first gate pass on the merged tree failed with
+`'tsc' is not recognized as an internal or external command` in all three npm legs. `git status`
+showed nothing missing — `node_modules` is ignored — which is why the failure looked like redness in
+the code until the symlink was inspected. The repair is a toolchain restore, not a change to the
+unit: the link was removed and `npm ci` installed the lockfile's 6 packages
+(`res006-npm-ci.out`; `typescript` 5.9.3, `tsx`, `@types/node`, esbuild 0.28.2). No count was taken
+from the failed pass.
+
+### 9.2 The merge itself
+
+`7f0299147` is a `--no-ff` merge with parents `2ec8844ee` (this branch, docs-only successor of
+`768b46e42`) and `74a3db721` (main). Measured rather than assumed:
+
+* main's delta over the previously merged `829611d48` is one file,
+  `docs/deploy/PRODUCTION_VERCEL.md`; `git merge-tree --write-tree --name-only HEAD origin/main`
+  printed a tree OID and exited 0 before the merge, and the merge itself reported no conflict.
+* **None of the files this row cites differ between `768b46e42` and `7f0299147`** —
+  `git diff --name-only 768b46e42..HEAD -- activity_master_repository.py project_lifecycle_routes.py
+  p6_workspace_presentation.py preview/runtime.py workspace_read_provider.py
+  p6_resource_master_repository.py p6_field_registry_repository.py apps/web/src/main.ts` prints
+  nothing — so every line pointer in §3 and §8.5 holds verbatim on the final head.
+* The merge's entire non-`docs/` delta is main's own work: 14 files under
+  `src/construction_pm/scenario_*.py`, `apps/web/src/{workspace-view,scenario-merge-dialog}*` and
+  `tests/test_scenario_*.py`. RES-006 touches none of them.
+
+### 9.3 Gates on `7f0299147`
+
+| Run | Printed result | Transcript |
+| --- | --- | --- |
+| `compile()` sweep over the branch's Python delta from `4223ae865` | **40 files scanned, 0 failures**, exit 0 (40 rather than §8.3's 33 because main's scenario files joined the same range) | `res006-final-2026-12-13-compile-sweep.txt` |
+| column-consistency checker on the merged repository file | `RESULT=OK`, `CHECKER_EXIT=0`, `PRIMARY_ROW_INDEX=24`, suspend at row 22 and resume at row 23, `POSITIONAL_BOUNDARY_LITERALS=['0','5','9'] STALE=[]` | `res006-final-2026-12-13-merge-checker.txt` |
+| `npm run typecheck` | exit 0, no diagnostics | `res006-final-2026-12-13-typecheck.txt` |
+| `npm run build` | exit 0, esbuild `Done in 4727ms`; served `dist/web/src/main.bundle.js` = **5,254,614 bytes**, sha256 `663f34fdcd7d558bbc11a6ab53127f261f876debe55b9499bfb75815e44d7851` | `res006-final-2026-12-13-build.txt` |
+| `npm test` | **2138 tests / 11 suites / 2138 pass / 0 fail / 129029.27 ms**, then **16 tests / 16 pass / 0 fail / 839.74 ms** (one more client test than `768b46e42`'s 2137 — main's scenario work added it; the count is this run's own) | `res006-final-2026-12-13-npmtest.txt` |
+| the six backend suites the clause touches | **83 passed in 51.97 s** | `res006-final-2026-12-13-targeted.txt` |
+| module origin | first `PACKAGE_PATHS` entry and all three `MODULE_ORIGIN_*` lines resolve inside `cubi-line3-sch007\src` | `res006-final-2026-12-13-module-origin.txt` |
+
+### 9.4 Witnesses on `7f0299147`
+
+Two passes were needed, and both failures were in the harness rather than in the unit, so they are
+recorded here instead of being quietly re-run:
+
+* **The readiness probe lied.** The first pass launched the preview server and declared it ready
+  after one second, then both legs failed with `WinError 10061` and
+  `PREVIEW_DID_NOT_START: fetch failed`. The probe compared `curl -w %{http_code}` output against the
+  string `000` while also `|| echo 000`-ing on failure, so a refused connection printed `000000`,
+  which is not `000`, and the loop exited as though the port were bound. The server answers `/login`
+  after 6–9 s with a fresh database. The loop now accepts only a real `200/302/401/404`, and the
+  aborted pass is quoted nowhere as a count.
+* **Port 4190 is on the browser's restricted-port list.** With the probe fixed the served leg passed
+  (19/19) but the browser leg still could not reach the same server. `node:http` and `curl` both got
+  `HTTP 200` from `http://127.0.0.1:4190/preview/health`, while `fetch` on that URL failed with
+  `cause: bad port` — and on the unused neighbours 4188, 4189 and 4191 the same call failed one layer
+  lower, with `connect ECONNREFUSED`. That difference is the port number and not the server: nothing
+  is listening on those three, whereas on 4190 the request never leaves the URL parser, because the
+  port sits on Chromium's/undici's restricted-port list that this Node build also enforces. The run
+  moved to **port 4192**, verified reachable by node's own `fetch`, with a fresh database and a fresh
+  server, and the readiness gate now comes from that same `fetch` rather than from `curl`, so the two
+  witnesses can no longer be told "ready" on an address they cannot use. No threshold, bundle or
+  product setting was changed to get either leg green.
+
+| Witness | Result on `7f0299147` | Transcript |
+| --- | --- | --- |
+| served HTTP, 19 steps | **19 of 19 steps passed**, `SERVED_EXIT=0`; `res-006-served-final.json` records `"tested_code_sha": "7f0299147a881a83caab5f657113f701cc437446"` — the full SHA of the head this section measures. The refusals are in the transcript: stale write → `409 REVISION_CONFLICT` with the stored value and revision untouched, unregistered id → `400 P6_ACTIVITY_PRIMARY_RESOURCE_NOT_FOUND`, delete while referenced → `409 RESOURCE_IN_USE` with `activity_primary_resources: 1`, delete after clearing → `200` | `res006-served-witness-final.txt`, `res-006-served-final.json` |
+| browser, 11 scenarios | **11 of 11 scenarios passed**, `BROWSER_EXIT=0`; `res006-primary-resource-v26-final.json` records `"testedCodeSha": "7f0299147"`, `"passed": 11`, `"failed": 0`, 0 exceptions and 0 console errors, and scenario 11 is the run-wide "no unexpected exception, console error or 5xx" check. All eight PNGs in the bundle carry this run's timestamp (19:49), and the run's own proof is the JSON's `testedCodeSha` rather than the frames: seven of the eight re-rendered byte-identical to `768b46e42`'s pass because those screens are deterministic, and `09-cleared-en-1440.png` differs by 40 bytes | `res006-browser-witness-final.txt`, `res006-primary-resource-v26-final.json` |
+
+The server closed cleanly at the end of the run (`SERVER_CLOSED`), on its own SQLite file under
+`%LOCALAPPDATA%\cubi-gates`, not on the deployed app.
+
+### 9.5 CI on the closing head
+
+CI ran on `7f0299147` itself, the head both witnesses measured — not on a docs-only successor as in
+§8.6 — because the branch was fast-forward-pushed before any further commit. The watcher settled at
+poll 10, 2026-12-13T16:38:27Z (`res006-ci-7f0299147.txt`), and the two API objects are recorded apart:
+
+* `GET /commits/7f0299147/check-runs` reports `TOTAL=10` and **all ten `completed :: success`**:
+  `test (3.11)` 16:37:44Z, `test (3.12)` 16:30:31Z, `test (3.13)` 16:36:40Z, `postgres` 16:23:00Z,
+  `web` 16:24:34Z, `typecheck (apps/client-sync)` 16:22:01Z, `typecheck (apps/mobile)` 16:21:57Z,
+  `typecheck (apps/desktop)` 16:22:08Z, `typecheck (apps/web)` 16:22:47Z,
+  `Vercel Preview Comments` 16:22:26Z.
+* the separate commit-status API reports `combined=success` with
+  `Vercel – cubi-web-preview :: success :: "Deployment has completed"`, so the account quota that
+  §5.3 carried on `b4122a70a`, `d6556c956` and `cdb33e7d5` is absent here too.
+
+Nothing is red on this head in either object. The whole-suite number is the remaining line:
+`res006-full-pytest-final.sh` ran `pytest -q -p no:cacheprovider` over this checkout with
+`PYTHONPATH` set to its own `src`, writing `res006-pytest-final.txt` beside the other
+`7f0299147` transcripts. It is the first whole-suite count attached to this row — §8.4 deliberately
+carried none, because the run on `768b46e42` was ended by the planned restart at 79%. §9.6 records what
+that run printed, including the one failure in it.
+
+### 9.6 The whole-suite result and the one red mark in it
+
+The run ended `1 failed, 8191 passed, 394 skipped, 33 warnings, 17 subtests passed in 5175.30s
+(1:26:15)`, `FULL_PYTEST_EXIT=1`. It is recorded as it printed, not as a pass.
+
+The failure is `tests/test_document_scan_http.py::test_concurrent_scans_return_independent_verdicts`,
+which raises `DocumentScanUnavailable: SCANNER_UNAVAILABLE` out of
+`src/construction_pm/document_scan_http.py:131` after the test's own
+`ThreadingHTTPServer` recorder died writing its response:
+
+```
+File "…\tests\test_document_scan_http.py", line 52, in do_POST
+    self.wfile.write(RECORDER.response)
+File "…\Lib\socketserver.py", line 845, in write
+    self._sock.sendall(b)
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+```
+
+Four such aborts appear on stderr, immediately after the `[ 49%]` progress marker; the run's first
+half is where the socket layer failed, and the summary attributes one of them to the assertion. The
+attribution of this failure to anything other than the host is ruled out by measurement:
+
+* **The code is not this unit's.** `git diff --quiet origin/main..HEAD --
+  tests/test_document_scan_http.py src/construction_pm/document_scan_http.py
+  src/construction_pm/document_scan.py` prints nothing (both the test and the module are byte-identical
+  to main), and `git diff --name-only 4223ae865..HEAD | grep -i document_scan` returns no files —
+  this branch touches nothing in that subsystem. The test was added on 2026-11-13 by `b80dd8f7b`
+  (PR #1843), another line's work.
+* **It passes on this head when re-run.** `tests/test_document_scan_http.py` alone: `9 passed in
+  3.81s`; the named test alone, five consecutive times: `1 passed in 1.51 / 1.81 / 2.17 / 2.26 /
+  1.76 s` — six green re-runs, in a transcript of their own
+  (`res006-final-2026-12-13-reflap-document-scan.txt` for the file re-run). Those re-runs happened
+  while ISSUE-002's own whole-suite pass was already saturating the same four threads, so they are not
+  a "quieter machine" result.
+* **CI's three Python legs are green on the very same head** (`res006-ci-7f0299147.txt`, §9.5):
+  `test (3.11)` / `test (3.12)` / `test (3.13)` all `completed :: success`, and that workflow runs the
+  repository suite. So the same code with the same test is green in CI and red once locally on a
+  `WinError 10053` from a loopback socket — which is what a saturated 2-core host does to a
+  thread-per-request test server, and the reason this row keeps the local whole-suite count separate
+  from the gate figures.
+
+No product file, threshold, fixture or setting was changed for this result; nothing was re-run into
+submission. The honest statement on the row is the one written there: **8,191 passed / 394 skipped /
+1 failed**, with that one failure being main's own loopback-socket flake, green in six re-runs and in
+CI on this head.
+
+### 9.7 Merge of #2406
+
+The owner pre-authorized this merge for the point at which every real check on the final head was green.
+At the time of writing that set is: gates §9.3 (compile sweep, column checker, typecheck, build, client
+suites, targeted suites, module origin), witnesses §9.4 (19 of 19 and 11 of 11, both stamped with this
+head), CI §9.5 (ten check runs and the commit status, both objects green), and the whole suite §9.6 —
+whose single red is main's own loopback test, green in six re-runs on this head and green across CI's
+three Python legs. GitHub reports the PR `mergeable=MERGEABLE` / `mergeStateStatus=CLEAN` with
+`headRefOid=7f0299147a881a83caab5f657113f701cc437446` while `refs/heads/main` is still `74a3db721`, the
+commit already carried as this head's second parent, so the merge introduces no delta beyond what is
+measured above.
+
+It is executed as a squash, never as a direct push to `main` and never with force, so the commit that
+lands carries the tree this section measured. The landing SHA is recorded in the same day's §2.1 history
+row rather than here: that row is written after main moves, and a SHA quoted before the merge would be a
+prediction rather than a measurement.
+
