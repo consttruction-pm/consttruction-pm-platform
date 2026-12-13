@@ -161,7 +161,7 @@ async function stored(page) {
   }));
 }
 
-/** Real editing only: native mouse focus, Backspace to clear, CDP insertText, Tab out of the field. */
+/** Real editing only: native mouse focus, select-all, a real Backspace, CDP insertText, Tab out. */
 async function typeInto(page, selector, text) {
   await page.realClick(selector);
   const focused = await page.evaluate(`(() => {
@@ -169,16 +169,35 @@ async function typeInto(page, selector, text) {
     return el && el.matches("input") ? (el.getAttribute("data-milestone-field") ?? el.getAttribute("name") ?? "input") : "nothing focused";
   })()`);
   assert(focused !== "nothing focused", `focus refused at ${selector}`);
+  // The click can land the caret mid-text, and Backspace then only eats the head of it. Select first,
+  // delete with a real key, and only then type - the field is cleared the way a user clears it.
+  await page.evaluate("(() => document.activeElement?.select?.())()");
   for (let guard = 0; guard < 60; guard += 1) {
     if (await page.evaluate(`(() => document.activeElement?.value === "")()`)) break;
     await page.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
     await page.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+  }
+  if (await page.evaluate(`(() => document.activeElement?.value !== "")()`)) {
+    throw new Error(`ASSERTION_FAILED: field at ${selector} could not be cleared, still holds ${await page.evaluate("(() => document.activeElement?.value)()")}`);
   }
   if (text) await page.cdp.send("Input.insertText", { text });
   await page.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await page.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await sleep(220);
   return focused;
+}
+
+/** The Completed column is a checkbox, so the harness clicks it when it disagrees - both directions. */
+async function setCompleted(page, index, want) {
+  const row = index + 1;
+  const is = await page.evaluate(`(() => document.querySelectorAll('${PANEL} tbody tr[data-wbs-milestone-row]')[${index}]?.querySelector('[data-milestone-field="completed"]')?.checked ?? null)`);
+  if (is === null) throw new Error(`ASSERTION_FAILED: no completed box on row ${row}`);
+  if (is === Boolean(want)) return { clicked: false, before: is, after: is };
+  await page.realClick(rowSelector(row, "completed"));
+  await sleep(180);
+  const after = await page.evaluate(`(() => document.querySelectorAll('${PANEL} tbody tr[data-wbs-milestone-row]')[${index}]?.querySelector('[data-milestone-field="completed"]')?.checked ?? null)`);
+  assert(after === Boolean(want), `row ${row} checkbox click did not take: ${is} -> ${after}`);
+  return { clicked: true, before: is, after };
 }
 
 const clickPanel = (page, selector) => page.evaluate(`(() => {
@@ -257,14 +276,7 @@ async function setGrid(page, items) {
     await typeInto(page, rowSelector(index + 1, "id"), item.id);
     await typeInto(page, rowSelector(index + 1, "name"), item.name);
     await typeInto(page, rowSelector(index + 1, "weight"), String(item.weight));
-    if (item.completed) {
-      await page.evaluate(`(() => {
-        const box = document.querySelectorAll('${PANEL} tbody tr[data-wbs-milestone-row]')[${index}].querySelector('[data-milestone-field="completed"]');
-        box.checked = true;
-        box.dispatchEvent(new Event("input", { bubbles: true }));
-      })()`);
-      await sleep(120);
-    }
+    await setCompleted(page, index, item.completed);
   }
   const posted = await saveGrid(page);
   const gridAfter = await readGrid(page);
@@ -593,6 +605,7 @@ async function main() {
         await typeInto(page, rowSelector(index + 1, "id"), wanted[index].id);
         await typeInto(page, rowSelector(index + 1, "name"), wanted[index].name);
         await typeInto(page, rowSelector(index + 1, "weight"), String(wanted[index].weight));
+        await setCompleted(page, index, wanted[index].completed);
       }
       const typed = await readGrid(page);
       const posted = await saveGrid(page);
@@ -600,7 +613,8 @@ async function main() {
       check(
         "s7-grid-holds-own-values",
         "each row kept the value typed into it and no other row",
-        typed.rows.every((row, index) => row.id === wanted[index].id && row.name === wanted[index].name && String(row.weight) === String(wanted[index].weight)),
+        typed.rows.every((row, index) => row.id === wanted[index].id && row.name === wanted[index].name
+          && String(row.weight) === String(wanted[index].weight) && Boolean(row.completed) === wanted[index].completed),
         { typed: typed.rows.map((row) => ({ id: row.id, name: row.name, weight: row.weight })) },
       );
       check(
