@@ -2240,6 +2240,15 @@ export function renderDesktopShell(
       end: typeof field.selectionEnd === "number" ? field.selectionEnd : null,
     };
   })();
+  if (carriedDialog && pressesInCarriedDialog > 0) {
+    // A finger is down inside the dialog this render would rebuild. Writing now would take the pressed
+    // control out of the document, and Chrome then delivers the release without a click - the press
+    // reads as a dead button. The newest state is held and rendered once the gesture is over.
+    pendingShellRenders.set(host, { state, handlers });
+    pendingShellHosts.add(host);
+    return;
+  }
+  pendingShellHosts.delete(host);
   const layout = state.layout ?? { groupBy: state.capabilities.groupByWbs ? "wbs" : "none", ganttScale: "day", showRelationships: true, density: "compact" };
   const chrome = {
     locale: state.locale,
@@ -2946,16 +2955,53 @@ function bindUserDrivenMarks(): void {
   if (userDrivenMarksBound || typeof document === "undefined") return;
   userDrivenMarksBound = true;
   for (const type of USER_DRIVEN_EVENT_TYPES) document.addEventListener(type, markUserDrivenDispatch, true);
+  document.addEventListener("pointerdown", (event) => {
+    if (carriedDialogOf(event.target)) pressesInCarriedDialog += 1;
+  }, true);
+  document.addEventListener("pointerup", releaseCarriedDialogPress, true);
+  document.addEventListener("pointercancel", releaseCarriedDialogPress, true);
 }
 
 /**
- * Dialogs whose on-screen content survives a render the person did not cause. Page Setup is the one:
- * its fields exist only in the DOM, so a rebuild from the register dropped the visible tab and any
- * number being typed, and detached the control an in-flight pointer press had already found - the
- * page then saw a mouse-down with no click. A render caused by the dialog's own button is not
- * carried, because that one has to show the values just applied.
+ * Dialogs whose content survives a render the person did not cause. Page Setup is the one: its fields
+ * exist only in the DOM, so a rebuild from the register dropped the visible tab and any number being
+ * typed. A render caused by the dialog's own button is not carried, because that one has to show the
+ * values just applied.
  */
 const DIALOGS_CARRIED_ACROSS_RENDERS = new Set(["page-setup"]);
+
+/**
+ * Presses held inside a carried dialog, and the renders that arrived while one was down. A mouse-down
+ * node that is taken out of the document before the release strands the gesture: the witness sees
+ * pointer-down, mouse-down, pointer-up and mouse-up all on the right control and no click at all. So
+ * a repaint that would move that subtree waits for the gesture to end and lands one task later, after
+ * the click has been dispatched.
+ */
+let pressesInCarriedDialog = 0;
+const pendingShellRenders = new WeakMap<HTMLElement, { state: DesktopShellState; handlers: DesktopShellHandlers }>();
+const pendingShellHosts = new Set<HTMLElement>();
+
+function flushPendingShellRenders(): void {
+  for (const host of [...pendingShellHosts]) {
+    pendingShellHosts.delete(host);
+    const pending = pendingShellRenders.get(host);
+    if (!pending || !host.isConnected) continue;
+    renderDesktopShell(host, pending.state, pending.handlers);
+  }
+}
+
+function releaseCarriedDialogPress(): void {
+  if (pressesInCarriedDialog <= 0) return;
+  pressesInCarriedDialog -= 1;
+  // After the click this release produces, not during it.
+  setTimeout(flushPendingShellRenders, 0);
+}
+
+function carriedDialogOf(node: EventTarget | null): boolean {
+  if (!(node instanceof Element)) return false;
+  const dialog = node.closest<HTMLDialogElement>("dialog[data-desktop-dialog]");
+  return Boolean(dialog && dialog.open && DIALOGS_CARRIED_ACROSS_RENDERS.has(dialog.dataset.desktopDialog ?? ""));
+}
 
 /**
  * Shell keyboard handling is registered on `document`, not on the host element.
