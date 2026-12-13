@@ -415,7 +415,7 @@ export const SCHEDULING_REFERENCE_CATALOG = {
         "Tertiary"
       ],
       "status": "MAPPED_NOT_PROVEN",
-      "gap": "Project/primary/secondary/tertiary baseline identity, scoped reads, revision conflicts and immutable baseline-activity values are implemented and tested against both SQLite and PostgreSQL repositories. Still open: converting another project into a baseline, selective baseline update (#1483 scope) and assignment of baselines to live project summary fields."
+      "gap": "Project/primary/secondary/tertiary baseline identity, scoped reads, revision conflicts and immutable baseline-activity values are implemented and tested against both SQLite and PostgreSQL repositories. Summary-role assignment (with explicit reassignment and audit history) and atomic cross-project conversion now exist over versioned contract/API/HTTP boundaries. Still open: Version 26 reference fixtures for assign/convert, selective baseline update (#1483 scope), and PostgreSQL execution from CI."
     },
     {
       "id": "BAS-002",
@@ -1041,6 +1041,25 @@ export const SCHEDULING_REFERENCE_CATALOG = {
       "gap": "A dedicated issue record/repository, duration/history behavior and every issue UI operation were not verified in the current CUBI code scan."
     },
     {
+      "id": "ISSUE-002",
+      "area": "Project controls / Issues",
+      "feature": "Issue Navigator across projects and jump to the record",
+      "semantics": "One window lists issues from every project the signed-in session can see, each row carrying the project it came from, and selecting a row opens that record in its own project rather than the project the shell happens to show. The default view is open work only; filters are validated against the stored vocabulary, and a project that cannot be read is reported instead of silently dropped.",
+      "options": [
+        "Scope: every visible project or one named project",
+        "State open/all",
+        "Status",
+        "Priority",
+        "Owner",
+        "Issue type",
+        "Free-text search",
+        "Result limit",
+        "Open the issue / activity / WBS from the row"
+      ],
+      "status": "MAPPED_NOT_PROVEN",
+      "gap": "Parity with reference scheduler's navigator columns, saved filters and the Tracking/Resources/Notify buttons is not proven; across projects the jump opens the destination window and lands on the issue record, but selecting the activity or WBS element named by a foreign row is not implemented."
+    },
+    {
       "id": "THRESH-001",
       "area": "Project controls / Thresholds",
       "feature": "Threshold definitions and threshold-generated issues",
@@ -1137,7 +1156,7 @@ export const SCHEDULING_REFERENCE_CATALOG = {
         "Financial/reporting period"
       ],
       "status": "MAPPED_NOT_PROVEN",
-      "gap": "EV/PV/AC/BAC are selected from one immutable baseline-activity snapshot and one explicit status/Data Date, with the persisted read model composing current percent complete and period/expense actual cost without reading live activity rows during measurement. Activity, WBS and project expense costs are attributed to their own rollup or the project total rather than being dropped or spread across activities, and a WBS adjustment must reference a baseline WBS. Activity-level techniques ACTIVITY_PERCENT_COMPLETE, CUSTOM_PERCENT_COMPLETE, ZERO_HUNDRED and FIFTY_FIFTY are implemented; WBS_MILESTONE fails closed until milestone facts exist. Planned Value currently uses the explicit LINEAR_WORKING_DAYS_ACTIVITY_BUDGET distribution and records that method in every result. Still open: per-WBS technique inheritance/overrides, weighted WBS milestones, resource-curve or manual future-period PV buckets, multi-currency/financial-period conversion (a mixed-currency input fails closed), and Version 26 parity fixtures for these remaining methods."
+      "gap": "EV/PV/AC/BAC are selected from one immutable baseline-activity snapshot and one explicit status/Data Date, with the persisted read model composing current percent complete and period/expense actual cost without reading live activity rows during measurement. Activity, WBS and project expense costs are attributed to their own rollup or the project total rather than being dropped or spread across activities, and a WBS adjustment must reference a baseline WBS. Activity-level techniques ACTIVITY_PERCENT_COMPLETE, CUSTOM_PERCENT_COMPLETE, ZERO_HUNDRED and FIFTY_FIFTY are implemented; WBS technique inheritance/overrides, weighted milestones, explicit future-period PV buckets, resource-curve PV and assignment-level cost decomposition are implemented and persisted through the read model. Planned Value records its explicit method in every result. The versioned HTTP boundary accepts only the baseline/Data Date/currency/ETC selection and typed WBS settings; planned values, progress and costs always come from persisted facts. Still open: multi-currency conversion (a mixed-currency input fails closed), historical per-period percent-complete persistence, and Version 26 fixture equivalence for the implemented methods."
     },
     {
       "id": "SCH-014",
