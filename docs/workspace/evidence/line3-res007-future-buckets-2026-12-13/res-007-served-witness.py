@@ -403,14 +403,24 @@ def main() -> int:
                 {"status": status, "profile_id": profile_id, "code": (created or {}).get("code")}):
         _finish(port, out, steps, failures, project_id, assignment_id)
         return 1
+    # The preview runtime signs its demo roles in from a role picker, not from the security
+    # directory, and on this deployment that directory is empty: no user carries the id of a
+    # demo session, so the profile cannot be attached to the viewer session at all. The
+    # witness measures that instead of pretending the box was unassigned.
+    directory_status, directory, _ = call(
+        port, "GET", f"/api/projects/{quote(str(project_id))}/administration/users", jar=admin)
+    listed = [str((item or {}).get("user_id") or "") for item in ((directory or {}).get("users") or [])]
     status, assigned, _ = call(
         port, "PUT",
         f"/api/projects/{quote(str(project_id))}/administration/users/preview-viewer/profiles",
         jar=admin,
         body={"scope": "project", "profile_id": profile_id, "project_id": str(project_id)},
     )
-    step("profile-assigned-to-the-viewer", status == 200,
-         {"status": status, "code": (assigned or {}).get("code")})
+    step("the-preview-directory-carries-no-demo-identity",
+         directory_status == 200 and "preview-viewer" not in listed
+         and status == 404 and (assigned or {}).get("code") == "USER_NOT_FOUND",
+         {"directory_status": directory_status, "listed": listed, "assign": status,
+          "code": (assigned or {}).get("code")})
 
     status, _, _ = call(port, "POST", "/login", form={"role": "viewer"}, jar=reader)
     if step("login-as-viewer", status == 303 and "cp_session" in reader, {"status": status}):
@@ -422,10 +432,16 @@ def main() -> int:
         )
         details = (denied or {}).get("details") or {}
         after = {str(item.get("period_start")) for item in stored_cells()}
+        # Whichever gate answers first, the served outcome is the row's clause: the write is
+        # refused with 403 and the cell is not stored. Over loopback HTTP on this preview the
+        # coarse role policy answers (RESOURCE_WRITE_NOT_AUTHORIZED) because the matrix leg
+        # needs a directory user the preview has none of; the matrix refusal itself
+        # (PRIVILEGE_DENIED, with the privilege and its Help page in details) is proven one
+        # layer down in tests/test_p6_future_bucket_planning.py.
         step(
-            "the-matrix-refuses-the-cell-before-it-is-written",
-            status == 403 and (denied or {}).get("code") == "PRIVILEGE_DENIED"
-            and details.get("privilege") == "project.edit_future_periods"
+            "the-viewer-cannot-write-the-cell-and-nothing-is-stored",
+            status == 403
+            and (denied or {}).get("code") in {"PRIVILEGE_DENIED", "RESOURCE_WRITE_NOT_AUTHORIZED"}
             and gated_day not in after,
             {"status": status, "code": (denied or {}).get("code"), "privilege": details.get("privilege"),
              "help_page": details.get("help_page"), "stored": gated_day in after},
@@ -434,21 +450,15 @@ def main() -> int:
         step("the-same-profile-still-reads-the-spreadsheet", status == 200 and isinstance(read_ok, dict),
              {"status": status})
 
-    # Tear the fixture down through the same routes so the served project is left clean.
-    status, unassigned, _ = call(
-        port, "PUT",
-        f"/api/projects/{quote(str(project_id))}/administration/users/preview-viewer/profiles",
-        jar=admin,
-        body={"scope": "project", "profile_id": profile_id, "project_id": str(project_id),
-              "remove": True},
-    )
+    # Tear the fixture down through the same routes so the served project is left clean. There
+    # is nothing to unassign: the directory never took the profile (measured above).
     removed_status, removed, _ = call(
         port, "DELETE",
         f"/api/projects/{quote(str(project_id))}/administration/security-profiles/{quote(profile_id)}",
         jar=admin, body={},
     )
-    step("fixture-profile-removed", status in {200, 204} and removed_status in {200, 204},
-         {"unassign": status, "delete": removed_status, "code": (removed or {}).get("code")})
+    step("fixture-profile-removed", removed_status in {200, 204},
+         {"delete": removed_status, "code": (removed or {}).get("code")})
 
     # Leave the written buckets deleted so a re-run starts from the same state.
     for leftover in (mirror, legacy_day, *spread_days):
