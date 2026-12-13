@@ -2565,6 +2565,12 @@ def open_preview_runtime(
         wbs_master_repository=repositories.wbs,
         tracking_resource_assignment_repository=repositories.resource_assignments,
         tracking_resource_repository=repositories.resources,
+        # The Resource Explorer pane also reads the time-phased assignment values
+        # and the role dictionary (Help Ch. 8, printed pp. 13/16/17 of 31).
+        tracking_resource_period_repository=repositories.resource_periods,
+        tracking_role_repository=repositories.roles,
+        tracking_role_dictionary_repository=repositories.role_dictionary,
+        tracking_resource_security=resource_security,
         workspace_read_v2_service=workspace_v2_service,
         relationship_master_repository=repositories.relationships,
         constraint_master_repository=repositories.constraints,

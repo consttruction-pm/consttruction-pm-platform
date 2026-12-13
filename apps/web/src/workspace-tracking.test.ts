@@ -13,6 +13,7 @@ import {
 
 const context: ProjectContext = { tenant_id: "T-1", project_id: "P-1", revision: 7 };
 const BASE = "/api/projects/P-1/tracking/read";
+const EXPLORER_BASE = "/api/projects/P-1/tracking/resource-explorer";
 
 type Call = { method: string; path: string; body?: unknown };
 
@@ -269,6 +270,14 @@ function mountHost(): {
         if (selector === "[data-tracking-action='refresh']" && dataset.trackingAction === "refresh") {
           return withClosest;
         }
+        if (selector === "[data-explorer-view]" && dataset.explorerView) return withClosest;
+        if (selector === "[data-explorer-action]" && dataset.explorerAction) return withClosest;
+        if (
+          selector === "[data-explorer-element],[data-explorer-group]" &&
+          (dataset.explorerElement || dataset.explorerGroup)
+        ) {
+          return withClosest;
+        }
         return null;
       },
     };
@@ -282,6 +291,11 @@ function mountHost(): {
 }
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Paths the page requested for one endpoint, so the explorer reads interleave safely. */
+function pathsTo(calls: Call[], prefix: string): string[] {
+  return calls.filter((call) => call.path.startsWith(prefix)).map((call) => call.path);
+}
 
 test("mounted page renders the summary, row values and each presentation", async () => {
   const stub = transport(() => ({ ok: true, data: payload() }));
@@ -297,7 +311,7 @@ test("mounted page renders the summary, row values and each presentation", async
   assert.match(host.innerHTML, /data-activity-id="A110"[^>]*data-critical="true"/);
   assert.match(host.innerHTML, /2026-09-20/);
   assert.match(host.innerHTML, /data-tracking-project>P-1/);
-  assert.equal(stub.calls[0].path, `${BASE}?scale=week&sort=start&direction=asc`);
+  assert.equal(pathsTo(stub.calls, BASE)[0], `${BASE}?scale=week&sort=start&direction=asc`);
 
   click({ dataset: { trackingView: "bar-chart" } });
   assert.match(host.innerHTML, /data-tracking-bars/);
@@ -306,13 +320,18 @@ test("mounted page renders the summary, row values and each presentation", async
   assert.match(host.innerHTML, /data-tracking-profile-bars/);
   click({ dataset: { trackingView: "resource-analysis" } });
   assert.match(host.innerHTML, /data-tracking-resource-unavailable/);
+  // Entering the Resource Analysis layout materialises the left-hand explorer pane
+  // (printed p. 12 of 31), which is its own read.
+  assert.match(host.innerHTML, /data-explorer-view="resource"/);
+  assert.equal(pathsTo(stub.calls, EXPLORER_BASE).length, 1);
 
   change({ name: "tracking-scale", value: "month" });
   await tick();
-  assert.equal(stub.calls[1].path, `${BASE}?scale=month&sort=start&direction=asc`);
+  assert.equal(pathsTo(stub.calls, BASE)[1], `${BASE}?scale=month&sort=start&direction=asc`);
   change({ name: "tracking-group", value: "wbs" });
   await tick();
-  assert.equal(stub.calls[2].path, `${BASE}?scale=month&group_by=wbs&sort=start&direction=asc`);
+  assert.equal(pathsTo(stub.calls, BASE)[2], `${BASE}?scale=month&group_by=wbs&sort=start&direction=asc`);
+  assert.match(pathsTo(stub.calls, EXPLORER_BASE).at(-1) ?? "", /scale=month/);
 });
 
 test("mounted page renders WBS groups and authoritative resource rows", async () => {
@@ -353,4 +372,329 @@ test("mounted page states the server error honestly and offers refresh", async (
   assert.match(host.innerHTML, /No schedule has been published/);
   assert.doesNotMatch(host.innerHTML, /data-tracking-summary/);
   assert.match(host.innerHTML, /data-tracking-action="refresh"/);
+});
+
+// --- TRK-003 Resource Explorer pane ------------------------------------------
+
+const EXPLORER_COLUMNS = [
+  "resource_id",
+  "name",
+  "resource_type",
+  "primary_role",
+  "assignment_count",
+  "planned_units",
+  "actual_units",
+  "remaining_units",
+];
+
+function explorerElements(): Record<string, unknown>[] {
+  return [
+    {
+      key: "resource:R-1",
+      kind: "resource",
+      resource_id: "R-1",
+      name: "Crew",
+      resource_type: "labor",
+      primary_role: "WORK",
+      assignment_count: 2,
+      planned_units: "16",
+      actual_units: "8",
+      remaining_units: "8",
+      tree_level: 0,
+      group_key: null,
+      periods: [],
+    },
+    {
+      key: "resource:R-2",
+      kind: "resource",
+      resource_id: "R-2",
+      name: "Pump",
+      resource_type: "material",
+      primary_role: null,
+      assignment_count: 1,
+      planned_units: "4",
+      actual_units: "0",
+      remaining_units: "4",
+      tree_level: 1,
+      group_key: null,
+      periods: [{ bucket: "2026-10-05", units: "4", cost: "40" }],
+    },
+  ];
+}
+
+function explorerPayload(selected: string[] = []): Record<string, unknown> {
+  const known = selected.filter((key) => key === "resource:R-1" || key === "resource:R-2");
+  const resolved = known.includes("resource:R-1") ? known : [];
+  return {
+    contract_version: "resource-explorer.v1",
+    scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 7 },
+    basis: {
+      assignments: "persisted_assignments",
+      periods: "persisted_assignment_periods",
+      resource_master: "persisted_resource_master",
+      primary_role: "role_dictionary_primary_flag",
+      scope: "project",
+    },
+    divergence: [
+      { code: "ENTERPRISE_FILTER_SCOPE_PROJECT", detail: "Explorer scope is the current project." },
+    ],
+    security: null,
+    columns: EXPLORER_COLUMNS.map((field) => ({ field, numeric: field !== "name" && field !== "resource_type" })),
+    elements: explorerElements(),
+    groups: [],
+    totals: {
+      planned_units: "20",
+      actual_units: "8",
+      remaining_units: "12",
+      assignment_count: 3,
+      activity_count: 2,
+      currency: "USD",
+      periods: [],
+    },
+    selection: {
+      requested: selected,
+      resolved,
+      unknown: known.length === resolved.length ? [] : selected,
+      superseded: [],
+      resource_ids: resolved.length ? ["R-1"] : [],
+      period_basis: resolved.length ? "persisted_assignment_periods" : "none_selected",
+      totals: {
+        planned_units: "16",
+        actual_units: "8",
+        remaining_units: "8",
+        assignment_count: 2,
+        activity_count: 1,
+        currency: "USD",
+        periods: [{ bucket: "2026-10-05", units: "16", cost: "1600" }],
+      },
+    },
+    warnings: [],
+  };
+}
+
+function rolePayload(): Record<string, unknown> {
+  const base = explorerPayload();
+  return {
+    ...base,
+    columns: ["role_id", "name", "resource_count", "assignment_count", "planned_units"].map((field) => ({
+      field,
+      numeric: field !== "role_id" && field !== "name",
+    })),
+    elements: [
+      {
+        key: "role:WORK",
+        kind: "role",
+        role_id: "WORK",
+        name: "Workers",
+        resource_count: 1,
+        resource_ids: ["R-1"],
+        assignment_count: 3,
+        planned_units: "20",
+        group_key: null,
+        periods: [],
+      },
+    ],
+    totals: { planned_units: "20", assignment_count: 3, activity_count: 2, currency: "USD", periods: [] },
+    basis: {
+      assignments: "persisted_assignments",
+      periods: "persisted_assignment_periods",
+      resource_master: "persisted_resource_master",
+      roles: "role_dictionary",
+      role_membership: "role_dictionary_resources",
+      scope: "project",
+    },
+  };
+}
+
+function twoResources(): Record<string, unknown> {
+  const base = availableResources();
+  return {
+    ...base,
+    resources: [
+      ...(base.resources as Record<string, unknown>[]),
+      {
+        resource_id: "R-2",
+        resource_name: "Pump",
+        resource_type: "material",
+        assignment_count: 1,
+        activity_count: 1,
+        planned_units: "4",
+        actual_units: "0",
+        remaining_units: "4",
+        planned_cost: "40",
+        actual_cost: "0",
+        remaining_cost: "40",
+        currency: "USD",
+      },
+    ],
+  };
+}
+
+function queryOf(path: string): URLSearchParams {
+  return new URLSearchParams(path.slice(path.indexOf("?") + 1));
+}
+
+function explorerTransport(
+  respond: (query: URLSearchParams) => ApiResult<unknown>,
+): { transport: ApiTransport; calls: Call[] } {
+  const calls: Call[] = [];
+  const send = (method: string) => async (path: string, body?: unknown) => {
+    calls.push({ method, path, body });
+    if (path.startsWith(EXPLORER_BASE)) {
+      return respond(queryOf(path));
+    }
+    return { ok: true, data: payload({ resource_analysis: twoResources() }) };
+  };
+  return {
+    calls,
+    transport: {
+      get: send("GET"),
+      post: send("POST"),
+      patch: send("PATCH"),
+      delete: send("DELETE"),
+    } as unknown as ApiTransport,
+  };
+}
+
+function lastExplorerPath(calls: Call[]): string {
+  return pathsTo(calls, EXPLORER_BASE).at(-1) ?? "";
+}
+
+test("the explorer pane is only read once the Resource Analysis layout is open", async () => {
+  const stub = explorerTransport(() => ({ ok: true, data: explorerPayload() }));
+  const { host, click } = mountHost();
+  mountWorkspaceTrackingPage(host, { transport: stub.transport, context, locale: "en" });
+  await tick();
+  assert.equal(pathsTo(stub.calls, EXPLORER_BASE).length, 0);
+  assert.doesNotMatch(host.innerHTML, /data-explorer-pane/);
+
+  click({ dataset: { trackingView: "resource-analysis" } });
+  await tick();
+  assert.match(host.innerHTML, /data-explorer-pane/);
+  assert.match(host.innerHTML, /data-explorer-element="resource:R-1"/);
+  assert.match(host.innerHTML, /data-explorer-element="resource:R-2"/);
+  assert.match(host.innerHTML, /data-explorer-totals/);
+  assert.match(lastExplorerPath(stub.calls), /view=resource&filter=current_project&group=level/);
+});
+
+test("clicking an explorer element scopes the layout rows and the layout totals", async () => {
+  const stub = explorerTransport((query) => {
+    const selected = (query.get("selected") ?? "").split(",").filter(Boolean);
+    return { ok: true, data: explorerPayload(selected) };
+  });
+  const { host, click } = mountHost();
+  mountWorkspaceTrackingPage(host, { transport: stub.transport, context, locale: "en" });
+  await tick();
+  click({ dataset: { trackingView: "resource-analysis" } });
+  await tick();
+  assert.match(host.innerHTML, /data-tracking-resource="R-2"/);
+  assert.doesNotMatch(host.innerHTML, /Selection total/);
+
+  click({ dataset: { explorerElement: "resource:R-1" } });
+  await tick();
+  assert.match(decodeURIComponent(lastExplorerPath(stub.calls)), /selected=resource:R-1/);
+  assert.match(host.innerHTML, /data-tracking-resource="R-1" data-explorer-scoped="true"/);
+  assert.doesNotMatch(host.innerHTML, /data-tracking-resource="R-2"/);
+  assert.match(host.innerHTML, /Selection total/);
+  assert.match(host.innerHTML, /data-explorer-selection/);
+  assert.match(host.innerHTML, /data-explorer-period="2026-10-05"/);
+
+  click({ dataset: { explorerAction: "clear-selection" } });
+  await tick();
+  assert.doesNotMatch(lastExplorerPath(stub.calls), /selected=/);
+  assert.match(host.innerHTML, /data-tracking-resource="R-2"/);
+});
+
+test("Select View By Role refetches the projection and drops the resource-only grouping", async () => {
+  const stub = explorerTransport((query) => ({
+    ok: true,
+    data: query.get("view") === "role" ? rolePayload() : explorerPayload(),
+  }));
+  const { host, click } = mountHost();
+  mountWorkspaceTrackingPage(host, { transport: stub.transport, context, locale: "en" });
+  await tick();
+  click({ dataset: { trackingView: "resource-analysis" } });
+  await tick();
+  assert.match(host.innerHTML, /<option value="primary_role"/);
+
+  click({ dataset: { explorerView: "role" } });
+  await tick();
+  assert.match(lastExplorerPath(stub.calls), /view=role/);
+  assert.match(host.innerHTML, /data-explorer-element="role:WORK"/);
+  assert.doesNotMatch(host.innerHTML, /<option value="primary_role"/);
+});
+
+test("customize conditions reach the projection as one JSON array", async () => {
+  const stub = explorerTransport(() => ({ ok: true, data: explorerPayload() }));
+  const { host, click, change } = mountHost();
+  mountWorkspaceTrackingPage(host, { transport: stub.transport, context, locale: "en" });
+  await tick();
+  click({ dataset: { trackingView: "resource-analysis" } });
+  await tick();
+
+  change({ name: "explorer-filter", value: "customize" });
+  await tick();
+  assert.match(lastExplorerPath(stub.calls), /filter=customize/);
+  assert.doesNotMatch(lastExplorerPath(stub.calls), /filter_rows=/);
+
+  click({ dataset: { explorerAction: "add-filter-row" } });
+  change({ name: "explorer-filter-field-0", value: "name" });
+  change({ name: "explorer-filter-op-0", value: "is one of" });
+  change({ name: "explorer-filter-value-0", value: "Crew,Pump" });
+  click({ dataset: { explorerAction: "apply-filter" } });
+  await tick();
+
+  const sent = queryOf(lastExplorerPath(stub.calls));
+  assert.equal(sent.get("filter"), "customize");
+  assert.equal(sent.get("filter_combinator"), "all");
+  assert.deepEqual(JSON.parse(sent.get("filter_rows") ?? "[]"), [
+    { field: "name", is: "is one of", value: "Crew,Pump" },
+  ]);
+
+  change({ name: "explorer-filter-op-0", value: "is empty" });
+  click({ dataset: { explorerAction: "apply-filter" } });
+  await tick();
+  assert.deepEqual(JSON.parse(queryOf(lastExplorerPath(stub.calls)).get("filter_rows") ?? "[]"), [
+    { field: "name", is: "is empty", value: null },
+  ]);
+});
+
+test("an explorer refusal is reported without inventing rows, and the layout keeps its own facts", async () => {
+  const stub = explorerTransport(() => ({
+    ok: false,
+    error: {
+      code: "RESOURCE_EXPLORER_FILTER_VALUE_REQUIRED",
+      retryable: false,
+      message_key: "error.request.invalid",
+      available_actions: [],
+    },
+  }));
+  const { host, click } = mountHost();
+  mountWorkspaceTrackingPage(host, { transport: stub.transport, context, locale: "en" });
+  await tick();
+  click({ dataset: { trackingView: "resource-analysis" } });
+  await tick();
+  assert.match(host.innerHTML, /data-explorer-error="RESOURCE_EXPLORER_FILTER_VALUE_REQUIRED"/);
+  assert.match(host.innerHTML, /data-tracking-resource="R-1"/);
+  assert.doesNotMatch(host.innerHTML, /data-explorer-table/);
+});
+
+test("column ticks persist across explorer reads", async () => {
+  const stub = explorerTransport(() => ({ ok: true, data: explorerPayload() }));
+  const { host, click, change } = mountHost();
+  mountWorkspaceTrackingPage(host, { transport: stub.transport, context, locale: "en" });
+  await tick();
+  click({ dataset: { trackingView: "resource-analysis" } });
+  await tick();
+  click({ dataset: { explorerAction: "columns" } });
+  assert.match(host.innerHTML, /data-explorer-columns/);
+  assert.match(host.innerHTML, /name="explorer-column" value="resource_type"[\s\S]*?checked/);
+  assert.match(host.innerHTML, /<th scope="col">Resource Type<\/th>/);
+
+  change({ name: "explorer-column", value: "resource_type", checked: false });
+  assert.doesNotMatch(host.innerHTML, /<th scope="col">Resource Type<\/th>/);
+
+  click({ dataset: { explorerAction: "refresh" } });
+  await tick();
+  assert.doesNotMatch(host.innerHTML, /<th scope="col">Resource Type<\/th>/);
 });
