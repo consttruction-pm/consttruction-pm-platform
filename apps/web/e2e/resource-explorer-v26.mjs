@@ -1065,6 +1065,13 @@ async function main() {
       const divergence = (allRead.divergence ?? []).map((entry) => entry.code).join(",");
       assert(divergence.includes("ENTERPRISE_FILTER_SCOPE_PROJECT"), `the read reports divergence ${divergence || "nothing"}`);
       assert(all.basisHint.length > 0, "the pane hides the divergence the route reported");
+      // Not just "something is said": the sentence has to be the route's own divergence detail.
+      const divergenceDetail = (allRead.divergence ?? [])[0]?.detail ?? "";
+      assert(divergenceDetail.length > 0, `the read carries no divergence detail: ${JSON.stringify(allRead.divergence)}`);
+      assert(
+        all.basisHint.includes(divergenceDetail.slice(0, 40)),
+        `the pane's basis block reads "${all.basisHint}", the route says "${divergenceDetail}"`,
+      );
 
       // Customize: the conditions are the three columns Help's filter table has.
       assert(resource.hasConditionsButton, "Display Options offers no Conditions control");
@@ -1196,6 +1203,12 @@ async function main() {
       assert(fa.paneLabel.includes("کاوشگر منبع"), `the pane label is ${fa.paneLabel}`);
       assert(fa.viewButtons.every((button) => /بر پایه/.test(button.label)), `Select View labels are ${fa.viewButtons.map((button) => button.label).join(",")}`);
       assert(fa.rows.length > 0, "no rows in Persian");
+      // The divergence sentence the operator is shown is the Persian one, not the contract's English
+      // text (resource-explorer.ts divergenceLabel).
+      assert(
+        fa.basisHint.includes("فرهنگ‌های همین پروژه را می‌خوانند"),
+        `the Persian basis block reads "${fa.basisHint}"`,
+      );
       // The hierarchy indent is a logical property, so it must move with the reading direction rather
       // than stay a fixed left padding.
       const indent = await page.evaluate(`(() => {

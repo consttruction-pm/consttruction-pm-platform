@@ -648,6 +648,22 @@ function warningLabel(code: string, locale: string): string {
   return pair ? text(locale, pair[0], pair[1]) : code;
 }
 
+/**
+ * A divergence entry's own text is the server's sentence, written once for the contract. The pane is
+ * bilingual, so a known code is translated here exactly as a warning code is; an unrecognised code keeps
+ * the server detail rather than being reduced to its identifier.
+ */
+function divergenceLabel(entry: { code: string; detail: string }, locale: string): string {
+  const table: Record<string, [string, string]> = {
+    ENTERPRISE_FILTER_SCOPE_PROJECT: [
+      entry.detail,
+      "گزینه‌های All Resources، All Active Resources و All Roles فرهنگ‌های همین پروژه را می‌خوانند؛ محصول مرجع کل سازمان را می‌خواند و منابع پروژهٔ جاری را در همهٔ پروژه‌های انتخاب‌شده جمع می‌کند.",
+    ],
+  };
+  const pair = table[entry.code];
+  return pair ? text(locale, pair[0], pair[1]) : entry.detail;
+}
+
 function valueText(value: ExplorerValue, locale: string): string {
   if (value === null || value === "") return "—";
   if (typeof value === "boolean") return value ? text(locale, "Yes", "بله") : text(locale, "No", "خیر");
@@ -882,7 +898,7 @@ function renderStatus(input: ExplorerPaneInput): string {
     );
   }
   for (const entry of read.divergence) {
-    parts.push(`${entry.detail}`);
+    parts.push(divergenceLabel(entry, locale));
   }
   const warnings = read.warnings.length
     ? `<ul class="cp-explorer-warnings" data-explorer-warnings>${read.warnings

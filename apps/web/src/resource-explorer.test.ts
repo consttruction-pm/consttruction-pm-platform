@@ -537,6 +537,24 @@ test("the loaded pane keeps the read's own divergence, security and warning noti
   // sentence (resource-explorer.ts:873-874) must not appear, and it must appear exactly once.
   assert.doesNotMatch(html, /Time-phased columns stay empty/);
   assert.equal(html.split("data-explorer-basis>").length - 1, 1);
+  // The statement is bilingual like the rest of the pane, and an unknown code keeps the server's own
+  // sentence instead of collapsing to its identifier.
+  const fa = renderExplorerPane(
+    paneInput({
+      locale: "fa",
+      read: parseExplorerRead(
+        payload({
+          divergence: [
+            { code: "ENTERPRISE_FILTER_SCOPE_PROJECT", detail: "Filter scope is the current project." },
+            { code: "RESOURCE_EXPLORER_FUTURE_DIVERGENCE", detail: "A sentence the pane has no translation for." },
+          ],
+        }),
+      ),
+    }),
+  );
+  assert.match(fa, /فرهنگ‌های همین پروژه را می‌خوانند/);
+  assert.doesNotMatch(fa, /Filter scope is the current project\./);
+  assert.match(fa, /A sentence the pane has no translation for\./);
 });
 
 test("the customize filter editor exposes Parameter, Is and Value", () => {
