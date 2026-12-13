@@ -1057,6 +1057,10 @@ def build_project_lifecycle_wsgi_app(
                 activity_repository=activity_master_repository,
                 wbs_repository=wbs_master_repository,
                 relationship_repository=relationship_master_repository,
+                # RES-006: the same resource register the tracking read model is given,
+                # so the activity grid's Primary Resource column can resolve a stored id
+                # to its name. Unset leaves the name column unreported, never guessed.
+                resource_repository=tracking_resource_repository,
             ),
             authorization_policy=authorization_policy,
         )
