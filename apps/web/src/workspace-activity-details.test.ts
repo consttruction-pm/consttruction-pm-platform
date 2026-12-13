@@ -141,6 +141,39 @@ test("status At Complete is never replaced by the scheduled-duration grid fact",
   }
 });
 
+test("status renders the suspend/resume pair from served cells and never a stale date", () => {
+  // Help Ch. 6, printed page 16 of 61: both dates live on the Status tab, and the same
+  // page's Tip allows them as columns. The pane reads the read model, so the pair has to
+  // render from the canonical ``activity.*`` cell ids and fall back to "Not available"
+  // once the stored value is cleared -- an empty cell, never a date the server dropped.
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { localStorage: { getItem: (key: string) => (key === ACTIVITY_DETAILS_STORAGE_KEY ? "status" : null) } },
+  });
+  try {
+    const renderWith = (cells: Record<string, string | number>): string => renderActivityDetailsPanel({
+      locale: "en",
+      activities: [{ id: "act-1", wbsId: "wbs-1", code: "A100", name: "Kickoff", cells }],
+      selectedActivityId: "act-1",
+      relationships: [],
+      projectName: "Shared Core",
+      dataDate: "2026-10-07",
+      calendarMode: "gregorian",
+    });
+    const rendered = renderWith({
+      "activity.suspend_date": "2026-10-08",
+      "activity.resume_date": "2026-10-14",
+    });
+    assert.match(rendered, /Suspend<\/span><span class="cp-detail-value"[^>]*>2026-10-08</);
+    assert.match(rendered, /Resume<\/span><span class="cp-detail-value"[^>]*>2026-10-14</);
+    const cleared = renderWith({});
+    assert.match(cleared, /Suspend<\/span><span class="cp-detail-value is-empty"[^>]*>Not available</);
+    assert.match(cleared, /Resume<\/span><span class="cp-detail-value is-empty"[^>]*>Not available</);
+  } finally {
+    Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
 test("status renders stored constraints and offers a typed write form only when authorized", () => {
   Object.defineProperty(globalThis, "window", {
     configurable: true,
@@ -749,3 +782,82 @@ test("a read-only or empty relationships tab offers no removal", () => {
   assert.doesNotMatch(stale, /data-relationship-delete="rel-3"/);
 });
 
+
+// PRO-004 — Suspend/Resume are Status-tab fields (Help v26, "Suspend or resume an activity's progress"
+// printed p.16 of 61 and the Activity Details Status tab printed p.64 of 79: "Suspend: Enter the date
+// on which the activity's progress stopped. Resume: Enter the date on which the suspended activity's
+// progress resumed.").
+
+const SUSPEND_LOADED = {
+  status: "loaded" as const,
+  errorCode: null,
+  records: [
+    {
+      activityId: "act-1",
+      recordRevision: 3,
+      actualStart: "2026-11-02",
+      actualFinish: null,
+      activityType: "Task Dependent",
+      suspendDate: "2026-11-06",
+      resumeDate: "2026-11-09",
+    },
+  ],
+};
+
+function renderStatusTab(
+  suspendResume: unknown,
+  options: { canWrite?: boolean; locale?: string } = {},
+): string {
+  return renderActivityDetailsPanel({
+    locale: options.locale ?? "en",
+    activities: ACTIVITIES,
+    selectedActivityId: "act-1",
+    relationships: [],
+    projectName: "Shared Core",
+    dataDate: "2026-10-07",
+    calendarMode: "gregorian",
+    visibleTabs: ["status"],
+    canWrite: options.canWrite,
+    data: { suspendResume: suspendResume as never },
+  });
+}
+
+test("the Status tab shows the stored interruption days and offers both fields for entry", () => {
+  const html = renderStatusTab(SUSPEND_LOADED, { canWrite: true });
+  assert.match(html, /data-details-form="suspend-resume"/);
+  assert.match(html, /name="suspendDate" type="date" value="2026-11-06"/);
+  assert.match(html, /name="resumeDate" type="date" value="2026-11-09"/);
+  assert.match(html, /Save suspend \/ resume/);
+  // Beginning-of-day placement is Help's own rule, stated next to the editors.
+  assert.match(html, /at the beginning of the specified day/);
+});
+
+test("the Status tab keeps the interruption days read-only for a session that cannot write", () => {
+  const html = renderStatusTab(SUSPEND_LOADED);
+  assert.doesNotMatch(html, /data-details-form="suspend-resume"/);
+  assert.match(html, /Suspend[\s\S]*2026-11-06[\s\S]*Resume[\s\S]*2026-11-09/);
+});
+
+test("the Status tab refuses to edit interruption days it has not read", () => {
+  const unread = renderStatusTab({ status: "failed", errorCode: "PROJECT_UNAUTHORIZED", records: [] }, { canWrite: true });
+  assert.doesNotMatch(unread, /data-details-form="suspend-resume"/);
+  assert.match(unread, /The stored dates must be read before they can be edited/);
+  const loading = renderStatusTab({ status: "loading", errorCode: null, records: [] }, { canWrite: true });
+  assert.doesNotMatch(loading, /data-details-form="suspend-resume"/);
+});
+
+test("the Status tab names the broken entry rule in the session language", () => {
+  const contradicted = {
+    status: "loaded" as const,
+    errorCode: null,
+    records: [{ ...SUSPEND_LOADED.records[0], actualStart: "2026-11-08" }],
+  };
+  assert.match(
+    renderStatusTab(contradicted, { canWrite: true }),
+    /The suspend date must be later than the actual start date/,
+  );
+  assert.match(
+    renderStatusTab(contradicted, { canWrite: true, locale: "fa" }),
+    /تاریخ توقف باید بعد از تاریخ شروع واقعی باشد/,
+  );
+});

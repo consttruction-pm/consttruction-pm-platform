@@ -185,14 +185,14 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   // a desktop application, so the row states the divergence instead of citing a
   // page that does not describe it.
   "file.exit": "File > Exit is listed on Help's hot-key page, not a command topic; CUBI's Exit leaves the browser module for the product home",
-  "edit.find": "Find is CUBI's activity search; no traceability topic names it",
-  "edit.find-next": "Find Next repeats CUBI's activity search over the filtered rows; no traceability topic names it",
+  "edit.find": "Help v26 lists Edit > Find / Ctrl+F with the active-window sentence on printed pp.30 and 63 (pages.txt:3011-3015, 5056-5060), but the traceability set carries no command topic for it",
+  "edit.find-next": "Help v26 lists Edit > Find Next / F3 on printed pp.30 and 63 (pages.txt:3026-3029, 5070-5073) as repeating the criteria from the Find dialog box; the traceability set carries no command topic for it",
   "edit.cut": "P6 Professional Help records no Cut Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
   "edit.copy": "P6 Professional Help records no Copy Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
   "edit.paste": "P6 Professional Help records no Paste Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
   "edit.delete": "P6 Professional Help records no Delete Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
-  "find.find": "Find is CUBI's activity search; no traceability topic names it",
-  "find.next": "Find Next is CUBI's activity search; no traceability topic names it",
+  "find.find": "Help v26 prints the Find Toolbar's Find row with the window column All on printed p.30 (pages.txt:3011-3015); the traceability set carries no command topic for it",
+  "find.next": "Help v26 prints the Find Toolbar's Find Next row with the window column All on printed p.30 (pages.txt:3026-3029); the traceability set carries no command topic for it",
   "forms.open": "CUBI forms catalogue; not a P6 Professional command",
   "help.about": "CUBI About dialog; not a P6 Professional window",
   "help.context": "CUBI's F1 entry point; the topic it opens comes from the active window's traceability row",

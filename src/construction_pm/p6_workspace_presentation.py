@@ -49,6 +49,10 @@ ACTIVITY_PRESENTATION_FIELD_IDS: tuple[str, ...] = (
     "activity.planned_finish",
     "activity.actual_start",
     "activity.actual_finish",
+    # PRO-004: Help's Tip on the suspend/resume page says these dates "can show as
+    # columns", and a column can only be offered if it is in the curated catalogue.
+    "activity.suspend_date",
+    "activity.resume_date",
     "activity.remaining_duration",
     "activity.duration_percent_complete",
     "activity.early_start",
@@ -87,18 +91,24 @@ def ensure_project_presentation(
     """
 
     scope.validate()
-    # The curated catalogue grows with the product, so a project seeded before an
-    # addition must not be frozen at the set that existed on its first read. The read
-    # already happens as the guard, and ensure_catalog is idempotent per definition, so
-    # the backfill costs one insert pass only while something is genuinely missing.
-    seeded = {record.field.field_id for record in field_repository.list_fields(scope, registry_version)}
+    # Additive, not first-write-wins: a project seeded before the curated set grew must
+    # gain only the fields it lacks, otherwise a field added to the catalogue later is
+    # unreachable for every existing project -- the Columns dialog never offers it, and
+    # "can show as columns" is untestable for the projects that already exist.
+    seeded = {
+        entry.field.field_id for entry in field_repository.list_fields(scope, registry_version)
+    }
     missing = tuple(
-        get_field(field_id)
+        field_id
         for field_id in ACTIVITY_PRESENTATION_FIELD_IDS
         if field_id not in seeded
     )
     if missing:
-        field_repository.ensure_catalog(scope, registry_version, missing)
+        field_repository.ensure_catalog(
+            scope,
+            registry_version,
+            tuple(get_field(field_id) for field_id in missing),
+        )
     try:
         existing_layout = layout_repository.get(
             scope, PROJECT_LAYOUT_SCOPE, DEFAULT_ACTIVITY_LAYOUT_ID

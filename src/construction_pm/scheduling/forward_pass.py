@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import Iterable, Mapping, Sequence
 
 from .activity import Activity, ActivityStatus, ActivityType
@@ -211,6 +211,44 @@ def _topological_order(
         )
     except TopologicalCycleError as error:
         raise SchedulingCycleError("activity network contains a cycle") from error
+
+
+def _suspend_split_remaining_span(
+    remaining_start: date,
+    duration: int,
+    activity: Activity,
+    resolver: WorkingTimeResolver,
+) -> tuple[date, date]:
+    """Place remaining work around a recorded suspension of progress.
+
+    Activity field dictionary, printed p.4 of 68: "The amount of time an activity's progress is
+    suspended is considered nonworktime based on activity and resource calendar definitions." and
+    "When you enter a suspend date, the activity is suspended at the beginning of the specified day."
+    Future period bucket planning FAQ, printed p.45 of 68: "any work that is planned to occur during
+    the suspend time is pushed out to the resume date."
+
+    So the working days from the suspend day up to the resume day are not available to this activity.
+    Work that fits before the stop keeps its placement and the rest continues from the resume day;
+    remaining work already inside the window moves whole to the resume day. Both dates are needed to
+    bound the window, and an activity with no interruption recorded — every activity until a suspend
+    date is entered — keeps the unsplit placement byte for byte.
+    """
+    finish = resolver.add_working_duration(remaining_start, duration)
+    suspend = activity.suspend_date
+    resume = activity.resume_date
+    if suspend is None or resume is None or duration <= 0:
+        return remaining_start, finish
+    if remaining_start >= resume:
+        return remaining_start, finish
+    resumed = resolver.normalize_start(resume)
+    if remaining_start >= suspend:
+        return resumed, resolver.add_working_duration(resumed, duration)
+    available = resolver.working_days_between(
+        remaining_start, suspend - timedelta(days=1)
+    ) + 1
+    if duration <= available:
+        return remaining_start, finish
+    return remaining_start, resolver.add_working_duration(resumed, duration - available)
 
 
 def _apply_expected_finish_target(
@@ -678,8 +716,8 @@ def forward_pass(
             remaining_start = _apply_expected_finish_target(
                 remaining_start, activity, activity_resolver, use_expected_finish_dates
             )
-            finish = activity_resolver.add_working_duration(
-                remaining_start, scheduled_duration
+            remaining_start, finish = _suspend_split_remaining_span(
+                remaining_start, scheduled_duration, activity, activity_resolver
             )
             remaining_finish = finish
         else:

@@ -25,6 +25,7 @@ from .scheduling.activity import (
     PercentCompleteType,
 )
 from .scheduling.time_duration import DurationUnit
+from .scheduling.activity_suspend_resume import suspend_resume_violation
 
 
 class ActivityPersistenceError(ValueError):
@@ -56,6 +57,8 @@ class ActivityMaster:
     wbs_id: str | None = None
     duration_type: ActivityDurationType = ActivityDurationType.FIXED_DURATION_UNITS
     cost_account_id: str | None = None
+    suspend_date: date | datetime | None = None
+    resume_date: date | datetime | None = None
     # RES-006: Ch. 5 "Associate a primary resource with an activity", printed pages 25-26
     # of 68 (PDF 219-220) — steps 1-3, "Display Activity Details, then click the General
     # tab.", are on 25 and steps 4-5, "In the Primary Resource field, click" / "Choose a
@@ -139,6 +142,26 @@ class ActivityMaster:
             or len(self.primary_resource_id) > 120
         ):
             raise ActivityPersistenceError("INVALID_PRIMARY_RESOURCE_ID")
+        if self.suspend_date is not None and not isinstance(self.suspend_date, (date, datetime)):
+            raise ActivityPersistenceError("INVALID_SUSPEND_DATE")
+        if self.resume_date is not None and not isinstance(self.resume_date, (date, datetime)):
+            raise ActivityPersistenceError("INVALID_RESUME_DATE")
+        if self.suspend_date is not None or self.resume_date is not None:
+            # One rule set for every writer. The codes below are the ones this repository already
+            # served before the rule moved into ``scheduling.activity_suspend_resume``; the function
+            # now returns them directly, so the HTTP route, the backup restore, the schedule composer
+            # and this dataclass all refuse the same broken rule with the same string. The activity
+            # type joins the check here because Help's dictionary states it of the stored pair, not of
+            # one entry surface, and a writer that bypasses the route must not accept it.
+            violation = suspend_resume_violation(
+                actual_start=self.actual_start,
+                actual_finish=self.actual_finish,
+                suspend_date=self.suspend_date,
+                resume_date=self.resume_date,
+                activity_type=self.activity_type,
+            )
+            if violation is not None:
+                raise ActivityPersistenceError(violation)
 
     def payload(self) -> tuple[object, ...]:
         return (
@@ -163,6 +186,8 @@ class ActivityMaster:
             self.short_name,
             self.duration_type.value,
             self.cost_account_id,
+            None if self.suspend_date is None else self.suspend_date.isoformat(),
+            None if self.resume_date is None else self.resume_date.isoformat(),
             self.primary_resource_id,
         )
 
@@ -176,7 +201,8 @@ _ACTIVITY_MASTER_SELECT_COLUMNS = (
     "WHERE assignment.tenant_id=activity_master.tenant_id "
     "AND assignment.project_id=activity_master.project_id "
     "AND assignment.activity_id=activity_master.activity_id) AS wbs_id,"
-    "short_name,duration_type,cost_account_id,primary_resource_id"
+    "short_name,duration_type,cost_account_id,suspend_date,resume_date,"
+    "primary_resource_id"
 )
 
 # The select list above is a fixed-width prefix: every reader takes those columns
@@ -184,7 +210,7 @@ _ACTIVITY_MASTER_SELECT_COLUMNS = (
 # prefix positionally, so a new persisted field moves the boundary. It is named once
 # here rather than repeated as a literal at each slice, which is how a field added in
 # one place and forgotten in another would survive.
-_ACTIVITY_MASTER_PREFIX_WIDTH = 23
+_ACTIVITY_MASTER_PREFIX_WIDTH = 25
 
 
 class ActivityMasterRepository(Protocol):
@@ -216,6 +242,26 @@ def _decode_actual_finish(value: object) -> date | datetime | None:
         return datetime.fromisoformat(text) if "T" in text else date.fromisoformat(text)
     except ValueError as exc:
         raise ActivityPersistenceError("INVALID_STORED_ACTUAL_FINISH") from exc
+
+
+def _decode_suspend_date(value: object) -> date | datetime | None:
+    if value is None:
+        return None
+    text = str(value)
+    try:
+        return datetime.fromisoformat(text) if "T" in text else date.fromisoformat(text)
+    except ValueError as exc:
+        raise ActivityPersistenceError("INVALID_STORED_SUSPEND_DATE") from exc
+
+
+def _decode_resume_date(value: object) -> date | datetime | None:
+    if value is None:
+        return None
+    text = str(value)
+    try:
+        return datetime.fromisoformat(text) if "T" in text else date.fromisoformat(text)
+    except ValueError as exc:
+        raise ActivityPersistenceError("INVALID_STORED_RESUME_DATE") from exc
 
 
 def _decode_remaining_start(value: object) -> date | datetime | None:
@@ -338,10 +384,12 @@ def _from_row(scope: BackendScope, row: tuple[object, ...]) -> ActivityMaster:
                 if row[21] is None or not str(row[21]).strip()
                 else str(row[21])
             ),
+            suspend_date=_decode_suspend_date(row[22]),
+            resume_date=_decode_resume_date(row[23]),
             primary_resource_id=(
                 None
-                if row[22] is None or not str(row[22]).strip()
-                else str(row[22])
+                if row[24] is None or not str(row[24]).strip()
+                else str(row[24])
             ),
         )
         result.validate()
@@ -369,6 +417,7 @@ class SQLiteActivityMasterRepository:
             duration_type TEXT NOT NULL DEFAULT 'Fixed Duration & Units',
             short_name TEXT,
             cost_account_id TEXT,
+            suspend_date TEXT, resume_date TEXT,
             primary_resource_id TEXT,
             PRIMARY KEY (tenant_id, project_id, activity_id))""")
         columns = {row[1] for row in self.connection.execute("PRAGMA table_info(activity_master)").fetchall()}
@@ -390,6 +439,8 @@ class SQLiteActivityMasterRepository:
             ("short_name", "TEXT"),
             ("duration_type", "TEXT NOT NULL DEFAULT 'Fixed Duration & Units'"),
             ("cost_account_id", "TEXT"),
+            ("suspend_date", "TEXT"),
+            ("resume_date", "TEXT"),
             ("primary_resource_id", "TEXT"),
         ):
             if column not in columns:
@@ -489,8 +540,8 @@ class SQLiteActivityMasterRepository:
                     "actual_start,actual_finish,remaining_duration,remaining_start,percent_complete,"
                     "percent_complete_type,record_revision,expected_finish,planned_finish,leveling_priority,"
                     "original_duration,name,activity_type,status,status_code,short_name,duration_type,cost_account_id,"
-                    "primary_resource_id) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "suspend_date,resume_date,primary_resource_id) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
                         stored.scope.tenant_id, stored.scope.project_id,
                         stored.scope.project_revision, stored.activity_id,
@@ -507,6 +558,8 @@ class SQLiteActivityMasterRepository:
                         stored.name, stored.activity_type.value, stored.status.value,
                         stored.status_code.value, stored.short_name,
                         stored.duration_type.value, stored.cost_account_id,
+                        None if stored.suspend_date is None else stored.suspend_date.isoformat(),
+                        None if stored.resume_date is None else stored.resume_date.isoformat(),
                         stored.primary_resource_id,
                     ),
                 )
@@ -522,7 +575,8 @@ class SQLiteActivityMasterRepository:
                     "actual_start=?,actual_finish=?,remaining_duration=?,remaining_start=?,percent_complete=?,"
                     "percent_complete_type=?,record_revision=?,expected_finish=?,planned_finish=?,"
                     "leveling_priority=?,original_duration=?,name=?,activity_type=?,status=?,status_code=?,"
-                    "short_name=?,duration_type=?,cost_account_id=?,primary_resource_id=? "
+                    "short_name=?,duration_type=?,cost_account_id=?,suspend_date=?,resume_date=?,"
+                    "primary_resource_id=? "
                     "WHERE tenant_id=? AND project_id=? AND activity_id=? AND record_revision=?",
                     (
                         stored.scope.project_revision, str(stored.duration_value), stored.duration_unit.value,
@@ -535,6 +589,8 @@ class SQLiteActivityMasterRepository:
                         stored.leveling_priority.value, stored.original_duration, stored.name,
                         stored.activity_type.value, stored.status.value, stored.status_code.value,
                         stored.short_name, stored.duration_type.value, stored.cost_account_id,
+                        None if stored.suspend_date is None else stored.suspend_date.isoformat(),
+                        None if stored.resume_date is None else stored.resume_date.isoformat(),
                         stored.primary_resource_id,
                         stored.scope.tenant_id, stored.scope.project_id, stored.activity_id,
                         current.record_revision,
@@ -610,7 +666,7 @@ class PostgresActivityMasterRepository:
             "name TEXT NOT NULL DEFAULT '', activity_type TEXT NOT NULL DEFAULT 'Task Dependent', "
             "status TEXT NOT NULL DEFAULT 'Not Started', status_code TEXT NOT NULL DEFAULT 'Planned', "
             "short_name TEXT, duration_type TEXT NOT NULL DEFAULT 'Fixed Duration & Units', "
-            "cost_account_id TEXT, "
+            "cost_account_id TEXT, suspend_date TEXT, resume_date TEXT, "
             "primary_resource_id TEXT, "
             "PRIMARY KEY (tenant_id, project_id, activity_id))")
         self.connection.execute("ALTER TABLE activity_master ADD COLUMN IF NOT EXISTS expected_finish TEXT")
@@ -628,6 +684,8 @@ class PostgresActivityMasterRepository:
             "ALTER TABLE activity_master ADD COLUMN IF NOT EXISTS duration_type TEXT NOT NULL DEFAULT 'Fixed Duration & Units'"
         )
         self.connection.execute("ALTER TABLE activity_master ADD COLUMN IF NOT EXISTS cost_account_id TEXT")
+        self.connection.execute("ALTER TABLE activity_master ADD COLUMN IF NOT EXISTS suspend_date TEXT")
+        self.connection.execute("ALTER TABLE activity_master ADD COLUMN IF NOT EXISTS resume_date TEXT")
         self.connection.execute("ALTER TABLE activity_master ADD COLUMN IF NOT EXISTS primary_resource_id TEXT")
         self.connection.execute(
             "ALTER TABLE activity_master ALTER COLUMN leveling_priority SET DEFAULT 'Normal'"
@@ -688,7 +746,7 @@ class PostgresActivityMasterRepository:
                 raise ActivityPersistenceError("REVISION_CONFLICT")
             revision = 1
             self.connection.execute(
-                "INSERT INTO activity_master (tenant_id,project_id,project_revision,activity_id,duration_value,duration_unit,actual_start,actual_finish,remaining_duration,remaining_start,percent_complete,percent_complete_type,record_revision,expected_finish,planned_finish,leveling_priority,original_duration,name,activity_type,status,status_code,short_name,duration_type,cost_account_id,primary_resource_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                "INSERT INTO activity_master (tenant_id,project_id,project_revision,activity_id,duration_value,duration_unit,actual_start,actual_finish,remaining_duration,remaining_start,percent_complete,percent_complete_type,record_revision,expected_finish,planned_finish,leveling_priority,original_duration,name,activity_type,status,status_code,short_name,duration_type,cost_account_id,suspend_date,resume_date,primary_resource_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                 (activity.scope.tenant_id, activity.scope.project_id, activity.scope.project_revision, activity.activity_id,
                  str(activity.duration_value), activity.duration_unit.value,
                  None if activity.actual_start is None else activity.actual_start.isoformat(),
@@ -704,6 +762,8 @@ class PostgresActivityMasterRepository:
                  activity.original_duration,
                  activity.name, activity.activity_type.value, activity.status.value, activity.status_code.value,
                  activity.short_name, activity.duration_type.value, activity.cost_account_id,
+                 None if activity.suspend_date is None else activity.suspend_date.isoformat(),
+                 None if activity.resume_date is None else activity.resume_date.isoformat(),
                  activity.primary_resource_id))
             stored = replace(activity, record_revision=revision)
             self._sync_wbs_assignment(stored)
@@ -716,7 +776,8 @@ class PostgresActivityMasterRepository:
         revision = current.record_revision + 1
         stored = replace(activity, record_revision=revision)
         self.connection.execute(
-            "UPDATE activity_master SET project_revision=%s,duration_value=%s,duration_unit=%s,actual_start=%s,actual_finish=%s,remaining_duration=%s,remaining_start=%s,percent_complete=%s,percent_complete_type=%s,record_revision=%s,expected_finish=%s,planned_finish=%s,leveling_priority=%s,original_duration=%s,name=%s,activity_type=%s,status=%s,status_code=%s,short_name=%s,duration_type=%s,cost_account_id=%s,primary_resource_id=%s WHERE tenant_id=%s AND project_id=%s AND activity_id=%s AND record_revision=%s",
+            "UPDATE activity_master SET project_revision=%s,duration_value=%s,duration_unit=%s,actual_start=%s,actual_finish=%s,remaining_duration=%s,remaining_start=%s,percent_complete=%s,percent_complete_type=%s,record_revision=%s,expected_finish=%s,planned_finish=%s,leveling_priority=%s,original_duration=%s,name=%s,activity_type=%s,status=%s,status_code=%s,short_name=%s,duration_type=%s,cost_account_id=%s,suspend_date=%s,resume_date=%s,primary_resource_id=%s "
+            "WHERE tenant_id=%s AND project_id=%s AND activity_id=%s AND record_revision=%s",
             (activity.scope.project_revision, str(activity.duration_value), activity.duration_unit.value,
              None if activity.actual_start is None else activity.actual_start.isoformat(),
              None if activity.actual_finish is None else activity.actual_finish.isoformat(),
@@ -731,6 +792,8 @@ class PostgresActivityMasterRepository:
              activity.original_duration,
              activity.name, activity.activity_type.value, activity.status.value, activity.status_code.value,
              activity.short_name, activity.duration_type.value, activity.cost_account_id,
+             None if activity.suspend_date is None else activity.suspend_date.isoformat(),
+             None if activity.resume_date is None else activity.resume_date.isoformat(),
              activity.primary_resource_id,
              activity.scope.tenant_id, activity.scope.project_id, activity.activity_id, current.record_revision))
         self._sync_wbs_assignment(stored)

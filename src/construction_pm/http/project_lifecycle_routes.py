@@ -3523,6 +3523,29 @@ class ProjectLifecycleHttpRoutes:
                             raise ValueError(
                                 "P6_ACTIVITY_PRIMARY_RESOURCE_NOT_FOUND"
                             )
+                    suspend_date = parse_activity_date(
+                        "suspend_date",
+                        existing.suspend_date if existing is not None else None,
+                    )
+                    resume_date = parse_activity_date(
+                        "resume_date",
+                        existing.resume_date if existing is not None else None,
+                    )
+                    # Resolved before the constructor so the Help Note about which
+                    # activity types may carry suspend/resume dates can be stated here
+                    # with its own code, instead of surfacing as a persistence failure.
+                    activity_type = P6ActivityType.from_p6_value(
+                        payload.get(
+                            "activity_type",
+                            existing.activity_type.value if existing is not None
+                            else P6ActivityType.TASK_DEPENDENT.value,
+                        )
+                    )
+                    if (suspend_date is not None or resume_date is not None) and activity_type not in (
+                        P6ActivityType.TASK_DEPENDENT,
+                        P6ActivityType.RESOURCE_DEPENDENT,
+                    ):
+                        raise ValueError("SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT")
                     return ActivityMaster(
                         scope=scope,
                         activity_id=activity_id,
@@ -3557,13 +3580,7 @@ class ProjectLifecycleHttpRoutes:
                                 else P6ActivityDurationType.FIXED_DURATION_UNITS.value,
                             )
                         ),
-                        activity_type=P6ActivityType.from_p6_value(
-                            payload.get(
-                                "activity_type",
-                                existing.activity_type.value if existing is not None
-                                else P6ActivityType.TASK_DEPENDENT.value,
-                            )
-                        ),
+                        activity_type=activity_type,
                         status=P6ActivityStatus.from_p6_value(
                             payload.get(
                                 "status",
@@ -3597,6 +3614,15 @@ class ProjectLifecycleHttpRoutes:
                         ),
                         cost_account_id=cost_account_id,
                         primary_resource_id=primary_resource_id,
+                        # Help's Activity Details Status tab (printed p.16 of 61) and the field
+                        # dictionary (printed p.4 of 68) make these two the way P6 records an
+                        # interruption of progress. Both keep this route's existing date semantics --
+                        # an omitted key preserves the stored value and an explicit null clears it --
+                        # and the ordering, actual-start and activity-type constraints are enforced
+                        # once, in ActivityMaster.validate, reaching the client as the released
+                        # SUSPEND_DATE_* / RESUME_DATE_* codes, so a refusal answers 400 untouched.
+                        suspend_date=suspend_date,
+                        resume_date=resume_date,
                     )
 
                 try:

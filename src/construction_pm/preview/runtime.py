@@ -418,7 +418,7 @@ from construction_pm.p6_user_defined_field_values_repository import (
     P6UserDefinedFieldValueApplicationService,
     SQLiteP6UserDefinedFieldValueRepository,
 )
-from construction_pm.p6_workspace_presentation import ensure_project_presentation
+from construction_pm.p6_workspace_presentation import ACTIVITY_PRESENTATION_FIELD_IDS
 from construction_pm.project_schedule_settings_repository import (
     ProjectScheduleSettings,
     SQLiteProjectScheduleSettingsRepository,
@@ -638,17 +638,10 @@ class PreviewRepositories:
         settings = SQLiteProjectScheduleSettingsRepository(connection)
         fields = SQLiteP6FieldRegistryRepository(connection)
         layouts = SQLiteP6LayoutRepository(connection)
-        # Production materializes the canonical activity catalogue and default layout
-        # on first read (deployment/production_runtime.py). The preview has to do the
-        # same or a project whose registry was never provisioned reads zero fields, and
-        # the Columns dialog cannot offer a field the catalogue lacks — RES-006's
-        # Primary Resource pair included.
         field_service = P6FieldRegistryApplicationService(
             fields,
             transaction_manager,
-            presentation_initializer=lambda scope: ensure_project_presentation(
-                fields, layouts, scope
-            ),
+            presentation_initializer=lambda scope: backfill_curated_fields(fields, scope),
         )
         formula_definitions = SQLiteP6FormulaDefinitionRepository(connection)
         formula_definition_service = P6FormulaDefinitionApplicationService(
@@ -900,6 +893,33 @@ def seed_presentation(repositories: PreviewRepositories, scope: BackendScope) ->
             },
         )
     )
+
+
+def backfill_curated_fields(fields, scope: BackendScope) -> None:
+    """Add the curated fields a project was seeded without; never rewrite its layout.
+
+    The preview seeds the catalogue only when a project is created, so a database written
+    before an id joined ``CURATED_FIELD_IDS`` serves a registry that lacks it, and the
+    Columns dialog can offer no such column -- the field is persisted and served in the
+    read model, yet unreachable from the table. Production avoids that by passing
+    ``ensure_project_presentation`` as the service's ``presentation_initializer``; this is
+    the same idea scoped to the catalogue, so an existing demo project gains only what it
+    is missing and its persisted column order stays untouched.
+
+    The presentation set joins the curated set here rather than being seeded through
+    ``ensure_project_presentation`` itself: RES-006's Primary Resource pair lives in
+    ``ACTIVITY_PRESENTATION_FIELD_IDS``, and taking the whole initializer would also
+    install the default layout over a demo project's saved column order, which is exactly
+    what this function exists to avoid.
+    """
+
+    seeded = {entry.field.field_id for entry in fields.list_fields(scope, REGISTRY_VERSION)}
+    wanted = tuple(dict.fromkeys((*CURATED_FIELD_IDS, *ACTIVITY_PRESENTATION_FIELD_IDS)))
+    missing = tuple(field_id for field_id in wanted if field_id not in seeded)
+    if missing:
+        fields.ensure_catalog(
+            scope, REGISTRY_VERSION, tuple(get_field(field_id) for field_id in missing)
+        )
 
 
 PREVIEW_INTERCHANGE_FORMAT = P6MappingFormat.PRIMAVERA_XML
