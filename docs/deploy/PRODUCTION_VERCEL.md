@@ -2637,6 +2637,32 @@ genuine 404 did appear it was not the runtime's: `/line4-no-such-page` returned 
 `text/plain` `NOT_FOUND` carrying 0 of the 5 `_SECURITY_HEADERS` members (:82-88) that `__call__`
 appends unconditionally at :461, which is Vercel's own error page, while the runtime's 404 body
 `{"code": "NOT_FOUND"}` at :990-991 appears in no read of this round.
+
+**The same 404, re-read 08:32Z on the served build, with the discriminator the header count only
+hinted at @login-edge2-0089.json @served-0091.json.** The alias resolves to deployment
+`dpl_FDAWhFuVSkDxi1BPAExQ2oEUfjTL`, `state=READY`, built 07:41:34Z from `1e09e5d30`, which is
+`origin/main` at the minute the reads were taken -- so the answer below belongs to the production
+build in service, not to a preview. A path never requested before, `/line4-no-such-page-0832`,
+returned 404, 79 B, `text/plain`, `x-vercel-error: NOT_FOUND`, and
+`x-vercel-id: fra1::tkcq4-1797150742733-b5ac8ea58b0c` -- two segments, no compute hop. The body
+echoes that same id (`The page could not be found`, blank, `NOT_FOUND`, blank, the id), and the
+08:26Z page on a different never-used path @login-edge-0088.json differs from it in one line only:
+sha256[:12] `9d8f641ea337` against `e566a6bba383` at the same 79 B, because the echoed request
+id is the only thing that changes -- so neither read was answered from a stored error page. The
+function
+was therefore not in the response path, which settles the paragraph above on its own instrument:
+the runtime's `{"code": "NOT_FOUND"}` body at production_web.py:990-991 cannot be emitted by a
+response that never reached a runtime. The header set names the layer twice more. That page
+carries `cache-control: public, max-age=0, must-revalidate`, not the `no-store` the config rule at
+apps/web/vercel.json:181-182 sets for `/login`, and its HSTS value ends in `preload` -- the config
+signature -- while `/app` (302), `/api/health/live` (200, 15 B), `/api/line4-no-such-0832` (401,
+107 B) and `/cubi/` (200, 776 B) in the same run carry HSTS without it, all four on three-segment
+ids. The figure "0 of the 5 `_SECURITY_HEADERS` members" holds and is now anchored to the members
+themselves: :83 X-Content-Type-Options, :84 X-Frame-Options, :85 Referrer-Policy, :86
+Permissions-Policy, :87 Cross-Origin-Opener-Policy, opened by the tuple at :82 and spread into the
+response at :461 -- the only use of that name in the file, so there is no second site that could
+add them to a platform page. HSTS is not a member of the tuple, which is why the same 404 carries
+`strict-transport-security` and `x-robots-tag` and still carries none of the five.
 **Families the code answers that the table never names: 22.** Seventeen are `/api` families listed
 under `families_not_in_the_table` and re-derived blob-for-blob on the served revision
 (`@serve-rows-0035.json`, `@serve-rows-main-0041.json`): `/api/signup`, `/api/account/password`,
