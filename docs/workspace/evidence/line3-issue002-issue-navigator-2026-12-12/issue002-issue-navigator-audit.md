@@ -350,6 +350,36 @@ Only those five files moved, and every other path this bundle cites is byte-iden
 `src/construction_pm/p6_issue_repository.py`, `src/construction_pm/p6_code_reference.py` and
 `src/construction_pm/http/wsgi.py` — so the client-side pointers in §2 and §4 hold without adjustment.
 
+### 4.8 The whole-suite red, its root cause, and the head that closes it — `e017a97d0`
+
+The first whole-python-suite run on the combined tree was taken on `3ecddd4ef` (that head's own
+transcript, `issue002-3ecddd4ef-full-suite.txt`): **1 failed, 8209 passed, 394 skipped, 33 warnings,
+17 subtests passed in 4901.80 s (1:21:41)**. The failure was not in this unit's code but in this unit's
+debt: `tests/test_web_scheduling_reference_generator.py::test_web_scheduling_reference_catalog_is_generated_from_authoritative_registry`
+compares the committed Web catalogue against the registry it is generated from, and this branch added the
+ISSUE-002 requirement to `src/construction_pm/p6_code_reference.py` without re-running
+`scripts/generate_web_scheduling_reference.py`, so the served catalogue carried 72 requirement IDs against
+a registry of 73. The fix is the generator's own output, not an exception: `e017a97d0` regenerates the
+artifact and re-pins the client count. The regeneration also carries two gap sentences that are main's
+registry prose catching up in the generated view — the ID/status check the test polices does not cover
+them, which the commit message says out loud rather than leaving to the diff.
+
+Everything the row is credited on was then measured on that head, and on no other:
+
+| re-measured on `e017a97d0` | printed result | transcript |
+| --- | --- | --- |
+| whole Python suite | **8210 passed, 394 skipped, 33 warnings, 17 subtests passed in 6356.32 s (1:45:56)**, `HEAD=e017a97d0 FULL_PYTEST_EXIT=0`. 8210 is `3ecddd4ef`'s 8209 passed plus the one catalogue test that this head repairs — the two figures are the same population, not an addition. The duration is longer than the earlier 4901.80 s because this run shared four threads with RES-007's combined gate (`npm run typecheck` / `npm run build` / `npm test`, 21:16:52Z → 21:23:55Z); the counts are what the row claims, the wall-clock is recorded so nobody reads it as a regression | `issue002-e017a97d0-full-suite.txt` |
+| `npm test` (client) | **2,170 tests / 2,170 pass / 0 fail**, then a separate block **16 tests / 16 pass / 0 fail**; `HEAD=e017a97d0 CLIENT_EXIT=0 DURATION_MS=236619`. The 2,170 block and the 16 block are two suites, never summed | `issue002-e017a97d0-client-tests.txt` |
+| served HTTP witness | `SERVED_WITNESS_SUMMARY checks=32 passed=32 failed=0`, opened `2026-12-13T19:22:42.321884+00:00`, stamped `HEAD=e017a97d0 SERVED_EXIT=0` | `issue002-postfix-2026-12-13-served-transcript.txt` |
+| page witness | `Scenarios: 13 passed, 0 failed`, `HEAD=e017a97d0 BROWSER_EXIT=0`; `browser/issue-navigator-v26-postfix.json` carries `gitHead e017a97d05a3a04089babc8eff9a1fce681a2402`, `testedCodeSha e017a97d0`, all 13 scenarios `pass`, `exceptions []`, `consoleErrors []`, `apiFailures []`, 12 screenshots, `capturedAt 2026-12-13T19:23:00.065Z` → `finishedAt 2026-12-13T19:24:39.645Z` | `issue002-postfix-2026-12-13-browser-transcript.txt` |
+
+The `9f72ad4da` witnesses §4.7 records were kept rather than overwritten: that head's 12 screenshots are
+preserved under `browser/9f72ad4da-*.png` and its bundle stays at
+`browser/issue-navigator-v26-combined.json`, while the plain-named PNGs and
+`browser/issue-navigator-v26.json` now hold the `e017a97d0` run. The regeneration commit changes a
+generated artifact and the client count that pins it; it touches none of the navigator's own files, which
+is why both witnesses re-run green instead of being re-authored.
+
 ## 5. Open decisions for the owner (costed; nothing below was changed silently)
 
 **D1 — "the open project's issues" (singular) versus the matrix's plural.** §1.2 and §1.3 both say
