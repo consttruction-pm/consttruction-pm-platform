@@ -173,29 +173,54 @@ async function stored(page) {
 }
 
 /** Real editing only: native mouse focus, select-all, a real Backspace, CDP insertText, Tab out. */
+// Every read is the target field's own value and every keystroke is preceded by a check that the target is
+// still the focused node. The panel re-renders rows after a weight change and after a save, and a caret that
+// was in a node the render replaced reports `activeElement.value === undefined` - which is a lost focus, not
+// an unclearable field, and the harness has to say which.
+const isFocused = (page, selector) => page.evaluate(`(() => document.activeElement === document.querySelector(${JSON.stringify(selector)}))()`);
+
+const valueOf = (page, selector) => page.evaluate(`(() => {
+  const box = document.querySelector(${JSON.stringify(selector)});
+  return box ? box.value : null;
+})()`);
+
+async function focusField(page, selector, tries = 4) {
+  for (let attempt = 1; attempt <= tries; attempt += 1) {
+    await page.realClick(selector);
+    if (await isFocused(page, selector)) return attempt;
+    await sleep(260);
+  }
+  throw new Error(`ASSERTION_FAILED: focus never landed on ${selector}`);
+}
+
 async function typeInto(page, selector, text) {
-  await page.realClick(selector);
-  const focused = await page.evaluate(`(() => {
-    const el = document.activeElement;
-    return el && el.matches("input") ? (el.getAttribute("data-milestone-field") ?? el.getAttribute("name") ?? "input") : "nothing focused";
-  })()`);
-  assert(focused !== "nothing focused", `focus refused at ${selector}`);
+  await focusField(page, selector);
   // The click can land the caret mid-text, and Backspace then only eats the head of it. Select first,
   // delete with a real key, and only then type - the field is cleared the way a user clears it.
   await page.evaluate("(() => document.activeElement?.select?.())()");
   for (let guard = 0; guard < 60; guard += 1) {
-    if (await page.evaluate(`(() => document.activeElement?.value === "")()`)) break;
+    if ((await valueOf(page, selector)) === "") break;
+    if (!(await isFocused(page, selector))) {
+      await focusField(page, selector);
+      await page.evaluate("(() => document.activeElement?.select?.())()");
+    }
     await page.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
     await page.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
   }
-  if (await page.evaluate(`(() => document.activeElement?.value !== "")()`)) {
-    throw new Error(`ASSERTION_FAILED: field at ${selector} could not be cleared, still holds ${await page.evaluate("(() => document.activeElement?.value)()")}`);
+  const cleared = await valueOf(page, selector);
+  if (cleared !== "") {
+    throw new Error(`ASSERTION_FAILED: field at ${selector} could not be cleared, still holds ${JSON.stringify(cleared)}`);
   }
-  if (text) await page.cdp.send("Input.insertText", { text });
+  if (text) {
+    // insertText goes to whatever holds the caret, so the caret is confirmed here rather than assumed from
+    // the click three keystrokes ago.
+    if (!(await isFocused(page, selector))) await focusField(page, selector);
+    await page.cdp.send("Input.insertText", { text });
+  }
   await page.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await page.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await sleep(220);
-  return focused;
+  return valueOf(page, selector);
 }
 
 /** The Completed column is a checkbox, so the harness clicks it when it disagrees - both directions. */
@@ -212,9 +237,13 @@ async function setCompleted(page, index, want) {
   const is = await readCompleted(page, index);
   assert(is !== null, `no completed box on row ${row}`);
   if (is === Boolean(want)) return { clicked: false, before: is, after: is };
-  await page.realClick(rowSelector(row, "completed"));
-  await sleep(180);
-  const after = await readCompleted(page, index);
+  let after = is;
+  for (let attempt = 1; attempt <= 3 && after !== Boolean(want); attempt += 1) {
+    await page.realClick(rowSelector(row, "completed"));
+    await sleep(200);
+    after = await readCompleted(page, index);
+    if (after !== Boolean(want)) await sleep(260);
+  }
   assert(after === Boolean(want), `row ${row} checkbox click did not take: ${is} -> ${after}`);
   return { clicked: true, before: is, after };
 }
@@ -241,17 +270,12 @@ async function stableGrid(page, label) {
 
 async function typeIntoRow(page, index, role, text) {
   const row = index + 1;
-  const readRow = () => page.evaluate(`(() => {
-    const box = document.querySelectorAll(${JSON.stringify(`${PANEL} tbody tr[data-wbs-milestone-row]`)})[${index}]
-      ?.querySelector('[data-milestone-field="${role}"]');
-    return box ? box.value : null;
-  })()`);
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
     await typeInto(page, rowSelector(row, role), text);
-    const held = await readRow();
+    const held = await valueOf(page, rowSelector(row, role));
     if (held === text) return { attempt, held };
-    if (attempt === 2) throw new Error(`ASSERTION_FAILED: row ${row} ${role} holds ${JSON.stringify(held)} after two typed edits, wanted ${JSON.stringify(text)}`);
-    await sleep(350);
+    if (attempt === 3) throw new Error(`ASSERTION_FAILED: row ${row} ${role} holds ${JSON.stringify(held)} after three typed edits, wanted ${JSON.stringify(text)}`);
+    await sleep(400);
   }
   return { attempt: 0, held: null };
 }
