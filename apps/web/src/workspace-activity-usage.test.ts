@@ -27,7 +27,19 @@ function period(
   cost: string,
   resourceId = "R1",
 ): AssignmentPeriod {
-  return { assignmentId, activityId, resourceId, periodStart, units, cost };
+  // The second series and provenance are part of a stored row (PDF p. 492); this fixture
+  // exercises ordering, so it stores a bucket with no separate remaining plan.
+  return {
+    assignmentId,
+    activityId,
+    resourceId,
+    periodStart,
+    units,
+    cost,
+    remainingUnits: null,
+    remainingCost: null,
+    origin: "MANUAL",
+  };
 }
 
 const periods: AssignmentPeriod[] = [

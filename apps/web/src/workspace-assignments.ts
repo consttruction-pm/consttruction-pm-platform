@@ -1,4 +1,15 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
+import {
+  assignmentCurve,
+  bucketEntryIsReadable,
+  bucketIsEditable,
+  bucketRefusal,
+  buildFutureBucketPayload,
+  DEFAULT_BUCKET_INTERVAL,
+  FUTURE_BUCKET_TIMESCALES,
+  linkedBucketPair,
+  type FutureBucketDraft,
+} from "./future-buckets.js";
 import { buildResourceChoices, loadResourceDictionary, type ResourceDictionaryEntry } from "./resource-dictionary.js";
 import { loadCalendarCatalogue, type WorkspaceCalendarRecord } from "./workspace-calendars.js";
 import { formatCostValue, formatDisplayDate, formatDisplayDayTick, formatStoredRate } from "./workspace-formats.js";
@@ -43,6 +54,11 @@ export type AssignmentPeriod = {
   periodStart: string;
   units: string;
   cost: string;
+  // RES-007: the second series the 'Edit Future Periods' box names (PDF p. 492), and the
+  // provenance that decides whether the cell is still the user's to change.
+  remainingUnits: string | null;
+  remainingCost: string | null;
+  origin: string | null;
 };
 
 export type AssignmentPeriodInput = {
@@ -321,16 +337,13 @@ export async function loadAssignments(
   }
 }
 
-export function parseAssignmentPeriod(value: unknown): AssignmentPeriod {
-  if (!isRecord(value)) throw new Error("INVALID_ASSIGNMENT_PERIOD_RECORD");
-  if (value.contract_version !== ASSIGNMENT_READ_API_VERSION && value.contract_version !== ASSIGNMENT_WRITE_API_VERSION) {
-    throw new Error("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
-  }
-  if (value.kind !== "resource_assignment_period") {
-    throw new Error("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
-  }
-  const payload = value.period;
-  if (!isRecord(payload)) throw new Error("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
+/**
+ * One stored bucket, read out of the row the contract puts under ``period``.
+ *
+ * Kept apart from the envelope check so the list read, a single fetch and a write answer all
+ * validate the same fields, including the second series (PDF p. 492) that a plain row omits.
+ */
+function periodFields(payload: Record<string, unknown>): AssignmentPeriod {
   const { assignment_id, activity_id, resource_id, period_start } = payload;
   if (
     typeof assignment_id !== "string" || !assignment_id.trim() ||
@@ -349,6 +362,16 @@ export function parseAssignmentPeriod(value: unknown): AssignmentPeriod {
     throw new Error("INVALID_ASSIGNMENT_PERIOD_RECORD");
   }
   if (units === null || cost === null) throw new Error("INVALID_ASSIGNMENT_PERIOD_RECORD");
+  let remainingUnits: string | null;
+  let remainingCost: string | null;
+  try {
+    // Absent is not zero: a bucket typed without the Remaining cell has no second series,
+    // and the grid has to be able to tell that from a stored zero (PDF p. 246).
+    remainingUnits = decimalText(payload.remaining_units);
+    remainingCost = decimalText(payload.remaining_cost);
+  } catch {
+    throw new Error("INVALID_ASSIGNMENT_PERIOD_RECORD");
+  }
   return {
     assignmentId: assignment_id,
     activityId: activity_id,
@@ -356,7 +379,23 @@ export function parseAssignmentPeriod(value: unknown): AssignmentPeriod {
     periodStart: period_start,
     units,
     cost,
+    remainingUnits,
+    remainingCost,
+    origin: optionalText(payload.origin),
   };
+}
+
+export function parseAssignmentPeriod(value: unknown): AssignmentPeriod {
+  if (!isRecord(value)) throw new Error("INVALID_ASSIGNMENT_PERIOD_RECORD");
+  if (value.contract_version !== ASSIGNMENT_READ_API_VERSION && value.contract_version !== ASSIGNMENT_WRITE_API_VERSION) {
+    throw new Error("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
+  }
+  if (value.kind !== "resource_assignment_period") {
+    throw new Error("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
+  }
+  const payload = value.period;
+  if (!isRecord(payload)) throw new Error("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
+  return periodFields(payload);
 }
 
 export async function loadAssignmentPeriods(
@@ -502,6 +541,109 @@ export async function saveAssignmentPeriod(
     return localError(error instanceof Error ? error.message : "INVALID_ASSIGNMENT_PERIOD_RESPONSE");
   }
 }
+
+/**
+ * The three verbs the 'Edit Future Periods' box grants over one bucket (PDF p. 492),
+ * plus the even spread of an entered total (PDF p. 247).
+ *
+ * The cell goes out exactly as the user typed it — "1d" stays "1d" — because the
+ * conversion into the assignment's own Unit/Time is the server's, off the same factors the
+ * preview in ``future-buckets.ts`` uses. Sending a pre-converted number would let the
+ * browser's idea of an hours-per-day win over the stored one.
+ */
+function futureBucketCellPath(
+  context: ProjectContext,
+  assignmentId: string,
+  periodStart: string,
+): string {
+  return `${periodPath(context)}/${encodeURIComponent(assignmentId.trim())}/${encodeURIComponent(periodStart.trim())}`;
+}
+
+function periodResult(result: ApiResult<unknown>): ApiResult<AssignmentPeriod> {
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseAssignmentPeriod(result.data) };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_ASSIGNMENT_PERIOD_RESPONSE");
+  }
+}
+
+export async function planFutureBucket(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: FutureBucketDraft,
+): Promise<ApiResult<AssignmentPeriod>> {
+  let payload: Record<string, unknown>;
+  try {
+    payload = buildFutureBucketPayload(draft);
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "FUTURE_BUCKET_FIELDS_REQUIRED");
+  }
+  return periodResult(
+    await transport.post<Record<string, unknown>, unknown>(
+      `${periodPath(context)}/plan`,
+      payload,
+      context,
+      crypto.randomUUID(),
+    ),
+  );
+}
+
+/** Re-type a stored bucket: PUT on the cell itself, which is what PDF p. 248 edits. */
+export async function editFutureBucket(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: FutureBucketDraft,
+): Promise<ApiResult<AssignmentPeriod>> {
+  if (!transport.put) return localError("TRANSPORT_VERB_UNAVAILABLE");
+  let payload: Record<string, unknown>;
+  try {
+    payload = buildFutureBucketPayload(draft);
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "FUTURE_BUCKET_FIELDS_REQUIRED");
+  }
+  delete payload.assignment_id;
+  delete payload.period_start;
+  return periodResult(
+    await transport.put<Record<string, unknown>, unknown>(
+      futureBucketCellPath(context, draft.assignmentId, draft.periodStart),
+      payload,
+      context,
+    ),
+  );
+}
+
+export type FutureBucketDeletion = { assignmentId: string; periodStart: string; deleted: boolean };
+
+export async function deleteFutureBucket(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: { assignmentId: string; periodStart: string },
+): Promise<ApiResult<FutureBucketDeletion>> {
+  if (!transport.delete) return localError("TRANSPORT_VERB_UNAVAILABLE");
+  if (!input.assignmentId.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(input.periodStart.trim())) {
+    return localError("INVALID_ASSIGNMENT_PERIOD_START");
+  }
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    futureBucketCellPath(context, input.assignmentId, input.periodStart),
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  const payload = result.data;
+  if (!isRecord(payload) || payload.kind !== "resource_assignment_period_delete") {
+    return localError("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
+  }
+  return {
+    ok: true,
+    data: {
+      assignmentId: String(payload.assignment_id ?? ""),
+      periodStart: String(payload.period_start ?? ""),
+      deleted: payload.deleted === true,
+    },
+  };
+}
+
 
 type DecimalParts = { negative: boolean; whole: string; fraction: string };
 
@@ -824,7 +966,21 @@ type PageState = {
   sort: AssignmentSort;
   filters: AssignmentFilters;
   columns: Set<AssignmentColumnKey>;
-  periodDraft: { periodStart: string; units: string; cost: string };
+  periodDraft: {
+    periodStart: string;
+    units: string;
+    cost: string;
+    // RES-007: the Planned/Remaining pair the box names, the vocabulary the grid is
+    // displayed in, the interval that decides which cells stay open, and the bucket under
+    // edit (PDF pp. 246, 248, 492).
+    remainingUnits: string;
+    remainingCost: string;
+    timescale: string;
+    interval: string;
+    linkPlannedAndAtCompletion: boolean;
+    notStarted: boolean;
+    editing: string | null;
+  };
   periodBusy: boolean;
   periodNotice: { kind: "ok" | "error"; message: string } | null;
   calendars: readonly WorkspaceCalendarRecord[];
@@ -852,8 +1008,36 @@ function emptyDraft(): AssignmentInput {
   };
 }
 
-function emptyPeriodDraft(): { periodStart: string; units: string; cost: string } {
-  return { periodStart: "", units: "", cost: "" };
+/**
+ * The display choices that outlive one bucket's form.
+ *
+ * The timescale and interval are how the grid is being read, not part of the cell, so
+ * clearing a form must not silently put the panel back to the finest bucket (PDF p. 248).
+ */
+function bucketFormVocabulary(
+  draft: PageState["periodDraft"],
+): Pick<PageState["periodDraft"], "timescale" | "interval" | "linkPlannedAndAtCompletion" | "notStarted"> {
+  return {
+    timescale: draft.timescale,
+    interval: draft.interval,
+    linkPlannedAndAtCompletion: draft.linkPlannedAndAtCompletion,
+    notStarted: draft.notStarted,
+  };
+}
+
+function emptyPeriodDraft(): PageState["periodDraft"] {
+  return {
+    periodStart: "",
+    units: "",
+    cost: "",
+    remainingUnits: "",
+    remainingCost: "",
+    timescale: "week",
+    interval: DEFAULT_BUCKET_INTERVAL,
+    linkPlannedAndAtCompletion: false,
+    notStarted: false,
+    editing: null,
+  };
 }
 
 function draftFromAssignment(record: AssignmentRecord, assignmentId: string): AssignmentInput {
@@ -1149,17 +1333,56 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       return `<div data-assignment-panel="spreadsheet">${heading}<div class="cp-calendar-empty" role="alert">${escapeHtml(say("Stored assignment periods could not be read", "خواندن دوره‌های ذخیره‌شدهٔ تخصیص ناموفق بود"))} (${escapeHtml(state.periodsErrorCode ?? "unknown")})</div></div>`;
     }
     const periods = selectedPeriods(item);
+    const draft = state.periodDraft;
+    // PDF p. 248: the interval preference decides which buckets are open, and a finer one is
+    // gray rather than refused after the fact.
+    const editable = bucketIsEditable({ timescale: draft.timescale, interval: draft.interval });
+    const refusal = bucketRefusal({ timescale: draft.timescale, interval: draft.interval });
+    // PDF p. 245: a bucket typed by hand is what puts Manual on the assignment's Curve.
+    const curve = assignmentCurve(periods.map((period) => period.origin));
+    // PDF p. 246: the option fills the other field for not started work, both directions.
+    const preview = linkedBucketPair({
+      linkPlannedAndAtCompletion: draft.linkPlannedAndAtCompletion,
+      notStarted: draft.notStarted,
+      planned: draft.units.trim() ? draft.units.trim() : null,
+      remaining: draft.remainingUnits.trim() ? draft.remainingUnits.trim() : null,
+    });
+    const unitCell = (value: string | null): string =>
+      value === null ? "—" : escapeHtml(value);
+    const timescaleSelect = (name: string, value: string): string =>
+      `<select name="${name}">${FUTURE_BUCKET_TIMESCALES.map(
+        (option) => `<option value="${option}"${option === value ? " selected" : ""}>${escapeHtml(
+          say(option.replace(/_/g, " "), option === "financial_period" ? "دورهٔ مالی" : option === "hour" ? "ساعت" : option === "day" ? "روز" : option === "week" ? "هفته" : option === "month" ? "ماه" : option === "quarter" ? "فصل" : "سال"),
+        )}</option>`,
+      ).join("")}</select>`;
+    const bucketVocabulary = bucketEntryIsReadable(draft.units)
+      ? null
+      : say(
+          "This cell is not a bucket entry: enter a number, optionally with h, d, w, mo, q or yr.",
+          "این خانه ورودیٔ دوره نیست: یک عدد بنویسید و در صورت نیاز با h، d، w، mo، q یا yr.",
+        );
     const table = periods.length
-      ? `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Period Start", "شروع دوره"))}</th><th>${escapeHtml(say("Units", "واحد"))}</th><th>${escapeHtml(say("Cost", "هزینه"))}</th></tr></thead><tbody>${periods.map((period) => `<tr data-assignment-period-row data-period-start="${escapeHtml(period.periodStart)}"><td>${escapeHtml(day(period.periodStart))}</td><td>${escapeHtml(period.units)}</td><td>${escapeHtml(costText(period.cost))}</td></tr>`).join("")}<tr class="cp-assignment-group-row" data-assignment-period-totals><td>${escapeHtml(say("Total", "جمع"))}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.units)) ?? "—")}</td><td>${escapeHtml(costText(addDecimalText(periods.map((period) => period.cost))))}</td></tr></tbody></table></div>`
+      ? `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Period Start", "شروع دوره"))}</th><th>${escapeHtml(say("Planned Units", "واحدهای برنامه‌ای"))}</th><th>${escapeHtml(say("Remaining (Early) Units", "واحدهای باقی‌مانده (زودرس)"))}</th><th>${escapeHtml(say("Cost", "هزینه"))}</th><th>${escapeHtml(say("Source", "منبع"))}</th><th>${escapeHtml(say("Bucket", "دوره"))}</th></tr></thead><tbody>${periods.map((period) => {
+        const own = period.origin === null || period.origin.toUpperCase() === "MANUAL";
+        return `<tr data-assignment-period-row data-period-start="${escapeHtml(period.periodStart)}" data-bucket-origin="${escapeHtml(period.origin ?? "IMPORTED")}"${editable ? "" : " data-bucket-editable=\"false\""}><td>${escapeHtml(day(period.periodStart))}</td><td>${escapeHtml(period.units)}</td><td>${unitCell(period.remainingUnits)}</td><td>${escapeHtml(costText(period.cost))}</td><td>${escapeHtml(say(own ? "Manual" : "Imported", own ? "دستی" : "واردشده"))}</td><td class="cp-assignment-period-actions"><button type="button" data-assignment-action="period-edit" data-period-start="${escapeHtml(period.periodStart)}"${editable ? "" : " disabled"}>${escapeHtml(say("Edit", "ویرایش"))}</button><button type="button" data-assignment-action="period-delete" data-period-start="${escapeHtml(period.periodStart)}"${editable && own ? "" : " disabled"} title="${escapeHtml(say("Only a bucket you entered can be deleted here.", "فقط دوره‌ای را می‌توانید اینجا حذف کنید که خودتان وارد کرده‌اید."))}">${escapeHtml(say("Delete", "حذف"))}</button></td></tr>`;
+      }).join("")}<tr class="cp-assignment-group-row" data-assignment-period-totals><td>${escapeHtml(say("Total", "جمع"))}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.units)) ?? "—")}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.remainingUnits)) ?? "—")}</td><td>${escapeHtml(costText(addDecimalText(periods.map((period) => period.cost))))}</td><td></td><td></td></tr></tbody></table></div>`
       : `<div class="cp-calendar-empty" data-assignment-period-empty>${escapeHtml(say("No time-phased period is stored for this assignment.", "هیچ دورهٔ زمان‌محوری برای این تخصیص ذخیره نشده است."))}</div>`;
-    return `<div data-assignment-panel="spreadsheet">
+    return `<div data-assignment-panel="spreadsheet" data-bucket-timescale="${escapeHtml(draft.timescale)}" data-bucket-interval="${escapeHtml(draft.interval)}"${curve ? ` data-assignment-curve="${escapeHtml(curve)}"` : ""}>
       ${heading}
+      ${curve ? `<p class="cp-calendar-hint" data-assignment-curve-cell>${escapeHtml(say(`Curve: ${curve}`, `منحنی: ${say("Manual", "دستی")}`))}</p>` : ""}
       ${table}
       <form data-assignment-period-form class="cp-assignment-period-fields">
-        <label>${escapeHtml(say("Period Start", "شروع دوره"))}<input type="date" name="period-start" value="${escapeHtml(state.periodDraft.periodStart)}" required></label>
-        <label>${escapeHtml(say("Units", "واحد"))}<input name="period-units" value="${escapeHtml(state.periodDraft.units)}" inputmode="decimal" required></label>
-        <label>${escapeHtml(say("Cost", "هزینه"))}<input name="period-cost" value="${escapeHtml(state.periodDraft.cost)}" inputmode="decimal" required></label>
-        <div class="cp-calendar-panel-actions"><button type="submit" ${state.periodBusy ? "disabled" : ""}>${escapeHtml(say("Add period", "افزودن دوره"))}</button></div>
+        <label>${escapeHtml(say("Period Start", "شروع دوره"))}<input type="date" name="period-start" value="${escapeHtml(draft.periodStart)}" required></label>
+        <label>${escapeHtml(say("Planned Units", "واحدهای برنامه‌ای"))}<input name="period-units" value="${escapeHtml(draft.units)}" inputmode="decimal" placeholder="${escapeHtml(say("8, 1d, 3h", "8، 1d، 3h"))}"${editable ? "" : " disabled"} required></label>
+        <label>${escapeHtml(say("Remaining (Early) Units", "واحدهای باقی‌مانده (زودرس)"))}<input name="period-remaining-units" value="${escapeHtml(preview.remaining ?? draft.remainingUnits)}" inputmode="decimal"${editable ? "" : " disabled"}${preview.remaining !== null && !draft.remainingUnits.trim() ? " data-bucket-linked=\"true\"" : ""}></label>
+        <label>${escapeHtml(say("Cost", "هزینه"))}<input name="period-cost" value="${escapeHtml(draft.cost)}" inputmode="decimal"${editable ? "" : " disabled"}></label>
+        <label>${escapeHtml(say("Timescale", "مقیاس زمانی"))}${timescaleSelect("period-timescale", draft.timescale)}</label>
+        <label>${escapeHtml(say("Interval for time-distributed calculations", "بازهٔ محاسبات منابع زمان‌توزیع"))}${timescaleSelect("period-interval", draft.interval)}</label>
+        <label><input type="checkbox" name="period-link"${draft.linkPlannedAndAtCompletion ? " checked" : ""}> ${escapeHtml(say("Link Budgeted or Planned and At Completion for not started activities", "پیوند بودجه‌ای/برنامه‌ای با زمان‌اتمام برای فعالیت‌های شروع‌نشده"))}</label>
+        <label><input type="checkbox" name="period-not-started"${draft.notStarted ? " checked" : ""}> ${escapeHtml(say("Activity has not started", "فعالیت شروع نشده است"))}</label>
+        <div class="cp-calendar-panel-actions"><button type="submit"${editable && !state.periodBusy ? "" : " disabled"}>${escapeHtml(draft.editing ? say("Save bucket", "ذخیرهٔ دوره") : say("Enter bucket", "ثبت دوره"))}</button>${draft.editing ? `<button type="button" data-assignment-action="period-cancel">${escapeHtml(say("Stop editing", "خروج از ویرایش"))}</button>` : ""}</div>
+        ${!editable ? `<p class="cp-calendar-notice" data-bucket-refusal data-code="${escapeHtml(refusal ?? "")}" role="status">${escapeHtml(say(`Buckets finer than the ${draft.interval} interval are not editable.`, `دوره‌های ریزتر از بازهٔ ${draft.interval} قابل ویرایش نیستند.`))}</p>` : ""}
+        ${bucketVocabulary ? `<p class="cp-calendar-notice" data-bucket-entry-refusal role="status">${escapeHtml(bucketVocabulary)}</p>` : ""}
       </form>
       ${state.periodNotice ? `<p class="cp-calendar-notice" data-assignment-period-notice data-state="${state.periodNotice.kind}" role="status">${escapeHtml(state.periodNotice.message)}</p>` : ""}
     </div>`;
@@ -1280,7 +1503,9 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       state.mode = "browse";
       state.notice = null;
       state.periodNotice = null;
-      state.periodDraft = emptyPeriodDraft();
+      // Another assignment's bucket inherits the interval the grid is being read at; only
+      // the cell itself starts empty.
+      state.periodDraft = { ...emptyPeriodDraft(), ...bucketFormVocabulary(state.periodDraft) };
       render();
       return;
     }
@@ -1300,6 +1525,66 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       state.draft = draftFromAssignment(item, reviseAssignmentId(item.assignmentId, state.assignments.map((entry) => entry.assignmentId)));
       state.notice = null;
       render();
+      return;
+    }
+    if (action === "period-edit") {
+      const periodStart = target.closest<HTMLElement>("[data-period-start]")?.dataset.periodStart;
+      const item = selected();
+      const period = item && periodStart
+        ? state.periods.find(
+            (row) => row.assignmentId === item.assignmentId && row.periodStart === periodStart,
+          )
+        : undefined;
+      if (!period) return;
+      state.periodDraft = {
+        ...emptyPeriodDraft(),
+        ...bucketFormVocabulary(state.periodDraft),
+        periodStart: period.periodStart,
+        units: period.units,
+        cost: period.cost,
+        remainingUnits: period.remainingUnits ?? "",
+        remainingCost: period.remainingCost ?? "",
+        editing: period.periodStart,
+      };
+      state.periodNotice = null;
+      render();
+      return;
+    }
+    if (action === "period-cancel") {
+      state.periodDraft = { ...emptyPeriodDraft(), ...bucketFormVocabulary(state.periodDraft) };
+      state.periodNotice = null;
+      render();
+      return;
+    }
+    if (action === "period-delete") {
+      const periodStart = target.closest<HTMLElement>("[data-period-start]")?.dataset.periodStart;
+      const item = selected();
+      if (!item || !periodStart || state.periodBusy) return;
+      void (async () => {
+        state.periodBusy = true;
+        state.periodNotice = null;
+        render();
+        const result = await deleteFutureBucket(transport, context, {
+          assignmentId: item.assignmentId,
+          periodStart,
+        });
+        state.periodBusy = false;
+        if (!result.ok) {
+          state.periodNotice = {
+            kind: "error",
+            message: `${say("Bucket was not deleted", "دوره حذف نشد")} (${result.error.code})`,
+          };
+          render();
+          return;
+        }
+        state.periodNotice = {
+          kind: "ok",
+          message: result.data.deleted
+            ? say("Bucket deleted.", "دوره حذف شد.")
+            : say("No bucket was stored for that period.", "برای آن دوره‌ای ذخیره نشده بود."),
+        };
+        await reload(item.assignmentId);
+      })();
       return;
     }
     if (action === "cancel") {
@@ -1346,6 +1631,8 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     if (!target.name) return;
     if (target.name === "period-start") state.periodDraft.periodStart = target.value;
     if (target.name === "period-units") state.periodDraft.units = target.value;
+    if (target.name === "period-remaining-units") state.periodDraft.remainingUnits = target.value;
+    if (target.name === "period-remaining-cost") state.periodDraft.remainingCost = target.value;
     if (target.name === "period-cost") state.periodDraft.cost = target.value;
     if (target.name === "assignment-id") state.draft.assignmentId = target.value;
     if (target.name === "role-id") state.draft.roleId = target.value;
@@ -1383,6 +1670,29 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     }
     if (target.dataset.assignmentFilter === "activity") {
       state.filters.activityId = target.value;
+      render();
+      return;
+    }
+    // Bucket vocabulary is a display decision, so changing it redraws the panel: the
+    // interval decides which cells stay open (PDF p. 248) and the link option decides which
+    // field the module fills for not started work (PDF p. 246).
+    if (target.name === "period-timescale") {
+      state.periodDraft.timescale = target.value;
+      render();
+      return;
+    }
+    if (target.name === "period-interval") {
+      state.periodDraft.interval = target.value;
+      render();
+      return;
+    }
+    if (target.name === "period-link") {
+      state.periodDraft.linkPlannedAndAtCompletion = (target as HTMLInputElement).checked;
+      render();
+      return;
+    }
+    if (target.name === "period-not-started") {
+      state.periodDraft.notStarted = (target as HTMLInputElement).checked;
       render();
       return;
     }
@@ -1428,25 +1738,43 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
         state.periodBusy = true;
         state.periodNotice = null;
         render();
-        const result = await saveAssignmentPeriod(transport, context, {
+        // The cell the user typed goes to the plan/edit leg, not to the plain period POST:
+        // that one is the reference-file shape and stays immutable provenance.
+        const draft = {
           assignmentId: item.assignmentId,
-          activityId: item.activityId,
-          resourceId: item.resourceId,
           periodStart: state.periodDraft.periodStart,
-          units: state.periodDraft.units,
-          cost: state.periodDraft.cost,
-        });
+          plannedUnits: state.periodDraft.units,
+          plannedCost: state.periodDraft.cost,
+          remainingUnits: state.periodDraft.remainingUnits,
+          remainingCost: state.periodDraft.remainingCost,
+          timescale: state.periodDraft.timescale,
+          interval: state.periodDraft.interval,
+          linkPlannedAndAtCompletion: state.periodDraft.linkPlannedAndAtCompletion,
+          notStarted: state.periodDraft.notStarted,
+        };
+        const editing = state.periodDraft.editing !== null;
+        const result = editing
+          ? await editFutureBucket(transport, context, draft)
+          : await planFutureBucket(transport, context, draft);
         state.periodBusy = false;
         if (!result.ok) {
           state.periodNotice = {
             kind: "error",
-            message: `${say("Period was not saved", "دوره ذخیره نشد")} (${result.error.code})`,
+            message: `${say("Bucket was not saved", "دوره ذخیره نشد")} (${result.error.code})`,
           };
           render();
           return;
         }
-        state.periodDraft = emptyPeriodDraft();
-        state.periodNotice = { kind: "ok", message: say("Period saved.", "دوره ذخیره شد.") };
+        state.periodDraft = { ...emptyPeriodDraft(), ...bucketFormVocabulary(state.periodDraft) };
+        state.periodNotice = {
+          kind: "ok",
+          // PDF p. 248: what arrives in the cell is the assignment's own Unit/Time, which is
+          // the number worth telling the user about.
+          message: say(
+            `Bucket saved as ${result.data.units} ${editing ? "(re-typed)" : ""}.`,
+            `دوره با ${result.data.units} ذخیره شد${editing ? " (بازنویسی شد)" : ""}.`,
+          ),
+        };
         await reload(state.selectedId);
       })();
     }
