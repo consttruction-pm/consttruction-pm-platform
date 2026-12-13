@@ -16,9 +16,9 @@ What the documented dialog demands of this service:
   baseline the apply *would* name. Refusals are identical, because a preview that
   accepted an option the merge rejects would mislead (DEC-010).
 
-* **Selection** (p.21, p.113). Check boxes exist "for activity rows", the default is
-  that every changed activity is marked, and ``Select All``/``Clear All`` move the
-  whole set. Selection is therefore a set of activity ids; a row that is not
+* **Selection** (p.21-22, p.113). Check boxes exist "for activity rows" (p.21) and
+  the default marks every changed activity (p.22 of 61, corpus 15508-15509 under the
+  `Page 22 of 61` footer at 15554), while ``Select All``/``Clear All`` move the whole set. Selection is therefore a set of activity ids; a row that is not
   activity-banded (the Project band, a WBS element, a milestone) has nothing to mark
   and is reported under ``not_applied`` with the reason instead of being merged
   silently (DEC-005).
@@ -1075,8 +1075,9 @@ class ScenarioMergeService:
             )
         )
         if selection is None:
-            # p.21: "By default, if there are any activities with changes, all activity
-            # check boxes will be marked."
+            # p.22 of 61: "By default, if there are any activities with changes, all
+            # activity check boxes will be marked" (corpus 15508-15509, sheet footer
+            # `Page 22 of 61` at 15554).
             if not mergeable:
                 raise ScenarioError("SCENARIO_SELECTION_EMPTY").with_detail(
                     reason="no change in this difference set is merge-selectable",

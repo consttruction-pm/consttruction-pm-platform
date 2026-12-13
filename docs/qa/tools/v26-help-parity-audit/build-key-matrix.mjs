@@ -418,11 +418,12 @@ const ROW_DISPOSITIONS = new Map([
     ask: "Approve the find/replace slice with a scoped, preview-then-confirm write.",
   }],
   ["K051", {
-    status: "BLOCKED",
-    code: "BLOCKED_SURFACE_PARTIAL",
-    cite: `${DISPOSITIONS.inventory} row 29 "Bar Chart Options" - Partial (link toggle only)`,
-    why: "A chart-box template needs the bar-style model the inventory still lists as partial; there is nothing for the key to open honestly today.",
-    ask: "Schedule the bar-options slice, then bind the key.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB22",
+    basis: "PROBED (this cascade, apps/web/e2e/chart-box-v26.mjs S1-S9 on 5c9439c76)",
+    why: `The row bound to X inside Alt+V is view.chart-box, command dialog.chart-box-template, label "Chart Box Template…", visible and not greyed (S1), and the real chord raises the same dialog through key events rather than a click (S2); opening it is a read, not a save - the layout route had seen 1 write at that point, the same number counted before the dialog opened. Grid, sample box and painted chart agree on order and on five distinct sizes, and Help's Total Width is their sum: 532 = 104+92+184+80+72 (S3), with the limits read off the inputs themselves rather than a constant (width 40-400, height 10-60, matching pages.txt:29789). Shift Down publishes exactly one revision and both the paint and the server follow (290 -> 291, writes 1 -> 2, S4); Width and Height typed on a row reach the painted box and the stored layout (532 -> 828, 291 -> 292, S5); Add and Delete each publish once, and a one-element box refuses to empty with the reason carried on the control (S6). A reload of /app brings the box back as the server stored it at 0 writes (S7), Cancel writes nothing and leaves the discarded draft out of the grid (13 writes before and after, S8), and the Top Layout Toolbar control Help names raises the same surface (S9). The 2026-12-01 reading on this row - "the row bound to X is absent from the menu" and "Chart Box Template is modelled as view.fields on O" - is falsified by S1 and S2 of this cascade.`,
+    ask: `None for this row; the letter, the dialog and its writes are measured on the served build. The gap this witness does not close: Help also opens this dialog when you view information in the Activity Network (pages.txt:29784-29785), a window this cascade does not drive, and the rail label is CUBI's short form "Chart Box" against Help's "Chart Box Template".`,
+    cite: `docs/workspace/evidence/line5-chart-box-v26-2026-12-12/summary.md scenarios S1-S9 (artifact docs/workspace/evidence/line5-chart-box-v26-2026-12-12/chart-box-v26.json, testedCodeSha 5c9439c76, bundle fingerprint 4ad2ba5d8ee55c6f, 9 pass / 0 fail, 13 layout writes over revisions 290-302 all answered 200, repeat run chart-box-v26-repeat.json 9 pass / 0 fail at 303-315); apps/web/src/workspace-desktop-shell.ts line 791 gives X to view.chart-box and line 1250 binds that row to dialog.chart-box-template; apps/web/src/workspace-dialogs.ts line 2311 renders the dialog, line 2378 carries its width/Total Width note; engineering-v26 pages.txt:2119 (Hot Keys, PDF p.44 / printed p.15), pages.txt:7180 ("To change the displayed information, choose View, Chart Box Template, then an information type"), pages.txt:29789 and :29791 (Width, Total Width), pages.txt:3252-3253 (Top Layout Toolbar row); ${DISPOSITIONS.inventory} row 29 "Bar Chart Options" - Partial (link toggle only), which this closure does not depend on`,
   }],
   ["K053", {
     status: "DOCUMENTED DIVERGENCE",

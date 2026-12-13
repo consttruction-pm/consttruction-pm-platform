@@ -15,7 +15,7 @@ import {
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import { createWorkspaceState, setP6Presentation, withActivities, withRelationships, withWbsNodes } from "./workspace-model.js";
-import { DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
+import { DEFAULT_CHART_BOX_SIZES, DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
 import type { DisplayFormats, WorkspacePresentation } from "./workspace-presentation.js";
 import type { ProjectSummary } from "./session-api.js";
 import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
@@ -2840,8 +2840,10 @@ test("WBS chart format paints the back and box colours and the box template", ()
   // The surface keeps what it drew before these switches existed: a plain canvas,
   // a white box, and the chart's own typeface.
   assert.match(defaultHtml, /<div class="cp-wbs-chart" data-wbs-chart style="--cp-wbs-chart-back:#ffffff;--cp-wbs-chart-box:#ffffff;--cp-wbs-font-family:Tahoma, &quot;Segoe UI&quot;, sans-serif;--cp-wbs-font-size:11px">/);
-  // The default template shows code, name and the two record facts, in order.
-  assert.match(defaultHtml, /<span class="cp-wbs-chart-code" data-wbs-chart-field="code">1\.1<\/span><strong data-wbs-chart-field="name">Civil<\/strong><small data-wbs-chart-field="sequence">#10<\/small><small data-wbs-chart-field="revision">R1<\/small>/);
+  // The default template shows code, name and the two record facts, in order, and each line
+  // carries the size Chart Box Template stores for it (Help v26 pages.txt:29789-29790).
+  assert.match(defaultHtml, /data-wbs-chart-total="428" data-wbs-chart-width="184"[^>]*--cp-wbs-chart-width:184px/);
+  assert.match(defaultHtml, /<span class="cp-wbs-chart-line cp-wbs-chart-code" data-wbs-chart-field="code" data-wbs-chart-size="92x14" style="width:92px;min-height:14px">1\.1<\/span><strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="184x16" style="width:184px;min-height:16px">Civil<\/strong><small class="cp-wbs-chart-line" data-wbs-chart-field="sequence" data-wbs-chart-size="80x14" style="width:80px;min-height:14px">#10<\/small><small class="cp-wbs-chart-line" data-wbs-chart-field="revision" data-wbs-chart-size="72x14" style="width:72px;min-height:14px">R1<\/small>/);
   assert.doesNotMatch(defaultHtml, /data-wbs-chart-field="activities"/);
 
   const custom = wbsChartHtml({
@@ -2856,13 +2858,34 @@ test("WBS chart format paints the back and box colours and the box template", ()
   assert.match(custom, /style="--cp-wbs-chart-back:#102030;--cp-wbs-chart-box:#ffcc00;--cp-wbs-font-family:/);
   // Only the ticked information types appear, and the count is the loaded
   // activity count, singular or plural as in the rest of the shell.
-  assert.match(custom, /<strong data-wbs-chart-field="name">Earthwork<\/strong><small data-wbs-chart-field="activities">2 activities<\/small>/);
-  assert.match(custom, /<strong data-wbs-chart-field="name">Structure<\/strong><small data-wbs-chart-field="activities">1 activity<\/small>/);
+  assert.match(custom, /<strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="184x16" style="width:184px;min-height:16px">Earthwork<\/strong><small class="cp-wbs-chart-line" data-wbs-chart-field="activities" data-wbs-chart-size="104x14" style="width:104px;min-height:14px">2 activities<\/small>/);
+  assert.match(custom, /<strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="184x16" style="width:184px;min-height:16px">Structure<\/strong><small class="cp-wbs-chart-line" data-wbs-chart-field="activities" data-wbs-chart-size="104x14" style="width:104px;min-height:14px">1 activity<\/small>/);
+  // Two elements of 184 and 104 px: Total Width is their sum, the box is as wide as the widest.
+  assert.match(custom, /data-wbs-chart-total="288" data-wbs-chart-width="184"/);
   assert.doesNotMatch(custom, /data-wbs-chart-field="code"/);
   assert.doesNotMatch(custom, /data-wbs-chart-field="sequence"/);
   assert.doesNotMatch(custom, /data-wbs-chart-field="revision"/);
   // A box is still the element it names, so selection and the detail tabs keep working.
   assert.match(custom, /<button type="button" class="cp-wbs-chart-node" data-wbs-id="W-A1"/);
+
+  // A shifted and resized box paints in the order and size Chart Box Template saved: Revision
+  // first at 300x40, then a narrow Name (pages.txt:29786, :29789-29790, :29794-29795). Only the
+  // elements in the box add up to Total Width.
+  const shifted = wbsChartHtml({
+    ...DEFAULT_PRESENTATION,
+    wbs: {
+      ...DEFAULT_PRESENTATION.wbs,
+      chartBoxTemplate: ["revision", "name"],
+      chartBoxSizes: {
+        ...DEFAULT_CHART_BOX_SIZES,
+        revision: { width: 300, height: 40 },
+        name: { width: 60, height: 10 },
+      },
+    },
+  });
+  assert.match(shifted, /data-wbs-chart-total="360" data-wbs-chart-width="300"/);
+  assert.match(shifted, /<small class="cp-wbs-chart-line" data-wbs-chart-field="revision" data-wbs-chart-size="300x40" style="width:300px;min-height:40px">R1<\/small><strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="60x10" style="width:60px;min-height:10px">Earthwork<\/strong>/);
+  assert.doesNotMatch(shifted, /data-wbs-chart-field="code"/);
 });
 
 test("WBS band format applies its own font, ink, height and label selection", () => {
@@ -3492,9 +3515,44 @@ test("WBS window renders persisted status and the weighted milestone editor", ()
   assert.match(html, />75\.00%</);
   assert.match(html, /data-wbs-milestones-form="W-1"/);
   assert.match(html, /data-wbs-revision="4"/);
-  assert.equal((html.match(/<tr data-wbs-milestone-row>/g) ?? []).length, 4);
+  assert.equal((html.match(/<tr data-wbs-milestone-row\b/g) ?? []).length, 4);
   assert.match(html, /value="Mobilize"/);
-  assert.match(html, /name="milestone_weight" type="number" min="0\.01" step="0\.01" value="9"/);
+  assert.match(html, /name="milestone_weight_0" type="number" min="0\.01" step="0\.01" value="9"/);
+});
+
+// CB-28: a browser that refills a form after a reload matches fields by `name` alone, so per-row
+// controls that share one name come back holding a single row's value in every slot. The milestone
+// table renders one row per record inside one <form>, which is exactly that shape.
+test("WBS milestone rows never share a field name inside their form", () => {
+  const base = withWbsNodes(createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"), [{
+    id: "W-1", parentKind: "project", parentWbsId: null, localCode: "1", name: "Project",
+    sequenceNumber: 0, recordRevision: 4, status: "active", percentCompleteTechnique: "milestones",
+    milestones: [
+      { id: "M-1", name: "Mobilize", weight: 9, completed: true, sequenceNumber: 0 },
+      { id: "M-2", name: "Handover", weight: 3, completed: false, sequenceNumber: 1 },
+      { id: "M-3", name: "Punch list", weight: 1, completed: false, sequenceNumber: 2 },
+    ],
+  }]);
+  const state = { ...base, activeMenu: "wbs" as const, selectedWbsId: "W-1" };
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state);
+  const rows = [...container.innerHTML.matchAll(/<tr data-wbs-milestone-row\b([^>]*)>([\s\S]*?)<\/tr>/g)];
+  assert.equal(rows.length, 6, "one set of three milestone rows per rendered panel");
+  const perPanel = container.innerHTML.split(/(?=<form class="cp-wbs-milestones-form")/).slice(1);
+  assert.equal(perPanel.length, 2, "the editor renders one milestone form per panel");
+  for (const [panelIndex, panel] of perPanel.entries()) {
+    const panelRows = [...panel.matchAll(/<tr data-wbs-milestone-row\b([^>]*)>([\s\S]*?)<\/tr>/g)];
+    assert.equal(panelRows.length, 3, `panel ${panelIndex} renders one row per stored milestone`);
+    const names = panelRows.flatMap(([, , body]) => [...body.matchAll(/\bname="([^"]+)"/g)].map((match) => match[1]));
+    assert.equal(new Set(names).size, names.length, `panel ${panelIndex} gives every control its own name: ${names.join(", ")}`);
+    assert.equal(names.length, 12, `panel ${panelIndex} names all four controls on all three rows`);
+    panelRows.forEach(([, attributes, body], index) => {
+      assert.match(attributes, new RegExp(`data-milestone-token="${index}"`), "the row carries the token its names use");
+      assert.match(body, new RegExp(`name="milestone_id_${index}"`), `row ${index} names its id field for that row`);
+      assert.match(body, /data-milestone-ordinal/, `row ${index} exposes its ordinal cell so Add and Remove can renumber it`);
+      assert.match(body, /data-milestone-field="weight"/, `row ${index} carries the role the reader selects by`);
+    });
+  }
 });
 
 test("WBS toolbar copies the selected element and pastes beneath the selected target", () => {

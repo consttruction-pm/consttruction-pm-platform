@@ -215,10 +215,10 @@ async function saveStatus(page, status, technique) {
 async function milestoneState(page) {
   return page.evaluate(`(() => ({
     rows: [...document.querySelectorAll('${milestonesPanel} [data-wbs-milestone-row]')].map((row) => ({
-      id: row.querySelector('[name="milestone_id"]')?.value ?? "",
-      name: row.querySelector('[name="milestone_name"]')?.value ?? "",
-      weight: Number(row.querySelector('[name="milestone_weight"]')?.value ?? "NaN"),
-      completed: Boolean(row.querySelector('[name="milestone_completed"]')?.checked),
+      id: row.querySelector('[data-milestone-field="id"]')?.value ?? "",
+      name: row.querySelector('[data-milestone-field="name"]')?.value ?? "",
+      weight: Number(row.querySelector('[data-milestone-field="weight"]')?.value ?? "NaN"),
+      completed: Boolean(row.querySelector('[data-milestone-field="completed"]')?.checked),
     })),
     rollup: document.querySelector('${milestonesPanel} [data-wbs-milestone-rollup]')?.textContent?.trim() ?? "",
     total: document.querySelector('${milestonesPanel} [data-wbs-milestone-total]')?.textContent?.trim() ?? "",
@@ -243,8 +243,8 @@ async function addMilestones(page, items) {
     items.forEach((item, index) => {
       const row = rows[index];
       if (!row) return;
-      const set = (name, value) => {
-        const input = row.querySelector('[name="' + name + '"]');
+      const set = (role, value) => {
+        const input = row.querySelector('[data-milestone-field="' + role + '"]');
         if (!input) return;
         if (input.type === "checkbox") {
           input.checked = Boolean(value);
@@ -254,10 +254,10 @@ async function addMilestones(page, items) {
         input.value = String(value);
         input.dispatchEvent(new Event("input", { bubbles: true }));
       };
-      set("milestone_id", item.id);
-      set("milestone_name", item.name);
-      set("milestone_weight", item.weight);
-      set("milestone_completed", item.completed);
+      set("id", item.id);
+      set("name", item.name);
+      set("weight", item.weight);
+      set("completed", item.completed);
     });
     return rows.length;
   })()`);
@@ -441,7 +441,7 @@ async function main() {
       const before = await milestoneState(page);
       const toggled = await page.evaluate(`(() => {
         const row = document.querySelectorAll('${milestonesPanel} [data-wbs-milestone-row]')[3];
-        const box = row?.querySelector('[name="milestone_completed"]');
+        const box = row?.querySelector('[data-milestone-field="completed"]');
         if (!box) return false;
         box.checked = true;
         box.dispatchEvent(new Event("input", { bubbles: true }));
@@ -495,7 +495,7 @@ async function main() {
         const form = document.querySelector('${milestonesPanel} [data-wbs-milestones-form]');
         if (!form) return null;
         const second = form.querySelectorAll('[data-wbs-milestone-row]')[1];
-        const id = second?.querySelector('[name="milestone_id"]');
+        const id = second?.querySelector('[data-milestone-field="id"]');
         if (!id) return null;
         id.value = "M-1";
         id.dispatchEvent(new Event("input", { bubbles: true }));
@@ -516,8 +516,8 @@ async function main() {
         const form = document.querySelector('${milestonesPanel} [data-wbs-milestones-form]');
         if (!form) return null;
         const rows = form.querySelectorAll('[data-wbs-milestone-row]');
-        const id = rows[1]?.querySelector('[name="milestone_id"]');
-        const weight = rows[0]?.querySelector('[name="milestone_weight"]');
+        const id = rows[1]?.querySelector('[data-milestone-field="id"]');
+        const weight = rows[0]?.querySelector('[data-milestone-field="weight"]');
         if (!id || !weight) return null;
         id.value = "M-2";
         id.dispatchEvent(new Event("input", { bubbles: true }));
