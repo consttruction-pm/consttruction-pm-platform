@@ -2902,3 +2902,219 @@ environment; no Vercel setting, alias or deployment was touched. The audited sec
 byte-identical at `origin/main` blob `b7a80ca1d3` and at this branch's base, and every
 correction above is a proposal registered as DOCUMENTED DIVERGENCE for the owner to decide, not
 an edit to the section.
+
+## 2026-12-12 10:13Z -> 2026-12-13 03:15Z — "Verification (what was actually run)": Python cells reproduce at their tree, the browser cell has no evidence
+
+**Scope and instruments.** The audited section is lines 194-218 of this document as it
+stands at `origin/main` `de337f6080` (blob `b7a80ca1d3`, 1,821 lines): heading :194, table
+header :196-197, 7 rows :198-204, the browser paragraph :206-212, the staged-runtime
+paragraph :214-218, next heading :220 (`next/ver-section.txt`, `@ver-section-0059.json`
+10:13:21Z). Sixteen measured passes plus three collection dumps produced the evidence set
+(`@ver-files-0060.json` 10:20:51Z, `@ver-e2e-0063.json` 02:49:59Z,
+`@ver-e2e-inventory-0064.json` 02:51:11Z, `@ver-revs-0065.json` 02:53:19Z,
+`@ver-merge-0066.json` 02:54:20Z, `@ver-figures-0067.json` 02:56:48Z,
+`@ver-1921-0068.json` 02:57:26Z, `@ver-runtime-0069.json` 03:00:56Z,
+`@ver-diff-0070.json` 03:01:52Z, `@ver-instr-0071.json` 03:02:32Z, `@ver-ci-0072.json`
+03:03:22Z, `@ver-maintip-0073.json` 03:03:53Z, `@ver-anchors-0075.json` 03:07:40Z,
+`@ver-helpv26-0076.json` 03:12:05Z, `@ver-drift-0078.json` 03:24:10Z) plus the collection
+dumps (`ver-collect-tests-0061.txt`, `ver-collect-1919head-0062.txt`,
+`ver-collect-maintip-0074.txt`, `next/ver-harness.txt`). Every pytest command in this unit
+was `--collect-only`: no test was executed, no DSN entered any process environment, and no
+connection was attempted. The tip moved mid-unit, `de337f6080` to `69da229448` (3 commits,
+`#2418` then `#2419`): all 18 files this row cites are blob-identical between them, and so is
+this document, `tests/` alone differing by +683 lines across 3 new files -- so each figure
+below holds at the current tip except the whole-suite total, which is quoted with the commit it
+was measured at (`@ver-drift-0078.json`). Help v26 governs none of this
+subject: the 17 files under `docs/reference/help/*-v26` at the eng-admin clone `a6fd8e3ccd`
+return 0 lines for `Vercel`, `pytest`, `headless`, `screenshot`, `Playwright`, `PostgreSQL`,
+`e2e` and `verification`, and its 25 `alias`, 13 `deploy` and 7 `browser` lines are Primavera
+text -- "If you most recently logged into a Cloud Connect alias"
+(`engineering-v26/pages.txt:27595`), "In the Deployment field, click to select a deployment"
+(`:27920`) -- so each clause below is anchored to a blob, a tree or a dated REST read
+(`@ver-helpv26-0076.json`).
+One figure in the previous row of this register needs correcting alongside it: that row says
+"18 files under `docs/reference/help/*-v26`", and 18 is the count for all of
+`docs/reference/help`, the extra file being `docs/reference/help/README.md` outside any v26
+directory. The grep scope itself was right, and the README returns 0 hits for the same eight
+terms, so nothing in that row's conclusion moves.
+
+**The numbers are honest and they are old.** The section was created by the squash merge of
+PR #1919 (`ca4b3c8e4a`, 2026-11-13T20:31:28+03:30) reading 21 / 26 / 6 passed, "4176 passed,
+188 skipped" and "10 passed, repeated twice against the same database" in rows :198-:202, and
+one later commit, `e7dcec7ef` (PR #1921, 2026-11-13T20:51:54+03:30), rewrote all five of those
+cells to the figures in front of us today: `git log -S` attributes "23 passed", "27 passed",
+"4179 passed", "189 skipped" and "11 passed, including a database-outage" to `e7dcec7ef` and to
+nothing else in `ca4b3c8e4a..origin/main`, and the line-level history of :190-225 over the same
+range returns exactly two commits (`2be98f879` 20:37:16, `e7dcec7ef` 20:51:54)
+(`@ver-figures-0067.json`, `@ver-merge-0066.json`). Nothing has touched it since: the 26-line
+block at `origin/main` differs from the `e7dcec7ef` copy on 0 lines (`@ver-diff-0070.json`),
+while the document around it grew from 208 to 1,821 lines and the suite from 4,330 collected
+items to 8,513 at `de337f6080` (`ver-collect-maintip-0074.txt`, 133.58s). The
+section is a dated snapshot
+written in the present tense, and the one date it does carry names a commit no reader can
+reach -- see row :204 below.
+
+**Four of the seven rows reproduce, item for item, at the tree that wrote them.** Running
+`--collect-only` in a detached worktree at `e7dcec7ef` yields 23 items for
+`tests/test_production_identity_session.py`, 27 for `tests/test_production_web_app.py`, 6 for
+`tests/test_vercel_entrypoints.py` and 11 for
+`tests/integration/test_production_login_postgres_live.py` (`@ver-1921-0068.json`) -- the four
+cells agree with their own tree exactly, and the same exercise against the merge tree reproduces
+its own figures, 21 / 26 / 6 / 10 (`@ver-merge-0066.json`). This is not a table of invented
+outcomes; it is a table of real outcomes that stopped being true. The identical commands at
+today's tip `de337f6080` collect 26 / 58 / 11 / 13 (`@ver-maintip-0073.json`), so each Python
+cell now understates its own file by 3, 31, 5 and 2 items. The five tests
+`tests/test_vercel_entrypoints.py` gained are defined at :150, :164, :190, :208 and :237, and
+each guards a deployment invariant this document depends on: shell route resolution without a
+second shell, canonical preview routing through one runtime, the Supabase session-pooler DSN,
+merge-marker hygiene in shipped HTML, and the direct DSN's explicit pooler host.
+
+**The full-suite cell is the one figure that does not reconcile with its own tree, and the gap
+runs the wrong way.** "4179 passed, 189 skipped" sums to 4,368 items, but the tree that wrote it
+collects 4,330 in this environment (`@ver-1921-0068.json`), and the merge tree collects 4,326
+against its own 4,364 (`@ver-merge-0066.json`, `ver-collect-1919head-0062.txt`) -- 38 items over
+the ceiling, twice. Recorded as UNREPRODUCIBLE rather than false, with a stated reason. Nothing
+deselects items -- no `conftest.py` exists at the root or under `tests/`, and `pyproject.toml`
+sets no `addopts` (`@ver-runtime-0069.json`) -- but 21 sites in `tests/` build their
+parametrisation from directory listings: `SRC_ROOT.rglob("*.py")` at
+`tests/architecture/test_resource_idempotency_boundary.py:12`, `PACKAGE.rglob("*.py")` at
+`tests/knowledge/test_architecture.py:23`, `sorted(CONTRACT_ROOT.glob("*.json"))` at
+`tests/integration/test_contract_files_parse.py:12` among them (`@ver-diff-0070.json`). An item
+count for that cell therefore belongs to a working copy, not to a commit: a reader cannot obtain
+4,368 from the repository alone, and no CI run of that command is named anywhere in this file.
+
+**Row :203 is exactly right about a script that no longer exists in that form, and points at a
+commit no reader can check out.** Blob identity settles the count question: `e8999339`,
+`99bde05320`, `ca4b3c8e4a` and `e7dcec7ef` all carry
+`apps/web/e2e/production-login-e2e.mjs` as blob `88fb95d65e` -- 483 lines with precisely 10
+`check(` call names, 3 `page.screenshot` calls, and two viewport sizes, 1280x720 and 1366x768
+(`@ver-revs-0065.json`, `@ver-1921-0068.json`). Today's main carries blob `73340dd4bb`: 596
+lines, 16 distinct checks, 7 screenshots, three viewport sizes including 1920x1080
+(`@ver-e2e-inventory-0064.json`). One commit did it -- `eddcdf9ad` (2026-11-20, "fix(web): make
+Enterprise reachable through the single canonical shell") is the only change to that file
+between the merge and today (`@ver-merge-0066.json`) -- and the row was not updated. All 10
+checks the prose describes still exist; 6 checks now run that no sentence in the section
+mentions: project write persistence, the written project surviving a refresh, the 1920x1080
+render, the environment selector, the enterprise route opening the canonical shell, and
+engineering-only environment scoping (`@ver-revs-0065.json` versus
+`@ver-e2e-inventory-0064.json`). Separately, `e8999339` -- the only revision the section names,
+in row :204 -- is not an ancestor of `origin/main` (`ancestor_of_main=False` in
+`@ver-merge-0066.json`; the object had to be fetched by full SHA as an orphan of the deleted
+branch `feat/production-vercel-login`), so the tree the browser figures describe is
+reconstructable only through its squash merge `ca4b3c8e4a`, which is not the tree named.
+
+**The browser row also has no evidence that survives, and nothing re-runs it.** The paragraph at
+:206-212 ends by pointing the reader at
+`apps/web/e2e/artifacts/production-login-e2e.json`; `.gitignore:20` excludes
+`apps/web/e2e/artifacts/`, the script writes there through `const artifactsDir = join(webRoot,
+"e2e", "artifacts")` at :27 and `writeFileSync(` at :578 (`@ver-anchors-0075.json`), and the
+three clones on this machine that could hold the original run --
+`Documents/consttruction-pm-platform`, `Documents/consttruction-pm-eng-admin`, and this worktree
+-- contain 0 files under that path (`@ver-instr-0071.json`). No workflow runs it either:
+`.github/workflows/web.yml` returns 0 mentions of `production-login-e2e`, its two browser steps
+being `npm run test:e2e:preview` at :71 (`e2e/preview-e2e.mjs`) and `npm run test:e2e:forms` at
+:77 (`e2e/form-builder-e2e.mjs`), and its artifact step uploading `apps/web/e2e/artifacts/*.png`
+at :85 (`@ver-anchors-0075.json`); `apps/web/package.json` defines no script that invokes the
+file (`@ver-diff-0070.json`). Six of the section's seven rows are anchored to something a
+pipeline or a repository can re-read; row :203 is anchored to a sentence.
+
+**Row :204 is verifiable through the gateway and it checks out -- and it is not the whole
+picture of that commit.** A REST read of `repos/.../commits/e89993394/status` returns
+`state=success` with exactly one context, `Vercel – cubi-web-preview`
+(`@ver-runtime-0069.json`), which is the claim the cell makes, word for word. The same read set
+lists 10 check runs on that SHA, and `web` among them concluded `failure`
+(`@ver-runtime-0069.json`); its single non-success step is "Browser E2E for rendered assistant
+avatars" in run 43467210515 (`@ver-diff-0070.json`). So a reader of "push `e8999339` to
+`feat/production-vercel-login` ... **success**" is shown the gateway's own verdict, which holds,
+and not the CI verdict on the identical commit, which does not -- on a row that itself reports a
+browser result. "preview alias issued" cannot be checked from the repository at all: an alias is
+a moving pointer, and this unit touched no Vercel setting, alias or deployment.
+
+**The first prose paragraph names the wrong entrypoint, and the harness it cites says so on its
+own line.** "The browser run drives the exact WSGI callable exported by `api/index.py`" is
+contradicted by the file named in the same sentence: the harness composes its runtime at
+`apps/web/e2e/production-login-server.py:135` (`runtime = ProductionRuntime(settings)`) and
+serves that object at :139-140 (`server = make_server("127.0.0.1", port, runtime, ...)`) -- it
+never imports `api/index.py`, and the only occurrence of the string `index` in the whole harness,
+at every revision measured, sits inside its own docstring at :5, which is where the register's
+sentence comes from (`@ver-revs-0065.json`, `@ver-anchors-0075.json`). Root `api/index.py` is a
+22-line file whose export is a closure: `def app(environ, start_response):` at :21 delegating to
+`return get_runtime()(environ, start_response)` at :22, and `get_runtime` is a cached singleton
+-- `_RUNTIME` declared at `production_runtime.py:2415`, `def get_runtime` at :2419, `if _RUNTIME
+is not None: return _RUNTIME` at :2421-2422, built at :2425-2427 -- so even the object the
+sentence calls "the exact WSGI callable" is not a fixed thing a run could have captured once.
+Most importantly, that file is not what the deployed project runs: the `apps/web` Vercel project
+stages its runtime into `vercel-runtime` (`apps/web/vercel.json:4`, `apps/web/api/index.py:23`)
+and its handler is `apps/web/api/index.py:118`, which reaches the same factory at :127 and :138.
+The paragraph makes its assertion about the other entrypoint -- the same three-config confusion
+this register already records against the head clauses.
+
+**The second paragraph describes a directory that is not in the repository.** "The staged
+`apps/web/vercel-runtime` layout was additionally driven directly over WSGI against PostgreSQL"
+is followed by seven named outcomes: `/api/health/live` 200, `/api/health/ready` 200 with
+`database` healthy, anonymous `/app` `302 /login?next=/app`, real login 200, `GET /api/session`
+200, `GET /api/projects` 200, and `/app` 200 with the shell HTML. `git ls-tree -r origin/main --
+apps/web/vercel-runtime` returns 0 files, `.gitignore:32` excludes the directory, and it exists
+only after `apps/web/scripts/prepare-vercel-runtime.mjs:13` stages it -- invoked from
+`apps/web/scripts/vercel-project-build.mjs:59` and from `installCommand`
+(`apps/web/vercel.json:4`) (`@ver-runtime-0069.json`, `@ver-anchors-0075.json`). No committed
+driver composes that staged tree over WSGI against a database, so none of the seven assertions
+can be re-executed from a checkout; the nearest committed coverage,
+`tests/test_vercel_entrypoints.py`, deliberately runs *without* configuration (the
+`unconfigured` fixture at :76, :85, :92, :99) and asserts the packaging instead (`assert
+function["includeFiles"].startswith("vercel-runtime/")` at :121). The paragraph's last claim,
+"`/app` 200 with the shell HTML", also reads against the grain of this document, whose live
+witnesses record `/app` answering 302 -- the two statements differ because one describes an
+authenticated local drive and the other an anonymous production request, which is precisely the
+distinction a reader of this section is not given.
+
+**Two rows do have a CI home today, and that belongs in the record as a positive finding.** Row
+:202's file is named explicitly in `postgres-integration.yml:252` -- 1,531 characters into a
+1,910-character command listing 33 files and globs -- with `CONSTRUCTION_PM_POSTGRES_DSN` set for
+the step at :251, the same name the file's own skip guard reads
+(`tests/integration/test_production_login_postgres_live.py:30-31`,
+`reason="CONSTRUCTION_PM_POSTGRES_DSN is not configured"`) and the same name the table's command
+uses (`@ver-ci-0072.json`, `@ver-maintip-0073.json`). That workflow fires on `workflow_dispatch`
+(:7), on pushes to `main` (:9) whose paths match -- :95 lists the live file -- and on pull
+requests (:120, :203). Rows :198-:200 are covered indirectly: `ci.yml:50` runs bare
+`python -m pytest -q`, which `pyproject.toml:29` (`testpaths = ["tests"]`) sends to the whole
+suite, so the three unit files sit inside every PR gate -- though `ci.yml:49` sets only
+`P6_TEST_POSTGRES_DSN`, which is why the live file's items skip in that job rather than pass. The
+`PYTHONPATH=src` prefix in all five commands has been redundant since before the table was
+written: `pyproject.toml:30` already carried `pythonpath = ["src"]` at `e7dcec7ef` and at
+`ca4b3c8e4a` (`@ver-instr-0071.json`).
+
+**Left unverified, on purpose.** No test was executed anywhere in this unit, so every count above
+is *collected*, not *passed*, and nothing here asserts today's pass or skip ratios. The 38-item
+gap in row :201 would need a full suite run to attribute, and a 4,330-item run on this host is
+outside what a read-only documentation line is for. Whether the Vercel preview deployment of
+`e8999339` still exists, and which alias pointed at it in November, was not read -- that is
+Vercel state, and the standing hold "no production/redeploy until the owner decides" is honored
+by not going near it. Whether the failing `web` step on that SHA was a fixture flake or a real
+regression is an Actions-log question I did not open, because neither answer moves a figure in
+the audited section. `apps/web/e2e` holds 113 files at `de337f6080`
+(`@ver-e2e-inventory-0064.json`) and 115 at `69da229448` (`@ver-drift-0078.json`); this row reads
+the two files the section names, not the other 111.
+
+**Proposed corrections, registered as DOCUMENTED DIVERGENCE for the owner to decide -- no line
+of the audited section was edited.** (1) Give the section a date and a tree: "as of `e7dcec7ef`,
+2026-11-13". (2) Re-state rows :198-:202 from the current tree, or say plainly that they describe
+that commit: today the same commands collect 26 / 58 / 11 / 13 against 23 / 27 / 6 / 11. (3)
+Replace `e8999339` in row :204 with a commit reachable from `main` -- `ca4b3c8e4a` -- name the
+check-run identifiers, and record that `web` concluded failure on the same SHA. (4) Bring row
+:203 and its paragraph up to blob `73340dd4bb`: 16 checks, 7 screenshots, three viewports, and
+the 6 assertions the prose omits. (5) Correct the entrypoint sentence to name
+`apps/web/api/index.py` and `get_runtime`, or to say that the harness drives `ProductionRuntime`
+directly. (6) For both unrunnable claims -- the gitignored JSON path and the staged-runtime
+drive -- either commit an artifact or state that they were one-time manual runs; the present
+tense is what makes them misleading, not the content.
+
+**Constraints held.** Read-only throughout: `git show`, `git grep`, `git log`, `git ls-tree` and
+`git diff` against `origin/main` and four pinned revisions; `--collect-only` in three detached
+worktrees under `%LOCALAPPDATA%` (all removed at unit end); two `gh api` GETs against
+`repos/consttruction-pm/consttruction-pm-platform`; and directory listings of three known paths.
+No test executed; no POST, PUT or DELETE went to any origin; nothing was written to production;
+no session created, closed or read; no cookie sent, stored or inspected; no environment value
+read; no DSN placed in any process environment; no database connection attempted; no Vercel
+setting, alias or deployment touched. The audited section is byte-identical at `origin/main` blob
+`b7a80ca1d3` and at this branch's base, and every correction above is a proposal, not an edit.
