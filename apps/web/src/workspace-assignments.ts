@@ -1350,13 +1350,23 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       .sort((a, b) => a.periodStart.localeCompare(b.periodStart));
   }
 
+  // The write feedback (PDF p. 492's enter/modify/delete verbs answer the user) must survive
+  // the reload that follows it: the loading and error templates used to drop the element, so
+  // "Bucket deleted." vanished behind "Reading stored assignment periods…" and stayed gone if
+  // the reload failed. All three templates carry it.
+  function periodNoticeHtml(): string {
+    return state.periodNotice
+      ? `<p class="cp-calendar-notice" data-assignment-period-notice data-state="${state.periodNotice.kind}" role="status">${escapeHtml(state.periodNotice.message)}</p>`
+      : "";
+  }
+
   function renderSpreadsheet(item: AssignmentRecord): string {
     const heading = `<strong>${escapeHtml(say("Spreadsheet", "صفحه‌گسترده"))}</strong>`;
     if (state.periodsStatus === "loading") {
-      return `<div data-assignment-panel="spreadsheet">${heading}<div class="cp-calendar-empty" role="status">${escapeHtml(say("Reading stored assignment periods…", "در حال خواندن دوره‌های ذخیره‌شدهٔ تخصیص…"))}</div></div>`;
+      return `<div data-assignment-panel="spreadsheet">${heading}<div class="cp-calendar-empty" role="status">${escapeHtml(say("Reading stored assignment periods…", "در حال خواندن دوره‌های ذخیره‌شدهٔ تخصیص…"))}</div>${periodNoticeHtml()}</div>`;
     }
     if (state.periodsStatus === "error") {
-      return `<div data-assignment-panel="spreadsheet">${heading}<div class="cp-calendar-empty" role="alert">${escapeHtml(say("Stored assignment periods could not be read", "خواندن دوره‌های ذخیره‌شدهٔ تخصیص ناموفق بود"))} (${escapeHtml(state.periodsErrorCode ?? "unknown")})</div></div>`;
+      return `<div data-assignment-panel="spreadsheet">${heading}<div class="cp-calendar-empty" role="alert">${escapeHtml(say("Stored assignment periods could not be read", "خواندن دوره‌های ذخیره‌شدهٔ تخصیص ناموفق بود"))} (${escapeHtml(state.periodsErrorCode ?? "unknown")})</div>${periodNoticeHtml()}</div>`;
     }
     const periods = selectedPeriods(item);
     const draft = state.periodDraft;
@@ -1410,7 +1420,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
         ${!editable ? `<p class="cp-calendar-notice" data-bucket-refusal data-code="${escapeHtml(refusal ?? "")}" role="status">${escapeHtml(say(`Buckets finer than the ${draft.interval} interval are not editable.`, `دوره‌های ریزتر از بازهٔ ${draft.interval} قابل ویرایش نیستند.`))}</p>` : ""}
         ${bucketVocabulary ? `<p class="cp-calendar-notice" data-bucket-entry-refusal role="status">${escapeHtml(bucketVocabulary)}</p>` : ""}
       </form>
-      ${state.periodNotice ? `<p class="cp-calendar-notice" data-assignment-period-notice data-state="${state.periodNotice.kind}" role="status">${escapeHtml(state.periodNotice.message)}</p>` : ""}
+      ${periodNoticeHtml()}
     </div>`;
   }
 

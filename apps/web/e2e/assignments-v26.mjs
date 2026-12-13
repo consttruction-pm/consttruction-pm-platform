@@ -1196,7 +1196,14 @@ async function main() {
         `document.querySelector('[data-assignment-period-row][data-period-start="2027-02-01"]') === null`,
         "bucket removed",
       );
-      await sleep(300);
+      // Wait on the notice itself, not a fixed sleep: the delete verb's feedback is the
+      // obligation, and a sleep raced the reload that follows the write (the notice now
+      // survives that reload — periodNoticeHtml in workspace-assignments.ts). The text is
+      // set only after the route answered deleted:true, so this also proves the write.
+      await page.waitFor(
+        `(() => { const el = document.querySelector("[data-assignment-period-notice]"); return Boolean(el) && /Bucket deleted/.test(el.textContent || ""); })()`,
+        "delete notice rendered",
+      );
       state = await page.evaluate(assignmentsState);
       assert(state.periodNotice?.kind === "ok" && /Bucket deleted/.test(state.periodNotice?.text ?? ""), `delete notice ${JSON.stringify(state.periodNotice)}`);
       assert(state.periodRows.length === 2, `rows after delete ${state.periodRows.length}`);
