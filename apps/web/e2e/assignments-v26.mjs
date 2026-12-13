@@ -1204,6 +1204,13 @@ async function main() {
         `(() => { const el = document.querySelector("[data-assignment-period-notice]"); return Boolean(el) && /Bucket deleted/.test(el.textContent || ""); })()`,
         "delete notice rendered",
       );
+      // The reload that follows the delete renders the notice but no rows until it finishes,
+      // so the grid must settle before the row count is read; the assert below still prints
+      // the real number if the count is wrong.
+      await page.waitFor(
+        `document.querySelectorAll("[data-assignment-period-row]").length > 0 || Boolean(document.querySelector("[data-assignment-period-empty]"))`,
+        "grid settled after the delete",
+      );
       state = await page.evaluate(assignmentsState);
       assert(state.periodNotice?.kind === "ok" && /Bucket deleted/.test(state.periodNotice?.text ?? ""), `delete notice ${JSON.stringify(state.periodNotice)}`);
       assert(state.periodRows.length === 2, `rows after delete ${state.periodRows.length}`);
