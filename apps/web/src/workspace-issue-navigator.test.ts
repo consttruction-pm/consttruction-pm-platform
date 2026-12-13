@@ -686,6 +686,69 @@ test("selecting a row arms its buttons and the jump carries the row's own projec
     assert.deepEqual(jumps[1], { target: "activities", projectId: "p1", issueId: "P1-1" });
   }));
 
+test("a jump dismisses the modal before it hands the record to the shell", () =>
+  withFakeDom(async (body) => {
+    const calls = emptyCalls();
+    // The order is the behaviour: closing a modal returns focus to whatever opened it, so a close
+    // that ran after the handoff would take focus back off the row the destination window selected.
+    const seen: Array<{ target: string; onBody: boolean; open: boolean }> = [];
+    let closes = 0;
+    mountWorkspaceIssueNavigatorDialog({
+      transport: transportWith({ ok: true, data: navigatorPayload() }, calls),
+      context: CONTEXT,
+      locale: "en",
+      projects: [],
+      onClosed: () => { closes += 1; },
+      onJump: (target) => seen.push({
+        target,
+        onBody: body.children.length > 0,
+        open: Boolean(body.children[0]?.open),
+      }),
+    });
+    await settle();
+    const dialog = body.children[0];
+    const host = dialog.children.find((kid) => "issueNavigatorHost" in kid.dataset);
+    assert.ok(host);
+    host.dispatchEvent({
+      type: "click",
+      target: elementWithAttrs("td", { "data-issue-nav-row": "", "data-nav-key": "p1/P1-1" }),
+    });
+    host.dispatchEvent({
+      type: "click",
+      target: elementWithAttrs("button", { "data-nav-jump": "activities" }),
+    });
+    assert.deepEqual(seen, [{ target: "activities", onBody: false, open: false }]);
+    assert.equal(body.children.length, 0, "the navigator still covers the window it jumped to");
+    assert.equal(dialog.open, false, "the modal was left shown");
+    assert.equal(closes, 1, "a jump bypasses the register's own close path");
+
+    // The handoff is only for a button the row actually arms: an unarmed destination must leave
+    // the window where it is, because the user is still choosing.
+    mountWorkspaceIssueNavigatorDialog({      transport: transportWith({ ok: true, data: navigatorPayload() }, calls),
+      context: CONTEXT,
+      locale: "en",
+      projects: [],
+      onClosed: () => { closes += 1; },
+      onJump: (target) => seen.push({ target, onBody: true, open: true }),
+    });
+    await settle();
+    const second = body.children[0];
+    const secondHost = second.children.find((kid) => "issueNavigatorHost" in kid.dataset);
+    assert.ok(secondHost);
+    secondHost.dispatchEvent({
+      type: "click",
+      target: elementWithAttrs("td", { "data-issue-nav-row": "", "data-nav-key": "p2/P2-1" }),
+    });
+    secondHost.dispatchEvent({
+      type: "click",
+      target: elementWithAttrs("button", { "data-nav-jump": "activities" }),
+    });
+    assert.equal(seen.length, 1, "an unarmed destination ran the handoff");
+    assert.equal(body.children.length, 1, "a refused click closed the window");
+    assert.equal(second.open, true, "a refused click closed the modal");
+    assert.equal(closes, 1, `close paths ran ${closes} times for one jump`);
+  }));
+
 test("double-clicking a row goes straight to its Issue Details", () =>
   withFakeDom(async (body) => {
     const calls = emptyCalls();

@@ -569,6 +569,22 @@ export function mountWorkspaceIssueNavigatorDialog(
     dialog.remove();
     options.onClosed?.();
   });
-  mountWorkspaceIssueNavigatorPage(body, options);
+  // Every handoff out of the window — the three destination buttons, the double-click on a row, and
+  // the Enter/Space equivalent — dismisses the navigator first and only then asks the shell for the
+  // record. The order is not cosmetic: `showModal()` keeps the destination window unreadable and
+  // unclickable while it is open, so the clause the window exists for ("display the selected
+  // issue's details") cannot be satisfied from underneath it, and closing restores focus to the
+  // control that opened the dialog — which would snatch it back from the row the jump just selected
+  // if the close ran last. The register's own close path runs, so `onClosed` still fires.
+  const jumpTo = options.onJump;
+  mountWorkspaceIssueNavigatorPage(body, {
+    ...options,
+    onJump: jumpTo
+      ? (target, row) => {
+        close();
+        jumpTo(target, row);
+      }
+      : undefined,
+  });
   if (typeof dialog.showModal === "function") dialog.showModal();
 }
