@@ -1,0 +1,43 @@
+clean checker | cases 21 | passed 21 | failed 0 | failing cases 0
+
+monotone-range       DETECTED         cases 21 | passed 17 | failed 4
+     weakens: v2's agreement test again passes any cite numbered above the phrase's page
+     reddens: all-members-wrong, distant-owner-must-not-launder, phrase-in-two-booklets, quote-on-line-disagrees
+
+shifted-positions    DETECTED         cases 21 | passed 20 | failed 1
+     weakens: the joined-text position map carries one extra column per line, as the first draft did
+     reddens: wrapped-quote-deep-in-file
+
+no-hint              DETECTED         cases 21 | passed 20 | failed 1
+     weakens: the booklet hint is never read, so a cite in the wrong booklet looks like a page that merely lacks the phrase
+     reddens: hint-scopes-to-other-doc
+
+window-hint          DETECTED         cases 21 | passed 20 | failed 1
+     weakens: SC-21's hint rule, which lets a neighbouring line's footer scope the cite
+     reddens: hint-is-local-not-neighbour
+
+no-ownership         DETECTED         cases 21 | passed 20 | failed 1
+     weakens: the demotion that keeps one sentence from condemning every cite in a group
+     reddens: group-shares-one-quote
+
+no-anchors           DETECTED         cases 21 | passed 16 | failed 5
+     weakens: line-number claims ignored, so the footers cannot decide the cites they printed
+     reddens: anchor-out-of-range, anchor-right-line, anchor-wrong-line, line-set-anchor-in-code, md-parenthetical-anchor
+
+leading-anchor       DETECTED         cases 21 | passed 20 | failed 1
+     weakens: an anchor inherited by a cite written after it on the joined line
+     reddens: anchor-precedes-cite
+
+unresolved-anchor    DETECTED         cases 21 | passed 20 | failed 1
+     weakens: a parenthesised number in code counts as a sheet line even when the corpus has no such line
+     reddens: bare-pair-outside-the-sheet
+
+text-keyed-ownership DETECTED         cases 21 | passed 20 | failed 1
+     weakens: cites grouped by the sentence they quote rather than by the quotation they reached, so one correct paragraph excuses a wrong page three hundred lines away
+     reddens: distant-owner-must-not-launder
+
+md-only-anchors      DETECTED         cases 21 | passed 20 | failed 1
+     weakens: the parenthetical line-set notation restricted to the audit log, as it was first written
+     reddens: line-set-anchor-in-code
+
+mutants 10 | every rule has a control that goes red when it is removed

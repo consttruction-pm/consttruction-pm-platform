@@ -1309,3 +1309,78 @@ four are the checker pairing a cite with a different sentence in the same window
 print-preview steps at 15437-15440 — all measured and correct); the rest are ranges, `pp.22-23`, and page
 mentions that carry no quoted Help sentence. Not one of them was silently accepted: each is named here with the
 corpus line that decides it.
+
+### SC-22 — every cite is paired with its own sentence, or with the corpus line it names (checker + controls, 2026-12-13)
+
+**Why this unit exists.** SC-21 ended with 22 flags that a person had read and cleared, and it named four sites
+where the checker attached one window's sentence to a cite belonging to another:
+`src/construction_pm/scenario_merge.py:1315`, `:1993`, `tests/test_scenario_merge.py:1279`,
+`apps/web/e2e/projects-scenario-e2e.mjs:1554`. A hand-cleared list is an adjudication, not a mechanism: the next
+unit inherits it as folklore. This unit gives the pairing a rule, and proves the rule can still condemn. A checker
+that reports fewer disagreements after being loosened has been loosened, not corrected, so the claim here is
+measured against v2's own rule run over the same tree in the same process.
+
+**What v2 could not see.** Its pairing was positional: one phrase, the first found in a nine-line window, judged
+against every page cite in that window. Its agreement test was monotone in the page number —
+`p_ <= cited <= max(p_, cited_to) and p_ <= cited_to or cited <= p_ <= cited_to` is satisfied by any cite numbered
+*above* the phrase's own page — and running that repair alone with v2's pairing kept (the `v2r` pass) moves
+DISAGREE from 29 to 52: 23 cites were passing arithmetic no cite can fail. And a quote opened on one comment line
+and closed on the next did not exist for a per-line regex, which is the shape of
+`tests/test_scenario_merge.py:1278-1279`.
+
+**What v3 does.** A candidate order per cite (a quote on the cite's own line after it, then before it, then within
+two lines below, then above) instead of one window phrase shared by all. `ANCHOR-AGREE` / `ANCHOR-DISAGREE` /
+`ANCHOR-OUTSIDE`: where a cite names a line of `pages.txt`, the sheet's own footer decides it, and an anchor
+outranks a quotation because it is a direct claim about the file rather than a sentence that may be printed twice;
+this is how `src/construction_pm/scenario_diff.py:777` was finally verified, its p.112 resting on the line at
+33836 and not on any neighbouring prose. `GROUP`, keyed on the *quotation* a set of cites reached — the same
+open-quote/close-quote pair, not the same sentence text — so the bullet that heads "(p.113, p.22, p.23, p.25)"
+over one quote reports its supported member as owner and the rest as grouped, and a correct paragraph three
+hundred lines away cannot excuse a wrong page. A booklet hint read from the cite's own line, after the cite, so a
+neighbour's footer cannot scope it. Quote records taken from the comment-marker-stripped join of the file, so a
+sentence wrapped across comment lines is one phrase.
+
+**The measured census.** `census.txt` in `docs/workspace/evidence/sc22-citation-pairing-2026-12-13`:
+34 files, 492 cites, 24 backticked page strings read as mentions and skipped. v2: AGREE 93,
+DISAGREE 29, OTHER-DOC 4. v3: AGREE 59, ANCHOR-AGREE 32, GROUP 25, DISAGREE 11, and zero
+OTHER-DOC, zero AMBIGUOUS, zero ANCHOR-OUTSIDE. 80 of the
+59, ANCHOR-AGREE 32, GROUP 25, DISAGREE 11, and zero OTHER-DOC, zero AMBIGUOUS, zero ANCHOR-OUTSIDE. 80 of the
+480 cites that both rules judge change class between them, and the per-cite table is in the same file. The four
+sites SC-21 cleared by hand now clear by rule: `scenario_merge.py:47` reports AGREE on p.113 at 33870 and GROUP on
+the other three with that cite as owner; `test_scenario_merge.py:1279` reports AGREE on p.25 at 15687 through the
+wrapped sentence and GROUP on p.21; `scenario_merge.py:1315` and `:1993` report NOT-IN-CORPUS, because the string
+beside each cite is the dialog's own label and a runtime note rather than Help text — the checker declines instead
+of guessing, and those two page claims remain verified only by SC-21's footer measurement at 15534;
+`projects-scenario-e2e.mjs:1554` reports GROUP with the p.113 menu cite as owner. Two cites v2 could not judge at
+all are now verified by their footers: `tests/test_scenario_diff.py:823` reads ANCHOR-AGREE on p.22 at (15542,
+15544), and `scenario_diff.py:776` reads ANCHOR-AGREE on p.113 at 33852-33854.
+
+**The eleven rows that remain, read.** Every one is inside this log; no source, test or e2e file disagrees with
+the sheet. Two classes account for them, and both were read at the sheet rather than argued. Eight rows are narration that
+quotes a page the surface *used* to cite: `:974` (two rows) says content "genuinely p.24" beside a sentence the
+sheet prints on p.25 at 15684; `:1048` (one row) opens the SC-16 paragraph by quoting the wrong page that unit
+moved; `:1245` and `:1246` (five rows) list the
+pages the selection sentence was cited on before it was measured, and that sentence sits at 15508, printed p.22.
+The other three rows are the log's own evidence crossing a line break: `:1048`'s live claim ends its line at the word
+"corpus" and prints `15542, 15544` on the next, `:1257` cites p.20 for a procedure whose footer sentence
+("the `Page 20 of 61` footer is at **15450**") closes two lines earlier, and `:1258` does the same with a
+*`p.19-20`* range and a CSH wording the sheet prints under the footer at 33896. Both classes are the
+checker refusing to believe prose it cannot reach, not
+a wrong page: each of those footers was re-read from the sheet this round — 15355 and 15392 print p.19, 15418 and
+15450 print p.20, 15501 prints p.21, 15508 and 15554 print p.22, 15684 prints p.25, 33857 and 33896 sit under
+Page 113 of 187 — and none of them is quoted from the row below it. The two artifact classes are the queue for the
+next checker unit: an anchor whose keyword wraps, and a cite whose anchor sits on a previous line of the same
+paragraph.
+
+**The convention that keeps the log out of its own counts.** A page string in backticks is a *mention*: the log
+tabulates `p.23` — 2 the way it tabulates any other string, and the scanner skips it. A page in prose is a *claim*
+and must be able to reach its own evidence, which means writing the corpus line on the same line as the cite, as
+in "p.22 at 15508". This row is written to that rule, and the census above was taken with this row in the file.
+
+**Verification.** Nothing outside `docs/` changed: no product code, no test, no corpus byte, and no existing fix-log
+line was edited. The checker runs beside two gates in the same evidence folder. `check-pairing-controls.py` plants
+sentences in a fixture corpus at known lines under known footers and pins the single verdict each of 21 synthetic
+cites must earn; nine rows demand a condemnation, and they are why a future loosening cannot pass quietly — 21
+passed, 0 failed. `check-controls-mutation.py` then removes one rule from the checker at a time and requires that a
+control goes red: 10 of 10 rules are load-bearing, including the off-by-one column in the position map, which no
+short fixture can see and only the three-hundred-line case catches. Outputs are `controls.txt` and `mutation.txt`.
