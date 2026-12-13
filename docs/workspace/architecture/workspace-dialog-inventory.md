@@ -26,7 +26,7 @@ Rule: a dialog may be built before its backend, but it must state its implementa
 | Group and Sort | Group bands (up to 10), sort levels (up to 10), ascending/descending, summary options | WBS default; persist per layout | Partial (one group + one sort) |
 | Timescale | Scale (day/week/month/quarter/year), range, date format, fiscal options | Gantt ticks and labels | Partial (five scale buttons) |
 | Bars | Bar list, add/delete, style, label, filter, timescale, preview | Gantt bar rendering | Missing |
-| Bar Chart Options | Relationship lines, background lines, legend, data date line, progress line | Gantt display | Partial (link toggle only) |
+| Bar Chart Options | Relationship lines, background lines, legend, data date line, progress line | Gantt display | Partial (link toggle only) — stays Partial for its own controls; the chart box Help reaches through View > Chart Box Template (Alt+V, X) is a separate surface and is implemented and witnessed by CB-22 (2026-12-12, testedCodeSha 5c9439c76, docs/workspace/evidence/line5-chart-box-v26-2026-12-12/summary.md): the dialog edits the stored `wbs.chartBoxTemplate` / `wbs.chartBoxSizes` order and per-element Width/Height within Help's limits (40–400 × 10–60), repaints the WBS chart box at the typed sizes, and publishes through the layout route (13 writes, revisions 290–302, all 200) |
 | Table Font and Row | Font scale, row height, colours | Table rendering | Missing |
 | Bottom Layout Options / Customize Details | Tab list, visible, order | Activity Details tabs | Missing |
 | Layout Manager (New/Open/Save As/Delete/Import/Export) | Name, scope (user/project), default flag, duplicate | Persist through layout API | Partial (API + undo, no manager) |
