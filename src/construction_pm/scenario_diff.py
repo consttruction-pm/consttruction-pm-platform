@@ -250,7 +250,8 @@ class EntityDifference:
     def merge_selectable(self) -> bool:
         """Whether the Merge column can carry this row.
 
-        Help p.20 marks check boxes per changed activity, and p.25 says a duplicate
+        Help p.21 gives check boxes to activity rows (corpus 15492-15493) and p.22
+        marks every changed one by default (15508-15509), while p.25 says a duplicate
         record is not resolved by merging, so a project-level row and a collision
         have nothing to mark even though they are still displayed.
         """
@@ -772,7 +773,8 @@ class ScenarioDifferenceService:
         # merge that honoured it would rename the source to "… - Reflection 1".
         # Every other Project Summary column is copied by the service, so a
         # difference here really is "changes have been made to a project"
-        # (G57535-02 p.112).
+        # (G57535-02 p.113 of 187, corpus 33852-33854; the CSH entry itself
+        # begins on p.112 at 33836).
         differences = _compare_records(
             source,
             reflection,
@@ -1318,8 +1320,9 @@ def _activity_band(row: EntityDifference) -> str:
 
     A change to an activity, or to logic that hangs off it, bands under the
     activity id. A WBS element or its milestones band under the element, and the
-    project's own metadata under the project, because Help p.112 says those
-    changes "will also be displayed in their respective banding".
+    project's own metadata under the project, because Help p.113 of 187
+    (corpus 33852-33854) says those changes "will also be displayed in their
+    respective banding".
     """
 
     if row.activity_id:

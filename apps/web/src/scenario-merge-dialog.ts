@@ -4,9 +4,10 @@
  *
  * The reference dialog shows the difference grid (Status / Field / Value before
  * merging / Value after merging / Merge), groups changes by Activity (default) or
- * Subject Area, marks every activity check box by default (p.21: "By default, if
- * there are any activities with changes, all activity check boxes will be
- * marked"), offers the Prior to merging baseline copy, the After merging radio
+ * Subject Area, marks every activity check box by default (p.22 of 61: "By
+ * default, if there are any activities with changes, all activity check boxes
+ * will be marked"; corpus 15508-15509 under the `Page 22 of 61` footer at 15554),
+ * offers the Prior to merging baseline copy, the After merging radio
  * group and the Merge Changes button.
  *
  * Two reference boxes are rendered disabled with their reasons instead of being
@@ -96,7 +97,7 @@ export function selectableActivities(response: ScenarioMergeResponse): readonly 
   return ordered;
 }
 
-/** p.21: by default every mergeable activity check box is marked. */
+/** p.22 of 61 (corpus 15508-15509): by default every mergeable activity row is marked. */
 export function createScenarioMergeDraft(response: ScenarioMergeResponse): ScenarioMergeDraft {
   const marked: Record<string, boolean> = {};
   for (const activityId of selectableActivities(response)) {

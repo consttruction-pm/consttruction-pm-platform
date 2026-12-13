@@ -108,7 +108,7 @@ const grid = [
   gridRow({ activity_id: "", entity_id: "E-9", field: "calendar_id", merge_selectable: false, marked: false, will_apply: false, status: "Not in Reflection" }),
 ];
 
-test("p.21 default: every mergeable activity check box is marked", () => {
+test("p.22 default: every mergeable activity check box is marked", () => {
   const draft = createScenarioMergeDraft(response(grid));
 
   assert.equal(draft.group_by, "activity");
