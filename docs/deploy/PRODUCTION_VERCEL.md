@@ -1819,3 +1819,912 @@ variable or Secret was read by name or value; no alias, domain or deployment was
 or redeployed; and no production setting was changed to make any clause hold. The 2026-11-13
 section and this head section are both left exactly as written: the corrections live here, in dated
 rows, and production write paths remain `BLOCKED-BY-AUTHORIZATION`.
+
+## 2026-12-11 03:21Z -> 04:03Z — the Schema migrations section: 51 steps, a caller-owned commit, and a DROP CONSTRAINT the section denies
+
+**What this row adds.** The section directly above the one the previous row audited: `## Schema
+migrations`, lines 104-131 — the opening sentence and the five bullets that tell an operator what
+the migration registry is, what happens on a cold database, and how to run the migration by hand.
+It was audited against five read-only surfaces: the registry imported from a worktree at
+`origin/main` (path-guarded, so the import cannot resolve to another clone), blob-anchored greps of
+the source and document files the section names, the repository's own CI-executed Postgres
+integration test together with the Actions runs that executed it, `vercel inspect`/`vercel ls` plus
+four cookie-less GETs on the git-main alias, and the Help v26 corpus. Verdict: two of the five
+bullets are wrong, one is wrong as written and right in spirit, one needs precision, and the
+opening sentence misattributes the commit. The revision mechanism that explains part of this is
+already settled by the 2026-12-10 row for PR #2345, which this row cites rather than repeats;
+nothing was edited in place, because later rows cite this section by line number.
+
+**"Twelve steps" stopped being a count at twelve.** The registry has 51 entries, versions 1 through
+51 with no gap and no duplicate (`dense_from_one=true`, `last_version=51`), and exactly one step
+carries a revision above 1 — `5|project-lifecycle|2`, the case the #2345 row explains
+(@`mig-registry-0321.json`). Lines 113-116 are not misremembering: their twelve phrases, compared
+name by name against steps 1-12, match the registry's own `name` fields exactly and in order
+(`doc_twelve_matches_first_twelve=true`: identity, global-administration, enterprise-tasks,
+enterprise-organization-access, project-lifecycle, engineering-masters, presentation,
+scheduling-state, risk-register, forms-library, knowledge-assistant, ai-action-runtime). What is
+stale is the word "Twelve": 39 more steps follow, up to `51|oauth-authorization-server`, and the
+repository pins the number in a test — `tests/test_migrations_report_organizations.py:58` asserts
+`len(PRODUCTION_STEPS) == 51` (@`mig-provision-0339.json`,
+`fresh_schema_test.registry_count_assertions`). The sentence that says "Re-running applies zero
+steps" (line 120) is the one bullet that holds exactly: `applied` is empty and `already_applied`
+covers every version, asserted at :314 and :315 of the integration test (@`mig-anchors-0344.json`).
+
+**Lines 117-119 deny a statement that a registry step executes.** "there is no `DROP`, `TRUNCATE`
+or `RESET`" is contradicted by step 3: its wrapper reaches
+`PostgresEnterpriseTaskRepository.initialize()`, which at
+`src/construction_pm/enterprise_task_repository.py:106-109` runs `ALTER TABLE enterprise_task_audit
+DROP CONSTRAINT IF EXISTS enterprise_task_audit_tenant_id_task_id_fkey` before re-adding it `ON
+DELETE RESTRICT` at :110-113. The comment at :104-105 gives the reason — "audit rows must survive
+task lifecycle changes and must not cascade-delete" — so this is a deliberate constraint
+replacement that happens to sit inside an idempotent step, not an accident. It is also the only
+Postgres-reachable destructive statement found: the walk covered all 51 wrapper bodies plus
+everything reachable from them (39 of 51 reached at least one imported source, 12 contributed their
+own body only, 162,631 characters of corpus) and as *statements* returned DROP TABLE 0, DROP COLUMN
+0, DROP INDEX 0, TRUNCATE 0, DELETE FROM 0, VACUUM 0, RENAME TO 0, DROP CONSTRAINT 1
+(@`mig-ddl-reach2-0339.json`). The two apparent exceptions are not exceptions: step 31's `DROP
+TABLE user_security_profiles` and `RENAME TO` sit behind `if self.dialect == "sqlite":`
+(`src/construction_pm/security_profiles.py:579`, :617-618), and the four `RESET` substring hits are
+the identifier `identity_password_reset_tokens` in step 13, not the SQL command. Six steps keep
+their DDL in tuple constants that the first pass refused to expand (30, 44, 48, 49, 50); expanded
+with per-file blobs (`ea76d11053`, `efb9654e2b`, `d1dbb391ef`, `88c9370514`, `8f9bdab777`,
+`0b83f84e52`) they add 9 `CREATE TABLE IF NOT EXISTS`, 6 `CREATE INDEX IF NOT EXISTS` and 1 `CREATE
+OR REPLACE`, and zero destructive statements — their single `TRUNCATE` substring hit is the column
+`truncated BOOLEAN NOT NULL` in `global_change_persistence.py:657` (@`mig-ddl-const-0402.json`).
+What the bullet gets right is the idiom in aggregate: 106 `CREATE TABLE IF NOT EXISTS` lines, 53
+`ADD COLUMN IF NOT EXISTS`, 51 `CREATE INDEX IF NOT EXISTS`. And the module that owns the registry
+says "Never add destructive statements." as rule 3 (migrations.py:26-27), so the sentence is not
+merely stale — it disagrees with the code it summarizes.
+
+**The commit belongs to the caller, and the bootstrap is not request-only.** Lines 109-111 say "On
+the first request `initialize_production_schema` applies every pending step in one transaction and
+commits". Three precisions. (a) `apply_migrations` never commits: `runtime_version =
+registry[-1].version` at :1585 is a ledger value, the pending loop at :1586-1596 executes and
+records, and the only `commit()` in the bootstrap path is the caller's — `connection.commit()` at
+`src/construction_pm/deployment/production_runtime.py:2163`, immediately after
+`initialize_production_schema(connection)` at :2161, with the comment at :2162 explaining that the
+DDL must be committed before the pool can roll the connection back. (b)
+`initialize_production_schema` itself (`src/construction_pm/deployment/schema.py:40-51`) does one
+thing before applying: it takes `pg_advisory_xact_lock(0x4355424953434845)` at :48-49, the key
+`SCHEMA_BOOTSTRAP_LOCK_KEY` whose comment at :37 spells it "CUBISCH" as a 64-bit value, and whose
+purpose the comment states — without it, two cold instances of the same deployment read the same
+ledger, both run the new step's DDL, and one fails. That lock is tested
+(`tests/test_schema_bootstrap.py:25` and `:49`) and the section never mentions it. (c) "the first
+request" is narrower than the code: `_initialize()` is called from `_request()`
+(`production_runtime.py:2287`) *and* from `_readiness()` (:2222), so a probe of `/api/health/ready`
+migrates too. "records nothing" survives all of this, but by mechanism: the failure path releases
+the connection `healthy=False` (:2180), `Pool.release` (:706-731) closes and forgets an unhealthy
+connection and rolls back only a clean in-transaction one (:712-713), so an uncommitted bootstrap
+dies with the socket rather than being written off.
+
+**The ledger has eight columns; line 108 names six.** `_ensure_ledger` (migrations.py:1464-1489)
+issues `CREATE TABLE IF NOT EXISTS cubi_schema_migration` at :1466 with exactly `version INTEGER
+PRIMARY KEY, name TEXT NOT NULL, checksum TEXT NOT NULL, step_revision INTEGER NOT NULL, applied_at
+TIMESTAMPTZ NOT NULL DEFAULT now(), duration_ms INTEGER NOT NULL DEFAULT 0, runtime_version INTEGER
+NOT NULL, structure_hash TEXT`, then widens a pre-existing ledger with exactly two idempotent
+`ALTER TABLE ... ADD COLUMN IF NOT EXISTS` statements - `structure_hash` at :1484 and
+`step_revision` at :1487. Line 108's list, "version, name, per-step checksum, duration, runtime
+version, structural fingerprint", omits `applied_at` and `step_revision`, while the INSERT writes
+six columns: `(version, name, checksum, step_revision, duration_ms, runtime_version)` at :1594.
+Three readers exist and they do not read the same shape: `_ledger_rows` selects `version, name,
+checksum, structure_hash, step_revision` (:1493), `current_state` selects `version, name, checksum,
+step_revision, applied_at, duration_ms`, and the integration test uses a fifth combination
+(`version, name, checksum, step_revision, runtime_version`, test :320) - which is what its
+assertion `row[4] == top_version` at :324 checks. Two values are easy to misread: `runtime_version`
+is the newest registry version (`runtime_version = registry[-1].version`, :1585), not the
+interpreter version, and `structure_hash` is never written by the INSERT - only by the `UPDATE ...
+SET structure_hash=%s WHERE version=%s` inside `if applied:` at :1612-1617, so a database that has
+never applied a step legitimately holds NULL there.
+
+**"15 steps and 94 tables" is a number the repository's own CI disproves, and the JSON in the same
+bullet describes a body shape that has never existed.** The fresh-schema claim belongs to lines
+125-126; the instrument that contradicts it is
+`tests/integration/test_cubi_database_operationalization_postgres_live.py` (6,243 lines, blob
+`eeb109b761`), whose `test_migration_ledger_is_versioned_idempotent_and_reports_drift` at :299
+asserts `first.ledger_version == top_version` (:305), `len(first.applied) == step_count` (:306),
+`first.already_applied == ()` (:307), `first.table_count >= 114` (:310), `first.drift is None`
+(:311), and that a future ledger version raises `MIGRATION_HISTORY_UNKNOWN` (:340-342); :348
+`test_two_cold_starts_apply_every_step_exactly_once` asserts at :390 that the two runs' applied
+counts sum to `len(PRODUCTION_STEPS)`. `.github/workflows/postgres-integration.yml` (252 lines)
+runs exactly that file at its last line (:252) against `image: postgres:16` (:230) with the DSN at
+:251, and Actions run 4387 (`run_id 48682845780`, event `pull_request`, head `b86b41374`, whose
+`migrations.py` blob contains 51 `MigrationStep(` calls) finished with its single job `postgres`
+`completed`/`success` from 00:35:05Z to 00:36:46Z (@`mig-provision-0339.json`). So CI says 51 steps
+and at least 114 tables on an empty schema, and production says 51 and 154. The body shape: what
+the code writes is `{"components": ..., "pool": ..., "schema": {"version": ..., "tables": ...,
+"drift": ...}, "status": ...}` (`_readiness`, production_runtime.py:2216-2283), and the live reads
+returned exactly that - `status_body=ready`, `schema.version=51`, `schema.tables=154`, top-level
+keys `components/pool/schema/status`, `has_top_level_drift=false`, at 03:41:21Z to 03:41:27Z and
+again at 03:55:28Z, with `/api/session` and `/api/projects` at 401 `SESSION_REQUIRED`, `/login` at
+200 and `five_xx=[]` both rounds (@`mig-live-0339.json`, `mig-live2-0355.json`). `schema.drift` on
+that production database is a dict, not null: `policy="report"`, 0 checksum items, 1 revision item,
+`structural=[]`, `recorded_hash == current_hash == "871628a87bf8b686"` - the 16-character prefixes
+that `"recorded_hash": (previous_hash or "")[:16]` at migrations.py:1632 writes, and the one
+revision item is the `5|project-lifecycle` case the #2345 row explains. So the flat
+`{"version":15,"tables":94,"drift":null}` in line 126 is wrong twice over: the numbers and the
+nesting.
+
+**One clause needs precision, not correction.** Lines 123-124: "The default policy is `report`;
+`fail` stops readiness once a fingerprint mismatch is confirmed." The default holds —
+`DRIFT_POLICY_ENV = "CUBI_SCHEMA_DRIFT_POLICY"` and `DRIFT_POLICIES = frozenset({"report",
+"fail"})` at migrations.py:45-46, with `_drift_policy()` falling back to `"report"` at :1508-1511 —
+but the trigger is wider than a fingerprint mismatch. The raise is `if drift is not None and policy
+== "fail":` (:1647), and `drift` is the dict built when *any* of `checksum_drift or revision_drift
+or structural_drift` is non-empty (:1625-1634), so a checksum-only or revision-only finding stops
+readiness under `fail` even when the current structural fingerprint equals the recorded one.
+Structurally, `structural_drift` is appended only in the `elif` branch — when nothing was applied
+this run and the previous recorded hash differs (:1611-1620) — which is why a successful bootstrap
+can report drift-free hashes while a stale hash on an untouched database is a finding.
+
+**The provision sentence names a script that lives outside the deployed root, and links a document
+that repeats the stale pair.** Line 128 tells an operator to run `python
+scripts/provision_workspace.py init`. That script exists at the repository root - 272 lines, 9,911
+bytes, blob `dd7359bdcc` - with `build_parser()` at :233, the `init` subparser at :238 bound to
+`command_init` at :100, which calls `initialize_production_schema(connection)` at :102 and
+`connection.commit()` at :103 (the caller-owns-the-commit pattern again, this time in the operator
+path) and reads two environment variables by name, `CONSTRUCTION_PM_DATABASE_URL` and
+`CUBI_PROVISION_PASSWORD` (@`mig-anchors-0344.json`; values never read).
+`apps/web/scripts/provision_workspace.py` does not exist - `git cat-file -e` returns non-zero for
+that path at the tip - while the same document says the deployed project's root directory is
+`apps/web` at line 65, so the documented command is a repository-root command rather than one
+available inside the runtime root. The linked `docs/deploy/PREVIEW_SUPABASE_CONNECTION.md` exists
+(240 lines, blob `b8fd9302b4`) and carries the same pair at :109
+(`"schema":{"version":15,"tables":94,"drift":null}`) and :115 ("an empty schema applies 15 steps
+and creates 94 tables"). Running `init` writes schema to a database, so it was not executed
+anywhere for this row: the provision path stays `BLOCKED-BY-AUTHORIZATION`, and the claims above
+are code-and-CI claims.
+
+**Help v26 is silent on this whole subject, which is why the row leans on code, CI and live
+reads.** The corpus was counted per book over `pages.txt` at the eng-admin clone head `a6fd8e3cc` -
+five books (`engineering-v26` 43,089 lines, `user-guide-v26` 14,137, `visualizer-help-v26` 4,010,
+`reporting-guide-v26` 2,308, `licensing-v26` 702), each pinned by blob - for eleven terms: "schema
+migration", "schema migrations", `cubi_schema_migration`, "migration ledger",
+`MIGRATION_HISTORY_UNKNOWN`, `provision_workspace`, "readiness", `initialize_production_schema",
+"structural fingerprint", `TRUNCATE`, "advisory lock". Every term returns 0 hits in every book
+(`all_zero=true`, @`mig-help-silence-0348.json`). The section is therefore internal operator
+documentation, and no Help clause supports or contradicts the corrections above. The same stale
+pair also appears outside this document, in twelve lines across seven files, and this row flags
+those rather than editing them (blame scope): `docs/database/CUBI_DATABASE_ARCHITECTURE.md:207`,
+`docs/deploy/PREVIEW_SUPABASE_CONNECTION.md:109`/`:115`,
+`docs/deploy/PRODUCTION_VERCEL.md:125`/`:126`, `docs/ai-workbench/IMPLEMENTATION_STATUS.md:72`,
+`docs/architecture/AI_ASSISTANT_V1_MINIMUM_STANDARD_AND_GAP_EXECUTION.md:106`,
+`docs/governance/PROJECT_STATE_LEDGER.md:1460`/`:1473` and
+`docs/implementation/P0_STAGE0_REPOSITORY_AUDIT_2026-11-24.md:24`/`:203`/`:204`
+(@`mig-anchors-0344.json`, `stale_pair_census_docs`). A thirteenth line states the same staleness
+in other words and comes from a looser per-file scan in the same artifact:
+`docs/database/CUBI_DATABASE_ARCHITECTURE.md:75`, "A fresh schema migrates 93 application tables
+plus the ledger (94 total)."
+
+**Two of my own probes were wrong before they were right, and only the corrected versions are cited
+above.** First: the initial checksum probe (`mig-registry-0321.json`, `checksum_edit_blindness`)
+reported `same_checksum_for_different_body=false`. That was a probe artifact, not a property of the
+code — the payload is `f"{self.version}|{self.name}|{self.revision}|{module}.{qualname}"` at
+migrations.py:72, and the two probe functions had different `__qualname__`s, so their identity
+differed. The second probe pins identity: two functions with the same qualname and module but
+different bodies produce *equal* checksums, a rename changes it, a revision bump changes it,
+identical bodies are equal, and the digest is 64 hex characters of sha256
+(`different_bodies_same_identity_equal_checksum=true`, @`mig-ddl-reach2-0339.json`,
+`checksum_proof`). The honest reading is narrower than "the checksum is blind": it cannot see an
+edit to a step body at all, which is exactly why rule 1 at migrations.py:22-23 requires a
+`revision` bump, and why the #2345 row's drift split exists. Second: `mig-provision-0339.json`'s
+`fresh_schema_test.assertions` labels are one line too high (that slice enumerated with `start=299`
+and then added 1), so no line number from that field is quoted; every test line above (305, 306,
+307, 310, 311, 314, 315, 324, 340, 342, 348, 390) comes from the recomputation in
+`mig-anchors-0344.json`.
+
+**Artifacts, and what was not touched.** Eight read-only artifacts, all inside the stated window:
+`mig-registry-0321.json` (03:21:43Z: registry import, checksum formula, ledger DDL, doc-vs-registry
+comparison), `mig-ddl-reach2-0339.json` (03:39:53Z: the reachable-DDL walk, 39/51 steps expanded,
+162,631 characters, the pinned checksum probe), `mig-provision-0339.json` (03:39:55Z to 03:41:11Z:
+script existence, link target, workflow lines, Actions run 4387 and its job), `mig-live-0339.json`
+(03:41:21Z: alias attribution and four GETs), `mig-anchors-0344.json` (03:44:56Z: test anchors,
+provision body, pool release, the stale-pair census), `mig-help-silence-0348.json` (03:48:05Z to
+03:48:10Z), `mig-live2-0355.json` (03:55:06Z to 03:55:37Z: the alias still resolved to the
+deployment whose `meta.githubCommitSha` is `9833bda71`, `dpl_J859esvcVYnyudfiV1wE1po4iRNP`, and the
+new tip `96e8eeba2` had no production build row yet) and `mig-ddl-const-0402.json` (04:02:48Z to
+04:02:52Z: the six expanded constants). Every code fact was read at `9833bda71` and re-pinned at
+the tip this branch starts from: the ten files cited here — `migrations.py` `52e0f0242b`,
+`production_runtime.py` `d2702542f1`, `schema.py` `5bdd84ade8`, `enterprise_task_repository.py`
+`b7706c7e54`, `security_profiles.py` `6d49c72be3`, the integration test `eeb109b761`, the workflow
+`964b65a61b`, `provision_workspace.py` `dd7359bdcc`, `PREVIEW_SUPABASE_CONNECTION.md` `b8fd9302b4`
+and this document `b7a80ca1d3` — are byte-identical between `9833bda71` and `96e8eeba2`, and the
+document still has 1,821 lines, so no anchor in this row moves. Line counts in this row are newline
+counts (`wc -l` on the blob): the artifacts' `lines` fields split on newlines and therefore read
+one higher. Byte counts come from `git cat-file -s`, and the eight anchors this row added for
+migrations.py statements were re-pointed from the enclosing `def` to the statement itself. No
+migration was run, no database was connected to, no POST, PUT or DELETE went to any origin, no
+session was created or closed, no cookie was read, no environment variable was read by value, no
+Vercel setting, alias or deployment was touched, and no production setting was changed to make any
+clause hold. The section is left exactly as written; the corrections live here, in a dated row, and
+the provision and other write paths remain `BLOCKED-BY-AUTHORIZATION`.
+
+## 2026-12-11 05:10Z -> 05:35Z — the First-run provisioning section: step 2 dies as written, and the numbered order is inverted
+
+**What this row adds.** `## First-run provisioning`, lines 132-157 of this document: the
+opening sentence, the three numbered commands, and the two closing sentences about the
+password. Six surfaces were used - the script and the identity module read as blobs at both
+`e151fa3cd` and `origin/main` (`4223ae865`), the CLI's own `--help` output, seven local
+subprocess runs against a deliberately unreachable DSN
+(`postgresql://nobody@127.0.0.1:1/nodb`, so no database was contacted and nothing was
+written anywhere), the repository's test and workflow census, and the Help v26 corpus.
+Verdict: the step-2 command fails before it reaches the database; the numbering states a
+dependency that does not exist and omits the one that does; one clause of the opening
+sentence is contradicted by the very bootstrap it describes; and the two password sentences
+are true - one of them CI-pinned twice - but incomplete in ways an operator acts on. Nothing
+was edited in place, because later rows cite this section by line number.
+
+**Step 2 does not do what line 147 tells it to do.** The redirect `< /path/to/password.txt`
+(line 147) puts a file on stdin, but `_password()` reads stdin only when
+`args.password_stdin` is set (`provision_workspace.py:81`); without the flag it falls
+through to the environment (:84), and when that is empty it tests `if not
+sys.stdin.isatty():` (:86) and raises `SystemExit("Provide --password-stdin or
+CUBI_PROVISION_PASSWORD")` (:87-89). A redirect is not a tty, so the documented command is
+precisely the case the guard rejects. Run verbatim at head `e151fa3cd` - script blob
+`dd7359bdcc`, 272 lines, 9,911 bytes - with all five documented flags and the same stdin
+form, the process exited 1 with exactly that line on stderr and no traceback: it died before
+`_connect` was reached (@prov-probe-0521.json, `doc-step2-as-written`, 05:21:00Z). The flag
+is the whole difference. The same command with `--password-stdin` (defined at :247) passed
+the guard and failed later at the socket - `psycopg.OperationalError: connection failed:
+connection to server at "127.0.0.1", port 1 failed: Connection refused`
+(@prov-probe2-0523.json) - and so did the environment alternative that line 143 mentions
+(:84). Two places in the repository already write step 2 correctly: the script's own
+docstring example (:14) and `docs/deploy/PREVIEW_SUPABASE_CONNECTION.md:143`
+(`--password-stdin < /secure/password.txt`). The document's prose agrees with itself and
+with the code - line 143 says "the password is read from stdin" and lines 259-260 say the
+password is "passed to `scripts/provision_workspace.py` on stdin" - only the command line is
+missing the switch that makes stdin mean anything.
+
+**The numbering states a dependency that does not exist and misses the one that does.** `#
+1. Schema only` is accurate about that command: `command_init` calls
+`initialize_production_schema(connection)` (:102), commits (:103) and prints `schema ready`
+(:104). But it is not a prerequisite for what follows, because `command_user` bootstraps the
+schema itself at :119 and `command_project` at :191, each committing on its own (:131, :224)
+- and the health probe bootstraps too: `_readiness` (`production_runtime.py:2216`) calls
+`self._initialize()` at :2222, and `_initialize` runs
+`initialize_production_schema(connection)` at :2161. One copy-paste of lines 138-152
+therefore walks the same 51-step registry up to three times. The real ordering between steps
+2 and 3: `command_project` selects the member by normalized email (:192-195) and raises
+`member must be an existing user in the same tenant` when the row is absent or belongs to
+another tenant (:196-197). `project` cannot precede `user`, and the section never says so;
+it says the opposite thing by implying that only the schema step is load-bearing.
+
+**"without dropping or rewriting rows" is half a sentence.** The creating half holds: the
+bootstrap is additive (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT
+EXISTS`), and the DDL walk recorded in the previous row - 51 wrapper bodies plus their
+reachable sources, 162,631 characters - found no `UPDATE`, `TRUNCATE` or `RESET`, so
+"rewriting rows" is right. "Without dropping" is not: migration step 3 runs an unguarded
+`ALTER TABLE enterprise_task_audit DROP CONSTRAINT IF EXISTS`, which is the statement lines
+117-119 deny and `migrations.py:26-27` forbids. What this section adds to that finding is
+reachability from the operator path: every one of the three documented commands calls the
+bootstrap, so following lines 141, 144 and 150 executes that statement up to three times
+from the shell. The strongest version of the claim lives in another file -
+`PREVIEW_SUPABASE_CONNECTION.md:134-135`, "no `DROP`, `TRUNCATE` or `RESET`" - and that file
+is outside this row's blame scope, so it is flagged below rather than edited.
+
+**"The password must be at least 12 characters" is true and stops short.**
+`PASSWORD_MIN_LENGTH = 12` (`identity_session.py:38`) is the whole length floor, applied
+through `password_policy_error()` (:133-141), which the script calls at :94 before hashing.
+CI pins it: `tests/test_production_identity_session.py:104-108` asserts `PASSWORD_REQUIRED`
+for the empty string, `PASSWORD_TOO_SHORT` for "short", `PASSWORD_TOO_LONG` for 300
+characters and `None` for a normal one. Two halves of the rule are missing from the section:
+an upper bound of 256 characters (:39, refused again inside `hash_password` at :83-84), and
+the absence of any composition requirement - twelve identical characters passes, and no
+digit, class or breached-password rule exists in that function. The local witness shows both
+ends: an 11-character line on stdin exited 1 with `Password rejected: PASSWORD_TOO_SHORT`,
+and a 16-character line passed (:94-96, @prov-probe-0521.json). The same predicate governs
+the HTTP paths (`user_directory.py:75`, `security_privileges.py:1092`/`:1166`,
+`apps/web/src/workspace-administration.ts:3329`), so the sentence describes the platform
+rule and not merely a script rule - it is just narrower than it reads.
+
+**"hashed with scrypt (n=2^14, r=8, p=1)" is exact, and the parameters travel in the hash.**
+`SCRYPT_N = 2**14`, `SCRYPT_R = 8`, `SCRYPT_P = 1` at :33-35; importing the audited tree
+printed `N 16384 / R 8 / P 1` from
+`cubi-l4-provisioning-audit\src\construction_pm\identity_session.py` (@prov-probe-0521.json
+`module_origin`), and `tests/test_production_identity_session.py:83` asserts
+`encoded.startswith("scrypt$16384$8$1$")`, so the numbers are CI-pinned as well as read.
+Three parameters the section does not give are `SCRYPT_DKLEN = 32` and `SCRYPT_MAXMEM = 64 *
+1024 * 1024` (:36-37) and the 16-byte fresh salt (:85); the encoded string carries the
+parameters (:96). The consequence is that the section describes what new hashes get, not
+what the server will refuse: `verify_password` parses `n`, `r` and `p` out of the stored
+value (:107-113) and accepts any `n` in `2**12 .. 2**20` (:116) before a
+`hmac.compare_digest` (:130). No other text in the repository contradicts the claim -
+`apps/web/site/locales/en.mjs:451` and `apps/web/public/security/index.html:63` say only
+that passwords are "stored as salted scrypt hashes, never in plain text" and
+`production_web.py:678` that "only a scrypt hash is stored" - and none of them states
+parameters, so the section is the only place a reader learns them.
+
+**"and never printed" held in every step tried.** The script has exactly three `print`
+calls: `schema ready` (:104), the user JSON carrying `user_id`, `tenant_id`, `email`,
+`roles` and `active` (:132-138), and the project JSON carrying `tenant_id`, `project_id`,
+`member` and `seeded_presentation` (:225-230). None of them contains a password, a hash or a
+DSN, and in the interactive branch the value is collected twice through `getpass` (:90-91)
+so it never echoes. Across all seven probe steps the witness records
+`password_in_stdout=false` and `password_in_stderr=false` (@prov-probe-0521.json). The
+obvious worry - that a password file written on Windows would smuggle a carriage return into
+the secret, since :82 strips only `"\n"` - was tested and came back false: text-mode stdin
+already translates the line ending, so an 11-character line plus CRLF still returned
+`PASSWORD_TOO_SHORT` (`short-crlf`). No caveat is needed in the section, and none was added
+to it here.
+
+**Two names the section uses, and the prerequisite it never states.**
+`CONSTRUCTION_PM_DATABASE_URL` is read at :68, and the error text at :70 names only that
+variable even when the operator passed the top-level `--dsn` (:235), which is the other half
+of the same expression. `CUBI_PROVISION_PASSWORD` is read at :84 and quoted at :88; census:
+the name exists in exactly four places repo-wide, twice in the script and twice in this
+document (line 143 and line 1966 of the previous row), so no test and no other document uses
+it (@prov-anchors-0544.json). What the section never mentions is that the operator machine
+needs a database driver: `_connect` imports `psycopg` inside the function (:75) and connects
+with `connect_timeout=15` (:77), while this document's only psycopg sentence is line 90,
+about `apps/web/requirements.txt` - the deployed server's dependency, not a laptop's. The
+witness host happened to have psycopg 3.3.10 (@prov-probe2-0523.json `psycopg`); a clean
+machine following lines 137-152 meets `ModuleNotFoundError` first, and the section gives no
+line to fix it.
+
+**Eight flags the examples never mention, and the defaults they hide.** `user --help`
+reports `--tenant --email --roles --user-id --display-name --password-stdin --inactive` and
+`project --help` reports `--tenant --project-id --name --member --description --start-date
+--date-system --status --business-domain --seed-presentation`, plus the top-level `--dsn`
+(@prov-anchors-0544.json `flag_surface`). The section uses nine flag names, so eight exist
+that it does not name - and one of them is the flag that makes step 2 work. The silent ones
+bear on "an authorized project": `--date-system` defaults to `gregorian` although `jalali`
+is a legal choice (:258), `--status` defaults to `active` (:259), `--business-domain`
+defaults to empty out of seven values (:260), `--start-date` is only validated as ISO
+(:184-189) and otherwise stays NULL, and the insert writes `revision 0`, `settings_revision
+0` and `primary_calendar_id NULL` literally (:199-203). A Jalali tenant created by following
+the example verbatim is a Gregorian project with no calendar row, and no line of the section
+mentions either field.
+
+**"the curated field registry and layout" has a size, and it is 20 and 20.**
+`_seed_presentation` (:141-170) writes one registry row per id in `CURATED_FIELD_IDS`
+(:145-146) and then one layout built from `LAYOUT_COLUMNS` (:147-170). Resolved without a
+database from the audited tree (fixtures blob `4ecbd08e93`, `p6_field_registry.py` blob
+`033c2ca828`): 20 curated ids, 20 of 20 resolve through `get_field`, 0 failures; the layout
+has exactly 20 columns over 20 unique field ids, and no column id lies outside the curated
+set; the scope is `REGISTRY_VERSION="p6-field-registry.v1"`, `LAYOUT_SCOPE="project"`,
+`LAYOUT_VIEW="activity"`, with `revision=1` and metadata `{"source":
+"cubi-production-provisioning", "layoutName": "Classic Schedule Layout"}` (:143-168),
+applied to `BackendScope(tenant, project_id, 0)` (:222) whose third field is
+`project_revision` (`backend_p0/models.py` blob `7d1d97f074`) (@prov-anchors-0544.json
+`seed_constants`). The phrase is accurate; it was simply unmeasurable until now.
+
+**"Create" means create-once, in three separate ways.** The project insert ends `ON CONFLICT
+(tenant_id, project_id) DO NOTHING` (:203) and the membership insert `ON CONFLICT DO
+NOTHING` (:217), so a second run cannot correct a mistyped `--name`, `--status` or
+`--business-domain`. `_seed_presentation` returns as soon as the registry lists any field
+for that scope (:143), so a partially seeded or hand-edited project is neither topped up nor
+repaired. `command_user` is the exception in behaviour and in the parser's own wording:
+`upsert_user` (:120) is defined on the shared store base (`_SqlIdentityStore` :573,
+`SQLiteIdentityStore.upsert_user` :906, `PostgresIdentityStore.upsert_user` :1030) and does
+update, which is why the subparser help reads "create or update a real user" (:241) while
+line 135 says only "Create the first real identity and project". Re-running step 3 is
+therefore silent rather than self-healing: an operator who gets a project attribute wrong
+sees no error and no change.
+
+**No automated thing runs this section.** `git grep -rnoE provision_workspace tests/
+.github/ docs/deploy/ apps/` at head returns 13 hits: 0 under `tests/`, 0 under `.github/`,
+12 in the two deploy documents (3 in `PREVIEW_SUPABASE_CONNECTION.md` at :129/:141/:146, and
+9 in this file - 5 above the register at :128/:141/:144/:150/:259 and 4 written by the
+previous row) and 1 in `apps/web/e2e/production-login-server.py:46` (@prov-anchors-0544.json
+`provision_references`); the same grep on the working tree returns 19, because this row
+itself names the script six times. All eight workflow files were read and none mentions the
+script (`workflows_mentioning_provision=[]`; `ci.yml` blob `6744ea8a63`, 50 lines, runs
+`python -m pytest -q`). The one code consumer does not use the CLI either: line 46 imports
+the private helper - `from scripts.provision_workspace import _seed_presentation` - and
+creates its two identities by calling `upsert_user` directly (:81, :93). So the parser, the
+stdin guard and the member precondition have never been exercised by any test in this
+repository, which is exactly how the step-2 defect survived: every password claim in the
+section is CI-pinned and every command claim is not.
+
+**Help v26 has no opinion about any of this.** The corpus was counted per book over
+`pages.txt` at the eng-admin clone head `a6fd8e3cc`, five books pinned by blob
+(`engineering-v26` `45e98cc3`, 43,090 lines; `user-guide-v26` `9e6e10ea`, 14,138;
+`visualizer-help-v26` `5e58e3e2`, 4,011; `reporting-guide-v26` `60e3f823`, 2,309;
+`licensing-v26` `c0ad0bce`, 703) for 21 terms (@prov-help-silence-0520.json). Every term
+belonging to this section returns 0 in every book: `provision_workspace`, `password-stdin`,
+`CUBI_PROVISION_PASSWORD`, `CONSTRUCTION_PM_DATABASE_URL`, `scrypt`, `16384`, `2^14`, "12
+characters", "twelve characters", `project_admin`, `identity_users`,
+`initialize_production_schema`, "curated field", "field registry", "seed-presentation",
+"first real user", "first production account", "display-name", "tenant id", "password is
+read from stdin". Two terms are non-zero and both are noise for this subject: "provision" 9
+times, all in `engineering-v26` and all about the EPPM privilege "Provision Users from LDAP"
+(Chapter 12, printed "Page 29 of 49" and "Page 31 of 49"), and the phrase "Your Project" 93
+times as ordinary prose (48/40/5 across three books). No Help clause supports or contradicts
+the corrections above, so they rest on code, CI and the local witnesses.
+
+**Flagged, not edited.** Two neighbouring claims are stale but outside lines 132-157. The
+verification table at :198-200 states 23, 27 and 6 passed for three files, while `pytest
+--collect-only -q` at head collects 26, 58 and 11 (95 in total, @prov-collect-0533.json);
+collected is not passed, so this is recorded as a count that needs a re-run, not as a wrong
+number. And `PREVIEW_SUPABASE_CONNECTION.md:129` prefixes the documented command with
+`PYTHONPATH=src`, which the script does not need: lines 31-33 insert `<repo>/src` into
+`sys.path` themselves, and the probe ran the script from another directory with no
+`PYTHONPATH` set and imported `construction_pm.identity_session` from the audited tree
+(@prov-probe-0521.json `module_origin`). Neither file was touched, and the twelve stale-pair
+lines flagged by the previous row remain flagged.
+
+**Artifacts, and what was not touched.** Five read-only artifacts, all inside the stated
+window: `prov-census-0510.json` (05:10Z: script anatomy - subparsers, defs, environment
+names by name only, the commit/rollback/print census, and the scrypt file list),
+`prov-help-silence-0520.json` (05:20Z: 21 terms across 5 pinned books),
+`prov-probe-0521.json` (05:21:00Z to 05:21:40Z: module origin, both `--help` surfaces, seven
+steps, per-step leak booleans), `prov-anchors-0544.json` (05:30Z, re-run to 05:44:30Z: blob
+pins for 20 files at two revisions, the seed constants, the flag surface, and the reference
+census grepped both at head and in the working tree) and `prov-collect-0533.json` (05:33Z:
+collected counts for the three table rows). All 19 files pinned for this row are
+byte-identical between `e151fa3cd` and `origin/main` `4223ae865` - `provision_workspace.py`
+`dd7359bdcc`, `identity_session.py` `e1cdad0b42`, `fixtures.py` `4ecbd08e93`,
+`p6_field_registry.py` `033c2ca828`, `models.py` `7d1d97f074`, `production_runtime.py`
+`d2702542f1`, `schema.py` `5bdd84ade8`, `migrations.py` `52e0f0242b`, `user_directory.py`
+`e0276948dd`, `security_privileges.py` `5900df803c`, `production_web.py` `bc09fdc9c7`,
+`test_production_identity_session.py` `accde34b4c`, `test_security_profiles_v26.py`
+`f9ecf96654`, `ci.yml` `6744ea8a63`, `PREVIEW_SUPABASE_CONNECTION.md` `b8fd9302b4`, `en.mjs`
+`abab20e089`, `security/index.html` `8a874f0fea`, `workspace-administration.ts` `7228d3b48f`
+and `production-login-server.py` `a840da062c` - so no anchor in this row moves between the
+gitted tree and the landing tree; only this document differs, by this row. Line counts are
+`wc -l` on the blob, so the artifacts' newline-split counts read one higher. No real DSN was
+ever put in the environment of a probe, no provisioning command reached a database, and no
+schema, user, project, field or layout row was created anywhere: every step stopped at the
+password guard or at a refused socket on port 1. No POST, PUT or DELETE went to any origin;
+no session was created or closed; no cookie was read; no environment variable was read by
+value - the two variable names the probes set were written by the probe itself and never
+echoed; no Vercel setting, alias or deployment was touched; and no production setting was
+changed to make any clause hold. The section stays exactly as written, the corrections live
+here in a dated row, and the provisioning path itself remains `BLOCKED-BY-AUTHORIZATION`.
+
+## 2026-12-11 09:08Z -> 2026-12-12 00:15Z — Session and security model: 9 bullets anchored, one preview sentence false, /login served by config (rev 2)
+**What this row adds.** `## Session and security model`, lines 158-192 of this document: 9 bullets.
+Each was resolved against `identity_session.py` (1120 lines), `deployment/production_web.py` (1046)
+and `deployment/production_runtime.py` (2429) plus eight smaller files at head `1ea620f0dc`, and
+four of the claims were then read live on the served production build. Reading was `git show`/`git
+grep` at one fixed revision and unauthenticated GETs: 67 anchor lines were re-resolved mechanically
+before this text was written and 0 failed (@sess-pins-0923.json), and head and `origin/main` were
+re-read before this write so the pins, the heading line and the bullet count still name the same
+text (@sess-rowbuild-2344.json). No code was executed, no DSN entered any environment, no cookie
+was sent or stored, no session was created. Verdict: 7 of the 9 bullets are true exactly as written
+and are now anchored; bullet 7 and bullet 9 each contain one sentence that measurement contradicts;
+and two of the 7 still need a note - one clause of bullet 4 cannot be closed read-only, and bullet
+6's word "permissions" spans two mechanisms. The contradiction in bullet 9 sits inside the
+directory the sentence names, and the one in bullet 7 is the difference between a header being
+documented and a header being yours to change. Nothing was edited in place, because later rows cite
+this section by line number.
+
+**Bullet 1 - the cookie, its lifetime and its flags - is true, and every number is a named
+constant.** `SESSION_COOKIE_NAME = "cp_session"` and `CSRF_COOKIE_NAME = "cubi_csrf"` sit at
+identity_session.py:42-43 with `CSRF_HEADER_NAME = "X-CSRF-Token"` at :44; the lifetimes are
+`DEFAULT_SESSION_TTL = timedelta(hours=12)` (:46), `DEFAULT_IDLE_TIMEOUT = timedelta(hours=2)`
+(:47) and `TOUCH_INTERVAL = timedelta(seconds=60)` (:51), the last one enforced by `if now -
+stored.last_seen_at >= TOUCH_INTERVAL:` (:538). "Opaque 256-bit token" is
+`secrets.token_urlsafe(32)` (:190) - 32 bytes. The `Max-Age` a browser receives is not the constant
+but the issued session: `max_age = max(1, int((issued.expires_at -
+issued.created_at).total_seconds()))` (production_web.py:583), and `expires_at` is built at
+identity_session.py:386. `HttpOnly` and `SameSite=Lax` are in the session builder (:1072 of
+identity_session.py) and are deliberately *absent* from the CSRF builder (:1082), which is what
+"readable JavaScript" requires. The `Secure` half of the bullet is correct but its proof spans two
+files, and only one of them is the one the sentence describes. `load_identity_settings` sets
+`secure = True` (:1109) and consults `CONSTRUCTION_PM_INSECURE_COOKIES` only when the origin does
+not start with `https://` (:1110-1115) - it never looks at the host, so "only applies to a loopback
+HTTP harness" is not a statement that function can carry. The loopback test is in the app:
+`_origin_is_acceptable` accepts `https://` anything, else `split.hostname in {"127.0.0.1",
+"localhost", "::1"}` (production_web.py:374-377), and the constructor raises
+`PUBLIC_ORIGIN_MUST_BE_HTTPS` (:393-394) - so a non-loopback HTTP origin can be configured into
+insecure cookies by the settings function and will then be refused at construction. 18 sites read
+`secure_cookies` across `src/` and `apps/`, and the flag appears 4 times in the whole repository.
+
+**Bullet 2 - only the hash is stored - is true, and the response body is the second proof.**
+`token_hash()` is `hashlib.sha256(...).hexdigest()` (identity_session.py:193-196) and the stored
+row takes `token_hash=token_hash(token)` (:380) while the raw token travels only in `IssuedSession`
+(:393-394). The login success body is exactly four keys - `user_id`, `tenant_id`, `roles`,
+`expires_at` (production_web.py:598-606). A census of `"token"` and `'token'` over `deployment/`
+and `http/` returned 2 hits, both in `http/oauth_routes.py` (:321, :334) reading a request
+parameter; neither is a response field.
+
+**Bullet 3 - the CSRF token - is true: HMAC-SHA256 over `f"csrf:{token}"`
+(identity_session.py:199-205), recomputed and compared with `hmac.compare_digest` (:552-556),
+enforced at three call sites in the web layer** (:657, :687, :751 of production_web.py) - 12 lines
+mention CSRF in that file.
+
+**Bullet 4 - throttling - is true, with one literal that is not derived from anything.** The
+thresholds are `DEFAULT_MAX_EMAIL_FAILURES = 5` and `DEFAULT_MAX_IP_FAILURES = 20` over
+`DEFAULT_FAILURE_WINDOW = timedelta(minutes=15)` (identity_session.py:48-50); the service raises
+`AUTHENTICATION_THROTTLED` (:355-356) and the web layer answers 429 at production_web.py:575-581
+and :633-634. `Retry-After` is the string `"900"` written twice (:580, :634) while the window is a
+constant at identity_session.py:50 - the two agree because 900 is 15 minutes, not because one
+follows the other, so changing the window would leave the header lying. The generic failure is
+`_json(401, {"code": "AUTHENTICATION_FAILED"} ...)` (:582); adjacent to it are three `400
+LOGIN_REQUEST_INVALID` returns (:560, :562, :570) that distinguish a malformed body from bad
+credentials, a shape the section does not mention - it discloses request form, never account
+existence. Unknown-account timing is real: `_DUMMY_HASH =
+hash_password("cubi-dummy-password-not-a-credential")` is computed once at import
+(identity_session.py:302) and spent at :349 (identifier cannot be normalised) and :365 (no such
+user, inactive, or account not open), the second one carrying the intent comment at :363-364. The
+client address is x-real-ip first (production_web.py:257), then the first `x-forwarded-for` entry
+(:260-262), then `REMOTE_ADDR` (:263); it is keyed as `hmac.new(secret, ip,
+sha256).hexdigest()[:32]` (identity_session.py:1055-1061) so raw addresses are not stored, and
+wired into login at production_web.py:571, :629 and :703 (11 sites). **One clause of this bullet is
+not witnessed and cannot be witnessed read-only:** "the platform overwrites that header, so a
+client cannot rotate it to bypass the limit" is a property of Vercel, and the only test is a login
+POST carrying a spoofed `x-real-ip` - a production write that also risks the 900-second throttle on
+the shared test account. `BLOCKED-BY-AUTHORIZATION`; the same claim is repeated at line 872 of this
+document and is equally unwitnessed there.
+
+**Bullet 5 - tenant and scope - is true, and shows the header is an assertion, not a selector.**
+`X-Tenant-Id` is read at http/project_lifecycle_routes.py:1330, the authoritative tenant comes from
+`open_project(session_id, project_id, now=now)` (:1342), and a mismatch answers `403
+CROSS_SCOPE_ACCESS` (:1347-1348); the response echoes `context.tenant_id` (:1488, :1514), so the
+session's scope is the only one that ever reaches the client. The stale-revision half is true
+through *two* enforcement points, one per read version: the HTTP layer conditions the equality on
+`is_v2_workspace_read` (:1349) and returns `409 STALE_WORKSPACE_READ_SCOPE` (:1354), while v1
+enforces it inside the service - `context.get("revision") != scope.project_revision` at
+backend_p0/workspace_read.py:205-215, category CONFLICT, `retryable=True`. An operator debugging a
+v1 409 will not find the check at the route, which is worth a sentence the section does not have. 9
+references to the code name exist across `src/`, `tests/` and `docs/deploy/`.
+
+**Bullet 6 - roles and permissions - is true by set membership, next to three other role
+vocabularies.** `ENGINEERING_READ_ROLES = frozenset({"viewer", "planner", "project_admin"})` and
+`ENGINEERING_WRITE_ROLES = frozenset({"planner", "project_admin"})` at
+application/authorization.py:385-386 make the viewer read-only structurally; the roles ride on the
+stored session (`roles=user.roles`, identity_session.py:383) and are re-serialised in the login
+body (production_web.py:603). Nearby, and easy to confuse: `ai_workbench/envelope.py:22` defines
+`WRITE_ROLES` as `{"project_admin", "planner", "global_admin", "scheduler"}` - four names, two of
+them not in this section; `administration_api.py:79` calls the same token `LEGACY_ADMIN_ROLE`;
+application/authorization.py:110 maps `"planner"` to an account type; and the *collaboration
+levels* at :189-218 are `read`/`write`/`limited_wbs_read`, where `Permission.PROJECT_WRITE` appears
+in the write level (:200) rather than in any viewer row. The bullet holds; the word "permissions"
+is doing duty for two mechanisms.
+
+**Bullet 7 - the `/login` headers - is live-true, but the tuple the reader would blame does not
+produce them.** `_SECURITY_HEADERS` has 5 members - X-Content-Type-Options, X-Frame-Options,
+Referrer-Policy, Permissions-Policy, Cross-Origin-Opener-Policy (production_web.py:82-88, verified
+by parsing the tuple in the blob) - and the section names three of them. No paragraph mentions
+HSTS, which the response wrapper adds at :463-468. Live, on the served build
+`dpl_2jBh3StPRPNakXrFZzmpWx8Utwf8` @sess-headers-0917.json (09:17-09:17Z): the three API routes
+carry all five names, `/login` carries X-Content-Type-Options, X-Frame-Options and Referrer-Policy
+and carries **neither Permissions-Policy nor Cross-Origin-Opener-Policy**; HSTS differs by layer
+too - `/login` sent `max-age=63072000; includeSubDomains; preload` while the API routes sent it
+without `preload`. `/login` also carried etag, accept-ranges, `content-disposition: inline;
+filename="login.html"`, `access-control-allow-origin: *` and `x-robots-tag: noindex`. All four
+documented headers are genuinely on the response, and they are put there by the config and the
+static layer - changing the Python tuple would not move the sign-in page - but this paragraph first
+gave a reason for that which measurement does not support, and the reason is corrected immediately
+below.
+
+**Correction to this row's own instrument, measured 00:10Z-00:11Z @login-branch-0010.json
+@app-gate-0011.json.** The sentence this replaces read "the runtime has no `/login` route at all: 0
+occurrences of the literal `path == "/login"` in 1046 lines". The literal search is the wrong
+instrument: the module binds `LOGIN_PATH = "/login"` at production_web.py:47 and compares against
+the constant at :541, whose handler `_login_page` (:962) answers 405 for a method outside GET/HEAD
+(:966), 303 to the workbench for a live session (:974), 503 `LOGIN_PAGE_MISSING` when the document
+is absent (:980) and 200 with the file bytes otherwise (:981); LOGIN_PATH appears at 6 sites in the
+file, not 0. What the header asymmetry does establish is narrower and still material: that branch
+never runs for this path under the shipped config, because apps/web/vercel.json:101-102 rewrites
+`/login` to `/login.html` before the function, and the headers rule at :177-197 of the same file
+sets exactly Cache-Control `no-store` (:181), X-Content-Type-Options `nosniff` (:185),
+X-Frame-Options `DENY` (:189) and Referrer-Policy `no-referrer` (:193) - the three names the
+section lists plus no-store, which is precisely the live header set, with the runtime-only pair
+absent. Same host, same minute: `/app` reaches the function (302, `Location:
+/login?next=/app%3Fview%3Dlive`, all five names present, `x-vercel-cache: MISS`) and so does
+`/api/health/live` (200, 15 B, all five), so the two missing names belong to the path and not to
+the alias. `/app/activities` is redirected with the deep link intact (`next=/app/activities`),
+which is the `/app` row of the table behaving as documented.
+
+**Bullet 7's closing clause - "never cached" - holds for the client and fails for the edge.** All
+four live responses carried `cache-control: no-store` (59 sites in the module keep that default),
+so the browser contract is as documented. But `/login` answered `x-vercel-cache: HIT` with `age:
+10858`, 10965 and 10966 on three reads spread over two minutes, on an object whose `last-modified`
+is 06:16:40Z - the platform stores the sign-in document and re-serves it for hours. The served body
+is the committed file byte for byte: 22,054 B, sha256[:12] `d9c226465e6e`, blob `87aaf6b849`
+identical at `7ed076c13` (serving) and `1ea620f0dc` (this row's head) @sess-login-layer-0919.json.
+
+**The edge cache key ignores the query string, and that is only measurable on a warm entry.** The
+09:19Z read used a never-before-seen query value (`/login?line4cb=0919`) and still got HIT at `age:
+10965`, which already says the query is not in the key - but one read cannot separate "key ignores
+the query" from "some other reader filled that entry", and the same trick at 23:20Z returned MISS,
+so it proves nothing about the key. The alias moved to a new deployment at 23:11:27Z and the entry
+went cold, so the discriminator was run properly: the MISS that created the new entry is
+@sess-login-layer-2320.json (23:20:27Z, `/login?line4cb=2320`, 200, 22,054 B, `age: 0`), and four
+reads beginning 23:21:56Z - one query value twice, a second value, and the plain path - all
+returned 200 HIT against **one** entry: `age` 88, 89, 91, 93 in that order, one sha256[:12]
+`d9c226465e6e`, one etag, one `last-modified` 23:20:29Z, and no `vary` header on any of them
+@login-cachekey-2321.json. Four distinct request URIs, one stored object, and no way for an
+operator to force a fresh origin read by editing the query. Recommendation, not applied: the clause
+should read "not cached by the client".
+
+**Re-measured 08:26Z-08:32Z on 2026-12-13, and the serving layer now has a direct instrument
+@login-edge-0088.json @login-edge2-0089.json @served-0091.json.** The alias every read in this row
+uses resolves to deployment `dpl_FDAWhFuVSkDxi1BPAExQ2oEUfjTL`, `state=READY`, built 07:41:34Z from
+`1e09e5d30` on `main` -- the same SHA as `origin/main` at the minute of the reads, so what answered
+is the served production build and not a preview. The cold-to-warm pair was created inside one
+round this time: the first `/login` read @login-edge-0088.json answered 200, 22,054 B,
+`x-vercel-cache: MISS`, `age: 0`, `last-modified` 08:26:37Z, and six minutes later three further
+reads answered HIT at `age` 338, 343 and 352 with one etag
+`df5323ca2a036da8d499657a6f81901b`, one sha256[:12] `d9c226465e6e` and no `vary` -- one document,
+still byte-identical to blob `87aaf6b849` at `1e09e5d30`, held at the edge for minutes under
+`cache-control: no-store`. The layer question is no longer inferred from two absent header names:
+`x-vercel-id` on `/login` is `fra1::ccjfb-1797150736773-579500f08b5e` -- two segments, no compute
+hop -- while `/app` (302, `Location: /login?next=/app%3Fview%3Dlive`), `/api/health/live` (200,
+15 B), `/api/line4-no-such-0832` (401, 107 B) and `/cubi/` (200, 776 B) in the same run carry three
+(`fra1::iad1::...`). A response with no compute segment did not reach a function, so for GET on
+this path the rewrite at apps/web/vercel.json:101-102 and the headers rule at :177-197 are proven
+to be the only producers, and the runtime branch at production_web.py:541 into `_login_page`
+(:962-981) is not in the response path at all while that config ships. POST is not covered by this
+read and no POST was sent. The key is the post-rewrite object, not the request URI: `/login.html`
+HIT the same entry as `/login` (age 343 against 338, one etag, one `last-modified`), so neither the
+pre-rewrite path nor the query separates entries, and the HSTS value on both is the config's
+`max-age=63072000; includeSubDomains; preload` while all six three-segment responses of the run
+carry it without `preload`. Fourteen (path, line, substring) anchors of this paragraph re-resolved
+at `1e09e5d30` with zero failures (@served-0091.json). One instrument defect is recorded because it
+moved a number: the first driver of the round @login-edge-0088.json left `urllib`'s default
+redirect handling on, so its `/app` line reported 200 with 22,054 B -- the sign-in document --
+where @login-edge2-0089.json records 302 with a `Location` header. No figure from that line is
+published; its one retained value is incidental, because the followed URL carried
+`?next=/app%3Fview%3Dlive` and still HIT the existing entry -- one more observation of the same
+query-insensitive key.
+
+**Dated instrument note, and one open question closed.** The standing duty loop recorded `/login`
+200 with an **898-byte** body at 06:16:09Z (@duty-round-duty-7ed076c13-0616.json), thirty-one
+seconds before this object's `last-modified` timestamp, and three reads at 09:17Z-09:19Z all
+returned 22,054 bytes/HIT, which made the 898 look like a second served document. It is not one:
+`duty-round.py:71` does `resp.read()[:900]` and `:98` reports `len(text)` of that truncation, so
+every `length` in a duty artifact is a cap, not a page size - the same trap this register records
+for itself at line 1602, and the quota watcher's 22:47:02Z round reproduces the value exactly
+(`/login 200 length 898`, @quota-round-2247.json). Nothing about the served document is in doubt:
+every `/login` size claimed above comes from an artifact that reads the whole body, the
+09:17Z-09:19Z set and the 00:10Z-00:11Z set (@app-gate-0011.json gives 22,054 B, sha256[:12]
+`d9c226465e6e`, HIT).
+
+**Bullet 8 - liveness and readiness - is true at four anchors and one of them is not the file the
+reader expects.** `/api/health/live` returns `{"status": "ok"}` from the router with no store call
+(production_web.py:490-491) - live 200, 15 bytes. `/api/health/ready` delegates to `self.readiness`
+(:492-495, `200 if ready else 503`), which is wired at production_runtime.py:2149 to `_readiness`
+(:2216); that method runs `connection.execute("SELECT 1")` (:2255, `_VALIDATION_SQL` at :551) and
+returns `status: not_ready` dicts at :2230, :2250 and :2268 instead of raising. The
+application-route outage body is `{"code":"SERVICE_UNAVAILABLE","status":"not_ready"}` (:2376) -
+the section quotes only the `code` half, and line 1787 of this document already records the second
+key. Live ready answered 200 with 491 bytes, `components` database healthy and `pool` max 2/pooled
+1/live 1/idle 1.
+
+**Bullet 9 - the composition claim - is false for the directory it names and true for the two
+modules that serve production.** "no preview persona module is imported by `deployment/`" is
+contradicted inside that package: deployment/vercel_preview.py:31 imports
+`construction_pm.preview.runtime`, :32 imports `.preview.server`, and :37 imports
+`DEMO_USERS_BY_ROLE` - the persona table at preview/storage.py:121-123, built from demo users whose
+role literals are planner (:71), viewer (:78) and admin (:85). The import-pattern census at this
+revision returns 3 hits and all three are in that one file; `production_runtime.py` (199 import
+statements) and `production_web.py` import no preview module (14 lines use the *word* preview
+without importing it). The entrypoint reaches it lazily and behind a flag:
+`apps/web/api/index.py:101` inside `_preview()`, entered only through
+`_canonical_preview_selected()` (:122), with :105-115 keeping a preview failure inside the preview
+path. `vercel_preview` has 28 references repository-wide. `operational_endpoints=False` is real
+(production_runtime.py:2101) while the builder's default is `True`
+(http/production_composition.py:783) and gates the mount at :1267 - the guarantee is the caller's
+argument, not the module's default, which is worth knowing before anyone writes a new composition.
+A suggested wording, deliberately not applied: "no production module under `deployment/` imports a
+preview persona; `vercel_preview.py` does, and only the preview route loads it."
+
+**Anchor stability: ten of eleven files are pinned identical, and the eleventh has already moved.**
+All cited files were pinned at `1ea620f0dc` and at `origin/main` `ae555db11`
+(@sess-pins-0923.json): `identity_session.py` `e1cdad0b42` at both, `deployment/production_web.py`
+`bc09fdc9c7`, `deployment/production_runtime.py` `d2702542f1`, `deployment/vercel_preview.py`
+`557f909118`, `http/project_lifecycle_routes.py` `de2b55717e`, `backend_p0/workspace_read.py`
+`add34a10ca`, `application/authorization.py` `b804cb845a`, `preview/storage.py` `6a30179a48`,
+`apps/web/api/index.py` `b4f1acaf7c`, `apps/web/login.html` `87aaf6b849`. The exception is
+`http/production_composition.py`: main's `ae555db11` added +46/-1 to it, so the two citations above
+shift: in production_composition.py :783 is :819 and :1267 is :1312 at that revision. In the
+combined tree - `git merge-tree --write-tree HEAD origin/main`, recomputed after the commit and
+recorded in @sess-verify-final.json - the composition side is main's, blob `89f870b2f8`, with the
+two patterns at 819 and 1312, so the shift is a property of #2410 rather than of this row: my own
+text is line-stable. Nothing else in this row moves.
+
+**Gate.** This row stacks on #2407 (`1ea620f0dc`), whose base is #2405's branch, and a stacked head
+gets no CI in this repository: `pull_request` is bound to `branches: ["main"]` at ci.yml:9-10,
+client-typecheck.yml:10-11 and web.yml:7-8, and the single unfiltered trigger
+(postgres-sync-state.yml:7-13) path-filters to `src/construction_pm/client_sync/**`. Instead of
+reporting a green gate that cannot exist, two measurements bound what it would have covered: `git
+diff --numstat e151fa3cd..HEAD` is 1 files - 1 documentation and 0 non-documentation - and `git
+grep -rln PRODUCTION_VERCEL` at this head across `tests/`, `.github/`, `src/`, `apps/` and
+`scripts/` returns 0 files, so nothing executable reads the register and no CI outcome can differ
+from #2405's eight rows, all completed and all success, read at 04:40:47Z in `ci-2405-gate.json`.
+The sequence for real gates is unchanged: owner's word naming the PR, merge #2405, `gh pr edit 2407
+--base main`, read the rows on that head, then merge here.
+
+**Production context at write time (23:44Z).** The static reading happened at 09:08Z-09:25Z and the
+first live reads at 09:17Z-09:23Z, so everything below was re-measured later rather than carried
+forward: 22:44:47Z and 22:45:36Z (@served-gap-2244.json, @served-ready-2245.json), then 23:16:16Z,
+23:18:01Z, 23:20:27Z, 23:21:56Z and 23:23:24Z (@main-move-2316.json, @alias-now-2318.json,
+@sess-login-layer-2320.json, @login-cachekey-2321.json, @alias-deploy-2323.json), because both
+sides moved under this row. The correction pass added two more reads the next morning, at 00:10Z
+and 00:11Z (@login-branch-0010.json, @app-gate-0011.json), both on the build that took the alias at
+23:11:27Z.
+
+**Main moved.** #2411 merged 23:09:58Z as `8a9a7a7f3` - UTIL-002d, 45 files of which 41 are
+non-markdown (@main-move-2316.json, @alias-deploy-2323.json) - so `origin/main` is now past both
+tips this row first described. The register did not move with it: blob `b7a80ca1d3`, 1,821 lines,
+the audited heading still at line 158, still 9 bullets, and the section body byte-identical to the
+text cited above. That identity, not tip equality, is what makes the line-number citations in this
+row safe on both sides. Ten of the eleven paths this row cites by name are identical blobs at
+`1ea620f0dc` and `8a9a7a7f3`; the eleventh is http/production_composition.py:783, whose blob went
+`a60227cebd` -> `89f870b2f8` and whose length went 1,281 -> 1,326 lines, shifting the two anchors
+this row cites - the stability paragraph above records where they land.
+
+**The rate-limit ceiling was per-commit, not global, and it lifted for the new commit only.**
+Vercel's single status context reads `success` / `Deployment has completed` for `8a9a7a7f3`, and
+still `failure` carrying the immutable text `Deployment rate limited — retry in 24 hours.` for
+`ae555db11` (#2410, 09:02:13Z) and `70f4ca32d` (#2409, 07:11:28Z) @main-move-2316.json. Measured to
+the new build's READY at 23:11:27Z, `landed; not served` therefore ran 14 h 09 m 14 s for #2410 and
+15 h 59 m 59 s for #2409, while `7ed076c13` held the alias for 16 h 57 m 13 s @alias-now-2318.json.
+The new commit's build instead went created 23:10:02Z to READY 23:11:27Z: timeToReady 81,935 ms,
+timeToContainerExit 94,569 ms.
+
+**Alias-to-deployment identity now has three independent reads, none of them a write.** `vercel
+inspect` on the alias returns `dpl_EMnWDrQbGj8vPS7VtskA1DGc7tnY`, created 23:10:02Z, timeToReady
+81,935 ms, and nulls for `alias`, `deployTarget` and the commit, so the alias direction alone
+cannot name a commit @alias-now-2318.json; `vercel inspect` on the deployment id taken from the
+tip's `target_url` reports readyState READY and `aliases:
+["cubi-web-preview-git-main-foroughichamshir-7811.vercel.app"]` @alias-deploy-2323.json; and the
+watcher's own listing agrees from a third code path - `production_count_listed=3`, commit
+`8a9a7a7f3`, created 23:10:02Z, ready 23:11:27Z, state READY @duty-round-duty-8a9a7a7f3-2321.json.
+My `vercel ls --json --limit 20` still does not return a list from here, so it stays unusable as a
+per-commit listing, exactly as the 22:44:47Z read found.
+
+**The audited section's live behavior survived the redeploy, and the build change is still
+visible.** At 23:18:01Z the alias answered `/api/health/live` 200 / 15 B in 1.04 s and
+`/api/health/ready` 200 / 491 B in 0.64 s: `status: ready`, `schema.version=51`,
+`schema.tables=154`, `checksum_items=0`, `current_hash == recorded_hash == 871628a87bf8b686`, one
+`project-lifecycle` revision item recorded 1 against registry 2, pool `{"idle": 1, "live": 1,
+"max": 2, "pooled": 1}`, `components[0]` database healthy, `cache-control: no-store`, no 5xx, and
+the 23:16:16Z read of that same build adds `drift.policy=report` @main-move-2316.json - the same
+values 22:44:47Z and 22:45:36Z returned from `7ed076c13`, so neither the alias move nor 41 non-doc
+files changed anything this section claims. The build behind the alias did move, and the sign-in
+asset says so: its `last-modified` was 06:16:40Z on the `7ed076c13` object and is 23:20:29Z on
+every read above, with the body unchanged - sha256[:12] `d9c226465e6e`, the committed blob
+`87aaf6b849` @sess-login-layer-2320.json. The watcher's runtime-log window 23:16:59Z-23:18:19Z
+attributes all 4 records to `dpl_EMnWDrQbGj8vPS7VtskA1DGc7tnY` with zero failure lines, zero 503,
+zero 5xx-other and zero request records @watch-503-duty-8a9a7a7f3-2321.json, and its 23:21:37Z duty
+round on that build got `/api/session` and `/api/projects` 401 `SESSION_REQUIRED`,
+`/api/health/ready` 200 ready and `/login` 200 length 898 - the read cap, not a page size
+@duty-round-duty-8a9a7a7f3-2321.json.
+
+**Watchers were read, not trusted.** The duty loop exhausted its 12 attempts against `ae555db11`
+and printed `NO PRODUCTION BUILD for ae555db11 after 30min` at 23:18:23Z; it was re-armed at
+23:21:24Z with `seen=46 entries; poll=600s stop=07:21:22Z`, saw the new tip at 23:21:29Z, named its
+build at 23:21:36Z and wrote the two artifacts above by 23:21:59Z (duty-503.log). The quota loop
+was retired instead of re-armed: it emitted two rounds 19 s apart, 22:46:48Z and 22:47:07Z, inside
+a `poll=600s` setting, which means two copies were running the same round, and its last live
+artifact was frozen as @quota-round-2247.json (22:47:02Z) so the 898-byte citation has a stable
+file behind it. Every live number in this row belongs to `7ed076c13` before 23:11:27Z and to
+`8a9a7a7f3` after it; the two unserved tips get no deployed-behavior claim. None of this used a
+write path: no promotion, no rollback, no redeploy, no alias change, no environment touch - lifting
+the rate limit stays the owner's decision.
+
+**Constraints held.** No POST, PUT or DELETE went to any origin; no session was created, closed or
+read; no cookie was sent, stored or inspected; no environment variable was read by value and no
+credential file was opened; no Vercel setting, alias or deployment was touched; nothing executed
+against a database and no DSN entered any process environment. The section stays exactly as
+written, the corrections live in this row, and the throttle-rotation clause stays
+`BLOCKED-BY-AUTHORIZATION`.
+
+## 2026-12-12 00:30Z -> 00:39Z — "What the deployment serves": the 404 sentence is the edge's, not the runtime's, and the handler column sits one layer shallow
+**Scope and instruments.** The audited section is lines 16-36 of this document as it stands at
+`b18dcf9000`: heading at :16, a 14-row table at :18-33, and the two closing sentences at :35-36,
+with :37 blank and :38 opening the next section. Two censuses were run read-only. The static one
+(`@serve-rows-0035.json`) reads 21 files from the blob store, probes one regex per table row (15
+probes) and collects every quoted `/api`-prefixed literal; the live one (`@serve-probe-0038.json`)
+is 15 anonymous GETs against the git-main preview alias between 00:36:10Z and 00:36:30Z, redirects
+not followed, no cookie and no `Origin` header sent. Revision discipline decides which code is
+quoted: `origin/main` sits at `8a9a7a7f3f`, 24 files away from this docs branch under `src` and
+`apps` (merge-base `96e8eeba27`), and two of them are files this row anchors -
+`production_composition.py` at +46/-1 and `wsgi.py` at +9 (`@serve-rows-main-0041.json`). Every
+code anchor below was therefore read from `origin/main`, which is what the deployment builds;
+`production_web.py`, `project_lifecycle_routes.py`, `knowledge/http_routes.py`,
+`mcp_http_routes.py`, `identity_session.py`, `apps/web/api/index.py`, `apps/web/api/shell.py` and
+`apps/web/vercel.json` are byte-identical between the two revisions, so their line numbers hold on
+either side.
+**The handler column is one layer shallow for 11 of the 14 rows.** `apps/web/api/index.py` is 142
+lines whose only path decision is `_unavailable` (:83-94) over an `app` callable at :118; the
+dispatch the table is describing is `production_web.py::_dispatch` at :487-545, 15 branches in
+order: `/api/health/live`:490, `/api/health/ready`:492, `POST /api/session`:496,
+`POST /api/signup`:498, `DELETE /api/session`:500, `POST /api/account/password`:502, the OAuth
+family :504, the `/api/` prefix :515, `/enterprise`:517-523, `/cubi`:524, `/ai-workbench`:526, the
+workspace block :532-540, `/login`:541, the static fallback :543-544, and a 405 at :545.
+**"Everything else returns 404" is false in both directions.** An unknown `/api/*` answers 401
+`SESSION_REQUIRED` before any route matching, at `project_lifecycle_routes.py:1125-1126`:
+`/api/projects`, `/api/session`, `/api/audit` and `/api/v2/workspace/control-room/read` all
+returned 401 (107 B) in `@serve-probe-0038.json` (t6, t7, t8, t14). `/api/mcp` answers 405 with a
+third body shape, 120 B keyed `error`, at `mcp_http_routes.py:149` for the endpoint constant at :35
+(t5). `/workbench/` and `/admin/` answer 302 to `/login?next=…` and `/enterprise` answers 308 to
+`/cubi/` (t10, t11, t12) - three served families the table does not list at all. And where a
+genuine 404 did appear it was not the runtime's: `/line4-no-such-page` returned 79 B of
+`text/plain` `NOT_FOUND` carrying 0 of the 5 `_SECURITY_HEADERS` members (:82-88) that `__call__`
+appends unconditionally at :461, which is Vercel's own error page, while the runtime's 404 body
+`{"code": "NOT_FOUND"}` at :990-991 appears in no read of this round.
+
+**The same 404, re-read 08:32Z on the served build, with the discriminator the header count only
+hinted at @login-edge2-0089.json @served-0091.json.** The alias resolves to deployment
+`dpl_FDAWhFuVSkDxi1BPAExQ2oEUfjTL`, `state=READY`, built 07:41:34Z from `1e09e5d30`, which is
+`origin/main` at the minute the reads were taken -- so the answer below belongs to the production
+build in service, not to a preview. A path never requested before, `/line4-no-such-page-0832`,
+returned 404, 79 B, `text/plain`, `x-vercel-error: NOT_FOUND`, and
+`x-vercel-id: fra1::tkcq4-1797150742733-b5ac8ea58b0c` -- two segments, no compute hop. The body
+echoes that same id (`The page could not be found`, blank, `NOT_FOUND`, blank, the id), and the
+08:26Z page on a different never-used path @login-edge-0088.json differs from it in one line only:
+sha256[:12] `9d8f641ea337` against `e566a6bba383` at the same 79 B, because the echoed request
+id is the only thing that changes -- so neither read was answered from a stored error page. The
+function
+was therefore not in the response path, which settles the paragraph above on its own instrument:
+the runtime's `{"code": "NOT_FOUND"}` body at production_web.py:990-991 cannot be emitted by a
+response that never reached a runtime. The header set names the layer twice more. That page
+carries `cache-control: public, max-age=0, must-revalidate`, not the `no-store` the config rule at
+apps/web/vercel.json:181-182 sets for `/login`, and its HSTS value ends in `preload` -- the config
+signature -- while `/app` (302), `/api/health/live` (200, 15 B), `/api/line4-no-such-0832` (401,
+107 B) and `/cubi/` (200, 776 B) in the same run carry HSTS without it, all four on three-segment
+ids. The figure "0 of the 5 `_SECURITY_HEADERS` members" holds and is now anchored to the members
+themselves: :83 X-Content-Type-Options, :84 X-Frame-Options, :85 Referrer-Policy, :86
+Permissions-Policy, :87 Cross-Origin-Opener-Policy, opened by the tuple at :82 and spread into the
+response at :461 -- the only use of that name in the file, so there is no second site that could
+add them to a platform page. HSTS is not a member of the tuple, which is why the same 404 carries
+`strict-transport-security` and `x-robots-tag` and still carries none of the five.
+**Families the code answers that the table never names: 22.** Seventeen are `/api` families listed
+under `families_not_in_the_table` and re-derived blob-for-blob on the served revision
+(`@serve-rows-0035.json`, `@serve-rows-main-0041.json`): `/api/signup`, `/api/account/password`,
+`/api/oauth/`, `/api/mcp`, `/api/audit`, `/api/session/portfolio`, `/api/shared-projects`,
+`/api/v1/sync/mutations`, `/api/v1/sync/revision/`, `/api/v1/schedule/query`,
+`/api/v1/schedule/code-reference`, `/api/v1/schedule/projects/`, `/api/v1/schedule/worker/tick`,
+`/api/v1/schedule/worker/status`, and the three bare aliases `/api`, `/api/index`, `/api/index.py`,
+which :421 matches to recover the original path from a platform header and :429-431 rewrite bare
+`/api` onto `/api/__cubi_root`. Five more are not `/api` at all and come straight out of the
+dispatch: `/cubi`:524, `/workbench`:53, `/admin`:50, `/enterprise`:51 and `/preview`, rewritten at
+`apps/web/vercel.json:105-110`.
+**The served composition mounts 12 additive route families plus a knowledge middleware, and the
+table names 1 of them.** The tuple is `production_composition.py:1263-1281` on the served revision,
+family names at :1266-1277 with `remote_exchange_routes` at :1269, `if family is not None` at
+:1279; the knowledge middleware is attached at :1282-1288 and intercepts on its own `owns()` at
+`knowledge/http_routes.py:72-81`. On this docs branch's older copy of the same file the tuple sits
+at :1219-1235 and lists 11 families, because remote exchange arrived on main after the merge-base -
+the reason the paragraph above re-read the served blobs. The table's `p6/layouts` row is the only
+one of the twelve it names: the other 11, `/api/mcp` and the whole OAuth family among them, are
+invisible to a reader of this section.
+**OAuth is unreachable through this alias, so the table's silence understates it in the other
+direction.** `/.well-known/oauth-authorization-server` is a constant at `production_web.py:78` and
+dispatches at :504-506, yet none of the 40 rules in `apps/web/vercel.json` mention `well-known`
+(`well_known_rules: []` in `@serve-static2-0040.json`, which also counts 20 destinations to
+`/api/shell` and one `/api/:path*` -> `/api?__path=:path*` catch-all at :129-130). t4 therefore
+returned the platform 404 (79 B, 0 runtime headers) rather than the branch's own 404
+`OAUTH_SURFACE_DISABLED` at :506: the code answers a request the edge never routes.
+**The CSRF sentence is accurate, and carries three exemptions it does not state.** The gate is
+`_api`:746-755: unsafe means a method outside `GET`, `HEAD`, `OPTIONS` (:746), refusal
+`CSRF_ORIGIN_MISMATCH` at :748, and the compared value is derived from the caller's own session
+cookie (`identity_session.py:552-556`, which HMAC-SHA256s `csrf:<session token>` under a secret of
+at least 32 characters at :199-205); the origin test is exact string equality with `public_origin`,
+with a Referer fallback and a refusal when neither header exists (`_origin_allowed`:1004-1015,
+`return False` at :1015). The exemptions: `OPTIONS` is never gated (:746); the token test reads
+`if token and not ...` at :751, so an anonymous unsafe call from the deployed origin passes this
+layer and is refused one layer down with 401 instead of 403; and the OAuth family is deliberately
+mounted with `browser_gate=False` at :514, one of only two `_api(` call sites in the file
+(`@csrf-token-0037.json`). Three further paths answer before the `/api/` branch and re-implement
+the same gate inline with a different code - `ORIGIN_NOT_ALLOWED` at :614, :653 and :682 versus
+`CSRF_ORIGIN_MISMATCH` at :748 - and they are not equally strict: `_signup` (:610-614) checks
+origin only, `_logout` (:649-658) is cookie-conditional like `_api`, and `_change_password`
+(:672-688) demands a session first (401 at :686) and only then verifies the token.
+**Two rows confirmed true.** Row 14 (`@health-ready-0039.json`): `/api/health/live` is 200, 15 B,
+`{"status":"ok"}`; `/api/health/ready` is 200, 491 B, anonymous, and does expose the ledger version
+and table count and drift the sentence claims - `version=51`, `tables=154`, drift `policy=report`
+with all three drift arrays empty - plus a `pool` block (idle/live/max/pooled = 1/1/2/1) and a
+`components` array that the row's wording never mentions. Row 3 (`@app-gate-0011.json`): `/app`
+answers 302 with `Location=/login?next=/app%3Fview%3Dlive` and all 5 runtime headers on a cache
+MISS, and the same gate repeats for paths the table omits, `/workbench/` ->
+`/login?next=/workbench` and `/admin/` -> `/login?next=/admin`.
+**One shape defect, registered here and left to its own unit.** The same refusal reaches clients in
+two formats. The canonical one is 107 bytes on the wire: compact separators, four keys in the
+insertion order code, retryable, message_key, available_actions (`_error` defined at
+`project_lifecycle_routes.py:11991`, the literal at :12006-12010, written by `_json` at :11957
+whose `json.dumps` at :11961 passes no `sort_keys`), with `retryable` set by `status >= 500` at
+:12005 and `message_key` spelled `error.session.required` with a dot. The knowledge middleware's is
+69 bytes: default separators, two keys only, and the same name spelled `error.session_required`
+with an underscore, built by `f"error.{code.lower()}"` at `knowledge/http_routes.py:541` from the
+401 emitted at :86. A third convention sits above both of them, because `production_web._json` does
+sort its keys, at :1025. Same host, 20 seconds apart, one error code in three serializers.
+**Constraints held.** Read-only throughout: 15 GETs at 00:36Z and 2 at 00:38Z, all anonymous,
+redirects not followed, no `Origin` header supplied, no POST, PUT or DELETE sent to any origin, no
+session created, closed or read, no cookie sent, stored or inspected, no environment value read, no
+Vercel setting, alias or deployment touched, nothing executed against a database. The audited
+section stays exactly as written and every correction lives in this row.

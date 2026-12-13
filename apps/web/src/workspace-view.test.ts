@@ -3515,9 +3515,44 @@ test("WBS window renders persisted status and the weighted milestone editor", ()
   assert.match(html, />75\.00%</);
   assert.match(html, /data-wbs-milestones-form="W-1"/);
   assert.match(html, /data-wbs-revision="4"/);
-  assert.equal((html.match(/<tr data-wbs-milestone-row>/g) ?? []).length, 4);
+  assert.equal((html.match(/<tr data-wbs-milestone-row\b/g) ?? []).length, 4);
   assert.match(html, /value="Mobilize"/);
-  assert.match(html, /name="milestone_weight" type="number" min="0\.01" step="0\.01" value="9"/);
+  assert.match(html, /name="milestone_weight_0" type="number" min="0\.01" step="0\.01" value="9"/);
+});
+
+// CB-28: a browser that refills a form after a reload matches fields by `name` alone, so per-row
+// controls that share one name come back holding a single row's value in every slot. The milestone
+// table renders one row per record inside one <form>, which is exactly that shape.
+test("WBS milestone rows never share a field name inside their form", () => {
+  const base = withWbsNodes(createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"), [{
+    id: "W-1", parentKind: "project", parentWbsId: null, localCode: "1", name: "Project",
+    sequenceNumber: 0, recordRevision: 4, status: "active", percentCompleteTechnique: "milestones",
+    milestones: [
+      { id: "M-1", name: "Mobilize", weight: 9, completed: true, sequenceNumber: 0 },
+      { id: "M-2", name: "Handover", weight: 3, completed: false, sequenceNumber: 1 },
+      { id: "M-3", name: "Punch list", weight: 1, completed: false, sequenceNumber: 2 },
+    ],
+  }]);
+  const state = { ...base, activeMenu: "wbs" as const, selectedWbsId: "W-1" };
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state);
+  const rows = [...container.innerHTML.matchAll(/<tr data-wbs-milestone-row\b([^>]*)>([\s\S]*?)<\/tr>/g)];
+  assert.equal(rows.length, 6, "one set of three milestone rows per rendered panel");
+  const perPanel = container.innerHTML.split(/(?=<form class="cp-wbs-milestones-form")/).slice(1);
+  assert.equal(perPanel.length, 2, "the editor renders one milestone form per panel");
+  for (const [panelIndex, panel] of perPanel.entries()) {
+    const panelRows = [...panel.matchAll(/<tr data-wbs-milestone-row\b([^>]*)>([\s\S]*?)<\/tr>/g)];
+    assert.equal(panelRows.length, 3, `panel ${panelIndex} renders one row per stored milestone`);
+    const names = panelRows.flatMap(([, , body]) => [...body.matchAll(/\bname="([^"]+)"/g)].map((match) => match[1]));
+    assert.equal(new Set(names).size, names.length, `panel ${panelIndex} gives every control its own name: ${names.join(", ")}`);
+    assert.equal(names.length, 12, `panel ${panelIndex} names all four controls on all three rows`);
+    panelRows.forEach(([, attributes, body], index) => {
+      assert.match(attributes, new RegExp(`data-milestone-token="${index}"`), "the row carries the token its names use");
+      assert.match(body, new RegExp(`name="milestone_id_${index}"`), `row ${index} names its id field for that row`);
+      assert.match(body, /data-milestone-ordinal/, `row ${index} exposes its ordinal cell so Add and Remove can renumber it`);
+      assert.match(body, /data-milestone-field="weight"/, `row ${index} carries the role the reader selects by`);
+    });
+  }
 });
 
 test("WBS toolbar copies the selected element and pastes beneath the selected target", () => {

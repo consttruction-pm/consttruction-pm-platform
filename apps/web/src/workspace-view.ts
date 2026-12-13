@@ -1067,12 +1067,12 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       const expectedRevision = Number(form.dataset.wbsRevision ?? "");
       const rows = [...form.querySelectorAll<HTMLElement>("[data-wbs-milestone-row]")];
       const milestones: WorkspaceWbsMilestone[] = rows.map((row, index) => {
-        const field = (name: string): HTMLInputElement | null => row.querySelector<HTMLInputElement>(`[name="${name}"]`);
+        const field = (role: string): HTMLInputElement | null => row.querySelector<HTMLInputElement>(`[data-milestone-field="${role}"]`);
         return {
-          id: field("milestone_id")?.value.trim() ?? "",
-          name: field("milestone_name")?.value.trim() ?? "",
-          weight: Number(field("milestone_weight")?.value ?? ""),
-          completed: field("milestone_completed")?.checked ?? false,
+          id: field("id")?.value.trim() ?? "",
+          name: field("name")?.value.trim() ?? "",
+          weight: Number(field("weight")?.value ?? ""),
+          completed: field("completed")?.checked ?? false,
           sequenceNumber: index,
         };
       });
@@ -1539,7 +1539,16 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       const form = target.closest<HTMLFormElement>("[data-wbs-milestones-form]");
       const body = form?.querySelector<HTMLElement>("[data-wbs-milestone-rows]");
       if (form && body) {
-        body.insertAdjacentHTML("beforeend", wbsMilestoneRowMarkup(state.locale, { id: "", name: "", weight: "1", completed: false }));
+        body.insertAdjacentHTML(
+          "beforeend",
+          wbsMilestoneRowMarkup(
+            state.locale,
+            { id: "", name: "", weight: "1", completed: false },
+            nextWbsMilestoneToken(body),
+            body.querySelectorAll("[data-wbs-milestone-row]").length + 1,
+          ),
+        );
+        renumberWbsMilestoneRows(body);
         const added = body.querySelector<HTMLElement>("[data-wbs-milestone-row]:last-child input");
         added?.focus();
         updateWbsMilestoneRollup(form);
@@ -1549,6 +1558,8 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     if ("wbsMilestoneRemove" in target.dataset) {
       const form = target.closest<HTMLFormElement>("[data-wbs-milestones-form]");
       target.closest<HTMLElement>("[data-wbs-milestone-row]")?.remove();
+      const body = form?.querySelector<HTMLElement>("[data-wbs-milestone-rows]");
+      if (body) renumberWbsMilestoneRows(body);
       if (form) updateWbsMilestoneRollup(form);
       return;
     }
@@ -6465,15 +6476,37 @@ const WBS_DETAIL_TABS = [
 function wbsMilestoneRowMarkup(
   locale: WorkspaceState["locale"],
   item: { id: string; name: string; weight: string; completed: boolean },
+  token: number,
+  ordinal: number,
 ): string {
-  return `<tr data-wbs-milestone-row>
-    <td></td>
-    <td><input name="milestone_id" maxlength="80" value="${escapeAttribute(item.id)}" required autocomplete="off"></td>
-    <td><input name="milestone_name" maxlength="180" value="${escapeAttribute(item.name)}" required autocomplete="off"></td>
-    <td><input name="milestone_weight" type="number" min="0.01" step="0.01" value="${escapeAttribute(item.weight)}" required></td>
-    <td><input name="milestone_completed" type="checkbox"${item.completed ? " checked" : ""}></td>
+  // One name per row, and a role attribute for the readers. A browser that puts a form back after a
+  // reload matches fields by `name` only, so rows that share `milestone_id` come back holding one
+  // remembered value in every slot (measured three times on the served build for CB-28). Nothing in
+  // this editor reads FormData, so the readers select by role inside the row and never by name.
+  return `<tr data-wbs-milestone-row data-milestone-token="${token}">
+    <td data-milestone-ordinal>${ordinal}</td>
+    <td><input data-milestone-field="id" name="milestone_id_${token}" maxlength="80" value="${escapeAttribute(item.id)}" required autocomplete="off"></td>
+    <td><input data-milestone-field="name" name="milestone_name_${token}" maxlength="180" value="${escapeAttribute(item.name)}" required autocomplete="off"></td>
+    <td><input data-milestone-field="weight" name="milestone_weight_${token}" type="number" min="0.01" step="0.01" value="${escapeAttribute(item.weight)}" required></td>
+    <td><input data-milestone-field="completed" name="milestone_completed_${token}" type="checkbox"${item.completed ? " checked" : ""}></td>
     <td><button type="button" data-wbs-milestone-remove aria-label="${escapeAttribute(uiText(locale, "Remove milestone", "حذف نقطه عطف"))}">${workspaceIcon("close")}</button></td>
   </tr>`;
+}
+
+/** Tokens are handed out once per form and never reused, so a removed row cannot free a name for a later row to inherit. */
+function nextWbsMilestoneToken(body: HTMLElement): number {
+  return [...body.querySelectorAll<HTMLElement>("[data-milestone-token]")].reduce(
+    (highest, row) => Math.max(highest, Number(row.dataset.milestoneToken ?? 0) + 1),
+    0,
+  );
+}
+
+/** The ordinal column is the row's position, so Add and Remove renumber it rather than leaving stale counts. */
+function renumberWbsMilestoneRows(body: HTMLElement): void {
+  [...body.querySelectorAll<HTMLElement>("[data-wbs-milestone-row]")].forEach((row, index) => {
+    const cell = row.querySelector<HTMLElement>("[data-milestone-ordinal]");
+    if (cell) cell.textContent = String(index + 1);
+  });
 }
 
 /** Mirrors the server's weighted roll-up from the editor's current values. */
@@ -6482,10 +6515,10 @@ function updateWbsMilestoneRollup(form: HTMLElement): void {
   if (!host) return;
   const rows = [...form.querySelectorAll<HTMLElement>("[data-wbs-milestone-row]")];
   const milestones: WorkspaceWbsMilestone[] = rows.map((row, index) => ({
-    id: row.querySelector<HTMLInputElement>('[name="milestone_id"]')?.value.trim() ?? "",
-    name: row.querySelector<HTMLInputElement>('[name="milestone_name"]')?.value.trim() ?? "",
-    weight: Number(row.querySelector<HTMLInputElement>('[name="milestone_weight"]')?.value ?? "0"),
-    completed: row.querySelector<HTMLInputElement>('[name="milestone_completed"]')?.checked ?? false,
+    id: row.querySelector<HTMLInputElement>('[data-milestone-field="id"]')?.value.trim() ?? "",
+    name: row.querySelector<HTMLInputElement>('[data-milestone-field="name"]')?.value.trim() ?? "",
+    weight: Number(row.querySelector<HTMLInputElement>('[data-milestone-field="weight"]')?.value ?? "0"),
+    completed: row.querySelector<HTMLInputElement>('[data-milestone-field="completed"]')?.checked ?? false,
     sequenceNumber: index,
   }));
   const total = milestones.reduce((sum, item) => sum + (Number.isFinite(item.weight) ? item.weight : 0), 0);
@@ -6545,14 +6578,9 @@ function renderWbsDetails(state: WorkspaceState, activeTab: string): string {
       const milestones = node.milestones;
       const weighted = weightedPercentComplete(milestones);
       const totalWeight = milestones.reduce((sum, item) => sum + item.weight, 0);
-      const rows = milestones.map((item, index) => `<tr data-wbs-milestone-row>
-        <td>${index + 1}</td>
-        <td><input name="milestone_id" maxlength="80" value="${escapeAttribute(item.id)}" required autocomplete="off"></td>
-        <td><input name="milestone_name" maxlength="180" value="${escapeAttribute(item.name)}" required autocomplete="off"></td>
-        <td><input name="milestone_weight" type="number" min="0.01" step="0.01" value="${item.weight}" required></td>
-        <td><input name="milestone_completed" type="checkbox"${item.completed ? " checked" : ""}></td>
-        <td><button type="button" data-wbs-milestone-remove aria-label="${escapeAttribute(uiText(state.locale, "Remove milestone", "حذف نقطه عطف"))}">${workspaceIcon("close")}</button></td>
-      </tr>`).join("");
+      const rows = milestones
+        .map((item, index) => wbsMilestoneRowMarkup(state.locale, { ...item, weight: String(item.weight) }, index, index + 1))
+        .join("");
       return `<div class="cp-wbs-milestones">
         <div class="cp-activity-detail-fields">
           <div class="cp-activity-detail-field"><span>${escapeHtml(uiText(state.locale, "Technique", "روش"))}</span><strong>${escapeHtml(wbsTechniqueLabel(state.locale, node.percentCompleteTechnique))}</strong></div>
