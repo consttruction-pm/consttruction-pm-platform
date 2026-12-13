@@ -2429,6 +2429,37 @@ returned 200 HIT against **one** entry: `age` 88, 89, 91, 93 in that order, one 
 operator to force a fresh origin read by editing the query. Recommendation, not applied: the clause
 should read "not cached by the client".
 
+**Re-measured 08:26Z-08:32Z on 2026-12-13, and the serving layer now has a direct instrument
+@login-edge-0088.json @login-edge2-0089.json @served-0091.json.** The alias every read in this row
+uses resolves to deployment `dpl_FDAWhFuVSkDxi1BPAExQ2oEUfjTL`, `state=READY`, built 07:41:34Z from
+`1e09e5d30` on `main` -- the same SHA as `origin/main` at the minute of the reads, so what answered
+is the served production build and not a preview. The cold-to-warm pair was created inside one
+round this time: the first `/login` read @login-edge-0088.json answered 200, 22,054 B,
+`x-vercel-cache: MISS`, `age: 0`, `last-modified` 08:26:37Z, and six minutes later three further
+reads answered HIT at `age` 338, 343 and 352 with one etag
+`df5323ca2a036da8d499657a6f81901b`, one sha256[:12] `d9c226465e6e` and no `vary` -- one document,
+still byte-identical to blob `87aaf6b849` at `1e09e5d30`, held at the edge for minutes under
+`cache-control: no-store`. The layer question is no longer inferred from two absent header names:
+`x-vercel-id` on `/login` is `fra1::ccjfb-1797150736773-579500f08b5e` -- two segments, no compute
+hop -- while `/app` (302, `Location: /login?next=/app%3Fview%3Dlive`), `/api/health/live` (200,
+15 B), `/api/line4-no-such-0832` (401, 107 B) and `/cubi/` (200, 776 B) in the same run carry three
+(`fra1::iad1::...`). A response with no compute segment did not reach a function, so for GET on
+this path the rewrite at apps/web/vercel.json:101-102 and the headers rule at :177-197 are proven
+to be the only producers, and the runtime branch at production_web.py:541 into `_login_page`
+(:962-981) is not in the response path at all while that config ships. POST is not covered by this
+read and no POST was sent. The key is the post-rewrite object, not the request URI: `/login.html`
+HIT the same entry as `/login` (age 343 against 338, one etag, one `last-modified`), so neither the
+pre-rewrite path nor the query separates entries, and the HSTS value on both is the config's
+`max-age=63072000; includeSubDomains; preload` while all six three-segment responses of the run
+carry it without `preload`. Fourteen (path, line, substring) anchors of this paragraph re-resolved
+at `1e09e5d30` with zero failures (@served-0091.json). One instrument defect is recorded because it
+moved a number: the first driver of the round @login-edge-0088.json left `urllib`'s default
+redirect handling on, so its `/app` line reported 200 with 22,054 B -- the sign-in document --
+where @login-edge2-0089.json records 302 with a `Location` header. No figure from that line is
+published; its one retained value is incidental, because the followed URL carried
+`?next=/app%3Fview%3Dlive` and still HIT the existing entry -- one more observation of the same
+query-insensitive key.
+
 **Dated instrument note, and one open question closed.** The standing duty loop recorded `/login`
 200 with an **898-byte** body at 06:16:09Z (@duty-round-duty-7ed076c13-0616.json), thirty-one
 seconds before this object's `last-modified` timestamp, and three reads at 09:17Z-09:19Z all
