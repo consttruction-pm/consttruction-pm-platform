@@ -364,9 +364,12 @@ function watchRead(page, tag) {
       pressedNodeConnected: window.__cb29watch.tabNode ? window.__cb29watch.tabNode.isConnected : null,
       heldConnected: held ? held.isConnected : null,
       tabField: dialog?.querySelector('input[name="pageSetupTab"]')?.value ?? null,
-      panels: [...(dialog?.querySelectorAll("[data-page-setup-panel]") ?? [])].map((panel) => [
-        panel.getAttribute("data-page-setup-panel"), panel.hasAttribute("hidden"),
-      ]),
+      // Same shape as the dialog state the other scenarios read, so an assertion cannot silently test
+      // a property an array does not have.
+      panels: [...(dialog?.querySelectorAll("[data-page-setup-panel]") ?? [])].map((panel) => ({
+        id: panel.getAttribute("data-page-setup-panel"),
+        hidden: panel.hasAttribute("hidden"),
+      })),
       typedTop: dialog?.querySelector('input[name="pageSetupMarginTop"]')?.value ?? null,
       dataDateCell: cells[1] ?? null,
       writes: window.__cb29watch.writes.length,
@@ -833,7 +836,12 @@ async function main() {
         assert(during.tabField === "margins", `the repaint moved the visible tab to ${during.tabField}`);
         assert(during.typedTop === "9", `the repaint reset the typed margin to ${during.typedTop}`);
         assert(after.modal === true, `the dialog is not modal after the release (modal ${after.modal})`);
-        assert(after.tabField === "page" && after.panels?.[0]?.hidden === false && after.panels?.[1]?.hidden === true, `the held press did not switch the tab: ${JSON.stringify([after.tabField, after.panels])}`);
+        assert(
+          after.tabField === "page"
+            && after.panels?.[0]?.id === "page" && after.panels[0].hidden === false
+            && after.panels?.[1]?.id === "margins" && after.panels[1].hidden === true,
+          `the held press did not switch the tab: ${JSON.stringify([after.tabField, after.panels])}`,
+        );
         assert(after.typedTop === "9", `the margin typed before the read came back as ${after.typedTop}`);
         assert(/\d{4}-\d{2}-\d{2}/.test(after.dataDateCell ?? ""), `the read's own value never reached the page: ${after.dataDateCell}`);
         return {
