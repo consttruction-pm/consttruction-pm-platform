@@ -104,6 +104,36 @@ def _exchange(child, method: str, params: dict) -> dict:
             return json.loads(body.decode("utf-8"))
 
 
+def _declared_child(tmp_path: Path) -> subprocess.Popen:
+    """The connector exactly as ``.mcp.json`` declares it, in a directory outside the repo."""
+
+    server = next(iter(_mcp_declaration()["mcpServers"].values()))
+    return subprocess.Popen(
+        [server["command"], *server["args"]],
+        cwd=str(tmp_path),
+        env={
+            "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
+            "PATH": os.environ.get("PATH", ""),
+            "PYTHONIOENCODING": "utf-8",
+        },
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+
+def _finish(child) -> str:
+    """Close stdin, require the clean shutdown the host expects, and return its log line."""
+
+    child.stdin.close()
+    try:
+        assert child.wait(timeout=15) == 0, "the connector did not exit cleanly"
+    except subprocess.TimeoutExpired:  # pragma: no cover - the child is pipe-driven
+        child.kill()
+        raise
+    return (child.stderr.read() or b"").decode("utf-8", "replace")
+
+
 def _package_files() -> list[Path]:
     found: set[Path] = set()
     for pattern in PACKAGE_GLOBS:
@@ -197,23 +227,10 @@ class TestTheDeclaredLaunchSpeaksStdio:
     def test_the_shipped_argv_completes_the_handshake_and_refuses_an_anonymous_call(
         self, tmp_path
     ) -> None:
-        server = next(iter(_mcp_declaration()["mcpServers"].values()))
-        argv = [server["command"], *server["args"]]
-        if shutil.which(argv[0]) is None:
-            pytest.skip(f"{argv[0]} is not on this host's PATH")
+        if shutil.which(next(iter(_mcp_declaration()["mcpServers"].values()))["command"]) is None:
+            pytest.skip("the declared launcher is not on this host's PATH")
 
-        child = subprocess.Popen(
-            argv,
-            cwd=str(tmp_path),
-            env={
-                "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
-                "PATH": os.environ.get("PATH", ""),
-                "PYTHONIOENCODING": "utf-8",
-            },
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
+        child = _declared_child(tmp_path)
         try:
             initialized = _exchange(child, "initialize", {
                 "protocolVersion": "2024-11-05", "clientInfo": {"name": "package-test"}})
@@ -223,13 +240,28 @@ class TestTheDeclaredLaunchSpeaksStdio:
             assert "MCP_AUTHENTICATION_REQUIRED" in message, message
             assert "result" not in anonymous, "an unauthenticated session discovered tools"
         finally:
-            child.stdin.close()
-            try:
-                assert child.wait(timeout=15) == 0
-            except subprocess.TimeoutExpired:  # pragma: no cover - the child is pipe-driven
-                child.kill()
-            note = (child.stderr.read() or b"").decode("utf-8", "replace")
+            note = _finish(child)
         assert "capabilities registered" in note, note
+
+    def test_a_bad_frame_and_an_unknown_method_leave_the_session_usable(self, tmp_path) -> None:
+        """One malformed request must not end the connection the host depends on."""
+
+        if shutil.which(next(iter(_mcp_declaration()["mcpServers"].values()))["command"]) is None:
+            pytest.skip("the declared launcher is not on this host's PATH")
+
+        child = _declared_child(tmp_path)
+        try:
+            _exchange(child, "initialize", {
+                "protocolVersion": "2024-11-05", "clientInfo": {"name": "package-test"}})
+            child.stdin.write(b"{not json at all\n")
+            child.stdin.flush()
+            unknown = _exchange(child, "no/such/method", {})
+            assert unknown.get("error", {}).get("code") == -32601, unknown
+            assert "MCP_AUTHENTICATION_REQUIRED" in str(
+                _exchange(child, "tools/list", {}).get("error", {})
+            ), "the malformed frame ended the session"
+        finally:
+            _finish(child)
 
 
 class TestTheMCPDeclarationLaunchesSomething:
