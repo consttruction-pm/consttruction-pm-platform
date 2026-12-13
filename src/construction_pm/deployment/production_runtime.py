@@ -1162,16 +1162,19 @@ class ProductionRuntime:
         resource_rate_service = P6ResourceRateApplicationService(
             resource_rate_repository, transaction_manager
         )
+        # G57530-01 §9 pp. 58/79: the Users dialog's resource grant. One object
+        # backs every surface that reports it, so the resource register and the
+        # Resource Explorer read cannot name different security modes.
+        resource_security = resource_security_from_connection(
+            connection, dialect="postgres"
+        )
         resource_api = P6ResourceAPI(
             resource_repository,
             policy,
             calendar_master_repository,
             id_lengths=id_lengths_policy,
             data_limits=data_limits_policy,
-            # G57530-01 §9 pp. 58/79: the Users dialog's resource grant.
-            resource_security=resource_security_from_connection(
-                connection, dialect="postgres"
-            ),
+            resource_security=resource_security,
         )
         resource_read_api = P6ResourceReadAPI(
             resource_assignment_service,
@@ -1990,6 +1993,21 @@ class ProductionRuntime:
             p6_resource_api=resource_api,
             resource_read_api=resource_read_api,
             resource_write_api=resource_write_api,
+            # The Resource Explorer pane (Help G57535-02 Ch. 8, printed pp. 12,
+            # 16 and 17 of 31) is composed by the builder itself from these
+            # stores (production_composition.py:970-989), so the deployment does
+            # not pass an explorer API. What it must pass is the tracking data:
+            # without them resource_explorer_api stays None, the router guard in
+            # project_lifecycle_routes.py:4400 skips the branch, and the deployed
+            # app answers ROUTE_NOT_FOUND for /p6/tracking/resource-explorer while
+            # the same build serves the tracking page. Same Postgres repositories
+            # the Resources and Roles windows already read.
+            tracking_resource_repository=resource_repository,
+            tracking_resource_assignment_repository=resource_assignment_repository,
+            tracking_resource_period_repository=resource_period_repository,
+            tracking_role_repository=role_repository,
+            tracking_role_dictionary_repository=role_dictionary_repository,
+            tracking_resource_security=resource_security,
             p6_resource_spread_api=P6ResourceSpreadAPI(
                 resource_spread_service, policy
             ),

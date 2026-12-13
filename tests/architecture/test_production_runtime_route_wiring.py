@@ -119,6 +119,7 @@ DERIVED_IN_COMPOSITION = frozenset(
         "_schedule_query_api",  # built from the authoritative snapshot provider
         "_scheduling_job_api",  # built from scheduling_job_repository
         "_tracking_read_api",  # built from activity_master_repository in composition
+        "_resource_explorer_api",  # built from the tracking repositories below
     }
 )
 
@@ -339,6 +340,60 @@ def test_activity_period_actual_routes_are_wired_in_production() -> None:
     # ROUTE_NOT_FOUND even though the handler and repository exist.
     keywords = _composition_keywords()
     assert "p6_activity_period_actual_api" in keywords
+
+
+def test_resource_explorer_routes_are_wired_in_production() -> None:
+    """The deployed Resource Explorer reads the same Postgres tracking stores.
+
+    ``resource_explorer_api`` is deliberately not a deployment keyword: the builder
+    composes the API itself (production_composition.py:970-989) as soon as any
+    tracking repository reaches it, which is why the router guard is listed in
+    DERIVED_IN_COMPOSITION. That makes the repositories the thing to pin. Leave them
+    out and ``resource_explorer_api`` stays None, the branch at
+    project_lifecycle_routes.py:4400 is skipped, and the deployed app answers
+    ROUTE_NOT_FOUND for /p6/tracking/resource-explorer while the identical build
+    serves the tracking page and the pane's witness goes green against the preview.
+    Each keyword is pinned to the Postgres object the Resources and Roles windows
+    already use, so the explorer cannot read a second store, and the security grant
+    is pinned to the single object shared with the resource register.
+    """
+
+    keywords = _called_keywords(RUNTIME, "build_project_lifecycle_wsgi_app")
+    expected = {
+        "tracking_resource_repository": "PostgresP6ResourceRepository",
+        "tracking_resource_assignment_repository": "PostgresP6ResourceAssignmentRepository",
+        "tracking_resource_period_repository": "PostgresP6ResourceAssignmentPeriodRepository",
+        "tracking_role_repository": "PostgresP6RoleRepository",
+        "tracking_role_dictionary_repository": "PostgresP6RoleDictionaryRepository",
+    }
+    for keyword, constructor in expected.items():
+        value = keywords.get(keyword)
+        assert isinstance(value, ast.Name), (
+            f"production_runtime does not pass {keyword} from a named repository"
+        )
+        _assigned_call(RUNTIME, value.id, constructor)
+
+    security = keywords.get("tracking_resource_security")
+    assert isinstance(security, ast.Name), "tracking_resource_security is not a built object"
+    security_call = _assigned_call(
+        RUNTIME, security.id, "resource_security_from_connection"
+    )
+    assert "postgres" in ast.dump(security_call), (
+        "the deployed explorer must read the Postgres grant: " + ast.dump(security_call)
+    )
+
+    tree = ast.parse(RUNTIME.read_text(encoding="utf-8"))
+    calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "id", getattr(node.func, "attr", ""))
+        == "resource_security_from_connection"
+    ]
+    assert len(calls) == 1, (
+        "production_runtime builds the resource-security grant more than once, so the "
+        "explorer and the resource register can report different modes"
+    )
 
 
 def test_baseline_maintain_assign_update_routes_are_wired_in_production() -> None:
