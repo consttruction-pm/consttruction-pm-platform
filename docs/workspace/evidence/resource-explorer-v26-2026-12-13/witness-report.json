@@ -1,0 +1,15 @@
+{
+  "contract": "resource-explorer.v1",
+  "baseUrl": "http://127.0.0.1:4299",
+  "projectId": "CUBI-REF-001",
+  "gitHead": "e43291ceeafdb231e1f2a361329e14af1038bfcf",
+  "testedCodeSha": "e43291ceeafdb231e1f2a361329e14af1038bfcf",
+  "capturedAt": "2026-12-13T09:00:38.538Z",
+  "scenarios": [],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "apiCalls": [],
+  "counts": {}
+}

@@ -32,9 +32,10 @@
  *
  * Everything is read from the mounted window in headless Chrome against the local full-stack preview
  * (demo personas and the seeded preview projects only - never a production deployment, and no
- * production setting is consulted or changed; the suite issues no POST, PUT or DELETE). Each scenario
- * checks the DOM the operator sees against the same route's own JSON, so a claim about the layout is a
- * claim about stored facts rather than about a template.
+ * production setting is consulted or changed). The suite sends POST only to the preview's own resource
+ * and assignment create forms (scenario S0); it sends no PUT, PATCH or DELETE anywhere. Each read
+ * scenario checks the DOM the operator sees against the same route's own JSON, so a claim about the
+ * layout is a claim about stored facts rather than about a template.
  *
  * Usage (against an already-running preview started from this tree):
  *   npm run build
@@ -49,11 +50,18 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4299";
-// The witness reads the shared reference workspace rather than preview-rps-01 because that is the
-// preview project that actually stores assignments: preview-rps-01 holds one resource with no
-// assignment rows, so every explorer number there is honestly zero and nothing could be compared.
-// The route is a read; the suite sends no POST, PUT or DELETE anywhere.
-const projectId = process.env.CUBI_PREVIEW_PROJECT || "CUBI-REF-001";
+// The witness runs in preview-rps-01, the project every other V26 browser harness uses, and seeds its
+// own facts there (scenario S0). The projects that already store assignments are the reference
+// workspaces, and no reference workspace can be opened in a browser on this host: the v2 control-room
+// read that the workspace bootstrap waits on measures 43-63 s there (measured 2026-12-13 through curl
+// with the required X-Tenant-Id / X-Project-Id / X-Project-Revision headers - CUBI-REF-001 43.02 s,
+// CUBI-REF-002 54.06 s, CUBI-REF-003 63.30 s, and three repeats of CUBI-REF-001 at 60.33/53.59/53.37 s,
+// so nothing is cached), against 0.10 s for preview-rps-01. The client gives up mid-read and renders
+// "محیط کار باز نشد", which is the same launcher defect e2e/launcher-reference-project.mjs records
+// since 2026-12-10 ("sends POST /api/projects/<id>/open, gets a 200, and then renders nothing"); that
+// harness, not this unit, owns the fix. Writing the assignments here instead keeps every claim in this
+// file attached to facts the suite can point at, on a project that actually opens.
+const projectId = process.env.CUBI_PREVIEW_PROJECT || "preview-rps-01";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-13";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const outDir = join(artifactsDir, "resource-explorer-v26");
@@ -369,8 +377,9 @@ async function openTracking(page) {
     return true;
   })()`);
   assert(clicked, "Tracking menu button is missing");
-  // The reference project has 40 resources and 240 assignments, and its tracking read measures
-  // around 32 s on this host, so a 30 s wait times out on correct behaviour alone.
+  // The tracking read pulls the whole assignment set through the register projection, and on this
+  // 2-core host a cold first read of a project with real assignments measures tens of seconds, so a
+  // 30 s wait times out on correct behaviour alone.
   await page.waitFor(
     `document.querySelector("[data-tracking-page]")?.dataset.trackingStatus === "loaded"`,
     "tracking read",
@@ -393,6 +402,117 @@ async function openResourceAnalysis(page) {
     60000,
   );
   await waitPane(page);
+}
+
+async function openMenu(page, key, selector, label) {
+  const clicked = await page.evaluate(`(() => {
+    const buttons = [...document.querySelectorAll('[data-menu="${key}"]')];
+    const button = buttons.find((entry) => entry.getClientRects().length > 0) ?? buttons[0];
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(clicked, `${key} menu button is missing`);
+  await page.waitForSelector(selector, label, 30000);
+  await sleep(400);
+}
+
+/**
+ * The facts the explorer is allowed to display. They are written through the same forms an operator
+ * uses - [data-resource-create-form] (workspace-resources.ts:893) and [data-assignment-form]
+ * (workspace-assignments.ts) - because the projects that already store assignments are the reference
+ * workspaces, and no reference workspace opens in a browser on this host (see the header note). Every
+ * id is namespaced "R-E2E-" / "A-E2E-" so the seeded rows are identifiable in the evidence, and the
+ * shape is deliberately uneven: three roles, two resources sharing a role, one resource with no
+ * assignment, so grouping, filtering and the totals rollup each have something to disagree about.
+ */
+const SEED_RESOURCES = [
+  { id: "R-E2E-CIVIL", name: "E2E Civil Crew", units: "2", uom: "h" },
+  { id: "R-E2E-PIPING", name: "E2E Piping Crew", units: "1", uom: "h" },
+  { id: "R-E2E-ELECT", name: "E2E Electrical Crew", units: "1", uom: "h" },
+  { id: "R-E2E-IDLE", name: "E2E Unassigned Inspector", units: "1", uom: "h" },
+];
+const SEED_ASSIGNMENTS = [
+  { id: "A-E2E-1", resource: "R-E2E-CIVIL", role: "R-E2E-CONSTRUCTION", activityIndex: 0, units: "8", cost: "1200.50" },
+  { id: "A-E2E-2", resource: "R-E2E-CIVIL", role: "R-E2E-CONSTRUCTION", activityIndex: 1, units: "12", cost: "2400.00" },
+  { id: "A-E2E-3", resource: "R-E2E-PIPING", role: "R-E2E-ENGINEERING", activityIndex: 0, units: "6", cost: "900.25" },
+  { id: "A-E2E-4", resource: "R-E2E-PIPING", role: "R-E2E-ENGINEERING", activityIndex: 2, units: "4", cost: "600.00" },
+  { id: "A-E2E-5", resource: "R-E2E-ELECT", role: "R-E2E-ENGINEERING", activityIndex: 1, units: "3", cost: "450.75" },
+  { id: "A-E2E-6", resource: "R-E2E-ELECT", role: "R-E2E-COMMISSIONING", activityIndex: 3, units: "5", cost: "750.00" },
+  { id: "A-E2E-7", resource: "R-E2E-CIVIL", role: "R-E2E-COMMISSIONING", activityIndex: 2, units: "2", cost: "300.00" },
+  { id: "A-E2E-8", resource: "R-E2E-PIPING", role: "R-E2E-CONSTRUCTION", activityIndex: 3, units: "10", cost: "1500.00" },
+];
+
+async function seedResource(page, spec) {
+  await page.click("[data-resource-action='new']");
+  await page.waitForSelector("[data-resource-create-form]", "resource create form", 20000);
+  await page.setInput("[data-resource-create-form] input[name='resource-id']", spec.id);
+  await page.setInput("[data-resource-create-form] input[name='resource-name']", spec.name);
+  await page.setInput("[data-resource-create-form] input[name='resource-units']", spec.units);
+  await page.setInput("[data-resource-create-form] input[name='resource-uom']", spec.uom);
+  await page.click("[data-resource-create-form] button[type='submit']");
+  const seen = await page
+    .waitForSelector(`[data-resource-row][data-resource-id="${spec.id}"]`, `resource row ${spec.id}`, 30000)
+    .then(() => true)
+    .catch(() => false);
+  const notice = await page.evaluate(
+    `document.querySelector("[data-resource-notice]")?.textContent ?? "(no notice)"`,
+  );
+  assert(seen, `resource ${spec.id} never appeared in the register; the form answered "${notice}"`);
+}
+
+async function seedAssignment(page, spec) {
+  await page.click("[data-assignment-action='new']");
+  await page.waitForSelector("[data-assignment-form]", "assignment create form", 20000);
+  const activities = await page.evaluate(`(() => {
+    const select = document.querySelector('[data-assignment-form] select[name="activity-id"]');
+    if (!select) return [];
+    return [...select.querySelectorAll("option")].map((option) => option.value).filter((value) => value !== "");
+  })()`);
+  assert(activities.length > 0, "the assignment form offers no activity to assign work to");
+  const activityId = activities[Math.min(spec.activityIndex, activities.length - 1)];
+  const resourceOptions = await page.evaluate(`(() => {
+    const select = document.querySelector('[data-assignment-form] select[name="resource-id"]');
+    if (!select) return [];
+    return [...select.querySelectorAll("option")].map((option) => option.value).filter((value) => value !== "");
+  })()`);
+  assert(
+    resourceOptions.includes(spec.resource),
+    `resource ${spec.resource} is not offered by the dictionary selector: ${resourceOptions.join(",")}`,
+  );
+  await page.setInput("[data-assignment-form] input[name='assignment-id']", spec.id);
+  await page.setSelect("[data-assignment-form] select[name='activity-id']", activityId);
+  await page.setSelect("[data-assignment-form] select[name='resource-id']", spec.resource);
+  await page.setInput("[data-assignment-form] input[name='role-id']", spec.role);
+  await page.setInput("[data-assignment-form] input[name='units']", spec.units);
+  await page.setInput("[data-assignment-form] input[name='unit']", "hour");
+  await page.setInput("[data-assignment-form] input[name='planned-cost']", spec.cost);
+  await page.setInput("[data-assignment-form] input[name='currency']", "USD");
+  await page.click("[data-assignment-form] button[type='submit']");
+  const seen = await page
+    .waitForSelector(`[data-assignment-row][data-assignment-id="${spec.id}"]`, `assignment row ${spec.id}`, 30000)
+    .then(() => true)
+    .catch(() => false);
+  const notice = await page.evaluate(
+    `document.querySelector("[data-assignment-notice]")?.textContent ?? "(no notice)"`,
+  );
+  assert(seen, `assignment ${spec.id} never appeared in the register; the form answered "${notice}"`);
+  return activityId;
+}
+
+/** Reads the stored facts back through the same routes the panes use, so the seed is proven, not assumed. */
+async function readStoredFacts(page) {
+  return page.evaluate(`(async () => {
+    const base = "/api/projects/${projectId}/p6/";
+    const [resources, assignments] = await Promise.all([
+      fetch(base + "resources").then((response) => response.json()),
+      fetch(base + "resource-assignments").then((response) => response.json()),
+    ]);
+    return {
+      resources: (resources.resources ?? []).map((item) => item.resource?.resource_id).filter(Boolean),
+      assignments: (assignments.assignments ?? []).map((item) => item.assignment?.assignment_id).filter(Boolean),
+    };
+  })()`, { awaitPromise: true });
 }
 
 async function viewport(page, width, height) {
@@ -480,6 +600,32 @@ async function main() {
     })()`, { awaitPromise: true });
 
     await viewport(page, 1366, 768);
+    // S0 writes through the operator forms, so it runs before any read scenario and is skipped for a
+    // fact that already exists: a rerun against a warm database must not 409 on its own ids.
+    await scenario("S0", "the explorer's facts are seeded through the resource and assignment forms", async () => {
+      const before = await readStoredFacts(page);
+      await openMenu(page, "resources", "[data-resource-action='new']", "resources window");
+      for (const spec of SEED_RESOURCES) {
+        if (before.resources.includes(spec.id)) continue;
+        await seedResource(page, spec);
+      }
+      await openMenu(page, "assignments", "[data-assignment-action='new']", "assignments window");
+      const created = [];
+      for (const spec of SEED_ASSIGNMENTS) {
+        if (before.assignments.includes(spec.id)) continue;
+        created.push(await seedAssignment(page, spec));
+      }
+      const after = await readStoredFacts(page);
+      const missingResources = SEED_RESOURCES.map((s) => s.id).filter((id) => !after.resources.includes(id));
+      const missingAssignments = SEED_ASSIGNMENTS.map((s) => s.id).filter((id) => !after.assignments.includes(id));
+      assert(missingResources.length === 0, `resources the forms did not store: ${missingResources.join(",")}`);
+      assert(missingAssignments.length === 0, `assignments the forms did not store: ${missingAssignments.join(",")}`);
+      return {
+        resourcesStored: after.resources.length,
+        assignmentsStored: after.assignments.length,
+        writtenThisRun: created.length,
+      };
+    });
     await openTracking(page);
 
     await scenario("S1", "Resource Analysis opens the explorer beside the layout rows, from stored facts", async () => {
