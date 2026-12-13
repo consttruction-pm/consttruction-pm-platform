@@ -89,7 +89,9 @@ made honest by a new test that pins the repositories themselves.
 
 Client gates are measured on `48a72f773244cde92eb0a265b6cf9c59bb658c2f`, the last head that
 touched `apps/web/src`; the commits after it touch `apps/web/e2e`, `docs` and
-`src/construction_pm` only, and the served bundle digest proves that.
+`src/construction_pm` only, and the served bundle digest proves that. The section *Re-measured on
+the tree that merges current main* below carries the same gates on the merged head `d94404b63`, whose
+bundle differs because RES-006 landed in `apps/web/src/main.ts`.
 
 | gate | result | artefact |
 | --- | --- | --- |
@@ -146,6 +148,60 @@ block, so in the normal loaded state the pane dropped the route's divergence, se
 warning notices (fixed on `215c67ea9`). The rest were harness premise errors, each replaced by a
 measurement (a read-only DOM probe, or a node reproduction of the exact failing URL) — and no
 threshold, timeout, setting or product option was changed to make a run pass.
+
+## Re-measured on the tree that merges current main (`d94404b63`)
+
+`origin/main` moved again while this unit's own gates ran: `5a07bec0a` (already merged as
+`36d8f3650`) was followed by RES-006 (#2406) and two register docs (#2423, #2424), landing main at
+`5db4b2478`. RES-006 edits `apps/web/src/main.ts`, so the bundle the explorer ships is no longer the
+one the client figures above measured - the gate numbers had to be re-taken on the combined tree
+rather than carried over.
+
+The merge is `d94404b63aec58c6ccb488c0ffb2f87611afdc66`. Four server files overlap
+(`production_runtime.py`, `production_composition.py`, `project_lifecycle_routes.py`,
+`preview/runtime.py`) and all four auto-merged; one content conflict appeared in
+`v26-window-traceability-and-acceptance-matrix.md`, where both lines appended a 2026-12-13 history
+row, and it was resolved by keeping **both** rows verbatim (neither line's evidence text rewritten).
+Before any gate ran, the merged tree was proven structurally sound rather than assumed: every
+`.py` under `src/` passes `compile()` (0 failures), and an AST scan of the four merged files finds
+**0** calls carrying a duplicated keyword - the three `resource_repository=` sites the merge brings
+together in `http/production_composition.py` (965, 981, 1099) sit in three different constructors.
+The route mount `/tracking/resource-explorer` survives at `http/project_lifecycle_routes.py:4444`,
+and `deployment/production_runtime.py` still passes the six tracking keywords (2008-2013: five
+repositories plus `tracking_resource_security`) alongside RES-006's own
+`resource_repository=resource_repository` (1399).
+
+Client gates on `d94404b63` (`$LOCALAPPDATA/cubi-pro004/trk003b-merged-client/status.txt`), each
+stage invoked through `node` directly because `npm run <stage>` exits 126 on this host:
+
+| gate | result |
+| --- | --- |
+| `tsc --noEmit` | rc=0, 0 lines containing `error TS` (19:48:34) |
+| `tsc -p tsconfig.test.json` | rc=0, 0 `error TS` (19:49:49) |
+| `tsx --test src/*.test.ts` | **2168 tests / 2168 pass / 0 fail / 0 skipped** (19:52:57) |
+| `node --test preview-server.test.mjs` | **16 / 16 / 0 / 0** (19:53:04) - reported separately, never summed with the row above |
+| `tsc -p tsconfig.build.json` + esbuild 0.28.2 | rc=0 (19:54:33); `main.bundle.js` 5,306,145 bytes, sha256 `2d74a128f0bdbc7fdda9b8ae67e7c63aac2ad43bf841137f9edf2cce825ad4ae` |
+
+The bundle differs from the `48a72f773` build by +3,597 bytes and a new digest, which is the
+expected consequence of RES-006 landing in `main.ts`; the number the register quotes is now this
+one, not the pre-merge digest.
+
+Browser witness **run 16** (`witness-report-run16.json`, `witness-run16-log.txt`) ran on its own
+preview - `apps/web/preview-full.mjs --port 4300 --database $LOCALAPPDATA/cubi-pro004/trk003b-preview.sqlite3` -
+with a fresh seed, so it could not accidentally measure the older 4299 listener or the pre-merge
+Python code:
+
+```
+capturedAt 2026-12-13T19:55:37.977Z, gitHead = testedCodeSha = d94404b63, wrapper rc=0 at 19:57:37
+counts {scenarios: 9, passed: 9, explorerCalls: 29, exceptions: 0, consoleErrors: 0, apiFailures: 0}
+all 9 scenarios S0-S8 status=pass; served bundle /dist/main.bundle.js 200, 5,306,145 bytes,
+sha256 2d74a128f0bdbc7f... (identical to the gate build above, hashed from inside the page)
+the only non-2xx answer is the recorded S6 refusal probe
+(400 RESOURCE_EXPLORER_GROUP_NOT_APPLICABLE on view=role&group=primary_role)
+```
+
+No threshold, timeout or product option was changed to get there: the same nine scenarios that
+passed on `36d8f3650` passed on the merged tree, against the merged bundle.
 
 ## Limits stated, not hidden by a pass
 
