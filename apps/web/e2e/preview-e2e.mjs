@@ -2426,6 +2426,7 @@ async function launchChrome() {
       "--disable-features=Translate,MediaRouter",
       "--window-size=1440,900",
       "--hide-scrollbars",
+      ...(process.env.CUBI_CHROME_LANG ? [`--lang=${process.env.CUBI_CHROME_LANG}`, `--accept-lang=${process.env.CUBI_CHROME_LANG}`] : []),
       ...(process.env.CUBI_CHROME_NO_SANDBOX === "1" ? ["--no-sandbox", "--disable-setuid-sandbox"] : []),
       "about:blank",
     ],
@@ -3892,6 +3893,11 @@ async function main() {
     await page.waitFor(
       `document.querySelector(".cp-threshold-runs")?.textContent?.includes("Normal") === true`,
       "monitoring run rendered from the server",
+      30000,
+    );
+    await page.waitFor(
+      `Boolean(document.querySelector(".cp-threshold-history .cp-register-history"))`,
+      "threshold history rendered from the server",
       30000,
     );
     const thresholdEvidence = await page.evaluate(`(() => ({

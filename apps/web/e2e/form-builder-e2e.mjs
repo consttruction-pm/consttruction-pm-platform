@@ -361,6 +361,7 @@ async function launchChrome() {
       "--disable-features=Translate,MediaRouter",
       "--window-size=1440,1000",
       "--hide-scrollbars",
+      ...(process.env.CUBI_CHROME_LANG ? [`--lang=${process.env.CUBI_CHROME_LANG}`, `--accept-lang=${process.env.CUBI_CHROME_LANG}`] : []),
       "about:blank",
     ],
     { stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" },
@@ -511,12 +512,17 @@ async function main() {
     CUBI_PREVIEW_PUBLIC_DEMO: "",
     CUBI_PREVIEW_PRIVATE_ACCESS_TOKEN: "",
   };
+  const pythonCommand = process.env.CUBI_PYTHON
+    ? [process.env.CUBI_PYTHON]
+    : process.platform === "win32"
+      ? ["py", "-3"]
+      : ["python3"];
   const server = externalBaseUrl
     ? null
     : spawn(
-        process.platform === "win32" ? "py" : "python3",
+        pythonCommand[0],
         [
-          ...(process.platform === "win32" ? ["-3"] : []),
+          ...pythonCommand.slice(1),
           "-m",
           "construction_pm.preview",
           "--web-root",
