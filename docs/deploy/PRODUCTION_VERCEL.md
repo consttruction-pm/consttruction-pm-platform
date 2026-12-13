@@ -3135,6 +3135,133 @@ read; no DSN placed in any process environment; no database connection attempted
 setting, alias or deployment touched. The audited section is byte-identical at `origin/main` blob
 `b7a80ca1d3` and at this branch's base, and every correction above is a proposal, not an edit.
 
+## 2026-12-13 09:52Z -> 10:02Z — the 2026-11-26 alias row re-witnessed: one sentence contradicts its own record, and the second root cause died in four seconds
+
+**Scope and instruments.** The audited section is lines 277-318 of this document as it stands at
+the main tip these reads saw, `fcd05b166` (blob `e0066b492c`, 2,272 lines): its `## 2026-11-26`
+heading at :277, the method sentence :279-282, the three-origin table :284-288, the two-layer
+root cause :290-302, and the four remediation items :304-318. Three read-only passes carry the
+evidence: 18 cookie-less GETs across the three origins the table names, plus the three
+`vercel inspect` reads, the `vercel project inspect` record and a `vercel ls --json --limit 25`
+listing, all in one artifact written 09:54:40Z
+(@alias-recheck-0095.json, reads 09:52:25Z-09:53:10Z); 13 further GETs that add the two named
+deployment URLs (@alias-recheck2-0096.json, reads 09:59:41Z-10:01:27Z); and one whole-body read of
+the short domain's `/app` (@short-app-0097.json, 10:02:01Z). No POST, PUT or DELETE went to any
+origin, no cookie was sent or stored, no session was created, no environment variable was read by
+value, no DSN entered any process environment, no database was connected to, and no alias,
+deployment or project setting was touched. The section stays exactly as written and the corrections
+live here.
+
+**Two of its numbers are still true seventeen days later, byte for byte.** The short domain's `/`
+answered 200, 3,847 B, `x-vercel-cache: HIT`, sha256[:12] `60c7f262fb28`, two `x-vercel-id`
+segments - the same 3,847 bytes the raw record logged. And the claim that the project's production
+domain serves deployment `2y8d6xaco` holds exactly: `vercel inspect` on
+`cubi-web-preview-foroughichamshir-7811.vercel.app` returns `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV`,
+created 2026-11-22T05:19:08Z, `readyState=READY`, `target=preview`, whose own URL is
+`cubi-web-preview-2y8d6xaco-foroughichamshir-7811.vercel.app` and whose `aliases` array still
+carries the domain name. The readiness payload on the domain and on that deployment URL are the
+same 117-byte document with the same sha256[:12], digest `{"status":"ready",
+"schema":{"version":13,"tables":59,"drift":null}}` and no `pool` key (@alias-recheck-0095.json and
+@alias-recheck2-0096.json), and `/login` there is still 200, 22,076 B with sha256[:12]
+`0d9d265cecd6` - the same document the domain answers, 2026-12-13T09:52:32Z there and
+10:00:58Z here, both `x-vercel-cache: HIT` with `last-modified` Thu, 10 Dec 2026 23:41:14 GMT.
+The 13 / 59 clause was
+written as a snapshot of a stale build; it is not stale, because the deployment behind that name
+has not moved.
+
+**The sentence its own raw record contradicts.** Lines 292-294 say the short domain "has no
+application, API or health route, so every probe except `/` returns 404". The record cited at :282
+- `docs/workspace/evidence/preview-alias-root-cause-2026-11-26/probe-results.json`, blob
+`420ee10e3ff`, 6,173 bytes - lists seven observations for that origin, and one of them is
+`"/app": {"status": 200, "bytes": 1723, "kind": "static shell document, not the session-gated
+application"}`. Measured today `/app` on the short domain is 200, 1,723 B, sha256[:12]
+`0e9e519c9969`, `x-vercel-cache: HIT`, `age: 720`, `last-modified` 09:50:02Z, two segments and no
+compute hop, title "CUBI Platform | Workspace"; the whole 1,723-byte document contains no `render`
+URL, no `http-equiv=Refresh`, no `location` script and no `<iframe>` (@short-app-0097.json). The
+four 404s in the table are correct - each 404, 79 B, `text/plain; charset=utf-8`,
+`x-vercel-error: NOT_FOUND`, two segments, and four different sha256[:12] because the body echoes
+its own request id - but the generalisation over them is false: two of the seven probes returned
+200, and the row's own file says so. Recommendation, not applied: :294 should read "every probe
+except `/` and the static `/app` shell returns 404".
+
+**Root cause 2 is dead, and the interval is four seconds.** `vercel project ls` reports
+`latestProductionUrl` as the git-main alias, and `vercel inspect` on that alias returns
+`dpl_99dkJYNuDPeQfYuaGcaRLzMQbauT`, `target=production`, created 2026-12-13T09:43:55Z; the same
+listing matches that id to `meta.githubCommitSha=fcd05b166` on `meta.githubCommitRef=main`, and
+`fcd05b166` is the squash landing of #2407 recorded at 09:43:51Z (@merge-2407-0094.json). So
+"Production therefore does not follow main because the alias was never promoted past deployment
+`2y8d6xaco`" (:301-302) no longer describes the platform, and remediation item 1 (:306-307) is
+satisfied without anyone having performed it - four seconds after a landing, not after a dashboard
+visit.
+
+**Root cause 1 still holds, item 2 was never done, and the two `target` fields disagree.** The
+short domain resolves to `dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR`, created 2026-11-13T15:44:27Z,
+`target=production` - while the deployment the project domain points at is `target=preview`. Two
+deployments in one project carry `target=production` at the minute these reads were taken, and only
+the newest of them answers under the production alias. The stale static one is also the only build
+here that carries the project-level settings rather than the repository's: its
+`builds[0].config` reads `installCommand: npm install`, `buildCommand: npm run build &&
+SITE_BASE_URL=https://cubi-web-preview.vercel.app node scripts/assemble-pages-site.mjs
+.vercel-static`, `outputDirectory: .vercel-static`, whereas both application deployments carry the
+`apps/web/vercel.json` values at :4-6 - `npm ci --no-audit --no-fund && node
+scripts/prepare-vercel-runtime.mjs`, `node scripts/vercel-project-build.mjs`, `vercel-site`.
+`vercel project inspect` still reports `name: cubi-web-preview` with `rootDirectory: apps/web` -
+the two clauses at :64-65 the head row anchored - alongside `framework: null` and
+`nodeVersion: 22.x`, so this record inherits that anchoring too.
+
+**The build the row calls current no longer exists.** All three probes of
+`cubi-web-preview-5dfo52ssm-foroughichamshir-7811.vercel.app` answer 410, 78 B,
+`x-vercel-error: GONE`, two segments (@alias-recheck2-0096.json), so the "22 / 109 tables" of
+:298-299 cannot be reproduced on any origin today. The only live registry numbers are 13 / 59 on
+the stale preview deployment above and, on the production build, `version: 51`, `tables: 154`,
+drift a dict with zero checksum items, `current_hash == recorded_hash == 871628a87bf8b686`,
+`policy: report`, and `pool {"idle":1,"live":1,"max":2,"pooled":1}` from a 491-byte body - the same
+readiness shape the Session and security model row recorded, re-measured rather than carried
+forward.
+
+**Two sentences about the health payloads need a layer note.** Lines 314-318 say the current code's
+health payload "also carries `{\"status\":\"alive\",\"service\":\"construction-pm\"}` on
+`/api/health/live` and `requirement`/`generated_at` fields on `/api/health/ready`". Every one of
+those names is real in the code and none of them is served. `{"status": "alive",
+"service": "construction-pm"}` is http/operational.py:339 and :363, `generated_at` is :76 and
+`requirement` is :80 (again :351), and that handler is mounted only when `operational_endpoints`
+is set: the gate is http/production_composition.py:1307-1312, the builder default is `True` at
+:819, and deployment/production_runtime.py:2101 passes `operational_endpoints=False`. What
+`/api/health/live` answers instead, on both application origins, is 15 bytes from
+deployment/production_web.py:490-491 serialised compact at :1025 - `{"status":"ok"}`. That also
+voids the row's last discriminator: :317-318 call the old build's `{"status":"ok"}` response
+"evidence of the stale deployment", yet the current production build answers liveness with the
+same 15 bytes, so liveness separates nothing between builds and only readiness does.
+
+**The re-verify checklist is satisfied on the production build.** Item 4 (:312-314) asks for
+`/login` 200, `/api/health/live` 200, `/api/health/ready` 200, anonymous `/app` `302 /login` and
+`/api/projects` 401 `SESSION_REQUIRED`. On the git-main alias at 09:52Z-09:53Z: `/login` 200,
+22,054 B, sha256[:12] `d9c226465e6e`, HIT, two segments - the committed document, identical to the
+blob `87aaf6b849` the previous rows pinned; `/api/health/live` 200, 15 B, three segments, compute
+`iad1`; `/api/health/ready` 200, 491 B, three segments; `/app` 302 with
+`Location: /login?next=/app%3Fview%3Dlive`; and `/api/projects` 401, 107 B,
+`{"code":"SESSION_REQUIRED","retryable":false,"message_key":"error.session.required",
+"available_actions":[]}` from production_web.py:686 (@alias-recheck-0095.json). All five hold, so
+the checklist this row left as a future action is closed on the production origin by reads taken
+today, and the same `/app` probe on the project domain answers 200 with 2,857 B instead - the gate
+runs on the build that follows main and not on the one the domain pins.
+
+**What changed in the instrument, not the platform.** The record's `honest_limits` explains that
+deployment identity had to be derived from hostnames because no Vercel token existed in that
+environment; today `vercel ls cubi-web-preview --json --limit 25` returned 25 of 25 entries
+carrying `meta.githubCommitSha`, so every deployment figure above has a commit behind it. One
+caveat the reads taught: the stale static deployment's `aliases` array lists the git-main alias
+although that name serves a different deployment, so `aliases` on its own cannot prove which name
+points where - the attribution here rests on the origin read plus the id match in the listing,
+which is why both are in the same artifact.
+
+**Open items this row does not close.** Item 2 (:308-309, reassign or retire the short domain) and
+item 3 (:310-311, set `CONSTRUCTION_PM_PUBLIC_ORIGIN` to exactly one canonical origin) remain
+dashboard and environment actions, and neither was performed or read here: no environment variable
+was read by name or by value, so this row records only that the two names disagree in the served
+documents. The `fd930754ba53` / `31e9fec9fa71` checksum pair at :300 is not re-derived; it is
+resolved inside this file by the `## 2026-12-10` drift row at lines 394-446, which owns it.
+
 ## 2026-12-13 15:53Z -> 15:59Z — the preview build of the open PR answers a different runtime profile than the production build of the same document
 
 **Scope.** This row audits lines 16-33 of this document, the section `## What the deployment
