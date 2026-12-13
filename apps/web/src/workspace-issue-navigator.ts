@@ -381,11 +381,37 @@ export function mountWorkspaceIssueNavigatorPage(
       </div>`;
   }
 
+  // render() replaces the whole body, and the scrollable table is one of the nodes it replaces, so a
+  // repaint would otherwise snap the list back to its first row: arming an issue twenty rows down, or
+  // reloading while one is armed, would hide the record the user is looking at. The offset is read off
+  // the outgoing container and written to the incoming one, and an armed row the carried offset no
+  // longer covers is brought back into view. A minimal DOM shim that models neither scrollTop nor
+  // querySelector just skips both steps, which is why each is probed rather than assumed.
+  function navTable(): HTMLElement | null {
+    return typeof host.querySelector === "function"
+      ? host.querySelector<HTMLElement>("[data-nav-role='table']")
+      : null;
+  }
+
+  function keepScroll(incoming: HTMLElement | null, kept: number): void {
+    if (!incoming) return;
+    if (kept > 0) incoming.scrollTop = kept;
+    if (!state.selectedKey) return;
+    const armed = typeof incoming.querySelector === "function"
+      ? incoming.querySelector<HTMLElement>(
+        `[data-issue-nav-row][data-nav-key=${JSON.stringify(state.selectedKey)}]`)
+      : null;
+    armed?.scrollIntoView?.({ block: "nearest" });
+  }
+
   function render(): void {
+    const outgoing = navTable();
+    const kept = typeof outgoing?.scrollTop === "number" ? outgoing.scrollTop : 0;
     host.innerHTML = `<h3 id="cp-issue-navigator-heading">${escapeHtml(say("Issue Navigator", "ناوبری مسئله"))}</h3>
       ${renderControls()}
       <div class="cp-issue-nav-table" data-nav-role="table">${renderTable()}</div>
       ${renderFooter()}`;
+    keepScroll(navTable(), kept);
   }
 
   function query(): NavigatorQuery {

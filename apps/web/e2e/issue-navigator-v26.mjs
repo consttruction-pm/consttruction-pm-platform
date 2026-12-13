@@ -211,9 +211,8 @@ async function armRow(page, issueId) {
   const clicked = await page.evaluate(`(() => {
     const row = document.querySelector('[data-issue-navigator-dialog] [data-issue-nav-row][data-issue-id=${JSON.stringify(issueId)}]');
     if (!row) return false;
-    // A row below the fold arms exactly as well as one on screen, so a screenshot taken after the
-    // click would frame the same rows as before it; the witness centers the row it is about to assert.
-    row.scrollIntoView({ block: "center" });
+    // Deliberately not scrolled first: a row below the fold is the case that shows whether the window
+    // keeps the selection visible, and scenario 06 asserts that band.
     row.click();
     return true;
   })()`);
@@ -596,6 +595,22 @@ async function main() {
       assert(painted.inset, `the armed row has no selection marker: ${JSON.stringify(painted)}`);
       assert(painted.selected && painted.selected !== painted.unselected,
         `the armed row is not visibly distinguishable: ${JSON.stringify(painted)}`);
+      // Being styled is not being seen: the table is a scroll region, and a repaint that returns it to
+      // its first row leaves a below-the-fold selection invisible even though it is armed correctly.
+      const visible = await page.evaluate(`(() => {
+        const table = document.querySelector("[data-issue-navigator-dialog] [data-nav-role='table']");
+        const sel = table ? table.querySelector("[data-issue-nav-row].is-selected") : null;
+        if (!table || !sel) return { ok: false, reason: "table or selection node missing" };
+        const band = table.getBoundingClientRect(), hit = sel.getBoundingClientRect();
+        return {
+          ok: hit.top >= band.top - 1 && hit.bottom <= band.bottom + 1,
+          scrollTop: Math.round(table.scrollTop),
+          listed: table.querySelectorAll("[data-issue-nav-row]").length,
+          band: [Math.round(band.top), Math.round(band.bottom)],
+          row: [Math.round(hit.top), Math.round(hit.bottom)],
+        };
+      })()`);
+      assert(visible.ok, `the armed row is outside the visible band: ${JSON.stringify(visible)}`);
       await capture(page, "06-armed-row-commands");
       return { armed: state.jumps };
     });

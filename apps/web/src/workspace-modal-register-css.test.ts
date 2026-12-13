@@ -122,3 +122,19 @@ test("the window-nested register rules are reported as the remaining gap, not si
       alt.includes(`.${SCOPE}`) && !/\.cp-p6(?![\w-])/.test(alt)));
   assert.equal(reachable.length, 0, "if the filter bar is migrated, update this pin and the witness");
 });
+
+test("the navigator's armed row is painted differently inside a region that can scroll", () => {
+  // Both halves are preconditions the page witness asserts at runtime: the window lists the open
+  // issues of every project the session can reach, which is more rows than the frame shows, so the
+  // table has to scroll, and the row the user armed has to look armed once it is on screen.
+  const bySelector = new Map(rules(sourceCss).flatMap((rule) =>
+    rule.alternatives.map((alt) => [alt, rule.body] as const)));
+  const table = bySelector.get(`.${SCOPE} .cp-issue-nav-table`);
+  assert.ok(table, "the navigator table has no rule under the shared modal scope");
+  assert.match(table, /max-height:/, "an unbounded table pushes the window's buttons off the frame");
+  assert.match(table, /overflow:\s*auto/, "the navigator list cannot be scrolled to its later rows");
+  const armed = bySelector.get(`.${SCOPE} .cp-issue-nav-table tbody tr[data-issue-nav-row].is-selected`);
+  assert.ok(armed, "the armed navigator row has no rule under the shared modal scope");
+  assert.match(armed, /background:/, "the selection is not painted");
+  assert.match(armed, /box-shadow:/, "the selection has no marker beside the row text");
+});
