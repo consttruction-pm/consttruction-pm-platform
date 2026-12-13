@@ -76,7 +76,10 @@ function assert(condition, message) {
 }
 
 function record(id, name, status, details = {}) {
-  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+  // The bookkeeping keys are written last on purpose: a scenario whose own payload carries a field
+  // called `status` — scenario 09 reports the landed row's issue status — must not be able to
+  // overwrite the run's pass/fail state and turn a passing witness into a reported failure.
+  scenarios.push({ ...details, id, name, status, at: new Date().toISOString() });
   log(`  ${status.toUpperCase()} ${id}. ${name}`);
 }
 

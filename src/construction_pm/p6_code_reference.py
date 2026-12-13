@@ -788,6 +788,8 @@ P6_CODE_REFERENCE: Final[tuple[P6CodeReference, ...]] = (
             "src/construction_pm/p6_issue_repository.py",
             "src/construction_pm/http/project_lifecycle_routes.py",
             "src/construction_pm/http/wsgi.py",
+            "src/construction_pm/privilege_gates.py",
+            "apps/web/src/main.ts",
             "apps/web/src/workspace-issue-navigator.ts",
             "apps/web/src/workspace-issues.ts",
             "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md",
@@ -795,7 +797,9 @@ P6_CODE_REFERENCE: Final[tuple[P6CodeReference, ...]] = (
         regression_tests=(
             "tests/test_p6_issue_navigator_routes.py",
             "tests/test_p6_issue_repository.py",
+            "tests/test_privilege_gates_v26.py",
             "apps/web/src/workspace-issue-navigator.test.ts",
+            "apps/web/src/workspace-issues.test.ts",
             "apps/web/e2e/issue-navigator-v26.mjs",
         ),
         coverage=MAPPED_NOT_PROVEN,
@@ -804,7 +808,7 @@ P6_CODE_REFERENCE: Final[tuple[P6CodeReference, ...]] = (
             "Served witness over the running preview runtime repeats the aggregate read outside a test harness",
             "Browser witness drives Tools, the window, the filters and the row jumps on the built bundle",
         ),
-        known_gap="Parity with P6's navigator columns, saved filters and the Tracking/Resources/Notify buttons is not proven; the jump only selects a record inside the project the browser has loaded.",
+        known_gap="Parity with P6's navigator columns, saved filters and the Tracking/Resources/Notify buttons is not proven; across projects the jump opens the destination window and lands on the issue record, but selecting the activity or WBS element named by a foreign row is not implemented.",
     ),
     P6CodeReference(
         id="THRESH-001", area="Project controls / Thresholds", feature="Threshold definitions and threshold-generated issues",
