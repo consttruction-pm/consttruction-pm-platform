@@ -49,8 +49,39 @@ BROWSER_E2E = {
     "ENG-WS-RELATIONSHIPS",
 }
 
-# Public pages exercised by the 18-check responsive audit (same SHA).
-PUBLIC_RESPONSIVE = {"ENG-PUB-HOME", "ENG-PUB-PLATFORM", "ENG-PUB-FEATURES"}
+# Public pages exercised by the responsive audit. The 84-check run of 2026-12-13T2133Z at
+# 68d744da582b524031c476673316ccde522a8bbe covers every English public page the traceability lists
+# (28 audited paths = these 25 rows plus three locale pages), so a public row's proof is no longer
+# limited to the three rows the 18-check run of 2026-11-20 at 0014928bf could reach.
+# tests/p6/test_public_page_proof_parity.py pins this set against the audited paths in
+# apps/web/e2e/public-site-responsive.mjs and against the committed run log.
+PUBLIC_RESPONSIVE = {
+    "ENG-PUB-HOME",
+    "ENG-PUB-PLATFORM",
+    "ENG-PUB-FEATURES",
+    "ENG-PUB-FEATURES-SCHEDULING",
+    "ENG-PUB-FEATURES-PROJECT-CONTROLS",
+    "ENG-PUB-FEATURES-RESOURCES",
+    "ENG-PUB-FEATURES-COST",
+    "ENG-PUB-FEATURES-DOCUMENTS",
+    "ENG-PUB-FEATURES-RISKS",
+    "ENG-PUB-FEATURES-REPORTING",
+    "ENG-PUB-FEATURES-AI-ASSISTANT",
+    "ENG-PUB-INTEGRATIONS",
+    "ENG-PUB-SECURITY",
+    "ENG-PUB-SOLUTIONS",
+    "ENG-PUB-PRICING",
+    "ENG-PUB-RESOURCES",
+    "ENG-PUB-DOCUMENTATION",
+    "ENG-PUB-HELP",
+    "ENG-PUB-FAQ",
+    "ENG-PUB-ABOUT",
+    "ENG-PUB-CONTACT",
+    "ENG-PUB-GET-STARTED",
+    "ENG-PUB-PAYMENTS",
+    "ENG-PUB-PRIVACY",
+    "ENG-PUB-TERMS",
+}
 
 INITIAL_25 = {
     "public-homepage": "ENG-PUB-HOME",
@@ -155,6 +186,11 @@ def rows_for(environment: str, data: dict) -> list[dict]:
             browser = "preview-e2e"
         elif row["id"] in PUBLIC_RESPONSIVE:
             browser = "public-site-responsive"
+            # Symmetric with the BROWSER_E2E rule above: an observed browser proof promotes a wired
+            # surface to VERIFIED. The proof itself is the run recorded in
+            # docs/product/CUBI_PAGE_ACCEPTANCE_REPORT.md, not this file.
+            if status.startswith("WIRED"):
+                status = "VERIFIED"
         note = row.get("cubiBehavior") or ""
         if environment == "enterprise":
             override = ENTERPRISE_ROUTE_OVERRIDES.get(row["id"])
