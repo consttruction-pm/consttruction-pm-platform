@@ -234,6 +234,9 @@ passed on `36d8f3650` passed on the merged tree, against the merged bundle.
 
 Recorded when the measured run finishes; nothing here is a projection.
 
+- Full Python suite on `d94404b63aec58c6ccb488c0ffb2f87611afdc66`, 22 disjoint chunks over 845 test files: **8269 passed / 394 skipped / 0 failed / 0 errors**, plus 17 subtests passed, 2:01:45 of pytest time (wall 20:00:33-22:16:14 UTC). `PYTEST-ALL-DONE 22:16:38`, every chunk `rc=0`. `head_after.txt` reads the docs-only commit `690b0444b` (it landed mid-run); `git diff --name-only d94404b63aec58c6ccb488c0ffb2f87611afdc66 690b0444b -- src tests apps/web/src` is **0 files**, so the measured inputs are the witnessed tree's and the numbers belong to it.
+- The run started at `d94404b63`; the docs-only commit `690b0444b` landed mid-run and `git diff --name-only d94404b63 690b0444b -- src tests apps/web/src` is **0 files**, so the measured inputs are unchanged.
+
 - Full Python suite on `36d8f3650013dec9490e34c0dfd1bdcdd24860d4`, 22 disjoint chunks over 845
   test files. The partition is what makes the sum legal: `files.txt` is
   `git ls-files tests | grep -E '\.py$' | grep -E '(^|/)test_' | sort` (845 lines, `sort -u` also
