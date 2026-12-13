@@ -1318,3 +1318,102 @@ short form "Chart Box" against Help's "Chart Box Template". And the witness edit
 layout through the product: the committed record states the state it leaves behind (revision 302 at capture,
 `activities` 400x60, order `activities,code,name,sequence,revision`) rather than hand-restoring the box,
 because a hand-restored store is exactly what a witness must not pretend to have returned.
+
+### CB-28 - the WBS milestone rows shared their field names, so one reload could hand every row one milestone
+
+Help v26 makes the milestone list a table the user grows row by row. *Assign WBS weighted milestones*
+(`pages.txt:7109`) lists its steps: "Select the WBS element to which you want to assign weighted milestones,
+then click the Earned Value tab" (`:7121-7122`), "Click the WBS Milestones tab" (`:7125`), "Click Add, then
+type a name of the task or portion of work signifying a milestone for the selected WBS element in the WBS
+Milestone column" (`:7126-7127`), "Click the corresponding field in the Weight column, then type a number
+indicating the significance of this milestone relative to the others listed" (`:7128-7129`), and "Mark the
+checkbox in the Completed column when each milestone is complete" (`:7130`); the section that introduces the
+technique (`:7014-7019`) is explicit that the user may "define as many milestones as you need and assign a
+level of significance or weight to each of them" (`:7017-7018`). One milestone is therefore one row with its
+own ID, name, weight and checkbox - which is how `workspace-view.ts` rendered it. What it was not is a set of
+fields a browser can tell apart: every row's controls carried the literal names `milestone_id`,
+`milestone_name`, `milestone_weight`, `milestone_completed`, i.e. CB-22's defect class in a second surface.
+
+This one was not found by the name audit. `cb22-name-audit.cjs` looks for a literal `name="…"` inside a
+`.map(` callback body, and the milestone rows had been extracted into a helper, so the shape the scanner
+walks does not exist in that file - the blind spot is recorded here so a later sweep does not read an empty
+result as a clean one. The same sweep's other candidate, `global-admin.ts:699/703`, stayed benign for the
+reason the audit already had: that editor renders one control per name per form and reads them through the
+form-scoped selector at `:840`, so no two live controls inside one `<form>` ever share a name. The
+milestone table was found the way the class actually shows itself: driving the page. On the pre-fix served
+build a focused reload pass over `WBS-RPS-ROOT` - two stored milestones, `PB-ONE-1-1` and `PB-TWO-2-2` -
+came back from three document reloads as two rows holding the same values, collapsed 3 rounds out of 3,
+while the route behind it still held two distinct records. That pass ran from a scratch script
+(`cb26-reload.mjs`), so the figure is reproducible only against a pre-fix build; what is committed and
+re-runnable is the same three-round shape scored against the fixed build (S5 below), and the client's
+duplicate-ID guard (`workspace-view.ts:1085`) is the only thing that kept that collapsed grid from being
+posted back as two identical milestones.
+
+`46426ee37` moved the identity from the reader to the markup. `wbsMilestoneRowMarkup` (`:6476`) is now the
+single producer of a row - the render (`:6582`), Add (`:1544`) and the test fixtures all call it - and each
+control is named for its row's token (`milestone_id_0`, `milestone_weight_0`, …) with
+`nextWbsMilestoneToken` (`:6497`) handing out a number higher than any the form has used, so Remove cannot
+free a name for a later row to inherit. Every reader selects by `data-milestone-field` inside its own row
+instead of by name (`:1070`, and `updateWbsMilestoneRollup` at `:6513`, reached on input at `:989`), and
+`renumberWbsMilestoneRows` (`:6505`) keeps the ordinal column contiguous after a removal (`:1562`). Nothing
+in the shipped path reads `FormData`, so the `name` attribute carries no behaviour - which is what makes
+giving each row its own safe rather than a workaround. `workspace-view.test.ts` grew an invariant test for
+it ("WBS milestone rows never share a field name inside their form"), which splits the document on the
+milestone form so a future second panel cannot reintroduce the collision silently: 139/139 in that file.
+
+The witness is `apps/web/e2e/wbs-milestone-row-names-v26.mjs` (contract
+`cubi-wbs-milestone-row-names.v1`), 8 scenarios / 24 checks scored on the served build through CDP, on
+`17c67cc8c` (bundle fingerprint `8484ca13864ad5c7` over 5 bundles, each hashed on disk and again as the
+preview served it, 0 served differently; 0 exceptions, 0 console errors, 0 API failures). S1 reads the live
+form: 12 named controls over 3 rows, 12 distinct, and the four roles in row order. S2 types into one row and
+scores rows 2-3 byte-identical, with the printed total following the grid. S3/S4 drive Add and Remove: the
+new row arrives blank with an unused token, and after a removal the ordinals read 1/2/3 over tokens
+1/2/3/4. S5 is the reload: 3 rounds, each 3 distinct IDs over 3 rows, matching the record, names unique, 0
+collapsed rounds, and the unsaved draft text absent from all 3 - a reload shows the stored list. S6 saves
+straight after a reload: one write, three distinct IDs surviving, the posted payload equal to the grid, no
+duplicate-ID refusal. S7 types a different value into each cell of each row and toggles Completed in both
+directions, then reads the route: the stored records are the rows, in order, each with its own weight. S8
+repeats the identity read with `document.documentElement.dir === "rtl"`. `summary.md` in
+`docs/workspace/evidence/line5-milestone-row-names-v26-2026-12-13/` is that directory's `contract.json`
+rendered by the committed `wbs-milestone-row-names-v26-evidence-summary.mjs`, which aborts rather than
+writing on a failed check, a failed scenario, an exception, a console error, an API failure, a non-commit
+`testedCodeSha`, or a bundle served differently from this checkout's build.
+
+Four harness defects had to be repaired before that number meant anything, and each was fixed in the
+harness rather than worked around, because each one was the harness misreporting the page:
+`f4b874556` - the field-clearing loop typed from a caret the click had left mid-text, and the Completed
+helper only ever tried to check the box, so an uncheck was unscored; `040794de8` - the checkbox reader passed
+`page.evaluate` an uncalled arrow, which `Runtime.evaluate` serialises as an empty object, so both reads came
+back `[object Object]` and the two-way assertion could never land; `50ca58f50` - a Save ends in
+`refreshWorkspaceAfterWbsMutation` (`main.ts:5874`), and text typed while that refresh is in flight is
+overwritten by it (measured: row 1 went back to its stored name and weight while its typed ID happened to
+match the record), so the grid is now edited only after it stops changing and every cell is read back before
+the next one is touched - that commit also stopped a scenario from printing PASS while carrying failing
+checks, which the first scored run did to S7; `c8958cc47`/`17c67cc8c` - the contract now lands beside the
+frames it belongs to, and a re-render between keystrokes that detaches the focused node is handled as the
+lost focus it is (re-aimed at the named target, read from that target's own value) instead of being reported
+as a field that would not empty. The last two races are in the page's re-render schedule, not in the fix:
+they are recorded because a witness that cannot survive a repaint is not measuring what a user sees.
+
+`wbs-status-milestones-v26.mjs` (WBS-002) selected these controls by `name` in six places, so it was
+migrated to the role attributes in the same commit and re-run on this head: 22/22, contract and frames in
+`docs/workspace/evidence/wbs-002-status-milestones-2026-12-13/`. The register rows that quote it
+(`help-topic-verdicts.tsv:111/:112`, mirrored in `help-coverage-matrix.tsv:118/:125`) now carry that re-run
+beside this witness instead of the 2026-12-01 figures alone; their verdict stays PARTIAL because the missing
+parts those rows name (calendar/OBS/ETC fields, the up/down reorder buttons) are untouched here. The two
+matrix rows that are this unit's Help topics - "Using weighted milestones in the work breakdown structure"
+(`help-coverage-matrix.tsv:120`) and "Assign WBS weighted milestones" (`:126`) - were deliberately not moved:
+they are `AREA_REVIEWED` rows whose `audit_evidence` repeats the WBS area's five-spec list identically across
+every row of that area, so naming the sixth spec there is an area-wide sweep for the next register pass, not
+a single-row edit this unit should make alone.
+
+Named gaps this unit does not close, recorded so the next row cannot inherit them as silence. Help reaches
+the milestone table through the Earned Value tab of the WBS element (`:7121-7125`: select the element, click
+the Earned Value tab, choose WBS Milestones Percent Complete, then click the WBS Milestones tab), while CUBI
+mounts it as a Milestones tab on the same node-details surface; that placement difference is untouched here
+and stands as a divergence, not as parity. The name sweep's blind spot is documented rather than repaired:
+the scanner walks `.map(` bodies and must learn to follow extracted row helpers before its empty result can
+be read as clean, and other surfaces rendered by an extracted helper have not been re-audited since. And the
+witness edits the demo project's own milestone list through the product: it leaves `WBS-RPS-ROOT` holding the
+two probe rows it started from (`PB-ONE-1-1`, `PB-TWO-2-2`), stated in the committed contract rather than
+hand-restored.
