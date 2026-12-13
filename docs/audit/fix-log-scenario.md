@@ -1419,4 +1419,6 @@ from the checker at a time and requires that a control goes red: 17 of 17 rules 
 off-by-one column in the position map, which no short fixture can see and only the three-hundred-line case catches,
 and the five window guards v4 added. Outputs are `controls.txt` and `mutation.txt`; the two probes that measured
 the population before the rule moved are `probe-anchor-gap.py` and `probe-row-trace.py`, and they resolve the
-checkout from their own path so they run from the folder they are stored in.
+checkout from their own path so they run from the folder they are stored in. Every artifact above was then re-run
+after `origin/main` was merged into this branch and came back byte for byte, so the tallies are the merged tree's
+and not a pre-merge snapshot; the merge brought no file this census scans into scope and moved no cite.
