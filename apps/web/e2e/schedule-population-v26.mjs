@@ -127,23 +127,33 @@ function relative(path) {
 }
 
 /**
- * A DOM read that lets the renderer answer on its own clock.
+ * A pin that reads the document instead of trusting its own round trip.
  *
- * `pinWorkspaceLanguage` (preview-e2e.mjs:9125) reads the page through `Page.evaluate`, whose CDP budget is the
- * helper's own default of 30 s (`Cdp.send(method, params, timeoutMs = 30000)`, preview-e2e.mjs:2018). The third
+ * `pinWorkspaceLanguage` (preview-e2e.mjs:9125) ships the pin through `Page.evaluate`, whose CDP budget is the
+ * helper's own default of 30 s (`Cdp.send(method, params, timeoutMs = 30000)`, preview-e2e.mjs:2018). The fifth
  * window on this head spent exactly that budget and died before it ever reached the run button: the last step the
- * probe printed was `activity grid painted`, the stage's server log shows the same page still issuing its pane
- * fetches (`/api/v1/schedule/code-reference`, `formula-columns`, `resource-capacities`, `schedule/settings`,
- * `calendars`) between 20:52:03 and 20:52:45 — alive and re-bootstrapping, not crashed — and the run's own
- * evidence records empty `exceptions`, `consoleErrors` and `apiFailures`. A main thread busy re-loading a
- * 2,100-activity project is not a fact about the painted population line, and 30 s is a property of this harness
- * rather than of the product. So the pin below asks the identical question through `Cdp.send`'s own timeout
- * parameter and reports the time the renderer actually took. Nothing downstream is relaxed: a control that is
- * absent, a control with no such option, and a document that never settles on the locale all still throw, and the
- * leg still has to paint the line before any of §12's comparisons run.
+ * probe printed was `activity grid painted`, the stage's server log shows the same page issuing 32 requests
+ * between 20:52:03 and 20:52:45 local (17:22:03–17:22:45Z) — the same five pane endpoints 4–6 times each, so a
+ * live renderer re-bootstrapping the workspace rather than a crashed one — and the run's own evidence records
+ * empty `exceptions`, `consoleErrors` and `apiFailures`. Two mechanisms produce that shape and this host can
+ * supply either: a main thread so busy with a 2,100-activity reload that no slot opens for the command inside
+ * 30 s, or a response dropped when a navigation commits, which is what killed the 04:46:08Z window over the
+ * sign-off fetch. Neither is a fact about the painted population line, and 30 s is a property of this harness
+ * rather than of the product.
+ *
+ * So the pin below treats the *document* as the fact: it dispatches the same change through the same control,
+ * then polls `lang` and the select's value, and a dispatch whose CDP answer never arrives is recorded rather than
+ * fatal — the outcome is still readable. It dispatches at most three times and writes `dispatches`,
+ * `droppedAnswers`, `pinMs`, `controlWaitMs` and `settleMs` into the evidence, so a slow pin becomes a measured
+ * fact instead of an invisible one. Nothing downstream is relaxed: an absent control, an option the product does
+ * not carry, and a document that never settle on the locale all still throw, and the leg still has to paint the
+ * line before any of §12's comparisons run.
  */
 const PIN_READ_MS = 180000;
-const PIN_SETTLE_MS = 120000;
+const PIN_DISPATCH_MS = 30000;
+const PIN_POLL_MS = 20000;
+const PIN_WAIT_MS = 60000;
+const PIN_DISPATCH_MAX = 3;
 
 async function read(page, expression, timeoutMs) {
   const response = await page.cdp.send("Runtime.evaluate", {
@@ -163,7 +173,7 @@ async function read(page, expression, timeoutMs) {
 
 /** Shaped as an `evaluate(...)` call site so the lane's template-literal scanner still finds every body. */
 function patient(page, timeoutMs = PIN_READ_MS) {
-  return { evaluate: (expression) => read(page, expression, timeoutMs) };
+  return { evaluate: (expression, atMostMs = timeoutMs) => read(page, expression, atMostMs) };
 }
 
 async function pinLocale(page, locale) {
@@ -171,39 +181,68 @@ async function pinLocale(page, locale) {
   const waitStart = Date.now();
   await page.waitFor(
     `document.readyState === "complete" && Boolean(document.querySelector("select[data-workspace-language]") ?? document.querySelector("[data-workspace-language]"))`,
-    `${locale} workspace language control`, PIN_SETTLE_MS);
+    `${locale} workspace language control`, PIN_WAIT_MS);
   const controlWaitMs = Date.now() - waitStart;
   step(locale, `locale control reachable after ${controlWaitMs}ms`);
-  const pinStart = Date.now();
-  const applied = await hud.evaluate(`(() => {
-    const select = document.querySelector("select[data-workspace-language]")
-      ?? document.querySelector("[data-workspace-language]");
-    if (!select) return { ok: false, reason: "the workspace language control is absent" };
-    select.value = ${JSON.stringify(locale)};
-    if (select.value !== ${JSON.stringify(locale)}) {
-      return { ok: false, reason: "the control has no ${locale} option: " + [...select.options].map((o) => o.value).join(",") };
-    }
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-    return { ok: true };
-  })()`);
-  const pinMs = Date.now() - pinStart;
-  if (!applied?.ok) throw new Error(`pinLocale(${locale}): ${applied?.reason}`);
-  step(locale, `locale change dispatched; the read took ${pinMs}ms`);
-  const settleStart = Date.now();
+  const started = Date.now();
+  let dispatches = 0;
+  let dropped = 0;
+  let pinMs = 0;
   let state = null;
-  while (Date.now() - settleStart < PIN_SETTLE_MS) {
-    state = await hud.evaluate(`(() => ({
-      lang: document.documentElement.getAttribute("lang"),
-      dir: document.documentElement.getAttribute("dir") ?? getComputedStyle(document.body).direction,
-      selected: document.querySelector("select[data-workspace-language]")?.value ?? null,
-      stored: (() => { try { return localStorage.getItem("cubi:workspace-locale"); } catch { return null; } })(),
-    }))()`);
-    if (state?.lang === locale && state?.selected === locale) {
-      return { ...state, controlWaitMs, pinMs, settleMs: Date.now() - settleStart };
+  /** Reads the document until it carries the locale; null when the patience window closes first. */
+  async function settleWithin(ms) {
+    const until = Date.now() + ms;
+    while (Date.now() < until) {
+      state = await hud.evaluate(`(() => ({
+        lang: document.documentElement.getAttribute("lang"),
+        dir: document.documentElement.getAttribute("dir") ?? getComputedStyle(document.body).direction,
+        selected: document.querySelector("select[data-workspace-language]")?.value ?? null,
+        stored: (() => { try { return localStorage.getItem("cubi:workspace-locale"); } catch { return null; } })(),
+      }))()`);
+      if (state?.lang === locale && state?.selected === locale) return state;
+      await sleep(500);
     }
-    await sleep(200);
+    return null;
   }
-  throw new Error(`pinLocale(${locale}): the document never settled on the locale: ${JSON.stringify(state)}`);
+  /** The shipped pin's own control drive; a lost CDP answer is observed, not treated as a page fault. */
+  async function dispatchOnce() {
+    dispatches += 1;
+    const at = Date.now();
+    try {
+      const applied = await hud.evaluate(`(() => {
+        const select = document.querySelector("select[data-workspace-language]")
+          ?? document.querySelector("[data-workspace-language]");
+        if (!select) return { ok: false, reason: "the workspace language control is absent" };
+        select.value = ${JSON.stringify(locale)};
+        if (select.value !== ${JSON.stringify(locale)}) {
+          return { ok: false, reason: "the control has no ${locale} option: " + [...select.options].map((o) => o.value).join(",") };
+        }
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        return { ok: true };
+      })()`, PIN_DISPATCH_MS);
+      pinMs += Date.now() - at;
+      if (!applied?.ok) throw new Error(`pinLocale(${locale}): ${applied?.reason}`);
+      step(locale, `locale change dispatched (attempt ${dispatches}) and answered in ${Date.now() - at}ms`);
+    } catch (error) {
+      pinMs += Date.now() - at;
+      if (!/timeout after/.test(String(error?.message ?? ""))) throw error;
+      dropped += 1;
+      step(locale, `attempt ${dispatches} returned no CDP answer in ${PIN_DISPATCH_MS / 1000}s; watching the document`);
+    }
+  }
+  for (let attempt = 1; attempt <= PIN_DISPATCH_MAX; attempt += 1) {
+    await dispatchOnce();
+    const settled = await settleWithin(PIN_POLL_MS);
+    if (settled) {
+      return { ...settled, controlWaitMs, pinMs, dispatches, droppedAnswers: dropped, settleMs: Date.now() - started };
+    }
+    step(locale, `attempt ${attempt} left lang=${state?.lang ?? "null"} selected=${state?.selected ?? "null"}`);
+  }
+  const settled = await settleWithin(PIN_POLL_MS);
+  if (settled) {
+    return { ...settled, controlWaitMs, pinMs, dispatches, droppedAnswers: dropped, settleMs: Date.now() - started };
+  }
+  throw new Error(`pinLocale(${locale}): the document never settled on the locale after ${dispatches} dispatch(es) and ${dropped} dropped answer(s) in ${Date.now() - started}ms: ${JSON.stringify(state)}`);
 }
 
 async function capture(page, name) {
