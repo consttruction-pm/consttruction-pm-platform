@@ -550,7 +550,8 @@ def test_a_logic_change_is_an_updated_relationship_row(stack: Harness) -> None:
 
 
 def test_project_metadata_changes_show_in_a_project_band(stack: Harness) -> None:
-    """Help p.112: project changes appear in their own banding.
+    """Help p.113 of 187 (corpus 33852-33854): project changes appear
+    in their own banding.
 
     The row is identified by the source project id, because that is the project a
     merge would write to; the reflection is only the other side of the pair.
@@ -615,7 +616,8 @@ def test_the_derived_reflection_name_is_not_reported_as_a_change(
 
 def test_both_groupings_come_from_one_difference_set(stack: Harness) -> None:
     """Select All / Clear All act on the Merge column, which only the activity
-    grouping has (Help p.112), so the subject-area view must not recompute."""
+    grouping has (Help p.21 of 61, p.113 of 187), so the subject-area view
+    must not recompute."""
 
     session_id, reflection_id, service = _prepared(stack)
     _bump_activity(stack, reflection_id, "A100", duration_value=Decimal("30"))
@@ -642,7 +644,8 @@ def test_both_groupings_come_from_one_difference_set(stack: Harness) -> None:
 
     activity_bands = activities["result"]["groups"]
     # An activity band holds that activity's own rows plus the logic hanging off
-    # it; the WBS rename keeps its own band (Help p.112), and a milestone change
+    # it; the WBS rename keeps its own band (Help p.113 of 187), and a
+    # milestone change
     # would band under its element too.
     assert [band["band"] for band in activity_bands] == ["A100", "A110", "WBS-STRUCT"]
     a100 = next(band for band in activity_bands if band["band"] == "A100")
@@ -672,7 +675,9 @@ def test_both_groupings_come_from_one_difference_set(stack: Harness) -> None:
 
 
 def test_the_selection_defaults_to_every_changed_activity(stack: Harness) -> None:
-    """Help p.20: all check boxes are selected by default."""
+    """Help p.22 of 61: "By default, if there are any activities with changes, all
+    activity check boxes will be marked"; the dialog reference words the same state
+    as "Since all check boxes are selected by default" (printed p.113 of 187)."""
 
     session_id, reflection_id, service = _prepared(stack)
     _bump_activity(stack, reflection_id, "A100", duration_value=Decimal("30"))
@@ -906,9 +911,10 @@ def test_reading_a_difference_needs_read_access_not_add_projects(
 ) -> None:
     """Comparison writes no schedule data, so the Add Projects gate must not apply.
 
-    Help p.20 puts Preview Differences in the same workflow as creating a
-    reflection, but a viewer who can see both projects must still be able to see
-    what would change.
+    Help p.20 puts the *Preview Changes to Project* dialog in the same workflow as
+    creating a reflection (the printing procedure at corpus 15431-15436 opens it
+    through Merge Reflection into Source Project), but a viewer who can see both
+    projects must still be able to see what would change.
     """
 
     author = stack.sign_in("author-1", ("project_admin",))

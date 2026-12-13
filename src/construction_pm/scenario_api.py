@@ -19,8 +19,9 @@ Boundaries this module keeps:
 * **No invented scope.** The copy carries WBS elements (with their weighted
   milestones), activities and relationships. Baselines are carried only when the
   caller selects them, because that is what the Help's Copy Baselines dialog is
-  (G57535-02 p.19: a project without baselines gets a reflection immediately,
-  otherwise the dialog lists the baselines and the Copy column decides). It does
+  (G57535-02 p.20 of 61, corpus 15418-15424: a project without baselines gets a
+  reflection immediately, otherwise the dialog lists the baselines and the Copy
+  column decides). It does
   not carry resources, costs, documents, risks or user-defined fields. Those are
   separate registered surfaces, and a caller asking for them gets
   ``SCENARIO_OPTION_UNSUPPORTED`` instead of a request that silently does
@@ -93,7 +94,8 @@ SCENARIO_SERVICE_VERSION = "scenario-service.v1"
 SCENARIO_SOURCE_LINKS_VERSION = "cubi-scenario-source-links.v1"
 
 # The only dialog field this release acts on. ``copy_baselines`` is the Copy
-# column of the Copy Baselines dialog (G57535-02 p.19), so it is accepted here;
+# column of the Copy Baselines dialog (G57535-02 p.20 of 61, corpus 15422-15423),
+# so it is accepted here;
 # its value is validated against the source's real baselines.
 SUPPORTED_COPY_OPTIONS = ("copy_baselines",)
 

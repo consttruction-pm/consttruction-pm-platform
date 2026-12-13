@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  CHART_BOX_HEIGHT_LIMITS,
+  CHART_BOX_WIDTH_LIMITS,
+  DEFAULT_CHART_BOX_SIZES,
   DEFAULT_PRESENTATION,
   DEFAULT_WBS_LEVEL_COLORS,
   activityBarFacts,
   barKindMatchesFilter,
   barLabelText,
+  chartBoxBoxWidth,
+  chartBoxTotalWidth,
   hasActualDates,
   hasBaselineDates,
   normalizeBarStyle,
@@ -139,9 +144,12 @@ test("WBS chart colours and box template normalise and persist with the layout",
   });
   assert.equal(stored.wbs.chartBackColor, "#102030");
   assert.equal(stored.wbs.chartBoxColor, "#ff0000");
-  // The template keeps the vocabulary order so two layouts that tick the same
-  // information types draw the same box, and an unknown type is dropped.
-  assert.deepEqual(stored.wbs.chartBoxTemplate, [...WBS_CHART_BOX_FIELDS]);
+  // Chart Box Template documents an ordered box: the Sample Box shows the elements "in the order
+  // in which they will appear in the box" and Shift Up / Shift Down move a selected element
+  // (Help v26 pages.txt:29786, :29794-29795). So the saved order is the rendering contract; an
+  // unknown type is dropped and a repeated type keeps its first position, because one element
+  // cannot be painted twice in the same box.
+  assert.deepEqual(stored.wbs.chartBoxTemplate, ["revision", "code", "name", "activities", "sequence"]);
 
   // A junk colour falls back, and a template with nothing left in it keeps the
   // stored one rather than rendering an empty box.
@@ -160,6 +168,58 @@ test("WBS chart colours and box template normalise and persist with the layout",
   );
   // The defaults must not share one mutable array between layouts.
   assert.notEqual(DEFAULT_PRESENTATION.wbs.chartBoxTemplate, normalizePresentation({}).wbs.chartBoxTemplate);
+});
+
+test("Chart Box Template sizes every element and clamps what the dialog cannot type", () => {
+  // Help v26 gives each data element a Width and a Height (pages.txt:29789-29790) and reports
+  // their sum as Total Width (:29791). A layout saved before the dialog existed keeps the box the
+  // chart already painted, so the defaults are the sizes the stylesheet produced.
+  assert.deepEqual(DEFAULT_PRESENTATION.wbs.chartBoxSizes.code, DEFAULT_CHART_BOX_SIZES.code);
+  assert.deepEqual(
+    Object.keys(DEFAULT_PRESENTATION.wbs.chartBoxSizes).sort(),
+    [...WBS_CHART_BOX_FIELDS].sort(),
+  );
+  assert.deepEqual(normalizePresentation({}).wbs.chartBoxSizes, DEFAULT_PRESENTATION.wbs.chartBoxSizes);
+  // Two layouts must not share one mutable size map.
+  assert.notEqual(normalizePresentation({}).wbs.chartBoxSizes, DEFAULT_PRESENTATION.wbs.chartBoxSizes);
+  assert.notEqual(
+    normalizePresentation({}).wbs.chartBoxSizes.name,
+    DEFAULT_PRESENTATION.wbs.chartBoxSizes.name,
+  );
+
+  // Out-of-range, junk and missing values are clamped per element; a stored element keeps its
+  // own size and an absent one falls back rather than collapsing the box.
+  const sized = normalizePresentation({
+    wbs: {
+      chartBoxTemplate: ["name", "code"],
+      chartBoxSizes: {
+        name: { width: 5000, height: 4 },
+        code: { width: "30", height: "900" },
+        sequence: { width: Number.NaN, height: "nope" },
+      },
+    },
+  });
+  assert.deepEqual(sized.wbs.chartBoxSizes.name, {
+    width: CHART_BOX_WIDTH_LIMITS.max,
+    height: CHART_BOX_HEIGHT_LIMITS.min,
+  });
+  assert.deepEqual(sized.wbs.chartBoxSizes.code, {
+    width: CHART_BOX_WIDTH_LIMITS.min,
+    height: CHART_BOX_HEIGHT_LIMITS.max,
+  });
+  assert.deepEqual(sized.wbs.chartBoxSizes.sequence, DEFAULT_CHART_BOX_SIZES.sequence);
+  assert.deepEqual(sized.wbs.chartBoxSizes.revision, DEFAULT_CHART_BOX_SIZES.revision);
+
+  // Total Width is the sum over the elements in the box, so an element that is in the box but
+  // not painted here contributes nothing, and the painted box is as wide as its widest element.
+  const template = ["name", "code"] as const;
+  assert.equal(
+    chartBoxTotalWidth(template, sized.wbs.chartBoxSizes),
+    CHART_BOX_WIDTH_LIMITS.max + CHART_BOX_WIDTH_LIMITS.min,
+  );
+  assert.equal(chartBoxBoxWidth(template, sized.wbs.chartBoxSizes), CHART_BOX_WIDTH_LIMITS.max);
+  assert.equal(chartBoxBoxWidth(["revision"], sized.wbs.chartBoxSizes), DEFAULT_CHART_BOX_SIZES.revision.width);
+  assert.equal(chartBoxTotalWidth([], sized.wbs.chartBoxSizes), 0);
 });
 
 test("WBS band ink uses the level contrast colour unless a custom ink is chosen", () => {

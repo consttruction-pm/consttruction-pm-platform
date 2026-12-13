@@ -802,6 +802,8 @@ class AuthoritativeScheduleInputComposer:
                         actual_finish=self._date_value(item.actual_finish, field_name="actual_finish", activity_id=item.activity_id),
                         remaining_duration=remaining_duration_value,
                         remaining_start=self._date_value(item.remaining_start, field_name="remaining_start", activity_id=item.activity_id),
+                        suspend_date=self._date_value(item.suspend_date, field_name="suspend_date", activity_id=item.activity_id),
+                        resume_date=self._date_value(item.resume_date, field_name="resume_date", activity_id=item.activity_id),
                         percent_complete=item.percent_complete,
                         percent_complete_type=item.percent_complete_type,
                         expected_finish=self._date_value(item.expected_finish, field_name="expected_finish", activity_id=item.activity_id),
