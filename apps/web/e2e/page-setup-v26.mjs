@@ -342,6 +342,11 @@ function watchRead(page, tag) {
       typedTop: dialog?.querySelector('input[name="pageSetupMarginTop"]')?.value ?? null,
       dataDateCell: cells[1] ?? null,
       writes: window.__cb29watch.writes.length,
+      // The stamps themselves, so the scenario can tell a repaint that landed during the hold from the
+      // one the shell parked and replayed after the release.
+      writeLog: window.__cb29watch.writes.slice(-12),
+      pressAt: window.__cb29watch.pressAt ?? null,
+      releasedAt: window.__cb29watch.releasedAt ?? null,
       writesWhileOpen: window.__cb29watch.writes.filter((write) => write.openBefore).length,
       fetchesWhileOpen: window.__cb29watch.fetchesWhileOpen,
       lastUrl: window.__cb29watch.lastUrl,
@@ -763,6 +768,7 @@ async function main() {
         })()`);
         note("held press aims at", aim);
         assert(!aim.error && aim.hit === "self", `held press target is ${aim.error ?? aim.hit}`);
+        await pageEval(page, `(() => { window.__cb29watch.pressAt = Math.round(performance.now() - window.__cb29watch.t0); return true; })()`);
         await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: aim.x, y: aim.y, button: "left", clickCount: 1 });
         let waited = 0;
         let landing = 0;
@@ -776,12 +782,18 @@ async function main() {
         const during = await watchRead(page, "button still down, the read landed");
         note("state while the button is held", during);
         await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: aim.x, y: aim.y, button: "left", clickCount: 1 });
+        await pageEval(page, `(() => { window.__cb29watch.releasedAt = Math.round(performance.now() - window.__cb29watch.t0); return true; })()`);
         await sleep(400);
         const after = await watchRead(page, "after the release");
         note("state after the release", after);
         await capture(page, "s9-background-read-while-open");
+        // The hold window: reads answered, and the repaint they queued was deliberately not written.
+        const held = (after.writeLog || []).filter((write) => write.openBefore && after.pressAt !== null && write.t >= after.pressAt && write.t < after.releasedAt);
+        const flushed = (after.writeLog || []).filter((write) => write.openBefore && after.releasedAt !== null && write.t >= after.releasedAt);
         assert(during.fetchesWhileOpen >= 1, `no background read resolved while the dialog was open (waited ${waited} ms)`);
-        assert(during.writesWhileOpen >= 1, `the shell never repainted while the dialog was open, so the carry went untested: ${JSON.stringify(during)}`);
+        assert(held.length === 0, `the shell rebuilt the dialog ${held.length} time(s) while the button was down: ${JSON.stringify(held)}`);
+        assert(flushed.length >= 1, `the parked repaint never landed after the release: ${JSON.stringify(after.writeLog)}`);
+        assert(after.writesWhileOpen >= 1, `no repaint carrying this dialog landed while it was open, so the carry went untested: ${JSON.stringify(after.writeLog)}`);
         assert(during.pressedNodeLivesHere === true, `the repaint threw away the control being pressed (connected ${during.pressedNodeConnected})`);
         assert(during.modal === true, `the repaint left the dialog out of the top layer, so the page paints over it (modal ${during.modal})`);
         assert(during.tabField === "margins", `the repaint moved the visible tab to ${during.tabField}`);
@@ -792,8 +804,12 @@ async function main() {
         assert(/\d{4}-\d{2}-\d{2}/.test(after.dataDateCell ?? ""), `the read's own value never reached the page: ${after.dataDateCell}`);
         return {
           openedAt,
-          writes: during.writes,
-          writesWhileOpen: during.writesWhileOpen,
+          writes: after.writes,
+          pressAt: after.pressAt,
+          releasedAt: after.releasedAt,
+          writesHeld: held.length,
+          writesAfterRelease: flushed.length,
+          writesWhileOpen: after.writesWhileOpen,
           fetchesWhileOpen: during.fetchesWhileOpen,
           lastUrl: during.lastUrl,
           sameNodeDuring: during.sameNode,

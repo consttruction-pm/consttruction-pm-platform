@@ -55,11 +55,12 @@ if (blows.length) {
   process.exit(1);
 }
 
-// S9 only means something if a read actually landed while the dialog was open and a repaint came
-// with it; a run where the page happened to be idle would otherwise read as a clean pass.
+// S9 only means something if a read actually landed while the dialog was open and the repaint it
+// queued was replayed after the release; a run where the page happened to be idle would otherwise
+// read as a clean pass.
 const s9 = byId.S9;
 if (!(Number(s9.fetchesWhileOpen) >= 1)) console.error("NOTE: S9 recorded no read resolving while the dialog was open; the carry is untested by that run.");
-if (!(Number(s9.writesWhileOpen) >= 1)) console.error("NOTE: S9 recorded no shell repaint while the dialog was open; the carry is untested by that run.");
+if (!(Number(s9.writesAfterRelease) >= 1)) console.error("NOTE: S9 recorded no repaint landing after the release; the parked render is untested by that run.");
 
 const framesOnDisk = fs.readdirSync(framesDir).filter((name) => name.endsWith(".png")).sort();
 const reported = (art.screenshots || []).map((shot) => path.basename(typeof shot === "string" ? shot : shot.file || shot.path || "")).filter(Boolean);
@@ -170,15 +171,20 @@ p("## A background read that lands while the dialog is open (S9)");
 p();
 p("The document was reloaded with 1100 ms of emulated network latency so that the boot reads resolve");
 p(`*after* the dialog is on screen: ${byId.S9.fetchesWhileOpen} read(s) answered while it was open, the last`);
-p(`being \`${one(byId.S9.lastUrl)}\`, and ${byId.S9.writesWhileOpen} shell repaint(s) carrying this dialog landed`);
-p("in the same window. This is the class of render that used to answer a real pointer press with a node");
-p("that had already been thrown away, so the run holds the button down across it deliberately.");
+p(`being \`${one(byId.S9.lastUrl)}\`. This is the class of render that used to answer a real pointer press`);
+p("with a node that had already been thrown away, so the run holds the button down across it deliberately");
+p(`from ms ${code(byId.S9.pressAt)} to ms ${code(byId.S9.releasedAt)} of the document's clock.`);
+p();
 p(`With the mouse still down, the control being pressed was still the live node inside the dialog`);
 p(`(${code(byId.S9.pressedNodeLivesHere)}) and the dialog was still in the document's top layer`);
 p(`(${code(byId.S9.modalDuring)}); it was still showing the Margins tab (${code(byId.S9.tabBeforeRelease)}) with the`);
-p(`typed margin in hand (${code(byId.S9.typedTopDuring)}). The release moved it to ${code(byId.S9.tabAfterRelease)} -`);
-p(`a click, not a stranded mouse-down - and the read's own value reached the page in the same window`);
-p(`(${code(one(byId.S9.dataDateCell))}).`);
+p(`typed margin in hand (${code(byId.S9.typedTopDuring)}). ${byId.S9.writesHeld} repaint(s) carrying this dialog were`);
+p(`written during that hold - the shell parks a render it would otherwise make, because a mouse-down node`)
+p("taken out of the document strands the click - and the parked repaint is the one that lands after the");
+p(`release: ${byId.S9.writesAfterRelease} of them, out of ${byId.S9.writesWhileOpen} carrying this dialog while it was open.`);
+p(`The release moved the tab to ${code(byId.S9.tabAfterRelease)} - a click, not a stranded mouse-down - the`);
+p(`typed margin stayed ${code(byId.S9.typedTop)}, and the read's own value reached the page in the same`);
+p(`window (${code(one(byId.S9.dataDateCell))}).`);
 p();
 p("## Bundle provenance");
 p(`Fingerprint \`${art.bundleFingerprint}\` over ${bundles.length} built bundles; each was hashed on disk`);
