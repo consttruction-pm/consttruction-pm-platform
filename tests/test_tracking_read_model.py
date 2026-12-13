@@ -235,6 +235,7 @@ def test_tracking_groups_sorting_and_scale_options() -> None:
         "group_by": "wbs",
         "sort": "finish",
         "direction": "desc",
+        "week_start_day": "monday",
     }
     assert [row["activity_id"] for row in model["rows"]] == ["A3", "A2", "A1"]
     assert model["groups"] == [

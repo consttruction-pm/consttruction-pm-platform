@@ -1694,6 +1694,12 @@ class ProjectLifecycleHttpRoutes:
                         return self._error(
                             409, str(exc), "error.p6.financial_period.overlaps"
                         )
+                    if str(exc) == "IMMUTABLE_FINANCIAL_PERIOD":
+                        # pp. 56-57: a stored period keeps its dates, so a cadence that
+                        # lands on it with different dates is refused, not rewritten.
+                        return self._error(
+                            409, str(exc), "error.p6.financial_period.dates_immutable"
+                        )
                     return self._error(
                         400, str(exc), "error.p6.financial_period.batch_invalid"
                     )
@@ -1738,6 +1744,13 @@ class ProjectLifecycleHttpRoutes:
                     if str(exc) == "OVERLAPPING_FINANCIAL_PERIOD":
                         return self._error(
                             409, str(exc), "error.p6.financial_period.overlaps"
+                        )
+                    if str(exc) == "IMMUTABLE_FINANCIAL_PERIOD":
+                        # pp. 56-57: "To modify the start and end dates of a period, you
+                        # must delete the financial period, then create a new period with
+                        # the new dates."  The name is the editable column (p. 57 Tip).
+                        return self._error(
+                            409, str(exc), "error.p6.financial_period.dates_immutable"
                         )
                     return self._error(
                         400, "P6_FINANCIAL_PERIOD_REQUEST_INVALID", "error.request.invalid"

@@ -12,14 +12,18 @@ import {
   PERIOD_API_VERSION,
   autoSelectedPrivileges,
   assignUserProfile,
+  batchDraftError,
   chooseViewCurrency,
   convertAmount,
   createFinancialPeriod,
+  createFinancialPeriodBatch,
   createUser,
   createSecurityProfile,
   deleteCategoryValue,
   deleteCurrency,
   deleteDictionary,
+  deleteFinancialPeriod,
+  deleteFinancialPeriods,
   deleteUser,
   deleteSecurityProfile,
   loadAdminCategoryGrid,
@@ -45,6 +49,8 @@ import {
   parseDictionaryEntry,
   parseDictionaryList,
   parseDirectoryUser,
+  parseFinancialPeriodBatch,
+  parseFinancialPeriodDelete,
   parseFinancialPeriodList,
   parsePermissionMatrix,
   parsePreferences,
@@ -57,6 +63,7 @@ import {
   parseUserProjectAccess,
   passwordRuleError,
   passwordsMatch,
+  periodFailure,
   projectAccessPath,
   projectAccessSummary,
   resourceModeOf,
@@ -292,6 +299,54 @@ const periodList = {
     },
   ],
 };
+
+const february = {
+  contract_version: PERIOD_API_VERSION,
+  kind: "p6_financial_period",
+  scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+  financial_period: {
+    period_id: "2026-02",
+    name: "February 2026",
+    start_date: "2026-02-01",
+    end_date: "2026-02-28",
+    status: "OPEN",
+  },
+};
+
+const periodListTwo = {
+  contract_version: PERIOD_API_VERSION,
+  financial_periods: [...periodList.financial_periods, february],
+};
+
+const periodBatchReply = {
+  contract_version: PERIOD_API_VERSION,
+  kind: "p6_financial_period_batch_create",
+  scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+  batch: {
+    batch_start: "2026-01-01",
+    batch_end: "2026-02-28",
+    interval: "MONTHS",
+    every: 1,
+    ends_on: "",
+  },
+  financial_periods: periodListTwo.financial_periods,
+};
+
+function periodDeleteReply(ids: string[]) {
+  return {
+    contract_version: PERIOD_API_VERSION,
+    kind: "p6_financial_period_batch_delete",
+    scope: { tenant_id: "T-1", project_id: "P-1", project_revision: 3 },
+    deleted_period_ids: ids,
+  };
+}
+
+function refusal(code: string): ApiResult<unknown> {
+  return {
+    ok: false,
+    error: { code, retryable: false, message_key: "error.p6.financial_period.refused", available_actions: [] },
+  } as ApiResult<unknown>;
+}
 
 const draft: DictionaryDraft = {
   dictionaryCode: "cost_category",
@@ -1639,6 +1694,12 @@ function mountHost(): {
 function mountTransport(
   securityOverrides: Record<string, unknown> = {},
   users: UsersStub = {},
+  periods: {
+    list?: unknown;
+    batch?: (call: Call) => ApiResult<unknown>;
+    create?: (call: Call) => ApiResult<unknown>;
+    del?: (call: Call) => ApiResult<unknown>;
+  } = {},
 ): { transport: ApiTransport; calls: Call[] } {
   const stub = transport((call) => {
     if (call.path.endsWith("/preferences")) return { ok: true, data: preferences() };
@@ -1708,6 +1769,22 @@ function mountTransport(
     }
     if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
     if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/financial-periods")) {
+      if (call.path.endsWith("/batch-create")) {
+        return periods.batch ? periods.batch(call) : { ok: true, data: periodBatchReply };
+      }
+      if (call.method === "DELETE") {
+        if (periods.del) return periods.del(call);
+        const tail = call.path.split("/p6/financial-periods")[1].replace("/", "");
+        return { ok: true, data: periodDeleteReply(tail ? [tail] : ["2026-01", "2026-02"]) };
+      }
+      if (call.method === "POST") {
+        return periods.create
+          ? periods.create(call)
+          : { ok: true, data: periods.list ?? periodList };
+      }
+      return { ok: true, data: periods.list ?? periodList };
+    }
     if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
     return { ok: true, data: periodList };
   });
@@ -3853,4 +3930,481 @@ test("a directory without the tab still renders the users window", async () => {
   assert.match(host.innerHTML, /data-admin-access-summary[^>]*>Project access is not available in this workspace \(INVALID_PROJECT_ACCESS\)/);
   assert.match(host.innerHTML, /data-admin-user="usr-1"/);
   assert.match(host.innerHTML, /Module Access<\/h4>/);
+});
+
+// --------------------------------------------------------------------------- //
+// Financial Periods dialog: G57530-01 Chapter 7, pp. 54-57.
+// --------------------------------------------------------------------------- //
+
+test("the batch client sends the dialog's cadence and reads back the created periods", async () => {
+  const stub = transport((call) => {
+    if (call.method === "POST") {
+      assert.equal(call.path, `${PERIOD_BASE}/batch-create`);
+      assert.deepEqual(call.body, {
+        batch_start: "2026-01-01",
+        batch_end: "2026-06-30",
+        interval: "MONTHS",
+        every: 2,
+        ends_on: "",
+      });
+      return { ok: true, data: periodBatchReply };
+    }
+    return { ok: true, data: periodList };
+  });
+  const result = await createFinancialPeriodBatch(stub.transport, context, {
+    batchStart: "2026-01-01",
+    batchEnd: "2026-06-30",
+    interval: "MONTHS",
+    every: "2",
+    endsOn: "",
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(
+    result.data.created.map((period) => period.periodId),
+    ["2026-01", "2026-02"],
+  );
+  assert.equal(result.data.interval, "MONTHS");
+  assert.equal(result.data.every, 1);
+
+  // An empty count reaches the register as the dialog's own default of one.
+  const defaults = transport((call) =>
+    call.method === "POST" ? { ok: true, data: periodBatchReply } : { ok: true, data: periodList },
+  );
+  await createFinancialPeriodBatch(defaults.transport, context, {
+    batchStart: "2026-01-01",
+    batchEnd: "2026-02-28",
+    interval: "MONTHS",
+    every: "",
+    endsOn: "",
+  });
+  assert.deepEqual((defaults.calls[0].body as Record<string, unknown>).every, 1);
+
+  assert.throws(() => parseFinancialPeriodBatch({ ...periodBatchReply, kind: "other" }));
+  assert.throws(() => parseFinancialPeriodBatch({ ...periodBatchReply, batch: { every: 0 } }));
+  assert.throws(() =>
+    parseFinancialPeriodBatch({ ...periodBatchReply, financial_periods: undefined }),
+  );
+});
+
+test("the batch form refuses the shapes the documented dialog cannot produce", () => {
+  const base = { batchStart: "2026-01-01", batchEnd: "2026-02-28", every: "1", endsOn: "" };
+  // p. 56 step 5: months need no Period Ends On, because each period ends on the last
+  // day of the month.
+  assert.equal(batchDraftError({ ...base, interval: "MONTHS" }), null);
+  assert.equal(
+    batchDraftError({ ...base, interval: "WEEKS", endsOn: "friday" }),
+    null,
+  );
+  assert.equal(batchDraftError({ ...base, interval: "WEEKS" }), "MISSING_PERIOD_ENDS_ON");
+  assert.equal(
+    batchDraftError({ ...base, interval: "WEEKS", endsOn: "april" }),
+    "INVALID_PERIOD_ENDS_ON",
+  );
+  assert.equal(batchDraftError({ ...base, interval: "YEARS" }), "MISSING_PERIOD_ENDS_ON");
+  assert.equal(
+    batchDraftError({ ...base, interval: "YEARS", endsOn: "december" }),
+    null,
+  );
+  assert.equal(batchDraftError({ ...base, batchStart: "", interval: "MONTHS" }), "INVALID_BATCH_START_DATE");
+  assert.equal(
+    batchDraftError({ ...base, batchEnd: "2025-12-31", interval: "MONTHS" }),
+    "BATCH_END_BEFORE_BATCH_START",
+  );
+  assert.equal(
+    batchDraftError({ ...base, interval: "DAYS" as "MONTHS" }),
+    "INVALID_BATCH_INTERVAL",
+  );
+});
+
+test("an invalid batch never reaches the register, and a delete answer has to name every row", async () => {
+  const stub = transport(() => ({ ok: true, data: periodList }));
+  const refused = await createFinancialPeriodBatch(stub.transport, context, {
+    batchStart: "",
+    batchEnd: "",
+    interval: "MONTHS",
+    every: "1",
+    endsOn: "",
+  });
+  assert.equal(refused.ok, false);
+  if (refused.ok) return;
+  assert.equal(refused.error.code, "INVALID_BATCH_START_DATE");
+  assert.deepEqual(stub.calls, []);
+
+  const partial = transport((call) =>
+    call.method === "DELETE"
+      ? { ok: true, data: periodDeleteReply(["2026-01"]) }
+      : { ok: true, data: periodList },
+  );
+  const short = await deleteFinancialPeriods(partial.transport, context, ["2026-01", "2026-02"]);
+  assert.equal(short.ok, false);
+  if (short.ok) return;
+  assert.equal(short.error.code, "INVALID_FINANCIAL_PERIOD_DELETE");
+
+  const one = transport(() => ({ ok: true, data: periodList.financial_periods[0] }));
+  const single = await deleteFinancialPeriod(one.transport, context, "2026-01");
+  assert.equal(single.ok, true);
+  assert.equal(one.calls[0].method, "DELETE");
+  assert.equal(one.calls[0].path, `${PERIOD_BASE}/2026-01`);
+  assert.deepEqual(one.calls[0].body, {});
+  assert.throws(() => parseFinancialPeriodDelete({ contract_version: "other" }));
+  assert.throws(() =>
+    parseFinancialPeriodDelete({ ...periodDeleteReply(["2026-01"]), deleted_period_ids: [1] }),
+  );
+});
+
+test("every refusal the register can answer is worded from Chapter 7", () => {
+  const say = (en: string): string => en;
+  assert.match(periodFailure(say, "OVERLAPPING_FINANCIAL_PERIOD"), /cannot overlap existing financial period dates \(p\. 56\)/);
+  assert.match(periodFailure(say, "IMMUTABLE_FINANCIAL_PERIOD"), /create a new one with the new dates \(p\. 56\)/);
+  assert.match(periodFailure(say, "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"), /holds past period actual data for at least one project/);
+  assert.match(periodFailure(say, "BATCH_RANGE_SHORTER_THAN_ONE_WEEK"), /at least one week in duration \(p\. 56\)/);
+  assert.match(periodFailure(say, "INVALID_BATCH_INTERVAL_COUNT"), /one year long and carries no count \(p\. 56\)/);
+  assert.match(periodFailure(say, "FINANCIAL_PERIOD_NOT_FOUND"), /no longer in the register \(p\. 57\)/);
+  assert.match(periodFailure(say, "SOMETHING_NEW"), /refused this action \(SOMETHING_NEW\)/);
+});
+
+test("the Financial Periods tab renders the batch section, the rules and the delete controls", async () => {
+  const { host, click, change, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: mountTransport({}, {}, { list: periodListTwo }).transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  click("periods");
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-batch-form/);
+  assert.match(host.innerHTML, /Batch Create Financial Periods \(p\. 56\)/);
+  assert.match(host.innerHTML, /data-admin-period-rules/);
+  assert.match(host.innerHTML, /cannot overlap existing financial period dates \(p\. 56\)/);
+  assert.match(host.innerHTML, /midnight and end at 11:59 PM \(p\. 56\)/);
+  assert.match(host.innerHTML, /Add\/Edit\/Delete Financial Period Calendars/);
+  assert.match(host.innerHTML, /data-admin-period-check="2026-01"/);
+  assert.match(host.innerHTML, /data-admin-period-check="2026-02"/);
+  assert.match(host.innerHTML, /data-admin-period-check-all/);
+  assert.match(host.innerHTML, /data-admin-period-delete="2026-01"/);
+  assert.match(host.innerHTML, /data-admin-period-count>2 periods/);
+  // p. 57 acts on the checked rows, so no delete-selected button stands without one.
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-delete-selected"/);
+  change(element(["[data-admin-period-check-all]"], { checked: true }));
+  assert.match(host.innerHTML, /data-admin-period-delete-selected/);
+  assert.match(host.innerHTML, /Delete 2 selected/);
+  change(element(["[data-admin-period-check-all]"], { checked: false }));
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-delete-selected"/);
+});
+
+test("Period Ends On follows the chosen duration and Every Year carries no count (p. 56)", async () => {
+  const { host, click, change, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: mountTransport().transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  click("periods");
+  await settled();
+
+  const pickInterval = (value: string): void => {
+    change(element([], { name: "admin-batch-interval", value }));
+  };
+
+  // Weeks: the picker holds the weekdays of step 5.
+  pickInterval("WEEKS");
+  assert.match(host.innerHTML, /<option value="friday"/);
+  assert.doesNotMatch(host.innerHTML, /<option value="december"/);
+  assert.match(host.innerHTML, /name="admin-batch-every"[^>]*min="1"/);
+
+  // Months: the field is disabled because each period ends on the last day (step 5).
+  pickInterval("MONTHS");
+  assert.match(host.innerHTML, /name="admin-batch-ends-on"[^>]*disabled/);
+  assert.match(host.innerHTML, /last day of the month/);
+
+  // Years: a month is expected and the count disappears with the option (step 4).
+  pickInterval("YEARS");
+  assert.match(host.innerHTML, /<option value="december"/);
+  assert.match(host.innerHTML, /name="admin-batch-every"[^>]*disabled/);
+  assert.match(host.innerHTML, /one year long \(p\. 56\)/);
+});
+
+test("a stored period keeps its id, dates and status, and only offers the name (pp. 56-57)", async () => {
+  const posted: Record<string, unknown>[] = [];
+  const { host, click, clickAttr, change, submit, element, fire } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: mountTransport({}, {}, {
+      list: periodListTwo,
+      create: (call) => {
+        posted.push(call.body as Record<string, unknown>);
+        return { ok: true, data: february };
+      },
+    }).transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  click("periods");
+  await settled();
+
+  clickAttr("[data-admin-period-pick]", { adminPeriodPick: "2026-02" });
+  assert.match(
+    host.innerHTML,
+    /Editing 2026-02: only the Period Name column is editable \(p\. 57\)/,
+  );
+  assert.match(host.innerHTML, /name="admin-period-id" value="2026-02"[^>]*disabled/);
+  assert.match(host.innerHTML, /name="admin-period-start" type="date" value="2026-02-01"[^>]*disabled/);
+  assert.match(host.innerHTML, /name="admin-period-end" type="date" value="2026-02-28"[^>]*disabled/);
+  assert.match(host.innerHTML, /name="admin-period-status"[^>]*disabled/);
+  assert.match(host.innerHTML, /name="admin-period-name" value="February 2026"/);
+  assert.match(host.innerHTML, /Save name/);
+  assert.match(host.innerHTML, /data-admin-period-new/);
+
+  // Even a scripted change cannot move the frozen fields, so no write can carry them.
+  fire("input", element([], { name: "admin-period-start", value: "2026-02-05" }));
+  fire("input", element([], { name: "admin-period-end", value: "2026-03-04" }));
+  fire("input", element([], { name: "admin-period-id", value: "2026-03" }));
+  change(element([], { name: "admin-period-status", value: "CLOSED" }));
+  assert.match(host.innerHTML, /name="admin-period-id" value="2026-02"/);
+  assert.match(host.innerHTML, /value="2026-02-01"/);
+  assert.match(host.innerHTML, /value="2026-02-28"/);
+  assert.match(host.innerHTML, /<option value="OPEN" selected>OPEN<\/option>/);
+
+  // p. 57 Tip: "Click on a period in the Period Name column to edit the name."
+  // The input handler keeps the caret instead of re-rendering, so the proof is the
+  // write itself: the new name travelling with the dates the register already holds.
+  fire("input", element([], { name: "admin-period-name", value: "2 Fiscal Month" }));
+  submit("[data-admin-period-form]");
+  await settled();
+  assert.deepEqual(posted, [
+    {
+      period_id: "2026-02",
+      name: "2 Fiscal Month",
+      start_date: "2026-02-01",
+      end_date: "2026-02-28",
+      status: "OPEN",
+    },
+  ]);
+  assert.match(host.innerHTML, /Financial period renamed\./);
+
+  clickAttr("[data-admin-period-new]", {});
+  assert.match(host.innerHTML, /New financial period \(p\. 55\)/);
+  assert.match(host.innerHTML, /name="admin-period-id" value=""[^>]*>/);
+  assert.match(host.innerHTML, /Add period/);
+});
+
+test("Batch Create writes the cadence once and the list reads the register again", async () => {
+  const stub = mountTransport({}, {}, {
+    list: periodListTwo,
+    batch: (call) => {
+      assert.equal(call.path, `${PERIOD_BASE}/batch-create`);
+      assert.deepEqual(call.body, {
+        batch_start: "2026-01-01",
+        batch_end: "2026-02-28",
+        interval: "MONTHS",
+        every: 1,
+        ends_on: "",
+      });
+      return { ok: true, data: periodBatchReply };
+    },
+  });
+  const { host, click, change, submit, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  click("periods");
+  await settled();
+
+  const before = stub.calls.length;
+  change(element([], { name: "admin-batch-start", value: "2026-01-01" }));
+  change(element([], { name: "admin-batch-end", value: "2026-02-28" }));
+  assert.equal(stub.calls.length, before);
+  submit("[data-admin-batch-form]");
+  await settled();
+
+  assert.equal(stub.calls.filter((call) => call.path.endsWith("/batch-create")).length, 1);
+  assert.match(host.innerHTML, /Financial periods created \(2\)/);
+  // p. 56 step 6: the created periods are displayed in the list of financial periods.
+  assert.equal(stub.calls.filter((call) => call.path === PERIOD_BASE).length >= 2, true);
+});
+
+test("a refused batch is answered with the guide's rule, not a code", async () => {
+  const stub = mountTransport({}, {}, {
+    list: periodListTwo,
+    batch: () => refusal("OVERLAPPING_FINANCIAL_PERIOD"),
+  });
+  const { host, click, change, submit, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  click("periods");
+  await settled();
+  change(element([], { name: "admin-batch-start", value: "2026-01-01" }));
+  change(element([], { name: "admin-batch-end", value: "2026-01-31" }));
+  submit("[data-admin-batch-form]");
+  await settled();
+
+  assert.match(
+    host.innerHTML,
+    /cannot overlap existing financial period dates \(p\. 56\)/,
+  );
+  assert.doesNotMatch(host.innerHTML, /Financial periods created/);
+});
+
+test("one delete takes the checked rows out in a single request, and actuals block it (p. 57)", async () => {
+  const stub = mountTransport({}, {}, {
+    list: periodListTwo,
+    del: (call) => {
+      assert.deepEqual(call.body, { period_ids: ["2026-01", "2026-02"] });
+      return { ok: true, data: periodDeleteReply(["2026-01", "2026-02"]) };
+    },
+  });
+  const { host, click, clickAttr, change, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  click("periods");
+  await settled();
+
+  change(element(["[data-admin-period-check]"], { dataset: { adminPeriodCheck: "2026-01" }, checked: true }));
+  change(element(["[data-admin-period-check]"], { dataset: { adminPeriodCheck: "2026-02" }, checked: true }));
+  assert.match(host.innerHTML, /Delete 2 selected/);
+  clickAttr("[data-admin-period-delete-selected]", {});
+  await settled();
+
+  assert.equal(stub.calls.filter((call) => call.method === "DELETE").length, 1);
+  assert.match(host.innerHTML, /Financial periods deleted \(2\)/);
+
+  // p. 57: a period that holds past period actuals is refused by name.
+  const blocked = mountTransport({}, {}, {
+    list: periodListTwo,
+    del: () => refusal("FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS"),
+  });
+  const second = mountHost();
+  mountWorkspaceAdministrationPage(second.host, {
+    transport: blocked.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  second.click("periods");
+  await settled();
+  second.clickAttr("[data-admin-period-delete]", { adminPeriodDelete: "2026-01" });
+  await settled();
+  assert.match(
+    second.host.innerHTML,
+    /holds past period actual data for at least one project, so it cannot be deleted \(p\. 57\)/,
+  );
+  // The row stays listed, because the refusal left the register as it stood.
+  assert.match(second.host.innerHTML, /data-admin-period-delete="2026-01"/);
+});
+
+test("a period that disappears from the register is dropped from the selection", async () => {
+  let listed = periodListTwo;
+  const bodies: unknown[] = [];
+  const stub = mountTransport({}, {}, {
+    get list() {
+      return listed;
+    },
+    // The register answers for whatever it is asked to remove, so a stale tick left in
+    // the dialog's state would show up in the next body instead of hiding here.
+    del: (call) => {
+      const body = (call.body ?? {}) as { period_ids?: string[] };
+      const tail = call.path.split("/p6/financial-periods")[1].replace("/", "");
+      const ids = body.period_ids ?? (tail ? [tail] : []);
+      bodies.push(ids);
+      listed = {
+        contract_version: PERIOD_API_VERSION,
+        financial_periods: periodListTwo.financial_periods.filter(
+          (row) => !ids.includes(row.financial_period.period_id),
+        ),
+      };
+      if (tail) {
+        const row = periodListTwo.financial_periods.find(
+          (item) => item.financial_period.period_id === tail,
+        );
+        return { ok: true, data: row };
+      }
+      return { ok: true, data: periodDeleteReply(ids) };
+    },
+  });
+  const { host, click, clickAttr, change, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  click("periods");
+  await settled();
+
+  change(element(["[data-admin-period-check]"], { dataset: { adminPeriodCheck: "2026-01" }, checked: true }));
+  change(element(["[data-admin-period-check]"], { dataset: { adminPeriodCheck: "2026-02" }, checked: true }));
+  clickAttr("[data-admin-period-pick]", { adminPeriodPick: "2026-01" });
+  assert.match(host.innerHTML, /Editing 2026-01/);
+  clickAttr("[data-admin-period-delete]", { adminPeriodDelete: "2026-01" });
+  await settled();
+
+  assert.match(host.innerHTML, /data-admin-period-count>1 periods/);
+  assert.doesNotMatch(host.innerHTML, /Editing 2026-01/);
+  // The stale tick is gone, so only the surviving row can be selected again.
+  assert.doesNotMatch(host.innerHTML, /data-admin-period-check="2026-01"/);
+  assert.match(host.innerHTML, /data-admin-period-check="2026-02"[^>]*>/);
+  assert.deepEqual(bodies, [["2026-01"]]);
+
+  // The tick carried over from the deleted row is what a second Delete would send, so
+  // the surviving selection has to be exactly the row the register still lists.
+  clickAttr("[data-admin-period-delete-selected]", {});
+  await settled();
+  assert.deepEqual(bodies, [["2026-01"], ["2026-02"]]);
+});
+
+test("a batch the documented dialog cannot produce is stopped before the register (p. 56)", async () => {
+  const sent: { path: string; body: unknown }[] = [];
+  const stub = mountTransport({}, {}, {
+    list: periodListTwo,
+    batch: (call) => {
+      sent.push({ path: call.path, body: call.body });
+      return { ok: true, data: periodBatchReply };
+    },
+  });
+  const { host, click, change, submit, element } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  click("periods");
+  await settled();
+
+  // Step 5: a weekly batch has to name a weekday, and the dialog has not.
+  change(element([], { name: "admin-batch-start", value: "2026-01-01" }));
+  change(element([], { name: "admin-batch-end", value: "2026-03-31" }));
+  change(element([], { name: "admin-batch-interval", value: "WEEKS" }));
+  submit("[data-admin-batch-form]");
+  await settled();
+  assert.deepEqual(sent, []);
+  assert.match(
+    host.innerHTML,
+    /Period Ends On needs a weekday for a weekly batch and a month for a yearly one \(p\. 56\)/,
+  );
+
+  // Step 3 names the two dates, so a range that closes before it opens is refused here;
+  // how short a range has to be to hold no period is the register's arithmetic, not this
+  // dialog's, and that refusal is answered by the next test.
+  change(element([], { name: "admin-batch-interval", value: "MONTHS" }));
+  change(element([], { name: "admin-batch-end", value: "2025-12-31" }));
+  submit("[data-admin-batch-form]");
+  await settled();
+  assert.deepEqual(sent, []);
+  assert.match(host.innerHTML, /Batch End Date falls before Batch Start Date \(p\. 56\)/);
 });

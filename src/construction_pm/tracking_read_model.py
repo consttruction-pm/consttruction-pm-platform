@@ -26,6 +26,7 @@ from .application.authorization import (
     Permission,
 )
 from .backend_p0.models import BackendScope
+from .p6_general_settings import P6GeneralSettingsPolicy, settings_or_defaults
 from .p6_resource_assignment_repository import P6ResourceAssignmentRepository
 from .p6_resource_master_repository import P6ResourceRepository
 from .wbs_master_repository import WBSMasterRepository
@@ -106,11 +107,19 @@ def _decimal_text(value: Decimal | None) -> str | None:
     return None if value is None else format(value, "f")
 
 
-def _bucket(value: date, scale: str) -> str:
+def _bucket(value: date, scale: str, *, week_start_slot: int = 0) -> str:
     if scale == "day":
         return value.isoformat()
     if scale == "week":
-        return (value - timedelta(days=value.weekday())).isoformat()
+        # The week is not a Python constant here. G57530-01 §4 p.38 lets the
+        # administrator "specify the day on which the calendar week begins" and
+        # notes "This setting applies to all global, project, and resource
+        # calendars", so a tracking week has to begin where the calendars say it
+        # does. Slot 0 is Monday, which is the expression this function had before
+        # the tab existed, so an unset tab moves no bucket.
+        return (
+            value - timedelta(days=(value.weekday() - week_start_slot) % 7)
+        ).isoformat()
     return value.replace(day=1).isoformat()
 
 
@@ -126,6 +135,11 @@ def _iso(value: object) -> str | None:
 class TrackingReadModelService:
     schedule_facts_provider: ScheduleFactsProvider
     sources: TrackingSources
+    # The Admin Preferences General tab decides where a tracking week begins
+    # (G57530-01 §4 p.38). None is a surface wired before the tab was read model
+    # input, and settings_or_defaults makes that Monday, the behaviour this
+    # module shipped with.
+    general_settings: P6GeneralSettingsPolicy | None = None
 
     def build(
         self,
@@ -212,8 +226,17 @@ class TrackingReadModelService:
             reverse=request.direction == "desc",
         )
         summary = _summary(rows, facts)
-        bar_chart = _bar_chart(rows, request.scale)
-        profile = _profile(rows, request.scale)
+        # Read once per build: the buckets and the metadata the window renders
+        # must agree, and a row edited mid-build must not split the difference.
+        general = settings_or_defaults(
+            self.general_settings, scope.tenant_id, scope.project_id
+        )
+        bar_chart = _bar_chart(
+            rows, request.scale, week_start_slot=general.week_start_slot
+        )
+        profile = _profile(
+            rows, request.scale, week_start_slot=general.week_start_slot
+        )
         groups = _groups(rows) if request.group_by == "wbs" else []
         resource_analysis, resource_warnings = self._resource_analysis(scope)
 
@@ -239,6 +262,7 @@ class TrackingReadModelService:
                 "group_by": request.group_by,
                 "sort": request.sort,
                 "direction": request.direction,
+                "week_start_day": general.week_start_day,
             },
             "source": {
                 "calculation_run_identity": facts.get("calculation_run_identity"),
@@ -395,13 +419,18 @@ def _summary(
     }
 
 
-def _bar_chart(rows: list[Mapping[str, object]], scale: str) -> list[dict[str, object]]:
+def _bar_chart(
+    rows: list[Mapping[str, object]],
+    scale: str,
+    *,
+    week_start_slot: int = 0,
+) -> list[dict[str, object]]:
     buckets: dict[str, dict[str, int]] = {}
     for row in rows:
         finish = _as_date(row.get("finish"))
         if finish is None:
             continue
-        key = _bucket(finish, scale)
+        key = _bucket(finish, scale, week_start_slot=week_start_slot)
         bucket = buckets.setdefault(
             key,
             {"total": 0, "not_started": 0, "in_progress": 0, "completed": 0, "critical": 0},
@@ -421,13 +450,18 @@ def _bar_chart(rows: list[Mapping[str, object]], scale: str) -> list[dict[str, o
     ]
 
 
-def _profile(rows: list[Mapping[str, object]], scale: str) -> list[dict[str, object]]:
+def _profile(
+    rows: list[Mapping[str, object]],
+    scale: str,
+    *,
+    week_start_slot: int = 0,
+) -> list[dict[str, object]]:
     buckets: dict[str, dict[str, object]] = {}
     for row in rows:
         start = _as_date(row.get("start"))
         if start is None:
             continue
-        key = _bucket(start, scale)
+        key = _bucket(start, scale, week_start_slot=week_start_slot)
         bucket = buckets.setdefault(key, {"bucket": key, "activity_count": 0, "duration": Decimal("0")})
         bucket["activity_count"] = int(bucket["activity_count"]) + 1
         duration = _decimal(row.get("duration"))

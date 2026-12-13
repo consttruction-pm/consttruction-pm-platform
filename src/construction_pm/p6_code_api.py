@@ -18,6 +18,10 @@ from .p6_data_limits import (
     P6DataLimitPolicy,
     limits_or_defaults as data_limits_for,
 )
+from .p6_general_settings import (
+    P6GeneralSettingsPolicy,
+    settings_or_defaults,
+)
 from .p6_code_assignment_repository import (
     P6CodeAssignment,
     P6CodeAssignmentApplicationService,
@@ -97,6 +101,12 @@ class P6CodeAPI:
     authorization_policy: AuthorizationPolicy
     # G57530-01 §4 p. 39: Maximum activity codes per project.
     data_limits: P6DataLimitPolicy | None = None
+    # G57530-01 §4 p. 37: the global code separator, which is what the Help
+    # uses to say how deep a code value goes. None is a surface wired without
+    # the tab, and settings_or_defaults gives it no separator: one segment,
+    # one level, so the five *Code tree maximum levels* ceilings (G57535-02
+    # pp. 565-566) refuse nothing until an administrator types a separator.
+    general_settings: P6GeneralSettingsPolicy | None = None
 
     def create(
         self,
@@ -127,6 +137,37 @@ class P6CodeAPI:
                 definition.scope.project_id,
                 actor_roles=auth_context.roles,
             ).check_count("activity_codes_per_project", total)
+        # "The global code separator is the character that separates cost
+        # account and activity codes to indicate hierarchy levels. The global
+        # code separator is used to indicate work breakdown structure (WBS)
+        # hierarchy levels if you do not specify a code separator for a
+        # project" (G57530-01 §4 p. 37, repeated as "Overview: Changing the
+        # global code separator" in G57535-02 pp. 459 and 725). The Help states
+        # the levels as the segments a separator splits, so a flat P6CodeValue
+        # (p6_code_repository.py:15-27) is the documented shape rather than a
+        # missing parent link, and the segment count is what each *Code tree
+        # maximum levels* field bounds. Cost accounts are deliberately absent:
+        # their tree is already a parent link measured against
+        # cost_account_levels in p6_cost_account_api.py:95-101, and bounding it
+        # twice would let one separator refuse a value the Help puts under the
+        # WBS sentence instead. Both a new code and an edited one are checked,
+        # because G57535-02 p. 565 says a ceiling change "only applies when you
+        # add new elements or edit existing elements".
+        general = settings_or_defaults(
+            self.general_settings,
+            definition.scope.tenant_id,
+            definition.scope.project_id,
+        )
+        kind = general.ceiling_kind_for_subject_area(subject)
+        if kind is not None:
+            limits = data_limits_for(
+                self.data_limits,
+                definition.scope.tenant_id,
+                definition.scope.project_id,
+                actor_roles=auth_context.roles,
+            )
+            for item in definition.values:
+                limits.check_depth(kind, general.code_depth(item.value))
         return _code_dto(self.service.save(definition))
 
     def get(

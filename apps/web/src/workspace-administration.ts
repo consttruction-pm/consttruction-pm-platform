@@ -130,6 +130,80 @@ export type FinancialPeriodDraft = {
   status: "OPEN" | "CLOSED";
 };
 
+/**
+ * The Batch Create Financial Periods section of the dialog (G57530-01 p. 56).
+ *
+ * `every` stays text because the field is a number input an administrator may
+ * leave empty, and the cadence is expanded by the register rather than here.
+ */
+export type FinancialPeriodBatchDraft = {
+  batchStart: string;
+  batchEnd: string;
+  interval: "WEEKS" | "MONTHS" | "YEARS";
+  every: string;
+  endsOn: string;
+};
+
+export type FinancialPeriodBatchResult = {
+  batchStart: string;
+  batchEnd: string;
+  interval: string;
+  every: number;
+  endsOn: string;
+  created: FinancialPeriod[];
+};
+
+/** p. 56 names the three durations; p. 57's delete needs no such list. */
+export const BATCH_INTERVALS = ["WEEKS", "MONTHS", "YEARS"] as const;
+
+/** The Period Ends On picker holds weekdays for a weekly batch and months for a
+ * yearly one, and is disabled for months (p. 56 step 5). */
+export const BATCH_WEEKDAYS = [
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+] as const;
+
+export const BATCH_MONTHS = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+] as const;
+
+/**
+ * Whether the Batch Create section may send what the dialog offers (p. 56).
+ *
+ * The register is the authority on the cadence; this only refuses the shapes the
+ * documented dialog cannot produce, so an empty form or a yearly batch carrying a
+ * count never reaches the server as a write.
+ */
+export function batchDraftError(draft: FinancialPeriodBatchDraft): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.batchStart)) return "INVALID_BATCH_START_DATE";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.batchEnd)) return "INVALID_BATCH_END_DATE";
+  if (draft.batchEnd < draft.batchStart) return "BATCH_END_BEFORE_BATCH_START";
+  if (!BATCH_INTERVALS.includes(draft.interval)) return "INVALID_BATCH_INTERVAL";
+  if (draft.interval === "YEARS") return draft.endsOn ? null : "MISSING_PERIOD_ENDS_ON";
+  if (draft.interval === "MONTHS") return null;
+  if (!draft.endsOn) return "MISSING_PERIOD_ENDS_ON";
+  if (!BATCH_WEEKDAYS.includes(draft.endsOn as (typeof BATCH_WEEKDAYS)[number])) {
+    return "INVALID_PERIOD_ENDS_ON";
+  }
+  return null;
+}
+
 /** One immutable row of the central audit register. */
 export type CentralAuditEvent = {
   auditId: number;
@@ -196,6 +270,11 @@ function adminPath(context: ProjectContext, suffix: string): string {
 
 function periodPath(context: ProjectContext): string {
   return `/api/projects/${encodeURIComponent(context.project_id)}/p6/financial-periods`;
+}
+
+/** Admin, Financial Period Calendars, Batch Create (G57530-01 p. 56 step 6). */
+function periodBatchPath(context: ProjectContext): string {
+  return `${periodPath(context)}/batch-create`;
 }
 
 function auditPath(context: ProjectContext): string {
@@ -364,6 +443,68 @@ export function parseFinancialPeriodList(value: unknown): FinancialPeriod[] {
       status,
     };
   });
+}
+
+/** One `financial_periods` entry of the register's reply, or a refusal. */
+function parseFinancialPeriodEntry(value: unknown, code: string): FinancialPeriod {
+  if (!isRecord(value) || value.contract_version !== PERIOD_API_VERSION) {
+    throw new Error(code);
+  }
+  const rows = parseFinancialPeriodList({
+    contract_version: PERIOD_API_VERSION,
+    financial_periods: [value],
+  });
+  return rows[0];
+}
+
+/**
+ * The Batch Create answer (p. 56 step 6: "The financial periods will be created and
+ * displayed in the list of financial periods").
+ *
+ * A reply that names a period the batch did not describe fails closed, because the
+ * dialog would otherwise claim periods the register never stored.
+ */
+export function parseFinancialPeriodBatch(value: unknown): FinancialPeriodBatchResult {
+  if (!isRecord(value) || value.contract_version !== PERIOD_API_VERSION) {
+    throw new Error("INVALID_FINANCIAL_PERIOD_BATCH");
+  }
+  if (value.kind !== "p6_financial_period_batch_create" || !isRecord(value.batch)) {
+    throw new Error("INVALID_FINANCIAL_PERIOD_BATCH");
+  }
+  const created = parseFinancialPeriodList({
+    contract_version: PERIOD_API_VERSION,
+    financial_periods: Array.isArray(value.financial_periods) ? value.financial_periods : null,
+  });
+  const every = Number(value.batch.every);
+  if (typeof value.batch.batch_start !== "string" || typeof value.batch.batch_end !== "string") {
+    throw new Error("INVALID_FINANCIAL_PERIOD_BATCH");
+  }
+  if (typeof value.batch.interval !== "string" || !Number.isInteger(every) || every < 1) {
+    throw new Error("INVALID_FINANCIAL_PERIOD_BATCH");
+  }
+  return {
+    batchStart: value.batch.batch_start,
+    batchEnd: value.batch.batch_end,
+    interval: value.batch.interval,
+    every,
+    endsOn: typeof value.batch.ends_on === "string" ? value.batch.ends_on : "",
+    created,
+  };
+}
+
+/** The batch delete answer, which names every period that left the register. */
+export function parseFinancialPeriodDelete(value: unknown): string[] {
+  if (!isRecord(value) || value.contract_version !== PERIOD_API_VERSION) {
+    throw new Error("INVALID_FINANCIAL_PERIOD_DELETE");
+  }
+  if (value.kind !== "p6_financial_period_batch_delete") {
+    throw new Error("INVALID_FINANCIAL_PERIOD_DELETE");
+  }
+  const ids = value.deleted_period_ids;
+  if (!Array.isArray(ids) || ids.some((item) => typeof item !== "string" || !item)) {
+    throw new Error("INVALID_FINANCIAL_PERIOD_DELETE");
+  }
+  return ids as string[];
 }
 
 export async function loadPreferences(
@@ -1261,10 +1402,174 @@ export async function createFinancialPeriod(
   );
   if (!result.ok) return result;
   try {
-    const parsed = parseFinancialPeriodList({ contract_version: PERIOD_API_VERSION, financial_periods: [result.data] });
-    return { ok: true, data: parsed[0] };
+    return { ok: true, data: parseFinancialPeriodEntry(result.data, "INVALID_FINANCIAL_PERIOD") };
   } catch {
     return localError("INVALID_FINANCIAL_PERIOD");
+  }
+}
+
+export async function createFinancialPeriodBatch(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: FinancialPeriodBatchDraft,
+): Promise<ApiResult<FinancialPeriodBatchResult>> {
+  if (!transport.post) return localError("TRANSPORT_UNAVAILABLE");
+  const invalid = batchDraftError(draft);
+  if (invalid) return localError(invalid);
+  const every = Number.parseInt(draft.every, 10);
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    periodBatchPath(context),
+    {
+      batch_start: draft.batchStart,
+      batch_end: draft.batchEnd,
+      interval: draft.interval,
+      every: Number.isInteger(every) && every >= 1 ? every : 1,
+      ends_on: draft.endsOn,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseFinancialPeriodBatch(result.data) };
+  } catch {
+    return localError("INVALID_FINANCIAL_PERIOD_BATCH");
+  }
+}
+
+/** p. 57 steps 3-4: select the period in the list, then click Delete. */
+export async function deleteFinancialPeriod(
+  transport: ApiTransport,
+  context: ProjectContext,
+  periodId: string,
+): Promise<ApiResult<{ periodId: string }>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    `${periodPath(context)}/${encodeURIComponent(periodId)}`,
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    parseFinancialPeriodEntry(result.data, "INVALID_FINANCIAL_PERIOD_DELETE");
+  } catch {
+    return localError("INVALID_FINANCIAL_PERIOD_DELETE");
+  }
+  return { ok: true, data: { periodId } };
+}
+
+/**
+ * Delete the selected periods in one action (p. 57: "If you attempt to delete
+ * multiple financial periods at the same time, none of the financial periods will be
+ * deleted if any period contains past period actual data").
+ *
+ * The answer has to name every selected period back; a partial list would mean the
+ * all-or-none rule was broken somewhere the dialog cannot see.
+ */
+export async function deleteFinancialPeriods(
+  transport: ApiTransport,
+  context: ProjectContext,
+  periodIds: string[],
+): Promise<ApiResult<{ periodIds: string[] }>> {
+  if (!transport.delete) return localError("TRANSPORT_UNAVAILABLE");
+  if (!periodIds.length) return localError("NO_PERIOD_SELECTED");
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    periodPath(context),
+    { period_ids: periodIds },
+    context,
+  );
+  if (!result.ok) return result;
+  let deleted: string[];
+  try {
+    deleted = parseFinancialPeriodDelete(result.data);
+  } catch {
+    return localError("INVALID_FINANCIAL_PERIOD_DELETE");
+  }
+  if (deleted.length !== periodIds.length || periodIds.some((id) => !deleted.includes(id))) {
+    return localError("INVALID_FINANCIAL_PERIOD_DELETE");
+  }
+  return { ok: true, data: { periodIds: deleted } };
+}
+
+/**
+ * What the dialog says when the register refuses a period write.
+ *
+ * Each sentence is the guide's own rule for the action that failed (pp. 56-57), so
+ * the refusal on screen can be read back against Chapter 7.
+ */
+export function periodFailure(say: (en: string, fa: string) => string, code: string): string {
+  switch (code) {
+    case "OVERLAPPING_FINANCIAL_PERIOD":
+      return say(
+        "The start and end dates of a financial period cannot overlap existing financial period dates (p. 56).",
+        "تاریخ شروع و پایان یک دوره نمی‌تواند با دوره‌های ثبت‌شده هم‌پوشانی داشته باشد (ص ۵۶).",
+      );
+    case "IMMUTABLE_FINANCIAL_PERIOD":
+      return say(
+        "The dates of a stored period cannot be modified; delete the period, then create a new one with the new dates (p. 56).",
+        "تاریخ یک دورهٔ ذخیره‌شده قابل تغییر نیست؛ دوره را حذف کنید و با تاریخ تازه دوباره بسازید (ص ۵۶).",
+      );
+    case "FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS":
+      return say(
+        "That period holds past period actual data for at least one project, so it cannot be deleted (p. 57).",
+        "این دوره دارای دادهٔ واقعی دوره‌های گذشته برای دست‌کم یک پروژه است، پس حذف نمی‌شود (ص ۵۷).",
+      );
+    case "FINANCIAL_PERIOD_NOT_FOUND":
+    case "P6_FINANCIAL_PERIOD_NOT_FOUND":
+      return say(
+        "That financial period is no longer in the register (p. 57).",
+        "این دورهٔ مالی دیگر در فهرست دوره‌ها نیست (ص ۵۷).",
+      );
+    case "BATCH_RANGE_SHORTER_THAN_ONE_WEEK":
+      return say(
+        "When creating a batch of financial periods, the financial periods must be at least one week in duration (p. 56).",
+        "دوره‌های یک دسته باید دست‌کم یک هفته باشند (ص ۵۶).",
+      );
+    case "BATCH_END_BEFORE_BATCH_START":
+      return say(
+        "Batch End Date falls before Batch Start Date (p. 56).",
+        "تاریخ پایان دسته پیش از تاریخ شروع دسته است (ص ۵۶).",
+      );
+    case "BATCH_RANGE_TOO_SMALL_FOR_INTERVAL":
+      return say(
+        "The batch range is too short for the chosen duration, so no financial period would be created (p. 56).",
+        "بازهٔ دسته برای مدت انتخابی کوتاه است، پس هیچ دوره‌ای ساخته نمی‌شود (ص ۵۶).",
+      );
+    case "INVALID_BATCH_INTERVAL":
+      return say(
+        "Choose Every n Weeks, Every n Months, or Every Year (p. 56).",
+        "یکی از «هر n هفته»، «هر n ماه» یا «هر سال» را انتخاب کنید (ص ۵۶).",
+      );
+    case "INVALID_BATCH_INTERVAL_COUNT":
+      return say(
+        "Every Year makes each financial period one year long and carries no count (p. 56).",
+        "«هر سال» هر دوره را یک‌ساله می‌کند و عدد نمی‌گیرد (ص ۵۶).",
+      );
+    case "MISSING_PERIOD_ENDS_ON":
+      return say(
+        "Period Ends On needs a weekday for a weekly batch and a month for a yearly one (p. 56).",
+        "برای دستهٔ هفتگی «پایان دوره» یک روز هفته و برای سالانه یک ماه می‌خواهد (ص ۵۶).",
+      );
+    case "INVALID_PERIOD_ENDS_ON":
+      return say(
+        "Period Ends On offers the weekdays of step 5 for a weekly batch and the months for a yearly one (p. 56).",
+        "میدان «پایان دوره» برای دستهٔ هفتگی روز هفته و برای سالانه ماه پیشنهاد می‌کند (ص ۵۶).",
+      );
+    case "INVALID_BATCH_START_DATE":
+      return say("Batch Start Date needs a date (p. 56).", "تاریخ شروع دسته لازم است (ص ۵۶).");
+    case "INVALID_BATCH_END_DATE":
+      return say("Batch End Date needs a date (p. 56).", "تاریخ پایان دسته لازم است (ص ۵۶).");
+    case "NO_PERIOD_SELECTED":
+      return say(
+        "Select the period you want to delete in the list of financial periods (p. 57).",
+        "دورهٔ موردنظر برای حذف را در فهرست دوره‌ها انتخاب کنید (ص ۵۷).",
+      );
+    case "TRANSPORT_UNAVAILABLE":
+      return say(
+        "This client cannot write the financial period register.",
+        "این کارخواه نمی‌تواند فهرست دوره‌های مالی را بنویسد.",
+      );
+    default:
+      return `${say("The financial period register refused this action", "فهرست دوره‌های مالی این کنش را رد کرد")} (${code}).`;
   }
 }
 
@@ -2453,6 +2758,10 @@ type PageState = {
   udfDraft: UdfDraft;
   periods: FinancialPeriod[];
   periodDraft: FinancialPeriodDraft;
+  /** p. 57 step 3: "select the period you want to delete" in the list. */
+  periodSelectedId: string | null;
+  periodChecked: string[];
+  batchDraft: FinancialPeriodBatchDraft;
   /** §6 pp.52-53: the Admin, Currencies table and its add/edit form. */
   currencies: AdminCurrency[];
   currencyError: string | null;
@@ -2515,6 +2824,17 @@ function emptyCategoryDraft(): {
 
 function defaultPeriod(): FinancialPeriodDraft {
   return { periodId: "", name: "", startDate: "", endDate: "", status: "OPEN" };
+}
+
+function defaultPeriodBatch(): FinancialPeriodBatchDraft {
+  return { batchStart: "", batchEnd: "", interval: "MONTHS", every: "1", endsOn: "" };
+}
+
+/** Which Period Ends On options the dialog offers depends on the duration (p. 56 step 5). */
+function batchEndsOnOptions(interval: FinancialPeriodBatchDraft["interval"]): readonly string[] {
+  if (interval === "WEEKS") return BATCH_WEEKDAYS;
+  if (interval === "YEARS") return BATCH_MONTHS;
+  return [];
 }
 
 /**
@@ -2670,6 +2990,9 @@ export function mountWorkspaceAdministrationPage(
     udfDraft: defaultUdf(),
     periods: [],
     periodDraft: defaultPeriod(),
+    periodSelectedId: null,
+    periodChecked: [],
+    batchDraft: defaultPeriodBatch(),
     currencies: [],
     currencyError: null,
     currencyMode: "browse",
@@ -3032,6 +3355,16 @@ export function mountWorkspaceAdministrationPage(
 
   async function reloadPeriods(): Promise<void> {
     const result = await loadFinancialPeriods(transport, context);
+    if (result.ok) {
+      // A period that left the register must not stay checked or selected in the
+      // dialog, because p. 57's delete answers for the rows that are still there.
+      const ids = new Set(result.data.map((period) => period.periodId));
+      state.periodChecked = state.periodChecked.filter((id) => ids.has(id));
+      if (state.periodSelectedId && !ids.has(state.periodSelectedId)) {
+        state.periodSelectedId = null;
+        state.periodDraft = defaultPeriod();
+      }
+    }
     if (result.ok) {
       state.periods = result.data;
     } else {
@@ -3881,25 +4214,102 @@ export function mountWorkspaceAdministrationPage(
   }
 
   function renderPeriods(): string {
+    const disabled = canAdmin ? "" : "disabled";
+    const selected =
+      state.periods.find((period) => period.periodId === state.periodSelectedId) ?? null;
+    const editing = selected !== null;
+    // pp. 56-57: a stored period keeps its id, its dates and its status; the Period
+    // Name column is the one field the guide describes as editable afterwards.
+    const frozen = editing ? "disabled" : disabled;
+    const frozenTitle = escapeHtml(
+      say(
+        "You cannot modify the start and end dates of a financial period after you create it (p. 56).",
+        "تاریخ شروع و پایان یک دورهٔ مالی پس از ساخت تغییر نمی‌کند (ص ۵۶).",
+      ),
+    );
     const rows = state.periods
       .map(
         (period) =>
-          `<tr data-admin-period-row data-period-id="${escapeHtml(period.periodId)}"><td><strong>${escapeHtml(period.periodId)}</strong><br><span>${escapeHtml(period.name)}</span></td><td>${escapeHtml(period.startDate)}</td><td>${escapeHtml(period.endDate)}</td><td>${escapeHtml(period.status)}</td></tr>`,
+          `<tr data-admin-period-row data-period-id="${escapeHtml(period.periodId)}">` +
+          `<td><input type="checkbox" data-admin-period-check="${escapeHtml(period.periodId)}" ${state.periodChecked.includes(period.periodId) ? "checked" : ""} ${disabled}></td>` +
+          `<td><button type="button" data-admin-period-pick="${escapeHtml(period.periodId)}" aria-current="${period.periodId === state.periodSelectedId}" class="${period.periodId === state.periodSelectedId ? "is-active" : ""}">${escapeHtml(period.periodId)}</button><br><span data-admin-period-name="${escapeHtml(period.periodId)}">${escapeHtml(period.name)}</span></td>` +
+          `<td>${escapeHtml(period.startDate)}</td><td>${escapeHtml(period.endDate)}</td><td>${escapeHtml(period.status)}</td>` +
+          `<td>${canAdmin ? `<button type="button" data-admin-period-delete="${escapeHtml(period.periodId)}" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Delete", "حذف"))}</button>` : ""}</td></tr>`,
       )
       .join("");
+    const checkAll = state.periods.length
+      ? `<th><input type="checkbox" data-admin-period-check-all ${state.periodChecked.length === state.periods.length ? "checked" : ""} ${disabled} aria-label="${escapeHtml(say("Select every period", "انتخاب همهٔ دوره‌ها"))}"></th>`
+      : "";
     const body = state.periods.length
-      ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Period", "دوره"))}</th><th>${escapeHtml(say("Start", "شروع"))}</th><th>${escapeHtml(say("End", "پایان"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      ? `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr>${checkAll}<th>${escapeHtml(say("Period", "دوره"))}</th><th>${escapeHtml(say("Start", "شروع"))}</th><th>${escapeHtml(say("End", "پایان"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="cp-calendar-empty" data-admin-period-empty>${escapeHtml(say("No financial periods are stored for this project.", "هیچ دورهٔ مالی برای این پروژه ذخیره نشده است."))}</div>`;
-    const disabled = canAdmin ? "" : "disabled";
+    const checkedCount = state.periodChecked.length;
+    const actions = `<div class="cp-calendar-panel-actions" data-admin-period-actions>${
+      canAdmin
+        ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(
+            editing ? say("Save name", "ذخیرهٔ نام") : say("Add period", "افزودن دوره"),
+          )}</button>${editing ? `<button type="button" data-admin-period-new ${state.busy ? "disabled" : ""}>${escapeHtml(say("New period", "دورهٔ تازه"))}</button>` : ""}${
+            checkedCount
+              ? `<button type="button" data-admin-period-delete-selected ${state.busy ? "disabled" : ""}>${escapeHtml(
+                  say(`Delete ${checkedCount} selected`, `حذف ${checkedCount} دورهٔ انتخاب‌شده`),
+                )}</button>`
+              : `<span data-admin-period-delete-selected-disabled>${escapeHtml(
+                  say("Delete acts on the periods checked in the list (p. 57).", "حذف روی دوره‌های تیک‌خوردهٔ فهرست کار می‌کند (ص ۵۷)."),
+                )}</span>`
+          }`
+        : ""
+    }<span data-admin-period-count>${state.periods.length} ${escapeHtml(say("periods", "دوره"))}</span></div>`;
     const form = `<form data-admin-period-form class="cp-expense-fields">
-      <label>${escapeHtml(say("Period ID", "شناسه دوره"))}<input name="admin-period-id" value="${escapeHtml(state.periodDraft.periodId)}" ${disabled}></label>
+      <p class="cp-register-notice" data-admin-period-mode>${escapeHtml(
+        editing
+          ? say(
+              `Editing ${selected?.periodId}: only the Period Name column is editable (p. 57).`,
+              `ویرایش ${selected?.periodId}: تنها ستون نام دوره قابل ویرایش است (ص ۵۷).`,
+            )
+          : say("New financial period (p. 55).", "دورهٔ مالی تازه (ص ۵۵)."),
+      )}</p>
+      <label>${escapeHtml(say("Period ID", "شناسه دوره"))}<input name="admin-period-id" value="${escapeHtml(state.periodDraft.periodId)}" ${frozen} title="${frozenTitle}"></label>
       <label>${escapeHtml(say("Name", "نام"))}<input name="admin-period-name" value="${escapeHtml(state.periodDraft.name)}" ${disabled}></label>
-      <label>${escapeHtml(say("Start date", "تاریخ شروع"))}<input name="admin-period-start" type="date" value="${escapeHtml(state.periodDraft.startDate)}" ${disabled}></label>
-      <label>${escapeHtml(say("End date", "تاریخ پایان"))}<input name="admin-period-end" type="date" value="${escapeHtml(state.periodDraft.endDate)}" ${disabled}></label>
-      <label>${escapeHtml(say("Status", "وضعیت"))}<select name="admin-period-status" ${disabled}><option value="OPEN" ${state.periodDraft.status === "OPEN" ? "selected" : ""}>OPEN</option><option value="CLOSED" ${state.periodDraft.status === "CLOSED" ? "selected" : ""}>CLOSED</option></select></label>
-      <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save period", "ذخیره دوره"))}</button>` : ""}</div>
+      <label>${escapeHtml(say("Start date", "تاریخ شروع"))}<input name="admin-period-start" type="date" value="${escapeHtml(state.periodDraft.startDate)}" ${frozen} title="${frozenTitle}"></label>
+      <label>${escapeHtml(say("End date", "تاریخ پایان"))}<input name="admin-period-end" type="date" value="${escapeHtml(state.periodDraft.endDate)}" ${frozen} title="${frozenTitle}"></label>
+      <label>${escapeHtml(say("Status", "وضعیت"))}<select name="admin-period-status" ${frozen}><option value="OPEN" ${state.periodDraft.status === "OPEN" ? "selected" : ""}>OPEN</option><option value="CLOSED" ${state.periodDraft.status === "CLOSED" ? "selected" : ""}>CLOSED</option></select></label>
+      ${actions}
     </form>`;
-    return `${form}${body}`;
+    const rules = `<ul class="cp-register-notice" data-admin-period-rules>
+      <li>${escapeHtml(say("The start and end dates of a financial period cannot overlap existing financial period dates (p. 56).", "تاریخ دوره‌های مالی نمی‌تواند با دوره‌های ثبت‌شده هم‌پوشانی داشته باشد (ص ۵۶)."))}</li>
+      <li>${escapeHtml(say("All periods start at midnight and end at 11:59 PM (p. 56).", "همهٔ دوره‌ها از نیمه‌شب آغاز و در ۲۳:۵۹ پایان می‌یابند (ص ۵۶)."))}</li>
+      <li>${escapeHtml(say("Batch periods must be at least one week in duration (p. 56).", "دوره‌های دسته‌ای باید دست‌کم یک هفته باشند (ص ۵۶)."))}</li>
+      <li>${escapeHtml(say("You must have the Add/Edit/Delete Financial Period Calendars global privilege to add, edit or delete a period (pp. 56-57).", "افزودن، ویرایش و حذف دوره به اختیار سراسری Add/Edit/Delete Financial Period Calendars نیاز دارد (صص ۵۶-۵۷)."))}</li>
+    </ul>`;
+    const batch = state.batchDraft;
+    const endsOnLocked = batch.interval === "MONTHS" ? "disabled" : disabled;
+    const endsOnChoices = batchEndsOnOptions(batch.interval);
+    const endsOn = endsOnChoices.length
+      ? `<select name="admin-batch-ends-on" ${endsOnLocked}><option value="" ${batch.endsOn ? "" : "selected"}>${escapeHtml(say("Choose", "انتخاب"))}</option>${endsOnChoices
+          .map(
+            (item) =>
+              `<option value="${item}" ${batch.endsOn === item ? "selected" : ""}>${escapeHtml(item)}</option>`,
+          )
+          .join("")}</select>`
+      : `<input name="admin-batch-ends-on" value="" disabled readonly placeholder="${escapeHtml(
+          say("last day of the month", "آخرین روز ماه"),
+        )}">`;
+    const batchForm = `<form data-admin-batch-form class="cp-expense-fields">
+      <p class="cp-register-notice" data-admin-batch-title>${escapeHtml(
+        say("Batch Create Financial Periods (p. 56)", "ساخت دسته‌ای دوره‌های مالی (ص ۵۶)"),
+      )}</p>
+      <label>${escapeHtml(say("Batch start date", "تاریخ شروع دسته"))}<input name="admin-batch-start" type="date" value="${escapeHtml(batch.batchStart)}" ${disabled}></label>
+      <label>${escapeHtml(say("Batch end date", "تاریخ پایان دسته"))}<input name="admin-batch-end" type="date" value="${escapeHtml(batch.batchEnd)}" ${disabled}></label>
+      <label>${escapeHtml(say("Duration", "مدت"))}<select name="admin-batch-interval" ${disabled}><option value="WEEKS" ${batch.interval === "WEEKS" ? "selected" : ""}>${escapeHtml(say("Every n Weeks", "هر n هفته"))}</option><option value="MONTHS" ${batch.interval === "MONTHS" ? "selected" : ""}>${escapeHtml(say("Every n Months", "هر n ماه"))}</option><option value="YEARS" ${batch.interval === "YEARS" ? "selected" : ""}>${escapeHtml(say("Every Year", "هر سال"))}</option></select></label>
+      <label>${escapeHtml(say("Number", "عدد"))}<input name="admin-batch-every" type="number" min="1" value="${escapeHtml(batch.every)}" ${batch.interval === "YEARS" ? "disabled" : disabled} title="${escapeHtml(
+        say("Select Every Year to make each financial period in the batch one year long (p. 56).", "با «هر سال» هر دوره یک‌ساله می‌شود (ص ۵۶)."),
+      )}"></label>
+      <label>${escapeHtml(say("Period ends on", "پایان دوره در"))}${endsOn}</label>
+      <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Batch Create", "ساخت دسته‌ای"))}</button>` : ""}<span data-admin-batch-note>${escapeHtml(
+        say("Periods are expanded and written as one action, so a batch that overlaps the register creates nothing (p. 56).", "دسته یک‌جا نوشته می‌شود، پس دستهٔ هم‌پوشان هیچ دوره‌ای نمی‌سازد (ص ۵۶)."),
+      )}</span></div>
+    </form>`;
+    return `${rules}${form}${batchForm}${body}`;
   }
 
   function renderAudit(): string {
@@ -4290,6 +4700,66 @@ export function mountWorkspaceAdministrationPage(
       })();
       return;
     }
+    // p. 57 steps 3-4: select the period in the list, then click Delete.
+    const periodPick = target.closest<HTMLElement>("[data-admin-period-pick]")?.dataset
+      .adminPeriodPick;
+    if (periodPick) {
+      const row = state.periods.find((period) => period.periodId === periodPick);
+      if (row) {
+        state.periodSelectedId = row.periodId;
+        state.periodDraft = { ...row };
+        state.notice = null;
+        render();
+      }
+      return;
+    }
+    if (target.closest<HTMLElement>("[data-admin-period-new]")) {
+      state.periodSelectedId = null;
+      state.periodDraft = defaultPeriod();
+      state.notice = null;
+      render();
+      return;
+    }
+    const periodDelete = target.closest<HTMLElement>("[data-admin-period-delete]")?.dataset
+      .adminPeriodDelete;
+    if (periodDelete && canAdmin) {
+      void (async () => {
+        state.busy = true;
+        render();
+        const result = await deleteFinancialPeriod(transport, context, periodDelete);
+        state.busy = false;
+        if (!result.ok) {
+          notice("error", periodFailure(say, result.error.code));
+        } else {
+          notice("ok", say("Financial period deleted.", "دورهٔ مالی حذف شد."));
+        }
+        await reloadPeriods();
+        render();
+      })();
+      return;
+    }
+    if (target.closest<HTMLElement>("[data-admin-period-delete-selected]") && canAdmin) {
+      const ids = [...state.periodChecked];
+      void (async () => {
+        state.busy = true;
+        render();
+        // p. 57: a multi-select delete is all-or-none, so the checked rows go out in
+        // one request instead of one delete call per row.
+        const result = await deleteFinancialPeriods(transport, context, ids);
+        state.busy = false;
+        if (!result.ok) {
+          notice("error", periodFailure(say, result.error.code));
+        } else {
+          notice(
+            "ok",
+            `${say("Financial periods deleted", "دوره‌های مالی حذف شدند")} (${result.data.periodIds.length}).`,
+          );
+        }
+        await reloadPeriods();
+        render();
+      })();
+      return;
+    }
     const currencyDelete = target.closest<HTMLElement>("[data-admin-currency-delete]")?.dataset
       .adminCurrencyDelete;
     if (currencyDelete && canAdmin) {
@@ -4497,7 +4967,10 @@ export function mountWorkspaceAdministrationPage(
           .map((item) => item.trim())
           .filter(Boolean);
         break;
-      case "admin-period-id": state.periodDraft.periodId = target.value; break;
+      case "admin-period-id":
+        // p. 56: the id names the row; a stored period is not re-keyed from here.
+        if (!state.periodSelectedId) state.periodDraft.periodId = target.value;
+        break;
       case "admin-user-login": state.userDraft.loginName = target.value; break;
       case "admin-user-name": state.userDraft.personalName = target.value; break;
       case "admin-user-email": state.userDraft.email = target.value; break;
@@ -4513,9 +4986,16 @@ export function mountWorkspaceAdministrationPage(
         break;
       case "admin-user-password": state.userPassword = target.value; break;
       case "admin-user-password-confirm": state.userPasswordConfirm = target.value; break;
-      case "admin-period-name": state.periodDraft.name = target.value; break;
-      case "admin-period-start": state.periodDraft.startDate = target.value; break;
-      case "admin-period-end": state.periodDraft.endDate = target.value; break;
+      case "admin-period-name":
+        // p. 57 Tip: "Click on a period in the Period Name column to edit the name."
+        state.periodDraft.name = target.value;
+        break;
+      case "admin-period-start":
+        if (!state.periodSelectedId) state.periodDraft.startDate = target.value;
+        break;
+      case "admin-period-end":
+        if (!state.periodSelectedId) state.periodDraft.endDate = target.value;
+        break;
       case "admin-profile-name": {
         state.securityDraft.name = target.value;
         // A new profile is only submittable once it is named (p. 76). Toggling the
@@ -4565,7 +5045,11 @@ export function mountWorkspaceAdministrationPage(
         void reloadDictionaries();
         break;
       case "admin-period-status":
-        state.periodDraft.status = target.value === "CLOSED" ? "CLOSED" : "OPEN";
+        // Chapter 7 never describes changing a stored period's status, so the dialog
+        // leaves it exactly as the register holds it.
+        if (!state.periodSelectedId) {
+          state.periodDraft.status = target.value === "CLOSED" ? "CLOSED" : "OPEN";
+        }
         break;
       case "admin-cat-search":
         state.categorySearch = target.value.trim();
@@ -4660,7 +5144,55 @@ export function mountWorkspaceAdministrationPage(
         state.userFilters.module = target.value;
         void reloadUsers();
         break;
+      case "admin-batch-start":
+        state.batchDraft.batchStart = target.value;
+        render();
+        break;
+      case "admin-batch-end":
+        state.batchDraft.batchEnd = target.value;
+        render();
+        break;
+      case "admin-batch-every":
+        state.batchDraft.every = target.value;
+        render();
+        break;
+      case "admin-batch-ends-on":
+        state.batchDraft.endsOn = target.value;
+        render();
+        break;
+      case "admin-batch-interval": {
+        const next = target.value as FinancialPeriodBatchDraft["interval"];
+        if (BATCH_INTERVALS.includes(next)) {
+          state.batchDraft.interval = next;
+          // p. 56 step 5: the picker holds weekdays for weeks and months for years,
+          // and is disabled for months, so its value cannot carry over. Step 4 gives
+          // "Every Year" no count either.
+          state.batchDraft.endsOn = "";
+          state.batchDraft.every = next === "YEARS" ? "1" : state.batchDraft.every;
+        }
+        render();
+        break;
+      }
       default: {
+        const checkedPeriod = (target as HTMLElement).dataset.adminPeriodCheck;
+        if (checkedPeriod !== undefined) {
+          const next = new Set(state.periodChecked);
+          if ((target as HTMLInputElement).checked) next.add(checkedPeriod);
+          else next.delete(checkedPeriod);
+          state.periodChecked = state.periods
+            .filter((period) => next.has(period.periodId))
+            .map((period) => period.periodId);
+          state.notice = null;
+          render();
+          break;
+        }
+        if (target.matches("[data-admin-period-check-all]")) {
+          state.periodChecked = (target as HTMLInputElement).checked
+            ? state.periods.map((period) => period.periodId)
+            : [];
+          render();
+          break;
+        }
         const moduleKey = (target as HTMLElement).dataset.adminUserModule;
         if (moduleKey !== undefined) {
           const next = new Set(state.userDraft.modules);
@@ -4977,12 +5509,48 @@ export function mountWorkspaceAdministrationPage(
         const result = await createFinancialPeriod(transport, context, state.periodDraft);
         state.busy = false;
         if (!result.ok) {
-          notice("error", `${say("Financial period was not saved", "دورهٔ مالی ذخیره نشد")} (${result.error.code})`);
+          notice("error", periodFailure(say, result.error.code));
           render();
           return;
         }
+        const renamed = state.periodSelectedId;
+        state.periodSelectedId = null;
         state.periodDraft = defaultPeriod();
-        notice("ok", say("Financial period saved.", "دورهٔ مالی ذخیره شد."));
+        notice(
+          "ok",
+          renamed
+            ? say("Financial period renamed.", "نام دورهٔ مالی ذخیره شد.")
+            : say("Financial period saved.", "دورهٔ مالی ذخیره شد."),
+        );
+        await reloadPeriods();
+      })();
+      return;
+    }
+    if (form.matches("[data-admin-batch-form]")) {
+      void (async () => {
+        const draft = state.batchDraft;
+        // The dialog cannot offer what step 5 forbids, so a yearly batch with a count
+        // or a weekly one without a weekday is refused here as well as by the register.
+        const invalid = batchDraftError(draft);
+        if (invalid) {
+          notice("error", periodFailure(say, invalid));
+          render();
+          return;
+        }
+        state.busy = true;
+        render();
+        const result = await createFinancialPeriodBatch(transport, context, draft);
+        state.busy = false;
+        if (!result.ok) {
+          notice("error", periodFailure(say, result.error.code));
+          render();
+          return;
+        }
+        state.batchDraft = { ...defaultPeriodBatch(), interval: draft.interval };
+        notice(
+          "ok",
+          `${say("Financial periods created", "دوره‌های مالی ساخته شدند")} (${result.data.created.length}).`,
+        );
         await reloadPeriods();
       })();
       return;

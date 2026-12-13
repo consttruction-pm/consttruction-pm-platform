@@ -899,3 +899,118 @@ def test_batch_create_needs_the_financial_period_calendars_box(tmp_path: Path) -
         assert _register(runtime, owner) == baseline
     finally:
         runtime.close()
+
+
+def test_a_stored_period_keeps_its_dates_but_takes_a_new_name(tmp_path: Path) -> None:
+    """p. 56 freezes the dates of a created period and p. 57 Tip leaves the Period
+    Name column editable, so a rename is the one write the dialog may send to a stored
+    row -- and even that write cannot move the dates underneath it."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline = _register(runtime, owner)
+        _create_period(runtime, owner, "V26-FP-RENAME", "2029-01-01", "2029-01-31")
+
+        status, body = _request(
+            runtime.app,
+            "POST",
+            f"{P6}/financial-periods",
+            body={
+                "period_id": "V26-FP-RENAME",
+                "name": "V26-FP-RENAME moved",
+                "start_date": "2029-01-02",
+                "end_date": "2029-01-31",
+                "status": "OPEN",
+            },
+            cookie=owner,
+        )
+        assert status == 409, body[:400]
+        assert _json(body)["code"] == "IMMUTABLE_FINANCIAL_PERIOD", body[:300]
+        assert _json(body)["message_key"] == "error.p6.financial_period.dates_immutable"
+        assert _register(runtime, owner) == baseline + ["V26-FP-RENAME"]
+
+        status, body = _request(
+            runtime.app,
+            "POST",
+            f"{P6}/financial-periods",
+            body={
+                "period_id": "V26-FP-RENAME",
+                "name": "Fiscal January 2029",
+                "start_date": "2029-01-01",
+                "end_date": "2029-01-31",
+                "status": "OPEN",
+            },
+            cookie=owner,
+        )
+        assert status == 200, body[:400]
+        stored = _json(body)["financial_period"]
+        assert stored["name"] == "Fiscal January 2029"
+        assert (stored["start_date"], stored["end_date"]) == ("2029-01-01", "2029-01-31")
+
+        status, body = _request(
+            runtime.app, "GET", f"{P6}/financial-periods/V26-FP-RENAME", cookie=owner
+        )
+        assert status == 200, body[:400]
+        assert _json(body)["financial_period"]["name"] == "Fiscal January 2029"
+
+        status, body = _request(
+            runtime.app, "DELETE", f"{P6}/financial-periods/V26-FP-RENAME", cookie=owner
+        )
+        assert status == 200, body[:400]
+        assert _register(runtime, owner) == baseline
+    finally:
+        runtime.close()
+
+
+def test_a_batch_that_lands_on_a_stored_period_creates_nothing(tmp_path: Path) -> None:
+    """Batch Create is one action over a register whose dates cannot move (p. 56), so
+    the slot that collides with a stored period rolls the accepted slots back with it."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        owner = _owner_session(runtime)
+        baseline = _register(runtime, owner)
+        # An id the monthly cadence reuses, holding a shorter range than a month.
+        _create_period(runtime, owner, "2029-04-01", "2029-04-01", "2029-04-15")
+
+        status, body = _batch_create(
+            runtime,
+            owner,
+            batch_start="2029-04-01",
+            batch_end="2029-06-30",
+            interval="MONTHS",
+            every=1,
+        )
+        assert status == 409, body[:400]
+        assert _json(body)["code"] == "IMMUTABLE_FINANCIAL_PERIOD", body[:300]
+        assert _register(runtime, owner) == baseline + ["2029-04-01"]
+
+        status, body = _request(
+            runtime.app, "GET", f"{P6}/financial-periods/2029-04-01", cookie=owner
+        )
+        assert _json(body)["financial_period"]["end_date"] == "2029-04-15"
+
+        # Delete it -- the route p. 56 gives for a period in the wrong range -- and the
+        # same batch then builds the quarter.
+        status, body = _request(
+            runtime.app, "DELETE", f"{P6}/financial-periods/2029-04-01", cookie=owner
+        )
+        assert status == 200, body[:400]
+        status, body = _batch_create(
+            runtime,
+            owner,
+            batch_start="2029-04-01",
+            batch_end="2029-06-30",
+            interval="MONTHS",
+            every=1,
+        )
+        assert status == 200, body[:400]
+        created = [item["financial_period"]["period_id"] for item in _json(body)["financial_periods"]]
+        assert created == ["2029-04-01", "2029-05-01", "2029-06-01"], created
+        assert _register(runtime, owner) == sorted(created)
+
+        _delete_periods(runtime, owner, created)
+        assert _register(runtime, owner) == baseline
+    finally:
+        runtime.close()

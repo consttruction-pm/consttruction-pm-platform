@@ -55,6 +55,25 @@ class P6FinancialPeriod:
             raise P6FinancialPeriodPersistenceError("END_DATE_BEFORE_START_DATE")
 
 
+def _require_same_field(
+    row: tuple[object, ...], period: P6FinancialPeriod, field: str, index: int
+) -> None:
+    """G57530-01 pp. 56-57: "You cannot modify the start and end dates of a
+    financial period after you create it. To modify the start and end dates of a
+    period, you must delete the financial period, then create a new period with the
+    new dates."
+
+    The guide names the dates, and the only column it describes as editable on a
+    stored period is the Period Name column (p. 57 Tip), so this guard covers the
+    dates and the status.  Chapter 7 never describes changing a period's status, so
+    a status change stays a refusal rather than an undocumented edit.
+    """
+
+    stored = {"start_date": period.start_date, "end_date": period.end_date, "status": period.status}[field]
+    if str(row[index]) != stored:
+        raise P6FinancialPeriodPersistenceError("IMMUTABLE_FINANCIAL_PERIOD")
+
+
 def _ranges_overlap(a_start: str, a_end: str, b_start: str, b_end: str) -> bool:
     """G57530-01 pp. 56-57: "The start and end dates of a financial period cannot
     overlap existing financial period dates." ISO dates order lexicographically."""
@@ -279,8 +298,18 @@ class SQLiteP6FinancialPeriodRepository:
         if row is not None:
             if int(row[0]) != period.scope.project_revision:
                 raise P6FinancialPeriodPersistenceError("REVISION_CONFLICT")
-            if tuple(row[1:]) != (period.name, period.start_date, period.end_date, period.status):
-                raise P6FinancialPeriodPersistenceError("IMMUTABLE_FINANCIAL_PERIOD")
+            _require_same_field(row, period, "start_date", 2)
+            _require_same_field(row, period, "end_date", 3)
+            _require_same_field(row, period, "status", 4)
+            if str(row[1]) != period.name:
+                # p. 57 Tip: "Click on a period in the Period Name column to edit the
+                # name."  Only the name is documented as editable, so only the name is
+                # written back; the dates stay exactly as they were inserted.
+                self.connection.execute(
+                    "UPDATE p6_financial_period SET name=? "
+                    "WHERE tenant_id=? AND project_id=? AND period_id=?",
+                    (period.name, period.scope.tenant_id, period.scope.project_id, period.period_id),
+                )
             return period
         for existing in self.list(period.scope):
             if existing.period_id == period.period_id:
@@ -437,8 +466,17 @@ class PostgresP6FinancialPeriodRepository:
             raise P6FinancialPeriodPersistenceError("FINANCIAL_PERIOD_INSERT_FAILED")
         if int(row[0]) != period.scope.project_revision:
             raise P6FinancialPeriodPersistenceError("REVISION_CONFLICT")
-        if tuple(row[1:]) != (period.name, period.start_date, period.end_date, period.status):
-            raise P6FinancialPeriodPersistenceError("IMMUTABLE_FINANCIAL_PERIOD")
+        _require_same_field(row, period, "start_date", 2)
+        _require_same_field(row, period, "end_date", 3)
+        _require_same_field(row, period, "status", 4)
+        if str(row[1]) != period.name:
+            # p. 57 Tip: the Period Name column is the one editable field of a stored
+            # period, so a rename is written back instead of refused as a change.
+            self.connection.execute(
+                "UPDATE p6_financial_period SET name=%s "
+                "WHERE tenant_id=%s AND project_id=%s AND period_id=%s",
+                (period.name, period.scope.tenant_id, period.scope.project_id, period.period_id),
+            )
         return period
 
     def get(self, scope: BackendScope, period_id: str) -> P6FinancialPeriod | None:

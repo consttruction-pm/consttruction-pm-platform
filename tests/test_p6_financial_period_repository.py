@@ -49,6 +49,8 @@ def test_scope_isolation_and_revision_conflict():
 
 
 def test_definition_is_immutable_but_identical_replay_is_idempotent():
+    """p. 56: "You cannot modify the start and end dates of a financial period after
+    you create it."  Only an identical replay of those dates is accepted back."""
     repo = SQLiteP6FinancialPeriodRepository(sqlite3.connect(":memory:"))
     repo.upsert(period(scope()))
     assert repo.upsert(period(scope())) == period(scope())
@@ -56,9 +58,43 @@ def test_definition_is_immutable_but_identical_replay_is_idempotent():
     with pytest.raises(P6FinancialPeriodPersistenceError, match="IMMUTABLE_FINANCIAL_PERIOD"):
         repo.upsert(
             P6FinancialPeriod(
-                scope(), "2026-09", "Changed", "2026-09-01", "2026-09-30", "OPEN"
+                scope(), "2026-09", "September 2026", "2026-09-02", "2026-09-30", "OPEN"
             )
         )
+    with pytest.raises(P6FinancialPeriodPersistenceError, match="IMMUTABLE_FINANCIAL_PERIOD"):
+        repo.upsert(
+            P6FinancialPeriod(
+                scope(), "2026-09", "September 2026", "2026-09-01", "2026-09-29", "OPEN"
+            )
+        )
+    # Chapter 7 never describes changing the status of a stored period, so that edit
+    # stays a refusal as well; the guide leaves exactly one way to move a period:
+    # delete it, then create a new one with the new dates (p. 56).
+    with pytest.raises(P6FinancialPeriodPersistenceError, match="IMMUTABLE_FINANCIAL_PERIOD"):
+        repo.upsert(
+            P6FinancialPeriod(
+                scope(), "2026-09", "September 2026", "2026-09-01", "2026-09-30", "CLOSED"
+            )
+        )
+    assert repo.get(scope(), "2026-09") == period(scope())
+
+
+def test_the_period_name_is_the_editable_column_of_a_stored_row():
+    """p. 57 Tip: "Click on a period in the Period Name column to edit the name."
+    The rename updates the row it names; it never keys a second period beside it."""
+    repo = SQLiteP6FinancialPeriodRepository(sqlite3.connect(":memory:"))
+    repo.upsert(period(scope()))
+
+    renamed = P6FinancialPeriod(
+        scope(), "2026-09", "Fiscal Month 9", "2026-09-01", "2026-09-30", "OPEN"
+    )
+    assert repo.upsert(renamed) == renamed
+    assert repo.get(scope(), "2026-09").name == "Fiscal Month 9"
+    assert [p.period_id for p in repo.list(scope())] == ["2026-09"]
+    assert (repo.get(scope(), "2026-09").start_date, repo.get(scope(), "2026-09").end_date) == (
+        "2026-09-01",
+        "2026-09-30",
+    )
 
 
 def test_invalid_status_fails_closed():

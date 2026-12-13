@@ -41,15 +41,22 @@ documented P6 role is redefined for it (the roles stay native to the Help, and
 on); `limits_for(..., actor_roles=...)` simply returns a view whose checks are inert
 for that one account, and the flag cannot be set from a payload.
 
-Three fields are stored and range-checked but cannot yet be enforced, because CUBI has
-no structure for them. The five *Code tree maximum levels* fields bound a hierarchy of
-code values, and `P6CodeValue` (src/construction_pm/p6_code_repository.py:15-27) is
-flat - a value has no parent - so there is no tree to measure. "Maximum activity codes
-per project" is enforced in `P6CodeApplicationService`, the only write path the store
-has; the Administration area exposes no HTTP route for creating a code yet. And
-"Maximum baselines copied with project" belongs to a project-copy operation, which
-CUBI does not implement at all. Each is an open item in the closure record, not a
-green check.
+One field is stored and range-checked but cannot yet be enforced: "Maximum baselines
+copied with project" belongs to a project-copy operation, which CUBI does not
+implement at all. It is an open item in the closure record, not a green check.
+
+The five *Code tree maximum levels* fields were the other excuse until 2026-12-06.
+The Help does not describe a code hierarchy as a parent link, it describes it as a
+character inside one value: "The global code separator is the character that
+separates cost account and activity codes to indicate hierarchy levels" (G57530-01
+§4 p. 37, repeated in G57535-02 pp. 459 and 725). So `P6CodeValue`
+(src/construction_pm/p6_code_repository.py:15-27) being flat is the documented shape,
+and `GeneralSettings.code_depth` (src/construction_pm/p6_general_settings.py) is what
+those ceilings measure; `P6CodeAPI.create` is the write path that asks, and an unset
+separator leaves every value at level 1. "Maximum activity codes per project" is
+enforced in the same create path (src/construction_pm/p6_code_api.py:124-129), the
+only write path the store has; the Administration area exposes no HTTP route for
+creating a code yet.
 
 The Help gives no shipped number for the remaining fields, so an unset tab keeps the
 widest value each documented range allows - which is CUBI's today behaviour written
