@@ -357,6 +357,35 @@ test("File > Page Setup opens the dialog that writes the printed page", () => {
   assert.match(host.innerHTML, /<output data-page-setup-sample-label>297 mm × 210 mm · 277 mm × 190 mm<\/output>/);
   // "Apply: Click to see your selections without closing this dialog box" (:33754).
   assert.match(host.innerHTML, /<button type="submit" data-dialog-apply data-page-setup-apply>/);
+  // CB-30: Help's box also has a Header and a Footer tab, each with the same five controls
+  // (pages.txt:32468-32474, :31594-31600), and the Margins tab owns the two band distances
+  // (:33105-33106, :33124-33125). Every one of them is rendered, and every one is prefilled.
+  assert.match(host.innerHTML, /data-page-setup-tab="header" aria-selected="false"/);
+  assert.match(host.innerHTML, /data-page-setup-tab="footer" aria-selected="false"/);
+  assert.match(host.innerHTML, /<div data-page-setup-panel="header" hidden>/);
+  assert.match(host.innerHTML, /<div data-page-setup-panel="footer" hidden>/);
+  for (const side of ["Header", "Footer"]) {
+    for (const control of ["Sections", "IncludeOn", "HeightIn", "Subject1", "Dividers", "OffsetMm"]) {
+      assert.match(host.innerHTML, new RegExp(`name="pageSetup${side}${control}"`), `the ${side.toLowerCase()} tab lost ${control}`);
+    }
+  }
+  // A one-section band renders the other subject selects hidden and disabled, so raising the count
+  // reveals a control that exists rather than rebuilding the form under the user's hands.
+  assert.match(host.innerHTML, /data-page-setup-band-section="2" hidden/);
+  assert.match(host.innerHTML, /name="pageSetupHeaderSubject2"[\s\S]{0,200}?disabled aria-disabled="true"/);
+  // The unchecking path needs a submitted value, so the checkbox is preceded by a hidden "off".
+  assert.match(host.innerHTML, /<input type="hidden" name="pageSetupHeaderDividers" value="off"/);
+  // "Header: The distance between the top edge of the paper and the top edge of the printed layout"
+  // sits among the four edges, in the same millimetre range.
+  assert.match(host.innerHTML, /name="pageSetupHeaderOffsetMm" min="0" max="60" step="1" value="5"/);
+  // Nothing selected means nothing printed, and the sample says so by drawing no strip.
+  assert.match(host.innerHTML, /<output data-page-setup-band-readout="header">prints nothing<\/output>/);
+  assert.match(host.innerHTML, /data-page-setup-sample-band="header" hidden>/);
+  assert.match(host.innerHTML, /data-page-setup-sample-band="footer" hidden>/);
+  // The tabs carry Help's names - in this state's language, English; the same table renders the
+  // Persian pair when the shell is in fa.
+  assert.match(host.innerHTML, /data-page-setup-tab="header"[\s\S]*?>Header<\/button>/);
+  assert.match(host.innerHTML, /data-page-setup-tab="footer"[\s\S]*?>Footer<\/button>/);
 });
 
 test("View > Chart Box Template answers Help's letter and opens the sized box dialog", () => {

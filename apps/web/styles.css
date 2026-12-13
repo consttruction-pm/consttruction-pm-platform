@@ -10940,3 +10940,71 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
   background: rgba(23, 105, 170, .16);
   border: 1px dashed var(--cubi-engineering-blue, #1769aa);
 }
+
+/* ---------------------------------------------------------------------------
+   Page Setup Header/Footer bands (Help v26 pages.txt:32468-32474, :31594-31600,
+   and the two distances on the Margins tab at :33105-33106, :33124-33125).
+   Two separate concerns live here. The sample strip is a display inside the
+   dialog: it shows where the band sits on the sheet, in the same percentage
+   geometry as the printed area, and is marked when the band crosses the text
+   margin. The printed band itself is a node applyPageSetupBands writes into
+   document.body; its position and height come from the generated rules in the
+   page-setup style element, so nothing below repeats a stored number - only
+   typography, the row of sections, and the divider rules Help's
+   "Show Section Divider Lines" authors. On screen the nodes are hidden because
+   a band belongs to the sheet, not to the workspace.
+--------------------------------------------------------------------------- */
+.cp-page-sample-band {
+  position: absolute;
+  inset-inline: 8%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  gap: 0;
+  padding-inline: 2px;
+  font-size: 7px;
+  line-height: 1;
+  white-space: nowrap;
+  color: #0f172a;
+  background: rgba(23, 105, 170, .30);
+  border: 1px solid var(--cubi-engineering-blue, #1769aa);
+  pointer-events: none;
+}
+.cp-page-sample-band[hidden] { display: none; }
+/* A band placed on one sheet is in the flow of the content, not pinned to the edge. */
+.cp-page-sample-band[data-page-setup-band-placement="flow"] {
+  border-style: dashed;
+  background: rgba(23, 105, 170, .16);
+}
+.cp-page-sample-band[data-page-setup-band-overlaps="true"] {
+  border-color: #b42318;
+  background: rgba(180, 35, 24, .18);
+  color: #7a1a12;
+}
+.cp-dialog-band-section > span { color: var(--cp-muted, #64748b); }
+
+@media screen {
+  [data-cubi-print-band] { display: none; }
+}
+@media print {
+  .cp-print-band {
+    align-items: center;
+    overflow: hidden;
+    font-size: 10pt;
+    line-height: 1.25;
+    color: #111;
+  }
+  .cp-print-band-section {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 2mm;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cp-print-band[data-cubi-print-dividers="on"] .cp-print-band-section + .cp-print-band-section {
+    border-inline-start: 0.5pt solid #1f2937;
+  }
+  /* The band shares the page with the sheet the workspace prints; a body that clips would drop it. */
+  body { overflow: visible; }
+}

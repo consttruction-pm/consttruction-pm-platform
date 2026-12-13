@@ -389,10 +389,15 @@ function headerBand(overrides: Partial<PageSetupBand> = {}): PageSetupBand {
   return { ...defaultPageSetupBand(), subjects: ["project-name"], ...overrides };
 }
 
+/** The markup helpers are typed against the DOM; the fake node below carries the same attributes. */
+function fakeNode(value: HTMLElement | null): any {
+  return value as any;
+}
+
 /** Node's FormData copies only from a form element, so a variant is built entry by entry. */
 function copyForm(source: FormData, overrides: Record<string, string> = {}): FormData {
   const next = new FormData();
-  for (const [key, value] of source.entries()) next.set(key, value in overrides ? overrides[key] : String(value));
+  source.forEach((value, key) => next.set(key, key in overrides ? overrides[key] : String(value)));
   for (const [key, value] of Object.entries(overrides)) next.set(key, value);
   return next;
 }
@@ -437,7 +442,7 @@ test("the band rules the print pass reads repeat on every sheet or sit in the fl
   const margins = { top: 10, right: 12, bottom: 13, left: 14 };
   const fixed = pageSetupBandCss("header", headerBand({ offsetMm: 4, heightIn: 0.5 }), margins);
   assert.deepEqual(fixed, [
-    '  [data-cubi-print-band="header"] { display: block; position: fixed; top: 4mm; left: 14mm; right: 12mm; height: 0.5in; }',
+    '  [data-cubi-print-band="header"] { display: flex; position: fixed; top: 4mm; left: 14mm; right: 12mm; height: 0.5in; }',
   ]);
   // A first-page band has to be in the flow, because a fixed element repeats; the distance from the
   // paper edge is reached through the page margin, which is where the negative value comes from.
@@ -466,16 +471,16 @@ test("the band node carries the sections the dialog authored", () => {
     "data-date": "2026-10-12",
   });
   assert.ok(node);
-  assert.equal(node!.attrs["data-cubi-print-band"], "header");
-  assert.equal(node!.attrs["data-cubi-print-flow"], "fixed");
-  assert.equal(node!.attrs["data-cubi-print-dividers"], "on");
-  assert.equal(node!.children.length, 2);
-  assert.equal(node!.children[0].textContent, "Robotics Pilot");
-  assert.equal(node!.children[1].textContent, "2026-10-12");
-  assert.equal(node!.children[1].attrs["data-cubi-print-subject"], "data-date");
+  assert.equal(fakeNode(node).attrs["data-cubi-print-band"], "header");
+  assert.equal(fakeNode(node).attrs["data-cubi-print-flow"], "fixed");
+  assert.equal(fakeNode(node).attrs["data-cubi-print-dividers"], "on");
+  assert.equal(fakeNode(node).children.length, 2);
+  assert.equal(fakeNode(node).children[0].textContent, "Robotics Pilot");
+  assert.equal(fakeNode(node).children[1].textContent, "2026-10-12");
+  assert.equal(fakeNode(node).children[1].attrs["data-cubi-print-subject"], "data-date");
   // A subject the application has not resolved prints as an empty section, not as a guess.
   const missing = pageSetupBandMarkup(doc, "header", headerBand(), {});
-  assert.equal(missing!.children[0].textContent, "");
+  assert.equal(fakeNode(missing).children[0].textContent, "");
   // A band with nothing in it has no node at all.
   assert.equal(pageSetupBandMarkup(doc, "header", defaultPageSetupBand(), { "project-name": "x" }), null);
   assert.equal(pageSetupBandMarkup(doc, "footer", undefined, { "project-name": "x" }), null);

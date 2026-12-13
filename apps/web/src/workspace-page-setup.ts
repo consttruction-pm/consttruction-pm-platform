@@ -160,9 +160,9 @@ export const PAGE_SETUP_BAND_HEIGHT_STEP_IN = 0.25;
 
 /**
  * The Margins tab's two band distances, `:33105-33106` and `:33124-33125`, are "Type or click the
- * arrows", so they take the same integer millimetre band as the four page edges they sit beside.
+ * arrows", so they are whole millimetres inside the same `PAGE_SETUP_MARGIN_LIMITS` band as the four
+ * page edges they sit beside; `wholeMargin` is the one validator for all six.
  */
-export const PAGE_SETUP_BAND_OFFSET_LIMITS = PAGE_SETUP_MARGIN_LIMITS;
 
 /** The two bands the dialog authors, in the order Help lists the tabs. */
 export const PAGE_SETUP_BANDS = ["header", "footer"] as const;
@@ -518,7 +518,7 @@ export function pageSetupBandCss(
   if (pageSetupBandFlow(active) === "fixed") {
     const edge = kind === "header" ? "top" : "bottom";
     return [
-      `  ${selector} { display: block; position: fixed; ${edge}: ${cssNumber(active.offsetMm)}mm; left: ${cssNumber(margins.left)}mm; right: ${cssNumber(margins.right)}mm; ${height} }`,
+      `  ${selector} { display: flex; position: fixed; ${edge}: ${cssNumber(active.offsetMm)}mm; left: ${cssNumber(margins.left)}mm; right: ${cssNumber(margins.right)}mm; ${height} }`,
     ];
   }
   const through = kind === "header"
@@ -526,7 +526,7 @@ export function pageSetupBandCss(
     : active.offsetMm - margins.bottom;
   const edge = kind === "header" ? "margin-top" : "margin-bottom";
   return [
-    `  ${selector} { display: block; position: static; ${edge}: ${cssNumber(through)}mm; ${height} }`,
+    `  ${selector} { display: flex; position: static; ${edge}: ${cssNumber(through)}mm; ${height} }`,
   ];
 }
 
