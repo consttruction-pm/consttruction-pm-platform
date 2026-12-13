@@ -2810,21 +2810,28 @@ function renderApp(
    * window's own selection handler runs.
    */
   const revealFindHit = (menu: WorkspaceMenuKey, hit: FindHit): void => {
+    // Each paint installs its own closures over the state it rendered, so the `state` this function
+    // captured is the state as of *that* paint. A jump from the Issue Navigator renders once to
+    // activate the destination window and then calls here; rebuilding from the captured state would
+    // paint the selection onto the previous window and undo the switch it just made. The last
+    // rendered state is the one that carries the active window, and the row ids a hit names come
+    // from the same model, so it is also the right source for the membership check below.
+    const base = currentWorkspaceState ?? state;
     if (hit.key.startsWith("activity:")) {
       const activityId = hit.key.slice("activity:".length);
       // selectActivity throws on an id the model no longer has; a hit gathered moments ago can still be
       // stale if the schedule reloaded, and a stale Find must do nothing rather than break the shell.
-      if (!state.activities.some((activity) => activity.id === activityId)) return;
+      if (!base.activities.some((activity) => activity.id === activityId)) return;
       pendingDesktopFocusSelector = `#cp-activity-grid tbody tr[data-activity-id="${activityId}"]`;
       expandBandsForActivity(activityId);
-      renderApp(container, selectActivity(state, activityId), persistence);
+      renderApp(container, selectActivity(base, activityId), persistence);
       focusActivityRow(container, activityId);
       return;
     }
     if (hit.key.startsWith("wbs:")) {
       const wbsId = hit.key.slice("wbs:".length);
       pendingDesktopFocusSelector = `[data-wbs-id="${wbsId}"]`;
-      renderApp(container, selectWbs(state, wbsId), persistence);
+      renderApp(container, selectWbs(base, wbsId), persistence);
       return;
     }
     if (!hit.key.startsWith("row:")) return;
