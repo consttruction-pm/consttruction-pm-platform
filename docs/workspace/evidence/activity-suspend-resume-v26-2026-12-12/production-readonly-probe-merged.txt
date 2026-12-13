@@ -1,0 +1,19 @@
+# Read-only production probe for Suspend/Resume progress, taken again 2026-12-12T04:52:28Z on the combined tree.
+# Base: https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app (the deployed main). Unauthenticated
+# GETs only: no cookie, no POST, no PATCH, no project created, no setting changed - not even temporarily.
+# This is the same five-request shape as `production-readonly-probe.txt` (taken 01:22:37Z, before the merge of
+# origin/main), re-run so the blocker row beside the witnessed combined head is current rather than inherited.
+
+GET /api/health/live                                    -> {"status":"ok"} [200]
+GET /app?project=cubi-hq&view=live                      -> [302] (the app shell is served only after login)
+GET /api/session                                        -> SESSION_REQUIRED [401]
+GET /api/projects/cubi-hq/p6/activities                 -> SESSION_REQUIRED [401]
+GET /api/projects/cubi-hq/p6/schedule/snapshots         -> SESSION_REQUIRED [401]
+
+# Every answer is identical to the 01:22:37Z probe. Authentication runs before routing, so the pass proves the
+# missing owner test account and says nothing about whether the merged suspend/resume code is live there: the
+# 401 bodies carry no build identity, and no unauthenticated request reveals the deployed revision.
+#
+# Consequence for status: the suspend/resume pair, its POST /p6/schedule/snapshots publication and the
+# POST /api/v1/schedule/query forward pass are all reachable only behind a session, so production parity stays a
+# blocker row and the unit is reported WIRED_WRITE, never VERIFIED. Nothing was written to production.

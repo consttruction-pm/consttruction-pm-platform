@@ -1186,3 +1186,177 @@ def test_checkout_holder_blocks_activity_and_wbs_writes_with_409(tmp_path):
     )
     assert status == "409 Conflict"
     assert body["code"] == "PROJECT_CHECKED_OUT_BY_OTHER"
+
+
+def _seed_started_activity(app, *, activity_type="Task Dependent", actual_start="2026-10-05"):
+    """A WBS root plus one activity that satisfies Help's suspend precondition."""
+
+    status, _ = _request(
+        app,
+        "POST",
+        "/api/projects/p1/p6/wbs",
+        {
+            "contract_version": P6_WBS_MASTER_API_VERSION,
+            "wbs_id": "W-ROOT",
+            "parent_kind": "project",
+            "parent_wbs_id": None,
+            "code": "1",
+            "name": "Project Root",
+            "sequence_number": 0,
+        },
+    )
+    assert status == "201 Created"
+    payload = {
+        "contract_version": "p6-activity-master-api.v1",
+        "activity_id": "A-SUS",
+        "name": "Excavate Footings",
+        "activity_type": activity_type,
+        "status": "In Progress",
+        "status_code": "Active",
+        "duration_value": "10",
+        "duration_unit": "working-day",
+        "duration_type": "Fixed Duration & Units",
+        "wbs_id": "W-ROOT",
+    }
+    if actual_start is not None:
+        payload["actual_start"] = actual_start
+    status, created = _request(app, "POST", "/api/projects/p1/p6/activities", payload)
+    assert status == "201 Created", created
+    return "/api/projects/p1/p6/activities/A-SUS"
+
+
+def test_suspend_and_resume_dates_persist_under_revision_control(tmp_path):
+    """Help Ch. 6 printed 16 of 61 (PDF 278): enter a Suspend date, then a Resume date."""
+
+    app, _repo, connection = _app(db_path=str(tmp_path / "cubi-suspend.sqlite"))
+    path = _seed_started_activity(app)
+
+    status, suspended = _request(
+        app,
+        "PATCH",
+        path,
+        {"contract_version": "p6-activity-master-api.v1", "expected_revision": 1, "suspend_date": "2026-10-08"},
+    )
+    assert status == "200 OK", suspended
+    assert suspended["activity"]["suspend_date"] == "2026-10-08"
+    assert suspended["activity"]["resume_date"] is None
+    assert suspended["activity"]["record_revision"] == 2
+
+    # The pair is a partial PATCH field like every other date: an omitted key preserves.
+    status, untouched = _request(
+        app,
+        "PATCH",
+        path,
+        {"contract_version": "p6-activity-master-api.v1", "expected_revision": 2, "name": "Excavate footings"},
+    )
+    assert status == "200 OK", untouched
+    assert untouched["activity"]["suspend_date"] == "2026-10-08"
+
+    status, resumed = _request(
+        app,
+        "PATCH",
+        path,
+        {"contract_version": "p6-activity-master-api.v1", "expected_revision": 3, "resume_date": "2026-10-14"},
+    )
+    assert status == "200 OK", resumed
+    assert (resumed["activity"]["suspend_date"], resumed["activity"]["resume_date"]) == (
+        "2026-10-08",
+        "2026-10-14",
+    )
+
+    # An explicit null clears, and a separate connection proves it is the stored row.
+    status, cleared = _request(
+        app,
+        "PATCH",
+        path,
+        {
+            "contract_version": "p6-activity-master-api.v1",
+            "expected_revision": 4,
+            "suspend_date": None,
+            "resume_date": None,
+        },
+    )
+    assert status == "200 OK", cleared
+    assert cleared["activity"]["suspend_date"] is None
+    assert cleared["activity"]["resume_date"] is None
+
+    connection.commit()
+    persisted = SQLiteActivityMasterRepository(sqlite3.connect(str(tmp_path / "cubi-suspend.sqlite"))).get(
+        BackendScope("t1", "p1", 2), "A-SUS"
+    )
+    assert persisted is not None
+    assert (persisted.suspend_date, persisted.resume_date) == (None, None)
+
+
+def test_suspend_and_resume_refusals_leave_the_stored_pair_alone(tmp_path):
+    app, _repo, _connection = _app(db_path=str(tmp_path / "cubi-suspend-refuse.sqlite"))
+    path = _seed_started_activity(app)
+    base = {"contract_version": "p6-activity-master-api.v1"}
+
+    status, body = _request(
+        app, "PATCH", path, {**base, "expected_revision": 1, "resume_date": "2026-10-09"}
+    )
+    assert status == "400 Bad Request", body
+    assert body["code"] == "RESUME_DATE_WITHOUT_SUSPEND_DATE"
+
+    status, body = _request(app, "PATCH", path, {**base, "expected_revision": 1, "suspend_date": "2026-10-05"})
+    assert status == "400 Bad Request", body
+    assert body["code"] == "SUSPEND_DATE_NOT_AFTER_ACTUAL_START"
+
+    status, body = _request(app, "PATCH", path, {**base, "expected_revision": 1, "suspend_date": "not-a-date"})
+    assert status == "400 Bad Request", body
+    assert body["code"] == "INVALID_SUSPEND_DATE"
+
+    status, stored = _request(
+        app, "PATCH", path, {**base, "expected_revision": 1, "suspend_date": "2026-10-08"}
+    )
+    assert status == "200 OK", stored
+    assert stored["activity"]["record_revision"] == 2
+
+    status, body = _request(
+        app,
+        "PATCH",
+        path,
+        {**base, "expected_revision": 2, "suspend_date": "2026-10-16", "resume_date": "2026-10-15"},
+    )
+    assert status == "400 Bad Request", body
+    assert body["code"] == "RESUME_DATE_NOT_AFTER_SUSPEND_DATE"
+
+    status, reread = _request(
+        app, "PATCH", path, {**base, "expected_revision": 2, "name": "no-op rename"}
+    )
+    assert status == "200 OK", reread
+    assert (reread["activity"]["suspend_date"], reread["activity"]["resume_date"]) == ("2026-10-08", None)
+    assert reread["activity"]["record_revision"] == 3
+
+
+def test_an_activity_without_an_actual_start_cannot_be_suspended(tmp_path):
+    """Help's Note: "The activity must have an actual start date before you can record a suspend date." """
+
+    app, _repo, _connection = _app(db_path=str(tmp_path / "cubi-suspend-nostart.sqlite"))
+    path = _seed_started_activity(app, actual_start=None)
+
+    status, body = _request(
+        app,
+        "PATCH",
+        path,
+        {"contract_version": "p6-activity-master-api.v1", "expected_revision": 1, "suspend_date": "2026-10-08"},
+    )
+    assert status == "400 Bad Request", body
+    assert body["code"] == "SUSPEND_DATE_REQUIRES_ACTUAL_START"
+
+
+def test_suspend_dates_are_refused_on_activity_types_help_excludes(tmp_path):
+    """Help restricts the pair to Task Dependent and Resource Dependent activities."""
+
+    app, _repo, _connection = _app(db_path=str(tmp_path / "cubi-suspend-type.sqlite"))
+    path = _seed_started_activity(app, activity_type="Level of Effort")
+
+    status, body = _request(
+        app,
+        "PATCH",
+        path,
+        {"contract_version": "p6-activity-master-api.v1", "expected_revision": 1, "suspend_date": "2026-10-08"},
+    )
+    assert status == "400 Bad Request", body
+    assert body["code"] == "SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT"

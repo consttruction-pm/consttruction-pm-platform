@@ -1,0 +1,40 @@
+
+[01] Edit > Find reaches the menu, the rail and the shortcut catalogue
+  captured edit-find-v26\01-edit-find-reach.png
+  PASS 01. Edit > Find reaches the menu, the rail and the shortcut catalogue
+
+[02] Ctrl+F opens the dialog for the active window, not the activity filter
+  captured edit-find-v26\02-find-in-register-window.png
+  PASS 02. Ctrl+F opens the dialog for the active window, not the activity filter
+
+[03] Find reaches an activity row the table has not painted, and the reveal opens its branch
+  captured edit-find-v26\03-find-reveals-unpainted-row.png
+  PASS 03. Find reaches an activity row the table has not painted, and the reveal opens its branch
+
+[04] Find Next walks the occurrences and wraps after the dialog is closed
+  captured edit-find-v26\04-find-next-wraps.png
+  PASS 04. Find Next walks the occurrences and wraps after the dialog is closed
+
+[05] Match case is the user's choice, and changes the result set
+  captured edit-find-v26\05-find-match-case.png
+  PASS 05. Match case is the user's choice, and changes the result set
+
+[06] a blank value refuses, an absent value says so, and neither writes
+  captured edit-find-v26\06-find-refusals.png
+  PASS 06. a blank value refuses, an absent value says so, and neither writes
+
+[07] a register window searches its own rows and names the cell that matched
+  captured edit-find-v26\07-find-register-rows.png
+  PASS 07. a register window searches its own rows and names the cell that matched
+
+[08] the WBS window searches code and name and selects the node
+  captured edit-find-v26\08-find-wbs-node.png
+  PASS 08. the WBS window searches code and name and selects the node
+
+[09] the Persian dialog reads right-to-left and carries no English string
+  captured edit-find-v26\09-find-fa-rtl.png
+  PASS 09. the Persian dialog reads right-to-left and carries no English string
+
+All 9 edit-find scenarios passed
+
+report: 9/9 scenarios passed -> C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\apps\web\e2e\artifacts\edit-find-v26\report.json

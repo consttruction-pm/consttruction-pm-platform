@@ -334,8 +334,9 @@ def _progress(
 
     limitations: list[str] = []
     actual_duration_days = 0
+    counted_from: date | datetime | None = None
     if actual_start is not None:
-        actual_duration_days = day_counter.count(actual_start, measured_on)
+        counted_from = actual_start
     elif total_actual_units > 0:
         # Work was recorded with no actual start: the run is about to set one to the
         # first period in the window, so the elapsed count starts at the same date and
@@ -345,7 +346,18 @@ def _progress(
             (anchor for anchor in anchors if anchor is not None), default=None
         )
         if first_period is not None:
-            actual_duration_days = day_counter.count(first_period, measured_on)
+            counted_from = first_period
+
+    if counted_from is not None:
+        elapsed = day_counter.count(counted_from, measured_on)
+        suspended = _suspended_nonwork_days(
+            suspend_date=inputs.activity.suspend_date,
+            resume_date=inputs.activity.resume_date,
+            counted_from=counted_from,
+            measured_on=measured_on,
+            day_counter=day_counter,
+        )
+        actual_duration_days = max(0, elapsed - suspended)
 
     planned = _decimal(inputs.planned_units)
     if planned is not None and planned > 0:
@@ -371,6 +383,41 @@ def _progress(
 
     limitations.append(LIMITATION_PROGRESS_BASIS_MISSING)
     return None, actual_duration_days, BASIS_NO_PROGRESS, limitations
+
+
+def _suspended_nonwork_days(
+    *,
+    suspend_date: date | datetime | None,
+    resume_date: date | datetime | None,
+    counted_from: date | datetime,
+    measured_on: date,
+    day_counter: CalendarDayCounter,
+) -> int:
+    """Working days an activity lost to its suspension, inside the elapsed window.
+
+    Help (G57535-02), Ch. 6 *Suspend or resume an activity's progress*, printed page 16
+    of 61 (PDF page 278): "When you enter a suspend or resume date, the activity is
+    suspended or resumed at the beginning of the specified day", and "The amount of time
+    an activity's progress is suspended is considered nonworktime based on activity and
+    resource calendar definitions." Both halves fix the interval: the suspend day is
+    already nonwork and the resume day is work again, so the excluded span is
+    ``[suspend, resume)``. With no resume date the suspension is still running and
+    reaches the data date; a suspension dated after the data date has consumed no
+    elapsed time yet and excludes nothing, which is why the result is clamped per side
+    rather than counted whole.
+    """
+
+    if suspend_date is None:
+        return 0
+    first = max(_date_of(suspend_date), _date_of(counted_from))
+    last = (
+        measured_on
+        if resume_date is None
+        else min(measured_on, _date_of(resume_date) - timedelta(days=1))
+    )
+    if first > last:
+        return 0
+    return max(0, day_counter.count(first, last))
 
 
 def _period_start(row: P6ActivityPeriodActual) -> date | None:

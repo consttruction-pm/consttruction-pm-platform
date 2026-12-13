@@ -7,7 +7,7 @@ import {
   readPageSetupForm,
   type PageSetup,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
   defaultScheduleCheckSettings,
   isScheduleCheckTab,
@@ -259,6 +259,10 @@ export type DesktopCommand =
   // Help p.66: File > Page Setup opens the page-setup dialog, which decides the
   // paper the printed layout goes on.
   | "dialog.page-setup"
+  // Help v26 "Using Hot Keys" Alt-V, X (engineering-v26/pages.txt:2119, PDF p.44 / printed
+  // p.15 of 93): View > Chart Box Template edits the ordered, sized element list every chart
+  // box paints ("Chart Box Template dialog box", pages.txt:29783-29795).
+  | "dialog.chart-box-template"
   // Help p.34 + the Tools toolbar row: Tools > Check Schedule opens the Check
   // Schedule parameter sheet, whose Check Schedule button runs the analysis.
   | "dialog.check-schedule"
@@ -781,6 +785,10 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "edit.assign.successors": "s", // Help: Alt+E, I, S
   // View (Alt+V)
   "view.fields": "o", // Help: Layout
+  // Help v26 "Using Hot Keys" (pages.txt:2119, PDF p.44 / printed p.15) binds Alt+V, X to
+  // View > Chart Box Template. No CUBI View row claims x — the View block uses o, y, f, g, m,
+  // n, s, e, c, z, w, h, b, u, l, t, a, r, p, d — so the documented row takes its letter.
+  "view.chart-box": "x", // Help: Alt+V, X Chart Box Template
   // Help's own chord for the register is Alt+V, O (View, Layout, Open), but this shell spends 'o'
   // on the Columns row above, so the register takes the next free letter of "laYouts" rather than
   // stealing a documented row's key.
@@ -1171,11 +1179,16 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
             },
           ],
         },
-        { id: "edit.find", label: { en: "Find activities…", fa: "یافتن فعالیت‌ها…" }, command: "edit.find", shortcut: "Ctrl+F" },
-        // Help v26 lists Find (Alt+E, F) and Find Next (Alt+E, N) as separate Edit
-        // rows, and F3 repeats the Find. Both run real commands here: Find places
-        // the caret in the activity filter, Find Next steps through the filtered
-        // result set the grid is showing.
+        // Help v26 prints Find as "Opens the Find dialog box… you can search for a value you specify
+        // in the active window" with the window column `All` (pages.txt:3011-3015, printed p.30, and
+        // the same sentence against Ctrl+F / Edit > Find on printed p.63 at pages.txt:5056-5060). The
+        // Edit-menu table on printed p.14 gives the chord `Alt-E, F` (pages.txt:2089). The row is
+        // therefore labelled Find, not "Find activities": it searches whichever window is active.
+        { id: "edit.find", label: { en: "Find…", fa: "یافتن…" }, command: "edit.find", shortcut: "Ctrl+F" },
+        // Help v26 lists Find Next (Alt-E, N, pages.txt:2090, and F3, pages.txt:5070) as a separate
+        // Edit row that repeats "the search criteria you previously entered in the Find dialog box".
+        // Both rows run real commands here: Find opens the dialog for the active window, Find Next
+        // steps to the next occurrence of that remembered criteria and wraps at the last one.
         { id: "edit.find-next", label: { en: "Find Next", fa: "یافتن مورد بعدی" }, command: "edit.find-next", shortcut: "F3" },
         // Help v26 pages.txt:3030-3032 and 5074-5076 keep Replace with Find: it replaces the text
         // found in the search results, so it is disabled on a surface with no rows to search.
@@ -1230,6 +1243,11 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "view.timescale", label: { en: "Timescale…", fa: "مقیاس زمانی…" }, command: "dialog.timescale" },
         { id: "view.bars", label: { en: "Bar Styles…", fa: "سبک میله‌ها…" }, command: "dialog.bars" },
         { id: "view.font-row", label: { en: "Table Font and Row…", fa: "قلم و ردیف جدول…" }, command: "dialog.font-row" },
+        // Help v26 lists this row in View ("Using Hot Keys", pages.txt:2119) and describes
+        // the sheet in "Chart Box Template dialog box" (pages.txt:29783-29795): an ordered
+        // list of data elements with a width, a height and a total, edited through Add /
+        // Delete / Shift Up / Shift Down, previewed in a Sample Box.
+        { id: "view.chart-box", label: { en: "Chart Box Template…", fa: "الگو کادر نمودار…" }, command: "dialog.chart-box-template" },
         { id: "view.preferences", label: { en: "User Preferences…", fa: "ترجیحات کاربر…" }, command: "dialog.user-preferences" },
         { id: "view.line-numbers", label: { en: "Line Numbers", fa: "شمارهٔ ردیف" }, command: "view.line-numbers", checked: presentation.table.lineNumbers },
         { id: "view.title-bar", label: { en: "Title Bar", fa: "نوار عنوان" }, command: "view.title-bar", checked: presentation.chrome.titleBar },
@@ -1522,7 +1540,10 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, window: "issues" },
         separator("tools.sep1"),
         { id: "tools.forms", label: { en: "Forms & Workflows…", fa: "فرم‌ها و گردش‌کار…" }, command: "forms.open" },
-        { id: "tools.search", label: { en: "Search activities", fa: "جست‌وجوی فعالیت‌ها" }, command: "edit.find", shortcut: "Ctrl+F" },
+        // The Tools row runs the same command as Edit > Find, and Help's Find searches "a value you
+        // specify in the active window" (pages.txt:3011-3015), so the row cannot promise a search of
+        // activities only — it opens whatever window the user is standing in.
+        { id: "tools.search", label: { en: "Find…", fa: "یافتن…" }, command: "edit.find", shortcut: "Ctrl+F" },
         { id: "tools.preferences", label: { en: "User Preferences…", fa: "ترجیحات کاربر…" }, command: "dialog.user-preferences" },
         // Help p.16 makes Tools > Reports a flyout with three real rows: Reports
         // (the stored-definition window), Report Groups and Batch Reports. All
@@ -1651,7 +1672,7 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.copy", label: { en: "Copy", fa: "کپی" }, title: { en: "Copy the selected activities", fa: "کپی فعالیت‌های انتخاب‌شده" }, command: "edit.copy", shortcut: "Ctrl+C", disabledReason: editSelectionReason, icon: "copy", group: "edit", windows: ["schedule"] },
     { id: "toolbar.paste", label: { en: "Paste", fa: "چسباندن" }, title: { en: "Paste the clipboard into the selected WBS", fa: "چسباندن کلیپ‌بورد در WBS انتخاب‌شده" }, command: "edit.paste", shortcut: "Ctrl+V", disabledReason: pasteReason, icon: "paste", group: "edit", windows: ["schedule"] },
     { id: "toolbar.delete", label: { en: "Delete", fa: "حذف" }, title: { en: "Delete the selected activities", fa: "حذف فعالیت‌های انتخاب‌شده" }, command: "edit.delete", shortcut: "Del", disabledReason: editSelectionReason, icon: "delete", group: "edit", windows: ["schedule"] },
-    { id: "toolbar.find", label: { en: "Find", fa: "یافتن" }, title: { en: "Find activities", fa: "یافتن فعالیت‌ها" }, command: "edit.find", shortcut: "Ctrl+F", icon: "find", group: "edit" },
+    { id: "toolbar.find", label: { en: "Find", fa: "یافتن" }, title: { en: "Find in the active window", fa: "یافتن در پنجرهٔ فعال" }, command: "edit.find", shortcut: "Ctrl+F", icon: "find", group: "edit" },
     // Help v26 pages.txt:3030 puts Replace on the Find Toolbar, available in all windows, so it
     // follows Find here rather than the row-selection buttons that only make sense in a schedule.
     { id: "toolbar.replace", label: { en: "Replace", fa: "جایگزینی" }, title: { en: "Replace text found in the search results", fa: "جایگزینی متن یافت‌شده در نتایج جست‌وجو" }, command: "edit.replace", shortcut: "Ctrl+R", icon: "replace", group: "edit", disabledReason: caps.hasActivities ? undefined : why(REASONS.replace) },
@@ -1673,6 +1694,9 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.group-wbs", label: { en: "Group WBS", fa: "گروه WBS" }, title: { en: "Group activities by WBS", fa: "گروه‌بندی فعالیت‌ها بر اساس WBS" }, command: "edit.group-wbs", active: caps.groupByWbs, icon: "group", group: "layout", windows: ["schedule"] },
     { id: "toolbar.line-numbers", label: { en: "Line Numbers", fa: "شمارهٔ ردیف" }, title: { en: "Show or hide row numbers in the activity table", fa: "نمایش یا پنهان‌کردن شمارهٔ ردیف در جدول فعالیت‌ها" }, command: "view.line-numbers", active: presentation.table.lineNumbers, icon: "lineNumbers", group: "layout", windows: ["schedule"] },
     { id: "toolbar.font-row", label: { en: "Table Font", fa: "قلم جدول" }, title: { en: "Table font, colours and row height", fa: "قلم، رنگ و ارتفاع ردیف جدول" }, command: "dialog.font-row", icon: "rowHeight", group: "layout", windows: ["schedule"] },
+    // Help v26's Top Layout Toolbar row "Chart Box Template" (extract-help-toolbars scan,
+    // help-toolbar-register.tsv line 139; the same command View > Chart Box Template reaches).
+    { id: "toolbar.chart-box", label: { en: "Chart Box", fa: "کادر نمودار" }, title: { en: "Chart box elements, widths and order", fa: "عناصر، عرض و ترتیب کادر نمودار" }, command: "dialog.chart-box-template", icon: "chartBox", group: "layout", windows: ["wbs"] },
     { id: "toolbar.preferences", label: { en: "User Preferences", fa: "ترجیحات کاربر" }, title: { en: "User preferences for the table and bars", fa: "ترجیحات کاربر برای جدول و میله‌ها" }, command: "dialog.user-preferences", icon: "settings", group: "layout" },
 
     // Display: view-only adjustments that never change stored data.
@@ -1918,7 +1942,7 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   { id: "shortcut.paste", label: { en: "Paste", fa: "چسباندن" }, keys: "Ctrl+V", chord: { key: "v", ctrlOrMeta: true }, command: "edit.paste", requires: { test: (caps) => caps.canWrite && caps.hasClipboard, reason: REASONS.clipboard } },
   { id: "shortcut.delete", label: { en: "Delete activity", fa: "حذف فعالیت" }, keys: "Del", chord: { key: "Delete" }, command: "edit.delete", requires: { test: (caps) => caps.canWrite && caps.hasSelectedActivity, reason: REASONS.noSelection } },
   { id: "shortcut.insert", label: { en: "Insert activity", fa: "درج فعالیت" }, keys: "Ins", chord: { key: "Insert" }, command: "project.add-activity", requires: { test: (caps) => caps.hasWbs, reason: REASONS.noWbs } },
-  { id: "shortcut.find", label: { en: "Find activities", fa: "یافتن فعالیت‌ها" }, keys: "Ctrl+F", chord: { key: "f", ctrlOrMeta: true }, command: "edit.find" },
+  { id: "shortcut.find", label: { en: "Find in the active window", fa: "یافتن در پنجرهٔ فعال" }, keys: "Ctrl+F", chord: { key: "f", ctrlOrMeta: true }, command: "edit.find" },
   { id: "shortcut.select-all", label: { en: "Select all visible activities", fa: "انتخاب همهٔ فعالیت‌های نمایان" }, keys: "Ctrl+A", chord: { key: "a", ctrlOrMeta: true }, command: "edit.select-all", requires: { test: (caps) => caps.hasActivities, reason: REASONS.noActivities } },
   { id: "shortcut.find-next", label: { en: "Find next", fa: "یافتن مورد بعدی" }, keys: "F3", chord: { key: "F3" }, command: "edit.find-next" },
   { id: "shortcut.refresh", label: { en: "Refresh project data", fa: "به‌روزرسانی داده‌های پروژه" }, keys: "F5", chord: { key: "F5" }, command: "workspace.refresh" },
@@ -2177,6 +2201,14 @@ export function renderDesktopShell(
   shortcutCaptureByHost.delete(host);
   const openFilter = host.querySelector<HTMLDialogElement>('dialog[data-desktop-dialog="filters"]');
   const filterSnapshot = openFilter?.open ? captureFilterDialog(openFilter) : null;
+  // A render replaces every dialog node it holds, and a layout write renders twice: once for the
+  // change and again when the stored revision comes back. The dialog submit handler reopens after
+  // the first of those, so the second one used to leave the user's open dialog closed underneath
+  // them - which is what a Chart Box Template Add/Delete looks like when it "works" and vanishes.
+  // Whatever was on screen is carried across the render onto the node this render produced, without
+  // notifying the host (the same boundary that keeps the wizard's reopen from recursing).
+  const openBeforeRender = host.querySelector<HTMLDialogElement>("dialog[data-desktop-dialog][open]");
+  const openNameBeforeRender = openBeforeRender?.dataset.desktopDialog ?? null;
   const layout = state.layout ?? { groupBy: state.capabilities.groupByWbs ? "wbs" : "none", ganttScale: "day", showRelationships: true, density: "compact" };
   const chrome = {
     locale: state.locale,
@@ -2231,6 +2263,10 @@ export function renderDesktopShell(
       restoreFilterDialog(dialog, filterSnapshot);
       if (!dialog.open) dialog.showModal();
     }
+  }
+  if (openNameBeforeRender && openNameBeforeRender !== "filters") {
+    const again = host.querySelector<HTMLDialogElement>(`dialog[data-desktop-dialog="${openNameBeforeRender}"]`);
+    if (again && !again.open) openDialog(host, openNameBeforeRender as DesktopDialogName, { notify: false });
   }
   syncFullscreenControls();
 }
@@ -2399,6 +2435,10 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // list. Distinct from publish-announcement, which is the Project Web Site row (K103).
   | "publish-activity-layouts"
   | "publish-tracking-layouts"
+  // View > Chart Box Template (Help v26 pages.txt:29783-29795): the ordered, sized element
+  // list a chart box paints. Distinct from the User Preferences fieldset, which only ticks
+  // which types appear and cannot set a width, a height or an order.
+  | "chart-box-template"
   | "publish-announcement";
 
 type FilterDialogSnapshot = {
@@ -2651,6 +2691,10 @@ function openDialog(
   // The preferences dialog previews its Examples and Samples live, so it has to
   // be rendered from the current controls the moment it opens.
   if (name === "user-preferences") syncPreferenceSamples(dialog);
+  // The chart box grid is the same case one step further on: every list action re-renders the
+  // dialog under the same control names, and the browser hands the new inputs the values the user
+  // last typed rather than the ones this render declared. The dialog is shown from its own markup.
+  if (name === "chart-box-template") syncChartBoxInputs(dialog);
 }
 
 /** Opens a layout dialog from another region (for example the Gantt command bar). */
@@ -2689,6 +2733,7 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.font-row": return "font-row";
     case "dialog.user-preferences": return "user-preferences";
     case "dialog.page-setup": return "page-setup";
+    case "dialog.chart-box-template": return "chart-box-template";
     case "dialog.check-schedule": return "check-schedule";
     case "dialog.report-wizard": return "report-wizard";
     case "dialog.report-groups": return "report-groups";
@@ -2883,6 +2928,9 @@ function bindHost(host: HTMLElement): void {
         Bars: "dialog.bars",
         "Bar Chart Options": "dialog.bars",
         "Table Font and Row": "dialog.font-row",
+        // Help v26 pages.txt:7180 spells the same path in words: "choose View, Chart Box
+        // Template, then an information type".
+        "Chart Box Template": "dialog.chart-box-template",
         "User Preferences": "dialog.user-preferences",
         "Line Numbers": "view.line-numbers",
       };

@@ -636,7 +636,11 @@ class PreviewRepositories:
         rate_service = P6ResourceRateApplicationService(rates, transaction_manager)
         settings = SQLiteProjectScheduleSettingsRepository(connection)
         fields = SQLiteP6FieldRegistryRepository(connection)
-        field_service = P6FieldRegistryApplicationService(fields, transaction_manager)
+        field_service = P6FieldRegistryApplicationService(
+            fields,
+            transaction_manager,
+            presentation_initializer=lambda scope: backfill_curated_fields(fields, scope),
+        )
         formula_definitions = SQLiteP6FormulaDefinitionRepository(connection)
         formula_definition_service = P6FormulaDefinitionApplicationService(
             formula_definitions, transaction_manager
@@ -888,6 +892,26 @@ def seed_presentation(repositories: PreviewRepositories, scope: BackendScope) ->
             },
         )
     )
+
+
+def backfill_curated_fields(fields, scope: BackendScope) -> None:
+    """Add the curated fields a project was seeded without; never rewrite its layout.
+
+    The preview seeds the catalogue only when a project is created, so a database written
+    before an id joined ``CURATED_FIELD_IDS`` serves a registry that lacks it, and the
+    Columns dialog can offer no such column -- the field is persisted and served in the
+    read model, yet unreachable from the table. Production avoids that by passing
+    ``ensure_project_presentation`` as the service's ``presentation_initializer``; this is
+    the same idea scoped to the catalogue, so an existing demo project gains only what it
+    is missing and its persisted column order stays untouched.
+    """
+
+    seeded = {entry.field.field_id for entry in fields.list_fields(scope, REGISTRY_VERSION)}
+    missing = tuple(field_id for field_id in CURATED_FIELD_IDS if field_id not in seeded)
+    if missing:
+        fields.ensure_catalog(
+            scope, REGISTRY_VERSION, tuple(get_field(field_id) for field_id in missing)
+        )
 
 
 PREVIEW_INTERCHANGE_FORMAT = P6MappingFormat.PRIMAVERA_XML

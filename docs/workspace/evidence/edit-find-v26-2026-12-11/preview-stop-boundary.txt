@@ -1,0 +1,13 @@
+Preview-server boundary for the UTIL-002d witness runs (derived, not hand-written).
+
+preview-002d-2.log = the server that served witness runs 9-11. Last three access lines, then the file ends:
+127.0.0.1 - [11/Dec/2026 12:34:42] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [11/Dec/2026 12:34:42] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [11/Dec/2026 12:34:42] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+
+Line count of that log: 2005.
+
+preview-002d-3.log = the same command restarted on the same SQLite file before witness runs 12-13. First three access lines:
+127.0.0.1 - [12/Dec/2026 02:12:40] "GET /preview/health HTTP/1.1" 200 767
+127.0.0.1 - [12/Dec/2026 02:12:50] "GET /app?view=live HTTP/1.1" 302 0
+127.0.0.1 - [12/Dec/2026 02:12:50] "GET /login?next=%2Fapp%3Fview%3Dlive HTTP/1.1" 200 2225
