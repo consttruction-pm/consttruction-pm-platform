@@ -47,13 +47,19 @@ if (blows.length) {
 
 const scenarios = art.scenarios || [];
 const byId = Object.fromEntries(scenarios.map((entry) => [entry.id, entry]));
-for (const id of ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]) {
+for (const id of ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"]) {
   if (!byId[id]) blows.push(`scenario ${id} is missing from the artifact`);
 }
 if (blows.length) {
   console.error(`ABORT: the artifact is incomplete: ${blows.join("; ")}`);
   process.exit(1);
 }
+
+// S9 only means something if a read actually landed while the dialog was open and a repaint came
+// with it; a run where the page happened to be idle would otherwise read as a clean pass.
+const s9 = byId.S9;
+if (!(Number(s9.fetchesWhileOpen) >= 1)) console.error("NOTE: S9 recorded no read resolving while the dialog was open; the carry is untested by that run.");
+if (!(Number(s9.writesWhileOpen) >= 1)) console.error("NOTE: S9 recorded no shell repaint while the dialog was open; the carry is untested by that run.");
 
 const framesOnDisk = fs.readdirSync(framesDir).filter((name) => name.endsWith(".png")).sort();
 const reported = (art.screenshots || []).map((shot) => path.basename(typeof shot === "string" ? shot : shot.file || shot.path || "")).filter(Boolean);
@@ -160,8 +166,19 @@ p(`${code(byId.S8.storedTop)}. Cancel is a \`type="button"\`, so no submit reach
 p("all; Help gives the same button the same contract elsewhere in this dialog family");
 p("(`pages.txt:30296`, `:36870`: \"close the dialog box without saving changes\").");
 p();
-p("## Bundle provenance");
+p("## A background read that lands while the dialog is open (S9)");
 p();
+p("The document was reloaded with 1100 ms of emulated network latency so that the boot reads resolve");
+p(`*after* the dialog is on screen: ${byId.S9.fetchesWhileOpen} read(s) answered while it was open, the last`);
+p(`being \`${one(byId.S9.lastUrl)}\`, and ${byId.S9.writesWhileOpen} shell repaint(s) carrying this dialog landed`);
+p("in the same window. This is the class of render that used to answer a real pointer press with a node");
+p("that had already been thrown away, so the run holds the button down across it deliberately.");
+p(`With the mouse still down the on-screen dialog was the node stamped when it opened`);
+p(`(${code(byId.S9.sameNodeDuring)}), still showing the Margins tab (${code(byId.S9.tabBeforeRelease)}) and the`);
+p(`typed margin (${code(byId.S9.typedTopDuring)}); the release moved it to ${code(byId.S9.tabAfterRelease)}, and the`);
+p(`read's own value reached the page in the same window (${code(one(byId.S9.dataDateCell))}).`);
+p();
+p("## Bundle provenance");
 p(`Fingerprint \`${art.bundleFingerprint}\` over ${bundles.length} built bundles; each was hashed on disk`);
 p("and again as the preview served it.");
 p();

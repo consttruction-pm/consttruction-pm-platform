@@ -281,6 +281,70 @@ async function closeDialog(page) {
 }
 
 /**
+ * The two hooks S9 observes through, installed on the next document so they exist before the boot
+ * reads are issued. The innerHTML setter names every write that carries this dialog; fetch counts the
+ * reads that resolved while it was on screen. Together they keep the scenario honest: with no read
+ * landing in the window, "the dialog was not disturbed" would be true of any page at any time.
+ */
+const RENDER_WATCH = `(() => {
+  const selector = ${JSON.stringify(DIALOG)};
+  window.__cb29watch = { t0: performance.now(), writes: [], fetchesWhileOpen: 0, lastUrl: null, node: null, openedAt: null };
+  const onScreen = () => {
+    const dialog = document.querySelector(selector);
+    return Boolean(dialog && dialog.open);
+  };
+  const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  Object.defineProperty(Element.prototype, "innerHTML", {
+    configurable: true,
+    get: descriptor.get,
+    set(value) {
+      if (typeof value === "string" && value.includes(${JSON.stringify('data-desktop-dialog="page-setup"')})) {
+        window.__cb29watch.writes.push({ t: Math.round(performance.now() - window.__cb29watch.t0), openBefore: onScreen() });
+      }
+      descriptor.set.call(this, value);
+    },
+  });
+  const nativeFetch = window.fetch;
+  window.fetch = function (input) {
+    const url = typeof input === "string" ? input : (input && (input.url || input.href)) || String(input);
+    return nativeFetch.apply(this, arguments).then((response) => {
+      if (onScreen()) {
+        window.__cb29watch.fetchesWhileOpen += 1;
+        window.__cb29watch.lastUrl = String(url).slice(0, 70);
+      }
+      return response;
+    });
+  };
+  return true;
+})()`;
+
+/** What the watch saw, plus the state a person would notice if the dialog changed under them. */
+function watchRead(page, tag) {
+  return pageEval(page, `(() => {
+    const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+    const held = window.__cb29watch.node;
+    const cells = [...document.querySelectorAll("[data-statusbar] .cp-statusbar-cell")].map((cell) => cell.textContent.trim());
+    return {
+      tag: ${JSON.stringify(tag)},
+      open: dialog ? Boolean(dialog.open) : null,
+      sameNode: dialog === held,
+      heldConnected: held ? held.isConnected : null,
+      tabField: dialog?.querySelector('input[name="pageSetupTab"]')?.value ?? null,
+      panels: [...(dialog?.querySelectorAll("[data-page-setup-panel]") ?? [])].map((panel) => [
+        panel.getAttribute("data-page-setup-panel"), panel.hasAttribute("hidden"),
+      ]),
+      typedTop: dialog?.querySelector('input[name="pageSetupMarginTop"]')?.value ?? null,
+      dataDateCell: cells[1] ?? null,
+      writes: window.__cb29watch.writes.length,
+      writesWhileOpen: window.__cb29watch.writes.filter((write) => write.openBefore).length,
+      fetchesWhileOpen: window.__cb29watch.fetchesWhileOpen,
+      lastUrl: window.__cb29watch.lastUrl,
+      openedAt: window.__cb29watch.openedAt,
+    };
+  })()`);
+}
+
+/**
  * Real pointer click on a control inside the open dialog. A person scrolls a tall dialog before
  * they click a tab, so the control is brought into view first; the box is then read until it stops
  * moving, because the dialog animates open and a pointer aimed at pre-animation coordinates lands
@@ -654,6 +718,89 @@ async function main() {
       return { before: before.css, after: after.css, storedTop: storedTopAfter };
     });
 
+    await scenario("S9", "a read that lands while the dialog is open does not rebuild it away from the person", async () => {
+      new Function(RENDER_WATCH);
+      await page.cdp.send("Network.enable");
+      const installed = await page.cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: RENDER_WATCH });
+      // The network is slowed so the boot reads are certain to resolve after the dialog is on screen.
+      // In an unslowed window the page can be idle for the whole scenario, and "nothing disturbed the
+      // dialog" would then be true of any code, fixed or not.
+      await page.cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 1100, downloadThroughput: -1, uploadThroughput: -1 });
+      try {
+        await page.reload(".cp-p6 #workspace", "workspace after a slowed reload");
+        await openPageSetup(page, "menu");
+        const openedAt = await pageEval(page, `(() => {
+          window.__cb29watch.node = document.querySelector(${JSON.stringify(DIALOG)});
+          window.__cb29watch.openedAt = Math.round(performance.now() - window.__cb29watch.t0);
+          return window.__cb29watch.openedAt;
+        })()`);
+        note("dialog node stamped at ms after boot", openedAt);
+        await press(page, '[data-page-setup-tab="margins"]');
+        await typeNumber(page, "pageSetupMarginTop", 9);
+        // Press the Page tab and hold the button down through the render that the slowed read queues.
+        // A rebuilt dialog answers the release with a node the press never touched, and the page sees
+        // a mouse-down with no click - which is what a person reads as the button not working.
+        const aim = await pageEval(page, `(() => {
+          const element = document.querySelector(${JSON.stringify(`${DIALOG} [data-page-setup-tab="page"]`)});
+          if (!element) return { error: "missing" };
+          element.scrollIntoView({ block: "start", inline: "nearest" });
+          const box = element.getBoundingClientRect();
+          const x = Math.round(box.left + box.width / 2);
+          const y = Math.round(box.top + box.height / 2);
+          const hit = document.elementFromPoint(x, y);
+          return {
+            x, y,
+            box: [Math.round(box.left), Math.round(box.top), Math.round(box.width), Math.round(box.height)],
+            hit: hit === element || element.contains(hit) ? "self" : (hit?.tagName?.toLowerCase?.() ?? String(hit)),
+          };
+        })()`);
+        note("held press aims at", aim);
+        assert(!aim.error && aim.hit === "self", `held press target is ${aim.error ?? aim.hit}`);
+        await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: aim.x, y: aim.y, button: "left", clickCount: 1 });
+        let waited = 0;
+        let landing = 0;
+        while (waited < 6000) {
+          landing = await pageEval(page, "(() => window.__cb29watch.fetchesWhileOpen)()");
+          if (landing >= 1) break;
+          await sleep(200);
+          waited += 200;
+        }
+        await sleep(500);
+        const during = await watchRead(page, "button still down, the read landed");
+        note("state while the button is held", during);
+        await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: aim.x, y: aim.y, button: "left", clickCount: 1 });
+        await sleep(400);
+        const after = await watchRead(page, "after the release");
+        note("state after the release", after);
+        await capture(page, "s9-background-read-while-open");
+        assert(during.fetchesWhileOpen >= 1, `no background read resolved while the dialog was open (waited ${waited} ms)`);
+        assert(during.writesWhileOpen >= 1, `the shell never repainted while the dialog was open, so the carry went untested: ${JSON.stringify(during)}`);
+        assert(during.sameNode === true, `the repaint detached the dialog the person was holding (heldConnected ${during.heldConnected})`);
+        assert(during.tabField === "margins", `the repaint moved the visible tab to ${during.tabField}`);
+        assert(during.typedTop === "9", `the repaint reset the typed margin to ${during.typedTop}`);
+        assert(after.sameNode === true, "the dialog on screen is not the node that was open when the read landed");
+        assert(after.tabField === "page" && after.panels?.[0]?.hidden === false && after.panels?.[1]?.hidden === true, `the held press did not switch the tab: ${JSON.stringify([after.tabField, after.panels])}`);
+        assert(after.typedTop === "9", `the margin typed before the read came back as ${after.typedTop}`);
+        assert(/\d{4}-\d{2}-\d{2}/.test(after.dataDateCell ?? ""), `the read's own value never reached the page: ${after.dataDateCell}`);
+        return {
+          openedAt,
+          writes: during.writes,
+          writesWhileOpen: during.writesWhileOpen,
+          fetchesWhileOpen: during.fetchesWhileOpen,
+          lastUrl: during.lastUrl,
+          sameNodeDuring: during.sameNode,
+          tabBeforeRelease: during.tabField,
+          typedTopDuring: during.typedTop,
+          tabAfterRelease: after.tabField,
+          typedTop: after.typedTop,
+          dataDateCell: after.dataDateCell,
+        };
+      } finally {
+        await page.cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+        await page.cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: installed.identifier });
+      }
+    });
+
     await closeDialog(page);
     assert(exceptions.length === 0, `page threw ${exceptions.length} exception(s): ${exceptions[0] ?? ""}`);
     assert(apiFailures.length === 0, `API 5xx during the run: ${apiFailures.map((item) => item.url).join(", ")}`);
@@ -665,6 +812,14 @@ async function main() {
     if (report.failed > 0) process.exitCode = 1;
     await chrome.stop();
   }
+}
+
+if (process.env.CUBI_PAGE_SETUP_PARSE_CHECK) {
+  // The page code below is built from templates, so this file's own syntax says nothing about it.
+  // This mode parses the installed watch without launching a browser.
+  new Function(RENDER_WATCH);
+  console.log(`PARSE CHECK OK: ${RENDER_WATCH.length} chars of page code for the S9 watch`);
+  process.exit(0);
 }
 
 await main();

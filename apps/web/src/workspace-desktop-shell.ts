@@ -2219,6 +2219,27 @@ export function renderDesktopShell(
   // notifying the host (the same boundary that keeps the wizard's reopen from recursing).
   const openBeforeRender = host.querySelector<HTMLDialogElement>("dialog[data-desktop-dialog][open]");
   const openNameBeforeRender = openBeforeRender?.dataset.desktopDialog ?? null;
+  // The node that is on screen right now, when this render is a background one. Written after the
+  // new markup is in place, by swapping this node back over the copy the render just made.
+  const carriedDialog = openBeforeRender
+    && userDrivenDispatches === 0
+    && DIALOGS_CARRIED_ACROSS_RENDERS.has(openNameBeforeRender ?? "")
+    && typeof document !== "undefined"
+    ? openBeforeRender
+    : null;
+  const carriedFocus = (() => {
+    if (!carriedDialog) return null;
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || !carriedDialog.contains(active)) return null;
+    // Only a text control carries a caret; a button or a select simply gets its focus back.
+    const field = active as Partial<HTMLInputElement>;
+    return {
+      element: active,
+      field,
+      start: typeof field.selectionStart === "number" ? field.selectionStart : null,
+      end: typeof field.selectionEnd === "number" ? field.selectionEnd : null,
+    };
+  })();
   const layout = state.layout ?? { groupBy: state.capabilities.groupByWbs ? "wbs" : "none", ganttScale: "day", showRelationships: true, density: "compact" };
   const chrome = {
     locale: state.locale,
@@ -2268,6 +2289,19 @@ export function renderDesktopShell(
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
   bindHost(host);
+  if (carriedDialog && openNameBeforeRender) {
+    // Put the node back over the one this render built. Everything the person had on screen - the
+    // visible tab, the numbers typed but not yet applied, the scroll position, the caret - is inside
+    // this node, and so is the target of a pointer press that is already halfway through.
+    const rebuilt = host.querySelector<HTMLDialogElement>(`dialog[data-desktop-dialog="${openNameBeforeRender}"]`);
+    if (rebuilt) rebuilt.replaceWith(carriedDialog);
+    if (carriedFocus) {
+      carriedFocus.element.focus();
+      if (carriedFocus.start !== null && carriedFocus.end !== null) {
+        carriedFocus.field.setSelectionRange?.(carriedFocus.start, carriedFocus.end);
+      }
+    }
+  }
   if (filterSnapshot) {
     const dialog = host.querySelector<HTMLDialogElement>('dialog[data-desktop-dialog="filters"]');
     if (dialog) {
@@ -2884,6 +2918,38 @@ function bindFullscreen(): void {
 }
 
 /**
+ * Counts the event dispatches a person caused. Dialog buttons notify their host synchronously from
+ * the handler, so the render that handler queues lands inside the marked dispatch; a background read
+ * resolves in a later task and is not marked. The microtask runs when the dispatch's stack empties,
+ * which is after every synchronous handler of that event has finished.
+ */
+let userDrivenDispatches = 0;
+let userDrivenMarksBound = false;
+const USER_DRIVEN_EVENT_TYPES = ["pointerdown", "mousedown", "click", "change", "input", "keydown", "submit", "drop"];
+
+function markUserDrivenDispatch(): void {
+  userDrivenDispatches += 1;
+  queueMicrotask(() => {
+    userDrivenDispatches -= 1;
+  });
+}
+
+function bindUserDrivenMarks(): void {
+  if (userDrivenMarksBound || typeof document === "undefined") return;
+  userDrivenMarksBound = true;
+  for (const type of USER_DRIVEN_EVENT_TYPES) document.addEventListener(type, markUserDrivenDispatch, true);
+}
+
+/**
+ * Dialogs whose on-screen node survives a render the person did not cause. Page Setup is the one:
+ * its fields exist only in the DOM, so a rebuild from the register dropped the visible tab and any
+ * number being typed, and detached the node an in-flight pointer gesture had already pressed - the
+ * page then saw a mouse-down with no click. A render caused by the dialog's own button is not
+ * carried, because that one has to show the values just applied.
+ */
+const DIALOGS_CARRIED_ACROSS_RENDERS = new Set(["page-setup"]);
+
+/**
  * Shell keyboard handling is registered on `document`, not on the host element.
  * A click on a non-focusable row or the workspace background leaves focus on
  * `document.body`, so host-scoped listeners silently dropped Alt+mnemonic,
@@ -2906,6 +2972,7 @@ function bindHost(host: HTMLElement): void {
   if (boundHosts.has(host)) return;
   boundHosts.add(host);
   bindFullscreen();
+  bindUserDrivenMarks();
   host.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
     if (!target || typeof target.closest !== "function") return;
