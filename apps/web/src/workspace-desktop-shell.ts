@@ -7,7 +7,7 @@ import {
   readPageSetupForm,
   type PageSetup,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
   defaultScheduleCheckSettings,
   isScheduleCheckTab,
@@ -259,6 +259,10 @@ export type DesktopCommand =
   // Help p.66: File > Page Setup opens the page-setup dialog, which decides the
   // paper the printed layout goes on.
   | "dialog.page-setup"
+  // Help v26 "Using Hot Keys" Alt-V, X (engineering-v26/pages.txt:2119, PDF p.44 / printed
+  // p.15 of 93): View > Chart Box Template edits the ordered, sized element list every chart
+  // box paints ("Chart Box Template dialog box", pages.txt:29783-29795).
+  | "dialog.chart-box-template"
   // Help p.34 + the Tools toolbar row: Tools > Check Schedule opens the Check
   // Schedule parameter sheet, whose Check Schedule button runs the analysis.
   | "dialog.check-schedule"
@@ -781,6 +785,10 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "edit.assign.successors": "s", // Help: Alt+E, I, S
   // View (Alt+V)
   "view.fields": "o", // Help: Layout
+  // Help v26 "Using Hot Keys" (pages.txt:2119, PDF p.44 / printed p.15) binds Alt+V, X to
+  // View > Chart Box Template. No CUBI View row claims x — the View block uses o, y, f, g, m,
+  // n, s, e, c, z, w, h, b, u, l, t, a, r, p, d — so the documented row takes its letter.
+  "view.chart-box": "x", // Help: Alt+V, X Chart Box Template
   // Help's own chord for the register is Alt+V, O (View, Layout, Open), but this shell spends 'o'
   // on the Columns row above, so the register takes the next free letter of "laYouts" rather than
   // stealing a documented row's key.
@@ -1235,6 +1243,11 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "view.timescale", label: { en: "Timescale…", fa: "مقیاس زمانی…" }, command: "dialog.timescale" },
         { id: "view.bars", label: { en: "Bar Styles…", fa: "سبک میله‌ها…" }, command: "dialog.bars" },
         { id: "view.font-row", label: { en: "Table Font and Row…", fa: "قلم و ردیف جدول…" }, command: "dialog.font-row" },
+        // Help v26 lists this row in View ("Using Hot Keys", pages.txt:2119) and describes
+        // the sheet in "Chart Box Template dialog box" (pages.txt:29783-29795): an ordered
+        // list of data elements with a width, a height and a total, edited through Add /
+        // Delete / Shift Up / Shift Down, previewed in a Sample Box.
+        { id: "view.chart-box", label: { en: "Chart Box Template…", fa: "الگو کادر نمودار…" }, command: "dialog.chart-box-template" },
         { id: "view.preferences", label: { en: "User Preferences…", fa: "ترجیحات کاربر…" }, command: "dialog.user-preferences" },
         { id: "view.line-numbers", label: { en: "Line Numbers", fa: "شمارهٔ ردیف" }, command: "view.line-numbers", checked: presentation.table.lineNumbers },
         { id: "view.title-bar", label: { en: "Title Bar", fa: "نوار عنوان" }, command: "view.title-bar", checked: presentation.chrome.titleBar },
@@ -1681,6 +1694,9 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.group-wbs", label: { en: "Group WBS", fa: "گروه WBS" }, title: { en: "Group activities by WBS", fa: "گروه‌بندی فعالیت‌ها بر اساس WBS" }, command: "edit.group-wbs", active: caps.groupByWbs, icon: "group", group: "layout", windows: ["schedule"] },
     { id: "toolbar.line-numbers", label: { en: "Line Numbers", fa: "شمارهٔ ردیف" }, title: { en: "Show or hide row numbers in the activity table", fa: "نمایش یا پنهان‌کردن شمارهٔ ردیف در جدول فعالیت‌ها" }, command: "view.line-numbers", active: presentation.table.lineNumbers, icon: "lineNumbers", group: "layout", windows: ["schedule"] },
     { id: "toolbar.font-row", label: { en: "Table Font", fa: "قلم جدول" }, title: { en: "Table font, colours and row height", fa: "قلم، رنگ و ارتفاع ردیف جدول" }, command: "dialog.font-row", icon: "rowHeight", group: "layout", windows: ["schedule"] },
+    // Help v26's Top Layout Toolbar row "Chart Box Template" (extract-help-toolbars scan,
+    // help-toolbar-register.tsv line 139; the same command View > Chart Box Template reaches).
+    { id: "toolbar.chart-box", label: { en: "Chart Box", fa: "کادر نمودار" }, title: { en: "Chart box elements, widths and order", fa: "عناصر، عرض و ترتیب کادر نمودار" }, command: "dialog.chart-box-template", icon: "chartBox", group: "layout", windows: ["wbs"] },
     { id: "toolbar.preferences", label: { en: "User Preferences", fa: "ترجیحات کاربر" }, title: { en: "User preferences for the table and bars", fa: "ترجیحات کاربر برای جدول و میله‌ها" }, command: "dialog.user-preferences", icon: "settings", group: "layout" },
 
     // Display: view-only adjustments that never change stored data.
@@ -2185,6 +2201,14 @@ export function renderDesktopShell(
   shortcutCaptureByHost.delete(host);
   const openFilter = host.querySelector<HTMLDialogElement>('dialog[data-desktop-dialog="filters"]');
   const filterSnapshot = openFilter?.open ? captureFilterDialog(openFilter) : null;
+  // A render replaces every dialog node it holds, and a layout write renders twice: once for the
+  // change and again when the stored revision comes back. The dialog submit handler reopens after
+  // the first of those, so the second one used to leave the user's open dialog closed underneath
+  // them - which is what a Chart Box Template Add/Delete looks like when it "works" and vanishes.
+  // Whatever was on screen is carried across the render onto the node this render produced, without
+  // notifying the host (the same boundary that keeps the wizard's reopen from recursing).
+  const openBeforeRender = host.querySelector<HTMLDialogElement>("dialog[data-desktop-dialog][open]");
+  const openNameBeforeRender = openBeforeRender?.dataset.desktopDialog ?? null;
   const layout = state.layout ?? { groupBy: state.capabilities.groupByWbs ? "wbs" : "none", ganttScale: "day", showRelationships: true, density: "compact" };
   const chrome = {
     locale: state.locale,
@@ -2239,6 +2263,10 @@ export function renderDesktopShell(
       restoreFilterDialog(dialog, filterSnapshot);
       if (!dialog.open) dialog.showModal();
     }
+  }
+  if (openNameBeforeRender && openNameBeforeRender !== "filters") {
+    const again = host.querySelector<HTMLDialogElement>(`dialog[data-desktop-dialog="${openNameBeforeRender}"]`);
+    if (again && !again.open) openDialog(host, openNameBeforeRender as DesktopDialogName, { notify: false });
   }
   syncFullscreenControls();
 }
@@ -2407,6 +2435,10 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // list. Distinct from publish-announcement, which is the Project Web Site row (K103).
   | "publish-activity-layouts"
   | "publish-tracking-layouts"
+  // View > Chart Box Template (Help v26 pages.txt:29783-29795): the ordered, sized element
+  // list a chart box paints. Distinct from the User Preferences fieldset, which only ticks
+  // which types appear and cannot set a width, a height or an order.
+  | "chart-box-template"
   | "publish-announcement";
 
 type FilterDialogSnapshot = {
@@ -2659,6 +2691,10 @@ function openDialog(
   // The preferences dialog previews its Examples and Samples live, so it has to
   // be rendered from the current controls the moment it opens.
   if (name === "user-preferences") syncPreferenceSamples(dialog);
+  // The chart box grid is the same case one step further on: every list action re-renders the
+  // dialog under the same control names, and the browser hands the new inputs the values the user
+  // last typed rather than the ones this render declared. The dialog is shown from its own markup.
+  if (name === "chart-box-template") syncChartBoxInputs(dialog);
 }
 
 /** Opens a layout dialog from another region (for example the Gantt command bar). */
@@ -2697,6 +2733,7 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.font-row": return "font-row";
     case "dialog.user-preferences": return "user-preferences";
     case "dialog.page-setup": return "page-setup";
+    case "dialog.chart-box-template": return "chart-box-template";
     case "dialog.check-schedule": return "check-schedule";
     case "dialog.report-wizard": return "report-wizard";
     case "dialog.report-groups": return "report-groups";
@@ -2891,6 +2928,9 @@ function bindHost(host: HTMLElement): void {
         Bars: "dialog.bars",
         "Bar Chart Options": "dialog.bars",
         "Table Font and Row": "dialog.font-row",
+        // Help v26 pages.txt:7180 spells the same path in words: "choose View, Chart Box
+        // Template, then an information type".
+        "Chart Box Template": "dialog.chart-box-template",
         "User Preferences": "dialog.user-preferences",
         "Line Numbers": "view.line-numbers",
       };
