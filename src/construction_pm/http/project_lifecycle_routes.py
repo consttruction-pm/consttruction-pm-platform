@@ -1104,6 +1104,124 @@ class ProjectLifecycleHttpRoutes:
             },
         )
 
+    # The navigator reads one tenant's whole project set at once, so it needs the bound a
+    # single-project register never carried: the number of projects a session can open is
+    # not limited anywhere else. A cut is reported as ``truncated``, never hidden.
+    NAVIGATOR_DEFAULT_LIMIT = 200
+    NAVIGATOR_MAX_LIMIT = 1_000
+
+    @classmethod
+    def _navigator_limit(cls, raw: str | None) -> int:
+        """Clamp the ``?limit=`` query to the aggregated read bound.
+
+        A value the client cannot mean (blank, not a number, zero, negative) falls back to
+        the default rather than refusing the window: the limit is a display bound, not a
+        guard against misuse, and Help gives the navigator no error state for it.
+        """
+
+        if raw is None or raw.strip() == "":
+            return cls.NAVIGATOR_DEFAULT_LIMIT
+        try:
+            value = int(raw, 10)
+        except (TypeError, ValueError):
+            return cls.NAVIGATOR_DEFAULT_LIMIT
+        if value < 1:
+            return cls.NAVIGATOR_DEFAULT_LIMIT
+        return min(cls.NAVIGATOR_MAX_LIMIT, value)
+
+    def _handle_issue_navigator_route(
+        self,
+        query: str,
+        *,
+        session_id: str,
+        now: datetime,
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Tools, Issue Navigator: one authorised read over the visible projects.
+
+        Help's task starts "Choose Tools, Issue Navigator" (Chapter 6, pages.txt:16700-16701 on the
+        page footed `Page 43 of 61`) and its window "Lists open issues (and associated details)"
+        (pages.txt:32776-32789, footed `Page 92 of 187`); the
+        matrix criterion for this row asks for issues from multiple projects in one list.
+        So the navigator is not a second register with its own rules — it is the same
+        ``P6IssueAPI`` read, run once over every project the session can see. The target
+        set is deliberately ``GET /api/projects`` narrowed by the session's portfolio
+        choice: the projects the shell already lists are the projects the window scans, and
+        a project the navigator could not reach answers as its own ``skipped`` row instead
+        of failing the read or vanishing.
+
+        Shared reference projects stay out of the set. They belong to another tenant, and
+        one window over two tenants has no Help-side behaviour to copy — the matrix asks for
+        multiple projects, not multiple accounts.
+        """
+
+        if self._p6_issue_api is None:
+            return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+        params = parse_qs(query, keep_blank_values=True)
+
+        def filter_value(name: str) -> str | None:
+            raw = params.get(name, (None,))[-1]
+            if raw is None:
+                return None
+            trimmed = raw.strip()
+            if trimmed == "":
+                # An empty query field is the client clearing its filter, not a value the
+                # store should reject as INVALID_<NAME>_FILTER.
+                return None
+            return trimmed
+
+        listing = self._api.list_projects(session_id, now=now)
+        visible = {
+            project.project_id: project
+            for project in self._portfolio_visible(session_id, listing.projects)
+        }
+        session = self._api.get_session(session_id, now=now)
+        requested = [value.strip() for value in params.get("project", ()) if value.strip()]
+        targets: list[tuple[BackendScope, AuthorizationContext]] = []
+        skipped: list[dict[str, Any]] = []
+        for project_id in requested or list(visible):
+            if project_id not in visible:
+                # Asking for a project this session's own list does not show is a refusal
+                # about that row; the rest of the window still answers.
+                skipped.append({"project_id": project_id, "error": "PROJECT_NOT_VISIBLE"})
+                continue
+            try:
+                context = self._api.open_project(session_id, project_id, now=now).context
+            except ProjectLifecycleError as exc:
+                skipped.append(
+                    {
+                        "project_id": project_id,
+                        "error": _stable_error_code(
+                            exc, "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED"
+                        ),
+                    }
+                )
+                continue
+            targets.append(
+                (
+                    BackendScope(context.tenant_id, context.project_id, context.revision),
+                    context.authorization_context(session.roles),
+                )
+            )
+        try:
+            payload = self._p6_issue_api.navigator(
+                targets,
+                state=filter_value("state") or "open",
+                status=filter_value("status"),
+                priority=filter_value("priority"),
+                owner=filter_value("owner"),
+                issue_type=filter_value("issue_type"),
+                search=filter_value("search"),
+                limit=self._navigator_limit(params.get("limit", (None,))[-1]),
+            )
+        except AuthorizationError as exc:
+            return self._error(
+                403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied"
+            )
+        except P6IssuePersistenceError as exc:
+            return self._error(400, str(exc), "error.request.invalid")
+        payload["skipped"] = [*skipped, *payload["skipped"]]
+        return self._json(200, payload)
+
     def handle(
         self,
         method: str,
@@ -1312,6 +1430,12 @@ class ProjectLifecycleHttpRoutes:
                 return self._json(200, {
                     "projects": [asdict(project) for project in response.projects]
                 })
+            if method == "GET" and urlsplit(path).path == "/api/p6/issue-navigator":
+                # The window is a top-level command because Help opens it from Tools, not
+                # from a project; the project each row belongs to travels with the row.
+                return self._handle_issue_navigator_route(
+                    urlsplit(path).query, session_id=session_id, now=now
+                )
             if method == "GET" and path.startswith("/api/projects/") and path.count("/") == 3:
                 project_id = path[len("/api/projects/"):]
                 if not project_id:

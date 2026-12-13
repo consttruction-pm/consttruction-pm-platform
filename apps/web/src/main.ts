@@ -254,6 +254,7 @@ import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
+import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
 // UTIL-002c: File > Check Out / File > Check In (Help v26 pages.txt:2832 and :2849) open the Ch.13
@@ -273,7 +274,7 @@ import {
   type FindHit,
 } from "./workspace-find.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
-import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
+import { mountWorkspaceIssuesPage, requestIssueReveal } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
 import { loadBaselineActivityDates, loadBaselines, loadScheduleDataDate, mountWorkspaceCostPage, type BaselineRecord } from "./workspace-cost.js";
 import { readProfileOptions } from "./workspace-profile-options.js";
@@ -3766,6 +3767,42 @@ function renderApp(
           projectName: activeProjectLabel(state.context.project_id),
           onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
           onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.issue-navigation": {
+        // Help v26 Ch.6 "Use the issue navigator" (pages.txt:16700-16701, footer Page 43 of 61) and the
+        // window reference (pages.txt:32776-32789, footer Page 92 of 187): one window lists the open
+        // issues of the projects the session can reach,
+        // the user selects a row, and the window's buttons "display the selected issue's details" in
+        // the window that owns them — in that issue's own project. So the read is
+        // /api/p6/issue-navigator, which decides per project what was scanned and what it could not
+        // read; nothing here re-derives which issues count as open. A row in another project runs the
+        // same canonical switch the project tab strip performs, and the destination register is told
+        // which record to land on, because Help's jump is to the issue and not to the window.
+        mountWorkspaceIssueNavigatorDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          projects: currentBootstrap?.openableProjects() ?? [],
+          onJump: (target, row) => {
+            const menu: WorkspaceMenuKey = target === "issues"
+              ? "issues"
+              : target === "wbs" ? "wbs" : "schedule";
+            const sameProject = row.project_id === state.context.project_id;
+            if (target === "issues") requestIssueReveal(row.project_id, row.issue.issueId);
+            if (!sameProject) {
+              switchProjectTab(row.project_id, menu);
+              return;
+            }
+            activateWindow(menu);
+            if (target === "issues") return;
+            // Inside the open project the shell can resolve the row the issue points at, the same
+            // way Find does; across projects the destination window opens and the user selects it.
+            revealFindHit(menu, target === "wbs"
+              ? { key: `wbs:${row.issue.wbsId}`, label: row.issue.wbsId ?? "", detail: row.issue.issueId }
+              : { key: `activity:${row.issue.activityId}`, label: row.issue.activityId ?? "", detail: row.issue.issueId });
+          },
         });
         return;
       }

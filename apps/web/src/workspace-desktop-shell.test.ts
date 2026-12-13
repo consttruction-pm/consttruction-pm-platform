@@ -1368,13 +1368,27 @@ test("Help's Edit flyouts and Tools/Project rows carry their documented letters 
   assert.equal(item("tools", "tools.search")?.accessKey, "e", "search no longer claims Help's Schedule letter");
   for (const [id, letter, target] of [
     ["tools.monitor-thresholds", "m", "thresholds"],
-    ["tools.issue-navigation", "i", "issues"],
   ] as const) {
     const row = item("tools", id);
     assert.equal(row?.accessKey, letter, `${id} answers Help's Alt+T, ${letter.toUpperCase()}`);
     assert.equal(row?.window, target, `${id} opens the canonical ${target} window`);
     assert.equal(row?.disabledReason, undefined);
   }
+
+  // Help v26 Ch.6 names the Issue Navigator as a window of its own ("Choose Tools, Issue
+  // Navigator", then "Select the issue you want to review"), and CUBI now ships it over
+  // p6-issue-navigator.v1. The row keeps Help's Alt+T, I letter and stops being a window switch to
+  // the single-project register: the navigator is the aggregation, the register is a destination.
+  const issueNavigation = item("tools", "tools.issue-navigation");
+  assert.equal(issueNavigation?.accessKey, "i", "tools.issue-navigation answers Help's Alt+T, I");
+  assert.equal(issueNavigation?.command, "tools.issue-navigation");
+  assert.equal(issueNavigation?.window, undefined, "the navigator is a dialog, not a window switch");
+  assert.equal(
+    issueNavigation?.disabledReason,
+    undefined,
+    "the surface and its endpoint exist, so the row must not be greyed",
+  );
+  assert.equal(issueNavigation?.label.fa, "پیمایش مسائل…", "the menu row keeps Help's row name");
 
   // Help v26 Ch.14 (printed "Page 181 of 187") gives Tools > Update Progress its own dialog box,
   // and CUBI now ships that dialog over p6-update-progress.v1. The row therefore runs the command
