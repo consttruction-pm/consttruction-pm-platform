@@ -710,7 +710,7 @@ async function main() {
       const initial = await read();
       assert(initial.marks.length >= 1, `the grid carries no Merge checkboxes: ${JSON.stringify(initial.marks)}`);
       assert(initial.marks.every((mark) => mark.checked && !mark.disabled),
-        `Help p.21 marks every mergeable activity by default: ${JSON.stringify(initial.marks)}`);
+        `Help p.22 marks every mergeable activity by default: ${JSON.stringify(initial.marks)}`);
       assert(initial.merge.disabled === false, "Merge Changes must be enabled while activities are marked");
       assert(initial.actions.selectAll.disabled === false && initial.actions.clearAll.disabled === false,
         `Select/Clear All availability: ${JSON.stringify(initial.actions)}`);
@@ -1211,7 +1211,7 @@ async function main() {
     });
     await scenario("S11", "an activity added on the reflection is shown as Added, offered a live check box, and lands in the source", async () => {
       // Help G57535-02 printed p.113 of 187 lists *Added* among the four statuses the Preview
-      // Changes dialog can show, and p.21 says every changed activity's check box is marked by
+      // Changes dialog can show, and p.22 says every changed activity's check box is marked by
       // default. Before this unit the status could not appear at all: scenario_diff builds an
       // added record with no field details and scenario_merge._grid emitted one line per field
       // detail. This scenario is the processable half of that fix, taken all the way through the
@@ -1286,7 +1286,7 @@ async function main() {
       assert(addedRow.value_before_merging === "" && addedRow.value_after_merging === addedName,
         `an addition exists only after merging, by its title: ${JSON.stringify(addedRow)}`);
       assert(addedRow.merge_selectable === true && addedRow.marked === true && addedRow.will_apply === true,
-        `p.21 marks every changed activity by default: ${JSON.stringify(addedRow)}`);
+        `p.22 marks every changed activity by default: ${JSON.stringify(addedRow)}`);
       assert(preview.planned.some((op) => op === `activity.create:${addedId}`),
         `the plan must carry the create behind the Added row: ${JSON.stringify(preview.planned)}`);
       const offered = [...new Set(preview.rows.filter((row) => row.merge_selectable).map((row) => row.activity_id).filter(Boolean))].sort();
