@@ -847,7 +847,9 @@ async function main() {
       assert(stored[0].units === "9" && stored[0].cost === "700", `retype did not replace the bucket: ${JSON.stringify(stored[0])}`);
       assert(state.periodRows[0].values[1] === "9", `grid still reads ${state.periodRows[0].values[1]}`);
 
-      // Restore the fixture the later scenarios assert against, through the same verb.
+      // Restore the fixture the later scenarios assert against, through the same verb. The
+      // draft resets after a saved write, so the cell identity is typed again, not assumed.
+      await page.setInput('[data-assignment-period-form] input[name="period-start"]', "2026-12-01");
       await page.setInput('[data-assignment-period-form] input[name="period-units"]', "8");
       await page.setInput('[data-assignment-period-form] input[name="period-cost"]', "640.75");
       await page.click('[data-assignment-period-form] button[type="submit"]');

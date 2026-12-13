@@ -133,15 +133,58 @@ def main() -> int:
     p6 = f"/api/projects/{quote(str(project_id))}/p6"
     periods_root = f"{p6}/resource-assignment-periods"
 
-    # The witness writes a bucket onto an assignment that already exists in the served
-    # project, because Help's rule is about the assignment's own Unit/Time preference.
-    status, listing, _ = call(port, "GET", f"{p6}/resource-assignments", jar=admin)
-    assignments = (listing or {}).get("assignments") or []
-    assignment = assignments[0] if assignments else None
-    if not step("assignment-available", assignment is not None, {"count": len(assignments)}):
+    # The witness writes a bucket onto an assignment it created through the same route family,
+    # because Help's rule is about the assignment's own Unit/Time preference and the preview
+    # project seeds activities and resources but no assignment.
+    def first_id(payload, list_key, nested_key, field):
+        for item in ((payload or {}).get(list_key) or (payload or {}).get("items") or []):
+            record = item.get(nested_key) if isinstance(item, dict) else None
+            record = record if isinstance(record, dict) else item
+            value = record.get(field) if isinstance(record, dict) else None
+            if value:
+                return str(value)
+        return None
+
+    activities = call(port, "GET", f"{p6}/activities", jar=admin)[1]
+    resources = call(port, "GET", f"{p6}/resources", jar=admin)[1]
+    activity_id = first_id(activities, "activities", "activity", "activity_id")
+    resource_id = first_id(resources, "resources", "resource", "resource_id")
+    if not step("project-has-activity-and-resource", bool(activity_id and resource_id),
+                {"activity_id": activity_id, "resource_id": resource_id}):
         return 1
-    assignment_id = str(assignment.get("assignment_id"))
+
+    fixture_stamp = datetime.now(timezone.utc).strftime("%H%M%S")
+    assignment_id = f"RES-007-{fixture_stamp}"
+    status, created_assignment, _ = call(
+        port, "POST", f"{p6}/resource-assignments", jar=admin,
+        body={
+            "contract_version": "p6-resource-write-api.v1",
+            "assignment_id": assignment_id,
+            "activity_id": activity_id,
+            "resource_id": resource_id,
+            "units": "8",
+            # Help p. 248's conversion is off the assignment's own Unit/Time, so the fixture
+            # states it: one unit per day, and a day carries 8 hours.
+            "units_per_time": "1",
+            "units_per_time_period": "day",
+            "hours_per_units_time_period": "8",
+        },
+    )
+    status, listing, _ = call(port, "GET", f"{p6}/resource-assignments", jar=admin)
+    assignment = next(
+        (
+            item.get("assignment") or item
+            for item in ((listing or {}).get("assignments") or [])
+            if str((item.get("assignment") or item).get("assignment_id")) == assignment_id
+        ),
+        None,
+    )
+    if not step("assignment-created-through-the-route", assignment is not None,
+                {"create": status, "code": (created_assignment or {}).get("code"),
+                 "assignment_id": assignment_id}):
+        return 1
     unit_time = assignment.get("units_per_time_period") or assignment.get("unit_time")
+    assignment = {"assignment_id": assignment_id, "activity_id": activity_id, "resource_id": resource_id}
 
     def stored_cells():
         return [
