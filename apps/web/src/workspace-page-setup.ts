@@ -14,8 +14,11 @@ import { readStoredValue, writeStoredValue, type PreferenceStorage } from "./wor
  * top edge of the paper and the top edge of the printed layout or report header" (`:33105-33106`)
  * and "Footer: The distance between the bottom edge of the paper and the bottom edge of the printed
  * layout or report footer" (`:33124-33125`), and a "Sample: Shows how the selected margins will
- * appear on the printed page" (`:33108`). The Header tab (`:32468-32474`) and the Footer tab
- * (`:31594-31600`) then author what goes between those distances. The dialog's own buttons are
+ * appear on the printed page" (`:33109`). The Header tab (`:32468-32474`) and the Footer tab
+ * (`:31594-31600`) then author what goes between those distances; the two tabs carry the same five
+ * controls, and Help's Footer entry even says "dividers between each section of the header"
+ * (`:31600`), so what separates the sides is the edge they hang from and the pages they may name, not
+ * what they hold. The dialog's own buttons are
  * "Default: Click to use the default values" and "Apply: Click to see your selections without
  * closing this dialog box" (`:33753-33754`).
  *
