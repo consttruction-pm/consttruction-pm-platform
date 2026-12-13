@@ -267,6 +267,91 @@ async function installMergeCapture(page) {
   assert(installed, "the merge capture could not be installed");
 }
 
+/** The apply door only: `/scenario/merge/preview` and `/merge/history` are different questions. */
+function isMergeApplyUrl(url) {
+  return typeof url === "string" && url.includes("/scenario/merge")
+    && !url.includes("/preview") && !url.includes("/history");
+}
+
+/**
+ * Reports whether the in-page wrapper is actually the function the page now calls.
+ *
+ * The window of 10:21:26.877Z is why this exists: S5 passed, the notice was read, and `__sch18Merge` was empty.
+ * `check-merge-capture.py` proves the wrapper's filter matches the shipped call shape in Node, so the array
+ * staying empty means the page did not route the apply through the function this probe installed. Recording the
+ * identity, instead of only the array, turns the next window's failure into an answer.
+ */
+async function mergeCaptureState(page) {
+  return page.evaluate(`(() => ({
+    array: Array.isArray(window.__sch18Merge),
+    length: Array.isArray(window.__sch18Merge) ? window.__sch18Merge.length : -1,
+    patched: String(window.fetch).includes("__sch18Merge"),
+  }))()`);
+}
+
+/**
+ * Door two: the same answer read off the DevTools network stack, which sees the request whether or not the
+ * page's own `fetch` is patched. `Network.enable` is already on (preview-e2e.mjs:2059), and the Cdp dispatcher
+ * keeps a list per method (preview-e2e.mjs:1986), so adding and later removing these listeners cannot disturb
+ * the harness's own 5xx collector. Bodies are fetched on `loadingFinished`, the same ordering the harness uses
+ * for `apiFailures`, and a row whose body cannot be read keeps a `bodyError` rather than vanishing.
+ */
+function observeMergeApply(page) {
+  const rows = [];
+  const wanted = new Map();
+  const onRequest = (params) => {
+    const request = params?.request ?? {};
+    if (String(request.method ?? "").toUpperCase() === "POST" && isMergeApplyUrl(request.url ?? "")) {
+      wanted.set(params.requestId, request.url);
+    }
+  };
+  const onResponse = (params) => {
+    const url = wanted.get(params.requestId);
+    if (!url) return;
+    rows.push({
+      at: new Date().toISOString(), url, requestId: params.requestId,
+      status: params.response?.status ?? null, body: null,
+    });
+  };
+  const onFinish = (params) => {
+    const row = rows.find((item) => item.requestId === params.requestId && item.body === null);
+    if (!row) return;
+    page.cdp.send("Network.getResponseBody", { requestId: params.requestId }).then((got) => {
+      try {
+        row.body = JSON.parse(String(got.body ?? ""));
+      } catch (error) {
+        row.bodyError = String(error?.message ?? error).slice(0, 140);
+      }
+    }, (error) => {
+      row.bodyError = String(error?.message ?? error).slice(0, 140);
+    });
+  };
+  const pairs = [["Network.requestWillBeSent", onRequest], ["Network.responseReceived", onResponse],
+    ["Network.loadingFinished", onFinish]];
+  for (const [method, listener] of pairs) page.cdp.on(method, listener);
+  return {
+    rows,
+    detach() {
+      for (const [method, listener] of pairs) {
+        const list = page.cdp.listeners?.get?.(method) ?? [];
+        const at = list.indexOf(listener);
+        if (at >= 0) list.splice(at, 1);
+      }
+    },
+  };
+}
+
+/** Waits for the network door to have a parsed answer; timing, not judgement — the assertions are elsewhere. */
+async function waitForNetworkMergeRow(observer, timeoutMs = 8000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const ready = observer.rows.filter((row) => row.body && typeof row.body === "object");
+    if (ready.length) return ready[ready.length - 1];
+    await sleep(100);
+  }
+  return null;
+}
+
 /** Reads the painted answer out of the DOM: the node the register prepends, not a copy of the response. */
 async function readPaintedNotice(page) {
   // The apply and dialog.close() share the merge() microtask (scenario-merge-dialog.ts:1148-1150 closes
@@ -878,11 +963,15 @@ async function main() {
 
     let s5painted = null;
     let s5apply = null;
+    let s5applyVia = null;
+    let s5captureState = null;
     await scenario("S5", "Merge Changes applies the marked changes to the source project", async () => {
       assert(!dialog.merge.disabled, `Merge Changes unexpectedly disabled (canWrite=false): ${JSON.stringify(dialog.merge)}`);
       // SC-18's witness needs the apply's own answer and the painted notice of the same moment, so the
-      // capture goes on before the click and the read happens as soon as the dialog is gone.
+      // capture goes on before the click and the read happens as soon as the dialog is gone. Two doors, both
+      // opened before the click: the page's own `fetch`, and the DevTools network stack behind it.
       await installMergeCapture(page);
+      const net = observeMergeApply(page);
       await page.evaluate(`(() => {
         document.querySelector("[data-scenario-merge-dialog] [data-scenario-merge]")?.click();
         return true;
@@ -921,16 +1010,36 @@ async function main() {
       // judged in S5b; reading it later would judge a DOM state the product never showed anyone.
       s5painted = await readPaintedNotice(page);
       const captured = await page.evaluate(`(() => (window.__sch18Merge || []).slice())()`);
-      s5apply = captured[captured.length - 1] ?? null;
+      const captureState = await mergeCaptureState(page);
+      s5captureState = captureState;
+      // Selected by the reflection this scenario merged, not by position: the array is cumulative, and the
+      // Persian leg appends its own apply to the same page later in the run.
+      const pageRow = captured.filter((row) => decodeURIComponent(String(row.url ?? "")).includes(reflectionId)).pop() ?? null;
+      // When the page door answered, the network door is still given a short grace period: the two are meant to
+      // see one request, and a cross-check needs both.
+      const cdpRow = await waitForNetworkMergeRow(net, pageRow ? 1500 : 8000);
+      net.detach();
+      s5apply = pageRow ?? cdpRow ?? null;
+      s5applyVia = pageRow && cdpRow ? "both" : pageRow ? "page" : cdpRow ? "cdp" : null;
+      if (pageRow && cdpRow) {
+        assert(pageRow.status === cdpRow.status,
+          `the capture doors disagree on the apply status: ${JSON.stringify({ page: pageRow.status, cdp: cdpRow.status })}`);
+        assert(JSON.stringify(pageRow.body?.next_action_keys ?? null) === JSON.stringify(cdpRow.body?.next_action_keys ?? null),
+          `the capture doors disagree on next_action_keys: ${JSON.stringify({
+            page: pageRow.body?.next_action_keys ?? null, cdp: cdpRow.body?.next_action_keys ?? null })}`);
+      }
       await closeMenu(page);
       await capture(page, "s5-merge-outcome");
       return { dialogApplied: true, sourceDuration: witness.duration, appliedMerges: applied.length,
-        painted: s5painted, applyStatus: s5apply ? s5apply.status : null };
+        painted: s5painted, applyStatus: s5apply ? s5apply.status : null, applyVia: s5applyVia,
+        captureState, cdpRows: net.rows.map((row) => ({ url: row.url, status: row.status,
+          hasBody: Boolean(row.body) && typeof row.body === "object", bodyError: row.bodyError ?? null })) };
     });
 
     await scenario("S5b", "the applied merge paints p.23's instruction on the register, in English", async () => {
       assert(s5painted, "S5 never read the painted notice");
-      assert(s5apply && s5apply.status === 200, `no 200 apply answer captured: ${JSON.stringify(s5apply)}`);
+      assert(s5apply && s5apply.status === 200,
+        `no 200 apply answer on either door: ${JSON.stringify({ s5apply, via: s5applyVia, state: s5captureState })}`);
       const answer = s5apply.body ?? {};
       // The service, not the page, decides which instructions apply — and p.23's is the one this unit exists for.
       const keys = answer.next_action_keys ?? [];
@@ -983,6 +1092,8 @@ async function main() {
         operations: answer.counts?.operations ?? null,
         painted: s5painted,
         durable: again,
+        applyVia: s5applyVia,
+        captureState: s5captureState,
         expected,
         equal: s5painted.text === expected,
         durableEqual: again.text === expected,
@@ -2291,6 +2402,9 @@ async function main() {
       }
       assert(state.merge.disabled === false, `Merge Changes stayed disabled in fa: ${JSON.stringify(state.merge)}`);
       await installMergeCapture(page);
+      // The capture array is cumulative across the run, and by now it holds the English apply too, so the fa
+      // answer is selected by the reflection it belongs to rather than by position.
+      const netFa = observeMergeApply(page);
       await page.evaluate(`(() => {
         document.querySelector("[data-scenario-merge-dialog] [data-scenario-merge]")?.click();
         return true;
@@ -2310,8 +2424,16 @@ async function main() {
 
       const painted = await readPaintedNotice(page);
       const captured = await page.evaluate(`(() => (window.__sch18Merge || []).slice())()`);
-      const apply = captured[captured.length - 1] ?? null;
-      assert(apply && apply.status === 200, `no fa 200 apply answer captured: ${JSON.stringify(apply)}`);
+      const faState = await mergeCaptureState(page);
+      const forFa = (rows) => rows.filter((row) => decodeURIComponent(String(row.url ?? "")).includes(faReflection));
+      const pageFa = forFa(captured).pop() ?? null;
+      const cdpFa = await waitForNetworkMergeRow(netFa, pageFa ? 1500 : 8000);
+      netFa.detach();
+      const apply = pageFa ?? cdpFa ?? null;
+      const applyVia = pageFa && cdpFa ? "both" : pageFa ? "page" : cdpFa ? "cdp" : null;
+      assert(apply && apply.status === 200,
+        `no fa 200 apply answer on either door: ${JSON.stringify({ apply, via: applyVia, state: faState,
+          pageRows: forFa(captured).length, cdpRows: netFa.rows.length })}`);
       const answer = apply.body ?? {};
       assert((answer.next_action_keys ?? []).includes("open_and_schedule_source"),
         `the fa apply answer carries no p.23 instruction id: ${JSON.stringify(answer.next_action_keys)}`);
@@ -2360,6 +2482,10 @@ async function main() {
         operations: answer.counts?.operations ?? null,
         painted,
         durable: againFa,
+        applyVia,
+        captureState: faState,
+        cdpRows: netFa.rows.map((row) => ({ url: row.url, status: row.status,
+          hasBody: Boolean(row.body) && typeof row.body === "object", bodyError: row.bodyError ?? null })),
         expected,
         equal: painted.text === expected,
       };
