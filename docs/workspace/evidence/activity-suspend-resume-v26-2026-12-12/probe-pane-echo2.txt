@@ -1,0 +1,10 @@
+health ok
+route clear {"status":200,"revision":6}
+fresh pane {"pair":[["Suspend","Not available"],["Resume","Not available"]],"inputs":["",""],"message":"","selected":null}
+reads before {"single":{"hasSuspend":true,"suspend":"null","revision":7,"nulls":8,"keys":24},"list":{"hasSuspend":true,"suspend":"null","revision":7,"nulls":8,"keys":24},"listTopKeys":["contract_version","activities"]}
+submit true
+  t+1s {"pair":[["Suspend","Not available"],["Resume","Not available"]],"inputs":[],"message":"","selected":null}
+  t+2s {"pair":[["Suspend","2026-10-14"],["Resume","2026-10-19"]],"inputs":["2026-10-14","2026-10-19"],"message":"Saved. The list was reloaded from the project service.","selected":null}
+  the pane echoed the pair at t+2s
+reads after {"single":{"hasSuspend":true,"suspend":"\"2026-10-14\"","revision":8,"nulls":6,"keys":24},"list":{"hasSuspend":true,"suspend":"\"2026-10-14\"","revision":8,"nulls":6,"keys":24},"listTopKeys":["contract_version","activities"]}
+api tail ["GET /api/projects/preview-rps-01/p6/issues","GET /api/projects/preview-rps-01/risks","GET /api/projects/preview-rps-01/p6/activities/A130/steps","GET /api/projects/preview-rps-01/p6/udfs/p6-field-registry.v1","GET /api/projects/preview-rps-01/p6/udf-values/p6-field-registry.v1/activi","GET /api/projects/preview-rps-01/p6/activities/A130/progress-history","GET /api/projects/preview-rps-01/documents","GET /api/projects/preview-rps-01/p6/constraints","GET /api/projects/preview-rps-01/p6/codes","GET /api/projects/preview-rps-01/p6/code-assignments?owner_type=ACTIVITY&o","GET /api/projects/preview-rps-01/p6/codes","GET /api/projects/preview-rps-01/p6/activities/A130","GET /api/projects/preview-rps-01/p6/activities/A130","GET /api/projects/preview-rps-01/p6/activities"]

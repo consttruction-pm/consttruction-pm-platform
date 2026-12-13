@@ -1,0 +1,16 @@
+# Targeted suspend suites on the PRE-merge branch head 022bc74fe, kept because GROUP A is red here and green on the combined tree.
+# GROUP A failure is the storage-semantics collision itself: this branch's test asserted __post_init__ day-forcing
+#   (assert datetime(2026,11,6,17,30) == date(2026,11,6), tests/test_activity_suspend_resume_wiring.py:107),
+# while PR #2415's storage round-trips the pair verbatim and applies Help's day rule where the violation is computed.
+# The reconciliation took the merged side and rewrote that test to assert both halves (verbatim storage, day-level refusal);
+# the same group on the final head is 98 passed in 16.30s -- see targeted-suites-final-b5c1203cf.txt.
+
+HEAD 022bc74fe14a9a3e14382f1de31c4a2b061abd11
+022bc74fe14a9a3e14382f1de31c4a2b061abd11
+GROUP A START 04:15:08 nfiles=5
+GROUP A rc=1 1 failed, 97 passed in 9.19s at 04:15:20
+GROUP B START 04:15:20 nfiles=3
+GROUP B rc=0 56 passed in 8.51s at 04:15:31
+GROUP C START 04:15:32 nfiles=7
+GROUP C rc=0 63 passed in 29.75s at 04:16:05
+TARGETED-MERGED-DONE 04:16:05

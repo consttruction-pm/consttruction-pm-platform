@@ -29,6 +29,10 @@ PROGRESS_TRACKED_FIELDS: tuple[str, ...] = (
     "remaining_duration",
     "remaining_start",
     "expected_finish",
+    # Suspend and resume are entered on the same Activity Details Status tab as the actual dates
+    # (printed p.16 of 61), so stopping and restarting progress are progress-bearing changes.
+    "suspend_date",
+    "resume_date",
     "status",
     "status_code",
 )
@@ -52,6 +56,10 @@ def progress_field_value(activity: ActivityMaster, field: str) -> str | None:
         return _iso(activity.remaining_start)
     if field == "expected_finish":
         return _iso(activity.expected_finish)
+    if field == "suspend_date":
+        return _iso(activity.suspend_date)
+    if field == "resume_date":
+        return _iso(activity.resume_date)
     if field == "percent_complete":
         return None if activity.percent_complete is None else str(activity.percent_complete)
     if field == "remaining_duration":
