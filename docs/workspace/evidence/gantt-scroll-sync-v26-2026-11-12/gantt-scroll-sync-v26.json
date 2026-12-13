@@ -1,10 +1,10 @@
 {
   "contract": "cubi-gantt-scroll-sync-v26.v1",
-  "baseUrl": "http://127.0.0.1:4520",
-  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
-  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "baseUrl": "http://127.0.0.1:4310",
+  "gitHead": "c8e0ef1a309daa52fae1916ed2eeb50c31af79f1",
+  "testedCodeSha": "c8e0ef1a309daa52fae1916ed2eeb50c31af79f1",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-01T09:18:48.757Z",
+  "capturedAt": "2026-12-04T09:59:27.036Z",
   "cells": [
     {
       "viewport": {
@@ -17,19 +17,19 @@
           "scrollTop": 0,
           "scrollLeft": 0,
           "scrollHeight": 463,
-          "clientHeight": 287,
+          "clientHeight": 274,
           "top": 227.9,
-          "bottom": 517
+          "bottom": 503.7
         },
         "chart": {
           "scrollTop": 0,
           "scrollLeft": 0,
           "scrollHeight": 464,
-          "clientHeight": 289,
+          "clientHeight": 276,
           "clientWidth": 592,
           "scrollWidth": 803,
           "top": 227.9,
-          "bottom": 517
+          "bottom": 503.7
         },
         "alignment": {
           "pairs": 14,
@@ -37,7 +37,7 @@
         }
       },
       "tableToChart": {
-        "scrollTop": 89,
+        "scrollTop": 96,
         "alignment": {
           "pairs": 14,
           "worstDelta": 1
@@ -51,8 +51,8 @@
         }
       },
       "bottom": {
-        "table": 174,
-        "chart": 175,
+        "table": 187,
+        "chart": 188,
         "alignment": {
           "pairs": 14,
           "worstDelta": 1
@@ -75,19 +75,19 @@
           "scrollTop": 0,
           "scrollLeft": 0,
           "scrollHeight": 463,
-          "clientHeight": 287,
+          "clientHeight": 274,
           "top": 227.9,
-          "bottom": 517
+          "bottom": 503.7
         },
         "chart": {
           "scrollTop": 0,
           "scrollLeft": 0,
           "scrollHeight": 464,
-          "clientHeight": 289,
+          "clientHeight": 276,
           "clientWidth": 592,
           "scrollWidth": 1608,
           "top": 227.9,
-          "bottom": 517
+          "bottom": 503.7
         },
         "alignment": {
           "pairs": 14,
@@ -95,7 +95,7 @@
         }
       },
       "tableToChart": {
-        "scrollTop": 89,
+        "scrollTop": 96,
         "alignment": {
           "pairs": 14,
           "worstDelta": 1
@@ -109,8 +109,8 @@
         }
       },
       "bottom": {
-        "table": 174,
-        "chart": 175,
+        "table": 187,
+        "chart": 188,
         "alignment": {
           "pairs": 14,
           "worstDelta": 1
@@ -256,5 +256,5 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-12-01T09:19:09.401Z"
+  "finishedAt": "2026-12-04T09:59:48.488Z"
 }

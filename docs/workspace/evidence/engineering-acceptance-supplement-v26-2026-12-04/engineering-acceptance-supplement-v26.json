@@ -1,0 +1,509 @@
+{
+  "contract": "cubi-engineering-acceptance-supplement-v26.v1",
+  "baseUrl": "http://127.0.0.1:4312",
+  "gitHead": "c8e0ef1a309daa52fae1916ed2eeb50c31af79f1",
+  "testedCodeSha": "c8e0ef1a309daa52fae1916ed2eeb50c31af79f1",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-04T12:22:16.595Z",
+  "projectId": "preview-rps-01",
+  "scenarios": [
+    {
+      "id": "S01",
+      "name": "bar-edge drag geometry is measurable (diagnostic for the relationships-suite abort)",
+      "status": "pass",
+      "at": "2026-12-04T12:22:22.292Z",
+      "edgeX": 694,
+      "pressXMinus6": 690,
+      "paneLeft": 691,
+      "paneRight": 1326,
+      "innerWidth": 1366,
+      "marginInsidePane": 3,
+      "barWidth": 10,
+      "edgeInsidePane": true,
+      "edgeInsideWindow": true,
+      "chartScrollLeft": 0,
+      "chartScrollWidth": 803,
+      "handleRects": [
+        {
+          "edge": "start",
+          "left": 683,
+          "right": 690,
+          "top": 312.9375,
+          "bottom": 323.9375,
+          "pointerEvents": "auto"
+        },
+        {
+          "edge": "finish",
+          "left": 692,
+          "right": 699,
+          "top": 312.9375,
+          "bottom": 323.9375,
+          "pointerEvents": "auto"
+        }
+      ],
+      "elementFromPoint": {
+        "finishMinus2": {
+          "tag": "path",
+          "classes": "cp-gantt-link-hit",
+          "inGantt": true,
+          "linkEdge": null,
+          "barActivity": null
+        },
+        "finishMinus6": {
+          "tag": "div",
+          "classes": "cp-p6-splitter",
+          "inGantt": false,
+          "linkEdge": null,
+          "barActivity": null
+        },
+        "finishHandle": {
+          "tag": "path",
+          "classes": "cp-gantt-link-hit",
+          "inGantt": true,
+          "linkEdge": null,
+          "barActivity": null
+        },
+        "startPlus2": {
+          "tag": "div",
+          "classes": "cp-p6-splitter",
+          "inGantt": false,
+          "linkEdge": null,
+          "barActivity": null
+        }
+      }
+    },
+    {
+      "id": "S02",
+      "name": "drawing finish->start from a visible bar edge creates a persisted FS relationship",
+      "status": "pass",
+      "at": "2026-12-04T12:22:25.195Z",
+      "relationshipId": "REL-MX8YEKIR-3FWU70",
+      "post": {
+        "relationship_id": "REL-MX8YEKIR-3FWU70",
+        "predecessor_id": "A100",
+        "successor_id": "A120",
+        "relationship_type": "FS",
+        "lag_value": "0",
+        "lag_unit": "working-day"
+      },
+      "during": {
+        "active": true,
+        "previewType": "FS",
+        "hasPath": true,
+        "hintVisible": true,
+        "hintText": "FS — Finish to Start",
+        "hintType": "FS",
+        "targetRow": "A120"
+      },
+      "geometry": {
+        "sx": 694,
+        "pane": {
+          "left": 691,
+          "right": 1326,
+          "top": 227.9375,
+          "bottom": 537.296875,
+          "scrollLeft": 0,
+          "scrollWidth": 803,
+          "clientWidth": 635
+        },
+        "scrolled": {
+          "scrollLeft": 0,
+          "left": 686,
+          "right": 696
+        }
+      }
+    },
+    {
+      "id": "S02b",
+      "name": "an Escape-aborted drag stays inert and the next bar-edge drag still works",
+      "status": "pass",
+      "at": "2026-12-04T12:22:29.406Z",
+      "relationshipId": "REL-MX8YENMY-887UKK",
+      "abortArmed": true,
+      "afterAbort": {
+        "active": false,
+        "previewType": null,
+        "hasPath": false,
+        "hintVisible": false,
+        "hintText": "",
+        "hintType": null,
+        "targetRow": null
+      },
+      "post": {
+        "relationship_id": "REL-MX8YENMY-887UKK",
+        "predecessor_id": "A145",
+        "successor_id": "A150",
+        "relationship_type": "FS",
+        "lag_value": "0",
+        "lag_unit": "working-day"
+      }
+    },
+    {
+      "id": "S02c",
+      "name": "the drag arms only when the press lands inside the chart pane (root cause of the v26 abort)",
+      "status": "pass",
+      "at": "2026-12-04T12:22:31.344Z",
+      "bar": {
+        "left": 686,
+        "right": 696,
+        "top": 313.9375,
+        "bottom": 322.9375,
+        "width": 10,
+        "height": 9
+      },
+      "paneLeft": 691,
+      "paneRight": 1326,
+      "pressOutside": {
+        "x": 690,
+        "owner": {
+          "tag": "div",
+          "classes": "cp-p6-splitter",
+          "inGantt": false,
+          "linkEdge": null,
+          "barActivity": null
+        },
+        "dragActive": false
+      },
+      "pressInside": {
+        "x": 694,
+        "owner": {
+          "tag": "path",
+          "classes": "cp-gantt-link-hit",
+          "inGantt": true,
+          "linkEdge": null,
+          "barActivity": null
+        },
+        "dragActive": true
+      },
+      "linksBefore": 17,
+      "linksAfter": 17
+    },
+    {
+      "id": "S03",
+      "name": "the arrow context menu edits Lag then Lead on a seeded relationship and both persist",
+      "status": "pass",
+      "at": "2026-12-04T12:22:40.359Z",
+      "relationshipId": "REL-RPS-170",
+      "original": {
+        "type": "SS",
+        "lag": "5",
+        "unit": "working-day",
+        "revision": 1
+      },
+      "lagPatch": {
+        "expected_revision": 1,
+        "predecessor_id": "A140",
+        "successor_id": "A170",
+        "relationship_type": "SS",
+        "lag_value": "3",
+        "lag_unit": "working-day"
+      },
+      "leadBadge": {
+        "relationshipId": "REL-RPS-170",
+        "text": "−2d",
+        "isLead": true,
+        "title": "SS A140 → A170: −2d working-day"
+      },
+      "restoredBadge": {
+        "relationshipId": "REL-RPS-170",
+        "text": "+5d",
+        "isLead": false,
+        "title": "SS A140 → A170: +5d working-day"
+      },
+      "patches": 3
+    },
+    {
+      "id": "S04",
+      "name": "the arrow context menu deletes only after confirmation",
+      "status": "pass",
+      "at": "2026-12-04T12:22:45.891Z",
+      "relationshipId": "REL-MX8YEKIR-3FWU70",
+      "remaining": 16,
+      "deletes": 1
+    },
+    {
+      "id": "S05",
+      "name": "right-click Copy then toolbar Paste creates a real activity copy that survives reload",
+      "status": "pass",
+      "at": "2026-12-04T12:22:55.560Z",
+      "copiedId": "A210-COPY",
+      "code": "A210-COPY",
+      "cells": {
+        "activity.id": "A210-COPY",
+        "activity.name": "Project closeout",
+        "activity.planned_duration": "2",
+        "activity.remaining_duration": "—",
+        "activity.duration_percent_complete": "0",
+        "activity.early_start": "—",
+        "activity.early_finish": "—",
+        "activity.total_float": "—"
+      },
+      "sourceCode": "A210",
+      "bandSelection": {
+        "found": true,
+        "ariaSelected": null,
+        "className": "cp-p6-wbs-band cp-p6-tree-band"
+      },
+      "groupAfterReload": {
+        "wbsId": "WBS-RPS-COM",
+        "bandLabel": "6 Commissioning and handover",
+        "depth": 2,
+        "bandDepth": 1
+      },
+      "post": {
+        "contract_version": "p6-activity-operations.v1",
+        "operation": "copy",
+        "activity_ids": [
+          "A210"
+        ],
+        "target_wbs_id": "WBS-RPS-COM",
+        "confirm_dependencies": false,
+        "expected_revisions": {
+          "A210": 1
+        }
+      },
+      "serverResult": {
+        "created": [
+          {
+            "source_activity_id": "A210",
+            "activity_id": "A210-COPY"
+          }
+        ],
+        "relationships_skipped": [
+          {
+            "relationship_id": "REL-RPS-210",
+            "reason": "EXTERNAL_ENDPOINT"
+          }
+        ],
+        "assignments_created": 0
+      },
+      "notice": "1 activity copied; 1 cross-selection relationship skipped.",
+      "rowsAfterReload": 15
+    },
+    {
+      "id": "S06",
+      "name": "Cut then Paste moves the activity to the selected WBS element and the move persists",
+      "status": "pass",
+      "at": "2026-12-04T12:23:02.792Z",
+      "copiedId": "A210-COPY",
+      "groupBefore": {
+        "wbsId": "WBS-RPS-COM",
+        "bandLabel": "6 Commissioning and handover",
+        "depth": 2,
+        "bandDepth": 1
+      },
+      "groupAfter": {
+        "wbsId": "WBS-RPS-MEP",
+        "bandLabel": "5 MEP works",
+        "depth": 2,
+        "bandDepth": 1
+      },
+      "cells": {
+        "activity.id": "A210-COPY",
+        "activity.name": "Project closeout",
+        "activity.planned_duration": "2",
+        "activity.remaining_duration": "—",
+        "activity.duration_percent_complete": "0",
+        "activity.early_start": "—",
+        "activity.early_finish": "—",
+        "activity.total_float": "—"
+      },
+      "bandSelection": {
+        "found": true,
+        "ariaSelected": null,
+        "className": "cp-p6-wbs-band cp-p6-tree-band"
+      },
+      "post": {
+        "contract_version": "p6-activity-operations.v1",
+        "operation": "move",
+        "activity_ids": [
+          "A210-COPY"
+        ],
+        "target_wbs_id": "WBS-RPS-MEP",
+        "confirm_dependencies": false,
+        "expected_revisions": {
+          "A210-COPY": 1
+        }
+      },
+      "notice": "1 activity moved to 5 MEP works."
+    },
+    {
+      "id": "S07",
+      "name": "Delete needs a confirmation, cancels cleanly, and the removal persists after reload",
+      "status": "pass",
+      "at": "2026-12-04T12:23:16.680Z",
+      "copiedId": "A210-COPY",
+      "posts": [
+        {
+          "payload": {
+            "contract_version": "p6-activity-operations.v1",
+            "operation": "delete",
+            "activity_ids": [
+              "A210-COPY"
+            ],
+            "target_wbs_id": null,
+            "confirm_dependencies": false,
+            "expected_revisions": {
+              "A210-COPY": 2
+            }
+          },
+          "status": 200
+        }
+      ],
+      "secondConfirmation": false,
+      "notice": "1 activity deleted.",
+      "noticeAfterCancel": null,
+      "rows": 14
+    },
+    {
+      "id": "S08",
+      "name": "toolbar Undo reverses layout changes and is documented as out of scope for activity writes",
+      "status": "fail",
+      "at": "2026-12-04T12:23:16.682Z",
+      "error": "ASSERTION_FAILED: Undo was already enabled at rest: {\"disabled\":false,\"reason\":\"\"}",
+      "stack": "Error: ASSERTION_FAILED: Undo was already enabled at rest: {\"disabled\":false,\"reason\":\"\"}\n    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-eng-acceptance/apps/web/e2e/engineering-acceptance-supplement-v26.mjs:61:25)\n    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-eng-acceptance/apps/web/e2e/engineering-acceptance-supplement-v26.mjs:950:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-eng-acceptance/apps/web/e2e/engineering-acceptance-supplement-v26.mjs:73:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-eng-acceptance/apps/web/e2e/engineering-acceptance-supplement-v26.mjs:944:5)"
+    }
+  ],
+  "screenshots": [
+    "s01-bar-edge-geometry-en-1366.png",
+    "s02-drawn-fs-from-visible-edge-en-1366.png",
+    "s02b-abort-then-draw-en-1366.png",
+    "s02c-edge-press-window-en-1366.png",
+    "s03a-lag-edit-plus3d-en-1366.png",
+    "s03b-lead-edit-minus2d-after-reload-en-1366.png",
+    "s04-arrow-delete-confirmed-en-1366.png",
+    "s05a-copy-armed-en-1366.png",
+    "s05b-paste-created-copy-en-1366.png",
+    "s06a-cut-paste-moved-en-1366.png",
+    "s07a-delete-cancelled-row-kept-en-1366.png",
+    "s07b-delete-confirmed-gone-after-reload-en-1366.png"
+  ],
+  "knownGaps": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "apiCalls": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/open",
+      "postData": null,
+      "at": "2026-12-04T12:22:18.059Z",
+      "status": 200,
+      "responseBody": "{\"context\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"revision\":7,\"user_id\":\"preview-planner\",\"shared_reference\":false}}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/p6/relationships",
+      "postData": "{\"relationship_id\":\"REL-MX8YEKIR-3FWU70\",\"predecessor_id\":\"A100\",\"successor_id\":\"A120\",\"relationship_type\":\"FS\",\"lag_value\":\"0\",\"lag_unit\":\"working-day\"}",
+      "at": "2026-12-04T12:22:23.687Z",
+      "status": 200,
+      "responseBody": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-MX8YEKIR-3FWU70\",\"predecessor_id\":\"A100\",\"successor_id\":\"A120\",\"relationship_type\":\"FS\",\"lag_value\":\"0\",\"lag_unit\":\"working-day\",\"record_revision\":1}}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/p6/relationships",
+      "postData": "{\"relationship_id\":\"REL-MX8YENMY-887UKK\",\"predecessor_id\":\"A145\",\"successor_id\":\"A150\",\"relationship_type\":\"FS\",\"lag_value\":\"0\",\"lag_unit\":\"working-day\"}",
+      "at": "2026-12-04T12:22:27.689Z",
+      "status": 200,
+      "responseBody": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-MX8YENMY-887UKK\",\"predecessor_id\":\"A145\",\"successor_id\":\"A150\",\"relationship_type\":\"FS\",\"lag_value\":\"0\",\"lag_unit\":\"working-day\",\"record_revision\":1}}"
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/p6/relationships/REL-RPS-170",
+      "postData": "{\"expected_revision\":1,\"predecessor_id\":\"A140\",\"successor_id\":\"A170\",\"relationship_type\":\"SS\",\"lag_value\":\"3\",\"lag_unit\":\"working-day\"}",
+      "at": "2026-12-04T12:22:32.530Z",
+      "status": 200,
+      "responseBody": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-RPS-170\",\"predecessor_id\":\"A140\",\"successor_id\":\"A170\",\"relationship_type\":\"SS\",\"lag_value\":\"3\",\"lag_unit\":\"working-day\",\"record_revision\":2}}"
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/p6/relationships/REL-RPS-170",
+      "postData": "{\"expected_revision\":2,\"predecessor_id\":\"A140\",\"successor_id\":\"A170\",\"relationship_type\":\"SS\",\"lag_value\":\"-2\",\"lag_unit\":\"working-day\"}",
+      "at": "2026-12-04T12:22:34.483Z",
+      "status": 200,
+      "responseBody": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-RPS-170\",\"predecessor_id\":\"A140\",\"successor_id\":\"A170\",\"relationship_type\":\"SS\",\"lag_value\":\"-2\",\"lag_unit\":\"working-day\",\"record_revision\":3}}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/open",
+      "postData": null,
+      "at": "2026-12-04T12:22:35.949Z",
+      "status": 200,
+      "responseBody": "{\"context\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"revision\":7,\"user_id\":\"preview-planner\",\"shared_reference\":false}}"
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/p6/relationships/REL-RPS-170",
+      "postData": "{\"expected_revision\":3,\"predecessor_id\":\"A140\",\"successor_id\":\"A170\",\"relationship_type\":\"SS\",\"lag_value\":\"5\",\"lag_unit\":\"working-day\"}",
+      "at": "2026-12-04T12:22:39.890Z",
+      "status": 200,
+      "responseBody": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship\":{\"relationship_id\":\"REL-RPS-170\",\"predecessor_id\":\"A140\",\"successor_id\":\"A170\",\"relationship_type\":\"SS\",\"lag_value\":\"5\",\"lag_unit\":\"working-day\",\"record_revision\":4}}"
+    },
+    {
+      "method": "DELETE",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/p6/relationships/REL-MX8YEKIR-3FWU70",
+      "postData": "{\"expected_revision\":1}",
+      "at": "2026-12-04T12:22:42.429Z",
+      "status": 200,
+      "responseBody": "{\"contract_version\":\"p6-relationship-api.v1\",\"kind\":\"p6_relationship_delete\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"relationship_id\":\"REL-MX8YEKIR-3FWU70\",\"deleted\":true}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/open",
+      "postData": null,
+      "at": "2026-12-04T12:22:43.547Z",
+      "status": 200,
+      "responseBody": "{\"context\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"revision\":7,\"user_id\":\"preview-planner\",\"shared_reference\":false}}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/p6/activity-operations",
+      "postData": "{\"contract_version\":\"p6-activity-operations.v1\",\"operation\":\"copy\",\"activity_ids\":[\"A210\"],\"target_wbs_id\":\"WBS-RPS-COM\",\"confirm_dependencies\":false,\"expected_revisions\":{\"A210\":1}}",
+      "at": "2026-12-04T12:22:50.011Z",
+      "status": 200,
+      "responseBody": "{\"created\":[{\"source_activity_id\":\"A210\",\"activity_id\":\"A210-COPY\"}],\"relationships_created\":[],\"relationships_skipped\":[{\"relationship_id\":\"REL-RPS-210\",\"reason\":\"EXTERNAL_ENDPOINT\"}],\"lag_calendar_assignments_created\":0,\"assignments_created\":0,\"period_values_created\":0,\"related_created\":{\"constraint_master\":0,\"activity_calendar_assignment\":0,\"p6_activity_step\":0},\"contract_version\":\"p6-activity-operations.v1\",\"kind\":\"p6_activity_operation\",\"operation\":\"copy\",\"operation_id\":\"op-20261204T122250-c3a8ca93\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"replayed\":false}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/open",
+      "postData": null,
+      "at": "2026-12-04T12:22:52.541Z",
+      "status": 200,
+      "responseBody": "{\"context\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"revision\":7,\"user_id\":\"preview-planner\",\"shared_reference\":false}}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/p6/activity-operations",
+      "postData": "{\"contract_version\":\"p6-activity-operations.v1\",\"operation\":\"move\",\"activity_ids\":[\"A210-COPY\"],\"target_wbs_id\":\"WBS-RPS-MEP\",\"confirm_dependencies\":false,\"expected_revisions\":{\"A210-COPY\":1}}",
+      "at": "2026-12-04T12:22:58.458Z",
+      "status": 200,
+      "responseBody": "{\"moved\":[\"A210-COPY\"],\"target_wbs_id\":\"WBS-RPS-MEP\",\"contract_version\":\"p6-activity-operations.v1\",\"kind\":\"p6_activity_operation\",\"operation\":\"move\",\"operation_id\":\"op-20261204T122258-82457d38\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"replayed\":false}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/open",
+      "postData": null,
+      "at": "2026-12-04T12:22:59.751Z",
+      "status": 200,
+      "responseBody": "{\"context\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"revision\":7,\"user_id\":\"preview-planner\",\"shared_reference\":false}}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/p6/activity-operations",
+      "postData": "{\"contract_version\":\"p6-activity-operations.v1\",\"operation\":\"delete\",\"activity_ids\":[\"A210-COPY\"],\"target_wbs_id\":null,\"confirm_dependencies\":false,\"expected_revisions\":{\"A210-COPY\":2}}",
+      "at": "2026-12-04T12:23:11.939Z",
+      "status": 200,
+      "responseBody": "{\"deleted\":[\"A210-COPY\"],\"deleted_count\":1,\"removed_rows\":{\"relationship_master\":0,\"p6_resource_assignment\":0,\"p6_resource_assignment_period_value\":0,\"constraint_master\":0,\"activity_calendar_assignment\":0,\"p6_activity_period_actual\":0,\"p6_activity_step\":0,\"activity_progress_event\":0,\"activity_wbs_assignment\":1},\"contract_version\":\"p6-activity-operations.v1\",\"kind\":\"p6_activity_operation\",\"operation\":\"delete\",\"operation_id\":\"op-20261204T122311-fc4d21b9\",\"scope\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"project_revision\":7},\"replayed\":false}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4312/api/projects/preview-rps-01/open",
+      "postData": null,
+      "at": "2026-12-04T12:23:13.276Z",
+      "status": 200,
+      "responseBody": "{\"context\":{\"tenant_id\":\"cubi-preview-tenant\",\"project_id\":\"preview-rps-01\",\"revision\":7,\"user_id\":\"preview-planner\",\"shared_reference\":false}}"
+    }
+  ],
+  "passed": 9,
+  "failed": 1
+}

@@ -1,0 +1,49 @@
+
+[01] Table view lists the persisted hierarchy in project order
+  PASS wbs1-table-present the WBS window renders a table grid
+  PASS wbs1-table-headers the table exposes code, name, activities, sequence and revision columns
+  PASS wbs1-table-order rows follow the persisted hierarchy order and depth
+  PASS wbs1-table-counts activity counts match the persisted assignments
+  PASS wbs1-no-fabricated-rows the table shows exactly the nodes the WBS API returns
+  captured wbs-001-table-chart\01-wbs-table-en.png
+  PASS 01
+
+[02] Chart view draws the same nodes in the same order
+  PASS wbs1-chart-present the chart view is rendered
+  PASS wbs1-chart-order chart cards keep the table order and depth
+  PASS wbs1-chart-toggle the chart toggle is the pressed view
+  captured wbs-001-table-chart\02-wbs-chart-en.png
+  PASS 02
+
+[03] Selection stays on the same persisted record across views
+  PASS wbs1-table-selection the table marks the clicked record and reads its details
+  PASS wbs1-chart-selection the chart highlights the same record after the view switch
+  PASS wbs1-selection-roundtrip a chart selection survives the return to the table
+  captured wbs-001-table-chart\03-wbs-selection-roundtrip.png
+  PASS 03
+
+[04] A persisted child appears at depth three in both layouts after reload
+  PASS wbs1-create-persisted the WBS API persists the new child
+  PASS wbs1-child-in-table the reloaded table shows the persisted child directly under its parent at depth three
+  PASS wbs1-child-in-chart the chart shows the same persisted child at the same position
+  captured wbs-001-table-chart\04-wbs-persisted-child.png
+  PASS 04
+
+[05] No hierarchy is invented when the parent is absent from the snapshot
+  PASS wbs1-parents-resolve every rendered child references a parent present in the same snapshot
+  PASS 05
+
+[06] Persian RTL keeps the hierarchy readable at 1280x720
+  PASS wbs1-fa-rtl the Persian WBS table is right-to-left
+  PASS wbs1-fa-headers the table headers are localized
+  PASS wbs1-fa-no-overflow the page does not overflow horizontally; the table scrolls inside its own wrapper
+  captured wbs-001-table-chart\05-wbs-table-fa-rtl.png
+  captured wbs-001-table-chart\06-wbs-chart-fa-rtl.png
+  PASS 06
+
+[07] Rows and cards are keyboard-focusable buttons carrying their record
+  PASS wbs1-focusable-records each chart node is a focusable button identified by its WBS ID
+  captured wbs-001-table-chart\07-wbs-keyboard-focus.png
+  PASS 07
+
+19 of 19 WBS-001 checks passed

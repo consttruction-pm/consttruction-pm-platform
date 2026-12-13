@@ -1,0 +1,120 @@
+ok   table row menu opens at the pointer (en-1440)
+ok   table row menu is the activity menu (en-1440)
+ok   disabled commands keep a localized reason (en-1440)
+ok   write-role commands are enabled for a planner with a selected row (en-1440)
+ok   menu visual metrics match v26 (en-1440)
+  captured menu-table-row-en-1440.png
+ok   scrolling the grid does not dismiss the menu (en-1440)
+ok   Escape dismisses the menu (en-1440)
+ok   table cell menu opens at the pointer (en-1440)
+ok   table cell keeps the activity menu (en-1440)
+ok   column header menu opens at the pointer (en-1440)
+ok   column header menu exposes Columns and sorting (en-1440)
+  captured menu-table-header-en-1440.png
+ok   Columns opens the real Columns dialog (en-1440)
+  captured dialog-columns-en-1440.png
+ok   table empty-area menu opens at the pointer (en-1440)
+ok   table empty-area menu exposes Add and Layout Options (en-1440)
+ok   WBS band menu is the WBS menu (en-1440)
+ok   Shift+F10 opens the menu and focuses the first command (en-1440)
+ok   dismissal: Escape closes the pointer menu and returns focus to the activity row (en-1440)
+ok   dismissal: an outside click closes the menu without focusing a command (en-1440)
+ok   dismissal: Escape returns focus to the row that opened the menu from the keyboard (en-1440)
+ok   dismissal: Escape returns focus to the column header (en-1440)
+ok   dismissal: Escape returns focus to the Gantt timescale (en-1440)
+ok   no artificial command strip remains and the body has one row (en-1440)
+ok   Add Activity toolbar button opens the real create form (en-1440)
+ok   Columns toolbar button opens the real Columns dialog (en-1440)
+ok   Layout Options toolbar button opens the real Timescale dialog (en-1440)
+ok   the filter state lives in the real filter toolbar (en-1440)
+ok   Gantt bar menu opens at the pointer (en-1440)
+ok   Gantt bar menu is bar-specific (en-1440)
+  captured menu-gantt-bar-en-1440.png
+ok   relationship menu exposes edit/delete only for relationships (en-1440)
+  captured menu-gantt-link-en-1440.png
+ok   timescale header has its own menu (en-1440)
+ok   Gantt WBS summary has a WBS menu (en-1440)
+ok   Activity Details menu opens at the pointer (en-1440)
+ok   Activity Details menu offers Customize Activity Details (en-1440)
+  captured menu-details-en-1440.png
+ok   Customize Activity Details dialog exposes the full v26 control set (en-1440)
+  captured dialog-customize-details-en-1440.png
+ok   Customize removes the selected tab into Available (en-1440)
+ok   Customize adds the selected available tab back (en-1440)
+ok   Apply writes the tab order to the live details pane (en-1440)
+ok   Customize Activity Details persists across reload (en-1440)
+ok   menu flips and clamps at the bottom-right edge (en-1440)
+  captured menu-edge-clamp-en-1440.png
+ok   table row menu opens at the pointer (en-1280)
+ok   table row menu is the activity menu (en-1280)
+ok   disabled commands keep a localized reason (en-1280)
+ok   write-role commands are enabled for a planner with a selected row (en-1280)
+ok   menu visual metrics match v26 (en-1280)
+  captured menu-table-row-en-1280.png
+ok   scrolling the grid does not dismiss the menu (en-1280)
+ok   Escape dismisses the menu (en-1280)
+ok   table cell menu opens at the pointer (en-1280)
+ok   table cell keeps the activity menu (en-1280)
+ok   column header menu opens at the pointer (en-1280)
+ok   column header menu exposes Columns and sorting (en-1280)
+  captured menu-table-header-en-1280.png
+ok   Columns opens the real Columns dialog (en-1280)
+  captured dialog-columns-en-1280.png
+ok   table empty-area menu opens at the pointer (en-1280)
+ok   table empty-area menu exposes Add and Layout Options (en-1280)
+ok   WBS band menu is the WBS menu (en-1280)
+ok   Shift+F10 opens the menu and focuses the first command (en-1280)
+ok   Gantt bar menu opens at the pointer (en-1280)
+ok   Gantt bar menu is bar-specific (en-1280)
+  captured menu-gantt-bar-en-1280.png
+ok   relationship menu exposes edit/delete only for relationships (en-1280)
+  captured menu-gantt-link-en-1280.png
+ok   timescale header has its own menu (en-1280)
+ok   Gantt WBS summary has a WBS menu (en-1280)
+ok   menu flips and clamps at the bottom-right edge (en-1280)
+  captured menu-edge-clamp-en-1280.png
+ok   table row menu opens at the pointer (en-1920)
+ok   table row menu is the activity menu (en-1920)
+ok   disabled commands keep a localized reason (en-1920)
+ok   write-role commands are enabled for a planner with a selected row (en-1920)
+ok   menu visual metrics match v26 (en-1920)
+  captured menu-table-row-en-1920.png
+ok   scrolling the grid does not dismiss the menu (en-1920)
+ok   Escape dismisses the menu (en-1920)
+ok   table cell menu opens at the pointer (en-1920)
+ok   table cell keeps the activity menu (en-1920)
+ok   column header menu opens at the pointer (en-1920)
+ok   column header menu exposes Columns and sorting (en-1920)
+  captured menu-table-header-en-1920.png
+ok   Columns opens the real Columns dialog (en-1920)
+  captured dialog-columns-en-1920.png
+ok   table empty-area menu opens at the pointer (en-1920)
+ok   table empty-area menu exposes Add and Layout Options (en-1920)
+ok   WBS band menu is the WBS menu (en-1920)
+ok   Shift+F10 opens the menu and focuses the first command (en-1920)
+ok   Gantt bar menu opens at the pointer (en-1920)
+ok   Gantt bar menu is bar-specific (en-1920)
+  captured menu-gantt-bar-en-1920.png
+ok   relationship menu exposes edit/delete only for relationships (en-1920)
+  captured menu-gantt-link-en-1920.png
+ok   Gantt empty-area menu opens at the pointer (en-1920)
+ok   Gantt empty-area menu exposes timescale and bar styles (en-1920)
+  captured menu-gantt-empty-en-1920.png
+ok   timescale header has its own menu (en-1920)
+ok   Gantt WBS summary has a WBS menu (en-1920)
+ok   language switch to Persian is real (fa-1440)
+ok   RTL table menu opens at the pointer (fa-1440)
+ok   RTL menu carries dir=rtl and Persian labels (fa-1440)
+  captured menu-table-row-fa-rtl.png
+ok   dismissal: Escape closes the pointer menu and returns focus to the activity row (fa-1440)
+ok   dismissal: an outside click closes the menu without focusing a command (fa-1440)
+ok   dismissal: Escape returns focus to the row that opened the menu from the keyboard (fa-1440)
+ok   dismissal: Escape returns focus to the column header (fa-1440)
+ok   dismissal: Escape returns focus to the Gantt timescale (fa-1440)
+ok   Activity Details menu opens at the pointer (fa-1440)
+ok   Activity Details menu offers Customize Activity Details (fa-1440)
+  captured menu-details-fa-1440.png
+ok   Customize Activity Details dialog exposes the full v26 control set (fa-1440)
+  captured dialog-customize-details-fa-1440.png
+
+All 95 context-menu checks passed
