@@ -433,6 +433,45 @@ rows carry no dates at all, because that fixture is entirely `Not Started`. So t
 calculation and rendering defect on a seeded fixture, not evidence of an import or export
 fidelity failure.
 
+### Resolution status (2026-12-13)
+
+The observation above is left verbatim as the record of the 2026-12-11 probe at HEAD
+`ae3e34749`. One thing has changed since; one has not.
+
+**Closed — the calculation defect.** The inverted pair was produced by
+`forward_pass()` normalizing a *completed* activity's recorded actual dates through its
+calendar, `normalize_start` forward and `normalize_finish` backward, so actuals resting on
+the same non-working day cross. Both reported activities recorded their actuals on a Sunday
+under `CUBI-REF-003-CAL-SITE`, whose working week is Monday–Saturday. Commits `d65e3e752`
+(task branch) and `3e56635d9` (level-of-effort branch) restore the approved shared-core
+rule that completed activities keep actual dates. Analysis and evidence:
+[`ROOT-CAUSE.md`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/ROOT-CAUSE.md),
+[`before-after.json`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/before-after.json).
+Re-measured on an isolated copy of the preview database over the live read route:
+`CUBI-REF-003` publishes 180 activities with **0** inverted bars (was 2), and all 139
+completed activities now publish their recorded actual dates. The same normalization had
+silently truncated the recorded actual finish of 70 of those 139 activities; all 70 were
+reconciled against `activity_master` with zero mismatches.
+
+**Still open — the client resilience defect, deliberately not bundled.** The workbook unit
+measured in this document neither caused nor fixes this, and it is recorded here so it does
+not disappear behind the scheduling fix. `withActivities` validates every row before it
+builds state
+([`workspace-model.ts:1067-1083`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/apps/web/src/workspace-model.ts#L1067-L1083))
+and `validateGanttData` throws
+([`workspace-model.ts:1152-1167`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/apps/web/src/workspace-model.ts#L1152-L1167)),
+so **any single** future invalid bar from any source still blanks the whole activity table
+with no per-row diagnostic. Removing the cause for one project does not make the client
+robust; the fail-or-degrade choice belongs to the workspace rendering slice and is tracked
+separately as `workspace-aborts-on-a-single-invalid-bar`. It is not fixed, not tested as
+fixed, and not claimed anywhere in this document.
+
+**Not re-measured.** The 574-row figure and the "other seven projects return zero
+inversions" statement above belong to the 2026-12-11 probe. The 2026-12-13 re-measurement
+covered `CUBI-REF-003` only. The cross-project sweep has not been repeated on the fixed
+tree, and the full-suite gate was still incomplete at the time of writing.
+
+
 ## What this run does not prove
 
 - It does not touch a production account, so `REAL_ACCOUNT_VERIFIED` stays blocked.
