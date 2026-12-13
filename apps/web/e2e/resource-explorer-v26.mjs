@@ -86,6 +86,7 @@ const LAYOUT = ".cp-resource-layout";
 const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
+const intentionalRefusals = [];
 const apiCalls = [];
 const scenarios = [];
 const screenshots = [];
@@ -663,6 +664,7 @@ const report = {
   exceptions,
   consoleErrors,
   apiFailures,
+  intentionalRefusals,
   apiCalls,
   counts: {},
 };
@@ -1237,8 +1239,9 @@ async function main() {
       // its rows, and it asserts the pane is undisturbed rather than guessing what it should show.
       const beforeRefusal = view.counts.rows;
       assert(beforeRefusal > 0, `the pane holds ${beforeRefusal} rows before the refusal check`);
+      const refusalPath = `/api/projects/${projectId}/tracking/resource-explorer?view=role&group=primary_role`;
       const refusal = await page.evaluate(
-        `fetch("/api/projects/${projectId}/tracking/resource-explorer?view=role&group=primary_role", {
+        `fetch(${JSON.stringify(refusalPath)}, {
             headers: { Accept: "application/json" },
           }).then((response) => response.json().then((body) => ({ status: response.status, code: body.code })))`,
         { awaitPromise: true },
@@ -1248,6 +1251,9 @@ async function main() {
         refusal.code === "RESOURCE_EXPLORER_GROUP_NOT_APPLICABLE",
         `the inapplicable grouping answered ${JSON.stringify(refusal)}`,
       );
+      // Recorded with what the server actually answered, after both assertions passed, so S8 can exempt
+      // this one response by url and status instead of by a pattern that might also cover a real failure.
+      intentionalRefusals.push({ url: refusalPath, status: refusal.status, code: refusal.code });
       const afterRefusal = await state(page);
       assert(
         afterRefusal.status === "loaded" && afterRefusal.counts.rows === beforeRefusal,
@@ -1332,7 +1338,24 @@ async function main() {
     await scenario("S8", "no explorer request failed and the page stayed clean", async () => {
       const responses = apiCalls.filter((entry) => entry.kind === "response");
       const failed = responses.filter((entry) => entry.status >= 400);
-      assert(failed.length === 0, `explorer requests failed: ${JSON.stringify(failed.slice(0, 5))}`);
+      // Exactly one non-2xx response is the witness's own doing: S6 asks for group=primary_role on
+      // view=role precisely because no UI path can produce that pair, and asserts the server refuses it.
+      // The exemption is a full url-plus-status match against what S6 recorded after its assertions
+      // passed, and the count is pinned to one, so it cannot absorb a genuine failure - anything else the
+      // page requested still fails this scenario. Run 13 found this the hard way: the deliberate 400 was
+      // in the same tally, so the clean-page check failed on a request made to prove a refusal.
+      const unexpected = failed.filter(
+        (entry) => !intentionalRefusals.some((i) => i.url === entry.url && i.status === entry.status),
+      );
+      assert(unexpected.length === 0, `explorer requests failed: ${JSON.stringify(unexpected.slice(0, 5))}`);
+      assert(
+        intentionalRefusals.length === 1,
+        `${intentionalRefusals.length} intentional refusals recorded, expected only the S6 probe`,
+      );
+      assert(
+        failed.length === unexpected.length + 1,
+        `the S6 refusal is not among the failed responses: ${JSON.stringify(failed.slice(0, 5))}`,
+      );
       assert(responses.length >= 8, `only ${responses.length} explorer responses were seen`);
       assert(exceptions.length === 0, `page exceptions: ${exceptions.slice(0, 3).join(" | ")}`);
       assert(consoleErrors.length === 0, `console errors: ${consoleErrors.slice(0, 3).join(" | ")}`);
@@ -1341,7 +1364,7 @@ async function main() {
         acc[entry.method] = (acc[entry.method] ?? 0) + 1;
         return acc;
       }, {});
-      return { explorerResponses: responses.length, methods, bundleSha256: servedBundle?.sha256 ?? null };
+      return { explorerResponses: responses.length, methods, bundleSha256: servedBundle?.sha256 ?? null, refusedProbe: intentionalRefusals[0] ?? null };
     });
 
     report.counts = {
