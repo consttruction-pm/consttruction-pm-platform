@@ -1,7 +1,7 @@
 # CUBI Engineering — page, field and Help matrix
 
 **Generated from:** `docs/traceability/engineering-v26.json` and `scripts/generate_master_page_matrices.py`
-**Rows:** 67 · **Machine-readable twin:** `ENGINEERING_PAGE_FIELD_HELP_MATRIX.json`
+**Rows:** 68 · **Machine-readable twin:** `ENGINEERING_PAGE_FIELD_HELP_MATRIX.json`
 
 Status vocabulary: `VERIFIED`, `WIRED_WRITE`, `WIRED_READ`, `SHELL_ONLY`, `MISSING`, `NOT_AUDITED`, `BLOCKED_EXTERNAL`.
 Only `VERIFIED` rows carry an observed browser proof; every other row is backed by source, unit/contract tests or API evidence, not by a screenshot.
@@ -13,31 +13,31 @@ Only `VERIFIED` rows carry an observed browser proof; every other row is backed 
 | ENG-PUB-HOME | / | Home page | Working with Projects | [Working with Projects](https://docs.oracle.com/cd/G48902_01/client_help/en_US/workingwithprojects.htm) | VERIFIED | apps/web/index.html |
 | ENG-PUB-PLATFORM | /platform/ | Platform overview | — | — | VERIFIED | apps/web/public/platform/index.html |
 | ENG-PUB-FEATURES | /features/ | Feature index | Define Activity Table columns | [Define Activity Table columns](https://docs.oracle.com/cd/G48902_01/client_help/en_US/define_activity_table_columns.htm) | VERIFIED | apps/web/public/features/index.html |
-| ENG-PUB-FEATURES-SCHEDULING | /features/scheduling/ | Scheduling feature page | Scheduling Projects | [Scheduling Projects](https://docs.oracle.com/cd/G48902_01/client_help/en_US/schedulingprojects.htm) | WIRED_WRITE | apps/web/public/features/scheduling/index.html |
-| ENG-PUB-FEATURES-PROJECT-CONTROLS | /features/project-controls/ | Project controls feature page | Tracking | [Tracking](https://docs.oracle.com/cd/G48902_01/client_help/en_US/tracking.htm) | WIRED_WRITE | apps/web/public/features/project-controls/index.html |
-| ENG-PUB-FEATURES-RESOURCES | /features/resources/ | Resources feature page | Resources | [Resources](https://docs.oracle.com/cd/G48902_01/client_help/en_US/resources.htm) | WIRED_WRITE | apps/web/public/features/resources/index.html |
-| ENG-PUB-FEATURES-COST | /features/cost/ | Cost feature page | Expenses | [Expenses](https://docs.oracle.com/cd/G48902_01/client_help/en_US/expenses.htm) | WIRED_READ | apps/web/public/features/cost/index.html |
-| ENG-PUB-FEATURES-DOCUMENTS | /features/documents/ | Documents feature page | Work Products and Documents | [Work Products and Documents](https://docs.oracle.com/cd/G48902_01/client_help/en_US/work_products_and_documents.htm) | WIRED_READ | apps/web/public/features/documents/index.html |
-| ENG-PUB-FEATURES-RISKS | /features/risks/ | Risks feature page | Risks (P6 Professional Only) | [Risks (P6 Professional Only)](https://docs.oracle.com/cd/G48902_01/client_help/en_US/risks.htm) | WIRED_READ | apps/web/public/features/risks/index.html |
-| ENG-PUB-FEATURES-REPORTING | /features/reporting/ | Reporting feature page | Print budget reports | [Print budget reports](https://docs.oracle.com/cd/G48902_01/client_help/en_US/print_budget_reports.htm) | WIRED_READ | apps/web/public/features/reporting/index.html |
+| ENG-PUB-FEATURES-SCHEDULING | /features/scheduling/ | Scheduling feature page | Scheduling Projects | [Scheduling Projects](https://docs.oracle.com/cd/G48902_01/client_help/en_US/schedulingprojects.htm) | VERIFIED | apps/web/public/features/scheduling/index.html |
+| ENG-PUB-FEATURES-PROJECT-CONTROLS | /features/project-controls/ | Project controls feature page | Tracking | [Tracking](https://docs.oracle.com/cd/G48902_01/client_help/en_US/tracking.htm) | VERIFIED | apps/web/public/features/project-controls/index.html |
+| ENG-PUB-FEATURES-RESOURCES | /features/resources/ | Resources feature page | Resources | [Resources](https://docs.oracle.com/cd/G48902_01/client_help/en_US/resources.htm) | VERIFIED | apps/web/public/features/resources/index.html |
+| ENG-PUB-FEATURES-COST | /features/cost/ | Cost feature page | Expenses | [Expenses](https://docs.oracle.com/cd/G48902_01/client_help/en_US/expenses.htm) | VERIFIED | apps/web/public/features/cost/index.html |
+| ENG-PUB-FEATURES-DOCUMENTS | /features/documents/ | Documents feature page | Work Products and Documents | [Work Products and Documents](https://docs.oracle.com/cd/G48902_01/client_help/en_US/work_products_and_documents.htm) | VERIFIED | apps/web/public/features/documents/index.html |
+| ENG-PUB-FEATURES-RISKS | /features/risks/ | Risks feature page | Risks (P6 Professional Only) | [Risks (P6 Professional Only)](https://docs.oracle.com/cd/G48902_01/client_help/en_US/risks.htm) | VERIFIED | apps/web/public/features/risks/index.html |
+| ENG-PUB-FEATURES-REPORTING | /features/reporting/ | Reporting feature page | Print budget reports | [Print budget reports](https://docs.oracle.com/cd/G48902_01/client_help/en_US/print_budget_reports.htm) | VERIFIED | apps/web/public/features/reporting/index.html |
 | ENG-PUB-FEATURES-AI-ASSISTANT | /features/ai-assistant/ | AI assistant feature page | — | — | VERIFIED | apps/web/public/features/ai-assistant/index.html |
 | ENG-PUB-SOLUTIONS | /solutions/ | Solutions page | — | — | VERIFIED | apps/web/public/solutions/index.html |
-| ENG-PUB-INTEGRATIONS | /integrations/ | Integrations page | Importing and exporting data - Future period bucket planning FAQ | [Importing and exporting data - Future period bucket planning FAQ](https://docs.oracle.com/cd/G48902_01/client_help/en_US/48617.htm) | WIRED_READ | apps/web/public/integrations/index.html |
+| ENG-PUB-INTEGRATIONS | /integrations/ | Integrations page | Importing and exporting data - Future period bucket planning FAQ | [Importing and exporting data - Future period bucket planning FAQ](https://docs.oracle.com/cd/G48902_01/client_help/en_US/48617.htm) | VERIFIED | apps/web/public/integrations/index.html |
 | ENG-PUB-PRICING | /pricing/ | Pricing page | — | — | VERIFIED | apps/web/public/pricing/index.html |
 | ENG-PUB-RESOURCES | /resources/ | Resources page | — | — | VERIFIED | apps/web/public/resources/index.html |
 | ENG-PUB-DOCUMENTATION | /documentation/ | Documentation page | — | — | VERIFIED | apps/web/public/documentation/index.html |
 | ENG-PUB-HELP | /help/ | Help center | — | — | VERIFIED | apps/web/public/help/index.html |
 | ENG-PUB-FAQ | /faq/ | FAQ page | — | — | VERIFIED | apps/web/public/faq/index.html |
 | ENG-PUB-ABOUT | /about/ | About page | — | — | VERIFIED | apps/web/public/about/index.html |
-| ENG-PUB-SECURITY | /security/ | Security page | Setting up user security (P6 Professional Only) | [Setting up user security (P6 Professional Only)](https://docs.oracle.com/cd/G48902_01/client_help/en_US/setting_up_user_security.htm) | WIRED_READ | apps/web/public/security/index.html |
+| ENG-PUB-SECURITY | /security/ | Security page | Setting up user security (P6 Professional Only) | [Setting up user security (P6 Professional Only)](https://docs.oracle.com/cd/G48902_01/client_help/en_US/setting_up_user_security.htm) | VERIFIED | apps/web/public/security/index.html |
 | ENG-PUB-PAYMENTS | /payments/ | Payments page | — | — | VERIFIED | apps/web/public/payments/index.html |
 | ENG-PUB-CONTACT | /contact/ | Contact page | — | — | VERIFIED | apps/web/public/contact/index.html |
 | ENG-PUB-GET-STARTED | /get-started/ | Get started page | — | — | VERIFIED | apps/web/public/get-started/index.html |
 | ENG-PUB-PRIVACY | /privacy/ | Privacy policy | — | — | VERIFIED | apps/web/public/privacy/index.html |
 | ENG-PUB-TERMS | /terms/ | Terms of service | — | — | VERIFIED | apps/web/public/terms/index.html |
 | ENG-WS-SHELL | /app/ | Workspace shell and main windows | Using main windows | [Using main windows](https://docs.oracle.com/cd/G48902_01/client_help/en_US/using_main_windows.htm) | VERIFIED | apps/web/src/workspace-desktop-shell.test.ts |
-| ENG-WS-MENUS | /app/ | Menu bar and commands | Working with Toolbars and Menus | [Working with Toolbars and Menus](https://docs.oracle.com/cd/G48902_01/client_help/en_US/workingwithtoolbarsandmenus.htm) | VERIFIED | apps/web/src/workspace-view.test.ts |
-| ENG-WS-TOOLBARS | /app/ | Toolbars | Customizing Toolbars | [Customizing Toolbars](https://docs.oracle.com/cd/G48902_01/client_help/en_US/customizingtoolbars.htm) | WIRED_READ | apps/web/src/workspace-visual-demo.test.ts |
+| ENG-WS-MENUS | /app/ | Menu bar and commands | Working with Toolbars and Menus | [Working with Toolbars and Menus](https://docs.oracle.com/cd/G48902_01/client_help/en_US/workingwithtoolbarsandmenus.htm) | VERIFIED | apps/web/src/workspace-desktop-shell.test.ts |
+| ENG-WS-TOOLBARS | /app/ | Toolbars | Customizing Toolbars | [Customizing Toolbars](https://docs.oracle.com/cd/G48902_01/client_help/en_US/customizingtoolbars.htm) | WIRED_READ | apps/web/src/workspace-toolbars.test.ts |
 | ENG-WS-SELECTION | /app/activities/ | Multi-selection | Select multiple items | [Select multiple items](https://docs.oracle.com/cd/G48902_01/client_help/en_US/select_multiple_items.htm) | VERIFIED | apps/web/src/workspace-activity-scope.test.ts |
 | ENG-WS-CONTEXT-MENUS | /app/ | Shortcut menus | Use shortcut menus | [Use shortcut menus](https://docs.oracle.com/cd/G48902_01/client_help/en_US/use_shortcut_menus.htm) | WIRED_READ | apps/web/src/workspace-view.test.ts |
 | ENG-WS-LAYOUTS | /app/activities/ | Activity layouts | Customizing Activity Layouts | [Customizing Activity Layouts](https://docs.oracle.com/cd/G48902_01/client_help/en_US/customizingactivitylayouts.htm) | WIRED_WRITE | apps/web/src/p6-layout-persistence-adapter.test.ts |
@@ -77,6 +77,7 @@ Only `VERIFIED` rows carry an observed browser proof; every other row is backed 
 | ENG-WS-UDF | /app/activities/ | User-defined fields | User-defined fields | [User-defined fields](https://docs.oracle.com/cd/G48902_01/client_help/en_US/user_defined_fields.htm) | WIRED_WRITE | apps/web/src/p6-udf-http.test.ts |
 | ENG-WS-STEPS | /app/activities/ | Activity steps | Activity steps | [Activity steps](https://docs.oracle.com/cd/G48902_01/client_help/en_US/activity_steps.htm) | WIRED_WRITE | apps/web/src/workspace-activity-steps.test.ts |
 | ENG-WS-ACTIVITY-CODES | /app/activities/ | Activity codes | Activity Codes | [Activity Codes](https://docs.oracle.com/cd/G48902_01/client_help/en_US/activitycodes.htm) | WIRED_READ | apps/web/src/workspace-view.test.ts |
+| ENG-WS-AI-WORKBENCH | /ai-workbench/ | AI Workbench | — | — | VERIFIED | apps/web/ai-workbench.html |
 
 ## Field-level coverage — Project creation (real form contract)
 
