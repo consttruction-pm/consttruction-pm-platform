@@ -418,6 +418,7 @@ from construction_pm.p6_user_defined_field_values_repository import (
     P6UserDefinedFieldValueApplicationService,
     SQLiteP6UserDefinedFieldValueRepository,
 )
+from construction_pm.p6_workspace_presentation import ACTIVITY_PRESENTATION_FIELD_IDS
 from construction_pm.project_schedule_settings_repository import (
     ProjectScheduleSettings,
     SQLiteProjectScheduleSettingsRepository,
@@ -636,6 +637,7 @@ class PreviewRepositories:
         rate_service = P6ResourceRateApplicationService(rates, transaction_manager)
         settings = SQLiteProjectScheduleSettingsRepository(connection)
         fields = SQLiteP6FieldRegistryRepository(connection)
+        layouts = SQLiteP6LayoutRepository(connection)
         field_service = P6FieldRegistryApplicationService(
             fields,
             transaction_manager,
@@ -658,7 +660,6 @@ class PreviewRepositories:
         mapping_service = P6MappingRegistryApplicationService(
             mappings, transaction_manager
         )
-        layouts = SQLiteP6LayoutRepository(connection)
         codes = SQLiteP6CodeRepository(connection)
         code_service = P6CodeApplicationService(codes, transaction_manager)
         code_assignments = SQLiteP6CodeAssignmentRepository(connection)
@@ -904,10 +905,17 @@ def backfill_curated_fields(fields, scope: BackendScope) -> None:
     ``ensure_project_presentation`` as the service's ``presentation_initializer``; this is
     the same idea scoped to the catalogue, so an existing demo project gains only what it
     is missing and its persisted column order stays untouched.
+
+    The presentation set joins the curated set here rather than being seeded through
+    ``ensure_project_presentation`` itself: RES-006's Primary Resource pair lives in
+    ``ACTIVITY_PRESENTATION_FIELD_IDS``, and taking the whole initializer would also
+    install the default layout over a demo project's saved column order, which is exactly
+    what this function exists to avoid.
     """
 
     seeded = {entry.field.field_id for entry in fields.list_fields(scope, REGISTRY_VERSION)}
-    missing = tuple(field_id for field_id in CURATED_FIELD_IDS if field_id not in seeded)
+    wanted = tuple(dict.fromkeys((*CURATED_FIELD_IDS, *ACTIVITY_PRESENTATION_FIELD_IDS)))
+    missing = tuple(field_id for field_id in wanted if field_id not in seeded)
     if missing:
         fields.ensure_catalog(
             scope, REGISTRY_VERSION, tuple(get_field(field_id) for field_id in missing)
@@ -1705,6 +1713,10 @@ class PreviewWorkspaceReadProvider:
     formula_column_service: object | None = None
     wbs_repository: object | None = None
     relationship_repository: object | None = None
+    # RES-006: the resource register behind the preview store, so the workspace read can
+    # resolve an activity's Primary Resource id to its name instead of reporting the id
+    # under a name column.
+    resource_repository: object | None = None
 
     def read(
         self,
@@ -1732,6 +1744,7 @@ class PreviewWorkspaceReadProvider:
                 schedule_facts_provider=self.schedule_facts_provider,
                 wbs_repository=self.wbs_repository,  # type: ignore[arg-type]
                 relationship_repository=self.relationship_repository,  # type: ignore[arg-type]
+                resource_repository=self.resource_repository,  # type: ignore[arg-type]
             )
             return provider.read(scope, auth_context=auth_context)
         provider = PersistedWorkspaceReadProvider(
@@ -1741,6 +1754,7 @@ class PreviewWorkspaceReadProvider:
             formula_column_service=self.formula_column_service,  # type: ignore[arg-type]
             schedule_facts_provider=self.schedule_facts_provider,
             wbs_by_activity=self.store.wbs_for(scope.tenant_id, scope.project_id),
+            resource_repository=self.resource_repository,  # type: ignore[arg-type]
         )
         return provider.read(scope, auth_context=auth_context)
 
@@ -2005,6 +2019,7 @@ def open_preview_runtime(
         formula_column_service=repositories.formula_column_service,
         schedule_facts_provider=facts_provider,
         store=store,
+        resource_repository=repositories.resources,
     )
     workspace_service = WorkspaceControlRoomReadService(
         legacy_workspace_provider, policy
@@ -2018,6 +2033,7 @@ def open_preview_runtime(
         store=store,
         wbs_repository=repositories.wbs,
         relationship_repository=repositories.relationships,
+        resource_repository=repositories.resources,
     )
     workspace_v2_service = WorkspaceControlRoomReadService(
         canonical_workspace_provider, policy

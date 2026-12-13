@@ -498,3 +498,91 @@ def test_activity_master_migrates_an_existing_table_with_a_null_cost_account():
     restored = repo.get(scope(), "A-LEGACY")
     assert restored is not None
     assert restored.cost_account_id is None
+    assert restored.primary_resource_id is None
+
+
+def test_activity_master_primary_resource_round_trips_and_clears_independently():
+    # RES-006: the reference is the activity's own field, so it is written, read back
+    # and cleared without touching the assignment set or any other activity column.
+    repo = SQLiteActivityMasterRepository(sqlite3.connect(":memory:"))
+    stored = repo.save(activity())
+    assert stored.primary_resource_id is None
+
+    linked = repo.save(
+        replace(activity(), primary_resource_id="R-ELECT"), expected_revision=1
+    )
+    assert linked.primary_resource_id == "R-ELECT"
+    assert repo.get(scope(), "A-1").primary_resource_id == "R-ELECT"
+    assert linked.cost_account_id is None
+
+    cleared = repo.save(
+        replace(activity(), primary_resource_id=None), expected_revision=2
+    )
+    assert cleared.primary_resource_id is None
+    assert repo.get(scope(), "A-1").primary_resource_id is None
+
+
+def test_activity_master_primary_resource_survives_a_list_read():
+    # ``get`` and ``list`` share the select prefix; only ``list`` proves the decoder
+    # index for the last column is right for every row, so both are checked.
+    repo = SQLiteActivityMasterRepository(sqlite3.connect(":memory:"))
+    repo.save(activity())
+    repo.save(
+        replace(
+            activity(),
+            activity_id="A-2",
+            primary_resource_id="R-ELECT",
+            expected_finish=date(2026, 9, 25),
+        )
+    )
+    listed = {item.activity_id: item for item in repo.list(scope())}
+    assert listed["A-1"].primary_resource_id is None
+    assert listed["A-2"].primary_resource_id == "R-ELECT"
+
+
+def test_activity_master_rejects_an_empty_or_oversized_primary_resource():
+    repo = SQLiteActivityMasterRepository(sqlite3.connect(":memory:"))
+    with pytest.raises(ActivityPersistenceError, match="INVALID_PRIMARY_RESOURCE_ID"):
+        repo.save(replace(activity(), primary_resource_id=" "))
+    with pytest.raises(ActivityPersistenceError, match="INVALID_PRIMARY_RESOURCE_ID"):
+        repo.save(replace(activity(), primary_resource_id="R" * 121))
+
+
+def test_activity_master_migrates_an_existing_table_then_writes_a_primary_resource():
+    # A database created before the column existed must both read the old row and
+    # accept a new reference: the ALTER loop is what keeps deployed rows upgradable.
+    connection = sqlite3.connect(":memory:")
+    connection.execute(
+        """CREATE TABLE activity_master (
+            tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+            project_revision INTEGER NOT NULL, activity_id TEXT NOT NULL,
+            duration_value TEXT NOT NULL, duration_unit TEXT NOT NULL,
+            actual_start TEXT, actual_finish TEXT, remaining_duration INTEGER,
+            remaining_start TEXT, percent_complete REAL, percent_complete_type TEXT,
+            record_revision INTEGER NOT NULL DEFAULT 0, expected_finish TEXT,
+            planned_finish TEXT, leveling_priority TEXT NOT NULL DEFAULT 'Normal',
+            original_duration INTEGER, name TEXT NOT NULL DEFAULT '',
+            activity_type TEXT NOT NULL DEFAULT 'Task Dependent',
+            status TEXT NOT NULL DEFAULT 'Not Started',
+            status_code TEXT NOT NULL DEFAULT 'Planned',
+            short_name TEXT, duration_type TEXT, cost_account_id TEXT,
+            PRIMARY KEY (tenant_id, project_id, activity_id))"""
+    )
+    connection.execute(
+        "INSERT INTO activity_master (tenant_id, project_id, project_revision, "
+        "activity_id, duration_value, duration_unit, percent_complete_type, "
+        "record_revision, cost_account_id) "
+        "VALUES ('T-1', 'P-1', 7, 'A-OLD', '2', 'working-day', 'DURATION', 3, 'CA-CIVIL')"
+    )
+    repo = SQLiteActivityMasterRepository(connection)
+    restored = repo.get(scope(), "A-OLD")
+    assert restored is not None
+    assert restored.cost_account_id == "CA-CIVIL"
+    assert restored.primary_resource_id is None
+
+    linked = repo.save(
+        replace(activity(), activity_id="A-OLD", cost_account_id="CA-CIVIL"),
+        expected_revision=3,
+    )
+    assert linked.primary_resource_id is None
+    assert repo.get(scope(), "A-OLD").primary_resource_id is None
