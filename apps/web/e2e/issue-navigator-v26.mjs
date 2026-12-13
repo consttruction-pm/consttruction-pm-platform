@@ -576,6 +576,21 @@ async function main() {
         `unlinked row left the buttons runnable: ${JSON.stringify(state.jumps)}`);
       assert(/no link for this view/.test(state.jumps.activities.title ?? ""),
         `disabled title does not explain itself: ${state.jumps.activities.title}`);
+      // Help's step is "Select the issue you want to review", so the armed row has to be visible as
+      // armed: the class alone can be applied to a row the stylesheet never paints differently.
+      const painted = await page.evaluate(`(() => {
+        const sel = document.querySelector("[data-issue-nav-row].is-selected");
+        const other = document.querySelector("[data-issue-nav-row]:not(.is-selected)");
+        const read = (el) => (el ? getComputedStyle(el).backgroundColor : null);
+        return {
+          selected: read(sel), unselected: read(other),
+          marked: Boolean(sel), inset: sel ? getComputedStyle(sel).boxShadow !== "none" : false,
+        };
+      })()`);
+      assert(painted.marked, "no row carries the selection class after arming");
+      assert(painted.inset, `the armed row has no selection marker: ${JSON.stringify(painted)}`);
+      assert(painted.selected && painted.selected !== painted.unselected,
+        `the armed row is not visibly distinguishable: ${JSON.stringify(painted)}`);
       await capture(page, "06-armed-row-commands");
       return { armed: state.jumps };
     });
