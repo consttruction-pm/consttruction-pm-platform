@@ -1,0 +1,13 @@
+public-site-responsive run (apps/web/e2e/public-site-responsive.mjs)
+started_utc  2026-12-13T21:35:16Z
+finished_utc 2026-12-13T21:40:34Z
+seconds      317.8
+site_sha     68d744da582b524031c476673316ccde522a8bbe
+audited_sha  68d744da582b524031c476673316ccde522a8bbe
+browser      Chrome/Chromium 158.0.8127.109 (C:\Program Files\Google\Chrome\Application\chrome.exe)
+base_url     http://127.0.0.1:58891 (python -m http.server over the assembled Pages artifact)
+artifact     C:\Users\SAAM FF\cubi-probe-evidence\gate-pages-site-68d744da5
+viewports    mobile 390x844, tablet 768x1024, desktop 1440x900
+entrypoint   cd apps/web && node e2e/public-site-responsive.mjs http://127.0.0.1:58891
+
+RESPONSIVE_AUDIT_PASSED 84/84; screenshots in C:\Users\SAAM FF\Documents\cubi-l4-public-proof\apps\web\e2e\artifacts\responsive
