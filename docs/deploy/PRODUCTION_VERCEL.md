@@ -2810,6 +2810,14 @@ read answers 200 on that target. The module docstring at :11-14 states that
 so the profile is chosen by deployment target, not by commit; the two builds above are
 consistent with that rule.
 
+**The same shell six hours earlier, on another URL.** Preview `/app` at 15:59:07Z is 200, 2,857
+B, `1d58cef867d6`. `alias-recheck-0095.json` recorded the project domain's `/app` at 09:52:40Z
+as 200, 2,857 B, `1d58cef867d6` - the identical document, six hours and one deployment apart,
+on the URL whose deployment the 11-26 record names. The un-gated `/app` is therefore the
+preview runtime's shell and not a static file, which is what `_ensure_session` hands back at
+:217 as a session-cookie header; only the header's existence is quoted here, from the source,
+and no cookie value was read, stored or reused.
+
 **What the audited section says, and the proposal.** :22 describes `/app` as the "session-gated
 workspace" that answers `302` to `/login?next=...` without a session, :24 describes
 `/api/projects` as an "authorized project lifecycle", and :33 describes the health pair as
