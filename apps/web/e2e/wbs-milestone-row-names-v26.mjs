@@ -86,8 +86,19 @@ function check(id, name, condition, detail = {}) {
 async function scenario(id, title, body) {
   log(`\n[${id}] ${title}`);
   const started = Date.now();
+  const firstCheck = checks.length;
   try {
     const details = (await body()) ?? {};
+    // A scenario is only "pass" when every check it recorded passed. Before this, a body could record a
+    // FAIL and the scenario line still printed PASS, which is exactly the kind of claim this file exists
+    // to make honest.
+    const own = checks.slice(firstCheck);
+    const failed = own.filter((entry) => !entry.ok).map((entry) => entry.id);
+    if (failed.length) {
+      scenarios.push({ id, name: title, status: "fail", at: new Date().toISOString(), durationMs: Date.now() - started, failedChecks: failed, details });
+      log(`  FAIL ${id} (${failed.join(", ")})`);
+      return details;
+    }
     scenarios.push({ id, name: title, status: "pass", at: new Date().toISOString(), durationMs: Date.now() - started, details });
     log(`  PASS ${id}`);
     return details;
@@ -208,6 +219,43 @@ async function setCompleted(page, index, want) {
   return { clicked: true, before: is, after };
 }
 
+/**
+ * A Save ends in `refreshWorkspaceAfterWbsMutation` (apps/web/src/main.ts:5874), which re-renders the panel
+ * from the server's records. Text typed while that refresh is in flight is overwritten by it: measured on
+ * S7, where row 1 went back to its stored name and weight while its typed ID happened to match the record.
+ * So the grid is edited only after it stops changing, and every typed value is read back from its own row
+ * before the next field is touched.
+ */
+async function stableGrid(page, label) {
+  const shape = (grid) => JSON.stringify(grid.rows.map((row) => [row.token, row.id, row.name, row.weight, row.completed]));
+  let previous = await readGrid(page);
+  const deadline = Date.now() + 20000;
+  while (Date.now() < deadline) {
+    await sleep(450);
+    const current = await readGrid(page);
+    if (shape(current) === shape(previous)) return current;
+    previous = current;
+  }
+  throw new Error(`ASSERTION_FAILED: the milestone grid kept re-rendering during ${label}`);
+}
+
+async function typeIntoRow(page, index, role, text) {
+  const row = index + 1;
+  const readRow = () => page.evaluate(`(() => {
+    const box = document.querySelectorAll(${JSON.stringify(`${PANEL} tbody tr[data-wbs-milestone-row]`)})[${index}]
+      ?.querySelector('[data-milestone-field="${role}"]');
+    return box ? box.value : null;
+  })()`);
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    await typeInto(page, rowSelector(row, role), text);
+    const held = await readRow();
+    if (held === text) return { attempt, held };
+    if (attempt === 2) throw new Error(`ASSERTION_FAILED: row ${row} ${role} holds ${JSON.stringify(held)} after two typed edits, wanted ${JSON.stringify(text)}`);
+    await sleep(350);
+  }
+  return { attempt: 0, held: null };
+}
+
 const clickPanel = (page, selector) => page.evaluate(`(() => {
   const button = document.querySelector(${JSON.stringify(`${PANEL} ${selector}`)});
   if (!button) return false;
@@ -281,14 +329,16 @@ async function setGrid(page, items) {
   }
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index];
-    await typeInto(page, rowSelector(index + 1, "id"), item.id);
-    await typeInto(page, rowSelector(index + 1, "name"), item.name);
-    await typeInto(page, rowSelector(index + 1, "weight"), String(item.weight));
+    await typeIntoRow(page, index, "id", item.id);
+    await typeIntoRow(page, index, "name", item.name);
+    await typeIntoRow(page, index, "weight", String(item.weight));
     await setCompleted(page, index, item.completed);
   }
   const posted = await saveGrid(page);
-  const gridAfter = await readGrid(page);
+  const gridAfter = await stableGrid(page, "seed");
   assert(gridAfter.rows.length === items.length, `the grid holds ${gridAfter.rows.length} rows, wanted ${items.length}`);
+  assert(gridAfter.rows.every((row, index) => row.id === items[index].id && row.name === items[index].name),
+    `the grid drifted back off the seeded values: ${JSON.stringify(gridAfter.rows.map((row) => [row.id, row.name]))}`);
   return { posted, grid: gridAfter };
 }
 
@@ -455,8 +505,8 @@ async function main() {
 
     currentScenario = "S2";
     await scenario("S2", "typing into one row changes that row alone, and the roll-up follows the live grid", async () => {
-      const before = await readGrid(page);
-      await typeInto(page, rowSelector(1, "name"), "Edited first only");
+      const before = await stableGrid(page, "S2");
+      await typeIntoRow(page, 0, "name", "Edited first only");
       const after = await readGrid(page);
       check(
         "s2-single-row-edit",
@@ -467,7 +517,7 @@ async function main() {
         { before: before.rows, after: after.rows },
       );
       check("s2-no-unsubmitted-write", "editing the grid sent no write", writes.length === 0 || writes.every((entry) => entry.scenario === "setup"), { writes: writes.length });
-      await typeInto(page, rowSelector(1, "weight"), "11");
+      await typeIntoRow(page, 0, "weight", "11");
       const typed = await readGrid(page);
       check(
         "s2-rollup-follows",
@@ -608,11 +658,12 @@ async function main() {
         { id: "CB28-D", name: "Third-party test", weight: 6, completed: true },
         { id: "CB28-C", name: "Handover to operations", weight: 2, completed: false },
       ];
-      const before = await readGrid(page);
+      const before = await stableGrid(page, "S7");
+      const typedCells = [];
       for (let index = 0; index < before.rows.length; index += 1) {
-        await typeInto(page, rowSelector(index + 1, "id"), wanted[index].id);
-        await typeInto(page, rowSelector(index + 1, "name"), wanted[index].name);
-        await typeInto(page, rowSelector(index + 1, "weight"), String(wanted[index].weight));
+        typedCells.push(await typeIntoRow(page, index, "id", wanted[index].id));
+        typedCells.push(await typeIntoRow(page, index, "name", wanted[index].name));
+        typedCells.push(await typeIntoRow(page, index, "weight", String(wanted[index].weight)));
         await setCompleted(page, index, wanted[index].completed);
       }
       const typed = await readGrid(page);
@@ -633,7 +684,7 @@ async function main() {
       );
       check("s7-posted-payload", "the write the page issued carried three distinct ids", posted.length === 1 && new Set(posted[0].postedIds ?? []).size === 3, { posted });
       await capture(page, "s7-per-row");
-      return { typed: typed.rows, record, posted };
+      return { typed: typed.rows, record, posted, typedCells };
     });
 
     currentScenario = "S8";
