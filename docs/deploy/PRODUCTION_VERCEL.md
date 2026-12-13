@@ -3474,9 +3474,11 @@ attempts 1-5 answered 401 `AUTHENTICATION_FAILED` with no `Retry-After`, and att
 (@`prod-throttle-witness-1797196964.json`). While that window was open, three further failing
 requests carried spoofed client headers — `x-real-ip: 203.0.113.9`, then `x-forwarded-for:
 198.51.100.7`, then both together with a two-entry chain — and all three still answered 429 with
-`AUTHENTICATION_THROTTLED` (`spoof_bypassed_throttle: false`). That is the direct test the bullet at
-`Session and security model` said could not be made read-only: the platform overwrites the header, so
-a client cannot rotate the throttle key. The window this opened runs to 21:38:09Z
+`AUTHENTICATION_THROTTLED` (`spoof_bypassed_throttle: false`). That is the direct test the clause at
+lines 2344-2347 of this document recorded as `BLOCKED-BY-AUTHORIZATION` precisely because it "cannot be
+witnessed read-only" (the same claim repeated at line 872): the platform overwrites the header, so a
+client cannot rotate the throttle key - now observed rather than argued.
+The window this opened runs to 21:38:09Z
 (`expected_unblock_utc`), it belongs to this host's client address, and the recovery check below is
 part of the same witness. Any other line that needs a production login on this host must wait for
 that minute.
@@ -3494,7 +3496,7 @@ The production write stays costed and deliberately unperformed: deleting a produ
 value to watch a code path would take the live origin down for the window in which it is missing.
 
 **What still is not witnessed, and why the blocker changed shape.** The Summarize divergence row
-(lines 782-861) wanted `store_available` read from the live deployment. The session part is now done
+(lines 782-860) wanted `store_available` read from the live deployment. The session part is now done
 above; the route itself is still unreached, and the reason is a fact about this blob rather than
 about permission: `/api/projects/<project_id>/p6/summarize` resolves the project before it touches
 the store (`project_lifecycle_routes.py:926`), and the store object is not even read until :943, and the test tenant owns **zero** projects — the
