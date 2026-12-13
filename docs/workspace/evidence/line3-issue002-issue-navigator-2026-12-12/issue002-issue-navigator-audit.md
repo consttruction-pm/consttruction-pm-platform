@@ -286,6 +286,70 @@ aggregate-versus-session-list comparison and has no frame to photograph.
 | 12 aggregate equals the session list | the read answers `p6-issue-navigator.v1` / `p6_issue_navigator`, `scanned_projects` equals the length of the session's own `/api/projects` list, nothing is skipped, every row's project is one of those ids with an integer project revision, the foreign row carries `record_revision 1`, an unlisted project returns `200` with a skip entry and no rows, a bad status returns `400 INVALID_STATUS_FILTER`, and `limit=1` reports `truncated` |
 | 13 a reviewer | the reader persona's read answers `200` over the same project set, the window opens with the served row count, the window renders no `submit` control, and the walk ends with `exceptions 0`, `consoleErrors 0`, `apiFailures 0` |
 
+### 4.7 Re-measured on the head that carries RES-006's tree — `03d774b91`
+
+While §4.1–§4.6 measured `425f4f678`, `origin/main` moved twice more (PRO-004's landing, then RES-006's
+final head). The row is credited on a tree that carries both, so the branch merged RES-006's
+`7f0299147` — the exact tree PR #2406 squash-merges — producing **`03d774b91`**. The merge was previewed
+before it was made: `git merge-tree --write-tree --name-only 6ed2a9c59 7f0299147` printed a tree OID and
+exited 0, i.e. **no conflicted file**, and the merge brought 89 files, all of them main's and RES-006's
+own work (scenario/WBS code, `activity_master_repository.py`, the evidence bundles) — this unit's files
+are not in that delta except where main also touched them.
+
+The worktree also matters: the C: cleanup removed the sibling worktrees, and the `425f4f678` transcripts
+were produced in a checkout whose `apps/web/node_modules` was a symlink into one of them. A fresh
+worktree at `…\GitHub\cubi-line3-issue002` was therefore created **from this branch alone** and given its
+own toolchain by `npm ci`, so nothing below runs through a dangling link.
+
+| gate, re-run on `03d774b91` | printed result | transcript |
+| --- | --- | --- |
+| `compile()` sweep over `de337f608...HEAD` Python | `COMPILE_SCANNED=43 COMPILE_FAILED=0` | `issue002-combined-2026-12-13-compile-sweep.txt` |
+| shortcut catalogue scanner | `CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.` | `issue002-combined-2026-12-13-catalogue-check.txt` |
+| module origin | `PROBE_HEAD=03d774b91`; all four `MODULE_ORIGIN_*` lines (`p6_issue_repository`, `privilege_gates`, `p6_code_reference`, `http.project_lifecycle_routes`) resolve inside `cubi-line3-issue002\src` | `issue002-combined-2026-12-13-module-origin.txt` |
+| targeted backend suites, together | `140 passed in 26.23 s`, `TARGETED_EXIT=0` | `issue002-combined-2026-12-13-targeted-suites.txt` |
+| the same four files, apart | 10 + 15 + 21 + 94 = **140**, each `exit=0` | `issue002-combined-2026-12-13-targeted-per-file.txt` |
+| `npm run typecheck` | `TYPECHECK_EXIT=0`, no diagnostics | `issue002-combined-2026-12-13-typecheck.txt` |
+| `npm run build` | `BUILD_EXIT=0`, `Done in 25366ms`, `main.bundle.js` = **5,278,064 bytes** sha256 `c1bc873433686c9656502f221f5f78e4494e9ff9a340496f88969e0f57bd77fb` | `issue002-combined-2026-12-13-build.txt` |
+| `npm test` | **2,170 tests / 11 suites / 2,170 pass / 0 fail** in 710,493 ms, then a separate block **16 tests / 16 pass / 0 fail** in 479 ms; `NPM_TEST_EXIT=0`. One client test more than `425f4f678`'s 2,169, added by the code this merge brought in. The duration is inflated: this run shared four threads with RES-006's whole-suite gate, which is recorded here rather than hidden, because the pass/fail counts are what the row claims | `issue002-combined-2026-12-13-client-tests.txt` |
+| the five client files this clause is credited to, run apart | 28 + 13 + 8 + 73 + 4 = **126 pass / 0 fail**, every file `exit=0` — the same split §4.1 reported on `425f4f678`, re-measured. A breakdown of the 2,170-block, never an addition to it | `issue002-combined-2026-12-13-client-per-file.txt` |
+| served HTTP witness | `SERVED_WITNESS_SUMMARY checks=32 passed=32 failed=0`, `SERVED_EXIT=0`, stamped `HEAD=9f72ad4da` | `issue002-combined-2026-12-13-served-transcript.txt` |
+| page witness | `Scenarios: 13 passed, 0 failed`, `BROWSER_EXIT=0`; `browser/issue-navigator-v26-combined.json` carries `testedCodeSha 9f72ad4da`, `gitHead 9f72ad4da7b0fb9759a37ec6bb29701a607d63a7`, 13 scenarios all `pass`, `exceptions []`, `consoleErrors []`, `apiFailures []`, 12 screenshots, `capturedAt 2026-12-13T17:39:04.801Z` → `finishedAt 2026-12-13T17:40:25.670Z` | `issue002-combined-2026-12-13-browser-transcript.txt` |
+
+**Which head each figure was taken on.** The gates above ran on `03d774b91` — this branch with RES-006's
+final head `7f0299147` merged in. The two witnesses ran one commit later, on `9f72ad4da`, which is that
+merge plus the transcripts the gate pass wrote; `git diff --name-only 03d774b91..9f72ad4da` lists no
+non-`docs/` file, so the code the preview server executed is `03d774b91`'s code, and both witness outputs
+stamp `9f72ad4da` because that is the checkout they were driven from. The witness pass kept **port 4191**
+on purpose: `served-http-witness.py` hardcodes `BASE = "http://127.0.0.1:4191"`, and §4.5's claim that the
+executed file is the reviewed file only holds if the committed script runs unchanged — unlike RES-006's
+4190, 4191 is not on the browser's restricted-port list, which node's own `fetch` confirmed before the
+server was started. The `425f4f678` artifacts were copied to `…-425f4f678` names (transcripts, JSON, and
+every PNG) before this run overwrote them in place, so the earlier head's evidence stays reviewable, and
+the server closed cleanly at the end of the run (`SERVER_CLOSED`, no listener left on 4191).
+
+**Pointer shift caused by the merge.** Four of §3's anchors name lines in files that the merge changed,
+so they are listed rather than quietly rewritten: §3 measures the *gap* on `de337f608` and keeps that
+head's numbers, while the same facts were located again on `03d774b91`:
+
+| §3 claim | pointer on `de337f608` | same content on `03d774b91` |
+| --- | --- | --- |
+| the route layer parses the `/p6/issues` prefix | `http/project_lifecycle_routes.py:7762` | `:7924-7925` |
+| the preview wires the issue API object | `preview/runtime.py:2402` | `:2418` (`issue_api = P6IssueAPI(...)`) |
+| the preview hands it to the route layer | `preview/runtime.py:2700` | `:2716` (`p6_issue_api=issue_api,`) |
+| production composes the per-project register | `deployment/production_runtime.py:2025` | `:2028` |
+| production forwards it to the route layer | `http/production_composition.py:1182` | `:1186` |
+| §5's cross-project park in `onJump` | `main.ts:3816` | `:3832` (`if (target === "issues") requestIssueReveal(row.project_id, row.issue.issueId);`) |
+| §5's switch-and-return after the park | `main.ts:3817-3820` | `:3833-3836` |
+| the WSGI admission rule | `http/wsgi.py:58` | `:58` — unchanged |
+| `preview/server.py` carries no issue route | `grep -ic issue` = 0 | re-checked on this tree: still **0** |
+
+Only those five files moved, and every other path this bundle cites is byte-identical between
+`425f4f678` and `03d774b91` — `git diff --quiet 425f4f678..HEAD -- <path>` prints nothing for
+`apps/web/app.html`, `apps/web/styles.css`, `apps/web/public/styles.css`,
+`apps/web/src/workspace-issue-navigator.ts`, `apps/web/src/workspace-desktop-shell.ts`, its test,
+`src/construction_pm/p6_issue_repository.py`, `src/construction_pm/p6_code_reference.py` and
+`src/construction_pm/http/wsgi.py` — so the client-side pointers in §2 and §4 hold without adjustment.
+
 ## 5. Open decisions for the owner (costed; nothing below was changed silently)
 
 **D1 — "the open project's issues" (singular) versus the matrix's plural.** §1.2 and §1.3 both say
