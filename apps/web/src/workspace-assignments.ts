@@ -1025,6 +1025,32 @@ function bucketFormVocabulary(
   };
 }
 
+/**
+ * PDF p. 246: with the link option marked, a value typed in one field populates the other
+ * while it is being typed. render() would rebuild the form and drop the caret mid-entry, so
+ * the preview is written into the live inputs instead. It only ever touches the field the
+ * user has not typed in, which is the same rule the rendered form applies through
+ * linkedBucketPair, so the keystroke and the repaint cannot disagree.
+ */
+function syncPeriodMirror(host: HTMLElement, draft: PageState["periodDraft"]): void {
+  const remaining = host.querySelector<HTMLInputElement>('[name="period-remaining-units"]');
+  if (!remaining) return;
+  const preview = linkedBucketPair({
+    linkPlannedAndAtCompletion: draft.linkPlannedAndAtCompletion,
+    notStarted: draft.notStarted,
+    planned: draft.units.trim() ? draft.units.trim() : null,
+    remaining: draft.remainingUnits.trim() ? draft.remainingUnits.trim() : null,
+  });
+  if (draft.remainingUnits.trim()) return;
+  if (preview.remaining !== null) {
+    remaining.value = preview.remaining;
+    remaining.dataset.bucketLinked = "true";
+  } else {
+    remaining.value = "";
+    delete remaining.dataset.bucketLinked;
+  }
+}
+
 function emptyPeriodDraft(): PageState["periodDraft"] {
   return {
     periodStart: "",
@@ -1632,6 +1658,9 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     if (target.name === "period-start") state.periodDraft.periodStart = target.value;
     if (target.name === "period-units") state.periodDraft.units = target.value;
     if (target.name === "period-remaining-units") state.periodDraft.remainingUnits = target.value;
+    if (target.name === "period-units" || target.name === "period-remaining-units") {
+      syncPeriodMirror(host, state.periodDraft);
+    }
     if (target.name === "period-remaining-cost") state.periodDraft.remainingCost = target.value;
     if (target.name === "period-cost") state.periodDraft.cost = target.value;
     if (target.name === "assignment-id") state.draft.assignmentId = target.value;
