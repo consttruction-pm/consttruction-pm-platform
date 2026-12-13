@@ -435,6 +435,10 @@ async function main() {
     report.scenarioPass = scenarios.filter((entry) => entry.status === "pass").length;
     report.scenarioFail = scenarios.filter((entry) => entry.status === "fail").length;
     writeFileSync(join(outDir, "wbs-milestone-row-names-v26.json"), JSON.stringify(report, null, 2));
+    // Same shape as the WBS-002 evidence: the committed contract is what the renderer turns into
+    // summary.md, so the run has to leave it beside the screenshots it captured.
+    mkdirSync(evidenceDir, { recursive: true });
+    writeFileSync(join(evidenceDir, "contract.json"), `${JSON.stringify(report, null, 2)}\n`);
   }
 
   try {
