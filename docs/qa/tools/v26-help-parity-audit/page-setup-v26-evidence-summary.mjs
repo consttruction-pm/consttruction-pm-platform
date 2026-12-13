@@ -44,7 +44,7 @@ if (blows.length) {
 
 const scenarios = art.scenarios || [];
 const byId = Object.fromEntries(scenarios.map((entry) => [entry.id, entry]));
-for (const id of ["S1", "S2", "S3", "S4", "S5", "S6", "S7"]) {
+for (const id of ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]) {
   if (!byId[id]) blows.push(`scenario ${id} is missing from the artifact`);
 }
 if (blows.length) {
@@ -68,8 +68,9 @@ const p = (text = "") => lines.push(text);
 p(`# CB-29: File > Page Setup (\`Alt-F, U\`) tabbed dialog and print contract witnessed on the running preview (${String(art.capturedAt).slice(0, 10)})`);
 p();
 p(`Line 5, unit CB-29. Harness \`apps/web/e2e/page-setup-v26.mjs\` (contract \`${art.contract}\`).`);
-p("Scored rows: `help-toolbar-parity.tsv` rows 92-93 (File > Page Setup tabs, Page-tab scaling,");
-p("Margins-tab sample), Help v26 `pages.txt:33745-33755`, `:33757-33786`, `:33101-33110`.");
+p("Scored rows: `help-toolbar-parity.tsv` row 92 (File > Page Setup: tabs, Page-tab scaling,");
+p("Margins-tab sample) and the button contract Help gives at `pages.txt:33745-33755`. Row 93");
+p("(File > Print Setup) is deliberately left open here; it is `CB-31`.");
 p();
 p("## What this run is");
 p();
@@ -142,6 +143,19 @@ p("## The Margins numbers are the page the print pass gets (S7)");
 p();
 p(`Top/Right/Bottom/Left 5/6/7/8 submitted \`margin\` as ${code(one(byId.S7.css))}, the sample read`);
 p(`\`${one(byId.S7.sampleLabel)}\` (297-6-8 by 210-5-7), and OK stored ${code(byId.S7.stored)}.`);
+p();
+p("OK is the button this unit had to fix. The host reopened the dialog after every Page Setup");
+p("notify, so the render that Apply needs also undid OK's close and made the press look ineffective;");
+p("the shell now hands the host its own keep-open split, and only Apply - Help `pages.txt:33755`,");
+p("\"see your selections *without closing* this dialog box\" - is reopened.");
+p();
+p("## Cancel discards (S8)");
+p();
+p(`With the S7 page on screen, a hit-verified Cancel press left the dialog closed and the rule`);
+p(`${code(one(byId.S8.before))} unchanged: \`${one(byId.S8.after)}\`, with stored top margins`);
+p(`${code(byId.S8.storedTop)}. Cancel is a \`type="button"\`, so no submit reaches the apply path at`);
+p("all; Help gives the same button the same contract elsewhere in this dialog family");
+p("(`pages.txt:30296`, `:36870`: \"close the dialog box without saving changes\").");
 p();
 p("## Bundle provenance");
 p();
