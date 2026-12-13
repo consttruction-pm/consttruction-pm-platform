@@ -173,10 +173,12 @@ p(`*after* the dialog is on screen: ${byId.S9.fetchesWhileOpen} read(s) answered
 p(`being \`${one(byId.S9.lastUrl)}\`, and ${byId.S9.writesWhileOpen} shell repaint(s) carrying this dialog landed`);
 p("in the same window. This is the class of render that used to answer a real pointer press with a node");
 p("that had already been thrown away, so the run holds the button down across it deliberately.");
-p(`With the mouse still down the on-screen dialog was the node stamped when it opened`);
-p(`(${code(byId.S9.sameNodeDuring)}), still showing the Margins tab (${code(byId.S9.tabBeforeRelease)}) and the`);
-p(`typed margin (${code(byId.S9.typedTopDuring)}); the release moved it to ${code(byId.S9.tabAfterRelease)}, and the`);
-p(`read's own value reached the page in the same window (${code(one(byId.S9.dataDateCell))}).`);
+p(`With the mouse still down, the control being pressed was still the live node inside the dialog`);
+p(`(${code(byId.S9.pressedNodeLivesHere)}) and the dialog was still in the document's top layer`);
+p(`(${code(byId.S9.modalDuring)}); it was still showing the Margins tab (${code(byId.S9.tabBeforeRelease)}) with the`);
+p(`typed margin in hand (${code(byId.S9.typedTopDuring)}). The release moved it to ${code(byId.S9.tabAfterRelease)} -`);
+p(`a click, not a stranded mouse-down - and the read's own value reached the page in the same window`);
+p(`(${code(one(byId.S9.dataDateCell))}).`);
 p();
 p("## Bundle provenance");
 p(`Fingerprint \`${art.bundleFingerprint}\` over ${bundles.length} built bundles; each was hashed on disk`);

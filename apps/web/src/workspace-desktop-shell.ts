@@ -2290,15 +2290,23 @@ export function renderDesktopShell(
   ${renderAboutDialog(state)}`;
   bindHost(host);
   if (carriedDialog && openNameBeforeRender) {
-    // Put the node back over the one this render built. Everything the person had on screen - the
-    // visible tab, the numbers typed but not yet applied, the scroll position, the caret - is inside
-    // this node, and so is the target of a pointer press that is already halfway through.
+    // The node that stays on screen is the one this render just built. A modal dialog lives in the
+    // document's top layer, and an element taken out of the document does not go back into it, so
+    // putting the old node back would leave the page painting over the dialog - the witness saw
+    // exactly that as a control whose hit test came back with some other panel's paragraph.
+    // What carries is the content: the panels, the values typed into them, the scroll position, and
+    // the very nodes a pointer press already found, moved into the fresh dialog before it is shown.
     const rebuilt = host.querySelector<HTMLDialogElement>(`dialog[data-desktop-dialog="${openNameBeforeRender}"]`);
-    if (rebuilt) rebuilt.replaceWith(carriedDialog);
-    if (carriedFocus) {
-      carriedFocus.element.focus();
-      if (carriedFocus.start !== null && carriedFocus.end !== null) {
-        carriedFocus.field.setSelectionRange?.(carriedFocus.start, carriedFocus.end);
+    if (rebuilt) {
+      const scrollTop = carriedDialog.scrollTop;
+      while (rebuilt.firstChild) rebuilt.removeChild(rebuilt.firstChild);
+      for (const child of [...carriedDialog.childNodes]) rebuilt.appendChild(child);
+      rebuilt.scrollTop = scrollTop;
+      if (carriedFocus) {
+        carriedFocus.element.focus();
+        if (carriedFocus.start !== null && carriedFocus.end !== null) {
+          carriedFocus.field.setSelectionRange?.(carriedFocus.start, carriedFocus.end);
+        }
       }
     }
   }
@@ -2941,9 +2949,9 @@ function bindUserDrivenMarks(): void {
 }
 
 /**
- * Dialogs whose on-screen node survives a render the person did not cause. Page Setup is the one:
+ * Dialogs whose on-screen content survives a render the person did not cause. Page Setup is the one:
  * its fields exist only in the DOM, so a rebuild from the register dropped the visible tab and any
- * number being typed, and detached the node an in-flight pointer gesture had already pressed - the
+ * number being typed, and detached the control an in-flight pointer press had already found - the
  * page then saw a mouse-down with no click. A render caused by the dialog's own button is not
  * carried, because that one has to show the values just applied.
  */

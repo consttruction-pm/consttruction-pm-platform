@@ -328,6 +328,12 @@ function watchRead(page, tag) {
       tag: ${JSON.stringify(tag)},
       open: dialog ? Boolean(dialog.open) : null,
       sameNode: dialog === held,
+      // A modal dialog is painted in the document's top layer. A node that was pulled out of the
+      // document and pushed back is open but no longer modal, and the page then paints over it - so
+      // what the person pressed has to be checked where it actually lives.
+      modal: dialog ? dialog.matches(":modal") : null,
+      pressedNodeLivesHere: Boolean(dialog && window.__cb29watch.tabNode && dialog.contains(window.__cb29watch.tabNode)),
+      pressedNodeConnected: window.__cb29watch.tabNode ? window.__cb29watch.tabNode.isConnected : null,
       heldConnected: held ? held.isConnected : null,
       tabField: dialog?.querySelector('input[name="pageSetupTab"]')?.value ?? null,
       panels: [...(dialog?.querySelectorAll("[data-page-setup-panel]") ?? [])].map((panel) => [
@@ -748,6 +754,7 @@ async function main() {
           const x = Math.round(box.left + box.width / 2);
           const y = Math.round(box.top + box.height / 2);
           const hit = document.elementFromPoint(x, y);
+          window.__cb29watch.tabNode = element;
           return {
             x, y,
             box: [Math.round(box.left), Math.round(box.top), Math.round(box.width), Math.round(box.height)],
@@ -775,10 +782,11 @@ async function main() {
         await capture(page, "s9-background-read-while-open");
         assert(during.fetchesWhileOpen >= 1, `no background read resolved while the dialog was open (waited ${waited} ms)`);
         assert(during.writesWhileOpen >= 1, `the shell never repainted while the dialog was open, so the carry went untested: ${JSON.stringify(during)}`);
-        assert(during.sameNode === true, `the repaint detached the dialog the person was holding (heldConnected ${during.heldConnected})`);
+        assert(during.pressedNodeLivesHere === true, `the repaint threw away the control being pressed (connected ${during.pressedNodeConnected})`);
+        assert(during.modal === true, `the repaint left the dialog out of the top layer, so the page paints over it (modal ${during.modal})`);
         assert(during.tabField === "margins", `the repaint moved the visible tab to ${during.tabField}`);
         assert(during.typedTop === "9", `the repaint reset the typed margin to ${during.typedTop}`);
-        assert(after.sameNode === true, "the dialog on screen is not the node that was open when the read landed");
+        assert(after.modal === true, `the dialog is not modal after the release (modal ${after.modal})`);
         assert(after.tabField === "page" && after.panels?.[0]?.hidden === false && after.panels?.[1]?.hidden === true, `the held press did not switch the tab: ${JSON.stringify([after.tabField, after.panels])}`);
         assert(after.typedTop === "9", `the margin typed before the read came back as ${after.typedTop}`);
         assert(/\d{4}-\d{2}-\d{2}/.test(after.dataDateCell ?? ""), `the read's own value never reached the page: ${after.dataDateCell}`);
@@ -789,6 +797,8 @@ async function main() {
           fetchesWhileOpen: during.fetchesWhileOpen,
           lastUrl: during.lastUrl,
           sameNodeDuring: during.sameNode,
+          modalDuring: during.modal,
+          pressedNodeLivesHere: during.pressedNodeLivesHere,
           tabBeforeRelease: during.tabField,
           typedTopDuring: during.typedTop,
           tabAfterRelease: after.tabField,
