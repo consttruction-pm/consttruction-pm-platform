@@ -1228,6 +1228,32 @@ async function main() {
       if (!security.unrestricted) {
         assert(view.basisHint.includes(security.reason), `the hint hides the reason ${security.reason}: ${view.basisHint}`);
       }
+      // A role list is already keyed by role, so group=primary_role on top of view=role has no referent and
+      // the server answers with its own code instead of silently becoming List. The UI never sends that
+      // pair (apps/web/src/resource-explorer.ts:705 drops primary_role from the role view's groups), so the
+      // only way to reach the refusal is out of band. Run 12 asserted rows > 0 after the impossible-
+      // condition step, which legitimately leaves the pane at zero rows, so the two assertions contradicted
+      // each other rather than the product: the refusal check now runs against the pane that still holds
+      // its rows, and it asserts the pane is undisturbed rather than guessing what it should show.
+      const beforeRefusal = view.counts.rows;
+      assert(beforeRefusal > 0, `the pane holds ${beforeRefusal} rows before the refusal check`);
+      const refusal = await page.evaluate(
+        `fetch("/api/projects/${projectId}/tracking/resource-explorer?view=role&group=primary_role", {
+            headers: { Accept: "application/json" },
+          }).then((response) => response.json().then((body) => ({ status: response.status, code: body.code })))`,
+        { awaitPromise: true },
+      );
+      assert(refusal.status === 400, `the inapplicable grouping answered ${refusal.status}`);
+      assert(
+        refusal.code === "RESOURCE_EXPLORER_GROUP_NOT_APPLICABLE",
+        `the inapplicable grouping answered ${JSON.stringify(refusal)}`,
+      );
+      const afterRefusal = await state(page);
+      assert(
+        afterRefusal.status === "loaded" && afterRefusal.counts.rows === beforeRefusal,
+        `an out-of-band refusal moved the pane from ${beforeRefusal} rows to ${afterRefusal.counts.rows} (${afterRefusal.status}${afterRefusal.errorCode ? "/" + afterRefusal.errorCode : ""})`,
+      );
+
       // A condition nothing can match must come back as the documented empty state, not as invented rows.
       await clickSelector(page, `${PANE} [data-explorer-action="filter-rows"]`, "Conditions");
       await clickSelector(page, `${PANE} [data-explorer-action="add-filter-row"]`, "Add condition");
@@ -1245,22 +1271,6 @@ async function main() {
         `the empty case reports ${JSON.stringify({ emptyText: empty.emptyText, warnings: empty.warningCodes })}`,
       );
       await capture(page, "s6-honest-empty");
-      // And a refused query is shown as the refusal it is. A role list is already keyed by role, so the
-      // request for group=primary_role on top of view=role has no referent; the server answers with its
-      // own code instead of silently becoming List, and the pane keeps the last good rows.
-      const refusal = await page.evaluate(
-        `fetch("/api/projects/${projectId}/tracking/resource-explorer?view=role&group=primary_role", {
-            headers: { Accept: "application/json" },
-          }).then((response) => response.json().then((body) => ({ status: response.status, code: body.code })))`,
-        { awaitPromise: true },
-      );
-      assert(refusal.status === 400, `the inapplicable grouping answered ${refusal.status}`);
-      assert(
-        refusal.code === "RESOURCE_EXPLORER_GROUP_NOT_APPLICABLE",
-        `the inapplicable grouping answered ${JSON.stringify(refusal)}`,
-      );
-      const refused = await state(page);
-      assert(refused.status === "loaded" && refused.counts.rows > 0, "a refused query blanked the pane");
       await setSelect(page, "explorer-filter", "current_project", "Filter By");
       const back = await state(page);
       assert(back.counts.rows > 0, "returning to a documented filter did not restore the rows");
