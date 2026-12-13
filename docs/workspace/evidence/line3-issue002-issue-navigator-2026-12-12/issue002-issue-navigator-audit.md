@@ -380,6 +380,32 @@ preserved under `browser/9f72ad4da-*.png` and its bundle stays at
 generated artifact and the client count that pins it; it touches none of the navigator's own files, which
 is why both witnesses re-run green instead of being re-authored.
 
+### 4.9 The combined tree that is level with current main — `f643a3fd7`
+
+PR #2425's branch was one commit behind main after the responsive-audit parity guard landed
+(`cb03f0cad`), so `origin/main` was merged in as `f643a3fd7` (no local merge to main; the merge
+commit is the branch's own). `issue002-merged-tree.sh` then re-measured the row on that head,
+preserving the previous head's artifacts first (`browser/e017a97d0-*.png`,
+`issue-navigator-v26-e017a97d0.json`).
+
+| leg | result | transcript |
+| --- | --- | --- |
+| compile() sweep over `de337f608..HEAD -- '*.py'` (two-dot, so the merge's files count) | **45 files scanned, 0 failed**, `COMPILE_EXIT=0` | `issue002-merged-2026-12-14-compile-sweep.txt` |
+| module origin (in-checkout lines) | **4 of 4** point into `cubi-line3-issue002/src/construction_pm`, run `2026-12-13T22:57:51Z` | `issue002-merged-2026-12-14-module-origin.txt` |
+| targeted suites together | **140 passed in 37.83 s** | `issue002-merged-2026-12-14-targeted-suites.txt` |
+| targeted suites per file | **4 of 4 exit=0** — 10 + 15 + 21 + 94 = 140, the same population as the together run, never summed | `issue002-merged-2026-12-14-targeted-per-file.txt` |
+| `npm run typecheck` | `TYPECHECK_EXIT=0` | `issue002-merged-2026-12-14-typecheck.txt` |
+| `npm run build` | `BUILD_EXIT=0`, bundle **5,308,059 bytes**, sha256 `cff8f2c17ec4d74f6400df6cd4d1416c805870c7f20c1e87e10fe33471b0b1ce` (`main.bundle.js`), ran `2026-12-13T23:03:18Z` | `issue002-merged-2026-12-14-build.txt` |
+| `npm test` | **2,172 tests / 2,172 pass / 0 fail** (11 suites, 553,222.6 ms), then a separate block **16 / 16 / 0** (2,474.3 ms); `HEAD=f643a3fd7 CLIENT_EXIT=0 DURATION_MS=687122`, ended `2026-12-13T23:19:52Z`. The two blocks are two suites, never summed. This is the merged tree's own population — §4.8's 2,170 belongs to `e017a97d0`'s tree and is not added to it. The wall-clock is inflated because the run shared four threads with RES-007's gate chain on `9a2829a88` | `issue002-merged-2026-12-14-client-tests.txt` |
+| shortcut catalogue `--check` | `CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS`, `CATALOGUE_EXIT=0` | `issue002-merged-2026-12-14-catalogue-check.txt` |
+| served HTTP witness (32 checks, committed script unmodified) | **32 passed / 0 failed**, `HEAD=f643a3fd7 SERVED_EXIT=0`, finished `2026-12-13T23:21:02Z` | `issue002-merged-2026-12-14-served-transcript.txt` |
+| page witness (13 scenarios) | **13 passed / 0 failed**, `HEAD=f643a3fd7 BROWSER_EXIT=0`; `browser/issue-navigator-v26-merged-2026-12-14.json` carries `gitHead f643a3fd73236238bf745d2b36a79ea523a87549`, `testedCodeSha f643a3fd7`, 13 scenarios `status:pass`, `exceptions []`, `consoleErrors []`, `apiFailures []`, 12 screenshots, `capturedAt 2026-12-13T23:21:13.178Z` → `finishedAt 2026-12-13T23:23:37.820Z` (transcript closes `23:25:23Z` after the server shutdown) | `issue002-merged-2026-12-14-browser-transcript.txt` |
+
+The whole-suite figure this row claims is §4.8's `e017a97d0` run (8210 passed / 394 skipped /
+0 failed, transcript `issue002-e017a97d0-full-suite.txt`); the merged tree's whole-suite number is
+CI's job on `f643a3fd7`, recorded in §4.10 once the checks land — never re-attributed to
+`e017a97d0`'s transcript.
+
 ## 5. Open decisions for the owner (costed; nothing below was changed silently)
 
 **D1 — "the open project's issues" (singular) versus the matrix's plural.** §1.2 and §1.3 both say
