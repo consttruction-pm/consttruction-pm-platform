@@ -288,7 +288,11 @@ async function closeDialog(page) {
  */
 const RENDER_WATCH = `(() => {
   const selector = ${JSON.stringify(DIALOG)};
-  window.__cb29watch = { t0: performance.now(), writes: [], fetchesWhileOpen: 0, lastUrl: null, node: null, openedAt: null };
+  window.__cb29watch = {
+    t0: performance.now(), writes: [], fetchesWhileOpen: 0, lastUrl: null,
+    node: null, openedAt: null, pressDownAt: null, pointerUpAt: null,
+  };
+  const stamp = () => Math.round(performance.now() - window.__cb29watch.t0);
   const onScreen = () => {
     const dialog = document.querySelector(selector);
     return Boolean(dialog && dialog.open);
@@ -299,7 +303,14 @@ const RENDER_WATCH = `(() => {
     get: descriptor.get,
     set(value) {
       if (typeof value === "string" && value.includes(${JSON.stringify('data-desktop-dialog="page-setup"')})) {
-        window.__cb29watch.writes.push({ t: Math.round(performance.now() - window.__cb29watch.t0), openBefore: onScreen() });
+        const live = document.querySelector(selector);
+        window.__cb29watch.writes.push({
+          t: stamp(),
+          openBefore: Boolean(live && live.open),
+          // The write that matters is the one that would take the dialog the person is looking at out
+          // of the document; a write to some other element is not a rebuild of this one.
+          destroysLive: Boolean(live && live.open && this.contains(live)),
+        });
       }
       descriptor.set.call(this, value);
     },
@@ -315,6 +326,23 @@ const RENDER_WATCH = `(() => {
       return response;
     });
   };
+  // When the pointer was ACTUALLY down. The dispatch this scenario sends is a CDP call whose page-side
+  // delivery can lag the send by half a second on a booting page, so the hold window is measured from
+  // the events the document received, not from the moment the harness asked for them.
+  const heldTarget = (event) => {
+    const dialog = event.target instanceof Element ? event.target.closest(selector) : null;
+    return Boolean(dialog && dialog.open);
+  };
+  document.addEventListener("pointerdown", (event) => {
+    if (heldTarget(event)) window.__cb29watch.pressDownAt = stamp();
+  }, true);
+  for (const type of ["pointerup", "pointercancel"]) {
+    document.addEventListener(type, (event) => {
+      if (window.__cb29watch.pressDownAt !== null && window.__cb29watch.pointerUpAt === null) {
+        window.__cb29watch.pointerUpAt = stamp();
+      }
+    }, true);
+  }
   return true;
 })()`;
 
@@ -345,9 +373,9 @@ function watchRead(page, tag) {
       // The stamps themselves, so the scenario can tell a repaint that landed during the hold from the
       // one the shell parked and replayed after the release.
       writeLog: window.__cb29watch.writes.slice(-12),
-      pressAt: window.__cb29watch.pressAt ?? null,
-      releasedAt: window.__cb29watch.releasedAt ?? null,
-      writesWhileOpen: window.__cb29watch.writes.filter((write) => write.openBefore).length,
+      pressDownAt: window.__cb29watch.pressDownAt,
+      pointerUpAt: window.__cb29watch.pointerUpAt,
+      destructiveWrites: window.__cb29watch.writes.filter((write) => write.destroysLive).length,
       fetchesWhileOpen: window.__cb29watch.fetchesWhileOpen,
       lastUrl: window.__cb29watch.lastUrl,
       openedAt: window.__cb29watch.openedAt,
@@ -768,7 +796,7 @@ async function main() {
         })()`);
         note("held press aims at", aim);
         assert(!aim.error && aim.hit === "self", `held press target is ${aim.error ?? aim.hit}`);
-        await pageEval(page, `(() => { window.__cb29watch.pressAt = Math.round(performance.now() - window.__cb29watch.t0); return true; })()`);
+        await pageEval(page, "(() => { window.__cb29watch.pressDownAt = null; window.__cb29watch.pointerUpAt = null; return true; })()");
         await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: aim.x, y: aim.y, button: "left", clickCount: 1 });
         let waited = 0;
         let landing = 0;
@@ -782,18 +810,24 @@ async function main() {
         const during = await watchRead(page, "button still down, the read landed");
         note("state while the button is held", during);
         await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: aim.x, y: aim.y, button: "left", clickCount: 1 });
-        await pageEval(page, `(() => { window.__cb29watch.releasedAt = Math.round(performance.now() - window.__cb29watch.t0); return true; })()`);
         await sleep(400);
         const after = await watchRead(page, "after the release");
         note("state after the release", after);
         await capture(page, "s9-background-read-while-open");
-        // The hold window: reads answered, and the repaint they queued was deliberately not written.
-        const held = (after.writeLog || []).filter((write) => write.openBefore && after.pressAt !== null && write.t >= after.pressAt && write.t < after.releasedAt);
-        const flushed = (after.writeLog || []).filter((write) => write.openBefore && after.releasedAt !== null && write.t >= after.releasedAt);
+        // The hold window is the time the document says the pointer was down. CDP delivery lags on a
+        // booting page (the witness measured 628 ms between the send and the pointerdown), so a write
+        // between the two belongs to the time before the press, not to the gesture.
+        const down = after.pressDownAt;
+        const up = after.pointerUpAt;
+        assert(down !== null, `the page never received the pointer-down the harness sent: ${JSON.stringify({ aim, down, up })}`);
+        assert(up !== null && up > down, `the held press has no release the page saw: ${JSON.stringify({ down, up })}`);
+        const log = after.writeLog || [];
+        const held = log.filter((write) => write.destroysLive && write.t >= down && write.t < up);
+        const flushed = log.filter((write) => write.destroysLive && write.t >= up);
         assert(during.fetchesWhileOpen >= 1, `no background read resolved while the dialog was open (waited ${waited} ms)`);
         assert(held.length === 0, `the shell rebuilt the dialog ${held.length} time(s) while the button was down: ${JSON.stringify(held)}`);
-        assert(flushed.length >= 1, `the parked repaint never landed after the release: ${JSON.stringify(after.writeLog)}`);
-        assert(after.writesWhileOpen >= 1, `no repaint carrying this dialog landed while it was open, so the carry went untested: ${JSON.stringify(after.writeLog)}`);
+        assert(flushed.length >= 1, `the parked repaint never landed after the release, so the deferred render was lost: ${JSON.stringify(log)}`);
+        assert(after.destructiveWrites >= 1, `no repaint of this dialog happened at all, so the carry went untested: ${JSON.stringify(log)}`);
         assert(during.pressedNodeLivesHere === true, `the repaint threw away the control being pressed (connected ${during.pressedNodeConnected})`);
         assert(during.modal === true, `the repaint left the dialog out of the top layer, so the page paints over it (modal ${during.modal})`);
         assert(during.tabField === "margins", `the repaint moved the visible tab to ${during.tabField}`);
@@ -805,11 +839,11 @@ async function main() {
         return {
           openedAt,
           writes: after.writes,
-          pressAt: after.pressAt,
-          releasedAt: after.releasedAt,
+          pointerDownAt: down,
+          pointerUpAt: up,
           writesHeld: held.length,
           writesAfterRelease: flushed.length,
-          writesWhileOpen: after.writesWhileOpen,
+          destructiveWrites: after.destructiveWrites,
           fetchesWhileOpen: during.fetchesWhileOpen,
           lastUrl: during.lastUrl,
           sameNodeDuring: during.sameNode,

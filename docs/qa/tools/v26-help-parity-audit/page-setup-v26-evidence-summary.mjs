@@ -173,15 +173,16 @@ p("The document was reloaded with 1100 ms of emulated network latency so that th
 p(`*after* the dialog is on screen: ${byId.S9.fetchesWhileOpen} read(s) answered while it was open, the last`);
 p(`being \`${one(byId.S9.lastUrl)}\`. This is the class of render that used to answer a real pointer press`);
 p("with a node that had already been thrown away, so the run holds the button down across it deliberately");
-p(`from ms ${code(byId.S9.pressAt)} to ms ${code(byId.S9.releasedAt)} of the document's clock.`);
+p(`for the ${Math.max(0, Number(byId.S9.pointerUpAt) - Number(byId.S9.pointerDownAt))} ms the document says the pointer was down`);
+p(`(down at ms ${code(byId.S9.pointerDownAt)}, up at ms ${code(byId.S9.pointerUpAt)}).`);
 p();
 p(`With the mouse still down, the control being pressed was still the live node inside the dialog`);
 p(`(${code(byId.S9.pressedNodeLivesHere)}) and the dialog was still in the document's top layer`);
 p(`(${code(byId.S9.modalDuring)}); it was still showing the Margins tab (${code(byId.S9.tabBeforeRelease)}) with the`);
-p(`typed margin in hand (${code(byId.S9.typedTopDuring)}). ${byId.S9.writesHeld} repaint(s) carrying this dialog were`);
-p(`written during that hold - the shell parks a render it would otherwise make, because a mouse-down node`)
-p("taken out of the document strands the click - and the parked repaint is the one that lands after the");
-p(`release: ${byId.S9.writesAfterRelease} of them, out of ${byId.S9.writesWhileOpen} carrying this dialog while it was open.`);
+p(`typed margin in hand (${code(byId.S9.typedTopDuring)}). ${byId.S9.writesHeld} rebuild(s) of this dialog were written`);
+p(`during that hold - the shell parks a render it would otherwise make, because a mouse-down node taken`);
+p("out of the document strands the click - and the parked repaint is the one that lands after the");
+p(`release: ${byId.S9.writesAfterRelease} of them, out of ${byId.S9.destructiveWrites} rebuild(s) of this dialog across the run.`);
 p(`The release moved the tab to ${code(byId.S9.tabAfterRelease)} - a click, not a stranded mouse-down - the`);
 p(`typed margin stayed ${code(byId.S9.typedTop)}, and the read's own value reached the page in the same`);
 p(`window (${code(one(byId.S9.dataDateCell))}).`);
