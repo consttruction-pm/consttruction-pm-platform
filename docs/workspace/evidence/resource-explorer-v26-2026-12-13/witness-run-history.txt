@@ -110,8 +110,110 @@ run 8 - head 893ee26d2 (same, plus the S5 set fix) - S0, S1, S2, S3, S4 PASSED; 
   apps/web/src changed - the earlier gates on e43291cee are kept here as client-gates-head-e43291cee.txt,
   typecheck-head-e43291cee.log, npmtest-head-e43291cee.log and build-head-e43291cee.log.
 
-run 9 - head 215c67ea9 - recorded when it completes (after the gates above and a preview restart, so the
-  served bundle digest is the one this run identifies).
+run 9 - head d847175d1bedf66ccb223c69b9a848c89aeeafb1 (both gitHead and testedCodeSha in
+  resource-explorer-v26-2026-12-13/witness-report.json, capturedAt 2026-12-13T16:08:11Z) - 5 pass / 1 fail
+  of 9 scenarios, aborted at S5, so S6-S8 did not execute. 0 exceptions, 0 console errors, 0 API failures
+  over 34 read calls. Wrapper log ends WITNESS9 rc=1.
+  The earlier draft of this line said head 215c67ea9; that is the head the loaded-pane fix was authored
+  on, not the head run 9 executed against. The report's own fields are the authority and are corrected
+  here.
+  S5 failure: "filter row 0 field did not accept resource_type" (harness line 331, called from 1088). The
+  read-only DOM probe (scratch trk003-probe-filter-editor.mjs against the served preview) answers why:
+  after Conditions > Add condition the pane counted 1 [data-explorer-filter-row] while
+  select[name^="explorer-filter-field-"] matched 0 nodes in the whole document, with the resource view
+  still pressed. So the row markup reached the HTML string but never became a reachable control, and the
+  option set the harness pins could not be exercised from the page at all. Not a view-premise error and
+  not a contract gap.
+  Cause found statically: renderFilterEditor emitted 8 literal "<select" against 7 "</select>" in
+  apps/web/src/resource-explorer.ts, the unbalanced one being the combinator at line 735. Fixed and
+  pinned on head 48a72f773244cde92eb0a265b6cf9c59bb658c2f (product fix + structural test + harness
+  field-list pins), verified there by src/resource-explorer.test.ts 23/23 and
+  resource-explorer.test.ts + workspace-tracking.test.ts 38/38, with the old source failing the new test.
+
+Client gates on 48a72f773244cde92eb0a265b6cf9c59bb658c2f (client-gates-head-48a72f773.txt, with
+client-gates-head-48a72f773.notes.txt): npm test 2168 tests / 2168 pass / 0 fail on the src runner plus
+16 / 16 / 0 on the preview-server runner, build rc=0, bundle 5302548 bytes sha256
+12ad3d3298f1b26d76ac0ea741a0f8d33bfbdfc9cc2fd175cd9e37b4e050076c. The wrapper's TYPECHECK line is not the
+measurement: "npm run typecheck" exited 126 after 9 seconds with "/usr/bin/env: 'bash': Permission
+denied", so tsc never ran and the grep printed a vacuous 0. The gate was re-run with the shell spawn
+removed - "node node_modules/typescript/bin/tsc --noEmit" -> rc=0 and 0 lines containing "error TS"
+(typecheck-head-48a72f773.log). npm test compiles tsconfig.test.json before running, so the test tree is
+independently proven by that rc=0. The preview on 4299 was then restarted from that build.
+
+run 10 - head 48a72f773244cde92eb0a265b6cf9c59bb658c2f (gitHead and testedCodeSha agree, capturedAt
+  2026-12-13T16:49:37Z) - 5 pass / 1 fail of 9 scenarios, aborted at S5, S6-S8 not executed, 0 exceptions,
+  0 console errors, 0 API failures. Wrapper log ends WITNESS10 rc=1 at 16:52:05.
+  The product fix held: S5 got past the row-reachability and field-list pins and failed on
+  "no filter_rows on the wire: /api/projects/preview-rps-01/tracking/resource-explorer?...&filter_rows=
+  %5B%7B%22field%22%3A%22resource_type%22%2C%22is%22%3A%22is+one+of%22%2C%22value%22%3A%22labor%2C
+  material%22%7D%5D" - a request that does carry it. Root cause is the harness: it stripped up to the "?"
+  and re-parsed the remainder with new URL(), which puts a query-less string in pathname, leaves search
+  empty, and answers null for every searchParams.get. Reproduced on that exact URL with node.
+  Fixed by wireParam(url, key) on head eeb206a6d86dd6c1f24da25ffd6c7d251d715d1a.
+
+run 11 - head 48a72f773244cde92eb0a265b6cf9c59bb658c2f - 5 pass / 1 fail of 9, aborted at S5, rc=1 at
+  17:05:47, and this time the wire assertions passed. New stop: "filter row 0 op did not accept is empty"
+  (setFilterRow, called from the post-Apply step). Read-only probe trk003-probe-op-empty.mjs against the
+  served page answers it: Apply commits and collapses the editor - editorOpen false, rowCount 0, no
+  explorer-filter-*-0 control in the pane, Filter By still customize - and reopening Conditions restores
+  the applied row exactly, after which "is empty" answers SET with the value control disabled. The harness
+  had assumed the editor stays open. Pinned rather than worked around (apply-collapses-editor.txt), and
+  setFilterRow now separates absent / disabled / refused instead of flattening all three into one message.
+
+Run 11's report and wrapper log were overwritten before they could be copied: the harness writes one fixed
+filename in both the artifacts folder and this folder, and the follow-up wrapper was built by substituting
+"witness10" inside a script that already said "witness11", so the substitution matched nothing and the next
+run reused the same scratch filename. The wrapper from run 13 onward copies report.json and its own log to
+witness-report-run<N>.json and witness-run<N>-log.txt. Run 11's facts survive verbatim in
+witness-report-run11-summary.txt, transcribed from the file while it was still the current one.
+
+run 12 - head eeb206a6d86dd6c1f24da25ffd6c7d251d715d1a - 6 pass / 1 fail of 9 scenarios (S0-S5 pass, S6
+  fail, S7-S8 not executed), capturedAt 2026-12-13T17:14:05Z, rc=1 at 17:15:46Z. Banked as
+  witness-report-run12.json and witness-run12-log.txt.
+  S5 green is the point of the two fixes: closing the combinator select makes the condition row reachable,
+  and wireParam reads the query the way a URL has to be read, so the applied document
+  [{"field":"resource_type","is":"is one of","value":"labor,material"}] is now seen on the wire, followed
+  by the Apply-collapse/reopen-restore round-trip and the unary condition's "value":null.
+  New stop, inside S6: "a refused query blanked the pane" (harness line 1263). The scenario contradicts
+  itself - the step at line 1241 asserts the pane legitimately holds 0 rows after an impossible condition,
+  and line 1263 then required more than 0 rows from that same state. The server half was already proven by
+  the run: 400 RESOURCE_EXPLORER_GROUP_NOT_APPLICABLE is asserted above the failing line. Reordered on head
+  e4c50305e11897afebb06dadb0af4c71b23a8168 so the refusal is measured while the pane still holds its rows,
+  asserting the pane is undisturbed by an out-of-band answer instead of guessing what it should show after
+  being emptied on purpose.
+
+run 13 - head e4c50305e11897afebb06dadb0af4c71b23a8168 - 8 pass / 1 fail of 9, rc=1 at 17:24:31Z. Banked
+  as witness-report-run13.json and witness-run13-log.txt. First run with S0 through S7 all green; the stop
+  moved to S8, "explorer requests failed: [{kind:response, status:400,
+  url:/api/projects/preview-rps-01/tracking/resource-explorer?view=role&group=primary_role}]" - the refusal
+  probe S6 makes deliberately two scenarios earlier and asserts the answer for. The clean-page tally was
+  counting the proof as pollution. Fixed by recording the probe (url plus the status actually answered, and
+  only after S6's own assertions pass) and exempting exactly that pair in S8, with the record count pinned
+  to one and failed.length === unexpected.length + 1 so a real failure cannot hide behind it.
+
+run 14 - head bfacab550f298c3ff9eacc57fb84aca13d5c7bdc - GREEN: counts {scenarios 9, passed 9,
+  explorerCalls 29, exceptions 0, consoleErrors 0, apiFailures 0}, capturedAt 2026-12-13T17:26:50Z,
+  gitHead and testedCodeSha both bfacab550, wrapper rc=0 at 17:28:10Z. Banked as
+  witness-report-run14.json, witness-run14-log.txt and the run's screenshots (s1-pane-beside-rows,
+  s2-by-role, s3-clicked-element, s4-primary-role, s4-flat-list, s4-customize, s5-customize-conditions,
+  s6-honest-empty, s7-persian-rtl, s7-1280x720, s7-1366x768, s7-1920x1080).
+  Served bundle identity, taken from the page rather than asserted: S1 reports
+  /dist/main.bundle.js, HTTP 200, 5302548 bytes, sha256
+  12ad3d3298f1b26d76ac0ea741a0f8d33bfbdfc9cc2fd175cd9e37b4e050076c - byte-for-byte the bundle the client
+  gates measured on 48a72f773 (client-gates-head-48a72f773.txt), which is the tree apps/web/src still
+  holds: the three commits since it touch apps/web/e2e only.
+  What the green run pins on the live page: the resource view's condition offers
+  resource_id,name,resource_type,primary_role,unit_of_measure,is_active,parent_resource_id and the role
+  view's offers role_id,name,parent_role_id (S5 return fields); Apply collapses the editor and reopening
+  restores the applied row; the unary condition goes out as "value":null; an impossible condition comes
+  back as "No resource matches this filter." with the pane still loaded, and returning to a documented
+  filter restores 5 rows (S6); the pane is rtl at the three tested widths (S7); all 29 explorer calls are
+  GET and the only non-2xx response is the recorded refusal probe (S8).
+  Limit stated in the artefact, not hidden by the pass: S6's security read returns
+  {"mode":"unconfigured","unrestricted":true,"visible_count":null}, so what this preview proves is that the
+  read names its basis and the pane shows it, not that a restricted grant narrows the rows. Resource
+  security parity needs a configured deployment, and production parity needs the owner's test account
+  (production-readonly-probe.txt), so the register row stays WIRED_WRITE.
 
 Attribution of "head" above: the report's gitHead field is resolved when the harness writes the report,
 so every report after the 12:58:06 checkpoint commit prints 893ee26d2; the launched value is
@@ -121,3 +223,6 @@ under src, tests or apps/web/src (git diff --name-only, checked 2026-12-13), so 
 client gates measured is the product tree under test, while the harness's own post-gate edits live in
 the worktree only - apps/web/e2e is outside tsconfig.json's include (["src/**/*.ts"]) and outside
 tsconfig.test.json (["src/**/*.test.ts"]), so it is neither typechecked nor run by npm test.
+
+# Per-run banking added to the witness wrapper after run 11 overwrote run 10:
+#   cp apps/web/e2e/artifacts/resource-explorer-v26/report.json "$D/witness-report-run<N>.json"
