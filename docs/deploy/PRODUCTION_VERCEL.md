@@ -2902,3 +2902,124 @@ environment; no Vercel setting, alias or deployment was touched. The audited sec
 byte-identical at `origin/main` blob `b7a80ca1d3` and at this branch's base, and every
 correction above is a proposal registered as DOCUMENTED DIVERGENCE for the owner to decide, not
 an edit to the section.
+
+## 2026-12-13 15:53Z -> 15:59Z — the preview build of the open PR answers a different runtime profile than the production build of the same document
+
+**Scope.** This row audits lines 16-33 of this document, the section `## What the deployment
+serves` and its path table, as it stands at the main tip these reads describe: `74a3db721`
+(blob `0fd45d2447`, 2,730 lines) - the commit the production build itself was made from. It is
+also the first time the register records the preview-target runtime profile: grepping this
+document at that tip returns no `demo_data`, no `runtime": "preview"` and no
+`cubi-preview-tenant`, so nothing here repeats an earlier row.
+
+**Instruments.** Two read-only passes, both GET-only, no cookie jar, no `Origin` header,
+redirects unfollowed. `rwitness-0102.json` (written 15:54:18Z) covers 15:53:57Z-15:54:16Z: five
+reads against the canonical `git-main` alias plus `vercel inspect` on that alias and `vercel ls
+cubi-web-preview --json --limit 30`. `rwitness-0103.json` (written 15:59:11Z) covers
+15:58:53Z-15:59:10Z: the same five paths against each of the two deployment URLs plus `vercel
+inspect` on both. A third read-only pass, `ls-attr-0104.json` (written 16:11:17Z), adds the
+100-row listing and the two GitHub reads. Every figure below is a field of those three artifacts
+or a `git` read at `74a3db721`.
+
+**Attribution.** `ls-attr-0104.json` (written 16:11:17Z, a `vercel ls cubi-web-preview --json
+--limit 100` listing plus two GitHub reads) maps each deployment id to its commit.
+`dpl_EEVZuw6UC48UW87yitEKnFy9Si9H` carries `meta.githubCommitSha`
+`74a3db721bc6ad9243388ff4ad305bd423f10721` with `meta.githubCommitRef=main`, `target=production`,
+state READY, created `2026-12-13T10:41:05Z` - four seconds after the `#2414` squash landed main at
+`2026-12-13T10:41:01Z` (`merge-2414-0100.json`), the second landing witnessed here with that
+interval - and is the deployment behind the canonical alias
+`cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` (`rwitness-0102.json`).
+`dpl_FNpSfUbz6ahw8aAGeGb7Nd2Lp3uL` carries sha `ae7194c3186d5d85eeec357e9cddf9f512eaffb3` and ref
+`docs/line4-env-rows-audit` - the head of open `#2417` - state READY, created
+`2026-12-13T11:01:06Z`, branch alias
+`cubi-web-preview-git-docs-line4-en-cd8166-foroughichamshir-7811.vercel.app`, and `target: null`
+in its listing row; the `target=preview` above comes from `vercel inspect` on that URL
+(`rwitness-0103.json`). Two source limits are recorded rather than smoothed over: `vercel inspect`
+answered `meta: null` for both ids, so no commit evidence comes from inspect, and the `--limit 30`
+window at 15:54:18Z contains neither sha - `rwitness-0102.json` says so in its own field,
+`no deployment in the listing carries meta.githubCommitSha=ae7194c31` - so only the 100-row window
+attributes these builds. GitHub adds nothing here: `GET
+/repos/consttruction-pm/consttruction-pm-platform/deployments?sha=<full sha>` returned `[]` for
+both commits (`ls-attr-0104.json`).
+
+**The profile difference.** Same five paths on the two targets, every pair taken inside one minute:
+
+| Path | Production build `dpl_EEVZuw6U` | Preview build `dpl_FNpSfUbz` |
+| --- | --- | --- |
+| `/api/health/live` | 200, 15 B, `a29ee2b15c49` | 200, 52 B, `e47cb3f43d9d` |
+| `/api/health/ready` | 200, 491 B, `6e27ccfc997e` | 200, 110 B, `93f26e5fcd1d` |
+| `/app` | 302 to `/login?next=/app%3Fview%3Dlive` | 200, 2,857 B, `1d58cef867d6` |
+| `/api/projects` | 401, 107 B, `8cd2d9003e3f` | 200, 3,888 B, `f62406d334ad` |
+| `/login` | 200, 22,054 B, `d9c226465e6e` | 200, 22,054 B, `d9c226465e6e` |
+
+Sizes are body bytes and the 12-hex figures are `sha256` prefixes recorded per read. The
+production liveness body is exactly `{"status":"ok"}`; the preview body is
+`{"demo_data":true,"runtime":"preview","status":"ok"}`. Production readiness carries the keys
+`components, pool, schema, status` with version 51, 154 tables, `drift` a dict holding 0
+checksum items, `current_hash == recorded_hash == 871628a87bf8b686`, `policy: report` and
+`pool: {idle: 1, live: 1, max: 2, pooled: 1}`. Preview readiness carries `components,
+demo_data, runtime, status` and one component, `{name: demo-database, healthy: true}` - there
+is no `schema` key at all, so no version, table count or drift digest exists on a
+preview-target URL and the pair 51 and 154 can only ever be quoted from a production-target
+read.
+
+**The anonymous reads are not production rows.** Preview `/api/projects` begins
+`{"projects":[{"project_id":"CUBI-REF-003","tenant_id":"cubi-preview-tenant","name":"Advanced
+Materials Manufacturing Facility","revision":1,...}` (`rwitness-0103.json`, `body_head`). That
+identifier space is the curated fixture bundle: `cubi-preview-tenant` is `PREVIEW_TENANT_ID` at
+`src/construction_pm/preview/storage.py:39`, `CUBI-REF-003` is in `SEEDED_PROJECT_IDS` at
+`apps/web/e2e/preview-e2e.mjs:35`, and the project name is a fixture field at
+`docs/workspace/evidence/projects-v26-2026-11-10/projects-v26.json:15`. The gate difference
+therefore discloses seeded demo data, not any production tenant row; production answers the
+same path with the 401 `SESSION_REQUIRED` envelope.
+
+**Mechanism, named in the source.** `src/construction_pm/deployment/vercel_preview.py` (blob
+`557f909118` at this tip): `HEALTH_PATHS` at :41 is exactly the two health paths and :181-182
+short-circuits them to `_health`, which returns the live dict at :224 and the ready dict naming
+`demo-database` at :226-235. Every other path goes through `_ensure_session` at :186, and
+:209-217 create a demo session for `DEMO_USERS_BY_ROLE[DEFAULT_ROLE]` and rewrite `HTTP_COOKIE`
+in-process before delegating at :207 - which is why a cookie-less `/app` and `/api/projects`
+read answers 200 on that target. The module docstring at :11-14 states that
+`VERCEL_ENV=production` always selects the production runtime even if the preview flag is set,
+so the profile is chosen by deployment target, not by commit; the two builds above are
+consistent with that rule.
+
+**The same shell six hours earlier, on another URL.** Preview `/app` at 15:59:07Z is 200, 2,857
+B, `1d58cef867d6`. `alias-recheck-0095.json` recorded the project domain's `/app` at 09:52:40Z
+as 200, 2,857 B, `1d58cef867d6` - the identical document, six hours and one deployment apart,
+on the URL whose deployment the 11-26 record names. The un-gated `/app` is therefore the
+preview runtime's shell and not a static file, which is what `_ensure_session` hands back at
+:217 as a session-cookie header; only the header's existence is quoted here, from the source,
+and no cookie value was read, stored or reused.
+
+**What the audited section says, and the proposal.** :22 describes `/app` as the "session-gated
+workspace" that answers `302` to `/login?next=...` without a session, :24 describes
+`/api/projects` as an "authorized project lifecycle", and :33 describes the health pair as
+"liveness vs. database readiness, plus migration ledger version/table count/drift". All three
+are true of the production build read at 15:53:57Z-15:54:16Z and false of the preview build of
+the same commit read at 15:59:02Z-15:59:10Z. The section names no deployment target and no
+`api/shell.py` versus `deployment/vercel_preview.py` handler split. Proposal for the owner,
+registered rather than applied: qualify the behaviour column by target, or add the preview
+handler to the table. No line of the audited section was edited here.
+
+**Re-witnessed, and one header caveat.** The five production values re-read at
+15:58:53Z-15:58:59Z are byte-identical to the same paths at 15:53:57Z-15:54:16Z: `22,054 / 15 /
+491 / 302 / 107` with the same five `sha256` prefixes. All three `/login` reads carry etag
+`"df5323ca2a036da8d499657a6f81901b"` and two segments in `x-vercel-id` (`fra1` edge, no compute
+hop), on both targets. The `MISS`/`HIT` pair also fixes what `last-modified` means here:
+15:53:57Z `MISS` age 0 with `last-modified: Sun, 13 Dec 2026 15:54:07 GMT`, then 15:58:53Z
+`HIT` age 287 with that same header - the header is the edge-entry time, and the 287-second age
+equals the 286-second gap between them, not a deployment time.
+
+**Open work.** `#2417` is still open at head `ae7194c31`, rebased onto `74a3db721`,
+`base=main`, `+174/-0`, 1 commit, with 8 check rows and 2 workflow runs completed and
+successful (`gate-2417-0101.json`); the preview build above is that PR's build. `#2420` and
+`#2422` remain stacked on branches that have since moved. Nothing was merged this round and no
+deployment, alias, setting or environment value was created, promoted, read or changed.
+
+**Constraints held.** Read-only throughout: 15 anonymous GETs (5 at 15:53:57Z-15:54:16Z, 10 at
+15:58:53Z-15:59:10Z), redirects not followed, no `Origin` header supplied, no POST, PUT or
+DELETE sent to any origin, no session created, closed or read, no cookie sent, stored or
+inspected, no environment variable read by name or value, no database connection made, no
+Vercel setting, alias or deployment touched. The audited section stays exactly as written;
+every correction lives in this row as a proposal.
