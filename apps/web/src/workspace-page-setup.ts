@@ -8,18 +8,32 @@ import { readStoredValue, writeStoredValue, type PreferenceStorage } from "./wor
  * "Fit to Pages) wide by tall", "Fit timescale to page(s) wide: (option not available for
  * Reports)") and Paper Size ("Paper size: Select the size of the paper …", "Width: Displays the
  * width of the selected paper size", "Height: Displays the height of the selected paper size").
- * The Margins tab (`:33101-33109`) owns Top/Left/Right/Bottom and a "Sample: Shows how the
- * selected margins will appear on the printed page", and the dialog's own buttons are "Default:
- * Click to use the default values" and "Apply: Click to see your selections without closing this
- * dialog box" (`:33753-33754`).
+ * The Margins tab (`:33101-33109`) owns Top/Left/Right/Bottom - "Top: The distance between the top
+ * edge of the paper and the top edge of the printed layout or report text, not including the header"
+ * (`:33103-33104`) - plus the two distances that place the bands, "Header: The distance between the
+ * top edge of the paper and the top edge of the printed layout or report header" (`:33105-33106`)
+ * and "Footer: The distance between the bottom edge of the paper and the bottom edge of the printed
+ * layout or report footer" (`:33124-33125`), and a "Sample: Shows how the selected margins will
+ * appear on the printed page" (`:33108`). The Header tab (`:32468-32474`) and the Footer tab
+ * (`:31594-31600`) then author what goes between those distances. The dialog's own buttons are
+ * "Default: Click to use the default values" and "Apply: Click to see your selections without
+ * closing this dialog box" (`:33753-33754`).
  *
  * CUBI prints through `window.print()`, and the page contract a browser honours is the `@page`
- * rule plus whatever the printed subtree is zoomed to, so this module owns exactly those two:
- * paper size, orientation, the four margins and the scaling. Nothing here is a field without an
- * effect - which is also why the Header/Footer tabs (`:32468`, `:31594`) are not modelled yet:
- * they author per-page content ("Include on: Select which pages to apply the header") and a web
- * page cannot vary printed content per page. That gap is recorded in
- * docs/audit/fix-log-commandbar.md, not papered over with a control that changes nothing.
+ * rule plus whatever the printed subtree is zoomed to, so this module owns the paper, orientation,
+ * the four margins, the scaling and the two bands. Nothing here is a field without an effect.
+ *
+ * What a band can and cannot be on a web page, which decides the options this module offers:
+ * `position: fixed` in the print pass repeats an element on every sheet (Help's page header, "the
+ * page header appears at the top of every page", `:38569-38571`), and an in-flow element at the
+ * head or tail of the printed content lands on one sheet only (Help's report header, "appears
+ * before the report's details and on the first page of the report only", and report footer, "after
+ * the report's details and on the last page of the report only", `:38702-38704`). Both readings are
+ * offered as `includeOn`. Two things Help's dialog can do and this surface cannot are honoured by
+ * leaving them out rather than by a control that changes nothing: content that varies by odd/even
+ * sheet has no CSS selector a print pass obeys, and a page number can only be written into an
+ * `@page` margin box, which Chrome does not implement - so `PAGE_SETUP_BAND_SUBJECTS` carries no
+ * page-number entry. Both limits are recorded in docs/audit/fix-log-commandbar.md.
  */
 
 export const WORKSPACE_PAGE_SETUP_STORAGE_PREFIX = "cubi:workspace-page-setup:v1";
@@ -92,19 +106,209 @@ export const PAGE_SETUP_PRINT_TARGETS = [PAGE_SETUP_PRINT_TARGET, REPORT_PRINT_T
 /** One CSS pixel is 1/96 inch, and one millimetre is 1/25.4 inch; the print pass works in px. */
 export const PAGE_SETUP_MM_TO_PX = 96 / 25.4;
 
+/** Help states the band height in inches (`:32472`, `:31598`); the margins are millimetres. */
+export const PAGE_SETUP_IN_TO_MM = 25.4;
+
+/**
+ * Help `:32470` / `:31596`: "Divide into section(s): Select the number of sections to divide the
+ * header into." Help never states a range, so the count is CUBI's own - the three columns a page
+ * band can hold side by side without a second line, which is also what "Show Section Divider Lines"
+ * ("dividers between each section", `:32474`) implies. Recorded as an inference, not as Help's number.
+ */
+export const PAGE_SETUP_SECTION_COUNTS = [1, 2, 3] as const;
+export type PageSetupSectionCount = (typeof PAGE_SETUP_SECTION_COUNTS)[number];
+
+/**
+ * Help `:32471` / `:31597`: "Include on: Select which pages to apply the header." Help gives the
+ * field but never lists its values anywhere in the corpus (the only two occurrences of "Include on"
+ * in a page-setup sense are these lines), so the list is read off Help's own two band definitions:
+ * the page band, which repeats ("appears at the top of every page", `:38569-38571`), and the report
+ * band, which does not ("on the first page of the report only" / "on the last page", `:38702-38704`).
+ * A header has no reason to appear on a last sheet alone and a footer not on a first sheet alone, so
+ * each side carries the two readings that mean something, and odd/even sheets are absent because no
+ * print-pass selector can express them.
+ */
+export const PAGE_SETUP_HEADER_INCLUDE_ON = ["all-pages", "first-page"] as const;
+export const PAGE_SETUP_FOOTER_INCLUDE_ON = ["all-pages", "last-page"] as const;
+export const PAGE_SETUP_INCLUDE_ON = ["all-pages", "first-page", "last-page"] as const;
+export type PageSetupIncludeOn = (typeof PAGE_SETUP_INCLUDE_ON)[number];
+
+/**
+ * Help `:32473` / `:31599`: "Define Header: Select the subject area for each header section." The
+ * subject areas are not enumerated anywhere in Help v26, so this is CUBI's own list, and it is
+ * deliberately limited to what the application can actually resolve at print time from data it
+ * already shows: the project the workspace is open on, its id, the layout being printed, the project
+ * Data Date, the active baseline, the signed-in user and the date the page is printed. There is no
+ * page-number entry: a web print pass can only write one into an `@page` margin box, which Chrome
+ * does not implement, so offering it would be a control that prints nothing.
+ */
+export const PAGE_SETUP_BAND_SUBJECTS = [
+  "none",
+  "project-name",
+  "project-id",
+  "layout-name",
+  "data-date",
+  "baseline-name",
+  "user-name",
+  "printed-date",
+] as const;
+export type PageSetupBandSubject = (typeof PAGE_SETUP_BAND_SUBJECTS)[number];
+
+/** "Height: Select the height of the header, in inches" - a select, on quarter-inch steps. */
+export const PAGE_SETUP_BAND_HEIGHT_LIMITS = { min: 0.25, max: 2 } as const;
+export const PAGE_SETUP_BAND_HEIGHT_STEP_IN = 0.25;
+
+/**
+ * The Margins tab's two band distances, `:33105-33106` and `:33124-33125`, are "Type or click the
+ * arrows", so they take the same integer millimetre band as the four page edges they sit beside.
+ */
+export const PAGE_SETUP_BAND_OFFSET_LIMITS = PAGE_SETUP_MARGIN_LIMITS;
+
+/** The two bands the dialog authors, in the order Help lists the tabs. */
+export const PAGE_SETUP_BANDS = ["header", "footer"] as const;
+export type PageSetupBandKind = (typeof PAGE_SETUP_BANDS)[number];
+
+/**
+ * One band: what it prints (a subject area per section), where it prints (`includeOn`), how tall the
+ * strip is (`heightIn`, Help's inches) and how far from the paper edge it starts (`offsetMm`, the
+ * Margins tab's "Header:"/"Footer:" distance). `dividerLines` is Help's "Show Section Divider Lines".
+ */
+export type PageSetupBand = {
+  sections: PageSetupSectionCount;
+  includeOn: PageSetupIncludeOn;
+  heightIn: number;
+  subjects: PageSetupBandSubject[];
+  dividerLines: boolean;
+  offsetMm: number;
+};
+
 export type PageSetup = {
   size: PageSetupSize;
   orientation: PageSetupOrientation;
   margins: { top: number; right: number; bottom: number; left: number };
   scaling: PageSetupScaling;
+  /** Absent means the surface prints with no band, which is the contract before this tab existed. */
+  header?: PageSetupBand;
+  footer?: PageSetupBand;
 };
 
-/** The tabs Help's dialog has that this surface implements; the rest are open gaps. */
-export const PAGE_SETUP_TABS = ["page", "margins"] as const;
+/** Where a band starts from the paper edge when the user has not moved it (mm). */
+export const DEFAULT_PAGE_SETUP_MARGIN_BAND_OFFSET = 5;
+
+/**
+ * The band the dialog starts from when no band is stored: one section with nothing in it, so the
+ * tab opens on the state that prints nothing. The side only matters for the option list
+ * (`PAGE_SETUP_HEADER_INCLUDE_ON` versus `PAGE_SETUP_FOOTER_INCLUDE_ON`), not for these values.
+ */
+export function defaultPageSetupBand(): PageSetupBand {
+  return {
+    sections: 1,
+    includeOn: "all-pages",
+    heightIn: 0.5,
+    subjects: ["none"],
+    dividerLines: false,
+    offsetMm: DEFAULT_PAGE_SETUP_MARGIN_BAND_OFFSET,
+  };
+}
+
+/** The attributes the print pass keys its band rules on, shared with the stylesheet and the witness. */
+export const PAGE_SETUP_BAND_ATTRIBUTE = "data-cubi-print-band";
+export const PAGE_SETUP_BAND_FLOW_ATTRIBUTE = "data-cubi-print-flow";
+export const PAGE_SETUP_BAND_SELECTOR = `[${PAGE_SETUP_BAND_ATTRIBUTE}]`;
+export const PAGE_SETUP_BAND_CLASS = "cp-print-band";
+
+/** The selector one band answers to, in the stylesheet, the injected rule and the witness alike. */
+export function pageSetupBandSelector(kind: PageSetupBandKind): string {
+  return `[${PAGE_SETUP_BAND_ATTRIBUTE}="${kind}"]`;
+}
+
+/**
+ * A band only belongs on the paper if at least one of its sections says something. This is the one
+ * test every consumer uses - the CSS writer, the node builder and the dialog's read-out - so a band
+ * that cannot change the printed page cannot quietly become a control that looks like it does.
+ */
+export function pageSetupBandHasContent(band: PageSetupBand | undefined): boolean {
+  if (!band) return false;
+  return band.subjects.some((subject) => subject !== "none");
+}
+
+/** Which pages a band appears on, in the words the dialog and the witness both read. */
+export function formatPageSetupBandLabel(band: PageSetupBand | undefined, kind: PageSetupBandKind): string {
+  if (!pageSetupBandHasContent(band)) return "none";
+  const named = (band as PageSetupBand).subjects.filter((subject) => subject !== "none").length;
+  const pages = band?.includeOn === "first-page" ? "first page" : band?.includeOn === "last-page" ? "last page" : "every page";
+  return `${kind === "header" ? "header" : "footer"} · ${band?.sections} section${band?.sections === 1 ? "" : "s"} · ${named} printed · ${pages} · ${band?.heightIn}"`;
+}
+
+/** The heights the Height select offers: Help's inches, in the steps the dialog lists. */
+export function pageSetupBandHeightOptions(): number[] {
+  const steps: number[] = [];
+  for (let value = PAGE_SETUP_BAND_HEIGHT_LIMITS.min; value <= PAGE_SETUP_BAND_HEIGHT_LIMITS.max + 1e-9; value += PAGE_SETUP_BAND_HEIGHT_STEP_IN) {
+    steps.push(Math.round(value * 100) / 100);
+  }
+  return steps;
+}
+
+/**
+ * Where a band actually sits on the sheet, in millimetres from the paper edge, next to the edge the
+ * printed text starts at. Help keeps these two numbers apart on purpose ("Top: … not including the
+ * header", `:33103-33104`), so a user can set a header that reaches into the text area; the geometry
+ * is reported rather than silently repaired, and the dialog says so on the tab that set it.
+ */
+export function pageSetupBandGeometry(
+  kind: PageSetupBandKind,
+  band: PageSetupBand | undefined,
+  margins: PageSetup["margins"],
+): { startMm: number; endMm: number; textEdgeMm: number; overlaps: boolean } | null {
+  if (!band) return null;
+  const heightMm = band.heightIn * PAGE_SETUP_IN_TO_MM;
+  const endMm = band.offsetMm + heightMm;
+  const textEdgeMm = kind === "header" ? margins.top : margins.bottom;
+  return {
+    startMm: Math.round(band.offsetMm * 10) / 10,
+    endMm: Math.round(endMm * 10) / 10,
+    textEdgeMm,
+    overlaps: endMm > textEdgeMm,
+  };
+}
+
+/**
+ * The line that says what the band will do, on the tab that authors it. Every number in it is one the
+ * model holds, and a band with nothing chosen in it is named as printing nothing rather than left out.
+ */
+export function formatPageSetupBandReadout(
+  kind: PageSetupBandKind,
+  band: PageSetupBand | undefined,
+  margins: PageSetup["margins"],
+): string {
+  if (!pageSetupBandHasContent(band)) return "prints nothing";
+  const geometry = pageSetupBandGeometry(kind, band, margins);
+  const span = geometry ? ` · ${geometry.startMm}–${geometry.endMm} mm from the ${kind === "header" ? "top" : "bottom"} edge` : "";
+  const clash = geometry?.overlaps ? ` · crosses the ${kind === "header" ? "top" : "bottom"} margin at ${geometry.textEdgeMm} mm` : "";
+  return `${formatPageSetupBandLabel(band, kind)}${span}${clash}`;
+}
+
+/**
+ * The tabs Help's dialog has that this surface implements. Help p.111 lists five (`:33748-33753`):
+ * Page, Margins, Header, Footer and "Options tab - Page Setup dialog box (not available for
+ * Reports)". Options is CB-31 (`:33649-33682`); the four here are the ones whose every control has a
+ * print effect.
+ */
+export const PAGE_SETUP_TABS = ["page", "margins", "header", "footer"] as const;
 export type PageSetupTab = (typeof PAGE_SETUP_TABS)[number];
 
 export function isPageSetupTab(value: unknown): value is PageSetupTab {
   return typeof value === "string" && (PAGE_SETUP_TABS as readonly string[]).includes(value);
+}
+
+/** Which of the two band tabs a name belongs to, or null when it is not a band tab. */
+export function pageSetupBandKindOf(tab: PageSetupTab): PageSetupBandKind | null {
+  return tab === "header" || tab === "footer" ? tab : null;
+}
+
+/** The page choices the Header tab offers, and the ones the Footer tab offers (`:32471`, `:31597`). */
+export function pageSetupIncludeOnOptions(kind: PageSetupBandKind): readonly PageSetupIncludeOn[] {
+  return kind === "header" ? PAGE_SETUP_HEADER_INCLUDE_ON : PAGE_SETUP_FOOTER_INCLUDE_ON;
 }
 
 /**
@@ -172,6 +376,46 @@ function parseScaling(raw: unknown): PageSetupScaling | "absent" | null {
   return null;
 }
 
+/** Help's height is a selection of inch values, so a number off the steps is not a height. */
+function bandHeightIn(value: unknown): number | null {
+  const numeric = typeof value === "number" ? value : Number(typeof value === "string" ? value.trim() : Number.NaN);
+  if (!Number.isFinite(numeric)) return null;
+  if (numeric < PAGE_SETUP_BAND_HEIGHT_LIMITS.min || numeric > PAGE_SETUP_BAND_HEIGHT_LIMITS.max) return null;
+  const steps = numeric / PAGE_SETUP_BAND_HEIGHT_STEP_IN;
+  if (Math.abs(steps - Math.round(steps)) > 1e-9) return null;
+  return Math.round(numeric * 100) / 100;
+}
+
+/**
+ * One band, read the same fail-closed way as the rest of the record: a section count that does not
+ * match the number of subjects, a page choice the side does not offer, or a height off the inch
+ * steps rejects the whole stored setup rather than printing a half-parsed band. An absent block is
+ * not a defect - it is a record written before this tab existed, and it means no band.
+ */
+function parseBand(raw: unknown, kind: PageSetupBandKind): PageSetupBand | "absent" | null {
+  if (raw === undefined || raw === null) return "absent";
+  if (typeof raw !== "object") return null;
+  const band = raw as Record<string, unknown>;
+  const sections = (PAGE_SETUP_SECTION_COUNTS as readonly number[]).includes(Number(band.sections))
+    ? (Number(band.sections) as PageSetupSectionCount)
+    : null;
+  if (sections === null) return null;
+  const allowed = pageSetupIncludeOnOptions(kind);
+  if (typeof band.includeOn !== "string" || !(allowed as readonly string[]).includes(band.includeOn)) return null;
+  const heightIn = bandHeightIn(band.heightIn);
+  if (heightIn === null) return null;
+  if (!Array.isArray(band.subjects) || band.subjects.length !== sections) return null;
+  const subjects: PageSetupBandSubject[] = [];
+  for (const subject of band.subjects) {
+    if (typeof subject !== "string" || !(PAGE_SETUP_BAND_SUBJECTS as readonly string[]).includes(subject)) return null;
+    subjects.push(subject as PageSetupBandSubject);
+  }
+  if (typeof band.dividerLines !== "boolean") return null;
+  const offsetMm = wholeMargin(band.offsetMm);
+  if (offsetMm === null) return null;
+  return { sections, includeOn: band.includeOn as PageSetupIncludeOn, heightIn, subjects, dividerLines: band.dividerLines, offsetMm };
+}
+
 /** Fail closed: a malformed or drifted stored value yields null, never a guess. */
 export function parsePageSetup(value: unknown): PageSetup | null {
   if (typeof value !== "object" || value === null) return null;
@@ -192,12 +436,21 @@ export function parsePageSetup(value: unknown): PageSetup | null {
   if (top === null || right === null || bottom === null || left === null) return null;
   const scaling = parseScaling(raw.scaling);
   if (scaling === null) return null;
-  return {
+  const header = parseBand(raw.header, "header");
+  if (header === null) return null;
+  const footer = parseBand(raw.footer, "footer");
+  if (footer === null) return null;
+  const setup: PageSetup = {
     size: size as PageSetupSize,
     orientation: orientation as PageSetupOrientation,
     margins: { top, right, bottom, left },
     scaling: scaling === "absent" ? { ...DEFAULT_PAGE_SETUP_SCALING } : scaling,
   };
+  // A record written before the Header/Footer tabs existed reads back as the same record, keys and
+  // all: an absent band stays absent rather than becoming an empty object the storage then grows.
+  if (header !== "absent") setup.header = header;
+  if (footer !== "absent") setup.footer = footer;
+  return setup;
 }
 
 export function readPageSetup(
@@ -230,6 +483,53 @@ function usableZoom(value: unknown): number | null {
   return Math.round(numeric * 100) / 100;
 }
 
+/** Trims a length to the precision CSS needs, so a rule says 0.5in and not 0.5000000000000001in. */
+function cssNumber(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
+/** How a band is placed: repeated on every sheet, or in the flow so it lands on one sheet. */
+export type PageSetupBandFlow = "fixed" | "flow";
+
+export function pageSetupBandFlow(band: PageSetupBand): PageSetupBandFlow {
+  return band.includeOn === "all-pages" ? "fixed" : "flow";
+}
+
+/**
+ * The rules one band writes, or nothing when it has no content to print. Both placements honour the
+ * two numbers Help gives: the height is the strip's own (`:32472`, `:31598`, in inches), and the
+ * distance from the paper edge is the Margins tab's "Header:"/"Footer:" value (`:33105`, `:33124`).
+ * A repeated band is `position: fixed`, which the print pass paints on every sheet, so its distance
+ * is measured from the page edge directly. A single-sheet band is in the flow instead - it has to be,
+ * because a fixed element repeats and Help's report band appears on one page only - and the same
+ * distance is reached by pulling it through the page margin: `margin-top: offset - top`, which is
+ * negative when the band sits closer to the edge than the content does. Side to side the band keeps
+ * the printed column's own width, so a header never runs past the text under it.
+ */
+export function pageSetupBandCss(
+  kind: PageSetupBandKind,
+  band: PageSetupBand | undefined,
+  margins: PageSetup["margins"],
+): string[] {
+  if (!pageSetupBandHasContent(band)) return [];
+  const active = band as PageSetupBand;
+  const selector = pageSetupBandSelector(kind);
+  const height = `height: ${cssNumber(active.heightIn)}in;`;
+  if (pageSetupBandFlow(active) === "fixed") {
+    const edge = kind === "header" ? "top" : "bottom";
+    return [
+      `  ${selector} { display: block; position: fixed; ${edge}: ${cssNumber(active.offsetMm)}mm; left: ${cssNumber(margins.left)}mm; right: ${cssNumber(margins.right)}mm; ${height} }`,
+    ];
+  }
+  const through = kind === "header"
+    ? active.offsetMm - margins.top
+    : active.offsetMm - margins.bottom;
+  const edge = kind === "header" ? "margin-top" : "margin-bottom";
+  return [
+    `  ${selector} { display: block; position: static; ${edge}: ${cssNumber(through)}mm; ${height} }`,
+  ];
+}
+
 /**
  * The rules the print pass reads. `@page` is written later in the document than the linked
  * stylesheet, so an equal-specificity rule wins for the print pass, and the fixed header keeps the
@@ -238,7 +538,10 @@ function usableZoom(value: unknown): number | null {
  * has resolved a fit mode against measured content passes that number; a caller writing the rule for
  * a document it cannot measure (the downloaded report) leaves it out and gets the declared percent.
  * A zoom of 100 writes nothing, so the untouched contract stays the byte-identical rule the report
- * reader (`scenario-difference-report.ts`'s `parsePageSetupCss`) already parses.
+ * reader (`scenario-difference-report.ts`'s `parsePageSetupCss`) already parses. The band rules ride
+ * after the zoom rule and, like it, are only written when the user has actually asked for something:
+ * a setup with no band content produces the same bytes as before the Header and Footer tabs existed,
+ * and a band deliberately sits outside the zoomed subtree so scaling the layout never resizes it.
  */
 export function pageSetupCss(
   setup: PageSetup,
@@ -254,6 +557,9 @@ export function pageSetupCss(
   const zoom = usableZoom(zoomPercent) ?? usableZoom(declared);
   if (zoom !== null && zoom !== 100) {
     lines.push(`  ${zoomTarget} { zoom: ${zoom}%; }`);
+  }
+  for (const kind of PAGE_SETUP_BANDS) {
+    lines.push(...pageSetupBandCss(kind, setup[kind], setup.margins));
   }
   lines.push("}");
   return lines.join("\n");
@@ -324,24 +630,101 @@ export function measurePrintSurface(doc: Document | null): PrintContentSize | nu
 }
 
 /**
+ * The text each subject area resolves to, supplied by the caller that owns the state. A subject with
+ * no value prints as an empty section rather than as an invented one, so the module never claims a
+ * project name or a Data Date the application has not read yet.
+ */
+export type PageSetupBandValues = Partial<Record<PageSetupBandSubject, string>>;
+
+/**
+ * The band element for one side, or null when there is nothing to print. The sections are real nodes
+ * because Help's band is a row of them with rules between ("Show Section Divider Lines", `:32474`),
+ * and a rule between two pieces of text is not something a generated string can draw. The text goes
+ * in through `textContent`, so a project name containing markup cannot become markup in the printed
+ * page.
+ */
+export function pageSetupBandMarkup(
+  doc: Pick<Document, "createElement">,
+  kind: PageSetupBandKind,
+  band: PageSetupBand | undefined,
+  values: PageSetupBandValues,
+): HTMLElement | null {
+  if (!pageSetupBandHasContent(band) || typeof doc.createElement !== "function") return null;
+  const active = band as PageSetupBand;
+  const node = doc.createElement("div");
+  node.className = `${PAGE_SETUP_BAND_CLASS} cp-print-band-${kind}`;
+  node.setAttribute(PAGE_SETUP_BAND_ATTRIBUTE, kind);
+  node.setAttribute(PAGE_SETUP_BAND_FLOW_ATTRIBUTE, pageSetupBandFlow(active));
+  node.setAttribute("data-cubi-print-sections", String(active.sections));
+  node.setAttribute("data-cubi-print-dividers", active.dividerLines ? "on" : "off");
+  node.setAttribute("data-cubi-print-height-in", String(active.heightIn));
+  node.setAttribute("data-cubi-print-offset-mm", String(active.offsetMm));
+  for (let index = 0; index < active.sections; index += 1) {
+    const section = doc.createElement("span");
+    section.className = "cp-print-band-section";
+    section.setAttribute("data-cubi-print-section", String(index + 1));
+    const subject = active.subjects[index] ?? "none";
+    section.setAttribute("data-cubi-print-subject", subject);
+    section.textContent = subject === "none" ? "" : values[subject] ?? "";
+    node.appendChild(section);
+  }
+  return node;
+}
+
+/**
+ * Puts the two bands where the print pass can find them: in `document.body`, outside the shell host.
+ * That placement is deliberate. The desktop shell rewrites its own host on every layout repaint, and
+ * CB-29 had to fix exactly that class of defect for the Page Setup dialog - a node the shell rebuilds
+ * is a node that can vanish between the press and the print. Bands in the body survive the repaint,
+ * and a band the user cleared is taken out here so the next print cannot still carry it.
+ */
+export function applyPageSetupBands(
+  setup: PageSetup,
+  doc: Document | null,
+  values: PageSetupBandValues = {},
+): { header: boolean; footer: boolean } {
+  const result = { header: false, footer: false };
+  const body = doc?.body;
+  if (!body || typeof body.querySelector !== "function" || typeof doc.createElement !== "function") return result;
+  const direction = doc.documentElement?.getAttribute?.("dir") ?? null;
+  for (const kind of PAGE_SETUP_BANDS) {
+    const selector = pageSetupBandSelector(kind);
+    const node = pageSetupBandMarkup(doc, kind, setup[kind], values);
+    body.querySelector(selector)?.remove();
+    if (!node) continue;
+    if (direction) node.setAttribute("dir", direction);
+    result[kind] = true;
+    if (kind === "header") body.insertBefore(node, body.firstChild);
+    else body.appendChild(node);
+  }
+  return result;
+}
+
+/**
  * Upserts the print rules into the document; a null document (tests, SSR) is a no-op. The resolved
  * zoom travels on the element as data attributes because it is a decision the page made from a
  * measurement, and a witness has to read both the number and the reason for it rather than
- * re-deriving one from a stylesheet string.
+ * re-deriving one from a stylesheet string. Passing `bandValues` also writes the Header/Footer bands
+ * themselves (`:32468`, `:31594`); leaving it out keeps the older call sites - the downloaded report,
+ * a unit run - on the page contract alone.
  */
 export function applyPageSetup(
   setup: PageSetup,
   doc: Document | null = typeof document === "undefined" ? null : document,
   content?: PrintContentSize | null,
+  bandValues?: PageSetupBandValues,
 ): string {
   const measured = content === undefined ? measurePrintSurface(doc) : content;
   const zoom = resolvePrintZoom(setup, measured);
   const css = pageSetupCss(setup, zoom.percent);
   if (!doc?.head) return css;
+  if (bandValues) applyPageSetupBands(setup, doc, bandValues);
   const stamp = (element: HTMLStyleElement) => {
     element.dataset.cubiPageSetupZoom = String(zoom.percent);
     element.dataset.cubiPageSetupBasis = zoom.basis;
     element.dataset.cubiPageSetupMode = setup.scaling.mode;
+    element.dataset.cubiPageSetupHeader = pageSetupBandHasContent(setup.header) ? "on" : "off";
+    element.dataset.cubiPageSetupFooter = pageSetupBandHasContent(setup.footer) ? "on" : "off";
   };
   const existing = doc.head.querySelector<HTMLStyleElement>(`style[data-${PAGE_SETUP_STYLE_MARKER}]`);
   if (existing) {
@@ -369,11 +752,69 @@ function numberField(value: FormDataEntryValue | null, limits: { min: number; ma
   return parsed === null ? fallback : parsed;
 }
 
+/** A band that says nothing and changes nothing is not stored, so an untouched dialog keeps its record. */
+export function isDefaultPageSetupBand(band: PageSetupBand): boolean {
+  const fallback = defaultPageSetupBand();
+  return band.sections === fallback.sections
+    && band.includeOn === fallback.includeOn
+    && band.heightIn === fallback.heightIn
+    && band.dividerLines === fallback.dividerLines
+    && band.offsetMm === fallback.offsetMm
+    && band.subjects.every((subject) => subject === "none");
+}
+
+/** The form field a band control submits, named the way the rest of the dialog names its fields. */
+function bandFieldName(kind: PageSetupBandKind, field: string): string {
+  const side = kind === "header" ? "Header" : "Footer";
+  return `pageSetup${side}${field}`;
+}
+
+/**
+ * One band tab read back. Every field keeps the stored value when the submitted one is not a choice
+ * the dialog offers - the same rule the paper and the scaling follow, so a tampered or half-filled
+ * form cannot write a band the print pass would drop. The subject areas past the section count the
+ * user selected are not read at all: the dialog disables them for exactly that reason.
+ */
+function readBandForm(
+  data: FormData,
+  kind: PageSetupBandKind,
+  previous: PageSetupBand | undefined,
+): PageSetupBand {
+  const base = previous ?? defaultPageSetupBand();
+  const text = (field: string): string | null => {
+    const value = data.get(bandFieldName(kind, field));
+    return typeof value === "string" && value.trim() ? value.trim() : null;
+  };
+  const oneOf = <T extends string>(field: string, allowed: readonly T[], fallback: T): T => {
+    const value = text(field);
+    return value && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+  };
+  const rawSections = Number(text("Sections"));
+  const sections = (PAGE_SETUP_SECTION_COUNTS as readonly number[]).includes(rawSections)
+    ? (rawSections as PageSetupSectionCount)
+    : base.sections;
+  const subjects: PageSetupBandSubject[] = [];
+  for (let index = 1; index <= sections; index += 1) {
+    subjects.push(oneOf(`Subject${index}`, PAGE_SETUP_BAND_SUBJECTS, base.subjects[index - 1] ?? "none"));
+  }
+  const dividers = text("Dividers");
+  return {
+    sections,
+    includeOn: oneOf("IncludeOn", pageSetupIncludeOnOptions(kind), base.includeOn),
+    heightIn: bandHeightIn(text("HeightIn")) ?? base.heightIn,
+    subjects,
+    dividerLines: dividers === null ? base.dividerLines : dividers === "on",
+    offsetMm: wholeMargin(text("OffsetMm")) ?? base.offsetMm,
+  };
+}
+
 /**
  * Reads the Page Setup form. Unknown paper names, orientations or scaling values keep the current
  * value instead of writing a rule the browser would drop, so the dialog can never put the document
  * into a state where printing silently reverts. Each mode carries its own field, so switching the
- * radio cannot let the values of the modes that are not selected overwrite the one that is.
+ * radio cannot let the values of the modes that are not selected overwrite the one that is. The two
+ * band tabs are read by the same rule (`readBandForm`), because a Header tab that half-parses would
+ * print a strip the user never chose.
  */
 export function readPageSetupForm(data: FormData, previous: PageSetup = DEFAULT_PAGE_SETUP): PageSetup {
   const sizeRaw = String(data.get("pageSetupSize") ?? previous.size);
@@ -415,7 +856,7 @@ export function readPageSetupForm(data: FormData, previous: PageSetup = DEFAULT_
       ),
     };
   }
-  return {
+  const setup: PageSetup = {
     size,
     orientation,
     scaling,
@@ -426,6 +867,13 @@ export function readPageSetupForm(data: FormData, previous: PageSetup = DEFAULT_
       left: marginField(data.get("pageSetupMarginLeft"), previous.margins.left),
     },
   };
+  for (const kind of PAGE_SETUP_BANDS) {
+    const band = readBandForm(data, kind, previous[kind]);
+    // An untouched band tab leaves the stored record exactly as it was, so opening the dialog and
+    // pressing OK on a setup that never asked for a header cannot grow the record by two keys.
+    if (!isDefaultPageSetupBand(band)) setup[kind] = band;
+  }
+  return setup;
 }
 
 /** The one-line description of the scaling, shared by the label helper and the dialog note. */

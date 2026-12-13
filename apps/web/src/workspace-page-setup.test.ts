@@ -9,9 +9,16 @@ import {
   PAGE_SETUP_SIZES,
   REPORT_PRINT_TARGET,
   applyPageSetup,
+  defaultPageSetupBand,
+  formatPageSetupBandReadout,
   formatPageSetupLabel,
   formatPageSetupScalingLabel,
+  pageSetupBandCss,
+  pageSetupBandGeometry,
+  pageSetupBandHeightOptions,
+  pageSetupBandMarkup,
   pageSetupCss,
+  pageSetupIncludeOnOptions,
   pageSetupStorageKey,
   paperSizeDimensions,
   parsePageSetup,
@@ -20,6 +27,7 @@ import {
   resolvePrintZoom,
   writePageSetup,
   type PageSetup,
+  type PageSetupBand,
 } from "./workspace-page-setup.js";
 
 function memoryStorage(): { store: Map<string, string>; getItem: (k: string) => string | null; setItem: (k: string, v: string) => void; removeItem: (k: string) => void } {
@@ -302,3 +310,271 @@ test("the label the button and the dialog share states the real effect", () => {
   assert.equal(formatPageSetupScalingLabel({ mode: "fit-timescale", wide: 4 }), "fit timescale 4");
   assert.equal(formatPageSetupLabel(setupWith({ scaling: { mode: "fit-pages", wide: 2, tall: 1 } })), "A4 landscape · 10/10/10/10 mm · fit 2x1");
 });
+
+/**
+ * A document that is only a head, a body and an html element - enough to hold what CB-30 writes, and
+ * small enough that an assertion about a band says what actually happened to a node.
+ */
+function fakeElement(tag: string): any {
+  const element: any = {
+    tag,
+    children: [],
+    attrs: {} as Record<string, string>,
+    dataset: {} as Record<string, string>,
+    className: "",
+    textContent: "",
+    parent: null as any,
+    setAttribute(key: string, value: string) {
+      element.attrs[key] = value;
+      if (key.startsWith("data-")) element.dataset[key.slice(5).replace(/-([a-z])/g, (_m, c) => c.toUpperCase())] = value;
+    },
+    getAttribute(key: string) {
+      return element.attrs[key] ?? null;
+    },
+    appendChild(child: any) {
+      child.parent = element;
+      element.children.push(child);
+      return child;
+    },
+    insertBefore(child: any, reference: any) {
+      const at = reference ? element.children.indexOf(reference) : -1;
+      child.parent = element;
+      if (at < 0) element.children.push(child);
+      else element.children.splice(at, 0, child);
+      return child;
+    },
+    remove() {
+      if (!element.parent) return;
+      const at = element.parent.children.indexOf(element);
+      if (at >= 0) element.parent.children.splice(at, 1);
+      element.parent = null;
+    },
+    querySelector(selector: string) {
+      const tag = /^[a-z]+/.exec(selector)?.[0] ?? null;
+      const conditions = [...selector.matchAll(/\[([\w-]+)(?:="([^"]+)")?\]/g)].map((match) => ({
+        name: match[1],
+        value: match[2] ?? null,
+      }));
+      const matches = (node: any) =>
+        (!tag || node.tag === tag) && conditions.every((c) => (c.value === null ? c.name in node.attrs : node.attrs[c.name] === c.value));
+      const walk = (node: any): any => {
+        for (const child of node.children) {
+          if (matches(child)) return child;
+          const deeper = walk(child);
+          if (deeper) return deeper;
+        }
+        return null;
+      };
+      return walk(element);
+    },
+  };
+  return element;
+}
+
+function fakePrintDocument() {
+  const html = fakeElement("html");
+  const head = fakeElement("head");
+  const body = fakeElement("body");
+  html.appendChild(head);
+  html.appendChild(body);
+  return {
+    documentElement: html,
+    head,
+    body,
+    createElement: (tag: string) => fakeElement(tag),
+  };
+}
+
+function headerBand(overrides: Partial<PageSetupBand> = {}): PageSetupBand {
+  return { ...defaultPageSetupBand(), subjects: ["project-name"], ...overrides };
+}
+
+/** Node's FormData copies only from a form element, so a variant is built entry by entry. */
+function copyForm(source: FormData, overrides: Record<string, string> = {}): FormData {
+  const next = new FormData();
+  for (const [key, value] of source.entries()) next.set(key, value in overrides ? overrides[key] : String(value));
+  for (const [key, value] of Object.entries(overrides)) next.set(key, value);
+  return next;
+}
+
+test("a band stores only what Help's tab asks for and rejects what it cannot mean", () => {
+  const band = headerBand({ sections: 3, subjects: ["project-name", "data-date", "printed-date"], dividerLines: true, heightIn: 0.75, offsetMm: 4 });
+  assert.deepEqual(parsePageSetup(setupWith({ header: band }))?.header, band, "a band survives the round trip unchanged");
+  assert.deepEqual(Object.keys(parsePageSetup(setupWith({})) ?? {}), ["size", "orientation", "margins", "scaling"], "no band tab means no band keys in the record");
+
+  for (const bad of [
+    { ...band, sections: 2 },
+    { ...band, sections: 4 },
+    { ...band, sections: 0 },
+    { ...band, includeOn: "odd-pages" },
+    { ...band, heightIn: 0.4 },
+    { ...band, heightIn: 0 },
+    { ...band, heightIn: 2.25 },
+    { ...band, subjects: ["project-name", "data-date"] },
+    { ...band, subjects: ["project-name", "data-date", "page-number"] },
+    { ...band, subjects: "project-name" },
+    { ...band, dividerLines: "yes" },
+    { ...band, offsetMm: 61 },
+    { ...band, offsetMm: 10.5 },
+    "header",
+  ]) {
+    assert.equal(parsePageSetup(setupWith({ header: bad as never })), null, `accepted ${JSON.stringify(bad)}`);
+  }
+  // An explicit null is the record a band tab cleared writes, and it reads back as no band rather
+  // than as a defect that throws the paper choices away with it.
+  assert.deepEqual(parsePageSetup(setupWith({ header: null as never })), setupWith({}));
+
+  // The page choices are the side's own: Help puts the header before the details on the first page and
+  // the footer after them on the last (pages.txt:38702-38704), so neither side offers the other's.
+  assert.equal(parsePageSetup(setupWith({ header: headerBand({ includeOn: "last-page" as never }) })), null);
+  assert.equal(parsePageSetup(setupWith({ footer: headerBand({ includeOn: "first-page" as never }) })), null);
+  assert.ok(parsePageSetup(setupWith({ footer: headerBand({ includeOn: "last-page" }) }))?.footer);
+  assert.deepEqual(pageSetupIncludeOnOptions("header"), ["all-pages", "first-page"]);
+  assert.deepEqual(pageSetupIncludeOnOptions("footer"), ["all-pages", "last-page"]);
+});
+
+test("the band rules the print pass reads repeat on every sheet or sit in the flow", () => {
+  const margins = { top: 10, right: 12, bottom: 13, left: 14 };
+  const fixed = pageSetupBandCss("header", headerBand({ offsetMm: 4, heightIn: 0.5 }), margins);
+  assert.deepEqual(fixed, [
+    '  [data-cubi-print-band="header"] { display: block; position: fixed; top: 4mm; left: 14mm; right: 12mm; height: 0.5in; }',
+  ]);
+  // A first-page band has to be in the flow, because a fixed element repeats; the distance from the
+  // paper edge is reached through the page margin, which is where the negative value comes from.
+  const flow = pageSetupBandCss("header", headerBand({ includeOn: "first-page", offsetMm: 4 }), margins);
+  assert.match(flow[0] ?? "", /position: static/);
+  assert.match(flow[0] ?? "", /margin-top: -6mm/, "4mm from the edge with a 10mm top margin is -6mm through it");
+  const footer = pageSetupBandCss("footer", headerBand({ includeOn: "last-page", offsetMm: 20 }), margins);
+  assert.match(footer[0] ?? "", /\[data-cubi-print-band="footer"\]/);
+  assert.match(footer[0] ?? "", /margin-bottom: 7mm/, "20mm from the bottom edge past a 13mm bottom margin");
+  // Nothing chosen means nothing written, which is what keeps an untouched setup byte-identical.
+  assert.deepEqual(pageSetupBandCss("header", defaultPageSetupBand(), margins), []);
+  assert.deepEqual(pageSetupBandCss("header", undefined, margins), []);
+
+  const css = pageSetupCss(setupWith({ header: headerBand(), footer: headerBand({ includeOn: "last-page", subjects: ["data-date"] }) }), null);
+  assert.ok(css.includes('[data-cubi-print-band="header"]'), css);
+  assert.ok(css.includes('[data-cubi-print-band="footer"]'), css);
+  assert.ok(css.indexOf("@page") < css.indexOf('[data-cubi-print-band="header"]'), "the page rule is written before the bands");
+  // The untouched contract writes the same bytes it did before the tabs existed.
+  assert.equal(pageSetupCss(DEFAULT_PAGE_SETUP), "@media print {\n  @page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; }\n}");
+});
+
+test("the band node carries the sections the dialog authored", () => {
+  const doc = fakePrintDocument();
+  const node = pageSetupBandMarkup(doc, "header", headerBand({ sections: 2, subjects: ["project-name", "data-date"], dividerLines: true }), {
+    "project-name": "Robotics Pilot",
+    "data-date": "2026-10-12",
+  });
+  assert.ok(node);
+  assert.equal(node!.attrs["data-cubi-print-band"], "header");
+  assert.equal(node!.attrs["data-cubi-print-flow"], "fixed");
+  assert.equal(node!.attrs["data-cubi-print-dividers"], "on");
+  assert.equal(node!.children.length, 2);
+  assert.equal(node!.children[0].textContent, "Robotics Pilot");
+  assert.equal(node!.children[1].textContent, "2026-10-12");
+  assert.equal(node!.children[1].attrs["data-cubi-print-subject"], "data-date");
+  // A subject the application has not resolved prints as an empty section, not as a guess.
+  const missing = pageSetupBandMarkup(doc, "header", headerBand(), {});
+  assert.equal(missing!.children[0].textContent, "");
+  // A band with nothing in it has no node at all.
+  assert.equal(pageSetupBandMarkup(doc, "header", defaultPageSetupBand(), { "project-name": "x" }), null);
+  assert.equal(pageSetupBandMarkup(doc, "footer", undefined, { "project-name": "x" }), null);
+});
+
+test("applying page setup writes the bands into the body and takes them out again", () => {
+  const doc = fakePrintDocument();
+  const values = { "project-name": "Robotics Pilot", "data-date": "2026-10-12" };
+  applyPageSetup(setupWith({ header: headerBand(), footer: headerBand({ includeOn: "last-page", subjects: ["data-date"] }) }), doc as unknown as Document, { widthPx: 1000, heightPx: 1000 }, values);
+  assert.equal(doc.body.children.length, 2, "one band each side");
+  assert.equal(doc.body.children[0].attrs["data-cubi-print-band"], "header", "the header is the first thing on the sheet");
+  assert.equal(doc.body.children[1].attrs["data-cubi-print-band"], "footer");
+  assert.equal(doc.head.children.length, 1);
+  assert.equal(doc.head.children[0].dataset.cubiPageSetupHeader, "on");
+  assert.equal(doc.head.children[0].dataset.cubiPageSetupFooter, "on");
+
+  // Applying the same setup twice replaces the bands; it does not stack a second header on the page.
+  applyPageSetup(setupWith({ header: headerBand(), footer: headerBand({ includeOn: "last-page", subjects: ["data-date"] }) }), doc as unknown as Document, { widthPx: 1000, heightPx: 1000 }, values);
+  assert.equal(doc.body.children.length, 2);
+  assert.equal(doc.head.children.length, 1);
+
+  // Clearing the header takes its node out, so a print after the change cannot still carry it.
+  applyPageSetup(setupWith({ header: defaultPageSetupBand(), footer: headerBand({ includeOn: "last-page", subjects: ["data-date"] }) }), doc as unknown as Document, { widthPx: 1000, heightPx: 1000 }, values);
+  assert.deepEqual(doc.body.children.map((child: any) => child.attrs["data-cubi-print-band"]), ["footer"]);
+  assert.equal(doc.head.children[0].dataset.cubiPageSetupHeader, "off");
+
+  // A caller that never mentions bands leaves the document exactly as it found it.
+  const quiet = fakePrintDocument();
+  applyPageSetup(setupWith({ header: headerBand() }), quiet as unknown as Document, { widthPx: 1000, heightPx: 1000 });
+  assert.equal(quiet.body.children.length, 0);
+  assert.match(quiet.head.children[0].textContent, /data-cubi-print-band="header"/, "the rule is still the contract; only the node needs a value");
+});
+
+test("the band tab keeps the stored band when a field drifts", () => {
+  const form = new FormData();
+  form.set("pageSetupSize", "A4");
+  form.set("pageSetupOrientation", "landscape");
+  form.set("pageSetupScalingMode", "percent");
+  form.set("pageSetupScalingPercent", "100");
+  form.set("pageSetupMarginTop", "10");
+  form.set("pageSetupMarginRight", "10");
+  form.set("pageSetupMarginBottom", "10");
+  form.set("pageSetupMarginLeft", "10");
+  // Untouched band tabs: the record is the paper contract and nothing else.
+  assert.deepEqual(readPageSetupForm(form, DEFAULT_PAGE_SETUP), DEFAULT_PAGE_SETUP);
+
+  form.set("pageSetupHeaderSections", "2");
+  form.set("pageSetupHeaderIncludeOn", "first-page");
+  form.set("pageSetupHeaderHeightIn", "0.75");
+  form.set("pageSetupHeaderSubject1", "project-name");
+  form.set("pageSetupHeaderSubject2", "data-date");
+  form.set("pageSetupHeaderDividers", "on");
+  form.set("pageSetupHeaderOffsetMm", "6");
+  form.set("pageSetupFooterSections", "1");
+  form.set("pageSetupFooterIncludeOn", "last-page");
+  form.set("pageSetupFooterHeightIn", "0.5");
+  form.set("pageSetupFooterSubject1", "printed-date");
+  form.set("pageSetupFooterDividers", "off");
+  form.set("pageSetupFooterOffsetMm", "5");
+  const read = readPageSetupForm(form, DEFAULT_PAGE_SETUP);
+  assert.deepEqual(read.header, {
+    sections: 2, includeOn: "first-page", heightIn: 0.75, subjects: ["project-name", "data-date"], dividerLines: true, offsetMm: 6,
+  });
+  assert.deepEqual(read.footer, {
+    sections: 1, includeOn: "last-page", heightIn: 0.5, subjects: ["printed-date"], dividerLines: false, offsetMm: 5,
+  });
+  // The whole record still parses, because the form writes a contract the reader accepts.
+  assert.deepEqual(parsePageSetup(read), read);
+
+  // A section count of two hides the third subject select, so its stale value is not read at all.
+  const stale = copyForm(form, { pageSetupHeaderSubject3: "user-name" });
+  assert.deepEqual(readPageSetupForm(stale, read).header?.subjects, ["project-name", "data-date"]);
+
+  const drifted = new FormData();
+  drifted.set("pageSetupHeaderSections", "9");
+  drifted.set("pageSetupHeaderIncludeOn", "every-other-page");
+  drifted.set("pageSetupHeaderHeightIn", "17");
+  drifted.set("pageSetupHeaderSubject1", "printer-driver");
+  drifted.set("pageSetupHeaderOffsetMm", "600");
+  assert.deepEqual(readPageSetupForm(drifted, read).header, read.header, "a field the dialog does not offer cannot overwrite the band");
+
+  // Unchecking the divider box leaves only the hidden "off" that rides beside the checkbox, so the
+  // reader sees a value rather than an absence it would have to guess about.
+  const off = copyForm(form, { pageSetupHeaderDividers: "off" });
+  assert.equal(readPageSetupForm(off, read).header?.dividerLines, false);
+});
+
+test("the band geometry is reported in millimetres, including when it crosses the margin", () => {
+  const margins = { top: 10, right: 10, bottom: 10, left: 10 };
+  const inside = pageSetupBandGeometry("header", headerBand({ offsetMm: 2, heightIn: 0.25 }), margins);
+  assert.equal(inside?.startMm, 2);
+  assert.equal(inside?.endMm, 8.4, "0.25in is 6.4mm");
+  assert.equal(inside?.overlaps, false, "a band that ends before the top margin leaves the text alone");
+  const crossing = pageSetupBandGeometry("header", headerBand({ offsetMm: 5, heightIn: 0.5 }), margins);
+  assert.equal(crossing?.overlaps, true);
+  assert.match(formatPageSetupBandReadout("header", headerBand({ offsetMm: 5, heightIn: 0.5 }), margins), /crosses the top margin at 10 mm/);
+  assert.equal(formatPageSetupBandReadout("header", defaultPageSetupBand(), margins), "prints nothing");
+  assert.equal(pageSetupBandGeometry("header", undefined, margins), null);
+  // The select is Help's list of inch values, and it spans the band the module accepts.
+  assert.deepEqual(pageSetupBandHeightOptions(), [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]);
+});
+
