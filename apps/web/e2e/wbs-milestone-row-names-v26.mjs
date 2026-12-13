@@ -188,14 +188,22 @@ async function typeInto(page, selector, text) {
 }
 
 /** The Completed column is a checkbox, so the harness clicks it when it disagrees - both directions. */
+// `page.evaluate` serialises whatever the expression *is*, so an uncalled arrow comes back as `{}` rather
+// than throwing. The reader is one function so both reads in this helper hold the same shape.
+const readCompleted = (page, index) => page.evaluate(`(() => {
+  const row = document.querySelectorAll(${JSON.stringify(`${PANEL} tbody tr[data-wbs-milestone-row]`)})[${index}];
+  const box = row?.querySelector('[data-milestone-field="completed"]');
+  return box ? box.checked : null;
+})()`);
+
 async function setCompleted(page, index, want) {
   const row = index + 1;
-  const is = await page.evaluate(`(() => document.querySelectorAll('${PANEL} tbody tr[data-wbs-milestone-row]')[${index}]?.querySelector('[data-milestone-field="completed"]')?.checked ?? null)`);
-  if (is === null) throw new Error(`ASSERTION_FAILED: no completed box on row ${row}`);
+  const is = await readCompleted(page, index);
+  assert(is !== null, `no completed box on row ${row}`);
   if (is === Boolean(want)) return { clicked: false, before: is, after: is };
   await page.realClick(rowSelector(row, "completed"));
   await sleep(180);
-  const after = await page.evaluate(`(() => document.querySelectorAll('${PANEL} tbody tr[data-wbs-milestone-row]')[${index}]?.querySelector('[data-milestone-field="completed"]')?.checked ?? null)`);
+  const after = await readCompleted(page, index);
   assert(after === Boolean(want), `row ${row} checkbox click did not take: ${is} -> ${after}`);
   return { clicked: true, before: is, after };
 }
