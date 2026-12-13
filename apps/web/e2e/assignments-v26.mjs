@@ -165,8 +165,42 @@ const assignmentsState = `(() => {
     periodRows: [...document.querySelectorAll("[data-assignment-period-row]")].map((row) => ({
       start: row.dataset.periodStart,
       cells: [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").trim()),
+      // RES-007: the first five columns are the facts, the sixth is the action pair.
+      values: [...row.querySelectorAll("td")].slice(0, 5).map((cell) => (cell.textContent || "").trim()),
+      origin: row.dataset.bucketOrigin ?? null,
+      locked: row.dataset.bucketEditable === "false",
+      editDisabled: row.querySelector("[data-assignment-action='period-edit']")?.disabled ?? null,
+      deleteDisabled: row.querySelector("[data-assignment-action='period-delete']")?.disabled ?? null,
     })),
     periodTotals: [...document.querySelectorAll("[data-assignment-period-totals] td")].map((cell) => (cell.textContent || "").trim()),
+    bucketHeaders: [...document.querySelectorAll("[data-assignment-panel='spreadsheet'] thead th")].map((header) => (header.textContent || "").trim()),
+    bucketPanel: (() => {
+      const panel = document.querySelector("[data-assignment-panel='spreadsheet']");
+      return panel ? {
+        timescale: panel.dataset.bucketTimescale ?? null,
+        interval: panel.dataset.bucketInterval ?? null,
+        curve: panel.dataset.assignmentCurve ?? null,
+        curveCell: panel.querySelector("[data-assignment-curve-cell]")?.textContent?.trim() ?? null,
+      } : null;
+    })(),
+    bucketRefusal: (() => {
+      const notice = document.querySelector("[data-bucket-refusal]");
+      return notice ? { code: notice.dataset.code ?? null, text: (notice.textContent || "").trim() } : null;
+    })(),
+    bucketEntryRefusal: document.querySelector("[data-bucket-entry-refusal]")?.textContent?.trim() ?? null,
+    periodForm: document.querySelector("[data-assignment-period-form]") ? {
+      unitsDisabled: document.querySelector("[data-assignment-period-form] input[name='period-units']")?.disabled ?? null,
+      remainingValue: document.querySelector("[data-assignment-period-form] input[name='period-remaining-units']")?.value ?? null,
+      remainingDisabled: document.querySelector("[data-assignment-period-form] input[name='period-remaining-units']")?.disabled ?? null,
+      remainingLinked: document.querySelector("[data-assignment-period-form] input[name='period-remaining-units']")?.hasAttribute("data-bucket-linked") ?? null,
+      timescale: document.querySelector("[data-assignment-period-form] select[name='period-timescale']")?.value ?? null,
+      interval: document.querySelector("[data-assignment-period-form] select[name='period-interval']")?.value ?? null,
+      link: document.querySelector("[data-assignment-period-form] input[name='period-link']")?.checked ?? null,
+      notStarted: document.querySelector("[data-assignment-period-form] input[name='period-not-started']")?.checked ?? null,
+      submitDisabled: document.querySelector("[data-assignment-period-form] button[type='submit']")?.disabled ?? null,
+      submitLabel: (document.querySelector("[data-assignment-period-form] button[type='submit']")?.textContent || "").trim(),
+      editing: Boolean(document.querySelector("[data-assignment-action='period-cancel']")),
+    } : null,
     profileSummary: document.querySelector("[data-assignment-profile-summary]")?.textContent?.trim() ?? null,
     bars: [...document.querySelectorAll("[data-assignment-profile-bar]")].map((bar) => ({
       start: bar.dataset.periodStart,
@@ -767,7 +801,11 @@ async function main() {
       state = await page.evaluate(assignmentsState);
       assert(state.periodRows.length === 2, `period rows ${state.periodRows.length}`);
       assert(JSON.stringify(state.periodRows.map((row) => row.start)) === JSON.stringify(["2026-12-01", "2027-01-01"]), `period order ${state.periodRows.map((row) => row.start)}`);
-      assert(JSON.stringify(state.periodTotals) === JSON.stringify(["Total", "12", displayCost("961")]), `period totals ${state.periodTotals}`);
+      // RES-007 widened the grid to the six columns Help's Spreadsheet tab shows
+      // (G57535-02 PDF pp. 245-246, 492): the remaining series and the bucket's source
+      // sit between the planned units and the actions.
+      assert(JSON.stringify(state.bucketHeaders) === JSON.stringify(["Period Start", "Planned Units", "Remaining (Early) Units", "Cost", "Source", "Bucket"]), `bucket headers ${JSON.stringify(state.bucketHeaders)}`);
+      assert(JSON.stringify(state.periodTotals) === JSON.stringify(["Total", "12", "—", displayCost("961"), "", ""]), `period totals ${state.periodTotals}`);
       assert(state.periodNotice?.kind === "ok", `period notice ${state.periodNotice?.text}`);
 
       api = await readApi(page);
@@ -779,31 +817,51 @@ async function main() {
       // The spreadsheet is the same window as the register, so its day column and its
       // cost column print in the forms the preferences choose; the stored strings stay
       // the ones the API returned.
-      assert(JSON.stringify(state.periodRows.map((row) => row.cells)) === JSON.stringify(
-        periods.map((item) => [item.period_start, item.units, displayCost(item.cost)]),
-      ), `period cells ${JSON.stringify(state.periodRows.map((row) => row.cells))}`);
+      assert(JSON.stringify(state.periodRows.map((row) => row.values)) === JSON.stringify(
+        periods.map((item) => [item.period_start, item.units, "—", displayCost(item.cost), "Manual"]),
+      ), `period cells ${JSON.stringify(state.periodRows.map((row) => row.values))}`);
+      // Both buckets were typed in this window, so each carries its own provenance and an
+      // open Edit/Delete pair (PDF p. 492).
+      assert(state.periodRows.every((row) => row.origin === "MANUAL" && !row.locked && row.editDisabled === false && row.deleteDisabled === false), `bucket provenance ${JSON.stringify(state.periodRows.map((row) => [row.origin, row.locked, row.editDisabled, row.deleteDisabled]))}`);
       await capture(page, "10-spreadsheet-periods");
       return { periods: periods.map((item) => [item.period_start, item.units, item.cost]) };
     });
 
-    await scenario("11", "دورهٔ تکراری با مقدار دیگر رد می‌شود و ردیف ذخیره‌شده را تغییر نمی‌دهد", async () => {
+    await scenario("11", "بازخوانی همان دوره با مقدار دیگر، ردیف ذخیره‌شده را جایگزین می‌کند (فعل modify)", async () => {
+      // Help p. 492 gives the 'Edit Future Periods' box three verbs — enter, modify, delete —
+      // so re-typing a bucket the user already entered replaces it rather than being refused.
       await page.setInput('[data-assignment-period-form] input[name="period-start"]', "2026-12-01");
       await page.setInput('[data-assignment-period-form] input[name="period-units"]', "9");
       await page.setInput('[data-assignment-period-form] input[name="period-cost"]', "700");
       await page.click('[data-assignment-period-form] button[type="submit"]');
       await page.waitFor(
-        `document.querySelector('[data-assignment-period-notice][data-state="error"]') !== null`,
-        "duplicate period error",
+        `(() => { const row = document.querySelector('[data-assignment-period-row][data-period-start="2026-12-01"]'); return row && row.querySelectorAll("td")[1].textContent.trim() === "9"; })()`,
+        "replaced period row",
       );
       await sleep(250);
-      const state = await page.evaluate(assignmentsState);
-      assert(state.periodRows.length === 2, `period rows after duplicate ${state.periodRows.length}`);
+      let state = await page.evaluate(assignmentsState);
+      assert(state.periodRows.length === 2, `period rows after retype ${state.periodRows.length}`);
       api = await readApi(page);
-      const periods = api.periods.filter((item) => item.assignment_id === ID_A && item.period_start === "2026-12-01");
-      assert(periods.length === 1, `stored duplicates ${periods.length}`);
-      assert(periods[0].units === "8", `a duplicate period overwrote units to ${periods[0].units}`);
-      await capture(page, "11-duplicate-period-rejected");
-      return { notice: state.periodNotice?.text, units: periods[0].units };
+      const stored = api.periods.filter((item) => item.assignment_id === ID_A && item.period_start === "2026-12-01");
+      assert(stored.length === 1, `stored rows for the day ${stored.length}`);
+      assert(stored[0].units === "9" && stored[0].cost === "700", `retype did not replace the bucket: ${JSON.stringify(stored[0])}`);
+      assert(state.periodRows[0].values[1] === "9", `grid still reads ${state.periodRows[0].values[1]}`);
+
+      // Restore the fixture the later scenarios assert against, through the same verb.
+      await page.setInput('[data-assignment-period-form] input[name="period-units"]', "8");
+      await page.setInput('[data-assignment-period-form] input[name="period-cost"]', "640.75");
+      await page.click('[data-assignment-period-form] button[type="submit"]');
+      await page.waitFor(
+        `(() => { const row = document.querySelector('[data-assignment-period-row][data-period-start="2026-12-01"]'); return row && row.querySelectorAll("td")[1].textContent.trim() === "8"; })()`,
+        "period restored to 8",
+      );
+      await sleep(250);
+      state = await page.evaluate(assignmentsState);
+      api = await readApi(page);
+      const restored = api.periods.find((item) => item.assignment_id === ID_A && item.period_start === "2026-12-01");
+      assert(restored.units === "8" && restored.cost === "640.75", `restore leg ${JSON.stringify(restored)}`);
+      await capture(page, "11-retype-replaces-bucket");
+      return { replaced: stored[0].units, restored: restored.units };
     });
 
     await scenario("12", "تب Profile مجموع و اوج دوره‌های ذخیره‌شده را با میله‌های متناسب نشان می‌دهد", async () => {
@@ -872,7 +930,7 @@ async function main() {
       await selectTab(page, "spreadsheet", "[data-assignment-period-row]");
       state = await page.evaluate(assignmentsState);
       assert(state.periodRows.length === 2, `period rows after refresh ${state.periodRows.length}`);
-      assert(JSON.stringify(state.periodTotals) === JSON.stringify(["Total", "12", displayCost("961")]), `period totals after refresh ${state.periodTotals}`);
+      assert(JSON.stringify(state.periodTotals) === JSON.stringify(["Total", "12", "—", displayCost("961"), "", ""]), `period totals after refresh ${state.periodTotals}`);
       await capture(page, "14-reloaded-from-server");
       return { assignments: state.rows.length, periods: state.periodRows.length };
     });
@@ -1040,6 +1098,131 @@ async function main() {
           restoredTick: restoredTick.label,
         },
       };
+    });
+
+    await scenario("17", "بازهٔ محاسباتی، دورهٔ ریزتر از خودش را در شبکه خاکستری می‌کند", async () => {
+      await selectAssignment(page, ID_A);
+      await selectTab(page, "spreadsheet", "[data-assignment-period-row]");
+      await page.setSelect('[data-assignment-period-form] select[name="period-interval"]', "week");
+      await page.setSelect('[data-assignment-period-form] select[name="period-timescale"]', "hour");
+      let state = await page.evaluate(assignmentsState);
+      assert(state.bucketPanel?.interval === "week" && state.bucketPanel?.timescale === "hour", `bucket panel ${JSON.stringify(state.bucketPanel)}`);
+      // G57535-02 PDF p. 248: an hour bucket under a week interval is displayed, not editable.
+      assert(state.bucketRefusal?.code === "BUCKET_INTERVAL_NOT_EDITABLE", `bucket refusal ${JSON.stringify(state.bucketRefusal)}`);
+      assert(/Buckets finer than the week interval are not editable/.test(state.bucketRefusal?.text ?? ""), `refusal wording ${state.bucketRefusal?.text}`);
+      assert(state.periodForm?.unitsDisabled === true && state.periodForm?.submitDisabled === true, `closed form ${JSON.stringify(state.periodForm)}`);
+      assert(state.periodRows.length === 2 && state.periodRows.every((row) => row.locked && row.editDisabled === true && row.deleteDisabled === true), `locked rows ${JSON.stringify(state.periodRows.map((row) => [row.locked, row.editDisabled, row.deleteDisabled]))}`);
+
+      // The preference belongs to the form, not the row, so another assignment inherits it.
+      await selectAssignment(page, ID_B);
+      await selectTab(page, "spreadsheet", "[data-assignment-period-form]");
+      const carried = await page.evaluate(assignmentsState);
+      assert(carried.bucketPanel?.interval === "week" && carried.bucketRefusal?.code === "BUCKET_INTERVAL_NOT_EDITABLE", `inherited refusal ${JSON.stringify(carried.bucketRefusal)}`);
+
+      await page.setSelect('[data-assignment-period-form] select[name="period-timescale"]', "week");
+      await page.setSelect('[data-assignment-period-form] select[name="period-interval"]', "hour");
+      await page.waitFor(
+        `(() => { const panel = document.querySelector("[data-assignment-panel='spreadsheet']"); return panel && !panel.querySelector("[data-bucket-refusal]") && panel.dataset.bucketInterval === "hour"; })()`,
+        "interval returned to the default",
+      );
+      state = await page.evaluate(assignmentsState);
+      assert(state.bucketRefusal === null && state.periodForm?.submitDisabled === false, `reopen after the interval ${JSON.stringify([state.bucketRefusal, state.periodForm?.submitDisabled])}`);
+      await capture(page, "17-interval-refuses-finer-bucket");
+      return {
+        locked: carried.periodRows.map((row) => [row.locked, row.editDisabled, row.deleteDisabled]),
+        carried_code: carried.bucketRefusal?.code,
+      };
+    });
+
+    await scenario("18", "دورهٔ دستی منحنی Manual را می‌سازد و گزینهٔ پیوند، باقی‌مانده (زودرس) را پر می‌کند", async () => {
+      await selectAssignment(page, ID_A);
+      await selectTab(page, "spreadsheet", "[data-assignment-period-row]");
+      let state = await page.evaluate(assignmentsState);
+      // PDF p. 245: the curve reads Manual because the stored buckets were typed here.
+      assert(state.bucketPanel?.curve === "Manual", `curve attribute ${JSON.stringify(state.bucketPanel)}`);
+      assert(/Curve: Manual/.test(state.bucketPanel?.curveCell ?? ""), `curve cell ${state.bucketPanel?.curveCell}`);
+
+      await page.click('[data-assignment-period-form] input[name="period-link"]');
+      await page.click('[data-assignment-period-form] input[name="period-not-started"]');
+      await page.setInput('[data-assignment-period-form] input[name="period-start"]', "2027-02-01");
+      await page.setInput('[data-assignment-period-form] input[name="period-units"]', "3");
+      state = await page.evaluate(assignmentsState);
+      assert(state.periodForm?.link === true && state.periodForm?.notStarted === true, `link checkboxes ${JSON.stringify(state.periodForm)}`);
+      // PDF p. 246: for not started work the option fills the other field as the user types.
+      assert(state.periodForm?.remainingValue === "3" && state.periodForm?.remainingLinked === true, `live mirror ${JSON.stringify(state.periodForm)}`);
+
+      await page.click('[data-assignment-period-form] button[type="submit"]');
+      await page.waitFor(
+        `document.querySelector('[data-assignment-period-row][data-period-start="2027-02-01"]') !== null`,
+        "mirrored bucket row",
+      );
+      await sleep(300);
+      state = await page.evaluate(assignmentsState);
+      const mirrored = state.periodRows.find((row) => row.start === "2027-02-01");
+      assert(mirrored && mirrored.values[1] === "3" && mirrored.values[2] === "3" && mirrored.origin === "MANUAL", `mirrored row ${JSON.stringify(mirrored?.values)}`);
+      assert(state.periodTotals[1] === "15" && state.periodTotals[2] === "3", `totals with the mirror ${JSON.stringify(state.periodTotals)}`);
+      api = await readApi(page);
+      const stored = api.periods.find((item) => item.assignment_id === ID_A && item.period_start === "2027-02-01");
+      assert(stored && String(stored.remaining_units) === "3", `stored remaining series ${JSON.stringify(stored)}`);
+      // The draft resets, and with it the link option, so the next cell starts clean.
+      assert(state.periodForm?.link === false && state.periodForm?.editing === false, `draft after write ${JSON.stringify(state.periodForm)}`);
+      await capture(page, "18-manual-curve-and-linked-remaining");
+      return { curve: state.bucketPanel?.curve, mirrored: mirrored?.values, stored_remaining: stored?.remaining_units };
+    });
+
+    await scenario("19", "Edit همان دورهٔ دستی را بازنویسی و Delete آن را برمی‌دارد", async () => {
+      await selectAssignment(page, ID_A);
+      await selectTab(page, "spreadsheet", "[data-assignment-period-row]");
+      await page.click('[data-assignment-period-row][data-period-start="2026-12-01"] [data-assignment-action="period-edit"]');
+      let state = await page.evaluate(assignmentsState);
+      assert(state.periodForm?.editing === true, `edit draft did not open ${JSON.stringify(state.periodForm)}`);
+      assert(state.periodForm?.submitLabel === "Save bucket", `submit label ${state.periodForm?.submitLabel}`);
+      await page.click('[data-assignment-action="period-cancel"]');
+      await page.waitFor(
+        `document.querySelector("[data-assignment-action='period-cancel']") === null`,
+        "editing cleared",
+      );
+      state = await page.evaluate(assignmentsState);
+      assert(state.periodForm?.editing === false && state.periodForm?.submitLabel === "Enter bucket", `cancel leg ${JSON.stringify(state.periodForm)}`);
+
+      // PDF p. 492's delete verb, on the bucket this window typed.
+      await page.click('[data-assignment-period-row][data-period-start="2027-02-01"] [data-assignment-action="period-delete"]');
+      await page.waitFor(
+        `document.querySelector('[data-assignment-period-row][data-period-start="2027-02-01"]') === null`,
+        "bucket removed",
+      );
+      await sleep(300);
+      state = await page.evaluate(assignmentsState);
+      assert(state.periodNotice?.kind === "ok" && /Bucket deleted/.test(state.periodNotice?.text ?? ""), `delete notice ${JSON.stringify(state.periodNotice)}`);
+      assert(state.periodRows.length === 2, `rows after delete ${state.periodRows.length}`);
+      assert(JSON.stringify(state.periodTotals) === JSON.stringify(["Total", "12", "—", displayCost("961"), "", ""]), `totals after delete ${state.periodTotals}`);
+      api = await readApi(page);
+      assert(api.periods.filter((item) => item.assignment_id === ID_A).length === 2, `API periods for A after delete ${JSON.stringify(api.periods.map((item) => [item.assignment_id, item.period_start]))}`);
+      await capture(page, "19-edit-and-delete-bucket");
+      return { notice: state.periodNotice?.text, rows: state.periodRows.length, api_periods: api.periods.length };
+    });
+
+    await scenario("20", "خانه‌ای که ورودیٔ دوره نیست، واژه‌های خودش را پس می‌گیرد و چیزی ذخیره نمی‌شود", async () => {
+      await selectAssignment(page, ID_A);
+      await selectTab(page, "spreadsheet", "[data-assignment-period-row]");
+      await page.setInput('[data-assignment-period-form] input[name="period-start"]', "2027-03-01");
+      await page.setInput('[data-assignment-period-form] input[name="period-units"]', "1m");
+      let state = await page.evaluate(assignmentsState);
+      // PDF pp. 161, 225: "m" is the ambiguous suffix the bucket vocabulary refuses.
+      assert(/is not a bucket entry/.test(state.bucketEntryRefusal ?? ""), `entry refusal ${state.bucketEntryRefusal}`);
+      await page.click('[data-assignment-period-form] button[type="submit"]');
+      await page.waitFor(
+        `document.querySelector('[data-assignment-period-notice][data-state="error"]') !== null`,
+        "served refusal notice",
+      );
+      await sleep(250);
+      state = await page.evaluate(assignmentsState);
+      assert(/UNKNOWN_BUCKET_UNIT/.test(state.periodNotice?.text ?? ""), `notice carries the code ${state.periodNotice?.text}`);
+      assert(state.periodRows.length === 2 && !state.periodRows.some((row) => row.start === "2027-03-01"), `refused bucket stored ${JSON.stringify(state.periodRows.map((row) => row.start))}`);
+      api = await readApi(page);
+      assert(api.periods.filter((item) => item.assignment_id === ID_A).length === 2, `API periods after refusal ${JSON.stringify(api.periods.map((item) => [item.assignment_id, item.period_start]))}`);
+      await capture(page, "20-unreadable-bucket-refused");
+      return { entry_refusal: state.bucketEntryRefusal, notice: state.periodNotice?.text };
     });
 
     api = await readApi(page);
