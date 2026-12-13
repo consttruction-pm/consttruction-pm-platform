@@ -406,6 +406,24 @@ The whole-suite figure this row claims is §4.8's `e017a97d0` run (8210 passed /
 CI's job on `f643a3fd7`, recorded in §4.10 once the checks land — never re-attributed to
 `e017a97d0`'s transcript.
 
+### 4.10 CI on the PR head — `990ecf90d`
+
+CI runs on the PR head (`f643a3fd7` plus the evidence/docs commit, the code tree unchanged since the
+§4.9 witnesses), and both check-runs and commit statuses are recorded — they are different systems and
+neither is read as the other (`issue002-ci-heads.txt`).
+
+| CI leg | result |
+| --- | --- |
+| `test (3.11)` / `test (3.12)` / `test (3.13)` | all three `completed/success` |
+| `typecheck (apps/web)` / `(apps/client-sync)` / `(apps/mobile)` / `(apps/desktop)` | all `completed/success` |
+| `web` | `completed/success` |
+| `Vercel Preview Comments` (check-run) | `completed/success` |
+| `Vercel – cubi-web-preview` (commit status) | `success`, aggregate state `success` |
+
+9 of 9 check-runs green and the one commit status green. The merged-tree whole-suite number this row
+claims stays §4.8's `e017a97d0` run; CI's green here is the combined-tree leg, recorded as CI and not
+re-attributed as a local suite figure.
+
 ## 5. Open decisions for the owner (costed; nothing below was changed silently)
 
 **D1 — "the open project's issues" (singular) versus the matrix's plural.** §1.2 and §1.3 both say
