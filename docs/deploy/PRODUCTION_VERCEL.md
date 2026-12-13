@@ -2728,3 +2728,298 @@ redirects not followed, no `Origin` header supplied, no POST, PUT or DELETE sent
 session created, closed or read, no cookie sent, stored or inspected, no environment value read, no
 Vercel setting, alias or deployment touched, nothing executed against a database. The audited
 section stays exactly as written and every correction lives in this row.
+
+## 2026-12-12 05:16Z -> 05:45Z — "Required environment variables": 5 rows stand, 4 names have no deployed read, 22 read names unlisted
+
+**Scope and instruments.** The audited section is lines 38-61 of this document as it stands at
+`origin/main` `de337f6080`: heading at :38, the two intro sentences at :40-41, table header
+:43-44, 12 rows at :45-56 naming 14 variables, the closing paragraph at :58-60, and the next
+heading at :62 (`next/env-section.txt`). Seven read-only passes produced the evidence set
+(`@env-census-0049.json` 05:16:48Z, `@env-sites-0050.json` 05:19:40Z, `@env-reads-0051.json`
+05:20:56Z, `@env-deployed-0052.json`, `@env-classified-0053.json`, `@env-login-0054.json`,
+`@env-anchor-verify-0056.json` 05:43:40Z) plus the dumped code windows (`next/env-windows.txt`,
+`next/env-anchors.txt`, `next/env-anchors2.txt`, `next/env-anchors3.txt`, `env-anchors4.txt`).
+`@env-anchor-verify-0056.json` re-asserts 83 (path, line, substring) anchors and reports 0
+failures at `de337f6080`; 13 of the same assertions fail against this branch's own `src`, which
+sits at merge-base `96e8eeba27`, which is why every anchor below names `origin/main` and not
+HEAD. Help v26 governs none of this subject: the 18 files under `docs/reference/help/*-v26` at
+the eng-admin clone `a6fd8e3ccd` return 0 matching lines for `CONSTRUCTION_PM`, `CUBI_AI`,
+`Vercel`, `environment variable`, `search_path` and `Secure cookie` (`@env-helpv26-0055.txt`,
+05:33:18Z), so each clause is anchored to code or to a dated prior read instead of to Help.
+
+**Both figures from the first pass are unusable, and that is recorded before anything is
+claimed.** Pass 1 reported "53 env names" and "9 of the table's 14 absent from code". The
+overcount came from treating WSGI request keys as process env: 17 keys shaped `HTTP_*`,
+`CONTENT_*`, `REQUEST_*` sit in that bucket in `@env-sites-0050.json`. The undercount came from
+requiring the name and the read call on one line, while the deployed code reads a *parameter* --
+`env` at `production_runtime.py:400`, `environment` at `identity_session.py:1103`,
+`resolved_environment` at `production_composition.py:847` -- and two reads span three lines
+(`production_composition.py:848-850`, `preview/runtime.py:2228-2230`), so
+`CONSTRUCTION_PM_DB_POOL_SIZE` was called absent while being read at
+`production_runtime.py:454`. Raise codes also share the namespace and had to be dropped:
+`CONSTRUCTION_PM_DATABASE_URL_INVALID` (:412), `CONSTRUCTION_PM_DB_SCHEMA_INVALID` (:438),
+`CONSTRUCTION_PM_SESSION_SECRET_MISSING` (:442) are error names, not settings. The figure this
+row publishes is `@env-classified-0053.json`: 34 variable names carry a read marker across the
+six deployed-path modules (`production_runtime.py`, `production_web.py`,
+`production_composition.py`, `identity_session.py`, `production_readiness.py`,
+`apps/web/api/index.py`).
+
+**Five rows stand exactly as written.** Row :46 -- the length floor is enforced twice
+(`production_runtime.py:441` over `identity_session.py:200`, again at `:326`); CSRF is
+HMAC-SHA256 over `csrf:<session token>` under that secret (`identity_session.py:199-205`) and
+the throttling key is HMAC under the same secret truncated to 32 hex characters (`:1055-1061`,
+consumed at `production_web.py:571`, `:629`, `:703`). The rotation clause is true in the strict
+sense: the session token is `secrets.token_urlsafe(32)` (`identity_session.py:189-190`) and what
+the store keeps is `hashlib.sha256(token)` with no secret in it (`:193-196`), so rotating the
+secret invalidates the derived CSRF values and the IP keys but not the sessions. Row :49 --
+`max(2, min(30, int(env.get( "CONSTRUCTION_PM_DB_CONNECT_TIMEOUT", "10") or 10)))` at `:455`,
+used as `connect_timeout` at `:606`. Row :50 -- empty really does mean the connection default:
+the option string gains `-c search_path=` only `if self._schema` (`:599-602`). Row :54 --
+`allow_self_approval=not _env_flag("CUBI_AI_REQUIRE_DISTINCT_APPROVER")` at `:1708`, with
+`_env_flag` defined as a membership test against `{"1", "true", "yes"}` at `:744-745`. Row :56
+-- the escape hatch cannot fire on an HTTPS deployment: `secure = True` at
+`identity_session.py:1109` and the variable is consulted only inside `if not
+origin.startswith("https://")` at `:1110-1115`, while `production_runtime.py:444-445` refuses
+any origin that is not https; the harness clause has exactly one anchor, and it is the one the
+row names -- `secure_cookies=False` at `apps/web/e2e/production-login-server.py:131`.
+
+**Two rows state a correct number with the wrong noun.** Row :48 calls the value "Idle
+connections per warm instance"; the settings field is `max_pool_size` (`:385`) and it is passed
+as `max_size=settings.max_pool_size` (`:952`), which is the pool cap. The idle quantity the
+wording suggests is a different thing that the pool reports but never derives from the variable
+(`"idle": len(self._idle)` at `:588-593`); the bounds `1-8` and the default `2` are exact. Row
+:55 says the built Web root defaults to "`public/` next to the function bundle"; the deployed
+entrypoint fixes the variable before any read -- `os.environ.setdefault("CUBI_WEB_ROOT",
+str(_RUNTIME / "webroot"))` at `apps/web/api/index.py:25`, with `_RUNTIME =
+apps/web/vercel-runtime` (`:22-23`) -- and the staging script creates that directory and copies
+exactly six named files into it (`apps/web/scripts/prepare-vercel-runtime.mjs:36-47`).
+`discover_static_root` (`production_runtime.py:471-480`) does consider `apps/web` and `public`,
+but only when the variable is unset, which that entrypoint guarantees it is not; `CUBI_WEB_ROOT`
+is unset on all three targets in `@env-names-and-scopes.json`, so the fallback is never the
+effective default in this deployment.
+
+**Row :45's `yes` is not how Production obtains a DSN, and the checker disagrees with the
+runtime.** The read falls back before it validates: `env.get("CONSTRUCTION_PM_DATABASE_URL",
+"").strip() or env.get("POSTGRES_URL_NON_POOLING", "").strip()` at `:407-410`, and the same
+constructor then lets `CUBI_DATABASE_POOLER_HOST` rewrite user, host and port to `:6543`
+(`:418-434`, with its own refusal codes at `:421` and `:425`). Neither name appears anywhere in
+this document -- 0 hits across its 1,821 lines at `origin/main` for `POSTGRES_URL_NON_POOLING`
+and for `CUBI_DATABASE_POOLER_HOST` (`env-anchors3.txt`). The prior name-and-scope capture of
+`cubi-web-preview` -- 57 key-target rows, 24 distinct names, names, targets, types and value
+*lengths* only, `@env-names-and-scopes.json` stamped 2026-12-08T14:39:06Z -- puts
+`CONSTRUCTION_PM_DATABASE_URL` on `development` and `preview` and puts
+`POSTGRES_URL_NON_POOLING` on all three targets. So the variable this table marks `yes` was
+absent from Production while the served production runtime still built its settings -- the same
+runtime my witness rows record as `version=48 tables=147` -- which makes the unlisted fallback
+load-bearing, not incidental. `production_readiness._validate_database` accepts a third name:
+`legacy = _text(env, "CONSTRUCTION_PM_POSTGRES_DSN")` at `:185` satisfies `if not primary and
+not legacy` at `:187` and is used as the value at `:204`, yet `from_environment` never reads
+that name. A deployment configured only with the legacy variable is therefore reported as having
+a database and then raises `CONSTRUCTION_PM_DATABASE_URL_INVALID` at `:412`. The document
+mentions the legacy name three times (:202, :203, :902), always as a local test input, never as
+an accepted project setting.
+
+**Rows :51-:53 describe a provider that no deployed module reads.** The production seam reads
+two of the six AI names: `CUBI_AI_ENABLED` at `production_composition.py:847-850`, which gates
+`AIAssistantTurnOrchestrator` at `:978-983`, and `CUBI_AI_REQUIRE_DISTINCT_APPROVER` at
+`production_runtime.py:1708`. `CUBI_AI_BASE_URL`, `CUBI_AI_API_KEY`, `CUBI_AI_MODEL` and
+`CUBI_AI_ACTIONS_ENABLED` have no read on the deployed path at all (`@env-classified-0053.json`,
+`table_not_read_deployed`). Repo-wide, each of the first three appears once in code:
+`preview/runtime.py:1844-1847`, where the values are only tested non-empty to publish a boolean
+`provider_environment_complete`; `CUBI_AI_ACTIONS_ENABLED` is read once, at
+`preview/runtime.py:2228-2230`, in an expression where `ai_assistant_enabled or ...` means the
+flag can only widen, never narrow. `git grep -i openai origin/main -- src` returns 0 matching
+lines, `ai_assistant_orchestration.py` (284 lines) contains no `os.environ`, no `getenv` and no
+`provider`, and the composition's own docstring contradicts row :51 outright: "The assistant is
+provider-free and uses deterministic command parsing" (`:844`). Row :53's permission gate does
+not exist on this path either -- `AIActionRuntime(...)` is composed unconditionally at
+`production_runtime.py:1582`. `@env-names-and-scopes.json` configures none of the six names on
+any target, which is consistent with the code and leaves rows :51-:53 describing an inactive
+surface.
+
+**Row :47 states the effect and omits three parts of the surface.** The rule does hold for the
+three families named: `_login` applies `_origin_allowed` at `production_web.py:552`, `_signup`
+at `:613-614` and `_logout` at `:652-653`, all answering 403 `ORIGIN_NOT_ALLOWED`, and `_api`
+refuses every method outside `GET`, `HEAD`, `OPTIONS` at `:746-748` with a different code,
+`CSRF_ORIGIN_MISMATCH` -- one rule, two response bodies (:552, :614, :653, :682 versus :748).
+What the sentence leaves out: a request that carries *no* `Origin` header is refused as well,
+unless a `Referer` supplies a matching origin (`_origin_allowed` `:1004-1015`, `return False` at
+`:1015`), and the OAuth family is dispatched with `browser_gate=False` at `:514`, for the reason
+stated in the comment at `:507-513`.
+
+**The closing paragraph is accurate about leaks and one layer off about timing.** "Secrets are
+read at request time" overstates: `app` calls `get_runtime()` per request
+(`apps/web/api/index.py:138`), but `get_runtime` returns a module-global cache
+(`production_runtime.py:2415`, and `if _RUNTIME is not None: return _RUNTIME` at `:2421-2422`),
+so the environment is read on the first request a warm instance serves and never again -- a
+rotated secret or a corrected origin reaches a client only when a new instance starts. The three
+"never written" clauses hold at every site on this path: the six prints in
+`production_runtime.py` (:2181, :2192, :2224, :2243, :2260, :2334) emit an exception type name,
+an SQLSTATE-derived signature, drift counts and four pool integers, and the five prints in
+`apps/web/api/index.py` (:106, :124, :129, :135, :140) emit `type(error).__name__` and nothing
+else. The generic-500 clause holds too: 13 of the 14 `_error(500, ...)` shapes in
+`project_lifecycle_routes.py` pass the literal `"error.internal"`, and the only two that
+interpolate `str(e)` (`dissolve_routes.py:89`, `fill_down_routes.py:85`) are mounted -- via
+`production_composition.py:1222` and `:1226` -- but unreachable, because each guarded body
+returns 501 before it touches a repository (`dissolve_routes.py:81`, `fill_down_routes.py:75`).
+Above them `production_web.py:455-457` answers `{"code": "INTERNAL_ERROR"}` and sends the
+traceback text to stderr, which carries frames and the exception repr rather than variable
+values. Two further generic codes exist for the same status on other surfaces,
+`ENTERPRISE_INTERNAL_ERROR` (`enterprise_workbench_http.py:834`) and `PREVIEW_INTERNAL_ERROR`
+(`preview/server.py:405`), so the row's parenthetical is exact only for the production WSGI
+boundary.
+
+**22 of the 34 read names appear in no table of this document, 20 of them nowhere in it.**
+`@env-login-0054.json` holds the set after dropping the leftover `*_INVALID` literals. The four
+that change how a deployment behaves are `POSTGRES_URL_NON_POOLING` (the DSN fallback above),
+`CUBI_DATABASE_POOLER_HOST` (rewrites the DSN), `CONSTRUCTION_PM_SCHEDULING_WORKER_TOKEN` (read
+inside the very same settings constructor, `production_runtime.py:458`) and
+`CUBI_PREVIEW_USE_CANONICAL_DATABASE` (`apps/web/api/index.py:57`, the switch that lets a
+Preview use the canonical runtime at all). The rest belong to the readiness module, which reads
+nine names the table never mentions -- `CONSTRUCTION_PM_ENVIRONMENT` at
+`production_readiness.py:146`, `DOCUMENT_STORAGE` `:231`, `SCANNER` `:294`,
+`REQUIRE_SCANNED_CONTENT` `:307`, `SCANNER_ENDPOINT` `:341`, `OCR` `:368`, `OCR_ENDPOINT`
+`:377`, `JOB_QUEUE` `:404`, `RETENTION` `:436` -- plus `CUBI_OAUTH_DYNAMIC_REGISTRATION`,
+`CUBI_REFERENCE_TENANT`, `CONSTRUCTION_PM_LOG_FORMAT`, `CONSTRUCTION_PM_LOG_LEVEL`,
+`CONSTRUCTION_PM_OTEL_ENDPOINT`, `CONSTRUCTION_PM_SERVICE_NAME` and the platform-injected
+`VERCEL_ENV` / `VERCEL_TARGET_ENV` (`index.py:42`, `:60`, `:62`). Of the 22, only
+`CONSTRUCTION_PM_POSTGRES_DSN` and `VERCEL_ENV` are mentioned anywhere in this file.
+
+**Left unverified, on purpose.** The configuration figures come from a capture four days older
+than this row, so every "configured on target X" statement here is dated 2026-12-08T14:39:06Z
+and none of it was re-read; no environment *value* was read in this unit, and the capture stores
+lengths only. Whether `CONSTRUCTION_PM_DB_SCHEMA` or `CONSTRUCTION_PM_INSECURE_COOKIES` is set
+today was therefore not re-measured -- both were absent from every target at that capture, which
+supports rows :50 and :56 without proving today's state. Whether `CUBI_AI_ENABLED` composes an
+assistant on a future deployment is untestable from a read-only line, and the provider question
+itself is a code-absence, not a configuration gap.
+
+**Constraints held.** Read-only throughout: `git grep` and `git show` against `origin/main`, one
+`git fetch`, and a file listing of the Help corpus. No environment value was read or printed; no
+POST, PUT or DELETE went to any origin; no session was created, closed or read; no cookie was
+sent, stored or inspected; nothing executed against a database and no DSN entered any process
+environment; no Vercel setting, alias or deployment was touched. The audited section stays
+byte-identical at `origin/main` blob `b7a80ca1d3` and at this branch's base, and every
+correction above is a proposal registered as DOCUMENTED DIVERGENCE for the owner to decide, not
+an edit to the section.
+
+## 2026-12-13 15:53Z -> 15:59Z — the preview build of the open PR answers a different runtime profile than the production build of the same document
+
+**Scope.** This row audits lines 16-33 of this document, the section `## What the deployment
+serves` and its path table, as it stands at the main tip these reads describe: `74a3db721`
+(blob `0fd45d2447`, 2,730 lines) - the commit the production build itself was made from. It is
+also the first time the register records the preview-target runtime profile: grepping this
+document at that tip returns no `demo_data`, no `runtime": "preview"` and no
+`cubi-preview-tenant`, so nothing here repeats an earlier row.
+
+**Instruments.** Two read-only passes, both GET-only, no cookie jar, no `Origin` header,
+redirects unfollowed. `rwitness-0102.json` (written 15:54:18Z) covers 15:53:57Z-15:54:16Z: five
+reads against the canonical `git-main` alias plus `vercel inspect` on that alias and `vercel ls
+cubi-web-preview --json --limit 30`. `rwitness-0103.json` (written 15:59:11Z) covers
+15:58:53Z-15:59:10Z: the same five paths against each of the two deployment URLs plus `vercel
+inspect` on both. A third read-only pass, `ls-attr-0104.json` (written 16:11:17Z), adds the
+100-row listing and the two GitHub reads. Every figure below is a field of those three artifacts
+or a `git` read at `74a3db721`.
+
+**Attribution.** `ls-attr-0104.json` (written 16:11:17Z, a `vercel ls cubi-web-preview --json
+--limit 100` listing plus two GitHub reads) maps each deployment id to its commit.
+`dpl_EEVZuw6UC48UW87yitEKnFy9Si9H` carries `meta.githubCommitSha`
+`74a3db721bc6ad9243388ff4ad305bd423f10721` with `meta.githubCommitRef=main`, `target=production`,
+state READY, created `2026-12-13T10:41:05Z` - four seconds after the `#2414` squash landed main at
+`2026-12-13T10:41:01Z` (`merge-2414-0100.json`), the second landing witnessed here with that
+interval - and is the deployment behind the canonical alias
+`cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` (`rwitness-0102.json`).
+`dpl_FNpSfUbz6ahw8aAGeGb7Nd2Lp3uL` carries sha `ae7194c3186d5d85eeec357e9cddf9f512eaffb3` and ref
+`docs/line4-env-rows-audit` - the head of open `#2417` - state READY, created
+`2026-12-13T11:01:06Z`, branch alias
+`cubi-web-preview-git-docs-line4-en-cd8166-foroughichamshir-7811.vercel.app`, and `target: null`
+in its listing row; the `target=preview` above comes from `vercel inspect` on that URL
+(`rwitness-0103.json`). Two source limits are recorded rather than smoothed over: `vercel inspect`
+answered `meta: null` for both ids, so no commit evidence comes from inspect, and the `--limit 30`
+window at 15:54:18Z contains neither sha - `rwitness-0102.json` says so in its own field,
+`no deployment in the listing carries meta.githubCommitSha=ae7194c31` - so only the 100-row window
+attributes these builds. GitHub adds nothing here: `GET
+/repos/consttruction-pm/consttruction-pm-platform/deployments?sha=<full sha>` returned `[]` for
+both commits (`ls-attr-0104.json`).
+
+**The profile difference.** Same five paths on the two targets, every pair taken inside one minute:
+
+| Path | Production build `dpl_EEVZuw6U` | Preview build `dpl_FNpSfUbz` |
+| --- | --- | --- |
+| `/api/health/live` | 200, 15 B, `a29ee2b15c49` | 200, 52 B, `e47cb3f43d9d` |
+| `/api/health/ready` | 200, 491 B, `6e27ccfc997e` | 200, 110 B, `93f26e5fcd1d` |
+| `/app` | 302 to `/login?next=/app%3Fview%3Dlive` | 200, 2,857 B, `1d58cef867d6` |
+| `/api/projects` | 401, 107 B, `8cd2d9003e3f` | 200, 3,888 B, `f62406d334ad` |
+| `/login` | 200, 22,054 B, `d9c226465e6e` | 200, 22,054 B, `d9c226465e6e` |
+
+Sizes are body bytes and the 12-hex figures are `sha256` prefixes recorded per read. The
+production liveness body is exactly `{"status":"ok"}`; the preview body is
+`{"demo_data":true,"runtime":"preview","status":"ok"}`. Production readiness carries the keys
+`components, pool, schema, status` with version 51, 154 tables, `drift` a dict holding 0
+checksum items, `current_hash == recorded_hash == 871628a87bf8b686`, `policy: report` and
+`pool: {idle: 1, live: 1, max: 2, pooled: 1}`. Preview readiness carries `components,
+demo_data, runtime, status` and one component, `{name: demo-database, healthy: true}` - there
+is no `schema` key at all, so no version, table count or drift digest exists on a
+preview-target URL and the pair 51 and 154 can only ever be quoted from a production-target
+read.
+
+**The anonymous reads are not production rows.** Preview `/api/projects` begins
+`{"projects":[{"project_id":"CUBI-REF-003","tenant_id":"cubi-preview-tenant","name":"Advanced
+Materials Manufacturing Facility","revision":1,...}` (`rwitness-0103.json`, `body_head`). That
+identifier space is the curated fixture bundle: `cubi-preview-tenant` is `PREVIEW_TENANT_ID` at
+`src/construction_pm/preview/storage.py:39`, `CUBI-REF-003` is in `SEEDED_PROJECT_IDS` at
+`apps/web/e2e/preview-e2e.mjs:35`, and the project name is a fixture field at
+`docs/workspace/evidence/projects-v26-2026-11-10/projects-v26.json:15`. The gate difference
+therefore discloses seeded demo data, not any production tenant row; production answers the
+same path with the 401 `SESSION_REQUIRED` envelope.
+
+**Mechanism, named in the source.** `src/construction_pm/deployment/vercel_preview.py` (blob
+`557f909118` at this tip): `HEALTH_PATHS` at :41 is exactly the two health paths and :181-182
+short-circuits them to `_health`, which returns the live dict at :224 and the ready dict naming
+`demo-database` at :226-235. Every other path goes through `_ensure_session` at :186, and
+:209-217 create a demo session for `DEMO_USERS_BY_ROLE[DEFAULT_ROLE]` and rewrite `HTTP_COOKIE`
+in-process before delegating at :207 - which is why a cookie-less `/app` and `/api/projects`
+read answers 200 on that target. The module docstring at :11-14 states that
+`VERCEL_ENV=production` always selects the production runtime even if the preview flag is set,
+so the profile is chosen by deployment target, not by commit; the two builds above are
+consistent with that rule.
+
+**The same shell six hours earlier, on another URL.** Preview `/app` at 15:59:07Z is 200, 2,857
+B, `1d58cef867d6`. `alias-recheck-0095.json` recorded the project domain's `/app` at 09:52:40Z
+as 200, 2,857 B, `1d58cef867d6` - the identical document, six hours and one deployment apart,
+on the URL whose deployment the 11-26 record names. The un-gated `/app` is therefore the
+preview runtime's shell and not a static file, which is what `_ensure_session` hands back at
+:217 as a session-cookie header; only the header's existence is quoted here, from the source,
+and no cookie value was read, stored or reused.
+
+**What the audited section says, and the proposal.** :22 describes `/app` as the "session-gated
+workspace" that answers `302` to `/login?next=...` without a session, :24 describes
+`/api/projects` as an "authorized project lifecycle", and :33 describes the health pair as
+"liveness vs. database readiness, plus migration ledger version/table count/drift". All three
+are true of the production build read at 15:53:57Z-15:54:16Z and false of the preview build of
+the same commit read at 15:59:02Z-15:59:10Z. The section names no deployment target and no
+`api/shell.py` versus `deployment/vercel_preview.py` handler split. Proposal for the owner,
+registered rather than applied: qualify the behaviour column by target, or add the preview
+handler to the table. No line of the audited section was edited here.
+
+**Re-witnessed, and one header caveat.** The five production values re-read at
+15:58:53Z-15:58:59Z are byte-identical to the same paths at 15:53:57Z-15:54:16Z: `22,054 / 15 /
+491 / 302 / 107` with the same five `sha256` prefixes. All three `/login` reads carry etag
+`"df5323ca2a036da8d499657a6f81901b"` and two segments in `x-vercel-id` (`fra1` edge, no compute
+hop), on both targets. The `MISS`/`HIT` pair also fixes what `last-modified` means here:
+15:53:57Z `MISS` age 0 with `last-modified: Sun, 13 Dec 2026 15:54:07 GMT`, then 15:58:53Z
+`HIT` age 287 with that same header - the header is the edge-entry time, and the 287-second age
+equals the 286-second gap between them, not a deployment time.
+
+**Open work.** `#2417` is still open at head `ae7194c31`, rebased onto `74a3db721`,
+`base=main`, `+174/-0`, 1 commit, with 8 check rows and 2 workflow runs completed and
+successful (`gate-2417-0101.json`); the preview build above is that PR's build. `#2420` and
+`#2422` remain stacked on branches that have since moved. Nothing was merged this round and no
+deployment, alias, setting or environment value was created, promoted, read or changed.
+
+**Constraints held.** Read-only throughout: 15 anonymous GETs (5 at 15:53:57Z-15:54:16Z, 10 at
+15:58:53Z-15:59:10Z), redirects not followed, no `Origin` header supplied, no POST, PUT or
+DELETE sent to any origin, no session created, closed or read, no cookie sent, stored or
+inspected, no environment variable read by name or value, no database connection made, no
+Vercel setting, alias or deployment touched. The audited section stays exactly as written;
+every correction lives in this row as a proposal.
