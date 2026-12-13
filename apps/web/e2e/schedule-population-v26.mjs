@@ -31,7 +31,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..", "..", "..");
@@ -124,6 +124,86 @@ async function scenario(id, name, body) {
 
 function relative(path) {
   return path.startsWith(repoRoot) ? path.slice(repoRoot.length + 1).replace(/\\/g, "/") : path;
+}
+
+/**
+ * A DOM read that lets the renderer answer on its own clock.
+ *
+ * `pinWorkspaceLanguage` (preview-e2e.mjs:9125) reads the page through `Page.evaluate`, whose CDP budget is the
+ * helper's own default of 30 s (`Cdp.send(method, params, timeoutMs = 30000)`, preview-e2e.mjs:2018). The third
+ * window on this head spent exactly that budget and died before it ever reached the run button: the last step the
+ * probe printed was `activity grid painted`, the stage's server log shows the same page still issuing its pane
+ * fetches (`/api/v1/schedule/code-reference`, `formula-columns`, `resource-capacities`, `schedule/settings`,
+ * `calendars`) between 20:52:03 and 20:52:45 — alive and re-bootstrapping, not crashed — and the run's own
+ * evidence records empty `exceptions`, `consoleErrors` and `apiFailures`. A main thread busy re-loading a
+ * 2,100-activity project is not a fact about the painted population line, and 30 s is a property of this harness
+ * rather than of the product. So the pin below asks the identical question through `Cdp.send`'s own timeout
+ * parameter and reports the time the renderer actually took. Nothing downstream is relaxed: a control that is
+ * absent, a control with no such option, and a document that never settles on the locale all still throw, and the
+ * leg still has to paint the line before any of §12's comparisons run.
+ */
+const PIN_READ_MS = 180000;
+const PIN_SETTLE_MS = 120000;
+
+async function read(page, expression, timeoutMs) {
+  const response = await page.cdp.send("Runtime.evaluate", {
+    expression,
+    awaitPromise: false,
+    returnByValue: true,
+    userGesture: true,
+  }, timeoutMs);
+  if (response.exceptionDetails) {
+    const text = response.exceptionDetails.exception?.description
+      ?? response.exceptionDetails.text
+      ?? "evaluation failed";
+    throw new Error(`PAGE_EVALUATION_FAILED: ${text}\n${expression}`);
+  }
+  return response.result?.value;
+}
+
+/** Shaped as an `evaluate(...)` call site so the lane's template-literal scanner still finds every body. */
+function patient(page, timeoutMs = PIN_READ_MS) {
+  return { evaluate: (expression) => read(page, expression, timeoutMs) };
+}
+
+async function pinLocale(page, locale) {
+  const hud = patient(page);
+  const waitStart = Date.now();
+  await page.waitFor(
+    `document.readyState === "complete" && Boolean(document.querySelector("select[data-workspace-language]") ?? document.querySelector("[data-workspace-language]"))`,
+    `${locale} workspace language control`, PIN_SETTLE_MS);
+  const controlWaitMs = Date.now() - waitStart;
+  step(locale, `locale control reachable after ${controlWaitMs}ms`);
+  const pinStart = Date.now();
+  const applied = await hud.evaluate(`(() => {
+    const select = document.querySelector("select[data-workspace-language]")
+      ?? document.querySelector("[data-workspace-language]");
+    if (!select) return { ok: false, reason: "the workspace language control is absent" };
+    select.value = ${JSON.stringify(locale)};
+    if (select.value !== ${JSON.stringify(locale)}) {
+      return { ok: false, reason: "the control has no ${locale} option: " + [...select.options].map((o) => o.value).join(",") };
+    }
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return { ok: true };
+  })()`);
+  const pinMs = Date.now() - pinStart;
+  if (!applied?.ok) throw new Error(`pinLocale(${locale}): ${applied?.reason}`);
+  step(locale, `locale change dispatched; the read took ${pinMs}ms`);
+  const settleStart = Date.now();
+  let state = null;
+  while (Date.now() - settleStart < PIN_SETTLE_MS) {
+    state = await hud.evaluate(`(() => ({
+      lang: document.documentElement.getAttribute("lang"),
+      dir: document.documentElement.getAttribute("dir") ?? getComputedStyle(document.body).direction,
+      selected: document.querySelector("select[data-workspace-language]")?.value ?? null,
+      stored: (() => { try { return localStorage.getItem("cubi:workspace-locale"); } catch { return null; } })(),
+    }))()`);
+    if (state?.lang === locale && state?.selected === locale) {
+      return { ...state, controlWaitMs, pinMs, settleMs: Date.now() - settleStart };
+    }
+    await sleep(200);
+  }
+  throw new Error(`pinLocale(${locale}): the document never settled on the locale: ${JSON.stringify(state)}`);
 }
 
 async function capture(page, name) {
@@ -298,7 +378,7 @@ async function openSchedulePanel(page, url, locale) {
   }
   await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", `${locale} activity rows`, 120000);
   step(locale, "activity grid painted");
-  const pinned = await pinWorkspaceLanguage(page, locale);
+  const pinned = await pinLocale(page, locale);
   step(locale, `workspace language pinned to ${locale}`);
   const shell = await page.evaluate(`(() => ({
     lang: document.documentElement.lang,
