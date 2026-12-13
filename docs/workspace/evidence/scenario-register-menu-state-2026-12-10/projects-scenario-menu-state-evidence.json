@@ -1,0 +1,280 @@
+{
+  "contract": "cubi-scenario-register-menu-state.v1",
+  "baseUrl": "http://127.0.0.1:49836",
+  "gitHead": "05d596c5ab14559b8136666ef6d65c531b9d4664",
+  "capturedAt": "2026-12-11T07:36:22.126Z",
+  "fixtures": {
+    "sharedReference": {
+      "script": "apps/web/e2e/stage-shared-reference.py",
+      "projectId": "CUBI-DAM-001"
+    }
+  },
+  "limitations": {
+    "mergeFailureLogNotification": "no UI-reachable apply failure on the preview composition; witnessed by unit tests, not claimed here"
+  },
+  "scenarios": [
+    {
+      "id": "P1",
+      "name": "the menu-state route answers on the live runtime and the source row agrees with it",
+      "at": "2026-12-11T07:36:34.612Z",
+      "payload": {
+        "contract_version": "cubi-scenario-menu-state.v1",
+        "kind": "scenario_menu_state",
+        "tenant_id": "cubi-preview-tenant",
+        "project_id": "preview-rps-01",
+        "what_if_status": false,
+        "has_source_link": false,
+        "source_project_id": "",
+        "link_status": "",
+        "create_reflection": {
+          "visible": true,
+          "enabled": true,
+          "reason_code": ""
+        },
+        "merge_reflection": {
+          "visible": false,
+          "enabled": false,
+          "hidden_reason": "MENU_MERGE_HIDDEN_NOT_REFLECTION",
+          "blockers": [],
+          "source": {}
+        },
+        "divergences": [
+          {
+            "code": "MENU_HIDE_GROUP_BAND_NODE",
+            "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",
+            "note": "DEC-011: the Projects register has no group band node to select."
+          },
+          {
+            "code": "MENU_HIDE_MULTI_PROJECT_SELECTION",
+            "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",
+            "note": "DEC-011: the register selects one row (data-project-selected), so the case never arises."
+          },
+          {
+            "code": "MENU_CREATE_EPS_NODE_SCOPE",
+            "clause": "G57535-02 p.24: disabled without access to create projects within the EPS node",
+            "note": "DEC-011: CUBI's create authority is an account rule, not an OBS-node grant, so the answer is tenant-wide."
+          },
+          {
+            "code": "MENU_DISABLE_EXCLUSIVE_OPEN",
+            "clause": "G57535-02 p.25: disabled when the source and/or reflection is opened in Exclusive mode by another user",
+            "note": "DEC-006: the platform models the checkout lease only; an exclusive open by another session is not observable here, and the lease holder is reported in its place."
+          }
+        ]
+      },
+      "menuItems": [
+        {
+          "command": "scenario.create-reflection",
+          "text": "Create Reflection",
+          "disabled": false,
+          "reason": null
+        }
+      ],
+      "repeatIdentical": true,
+      "status": "pass"
+    },
+    {
+      "id": "P2",
+      "name": "a reflection created in the menu is offered the merge entry because the service says it is unblocked",
+      "at": "2026-12-11T07:36:38.031Z",
+      "reflectionId": "preview-rps-01-R1",
+      "payload": {
+        "contract_version": "cubi-scenario-menu-state.v1",
+        "kind": "scenario_menu_state",
+        "tenant_id": "cubi-preview-tenant",
+        "project_id": "preview-rps-01-R1",
+        "what_if_status": true,
+        "has_source_link": true,
+        "source_project_id": "preview-rps-01",
+        "link_status": "open",
+        "create_reflection": {
+          "visible": true,
+          "enabled": true,
+          "reason_code": ""
+        },
+        "merge_reflection": {
+          "visible": true,
+          "enabled": true,
+          "hidden_reason": "",
+          "blockers": [],
+          "source": {
+            "project_id": "preview-rps-01",
+            "name": "Riverside Pump Station Upgrade",
+            "revision": 7,
+            "status": "active",
+            "checkout_state": "checked_in",
+            "checked_out_by": ""
+          }
+        },
+        "divergences": [
+          {
+            "code": "MENU_HIDE_GROUP_BAND_NODE",
+            "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",
+            "note": "DEC-011: the Projects register has no group band node to select."
+          },
+          {
+            "code": "MENU_HIDE_MULTI_PROJECT_SELECTION",
+            "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",
+            "note": "DEC-011: the register selects one row (data-project-selected), so the case never arises."
+          },
+          {
+            "code": "MENU_CREATE_EPS_NODE_SCOPE",
+            "clause": "G57535-02 p.24: disabled without access to create projects within the EPS node",
+            "note": "DEC-011: CUBI's create authority is an account rule, not an OBS-node grant, so the answer is tenant-wide."
+          },
+          {
+            "code": "MENU_DISABLE_EXCLUSIVE_OPEN",
+            "clause": "G57535-02 p.25: disabled when the source and/or reflection is opened in Exclusive mode by another user",
+            "note": "DEC-006: the platform models the checkout lease only; an exclusive open by another session is not observable here, and the lease holder is reported in its place."
+          }
+        ]
+      },
+      "menuItems": [
+        {
+          "command": "scenario.compare-with-source",
+          "text": "Compare with Source",
+          "disabled": false,
+          "reason": null
+        },
+        {
+          "command": "scenario.preview-changes",
+          "text": "Preview Changes to Project",
+          "disabled": false,
+          "reason": null
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "P3",
+      "name": "checking the source out greys the entry with the service's sentence, and the merge route refuses for the same reason",
+      "at": "2026-12-11T07:36:43.248Z",
+      "holder": "preview-admin",
+      "blocker": {
+        "code": "SCENARIO_SOURCE_CHECKED_OUT",
+        "on": [
+          "source"
+        ],
+        "detail": {
+          "holders": {
+            "source": "preview-admin"
+          }
+        }
+      },
+      "refusalCode": "SCENARIO_SOURCE_CHECKED_OUT",
+      "enabledAgain": true,
+      "status": "pass"
+    },
+    {
+      "id": "P4",
+      "name": "a merged reflection's entry goes disabled with the once-only sentence, and reading the menu writes nothing",
+      "at": "2026-12-11T07:36:47.744Z",
+      "reflectionId": "preview-rps-01-R1",
+      "blocker": {
+        "code": "SCENARIO_ALREADY_MERGED",
+        "on": [
+          "reflection"
+        ],
+        "detail": {
+          "status": "merged",
+          "merged_by": "preview-admin",
+          "merged_at": "2026-12-11T07:36:45.012814+00:00"
+        }
+      },
+      "menuItems": [
+        {
+          "command": "scenario.compare-with-source",
+          "text": "Compare with Source",
+          "disabled": false,
+          "reason": null
+        },
+        {
+          "command": "scenario.preview-changes",
+          "text": "Preview Changes to Project",
+          "disabled": true,
+          "reason": "This reflection has already been merged into its source project. A reflection merges once; create a new reflection to merge further changes."
+        }
+      ],
+      "journalRows": {
+        "before": 1,
+        "after": 1
+      },
+      "sourceDuration": "9",
+      "status": "pass"
+    },
+    {
+      "id": "P5",
+      "name": "a shared reference row's menu answer can only take entries away",
+      "at": "2026-12-11T07:37:15.542Z",
+      "httpStatus": 200,
+      "payload": {
+        "contract_version": "cubi-scenario-menu-state.v1",
+        "kind": "scenario_menu_state",
+        "tenant_id": "cubi-preview-tenant",
+        "project_id": "CUBI-DAM-001",
+        "what_if_status": false,
+        "has_source_link": false,
+        "source_project_id": "",
+        "link_status": "",
+        "create_reflection": {
+          "visible": true,
+          "enabled": true,
+          "reason_code": ""
+        },
+        "merge_reflection": {
+          "visible": false,
+          "enabled": false,
+          "hidden_reason": "MENU_MERGE_HIDDEN_NOT_REFLECTION",
+          "blockers": [],
+          "source": {}
+        },
+        "divergences": [
+          {
+            "code": "MENU_HIDE_GROUP_BAND_NODE",
+            "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",
+            "note": "DEC-011: the Projects register has no group band node to select."
+          },
+          {
+            "code": "MENU_HIDE_MULTI_PROJECT_SELECTION",
+            "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",
+            "note": "DEC-011: the register selects one row (data-project-selected), so the case never arises."
+          },
+          {
+            "code": "MENU_CREATE_EPS_NODE_SCOPE",
+            "clause": "G57535-02 p.24: disabled without access to create projects within the EPS node",
+            "note": "DEC-011: CUBI's create authority is an account rule, not an OBS-node grant, so the answer is tenant-wide."
+          },
+          {
+            "code": "MENU_DISABLE_EXCLUSIVE_OPEN",
+            "clause": "G57535-02 p.25: disabled when the source and/or reflection is opened in Exclusive mode by another user",
+            "note": "DEC-006: the platform models the checkout lease only; an exclusive open by another session is not observable here, and the lease holder is reported in its place."
+          }
+        ]
+      },
+      "menuItems": [
+        {
+          "command": "scenario.create-reflection",
+          "text": "Create Reflection",
+          "disabled": true,
+          "reason": "Shared reference projects are read-only and cannot be reflected."
+        }
+      ],
+      "status": "pass"
+    }
+  ],
+  "screenshots": [
+    "p1-source-row-menu.png",
+    "p2-reflection-menu-enabled.png",
+    "p3-checked-out-menu-disabled.png",
+    "p4-merged-menu-disabled.png",
+    "p5-shared-row-menu.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [
+    {
+      "status": 409,
+      "url": "http://127.0.0.1:49836/api/projects/preview-rps-01-R1/scenario/merge/preview",
+      "expected": "P3: the checkout refusal is asserted, not a regression"
+    }
+  ]
+}

@@ -709,6 +709,18 @@ recording rests on.
 | the value half that *is* pinned | `tests/test_scenario_source_links.py` — 8 column tests (`:57`, `:82`, `:109`, `:126`, `:143`, `:167`, `:192`, `:213`) over the batch route, plus the browser witness `apps/web/e2e/projects-scenario-menu-state-e2e.mjs` and the p.24 row of `docs/audit/fix-log-scenario.md` |
 | consequence, stated plainly | p.24's procedure (15636-15641) is **not executable in CUBI**: there is no project-register column chooser to move the field into, and the field cannot be hidden either. The visible outcome the FAQ promises is served, the route to it is not. |
 
+**Page witness (executed, 2026-12-11T07:33:50.650Z).** The paragraph above rests on source inspection; SC-19's S15 put
+the same clause in a real page. On `preview-rps-01-R7`, created through the register's own context menu
+in a document that never reloaded, the Source Project cell (column index `2`, located by
+its header and confirmed against the cell that carries `data-project-source-link`) reads `preview-rps-01`
+as a `code`: **0 editor controls**, nothing contenteditable, and the value survives
+a double-click. `7` rows name the source and all of them are What-If rows
+(corpus 15645-15646, counted rather than assumed); `3` ordinary rows show the empty marker
+at the same index. The cell equals `GET /api/scenario/source-links` and `GET /api/projects/{id}/scenario`
+to the character, which is DEC-014's single authority observed from the page. **What S15 does not witness** is
+the visibility half: p.24's procedure (15636-15641) still has no column chooser to run in CUBI, so Option A
+stays a documented divergence with the dialog owned by another line.
+
 Option B stays rejected for the recorded reason, not because nobody priced it: it enters the
 column-editor surface (DEC-011), needs a per-user project-register preference that does not exist, and
 collides with the command-bar line's files, which this line does not edit.

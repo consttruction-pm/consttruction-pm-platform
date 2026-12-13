@@ -65,7 +65,15 @@ function assert(condition, message) {
 }
 
 function record(id, name, status, details = {}) {
-  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+  // id, name and status belong to the recorder. A scenario body that returns a field of
+  // the same name (P5 returned the route's HTTP status as `status`) used to overwrite the
+  // verdict, so the bundle held a record whose status was the number 200. The metadata is
+  // written after the spread, and the details field keeps its own name.
+  const row = { id, name, at: new Date().toISOString(), ...details };
+  row.id = id;
+  row.name = name;
+  row.status = status;
+  scenarios.push(row);
   log(`  ${status.toUpperCase()} ${id}. ${name}`);
 }
 
@@ -398,7 +406,7 @@ async function main() {
     });
 
     const checkout = await scenario("P3", "checking the source out greys the entry with the service's sentence, and the merge route refuses for the same reason", async () => {
-      const rows = await page.evaluate(`(async () => (await fetch("/api/projects")).then((r) => r.json()))()`, { awaitPromise: true });
+      const rows = await page.evaluate(`(async () => (await fetch("/api/projects")).json())()`, { awaitPromise: true });
       const sourceRow = (rows.projects ?? []).find((entry) => entry.project_id === SOURCE);
       assert(sourceRow && typeof sourceRow.settings_revision === "number", `source row for the checkout: ${JSON.stringify(sourceRow)}`);
       const out = await page.evaluate(`(async () => {
@@ -454,7 +462,7 @@ async function main() {
       }
 
       // Put it back: the grey must come off, which only a live read can do.
-      const reRead = await page.evaluate(`(async () => (await fetch("/api/projects/${SOURCE}")).then((r) => r.json()))()`, { awaitPromise: true });
+      const reRead = await page.evaluate(`(async () => (await fetch("/api/projects/${SOURCE}")).json())()`, { awaitPromise: true });
       const revision = reRead.project?.settings_revision ?? reRead.settings_revision;
       assert(typeof revision === "number", `source row for the check-in: ${JSON.stringify(reRead).slice(0, 200)}`);
       const back = await page.evaluate(`(async () => {
@@ -608,7 +616,7 @@ async function main() {
         }
       }
       await closeMenu(page);
-      return { status: answer.status, payload: answer.status === 200 ? answer.payload : answer.payload?.code, menuItems: menu.items };
+      return { httpStatus: answer.status, payload: answer.status === 200 ? answer.payload : answer.payload?.code, menuItems: menu.items };
     });
 
     const untagged = apiFailures.filter((failure) => !failure.expected);
