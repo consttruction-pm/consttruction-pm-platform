@@ -3,13 +3,15 @@
 Drives the real preview runtime over loopback HTTP -- the same routes the Web client's
 Spreadsheet tab calls -- and records the served bytes for each clause of the row:
 
-  Ch. 5 PDF p. 248 ("Unit/Time … the conversion is applied to the value you enter", and
-  the interval that makes a finer bucket non-editable)
+  Ch. 5 PDF p. 248 ("The values you enter in the Budgeted or Planned Units and Remaining
+  (Early) Units fields are converted to the Unit/Time specified in the User Preferences,
+  Time Units tab", and the interval that makes a finer bucket non-editable)
         -> POST /plan converts off the assignment's own Unit/Time, and a bucket finer than
            the interval answers 409 BUCKET_INTERVAL_NOT_EDITABLE with nothing stored,
-  Ch. 5 PDF p. 245 ("The curve is set to Manual when you enter values…")
+  Ch. 5 PDF p. 245 ("the module automatically enters a value of Manual in the assignment's
+  associated Curve column")
         -> the typed bucket's answer carries curve=Manual and origin=MANUAL,
-  Ch. 5 PDF p. 246 (the Planned/Remaining link option, "Remaining (Early) Units")
+  Ch. 5 PDF p. 247 (the Planned/Remaining link option for not started activities)
         -> a mirrored write stores remaining_units, and the reload reports both series,
   Ch. 5 PDF p. 247 (the even spread of an entered total)
         -> POST /spread writes each bucket and adds up to the entered total,
@@ -219,7 +221,8 @@ def main() -> int:
     )
 
     # 2. The link option mirrors Planned into Remaining (Early) Units for not started work
-    #    (PDF p. 246), and the reload reports both series (PDF p. 492).
+    #    (PDF p. 247); the reload reporting both series is the row's own clause, not a Help
+    #    sentence.
     mirror = "2031-03-06"
     status, linked, _ = call(
         port, "POST", f"{periods_root}/plan", jar=admin,
@@ -299,12 +302,20 @@ def main() -> int:
     try:
         from decimal import Decimal
         summed = sum((Decimal(str(row.get("units", "0"))) for row in rows), Decimal("0"))
-        adds_up = str(summed) == str(Decimal(str(total)))
+        # Numeric, not textual: the served cells arrive at the assignment's own Unit/Time
+        # ("1.000000" each), so a str() match against the entered total would fail on the
+        # exponent while the arithmetic is exact (decision D7).
+        adds_up = summed == Decimal(str(total))
+        each_bucket = all(
+            Decimal(str(row.get("units", "0"))) == Decimal(str(total)) / len(spread_days)
+            for row in rows
+        )
     except Exception:
         adds_up = False
+        each_bucket = False
     step(
         "spread-writes-each-bucket-and-adds-to-the-total",
-        status == 200 and len(rows) == len(spread_days) and adds_up
+        status == 200 and len(rows) == len(spread_days) and adds_up and each_bucket
         and {str(row.get("origin")) for row in rows} == {"MANUAL"},
         {"status": status, "total": total, "buckets": [row.get("units") for row in rows],
          "origins": sorted({str(row.get("origin")) for row in rows})},
@@ -387,9 +398,10 @@ def main() -> int:
         {"status": status, "deleted": (absent or {}).get("deleted")},
     )
 
-    # 10. The privilege. A project profile without the 'Edit Future Periods' box, assigned to
-    #    the viewer through the served administration routes, must stop the write before the
-    #    repository sees it (Administration Guide Ch. 8, PDF pp. 61-73).
+    # 10. The privilege. The matrix cell cannot be reached over served HTTP on this preview,
+    #    because the security directory holds no user whose id is a demo session id (measured
+    #    below and recorded as audit decision D8). What the served layer does prove is the row's
+    #    clause: a viewer session is refused and the cell is not written.
     stamp = datetime.now(timezone.utc).strftime("%H%M%S")
     profile_name = f"RES-007 no future buckets {stamp}"
     status, created, _ = call(

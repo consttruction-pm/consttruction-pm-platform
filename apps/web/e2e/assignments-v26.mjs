@@ -1150,7 +1150,7 @@ async function main() {
       await page.setInput('[data-assignment-period-form] input[name="period-units"]', "3");
       state = await page.evaluate(assignmentsState);
       assert(state.periodForm?.link === true && state.periodForm?.notStarted === true, `link checkboxes ${JSON.stringify(state.periodForm)}`);
-      // PDF p. 246: for not started work the option fills the other field as the user types.
+      // PDF p. 247: for not started work the option fills the other field as the user types.
       assert(state.periodForm?.remainingValue === "3" && state.periodForm?.remainingLinked === true, `live mirror ${JSON.stringify(state.periodForm)}`);
 
       await page.click('[data-assignment-period-form] button[type="submit"]');
@@ -1166,8 +1166,11 @@ async function main() {
       api = await readApi(page);
       const stored = api.periods.find((item) => item.assignment_id === ID_A && item.period_start === "2027-02-01");
       assert(stored && String(stored.remaining_units) === "3", `stored remaining series ${JSON.stringify(stored)}`);
-      // The draft resets, and with it the link option, so the next cell starts clean.
-      assert(state.periodForm?.link === false && state.periodForm?.editing === false, `draft after write ${JSON.stringify(state.periodForm)}`);
+      // PDF p. 247 names the mirror a project option (Project Details, Calculations tab), not a
+      // per-cell tick, so it outlives one bucket's write; only the entered values reset.
+      assert(state.periodForm?.link === true && state.periodForm?.notStarted === true, `option survives the write ${JSON.stringify(state.periodForm)}`);
+      assert(state.periodForm?.remainingValue === "" && state.periodForm?.remainingLinked === false, `cleared mirror ${JSON.stringify(state.periodForm)}`);
+      assert(state.periodForm?.editing === false, `draft still in edit mode ${JSON.stringify(state.periodForm)}`);
       await capture(page, "18-manual-curve-and-linked-remaining");
       return { curve: state.bucketPanel?.curve, mirrored: mirrored?.values, stored_remaining: stored?.remaining_units };
     });
