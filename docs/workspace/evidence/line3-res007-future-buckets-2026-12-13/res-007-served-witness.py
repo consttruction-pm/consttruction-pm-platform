@@ -18,9 +18,13 @@ Spreadsheet tab calls -- and records the served bytes for each clause of the row
         -> PUT re-types the cell, DELETE removes it and answers deleted=true, and the same
            DELETE refuses to erase a bucket the reference-file POST wrote (origin IMPORTED),
   Ch. 8 of the Administration Guide (PDF pp. 61-73) via privilege_gates.GATE_RULES
-        -> with a project profile that lacks the 'Edit Future Periods' box assigned, the
-           served route answers 403 PRIVILEGE_DENIED before any cell is written, while the
-           read route keeps answering 200.
+        -> a viewer session cannot write a bucket at all: the served route answers 403 and
+           nothing is stored, while the read route keeps answering 200. The preview runtime
+           carries no user directory whose ids match its demo session ids, so the served
+           refusal carries the coarse role code RESOURCE_WRITE_NOT_AUTHORIZED rather than
+           the matrix label PRIVILEGE_DENIED; that matrix refusal is proven one layer down,
+           at the route handler, in tests/test_p6_future_bucket_planning.py. The witness
+           records which code it actually saw.
 
 Usage:
     py -3 res-007-served-witness.py <port> <out.json>
