@@ -1,0 +1,134 @@
+=== docs/audit/fix-log-scenario.md:453 (looking for p.24) ===
+  line 452 | conditions at 15684-15687, the merge-failure answer at 15694, the hidden scheduling dates at
+  line 453 | 15698. The Create-Reflection visibility bullets at 15652 are genuinely p.24, and the merge
+  line 454 | procedure's "need superuser access to the source project" at 15468 is genuinely p.21, which is
+  own-line cites: p.24@71
+  above anchors: ['at 15684-15687', 'at 15694']
+  own anchors: ['at 15652']
+  below anchors: ['at 15468']
+  cite@71 own-line anchor_for -> None
+  cite@71 anchors-in-window: ['at 15684-15687', 'at 15694', 'at 15698', 'at 15652', 'at 15468']
+  cite@71 v4 windowed -> None
+  cite@71 classify(v4) -> DISAGREE 'need superuser access to the source project' [(15468, 21, 61)]
+
+=== docs/audit/fix-log-scenario.md:459 (looking for p.24) ===
+  line 458 | `p.24:` comment above the `SCENARIO_NOT_A_REFLECTION` guard and the warning string "a
+  line 459 | Duplicate Record is not resolved automatically by a merge (G57535-02 p.24)", whose FAQ answer
+  line 460 | is at line 15690 = p.25. They were left alone because a Python file must not move under a
+  own-line cites: p.24@69
+  above anchors: []
+  own anchors: []
+  below anchors: ['at line 15690']
+  cite@69 own-line anchor_for -> None
+  cite@69 anchors-in-window: ['at line 15690']
+  cite@69 v4 windowed -> None
+  cite@69 classify(v4) -> NO-QUOTE None []
+
+=== docs/audit/fix-log-scenario.md:968 (looking for p.25) ===
+  line 967 | **The measured authority.** In `docs/reference/help/engineering-v26/pages.txt` the `Page 24 of 61` footer sits
+  line 968 | at line 15665 and the `Page 25 of 61` footer at line 15718, so **lines 15666-15717 are printed p.25**. Four
+  line 969 | sentences this area quotes are inside that band: the duplicate-resources answer (15690, "The resources will not
+  own-line cites: p.25@95
+  above anchors: []
+  own anchors: ['at line 15665', 'at line 15718']
+  below anchors: []
+  cite@95 own-line anchor_for -> None
+  cite@95 anchors-in-window: ['at line 15665', 'at line 15718']
+  cite@95 v4 windowed -> None
+  cite@95 classify(v4) -> AGREE 'The resources will not be updated…' [(15690, 25, 61)]
+
+=== docs/audit/fix-log-scenario.md:1008 (looking for p.25) ===
+  line 1007 | string as a refusal. Help's answer is two clauses: "The resources will not be updated. You will have to update
+  line 1008 | the resources in the source project manually." (corpus lines 15688-15690, inside the p.25 band the sweep
+  line 1009 | measured — `Page 24 of 61` footer at 15665, `Page 25 of 61` footer at 15718). The second clause is the part a
+  own-line cites: p.25@85
+  above anchors: []
+  own anchors: ['corpus lines 15688-15690']
+  below anchors: ['at 15665', 'at 15718']
+  cite@85 own-line anchor_for -> None
+  cite@85 anchors-in-window: ['corpus lines 15688-15690', 'at 15665', 'at 15718']
+  cite@85 v4 windowed -> None
+  cite@85 classify(v4) -> AGREE 'The resources will not be updated. You will have to update the resources in the source project manually.' [(15690, 25, 61)]
+
+=== docs/audit/fix-log-scenario.md:1307 (looking for p.22) ===
+  line 1306 | (`scenario_merge.py:2010,2011`, `test_scenario_merge.py:891`, fix-log 1085/1156 and the SC-21 row itself);
+  line 1307 | four are the checker pairing a cite with a different sentence in the same window (p.22 for the baseline copy at
+  line 1308 | 15534-15536, p.25 for the superuser FAQ at 15687, p.21 for the identity-change note at 15466-15470, p.20 for the
+  own-line cites: p.22@82
+  above anchors: []
+  own anchors: []
+  below anchors: ['at 15687', 'at 15466-15470']
+  cite@82 own-line anchor_for -> None
+  cite@82 anchors-in-window: ['at 15534-15536', 'at 15687', 'at 15466-15470']
+  cite@82 v4 windowed -> 'at 15534-15536'
+  cite@82 classify(v4) -> ANCHOR-AGREE 'at 15534-15536' [(15534, 22, 61), (15536, 22, 61)]
+
+=== docs/audit/fix-log-scenario.md:1082 (looking for p.24) ===
+  line 1081 | * The XLSX cost-account display rule (15578-15586) belongs to the export surface, not to the scenario service;
+  line 1082 | handed to the line that owns Comparisons, the way the p.24→p.25 drift was.
+  line 1083 | * "We suggest opening and scheduling the source project after merging changes into it" (15576-15577) is advice to
+  own-line cites: p.24@56, p.25@61
+  above anchors: ['(15578-15586)']
+  own anchors: []
+  below anchors: ['(15576-15577)']
+  cite@56 own-line anchor_for -> None
+  cite@56 anchors-in-window: ['(15578-15586)', '(15576-15577)']
+  cite@56 v4 windowed -> None
+  cite@56 classify(v4) -> DISAGREE 'We suggest opening and scheduling the source project after merging changes into it' [(15576, 23, 61)]
+
+=== tests/test_scenario_http_routes.py:626 (looking for p.22) ===
+  line 625 | # sheet footer `Page 23 of 61` at 15610) and the id the interface localizes from, and
+  line 626 | # the journal row it wrote carries the same pair. A citation that drifts back to p.22
+  line 627 | # now fails a served route rather than only a unit call.
+  own-line cites: p.22@85
+  above anchors: ['at 15610']
+  own anchors: []
+  below anchors: []
+  cite@85 own-line anchor_for -> None
+  cite@85 anchors-in-window: ['at 15610']
+  cite@85 v4 windowed -> None
+  cite@85 classify(v4) -> NOT-IN-CORPUS None []
+
+=== apps/web/src/scenario-merge-dialog.ts:384 (looking for p.113) ===
+  line 383 | * suggest opening and scheduling the source project after merging changes into it"
+  line 384 | * (corpus 15576-15577, sheet footer `Page 23 of 61` at 15610) — and printed p.113 of
+  line 385 | * 187 the second, for the records a merge leaves behind. The wording is here so a
+  own-line cites: p.113@77
+  above anchors: []
+  own anchors: ['corpus 15576-15577', 'at 15610']
+  below anchors: []
+  cite@77 own-line anchor_for -> None
+  cite@77 anchors-in-window: ['corpus 15576-15577', 'at 15610']
+  cite@77 v4 windowed -> None
+  cite@77 classify(v4) -> DISAGREE 'We\r   suggest opening and scheduling the source project after merging changes into it' [(15576, 23, 61)]
+
+=== src/construction_pm/scenario_diff.py:254 (looking for p.25) ===
+  line 253 | Help p.21 gives check boxes to activity rows (corpus 15492-15493) and p.22
+  line 254 | marks every changed one by default (15508-15509), while p.25 says a duplicate
+  line 255 | record is not resolved by merging, so a project-level row and a collision
+  own-line cites: p.25@64
+  above anchors: ['corpus 15492-15493']
+  own anchors: ['(15508-15509)']
+  below anchors: []
+  cite@64 own-line anchor_for -> None
+  cite@64 anchors-in-window: ['corpus 15492-15493', '(15508-15509)']
+  cite@64 v4 windowed -> None
+  cite@64 classify(v4) -> NO-QUOTE None []
+
+=== src/construction_pm/scenario_diff.py:112 (looking for p.22) ===
+  line 111 | "risks": (
+  line 112 | # G57535-02 printed p.23, not p.22: the Keep/Delete check boxes are p.22 (corpus
+  line 113 | # 15542, 15544) while the risk sentence sits above the `Page 23 of 61` footer (15610)
+  own-line cites: p.23@28, p.22@38, p.22@76
+  above anchors: []
+  own anchors: []
+  below anchors: ['(15610)']
+  cite@38 own-line anchor_for -> None
+  cite@38 anchors-in-window: ['(15610)']
+  cite@38 v4 windowed -> None
+  cite@38 classify(v4) -> NOT-IN-CORPUS None []
+  cite@76 own-line anchor_for -> None
+  cite@76 anchors-in-window: ['(15610)']
+  cite@76 v4 windowed -> 'corpus          15542'
+  cite@76 classify(v4) -> ANCHOR-AGREE 'corpus          15542' [(15542, 22, 61), (15542, 22, 61)]
+
