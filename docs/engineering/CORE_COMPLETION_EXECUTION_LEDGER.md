@@ -435,6 +435,48 @@ repository; they are not waiting on external input.
   and per-chunk transcripts on the recorded head, no test was deselected, skipped, or
   weakened to obtain it, and the unproven items remain named.
 
+### Stage 13 — cross-project Gantt sweep re-measured on the fixed tree; browser witness measured as blocked
+
+- What was done: the stale 2026-12-11 seven-project probe was replaced with a sweep run at
+  head `673683c88` (`docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep.py`,
+  output `cross-project-sweep.json`). A preview server was started against an isolated copy
+  of `.preview/cubi-preview.sqlite3` and every project was read through
+  `GET /api/v2/workspace/control-room/read`, the route the workspace client consumes. The
+  user's source database was not written to.
+- Result: 6 of 6 projects returned `200`; **0 inverted bars**; **0 of 421 completed
+  activities that publish a bar** published a date other than the one recorded in
+  `activity_master`; 0 invalid `progressPercent`; 0 non-boolean `critical`. `CUBI-REF-003`
+  still reports its 3 valid negative-float activities
+  (`ACT-0138`, `ACT-0139`, `ACT-0141`), which is the sweep's own proof that the float cells
+  were inspected rather than defaulted to zero.
+- Two coverage gaps inside that pass are recorded rather than smoothed over: `rt-fix-test`
+  publishes `gantt = null` for all 14 of its rows, so its zero counts examined nothing, and
+  `CUBI-DAM-001` has no rows in this preview database at all, so it is reported as absent,
+  not as verified and not replaced with a synthetic stand-in.
+- Browser-rendered witness: **attempted, not achieved, with the blocking measurement**
+  (ROOT-CAUSE §5.6). The bundle was built from this head (exit 0, 5 bundles) and the real
+  in-app browser signed in through the persona form. `CUBI-REF-003` opened, then the client
+  aborted its own read: the 346,792-byte response measures **56.2 s and 70.4 s** from this
+  server against `API_REQUEST_TIMEOUT_MS = 45_000`, so the page renders the workspace
+  failure card with reference `NETWORK_TIMEOUT`. `preview-rps-01` read in 0.3 s and rendered
+  without `INVALID_GANTT_DATA`, but no observation of its DOM could be captured: every
+  snapshot, script evaluation and console listing hit the automation host's 15 s
+  per-operation ceiling while the page kept loading, and a screenshot is refused without a
+  visible Browser surface (`NATIVE_BROWSER_VIEWPORT_UNAVAILABLE`). **No Gantt screenshot
+  exists and none is claimed.** The finding that the affected project exceeds the client's
+  request budget on this host is itself unresolved and is now the blocker for this witness,
+  not the Gantt defect.
+- Recorded while seeding an experiment: `activity_master.actual_start` / `actual_finish`
+  edits in an isolated copy do not move a published bar. The read route's authoritative
+  input is `schedule_input_snapshot.canonical_payload`. A date-seeding witness must rewrite
+  that payload or it silently tests nothing.
+- This stage changes documentation and evidence files only; no file under `src/`, `tests/`
+  or `apps/` differs from `673683c88`.
+- Acceptance criterion: the sweep figures come from HTTP responses of the served build at
+  the recorded head, every zero is accompanied by the count it inspected, and the browser
+  witness stays open until a rendered Gantt is captured on a host where the read fits the
+  client budget.
+
 ## Remaining acceptance criteria
 
 1. All core capabilities inspected in real code — yes: every matrix row names

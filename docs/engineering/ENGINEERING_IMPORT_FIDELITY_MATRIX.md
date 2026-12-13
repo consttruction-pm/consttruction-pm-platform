@@ -466,10 +466,22 @@ robust; the fail-or-degrade choice belongs to the workspace rendering slice and 
 separately as `workspace-aborts-on-a-single-invalid-bar`. It is not fixed, not tested as
 fixed, and not claimed anywhere in this document.
 
-**Not re-measured.** The 574-row figure and the "other seven projects return zero
-inversions" statement above belong to the 2026-12-11 probe. The 2026-12-13 re-measurement
-covered `CUBI-REF-003` only. The cross-project sweep has not been repeated on the fixed
-tree, and the full-suite gate was still incomplete at the time of writing.
+**Re-measured on the fixed tree (2026-12-13, head `673683c88`).** The 574-row figure and the
+"other seven projects return zero inversions" statement above belong to the 2026-12-11 probe
+and are superseded. `cross-project-sweep.py` in
+`docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/` re-read every project in
+an isolated copy of the preview database through
+`GET /api/v2/workspace/control-room/read`: 6 of 6 projects returned `200`, **0 inverted bars**,
+and **0 of 421 completed activities that publish a bar** published a date other than the one
+recorded. Two gaps stay inside that result instead of being counted as passes: `rt-fix-test`
+publishes no Gantt bar for any of its 14 rows, so its zeros inspected nothing, and
+`CUBI-DAM-001` has no rows in this database at all, so it is reported as absent and was not
+replaced with a synthetic project. The full-suite gate that was incomplete at the time of the
+earlier note is recorded in ledger Stage 12.
+**A browser-rendered Gantt still does not exist.** The attempt is measured in
+`ROOT-CAUSE.md` §5.6: on this host the `CUBI-REF-003` read takes 56–70 s against the client's
+45 s request budget, so the workspace renders its failure card with reference
+`NETWORK_TIMEOUT` before any bar is drawn.
 
 
 ## What this run does not prove

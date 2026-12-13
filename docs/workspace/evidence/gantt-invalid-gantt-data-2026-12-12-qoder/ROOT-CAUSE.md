@@ -283,6 +283,73 @@ Stage 12, records the same measurement with its per-chunk detail. The web gates 
 before `3e56635d9`; that commit changes only server-side Python scheduling, so no client
 source differs.
 
+### 5.5 Cross-project sweep re-measured on the fixed tree (2026-12-13, head `673683c88`)
+
+The 2026-12-11 seven-project probe predates the fix, so it was re-run against this
+head. `cross-project-sweep.py` (this directory; `cross-project-sweep.json` holds its
+output) starts a preview server on an **isolated copy** of
+`.preview/cubi-preview.sqlite3`, signs in through `/preview/login`, and reads every
+project through the same route the client consumes,
+`GET /api/v2/workspace/control-room/read`. Every figure below is read back from that
+HTTP response; nothing is recomputed.
+
+| project | HTTP | rows | gantt bars | completed | inverted bars | completed publishing non-recorded dates | negative float |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `CUBI-REF-001` | 200 | 180 | 180 | 136 | 0 | 0 | 0 |
+| `CUBI-REF-002` | 200 | 180 | 180 | 143 | 0 | 0 | 0 |
+| `CUBI-REF-003` | 200 | 180 | 180 | 139 | **0** (was 2) | **0** (was 70) | 3 |
+| `preview-nse-02` | 200 | 6 | 6 | 0 | 0 | 0 | 0 |
+| `preview-rps-01` | 200 | 14 | 14 | 3 | 0 | 0 | 0 |
+| `rt-fix-test` | 200 | 14 | **0** | 3 | n/a | n/a | 0 |
+
+- Totals: 6 of 6 projects read `200`; **0 inverted bars**; **0 of the completed
+  activities that publish a bar** (421 of 424) published a date other than the one
+  recorded in `activity_master`. `invalid_progressPercent` and `non_boolean_critical`
+  are 0 everywhere.
+- **`rt-fix-test` is a coverage gap, not a pass.** All 14 of its rows publish
+  `gantt = null`, so its `0 inverted / 0 mismatch` line inspected no bar and must not be
+  read as confirmation. The sweep now records `rows_without_gantt_bar` for exactly this
+  reason.
+- **`CUBI-DAM-001` is absent from this database**, not passing: `activity_master` holds
+  no rows for that project id, so it was reported as unavailable rather than substituted
+  with a synthetic project. The roadmap therefore still owes `CUBI-DAM-001` acceptance
+  against a target that actually contains it.
+- The negative-float column is the sweep's own non-vacuity check. Float lives in
+  `cells["activity.total_float"]`, not on the bar, and reading it yields the three
+  activities independently found on 2026-12-12 — `CUBI-REF-003-ACT-0138`,
+  `ACT-0139`, `ACT-0141`. A check that inspected nothing would have printed `0`.
+  Negative float is valid and reportable; it is not a defect.
+- Recorded while building this sweep: editing `activity_master.actual_start` /
+  `actual_finish` in an isolated copy does **not** change the published dates. The
+  authoritative input for the read route is `schedule_input_snapshot.canonical_payload`,
+  which still carried the original values. Any future seeded-date experiment must rewrite
+  that payload, or it will silently test nothing.
+
+### 5.6 Browser-rendered witness — attempted on this host, **not achieved**
+
+The workspace bundle was built from this head (`npm run build`, exit 0, 5 bundles in
+`apps/web/dist/web/src`) and served by the same isolated preview server, then opened in
+the real in-app browser.
+
+1. `CUBI-REF-003` — the persona form login succeeded, `POST /api/projects/CUBI-REF-003/open`
+   returned 200, and the client's `GET /api/v2/workspace/control-room/read` was **aborted by
+   the client**. Measured latency for that 346,792-byte response from the same server,
+   back-to-back: **56.2 s and 70.4 s**, against `API_REQUEST_TIMEOUT_MS = 45_000`
+   (`apps/web/src/client.ts:3`). The rendered page is the workspace failure card with the
+   reference `NETWORK_TIMEOUT`, captured from the accessibility tree. So the *affected*
+   project cannot be opened in a browser on this 2-core host at all, independently of the
+   Gantt defect.
+2. `preview-rps-01` — its read returned 200 in 0.3 s and the client rendered the workspace
+   without raising `INVALID_GANTT_DATA`, but the rendered rows were never captured: while
+   the page kept loading, every browser observation (accessibility snapshot, script
+   evaluation, console listing) hit the automation host's 15 s per-operation ceiling, and a
+   screenshot is refused without a visible Browser surface
+   (`NATIVE_BROWSER_VIEWPORT_UNAVAILABLE`).
+3. No screenshot of any rendered Gantt exists. Limitation 1 in §7 stays open.
+
+This is recorded as a blocked step with its measurements rather than closed. The HTTP
+sweep in §5.5 and the 47 tests in §5.3 are what the fix is currently claimed on.
+
 ## 6. Files changed
 
 | file | change |
@@ -292,14 +359,20 @@ source differs.
 | `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/before-after.json` | new — per-activity before/after evidence |
 | `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/ROOT-CAUSE.md` | new — this document |
 | `docs/engineering/ENGINEERING_IMPORT_FIDELITY_MATRIX.md` | resolution status for the observed Gantt defect |
-| `docs/engineering/CORE_COMPLETION_EXECUTION_LEDGER.md` | Stage 12 — the full-suite gate measurement |
+| `docs/engineering/CORE_COMPLETION_EXECUTION_LEDGER.md` | Stage 12 — the full-suite gate measurement; Stage 13 — the cross-project sweep and the blocked browser witness |
+| `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep.py` | new — the six-project sweep driver re-run at `673683c88` |
+| `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep.json` | new — its machine-readable output |
 
 ## 7. Remaining limitations
 
-1. **No browser screenshot.** The fix was verified over the live HTTP read route against
-   an isolated copy of the preview database, which is the surface that produced the
-   defective values. The client validator contract is asserted in a test rather than by
-   a rendered screenshot. A browser-rendered witness on Preview remains **not done**.
+1. **No browser screenshot, and the affected project cannot be opened in a browser on
+   this host.** The fix was verified over the live HTTP read route against an isolated
+   copy of the preview database, which is the surface that produced the defective values.
+   The client validator contract is asserted in a test rather than by a rendered screenshot.
+   The attempt is measured in §5.6: the `CUBI-REF-003` read takes 56–70 s against the
+   client's 45 s request budget, so the workspace aborts with `NETWORK_TIMEOUT` before any
+   bar can render, and browser observation of the one project that does load stayed inside
+   no captured artifact. A browser-rendered witness on Preview remains **not done**.
 2. **Preview verification used an isolated copy.** `.preview/cubi-preview.sqlite3` was
    copied to a temporary path and the server was pointed at the copy; the user's source
    project was never written to.
@@ -312,10 +385,13 @@ source differs.
 4. **70 activities now publish a different (correct) finish date.** Any downstream
    consumer that cached the previously truncated values will see a change; the new values
    are the ones the project recorded.
-5. **The cross-project sweep was not re-measured on the fixed tree.** The 574-row
-   seven-project probe dates from 2026-12-11 and was run before these commits; it found
-   inversions only in `CUBI-REF-003`. Re-measuring all seven projects against this head
-   remains **unverified**, and the workbook round-trip witness has likewise not been
+5. **The cross-project sweep is re-measured, and it found nothing further.** The
+   2026-12-11 574-row probe predates these commits; §5.5 replaces it with a run at
+   `673683c88` over every project present in the preview database. Zero inversions, zero
+   completed-activity date mismatches, `CUBI-REF-003` still carrying its 3 valid negative
+   floats. Two coverage gaps remain inside that result: `rt-fix-test` publishes no Gantt
+   bar for any of its 14 rows, and `CUBI-DAM-001` is absent from this database, so neither
+   was actually exercised. The workbook round-trip witness has likewise still not been
    refreshed at this head.
 6. **Merged-tree gates are pending.** `origin/main` `2d8b19345` merges cleanly by
    `git merge-tree` and the combined `forward_pass.py` blob keeps both fixes and main's
