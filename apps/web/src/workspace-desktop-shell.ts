@@ -513,7 +513,7 @@ export type DesktopShellHandlers = {
    * Page Setup form applied: the host stores it and re-applies the print rules. `tab` is which tab
    * of Help's dialog was showing, so Apply keeps the user where they were working; `null` means the
    * form carried no tab field. `keepOpen` is Help's button split - only Apply keeps the dialog on
-   * screen (pages.txt:33755, "see your selections without closing this dialog box"), so OK applies
+   * screen (pages.txt:33756, "see your selections without closing this dialog box"), so OK applies
    * and stays closed.
    */
   onPageSetup?: (setup: PageSetup, tab: PageSetupTab | null, keepOpen: boolean) => void;
@@ -2707,7 +2707,7 @@ function openDialog(
   // last typed rather than the ones this render declared. The dialog is shown from its own markup.
   if (name === "chart-box-template") syncChartBoxInputs(dialog);
   // Page Setup reads its own numbers off the controls that are on screen: the paper Width/Height
-  // and the margin sample are displays (Help pages.txt:33783-33786, :33110), and after a document
+  // and the margin sample are displays (Help pages.txt:33782-33783, :33109), and after a document
   // reload the browser can hand the selects back holding something other than what this render
   // declared, so the displays are recomputed from the live form rather than from stored state.
   if (name === "page-setup") syncPageSetupReadouts(dialog);
@@ -3119,7 +3119,7 @@ function bindHost(host: HTMLElement): void {
       return;
     }
 
-    // Page Setup tabs (Help p.111, pages.txt:33746-33750): like Check Schedule, a tab switch is
+    // Page Setup tabs (Help p.111, pages.txt:33748-33753): like Check Schedule, a tab switch is
     // display only. The read-outs are re-synced after the switch because the Margins tab holds the
     // sample, and a sample that was computed while its panel was hidden still has to match the
     // numbers the Page tab left in the form.

@@ -1,14 +1,14 @@
 import { readStoredValue, writeStoredValue, type PreferenceStorage } from "./workspace-preferences.js";
 
 /**
- * Help v26 (p.111, "Page Setup dialog box", `pages.txt:33745-33755`) makes Page Setup the
+ * Help v26 (p.111, "Page Setup dialog box", `pages.txt:33747-33756`) makes Page Setup the
  * surface that decides how the printed page is laid out before the browser's print dialog is
  * reached, and its Page tab (`:33757-33786`) lists three groups: Orientation ("Portrait: Choose
  * to apply a vertical layout", "Landscape: … horizontal"), Scaling ("Adjust to % normal size",
  * "Fit to Pages) wide by tall", "Fit timescale to page(s) wide: (option not available for
  * Reports)") and Paper Size ("Paper size: Select the size of the paper …", "Width: Displays the
  * width of the selected paper size", "Height: Displays the height of the selected paper size").
- * The Margins tab (`:33101-33110`) owns Top/Left/Right/Bottom and a "Sample: Shows how the
+ * The Margins tab (`:33101-33109`) owns Top/Left/Right/Bottom and a "Sample: Shows how the
  * selected margins will appear on the printed page", and the dialog's own buttons are "Default:
  * Click to use the default values" and "Apply: Click to see your selections without closing this
  * dialog box" (`:33753-33754`).

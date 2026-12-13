@@ -1413,7 +1413,7 @@ export function syncScheduleCheckTab(dialog: HTMLElement | null, tab: ScheduleCh
 
 /**
  * Page Setup, Margins tab: Help's "Sample: Shows how the selected margins will appear on the
- * printed page" (pages.txt:33110) is geometry, not a picture, so the inset of the printed area is
+ * printed page" (pages.txt:33109) is geometry, not a picture, so the inset of the printed area is
  * the margin as a share of the sheet it is measured against. Clamped so an extreme margin cannot
  * collapse the sample into nothing.
  */
@@ -1433,7 +1433,7 @@ export function pageSampleLabel(setup: PageSetup): string {
 }
 
 /**
- * Page Setup tabs (Help p.111, pages.txt:33746-33750). Switching a tab is display only - every
+ * Page Setup tabs (Help p.111, pages.txt:33748-33753). Switching a tab is display only - every
  * field submits whichever tab is showing - so Apply from the Margins tab still stores the scaling
  * the Page tab carries, and the dialog reopens on the tab the user was working on.
  */
@@ -1456,7 +1456,7 @@ export function syncPageSetupTab(dialog: HTMLElement | null, tab: PageSetupTab):
 
 /**
  * The Page tab's live read-outs. Help lists Width and Height as things the dialog "displays" for
- * the selected paper (pages.txt:33783-33786), and the Margins tab shows its sample the same way, so
+ * the selected paper (pages.txt:33782-33783), and the Margins tab shows its sample the same way, so
  * both follow the controls as they stand rather than the last stored contract - the user sees what
  * a sheet of that size with those margins would do before pressing Apply. Only the selected scaling
  * mode's number fields stay enabled, because a field the page would ignore cannot be left editable.
@@ -2880,12 +2880,12 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
       <legend>${esc(t(locale, "Display", "نمایش"))}</legend>
       <p class="cp-dialog-note">${esc(t(locale, "Preferences are stored with the saved layout for this project. They do not change schedule data.", "تنظیمات به‌همراه چیدمان ذخیره‌شدهٔ این پروژه نگهداری می‌شود و داده‌های زمان‌بندی را تغییر نمی‌دهد."))}</p>
     </fieldset>`;
-  // Help v26 p.111 "Page Setup dialog box" (:33745-33755) gives the dialog tabs - "Page tab",
+  // Help v26 p.111 "Page Setup dialog box" (:33747-33756) gives the dialog tabs - "Page tab",
   // "Margins tab", "Header tab", "Footer tab", "Options tab" - plus "Default: Click to use the
   // default values" and "Apply: Click to see your selections without closing this dialog box".
   // The Page tab itself (:33757-33786) is Orientation, Scaling and Paper Size with "Width:
   // Displays the width of the selected paper size" / "Height: …", and the Margins tab
-  // (:33101-33110) is the four distances plus "Sample: Shows how the selected margins will appear
+  // (:33101-33109) is the four distances plus "Sample: Shows how the selected margins will appear
   // on the printed page". Every control here changes what comes out of Print; nothing is decorative.
   const pageSetup = optionsInput.pageSetup ?? DEFAULT_PAGE_SETUP;
   const pageSetupTab = isPageSetupTab(optionsInput.pageSetupTab) ? optionsInput.pageSetupTab : "page";
@@ -2983,7 +2983,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
       <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Height", "ارتفاع"))}</span>
         <output data-page-setup-paper-height>${pageSetupPaper.heightMm} mm</output>
       </p>
-      <p class="cp-dialog-note">${esc(t(locale, "The available sizes correspond to the installed printer in P6; CUBI prints through the browser, so it offers the paper names the print pass accepts.", "در P6 اندازه‌ها به چاپگر نصب‌شده بستگی دارد؛ کابی از طریق مرورگر چاپ می‌کند، پس همان نام‌های کاغذی را نشان می‌دهد که قواعد چاپ مرورگر می‌پذیرد."))}</p>
+      <p class="cp-dialog-note">${esc(t(locale, "Help ties the available sizes to the installed printer; CUBI prints through the browser, so it offers the paper names the print pass accepts.", "راهنما اندازه‌ها را به چاپگر نصب‌شده گره می‌زند؛ کابی از طریق مرورگر چاپ می‌کند، پس همان نام‌های کاغذی را نشان می‌دهد که قواعد چاپ مرورگر می‌پذیرد."))}</p>
     </fieldset>
     <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Prints as", "چاپ به صورت"))}</span>
       <output data-page-setup-contract>${esc(formatPageSetupLabel(pageSetup))}</output>

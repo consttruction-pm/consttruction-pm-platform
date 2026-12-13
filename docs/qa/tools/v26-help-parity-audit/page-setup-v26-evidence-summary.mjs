@@ -17,6 +17,9 @@ const art = JSON.parse(fs.readFileSync(artifactPath, "utf8"));
 const one = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 const len = (list) => (Array.isArray(list) ? list.length : 0);
 const code = (value) => (value === undefined || value === null ? "not recorded" : `\`${JSON.stringify(value)}\``);
+// A candidate list is joined with " | " in the press label, which is a table cell separator in
+// Markdown, so every cell is escaped on the way out rather than trusting what the harness recorded.
+const cell = (value) => String(value ?? "").replace(/\|/g, "\\|");
 
 const blows = [];
 if (art.contract !== "cubi-page-setup-v26.v1") blows.push(`contract is "${art.contract}"`);
@@ -69,7 +72,7 @@ p(`# CB-29: File > Page Setup (\`Alt-F, U\`) tabbed dialog and print contract wi
 p();
 p(`Line 5, unit CB-29. Harness \`apps/web/e2e/page-setup-v26.mjs\` (contract \`${art.contract}\`).`);
 p("Scored rows: `help-toolbar-parity.tsv` row 92 (File > Page Setup: tabs, Page-tab scaling,");
-p("Margins-tab sample) and the button contract Help gives at `pages.txt:33745-33755`. Row 93");
+p("Margins-tab sample) and the button contract Help gives at `pages.txt:33747-33756`. Row 93");
 p("(File > Print Setup) is deliberately left open here; it is `CB-31`.");
 p();
 p("## What this run is");
@@ -89,7 +92,7 @@ p();
 p("## The dialog opens tabbed and shows the page it will print (S1)");
 p();
 p(`Tab strip ${code(byId.S1.tabs)}, reopened from the File menu row. The contract read-out on the Page`);
-p(`tab read \`${one(byId.S1.contract)}\` for paper ${code(byId.S1.paper)} - Help \`pages.txt:33783-33786\`.`);
+p(`tab read \`${one(byId.S1.contract)}\` for paper ${code(byId.S1.paper)} - Help \`pages.txt:33782-33783\`.`);
 p("Width and Height are things the dialog *displays* for the selected paper, and A4 landscape reads the");
 p("long side as width.");
 p();
@@ -100,7 +103,7 @@ p(`Page panel; the submitted tab field followed to \`${one(byId.S2.tabField)}\` 
 p("control inside a form that survives a reload, so the hidden field is re-pointed from the visible panel).");
 p(`The sample read \`${one(byId.S2.sampleLabel)}\` with insets ${code(byId.S2.insets)} - top/bottom are`);
 p("the vertical margins over the 210 mm height, left/right the horizontal margins over the 297 mm width,");
-p('so the drawing is the landscape sheet and not a portrait one inside it. Help `pages.txt:33110`:');
+p('so the drawing is the landscape sheet and not a portrait one inside it. Help `pages.txt:33109`:');
 p('"Sample: Shows how the selected margins will appear on the printed page".');
 p();
 p("Every pointer click the harness sent is recorded with the element the hit test found at its centre,");
@@ -112,7 +115,7 @@ for (const entry of scenarios) {
   for (const note of entry.observed || []) {
     for (const [label, value] of Object.entries(note)) {
       if (!label.startsWith("press ") || !value || value.error) continue;
-      p(`| ${entry.id} | ${label.slice(6, -4)} | ${value.x},${value.y} | ${code(value.box)} | ${code(value.viewport)} | ${one(value.hit)} |`);
+      p(`| ${entry.id} | ${cell(label.slice(6, -4))} | ${value.x},${value.y} | ${cell(code(value.box))} | ${cell(code(value.viewport))} | ${cell(one(value.hit))} |`);
     }
   }
 }
@@ -120,15 +123,15 @@ p();
 p("## The contract the browser's print pass reads (S3, S4)");
 p();
 p(`Apply with a declared percent (the harness typed 150) left the dialog open, per Help`);
-p(`\`pages.txt:33755\` - "Apply: Click to see your selections without closing this dialog box" - wrote the`);
+p(`\`pages.txt:33756\` - "Apply: Click to see your selections without closing this dialog box" - wrote the`);
 p(`storage key, and the injected \`style[data-cubi-page-setup]\` read ${code(byId.S3.css)} with`);
 p(`\`zoom=${code(byId.S3.zoom)}\` basis ${code(byId.S3.basis)} on the rule, ${byId.S3.storedKeys}`);
 p("page-setup key(s) in localStorage.");
 p();
 p(`A fit mode is judged against the measured page, not against a number this file picked:`);
 p(`\`fit-pages 2x2\` resolved to ${code(byId.S4.resolved)}% where the recomputation from the paper, the`);
-p(`margins and the measured surface says ${code(byId.S4.expected)}% (surface ${code(byId.S4.surfaceFirst)} px`);
-p(`then ${code(byId.S4.surfaceSecond)} px). Applying the same selection twice produced the same percent,`);
+p(`margins and the measured surface says ${code(byId.S4.expected)}% over a surface measured as`);
+p(`${code(byId.S4.surfaceFirst)} before the rule and ${code(byId.S4.surfaceSecond)} after it. Applying the same selection twice produced the same percent,`);
 p("which is what proves the measurement is taken from the unscaled content and does not feed on its own");
 p("zoom.");
 p();
@@ -146,7 +149,7 @@ p(`\`${one(byId.S7.sampleLabel)}\` (297-6-8 by 210-5-7), and OK stored ${code(by
 p();
 p("OK is the button this unit had to fix. The host reopened the dialog after every Page Setup");
 p("notify, so the render that Apply needs also undid OK's close and made the press look ineffective;");
-p("the shell now hands the host its own keep-open split, and only Apply - Help `pages.txt:33755`,");
+p("the shell now hands the host its own keep-open split, and only Apply - Help `pages.txt:33756`,");
 p("\"see your selections *without closing* this dialog box\" - is reopened.");
 p();
 p("## Cancel discards (S8)");
@@ -173,12 +176,13 @@ p("## What this evidence does not claim");
 p();
 p("Nothing here shows a printer being chosen or a sheet of paper coming out: the harness reads the");
 p("`@page` rule and the zoom rule the print pass consumes, and counts `window.print` nowhere. Help's");
-p("Page Setup dialog also carries Header/Footer and Options tabs, and its Print Setup paragraph");
-p("(`pages.txt:5320`) names printer selection; CUBI ships neither, so those rows stay open as");
-p("`CB-30`/`CB-31` rather than being called partially done here - a control with no effect on the");
-p("printed page is not parity, and per the unit's honesty rule the tabs are absent from the surface");
-p("instead of being rendered dead. Scaling is verified as a CSS contract; how a given printer driver");
-p("renders it is outside what any browser witness can show.");
+p("Page Setup dialog also carries Header, Footer and Options tabs (`pages.txt:33751-33753`, with the");
+p("sections at `:32468`, `:31594`, `:33649`), and its Print Setup row (`:5320-5325`) names printer");
+p("selection; CUBI ships none of those surfaces, which is exactly why register row 92 is scored");
+p("`PARTIAL` here instead of `MATCH` and why row 93 stays `GAP` as `CB-31` - a control with no effect");
+p("on the printed page is not parity, and per the unit's honesty rule the tabs are absent from the");
+p("surface rather than being rendered dead. Scaling is verified as a CSS contract; how a given printer");
+p("driver renders it is outside what any browser witness can show.");
 
 fs.writeFileSync(outPath, lines.join("\n") + "\n");
 console.log(`wrote ${outPath}: ${len(scenarios)} scenarios, ${reported.length} frames, ${len(art.exceptions)} exceptions, ${len(art.apiFailures)} api failures`);

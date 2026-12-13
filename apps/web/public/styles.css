@@ -10907,8 +10907,9 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
 .cp-replace-rows th { color: var(--cp-muted, #64748b); font-weight: 600; }
 
 /* ---------------------------------------------------------------------------
-   Page Setup dialog (Help v26 p.111 "Page Setup dialog box", pages.txt
-   33757-33786, and the Margins tab at 33101-33110). The read-out lines are the
+   Page Setup dialog (Help v26 p.111 "Page Setup dialog box": the button
+   contract at pages.txt 33747-33756, the Page tab at 33759-33783, and the
+   Margins tab at 33101-33109). The read-out lines are the
    displays Help names - "Width: Displays the width of the selected paper size",
    "Height: …" and the printed size the scaling resolves to - and the sample is
    Help's "Sample: Shows how the selected margins will appear on the printed

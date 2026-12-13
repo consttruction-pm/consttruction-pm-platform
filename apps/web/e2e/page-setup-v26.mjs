@@ -3,12 +3,12 @@
  * Version 26 File > Page Setup acceptance (CB-29).
  *
  * Help v26 gives Page Setup a dialog of its own (docs/reference/help/engineering-v26/pages.txt
- * :33745-33755: the tabs, "Default: Click to use the default values", "Apply: Click to see your
- * selections without closing this dialog box"), and its Page tab (:33757-33786) names the controls
+ * :33747-33756: the tabs, "Default: Click to use the default values", "Apply: Click to see your
+ * selections without closing this dialog box"), and its Page tab (:33759-33783) names the controls
  * this harness follows: Orientation "Portrait … vertical layout" / "Landscape … horizontal", the
  * Scaling group ("Adjust to % normal size", "Fit to Pages) wide by tall", "Fit timescale to page(s)
  * wide: (option not available for Reports)"), and Paper size with the "Width: Displays the width of
- * the selected paper size" / "Height: …" read-outs. The Margins tab (:33101-33110) owns Top/Left/
+ * the selected paper size" / "Height: …" read-outs. The Margins tab (:33101-33109) owns Top/Left/
  * Right/Bottom and "Sample: Shows how the selected margins will appear on the printed page".
  *
  * Nothing here asserts that a label exists. Every scenario ends at the effect Help promises: the
@@ -447,7 +447,7 @@ async function main() {
       const state = await dialogState(page);
       assert(state.exists && state.open, "the dialog did not open from the File menu row");
       assert(state.title.length > 0, "the dialog has no title");
-      // Help :33745-33755 lists the dialog's tabs; CUBI implements Page and Margins, and the
+      // Help :33747-33756 lists the dialog's tabs; CUBI implements Page and Margins, and the
       // surface says so rather than showing tabs it cannot honour.
       assert(JSON.stringify(state.tabs.map((tab) => tab.id)) === JSON.stringify(["page", "margins"]), `tab strip is ${JSON.stringify(state.tabs)}`);
       assert(state.tabs[0].selected === "true" && state.tabs[1].selected === "false", `aria-selected is ${JSON.stringify(state.tabs)}`);

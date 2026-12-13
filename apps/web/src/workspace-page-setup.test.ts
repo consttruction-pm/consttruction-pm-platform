@@ -134,7 +134,7 @@ test("page setup defaults to the shipped A4 landscape and stays per user and pro
 });
 
 test("the paper read-outs come from one size table, turned by the orientation", () => {
-  // Help pages.txt:33783-33786: "Width: Displays the width of the selected paper size."
+  // Help pages.txt:33782-33783: "Width: Displays the width of the selected paper size."
   assert.deepEqual(paperSizeDimensions("A4", "portrait"), { widthMm: 210, heightMm: 297 });
   assert.deepEqual(paperSizeDimensions("A4", "landscape"), { widthMm: 297, heightMm: 210 });
   assert.deepEqual(paperSizeDimensions("Letter", "portrait"), { widthMm: 215.9, heightMm: 279.4 });
