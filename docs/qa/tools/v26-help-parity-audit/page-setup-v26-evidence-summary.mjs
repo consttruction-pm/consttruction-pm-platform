@@ -169,20 +169,23 @@ p("(`pages.txt:30296`, `:36870`: \"close the dialog box without saving changes\"
 p();
 p("## A background read that lands while the dialog is open (S9)");
 p();
-p("The document was reloaded with 1100 ms of emulated network latency so that the boot reads resolve");
+p("The document was reloaded with 1400 ms of emulated network latency so that the boot reads resolve");
 p(`*after* the dialog is on screen: ${byId.S9.fetchesWhileOpen} read(s) answered while it was open, the last`);
 p(`being \`${one(byId.S9.lastUrl)}\`. This is the class of render that used to answer a real pointer press`);
-p("with a node that had already been thrown away, so the run holds the button down across it deliberately");
-p(`for the ${Math.max(0, Number(byId.S9.pointerUpAt) - Number(byId.S9.pointerDownAt))} ms the document says the pointer was down`);
-p(`(down at ms ${code(byId.S9.pointerDownAt)}, up at ms ${code(byId.S9.pointerUpAt)}).`);
+p("with a node that had already been thrown away, so the run holds the button down until the shell has");
+p(`something to hold back: the press was kept down for ${Math.max(0, Number(byId.S9.pointerUpAt) - Number(byId.S9.pointerDownAt))} ms`)
+p(`(down at ms ${code(byId.S9.pointerDownAt)}, up at ms ${code(byId.S9.pointerUpAt)}), of which ${byId.S9.waitedForPark} ms`);
+p(`were spent waiting for the shell to report its first parked repaint.`);
 p();
 p(`With the mouse still down, the control being pressed was still the live node inside the dialog`);
 p(`(${code(byId.S9.pressedNodeLivesHere)}) and the dialog was still in the document's top layer`);
 p(`(${code(byId.S9.modalDuring)}); it was still showing the Margins tab (${code(byId.S9.tabBeforeRelease)}) with the`);
-p(`typed margin in hand (${code(byId.S9.typedTopDuring)}). ${byId.S9.writesHeld} rebuild(s) of this dialog were written`);
-p(`during that hold - the shell parks a render it would otherwise make, because a mouse-down node taken`);
-p("out of the document strands the click - and the parked repaint is the one that lands after the");
-p(`release: ${byId.S9.writesAfterRelease} of them, out of ${byId.S9.destructiveWrites} rebuild(s) of this dialog across the run.`);
+p(`typed margin in hand (${code(byId.S9.typedTopDuring)}). The shell parked ${byId.S9.deferredDuringHold} repaint(s)`);
+p(`while the button was down and wrote ${byId.S9.writesHeld} rebuilds of this dialog in that window: a render`)
+p("that would take the mouse-down node out of the document is held back, because Chrome then delivers");
+p("the release without a click. The park is not a loss - the shell replayed");
+p(`${byId.S9.flushedAfterRelease} held render(s) after the release, and ${byId.S9.writesAfterRelease} rebuild(s) of this`)
+p(`dialog landed from ms ${code(byId.S9.pointerUpAt)} onward, out of ${byId.S9.destructiveWrites} across the run.`);
 p(`The release moved the tab to ${code(byId.S9.tabAfterRelease)} - a click, not a stranded mouse-down - the`);
 p(`typed margin stayed ${code(byId.S9.typedTop)}, and the read's own value reached the page in the same`);
 p(`window (${code(one(byId.S9.dataDateCell))}).`);

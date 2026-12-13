@@ -378,6 +378,10 @@ function watchRead(page, tag) {
       writeLog: window.__cb29watch.writes.slice(-12),
       pressDownAt: window.__cb29watch.pressDownAt,
       pointerUpAt: window.__cb29watch.pointerUpAt,
+      // What the shell itself says it held back and replayed, so the scenario is not guessing from an
+      // absence of writes.
+      deferred: Number(document.querySelector("[data-desktop-host]")?.dataset?.desktopDeferredRenders ?? 0),
+      flushed: Number(document.querySelector("[data-desktop-host]")?.dataset?.desktopFlushedRenders ?? 0),
       destructiveWrites: window.__cb29watch.writes.filter((write) => write.destroysLive).length,
       fetchesWhileOpen: window.__cb29watch.fetchesWhileOpen,
       lastUrl: window.__cb29watch.lastUrl,
@@ -760,14 +764,14 @@ async function main() {
       return { before: before.css, after: after.css, storedTop: storedTopAfter };
     });
 
-    await scenario("S9", "a read that lands while the dialog is open does not rebuild it away from the person", async () => {
+    await scenario("S9", "a read that lands while the dialog is open does not rebuild it away, and a press held across it still clicks", async () => {
       new Function(RENDER_WATCH);
       await page.cdp.send("Network.enable");
       const installed = await page.cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: RENDER_WATCH });
       // The network is slowed so the boot reads are certain to resolve after the dialog is on screen.
       // In an unslowed window the page can be idle for the whole scenario, and "nothing disturbed the
       // dialog" would then be true of any code, fixed or not.
-      await page.cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 1100, downloadThroughput: -1, uploadThroughput: -1 });
+      await page.cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 1400, downloadThroughput: -1, uploadThroughput: 500000 });
       try {
         await page.reload(".cp-p6 #workspace", "workspace after a slowed reload");
         await openPageSetup(page, "menu");
@@ -801,15 +805,26 @@ async function main() {
         assert(!aim.error && aim.hit === "self", `held press target is ${aim.error ?? aim.hit}`);
         await pageEval(page, "(() => { window.__cb29watch.pressDownAt = null; window.__cb29watch.pointerUpAt = null; return true; })()");
         await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: aim.x, y: aim.y, button: "left", clickCount: 1 });
+        // Hold the button until the page says it received the press AND the shell says it parked a
+        // repaint. Waiting for the park, rather than for a write, is what keeps the scenario honest: an
+        // idle boot window would show no rebuild and no park alike, and would pass for the wrong reason.
+        const heldState = `(() => {
+          const host = document.querySelector("[data-desktop-host]");
+          return [
+            window.__cb29watch.pressDownAt,
+            Number(host?.dataset?.desktopDeferredRenders ?? 0),
+            window.__cb29watch.fetchesWhileOpen,
+          ];
+        })()`;
+        new Function(heldState);
         let waited = 0;
-        let landing = 0;
-        while (waited < 6000) {
-          landing = await pageEval(page, "(() => window.__cb29watch.fetchesWhileOpen)()");
-          if (landing >= 1) break;
+        let landing = await pageEval(page, heldState);
+        while (waited < 9000 && !(landing[0] !== null && Number(landing[1]) >= 1)) {
           await sleep(200);
           waited += 200;
+          landing = await pageEval(page, heldState);
         }
-        await sleep(500);
+        note("held press waited on the park", { waited, pointerDownAt: landing[0], deferred: landing[1], fetches: landing[2] });
         const during = await watchRead(page, "button still down, the read landed");
         note("state while the button is held", during);
         await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: aim.x, y: aim.y, button: "left", clickCount: 1 });
@@ -828,7 +843,9 @@ async function main() {
         const held = log.filter((write) => write.destroysLive && write.t >= down && write.t < up);
         const flushed = log.filter((write) => write.destroysLive && write.t >= up);
         assert(during.fetchesWhileOpen >= 1, `no background read resolved while the dialog was open (waited ${waited} ms)`);
+        assert(during.deferred >= 1, `the shell parked no repaint during the ${waited} ms the button was down, so the park went untested: ${JSON.stringify(during)}`);
         assert(held.length === 0, `the shell rebuilt the dialog ${held.length} time(s) while the button was down: ${JSON.stringify(held)}`);
+        assert(after.flushed >= 1, `the shell parked ${during.deferred} repaint(s) and replayed ${after.flushed}: the held render was lost`);
         assert(flushed.length >= 1, `the parked repaint never landed after the release, so the deferred render was lost: ${JSON.stringify(log)}`);
         assert(after.destructiveWrites >= 1, `no repaint of this dialog happened at all, so the carry went untested: ${JSON.stringify(log)}`);
         assert(during.pressedNodeLivesHere === true, `the repaint threw away the control being pressed (connected ${during.pressedNodeConnected})`);
@@ -849,6 +866,9 @@ async function main() {
           writes: after.writes,
           pointerDownAt: down,
           pointerUpAt: up,
+          waitedForPark: waited,
+          deferredDuringHold: during.deferred,
+          flushedAfterRelease: after.flushed,
           writesHeld: held.length,
           writesAfterRelease: flushed.length,
           destructiveWrites: after.destructiveWrites,

@@ -2246,6 +2246,7 @@ export function renderDesktopShell(
     // reads as a dead button. The newest state is held and rendered once the gesture is over.
     pendingShellRenders.set(host, { state, handlers });
     pendingShellHosts.add(host);
+    noteShellRender(host, "deferred");
     return;
   }
   pendingShellHosts.delete(host);
@@ -2980,12 +2981,28 @@ const DIALOGS_CARRIED_ACROSS_RENDERS = new Set(["page-setup"]);
 let pressesInCarriedDialog = 0;
 const pendingShellRenders = new WeakMap<HTMLElement, { state: DesktopShellState; handlers: DesktopShellHandlers }>();
 const pendingShellHosts = new Set<HTMLElement>();
+const shellRenderCounts = new WeakMap<HTMLElement, { deferred: number; flushed: number }>();
+
+/**
+ * The park is a decision the shell makes and nobody can see from the outside: the page simply does not
+ * change. It is reported on the host so a person (and the witness) can tell "nothing needed repainting"
+ * from "a repaint was held back".
+ */
+function noteShellRender(host: HTMLElement, kind: "deferred" | "flushed"): void {
+  const counts = shellRenderCounts.get(host) ?? { deferred: 0, flushed: 0 };
+  counts[kind] += 1;
+  shellRenderCounts.set(host, counts);
+  if (!host.dataset) return;
+  host.dataset.desktopDeferredRenders = String(counts.deferred);
+  host.dataset.desktopFlushedRenders = String(counts.flushed);
+}
 
 function flushPendingShellRenders(): void {
   for (const host of [...pendingShellHosts]) {
     pendingShellHosts.delete(host);
     const pending = pendingShellRenders.get(host);
     if (!pending || !host.isConnected) continue;
+    noteShellRender(host, "flushed");
     renderDesktopShell(host, pending.state, pending.handlers);
   }
 }
