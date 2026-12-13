@@ -336,6 +336,27 @@ test("File > Page Setup opens the dialog that writes the printed page", () => {
   }
   // The dialog is prefilled from the stored contract, not from a guess.
   assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="A4" selected>/);
+  // Help's dialog is a tabbed box (pages.txt:33747-33756), and the open tab is part of the
+  // submitted form so the Apply/OK pass can report which one the user was looking at.
+  assert.match(host.innerHTML, /<input type="hidden" name="pageSetupTab" value="page" data-page-setup-tab-field>/);
+  assert.match(host.innerHTML, /role="tablist"[\s\S]*?data-page-setup-tab="page" aria-selected="true"/);
+  assert.match(host.innerHTML, /data-page-setup-tab="margins" aria-selected="false"/);
+  assert.match(host.innerHTML, /<div data-page-setup-panel="page">/);
+  assert.match(host.innerHTML, /<div data-page-setup-panel="margins" hidden>/);
+  // "Width: Displays the width of the selected paper size" (:33782-33783): A4 landscape reads the
+  // long side as width, so the display comes from the paper table turned by the orientation.
+  assert.match(host.innerHTML, /<output data-page-setup-paper-width>297 mm<\/output>/);
+  assert.match(host.innerHTML, /<output data-page-setup-paper-height>210 mm<\/output>/);
+  assert.match(host.innerHTML, /<output data-page-setup-scaling-value>100%<\/output>/);
+  // The dialog states the whole contract in one line, so the read-out and the form cannot disagree
+  // about which page printing would use.
+  assert.match(host.innerHTML, /<output data-page-setup-contract>A4 landscape · 10\/10\/10\/10 mm · 100%<\/output>/);
+  // "Sample: Shows how the selected margins will appear on the printed page" (:33101-33109).
+  assert.match(host.innerHTML, /--cp-page-sample-ratio:297\/210;/);
+  assert.match(host.innerHTML, /data-page-setup-sample-text style="top:4\.76%;/);
+  assert.match(host.innerHTML, /<output data-page-setup-sample-label>297 mm × 210 mm · 277 mm × 190 mm<\/output>/);
+  // "Apply: Click to see your selections without closing this dialog box" (:33754).
+  assert.match(host.innerHTML, /<button type="submit" data-dialog-apply data-page-setup-apply>/);
 });
 
 test("View > Chart Box Template answers Help's letter and opens the sized box dialog", () => {
@@ -1873,7 +1894,12 @@ test("the rendered shell carries the Check Schedule sheet and the stored Page Se
     host as unknown as HTMLElement,
     {
       ...shellState({ hasActivities: true }),
-      pageSetup: { size: "Legal", orientation: "portrait", margins: { top: 20, right: 15, bottom: 20, left: 15 } },
+      pageSetup: {
+        size: "Legal",
+        orientation: "portrait",
+        margins: { top: 20, right: 15, bottom: 20, left: 15 },
+        scaling: { mode: "fit-pages", wide: 2, tall: 1 },
+      },
     },
     { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} },
   );
@@ -1883,6 +1909,15 @@ test("the rendered shell carries the Check Schedule sheet and the stored Page Se
   // The Page Setup dialog is prefilled from the stored contract, not the shipped default.
   assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="Legal" selected>/);
   assert.match(host.innerHTML, /name="pageSetupMarginTop" min="0" max="60" step="1" value="20"/);
+  // Scaling is prefilled the same way: the stored mode is the checked radio and its own number
+  // is in the box, so reopening the dialog cannot silently move the user back to 100%.
+  assert.match(host.innerHTML, /<div class="cp-dialog-scaling" data-page-setup-scaling="fit-pages">\s*<label class="cp-dialog-check"><input type="radio" name="pageSetupScalingMode" value="fit-pages" data-page-setup-scaling-mode checked>/);
+  assert.match(host.innerHTML, /name="pageSetupFitWide" min="1" max="20" step="1" value="2"/);
+  assert.match(host.innerHTML, /name="pageSetupFitTall" min="1" max="20" step="1" value="1"/);
+  // The modes that are not selected are disabled, so their stale numbers cannot be submitted.
+  assert.match(host.innerHTML, /name="pageSetupScalingPercent" min="10" max="400" step="1" value="100" disabled/);
+  assert.match(host.innerHTML, /data-page-setup-scaling="percent" aria-disabled="true"/);
+  assert.match(host.innerHTML, /<output data-page-setup-contract>Legal portrait · 20\/15\/20\/15 mm · fit 2x1<\/output>/);
 });
 
 /**

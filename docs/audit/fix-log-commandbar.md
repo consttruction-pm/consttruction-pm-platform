@@ -1417,3 +1417,146 @@ be read as clean, and other surfaces rendered by an extracted helper have not be
 witness edits the demo project's own milestone list through the product: it leaves `WBS-RPS-ROOT` holding the
 two probe rows it started from (`PB-ONE-1-1`, `PB-TWO-2-2`), stated in the committed contract rather than
 hand-restored.
+
+### CB-29 - File > Page Setup: a repaint nobody asked for could take the dialog out from under the pointer
+
+Help v26 gives Page Setup a chord, a dialog and a button split. The File-menu hot-key table lists
+"Alt-F, U … Page Setup" (`pages.txt:2043`) and the toolbar table says the command "Opens the Page Setup"
+dialog box (`:5310`, `File > Page Setup`). The dialog "contains the following tabs: Page tab …, Margins tab
+…, Header tab …, Footer tab …, Options tab … (not available for Reports)" and adds "Default: Click to use
+the default values." and "Apply: Click to see your selections without closing this dialog box."
+(`:33747-33756`). The Page tab is there "to specify the page orientation, scaling, and paper size"
+(`:33760-33761`) across the three scalings Help names - "Adjust to % normal size" (`:33768-33770`), "Fit to
+Pages) wide by tall" (`:33771-33773`), "Fit timescale to page(s) wide" (`:33774-33776`) - and a paper size
+whose "Width" and "Height" the dialog *displays* (`:33782-33783`); the Margins tab draws a "Sample: Shows
+how the selected margins will appear on the printed page" (`:33109`).
+
+`workspace-page-setup.ts` + the Page Setup form in `workspace-dialogs.ts` are that surface: A3/A4/A5/
+Letter/Legal/Tabloid (`:28`), portrait/landscape (`:31`), the three-mode scaling union (`:61-68`) bounded to
+10-400 % and 1-20 pages (`:73`, `:76`), margins 0-60 mm (`:70`), one storage key per user and project
+(`:25`, `:130`), and `pageSetupCss` (`:243`) which emits the `@page` rule plus a `zoom` on the print target
+`.cp-p6 #workspace` (`:79`) - the rule the browser's print pass actually consumes. `resolvePrintZoom`
+(`:281`) turns a fit mode into a percent from `measurePrintSurface` (`:316`), so "fit 2x2" is computed
+against the page in front of the person rather than a constant in this file. The chord binding is
+`workspace-desktop-shell.ts:743`. Two of Help's five tabs are on the surface, and the register says so:
+`help-toolbar-parity.tsv` row 92 is `PARTIAL` (Header/Footer/Options are CB-30/CB-31), and row 93 stays
+`GAP` because Help's Print Setup text is "you can select a printer and define printer properties"
+(`:5320-5325`) and CUBI has no printer-selection surface.
+
+What this unit had to fix was not a field, it was a class. A render the user did not cause - a boot
+`loadActive*` read resolving, the automatic P6 layout-revision repaint - writes `host.innerHTML` in
+`renderDesktopShell`, which throws away the `<dialog>` node that is on screen. On the page that reads as a
+tab snapping back to Page and typed numbers vanishing; for a pointer gesture already in flight it reads as
+a dead button, because pointerdown, mousedown, pointerup and mouseup all reach the same node and no `click`
+follows: Chrome does not deliver a click to a mouse-down node that was taken out of the document. A modal
+`<dialog>` also lives in the document's top layer, so putting the old node back is not enough - the first
+attempt (`a04680ca4`) swapped the node into the new tree and run 3 failed at S3 with `press
+[data-page-setup-apply] would land on p.cp-detail-hint`, the page painting over a dialog that looked open.
+
+`845289846` changed the shape of the carry: move the content, not the node. `renderDesktopShell` looks up
+the open dialog of a carried kind (`:2224-2226`; `DIALOGS_CARRIED_ACROSS_RENDERS = new Set(["page-setup"])`
+at `:2972`) only when the render was not user-caused, and after the rebuild transplants the live dialog's
+child nodes into the dialog this render just built (`:2302-2313`), restoring its scroll offset and focused
+control, then lets the existing reopen path call `showModal()` - which is what returns it to the top layer.
+`4b9d68dbd` added the second half: while a pointer is down inside a carried dialog
+(`pressesInCarriedDialog`, counted by capture-phase listeners at `:2960-2963` through `carriedDialogOf` at
+`:3017-3021`), a background shell render is parked with the newest state winning (`:2243-2250`) and replayed
+one macrotask after the release (`:3010-3015`), so Chrome's click is never stranded. `11e114833` made the
+park observable - an absence of writes cannot be told apart from an idle boot window - by reporting
+`data-desktop-deferred-renders` / `data-desktop-flushed-renders` on the host (`:2991-2998`), which is what
+S9 is scored on now.
+
+The button split was a separate defect in the same dialog. The host reopened Page Setup after every notify,
+so the render Apply needs also undid OK's close and OK read as a button that did nothing. `36364bc30` gave
+the host its own keep-open split: `workspace-desktop-shell.ts:3658` derives `keepOpen` from whether the
+submitter is inside `[data-dialog-apply]`, closes when it is not (`:3671`), and reopens only when it is
+(`:3806`), with `main.ts:5026-5031` taking the flag from the handler - Help gives Apply that contract
+(`:33756`) and gives OK no such thing.
+
+The witness is `apps/web/e2e/page-setup-v26.mjs` (contract `cubi-page-setup-v26.v1`), 9 scenarios scored on
+the served build through CDP, on `eaa91b13dc5bf30ef30db2327fae8736a03c962b` after main was merged in
+(bundle fingerprint `8f3d2e416944fcc2` over 5 bundles, each hashed on disk and again as the preview served
+it, 0 served differently; 0 exceptions, 0 console errors, 0 API failures; `gitHead` equals the tested code).
+S1 opens the tabbed dialog from the File menu row (`["page","margins"]`) and reads
+`A4 landscape · 10/10/10/10 mm · 100%` with the paper displayed as 297/210 mm. S2's hit-verified click on
+the Margins tab moves the submitted tab field to `margins` and draws the sample as `297 mm × 210 mm ·
+277 mm × 190 mm` at insets 4.76/3.37 %, i.e. the landscape sheet, not a portrait page inside it. S3 types
+150 and Applies: the dialog stays open, `zoom: 150%` lands on `.cp-p6 #workspace`, and one
+`cubi:workspace-page-setup:v1:preview-planner:preview-rps-01` key is written. S4 resolves `fit-pages 2x2`
+to 147.04 % where the recomputation from that paper, those margins and the measured 1424x606 px surface
+says 147.04 %, and the same selection applied twice gives the same number - which is what shows the
+measurement is taken from unscaled content and does not feed on its own zoom. S5 reloads the document for
+real (`Page.reload`) and finds 147.04 % still on the rule and `fit 2x2` in the reopened dialog. S6 Default
+returns `A4 landscape · 10/10/10/10 mm · 100%` and drops the zoom rule entirely, because 100 % needs none.
+S7 submits margins 5/6/7/8 as `margin: 5mm 6mm 7mm 8mm`, with the sample at 283x198 mm and OK storing the
+whole page object. S8's Cancel closes the dialog and leaves that rule byte-identical with stored top 5; the
+button is `type="button"`, so no submit reaches the apply path at all - the same contract Help gives Cancel
+elsewhere in this dialog family (`:30296`, `:36870`: "close the dialog box without saving changes"). S9 is
+the class this unit was really about: the document is reloaded with 1400 ms of emulated latency so the boot
+reads answer after the dialog is up (12 did, the last `…/p6/cost-accounts`), and the press is held - mouse
+down at 19209 ms, up at 21163 ms, 600 ms of that waiting for the shell to report its first park. During the
+hold the shell parked 2 repaints and rebuilt this dialog 0 times; the pressed control was still the live
+node inside a `:modal` dialog still showing Margins with the typed 9 mm in hand. After the release the
+shell replayed 1 held render and wrote 3 rebuilds, the tab moved `margins`→`page` - a click, not a stranded
+mouse-down - the typed margin stayed 9, and the read's own value reached the status bar
+(`تاریخ داده: 2026-10-12`). `summary.md` beside the artifact is that `page-setup-v26.json` rendered by the
+committed `page-setup-v26-evidence-summary.mjs`, which aborts on a failed scenario, an exception, a console
+error, an API failure, a non-commit `testedCodeSha`, `gitHead` that is not the tested code, a frame the
+directory lacks, a bundle served differently from this checkout's build, or a missing scenario out of S1-S9.
+
+Five harness defects had to be repaired before those numbers meant anything, each fixed at the harness
+rather than worked around, because each was the harness misreporting the page. `304dbe565` taught S9 to
+score the park at all: the watch now records, per write, whether it destroyed the live dialog, plus the
+press timestamps and the host counters. `09a760ce0` came from run 5 failing with "the shell rebuilt the
+dialog 2 time(s) while the button was down": a scratch probe (`cb29-s9c-probe.mjs`) showed a write carried
+`presses: 0` at t=19483 while the page's own `pointerdown` arrived at 19919 - CDP
+`Input.dispatchMouseEvent` is delivered about 628 ms after it is sent on a booting page - so the harness had
+been scoring a window the page never experienced; the hold is measured from the page's events now.
+`0f6489e6f` fixed an assertion that read `.hidden` off two-element arrays, so run 6 reported "the held press
+did not switch the tab" on a run in which it had: the panels are recorded as `{id, hidden}` and both are
+named in the claim. `11e114833` retired a timing lottery - run 7 failed "the parked repaint never landed"
+because the hold began 816 ms after the last boot-burst write, so no render had been requested inside it -
+by scoring on the shell's own counters and slowing boot reads to 1400 ms. `8b2ece659` resolves
+`CUBI_TESTED_CODE_SHA` to a full commit before the run: run 8 passed 9/9 with an abbreviated SHA and the
+committed renderer was right to refuse it. `c0e1efc02` had earlier taught the renderer the Cancel scenario,
+and `8c97a60be` moved register rows 92/93 and repaired the gate scripts on this head.
+
+Local gates on the final head (`eaa91b13d`, main merged in): `npm test` exits 0 - `tsc -p tsconfig.test.json`
+clean, `tsx --test src/*.test.ts` 2140 tests / 2140 pass / 0 fail, `node --test preview-server.test.mjs`
+16 / 16 pass. `scan-shortcut-catalogue.mjs --check` prints `CHECK OK: 26 shortcut rows match
+DESKTOP_SHORTCUTS.` The merge brought 67 files from main, of which two are web files
+(`apps/web/src/main.ts` and an unrelated e2e harness); `main.ts` is a union - 4 hunks from this unit, 9 from
+main's RES-006 - verified against the `merge-tree` result before the merge commit, and the witness was then
+re-run on the merged tree rather than carried over from the pre-merge head, which is why the bundle
+fingerprint changed (`8f3d2e416944fcc2`, `main.bundle.js` 5283075 bytes) and why `gitHead` in the committed
+artifact is the PR head. The 16 Python files main contributed are main's own content, unchanged by this
+branch and already gated there; no Python interpreter is on this shell's PATH, so they were not re-swept
+here. Free RAM was measured before each browser launch (1739 MB and 1987 MB this round, against the 1500 MB
+precondition).
+
+That re-run also closed a register drift this branch had itself introduced. `help-toolbar-parity.tsv` is a
+generated file - `build-toolbar-parity.mjs` derives `parity` and `note` from `toolbar-verdicts.tsv` - and
+`8c97a60be` edited rows 92/93 of the ledger without moving the verdict rows, so `--check` was red on that
+head even though the ledger read correctly. `toolbar-verdicts.tsv:92` now carries `PARTIAL` with the witness
+reason and `:93` carries the `GAP` reason, and the ledger was regenerated from them: `--check` reports
+`toolbar parity matches the register: 139 Help rows, 139 verdicts.` with the counts MATCH 80 / PARTIAL 19 /
+GAP 24 / ENTERPRISE_SCOPE 7 / DOCUMENTED_DIVERGENCE 5 / P6_DESKTOP_ONLY 4, and the regeneration's only
+effect on the ledger is row 92's note text. One inherited piece travels with this branch that is not CB-29's
+work: `a9003994a` was a pre-restart checkpoint of the whole dirty `cb20-portfolio` checkout, so
+`apps/web/src/scenario-difference-report.ts` and its test carry that file's unrelated changes; they are
+covered by the 2140-test gate above and are named here rather than presented as part of this unit.
+
+Named gaps this unit does not close, recorded so the next row cannot inherit them as silence. Help's Page
+Setup dialog has five tabs and CUBI has two: the Header (`pages.txt:32468`), Footer (`:31594`) and Options
+(`:33649-33682`) tab sections are on paper only, and they are absent from the surface rather than rendered
+dead, which is why row 92 is PARTIAL and not MATCH; that is CB-30. Row 93 stays GAP - Help's Print Setup
+"you can select a printer and define printer properties" (`:5320-5325`) has no CUBI surface at all, and the
+browser's print dialog stands in; that is CB-31 and it is a divergence candidate, not a parity claim. Help
+also says the available paper sizes "correspond to the installed printer, or the printer you select"
+(`:33779-33781`); CUBI's list is the fixed six in `workspace-page-setup.ts:28` because nothing here reads a
+printer. And the carry is deliberately narrow: `DIALOGS_CARRIED_ACROSS_RENDERS` holds only `page-setup`, so
+every other desktop dialog can still be rebuilt away from under a held press - the mechanism is central, but
+widening it is a separate unit with its own witness (task: audit the other dialogs for the same class).
+Nothing in this unit shows a sheet of paper coming out of a printer: what is verified is the `@page` and
+`zoom` contract the print pass consumes.
+

@@ -111,6 +111,7 @@ import {
   applyPageSetup,
   readPageSetup,
   writePageSetup,
+  type PageSetupTab,
 } from "./workspace-page-setup.js";
 import {
   defaultScheduleCheckSettings,
@@ -524,6 +525,12 @@ function storePageSetup(projectId: string, setup: ReturnType<typeof currentPageS
   writePageSetup(activeWorkspaceUserId, projectId, setup);
   applyPageSetup(setup);
 }
+/**
+ * Which Page Setup tab is showing (Help p.111 gives the dialog a tab strip). Session-only like the
+ * Check Schedule tab: the paper is stored, but where the user was standing in the dialog is not a
+ * print contract.
+ */
+let pageSetupTab: PageSetupTab = "page";
 /**
  * Tools > Check Schedule (Help p.34): the parameter sheet persists like Page
  * Setup, but the produced report is a session artefact - it belongs to one
@@ -4959,6 +4966,7 @@ function renderApp(
       // Reading it here also re-applies the rules, so a restored session prints the
       // way the dialog last left it even when the user never opens it again.
       pageSetup: currentPageSetup(state.context.project_id),
+      pageSetupTab,
       // Tools > Check Schedule (Help p.34): the sheet is per user and project;
       // the report is this session's, produced by the real schedule engine.
       scheduleCheck: (() => {
@@ -5008,11 +5016,19 @@ function renderApp(
       onLayoutOptions: applyLayoutOptions,
       // Page Setup is browser-local too: store the paper contract, write the @page
       // rules the print pass reads, then re-render so the dialog reopens with the
-      // values the user just applied.
-      onPageSetup: (setup) => {
+      // values the user just applied. Help p.111 "Apply: Click to see your selections
+      // without closing this dialog box" adds one more step: the rules are re-applied
+      // after this render, because a fit-to-pages number measured before the surface was
+      // rebuilt measures the page the user has just changed.
+      // The reopen belongs to Apply alone. The shell closes the dialog before it notifies for every
+      // other button, so reopening here undid OK: the press applied the contract and the dialog was
+      // on screen again in the same tick, which is why OK looked ineffective.
+      onPageSetup: (setup, tab, keepOpen) => {
+        pageSetupTab = tab ?? pageSetupTab;
         storePageSetup(state.context.project_id, setup);
         renderAppPreservingDrafts(container, state, persistence);
-        openDesktopDialog(desktopHost, "page-setup");
+        applyPageSetup(setup);
+        if (keepOpen) openDesktopDialog(desktopHost, "page-setup");
       },
       /**
        * Tools > Check Schedule. "run" saves the sheet, runs the authoritative
