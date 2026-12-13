@@ -3383,7 +3383,7 @@ inspected, no environment variable read by name or value, no database connection
 Vercel setting, alias or deployment touched. The audited section stays exactly as written;
 every correction lives in this row as a proposal.
 
-## 2026-12-13 20:35Z -> 21:43Z — the production witness arrives: gate == landing == served at one blob, the session cycle closed on the live deployment, and the throttle and rotation clauses observed rather than argued
+## 2026-12-13 20:35Z -> 22:39Z — the production witness arrives: gate == landing == served at one blob, the session cycle closed on the live deployment, and the throttle and rotation clauses observed rather than argued
 
 **Authorization.** The owner issued full Production management rights (Read / Write / Admin,
 including reading values, creating, editing and deleting data and changing settings) at 20:27Z on
@@ -3423,19 +3423,59 @@ that the row above says it "does not re-derive" is still live in the readiness p
 `revision` drift entry under `policy: report`, which is why the deployment is ready rather than
 blocked; the pair is *observed*, not *resolved*.
 
-**The three runtime documents are one byte string, and `/app/` no longer redirects anywhere.**
-Fourteen anonymous GETs inside the pass that ran 20:35:06Z-20:36:53Z (sum of their own measured durations 16.4 s, @`prod-witness-0200.json` `http`): `/login`, `/app/`
-and `/workbench/` each answer 200 with the identical 22,054-byte body, sha256 prefix
-`d9c226465e6e6488`, `cache-control: no-store`; `/` is 5,063 bytes
-(`164f8f273b2faeb0`), `/platform/` 7,857 (`d4f47e9e9bac4898`), `/pricing/` 9,866
+**The three "runtime documents" are one document reached three ways, and the instrument that said
+otherwise followed its own redirect.** Fourteen anonymous GETs inside the pass that ran
+20:35:06Z-20:36:53Z (sum of their own measured durations 16.4 s, @`prod-witness-0200.json` `http`) used
+`urllib.request.urlopen`, which follows 301/302 by default, and that artifact stores the *final* URL in its
+own `redirect_url` column. Read that column and the pass contradicts its own status codes: `/login` is 200
+at `/login`, while `/app/` is 200 only after landing on `/login?next=/app%3Fview%3Dlive` and `/workbench/`
+only after landing on `/login?next=/workbench`. A direct probe at 22:38:26Z-22:39:05Z with
+`curl --no-location` over 3 hostnames x 8 paths (@`prod-app-redirect-probe-1797201506.json`) settles it on
+the production deployment this row witnessed, `dpl_3ohQXhANzwko3havhA7c8xUNqJUx` (`68d744da5`): `/app` and
+`/app/` answer **302** with `location: /login?next=/app%3Fview%3Dlive` and `/workbench/` **302** with
+`location: /login?next=/workbench`, each a 0-byte body under `cache-control: no-store` and exactly one
+`HTTP/` header block, so nothing was followed and nothing was chained. The same 302s repeat byte-for-byte on
+the successor deployment and on the alias. So the `22,054`-byte body and prefix `d9c226465e6e6488` at three
+paths are the sign-in document arriving three ways, not one document served in place. This is the identical
+instrument defect the `2026-12-11 09:08Z -> 2026-12-12 00:15Z` row recorded for the preview alias at
+`1e09e5d30`, down to the same `Location` string (lines 2455-2458 of this document), which is the strongest
+reason to fix it here rather than leave it in print. What survives the correction is the security claim at
+its real strength: an anonymous `/app/` cannot reach the workspace on the production alias because the edge
+redirects it to sign-in before the runtime is asked - a stronger statement than serving the gate in place.
+The older published-pages row was right that a visitor to `/app/` is moved and wrong about where: the target
+is this origin's `/login` with a `next` parameter, not the Render demo runtime.
+
+**What the same pass does establish, path by path.** Twelve of those fourteen requests carry a
+`redirect_url` equal to their own request URL, so they are served where they are asked: `/` 5,063 bytes
+(`164f8f273b2faeb0`, 0.95 s), `/platform/` 7,857 (`d4f47e9e9bac4898`), `/pricing/` 9,866
 (`035cd6bcdfad9093`), `/help/` 7,968 (`8c1034540a5a8be8`), `/faq/` 7,726 (`e58b56a6b3d2db32`),
-`/terms/` 7,749 (`f4d5b7a9c2203ebf`), `/privacy/` 7,745 (`5d50672b41d75eb5`),
-`/environments/` 15,932 (`e20739c86e878d49`) — all with `cache-control: public, max-age=0,
-must-revalidate` — and `/api/session` unauthenticated is 401, 107 bytes (`8cd2d9003e3f5cd1`) with
-`SESSION_REQUIRED`. No `Location` header appeared on any of the fourteen. This is the production side
-of the `/app/` claim: the published-pages row that told a visitor `/app/` leaves for the Render demo
-runtime does not describe the alias at this blob, where the path is served in place as the same
-session-gated document as `/login`.
+`/terms/` 7,749 (`f4d5b7a9c2203ebf`), `/privacy/` 7,745 (`5d50672b41d75eb5`) and `/environments/` 15,932
+(`e20739c86e878d49`) all under `cache-control: public, max-age=0, must-revalidate`, and the unauthenticated
+`/api/session` a 401 of 107 bytes (`8cd2d9003e3f5cd1`) whose body is `SESSION_REQUIRED`. `/login` itself is
+200 in place, 22,054 bytes, `cache-control: no-store`.
+
+**The path fingerprints belong to the deployment, not to the commit.** The probe re-ran four of those
+in-place paths on both production deployments of these three hours. Byte lengths are identical and content
+is not: `/` reads `164f8f273b2faeb0` at `dpl_3ohQXhANzwko3havhA7c8xUNqJUx` (`68d744da5`) and
+`bd2e4700f78c57b3` at its successor, `/help/` `8c1034540a5a8be8` then `8a3d3a5a8379736b`, `/platform/`
+`d4f47e9e9bac4898` then `12305241f237905e`, while `/login` (`d9c226465e6e6488`) and `/environments/`
+(`e20739c86e878d49`) are byte-stable across both. Equal length with different bytes across a docs-only merge
+means something per-deployment is stamped into those pages; this row records the observation and claims
+nothing about which field. Consequence for every hash above: read it as this deployment at this minute. The
+served-head claim therefore rests on `meta.githubCommitSha`, never on a body hash.
+
+**The equality is a moment, and the next one holds too.** #2429 landed and the alias moved to
+`dpl_9dCmuKBEkyjS3PvHV2de8DDP5zG7`: `target production`, `state READY`, created 2026-12-13T22:21:20Z, ready
+22:23:19Z, `duration.timeToReady = 116,240 ms`, build `bld_r66y1r5hr` (`@vercel/vc-build`, one build), commit
+`cb03f0cad597e4953c3fd875374f3f8e3f4abcc1` on ref `main` (@`dep-ls-now.json`, @`prod-reread-0300.json`
+`reads.inspect` taken 22:29:34Z-22:30:11Z). At that head `/api/health/live` is the same 15 bytes
+(`a29ee2b15c494311`) and `/api/health/ready` the same 491 bytes (`6e27ccfc997ea148`) - `version 51`,
+`tables 154`, the same open `fd930754ba53` / `31e9fec9fa71` revision-drift entry - and `/app/` is the same
+302. So gate == landing == served held at 20:35Z-21:43Z at `68d744da5` and holds again at 22:29Z at
+`cb03f0cad`; no row in this register describes "the" served head past the minute in its own heading. One
+instrument note: `vercel alias ls` returned rc 0 with zero entries matching this alias in that read
+(@`prod-reread-0300.json` `reads.alias_ls`), so the binding is not claimed from it - the deployment's own
+`aliases` field naming the git-main host, plus the GETs above, are the evidence.
 
 **The session cycle is witnessed on production, and revocation is proven by replay.** At
 21:02:27Z-21:03:13Z, against the host above and the tenant the register names: `GET
@@ -3522,7 +3562,9 @@ the HttpOnly cookie with a `#HttpOnly_` line prefix that this instrument's parse
 name-plus-prefix pair for both cookies is the earlier cycle's (@`e2e-login-prod-68d744da5-1797195793.json`).
 
 **Constraints held.** Three session create/revoke cycles against production, nine failing logins, no
-other POST/PUT/PATCH/DELETE to any origin; no project, activity, document or task row created or
+other POST/PUT/PATCH/DELETE to any origin; every other request in this row is an anonymous GET - fourteen
+followed reads, twenty-four uncrossed `--no-location` reads across three hostnames, and six more in the
+re-read after #2429 landed; no project, activity, document or task row created or
 changed; no environment variable created, edited or deleted (the inventory is a read of names,
 types, targets and value hashes); no alias, domain, deployment promotion, rollback or redeploy; no
 secret, token, cookie value or DSN in any artifact or in this document; no force-push and no local
