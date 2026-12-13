@@ -1,0 +1,25 @@
+files in scope 34 | cites 494
+anchor on the cite's own line (today's rule finds it) : 34
+anchor on the cite's own line, refused by the rule    : 24
+anchor on an earlier line of the same paragraph       : 41
+anchor on a later line of the same paragraph          : 40
+anchor text split across a line break                 : 1
+
+   anchor-earlier-line src/construction_pm/scenario_api.py:38 | corpus 15418-15424 | p.24's FAQ makes it a read-only field of the reflection's | anchor on line 22
+   anchor-earlier-line src/construction_pm/scenario_diff.py:116 | corpus 15563-15566 | "record survives only while the reflection is kept ( | anchor on line 114
+   same-line-anchor-refused src/construction_pm/scenario_diff.py:253 | corpus 15492-15493 | Help p.21 gives check boxes to activity rows (corpus | cites on line 2
+   same-line-anchor-refused src/construction_pm/scenario_diff.py:254 | (15508-15509) | marks every changed one by default (15508-15509), wh | cites on line 1
+   anchor-earlier-line src/construction_pm/scenario_merge.py:25 | at 15554 | * **Refusals** (p.21 note, p.25 FAQ). The merge needs projec | anchor on line 21
+   anchor-earlier-line src/construction_pm/scenario_merge.py:25 | at 15554 | * **Refusals** (p.21 note, p.25 FAQ). The merge needs projec | anchor on line 21
+   anchor-earlier-line src/construction_pm/scenario_merge.py:47 | at 15610 | * **What a merge does not do** (p.113, p.22, p.23, p.25). Ac | anchor on line 45
+   anchor-earlier-line src/construction_pm/scenario_merge.py:47 | at 15610 | * **What a merge does not do** (p.113, p.22, p.23, p.25). Ac | anchor on line 45
+   anchor-earlier-line src/construction_pm/scenario_merge.py:47 | at 15610 | * **What a merge does not do** (p.113, p.22, p.23, p.25). Ac | anchor on line 45
+   anchor-earlier-line src/construction_pm/scenario_merge.py:47 | at 15610 | * **What a merge does not do** (p.113, p.22, p.23, p.25). Ac | anchor on line 45
+   anchor-earlier-line src/construction_pm/scenario_merge.py:52 | at 15610 | * **Identity changes** (p.21 note). A changed Activity ID yi | anchor on line 45
+   same-line-anchor-refused src/construction_pm/scenario_merge.py:2010 | at 15610 | 15576-15577, sheet footer `Page 23 of 61` at 15610). | cites on line 1
+   anchor-earlier-line src/construction_pm/scenario_merge.py:2011 | at 15610 | until SC-18 measured it: p.22's body is the After-me | anchor on line 2010
+   anchor-earlier-line src/construction_pm/scenario_merge.py:2016 | at 15554 | "(G57535-02 p.23)." | anchor on line 2012
+distance histogram (lines from the cite to its nearest paragraph anchor)
+  earlier line : 0-line:0 1-line:15 2-line:6 3-line:4 4-line:7 5-line:5 6-line:4
+  later line   : 0-line:0 1-line:22 2-line:9 3-line:0 4-line:2 5-line:0 6-line:7
+  adjacent either way : 37 | same-line-but-refused: 0
