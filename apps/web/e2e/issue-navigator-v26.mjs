@@ -211,6 +211,9 @@ async function armRow(page, issueId) {
   const clicked = await page.evaluate(`(() => {
     const row = document.querySelector('[data-issue-navigator-dialog] [data-issue-nav-row][data-issue-id=${JSON.stringify(issueId)}]');
     if (!row) return false;
+    // A row below the fold arms exactly as well as one on screen, so a screenshot taken after the
+    // click would frame the same rows as before it; the witness centers the row it is about to assert.
+    row.scrollIntoView({ block: "center" });
     row.click();
     return true;
   })()`);
@@ -532,9 +535,11 @@ async function main() {
         `priority filter rows ${JSON.stringify(state.rows.map((row) => [row.issue, row.priority]))}`);
       assert(state.rows.some((row) => row.issue === foreignIssue),
         "the critical witness row dropped out of its own priority filter");
+      // Captured while the filter is still applied: after the clear the table is the same list
+      // scenario 03 already frames, so the PNG would document nothing about this clause.
+      await capture(page, "04-navigator-filters");
       await page.setSelect('[data-issue-navigator-dialog] [data-nav-filter="priority"]', "");
       await waitNavigatorIdle(page);
-      await capture(page, "04-navigator-filters");
       return { statusRead: statusRead.url, searchRead: searchRead.url, ownerRead: ownerRead.url, placeholder: state.searchPlaceholder };
     });
 

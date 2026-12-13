@@ -94,11 +94,29 @@ narrowing the row to one project.
 
 ## 2. Clause by clause: what Help says, what the code now does
 
-Filled from the built head; see §4 for the transcript each claim points at.
+Each row is one clause quoted in §1. "Proof" names the artifact in this directory that carries the
+assertion; §4 records the transcripts themselves and the counts they contain.
 
 | clause (from §1) | product behaviour built | proof |
 | --- | --- | --- |
-| to be filled | to be filled | to be filled |
+| 1.1 "Choose Tools, Issue Navigator." | The desktop Tools menu carries `tools.issue-navigation`, and choosing it opens a real `<dialog>` appended to `document.body` with class `cp-desktop-dialog cp-issue-navigator-dialog cp-modal-register`, labelled by `#cp-issue-navigator-heading`, whose heading reads "Issue Navigator" / "ناوبری مسئله". | `browser-witness-transcript.txt` scenario 02; `client-tests-2026-12-13.txt` (`workspace-issue-navigator.test.ts`) |
+| 1.2 "Issue Navigator table: Lists open issues (and associated details)" | The window's first read sends no `state` parameter, and the server's default status set is `ISSUE_OPEN_STATUSES` = {open, in_progress}; a `resolved` record is absent until the override is used. | `tests/test_p6_issue_navigator_routes.py::test_navigator_defaults_to_open_work_and_state_all_adds_the_rest`; browser 02/03; served witness "the default scan is the open vocabulary only" |
+| 1.2 "Display Options bar: Lists options for changing the issues display" | The options bar holds the resolved/closed override checkbox plus scope, status, priority, type, owner, free-text search and Reload. Each change re-reads the register rather than filtering the rendered rows, a cleared field is sent as no filter at all, and a control changed while a read is already in flight is applied when that read settles instead of being dropped. | browser 03/04/05; `workspace-issue-navigator.test.ts` "a cleared filter re-reads…" and "a filter changed while a read is in flight…" |
+| 1.2 the buttons "display the selected issue's details in the window that owns them" | Footer buttons are gated on the row's own links: Activities needs `activity_id`, WBS needs `wbs_id`, Issue Details needs a selected row. A disabled button says why in its `title` ("The selected issue has no link for this view.") instead of failing silently. | browser 06 (arming) and 07/08/09 (jumps); `workspace-issue-navigator.test.ts` |
+| 1.2 the same clause, read as "the details are then visible" | Every hand-off closes the modal *before* it asks the shell for the record: `showModal()` would otherwise park a dialog over the window the jump opened, and closing after the hand-off would return focus to the control that opened the dialog and snatch it off the row the jump had just selected. | browser 07/08/09 each wait for `[data-issue-navigator-dialog]` to be gone; `workspace-issue-navigator.test.ts` "a jump dismisses the modal before it hands the record to the shell" |
+| 1.5 the destination window is the one that owns the record | The reveal rebuilds from the last painted state, not from the state its own closure captured, so activating the Activities or WBS window survives the selection render that follows it; and a jump parked for a project the shell has not read yet is claimed by the register that ends up on screen, after the repaints a project switch goes through. | browser 07/08 (`data-active-menu`) and 09 (`[data-issue-row].is-selected` after the tab switch); `apps/web/src/main.ts` `revealFindHit`, `apps/web/src/workspace-issues.ts` `reload` |
+| 1.1/1.2 jump into the Activities window | The jump does not redraw an activity table: it selects the owning project when the row came from another one, then runs the existing reveal path `revealFindHit(menu, {key:"activity:<id>"})`, so the row lands `is-selected`, `aria-selected="true"` and focused in the schedule view. | browser 07 |
+| 1.1/1.2 jump into the Work Breakdown Structure window | Same hand-off with `key:"wbs:<id>"`; the asserted marker is `[data-wbs-id].is-selected` in the WBS view after the window is made active. | browser 08 |
+| 1.1/1.2 "Issue Details … in the Project Issues window" | `requestIssueReveal(projectId, issueId)` returns `revealed` when that project's register is mounted and `queued` when it is not, and the register consumes the parked request on mount. The cross-project case switches the project tab first, so the row that opens belongs to the issue's own project. | browser 09; `workspace-issue-navigator.test.ts` |
+| 1.2 "including project issues, if any" + the matrix's plural | One `GET /api/p6/issue-navigator` scan covers every project the session's own `/api/projects` list returns; each row carries `{tenant_id, project_id, project_revision}` in its own `scope`, rows order by project then issue id, and `listed_by_project` counts per project. | served witness (whole transcript); browser 02/12; routes tests 1/5 |
+| 1.2 a project the read cannot reach | A named project that is not visible answers as `skipped: [{project_id, error: "PROJECT_NOT_VISIBLE"}]` with HTTP 200, and a visible-but-unreadable one as `PROJECT_NOT_READABLE`; the register still answers for the projects it could open, and the window's summary names the skip. | routes `test_navigator_narrows_to_named_projects_and_keeps_an_unreachable_one_as_a_row`; served witness "an unlisted project answers as its own skip row" |
+| 1.4 "navigate to specific areas of the module to view different issue details quickly" | The window is reachable without the mouse path: Alt+T then I opens it through the Tools accelerator, and the row commands are one click from a selected row. | browser 10; `apps/web/src/workspace-desktop-shell.test.ts` (the row keeps `accessKey: "i"` and now carries `command: "tools.issue-navigation"` with no `window`); `docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` row `ENG-KEY-K096`, whose letter binding this unit keeps and whose *destination* it changes — see D8 |
+| 1.5 the destination windows "can customize the columns … group, sort, and filter" | The navigator reuses the existing Project Issues register as the destination; it introduces no second register, so the record opened by a jump is the one the row's own project already governs. | browser 09; `apps/web/src/workspace-issues.ts` reveal binding |
+| the stored vocabularies (`ISSUE_STATUSES`, `ISSUE_PRIORITIES`, `ISSUE_TYPES`) | A filter value outside the stored vocabulary is refused with HTTP 400 and a stable code (`INVALID_STATE_FILTER`, `INVALID_STATUS_FILTER`, `INVALID_PRIORITY_FILTER`, `INVALID_ISSUE_TYPE_FILTER`); the check is case-sensitive because the stored values are the codes, and an empty field is no filter. | routes `test_navigator_refuses_an_unknown_filter_with_a_stable_code`; served witness refusal block |
+| the read is bounded, not infinite | `limit` is clamped to the aggregated-read bound (default 200, maximum 1 000), the store fetches `limit + 1` rows, and `truncated` reports that rows exist beyond what was returned rather than the client guessing from a full page. | routes `test_navigator_reports_a_cut_instead_of_hiding_rows_beyond_the_page`; served witness truncation checks |
+| 1.2 "Tracking" / "Resources" / "Notify" | Not built in this unit: the tracking-layout and resource-detail paths are separate matrix rows and email is not a product capability here. Recorded as decision **D4**, not left implicit. | §5 D4, §7 |
+| 1.6 "Show the Issue Navigator dialog at startup" | Not built: no user-preference key was introduced for it. Recorded as decision **D6**. | §5 D6, §7 |
+
 
 ## 3. The gap as measured on `de337f608`, before any change
 
@@ -120,10 +138,190 @@ inspection:
   "/p6/issues" in path`, and `src/construction_pm/http/project_lifecycle_routes.py:7762` parses the
   same prefix. `src/construction_pm/preview/server.py` contains no `issue` string at all; the preview
   wires the API object in `src/construction_pm/preview/runtime.py:2402` and hands it to the route
-  layer at `2700`. So a cross-project list has no source today, and `deployment/production_runtime.py:2024`
-  records that `/p6/issues` stays `ROUTE_NOT_FOUND` in production.
+  layer at `2700`. So a cross-project list has no source today. The per-project register itself *is*
+  composed for production: `src/construction_pm/deployment/production_runtime.py:2025` passes
+  `p6_issue_api=issue_api`, built at `1851`, and `src/construction_pm/http/production_composition.py:1182`
+  forwards it to the route layer. The comment above that argument (2022-2024) is the rationale for the
+  wiring, not a record of a missing route: it warns that the API *must* reach the router *or else*
+  `/p6/issues` stays `ROUTE_NOT_FOUND`. What the base lacks is only the aggregated read, its window,
+  and the jump.
 - **The client has the destination windows, not the navigator.** `apps/web/src/workspace-issues.ts`
   (884 lines) is the Project Issues register for one project, `apps/web/src/workspace-field-issues.ts`
   (126 lines) its field layer, and `apps/web/e2e/issues-v26.mjs` (795 lines) already witnesses the
   register. The buttons Help names in §1.1 all point at windows the product already has; what is
   missing is the window that selects an issue and the jump.
+
+### 3.1 What this branch changed on top of that gap
+
+- `src/construction_pm/p6_issue_repository.py` — `navigator()` scans a set of
+  `(BackendScope, AuthorizationContext)` targets in one read, applies the stored vocabularies to the
+  filters, fetches `limit + 1` rows so truncation is reported rather than guessed, and refuses a
+  target set that spans tenants with `NAVIGATOR_TENANT_MIXED`.
+- `src/construction_pm/p6_issue_api.py` — `P6IssueAPI.navigator` authorizes each target before it is
+  read, so a project the caller may not open becomes a skip row instead of a leaked count.
+- `src/construction_pm/http/project_lifecycle_routes.py` — the `GET /api/p6/issue-navigator` route,
+  its query parsing, the display-bound clamp, and `src/construction_pm/http/wsgi.py` carrying a
+  top-level query-driven path to it.
+- `apps/web/src/workspace-issue-navigator.ts` — the window itself: frame, filters, summary, row
+  arming, and the hand-off.
+- `apps/web/src/main.ts` — the Tools menu command `tools.issue-navigation` (row, accelerator and the
+  `revealFindHit` hand-off the jump needs, including the destination-window activation this unit
+  uncovered as broken for cross-window reveals).
+- `src/construction_pm/p6_code_reference.py` — the `ISSUE-002` catalogue entry, `MAPPED_NOT_PROVEN`
+  with its `known_gap` naming what this row still does not do.
+- `src/construction_pm/privilege_gates.py` — `ENGINEERING_PATH_PREFIXES` gains the top-level
+  `/api/p6/` prefix, because the navigator path is not under a project id and the gate's project
+  matcher would otherwise never see it; the tests for that are in
+  `tests/test_privilege_gates_v26.py`.
+- `apps/web/src/workspace-issues.ts` — the register consumes a parked navigator jump inside its own
+  `reload`, so the landing survives the repaints a project switch goes through, and scrolls the
+  landed row into view.
+- `apps/web/public/styles.css` and `apps/web/styles.css` — the `.cp-modal-register` selection block
+  the navigator's armed row needs (the shared-scope decision is recorded in the project notes), and
+  the CSS-scope guard `apps/web/src/workspace-modal-register-css.test.ts` that keeps it there.
+- The tests and witnesses: `tests/test_p6_issue_navigator_routes.py`,
+  `tests/test_p6_issue_repository.py`, `apps/web/src/workspace-issue-navigator.test.ts`,
+  `apps/web/src/workspace-issues.test.ts`, the accelerator row in
+  `apps/web/src/workspace-desktop-shell.test.ts`, the shortcut catalogue row in
+  `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv`,
+  `apps/web/e2e/issue-navigator-v26.mjs` and `served-http-witness.py` in this directory.
+
+## 5. Open decisions for the owner (costed; nothing below was changed silently)
+
+**D1 — "the open project's issues" (singular) versus the matrix's plural.** §1.2 and §1.3 both say
+the navigator tracks *the open project's* issues, while §1.2 also says the table lists issues
+"including project issues, if any" and §1.8 records the matrix criterion as plural. This unit ships
+the plural: one read over every project the session's own `/api/projects` list returns, each row
+carrying its project. The narrow reading is available inside the shipped behaviour — the scope switch
+sends `project=<id>` and the scan covers one project — so the owner can settle on the singular by
+changing the switch's default rather than the route. Cost to make the singular read the *only*
+behaviour: the aggregated route, its five route tests and the served witness's cross-project checks
+would all be withdrawn, and row 119's criterion would no longer be met; that is a scope reduction,
+so it is not done here.
+
+**D2 — the Tools row reads "Issue Navigation…", the dialog heading reads "Issue Navigator".** §1.1
+says "Choose Tools, Issue Navigator", and the hot-key table (corpus line 2186, footer `Page 16 of
+93`) names the same command "Issue Navigation". The menu row follows the hot-key page and keeps the
+shell's `…` convention for a command that opens a dialog; the heading follows the dialog-box
+reference, which is what the window is called. If the owner wants Help's Ch.6 wording on the menu
+instead, the change is one label in `apps/web/src/workspace-desktop-shell.ts:1540` and its assertion in
+`workspace-desktop-shell.test.ts:1391`; nothing else in the tree names the row's text, because the
+generated `cubi-shortcut-catalogue.tsv` covers only the `shortcut.*` ids in `DESKTOP_SHORTCUTS` and the
+parity matrix's `ENG-KEY-K096` records Help's own capability name rather than CUBI's label. No
+behaviour changes.
+
+**D3 — the display bound is a product choice, not a Help clause.** Help states no row limit for this
+window. `ProjectLifecycleHttpRoutes.NAVIGATOR_DEFAULT_LIMIT = 200` and
+`NAVIGATOR_MAX_LIMIT = 1_000` cap one read, and a cut is reported as `truncated` rather than shown as
+a complete list. Paging the window (a "next 200" that keeps the same filters) would cost a cursor on
+the aggregated read plus the client control and its witness; raising or lowering the two constants
+costs nothing but the constants and the assertions that name them.
+
+**D4 — three of Help's five buttons are not built: Tracking, Resources, Notify.** This is the row's
+largest honest gap, and for two of the three the record has no target to jump to: an issue stores
+`wbs_id`, `activity_id` and `document_refs` (`src/construction_pm/p6_issue_repository.py:84-86`) but
+no tracking-layout id and no resource id, so "the selected issue's details with its assigned tracking
+layout" (§1.7) and "the selected issue's resource details" (§1.2) have nothing to resolve. Building
+them means the assignment surface first (layout→issue, resource→issue) and only then the button.
+Notify sends email (§1.2), and the product has no mail transport in this scope. Each is priced as its
+own unit; recording the omission here is what keeps the row from claiming a five-button parity it does
+not have.
+
+**D5 — across projects, the Issue Details jump lands on the record; the other two open the window.**
+Inside the open project, the Activities and WBS buttons resolve the row the issue points at and select
+it. For a row in another project, `onJump` parks the Issue Details request one line earlier
+(`requestIssueReveal(row.project_id, row.issue.issueId)` at `main.ts:3800`), then runs the canonical
+project switch and returns (`main.ts:3801-3804`), so the foreign project's register consumes the
+parked request on mount and the issue row is selected there — which is what browser scenario 09
+measures. The Activities and WBS cases have no park: their destination window opens at its own last
+selection and the user picks the row. Closing D5 means the same park-and-consume for the activity
+grid and the WBS tree — both painted from a schedule model that does not exist until the switched
+project's bootstrap has been read — plus two more witness scenarios that jump a foreign row into
+those windows. The row's criterion ("a row opens the issue in its project") is met today by the Issue
+Details landing; landing on the activity in a project that was not open is beyond it, which is why it
+is a decision rather than a defect.
+
+**D6 — "Show the Issue Navigator dialog at startup" is not implemented.** §1.6 quotes the User
+Preferences clause. There is no preference key for it, no read of one at workspace start, and no
+witness of such an open. Cost: one preferences field plus the startup hook; it belongs with the User
+Preferences row rather than smuggled in here.
+
+**D7 — one read never joins two tenants.** `P6IssueAPI.navigator` raises `NAVIGATOR_TENANT_MIXED`
+before it authorizes anything when the target set spans tenants, because a project id is only unique
+inside its tenant and a joined row could not honestly name where it came from. The route builds its
+targets from the session's own list, so in the shipped runtime the guard is unreachable; the preview
+runtime lists every project under one tenant, which is why the served witness scans seven projects
+without tripping it. If the owner wants one read to span a multi-tenant portfolio, the contract has
+to carry the tenant per row to the client first.
+
+**D8 — the keyboard line's `ENG-KEY-K096` row now describes the old destination.**
+`docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv` carries Tools: Issue Navigation (Alt-T, I) as
+`VERIFIED`, probed on the base where the row was bound to `window: "issues"`; its `actual` column
+records a window-strip change (`12737->12742`) and the note that Help's name was modelled as
+`tools.period-performance` on `O`. This unit keeps the letter binding — `accessKey: "i"` on the same
+row id, asserted in `workspace-desktop-shell.test.ts` and opened by keyboard in browser scenario 10 —
+and changes what running it does: a `<dialog>` over `/api/p6/issue-navigator` instead of a window
+switch. The keyboard line's row is not this unit's to re-status, so nothing was edited there; the
+divergence is recorded here so that a reader of `K096`'s evidence knows it predates row 119. Re-probing
+the cascade for the dialog belongs to the keyboard line.
+
+## 6. Reproduction
+
+The three client/browser/served artifacts come from one process tree: `npm run build` on the tested
+head, then a preview server booted against a fresh SQLite file, then the page witness, then the
+served HTTP witness — in that order, against the same running server, so the served transcript
+describes the database the page witness left behind. The runner is
+`$LOCALAPPDATA/cubi-gates/issue002-run.sh`; equivalently, by hand:
+
+```bash
+cd apps/web && npm run build                       # the preview serves apps/web/dist off disk
+PYTHONPATH="$PWD/../src" python -m construction_pm.preview.server \
+  --database "$LOCALAPPDATA/Temp/issue002-browser-fresh.sqlite3" --port 4191   # fresh file, health 200 first
+CUBI_PREVIEW_URL=http://127.0.0.1:4191 CUBI_TESTED_CODE_SHA=<head> node e2e/issue-navigator-v26.mjs
+CUBI_PREVIEW_URL=http://127.0.0.1:4191 CUBI_TESTED_CODE_SHA=<head> \
+  python docs/workspace/evidence/line3-issue002-issue-navigator-2026-12-12/served-http-witness.py
+```
+
+The gates:
+
+```bash
+cd apps/web && npm run typecheck && npm run build && npm test
+PYTHONPATH="$PWD/src" python -m pytest -q -p no:cacheprovider
+```
+
+`PYTHONPATH` has to point at this clone's `src`: `construction_pm` is a namespace package that is
+editable-installed from a sibling clone, so a gate or witness that does not set it measures that other
+tree. The served witness and the page witness both stamp `CUBI_TESTED_CODE_SHA` into their transcripts
+and the build precedes both, because `construction_pm.preview.server` reads `apps/web/dist` from disk
+per request — an unbuilt tree would serve a bundle without the navigator and the witness would fail
+for the wrong reason. The page witness seeds its own two projects
+(`E2E-NAV-<stamp>` and its issue pair) and asserts against the seeded reference corpus rather than
+against a two-project fixture, so it passes on a database that already holds other issues; it is
+idempotent against a runtime that has seen it before.
+
+## 7. What this row still cannot claim
+
+- **Three of Help's five destination buttons do not exist**, and two of them have no target field on
+  the record (§1.2, §1.7, decision D4). The window's own doc comment names the omission in the code,
+  the client suite asserts the three absent buttons are not rendered
+  (`workspace-issue-navigator.test.ts`, "the window asks for open issues first…") and the page witness
+  asserts it against the served DOM, so a future reader cannot mistake the window for parity.
+- **A cross-project jump lands on the issue, not on the record the issue names.** The Issue Details
+  hand-off does select the foreign project's own issue row (browser 09), but its Activities and WBS
+  hand-offs stop at opening the destination window (decision D5). Within the open project both of
+  those select and focus the row (browser 07/08); across projects the user selects it.
+- **No saved filters, no column customization, no per-user layout for the navigator itself.** §1.2's
+  Display Options bar is honoured as a set of controls that re-read the register, not as a layout the
+  user can persist. The register's layout machinery is keyed to windows that own a table layout; the
+  navigator is a modal, and this unit does not give it one.
+- **Notify has no mail transport** (§1.2 "Sends email about the selected issue"), so the row makes no
+  email claim anywhere.
+- **Where the proofs run.** The page witness drives Chromium against the built bundle served by
+  `construction_pm.preview.server` on port 4191 from a fresh SQLite file; the served witness drives
+  the same process over HTTP; the backend gate runs on SQLite. Postgres is pinned only by stub
+  connections in `tests/test_p6_issue_repository.py` (`:272`, `:317`, `:338`), so no claim is made
+  about navigator behaviour on a Postgres deployment. Nothing here was witnessed against a deployed
+  artifact or the owner's live 4188 preview.
+- **The row is WIRED_WRITE, not VERIFIED.** The clauses this unit cannot close are D4's two buttons,
+  D5's cross-project selection, and D6's startup preference; the acceptance row also carries the
+  owner's click-through, which has not been performed.
