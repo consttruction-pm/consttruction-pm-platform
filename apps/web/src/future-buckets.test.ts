@@ -3,7 +3,7 @@
  *
  * Two halves, in the shape the assignment suite established. The rules half proves the grid
  * grays and refuses the same cell the server does (G57535-02 PDF p. 248), reports the Manual
- * curve a typed bucket earns (p. 245) and shows the field the link option fills (p. 246).
+ * curve a typed bucket earns (p. 245) and shows the field the link option fills (p. 247).
  * The transport half proves the three verbs of the 'Edit Future Periods' box (p. 492) reach
  * the route family with the cell unconverted, and that a browser build without PUT or DELETE
  * says so instead of falling back to the reference-file POST.
@@ -121,7 +121,7 @@ test("a gray cell carries the refusal the route answers with", () => {
 });
 
 test("the cell vocabulary matches the parser's, including the refused ambiguities", () => {
-  // p. 161 writes "3d6h"; p. 225 lists the increments a bucket is entered in.
+  // p. 161 writes "3d6h"; p. 226 lists the increments a bucket is entered in.
   assert.equal(bucketEntryIsReadable("1d"), true);
   assert.equal(bucketEntryIsReadable("8"), true);
   assert.equal(bucketEntryIsReadable("1.5mo"), true);
@@ -138,7 +138,7 @@ test("a typed bucket is what shows the Manual curve", () => {
 });
 
 test("the link option fills the other field only for not started work", () => {
-  // PDF p. 246, both directions.
+  // PDF p. 247, both directions.
   assert.deepEqual(
     linkedBucketPair({ linkPlannedAndAtCompletion: true, notStarted: true, planned: "8", remaining: null }),
     { planned: "8", remaining: "8" },

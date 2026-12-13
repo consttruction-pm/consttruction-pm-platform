@@ -8,7 +8,7 @@ Professional." The two series the box names, and the arithmetic the chapter give
 live here as pure functions so the write path, the read model and the spreadsheet grid
 all convert and refuse the same way.
 
-Timescale vocabulary - PDF p. 225 (printed p. 31 of 68): "you can manually enter the
+Timescale vocabulary - PDF p. 226 (printed p. 32 of 68): "you can manually enter the
 budgeted or planned resource/role allocation per assignment in the timescale unit you
 choose (days, weeks, months, quarters, years, or financial periods)". "hour" is added
 because the assignment rate vocabulary this module serves already accepts it
@@ -24,7 +24,8 @@ calendar side is :class:`construction_pm.scheduling.calendar_periods.CalendarTim
 so an entered bucket converts with the same numbers a duration displays with - never a
 constant restated here.
 
-Editability - the same page: "your user preference setting for 'Interval for
+Editability - the same page, whose last sentence runs across the PDF p. 248 / p. 249 page
+break: "your user preference setting for 'Interval for
 time-distributed resource calculations' (User Preferences, Resource Analysis tab)
 determines the minimum timescale interval in which you can enter or edit data. For
 example, if this option is set to Week, you can only enter or edit data in weekly,
@@ -47,7 +48,7 @@ rounding convention :func:`construction_pm.resources.loading.spread_units` alrea
 equal shares, the rounding remainder carried by the last period - so a spread and a
 re-read cannot disagree by a fraction.
 
-Planned/Remaining mirroring - PDF p. 246 (printed p. 52 of 68): "If the project option
+Planned/Remaining mirroring - PDF p. 247 (printed p. 53 of 68): "If the project option
 'Link Budgeted or Planned and At Completion for not started activities' is selected
 (Project Details, Calculations tab) and you enter a value in the Planned or Budgeted
 Units field for a not started activity, the module automatically populates the Remaining
@@ -67,7 +68,7 @@ from typing import Mapping
 from ..p6_time_periods import TimePeriods
 from ..scheduling.calendar_periods import CalendarTimePeriodFactors
 
-# PDF p. 225 names the buckets; "hour" joins the assignment rate vocabulary.
+# PDF p. 226 names the buckets; "hour" joins the assignment rate vocabulary.
 BUCKET_TIMESCALES: tuple[str, ...] = (
     "hour",
     "day",
@@ -97,7 +98,7 @@ FUTURE_BUCKET_FIELDS: tuple[str, ...] = ("planned", "remaining")
 
 # Suffixes the Help itself spells. PDF p. 161 writes "3d6h" and "8h/d", so "h" and "d"
 # are quoted material; w/mo/q/yr are the unambiguous initials of the increments listed
-# on PDF p. 225. A bare "m" or "y" is refused rather than resolved by preference, since
+# on PDF p. 226. A bare "m" or "y" is refused rather than resolved by preference, since
 # neither letter names one increment.
 BUCKET_SUFFIXES: dict[str, str] = {
     "h": "hour",
@@ -287,7 +288,7 @@ def linked_bucket_pair(
     planned: Decimal | None,
     remaining: Decimal | None,
 ) -> tuple[Decimal | None, Decimal | None]:
-    """Mirror the two series when the project option is on (PDF p. 246).
+    """Mirror the two series when the project option is on (PDF p. 247).
 
     "the module automatically populates the Remaining Units field with the same value;
     the reverse is also true", and both halves of that sentence apply only to a not

@@ -14,7 +14,7 @@
  * the client would put a second copy of a stored preference in front of the user.
  */
 
-/** PDF p. 225 lists the buckets; "hour" joins the assignment rate vocabulary. */
+/** PDF p. 226 lists the buckets; "hour" joins the assignment rate vocabulary. */
 export const FUTURE_BUCKET_TIMESCALES = [
   "hour",
   "day",
@@ -39,7 +39,7 @@ export const FUTURE_BUCKET_FIELDS = ["planned", "remaining"] as const;
 export type FutureBucketField = (typeof FUTURE_BUCKET_FIELDS)[number];
 
 /**
- * Suffixes the Help itself spells (p. 161 writes "3d6h", p. 225 lists the increments).
+ * Suffixes the Help itself spells (p. 161 writes "3d6h", p. 226 lists the increments).
  * Used only to say whether a cell is readable before it is posted: a bare "m" or "y"
  * names two increments, so it stays refused here exactly as the parser refuses it.
  */
@@ -117,7 +117,7 @@ export function assignmentCurve(origins: readonly (string | null | undefined)[])
 }
 
 /**
- * PDF p. 246: with the Calculations-tab option marked, a value typed in one field
+ * PDF p. 247: with the Calculations-tab option marked, a value typed in one field
  * populates the other — for a not started activity, and in both directions. The grid uses
  * it to show the field the module would fill; the stored pair is the server's answer.
  */

@@ -421,7 +421,7 @@ def test_entered_total_spreads_evenly_over_the_planned_buckets():
 
 
 def test_the_link_option_mirrors_the_two_fields_only_for_not_started_work():
-    # PDF p. 246: the mirror is stated for a not started activity, and "the reverse is
+    # PDF p. 247: the mirror is stated for a not started activity, and "the reverse is
     # also true".
     assert linked_bucket_pair(
         link_planned_and_at_completion=True,

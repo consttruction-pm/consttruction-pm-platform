@@ -7,15 +7,18 @@ re-reads after reload"* in the *Resource Assignment window, buckets, limits*.
 Started 2026-12-13 on a branch cut from `origin/main` at **`5db4b2478`**. Every code pointer below was
 run on that head; every Help sentence is quoted from the committed corpus
 `docs/reference/help/engineering-v26/pages.txt`, with the corpus line, the footer page it carries and the
-PDF page computed from the form-feed count. The register's own two citations check out: printed page 31 of
-68 is PDF page 225, printed page 54 of 68 is PDF page 248.
+PDF page computed from the form-feed count. The register's own two citations map correctly — corpus
+12316 carries "Page 31 of 68" and is PDF 225, corpus 13633 carries "Page 54 of 68" and is PDF 248 — and
+each quote below is now labelled with the page its own sentence sits on, which for §1.1 is the following
+page: PDF 226, printed "Page 32 of 68". The section heading the register points at ("Manually Planning
+Future Period Assignments", corpus 12310) closes printed 31; its sentences run on printed 32.
 
 **Status stays MISSING.** Nothing in this file is a witness; it is a Help reading plus source inspection,
 and the row only moves when the write path, the window and the two witnesses exist.
 
 ## 1. What Help says
 
-### 1.1 The clause the row is named for (PDF 225, footer "Page 31 of 68", corpus 12321–12358)
+### 1.1 The clause the row is named for (PDF 226, footer "Page 32 of 68", corpus 12321–12358)
 
 > When you specify an activity's total budgeted or planned units, the budgeted or planned units for an
 > assignment to that activity are spread evenly across the duration of the activity, in the timescale
@@ -32,13 +35,14 @@ and the row only moves when the write path, the window and the two witnesses exi
 > for an assignment's future periods, enabling you to measure the remaining work for an assignment without
 > changing the original plan.
 
-### 1.2 The privilege (PDF 227, footer "Page 32 of 68", corpus 12383–12384)
+### 1.2 The privilege (PDF 227, footer "Page 33 of 68", corpus 12383–12384)
 
 > You must have the 'Edit Future Periods' project privilege to manually enter future period data.
 
-The same requirement is repeated twice more in the chapter — at corpus 12439 ("No. You must have the 'Edit
-Future Periods' project privilege to manually enter or edit data in …") and, in the procedure itself, at
-corpus 13528–13529 — and the privilege guide closes the loop (PDF 492, corpus 26561–26565):
+The same requirement is repeated twice more in the chapter — at corpus 12439 (PDF 228, printed "Page 34 of
+68": "No. You must have the 'Edit Future Periods' project privilege to manually enter or edit data in
+future period buckets.") and, in the procedure itself, at corpus 13528–13529 (PDF 247, printed "Page 53 of
+68") — and the privilege guide closes the loop (PDF 492, footer "Page 38 of 49", corpus 26561–26565):
 
 > **Edit Future Periods option** — Determines whether the profile will enable users to enter, modify, and
 > delete future period assignment values in the Planned Units and Remaining (Early) Units fields of the
@@ -49,22 +53,23 @@ That sentence fixes three things this unit must not invent: the operation set is
 the two editable fields are **Planned Units** and **Remaining (Early) Units**; and the window is the
 **Resource Usage Spreadsheet**.
 
-### 1.3 The spreadsheet and the *Manual* curve (PDF 245–246, footers "Page 51/52 of 68")
+### 1.3 The spreadsheet and the *Manual* curve (PDF 245–247, footers "Page 51/52/53 of 68")
 
 > You can enter future period budgeted or planned and remaining values in the Budgeted or Planned Units and
-> Remaining (Early) Units fields in the Resource Usage Spreadsheet. (corpus 13416–13417)
+> Remaining (Early) Units fields in the Resource Usage Spreadsheet. (corpus 13416–13417, PDF 245, printed 51)
 
 > When you manually enter a value in a future period bucket for an assignment, the module automatically
-> enters a value of Manual in the assignment's associated Curve column. (corpus 13437–13438)
+> enters a value of Manual in the assignment's associated Curve column. (corpus 13437–13438, PDF 245,
+> printed 51)
 
 > You can enter or edit future period assignment values manually per bucket for labor, non-labor, and
-> material resource assignments, as well as for role assignments. (corpus 13495–13496)
+> material resource assignments, as well as for role assignments. (corpus 13495–13496, PDF 246, printed 52)
 
 > If the project option 'Link Budgeted or Planned and At Completion for not started activities' is selected
 > (Project Details, Calculations tab) and you enter a value in the Planned or Budgeted Units field for a not
 > started activity, the module automatically populates the Remaining Units field with the same value; the
 > reverse is also true. If this setting is not marked, you can enter different values for the same future
-> period in the Planned or Budgeted Units and Remaining Units fields. (corpus 13519–13525)
+> period in the Planned or Budgeted Units and Remaining Units fields. (corpus 13519–13525, PDF 247, printed 53)
 
 ### 1.4 Total-spread, curve removal, editability colour (PDF 247, footer "Page 53 of 68")
 
@@ -82,13 +87,39 @@ the two editable fields are **Planned Units** and **Remaining (Early) Units**; a
 
 > The values you enter in the Budgeted or Planned Units and Remaining (Early) Units fields are converted to
 > the Unit/Time specified in the User Preferences, Time Units tab. For example, if the Unit/Time user
-> preference is set to Hour and you enter 1d, the value is converted to 8h.
+> preference is set to Hour and you enter 1d, the value is converted to 8h. (corpus 13619–13624, PDF 248)
 
 > Additionally, your user preference setting for 'Interval for time-distributed resource calculations'
 > (User Preferences, Resource Analysis tab) determines the minimum timescale interval in which you can enter
 > or edit data. For example, if this option is set to Week, you can only enter or edit data in weekly,
-> monthly, quarterly, or financial period timescale buckets. … When you display timescale intervals smaller
-> than the interval specified as your user preference, the buckets are not editable.
+> monthly, quarterly, or financial period timescale buckets. When you … display timescale intervals smaller
+> than the interval specified as your user preference, the buckets are not editable. Using this case as an
+> example, if you display daily timescale intervals, the buckets are not editable. (corpus 13625–13628 on
+> PDF 248, resumed after the page break at corpus 13638–13640 on PDF 249, printed "Page 55 of 68"; the
+> "How do user preference settings affect manual future period planning?" FAQ is duplicated at PDF 235,
+> corpus 12837–12856, where the same sentence is unbroken)
+
+### 1.6 Attribution corrections made on 2026-12-14
+
+Every quote above was re-located in the corpus by normalised sentence match, and the page it sits on
+recomputed from the form-feed count and the nearest closing footer. Four attributions written earlier were
+wrong and are corrected here and in the source comments that repeat them:
+
+| sentence | was cited as | measured as |
+| --- | --- | --- |
+| "you can manually enter the budgeted or planned resource/role allocation …" (§1.1) | PDF 225 / printed 31 | PDF 226 / printed 32, corpus 12338–12340 |
+| the §1.2 privilege sentence | footer "Page 32 of 68" | footer "Page 33 of 68" (corpus 12428) |
+| the Planned/Remaining link sentence (§1.3) | PDF 246 / printed 52 | PDF 247 / printed 53, corpus 13519–13525 |
+| "When you display timescale intervals smaller …" (§1.5) | a single unbroken sentence on PDF 248 | runs across the PDF 248 → 249 page break; the unbroken form is the PDF 235 duplicate |
+
+The files that carried the wrong numbers are `src/construction_pm/resources/future_periods.py` (four
+comments), `src/construction_pm/privilege_gates.py` (the gate rule's comment),
+`src/construction_pm/p6_resource_assignment_repository.py:573`, `apps/web/src/future-buckets.ts`,
+`apps/web/src/future-buckets.test.ts`, `apps/web/src/workspace-assignments.ts` (five comments),
+`apps/web/e2e/assignments-v26.mjs`, `tests/test_p6_future_bucket_planning.py` and this audit's served
+companion. Two of the witness's Help paraphrases were also replaced with the corpus's own words. None of
+it changes behaviour — the gate rule, the arithmetic and the routes are the same code — so the §4 figures
+belong to the code head, and this correction is recorded as documentation work on top of them.
 
 ## 2. Decomposition of the row's expected result
 
@@ -176,14 +207,25 @@ together.
 
 ## 5. Decisions this unit does not make alone
 
-1. **Schema.** Serving Planned and Remaining per bucket needs a field discriminator on
-   `p6_resource_assignment_period_value`, i.e. a primary-key change and a rebuild migration on SQLite plus
-   an ALTER on Postgres. The alternative — a second table — would leave the schedule composer reading one
-   series and the UI writing the other, which fails R11's intent. Recommendation: extend the existing table.
-2. **Immutability.** R2 requires that the `IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE` rule no longer apply
-   to buckets the user owns. Whether the importer's rows stay immutable (they are provenance from a reference
-   file) while manual rows become editable is a real behavioural split; recommendation: key it on origin.
-3. **Delete.** Help says delete; there is no DELETE route for the period table today.
+1. **Schema — taken in code, the owner has not been asked to ratify it.** Serving Planned and Remaining
+   per bucket did *not* need a discriminator or a primary-key change: one row is one bucket, so the pair
+   lives as `remaining_units` / `remaining_cost` columns and the key stays
+   `(tenant_id, project_id, assignment_id, period_start)`
+   (`p6_resource_assignment_repository.py:736-750`). SQLite reaches that shape through
+   `PRAGMA table_info` + `ALTER TABLE ADD COLUMN` at `:752-773`; the Postgres DDL at `:913` carries the
+   columns directly, so there is no separate rebuild migration. The rejected alternative — a second table
+   or a second row per field — would have left the schedule composer reading one series and the UI
+   writing the other, which fails R11's intent.
+2. **Immutability — implemented as keyed on origin, still the owner's to overturn.** R2 no longer
+   applies to a bucket the user typed: `origin` decides (`MANUAL` re-types and deletes, `IMPORTED` answers
+   409 `IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE` and survives), and a PUT can adopt an imported bucket
+   into `MANUAL`, which makes it editable and deletable. Whether adoption through PUT is the right verb for
+   that transition, rather than a dedicated action, is the part that stays owner-owned.
+3. **Delete — closed.** Help says delete, so the route family has one:
+   `DELETE /api/projects/<id>/p6/resource-assignment-periods/<assignment>/<period_start>`, which answers
+   `deleted: true` and removes the row, `deleted: false` at 200 when the bucket is not there
+   (idempotent, not an error), and 409 `IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE` when the bucket came
+   from a reference file.
 4. **Where the interval preference lives.** 'Interval for time-distributed resource calculations' is a
    *user* preference in the reference product; CUBI has no per-user preference store on this path
    (`p6_general_settings.py` and `project_schedule_settings_repository.py` are the nearest hosts). Server-side
@@ -191,20 +233,61 @@ together.
 5. **The *Manual* stamp.** Store a curve field on the assignment record, or derive it from "this assignment
    has manual-origin buckets"? Derivation is cheaper but cannot express Help's curve-removal rule (p.53)
    once a real resource curve is introduced.
+6. **Where the link option is stored.** PDF p. 247 states the mirroring as conditional on a project
+   option on the Calculations tab. `linked_bucket_pair` takes the flag from the caller, and the write
+   path passes it per request (`link_planned_and_at_completion`), so the served behaviour is correct for
+   whatever the caller believes; persisting the option on
+   `construction_pm.scheduling.schedule_options.ScheduleOptions` is the wider change — that record is
+   read by ten modules — and is left to the owner.
+7. **What scale a spread bucket is stored at.** An entered total of `3` spread over three periods
+   answers with each bucket at the assignment's own Unit/Time (`1.000000` each) and the row total `3`,
+   so the served comparison has to be numeric rather than a string match. Whether the cell should
+   instead echo the entered scale is presentational, but it decides what the witness asserts, so it is
+   recorded rather than assumed.
+8. **Whether the preview can reach the matrix at all.** The preview runtime signs its demo roles in from
+   a role picker and its security directory is empty, and `POST /administration/users` mints
+   `usr-<token>` ids (`user_directory.py:872`), so no directory user can carry the id of a demo session
+   (`preview-viewer`). Attaching a profile to that session therefore answers 404 `USER_NOT_FOUND`, and
+   the viewer's bucket write is refused one gate earlier by the coarse role policy as 403
+   `RESOURCE_WRITE_NOT_AUTHORIZED` — nothing is stored either way, which is the row's clause. The
+   matrix refusal itself (403 `PRIVILEGE_DENIED`, with the gate seen as the route key
+   `project.edit_future_periods`, whose Help page sits at 492 in `_V26_PAGES`, and the repository still
+   holding nothing) is proven at the route layer in
+   `tests/test_p6_future_bucket_planning.py::test_the_matrix_refuses_the_cell_before_the_bucket_is_written`
+   (`:746`, both the POST and the DELETE leg).
+   Seeding a preview directory user whose id matches a demo session is a change to the preview fixture,
+   so it is the owner's call, not this unit's.
 
 ## 6. Reproduction
 
 ```
 cd "C:/Users/SAAM FF/Documents/GitHub/cubi-line3-res007"
 grep -rn "edit_future_periods" src/construction_pm --include=*.py
-grep -n "IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE" src/construction_pm/p6_resource_assignment_repository.py
-grep -rln "resource-spread" apps/web --include=*.ts          # empty
+#   privilege_gates.py:295 (the Help page), :410 (the gate rule), security_privileges.py:886 (the name)
+grep -n "resource-assignment-periods" src/construction_pm/privilege_gates.py src/construction_pm/http/project_lifecycle_routes.py
+grep -n "DEFAULT_TIME_DISTRIBUTED_INTERVAL\|BUCKET_INTERVAL_NOT_EDITABLE" src/construction_pm/resources/future_periods.py
+grep -n "remaining_units" src/construction_pm/p6_resource_assignment_repository.py | head    # the pair + its ALTER
+grep -n "data-assignment-curve-cell\|data-bucket-editable" apps/web/src/workspace-assignments.ts
 sed -n '12316p;13633p' docs/reference/help/engineering-v26/pages.txt   # pages 31 and 54 of 68
 ```
 
 ## 7. What this row still cannot claim
 
-No bucket can be edited, deleted, or entered as a Remaining value today; the Edit Future Periods privilege
-is unenforced; the entered number is not converted to the Unit/Time preference; no interval rule makes
-buckets non-editable; no window presents a bucket grid. Nothing here has been run against a live server in
-this file's support, so row 123 stays **MISSING** until §4 fills with witnessed numbers.
+The row moves to **WIRED_WRITE** on the numbers §4 records, and no further. What stays open:
+
+- **No VERIFIED claim.** Both witnesses drive the local full-stack preview on loopback with its demo role
+  picker; the deployed app was never clicked. §2.1's standing note about the deployed click-through applies.
+- **The privilege matrix is not reachable over served HTTP** on this preview (decision D8): the served
+  refusal is the coarse role policy's `RESOURCE_WRITE_NOT_AUTHORIZED`, and the matrix label
+  `PRIVILEGE_DENIED` with its Help page 492 is proven at the route layer, not through the served bytes.
+- **The interval is a request-scoped value, not a persisted user preference** (decision D4). The grid grays
+  and the server refuses for a bucket finer than the interval on the request; nothing stores a per-user
+  interval, so a reload returns to the finest default.
+- **The Planned/Remaining link option is passed per write, not stored on the project** (decision D6), so
+  the option's persistence belongs to the Calculations-tab work, not to this row.
+- **The even spread (PDF p. 247) is served and unit-tested, with no page control yet.** Row 123's expected
+  result is about editing a bucket, so this unit implemented the route family, the arithmetic and the
+  reload, and left a "spread an entered total" input as its own register row rather than half-mounting a
+  button here. The served witness and `npm test` cover the route.
+- **Postgres is CI's leg, not a local one.** The SQLite `ALTER TABLE` path runs locally; the Postgres DDL
+  at `p6_resource_assignment_repository.py:913` runs in CI's PostgreSQL job, and no local server was used.

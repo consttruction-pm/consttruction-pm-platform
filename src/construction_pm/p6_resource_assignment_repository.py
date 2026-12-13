@@ -570,7 +570,7 @@ class P6ResourceAssignmentPeriodValue:
     ``units``/``cost`` are the bucket's Planned series, which is what the
     schedule composer and the reference importer have always written. The
     Remaining (Early) series of Help's Resource Usage Spreadsheet (G57535-02
-    PDF p. 246, printed p. 52 of 68) is a second pair of columns: an absent
+    PDF p. 247, printed p. 53 of 68) is a second pair of columns: an absent
     value means the assignment carries no separately planned remaining for
     that bucket, which the read model reports as absent rather than as zero.
 

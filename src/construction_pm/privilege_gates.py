@@ -396,13 +396,13 @@ GATE_RULES: tuple[_Rule, ...] = (
         "global.delete_resources",
         "DELETE /api/projects/<id>/p6/resources[...]",
     ),
-    # The Resource Usage Spreadsheet's future buckets (G57535-02 PDF pp. 225-248,
-    # printed pp. 31, 32, 51-54 of 68). The 'Edit Future Periods' box is quoted at
+    # The Resource Usage Spreadsheet's future buckets (G57535-02 PDF pp. 226-249,
+    # printed pp. 32-34 and 51-55 of 68). The 'Edit Future Periods' box is quoted at
     # PDF p. 492 as "enter, modify, and delete future period assignment values in
     # the Planned Units and Remaining (Early) Units fields of the Resource Usage
     # Spreadsheet", and the chapter repeats the requirement twice ("You must have
-    # the 'Edit Future Periods' project privilege to enter or edit future period
-    # data manually", PDF p. 246). All three verbs land on this one route family:
+    # the 'Edit Future Periods' project privilege to enter or edit future
+    # period data manually", PDF p. 247). All three verbs land on this one route family:
     # POST writes a bucket, PUT/PATCH edits it, DELETE removes it.
     _rule(
         "resource-assignment-periods",

@@ -366,7 +366,7 @@ function periodFields(payload: Record<string, unknown>): AssignmentPeriod {
   let remainingCost: string | null;
   try {
     // Absent is not zero: a bucket typed without the Remaining cell has no second series,
-    // and the grid has to be able to tell that from a stored zero (PDF p. 246).
+    // and the grid has to be able to tell that from a stored zero (PDF p. 247).
     remainingUnits = decimalText(payload.remaining_units);
     remainingCost = decimalText(payload.remaining_cost);
   } catch {
@@ -972,7 +972,7 @@ type PageState = {
     cost: string;
     // RES-007: the Planned/Remaining pair the box names, the vocabulary the grid is
     // displayed in, the interval that decides which cells stay open, and the bucket under
-    // edit (PDF pp. 246, 248, 492).
+    // edit (PDF pp. 247, 248, 492).
     remainingUnits: string;
     remainingCost: string;
     timescale: string;
@@ -1026,7 +1026,7 @@ function bucketFormVocabulary(
 }
 
 /**
- * PDF p. 246: with the link option marked, a value typed in one field populates the other
+ * PDF p. 247: with the link option marked, a value typed in one field populates the other
  * while it is being typed. render() would rebuild the form and drop the caret mid-entry, so
  * the preview is written into the live inputs instead. It only ever touches the field the
  * user has not typed in, which is the same rule the rendered form applies through
@@ -1366,7 +1366,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     const refusal = bucketRefusal({ timescale: draft.timescale, interval: draft.interval });
     // PDF p. 245: a bucket typed by hand is what puts Manual on the assignment's Curve.
     const curve = assignmentCurve(periods.map((period) => period.origin));
-    // PDF p. 246: the option fills the other field for not started work, both directions.
+    // PDF p. 247: the option fills the other field for not started work, both directions.
     const preview = linkedBucketPair({
       linkPlannedAndAtCompletion: draft.linkPlannedAndAtCompletion,
       notStarted: draft.notStarted,
@@ -1704,7 +1704,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     }
     // Bucket vocabulary is a display decision, so changing it redraws the panel: the
     // interval decides which cells stay open (PDF p. 248) and the link option decides which
-    // field the module fills for not started work (PDF p. 246).
+    // field the module fills for not started work (PDF p. 247).
     if (target.name === "period-timescale") {
       state.periodDraft.timescale = target.value;
       render();
