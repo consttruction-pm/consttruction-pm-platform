@@ -350,7 +350,7 @@ Counts are recorded per run and never summed across §4.
 | module origin of the imported package | first `PACKAGE_PATHS` entry and all three `MODULE_ORIGIN_*` lines resolve inside `cubi-line3-sch007\src`; `construction_pm` is a namespace package, so the other clone's path also appears in `PACKAGE_PATHS` and is what the pin guards against | `res006-combined-2026-12-13-module-origin.txt` |
 | served HTTP witness, 19 steps, fresh database on port 4189, `CUBI-REF-003` | **19/19 steps passed**, `SERVED_EXIT=0`, and `res-006-served-combined.json` records `"tested_code_sha": "768b46e42898be06f2c3f28fa7bb16670d35622b"` | `res006-served-witness-combined.txt` |
 | browser witness, 11 scenarios over the bundle that the run above built | **11/11 scenarios passed**, `BROWSER_EXIT=0`, `res006-primary-resource-v26.json` records `"testedCodeSha": "768b46e42"` | `res006-browser-witness-combined.txt` |
-| whole `py -3 -m pytest -q` suite | **no number is claimed here** — the run was still executing when this round was parked (§8.7), so its transcript is incomplete and was deliberately left untracked. The suite has to be re-entered on the final head. | `res006-pytest-combined.txt` (mid-run at park) |
+| whole `py -3 -m pytest -q` suite | **no count is claimed from this head.** The run stood at 79% with 0 `FAILED` and 0 `ERROR` lines when the planned `chkdsk` restart ended it; the partial transcript was discarded rather than committed, because an unfinished run is not evidence. The whole-suite gate is the §9 run on the final head. | — |
 
 The two witnesses ran in §7's order against one fresh preview database (HTTP first, then the browser
 run extends the same database), and the script closed its own server: `SERVER_CLOSED`. The eight
@@ -422,3 +422,11 @@ new unit, PR or merge was opened at park time.
   `829611d48` by the same `merge-tree` test, so the next unit can be advanced onto the new main
   without a resolution pass.
 
+
+Reactivation, same day: the interrupted run left `res006-pytest-combined.txt` behind at 79%, and that
+partial file was deleted rather than committed — §8.4's suite row now says outright that this head
+carries no whole-suite count. `origin/main` had moved again in the meantime, to `74a3db721`, whose
+delta over `829611d48` is the single file `docs/deploy/PRODUCTION_VERCEL.md`. `git merge-tree
+--write-tree --name-only HEAD origin/main` printed a tree OID and exited 0, so the merge onto that
+head is conflict-free, and §9 records the resulting final head together with the full set of
+measurements re-entered on it.
