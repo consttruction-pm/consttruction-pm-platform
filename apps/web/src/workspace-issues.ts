@@ -700,19 +700,34 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
     state.status = "loading";
     render();
     const result = await loadIssues(transport, context, state.filters);
+    let landed = false;
     if (result.ok) {
       state.status = "loaded";
       state.errorCode = null;
       state.issues = result.data;
-      const kept = keepSelection && result.data.some((item) => item.issueId === keepSelection);
-      state.selectedIssueId = kept ? keepSelection : null;
-      if (kept) void refreshHistory(keepSelection as string);
+      // A parked navigator jump is claimed here, on the read that first sees the record, and only by
+      // the register that is live for its project. The shell repaints a window on every state change,
+      // and each paint mounts a fresh page over a fresh host, so a jump claimed at mount time could
+      // be wiped by the next repaint before the reader ever saw it; and a paint that a newer one
+      // replaced must not spend the request on rows nobody can see. When this read cannot find the
+      // record — deleted between the navigator's read and the jump — the request is spent rather than
+      // retried on every repaint.
+      const parked = keepSelection === null && mountedIssueRegisters.get(context.project_id) === reveal
+        ? takeIssueReveal(context.project_id)
+        : null;
+      const wanted = keepSelection ?? parked;
+      landed = Boolean(wanted) && result.data.some((item) => item.issueId === wanted);
+      state.selectedIssueId = landed ? (wanted as string) : null;
+      if (landed) void refreshHistory(wanted as string);
       else { state.history = []; state.historyStatus = "idle"; }
     } else {
       state.status = "error";
       state.errorCode = result.error.code;
     }
     render();
+    if (landed) {
+      host.querySelector<HTMLElement>("[data-issue-row].is-selected")?.scrollIntoView?.({ block: "nearest" });
+    }
   }
 
   function beginEdit(): void {
@@ -928,17 +943,14 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
   });
   /**
    * Land a navigator jump on the record: select it, read its history and bring its row into view.
-   * reload() drops the selection itself when the record is not in the list it just read, so an
-   * issue deleted between the navigator's read and the jump cannot leave a phantom selection.
+   * The parked request is claimed inside reload(), which is what lets a page that has been replaced
+   * by a newer paint hand it on instead of spending it on detached rows; reload() also drops the
+   * selection when the record is not in the list it just read, so an issue deleted between the
+   * navigator's read and the jump cannot leave a phantom selection.
    */
   const reveal = (issueId: string): void => {
-    void reload(issueId).then(() => {
-      host.querySelector<HTMLElement>("[data-issue-row].is-selected")?.scrollIntoView?.({ block: "nearest" });
-    });
+    void reload(issueId);
   };
   bindIssueRevealTarget(context.project_id, reveal);
-  void reload(null).then(() => {
-    const queued = takeIssueReveal(context.project_id);
-    if (queued) reveal(queued);
-  });
+  void reload(null);
 }
