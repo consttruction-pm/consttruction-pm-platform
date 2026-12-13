@@ -367,6 +367,74 @@ repository; they are not waiting on external input.
   no test was skipped or weakened to obtain it, and all unproven parity remains
   recorded.
 
+### Stage 12 — Gantt `INVALID_GANTT_DATA` root-cause fix and full backend gate
+
+- What was done: the shared-core forward pass no longer normalizes a completed
+  activity's recorded actual dates. `normalize_start` moves a date forward to the
+  next working day and `normalize_finish` moves it backward to the previous one, so
+  actual start and actual finish recorded on the same non-working day crossed and
+  published `start > finish`. That inverted bar is what made the workspace abort with
+  `INVALID_GANTT_DATA` for `CUBI-REF-003-ACT-0056` and `CUBI-REF-003-ACT-0140`. Both
+  completed branches — the task branch and `_schedule_level_of_effort` — now preserve
+  the recorded interval verbatim; `Activity` already guarantees
+  `actual_finish >= actual_start`. In-progress and not-started placement still
+  normalizes through the calendar, which is correct for work that has not happened.
+- Root cause confirmed three independent ways: live before/after over
+  `GET /api/v2/workspace/control-room/read` against an isolated copy of the preview
+  database; a direct measurement that bypasses `forward_pass` and feeds the two
+  normalizers the dates and calendar read straight out of
+  `calendar_master_snapshot.snapshot_json`; and a full reconciliation of all 180
+  published activities against `activity_master`. The same normalization had silently
+  truncated the recorded actual finish of 70 of the 139 completed activities.
+- Commits: `d65e3e752` (task branch + 29 regression tests + evidence),
+  `3e56635d9` (level-of-effort branch + 18 further regression tests + authority
+  section), `45bf40c63` (fidelity-matrix resolution status).
+- Full backend suite at `45bf40c630c0b544b9270828ff17ffd0271a8e15`:
+  **8281 passed / 394 skipped / 0 failed / 0 errors / 17 subtests passed.**
+  Measured with a chunked driver rather than one process: `git ls-files 'tests/**.py'`
+  yields 851 files, all unique, split into 22 disjoint chunks of at most 40 files
+  (`split -l 40`), each run as `py -m pytest <chunk files> -q --tb=line
+  -p no:randomly`. Every one of the 22 chunks returned exit code `0`, and no chunk log
+  contains a `FAILED` or `ERROR` marker. Wall clock 12:27:23 → 14:26:10 local on
+  2026-12-13.
+  - Why chunked: the single-process full run was `SIGKILL`ed at roughly 80% under
+    memory pressure on this 2-core, 8 GB host, which yields no trustworthy summary at
+    all. Chunking bounds the blast radius per process.
+  - Honest scope of the figure: this is an aggregate over a proven-disjoint file
+    partition, not the transcript of one pytest process. Because the partition is
+    disjoint and each chunk's own exit code is the pass signal, no test is counted
+    twice and no failure is masked. The slowest chunk (`test_preview_*` /
+    `test_production_runtime_*`, 40 files) alone took 28m38s.
+  - The only commit created while the run was in flight was `45bf40c63`, which touches
+    `docs/engineering/ENGINEERING_IMPORT_FIDELITY_MATRIX.md` only and has a zero-file
+    delta against `3e56635d9` under `src/`, `tests/` and `apps/`. The measured source
+    tree is therefore the tree of the recorded head.
+- Focused gates on the same head: new regression file 47 passed;
+  `tests/scheduling/` 1687 passed / 32 skipped;
+  `tests/p6/ tests/backend_p0/ tests/architecture/` 289 passed; authoritative schedule,
+  progress/workspace/round-trip and exchange/fidelity selection 405 passed / 6 skipped
+  with exit code 0.
+- Test-worthiness proved, not asserted: with the level-of-effort fix temporarily
+  reverted, 7 of the 18 new tests fail with
+  `ValueError: level-of-effort actual dates are invalid:LOE-1`; the pre-fix task branch
+  fails 16 of 29. With the fixes applied all 47 pass, and the parked file was restored
+  byte-identically (sha256 `276e4031c4f597bbea22616d5bd76ceb5a24e2fc01783cdc7076c22e61e76bee`).
+- Merge state measured read-only, not yet landed: `origin/main` at `2d8b19345`,
+  merge-base `314f64e8a`, branch 23 ahead / 20 behind. `git merge-tree --write-tree`
+  produces `8bfe34da4` with no conflict; 351 files arrive from main, 45 of them Python,
+  and exactly three files overlap: `forward_pass.py`,
+  `http/project_lifecycle_routes.py`, `preview/runtime.py`. The combined `forward_pass.py`
+  blob keeps both completed branches (lines 385 and 687) and places main's
+  `_suspend_split_remaining_span` (PRO-004 `ef7b090ab`, defined at 216, called at 734)
+  inside the `elif progressed:` branch, so the two changes are structurally disjoint.
+  All three combined blobs pass `py_compile`.
+- Not yet verified, deliberately left open: browser-rendered Gantt witness on Preview,
+  the seven-project inverted-bar sweep re-measured on the fixed tree, and a refreshed
+  workbook round-trip witness at this head. None of these is claimed as done.
+- Acceptance criterion for closing this stage: the figure above comes from exit codes
+  and per-chunk transcripts on the recorded head, no test was deselected, skipped, or
+  weakened to obtain it, and the unproven items remain named.
+
 ## Remaining acceptance criteria
 
 1. All core capabilities inspected in real code — yes: every matrix row names

@@ -241,46 +241,65 @@ Every bar now satisfies every condition `validateGanttData` applies.
 
 ### 5.3 Tests
 
-`tests/scheduling/test_completed_activity_actual_dates.py` — 29 focused regression
-tests, all passing. They cover the two reported activities with the exact persisted
+`tests/scheduling/test_completed_activity_actual_dates.py` — 47 focused regression
+tests, all passing: the 29 task-branch cases plus 18 level-of-effort cases added in
+`3e56635d9`. They cover the two reported activities with the exact persisted
 calendar and dates, completed activities on non-working days and holidays, a 14-day
 sweep proving no day can invert, predecessor/successor interaction, out-of-sequence
 progress, negative float, the refusal path for a completed activity missing an actual
-date, the full `schedule()` path, and the workspace validator contract.
+date, the full `schedule()` path, and the workspace validator contract. The
+level-of-effort half covers the same shapes plus the case that previously aborted the
+whole forward pass.
 
-**The tests were proved to catch the defect:** with the fix temporarily reverted,
-16 of the 29 fail; with the fix applied, all 29 pass.
+**The tests were proved to catch the defect:** with the task-branch fix temporarily
+reverted, 16 of the original 29 fail; with the level-of-effort fix temporarily
+reverted, 7 of the 18 added tests fail with
+`ValueError: level-of-effort actual dates are invalid:LOE-1`. With both fixes applied,
+all 47 pass.
 
 ### 5.4 Gates
 
-| gate | command | result |
-| --- | --- | --- |
-| New regression suite | `pytest tests/scheduling/test_completed_activity_actual_dates.py` | 29 passed |
-| Scheduling suite | `pytest tests/scheduling/` | 1669 passed, 32 skipped |
-| p6 suite | `pytest tests/p6/` | 147 passed |
-| backend_p0 + architecture | `pytest tests/backend_p0/ tests/architecture/` | 142 passed |
-| Authoritative schedule | 6 schedule suites | 167 passed |
-| Progress / workspace / round-trip | 7 suites | 72 passed |
-| Exchange + fidelity | 6 suites | 89 passed |
-| TypeScript | `npm run typecheck` | clean |
-| Web tests | `npm test` | 2062 + 16 passed, 0 failed |
-| Production build | `npm run build` | 5 bundles emitted |
+| gate | command | result | measured at |
+| --- | --- | --- | --- |
+| New regression suite | `pytest tests/scheduling/test_completed_activity_actual_dates.py` | 47 passed | `3e56635d9` |
+| Scheduling suite | `pytest tests/scheduling/` | 1687 passed, 32 skipped | `3e56635d9` |
+| p6 suite | `pytest tests/p6/` | 147 passed | `d65e3e752` |
+| backend_p0 + architecture | `pytest tests/backend_p0/ tests/architecture/` | 142 passed | `d65e3e752` |
+| p6 + backend_p0 + architecture combined | `pytest tests/p6/ tests/backend_p0/ tests/architecture/` | 289 passed | `3e56635d9` |
+| Authoritative schedule | 6 schedule suites | 167 passed | `d65e3e752` |
+| Progress / workspace / round-trip | 7 suites | 72 passed | `d65e3e752` |
+| Exchange + fidelity | 6 suites | 89 passed | `d65e3e752` |
+| Combined selection (authoritative + progress + workspace + round-trip + exchange + fidelity) | 11 suites, exit code 0 | 405 passed, 6 skipped | `3e56635d9` |
+| Full backend suite | 851 test files in 22 disjoint chunks of ≤40 files, each `pytest <chunk> -q --tb=line -p no:randomly` | **8281 passed, 394 skipped, 0 failed, 0 errors, 17 subtests passed**; every chunk exit 0 | `45bf40c63` |
+| Python compile | `py -m py_compile` on both touched modules | clean | `3e56635d9` |
+| TypeScript | `npm run typecheck` | clean | `d65e3e752` |
+| Web tests | `npm test` | 2062 + 16 passed, 0 failed | `d65e3e752` |
+| Production build | `npm run build` | 5 bundles emitted | `d65e3e752` |
+
+The full-suite figure is an aggregate over a proven-disjoint file partition rather than
+the transcript of one pytest process; the single-process run was `SIGKILL`ed at about 80%
+under memory pressure on this host. `docs/engineering/CORE_COMPLETION_EXECUTION_LEDGER.md`,
+Stage 12, records the same measurement with its per-chunk detail. The web gates were run
+before `3e56635d9`; that commit changes only server-side Python scheduling, so no client
+source differs.
 
 ## 6. Files changed
 
 | file | change |
 | --- | --- |
-| `src/construction_pm/scheduling/forward_pass.py` | completed branch preserves recorded actual dates |
-| `tests/scheduling/test_completed_activity_actual_dates.py` | new — 29 regression tests |
+| `src/construction_pm/scheduling/forward_pass.py` | both completed branches (task and level-of-effort) preserve recorded actual dates |
+| `tests/scheduling/test_completed_activity_actual_dates.py` | new — 47 regression tests |
 | `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/before-after.json` | new — per-activity before/after evidence |
 | `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/ROOT-CAUSE.md` | new — this document |
+| `docs/engineering/ENGINEERING_IMPORT_FIDELITY_MATRIX.md` | resolution status for the observed Gantt defect |
+| `docs/engineering/CORE_COMPLETION_EXECUTION_LEDGER.md` | Stage 12 — the full-suite gate measurement |
 
 ## 7. Remaining limitations
 
 1. **No browser screenshot.** The fix was verified over the live HTTP read route against
    an isolated copy of the preview database, which is the surface that produced the
    defective values. The client validator contract is asserted in a test rather than by
-   a rendered screenshot.
+   a rendered screenshot. A browser-rendered witness on Preview remains **not done**.
 2. **Preview verification used an isolated copy.** `.preview/cubi-preview.sqlite3` was
    copied to a temporary path and the server was pointed at the copy; the user's source
    project was never written to.
@@ -293,3 +312,14 @@ date, the full `schedule()` path, and the workspace validator contract.
 4. **70 activities now publish a different (correct) finish date.** Any downstream
    consumer that cached the previously truncated values will see a change; the new values
    are the ones the project recorded.
+5. **The cross-project sweep was not re-measured on the fixed tree.** The 574-row
+   seven-project probe dates from 2026-12-11 and was run before these commits; it found
+   inversions only in `CUBI-REF-003`. Re-measuring all seven projects against this head
+   remains **unverified**, and the workbook round-trip witness has likewise not been
+   refreshed at this head.
+6. **Merged-tree gates are pending.** `origin/main` `2d8b19345` merges cleanly by
+   `git merge-tree` and the combined `forward_pass.py` blob keeps both fixes and main's
+   `_suspend_split_remaining_span` in disjoint branches, with all three overlapping
+   Python files passing `py_compile`. That is a static probe, not a gate: the suite and
+   the witness still have to be re-run on the actual combined tree. Nothing has been
+   merged, and the branch is not yet pushed.
