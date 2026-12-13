@@ -4,10 +4,12 @@ import type { WorkspaceTheme } from "./workspace-theme.js";
 import { renderTitleBar, type ChromeLayoutState, type ChromeProjectContext } from "./workspace-chrome.js";
 import {
   DEFAULT_PAGE_SETUP,
+  isPageSetupTab,
   readPageSetupForm,
   type PageSetup,
+  type PageSetupTab,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
   defaultScheduleCheckSettings,
   isScheduleCheckTab,
@@ -462,6 +464,8 @@ export type DesktopShellState = {
    * `@page` style the browser print pass reads.
    */
   pageSetup?: PageSetup;
+  /** Page Setup tab showing (Help p.111 tab strip); defaults to the Page tab. */
+  pageSetupTab?: PageSetupTab;
   /**
    * Tools > Check Schedule sheet state (Help p.34): the parameters the user
    * configured, the projects usable as a source, and the last report the host
@@ -505,8 +509,12 @@ export type DesktopShellHandlers = {
   onProjectTabClose?: (projectId: string) => void;
   onCommand: (command: DesktopCommand) => void;
   onLayoutOptions?: (patch: DesktopLayoutPatch) => void;
-  /** Page Setup form applied: the host stores it and re-applies the print rules. */
-  onPageSetup?: (setup: PageSetup) => void;
+  /**
+   * Page Setup form applied: the host stores it and re-applies the print rules. `tab` is which tab
+   * of Help's dialog was showing, so Apply keeps the user where they were working; `null` means the
+   * form carried no tab field.
+   */
+  onPageSetup?: (setup: PageSetup, tab: PageSetupTab | null) => void;
   /**
    * Check Schedule submit. `action` is the pressed button's value: "run" runs
    * the analysis, "save" stores the sheet, "default" resets it, "copy" loads
@@ -2244,6 +2252,7 @@ export function renderDesktopShell(
     // Page Setup reopened after Apply must show the values it stored, not the
     // shipped defaults; the host owns the register but the shell renders it.
     pageSetup: state.pageSetup ?? DEFAULT_PAGE_SETUP,
+    pageSetupTab: state.pageSetupTab ?? "page",
     scheduleCheck: state.scheduleCheck ?? null,
     reportWizard: state.reportWizard ?? null,
     reportGroups: state.reportGroups ?? null,
@@ -2695,6 +2704,11 @@ function openDialog(
   // dialog under the same control names, and the browser hands the new inputs the values the user
   // last typed rather than the ones this render declared. The dialog is shown from its own markup.
   if (name === "chart-box-template") syncChartBoxInputs(dialog);
+  // Page Setup reads its own numbers off the controls that are on screen: the paper Width/Height
+  // and the margin sample are displays (Help pages.txt:33783-33786, :33110), and after a document
+  // reload the browser can hand the selects back holding something other than what this render
+  // declared, so the displays are recomputed from the live form rather than from stored state.
+  if (name === "page-setup") syncPageSetupReadouts(dialog);
 }
 
 /** Opens a layout dialog from another region (for example the Gantt command bar). */
@@ -3071,11 +3085,15 @@ function bindHost(host: HTMLElement): void {
         });
         return;
       }
-      // Help p.66: Default in Page Setup restores the default paper, not the
-      // layout's default table/gantt presentation.
+      // Help p.111: Default in Page Setup "Click to use the default values" - the shipped paper,
+      // margins and scaling, and the Page tab the dialog opens on.
       if (resetName === "page-setup") {
         resetDialog?.close();
-        runtime.handlers.onPageSetup?.({ ...DEFAULT_PAGE_SETUP, margins: { ...DEFAULT_PAGE_SETUP.margins } });
+        runtime.handlers.onPageSetup?.({
+          ...DEFAULT_PAGE_SETUP,
+          margins: { ...DEFAULT_PAGE_SETUP.margins },
+          scaling: { ...DEFAULT_PAGE_SETUP.scaling },
+        }, "page");
         return;
       }
       resetDialog?.close();
@@ -3096,6 +3114,21 @@ function bindHost(host: HTMLElement): void {
       const checkDialog = checkTab.closest<HTMLDialogElement>('dialog[data-desktop-dialog="check-schedule"]');
       const tabName = checkTab.dataset.scheduleCheckTab;
       if (checkDialog && isScheduleCheckTab(tabName)) syncScheduleCheckTab(checkDialog, tabName);
+      return;
+    }
+
+    // Page Setup tabs (Help p.111, pages.txt:33746-33750): like Check Schedule, a tab switch is
+    // display only. The read-outs are re-synced after the switch because the Margins tab holds the
+    // sample, and a sample that was computed while its panel was hidden still has to match the
+    // numbers the Page tab left in the form.
+    const pageSetupTabButton = target.closest<HTMLElement>("[data-page-setup-tab]");
+    if (pageSetupTabButton) {
+      const pageDialog = pageSetupTabButton.closest<HTMLDialogElement>('dialog[data-desktop-dialog="page-setup"]');
+      const tabName = pageSetupTabButton.dataset.pageSetupTab;
+      if (pageDialog && isPageSetupTab(tabName)) {
+        syncPageSetupTab(pageDialog, tabName);
+        syncPageSetupReadouts(pageDialog);
+      }
       return;
     }
 
@@ -3342,6 +3375,14 @@ function bindHost(host: HTMLElement): void {
   host.addEventListener("change", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLSelectElement) && !(target instanceof HTMLInputElement)) return;
+    // Page Setup (Help p.111): the paper Width/Height, the printed-size line, the enabled scaling
+    // fields and the margin sample are displays over the form as it stands, so every control that
+    // feeds one re-renders them the moment it changes - a select needs no Apply to be read back.
+    if (target.name.startsWith("pageSetup")) {
+      const pageDialog = target.closest<HTMLElement>('dialog[data-desktop-dialog="page-setup"]');
+      if (pageDialog) syncPageSetupReadouts(pageDialog);
+      return;
+    }
     // Table Font and Row / User Preferences: the height field follows the
     // "Fixed height for all rows" radio instead of accepting a value the
     // dialog would then ignore.
@@ -3436,6 +3477,13 @@ function bindHost(host: HTMLElement): void {
   // bindings stay disabled while the modal owns the keyboard.
   host.addEventListener("input", (event) => {
     const target = event.target;
+    // Page Setup: a typed margin moves the sample while the field is still focused, the same way
+    // the preferences dialog reformats its Example as it is typed.
+    if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.name.startsWith("pageSetup")) {
+      const pageDialog = target.closest<HTMLElement>('dialog[data-desktop-dialog="page-setup"]');
+      if (pageDialog) syncPageSetupReadouts(pageDialog);
+      return;
+    }
     // Typing an Example on the Time Units tab reformats the preview immediately;
     // a "change" event would only arrive when the field loses focus.
     if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.name.startsWith("formats.")) {
@@ -3484,8 +3532,10 @@ function bindHost(host: HTMLElement): void {
     // Page Setup owns its own contract: it writes the printed page, not the layout
     // patch, so it must not be folded into onLayoutOptions.
     if (dialogName === "page-setup") {
+      const tabValue = data.get("pageSetupTab");
       runtime?.handlers.onPageSetup?.(
         readPageSetupForm(data, runtime.state.pageSetup ?? DEFAULT_PAGE_SETUP),
+        isPageSetupTab(tabValue) ? tabValue : null,
       );
       return;
     }

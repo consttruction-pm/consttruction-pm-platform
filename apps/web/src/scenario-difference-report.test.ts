@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ScenarioMergeResponse } from "./scenario-api.js";
-import { DEFAULT_PAGE_SETUP, pageSetupCss, type PageSetup } from "./workspace-page-setup.js";
+import { DEFAULT_PAGE_SETUP, pageSetupCss, PAGE_SETUP_PRINT_TARGETS, type PageSetup } from "./workspace-page-setup.js";
 import {
   bandKeys,
   buildDifferenceReport,
   carriesCheckBox,
   collapseAllBands,
+  declaredPrintPercent,
   differenceReportTsv,
   expandAllBands,
   EXPANDED_BANDS,
@@ -232,10 +233,43 @@ test("p.113 find/find next: case-insensitive, visible only, wrapping, and blank 
 });
 
 test("the report prints on the paper the application is set to", () => {
-  const setup: PageSetup = { size: "Letter", orientation: "portrait", margins: { top: 11, right: 12, bottom: 13, left: 14 } };
+  const setup: PageSetup = {
+    size: "Letter",
+    orientation: "portrait",
+    margins: { top: 11, right: 12, bottom: 13, left: 14 },
+    scaling: { mode: "percent", percent: 100 },
+  };
 
   assert.equal(parsePageSetupCss(pageSetupCss(setup))?.size, "Letter");
   assert.deepEqual(parsePageSetupCss(pageSetupCss(setup))?.margins, { top: 11, right: 12, bottom: 13, left: 14 });
+  assert.deepEqual(parsePageSetupCss(pageSetupCss(setup))?.scaling, { mode: "percent", percent: 100 });
+  // The scaling is part of the same contract: a document that prints at 150% must not come back
+  // as normal size, because the downloaded report re-derives its print rules from this reader.
+  assert.deepEqual(
+    parsePageSetupCss(pageSetupCss({ ...setup, scaling: { mode: "percent", percent: 150 } }))?.scaling,
+    { mode: "percent", percent: 150 },
+  );
+  // A fit mode reaches the report as the number it measured out to, which is all a document that
+  // cannot lay out can honour.
+  assert.deepEqual(
+    parsePageSetupCss(pageSetupCss({ ...setup, scaling: { mode: "fit-pages", wide: 2, tall: 2 } }, 63.24))?.scaling,
+    { mode: "percent", percent: 63.24 },
+  );
+  // A downloaded document has no workspace element to zoom, so the scaling rule in it names the
+  // report's own root; a rule for a surface that is not there would print the paper at normal size
+  // while the application prints at 150%.
+  const sized = renderReportHtml(
+    buildDifferenceReport(sample, draft),
+    ui,
+    { ...setup, scaling: { mode: "percent", percent: 150 } },
+    "en",
+  );
+  assert.match(sized, /body\.cp-difference-report main \{ zoom: 150%; \}/);
+  assert.equal(sized.includes(".cp-p6 #workspace"), false, "the report names its own print surface");
+  assert.deepEqual(parsePageSetupCss(sized)?.scaling, { mode: "percent", percent: 150 });
+  assert.equal(declaredPrintPercent("body { color: red }"), null);
+  assert.equal(declaredPrintPercent("#workspace { zoom: 150%; }"), null, "a rule for another surface is not the report's");
+  assert.equal(parsePageSetupCss("@page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; } #workspace { zoom: 5%; }"), null);
   assert.equal(parsePageSetupCss("body { color: red }"), null, "a rule this module did not write is refused");
   assert.equal(parsePageSetupCss("@page { size: Tabloid portrait; margin: 5mm 5mm 5mm 5mm; }")?.size, "Tabloid");
 

@@ -10905,3 +10905,37 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
 .cp-replace-rows { width: 100%; border-collapse: collapse; font-size: 12px; }
 .cp-replace-rows th, .cp-replace-rows td { padding: 3px 6px; border: 1px solid var(--cp-border, #cbd5e1); text-align: start; }
 .cp-replace-rows th { color: var(--cp-muted, #64748b); font-weight: 600; }
+
+/* ---------------------------------------------------------------------------
+   Page Setup dialog (Help v26 p.111 "Page Setup dialog box", pages.txt
+   33757-33786, and the Margins tab at 33101-33110). The read-out lines are the
+   displays Help names - "Width: Displays the width of the selected paper size",
+   "Height: …" and the printed size the scaling resolves to - and the sample is
+   Help's "Sample: Shows how the selected margins will appear on the printed
+   page", drawn from the same numbers rather than from a picture.
+--------------------------------------------------------------------------- */
+.cp-dialog-readout { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; }
+.cp-dialog-readout > span { min-width: 96px; color: var(--cp-muted, #64748b); }
+.cp-dialog-readout output { font-weight: 600; }
+.cp-dialog-scaling { margin-bottom: 6px; }
+.cp-dialog-scaling[aria-disabled="true"] { opacity: .62; }
+.cp-dialog-inline-field { display: flex; align-items: center; gap: 6px; margin-inline-start: 22px; margin-block: 2px; }
+.cp-dialog-inline-field > span { font-size: 12px; color: var(--cp-muted, #64748b); }
+.cp-dialog-inline-field input { width: 74px; }
+.cp-dialog-inline-field input:disabled { background: #f4f6f9; }
+.cp-dialog-aside { font-size: 11px; color: var(--cp-muted, #64748b); }
+.cp-page-sample {
+  position: relative;
+  height: 118px;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: var(--cp-page-sample-ratio, 1.414);
+  margin: 6px 0;
+  border: 1px solid var(--cp-ui-border, #cbd5e1);
+  background: #fff;
+}
+.cp-page-sample-text {
+  position: absolute;
+  background: rgba(23, 105, 170, .16);
+  border: 1px dashed var(--cubi-engineering-blue, #1769aa);
+}
