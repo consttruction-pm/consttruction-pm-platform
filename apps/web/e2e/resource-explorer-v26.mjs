@@ -134,6 +134,17 @@ function lastExplorerRequest() {
   return all.length ? all[all.length - 1] : null;
 }
 
+function wireParam(url, key) {
+  // Read the parameter from the request as a URL. Stripping the "?" first - the shape this harness used
+  // before run 10 - hands the whole remainder to new URL() as a pathname, so search is empty and every
+  // searchParams.get returns null: the witness then reported "no filter_rows on the wire" about a request
+  // whose own printed URL carried the exact condition document. The absence of a query is a harness
+  // premise failure, so it says so instead of reading as a missing parameter.
+  const parsed = new URL(url, "http://localhost");
+  assert(parsed.search, `${url} has no query string to read ${key} from`);
+  return parsed.searchParams.get(key);
+}
+
 // --- window state ------------------------------------------------------------
 
 /**
@@ -326,16 +337,20 @@ async function setSelect(page, name, value, label) {
 }
 
 async function setFilterRow(page, index, part, value) {
-  const done = await page.evaluate(`(() => {
+  // Answers why a step failed, not just that it did. Run 11's "filter row 0 op did not accept is empty"
+  // read as a contract gap while the real cause was that Apply had closed the editor, so a missing node
+  // and a value the select genuinely refuses now say different things.
+  const result = await page.evaluate(`(() => {
     const input = document.querySelector(${JSON.stringify(PANE)} + ' [name="explorer-filter-${part}-${index}"]');
-    if (!input) return false;
+    if (!input) return "no such control in the pane";
+    if (input.tagName !== "SELECT" && input.disabled) return "the control is disabled";
     input.value = ${JSON.stringify(String(value))};
-    if (input.value !== ${JSON.stringify(String(value))}) return false;
+    if (input.value !== ${JSON.stringify(String(value))}) return "refused: options are " + [...(input.options ?? [])].map((o) => o.value).join("|");
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new Event("change", { bubbles: true }));
-    return true;
+    return "";
   })()`);
-  assert(done, `filter row ${index} ${part} did not accept ${value}`);
+  assert(!result, `filter row ${index} ${part} did not accept ${value} (${result})`);
 }
 
 async function loginAs(page, role) {
@@ -1107,7 +1122,7 @@ async function main() {
       await clickSelector(page, `${PANE} [data-explorer-action="apply-filter"]`, "Apply");
       await waitPane(page);
       const applied = lastExplorerRequest();
-      const encoded = new URL(applied.url.replace(/^[^?]*\?/, ""), "http://localhost").searchParams.get("filter_rows");
+      const encoded = wireParam(applied.url, "filter_rows");
       assert(encoded, `no filter_rows on the wire: ${applied.url}`);
       const rowsOnWire = JSON.parse(encoded);
       assert(
@@ -1117,14 +1132,39 @@ async function main() {
       const afterApply = await state(page);
       assert(afterApply.status === "loaded", `the customize read left the pane on ${afterApply.status} ${afterApply.errorCode ?? ""}`);
 
+      // Apply commits and collapses the editor. Run 11 failed here with "filter row 0 op did not accept
+      // is empty", which the read-only probe showed was a missing node rather than a refused option: after
+      // Apply the pane holds editorOpen false and no explorer-filter-*-0 control at all, while Filter By
+      // stays on customize. The conditions are not thrown away - reopening restores the applied row - so
+      // the witness pins both halves instead of assuming the editor stays open.
+      assert(afterApply.filterEditorOpen === false, "the conditions editor stayed open after Apply");
+      assert(afterApply.filterRows.length === 0, `Apply left ${afterApply.filterRows.length} row controls on screen`);
+      await clickSelector(page, `${PANE} [data-explorer-action="filter-rows"]`, "Conditions");
+      const reopened = await state(page);
+      assert(reopened.filterEditorOpen, "Conditions did not reopen after Apply");
+      assert(
+        reopened.filterRows.length === 1 &&
+          reopened.filterRows[0].field === "resource_type" &&
+          reopened.filterRows[0].is === "is one of" &&
+          reopened.filterRows[0].value === commaValue,
+        `reopening the editor restored ${JSON.stringify(reopened.filterRows)}`,
+      );
+
       // A unary operator takes no value, and the projection refuses a blank one, so the pane disables
-      // the field and sends null.
+      // the field and sends null. The disabled state exists only while the editor is open, so it is read
+      // before Apply rather than after it.
       await setFilterRow(page, 0, "op", "is empty");
-      await clickSelector(page, `${PANE} [data-explorer-action="apply-filter"]`, "Apply");
-      await waitPane(page);
       const unaryRow = (await state(page)).filterRows[0];
       assert(unaryRow.valueDisabled, "the value field stays editable for an operator that takes none");
-      const unaryWire = JSON.parse(new URL(lastExplorerRequest().url.replace(/^[^?]*\?/, ""), "http://localhost").searchParams.get("filter_rows"));
+      await clickSelector(page, `${PANE} [data-explorer-action="apply-filter"]`, "Apply");
+      await waitPane(page);
+      const unaryUrl = lastExplorerRequest().url;
+      const unaryEncoded = wireParam(unaryUrl, "filter_rows");
+      // An operator that takes no value still sends the condition: the wire document holds
+      // "value":null, it does not drop the parameter. Without this assertion JSON.parse(null) answers
+      // null and the next line fails with a TypeError that hides which of the two happened.
+      assert(unaryEncoded, `a unary condition sent no filter_rows at all: ${unaryUrl}`);
+      const unaryWire = JSON.parse(unaryEncoded);
       assert(unaryWire[0].value === null, `a unary condition sent value ${JSON.stringify(unaryWire[0].value)}`);
       await capture(page, "s5-customize-conditions");
 
