@@ -800,13 +800,24 @@ function readBandForm(
   for (let index = 1; index <= sections; index += 1) {
     subjects.push(oneOf(`Subject${index}`, PAGE_SETUP_BAND_SUBJECTS, base.subjects[index - 1] ?? "none"));
   }
-  const dividers = text("Dividers");
+  // Help's "Show Section Divider Lines" (`pages.txt:32474`, `:31600`) is a checkbox, and the dialog
+  // gives it the hidden-input pair a checkbox needs to submit anything when unticked. Both carry the
+  // same name, so a ticked box puts TWO values on the field: the hidden "off" first, because that is
+  // the markup order, and the checkbox "on" after. `data.get()` answers the first of them, which means
+  // the box could be ticked forever and the band would still print `data-cubi-print-dividers="off"` -
+  // a control whose tab preview moves and whose printed sheet never does. `getAll` is the only reading
+  // that tells the two states apart, and it is what the other multi-value dialog fields already use.
+  const dividerValues = data
+    .getAll(bandFieldName(kind, "Dividers"))
+    .filter((value): value is string => typeof value === "string");
   return {
     sections,
     includeOn: oneOf("IncludeOn", pageSetupIncludeOnOptions(kind), base.includeOn),
     heightIn: bandHeightIn(text("HeightIn")) ?? base.heightIn,
     subjects,
-    dividerLines: dividers === null ? base.dividerLines : dividers === "on",
+    dividerLines: dividerValues.length
+      ? dividerValues.some((value) => value.trim() === "on")
+      : base.dividerLines,
     offsetMm: wholeMargin(text("OffsetMm")) ?? base.offsetMm,
   };
 }

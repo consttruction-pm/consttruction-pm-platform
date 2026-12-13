@@ -568,6 +568,64 @@ test("the band tab keeps the stored band when a field drifts", () => {
   assert.equal(readPageSetupForm(off, read).header?.dividerLines, false);
 });
 
+test("a ticked divider box wins over the hidden input that shares its name", () => {
+  // The Markup is `<input type="hidden" … value="off">` followed by `<input type="checkbox" … value="on">`
+  // with the SAME name (workspace-dialogs.ts:1509-1510, pinned as markup by
+  // workspace-desktop-shell.test.ts:377), because a checkbox has to submit something when unticked.
+  // `new FormData(form)` therefore carries two entries for the field when the box is ticked and one
+  // when it is not. `data.get()` answers the first, so a reader built on `get` sees "off" in both
+  // states: the tab's own preview moves, the printed band never does, and Help's "Show Section Divider
+  // Lines" (pages.txt:32474) is a dead control. This test carries the two-entry shape the DOM produces
+  // rather than the single-entry shape a hand-made form gets to have.
+  const page = new FormData();
+  page.set("pageSetupSize", "A4");
+  page.set("pageSetupOrientation", "landscape");
+  page.set("pageSetupScalingMode", "percent");
+  page.set("pageSetupScalingPercent", "100");
+  for (const [key, value] of Object.entries({ top: 12, right: 16, bottom: 9, left: 14 })) {
+    page.set(`pageSetupMargin${key[0].toUpperCase()}${key.slice(1)}`, String(value));
+  }
+  page.set("pageSetupHeaderSections", "2");
+  page.set("pageSetupHeaderSubject1", "project-name");
+  page.set("pageSetupHeaderSubject2", "data-date");
+  page.set("pageSetupFooterSections", "2");
+  page.set("pageSetupFooterSubject1", "printed-date");
+  page.set("pageSetupFooterSubject2", "data-date");
+
+  const ticked = new FormData();
+  ticked.append("pageSetupHeaderDividers", "off");
+  ticked.append("pageSetupHeaderDividers", "on");
+  ticked.append("pageSetupFooterDividers", "off");
+  for (const [key, value] of page.entries()) {
+    if (key.endsWith("Dividers")) continue;
+    ticked.append(key, String(value));
+  }
+  assert.deepEqual(
+    [readPageSetupForm(ticked, DEFAULT_PAGE_SETUP).header?.dividerLines, readPageSetupForm(ticked, DEFAULT_PAGE_SETUP).footer?.dividerLines],
+    [true, false],
+    "the hidden input's \"off\" must not outrank the checkbox that is actually ticked, on either side",
+  );
+
+  // The three other shapes the field can arrive in: only the hidden (unticked), a bare "on" (a caller
+  // that serialises one value per name), and no field at all (a tab nobody opened).
+  const unticked = copyForm(ticked, {});
+  unticked.delete("pageSetupHeaderDividers");
+  unticked.append("pageSetupHeaderDividers", "off");
+  assert.equal(readPageSetupForm(unticked, { ...DEFAULT_PAGE_SETUP, header: headerBand({ dividerLines: true }) }).header?.dividerLines, false, "an unticked box turns dividers off even when the stored band had them on");
+
+  const bare = copyForm(ticked, {});
+  bare.delete("pageSetupFooterDividers");
+  bare.append("pageSetupFooterDividers", "on");
+  assert.equal(readPageSetupForm(bare, DEFAULT_PAGE_SETUP).footer?.dividerLines, true);
+
+  const absent = copyForm(ticked, {});
+  absent.delete("pageSetupHeaderDividers");
+  absent.delete("pageSetupFooterDividers");
+  const kept = { ...DEFAULT_PAGE_SETUP, header: headerBand({ dividerLines: true }), footer: headerBand({ dividerLines: false }) };
+  assert.equal(readPageSetupForm(absent, kept).header?.dividerLines, true, "a band tab nobody touched keeps what was stored");
+  assert.equal(readPageSetupForm(absent, kept).footer?.dividerLines, false);
+});
+
 test("the band geometry is reported in millimetres, including when it crosses the margin", () => {
   const margins = { top: 10, right: 10, bottom: 10, left: 10 };
   const inside = pageSetupBandGeometry("header", headerBand({ offsetMm: 2, heightIn: 0.25 }), margins);
