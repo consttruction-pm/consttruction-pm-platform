@@ -1,7 +1,9 @@
-// Generate CB-29's Page Setup parity evidence summary.md straight from the witness artifact, so every
+// Generate the Page Setup parity evidence summary.md straight from the witness artifact, so every
 // number in the committed document is one the harness wrote (same discipline as
 // print-letters-v26-evidence-summary.mjs and chart-box-v26-evidence-summary.mjs).
 // Args: <artifact.json> <frames-dir> <out.md>
+// Contract v1 is CB-29 (Page and Margins tabs); v2 is CB-30, which adds the Header and Footer tabs and
+// the printed-sheet measurements, so this file requires the four PDFs and the extra scenarios it names.
 // It refuses to render a run that was not clean: a failed scenario, an exception, a console error, an
 // API failure, a missing commit, a frame the directory lacks, or a bundle served differently from this
 // checkout's build.
@@ -14,6 +16,8 @@ if (!artifactPath || !framesDir || !outPath) {
   process.exit(2);
 }
 const art = JSON.parse(fs.readFileSync(artifactPath, "utf8"));
+const isBandContract = art.contract === "cubi-page-setup-v26.v2";
+const unit = isBandContract ? "CB-30" : "CB-29";
 const one = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 const len = (list) => (Array.isArray(list) ? list.length : 0);
 const code = (value) => (value === undefined || value === null ? "not recorded" : `\`${JSON.stringify(value)}\``);
@@ -22,7 +26,7 @@ const code = (value) => (value === undefined || value === null ? "not recorded" 
 const cell = (value) => String(value ?? "").replace(/\|/g, "\\|");
 
 const blows = [];
-if (art.contract !== "cubi-page-setup-v26.v1") blows.push(`contract is "${art.contract}"`);
+if (art.contract !== "cubi-page-setup-v26.v1" && art.contract !== "cubi-page-setup-v26.v2") blows.push(`contract is "${art.contract}"`);
 if (art.failed) blows.push(`${art.failed} failed scenario(s)`);
 if (art.passed !== len(art.scenarios)) blows.push(`passed ${art.passed} but ${len(art.scenarios)} scenario records`);
 for (const key of ["exceptions", "consoleErrors", "apiFailures"]) {
@@ -47,8 +51,30 @@ if (blows.length) {
 
 const scenarios = art.scenarios || [];
 const byId = Object.fromEntries(scenarios.map((entry) => [entry.id, entry]));
-for (const id of ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"]) {
+const REQUIRED_IDS = isBandContract
+  ? ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13", "S14"]
+  : ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"];
+for (const id of REQUIRED_IDS) {
   if (!byId[id]) blows.push(`scenario ${id} is missing from the artifact`);
+}
+// The band scenarios are only a print-effect witness if the sheets they measured are here. The
+// harness's own assertions already require the counts; this requires the artefacts behind them.
+const printed = Array.isArray(art.printedPdfFiles) ? art.printedPdfFiles : [];
+if (isBandContract) {
+  const expectedPdfs = ["cb30-bands-cleared", "cb30-header-all-pages", "cb30-header-first-page", "cb30-footer-last-page"];
+  for (const name of expectedPdfs) {
+    const entry = printed.find((candidate) => candidate.name === name);
+    if (!entry) blows.push(`no printed PDF recorded for ${name}`);
+    else if (!fs.existsSync(path.join(framesDir, `${name}.pdf`))) blows.push(`${name}.pdf is not in the evidence directory`);
+  }
+  const s13 = byId.S13;
+  const s14 = byId.S14;
+  const token = s13?.token ?? "";
+  if (!token) blows.push("S13 recorded no band token");
+  if (s13 && !(Number(s13.control?.counts?.[token]) === 0)) blows.push("S13's control print holds the band token, so the counts measure the layout rather than the header");
+  if (s13 && !(Number(s13.repeated?.counts?.[token]) >= 2 && Number(s13.repeated?.counts?.[token]) === Number(s13.repeated?.sheetCount))) blows.push("S13's all-pages print does not repeat the band on every sheet");
+  if (s14 && !(Number(s14.first?.counts?.[token]) === 1)) blows.push("S14's first-page band is not on exactly one sheet");
+  if (s14 && !(Number(s14.last?.counts?.[token]) === 1)) blows.push("S14's last-page footer is not on exactly one sheet");
 }
 if (blows.length) {
   console.error(`ABORT: the artifact is incomplete: ${blows.join("; ")}`);
@@ -75,12 +101,19 @@ if (extraFrames.length) console.error(`NOTE: frames on disk that the report does
 const lines = [];
 const p = (text = "") => lines.push(text);
 
-p(`# CB-29: File > Page Setup (\`Alt-F, U\`) tabbed dialog and print contract witnessed on the running preview (${String(art.capturedAt).slice(0, 10)})`);
+p(`# ${unit}: File > Page Setup (\`Alt-F, U\`) ${isBandContract ? "five-control Header and Footer tabs measured on the printed sheets" : "tabbed dialog and print contract"} witnessed on the running preview (${String(art.capturedAt).slice(0, 10)})`);
 p();
-p(`Line 5, unit CB-29. Harness \`apps/web/e2e/page-setup-v26.mjs\` (contract \`${art.contract}\`).`);
-p("Scored rows: `help-toolbar-parity.tsv` row 92 (File > Page Setup: tabs, Page-tab scaling,");
-p("Margins-tab sample) and the button contract Help gives at `pages.txt:33747-33756`. Row 93");
-p("(File > Print Setup) is deliberately left open here; it is `CB-31`.");
+p(`Line 5, unit ${unit}. Harness \`apps/web/e2e/page-setup-v26.mjs\` (contract \`${art.contract}\`).`);
+if (isBandContract) {
+  p("Scored row: `help-toolbar-parity.tsv` row 92 (File > Page Setup), extended with Help's own Header");
+  p("(`pages.txt:32468-32474`) and Footer (`:31594-31600`) tab sections and the Margins-tab band distances");
+  p("(`:33105-33106`, `:33124-33125`). The Options tab (`:33649-33682`) and row 93 (File > Print Setup,");
+  p("`pages.txt:5320-5325`) stay open and are `CB-31`.");
+} else {
+  p("Scored rows: `help-toolbar-parity.tsv` row 92 (File > Page Setup: tabs, Page-tab scaling,");
+  p("Margins-tab sample) and the button contract Help gives at `pages.txt:33747-33756`. Row 93");
+  p("(File > Print Setup) is deliberately left open here; it is `CB-31`.");
+}
 p();
 p("## What this run is");
 p();
@@ -188,8 +221,122 @@ p(`${byId.S9.flushedAfterRelease} held render(s) after the release, and ${byId.S
 p(`dialog landed from ms ${code(byId.S9.pointerUpAt)} onward, out of ${byId.S9.destructiveWrites} across the run.`);
 p(`The release moved the tab to ${code(byId.S9.tabAfterRelease)} - a click, not a stranded mouse-down - the`);
 p(`typed margin stayed ${code(byId.S9.typedTop)}, and the read's own value reached the page in the same`);
-p(`window (${code(one(byId.S9.dataDateCell))}).`);
+p(`window (${code(one(byId.S9.dataDateCell))}${byId.S9.dataDateWaitedMs ? `, after ${byId.S9.dataDateWaitedMs} ms of waiting on the read` : ""}).`);
 p();
+if (isBandContract) {
+  const obs = (id, label) => {
+    const entry = (byId[id]?.observed || []).find((item) => item && Object.prototype.hasOwnProperty.call(item, label));
+    return entry ? entry[label] : null;
+  };
+  const s10 = byId.S10;
+  const s11 = byId.S11;
+  const s12 = byId.S12;
+  const s13 = byId.S13;
+  const s14 = byId.S14;
+  const token = s13?.token ?? "";
+  const opened = obs("S10", "header tab as it opens");
+  const sources = obs("S10", "the page's own values");
+
+  p("## What the Header tab holds when it opens, and what it writes (S10)");
+  p();
+  p(`Help's Header tab gives five controls - "Divide into section(s)", "Include on", "Height … in`);
+  p(`inches", "Define Header" and "Show Section Divider Lines" (\`pages.txt:32468-32474\`) - and puts the`);
+  p("band's distance from the paper edge on the *Margins* tab (\"Header:\", `:33105-33106`). The run");
+  p("types Top/Left/Right/Bottom 12/14/16/9 mm there with Header 6 mm and Footer 4 mm, then opens the");
+  p("Header tab. As it opens it reads");
+  p(`${code(opened?.readout)} with section rows ${code(opened?.rows)} - one live row, two`);
+  p("hidden and disabled - and it offers exactly");
+  p(`${code(opened?.include)} for "Include on" (\`pages.txt:32471\` gives the Header the`);
+  p(`first page, Help's Footer entry gives the Footer the last). Authoring 3 sections`)
+  p(`with project name / data date / none, 0.75 in and dividers on, the read-out becomes`);
+  p(`${one(s10?.readout)}: the inch height is converted onto the millimetre sheet (6 mm + 19.05 mm,`);
+  p("reported to one decimal as the 6–25 mm span) and the read-out says the band crosses the 12 mm top");
+  p("margin, which is the case Help's two units make possible and no stylesheet comparison would surface.");
+  p();
+  p(`Apply wrote \`${one(s10?.rule)}\` - the fixed-position band rule with the Margins tab's left/right`);
+  p("insets, and no footer rule at all: a footer *distance* with nobody authored in the band is a");
+  p("distance, not a switch.");
+  p(`Under emulated print media the live node is the first child of \`document.body\`, computes to`);
+  p(`\`position: fixed\` at the 6 mm the Margins tab was given, is 72 px`)
+  p(`(0.75 in) tall, copies the document direction (${code(sources?.documentDir)}), and its three sections`);
+  p(`carry ${code(s10?.sectionTexts)} - the project name the title bar itself shows and a`);
+  p("real data date, not placeholders. On screen the same node computes to `display: none`, so the band");
+  p("is a sheet object and not a stray strip on the workspace.");
+  p(`The stored record repeats it: ${code(s10?.storedHeader)}.`);
+  p();
+  p("## The section count and the divider lines change the printed strip (S11, S12)");
+  p();
+  p(`Dropping the Header to 2 sections leaves the third row hidden and disabled`)
+  p(`(${code(obs("S11", "sections back to two"))}), and the applied band carries`)
+  p(`${code(s11?.twoSections)}; raising it back to 3 and choosing the data date for the`)
+  p(`revealed section prints ${code(s11?.threeSections)} - the section that was`);
+  p("excluded is genuinely absent from the strip, and the one that returns carries live data.");
+  p();
+  const dividerNote = obs("S12", "three sections across the band");
+  p(`With dividers on, the three sections measure ${code(s12?.widths)} px across a band of`)
+  p(`${code(dividerNote?.bandWidth)} px, with leading rules ${code(s12?.bordersOn)} - none on the`)
+  p(`first section, because a rule at the paper edge is not a divider. Clearing the checkbox gives`)
+  p(`${code(s12?.bordersOff)} with the same text in every section, so the control removes the`)
+  p("lines and nothing else.");
+  p();
+  p("## The printed sheets: repetition (S13)");
+  p();
+  p(`"Include on: All Pages" (\`pages.txt:32471\`) is a claim about the paper, so the harness prints the`);
+  p("running document with `Page.printToPDF` and reads the text back off each sheet. Chrome writes glyph");
+  p("codes rather than characters, so `apps/web/e2e/pdf-text.mjs` walks each page's content stream and");
+  p("decodes every string through the ToUnicode map of the font that the preceding `Tf` selected.");
+  p(`The token is the printed date \`${code(token)}\`, a subject the band generates at print time.`);
+  p();
+  const control = obs("S13", "control print");
+  const repeated = obs("S13", "all-pages print");
+  p(`| print | sheets | sheets carrying the token | PDF |`);
+  p(`| --- | --- | --- | --- |`);
+  for (const [label, entry] of [["band cleared (control)", s13?.control], ["Include on: All Pages", s13?.repeated]]) {
+    if (!entry) continue;
+    p(`| ${label} | ${entry.sheetCount} | ${entry.counts?.[token] ?? "n/a"} (${cell(JSON.stringify(entry.sheetsHolding?.[token] ?? []))}) | \`${entry.pdf}\` ${String(entry.sha256 || "").slice(0, 12)} |`);
+  }
+  p();
+  p(`The control print matters more than the pass: with no band in the document the token is on`)
+  p(`${code(s13?.control?.counts?.[token])} sheet(s), so the count below belongs to the header and not to`);
+  p("the layout behind it. With the band authored, the same document puts it on every sheet");
+  p(`(${code(s13?.repeated?.counts?.[token])} of ${code(s13?.repeated?.sheetCount)}), in order and with none skipped`);
+  p(`(${code(s13?.repeated?.sheetsHolding?.[token] ?? [])}).`);
+  p();
+  p("## The printed sheets: one page only (S14)");
+  p();
+  p(`Switching the Header to "first page" takes the band out of the fixed layer and into the flow,`)
+  p(`pulled up through the top margin; S14 asserts that rule and the node's computed geometry, and the`)
+  p("printed document then carries the band on exactly one sheet:");
+  p();
+  p(`| band | include on | sheets carrying the token | which sheet |`);
+  p(`| --- | --- | --- | --- |`);
+  for (const [label, entry, mode] of [["Header", s14?.first, "First Page"], ["Footer", s14?.last, "Last Page"]]) {
+    if (!entry) continue;
+    const holding = entry.sheetsHolding?.[token] ?? [];
+    p(`| ${label} | ${mode} | ${entry.counts?.[token] ?? "n/a"} of ${entry.sheetCount} | ${cell(JSON.stringify(holding))} |`);
+  }
+  p();
+  const footerAuthored = obs("S14", "footer tab after authoring");
+  p(`The Footer tab is authored after the header is cleared, so a count of one sheet is attributable to`);
+  p(`one band. Its "Include on" list is asserted against Help's Footer entry (\`pages.txt:31597\`), the`)
+  p(`read-out reads \`${one(footerAuthored?.readout)}\` for the 4 mm distance and a 0.5 in height, and the`)
+  p(`sample strip is placed at ${code([footerAuthored?.strip?.bottom, footerAuthored?.strip?.height, footerAuthored?.strip?.placement])}`);
+  p(`- a flow strip at the bottom of the sheet rather than a repeated band. The footer node is the last`)
+  p("child of `document.body`, which is what puts it on the last sheet rather than the first.");
+  p();
+  p(`Clearing both tabs takes the bands off the paper as well: the applied rule goes back to`)
+  p(`\`${one(s14?.clearedCss)}\` with both stamps off, no band node remains in the document, and the stored`)
+  p(`record holds ${code([s14?.storedRecord?.header?.subjects, s14?.storedRecord?.footer?.subjects])}.`);
+  p();
+  const ready = obs("S10", "status cells before the band scenarios") || obs("S14", "status cells before the band scenarios");
+  if (ready) {
+    p(`The band subjects read the project record the shell fetches at boot, which is not always in hand`);
+    p(`when the dialog opens; this run waited ${code(ready.waitedForSources)} ms for the status bar to carry`)
+    p(`the dates it prints: ${code(ready.cells)}.`);
+    p();
+  }
+}
+
 p("## Bundle provenance");
 p(`Fingerprint \`${art.bundleFingerprint}\` over ${bundles.length} built bundles; each was hashed on disk`);
 p("and again as the preview served it.");
@@ -203,15 +350,27 @@ for (const entry of served) {
 p();
 p("## What this evidence does not claim");
 p();
-p("Nothing here shows a printer being chosen or a sheet of paper coming out: the harness reads the");
-p("`@page` rule and the zoom rule the print pass consumes, and counts `window.print` nowhere. Help's");
-p("Page Setup dialog also carries Header, Footer and Options tabs (`pages.txt:33751-33753`, with the");
-p("sections at `:32468`, `:31594`, `:33649`), and its Print Setup row (`:5320-5325`) names printer");
-p("selection; CUBI ships none of those surfaces, which is exactly why register row 92 is scored");
-p("`PARTIAL` here instead of `MATCH` and why row 93 stays `GAP` as `CB-31` - a control with no effect");
-p("on the printed page is not parity, and per the unit's honesty rule the tabs are absent from the");
-p("surface rather than being rendered dead. Scaling is verified as a CSS contract; how a given printer");
-p("driver renders it is outside what any browser witness can show.");
+if (isBandContract) {
+  p("Nothing here shows a printer being chosen or a sheet of paper coming out of one: the sheets are the");
+  p("ones `Page.printToPDF` renders for Chrome's print pipeline, which is the same layout the browser's");
+  p("print pass paints but not a driver's output. The band text is recovered from each sheet through");
+  p("`apps/web/e2e/pdf-text.mjs`, and a stream that cannot be inflated is reported rather than counted as");
+  p("an empty sheet, so an absence here is a measurement and not a decode failure.");
+  p("");
+  p("Help's Options tab (`pages.txt:33649-33682`) is still not on the surface, and its Print Setup row");
+  p("(`:5320-5325`) names printer selection that CUBI has no surface for; register row 92 therefore");
+  p("stays `PARTIAL` rather than `MATCH`, and row 93 stays `GAP` as `CB-31`.")
+} else {
+  p("Nothing here shows a printer being chosen or a sheet of paper coming out: the harness reads the");
+  p("`@page` rule and the zoom rule the print pass consumes, and counts `window.print` nowhere. Help's");
+  p("Page Setup dialog also carries Header, Footer and Options tabs (`pages.txt:33751-33753`, with the");
+  p("sections at `:32468`, `:31594`, `:33649`), and its Print Setup row (`:5320-5325`) names printer");
+  p("selection; CUBI ships none of those surfaces, which is exactly why register row 92 is scored");
+  p("`PARTIAL` here instead of `MATCH` and why row 93 stays `GAP` as `CB-31` - a control with no effect");
+  p("on the printed page is not parity, and per the unit's honesty rule the tabs are absent from the");
+  p("surface rather than being rendered dead. Scaling is verified as a CSS contract; how a given printer");
+  p("driver renders it is outside what any browser witness can show.");
+}
 
 fs.writeFileSync(outPath, lines.join("\n") + "\n");
 console.log(`wrote ${outPath}: ${len(scenarios)} scenarios, ${reported.length} frames, ${len(art.exceptions)} exceptions, ${len(art.apiFailures)} api failures`);

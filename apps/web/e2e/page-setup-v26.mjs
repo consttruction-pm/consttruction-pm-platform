@@ -31,6 +31,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { execFileSync } from "node:child_process";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { pdfSheetTexts, tokenSheetCounts } from "./pdf-text.mjs";
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4216";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-13";
@@ -51,6 +52,9 @@ function resolveCodeSha(value) {
 const testedCodeSha = resolveCodeSha(process.env.CUBI_TESTED_CODE_SHA || gitHead());
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
 const outDir = join(artifactsDir, "page-setup-v26");
+// Every PDF the band scenarios print, collected here so the report can carry the same files the run
+// measured. A witness that counts text on a sheet is only reviewable if the sheet itself is kept.
+const printedDocs = [];
 const evidenceDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", `page-setup-v26-${evidenceDate}`);
 
 // The whole directory belongs to this run: frames from an earlier run beside a fresh JSON would
@@ -170,6 +174,9 @@ async function printRule(page) {
       zoom: style.dataset.cubiPageSetupZoom ?? null,
       basis: style.dataset.cubiPageSetupBasis ?? null,
       mode: style.dataset.cubiPageSetupMode ?? null,
+      // Which side the page itself believes has a band, as the writer recorded it.
+      header: style.dataset.cubiPageSetupHeader ?? null,
+      footer: style.dataset.cubiPageSetupFooter ?? null,
     };
   })()`);
 }
@@ -492,6 +499,195 @@ async function typeNumber(page, name, value) {
   await sleep(220);
 }
 
+/**
+ * Choose an option of a dialog select. The value is set and both events are dispatched because the
+ * dialog syncs on "input" while the submit path reads on "change"; a scenario that fired only one of
+ * them would leave the read-outs behind the control and the assertion would be about the harness.
+ */
+async function chooseSelect(page, name, value) {
+  const done = await pageEval(page, `(() => {
+    const select = document.querySelector(${JSON.stringify(DIALOG)}).querySelector('select[name="${name}"]');
+    if (!select) return "missing";
+    if (select.disabled) return "disabled";
+    if (![...select.options].some((option) => option.value === ${JSON.stringify(String(value))})) return "no such option";
+    select.value = ${JSON.stringify(String(value))};
+    select.dispatchEvent(new Event("input", { bubbles: true }));
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return "set";
+  })()`);
+  assert(done === "set", `select ${name} = ${value}: ${done}`);
+  await sleep(220);
+}
+
+/** Tick or untick a dialog checkbox through the same two events a person's click produces. */
+async function tickCheckbox(page, name, want) {
+  const done = await pageEval(page, `(() => {
+    const box = [...document.querySelector(${JSON.stringify(DIALOG)}).querySelectorAll('input[name="${name}"]')]
+      .find((input) => input.type === "checkbox");
+    if (!box) return "missing";
+    if (box.disabled) return "disabled";
+    box.checked = ${JSON.stringify(Boolean(want))};
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    return box.checked === ${JSON.stringify(Boolean(want))} ? "set" : "did not take";
+  })()`);
+  assert(done === "set", `checkbox ${name} -> ${want}: ${done}`);
+  await sleep(220);
+}
+
+/**
+ * The Header/Footer tab as the running dialog holds it. Read from the controls rather than from the
+ * model so that a scenario can say the tab the user edited is the tab that was applied.
+ */
+async function bandForm(page, kind) {
+  const side = kind === "header" ? "Header" : "Footer";
+  return pageEval(page, `(() => {
+    const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+    const panel = dialog.querySelector('[data-page-setup-panel="${kind}"]');
+    const select = (name) => dialog.querySelector('select[name="pageSetup${side}' + name + '"]');
+    const sections = select("Sections");
+    const include = select("IncludeOn");
+    const height = select("HeightIn");
+    const hiddenInput = dialog.querySelector('input[type=hidden][name="pageSetup${side}Dividers"]');
+    const checkbox = [...dialog.querySelectorAll('input[name="pageSetup${side}Dividers"]')].find((i) => i.type === "checkbox");
+    const rows = [...panel.querySelectorAll('[data-page-setup-band-section]')].map((row) => ({
+      count: row.getAttribute("data-page-setup-band-section"),
+      hidden: row.hasAttribute("hidden"),
+      disabled: Boolean(row.querySelector("select")?.disabled),
+      value: row.querySelector("select")?.value ?? null,
+    }));
+    const strip = dialog.querySelector('[data-page-setup-sample-band="${kind}"]');
+    return {
+      panelHidden: panel ? panel.hasAttribute("hidden") : null,
+      sections: sections?.value ?? null,
+      includeOn: include?.value ?? null,
+      includeOnOptions: include ? [...include.options].map((option) => option.value) : [],
+      heightIn: height?.value ?? null,
+      heightOptions: height ? [...height.options].map((option) => option.value) : [],
+      dividers: checkbox?.checked ?? null,
+      dividersHiddenValue: hiddenInput?.value ?? null,
+      subjects: select("Subject1") ? [...panel.querySelectorAll("[data-page-setup-band-subject]")].map((node) => node.value) : [],
+      subjectOptions: [...(select("Subject1")?.options ?? [])].map((option) => option.value),
+      rows,
+      readout: dialog.querySelector('[data-page-setup-band-readout="${kind}"]')?.textContent?.trim() ?? null,
+      subjectsOut: dialog.querySelector('[data-page-setup-band-subjects="${kind}"]')?.textContent?.trim() ?? null,
+      sampleStrip: strip ? {
+        hidden: strip.hasAttribute("hidden"),
+        top: strip.style.top || null,
+        bottom: strip.style.bottom || null,
+        height: strip.style.height || null,
+        placement: strip.getAttribute("data-page-setup-band-placement") ?? null,
+        overlaps: strip.getAttribute("data-page-setup-band-overlaps") ?? null,
+      } : null,
+    };
+  })()`);
+}
+
+/**
+ * Print the live document to a real PDF and say which sheets carry each token.
+ *
+ * This is the measurement the Header and Footer tabs are judged on. "Include on: All Pages" and
+ * "Include on: First Page" cannot be told apart by any rule the page exposes on screen - both write a
+ * band with the same height and the same text - so the witness asks the print pass itself. The PDF is
+ * kept in the run's artifact directory and identified in the report by its digest; the text of each
+ * sheet is recovered by `e2e/pdf-text.mjs`, because Chrome writes glyph codes rather than characters.
+ */
+async function printSheets(page, name, tokens) {
+  const pdf = await page.cdp.send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
+  const bytes = Buffer.from(pdf.data, "base64");
+  const file = join(outDir, `${name}.pdf`);
+  writeFileSync(file, bytes);
+  const { sheets, unreadableStreams } = pdfSheetTexts(bytes);
+  assert(unreadableStreams === 0, `${name}: ${unreadableStreams} content stream(s) could not be read, so absence proves nothing`);
+  assert(sheets.length >= 2, `${name}: the printed document has ${sheets.length} sheet(s); a one-sheet print cannot distinguish a repeated band from a single one`);
+  const counts = tokenSheetCounts(sheets, tokens);
+  const sheetsHolding = {};
+  for (const token of tokens) sheetsHolding[token] = sheets.filter((sheet) => sheet.text.includes(token)).map((sheet, index) => (sheet.text.includes(token) ? index : -1)).filter((index) => index >= 0);
+  printedDocs.push({ name, file, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, sheetCount: sheets.length });
+  return {
+    name,
+    pdf: `${name}.pdf`,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    bytes: bytes.length,
+    sheetCount: sheets.length,
+    counts,
+    sheetsHolding,
+  };
+}
+
+/**
+ * Ask the browser to lay the document out as it would for the sheet, which is the only way a
+ * `@media print` geometry can be measured on a screen. Returning to "" afterwards matters: every other
+ * scenario reads the on-screen page.
+ */
+async function emulatePrintMedia(page, on) {
+  await page.cdp.send("Emulation.setEmulatedMedia", { media: on ? "print" : "" });
+  await sleep(250);
+}
+
+/**
+ * The bands the print pass will actually paint, read from the live document. They are body children by
+ * design (the shell rewrites its own host), so this reads `document.body` rather than the shell and
+ * also proves the placement: a header that is not the first body child would paint under the content.
+ */
+async function bandNodes(page) {
+  return pageEval(page, `(() => {
+    const nodes = [...document.body.children].filter((node) => node.hasAttribute("data-cubi-print-band"));
+    return {
+      bodyChildren: [...document.body.children].map((node) => node.tagName.toLowerCase() + (node.dataset?.cubiPrintBand ? ":" + node.dataset.cubiPrintBand : "")),
+      bands: nodes.map((node) => {
+        const style = getComputedStyle(node);
+        const rect = node.getBoundingClientRect();
+        const sections = [...node.querySelectorAll(".cp-print-band-section")].map((section) => ({
+          subject: section.getAttribute("data-cubi-print-subject"),
+          text: section.textContent ?? "",
+          borderStart: Number.parseFloat(getComputedStyle(section).borderInlineStartWidth) || 0,
+          widthPx: Math.round(section.getBoundingClientRect().width),
+        }));
+        return {
+          kind: node.getAttribute("data-cubi-print-band"),
+          flow: node.getAttribute("data-cubi-print-flow"),
+          sections: node.getAttribute("data-cubi-print-sections"),
+          dividers: node.getAttribute("data-cubi-print-dividers"),
+          heightIn: node.getAttribute("data-cubi-print-height-in"),
+          offsetMm: node.getAttribute("data-cubi-print-offset-mm"),
+          dir: node.getAttribute("dir"),
+          isFirstBodyChild: document.body.firstElementChild === node,
+          isLastBodyChild: document.body.lastElementChild === node,
+          display: style.display,
+          position: style.position,
+          topMm: Math.round(Number.parseFloat(style.top || "0") / ${MM_TO_PX} * 10) / 10,
+          bottomMm: Math.round(Number.parseFloat(style.bottom || "0") / ${MM_TO_PX} * 10) / 10,
+          marginTopMm: Math.round(Number.parseFloat(style.marginTop || "0") / ${MM_TO_PX} * 10) / 10,
+          heightPx: Math.round(rect.height),
+          leftMm: Math.round(rect.left / ${MM_TO_PX} * 10) / 10,
+          widthPx: Math.round(rect.width),
+          sectionTexts: sections,
+        };
+      }),
+    };
+  })()`);
+}
+
+/**
+ * What the band is supposed to carry, taken from the page rather than from the harness. A header that
+ * prints a project name has to print *this* project's name, and the only honest source for that is the
+ * surface the shell itself paints its state on: the title-bar session text and the status cells.
+ */
+async function bandSources(page) {
+  return pageEval(page, `(() => {
+    const cells = [...document.querySelectorAll(".cp-statusbar-cell")].map((cell) => {
+      const parts = [...cell.querySelectorAll("span")].map((span) => (span.textContent ?? "").trim());
+      return { key: parts[0] ?? "", value: parts[1] ?? "" };
+    });
+    return {
+      title: (document.querySelector("[data-titlebar-session]")?.textContent ?? "").trim(),
+      cells,
+      documentDir: document.documentElement.getAttribute("dir"),
+    };
+  })()`);
+}
+
 /** The percent the fit mode must resolve to for this paper, these margins and these pixels. */
 function expectedFitPercent({ widthMm, heightMm, margins, wide, tall, surface }) {
   const boxWidthPx = (widthMm - margins.left - margins.right) * MM_TO_PX;
@@ -521,7 +717,7 @@ async function main() {
   });
 
   const report = {
-    contract: "cubi-page-setup-v26.v1",
+    contract: "cubi-page-setup-v26.v2",
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
@@ -541,6 +737,17 @@ async function main() {
     report.scenarios = scenarios;
     report.passed = scenarios.filter((entry) => entry.status === "pass").length;
     report.failed = scenarios.filter((entry) => entry.status === "fail").length;
+    // A printed sheet is evidence only if a reviewer can open the same file the run searched. The copy
+    // is best-effort: a failure here is reported, but it must not replace the run's own verdict.
+    report.printedPdfFiles = [];
+    for (const doc of printedDocs) {
+      try {
+        copyFileSync(doc.file, join(evidenceDir, `${doc.name}.pdf`));
+        report.printedPdfFiles.push({ ...doc, file: `${doc.name}.pdf` });
+      } catch (error) {
+        log(`PDF copy failed for ${doc.name}: ${error?.message ?? error}`);
+      }
+    }
     const json = JSON.stringify(report, null, 2);
     writeFileSync(join(outDir, "page-setup-v26.json"), json);
     writeFileSync(join(evidenceDir, "page-setup-v26.json"), json);
@@ -572,11 +779,17 @@ async function main() {
       const state = await dialogState(page);
       assert(state.exists && state.open, "the dialog did not open from the File menu row");
       assert(state.title.length > 0, "the dialog has no title");
-      // Help :33747-33756 lists the dialog's tabs; CUBI implements Page and Margins, and the
-      // surface says so rather than showing tabs it cannot honour.
-      assert(JSON.stringify(state.tabs.map((tab) => tab.id)) === JSON.stringify(["page", "margins"]), `tab strip is ${JSON.stringify(state.tabs)}`);
-      assert(state.tabs[0].selected === "true" && state.tabs[1].selected === "false", `aria-selected is ${JSON.stringify(state.tabs)}`);
-      assert(JSON.stringify(state.panels) === JSON.stringify([{ id: "page", hidden: false }, { id: "margins", hidden: true }]), `panels are ${JSON.stringify(state.panels)}`);
+      // Help :33747-33756 lists the dialog's tabs; CUBI implements Page, Margins, Header and Footer,
+      // and the surface says so rather than showing an Options tab it cannot honour (Help marks that
+      // one "not available for Reports", :33753; CB-31 owns it).
+      assert(JSON.stringify(state.tabs.map((tab) => tab.id)) === JSON.stringify(["page", "margins", "header", "footer"]), `tab strip is ${JSON.stringify(state.tabs)}`);
+      assert(state.tabs[0].selected === "true" && state.tabs.slice(1).every((tab) => tab.selected === "false"), `aria-selected is ${JSON.stringify(state.tabs)}`);
+      assert(
+        JSON.stringify(state.panels) === JSON.stringify([
+          { id: "page", hidden: false }, { id: "margins", hidden: true }, { id: "header", hidden: true }, { id: "footer", hidden: true },
+        ]),
+        `panels are ${JSON.stringify(state.panels)}`,
+      );
       assert(state.tabField === "page", `the submitted tab field reads ${state.tabField}`);
       // "Width: Displays the width of the selected paper size" - A4 landscape reads the long side
       // as width, which only a real table turned by the orientation can say.
@@ -597,7 +810,12 @@ async function main() {
       const stored = await storedSetup(page);
       await press(page, '[data-page-setup-tab="margins"]');
       const state = await dialogState(page);
-      assert(JSON.stringify(state.panels) === JSON.stringify([{ id: "page", hidden: true }, { id: "margins", hidden: false }]), `panels are ${JSON.stringify(state.panels)}`);
+      assert(
+        JSON.stringify(state.panels) === JSON.stringify([
+          { id: "page", hidden: true }, { id: "margins", hidden: false }, { id: "header", hidden: true }, { id: "footer", hidden: true },
+        ]),
+        `panels are ${JSON.stringify(state.panels)}`,
+      );
       assert(state.tabs[0].selected === "false" && state.tabs[1].selected === "true", `aria-selected is ${JSON.stringify(state.tabs)}`);
       // CB-22's class: a named control inside a form that survives a reload. The hidden field has
       // to follow the visible panel even though nothing wrote it.
@@ -844,8 +1062,20 @@ async function main() {
         note("state while the button is held", during);
         await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: aim.x, y: aim.y, button: "left", clickCount: 1 });
         await sleep(400);
-        const after = await watchRead(page, "after the release");
+        // The value the background read brought is what the replayed render must show. Its arrival is not
+        // tied to the release: two runs of this same build put the date in the status bar 400 ms after
+        // the release in one case and later in the other, because the read is still in flight while the
+        // gesture finishes. So the witness waits on the read rather than on a fixed sleep, up to a bound,
+        // and records the wait it needed - an absent value after the bound still fails.
+        let after = await watchRead(page, "after the release");
+        let dataDateWaited = 0;
+        while (dataDateWaited < 12000 && !/\d{4}-\d{2}-\d{2}/.test(after.dataDateCell ?? "")) {
+          await sleep(300);
+          dataDateWaited += 300;
+          after = await watchRead(page, `after the release, +${dataDateWaited} ms`);
+        }
         note("state after the release", after);
+        note("waited for the read's value to reach the status bar", { dataDateWaited, cell: after.dataDateCell });
         await capture(page, "s9-background-read-while-open");
         // The hold window is the time the document says the pointer was down. CDP delivery lags on a
         // booting page (the witness measured 628 ms between the send and the pointerdown), so a write
@@ -897,11 +1127,317 @@ async function main() {
           tabAfterRelease: after.tabField,
           typedTop: after.typedTop,
           dataDateCell: after.dataDateCell,
+          dataDateWaitedMs: dataDateWaited,
         };
       } finally {
         await page.cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
         await page.cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: installed.identifier });
       }
+    });
+
+    // -------------------------------------------------------------------------
+    // CB-30: the Header and Footer tabs (Help :32468-32474 and :31594-31600). Both tabs carry the same
+    // five controls - "Divide into section(s)", "Include on", "Height … in inches", "Define Header"
+    // per section and "Show Section Divider Lines" - and the distance of the band from the paper edge
+    // belongs to the Margins tab ("Header:", :33105, "Footer:", :33124). Nothing below stops at a
+    // control: each scenario ends at the rule the print pass reads, the node it paints, or the sheets
+    // a real PDF carries.
+    // -------------------------------------------------------------------------
+
+    const BAND_HEIGHT_OPTIONS = ["0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2"];
+    const BAND_SUBJECTS = ["none", "project-name", "project-id", "layout-name", "data-date", "baseline-name", "user-name", "printed-date"];
+    let bandDateToken = "";
+
+    await scenario("S10", "the Header tab's controls and the Margins tab's distance write one printed band", async () => {
+      // A band subject prints the project record the shell reads at boot, and that read can still be in
+      // flight when the dialog opens: two runs measured the status bar holding its empty placeholder here
+      // and the date arriving seconds later. Authoring a band on top of a placeholder would prove
+      // nothing, so the scenario waits for the value with a bound and records the wait it needed. The
+      // wait lives inside S10 rather than before it because a note recorded outside a scenario belongs
+      // to no scenario record at all.
+      let sourcesReady = await bandSources(page);
+      let waitedForSources = 0;
+      while (waitedForSources < 15000 && !sourcesReady.cells.some((cell) => /^\d{4}-\d{2}-\d{2}$/.test(cell.value))) {
+        await sleep(300);
+        waitedForSources += 300;
+        sourcesReady = await bandSources(page);
+      }
+      note("status cells before the band scenarios", { waitedForSources, cells: sourcesReady.cells.map((cell) => [cell.key, cell.value]) });
+      await press(page, '[data-page-setup-tab="margins"]');
+      await typeNumber(page, "pageSetupMarginTop", 12);
+      await typeNumber(page, "pageSetupMarginLeft", 14);
+      await typeNumber(page, "pageSetupMarginRight", 16);
+      await typeNumber(page, "pageSetupMarginBottom", 9);
+      // The two band distances are Margins-tab fields in Help, not Header-tab fields.
+      await typeNumber(page, "pageSetupHeaderOffsetMm", 6);
+      await typeNumber(page, "pageSetupFooterOffsetMm", 4);
+      const fields = await dialogState(page);
+      assert(
+        JSON.stringify(fields.margins) === JSON.stringify({ top: "12", right: "16", bottom: "9", left: "14" }),
+        `the four page-edge fields read ${JSON.stringify(fields.margins)}`,
+      );
+
+      await press(page, '[data-page-setup-tab="header"]');
+      const opened = await bandForm(page, "header");
+      note("header tab as it opens", { readout: opened.readout, include: opened.includeOnOptions, rows: opened.rows.map((row) => [row.count, row.hidden, row.disabled]) });
+      assert(opened.panelHidden === false, "the Header panel is still hidden after its tab was pressed");
+      assert(opened.sections === "1" && opened.includeOn === "all-pages" && opened.heightIn === "0.5", `start values are ${JSON.stringify([opened.sections, opened.includeOn, opened.heightIn])}`);
+      assert(JSON.stringify(opened.includeOnOptions) === JSON.stringify(["all-pages", "first-page"]), `Header "Include on" offers ${JSON.stringify(opened.includeOnOptions)}`);
+      assert(JSON.stringify(opened.heightOptions) === JSON.stringify(BAND_HEIGHT_OPTIONS), `Height offers ${JSON.stringify(opened.heightOptions)}`);
+      assert(JSON.stringify(opened.subjectOptions) === JSON.stringify(BAND_SUBJECTS), `Define Header offers ${JSON.stringify(opened.subjectOptions)}`);
+      assert(opened.readout === "prints nothing", `an untouched band reads "${opened.readout}"`);
+      assert(opened.sampleStrip?.hidden === true, "the sample draws a band nobody authored");
+      assert(JSON.stringify(opened.rows.map((row) => [row.count, row.hidden, row.disabled])) === JSON.stringify([["1", false, false], ["2", true, true], ["3", true, true]]), `section rows are ${JSON.stringify(opened.rows)}`);
+      assert(opened.dividers === false && opened.dividersHiddenValue === "off", `the divider row is ${JSON.stringify([opened.dividers, opened.dividersHiddenValue])}`);
+
+      await chooseSelect(page, "pageSetupHeaderSections", 3);
+      const revealed = await bandForm(page, "header");
+      assert(revealed.rows.every((row) => row.hidden === false && row.disabled === false), `raising the count did not reveal every section: ${JSON.stringify(revealed.rows)}`);
+      await chooseSelect(page, "pageSetupHeaderSubject1", "project-name");
+      await chooseSelect(page, "pageSetupHeaderSubject2", "data-date");
+      await chooseSelect(page, "pageSetupHeaderSubject3", "none");
+      await chooseSelect(page, "pageSetupHeaderHeightIn", "0.75");
+      await tickCheckbox(page, "pageSetupHeaderDividers", true);
+      const authored = await bandForm(page, "header");
+      note("header tab after authoring", { readout: authored.readout, subjects: authored.subjectsOut, strip: authored.sampleStrip });
+      // Help's Height is in inches and its margin is in millimetres, so the read-out has to convert:
+      // 6 mm + 0.75 in = 25.05 mm, which is past the 12 mm top margin and must say so. The read-out
+      // rounds the span to one decimal, and 6 + 0.75 x 25.4 lands on 25.049999999999998 in binary
+      // floating point, so what it prints is "6–25" rather than "6–25.1"; the sample strip below is
+      // measured from the same rounded geometry (19 mm of 210 = 9.05 %), which is the check that the
+      // two surfaces report one number rather than two.
+      assert(
+        authored.readout.includes("3 sections") && authored.readout.includes("2 printed") && authored.readout.includes("every page")
+          && authored.readout.includes('0.75"') && authored.readout.includes("6–25 mm from the top edge")
+          && authored.readout.includes("crosses the top margin at 12 mm"),
+        `the band reads "${authored.readout}"`,
+      );
+      assert(
+        authored.sampleStrip?.hidden === false && authored.sampleStrip.top === "2.86%" && authored.sampleStrip.height === "9.05%"
+          && authored.sampleStrip.placement === "repeat" && authored.sampleStrip.overlaps === "true",
+        `the sample strip is ${JSON.stringify(authored.sampleStrip)}`,
+      );
+
+      await press(page, "[data-page-setup-apply]");
+      const rule = await printRule(page);
+      note("applied rules", rule.css);
+      assert(rule.css.includes("@page { size: A4 landscape; margin: 12mm 16mm 9mm 14mm; }"), `page rule is ${rule.css}`);
+      assert(
+        rule.css.includes('[data-cubi-print-band="header"] { display: flex; position: fixed; top: 6mm; left: 14mm; right: 16mm; height: 0.75in; }'),
+        `header band rule is ${rule.css}`,
+      );
+      // A footer distance with nothing in the band is not a band: the Margins tab alone cannot print a
+      // strip, which is what keeps "Header:" a distance rather than a hidden switch.
+      assert(!rule.css.includes('data-cubi-print-band="footer"'), `an empty footer wrote a rule: ${rule.css}`);
+      assert(rule.header === "on" && rule.footer === "off", `the writer stamped ${JSON.stringify([rule.header, rule.footer])}`);
+
+      const sources = await bandSources(page);
+      note("the page's own values", sources);
+      await emulatePrintMedia(page, true);
+      const printed = await bandNodes(page);
+      await emulatePrintMedia(page, false);
+      const onScreen = await bandNodes(page);
+      const header = printed.bands.find((band) => band.kind === "header");
+      assert(header, `no header band in the body: ${JSON.stringify(printed.bodyChildren)}`);
+      assert(header.position === "fixed" && header.display === "flex", `the band computes to ${JSON.stringify([header.position, header.display])}`);
+      assert(header.topMm === 6 && Math.abs(header.leftMm - 14) <= 0.6, `the band sits at ${JSON.stringify([header.topMm, header.leftMm])}`);
+      assert(header.heightPx === Math.round(0.75 * 96), `0.75 in prints as ${header.heightPx}px`);
+      assert(
+        header.sections === "3" && header.dividers === "on" && header.heightIn === "0.75" && header.offsetMm === "6" && header.flow === "fixed",
+        `band attributes are ${JSON.stringify([header.sections, header.dividers, header.heightIn, header.offsetMm, header.flow])}`,
+      );
+      assert(header.isFirstBodyChild === true, `a header that is not the first body child prints under the content: ${JSON.stringify(printed.bodyChildren)}`);
+      assert(header.dir === sources.documentDir, `the band copies the document direction as ${JSON.stringify([header.dir, sources.documentDir])}`);
+      assert(header.sectionTexts.length === 3, `the node has ${header.sectionTexts.length} sections`);
+      // The subject areas resolve to what the running project actually is, not to a placeholder.
+      assert(
+        header.sectionTexts[0].subject === "project-name" && header.sectionTexts[0].text === sources.title && sources.title.length > 0,
+        `project-name prints ${JSON.stringify([header.sectionTexts[0].text, sources.title])}`,
+      );
+      assert(/^\d{4}-\d{2}-\d{2}$/.test(header.sectionTexts[1].text), `data-date prints "${header.sectionTexts[1].text}"`);
+      assert(header.sectionTexts[2].subject === "none" && header.sectionTexts[2].text === "", `an empty section reads ${JSON.stringify(header.sectionTexts[2])}`);
+      assert(onScreen.bands.find((band) => band.kind === "header")?.display === "none", "the band is visible in the screen layout, not only on the sheet");
+
+      const stored = await storedSetup(page);
+      const applied = Object.values(stored.values).find((value) => value?.header);
+      assert(applied, `no stored contract carries a header band: ${JSON.stringify(stored.keys)}`);
+      assert(
+        applied.header.sections === 3 && applied.header.includeOn === "all-pages" && applied.header.heightIn === 0.75 && applied.header.dividerLines === true
+          && applied.header.offsetMm === 6 && JSON.stringify(applied.header.subjects) === JSON.stringify(["project-name", "data-date", "none"]),
+        `the stored band is ${JSON.stringify(applied.header)}`,
+      );
+      assert(applied.footer && (applied.footer.subjects ?? []).every((subject) => subject === "none") && applied.footer.offsetMm === 4, `the footer record is ${JSON.stringify(applied.footer)}`);
+      await capture(page, "s10-header-band-applied");
+      return { readout: authored.readout, rule: rule.css.slice(0, 400), sectionTexts: header.sectionTexts.map((section) => section.text), storedHeader: applied.header };
+    });
+
+    await scenario("S11", "lowering the section count takes the extra sections off the printed band", async () => {
+      await chooseSelect(page, "pageSetupHeaderSections", 2);
+      const form = await bandForm(page, "header");
+      note("sections back to two", form.rows.map((row) => [row.count, row.hidden, row.disabled]));
+      assert(form.rows[2].hidden === true && form.rows[2].disabled === true, `the third section row stayed live: ${JSON.stringify(form.rows[2])}`);
+      // The hidden select keeps its last choice on screen, which is the point of disabling it: the
+      // printed band must not.
+      await chooseSelect(page, "pageSetupHeaderSubject2", "user-name");
+      await press(page, "[data-page-setup-apply]");
+      const rule = await printRule(page);
+      const nodes = await bandNodes(page);
+      const header = nodes.bands.find((band) => band.kind === "header");
+      assert(header?.sections === "2", `the band node says ${header?.sections} sections`);
+      assert(header.sectionTexts.length === 2, `the node carries ${header.sectionTexts.length} section nodes`);
+      const stored = await storedSetup(page);
+      const applied = Object.values(stored.values).find((value) => value?.header);
+      assert(applied.header.sections === 2 && applied.header.subjects.length === 2, `the stored band is ${JSON.stringify(applied.header)}`);
+      assert(JSON.stringify(applied.header.subjects) === JSON.stringify(["project-name", "user-name"]), `subjects are ${JSON.stringify(applied.header.subjects)}`);
+      await chooseSelect(page, "pageSetupHeaderSections", 3);
+      await chooseSelect(page, "pageSetupHeaderSubject3", "data-date");
+      await press(page, "[data-page-setup-apply]");
+      const grown = (await bandNodes(page)).bands.find((band) => band.kind === "header");
+      assert(grown.sections === "3" && grown.sectionTexts.length === 3, `raising the count again gave ${JSON.stringify([grown.sections, grown.sectionTexts.length])}`);
+      assert(grown.sectionTexts[2].subject === "data-date" && /^\d{4}-\d{2}-\d{2}$/.test(grown.sectionTexts[2].text), `the revealed section prints ${JSON.stringify(grown.sectionTexts[2])}`);
+      await capture(page, "s11-section-count");
+      return { twoSections: applied.header.subjects, threeSections: grown.sectionTexts.map((section) => [section.subject, section.text]), css: rule.css.includes("left: 14mm") };
+    });
+
+    await scenario("S12", "Show Section Divider Lines draws the rule between sections and nothing else", async () => {
+      await emulatePrintMedia(page, true);
+      const withDividers = (await bandNodes(page)).bands.find((band) => band.kind === "header");
+      const widths = withDividers.sectionTexts.map((section) => section.widthPx);
+      note("three sections across the band", { widths, bandWidth: withDividers.widthPx, borders: withDividers.sectionTexts.map((section) => section.borderStart) });
+      // "Divide into section(s)" is only a claim if the sections are real columns of the printed strip.
+      assert(widths.every((width) => Math.abs(width - Math.round(withDividers.widthPx / 3)) <= 2), `sections are ${JSON.stringify(widths)} of ${withDividers.widthPx}px`);
+      assert(withDividers.sectionTexts[0].borderStart === 0, "the first section carries a rule on its leading edge");
+      assert(withDividers.sectionTexts[1].borderStart > 0 && withDividers.sectionTexts[2].borderStart > 0, `divider widths are ${JSON.stringify(withDividers.sectionTexts.map((section) => section.borderStart))}`);
+      await tickCheckbox(page, "pageSetupHeaderDividers", false);
+      await press(page, "[data-page-setup-apply]");
+      const cleared = (await bandNodes(page)).bands.find((band) => band.kind === "header");
+      note("dividers off", { attribute: cleared.dividers, borders: cleared.sectionTexts.map((section) => section.borderStart) });
+      assert(cleared.dividers === "off", `the node still reads ${cleared.dividers}`);
+      assert(cleared.sectionTexts.every((section) => section.borderStart === 0), `turning the box off left rules of ${JSON.stringify(cleared.sectionTexts.map((section) => section.borderStart))}`);
+      assert(cleared.sectionTexts.map((section) => section.text).join("|") === withDividers.sectionTexts.map((section) => section.text).join("|"), "the same text did not survive turning the rules off");
+      await tickCheckbox(page, "pageSetupHeaderDividers", true);
+      await press(page, "[data-page-setup-apply]");
+      await emulatePrintMedia(page, false);
+      const back = await bandNodes(page);
+      assert(back.bands.find((band) => band.kind === "header")?.dividers === "on", "the dividers did not come back on");
+      await capture(page, "s12-divider-lines");
+      return { widths, bordersOn: withDividers.sectionTexts.map((section) => section.borderStart), bordersOff: cleared.sectionTexts.map((section) => section.borderStart) };
+    });
+
+    await scenario("S13", "Include on All Pages repeats the band on every sheet of the printed document", async () => {
+      // The token has to be text only the band carries. A project name, a Data Date or a user id all
+      // appear inside the layout that is being printed, so counting them across sheets would measure
+      // the table rather than the header. "Printed date" is the one subject area the page generates at
+      // print time and the demo data does not contain, and the control print below proves it.
+      await chooseSelect(page, "pageSetupHeaderSections", 1);
+      await chooseSelect(page, "pageSetupHeaderSubject1", "printed-date");
+      await chooseSelect(page, "pageSetupHeaderIncludeOn", "all-pages");
+      await press(page, "[data-page-setup-apply]");
+      await emulatePrintMedia(page, true);
+      const header = (await bandNodes(page)).bands.find((band) => band.kind === "header");
+      await emulatePrintMedia(page, false);
+      bandDateToken = (header?.sectionTexts[0]?.text ?? "").trim();
+      assert(/^\d{4}-\d{2}-\d{2}$/.test(bandDateToken), `the printed-date section reads "${bandDateToken}"`);
+      note("token the printed sheets are searched for", bandDateToken);
+
+      // Control: the same document with the band cleared. If the token appeared here it would belong to
+      // the layout rather than to the header, and the count below would prove nothing.
+      await chooseSelect(page, "pageSetupHeaderSubject1", "none");
+      await press(page, "[data-page-setup-apply]");
+      const clearedNodes = await bandNodes(page);
+      assert(clearedNodes.bands.length === 0, `clearing every section left ${JSON.stringify(clearedNodes.bodyChildren)}`);
+      const control = await printSheets(page, "cb30-bands-cleared", [bandDateToken]);
+      note("control print", { sheets: control.sheetCount, holding: control.counts });
+      assert(control.counts[bandDateToken] === 0, `the band text is on ${control.counts[bandDateToken]} sheet(s) with no band at all, so the token is not band-borne`);
+
+      await chooseSelect(page, "pageSetupHeaderSubject1", "printed-date");
+      await press(page, "[data-page-setup-apply]");
+      const repeated = await printSheets(page, "cb30-header-all-pages", [bandDateToken]);
+      note("all-pages print", { sheets: repeated.sheetCount, holding: repeated.sheetsHolding[bandDateToken], sha: repeated.sha256.slice(0, 12) });
+      assert(repeated.counts[bandDateToken] === repeated.sheetCount, `the band is on ${repeated.counts[bandDateToken]} of ${repeated.sheetCount} sheets`);
+      assert(JSON.stringify(repeated.sheetsHolding[bandDateToken]) === JSON.stringify(repeated.sheetsHolding[bandDateToken].map((_, index) => index)), `the band skipped a sheet: ${JSON.stringify(repeated.sheetsHolding)}`);
+      await capture(page, "s13-repeat-every-sheet");
+      return { token: bandDateToken, control, repeated };
+    });
+
+    await scenario("S14", "a single-page band prints on exactly one sheet, the Header on the first and the Footer on the last", async () => {
+      await chooseSelect(page, "pageSetupHeaderIncludeOn", "first-page");
+      const form = await bandForm(page, "header");
+      assert(form.includeOn === "first-page", `Include on reads ${form.includeOn}`);
+      assert(JSON.stringify(form.includeOnOptions) === JSON.stringify(["all-pages", "first-page"]), `the Header tab offers ${JSON.stringify(form.includeOnOptions)}`);
+      await press(page, "[data-page-setup-apply]");
+      const rule = await printRule(page);
+      // In the flow rather than fixed, pulled up through the 12 mm top margin by 12 - 6 = 6 mm.
+      assert(
+        rule.css.includes('[data-cubi-print-band="header"] { display: flex; position: static; margin-top: -6mm; height: 0.75in; }'),
+        `a first-page band rule is ${rule.css}`,
+      );
+      await emulatePrintMedia(page, true);
+      const flowNode = (await bandNodes(page)).bands.find((band) => band.kind === "header");
+      await emulatePrintMedia(page, false);
+      assert(flowNode.flow === "flow" && flowNode.position === "static" && flowNode.marginTopMm === -6, `the flow band is ${JSON.stringify([flowNode.flow, flowNode.position, flowNode.marginTopMm])}`);
+      const first = await printSheets(page, "cb30-header-first-page", [bandDateToken]);
+      note("first-page print", { sheets: first.sheetCount, holding: first.sheetsHolding[bandDateToken] });
+      assert(first.counts[bandDateToken] === 1, `a first-page band printed on ${first.counts[bandDateToken]} sheets`);
+      assert(first.sheetsHolding[bandDateToken][0] === 0, `the first-page band landed on sheet ${JSON.stringify(first.sheetsHolding)}`);
+
+      // The Footer tab hangs from the other edge and names the other single page (Help's own Footer
+      // entry, :31594-31600, keeps the same five controls). The header is cleared first: with both
+      // bands carrying the token, a count of one sheet could not be attributed to either of them.
+      await chooseSelect(page, "pageSetupHeaderSubject1", "none");
+      await press(page, "[data-page-setup-apply]");
+      assert((await printRule(page)).header === "off", "clearing the header sections left it stamped on");
+      await press(page, '[data-page-setup-tab="footer"]');
+      const footerForm = await bandForm(page, "footer");
+      assert(footerForm.panelHidden === false, "the Footer panel did not become visible");
+      assert(JSON.stringify(footerForm.includeOnOptions) === JSON.stringify(["all-pages", "last-page"]), `the Footer tab offers ${JSON.stringify(footerForm.includeOnOptions)}`);
+      await chooseSelect(page, "pageSetupFooterSections", 2);
+      await chooseSelect(page, "pageSetupFooterSubject1", "printed-date");
+      await chooseSelect(page, "pageSetupFooterSubject2", "data-date");
+      await chooseSelect(page, "pageSetupFooterIncludeOn", "last-page");
+      await chooseSelect(page, "pageSetupFooterHeightIn", "0.5");
+      await tickCheckbox(page, "pageSetupFooterDividers", true);
+      const authored = await bandForm(page, "footer");
+      note("footer tab after authoring", { readout: authored.readout, strip: authored.sampleStrip });
+      // The footer distance is the Margins tab's 4 mm and its height 0.5 in = 12.7 mm, so the band runs
+      // 4-16.7 mm from the bottom of a 210 mm sheet: 92.05% down, 6.05% tall.
+      assert(authored.readout.includes("bottom edge") && authored.readout.includes("4–16.7 mm"), `the footer reads "${authored.readout}"`);
+      assert(
+        authored.sampleStrip?.hidden === false && authored.sampleStrip.bottom === "92.05%" && authored.sampleStrip.height === "6.05%"
+          && authored.sampleStrip.placement === "flow",
+        `the footer strip is ${JSON.stringify(authored.sampleStrip)}`,
+      );
+      await press(page, "[data-page-setup-apply]");
+      const both = await printRule(page);
+      assert(
+        both.css.includes('[data-cubi-print-band="footer"] { display: flex; position: static; margin-bottom: -5mm; height: 0.5in; }'),
+        `a last-page footer rule is ${both.css}`,
+      );
+      assert(both.footer === "on" && both.header === "off", `the writer stamped ${JSON.stringify([both.header, both.footer])}`);
+      const nodes = await bandNodes(page);
+      const footer = nodes.bands.find((band) => band.kind === "footer");
+      assert(footer.isLastBodyChild === true, `a footer that is not the last body child cannot land on the last sheet: ${JSON.stringify(nodes.bodyChildren)}`);
+      assert(footer.offsetMm === "4" && footer.dividers === "on" && footer.heightIn === "0.5", `footer attributes are ${JSON.stringify([footer.offsetMm, footer.dividers, footer.heightIn])}`);
+      const last = await printSheets(page, "cb30-footer-last-page", [bandDateToken]);
+      note("last-page print", { sheets: last.sheetCount, holding: last.sheetsHolding[bandDateToken] });
+      assert(last.counts[bandDateToken] === 1, `a last-page footer printed on ${last.counts[bandDateToken]} sheets`);
+      assert(last.sheetsHolding[bandDateToken][0] === last.sheetCount - 1, `the footer band landed on sheet ${JSON.stringify(last.sheetsHolding)} of ${last.sheetCount}`);
+
+      // Clearing the tabs takes the bands off the paper as well, which is the other half of "a control
+      // with a print effect": nothing may stay printed.
+      await chooseSelect(page, "pageSetupFooterSubject1", "none");
+      await chooseSelect(page, "pageSetupFooterSubject2", "none");
+      await press(page, "[data-page-setup-apply]");
+      const cleared = await printRule(page);
+      assert(!cleared.css.includes("cp-print-band") && !cleared.css.includes("data-cubi-print-band"), `a cleared band still writes ${cleared.css}`);
+      assert(cleared.header === "off" && cleared.footer === "off", `the cleared stamps are ${JSON.stringify([cleared.header, cleared.footer])}`);
+      assert((await bandNodes(page)).bands.length === 0, "the cleared bands are still in the document");
+      const stored = await storedSetup(page);
+      const record = Object.values(stored.values).find((value) => value?.margins?.top === 12);
+      const empty = (band) => !band || (band.subjects ?? []).every((subject) => subject === "none");
+      assert(empty(record?.header) && empty(record?.footer), `the stored bands are ${JSON.stringify([record?.header, record?.footer])}`);
+      await capture(page, "s14-single-sheet-bands");
+      return { first, last, clearedCss: cleared.css, storedRecord: record };
     });
 
     await closeDialog(page);
