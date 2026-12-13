@@ -201,6 +201,13 @@ const paneState = `(() => {
     barTitle: text(pane, ".cp-explorer-bar-title"),
     filterLabels: list(pane, '[name="explorer-filter"] option').map((option) => option.textContent.trim()),
     filterValue: pane?.querySelector('[name="explorer-filter"]')?.value ?? null,
+    filterFieldOptions: (() => {
+      // The conditions editor's own field list, which is the only way the page can show whether the
+      // controls are reachable at all: run 9 found the row rendered while no field select existed,
+      // because an unclosed <select> in the editor head swallowed it.
+      const select = pane?.querySelector('select[name^="explorer-filter-field-"]');
+      return select ? [...select.options].map((option) => option.value).filter(Boolean).join(",") : "";
+    })(),
     groupOptions: options("explorer-group"),
     groupValue: pane?.querySelector('[name="explorer-group"]')?.value ?? null,
     groupFieldOptions: options("explorer-group-field"),
@@ -1082,6 +1089,15 @@ async function main() {
       const withRow = await state(page);
       assert(withRow.filterRows.length === 1, `the editor holds ${withRow.filterRows.length} rows`);
       assert(withRow.filterValue === "customize", `adding a condition left Filter By on ${withRow.filterValue}`);
+      // The row has to be reachable, not just present in the markup: run 9 failed here because the
+      // editor's Match <select> was never closed, so the parser nested the button and the row inside it
+      // and no explorer-filter-field-N control existed on the page. The list is also view-scoped by
+      // explorerFilterFieldsFor (resource-explorer.ts:493-497), and this is the resource view.
+      assert(
+        withRow.filterFieldOptions ===
+          "resource_id,name,resource_type,primary_role,unit_of_measure,is_active,parent_resource_id",
+        `the resource view's condition offers [${withRow.filterFieldOptions}]`,
+      );
       // "is one of" values legitimately carry commas, which is why the condition goes over the wire as
       // one JSON document instead of a comma-joined form encoding.
       const commaValue = "labor,material";
@@ -1116,8 +1132,33 @@ async function main() {
       await setSelect(page, "explorer-filter", "current_project", "Filter By");
       const cleared = await state(page);
       assert(cleared.filterEditorOpen === false || cleared.filterRows.length === 0, "leaving Customize kept the conditions");
+
+      // The same editor in By Role offers the role dictionary's columns instead, which is what Help's
+      // "View by Role ... Customize" row implies (printed p. 17) and what explorerFilterFieldsFor
+      // ("role") declares. Switching Select View resets the query (workspace-tracking.ts:1086-1100), so
+      // the conditions do not survive it - and the pane is put back on By Resource for the scenarios
+      // that follow.
+      await clickSelector(page, `${PANE} [data-explorer-view="role"]`, "By Role");
+      await waitPane(page);
+      await clickSelector(page, `${PANE} [data-explorer-action="filter-rows"]`, "Conditions");
+      await clickSelector(page, `${PANE} [data-explorer-action="add-filter-row"]`, "Add condition");
+      const roleEditor = await state(page);
+      assert(
+        roleEditor.filterFieldOptions === "role_id,name,parent_role_id",
+        `the role view's condition offers [${roleEditor.filterFieldOptions}]`,
+      );
+      await clickSelector(page, `${PANE} [data-explorer-view="resource"]`, "By Resource");
+      await waitPane(page);
+      const backToResource = await state(page);
+      assert(
+        backToResource.viewButtons.find((button) => button.view === "resource")?.pressed,
+        "the pane did not return to the resource view",
+      );
+      assert(backToResource.filterEditorOpen === false, "the conditions editor survived the view switch");
       return {
         resourceOptions: resource.filterLabels,
+        resourceFilterFields: withRow.filterFieldOptions,
+        roleFilterFields: roleEditor.filterFieldOptions,
         divergence,
         wireRows: rowsOnWire,
         unaryWire,

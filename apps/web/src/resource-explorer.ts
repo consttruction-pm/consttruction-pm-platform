@@ -732,7 +732,12 @@ function renderFilterEditor(input: ExplorerPaneInput): string {
         `<div class="cp-explorer-row" data-explorer-filter-row="${index}"><select name="explorer-filter-field-${index}">${optionsHtml(fields, row.field, (field) => explorerFieldLabel(field, locale))}</select><select name="explorer-filter-op-${index}">${optionsHtml(FILTER_OPERATORS, row.is, (op) => op)}</select><input name="explorer-filter-value-${index}" type="text" value="${escapeExplorerHtml(row.value ?? "")}" ${UNARY_OPERATORS.has(row.is) ? "disabled" : ""} aria-label="${escapeExplorerHtml(say("Value", "مقدار"))}"/><button type="button" data-explorer-action="remove-filter-row" data-explorer-row-index="${index}" aria-label="${escapeExplorerHtml(say("Remove condition", "حذف شرط"))}">×</button></div>`,
     )
     .join("");
-  return `<div class="cp-explorer-filter" data-explorer-filter-editor><div class="cp-explorer-filter-head"><label>${escapeExplorerHtml(say("Match", "برازش"))}<select name="explorer-combinator">${optionsHtml(["all", "any"], query.combinator, (value) => (value === "all" ? say("all conditions", "همه شروط") : say("any condition", "هر شرط")))}<button type="button" data-explorer-action="add-filter-row">${escapeExplorerHtml(say("Add condition", "افزودن شرط"))}</button></label><button type="button" data-explorer-action="apply-filter">${escapeExplorerHtml(say("Apply", "اعمال"))}</button></div>${body}</div>`;
+  // The browser witness found this: the combinator's <select> was left unclosed, so the parser put the
+  // "Add condition" button and the whole condition row inside it. The row's markup existed in the string
+  // (data-explorer-filter-row counted 1) while no select named explorer-filter-field-N was ever reachable,
+  // so Customize could not be filled in from the page at all. The label closes with the select it labels,
+  // and the two buttons become siblings, so clicking one cannot activate the combinator instead.
+  return `<div class="cp-explorer-filter" data-explorer-filter-editor><div class="cp-explorer-filter-head"><label>${escapeExplorerHtml(say("Match", "برازش"))}<select name="explorer-combinator">${optionsHtml(["all", "any"], query.combinator, (value) => (value === "all" ? say("all conditions", "همه شروط") : say("any condition", "هر شرط")))}</select></label><button type="button" data-explorer-action="add-filter-row">${escapeExplorerHtml(say("Add condition", "افزودن شرط"))}</button><button type="button" data-explorer-action="apply-filter">${escapeExplorerHtml(say("Apply", "اعمال"))}</button></div>${body}</div>`;
 }
 
 function renderColumnPicker(input: ExplorerPaneInput): string {

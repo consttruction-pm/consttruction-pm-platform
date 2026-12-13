@@ -574,6 +574,52 @@ test("the customize filter editor exposes Parameter, Is and Value", () => {
   assert.match(html, /data-explorer-action="remove-filter-row" data-explorer-row-index="0"/);
 });
 
+/*
+ * The substring test above passed while the pane was broken, which is how the defect the browser witness
+ * found survived: renderFilterEditor left the Match <select> unclosed, so the HTML parser swallowed the
+ * "Add condition" button and the whole condition row into it - data-explorer-filter-row stayed in the
+ * string, but no explorer-filter-field-N control was ever reachable on the page. This test parses the
+ * emitted markup the way the parser does, so an unclosed element cannot pass again.
+ */
+test("every control the filter editor emits is closed before the next one starts", () => {
+  const html = renderExplorerPane(
+    paneInput({
+      filterEditorOpen: true,
+      query: query({ filter: "customize", filterRows: [{ field: "resource_type", is: "is one of", value: "labor,material" }] }),
+    }),
+  );
+  const editor = html.slice(html.indexOf("data-explorer-filter-editor"));
+  assert.ok(editor.length > 0, "the editor region is missing from the pane");
+  let openSelect: string | null = null;
+  const offenders: string[] = [];
+  for (const token of editor.match(/<(\/?)select[^>]*>|<(button|input|label)[^>]*>/g) ?? []) {
+    if (token.startsWith("</select>")) {
+      if (!openSelect) offenders.push("a </select> with no opening select");
+      openSelect = null;
+      continue;
+    }
+    if (token.startsWith("<select")) {
+      if (openSelect) offenders.push(`nested <select> inside ${openSelect}`);
+      openSelect = token.match(/name="([^"]+)"/)?.[1] ?? "<select>";
+      continue;
+    }
+    if (openSelect) offenders.push(`${token.split(" ")[0]} inside the unclosed ${openSelect}`);
+  }
+  if (openSelect) offenders.push(`${openSelect} is never closed`);
+  assert.deepEqual(offenders, [], `the editor markup nests: ${offenders.join("; ")}`);
+  // The row's three controls have to be reachable after the combinator, in Help's Field / Operator / Value
+  // order (printed p. 17), and the buttons must sit outside the label so a click cannot activate the
+  // select instead.
+  const combinator = editor.indexOf("<select name=\"explorer-combinator\">");
+  const combinatorEnd = editor.indexOf("</select>", combinator);
+  assert.ok(combinator >= 0 && combinatorEnd > combinator, "the combinator select is not closed");
+  assert.ok(editor.indexOf("</label>") <= combinatorEnd + "</select>".length + "</label>".length);
+  for (const name of ["explorer-filter-field-0", "explorer-filter-op-0", "explorer-filter-value-0"]) {
+    assert.ok(editor.indexOf(name) > combinatorEnd, `${name} does not follow the closed combinator`);
+  }
+  assert.ok(editor.indexOf('data-explorer-action="add-filter-row"') > editor.indexOf("</label>"), "Add condition sits inside the label");
+});
+
 test("a unary condition disables the value input", () => {
   const html = renderExplorerPane(
     paneInput({
