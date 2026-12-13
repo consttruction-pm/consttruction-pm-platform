@@ -350,7 +350,7 @@ Counts are recorded per run and never summed across §4.
 | module origin of the imported package | first `PACKAGE_PATHS` entry and all three `MODULE_ORIGIN_*` lines resolve inside `cubi-line3-sch007\src`; `construction_pm` is a namespace package, so the other clone's path also appears in `PACKAGE_PATHS` and is what the pin guards against | `res006-combined-2026-12-13-module-origin.txt` |
 | served HTTP witness, 19 steps, fresh database on port 4189, `CUBI-REF-003` | **19/19 steps passed**, `SERVED_EXIT=0`, and `res-006-served-combined.json` records `"tested_code_sha": "768b46e42898be06f2c3f28fa7bb16670d35622b"` | `res006-served-witness-combined.txt` |
 | browser witness, 11 scenarios over the bundle that the run above built | **11/11 scenarios passed**, `BROWSER_EXIT=0`, `res006-primary-resource-v26.json` records `"testedCodeSha": "768b46e42"` | `res006-browser-witness-combined.txt` |
-| whole `py -3 -m pytest -q` suite | recorded in §9, on the final head | `res006-pytest-combined.txt` |
+| whole `py -3 -m pytest -q` suite | **no number is claimed here** — the run was still executing when this round was parked (§8.7), so its transcript is incomplete and was deliberately left untracked. The suite has to be re-entered on the final head. | `res006-pytest-combined.txt` (mid-run at park) |
 
 The two witnesses ran in §7's order against one fresh preview database (HTTP first, then the browser
 run extends the same database), and the script closed its own server: `SERVER_CLOSED`. The eight
@@ -375,4 +375,50 @@ Unchanged on both heads: `workspace_read_provider.py:563` and `:580-583`,
 `p6_resource_master_repository.py:98` and `:178-187`, and the `p6_field_registry_repository.py`
 comment at `:496-501`. `workspace-activity-details.ts:825` is a pre-work-tree citation and keeps
 the head it was read from, because that file belongs to another line's tree.
+
+### 8.6 CI per head
+
+CI runs against the PR head, and the PR head is now the docs-only successor of the witnessed code
+head. That substitution is safe to read here because it is measured rather than assumed:
+`git diff --name-only 768b46e42..339d51ad5` lists 20 files, **0 of them outside `docs/`**, and
+`git diff --stat 768b46e42..339d51ad5 -- src apps` prints nothing, so the two heads carry identical
+code. CI on `339d51ad5` is therefore CI on the tree both witnesses ran against.
+
+`gh api repos/…/commits/339d51ad5/check-runs` and `…/status` were polled to settlement
+(`$LOCALAPPDATA\cubi-gates\ci-339d51ad5.txt`, copied here as `res006-ci-339d51ad5.txt`). At poll 9,
+2026-12-13T10:38:48Z, **eleven check runs had all settled `completed :: success`**:
+`test (3.11)` 10:29:45Z, `test (3.12)` 10:36:59Z, `test (3.13)` 10:29:33Z, `postgres` 10:23:02Z,
+`web` 10:25:28Z, the four `typecheck (apps/*)` jobs 10:21:40–10:22:25Z, and
+`Vercel Preview Comments` 10:22:23Z. The separate commit-status API, which is not the same object as
+a check run, reported `combined=success` with `Vercel – cubi-web-preview :: success ::
+"Deployment has completed"`. That is the first head on this row where the Vercel quota redness §5.3
+carried on `b4122a70a`, `d6556c956` and `cdb33e7d5` is absent, so every leg and every context is
+green together rather than green-but-for-the-account.
+
+### 8.7 Park record — 2026-12-13
+
+The round was parked for a planned `chkdsk` and restart. Nothing was merged into `main`, and no
+new unit, PR or merge was opened at park time.
+
+* Branch `feat/line3-res006-primary-resource`, HEAD `339d51ad5`, and
+  `origin/feat/line3-res006-primary-resource` = `339d51ad5`: this round's code, register row,
+  §8 prose, gate transcripts and both witnesses are committed and pushed.
+* One untracked file remains, deliberately: `res006-pytest-combined.txt`, the whole-suite run that
+  was still executing (79% at the last read, no `FAILED`/`ERROR` line observed up to that point). An
+  incomplete transcript is not evidence, so it is neither committed nor quoted as a count, and the
+  restart will end the run.
+* No stale locks and no half-finished history: the worktree's git directory
+  (`consttruction-pm-platform/.git/worktrees/cubi-line3-sch007`) holds no `index.lock`, no
+  `MERGE_HEAD` and no rebase directory, so there is nothing to abort and nothing to protect.
+* Owed before this row can be merged, in order: merge current main `829611d48` into the branch
+  (verified conflict-free beforehand — `git merge-tree --write-tree --name-only HEAD origin/main`
+  printed a tree OID and exited 0), re-run typecheck / build / `npm test` / the six targeted suites,
+  both witnesses and the whole suite on that final head with `CUBI_TESTED_CODE_SHA` set to it, fill
+  §9 and the 2026-12-13 §2.1 history row with those numbers, then squash-merge #2406.
+  `%LOCALAPPDATA\cubi-gates\res006-final-gates.sh`, `res006-final-witnesses.sh` (port 4190, fresh
+  database, `-final` transcripts so this head's evidence is not overwritten) and
+  `res006-full-pytest-final.sh` are already written for that pass.
+* `feat/line3-issue002-issue-navigator` at `6ed2a9c59` is also conflict-free against
+  `829611d48` by the same `merge-tree` test, so the next unit can be advanced onto the new main
+  without a resolution pass.
 
