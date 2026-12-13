@@ -1,9 +1,10 @@
 """SC-22 controls, second half: prove each rule in the checker is load-bearing.
 
-`check-pairing-controls.py` pins what the checker must answer on twenty-one synthetic cites. This script asks the
-opposite question: if a rule is removed, does anything go red? It rewrites one rule at a time in an in-memory copy
-of the checker, runs the same control suite against that copy, and records the cases that fail. A mutant that the
-controls do not notice is a rule the suite does not actually test, so the script exits nonzero on a silent mutant.
+`check-pairing-controls.py` pins what the checker must answer on thirty synthetic cites under each of the two
+shipped rules. This script asks the opposite question: if a rule is removed, does anything go red? It rewrites one
+rule at a time in an in-memory copy of the checker, runs the same control suite against that copy, and records the
+cases that fail. A mutant that the controls do not notice is a rule the suite does not actually test, so the script
+exits nonzero on a silent mutant.
 
 Run:  py check-controls-mutation.py [path-to-enumerate-cites3.py]
 
@@ -14,11 +15,14 @@ import os
 import subprocess
 import sys
 
+# Same reason as the controls suite: this script prints the suite output it captures.
+sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHECKER = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "enumerate-cites3.py")
 SRC = open(CHECKER, encoding="utf-8").read()
 
-# (name, what is being weakened, source replacement, the case that must go red)
+# (name, what is being weakened, patch or list of patches as (old, new), the case that must go red)
 MUTANTS = [
     ("monotone-range",
      "v2's agreement test again passes any cite numbered above the phrase's page",
@@ -37,7 +41,7 @@ MUTANTS = [
      "hint-scopes-to-other-doc"),
     ("window-hint",
      "SC-21's hint rule, which lets a neighbouring line's footer scope the cite",
-     ('hint_size = (hint_for(corpus.sizes, lines, idx, m.end()) if rule == "v3" else hint_v2(lines, idx))',
+     ('hint_size = (hint_for(corpus.sizes, lines, idx, m.end()) if rule in ("v3", "v4") else hint_v2(lines, idx))',
       "hint_size = hint_v2(lines, idx) # mutant"),
      "hint-is-local-not-neighbour"),
     ("no-ownership",
@@ -76,15 +80,58 @@ MUTANTS = [
      ("        patterns = (ANCHOR, ANCHOR_MD)",
       '        patterns = (ANCHOR,) + ((ANCHOR_MD,) if rel.endswith(".md") else ()) # mutant'),
      "line-set-anchor-in-code"),
+    # ---- the v4 window --------------------------------------------------------------------------------------------
+    # Every guard named in `anchor_for_v4`'s docstring gets a mutant here, plus the call itself. One condition in
+    # that function is deliberately *not* mutated: `am.start() >= edge or cut`, the assertion that the wider window
+    # only ever adopts an anchor from the following line. Removing it cannot change a verdict, because an own-line
+    # anchor that survives `anchor_for` is one v3 already took, and an own-line anchor that v3 refused for naming no
+    # corpus line is refused again by the resolution guard below — so a mutant of it would be a silent mutant by
+    # construction, and a suite that reports a silent mutant as if it were a finding is worse than one that says the
+    # condition is an assertion.
+    ("v4-window-off",
+     "the whole adjacent-line window: v4 stops asking the following line who owns the anchor",
+     [('        if am is None and rule == "v4":\n            am = anchor_for_v4(lines, idx, m, patterns, corpus, require_resolve)',
+       '        if False:  # mutant\n            pass')],
+     "adjacent-line-adopts"),
+    ("v4-structural-off",
+     "the bullet and heading boundary, so a list item's own notation testifies for the prose above it",
+     [("    if not (0 <= idx < len(lines)) or not lines[idx].strip() or STRUCTURAL.match(lines[idx]):\n        return None",
+       "    if not (0 <= idx < len(lines)) or not lines[idx].strip():  # mutant\n        return None")],
+     "bullet-boundary-refuses"),
+    ("v4-break-off",
+     "the sentence boundary between the cite and the anchor, so the next sentence's line number is borrowed",
+     [("    if sentence_breaks(joined[cite.end():am.start()]):\n        return None",
+       "    if False:  # mutant\n        pass")],
+     "sentence-break-refuses"),
+    ("v4-cut-keyword-off",
+     "the keyword requirement on an anchor the line break cuts, so any split paren counts as a line claim",
+     [('    if cut and not re.match(r"\\s*(?:corpus(?:\\s+lines?)?|at(?:\\s+lines?)?)\\s", am.group(0), re.I):\n        return None',
+       "    if False:  # mutant\n        pass")],
+     "split-paren-refuses"),
+    ("v4-copula-off",
+     "the predicate test, so `at 15468 is genuinely p.21` is read as p.24's witness",
+     [("    if ANCHOR.match(am.group(0)):",
+       "    if False:  # mutant")],
+     "copula-predicate-refuses"),
+    ("v4-footer-off",
+     "the `Page N of M` phrase test, so a footer measurement becomes the cite above it's evidence",
+     [("    if any(int(pg) not in range(cited, cited_to + 1)\n           for pg in FOOTER.findall(joined[cite.end():am.start()])):\n        return None",
+       "    if False:  # mutant\n        pass")],
+     "footer-gap-refuses"),
+    ("v4-resolve-off",
+     "the requirement that a bare number outside the audit log names a line the corpus actually has",
+     [("    if require_resolve and not ANCHOR.search(am.group(0)) and not any(\n            corpus.page_of_line(int(n)) for n in re.findall(r\"\\d{4,5}\", am.group(0))):\n        return None",
+       "    if False:  # mutant\n        pass")],
+     "adjacent-pair-unresolved"),
 ]
 
 
 def run_suite(path):
     out = subprocess.run([sys.executable, os.path.join(HERE, "check-pairing-controls.py"), path],
                          capture_output=True, text=True, cwd=HERE)
-    failed = [l.split()[1] for l in out.stdout.splitlines() if l.startswith("FAIL ")]
-    tally = [l for l in out.stdout.splitlines() if l.startswith("cases")]
-    return failed, (tally[0] if tally else "cases unreadable (%s)" % (out.stderr.strip()[:200] or "no output"))
+    failed = sorted({l.split()[1] for l in out.stdout.splitlines() if l.startswith("FAIL ")})
+    tally = [l for l in out.stdout.splitlines() if "cases " in l and l.startswith("rule")]
+    return failed, (" | ".join(tally) if tally else "cases unreadable (%s)" % (out.stderr.strip()[:200] or "no output"))
 
 
 def main():
@@ -95,12 +142,20 @@ def main():
     for name in clean:
         print("      UNEXPECTED FAILURE on the shipped checker: %s" % name)
     silent = []
-    for name, why, (old, new), must in MUTANTS:
-        if SRC.count(old) != 1:
-            print("\n%s: ABORT the rule this mutant removes is not where the patch expects (%d matches)" % (name, SRC.count(old)))
-            return 2
+    for name, why, patches, must in MUTANTS:
+        if not isinstance(patches, tuple):
+            patches = list(patches)
+        else:
+            patches = [patches]
+        src = SRC
+        for old, new in patches:
+            if src.count(old) != 1:
+                print("\n%s: ABORT the rule this mutant removes is not where the patch expects (%d matches)"
+                      % (name, src.count(old)))
+                return 2
+            src = src.replace(old, new)
         path = os.path.join(HERE, "mutant-%s.py" % name)
-        open(path, "w", encoding="utf-8", newline="\n").write(SRC.replace(old, new))
+        open(path, "w", encoding="utf-8", newline="\n").write(src)
         failed, t = run_suite(path)
         if must in failed:
             status = "DETECTED"

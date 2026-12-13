@@ -38,6 +38,32 @@ verbatim corpus 15687 on printed p.25. `["“]…["”]` on a single line never 
 opening and closing marks may sit on different lines; a record is a candidate for a cite if its *near end* lies
 within two lines of the cite, and the ordering buckets are unchanged.
 
+**v4: the anchor a wrapped sentence carries onto the next line.** `probe-anchor-gap.py` counts this population in the
+real tree before any rule is written for it: of 494 cites, 34 find their anchor on their own line, 24 have an anchor
+on their own line that belongs to a *different* cite on it, 41 have the nearest anchor on an earlier paragraph line,
+40 on a later one, and 1 has the anchor's own text cut by the break. The distance histogram is what sets the reach:
+15 of the earlier and 22 of the later sit exactly *one* line away — 37 cites — while the rest are two lines or
+further off, where "nearest cite before it" stops being evidence of what the author meant. So v4 joins the cite's line
+with the one line after it and runs the same ownership test over the join, and it joins only forward. An anchor on
+the *earlier* line is usually a footer measurement the sentence is arguing from rather than the cite's own evidence:
+`fix-log-scenario.md:967-968` and `apps/web/src/scenario-merge-dialog.ts:382-384` both read correctly and both go
+red if an earlier line is allowed to reach forward, which is why `anchor_for` keeps its one-directional ownership.
+Five refusals ride on the join, each there because a row produced a false verdict without it: a neighbour that opens
+a bullet, a numbered item, a table row or a heading is a new claim (`fix-log-scenario.md:1082`); a `;` `:` `.` `!` or
+`?` between the cite and the anchor closes the first claim (`tests/test_scenario_http_routes.py:626`,
+`fix-log-scenario.md:1354`); an anchor the break cuts is repaired only while it still opens with its `corpus`/`at`
+keyword (`scenario_diff.py:112-113`); an anchor a copula joins to a *following* cite is that cite's predicate
+(`fix-log-scenario.md:453-454`); and a `Page N of M` footer phrase naming another page between them makes the anchor
+that footer's line, not the cite's evidence (`fix-log-scenario.md:1008-1009`). `require_resolve` keeps its meaning
+outside the log. On this tree v4 moves 14 cites into `ANCHOR-AGREE` and moves **nothing** into a red class, so it is
+a strict superset of v3's verdicts; the rows that refuse are listed with their reason in the fix-log's SC-22 entry.
+
+**v4 also repairs one row on v3's own side.** `ANCHOR` did not know the log's own `Page 24 of 61` footer at line
+15665 form — the keyword could be followed by `line`/`lines` only as a bare plural — so a correctly verified cite
+was skipped and the *next* number on its line was read instead. `docs/audit/fix-log-scenario.md:451`'s p.25, which
+rests on "duplicate resources at line 15690", is that row: `NOT-IN-CORPUS` becomes `ANCHOR-AGREE`. Widening the
+keyword moves exactly one row of the 494 under v3, measured by running the committed file and this one side by side.
+
 **What the first draft of v3 got wrong, and what pins it now.** Four rules were written here, broke, and were
 rewritten; each is named because the control that caught it is the reason it can be trusted:
 
@@ -79,15 +105,32 @@ CITE = re.compile(r"\bp\.\s?(\d{1,3})(?:\s?-\s?(?:p\.\s?)?(\d{1,3}))?\b")
 HINT = re.compile(r"\bof\s+(\d{1,3})\b")
 QUOTE = re.compile('["“]([^"“”]{25,220})["”]')
 FOOT = re.compile(r"Page (\d+) of (\d+)")
-# A corpus-line anchor: "corpus 33852-33854", "at 33836", "at **33857**". Four digits minimum so prose like
-# "3 records" or a 3-digit page number can never be read as a line number.
-ANCHOR = re.compile(r"\b(?:corpus(?:\s+lines?)?|at)\s+\**(\d{4,5})(?:\s*[-–—]\s*\**(\d{4,5}))?\**")
+# A corpus-line anchor: "corpus 33852-33854", "at 33836", "at **33857**", "footer at line 15665". Four digits
+# minimum so prose like "3 records" or a 3-digit page number can never be read as a line number. The optional
+# "line"/"lines" after `at` is the audit log's own wording (`docs/audit/fix-log-scenario.md:857`), and without it the
+# footer note that *proves* a cite is skipped and the next number on the line is read in its place.
+ANCHOR = re.compile(r"\b(?:corpus(?:\s+lines?)?|at(?:\s+lines?)?)\s+\**(\d{4,5})(?:\s*[-–—]\s*\**(\d{4,5}))?\**")
 # The audit log's own notation is a bare parenthesised line set: "(15376-15380)", "(15542, 15544)". A code comment
 # writes the same thing — `tests/test_scenario_diff.py:823` says the Keep/Delete check boxes "are p.22 (15542,
 # 15544)" — but a parenthesised number in a source file can also be an ordinary literal, so outside .md the form
 # counts only when a number in it is a line the corpus actually has (see `require_resolve` in `classify`).
 ANCHOR_MD = re.compile(r"\((\d{4,5}(?:\s*(?:[-–—]|,)\s*\d{4,5})*)\)")
 MARKER = re.compile(r"^(\s*)(?:/{1,2}|#|\*+|;{2})(\s*)")
+# What closes a sentence, and therefore what ends one claim and starts the next (see `sentence_breaks`). A period
+# only counts at end of word: `pages.txt` is not a full stop, `the same pair. A citation` is.
+BREAK = re.compile(r"[;:!?]|\.(?=\s|$)")
+# A neighbour line that opens a new structural element is a new claim, not the continuation of the cite's. A single
+# `#` is deliberately absent: that is how every comment in a Python file opens, and `scenario_diff.py:112-113` cuts
+# an anchor across exactly such a pair. Two or more `#` are a markdown heading or a comment divider.
+STRUCTURAL = re.compile(r"^\s*(?:[-*]\s|\d+[.)]\s+\w|\||#{2,6}\s|>\s)")
+# The sheet's own footer phrase, as the audit log quotes it when it measures where a page ends. A `Page N of M`
+# mention between a cite and an anchor means the anchor is that footer's line, not the cite's evidence.
+FOOTER = re.compile(r"\bPage\s+(\d{1,3})\s+of\s+\d{1,3}\b")
+# An anchor followed in the same sentence by a copula and a cite is that cite's predicate, not the earlier
+# cite's evidence: `fix-log-scenario.md:454`'s `at 15468 is genuinely p.21`. A list item separated by a
+# bare comma is not (`:1308`'s `p.22 for the baseline copy at` then `15534-15536, p.25 for the superuser
+# FAQ`), because there the anchor completes the phrase that stands before it.
+COPULA = re.compile(r"\b(?:is|are|was|were|reads|becomes|means)\b|[-\>]=?|=")
 CODE = re.compile(r"`[^`\n]{1,200}`")
 SUBS = ("src/construction_pm", "tests", "apps/web/src", "apps/web/e2e", "docs/audit")
 
@@ -163,7 +206,7 @@ def quote_records(lines):
     """
     text, at = [], []
     for i, line in enumerate(lines, 1):
-        stripped = MARKER.sub(lambda m: m.group(1) + " " * max(1, len(m.group(2))), line)
+        stripped = strip_marker(line)
         text.append(stripped)
         at.extend([(i, c) for c in range(len(stripped))])
         text.append(" ")
@@ -217,8 +260,19 @@ def anchor_for(line, cite_start, cites, patterns):
 
     `p.113 of 187, corpus 33852-33854; … p.112 at 33836` carries two cites and two anchors on one joined line. An
     anchor testifies for the nearest cite *before* it, so an anchor sitting between two cites belongs to the first
-    and cannot be borrowed by the second. An anchor with no cite before it at all opens the line and is attached
-    to the nearest cite that follows; a cite with neither gets quote pairing instead.
+    and cannot be borrowed by the second.
+
+    A cite that *precedes* its anchor therefore gets nothing here, and the rule deliberately does not read it
+    backwards. The first draft of this docstring promised that an anchor with no cite before it "opens the line and
+    is attached to the nearest cite that follows"; implementing that sentence turns four real rows red, because the
+    shape is overwhelmingly a footer measurement rather than a citation's evidence. `fix-log-scenario.md:967-968`
+    reads "the `Page 24 of 61` footer sits / at line 15665 and the `Page 25 of 61` footer at line 15718, so **lines
+    15666-15717 are printed p.25**", where the nearest anchor before the cite is the *other* footer's line, and
+    `apps/web/src/scenario-merge-dialog.ts:382-384` reads "printed p.23 of 61 states … (corpus 15576-15577, sheet
+    footer `Page 23 of 61` at 15610) — and printed p.113 of", where the p.23 cite is two lines above the window and
+    the range before p.113 belongs to it. v4 does not need the backwards reading either: every anchor it adopts
+    follows its cite, which is why widening the text to the next line is safe and letting an earlier anchor reach
+    forward is not.
     """
     mine = []
     for pat in patterns:
@@ -229,6 +283,122 @@ def anchor_for(line, cite_start, cites, patterns):
     if not mine:
         return None
     return min(mine, key=lambda m: m.start() - cite_start)
+
+
+def strip_marker(line):
+    """Blank a line's comment or bullet marker without moving a column, the way `quote_records` reads it.
+
+    Column preservation is the point: the cite offset the caller holds was measured on the raw line, and a join that
+    shifts it would silently re-attach every anchor to its neighbour.
+    """
+    return MARKER.sub(lambda m: m.group(1) + " " * max(1, len(m.group(2))), line)
+
+
+def sentence_breaks(text):
+    """True when a stretch of prose closes a sentence — where one claim ends and the next begins.
+
+    Cite tokens are removed first because `p.22` carries a period that ends nothing. Numbers are *not* removed:
+    when a sentence ends on a corpus line number, that number's full stop is the boundary being tested for.
+    `fix-log-scenario.md:452-453` is the case — "the hidden scheduling dates at 15698. The Create-Reflection
+    visibility bullets at 15652 are genuinely p.24" — and deleting the digits there deletes the period with them,
+    which lets the previous sentence's `at 15684-15687` testify for p.24. A decimal keeps its own stops because a
+    period only counts when a space or the line end follows it, so `v1.2.3` and `pages.txt` are not full stops.
+    """
+    return BREAK.search(CITE.sub(" ", text)) is not None
+
+
+def anchor_for_v4(lines, idx, m, patterns, corpus, require_resolve):
+    """v4: the anchor a wrapped sentence carries onto the *next* line.
+
+    v3 asks one line who owns an anchor, so a cite whose notation wraps gets "nobody": `scenario_diff.py:112` ends
+    its line at "(corpus" and prints "15542, 15544)" on the next. v4 asks the same question of the cite's line plus
+    the one line after it, and only in that direction. The direction is not an oversight. `probe-anchor-gap.py`
+    counts 40 cites whose nearest paragraph anchor sits on an *earlier* line and 41 whose nearest sits on a later
+    one, and the two halves are not the same evidence: a following notation continues the cite's claim, while an
+    earlier one is usually a footer measurement the sentence is arguing from (`fix-log-scenario.md:968`,
+    `scenario-merge-dialog.ts:384` — both in `anchor_for`'s docstring), so reading backwards turned four correct
+    rows red. Adopting only forward is what keeps v4 a superset of v3: every verdict v3 reaches, v4 reaches the same
+    way, and nothing that v3 passed can be talked out of it by a line above.
+
+    Called only when v3's own-line rule found nothing, so an anchor that stays inside the cite's own line is already
+    refused by ownership and is refused again here (adding a following line cannot change which cite *precedes* an
+    anchor). Five guards, each earned by a row that produced a false verdict without it:
+
+    * **a neighbour that opens a new structural element is not a continuation.** `fix-log-scenario.md:1082` ends a
+      bullet with "the way the p.24→p.25 drift was." and the next bullet opens "(15576-15577)". Joined blindly, that
+      range testifies for the dead bullet's cite and condemns it; `STRUCTURAL` says the bullet is a new claim.
+    * **no sentence may close between the cite and the anchor.** A `;` `:` `.` `!` or `?` in the stretch between them
+      ends the first claim. `tests/test_scenario_http_routes.py:626` is exactly this: the footer note above it ends
+      "…carries the same pair." and only then does "A citation that drifts back to p.22" open, so `at 15610` belongs
+      to the note and not to that citation. `fix-log-scenario.md:1354` is the same shape one line further on.
+    * **an anchor that the break cuts is repaired only when it still opens with its keyword.** `scenario_diff.py:112`
+      is one anchor split in half; a bare parenthesised pair whose `(` and `)` fall on different lines is not a line
+      claim, so it stays unfound.
+    * **a copula joins the anchor to the cite that follows it.** "…the source project" at 15468 is genuinely p.21"
+      (`fix-log-scenario.md:453-454`) makes `at 15468` the predicate of p.21, and taking it for the p.24 sixty
+      characters earlier convicts a correct line. A comma is not a copula: `:1307-1308` runs "p.22 for the baseline
+      copy at / 15534-15536, p.25 for the superuser FAQ at 15687", where each item carries its own anchor and the
+      first one belongs backwards. A cite that has its own anchor between the two is likewise left alone.
+    * **a `Page N of M` footer phrase between them makes the anchor that footer's line.** `fix-log-scenario.md:1008`
+      reads "…inside the p.25 band the sweep / measured — `Page 24 of 61` footer at 15665…", and adopting `at 15665`
+      for the p.25 above it turns a correct sentence into a red.
+
+    `require_resolve` keeps its meaning too: outside the audit log, a form that is not the keyword form counts only
+    when the corpus actually has one of the lines it names.
+    """
+    own_raw = lines[idx - 1].rstrip("\r")
+    own = strip_marker(own_raw)
+    # `strip_marker` shortens a line by the width of its marker, so the caller's column is not the stripped column.
+    # The cite's *ordinal* on the line is, because a marker only ever precedes the text.
+    raw_cites = list(CITE.finditer(own_raw))
+    ordinal = next((i for i, c in enumerate(raw_cites) if c.start() == m.start()), None)
+    own_cites = list(CITE.finditer(own))
+    if ordinal is None or ordinal >= len(own_cites):
+        return None
+    cite = own_cites[ordinal]
+    cited, cited_to = int(m.group(1)), int(m.group(2)) if m.group(2) else int(m.group(1))
+    if not (0 <= idx < len(lines)) or not lines[idx].strip() or STRUCTURAL.match(lines[idx]):
+        return None
+    next_t = strip_marker(lines[idx].rstrip("\r"))
+    joined = own + " " + next_t
+    edge = len(own)
+    am = anchor_for(joined, cite.start(), list(CITE.finditer(joined)), patterns)
+    if am is None:
+        return None
+    cut = am.start() < edge < am.end()
+    if not (am.start() >= edge or cut):
+        return None
+    if cut and not re.match(r"\s*(?:corpus(?:\s+lines?)?|at(?:\s+lines?)?)\s", am.group(0), re.I):
+        return None
+    if sentence_breaks(joined[cite.end():am.start()]):
+        return None
+    # A prose anchor states where something *sits*, so when a cite follows it inside the same sentence the anchor is
+    # that cite's predicate, not ours: `fix-log-scenario.md:453-454` runs "…are genuinely p.24, and the merge /
+    # procedure's "need superuser access to the source project" at 15468 is genuinely p.21", where `at 15468` proves
+    # p.21 and taking it for p.24 by pure precedence convicts a correct line. A parenthesised anchor is the other
+    # form — a bracketed aside annotates the claim it *follows* — so `scenario_diff.py:253-254` keeps its
+    # "(15508-15509)" for the p.22 that opens the sentence.
+    hits = sorted([h for pat in patterns for h in pat.finditer(joined)], key=lambda h: h.start())
+    if ANCHOR.match(am.group(0)):
+        for c in CITE.finditer(joined):
+            if c.start() < am.end():
+                continue
+            tail = joined[am.end():c.start()]
+            if sentence_breaks(tail) or not COPULA.search(tail):
+                continue
+            if any(h is not am and am.end() <= h.start() < c.start() for h in hits):
+                continue        # that cite carries its own anchor, so ours is not its predicate
+            return None         # `at 15468 is genuinely p.21`: the anchor is the neighbour's predicate
+    # The same signal one step earlier: a `Page N of M` footer phrase between the cite and the anchor makes the
+    # anchor that footer's measurement. `fix-log-scenario.md:1008-1009` reads "…inside the p.25 band the sweep /
+    # measured — `Page 24 of 61` footer at 15665…", and adopting `at 15665` for p.25 turns a correct sentence red.
+    if any(int(pg) not in range(cited, cited_to + 1)
+           for pg in FOOTER.findall(joined[cite.end():am.start()])):
+        return None
+    if require_resolve and not ANCHOR.search(am.group(0)) and not any(
+            corpus.page_of_line(int(n)) for n in re.findall(r"\d{4,5}", am.group(0))):
+        return None
+    return am
 
 
 def in_range(pages, cited, cited_to):
@@ -296,6 +466,9 @@ def classify(corpus, lines, records, idx, m, hint_size, rule, patterns=(ANCHOR,)
 
     `v2` is SC-21's checker unchanged; `v2r` is the same window-first pairing with only the range test repaired, so
     the two defects are attributed separately instead of being credited to whichever rewrite shipped them together.
+    `v3` is the shipped rule; `v4` is `v3` with one addition — when a cite has no anchor of its own, ownership is
+    re-decided over the sentence window the cite occupies (its line plus whichever immediate neighbour continues it).
+    Every other step (hint, candidates, sharing) is shared.
 
     `require_resolve` guards the bare parenthetical anchor outside the audit log. In prose `(15437-15440)` is only
     ever a sheet line, but in code a parenthesised four-digit pair can be an ordinary number, so outside `.md` the
@@ -304,11 +477,13 @@ def classify(corpus, lines, records, idx, m, hint_size, rule, patterns=(ANCHOR,)
     """
     cited, cited_to = int(m.group(1)), int(m.group(2)) if m.group(2) else int(m.group(1))
     test = judge3 if rule != "v2" else judge
-    if rule == "v3":
+    if rule in ("v3", "v4"):
         am = anchor_for(lines[idx - 1], m.start(), list(CITE.finditer(lines[idx - 1])), patterns)
         if am is not None and require_resolve and not ANCHOR.search(am.group(0)):
             if not any(corpus.page_of_line(int(n)) for n in re.findall(r"\d{4,5}", am.group(0))):
                 am = None
+        if am is None and rule == "v4":
+            am = anchor_for_v4(lines, idx, m, patterns, corpus, require_resolve)
         if am:
             kind, hits = judge_anchor(corpus, cited, cited_to, hint_size, am)
             return kind, am.group(0), hits, None
@@ -397,12 +572,12 @@ def scan(corpus, root, rule):
                 cited_to = int(m.group(2)) if m.group(2) else cited
                 if not (1 <= cited <= 400):
                     continue
-                hint_size = (hint_for(corpus.sizes, lines, idx, m.end()) if rule == "v3" else hint_v2(lines, idx))
+                hint_size = (hint_for(corpus.sizes, lines, idx, m.end()) if rule in ("v3", "v4") else hint_v2(lines, idx))
                 kind, phrase, hits, qkey = classify(corpus, lines, records, idx, m, hint_size, rule, patterns,
                                               require_resolve=not rel.endswith(".md"))
                 frows.append({"kind": kind, "rel": rel, "line": idx, "cited": cited, "cited_to": cited_to,
                               "hint": hint_size, "phrase": phrase, "hits": hits, "ncites": len(cites), "qkey": qkey})
-        if rule == "v3":
+        if rule in ("v3", "v4"):
             share_quotes(frows)
         rows.extend(frows)
     return files, rows, skipped
@@ -449,6 +624,9 @@ def tally(rows):
 
 
 def main():
+    # The report prints em dashes and Persian-free ASCII alike, but on Windows a redirected stdout is cp1252 with
+    # CRLF translation, which turns the committed artifacts into a different file on every run. Pin both.
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     ap = argparse.ArgumentParser()
     ap.add_argument("root")
     ap.add_argument("--compare", action="store_true")
@@ -488,31 +666,69 @@ def main():
         for k in sorted(t2, key=lambda x: -t2[x]):
             print("  %-14s %d" % (k, t2[k]))
         key = lambda r: (r["rel"], r["line"], r["cited"], r["cited_to"])
-        m2, m3 = {}, {}
-        for r in rows2:
-            m2.setdefault(key(r), []).append(r["kind"])
-        for r in rows3:
-            m3.setdefault(key(r), []).append(r["kind"])
-        if set(m2) != set(m3):
+
+        def by_occurrence(rows):
+            """One entry per cite *occurrence*: a line can repeat the same page, and a table keyed by the page pair
+            silently compares the first row of one file against the second of the other."""
+            seen, out = {}, {}
+            for r in rows:
+                k = key(r)
+                i = seen.get(k, 0)
+                seen[k] = i + 1
+                out[k + (i,)] = r
+            return out
+
+        o2, o3 = by_occurrence(rows2), by_occurrence(rows3)
+        if set(o2) != set(o3):
             raise SystemExit("ABORT the two rules disagree about which cites exist (%d vs %d keys) — the "
-                             "comparison would be between different populations" % (len(m2), len(m3)))
-        moved = {}
-        for k in sorted(m2):
-            a2, a3 = sorted(m2[k])[0], sorted(m3[k])[0]
-            if a2 != a3:
-                moved.setdefault((a2, a3), []).append(k)
+                             "comparison would be between different populations" % (len(o2), len(o3)))
+
+        def delta(oa, ob):
+            """Verdict changes matched occurrence by occurrence, never by sorted-kind coincidence."""
+            out = {}
+            for k in sorted(oa):
+                x, y = oa[k]["kind"], ob[k]["kind"]
+                if x != y:
+                    out.setdefault((x, y), []).append(k)
+            return out
+
+        moved = delta(o2, o3)
         print()
-        print("=== class changes, per cite (%d of %d) ===" % (sum(len(v) for v in moved.values()), len(m2)))
+        print("=== class changes, per cite (%d of %d) ===" % (sum(len(v) for v in moved.values()), len(o2)))
         for (x, y), ks in sorted(moved.items(), key=lambda kv: -len(kv[1])):
             print("%-15s -> %-15s %d" % (x, y, len(ks)))
         print()
         for (x, y), ks in sorted(moved.items()):
             if y.endswith("AGREE") or x in ("DISAGREE", "ANCHOR-DISAGREE"):
                 for k in ks[:40]:
-                    r3 = [r for r in rows3 if (r["rel"], r["line"], r["cited"], r["cited_to"]) == k][0]
+                    r3 = o3[k]
                     print("  %-14s -> %-14s %s:%d cites p.%d | v3 evidence %r | hits %s"
                           % (x, y, k[0], k[1], k[2], show(r3["phrase"], 44),
                              ", ".join("l%d:p%s/%s" % h for h in r3["hits"][:2])))
+        files4, rows4, skip4 = scan(corpus, a.root, "v4")
+        t4 = tally(rows4)
+        print()
+        print("=== v4 (v3 plus the adjacent-line anchor) over the same tree ===")
+        print("scanned files %d | cites %d | markdown code-span mentions skipped %d"
+              % (len(files4), len(rows4), skip4))
+        for k in sorted(t4, key=lambda x: -t4[x]):
+            print("  %-14s %d" % (k, t4[k]))
+        o4 = by_occurrence(rows4)
+        if set(o4) != set(o3):
+            raise SystemExit("ABORT v4 changed which cites exist (%d vs %d keys) — it may only change verdicts"
+                             % (len(o4), len(o3)))
+        moved4 = delta(o3, o4)
+        print()
+        print("=== v3 -> v4 class changes, per cite (%d of %d) ===" % (sum(len(v) for v in moved4.values()), len(o3)))
+        for (x, y), ks in sorted(moved4.items(), key=lambda kv: -len(kv[1])):
+            print("%-15s -> %-15s %d" % (x, y, len(ks)))
+        print()
+        for (x, y), ks in sorted(moved4.items()):
+            for k in ks:
+                r4 = o4[k]
+                print("  %-14s -> %-14s %s:%d cites p.%d | v4 anchor %r | hits %s"
+                      % (x, y, k[0], k[1], k[2], show(r4["phrase"], 44),
+                         ", ".join("l%d:p%s/%s" % h for h in r4["hits"][:2])))
     if a.show:
         print()
         print("=== requested sites, both rules ===")

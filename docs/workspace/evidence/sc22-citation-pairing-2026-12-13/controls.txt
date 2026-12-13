@@ -1,5 +1,5 @@
-fixture files 40 | cite rows 24 | code-span mentions skipped 2
-corpus lines 9004 | planted sentences 17
+corpus lines 9004 | planted sentences 17 | cases 31
+=== rule v3 | fixture files 47 | cite rows 37 | code-span mentions skipped 2 ===
 PASS quote-on-line-agrees           want AGREE           got AGREE
 PASS quote-on-line-disagrees        want DISAGREE        got DISAGREE
 PASS anchor-right-line              want ANCHOR-AGREE    got ANCHOR-AGREE
@@ -21,6 +21,53 @@ PASS line-set-anchor-in-code        want ANCHOR-AGREE    got ANCHOR-AGREE
 PASS bare-pair-outside-the-sheet    want DISAGREE        got DISAGREE
 PASS anchor-precedes-cite           want DISAGREE        got DISAGREE
 PASS distant-owner-must-not-launder want DISAGREE        got DISAGREE
+PASS adjacent-line-adopts           want NO-QUOTE        got NO-QUOTE
+PASS anchor-never-read-backwards    want NO-QUOTE        got NO-QUOTE
+PASS sentence-break-refuses         want NO-QUOTE        got NO-QUOTE
+PASS copula-predicate-refuses       want NO-QUOTE        got NO-QUOTE
+PASS comma-list-adopts              want NO-QUOTE        got NO-QUOTE
+PASS footer-gap-refuses             want NO-QUOTE        got NO-QUOTE
+PASS adjacent-pair-unresolved       want NO-QUOTE        got NO-QUOTE
+PASS keyword-cut-adopts             want NO-QUOTE        got NO-QUOTE
+PASS split-paren-refuses            want NO-QUOTE        got NO-QUOTE
+PASS bullet-boundary-refuses        want NO-QUOTE        got NO-QUOTE
 
 
-cases 21 | passed 21 | failed 0
+rule v3: cases 31 | passed 31 | failed 0
+
+=== rule v4 | fixture files 47 | cite rows 37 | code-span mentions skipped 2 ===
+PASS quote-on-line-agrees           want AGREE           got AGREE
+PASS quote-on-line-disagrees        want DISAGREE        got DISAGREE
+PASS anchor-right-line              want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS anchor-wrong-line              want ANCHOR-DISAGREE got ANCHOR-DISAGREE
+PASS anchor-out-of-range            want ANCHOR-OUTSIDE  got ANCHOR-OUTSIDE
+PASS quote-wrapped-across-lines     want AGREE           got AGREE
+PASS group-shares-one-quote         want GROUP           got GROUP
+PASS group-without-a-witness        want NO-QUOTE        got NO-QUOTE
+PASS all-members-wrong              want DISAGREE        got DISAGREE
+PASS no-quote-nearby                want NO-QUOTE        got NO-QUOTE
+PASS quote-not-in-corpus            want NOT-IN-CORPUS   got NOT-IN-CORPUS
+PASS phrase-in-two-booklets         want AMBIGUOUS       got AMBIGUOUS
+PASS hint-scopes-to-other-doc       want OTHER-DOC       got OTHER-DOC
+PASS hint-is-local-not-neighbour    want AGREE           got AGREE
+PASS md-code-span-is-a-mention      want SKIPPED         got SKIPPED
+PASS md-parenthetical-anchor        want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS wrapped-quote-deep-in-file     want AGREE           got AGREE
+PASS line-set-anchor-in-code        want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS bare-pair-outside-the-sheet    want DISAGREE        got DISAGREE
+PASS anchor-precedes-cite           want DISAGREE        got DISAGREE
+PASS distant-owner-must-not-launder want DISAGREE        got DISAGREE
+PASS adjacent-line-adopts           want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS anchor-never-read-backwards    want NO-QUOTE        got NO-QUOTE
+PASS sentence-break-refuses         want NO-QUOTE        got NO-QUOTE
+PASS copula-predicate-refuses       want NO-QUOTE        got NO-QUOTE
+PASS comma-list-adopts              want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS footer-gap-refuses             want NO-QUOTE        got NO-QUOTE
+PASS adjacent-pair-unresolved       want NO-QUOTE        got NO-QUOTE
+PASS keyword-cut-adopts             want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS split-paren-refuses            want NO-QUOTE        got NO-QUOTE
+PASS bullet-boundary-refuses        want NO-QUOTE        got NO-QUOTE
+
+
+rule v4: cases 31 | passed 31 | failed 0
+
