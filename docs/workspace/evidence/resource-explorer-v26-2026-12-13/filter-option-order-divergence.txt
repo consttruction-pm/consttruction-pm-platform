@@ -1,0 +1,36 @@
+TRK-003 - Filter By option order: Help's enumeration vs the product's option array (owner decision open)
+
+Measured 2026-12-13 on head 893ee26d2 (branch enterprise/trk-003-resource-explorer).
+
+1. Help v26 Ch.8 printed p.17 = 0-based backslash-f chunk 387 (chapter 8 starts at chunk 371, footer
+   "Page {n-370} of 31"), and within that chunk the option bullets run in this order:
+21155:                      All Active Resources: Displays all resources assigned in the enterprise.
+21156:                      All Resources: Displays all resources defined for the enterprise.
+21157:                      Current Project's Resources: Displays resources assigned to the project currently selected in
+
+   Corpus line 21155 is inside chunk 387; the chunk's printed footer is checked by
+   help-quote-verification.txt (18/18 OK, same corpus file).
+
+2. The product declares the resource options in a different order:
+28:export const RESOURCE_FILTERS = ["all", "all_active", "current_project", "customize"] as const;
+   The select is built by mapping that array (resource-explorer.ts:482 filtersFor(view)), so the pane
+   offers:
+     All Resources, All Active Resources, Current Project's Resources, Customize
+
+3. What Help does NOT say: no sentence on printed p.17 (or anywhere in Ch.8) states the order the
+   options are listed in, nor which is selected by default. The page says "choose Filter By and one of
+   the options listed below" and then defines each option. So the difference is cosmetic enumeration
+   order, not a missing or wrong option.
+
+4. Witness handling: resource-explorer-v26.mjs S5 compares the four labels as a sorted set and pins
+   Customize last (the Conditions editor depends on it); it does not assert Help's bullet order.
+
+5. Options costed for the owner (no product change made on either line):
+   A) Reorder RESOURCE_FILTERS to all_active,all,current_project,customize - one array literal in
+      apps/web/src/resource-explorer.ts:28, no behavioural effect (the value set and the default are
+      unchanged), but it moves a source line that the generated parity artefacts index, so
+      cubi-shortcut-catalogue.tsv / help-toolbar-parity.tsv must be regenerated with their
+      generators and the client gates (typecheck, npm test, build) plus a fresh served-bundle digest
+      re-run before merge.
+   B) Leave the order as shipped and record it as documented divergence (what this file does).
+      Zero re-gate cost; the row's parity claim stays "the four options exist with Help's labels".

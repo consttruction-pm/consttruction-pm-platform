@@ -1,0 +1,123 @@
+TRK-003 witness run history (apps/web/e2e/resource-explorer-v26.mjs)
+
+All runs are against the local full-stack preview on 127.0.0.1:4299 started from the combined tree
+(`node preview-full.mjs --port 4299 --reset`, its own SQLite seed under apps/web/.preview), with the
+served bundle verified byte-identical to `npm run build` output before the first run: 5,301,467 bytes /
+sha256 80cdbd1eeaf3d58713786b3deeb66ee900320325608122d06d3def26bcea9d40 (curl of /dist/main.bundle.js,
+then the same digest computed inside the page from its own script src).
+
+The wrapper logs are the authority for pass/fail, not the background task exit code: the runner appends
+"WITNESSn rc=N" itself, and the harness writes a report on the failure path too. The harness writes the
+same two evidence paths every run (witness-report.json plus a failure screenshot), so the files banked
+here are attributed by the capturedAt and gitHead fields inside each report, not by their names:
+witness-run1-reference-project-blocked.txt is run 1's stdout, witness-run1-report.json carries
+capturedAt 2026-12-13T09:27:44Z at head e43291cee and is therefore run 2's report, and the file named
+witness-report.json in this folder is whichever run finished last (checked again when the final pass is
+banked).
+
+run 1 - head e43291cee, project CUBI-REF-001 - FAILED before any scenario.
+  loginAs timed out on "#cp-activity-grid tbody tr[data-activity-id]" after 90 s. The read-only DOM
+  probe (trk003-probe-grid.mjs) shows why: POST /api/projects/CUBI-REF-001/open answers 200, the client
+  then issues GET /api/v2/workspace/control-room/read, that request never returns inside the client's
+  budget, and the page renders the heading "محیط کار باز نشد" with 0 runtime exceptions. curl timings
+  are in reference-workspace-read-timings.txt (43-63 s for the three reference workspaces, three
+  repeats of CUBI-REF-001 at 60.33/53.59/53.37 s, so nothing is cached; preview-rps-01 answers in
+  0.097 s). This is the launcher defect e2e/launcher-reference-project.mjs has recorded since
+  2026-12-10, not a TRK-003 regression. Decision: move the witness to preview-rps-01 and seed the facts
+  through the product's own forms (new scenario S0) instead of waiting on a workspace that cannot open.
+
+run 2 - head e43291cee, project preview-rps-01 - FAILED in S0.
+  "resource R-E2E-CIVIL is not offered by the dictionary selector:" with an empty option list, although
+  the four resources had been created (the probe reads them back from
+  /api/projects/preview-rps-01/p6/resources: R-E2E-CIVIL, R-E2E-ELECT, R-E2E-IDLE, R-E2E-PIPING beside
+  the fixture RPS-CIVIL-CREW). A harness race, not a missing write.
+
+run 3 - head e43291cee - FAILED in S0 on the same assertion after the first fix attempt.
+  Cause found with the read-only form probe (trk003-probe-assign-form.mjs): the form's resource select
+  carries a placeholder option from the first paint, so an option-count wait passes at T+2 s while the
+  dictionary read (workspace-assignments.ts:1481 "void loadResources()", rendered at 1476) resolves only
+  at T+6 s, and that repaint wipes anything typed before it. The probe also shows the rail button
+  [data-menu="assignments"] is present but not visible (it lives inside .cp-p6-flyout-group), which is
+  why openMenu() clicks the first match rather than requiring a visible one. Fix: wait for an option
+  whose value is not empty, settle, and verify the typed values stuck before submitting.
+
+run 4 - head 893ee26d2 - S0 PASSED (4 resources and 8 assignments written through the forms and read
+  back from the API: explorer totals 50 planned units, 8101.50 planned cost, 8 assignments, 4 activities,
+  currency USD), S1 FAILED with "Cannot read properties of undefined (reading 'planned_units')".
+  Cause: the harness compared element.values.planned_units, while contract resource-explorer.v1 carries
+  the rollups flat on the element (observed element keys: key, kind, resource_id, name, resource_type,
+  parent_resource_id, level, unit_of_measure, is_active, primary_role, primary_role_basis,
+  assignment_count, activity_count, activity_ids, planned_units, actual_units, remaining_units,
+  planned_cost, actual_cost, remaining_cost, currency, periods, in_master, group_key, group_label,
+  tree_level, detached).
+
+run 5 - head 893ee26d2 - S0, S1, S2 PASSED; S3 FAILED with "no explorer element overlaps the layout
+  rows (R-E2E-CIVIL,R-E2E-ELECT,R-E2E-PIPING)". Cause: S3 looked for element.resource_ids in the
+  resource view; only role elements carry a list, resource elements name one resource_id. Fix applied
+  (elementResourceIds()), and the untouched assumptions of the later scenarios were checked against the
+  live payload first: security = {mode: unconfigured, reason: unconfigured, unrestricted: true,
+  root_ids: [], visible_count: null}, divergence = [ENTERPRISE_FILTER_SCOPE_PROJECT], warnings = [],
+  selection.resource_ids present on a selected read, basis.scope = "project".
+
+run 6 - head 893ee26d2 - S0, S1, S2 PASSED; S3 FAILED with "periods are stored but the strip shows none".
+  The strip was empty and so was the route's own bucket list, because the preview stores no rows in
+  p6_resource_assignment_period; the assertion had read that emptiness as a contradiction from
+  basis.periods = "persisted_assignment_periods". That field is a source label, not a row count:
+  resource_explorer.py:738-741 sets it to "unavailable" only when no period repository is wired and to
+  "persisted_assignment_periods" whenever one is, and the buckets themselves come from the rows at
+  874-891. The harness premise was wrong, not the product. Fix: scenario S0 now also writes three
+  time-phased rows through the assignments window's own Spreadsheet panel form
+  ([data-assignment-period-form], workspace-assignments.ts:1158-1162, POST
+  /api/projects/<id>/p6/resource-assignment-periods at project_lifecycle_routes.py:8749), two of them on
+  A-E2E-1 in different months so the bucket count is the row count under day, week and month scales
+  alike; S3 then compares the drawn strip against (a) the stored rows read back from the periods route
+  for the selected resources and (b) the same read's selection.totals.periods, and additionally asserts
+  that the pane does NOT claim "no assignment periods are stored" while the repository is wired
+  (resource-explorer.ts:873-874). No product timeout, setting or permission was changed for any run.
+
+run 7 - head 893ee26d2 (harness ahead of that head in the worktree) - S0, S1, S2, S3, S4 PASSED;
+  S5 FAILED with "resource Filter By reads All Resources,All Active Resources,Current Project's
+  Resources,Customize". Help p.17 enumerates All Active Resources first (corpus lines 21155-21158, chunk
+  387, footer "Page 17 of 31"), the product declares RESOURCE_FILTERS as all,all_active,current_project,
+  customize (resource-explorer.ts:28, mapped at 482), so the labels matched but the bullet order did not.
+  No sentence on that page states the order the options are offered in, so S5 was over-specified: it now
+  compares the four labels as a sorted set and pins Customize last, and the ordering difference is
+  recorded as an open owner decision in filter-option-order-divergence.txt. No product option was
+  reordered and no test was weakened: the labels, the count and the wire behaviour stay asserted.
+  Run 7 also proved the new write path: S0 stored three periods through the assignments window's own
+  Spreadsheet panel form, and S3 then compared the drawn bucket strip with the stored rows.
+
+run 8 - head 893ee26d2 (same, plus the S5 set fix) - S0, S1, S2, S3, S4 PASSED; S5 FAILED with
+  "the pane hides the divergence the route reported". This one is a product defect, found by the
+  witness and not by any unit test: renderExplorerPane (resource-explorer.ts:916 before the fix) chose
+  between the table and the status block -
+
+      const body = status === "loaded" && read ? `${renderTable(input)}${renderSelection(input)}`
+                                                : renderStatus(input);
+
+  - and renderStatus is the only place that emits [data-explorer-basis] and [data-explorer-warnings]
+  (895). So in the normal loaded state the pane dropped the route's ENTERPRISE_FILTER_SCOPE_PROJECT
+  statement, the resource-security sentence and every warning code, even though the contract carries all
+  three on every read. Two assertions that depend on that block were satisfied vacuously on an empty
+  string before it rendered: the security-reason check in S6 (harness line 1141, guarded by
+  `if (!security.unrestricted)`, so the preview's unconfigured security hid it) and the periods-sentence
+  check added to S3 in this unit.
+  Fix on head 215c67ea9: the loaded body renders renderStatus above the table; a new client test
+  ("the loaded pane keeps the read's own divergence, security and warning notices") pins the divergence
+  detail, the security sentence, the warning attribute, the row still being present, the periods branch
+  staying out, and the block appearing once. The two touched client test files then ran 37 tests / 37
+  pass / 0 fail, and the full client gates (typecheck, npm test, build) were re-run on that head because
+  apps/web/src changed - the earlier gates on e43291cee are kept here as client-gates-head-e43291cee.txt,
+  typecheck-head-e43291cee.log, npmtest-head-e43291cee.log and build-head-e43291cee.log.
+
+run 9 - head 215c67ea9 - recorded when it completes (after the gates above and a preview restart, so the
+  served bundle digest is the one this run identifies).
+
+Attribution of "head" above: the report's gitHead field is resolved when the harness writes the report,
+so every report after the 12:58:06 checkpoint commit prints 893ee26d2; the launched value is
+testedCodeSha, which run 3 carried as e43291cee. The checkpoint commit is also why runs 3-7 print a
+committed head that is behind the harness file they actually executed: e43291cee..893ee26d2 moves 0 files
+under src, tests or apps/web/src (git diff --name-only, checked 2026-12-13), so the product tree the
+client gates measured is the product tree under test, while the harness's own post-gate edits live in
+the worktree only - apps/web/e2e is outside tsconfig.json's include (["src/**/*.ts"]) and outside
+tsconfig.test.json (["src/**/*.test.ts"]), so it is neither typechecked nor run by npm test.
