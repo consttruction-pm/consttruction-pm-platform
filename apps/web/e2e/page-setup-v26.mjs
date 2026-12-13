@@ -1300,8 +1300,13 @@ async function main() {
     });
 
     await scenario("S12", "Show Section Divider Lines draws the rule between sections and nothing else", async () => {
+      // The divider rule lives in `@media print` (styles.css:11005), so only a print-media layout can
+      // measure it - but the dialog's own chrome lives in `.cp-desktop-host`, which print media hides
+      // (styles.css:3796), so a control pressed while the emulation is on is "present but not rendered".
+      // Each measurement brackets its own emulation and the presses happen back in the screen layout.
       await emulatePrintMedia(page, true);
       const withDividers = (await bandNodes(page)).bands.find((band) => band.kind === "header");
+      await emulatePrintMedia(page, false);
       const widths = withDividers.sectionTexts.map((section) => section.widthPx);
       note("three sections across the band", { widths, bandWidth: withDividers.widthPx, borders: withDividers.sectionTexts.map((section) => section.borderStart) });
       // "Divide into section(s)" is only a claim if the sections are real columns of the printed strip.
@@ -1310,14 +1315,15 @@ async function main() {
       assert(withDividers.sectionTexts[1].borderStart > 0 && withDividers.sectionTexts[2].borderStart > 0, `divider widths are ${JSON.stringify(withDividers.sectionTexts.map((section) => section.borderStart))}`);
       await tickCheckbox(page, "pageSetupHeaderDividers", false);
       await press(page, "[data-page-setup-apply]");
+      await emulatePrintMedia(page, true);
       const cleared = (await bandNodes(page)).bands.find((band) => band.kind === "header");
+      await emulatePrintMedia(page, false);
       note("dividers off", { attribute: cleared.dividers, borders: cleared.sectionTexts.map((section) => section.borderStart) });
       assert(cleared.dividers === "off", `the node still reads ${cleared.dividers}`);
       assert(cleared.sectionTexts.every((section) => section.borderStart === 0), `turning the box off left rules of ${JSON.stringify(cleared.sectionTexts.map((section) => section.borderStart))}`);
       assert(cleared.sectionTexts.map((section) => section.text).join("|") === withDividers.sectionTexts.map((section) => section.text).join("|"), "the same text did not survive turning the rules off");
       await tickCheckbox(page, "pageSetupHeaderDividers", true);
       await press(page, "[data-page-setup-apply]");
-      await emulatePrintMedia(page, false);
       const back = await bandNodes(page);
       assert(back.bands.find((band) => band.kind === "header")?.dividers === "on", "the dividers did not come back on");
       await capture(page, "s12-divider-lines");
