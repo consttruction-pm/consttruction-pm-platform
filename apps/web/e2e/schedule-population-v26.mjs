@@ -30,6 +30,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { freemem, totalmem } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
 
@@ -127,33 +128,46 @@ function relative(path) {
 }
 
 /**
- * A pin that reads the document instead of trusting its own round trip.
+ * A pin that measures why it is slow, then reads the document instead of trusting its own round trip.
  *
  * `pinWorkspaceLanguage` (preview-e2e.mjs:9125) ships the pin through `Page.evaluate`, whose CDP budget is the
  * helper's own default of 30 s (`Cdp.send(method, params, timeoutMs = 30000)`, preview-e2e.mjs:2018). The fifth
  * window on this head spent exactly that budget and died before it ever reached the run button: the last step the
  * probe printed was `activity grid painted`, the stage's server log shows the same page issuing 32 requests
- * between 20:52:03 and 20:52:45 local (17:22:03–17:22:45Z) — the same five pane endpoints 4–6 times each, so a
- * live renderer re-bootstrapping the workspace rather than a crashed one — and the run's own evidence records
- * empty `exceptions`, `consoleErrors` and `apiFailures`. Two mechanisms produce that shape and this host can
- * supply either: a main thread so busy with a 2,100-activity reload that no slot opens for the command inside
- * 30 s, or a response dropped when a navigation commits, which is what killed the 04:46:08Z window over the
- * sign-off fetch. Neither is a fact about the painted population line, and 30 s is a property of this harness
- * rather than of the product.
+ * between 20:52:03 and 20:52:45 local (17:22:03–17:22:45Z) — the same five pane endpoints 4–6 times each — and the
+ * run's own evidence records empty `exceptions`, `consoleErrors` and `apiFailures`.
  *
- * So the pin below treats the *document* as the fact: it dispatches the same change through the same control,
- * then polls `lang` and the select's value, and a dispatch whose CDP answer never arrives is recorded rather than
- * fatal — the outcome is still readable. It dispatches at most three times and writes `dispatches`,
- * `droppedAnswers`, `pinMs`, `controlWaitMs` and `settleMs` into the evidence, so a slow pin becomes a measured
- * fact instead of an invisible one. Nothing downstream is relaxed: an absent control, an option the product does
+ * Four mechanisms produce that shape and this host can supply any of them:
+ *  1. **sync-rerender** — the change handler rebuilds the 2,100-row grid synchronously inside the dispatched
+ *     event, and `Runtime.evaluate` only answers when the script that dispatched it returns, so the round trip
+ *     *is* the handler. The source says this is possible: `changeLocale` (main.ts:2201-2205) is synchronous
+ *     (`rememberWorkspaceLocale` then `renderAppPreservingDrafts`), the select owns a listener
+ *     (main.ts:2286 through workspace-language-switch.ts:42) and the shell listens by delegation too
+ *     (workspace-desktop-shell.ts:3342/3432), so one dispatch can re-render the 2,100-row grid twice;
+ *  2. **navigation-commit** — a commit drops the in-flight answer, which is what killed the 04:46:08Z window;
+ *  3. **thread-saturated** — the renderer is live but no slot opens inside the budget;
+ *  4. **host-starved** — the machine gives neither Chrome nor Node a slice, which is a property of this 2-core
+ *     host rather than of the page.
+ *
+ * So the pin treats the *document* as the fact and measures the rest. `Runtime.evaluate` round trips of a
+ * trivial expression are sampled *while* each dispatch is in flight, `Page.*` and `Runtime.executionContext*`
+ * events are tapped through `Cdp.on`, an in-page `PerformanceObserver` collects long tasks and event timings
+ * beside a `requestAnimationFrame` ticker, and Node's own event-loop lag plus `os.freemem()` are read around the
+ * window — mechanism 4 shows up in the Node columns while 1–3 show up in the browser ones. `cause` is then
+ * decided by the rules in `classifyPin`, in that order, and every input number lands in the evidence JSON under
+ * `runs.<locale>.opened.pinned.pinDiag`. Nothing downstream is relaxed: an absent control, an option the product does
  * not carry, and a document that never settle on the locale all still throw, and the leg still has to paint the
  * line before any of §12's comparisons run.
  */
 const PIN_READ_MS = 180000;
 const PIN_DISPATCH_MS = 30000;
 const PIN_POLL_MS = 20000;
+const PIN_FINAL_POLL_MS = 240000;
 const PIN_WAIT_MS = 60000;
 const PIN_DISPATCH_MAX = 3;
+const DIAG_PROBE_MS = 2000;
+const DIAG_SAMPLES = 12;
+const DIAG_GAP_MS = 1000;
 
 async function read(page, expression, timeoutMs) {
   const response = await page.cdp.send("Runtime.evaluate", {
@@ -176,8 +190,160 @@ function patient(page, timeoutMs = PIN_READ_MS) {
   return { evaluate: (expression, atMostMs = timeoutMs) => read(page, expression, atMostMs) };
 }
 
+/** The CDP events that would prove the answer was dropped by a navigation rather than starved out. */
+const NAV_METHODS = ["Page.frameStartedLoading", "Page.frameNavigated", "Page.navigatedWithinDocument",
+  "Page.loadEventFired", "Page.domContentEventFired", "Page.frameStoppedLoading",
+  "Runtime.executionContextDestroyed", "Runtime.executionContextCreated"];
+
+function tapEvents(page, origin) {
+  const taps = { events: [], dropped: 0 };
+  for (const method of NAV_METHODS) {
+    page.cdp.on(method, (params) => {
+      if (taps.events.length >= 96) { taps.dropped += 1; return; }
+      taps.events.push({ atMs: Date.now() - origin, method, frameId: params?.frameId ?? null });
+    });
+  }
+  return taps;
+}
+
+/** Installs the in-page collectors once and reports the DOM weight they are watching. */
+async function installCollectors(hud) {
+  return hud.evaluate(`(() => {
+    if (!window.__pinDiag) {
+      const diag = { longtasks: [], events: [], frames: 0, lastFrameAt: performance.now(), maxGapMs: 0, startedAt: performance.now() };
+      window.__pinDiag = diag;
+      try {
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (diag.longtasks.length < 32) {
+              diag.longtasks.push({ name: entry.name, startMs: Math.round(entry.startTime), durationMs: Math.round(entry.duration) });
+            }
+          }
+        }).observe({ entryTypes: ["longtask"] });
+      } catch (error) {
+        diag.longtaskObserver = "unavailable: " + String(error && error.name);
+      }
+      try {
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (diag.events.length < 32) {
+              diag.events.push({ name: entry.name, type: entry.type ?? null, durationMs: Math.round(entry.duration), startMs: Math.round(entry.startTime) });
+            }
+          }
+        }).observe({ type: "event", durationThreshold: 32 });
+      } catch (error) {
+        diag.eventObserver = "unavailable: " + String(error && error.name);
+      }
+      const tick = () => {
+        const now = performance.now();
+        if (now - diag.lastFrameAt > diag.maxGapMs) diag.maxGapMs = Math.round(now - diag.lastFrameAt);
+        diag.lastFrameAt = now;
+        diag.frames += 1;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+    return {
+      nodes: document.getElementsByTagName("*").length,
+      activityRows: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]").length,
+      localeControls: document.querySelectorAll("select[data-workspace-language]").length,
+      ready: document.readyState,
+      memoryMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
+    };
+  })()`, PIN_READ_MS);
+}
+
+/** The same collectors read back, reduced to numbers that a report can quote. */
+async function collectDiag(hud) {
+  return hud.evaluate(`(() => {
+    const d = window.__pinDiag;
+    if (!d) return null;
+    const top = (list, n) => list.slice().sort((a, b) => b.durationMs - a.durationMs).slice(0, n);
+    return {
+      longtaskCount: d.longtasks.length,
+      longtaskMaxMs: d.longtasks.reduce((m, x) => Math.max(m, x.durationMs), 0),
+      longtaskSumMs: d.longtasks.reduce((t, x) => t + x.durationMs, 0),
+      longestTasks: top(d.longtasks, 5),
+      eventCount: d.events.length,
+      eventMaxMs: d.events.reduce((m, x) => Math.max(m, x.durationMs), 0),
+      topEvents: top(d.events, 5),
+      frames: d.frames,
+      maxFrameGapMs: d.maxGapMs,
+      observerMs: Math.round(performance.now() - d.startedAt),
+      nodes: document.getElementsByTagName("*").length,
+      activityRows: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]").length,
+      runButton: Boolean(document.querySelector("[data-run-schedule]")),
+      visibility: document.visibilityState,
+      longtaskObserver: d.longtaskObserver ?? "ok",
+      eventObserver: d.eventObserver ?? "ok",
+    };
+  })()`, PIN_READ_MS);
+}
+
+/**
+ * Round trips of a trivial expression. Called concurrently with the in-flight dispatch: if the browser thread
+ * has slots, these answer in single-digit milliseconds while the dispatch is still pending; if it does not, the
+ * same budget that swallowed the dispatch swallows `1 + 1` too.
+ */
+async function probeLatency(hud, into, stop) {
+  for (let i = 0; i < DIAG_SAMPLES; i += 1) {
+    if (stop && stop()) return;
+    const at = Date.now();
+    try {
+      await hud.evaluate(`1 + 1`, DIAG_PROBE_MS);
+      into.push(Date.now() - at);
+    } catch (error) {
+      into.push(/timeout after/.test(String(error?.message ?? "")) ? "timeout" : `error:${String(error?.message ?? error).slice(0, 40)}`);
+    }
+    await sleep(DIAG_GAP_MS);
+  }
+}
+
+/** Node's own event-loop lag: a starved host shows here even when Chrome would have answered. */
+async function watchLoopLag(ms, into, stop) {
+  const stepMs = 50;
+  let last = Date.now();
+  const until = last + ms;
+  const lags = [];
+  while (Date.now() < until && !(stop && stop())) {
+    await sleep(stepMs);
+    const now = Date.now();
+    lags.push(now - last - stepMs);
+    last = now;
+  }
+  const sorted = lags.slice().sort((a, b) => a - b);
+  into.maxLagMs = sorted.length ? sorted[sorted.length - 1] : 0;
+  into.medianLagMs = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+  into.lagSamples = sorted.length;
+  return into;
+}
+
+/** Decides the mechanism from the measured numbers, in the order the hypotheses are stated above. */
+function classifyPin(diag) {
+  const navigations = (diag.events?.navigationEvents ?? []).filter((e) =>
+    /frameStartedLoading|frameNavigated|loadEventFired|domContentEventFired|executionContextDestroyed/.test(e.method));
+  const trivial = (diag.latency?.collected ?? []).flatMap((row) => row.trivial ?? []);
+  const timeouts = trivial.filter((x) => x === "timeout").length;
+  if (navigations.length > 0) return { cause: "navigation-commit", evidence: `${navigations.length} navigation event(s) during the pin window` };
+  if ((diag.collect?.longtaskMaxMs ?? 0) >= PIN_DISPATCH_MS) return { cause: "sync-rerender", evidence: `a single long task of ${diag.collect.longtaskMaxMs}ms exceeds the ${PIN_DISPATCH_MS / 1000}s dispatch budget` };
+  if (trivial.length > 0 && timeouts >= Math.ceil(trivial.length / 2)) return { cause: "thread-saturated", evidence: `${timeouts} of ${trivial.length} trivial round trips exceeded ${DIAG_PROBE_MS}ms while the dispatch was in flight` };
+  if ((diag.host?.maxLagMs ?? 0) >= 2000) return { cause: "host-starved", evidence: `Node's event loop lagged ${diag.host.maxLagMs}ms with ${diag.host.freememMB}MB free of ${diag.host.totalmemMB}MB` };
+  if (diag.droppedAnswers === 0) return { cause: "answered-in-time", evidence: `every dispatch answered in ${diag.pinMs}ms` };
+  return { cause: "unattributed", evidence: `dropped=${diag.droppedAnswers} longtaskMax=${diag.collect?.longtaskMaxMs ?? "n/a"} trivial=${JSON.stringify(trivial)}` };
+}
+
 async function pinLocale(page, locale) {
   const hud = patient(page);
+  const origin = Date.now();
+  const taps = tapEvents(page, origin);
+  const host = { freememMB: Math.round(freemem() / 1048576), totalmemMB: Math.round(totalmem() / 1048576) };
+  const latency = { baseline: [], duringDispatch: [], collected: [] };
+  const collectors = await installCollectors(hud).catch((error) => ({ installError: String(error?.message ?? error).slice(0, 160) }));
+  step(locale, `pin weight: nodes=${collectors?.nodes ?? "n/a"} rows=${collectors?.activityRows ?? "n/a"} localeControls=${collectors?.localeControls ?? "n/a"}`);
+  await probeLatency(hud, latency.baseline);
+  const lagWindow = {};
+  let pinFinished = false;
+  const lagWatch = watchLoopLag(PIN_FINAL_POLL_MS, lagWindow, () => pinFinished);
   const waitStart = Date.now();
   await page.waitFor(
     `document.readyState === "complete" && Boolean(document.querySelector("select[data-workspace-language]") ?? document.querySelector("[data-workspace-language]"))`,
@@ -187,39 +353,54 @@ async function pinLocale(page, locale) {
   const started = Date.now();
   let dispatches = 0;
   let dropped = 0;
+  let failedReads = 0;
   let pinMs = 0;
   let state = null;
   /** Reads the document until it carries the locale; null when the patience window closes first. */
   async function settleWithin(ms) {
     const until = Date.now() + ms;
     while (Date.now() < until) {
-      state = await hud.evaluate(`(() => ({
-        lang: document.documentElement.getAttribute("lang"),
-        dir: document.documentElement.getAttribute("dir") ?? getComputedStyle(document.body).direction,
-        selected: document.querySelector("select[data-workspace-language]")?.value ?? null,
-        stored: (() => { try { return localStorage.getItem("cubi:workspace-locale"); } catch { return null; } })(),
-      }))()`);
+      try {
+        state = await hud.evaluate(`(() => {
+          const select = document.querySelector("select[data-workspace-language]") ?? document.querySelector("[data-workspace-language]");
+          return {
+            lang: document.documentElement.getAttribute("lang"),
+            dir: document.documentElement.getAttribute("dir") ?? getComputedStyle(document.body).direction,
+            selected: select?.value ?? null,
+            stored: (() => { try { return localStorage.getItem("cubi:workspace-locale"); } catch { return null; } })(),
+            rows: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]").length,
+          };
+        })()`);
+      } catch (error) {
+        if (!/timeout after/.test(String(error?.message ?? ""))) throw error;
+        failedReads += 1;
+        step(locale, `a settle read returned no answer in ${PIN_READ_MS / 1000}s (thread still busy)`);
+      }
       if (state?.lang === locale && state?.selected === locale) return state;
       await sleep(500);
     }
     return null;
   }
-  /** The shipped pin's own control drive; a lost CDP answer is observed, not treated as a page fault. */
+  /** The shipped pin's own control drive, sampled from the outside while its answer is in flight. */
   async function dispatchOnce() {
     dispatches += 1;
     const at = Date.now();
+    let answered = false;
+    const inflight = hud.evaluate(`(() => {
+      const select = document.querySelector("select[data-workspace-language]")
+        ?? document.querySelector("[data-workspace-language]");
+      if (!select) return { ok: false, reason: "the workspace language control is absent" };
+      select.value = ${JSON.stringify(locale)};
+      if (select.value !== ${JSON.stringify(locale)}) {
+        return { ok: false, reason: "the control has no ${locale} option: " + [...select.options].map((o) => o.value).join(",") };
+      }
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      return { ok: true };
+    })()`, PIN_DISPATCH_MS).finally(() => { answered = true; });
+    const sampler = probeLatency(hud, latency.duringDispatch, () => answered);
+    let applied;
     try {
-      const applied = await hud.evaluate(`(() => {
-        const select = document.querySelector("select[data-workspace-language]")
-          ?? document.querySelector("[data-workspace-language]");
-        if (!select) return { ok: false, reason: "the workspace language control is absent" };
-        select.value = ${JSON.stringify(locale)};
-        if (select.value !== ${JSON.stringify(locale)}) {
-          return { ok: false, reason: "the control has no ${locale} option: " + [...select.options].map((o) => o.value).join(",") };
-        }
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-        return { ok: true };
-      })()`, PIN_DISPATCH_MS);
+      applied = await inflight;
       pinMs += Date.now() - at;
       if (!applied?.ok) throw new Error(`pinLocale(${locale}): ${applied?.reason}`);
       step(locale, `locale change dispatched (attempt ${dispatches}) and answered in ${Date.now() - at}ms`);
@@ -228,21 +409,45 @@ async function pinLocale(page, locale) {
       if (!/timeout after/.test(String(error?.message ?? ""))) throw error;
       dropped += 1;
       step(locale, `attempt ${dispatches} returned no CDP answer in ${PIN_DISPATCH_MS / 1000}s; watching the document`);
+    } finally {
+      answered = true;
+      await sampler;
+      latency.collected.push({ attempt: dispatches, dispatchMs: Date.now() - at, trivial: latency.duringDispatch.slice() });
+      latency.duringDispatch.length = 0;
     }
   }
-  for (let attempt = 1; attempt <= PIN_DISPATCH_MAX; attempt += 1) {
+  let settled = null;
+  for (let attempt = 1; attempt <= PIN_DISPATCH_MAX && !settled; attempt += 1) {
     await dispatchOnce();
-    const settled = await settleWithin(PIN_POLL_MS);
-    if (settled) {
-      return { ...settled, controlWaitMs, pinMs, dispatches, droppedAnswers: dropped, settleMs: Date.now() - started };
-    }
-    step(locale, `attempt ${attempt} left lang=${state?.lang ?? "null"} selected=${state?.selected ?? "null"}`);
+    settled = await settleWithin(PIN_POLL_MS);
+    if (!settled) step(locale, `attempt ${attempt} left lang=${state?.lang ?? "null"} selected=${state?.selected ?? "null"}`);
   }
-  const settled = await settleWithin(PIN_POLL_MS);
-  if (settled) {
-    return { ...settled, controlWaitMs, pinMs, dispatches, droppedAnswers: dropped, settleMs: Date.now() - started };
+  if (!settled) settled = await settleWithin(PIN_FINAL_POLL_MS);
+  const collect = await collectDiag(hud).catch((error) => ({ collectError: String(error?.message ?? error).slice(0, 160) }));
+  host.freememMB = Math.round(freemem() / 1048576);
+  pinFinished = true;
+  await lagWatch;
+  Object.assign(lagWindow, { observedMs: Date.now() - origin });
+  const pinDiag = {
+    install: collectors,
+    collect,
+    latency,
+    host: { ...host, ...lagWindow },
+    events: { navigationEvents: taps.events, dropped: taps.dropped, count: taps.events.length },
+    windowMs: Date.now() - origin,
+    dispatches: dispatches,
+    droppedAnswers: dropped,
+    failedReads: failedReads,
+    pinMs: pinMs,
+    controlWaitMs: controlWaitMs,
+    settleMs: Date.now() - started,
+  };
+  pinDiag.cause = classifyPin(pinDiag);
+  step(locale, `pin cause: ${pinDiag.cause.cause} — ${pinDiag.cause.evidence}`);
+  if (!settled) {
+    throw new Error(`pinLocale(${locale}): the document never settled on the locale after ${dispatches} dispatch(es) and ${dropped} dropped answer(s) in ${Date.now() - started}ms; cause ${pinDiag.cause.cause}: ${pinDiag.cause.evidence}; state ${JSON.stringify(state)}`);
   }
-  throw new Error(`pinLocale(${locale}): the document never settled on the locale after ${dispatches} dispatch(es) and ${dropped} dropped answer(s) in ${Date.now() - started}ms: ${JSON.stringify(state)}`);
+  return { ...settled, controlWaitMs, pinMs, dispatches, droppedAnswers: dropped, failedReads, settleMs: Date.now() - started, pinDiag };
 }
 
 async function capture(page, name) {
