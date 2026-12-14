@@ -9595,6 +9595,11 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
 .cp-p6 .cp-document-status[data-status="approved"] { background: #eefaf0; border-color: #9fcfae; }
 .cp-p6 .cp-document-status[data-status="rejected"] { background: #fdecec; border-color: #dda3a3; color: #8d2020; }
 .cp-p6 .cp-document-status[data-status="superseded"] { background: #f0f2f5; border-color: #c2c9d2; color: #8a6d3b; }
+.cp-p6 .cp-document-deliverable { display: inline-block; padding: 1px 7px; border: 1px solid #c2c9d2;
+  border-radius: 9px; font-size: 11px; color: #8a94a0; background: #ffffff; }
+.cp-p6 .cp-document-deliverable[data-deliverable="yes"] { border-color: #9fcfae; background: #eefaf0; color: #1f6b3a; font-weight: 600; }
+.cp-p6 .cp-document-deliverable-field { display: flex; align-items: center; gap: 6px; }
+.cp-p6 .cp-document-deliverable-field input { width: auto; }
 .cp-p6 .cp-document-content { display: grid; gap: 7px; padding: 2px 0; }
 .cp-p6 .cp-document-upload { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
 .cp-p6 .cp-document-upload label { display: flex; flex-direction: column; gap: 3px; color: #52657a; font-size: 9px; }
