@@ -52,6 +52,35 @@ with open(old_path, "wb") as fh:
 
 before = load(old_path, "checker_before")
 after = load(os.path.join(HERE, "enumerate-cites3.py"), "checker_after")
+
+
+class _NormBytes:
+    """Bytes with CRLF flattened to LF — the git blob's text, whatever the checkout smudged."""
+
+    def __init__(self, data):
+        self._data = data.replace(b"\r\n", b"\n")
+
+    def read(self):
+        return self._data
+
+
+def _norm_open(path, mode="r", *args, **kwargs):
+    if "b" in mode:
+        fh = open(path, mode, *args, **kwargs)
+        try:
+            return _NormBytes(fh.read())
+        finally:
+            fh.close()
+    return open(path, mode, *args, **kwargs)
+
+
+# SC-24: the working checker now reads the blob's LF text itself (read_text in enumerate-cites3.py), while
+# the earlier checker keeps carriage returns in quote content. On a CRLF checkout the two would then differ
+# in their READS as well as their judge rules, and the three read-sensitive rows SC-23's hazard note names
+# would show up here as fake rule differences. Feed the earlier checker the same normalized bytes: the claim
+# under test is the rule delta and nothing else, and EXPECTED below is unchanged from SC-22.
+before.open = _norm_open
+
 before_rows = keyed(before.scan(before.Corpus(CORPUS), ROOT, "v3")[1])
 after_rows = keyed(after.scan(after.Corpus(CORPUS), ROOT, "v3")[1])
 

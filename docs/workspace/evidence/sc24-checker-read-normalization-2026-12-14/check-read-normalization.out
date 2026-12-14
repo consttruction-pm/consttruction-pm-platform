@@ -1,0 +1,10 @@
+fixed checker: LF tree 505 rows | CRLF tree 505 rows
+rows whose verdict moves between LF and CRLF copies: 0
+OK the verdicts depend on the git blob alone
+
+negative control: same comparison with the pre-fix read restored
+rows whose verdict moves without the fix: 3
+  NO-QUOTE       -> AGREE          apps/web/src/scenario-difference-report.ts:702 p.114
+  DISAGREE       -> NO-QUOTE       docs/audit/fix-log-scenario.md:1048 p.22
+  DISAGREE       -> NO-QUOTE       docs/audit/fix-log-scenario.md:1048 p.22
+OK the control observes exactly the three rows the hazard note names, and the fix removes them
