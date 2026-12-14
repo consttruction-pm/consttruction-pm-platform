@@ -1,0 +1,4 @@
+HEAD=bd9610374 GATE=pytest-thresholds STARTED=2026-12-14T04:02:33Z
+............                                                             [100%]
+12 passed in 13.16s
+EXIT=0
