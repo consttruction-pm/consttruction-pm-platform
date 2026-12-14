@@ -105,25 +105,61 @@ without ever faking a session or serving workspace HTML.
 
 The runtime owns a versioned migration registry in
 `src/construction_pm/deployment/migrations.py`, recorded in the
-`cubi_schema_migration` ledger (version, name, per-step checksum, duration,
-runtime version, structural fingerprint). On the first request
-`initialize_production_schema` applies every pending step in one transaction and
-commits; a failure aborts the whole bootstrap and records nothing.
+`cubi_schema_migration` ledger (version, name, per-step checksum, step revision,
+`applied_at`, duration, runtime version, structural fingerprint and - since
+`f7aa8d4d4` - the step body hash). On the first request
+`initialize_production_schema` applies every pending step and the caller commits
+(`production_runtime.py:605` acquires the pooled connection with
+`autocommit=False`; `_initialize` commits after the report returns). Each step is
+fail-isolated in its own scope (`_step_scope`, :1598-1637): a savepoint inside the
+caller's transaction on a transaction-owning connection, a per-step transaction on
+an autocommit one. A step whose body raises is rolled back, logged and reported in
+`MigrationReport.failed` with a `Type:SQLSTATE` signature, and the remaining steps
+still apply - one failing step cannot take readiness down. On the production
+connection `apply_migrations` itself never commits: the advisory lock (`schema.py:40-49`,
+key `SCHEMA_BOOTSTRAP_LOCK_KEY`) and the `connection.commit()` at
+`production_runtime.py:2166` belong to the caller, while an autocommit caller has each
+applied step committed with its ledger row by that step's own scope. `_initialize()`
+runs from `_request()` (`production_runtime.py:2290`) *and* from `_readiness()` (:2225),
+so a probe of `/api/health/ready` migrates too.
 
-- Twelve steps own identity, administration, enterprise tasks and organization
-  access, project lifecycle, engineering masters, presentation, scheduling
-  state, risk register, forms library, knowledge/assistant and the AI action
-  runtime.
-- Steps are additive (`CREATE TABLE IF NOT EXISTS`,
-  `ALTER TABLE … ADD COLUMN IF NOT EXISTS`); there is no `DROP`, `TRUNCATE` or
-  `RESET`.
-- Re-running applies zero steps. Unknown future ledger versions fail closed with
-  `MIGRATION_HISTORY_UNKNOWN`.
-- Checksum or structural drift is reported; readiness exposes
-  `schema.version`, `schema.tables` and `schema.drift`. The default policy is
-  `report`; `fail` stops readiness once a fingerprint mismatch is confirmed.
-- On a fresh empty schema the result is 15 steps and 94 tables; readiness then
-  reports `{"version":15,"tables":94,"drift":null}`.
+- Fifty-one steps (`PRODUCTION_STEPS`, :1358): the twelve original domains
+  (identity, global administration, enterprise tasks, organization access, project
+  lifecycle, engineering masters, presentation, scheduling state, risk register,
+  forms library, knowledge/assistant, the AI action runtime) plus thirty-nine later
+  registers and hardening steps - thresholds, resource spread buckets, cost and
+  expense registers, the project-administration family, the central audit register,
+  tracking and leveling registers, the universal AI gateway and the OAuth
+  authorization server. The registry tuple is the authority for the enumeration.
+- Steps are additive in the aggregate - 106 `CREATE TABLE IF NOT EXISTS`, 53
+  `ADD COLUMN IF NOT EXISTS` and 51 `CREATE INDEX IF NOT EXISTS` lines over the 51 bodies -
+  and reach no `DROP TABLE`, `DROP COLUMN`, `DROP INDEX`, `TRUNCATE`, `DELETE FROM` or
+  `RENAME` from a Postgres connection. One exception is real and deliberate: step 3
+  replaces a foreign key - `enterprise_task_repository.py:106-109` runs
+  `ALTER TABLE enterprise_task_audit DROP CONSTRAINT IF EXISTS
+  enterprise_task_audit_tenant_id_task_id_fkey` and :110-115 re-adds it
+  `ON DELETE RESTRICT`, because audit rows must survive task lifecycle changes (measured
+  statement-by-statement by the 2026-12-11 03:21Z row, @`mig-ddl-reach2-0339.json`).
+  Rule 3 of the module still reads "Never add destructive statements." (migrations.py:37).
+- Re-running applies zero steps: only a version the ledger does not already hold
+  executes (:1734-1736). A recorded step whose deployed body no longer matches its
+  recorded `body_hash` is reported as body drift and still not executed
+  (:1704-1729); a row written before body tracking exists is stamped with the
+  current hash as a baseline, which writes one column and runs no DDL (:1716-1720).
+  Unknown future ledger versions fail closed with `MIGRATION_HISTORY_UNKNOWN`.
+- Checksum, revision, body or structural drift is reported; readiness exposes
+  `schema.version`, `schema.tables` and `schema.drift`, whose `body` list is the
+  body-hash category (:1796-1805). The default policy is `report`; `fail` stops
+  readiness once a mismatch is confirmed, naming the first category in the order
+  checksum, revision, body, structure (:1820-1831).
+- On a fresh empty schema the result is 51 steps and 154 tables, with the ledger
+  holding one row per step and a body hash on every row
+  (@`boot-witness-redesign-1797226846.json` `scenario_A.boot1` /
+  `ledger_after_boot1` for the savepoint shape,
+  @`boot-witness-autocommit-1797226757.json` `C_boot1` / `C_ledger` for the
+  autocommit shape). The live production schema answers `{"version": 51,
+  "tables": 156}` - the two extra tables are the out-of-registry summarize tables
+  of the 2026-12-14 02:25Z authorized DDL (@`health-post-landing-2441.json`).
 
 Run it explicitly with `python scripts/provision_workspace.py init`. The exact
 Supabase/Vercel procedure, including DSN shape, backup and count checks, is in
@@ -3854,3 +3890,138 @@ variable was changed, no setting touched, no data deleted, and no value, DSN, se
 appears in any artifact — column names, counts, shas, deployment ids and header names only. The
 systemic root cause (the runner's skip of recorded versions) is fixed in its own independent unit
 with a regression test; this row claims only the production execution and the witness.
+
+## 2026-12-14 03:32Z -> 06:18Z — the body-hash re-run (#2439) took production down with `UndefinedColumn:42703`, the revert restored it at 03:57:08Z, and the redesign (#2441) lands detection-without-re-execution plus fail-isolated steps: 51/51 production ledger rows byte-identical after the new boot
+
+**The failure, in one sentence with its statement.** #2439 landed as `2b557954b` (03:32:53Z) and made a
+recorded step whose body had changed re-execute; its deployment `dpl_PzyxU5RcXDaR1gpeq8Bcg6brXVps`
+(created 03:32:58Z, READY 03:34:01Z) re-ran all 51 recorded steps on the first cold boot and step 12
+`ai-action-runtime` aborted the bootstrap on `psycopg.errors.UndefinedColumn: column "idempotency_key"
+does not exist`, SQLSTATE 42703, from `CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_action_idempotency ON
+ai_action_proposals (tenant_id, project_id, idempotency_key) WHERE idempotency_key IS NOT NULL`
+(the chain is `_initialize_ai_actions`, now migrations.py:1114, through
+`PostgresAIActionRuntimeStore.__init__`/`initialize`, ai_action_runtime.py:207-212, to :235). The
+production table predates that column, the step's `CREATE TABLE IF NOT EXISTS` no-ops over it, and the
+whole bootstrap ran in one transaction, so nothing was recorded and readiness answered `503`
+`status: not_ready`, `database: false` at 03:45:57Z with log lines
+`cubi: readiness initialization failed (UndefinedColumn) signature=UndefinedColumn:42703` and
+`cubi: database initialization failed (UndefinedColumn) signature=UndefinedColumn:42703`
+(@`bootstrap-failure-record-2439.json` `failure` / `health_before_recovery`,
+@`vercel-logs-503-after-fix.txt`).
+
+**Service first, as the brief ordered.** `vercel rollback dpl_CYotuRSS4D7igGBRthzrppTkzvih --yes` - the
+deployment proven healthy 02:39-02:41Z - returned a Vercel API 500 twice, and the bare
+`vercel rollback --yes` reported only "No deployment rollback in progress"; on that evidence the owner
+authorized a direct revert on main, so `f453c98cf` (03:53:44Z) reverted `2b557954b` and health answered
+`200 ready`, `database: true` at 03:57:08Z (@`health-after-revert-0357.json`, `recovery_route` in the
+failure record). Stability was then read twice 27 minutes apart - 03:57:08Z and 04:24:24Z, both `200`,
+`ready`, `database: true`, `version 51`, `156` tables (@`health-stability-20261214.json`) - and again at
+05:32:18Z and 05:33:01Z (@`health-stability-extra-20261214.json`); the boot error did not recur on the
+reverted code.
+
+**Item 1, the post-incident audit, is empty-handed by measurement.** At 04:22:30Z the live ledger held
+51 rows, max version 51, and no `body_hash` column; public tables 156; `activity_master` 27 columns and
+73 rows; `user_security_profiles` 8 columns and 0 rows; `ai_action_proposals` 11 columns and 0 rows;
+`project_lifecycle_projects` 3 rows; `project_summary_rollup` and `project_summarize_state` 0 rows each.
+Field-by-field, all 51 rows matched the pre-incident read of 02:22:46Z - `compared_rows: 51`,
+`differences: []` (@`post-incident-audit-20261214.json` `ledger_vs_preincident`,
+@`migration-ledger-read-20261214.json`). So the failed boot left no change beyond the two authorized DDL
+sessions recorded in the 02:22Z -> 02:41Z row, and no rollback path is owed for anything else.
+
+**Item 3's first attempt was red for a reason that had nothing to do with production.** Head `5cbc2658c`
+failed `postgres` (2 failed, 260 passed, run 151406553126) and `test (3.11)` (12 failed, 8,645 passed,
+25 skipped, 764.76 s, run 151406553605) under 612 identical signatures
+`NoActiveSqlTransaction:25P01`. The cause is the isolation primitive: Postgres refuses a bare `SAVEPOINT`
+outside a transaction block. The production pool connects `autocommit=False`
+(`production_runtime.py:605`), where the statement is legal, but the live integration suites connect
+`autocommit=True` (`test_cubi_database_operationalization_postgres_live.py:79`,
+`test_p6_activity_operations_postgres_live.py:111`), where it is not - so every one of the 51 steps
+failed and a fresh database ended with zero tables. A probe against the local cluster
+(@`probe-autocommit-savepoint.py`, 05:11:22Z, psycopg 3.3.10) fixed the two facts the fix had to respect:
+`connection.transaction()` behaves correctly under autocommit (commit, rollback caught, connection
+usable afterwards), and a savepoint *inside* such a block is itself refused (`SyntaxError:42601`), so the
+primitives must be chosen, not mixed. `79da67c73` selects between them in `_step_scope`
+(migrations.py:1598-1637) on `getattr(connection, "autocommit", False)`, which leaves every unit-test
+double - none of which expose the attribute - on the savepoint path they already assert, and adds
+`test_an_autocommit_connection_applies_every_pending_step` and
+`test_a_transaction_owning_connection_still_uses_savepoints`.
+
+**What was proven before the merge, on `79da67c73`.** The three previously failing files on a scratch
+Postgres: 42 passed in 201.36 s, 05:29:45Z -> 05:33:46Z, database dropped afterwards
+(@`ci-mirror-run-1.log`). Boot witness on the savepoint shape
+(@`boot-witness-redesign-1797226846.json`): first boot applies 51, fails 0, `drift: null`, 154 tables in
+20.78 s; second boot applies 0 with `already_applied: 51` and `ledger_applied_at_unchanged: true` plus
+`ledger_duration_unchanged: true`; scenario B leaves applied [1,3], failed [(2, `ValueError:-`)], the
+failing probe table absent after rollback, and a retry applies [2]. Boot witness on the autocommit shape
+(@`boot-witness-autocommit-1797226757.json`, which mirrors the CI contract rather than the production
+one): 51 applied in 8.6 s, 154 tables, `body_hash_recorded_for_every_step: true`, second boot 0 applied,
+a tampered checksum producing 1 drift entry with 0 applied, a version-999 ledger row refused with
+`MIGRATION_HISTORY_UNKNOWN:999`, and the same fail-isolation result; `C_verdict` and `D_verdict` true. The
+gate's merge ref pinned main at `6c4754218`, which is older than the then-current tip `25f96e7ee`
+(#2432), so the combined tree was rebuilt locally and never pushed: on `7dcdb04fb` the three touched
+files kept blob identity against the head, the migration subset answered 38 passed in 26.67 s and main's
+new `test_p6_future_bucket_planning.py` 20 passed in 27.97 s (@`combined-tree-check-1797227850.json`,
+05:54:45Z -> 05:57:30Z). That same run's live Postgres pair reported "6 passed, 36 skipped" because the
+script lost its DSN line and the files skip themselves at module level without one; the artifact is kept
+as the record of the mistake and the pair was rerun on a second local merge (`0bdf1fa7e`, 05:59:59Z ->
+06:04:19Z) with the DSN present: 42 passed in 194.11 s (@`combined-tree-live-2441-1797228259.json`).
+
+**Gate, landing, served build, boot - one commit.** Gate on `79da67c73`: 8/8 rows success. Squash
+`f7aa8d4d48b7994bf884e0a4d5375a63a9b3b460` at 06:06:52Z, and it is the origin/main tip, so gate ==
+landing. Blob identity head vs landing for every touched file: `migrations.py` `8454bddbecf7`,
+`test_migrations_body_change_detection.py` `9573447c9c61`, `test_migrations_tracking_registers.py`
+`b15660245a4b` (@`landing-proof-2441-f7aa8d4d4.json`). Served build
+`dpl_y57xY6hvuEfmLCVW9vWXCopszq1J` created 06:06:56Z, READY 06:08:03Z (67 s) at the same commit, with
+`test (3.11/3.12/3.13)` still running for main's own post-merge workflows and no non-success row
+(@`witness-duty-f7aa8d4d4.json`).
+
+**The number the brief asked for, measured on production.** Before the new build's first cold boot
+(06:10:17Z) the ledger had 8 columns and no `body_hash`; after it (06:12:20Z) the column is present as
+the ledger's last column with 51 rows carrying a body hash and 0 without, while tables (156),
+`activity_master` (27 columns / 73 rows), `user_security_profiles` (8 / 0), `ai_action_proposals`
+(11 / 0) and `project_lifecycle_projects` (3) are unchanged
+(@`production-ledger-state-post-merge-pre-deploy-1797228617.json`,
+@`production-ledger-state-post-deploy-boot-1797228740.json`). Compared field-by-field against the
+02:22:46Z pre-incident read at 06:17:38Z: `rows_identical_on_all_four_fields: 51`, `rows_changed: 0`,
+`rows_added_since: 0`, `rows_missing_now: []`, and the sum of `duration_ms` is 5,183 ms on both sides;
+the comparator carries its own negative control - perturbing row 1's duration must be detected as
+exactly that one row's `duration_ms` difference - and it passed, so
+`verdict_no_step_reran: true` is not a vacuous all-identical
+(@`ledger-no-rerun-1797229058.json`). Health at 06:18:03Z: `200 ready`, `database: true`, `version 51`,
+156 tables, and the drift block now exposes the new category as `"body": []` - the detection is live on
+production with zero entries - while the known revision drift on step 5 (`project-lifecycle` recorded
+revision 1 vs registry revision 2, `fd930754ba53` vs `31e9fec9fa71`) and the structural entry from the
+out-of-registry DDL are unchanged (@`health-post-landing-2441.json`).
+
+**What this changes for future steps, stated as a consequence rather than a claim.** A body change to a
+step that production has already recorded is now *reported* (`drift.body`, policy `report` by default)
+instead of being silently skipped (the #2439-era gap) or silently re-executed (the #2439 fix that caused
+the outage). Neither of those is a substitute for a decision: the operator still has to add the missing
+object as its own new step, and the Schema-migrations section above now records the 51-step/154-table
+fresh-boot shape instead of the 15-step/94-table one it carried.
+
+**This row edits earlier text, so it registers the cost.** Unlike the append-only rows before it, this
+unit rewrote sentences inside `## Schema migrations`: the section went from lines 104-131 (28 lines) to
+lines 104-167 (64 lines), `+55 -19`, net `+36`, and every heading after it shifted by exactly 36 lines
+(the 2026-12-11 03:21Z row's heading moves 1823 -> 1859, the 2026-12-14 02:22Z row's 3798 -> 3834; the
+file goes 3,856 -> 4,027 lines). That is deliberate and it is bounded: the section's own line-number
+anchors are quoted above, so a reader following an old citation into the earlier blob still finds the
+sentence that row audited, and the four things changed are exactly the four the register already
+measured as stale or as superseded by `f7aa8d4d4` - the step count and enumeration, the commit
+attribution and the advisory lock plus the readiness trigger (all three from the 2026-12-11 03:21Z row's
+precisions), the `DROP CONSTRAINT` exception that row found, and the fresh-boot numbers. No other line of
+the file was edited; the only other change is this appended row (@`register-edit-accounting.py`; `git diff --numstat` for the file reads +190 -19, of
+which +55 -19 is the section rewrite and +135 this row).
+
+**Constraints held.** After the revert, the only production writes were the ones the deployed module
+performs by itself on a cold boot - the idempotent `ALTER TABLE cubi_schema_migration ADD COLUMN IF NOT
+EXISTS body_hash TEXT` (migrations.py:1542) and the 51 `body_hash` baseline UPDATEs (:1716-1720), plus
+the `structure_hash` update at :1785-1788; no other DDL, no data change, no environment variable
+touched, and nothing deleted. Writes to GitHub were the two squash merges this incident produced
+(`f453c98cf` by owner-authorized direct push, `f7aa8d4d4` through PR #2441 with its green gate and blob
+proof) and the branch for this row; the combined tree was local only, recorded `pushed_anywhere: false`.
+Scratch databases (`cubi_boot_witness`, `cubi_boot_witness_fail`, `cubi_boot_witness_ac`,
+`cubi_boot_witness_ac_fail`, `cubi_ci_mirror`, `cubi_ci_combined`, `cubi_ci_combined2`) and the two
+temporary worktrees were dropped and removed; the five standing `cubi-l4-*` worktrees are intact. No
+secret, DSN or credential value appears in any cited artifact - versions, counts, hashes, ids and column
+names only.

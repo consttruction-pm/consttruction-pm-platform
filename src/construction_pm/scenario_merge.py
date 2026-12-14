@@ -377,8 +377,8 @@ class ScenarioMergeService:
         reflection = self._readable(session_id, reflection_project_id, now=moment)
         record = self._scenarios.get(reflection.tenant_id, reflection.project_id)
         if record is None:
-            # p.24: the menu is hidden unless the project carries a source link and a
-            # what-if status. The link is the observable half of that test.
+            # p.25 at 15673-15680: the merge menu is hidden unless the project carries
+            # a source link and a what-if status. The link is the observable half of that test.
             raise ScenarioError("SCENARIO_NOT_A_REFLECTION", reflection.project_id)
         if record.status != SCENARIO_OPEN:
             # A second merge is refused rather than silently re-run: the caller has to
@@ -409,9 +409,9 @@ class ScenarioMergeService:
             source_auth=source_auth, reflection_auth=reflection_auth, actor=actor,
             source=source, reflection=reflection, tenant_id=record.tenant_id,
         )
-        # The source may not be checked out at all (p.21 "nor can it be checked out",
-        # p.25 "The source project has been checked out"), which is stricter than the
-        # write-ownership rule the P6 boundaries apply.
+        # The source may not be checked out at all (p.21 at 15469-15470 "nor can it be
+        # checked out", p.25 at 15684 "The source project has been checked out"), which
+        # is stricter than the write-ownership rule the P6 boundaries apply.
         self._require_free_of_checkout(
             actor=actor, source_scope=source_scope, reflection_scope=reflection_scope,
             record=record, tenant_id=record.tenant_id,
@@ -578,7 +578,7 @@ class ScenarioMergeService:
             try:
                 source = self._readable(session_id, record.source_project_id, now=moment)
             except ScenarioError as exc:
-                # p.24 says deleting the source removes the link, so a link whose source
+                # p.24 at 15648-15649 says deleting the source removes the link, so a link
                 # no longer answers is a real row state and is named, not swallowed.
                 blockers.append(
                     {"code": exc.code or "PROJECT_NOT_FOUND", "on": ["source"], "detail": {}}
@@ -633,8 +633,8 @@ class ScenarioMergeService:
                     )
 
         # "The Create Reflection menu option is disabled when you do not have access to
-        # create projects within the EPS node" (p.24). CUBI's create authority is the
-        # account rule the lifecycle applies to a reflection create
+        # create projects within the EPS node" (p.24 at 15657-15658). CUBI's create
+        # authority is the account rule the lifecycle applies to a reflection create
         # (``ProjectLifecycleService.create_project``), so the menu reads that predicate;
         # the node-scoped half is listed under ``divergences``.
         creation = AuthorizationContext(
@@ -987,10 +987,10 @@ class ScenarioMergeService:
             if not detail.get("shown", True) and detail["field"] in names
         ]
         if hidden:
-            # p.25: "Scheduling related date fields are not shown in the preview but
-            # may be updated upon merging changes." They are applied because the value
-            # they hold in the reflection is the value the user edited, and the journal
-            # lists them so the grid's silence is not the merge's silence.
+            # p.25 at 15698-15699: "Scheduling related date fields are not shown in the
+            # preview but may be updated upon merging changes." They are applied because
+            # the value they hold in the reflection is the value the user edited, and the
+            # journal lists them so the grid's silence is not the merge's silence.
             plan.scheduling_fields.extend(f"{activity_id}.{name}" for name in hidden)
 
     def _plan_relationship(
@@ -2133,8 +2133,8 @@ class ScenarioMergeService:
         them: the dialog would only ever speak Updated fields while the plan created, deleted
         and refused records the user could not see. Such a row gets one line for the record
         itself, with the status, the checkbox the plan can honour and the refusal sentence
-        beside it. A row that *does* carry details and hides them all -- p.24 scheduling
-        dates, DEC-009 -- stays out of the grid, which is what that ruling asks for.
+        beside it. A row that *does* carry details and hides them all -- the scheduling
+        dates of p.25 at 15698-15699, DEC-009 -- stays out of the grid, which is what that ruling asks for.
         """
 
         reasons: dict[tuple[str, str], str] = {}
@@ -2247,8 +2247,8 @@ def _record_detail(row: Mapping[str, Any]) -> dict[str, Any]:
     differences -- the record itself is the change -- so the before/after columns carry the
     record's own title on the side it exists: after merging for an addition, before merging
     for a record the reflection no longer has, and on both sides for a duplicate, which is
-    precisely the state Help p.24 says a merge leaves to the user. The Merge column comes from
-    the row's own ``merge_selectable``, so a duplicate stays unmarkable (DEC-005).
+    precisely the state Help p.25 at 15689-15691 says a merge leaves to the user. The Merge
+    column comes from the row's own ``merge_selectable``, so a duplicate stays unmarkable (DEC-005).
     """
 
     title = str(row.get("title") or row.get("entity_id") or "")
