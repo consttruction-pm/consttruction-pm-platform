@@ -1,0 +1,323 @@
+WITNESS27 START 13:21:35 head=4866aa29781c6abc0e7c3445c235ec54db457c4e port=4309
+PREVIEW pid=68308
+127.0.0.1 - [14/Dec/2026 16:51:59] "GET /preview/health HTTP/1.1" 200 755
+127.0.0.1 - [14/Dec/2026 16:52:03]
+[L01] language control inventory and per-option dir
+  PASS L01. language control inventory and per-option dir
+
+[L02] documentElement dir/lang follows every locale
+  PASS L02. documentElement dir/lang follows every locale
+
+[L03] navigation menu and submenu fly-out mirror between en and fa
+  captured localization-rtl-v26\L03-nav-en.png
+  captured localization-rtl-v26\L03-nav-fa.png
+  PASS L03. navigation menu and submenu fly-out mirror between en and fa
+
+[L04] activity details panel mirrors between en and fa
+  FAIL L04. activity details panel mirrors between en and fa
+
+[L05] activity context menu mirrors between en and fa
+  captured localization-rtl-v26\L05-context-en.png
+  captured localization-rtl-v26\L05-context-fa.png
+  PASS L05. activity context menu mirrors between en and fa
+
+[L06] empty state renders rtl and fits
+  captured localization-rtl-v26\L06-empty-fa.png
+  PASS L06. empty state renders rtl and fits
+
+[L07] validation error renders rtl and fits
+  captured localization-rtl-v26\L07-error-fa.png
+  PASS L07. validation error renders rtl and fits
+
+[L08] activity grid column order follows the direction
+  captured localization-rtl-v26\L08-grid-en.png
+  captured localization-rtl-v26\L08-grid-fa.png
+  PASS L08. activity grid column order follows the direction
+
+[L09] no Persian/Arabic leakage under the en pin
+  FAIL L09. no Persian/Arabic leakage under the en pin
+
+[L11] shell dialog (Keyboard shortcuts) mirrors between en and fa
+  captured localization-rtl-v26\L11-dialog-en.png
+  captured localization-rtl-v26\L11-dialog-fa.png
+  FAIL L11. shell dialog (Keyboard shortcuts) mirrors between en and fa
+
+[L10] served bundle identity and report integrity
+  PASS L10. served bundle identity and report integrity
+
+REPORT {"scenarios":11,"passed":8,"failed":3,"locales":10,"rtlLocales":2,"observations":6,"screenshots":10,"exceptions":0,"consoleErrors":0,"apiFailures":0}
+WITNESS NOT CLEAN: 3 failed scenario(s), 0 exception(s), 0 console error(s), 0 api failure(s)
+:52:28] "GET /api/projects/CUBI-REF-003/scenario/menu-state HTTP/1.1" 200 718
+127.0.0.1 - [14/Dec/2026 16:52:29] "GET /api/projects/CUBI-REF-002/scenario/menu-state HTTP/1.1" 200 717
+127.0.0.1 - [14/Dec/2026 16:52:29] "GET /api/projects/preview-rps-01/scenario/menu-state HTTP/1.1" 200 714
+127.0.0.1 - [14/Dec/2026 16:52:29] "GET /api/projects/CUBI-REF-001/scenario/menu-state HTTP/1.1" 200 717
+127.0.0.1 - [14/Dec/2026 16:52:29] "GET /api/projects/preview-nse-02/scenario/menu-state HTTP/1.1" 200 715
+127.0.0.1 - [14/Dec/2026 16:52:29] "GET /api/scenario/source-links?projects=CUBI-REF-003%2CCUBI-REF-002%2Cpreview-rps-01%2CCUBI-REF-001%2Cpreview-nse-02 HTTP/1.1" 200 229
+127.0.0.1 - [14/Dec/2026 16:52:30] "GET /api/projects/preview-rps-01/p6/layouts/project/activity/revisions HTTP/1.1" 200 669
+127.0.0.1 - [14/Dec/2026 16:52:30] "GET /api/v1/schedule/code-reference HTTP/1.1" 200 39271
+127.0.0.1 - [14/Dec/2026 16:52:31] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:31] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:31] "GET /api/projects/preview-rps-01 HTTP/1.1" 200 708
+127.0.0.1 - [14/Dec/2026 16:52:32] "GET /api/projects/preview-rps-01/p6/cost-accounts HTTP/1.1" 200 64
+127.0.0.1 - [14/Dec/2026 16:52:32] "GET /api/projects/preview-rps-01/p6/resources HTTP/1.1" 200 471
+127.0.0.1 - [14/Dec/2026 16:52:33] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:34] "GET /api/projects/preview-rps-01/administration/preferences HTTP/1.1" 200 603
+127.0.0.1 - [14/Dec/2026 16:52:34] "GET /api/projects/preview-rps-01/p6/baselines HTTP/1.1" 200 56
+127.0.0.1 - [14/Dec/2026 16:52:34] "GET /api/projects/preview-rps-01/p6/resource-assignment-periods HTTP/1.1" 200 59
+127.0.0.1 - [14/Dec/2026 16:52:35] "GET /api/v1/schedule/code-reference HTTP/1.1" 200 39271
+127.0.0.1 - [14/Dec/2026 16:52:36] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:36] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:36] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:36] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:36] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:37] "GET /api/v1/schedule/code-reference HTTP/1.1" 200 39271
+127.0.0.1 - [14/Dec/2026 16:52:37] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:37] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:37] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:38] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:38] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:38] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:38] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:38] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:38] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:39] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:39] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:39] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:39] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:39] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:40] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:40] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:40] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:40] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:41] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:41] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:41] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:41] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:41] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:41] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:42] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:42] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:42] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:42] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:42] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:42] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:42] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:43] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:43] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:43] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:44] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:44] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:44] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:44] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:44] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:45] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:45] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:45] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:45] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:45] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:46] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:46] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:46] "GET /cubi-assistant-avatar.svg HTTP/1.1" 200 4911
+127.0.0.1 - [14/Dec/2026 16:52:46] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:47] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:47] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:47] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:47] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:47] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:47] "GET /cubi-platform-logo-primary.svg HTTP/1.1" 200 37264
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:48] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:49] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:49] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:49] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:49] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:49] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:49] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:49] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:49] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:49] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:49] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:50] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:50] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:50] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:50] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:50] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:50] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:50] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:50] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:50] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:50] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:51] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:52] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:52] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:52] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:52] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:52] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:52] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:55] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:55] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:56] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:56] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:56] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:56] "GET /api/projects/preview-rps-01/p6/resource-assignments HTTP/1.1" 200 63
+127.0.0.1 - [14/Dec/2026 16:52:56] "GET /api/projects/preview-rps-01/cost/expenses?activity_id=A100 HTTP/1.1" 200 51
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/issues HTTP/1.1" 200 50
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/risks HTTP/1.1" 200 48
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/activities/A100/steps HTTP/1.1" 200 209
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/udfs/p6-field-registry.v1 HTTP/1.1" 200 99
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/udf-values/p6-field-registry.v1/activity/A100 HTTP/1.1" 200 137
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/activities/A100/progress-history HTTP/1.1" 200 282
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/documents HTTP/1.1" 200 41
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/constraints HTTP/1.1" 200 60
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/codes HTTP/1.1" 200 394
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/code-assignments?owner_type=ACTIVITY&owner_id=A100 HTTP/1.1" 200 636
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/activities/A100 HTTP/1.1" 200 807
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/codes HTTP/1.1" 200 394
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:52:57] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:18] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:18] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:19] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:19] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:19] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:19] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:20] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:20] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:20] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:20] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:20] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:21] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:22] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:22] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:23] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:23] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:23] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:23] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:23] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:23] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:23] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:24] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:24] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:24] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:25] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:26] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:26] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:26] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:27] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:27] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:28] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:28] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:28] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:29] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:29] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:30] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:30] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:30] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:30] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:30] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:30] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:30] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:30] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:31] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:31] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:31] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:31] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:31] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:31] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:31] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:32] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:32] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:32] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:32] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:34] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:34] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:34] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:34] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:35] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:35] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:36] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:36] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:37] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:37] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:37] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:38] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:38] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:38] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:39] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:39] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:39] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:40] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:40] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:40] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:40] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:40] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:40] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:41] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:53:41] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:53:41] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:53:41] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:53:42] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:53:42] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:53:42] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:54:03] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:54:03] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:54:03] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:54:03] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:54:03] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:54:04] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:54:06] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:54:06] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:54:06] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:54:06] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:54:06] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:54:06] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:54:09] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:54:09] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:54:10] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:54:10] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:54:10] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:54:10] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [14/Dec/2026 16:54:11] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [14/Dec/2026 16:54:11] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [14/Dec/2026 16:54:11] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [14/Dec/2026 16:54:11] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [14/Dec/2026 16:54:11] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 16:54:11] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+WITNESS27 rc=1 at 13:24:46
