@@ -664,6 +664,25 @@ async function optionsForm(page) {
 }
 
 /**
+ * The Options tab's one-line read-out, together with the words the shipped markup carries in
+ * data-* attributes. A scenario compares the line to those attributes rather than to an English
+ * literal: the preview page renders through t(locale, en, fa), so the wording belongs to the locale
+ * while the composition belongs to the contract (workspace-dialogs.ts, pageSetupOptionsReadout and
+ * the live re-assembly in the dialog's change handler, which reads the same attributes).
+ */
+async function optionsReadout(page) {
+  return pageEval(page, `(() => {
+    const node = document.querySelector(${JSON.stringify(DIALOG + " [data-page-setup-options-readout]")});
+    if (!node) return null;
+    const words = {};
+    for (const name of ["fullText", "onText", "offText", "movedNone", "breaksOn", "breaksOff"]) {
+      words[name] = node.dataset[name] ?? null;
+    }
+    return { text: node.textContent.trim(), ...words };
+  })()`);
+}
+
+/**
  * Print the live document to a real PDF and say which sheets carry each token.
  *
  * This is the measurement the Header and Footer tabs are judged on. "Include on: All Pages" and
@@ -1580,25 +1599,27 @@ async function main() {
       assert(!form.breakGroups.checked, "Break Page Every Group opens on its shipped (cleared) mark");
       assert(form.start.value === "" && form.finish.value === "", "an untouched record does not read as the full timescale");
       assert(form.start.dateDisabled && form.finish.dateDisabled, "a custom date is selectable before its kind is chosen");
-      const readoutNode = await pageEval(page, `(() => {
-        const node = document.querySelector(${JSON.stringify(DIALOG + " [data-page-setup-options-readout]")});
-        return node ? { text: node.textContent.trim(), fullText: node.dataset.fullText ?? null } : null;
-      })()`);
-      // The untouched tab says it prints the whole timescale, and it says it in the language the page
-      // runs in: compared against the contract's own data-full-text rather than an English literal.
-      assert(readoutNode, "the Options read-out element is missing");
-      assert(readoutNode.fullText && readoutNode.text === readoutNode.fullText, `the read-out is ${JSON.stringify(readoutNode)}`);
+      const readout = await optionsReadout(page);
+      // An untouched record prints the whole timescale, with the shipped marks and no group breaks.
+      // The line is a composition (start → finish · marks · breaks), so it is checked as one, built
+      // from the element's own contract words: locale-free, and it pins the shape rather than
+      // demanding that the read-out be a single phrase.
+      assert(readout, "the Options read-out element is missing");
+      const untouched = `${readout.fullText} → ${readout.fullText} · ${readout.movedNone} · ${readout.breaksOff}`;
+      assert([readout.fullText, readout.movedNone, readout.breaksOff].every(Boolean) && readout.text === untouched,
+        `the read-out is ${JSON.stringify(readout)}, expected ${JSON.stringify(untouched)}`);
       note("options controls as they open", {
         kinds: form.start.options,
         available: Object.keys(expected).filter((key) => expected[key]),
         unavailable: Object.keys(expected).filter((key) => !expected[key]),
         marks: Object.fromEntries(Object.keys(expected).map((key) => [key, form[key].checked])),
         breakGroups: form.breakGroups.checked,
-        readout: readoutNode.text,
+        readout: readout.text,
+        readoutWords: { full: readout.fullText, movedNone: readout.movedNone, breaksOff: readout.breaksOff },
         availabilityNote: form.profile.noteText,
       });
       await capture(page, "s15-options-tab");
-      return { kinds: form.start.options, readout };
+      return { kinds: form.start.options, readout: readout.text };
     });
 
     await scenario("S16", "clearing Grid Lines takes the grid and the cell rules off the printed page", async () => {
@@ -1606,6 +1627,14 @@ async function main() {
       await press(page, '[data-page-setup-tab="options"]');
       assert((await optionsForm(page)).gridLines.checked, "Grid Lines is not on its shipped mark");
       await tickCheckbox(page, "pageSetupPrintGridLines", false);
+      // The read-out follows the control before anything is applied: the changed mark is named with
+      // the element's own on/off word, and the "shipped marks" phrase is gone. This is the live
+      // re-assembly path in the dialog's change handler, which the server-rendered line never exercises.
+      const afterClear = await optionsReadout(page);
+      assert(afterClear && afterClear.text !== `${afterClear.fullText} → ${afterClear.fullText} · ${afterClear.movedNone} · ${afterClear.breaksOff}`
+        && afterClear.text.includes(": " + afterClear.offText) && !afterClear.text.includes(afterClear.movedNone ?? "\u0000")
+        && afterClear.text.endsWith(afterClear.breaksOff ?? "\u0000"),
+        `the read-out after clearing Grid Lines is ${JSON.stringify(afterClear)}`);
       await press(page, "[data-page-setup-apply]");
       await closeDialog(page);
       const stamp = await pageEval(page, `document.querySelector("#workspace")?.getAttribute("data-cubi-print-grid") ?? null`);
@@ -1627,7 +1656,7 @@ async function main() {
       })()`);
       await emulatePrintMedia(page, false);
       assert(paper.grid === "none" && paper.sight === "none", `the printed grid layers are ${JSON.stringify(paper)}`);
-      note("grid lines cleared, printed layout", { stamp, ...paper });
+      note("grid lines cleared, printed layout", { stamp, ...paper, readoutAfterClear: afterClear.text });
       for (const key of ["thRule", "tdRule"]) {
         assert(paper[key] === "rgba(0, 0, 0, 0)" || paper[key] === "transparent", `the printed ${key} is ${paper[key]}`);
       }
@@ -1635,6 +1664,11 @@ async function main() {
       await openPageSetup(page);
       await press(page, '[data-page-setup-tab="options"]');
       await tickCheckbox(page, "pageSetupPrintGridLines", true);
+      // Back to the shipped composition: the read-out tracks the form in both directions, so a line
+      // that only ever moved one way would show the display drifting from what Apply would store.
+      const restoredReadout = await optionsReadout(page);
+      assert(restoredReadout && restoredReadout.text === `${restoredReadout.fullText} → ${restoredReadout.fullText} · ${restoredReadout.movedNone} · ${restoredReadout.breaksOff}`,
+        `the read-out after restoring Grid Lines is ${JSON.stringify(restoredReadout)}`);
       await press(page, "[data-page-setup-apply]");
       await closeDialog(page);
       assert((await pageEval(page, `!document.querySelector("#workspace")?.hasAttribute("data-cubi-print-grid")`)) === true, "the cleared stamp outlived the restored mark");
