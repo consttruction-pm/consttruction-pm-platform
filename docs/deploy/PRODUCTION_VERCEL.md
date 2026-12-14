@@ -5232,6 +5232,13 @@ the screenshots taken, and prints `partial evidence written: N checks` - 11, 13 
 and 7 (@`login-e2e-live-1797287970.log`, @`login-e2e-live-1797288197.log`,
 @`login-e2e-live-1797288598.log`), which is what makes the ladder above auditable at all.
 
+**The local gate CI runs, measured on this head.** `npm run typecheck` printed nothing and returned 0;
+the `npm test` chain then exited 0: the `tsx --test src/*.test.ts` stage reports pass 2266 / fail 0,
+with its `tests` summary line outside the retained log window, `preview-server.test.mjs` gives
+tests 16 / pass 16 / fail 0, and the new parity test gives tests 2 / pass 2 / fail 0
+(@`local-web-gate-1797290700.log`). No Chrome and no database are in that chain - the browser ladder
+above is the step that needs them, which is why the routes were pre-checked over HTTP first.
+
 **What this supersedes.** The Browser cell of the Verification table is restated above from the same
 command, and the 2026-11-26 root-cause section's clause that on `cubi-web-preview.vercel.app`
 "every probe except `/` returns 404" no longer holds in that form: read today, `/` is 200 at 3,847 B
