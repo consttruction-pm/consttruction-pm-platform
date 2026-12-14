@@ -13,8 +13,8 @@ a word ending in p is not read as a cite                   PASS
 pages.txt is not read as a cite                            PASS 
 
 === tree measurement: committed rule vs plural rule ===
-committed 34 files | 509 rows | 59 skipped
-plural    34 files | 528 rows | 60 skipped
+committed 34 files | 509 rows | 61 skipped
+plural    34 files | 528 rows | 69 skipped
 the walked surface is the census population                PASS 34/34 files
 no citation the committed rule reached is lost             PASS []
 no verdict of the 509 existing rows moves                  PASS []

@@ -1758,13 +1758,15 @@ what `measure-pp-form.out` reports for both as `no-such-page`. Reading them thro
 error the section below finds already present in the surface, once, at a line the widened rule has to read.
 
 **What the widening measures (`check-pp-widening.out`, exit 0, 16 controls, 0 failures).** Over this tree: the
-committed rule gives 34 files, 509 rows, 59 skipped mentions; the plural rule gives 34 files, 528 rows, 60 skipped.
+committed rule gives 34 files, 509 rows, 61 skipped mentions; the plural rule gives 34 files, 528 rows, 69 skipped.
+The skipped tally is this entry's own doing, in the way SC-26's was: every page number written here sits inside a
+code span, so the row count holds at 509 while the mention count rises.
 Added rows 19, dropped rows 0, existing verdicts moved 0. Three independent checks stand behind those numbers.
 At the pattern level, over seven spellings, every position the committed pattern matches is reproduced with the
 same span and the same groups, `up.20` and `pages.txt` are still not citations, and the only spellings the new
 pattern matches alone are the plural ones. Against the tree, a third pattern — `\bpp\.` only, no pipeline — applied
 to the same file list with the same code-span skip names the same 19 positions file by file and line by line, with
-an empty set difference. In a planted fixture, a real corpus sentence printed on p.5 cited as `pp.5-6` comes out
+an empty set difference. In a planted fixture, a real corpus sentence printed on `p.5` cited as `pp.5-6` comes out
 AGREE, the same sentence cited as `pp.45-46` comes out DISAGREE, the singular `p.5` keeps its verdict under both
 rules, and `pp.5-6` inside a markdown code span produces no row while the skipped-mention tally moves 0 → 1. The
 committed rule sees neither planted plural cite, so the fixture also proves the widening is what did the work.
