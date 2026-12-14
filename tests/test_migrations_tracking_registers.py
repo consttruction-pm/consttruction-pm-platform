@@ -94,9 +94,10 @@ class _LedgerConnection:
         "checksum": 2,
         "structure_hash": 3,
         "step_revision": 4,
+        "body_hash": 5,
     }
 
-    def __init__(self, recorded: list[tuple[int, str, str, None, int]]) -> None:
+    def __init__(self, recorded: list[tuple[int, str, str, None, int, str]]) -> None:
         self.recorded = recorded
         self.calls: list[tuple[str, tuple]] = []
 
@@ -188,7 +189,7 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
     recorded = [
         # The fourth slot is ``structure_hash`` (the reader tolerates None) and the fifth is the
         # recorded ``step_revision``, which the ledger reader now selects.
-        (entry.version, entry.name, entry.checksum, None, entry.revision)
+        (entry.version, entry.name, entry.checksum, None, entry.revision, entry.body_hash)
         for entry in PRODUCTION_STEPS
         if entry.version < 49
     ]
@@ -214,7 +215,7 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
 
 def test_a_converged_database_does_not_replay_the_registers() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None, entry.revision)
+        (entry.version, entry.name, entry.checksum, None, entry.revision, entry.body_hash)
         for entry in PRODUCTION_STEPS
     ]
     connection = _LedgerConnection(recorded)

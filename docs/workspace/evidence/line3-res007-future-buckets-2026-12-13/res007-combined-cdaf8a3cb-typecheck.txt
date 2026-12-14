@@ -1,0 +1,7 @@
+RES-007 npm run typecheck — head cdaf8a3cb
+ran_utc=2026-12-13T23:42:53Z
+
+> @construction-pm/web@0.1.0 typecheck
+> tsc --noEmit
+
+TYPECHECK_EXIT=0

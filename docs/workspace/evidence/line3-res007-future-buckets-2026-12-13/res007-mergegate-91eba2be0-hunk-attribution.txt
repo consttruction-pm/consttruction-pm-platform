@@ -1,0 +1,58 @@
+RES-007 MERGE-GATE MEASUREMENT against current main
+===================================================
+measured_at: 2026-12-14 (UTC run window)
+pre-merge tip (branch): 44a5d1893 (docs commit on top of the witnessed code head daa053e0c)
+main head:              91eba2be0c25c77db4ce34edadd74cbd5caddfa6
+merge-base:             f6f71a908bea095826fc4abaef269db3b5dc8f65
+main delta since merge-base: 3 commits (git rev-list --count = 3)
+
+main delta commits:
+  91eba2be0 docs(register): the duty row for the new main tip — gate == landing == served at d691164c7 (#2433)
+  d691164c7 ISSUE-002: Tools > Issue Navigator across projects (row MISSING -> WIRED_WRITE) (#2425)
+  be4f9ce8c docs(register): the required-variables table against the deployed env inventory (DOCUMENTED DIVERGENCE) (#2431)
+
+merge-tree (--write-tree, git 2.55): MERGE_CLEAN
+merged tree: 16997bb512a24f7378b33dfbfb55ea72edc0d9c2
+(no conflict entries emitted; exit 0)
+
+SHARED FILES (main delta files INTERSECT branch delta files)
+------------------------------------------------------------
+shared file count: 3
+
+1) docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+   main side hunks:   1   attributed to d691164c7 (ISSUE-002 row 119 flip)
+   branch side hunks: 2   attributed to 649eea327 (RES-007 row 123 WIRED_WRITE)
+2) src/construction_pm/http/project_lifecycle_routes.py
+   main side hunks:   2   attributed to d691164c7 (issue-navigator routes)
+   branch side hunks: 3   attributed to fa542649b (future-bucket privilege routes)
+3) src/construction_pm/privilege_gates.py
+   main side hunks:   1   attributed to d691164c7
+   branch side hunks: 2   attributed to fa542649b + 7d4281ad3
+
+Every main-side shared-file hunk comes from ONE pre-merge tip commit: d691164c7.
+ISSUE-002 already witnessed its side on its combined head f643a3fd7 (32/32 served +
+13/13 page) and post-merge on d691164c7 (11/11 CI). The NEW combination — both
+lines' hunks inside the same three files — has never been gated by either line.
+
+GATE CONSEQUENCE
+---------------
+Input-set intersection is NON-EMPTY for the figures that touch apps/web/src and the
+served route modules:
+  - typecheck / client tests / build: main's delta changes apps/web/src/main.ts,
+    workspace-desktop-shell.ts, workspace-issue-navigator.ts, workspace-issues.ts,
+    workspace-modal-register-css.test.ts, workspace-scheduling-reference.test.ts —
+    all inside those gates' input sets -> figures DO NOT transfer, must re-run on
+    the merged tree.
+  - served witness: drives routes from project_lifecycle_routes.py, which the merge
+    combines (2+3 hunks) -> witness MUST re-run on the merged tree.
+  - page witness (20 scenarios): boots the workspace bundle -> MUST re-run on the
+    merged tree.
+  - compile() sweep: the merge touches Python sources -> sweep every merged-touched
+    .py with compile(), never ast.parse alone (duplicate-kwarg class of errors).
+
+Planned combined-tree gate on 16997bb512-equivalent head:
+  1. py_compile/compile() sweep of every Python file the merge touches,
+  2. targeted + neighbour pytest suites (future buckets + issue navigator routes),
+  3. typecheck (apps/web + 3 app packages), client tests (npm test), build,
+  4. both witnesses on the combined head (served 4192 / page 4193),
+  5. this file's numbers plus the gate transcripts committed together.
