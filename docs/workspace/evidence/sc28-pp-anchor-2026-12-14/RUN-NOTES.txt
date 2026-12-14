@@ -108,14 +108,18 @@ merged tree, measured before any merge happened. Main moved three commits after 
 no commit, no push — and reports three things. Its own output names the three refs it measured, because this bundle is
 part of the diff it counts and the file totals therefore move with every commit here. Attribution: every branch path
 carries this branch's blob in the combined tree and every main path carries main's, with 0 overlap between the two
-file sets; main's delta is 2 markdown and 4 TSV files, no Python, TypeScript or JS, so the recorded pytest legs and
-the client legs carry unchanged. Non-vacuity: the same comparison applied to `docs/audit/fix-log-commandbar.md`, which
-main rewrote, comes back *different* from this branch's version — the equality report is a measurement, not a
-comparator that always says yes. Census: the committed checker run for real over the combined tree gives 34 files |
-509 rows | 76 skipped, with a kind-by-kind verdict census identical to the branch tip's (ANCHOR-AGREE 84, AGREE 55,
-GROUP 24, NO-QUOTE 203, NOT-IN-CORPUS 143), which is what the register's 509-row figure rests on after landing. The
-run is repeated against the final pushed head from the gate directory before the merge, and the squash commit is then
-proved against that prediction by the landing proof rather than by this file.
+file sets. Two runs, because main kept landing while this unit was under review: against `other = 37eee7752` main's
+delta was 6 files (2 markdown, 4 TSV); against `other = 7bd916635` (WS-009, #2459) it was 253 files across
+png/log/txt/md5/cjs/sh/json/md/mjs/css/ts/py. Both runs report 0 overlap with this bundle, and neither finds Python
+under `src/`, so this unit's two pytest legs import nothing main touched and carry unchanged while CI re-runs the
+client suite on the merged ref. Non-vacuity: the same comparison applied to a file main rewrote
+(`docs/audit/fix-log-commandbar.md` in the first run, `apps/web/e2e/page-setup-v26.mjs` in the second) comes back
+*different* from this branch's version — the equality report is a measurement, not a comparator that always says yes.
+Census: the committed checker run for real over both combined trees gives 34 files | 509 rows | 76 skipped, with a
+kind-by-kind verdict census identical to the branch tip's (ANCHOR-AGREE 84, AGREE 55, GROUP 24, NO-QUOTE 203,
+NOT-IN-CORPUS 143), which is what the register's 509-row figure rests on after landing. The run is repeated against
+the final pushed head from the gate directory before the merge, and the squash commit is then proved against that
+prediction by the landing proof rather than by this file.
 
 scratch lives outside the checkout. `verify-anchors.py` and `verify-negative.py` materialise their pristine tree
 (`base-tree`, from `git archive <base-ref>` of exactly the paths the checker's own `SUBS`/name rule selects) and
