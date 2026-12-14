@@ -71,6 +71,9 @@ const NON_EN = "[\\u0590-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\u
 const scenarios = [];
 const observations = [];
 const screenshots = [];
+// One row per clipped shot: the region it actually covers, so a reviewer can tell a surface clip from a
+// full-viewport fallback without opening the PNG.
+const shots = [];
 const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
@@ -113,6 +116,9 @@ const report = {
   // subtree recorded on its own), and L11 carries per-table widths. v1 was runs 25-28.
   // v3: routes repaired (planner persona, real mouse row-select, codes form anchor) + L11 per-table fit
   // + L12 Gantt axis. v2 was the draft that runs 25-27 measured with those routes unproved.
+  // The claim set is unchanged since run 29; what changed inside v3 is the evidence quality — run 30
+  // shot per-surface clips and run 31 grows a thin-strip target to its nearest real surface so the two
+  // Import/Export states stop collapsing onto the same pixels (see `shots`).
   contract: "localization-rtl.v3",
   baseUrl,
   projectId,
@@ -124,6 +130,7 @@ const report = {
   scenarios,
   observations,
   screenshots,
+  shots,
   exceptions,
   consoleErrors,
   apiFailures,
@@ -150,19 +157,36 @@ async function capture(page, name, clip = null) {
  * Clip a screenshot to one element's own box, clamped to the viewport. Full-viewport shots of the same
  * window prove nothing about the surface they are named after (run 29's L12-gantt-*.png came out
  * byte-identical to L08-grid-*.png), so the surfaces that are not the whole page are shot as their box.
+ * A strip-shaped target (run 30: the empty state 348x36, the error line 348x20) would clip to a sliver
+ * that only shows one line of copy, so the box is grown to the nearest ancestor that is a real surface
+ * (>=260x110) and the chosen region is recorded in the report next to the shot name.
  */
 async function captureBox(page, name, selector) {
   const clip = await page.evaluate(`(() => {
     const vis = (n) => Boolean(n) && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
-    const el = [...document.querySelectorAll('${selector}')].filter(vis)[0];
+    let el = [...document.querySelectorAll('${selector}')].filter(vis)[0];
     if (!el) return null;
-    const r = el.getBoundingClientRect();
+    const box = (n) => n.getBoundingClientRect();
+    const big = (n) => { const r = box(n); return r.width >= 260 && r.height >= 110; };
+    let grew = 0;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement !== document.documentElement) {
+      if (big(el)) break;
+      el = el.parentElement;
+      grew += 1;
+    }
+    const r = box(el);
+    if (r.width < 260 || r.height < 110) return null;
     const x = Math.max(0, Math.round(r.left));
     const y = Math.max(0, Math.round(r.top));
-    return { x, y, width: Math.min(Math.round(r.width), 1366 - x), height: Math.min(Math.round(r.height), 768 - y) };
+    return {
+      x, y, width: Math.min(Math.round(r.width), 1366 - x), height: Math.min(Math.round(r.height), 768 - y),
+      tag: el.tagName.toLowerCase(), cls: (el.className || "").toString().slice(0, 60), grew,
+    };
   })()`);
-  if (!clip || clip.width < 40 || clip.height < 40) return capture(page, name);
-  return capture(page, name, clip);
+  if (!clip) return capture(page, name);
+  const { tag, cls, grew, ...rect } = clip;
+  shots.push({ name, selector, region: `${tag}.${cls}`, grew, ...rect });
+  return capture(page, name, rect);
 }
 
 async function viewport(page, width, height) {
