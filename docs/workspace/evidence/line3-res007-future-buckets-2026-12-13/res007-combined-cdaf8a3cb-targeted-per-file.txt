@@ -1,0 +1,5 @@
+RES-007 targeted backend suites, per file — head cdaf8a3cb
+started_utc=2026-12-13T23:38:57Z
+tests/test_p6_future_bucket_planning.py exit=0 :: 20 passed in 19.00s
+tests/test_project_lifecycle_http_routes.py exit=0 :: 121 passed in 23.48s
+ended_utc=2026-12-13T23:39:59Z

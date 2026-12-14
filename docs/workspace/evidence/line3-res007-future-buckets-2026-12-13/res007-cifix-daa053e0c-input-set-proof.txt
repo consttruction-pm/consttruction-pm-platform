@@ -1,0 +1,18 @@
+RES-007 CI live-twin fix — input-set intersection proof — head daa053e0c
+ran_utc=2026-12-14T01:49:59Z
+gated figures named: res007-fixhead-f846fefff-* and res007-combined-f846fefff-* transcripts (fix head f846fefff)
+changed files 649eea327..daa053e0c:
+  tests/integration/test_postgres_issue_678_backend_runtime_regression_live.py
+
+targeted_TOGETHER intersecting subset:[] -> EMPTY
+neighbours intersecting subset:[] -> EMPTY
+typecheck_apps_web intersecting subset:[] -> EMPTY
+build_bundle intersecting subset:[] -> EMPTY
+npm_test intersecting subset:[] -> EMPTY
+served_witness intersecting subset:[] -> EMPTY
+browser_witness intersecting subset:[] -> EMPTY
+module_origin intersecting subset:[] -> EMPTY
+compile_sweep intersecting subset:[tests/integration/test_postgres_issue_678_backend_runtime_regression_live.py] -> NON-EMPTY -> re-stamped res007-combined-daa053e0c-compile-sweep.txt COMPILE_SCANNED=9 COMPILE_FAILED=0 COMPILE_EXIT=0
+
+executed locally: py_compile of the changed file = OK; _period_dto probe vs the fixed expected dict = LOADED_DICT_MATCH_OK (values None/None/IMPORTED also printed by the failing CI diff)
+executed in CI only (no local CONSTRUCTION_PM_POSTGRES_DSN): the changed test itself, live on postgres
