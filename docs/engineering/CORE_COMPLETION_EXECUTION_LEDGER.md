@@ -605,6 +605,180 @@ repository; they are not waiting on external input.
   report success. The Vercel rate-limit refusal is reported to the owner as a blocker that
   cannot be cleared from code.
 
+### Stage 17 — workbook round-trip witness driven again at the current head (mission phase B)
+
+The last witness bundle predates this branch's workbook work: it measured 24 source rows over
+seven datasets at `b26cc97fa` (2026-12-11) and 450 field values at `ae3e3474` (2026-12-12).
+Phase B requires the same driver re-run against the head that now carries constraints, codes,
+UDFs, baselines and roles, on a non-empty fixture.
+
+- Interface drift found first: the committed driver calls `harness._seed_entities(app, cookie,
+  SRC)`, but the harness signature is now `(runtime, app, cookie, project_id)`, so the run died
+  with `TypeError: _seed_entities() missing 1 required positional argument: 'project_id'`. Both
+  call sites (`witness.py:430` and `witness.py:672`) were given the `runtime` argument; the two
+  other harness seams the driver reaches into, `P6ActivityMasterAPI.create(self, activity, *,
+  auth_context)` and `_register(runtime, dataset, project_id, identity)`, were checked
+  statically and still match. Committed as `2be15fe26`.
+- Witness run: `py -3 witness.py --out … --pytest-log <label>=<path>` ×29 → exit **0**,
+  evidence in
+  [`workbook-roundtrip-2026-12-14/roundtrip.json`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/workbook-roundtrip-2026-12-14/roundtrip.json).
+  The first successful drive stamped `run.head = 3e8f82381`; the bundle that is committed here
+  was re-stamped on the merged tree at `run.head = b22a5b4dc` (Stage 19), 29 attached logs, exit
+  **0** in **32 s**, and the figures below are that re-stamped run.
+- Fixture is not empty and is not synthetic-substituted: **64 source rows across 15 datasets**
+  (`activities 4`, `assignments 2`, `baseline_activity_values 3`, `baselines 2`, `calendars 5`,
+  `code_assignments 4`, `code_definitions 6`, `constraints 6`, `costs 2`, `relationships 4`,
+  `resources 3`, `roles 3`, `udf_definitions 6`, `udf_values 10`, `wbs 4`), `zero_row_fixture:
+  false`, source project `wb-rt-src`, distinct target project `wb-rt-dst`.
+- Measurement limit found in the same pass, recorded rather than smoothed over:
+  `baseline_activity_values` is compared on `baseline_id` alone, not on a composite
+  `(baseline_id, activity_id)` key like the code and UDF sheets use, so its 3 fixture rows
+  collapse to **2** comparison rows on each side (16 field values instead of 24) and
+  `source_rows` reads back as 2. All three rows *are* durable —
+  `persistence.delta_equals_created.baseline_activity_values = 3` — and no row appears as
+  `source_only_rows` or `target_only_rows`, but the field-level count for that dataset is
+  therefore one row short of the fixture. Fixing the key is a witness-tool change, not a product
+  change, and is left open here.
+- Field-level comparison: **62 rows / 493 field values compared, 491 exact, 2 documented
+  semantic transformations, 0 unexplained mismatches, 0 unsupported**, and
+  `comparison.source_only_unexpected = []`. The 2 documented rows are the WBS root pair in the
+  `wbs` dataset (`WBS-wb-rt-src` expected-only, `WBS-wb-rt-dst` target-only) — the identity of
+  the root node changes by design, which is the `wbs_root_policy` behaviour under test.
+- Export → apply → re-export: export `22702` bytes sha256 `73f72a8d…`, apply `200` with
+  `atomic: true` and `created_count 60`, persistence `delta_equals_created` summing to the same
+  60, re-export `22777` bytes sha256 `b1e49377…`. Staging trail reached all seven stages
+  (`upload, mapping, validation, conflict_detection, preview, commit, results`) with
+  13 `STAGE_COMPLETE`/audit entries, `mapping.fields_mapped 121`, `fields_unmapped 0`,
+  `validation.errors 0`, `commit.records_persisted 60`, `rolled_back: false`.
+- Idempotency and refusal scenarios, each with its own number: replay `200` /
+  `replayed: true` / `replay_created_count 60`; same key with a different payload → `409
+  EXCHANGE_IDEMPOTENCY_KEY_REUSE`; viewer apply → `403 EXCHANGE_PERMISSION_DENIED` while viewer
+  export and preview stay `200`; foreign tenant export and preview `403`;
+  `rows_written_by_refused_roles: false`. Injected `ACTIVITY_PERSISTENCE_FAULT` → `400`,
+  `nothing_written: true`, `rolled_back: true`, same-key retry then writes the 60 rows again
+  (`200`, not a replay). Constraint refusals: 6 codes with row/field detail
+  (`CONSTRAINT_ACTIVITY_NOT_FOUND`, `CONSTRAINT_ACTIVITY_TYPE_UNSUPPORTED:Level of Effort`,
+  `CONSTRAINT_DATE_REQUIRED`, `CONSTRAINT_ID_DUPLICATE_IN_FILE`, `DUPLICATE_CONSTRAINT_TYPE`,
+  `INVALID_CONSTRAINT_TYPE`), `nothing_written: true`, staging `blocked`; constraint rollback
+  `3` create calls reached before the fault and `nothing_survives_the_rollback: true`. Invalid
+  reference `ACTIVITY_WBS_NOT_FOUND` and the unknown-sheet/bad-row probe
+  (`EXCHANGE_COLUMN_UNKNOWN`, `EXCHANGE_ROW_ARITY`, `WORKBOOK_SHEET_UNKNOWN`) both left
+  `table_counts_unchanged: true`. `source_untouched: true` — the fixture project kept its
+  fingerprints, so nothing was written back into the source.
+- Regression attachments: 29 per-module pytest logs under
+  [`workbook-roundtrip-2026-12-14/logs/`](file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/workbook-roundtrip-2026-12-14/logs),
+  every one ending in its own `EXIT=0` line, `regression_exit_zero: true`. Per the evidence file's
+  own rule (`counts_are_unique`) these module counts are reported per module and are **not** added
+  into a single total, because the modules share fixtures.
+- What the driver's exit code means, from `witness.py:993`: it returns 0 only when
+  `unexplained_mismatch == 0`, `comparison.source_only_unexpected == []`,
+  `source_untouched.unchanged`, the constraint-refusal scenario wrote nothing, its
+  `well_formed_pending_row_errors` list is empty, and the constraint rollback leaves nothing
+  durable. All six conditions held; the file itself is not trusted to be honest about them
+  because the printed summary and the JSON are produced from the same measured payload.
+- Not claimed here: the browser-driven workbook flow (task #8) and a `REAL_ACCOUNT_VERIFIED`
+  status; this is the in-process HTTP/app-runtime witness over the committed routes.
+
+### Stage 18 — exact-head CI at `dd71179e0` reported red; both causes fixed at the cause
+
+- `ConstructionPM CI` on `dd71179e0`: **3 failed, 8952 passed, 25 skipped** on each of
+  `test (3.11)` (867.35 s), `test (3.12)` (759.24 s) and `test (3.13)` (644.44 s). The same
+  three node IDs on all three interpreters, so this is a deterministic break, not a flake. The
+  four `typecheck` jobs, `postgres` and `web` were success.
+- Cause 1 — `tests/integration/test_exchange_postgres_live.py::test_live_postgres_exchange_apply_replay_and_idempotency_conflict`
+  and `::test_live_postgres_exchange_failure_rolls_back_every_row`:
+  `AttributeError: '_ResourceAPI' object has no attribute 'calendar_repository'`. This branch's
+  commit `cba538bc2` added the eager read
+  `self.resource_api.calendar_repository.list(scope)` in
+  `exchange_application._validate_resource_dataset` (`src/construction_pm/exchange_application.py:3359`),
+  which is part of the real `P6ResourceAPI` contract; the hand-written test double did not model
+  it. Fixed on the test side, not in production code: the double now takes a
+  `PostgresCalendarMasterRepository` over the same connection (`ab85dad2c`, +16/−2). The fixture
+  CSV leaves `calendar_id` blank (`RESOURCE_COLUMNS` index 4), so no validation outcome changes —
+  the assertion set is untouched. Verified locally: the file compiles, both node IDs collect, and
+  the module reports `1 skipped` without `CONSTRUCTION_PM_POSTGRES_DSN`. `origin/main` was proven
+  green on its own last CI runs, so the break is branch-only. The other line's Postgres listener
+  (PID 17908 on `:5432`) was **not** attached to; the `postgres` CI job remains the executing
+  witness for these two tests.
+- Cause 2 — `tests/p6/test_public_page_proof_parity.py::test_matrix_json_twin_agrees_with_the_markdown`:
+  `twin disagrees with the markdown for ['ENG-WS-EXCHANGE']`. `cba538bc2` promoted that markdown
+  row to `WIRED_WRITE` (workbook import/apply proved) without refreshing its machine-readable
+  twin. The twin row in `ENGINEERING_PAGE_FIELD_HELP_MATRIX.json` now mirrors the markdown's four
+  evidence paths and status (`3e8f82381`); `source_status` stays `PARTIAL` deliberately. The
+  parity suite passes **12/12** locally on the merged tree. The generator
+  `scripts/generate_master_page_matrices.py` was deliberately not run, because it rewrites
+  hand-audited markdown rows.
+- Neither failure was cleared by weakening a gate, skipping a test, or changing configuration.
+- Terminal state of those runs, read from `commits/dd71179e0/check-runs` on
+  `consttruction-pm/consttruction-pm-platform`: `test (3.11)`, `test (3.12)` and `test (3.13)`
+  are all **completed / failure**. The head that carries the two fixes is therefore not this one,
+  and Stage 19 pushes it.
+- Operational note: every push restarts the three `test (3.x)` jobs (~11–15 min each), so the
+  Stage 17/18 evidence and the third main sync (Stage 19) are pushed as one batch instead of one
+  push per commit.
+
+### Stage 19 — third main sync (`f7aa8d4d4`) and the gates re-measured on that combined tree
+
+- `origin/main` had moved again after Stage 15: `6c4754218` → `25f96e7ee` (RES-007 future-period
+  assignment buckets) → `f7aa8d4d4` (migrations body-change detection, #2441). The delta from the
+  merge-base is **130 files, +20244 / −98**, of which **7** are under `src/`, **4** under `tests/`
+  and **6** under `apps/web/` — unlike the Stage 15 sync, this one moves executable code, so no
+  gate could be carried wholesale.
+- Overlap with this branch: **one** file,
+  `src/construction_pm/http/project_lifecycle_routes.py`, +62 lines here (the workbook
+  export/preview/apply routes) and +166 lines there (the future-bucket verbs plus
+  `_handle_future_bucket_route` / `_future_bucket_error`). Structural read of both additions
+  shows they enter different dispatchers. Merged as `b22a5b4dc` with `--no-ff`, no conflicts,
+  `main` untouched, no force-push.
+- Hunk-level proof on the merged blob, not an assumption: every non-blank added line of both
+  sides was tested for presence in `git show HEAD:<file>` → branch **62 added / 0 missing**,
+  main **158 added / 0 missing**.
+- Compile gate: the **12** Python files in the merge delta were `compile()`-d — **12 clean, 0
+  failures**.
+- Combined-tree targeted gates (single process, `PYTHONPATH=src`, console kept locally under
+  `merged3/`): main's own suites against this branch's code — migrations body-change detection
+  **7 passed**, migration tracking registers **5 passed**, future-bucket planning **20 passed**,
+  privilege gates (http + v2.6) **105 passed** in 245.21 s; the branch suites that import the
+  modules main changed — resource write + master **27 passed**, `test_exchange_api` **9 passed**
+  in 117.71 s, `test_exchange_workbook` **11 passed** in 180.15 s. All exit 0.
+  `tests/integration/test_postgres_issue_678_backend_runtime_regression_live.py` reports
+  **1 skipped** (module-level skip without `CONSTRUCTION_PM_POSTGRES_DSN`), which is why that
+  slice exits 5 rather than 0; the `postgres` CI job runs it for real.
+- Module-log carry, proven with an import closure rather than assumed: of the 29 witness modules,
+  only **7** have a transitive import into a src file main changed (`project_lifecycle_routes`,
+  `p6_resource_{read,write}_api`, `p6_resource_assignment_repository` for the five
+  `test_exchange_*` modules; the two resource-API modules additionally through
+  `p6_resource_write_api` / `p6_resource_assignment_repository`). The other **22** have
+  byte-identical inputs and their logs carry from `3e8f82381`. The closure tool was
+  negative-controlled — pointed at `src/construction_pm/exchange_application.py`, it flags
+  `test_exchange_workbook` and leaves `test_p6_calendar_api` and `test_p6_mapping_registry`
+  clean, so its "clean" verdict is not vacuous. The per-module head and log hash are recorded in
+  `workbook-roundtrip-2026-12-14/logs-carry-manifest.json`.
+- Witness re-stamped on the merged tree: `WITNESS_EXIT=0` in 32 s with
+  `run.head = b22a5b4dc09519c8c8bb03bf16165ab50ee8cd2a`, **493 field values compared / 491 exact /
+  2 documented / 0 unsupported / 0 unexplained**, `source_only_unexpected = []`,
+  `documented_pairs_not_as_declared = {}`, `source_untouched.unchanged = True`, and the
+  constraint-refusal and constraint-rollback scenarios left nothing durable. The exported file is
+  22702 bytes (`73f72a8d…`), the re-export 22777 bytes (`b1e49377…`); those byte sizes differ from
+  the 2026-12-12 bundle because the XLSX container stamps its own creation time per run, not
+  because the datasets changed — the sheet set is identical apart from `calendars` 5 → 6 rows.
+- Client gates on the merged tree: `npm run typecheck` exit **0** in 105 s, `npx tsc -p
+  tsconfig.test.json` exit **0** in 96 s, and the five targeted suites (`future-buckets`,
+  `resource-usage`, `workspace-activity-usage`, `workspace-assignments`,
+  `workspace-exchange-workbook`) run through `npx tsx --test` → **64 tests / 64 pass / 0 fail /
+  0 skipped**, exit 0 in 82 s. The 2062-test DOM suite and `npm run build` were not re-run here and
+  stay attributed to `5df89b1e5` in the matrix rather than being carried as this head's numbers.
+- Cross-project Gantt sweep re-stamped at the same head:
+  `cross-project-sweep-merged-b22a5b4dc.json`, `SWEEP_EXIT=0`, served from a fresh
+  SQLite-backup-API copy (574 `activity_master` rows) on port 4479 started from this working tree —
+  **6/6 projects `200`, 0 inverted bars, 0 of 421 completed activities that publish a bar holding a
+  date other than the recorded one** (424 completed activities across the six projects, 3 of them
+  in `rt-fix-test` publishing no bar). `rt-fix-test` still publishes 0 bars over its 14 rows and
+  `CUBI-DAM-001` is still absent from this database; both gaps are recorded inside the evidence
+  file instead of being scored as passes. The server was stopped by resolving the real Windows
+  listener PID through `Get-NetTCPConnection`, and ports 4216 and 4299 were re-checked as still
+  served by their original processes.
+
 ## Remaining acceptance criteria
 
 1. All core capabilities inspected in real code — yes: every matrix row names
