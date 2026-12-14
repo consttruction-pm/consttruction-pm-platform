@@ -1,0 +1,7 @@
+written docs\workspace\evidence\engineering-workbook-constraints-2026-12-12-qoder\roundtrip.json
+fields_compared=264 exact=262 documented=2 unsupported=0 unexplained=0
+source_only_unexpected= []
+source_untouched= True
+constraint_refusal_codes= ['CONSTRAINT_ACTIVITY_NOT_FOUND', 'CONSTRAINT_ACTIVITY_TYPE_UNSUPPORTED:Level of Effort', 'CONSTRAINT_DATE_REQUIRED', 'CONSTRAINT_ID_DUPLICATE_IN_FILE', 'DUPLICATE_CONSTRAINT_TYPE', 'INVALID_CONSTRAINT_TYPE']
+constraint_rollback_clean= True
+WITNESS_EXIT=0

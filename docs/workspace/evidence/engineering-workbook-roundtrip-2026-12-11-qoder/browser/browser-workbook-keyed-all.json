@@ -1,0 +1,352 @@
+{
+  "src->tgt2": {
+    "files": [
+      {
+        "name": "e2e-preview-nse-02-exchange.xlsx",
+        "bytes": 14512,
+        "sha256": "a66ae5cbfc05e761b6d6dcd2b9364870187a2f5a66de4a1c7748409ddd77778c"
+      },
+      {
+        "name": "e2e-wb-tgt2-reexport.xlsx",
+        "bytes": 14520,
+        "sha256": "9f848798630309064518edac6459991d025c16c564fc8ccda45eb6a3ff500b1b"
+      }
+    ],
+    "sheet_order_equal": true,
+    "sheets": [
+      "project",
+      "calendars",
+      "resources",
+      "wbs",
+      "activities",
+      "assignments",
+      "costs",
+      "relationships",
+      "risks",
+      "manifest"
+    ],
+    "totals": {
+      "fields": 134,
+      "mismatch": 2,
+      "exact": 132
+    },
+    "per_sheet": {
+      "calendars": {
+        "rows_a": 2,
+        "rows_b": 3,
+        "shared": 2,
+        "fields": 34,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [
+          "CUBI-E2E-WB-TGT2-216731E2-CAL"
+        ],
+        "detail": []
+      },
+      "resources": {
+        "rows_a": 1,
+        "rows_b": 1,
+        "shared": 1,
+        "fields": 8,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "wbs": {
+        "rows_a": 3,
+        "rows_b": 3,
+        "shared": 2,
+        "fields": 8,
+        "mismatch": 2,
+        "only_a": [
+          "WBS-NSE-ROOT"
+        ],
+        "only_b": [
+          "WBS-e2e-wb-tgt2"
+        ],
+        "detail": [
+          {
+            "key": "WBS-NSE-DESIGN",
+            "field": "parent_wbs_id",
+            "a": "WBS-NSE-ROOT",
+            "b": "WBS-e2e-wb-tgt2"
+          },
+          {
+            "key": "WBS-NSE-PROC",
+            "field": "parent_wbs_id",
+            "a": "WBS-NSE-ROOT",
+            "b": "WBS-e2e-wb-tgt2"
+          }
+        ]
+      },
+      "activities": {
+        "rows_a": 6,
+        "rows_b": 6,
+        "shared": 6,
+        "fields": 54,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "assignments": {
+        "rows_a": 0,
+        "rows_b": 0,
+        "shared": 0,
+        "fields": 0,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "costs": {
+        "rows_a": 0,
+        "rows_b": 0,
+        "shared": 0,
+        "fields": 0,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "relationships": {
+        "rows_a": 6,
+        "rows_b": 6,
+        "shared": 6,
+        "fields": 30,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      }
+    }
+  },
+  "src->tgt1": {
+    "files": [
+      {
+        "name": "e2e-preview-nse-02-exchange.xlsx",
+        "bytes": 14512,
+        "sha256": "a66ae5cbfc05e761b6d6dcd2b9364870187a2f5a66de4a1c7748409ddd77778c"
+      },
+      {
+        "name": "e2e-wb-tgt-reexport.xlsx",
+        "bytes": 14519,
+        "sha256": "d1b9a4429faf9a0b75fb520ecedfa605ff7ea46665417f8b20ab4e1bdb0c501d"
+      }
+    ],
+    "sheet_order_equal": true,
+    "sheets": [
+      "project",
+      "calendars",
+      "resources",
+      "wbs",
+      "activities",
+      "assignments",
+      "costs",
+      "relationships",
+      "risks",
+      "manifest"
+    ],
+    "totals": {
+      "fields": 134,
+      "mismatch": 2,
+      "exact": 132
+    },
+    "per_sheet": {
+      "calendars": {
+        "rows_a": 2,
+        "rows_b": 3,
+        "shared": 2,
+        "fields": 34,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [
+          "CUBI-E2E-WB-TGT-DD6C1966-CAL"
+        ],
+        "detail": []
+      },
+      "resources": {
+        "rows_a": 1,
+        "rows_b": 1,
+        "shared": 1,
+        "fields": 8,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "wbs": {
+        "rows_a": 3,
+        "rows_b": 3,
+        "shared": 2,
+        "fields": 8,
+        "mismatch": 2,
+        "only_a": [
+          "WBS-NSE-ROOT"
+        ],
+        "only_b": [
+          "WBS-e2e-wb-tgt"
+        ],
+        "detail": [
+          {
+            "key": "WBS-NSE-DESIGN",
+            "field": "parent_wbs_id",
+            "a": "WBS-NSE-ROOT",
+            "b": "WBS-e2e-wb-tgt"
+          },
+          {
+            "key": "WBS-NSE-PROC",
+            "field": "parent_wbs_id",
+            "a": "WBS-NSE-ROOT",
+            "b": "WBS-e2e-wb-tgt"
+          }
+        ]
+      },
+      "activities": {
+        "rows_a": 6,
+        "rows_b": 6,
+        "shared": 6,
+        "fields": 54,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "assignments": {
+        "rows_a": 0,
+        "rows_b": 0,
+        "shared": 0,
+        "fields": 0,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "costs": {
+        "rows_a": 0,
+        "rows_b": 0,
+        "shared": 0,
+        "fields": 0,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "relationships": {
+        "rows_a": 6,
+        "rows_b": 6,
+        "shared": 6,
+        "fields": 30,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      }
+    }
+  },
+  "tgt1->afterViewerAttempt": {
+    "files": [
+      {
+        "name": "e2e-wb-tgt-reexport.xlsx",
+        "bytes": 14519,
+        "sha256": "d1b9a4429faf9a0b75fb520ecedfa605ff7ea46665417f8b20ab4e1bdb0c501d"
+      },
+      {
+        "name": "e2e-wb-tgt-after-viewer-attempt.xlsx",
+        "bytes": 14519,
+        "sha256": "4d9d9d2d9423115ae68b52907a3351e3a3978daa4ff80788190680fcd566bf12"
+      }
+    ],
+    "sheet_order_equal": true,
+    "sheets": [
+      "project",
+      "calendars",
+      "resources",
+      "wbs",
+      "activities",
+      "assignments",
+      "costs",
+      "relationships",
+      "risks",
+      "manifest"
+    ],
+    "totals": {
+      "fields": 155,
+      "mismatch": 0,
+      "exact": 155
+    },
+    "per_sheet": {
+      "calendars": {
+        "rows_a": 3,
+        "rows_b": 3,
+        "shared": 3,
+        "fields": 51,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "resources": {
+        "rows_a": 1,
+        "rows_b": 1,
+        "shared": 1,
+        "fields": 8,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "wbs": {
+        "rows_a": 3,
+        "rows_b": 3,
+        "shared": 3,
+        "fields": 12,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "activities": {
+        "rows_a": 6,
+        "rows_b": 6,
+        "shared": 6,
+        "fields": 54,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "assignments": {
+        "rows_a": 0,
+        "rows_b": 0,
+        "shared": 0,
+        "fields": 0,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "costs": {
+        "rows_a": 0,
+        "rows_b": 0,
+        "shared": 0,
+        "fields": 0,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      },
+      "relationships": {
+        "rows_a": 6,
+        "rows_b": 6,
+        "shared": 6,
+        "fields": 30,
+        "mismatch": 0,
+        "only_a": [],
+        "only_b": [],
+        "detail": []
+      }
+    }
+  }
+}
