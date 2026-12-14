@@ -731,7 +731,7 @@ async function main() {
         const elapsedMs = Date.now() - started;
         step(locale, `population line painted after ${elapsedMs}ms`);
         const runs = await capturedRuns(page);
-        const queries = runs.filter((entry) => entry.completeness);
+        const queries = runs.filter((entry) => entry.hasCompleteness);
         assert(queries.length >= 1, `no /api/v1/schedule/query answer captured for ${locale}: ${JSON.stringify(runs)}`);
         answer = queries[queries.length - 1];
         expected = expectedLineFor(locale, answer.digest);
