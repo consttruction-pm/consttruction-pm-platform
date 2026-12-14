@@ -40,6 +40,13 @@ const served = Array.isArray(art.servedBundles) ? art.servedBundles : [];
 if (!served.length) blows.push("no served-bundle comparison recorded");
 const drifted = served.filter((entry) => entry && entry.matchesDisk !== true);
 if (drifted.length) blows.push(`${drifted.length} bundle(s) served differently from this checkout's build`);
+// CB-30's red run failed inside a styles.css rule, so for the band contract the stylesheet's served
+// bytes are part of the provenance: a witness green about stale CSS says nothing about the print rules.
+if (isBandContract) {
+  const css = art.servedCss;
+  if (!css) blows.push("servedCss is not recorded");
+  else if (css.matchesDisk !== true) blows.push(`styles.css served ${css.servedSha256} is not the disk copy ${css.diskSha256}`);
+}
 const bundles = Array.isArray(art.bundleFiles) ? art.bundleFiles : [];
 if (!bundles.length) blows.push("no built bundles were hashed");
 if (!/^[0-9a-f]{16,64}$/.test(String(art.bundleFingerprint || ""))) blows.push(`bundleFingerprint "${art.bundleFingerprint}" is not a digest`);
@@ -348,6 +355,12 @@ for (const entry of served) {
   p(`| ${entry.name} | ${file.bytes} | ${String(entry.diskSha256 || "").slice(0, 16)} | ${entry.matchesDisk} |`);
 }
 p();
+if (art.servedCss) {
+  p(`\`${art.servedCss.name}\` carries the print rules this unit is judged on (\`@page\`, the band rules, and`);
+  p(`the box the flow band hangs from), so it is hashed the same way: ${art.servedCss.bytes} bytes, sha256`);
+  p(`\`${String(art.servedCss.diskSha256 || "").slice(0, 16)}\` on disk, served identical: ${art.servedCss.matchesDisk}.`);
+  p();
+}
 p("## What this evidence does not claim");
 p();
 if (isBandContract) {

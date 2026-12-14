@@ -79,8 +79,29 @@ const bundleFingerprint = createHash("sha256")
   .digest("hex")
   .slice(0, 16);
 
+// The bundles carry the code; styles.css carries the print rules this unit is judged on (`@page`,
+// the band rules, and the box the flow band hangs from). S14's first red run failed inside a CSS
+// rule the bundles never see, so the stylesheet's served bytes are hashed too: a run green about
+// stale CSS is not evidence.
+const cssDiskBytes = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "styles.css"));
+const servedCss = {
+  name: "styles.css",
+  bytes: cssDiskBytes.length,
+  diskSha256: createHash("sha256").update(cssDiskBytes).digest("hex"),
+  servedSha256: null,
+  matchesDisk: false,
+};
+
 const servedBundles = [];
 async function verifyServedBundles() {
+  try {
+    const response = await fetch(`${baseUrl}/styles.css`);
+    if (response.ok) servedCss.servedSha256 = createHash("sha256").update(new Uint8Array(await response.arrayBuffer())).digest("hex");
+  } catch {
+    servedCss.servedSha256 = null;
+  }
+  servedCss.matchesDisk = servedCss.servedSha256 === servedCss.diskSha256;
+  if (!servedCss.matchesDisk) throw new Error(`SERVED_CSS_NOT_CHECKOUT: styles.css served ${servedCss.servedSha256} disk ${servedCss.diskSha256}`);
   for (const entry of bundleFiles) {
     let served = null;
     try {
@@ -725,6 +746,7 @@ async function main() {
     bundleFingerprint,
     bundleFiles,
     servedBundles,
+    servedCss,
     capturedAt: new Date().toISOString(),
     scenarios,
     screenshots,
