@@ -1636,6 +1636,20 @@ sheet 0 — the fix moved the band and only the index arithmetic hid it. The lin
 filters, so an index is the sheet's own; the green run is run 9, run 7's and run
 8's red artifacts are parked outside the committed evidence rather than mixed with it.
 
+The merged head carries its own green run — run 10 — so none of the numbers above rest on a pre-merge
+tree. The witness re-ran 14/14 on the combined head `e99cd6407b6e8e822162bfe984c3727b224d120a` with
+bundle fingerprint `6447b4ba8a11f41c` over 5 bundles served 5/5 (each matching its disk file) and
+`styles.css` `dbe9599df548691fbf899f285394d2a31ce9d19ab0b1a0703eb47cc244c9735c` equal on disk and as
+served, captured 2026-12-14T01:43:59.030Z into
+`docs/workspace/evidence/page-setup-v26-2026-12-14-merged/page-setup-v26.json`. The paper answers repeat
+run 9's on that tree: "All Pages" holds the band subject on sheets [0, 1] of 2 in order while the
+cleared-band control print of the same document holds it on 0 sheets (counts `{"2026-12-14": 0}`), the
+Header's "First Page" on [0] alone, the Footer's "Last Page" on [1] alone — 0 exceptions, 0 console
+errors, 0 API failures, the four PDFs sha256-pinned in the artifact. The RAM gate on this 2C/4T host is
+part of the record: two launch re-checks measured 1280 and 1083 MB free (minutes after the poll had seen
+1584 and 1637 MB) and refused the run rather than racing it; the fire-once launcher's poll caught the
+window later and the same mechanical ≥1500 MB re-check passed the witness through exactly once.
+
 Three harness defects travelled with this unit, each found by running it rather than by reading it: a
 page-code template whose concatenation tokens sat inside a quoted selector reached the browser as an
 invalid selector (`node --check` on the harness cannot see that class of bug, so
