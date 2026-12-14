@@ -1,0 +1,5 @@
+ran_utc=2026-12-14T18:11:21Z
+command=python doc002-matrix-fig-verify.py
+MATRIX_DOC002_FIGURES total=60 unbacked=0
+line_lengths [5075, 7015] multiline_guard True
+exit=0

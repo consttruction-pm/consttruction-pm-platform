@@ -97,27 +97,30 @@ existing record rather than a new object.
 
 ## 4. Gates and witnesses
 
-Six combined trees carry legs, plus one harness commit, and every leg's transcript (or the JSON beside it)
-names the head it ran on. Main advanced six times while this unit was being witnessed — `f7aa8d4d4`,
-`c8352907c`, `aa85076e6`, `4866aa297`, `14f229382`, `de97d2fff` — and each advance was merged and measured
-rather than argued around because each one moved the input of a real leg: the third edited
-`src/construction_pm/http/project_lifecycle_routes.py`, the file this unit edits (§4.5); the fourth moved both
-stylesheets, which the parity pins read (§4.6); the fifth moved the matrix and conflicted on it (§4.7); the
-sixth moved one module under `src/` and one test under `tests/` (§4.8). The set this unit stands on is the
-sixth combined tree `e84ca1e32` with the harness commit `e36a3d7d8` on top of it, and `e36a3d7d8` is the head
-both witnesses are stamped to. §4.1 to §4.7 are kept because each was the landing candidate until main moved
-again, because §4.2 is where the two real faults were found, and because every leg was re-measured on its own
-tree. No figure is transferred between heads except where a written oid comparison names the areas that are
-byte-identical and therefore carry (§4.7's client areas, §4.8's ten areas).
+Seven combined trees carry legs, plus one harness commit, and every leg's transcript (or the JSON beside it)
+names the head it ran on. Main was merged into this branch seven times while the unit was being witnessed, and
+each merge was measured rather than argued around because each one moved the input of a real leg: the third
+edited `src/construction_pm/http/project_lifecycle_routes.py`, the file this unit edits (§4.5); the fourth moved
+both stylesheets, which the parity pins read (§4.6); the fifth moved the matrix and conflicted on it (§4.7); the
+sixth moved one module under `src/` and one test under `tests/` (§4.8); the seventh rewrote both stylesheets
+again, along with three modules under `src/` and ten files under `apps/web/src` (§4.10). The set this unit
+stands on is now the seventh combined tree `8195bc7d4` — one head for python legs, client legs and both
+witnesses, which is why §4.9 exists: the sixth round's push (`4fbb78527`) closed hosted CI green at eleven
+checks, and main moved during that run. §4.1 to §4.8 are kept because each was the landing candidate until main
+moved again, because §4.2 is where the two real faults were found, and because every leg was re-measured on its
+own tree. No figure is transferred between heads except where a written oid comparison names the areas that are
+byte-identical and therefore carry (§4.7's client areas, §4.8's ten areas); §4.10 transfers nothing, since its
+inputs all moved.
 
 The documentation commits that carry this audit change nothing the gates measure. Against the witnessed landing
-tree `e36a3d7d8` the delta is 88 files under `docs/` only with 0 files outside `docs/`, and the `src` and `apps`
-subtree oids of the tree being committed are the ones `e36a3d7d8` already holds
-(`c1a9c48ac13da5706987d0b870d6484fd1741f85` and `f29c5831ca8f71bed1ef168330b6f8a4b8697fbb`) — recorded by
-`doc002-docs-scope-vs-e36a3d7d8.txt`, which is itself part of the docs-only delta it counts, so the check is
+tree `8195bc7d4` the delta is 45 files under `docs/` only with 0 files outside `docs/`, and the `src` and `apps`
+subtree oids of the tree being committed are the ones `8195bc7d4` already holds
+(`ac8a1a187c9f48b049284219ad2b8734e91eb8ba` and `315e016310ee22a2f6e32f61f08d4316cc43b4a4`) — recorded by
+`doc002-docs-scope-vs-8195bc7d4.txt`, which is itself part of the docs-only delta it counts, so the check is
 re-runnable on any later head with `bash doc002-docs-scope-landing.sh <head>`, or by hand with
 `git diff --name-only <head>..HEAD | grep -v '^docs/'` (empty) and `git rev-parse <head>:src HEAD:src`. The same
-measurement against the earlier landing trees is kept as `doc002-docs-scope-vs-da113bea2.txt` (44 files,
+measurement against the earlier landing trees is kept as `doc002-docs-scope-vs-e36a3d7d8.txt` (88 files),
+`doc002-docs-scope-vs-da113bea2.txt` (44 files,
 `src` `6a7a488c7ef9f3ec07767f396677da2cf1271ce9`), `doc002-docs-scope-vs-fbbf3e85e.txt` and
 `doc002-docs-scope-vs-64ea5dcb1.txt`.
 
@@ -591,6 +594,64 @@ size, so both rows now print `dist/web/src/main.bundle.js` = 5434139 bytes as th
 `doc002-css-hunk-gap-recheck.txt` from the round-4 attribution's own `@@` headers — `1,358 = 10955 − 9597`,
 the same gap on both stylesheets — and that file also records why it cannot be re-measured here: the sixth
 round's deltas share no path, so no stylesheet hunk pair exists on it.
+
+### 4.9 Hosted CI on the pushed sixth-round head `4fbb78527`
+
+- The watcher ran on that head alone (`doc002-ci-4fbb78527.txt`, closed `watch_done_utc=2026-12-14T17:16:31Z
+  ALL_GREEN`); the rollup is `doc002-ci-record-4fbb78527.txt`: `checks_seen=11
+  not_green=0`, commit-status rollup `success`. The slowest legs were
+  `test (3.11)` at 13m47s and `test (3.12)` at 10m41s.
+- Only this branch's own Vercel project reported a commit status on this head
+  (`Vercel – cubi-web-preview` = success, "Deployment has completed"). The two foreign Vercel contexts
+  discussed in §4.6's note are absent here as they are on main's own heads, which is why they are recorded as
+  project state and not as a gate for this unit.
+- This head is the one §4.8's numbers were stamped to, so the hosted result confirms the sixth round rather
+  than the head this unit lands on: main moved again while it ran, and §4.10 is the round that answers it.
+
+### 4.10 Seventh combined tree `8195bc7d4` — every leg re-run on one head
+
+**Why the round exists.** `origin/main` advanced to `20822fcde` — 7 commits past the level
+§4.8 was witnessed on, of which 90 files belong to main's side of this merge against 189 on
+this branch's side of the same base. The two deltas share `apps/web/public/styles.css` and `apps/web/styles.css` — the published stylesheet copy and
+its source, which is precisely the
+pair the two stylesheet-parity suites compare byte-for-byte. Main's side also moved 3 files under
+`src/`, 10 under `apps/web/src`, 0 under `tests/` and 74 under `docs/`.
+So nothing from §4.8 is carried: every leg below re-ran on this one head, which removes the split that made
+§4.8 need an oid table to say which figure belonged to which commit.
+
+**The merge identity.** `8195bc7d4` has parents `4fbb78527` (the branch) and `20822fcde` (main) over
+merge-base `de97d2fff`. `git merge-tree` exited `0`, its conflict list is `[empty]`, and the
+tree it wrote — `2bc02daebc5d2d0aab183e166c00e7e1ef98f208` — is the commit's own tree, printed independently in
+`doc002-8195bc7d4-tree-merge-and-carry.txt` and `doc002-mergegate-8195bc7d4-hunk-attribution.txt`. The landing
+content was again predicted before it existed. The thirteen non-docs files this unit carries are unchanged in
+count and identity (`count=13` in the carry record); the matrix differs from `e36a3d7d8` only
+because of the branch's own restamp commits `4fbb78527` and its parent — main did not touch the matrix
+between `de97d2fff` and `20822fcde` (`tests/` and the matrix blob are byte-identical on both sides,
+so the merge had one author there). Both stylesheets now sit at blob `0f26eb9db4fc6c46cf9813a4a8869c5f7de1c81d` on this head.
+
+**Python legs on `8195bc7d4`** (`doc002-8195bc7d4-*.txt`, produced by the same runner as §4.8's so the figures are
+comparable): compile() sweep `COMPILE_SCANNED=96 COMPILE_FAILED=0 COMPILE_DELETED=0`; the flag's two suites `28 passed in 16.59s` together and
+`14 passed in 1.02s` / `14 passed in 14.85s` apart; document-family and shared-HTTP-host neighbours `268 passed in 164.26s`;
+main's incoming test delta over this merge is no merged-in python test delta (main changed 0 files under `tests/`); the suites covering main's merged code report
+`MAIN_MODULES_CHANGED=3 MATCHED_TEST_FILES=3` and `165 passed, 3 skipped in 114.42s` — main changed `scenario_api.py`, `scenario_merge.py`, `scenario_repository.py`, and the leg's file list is
+checked against `git ls-files tests/**/test_scenario_*.py`
+for set equality rather than against a name-per-module mapping the script does not implement; stylesheet-parity
+pair alone `tests 15 / pass 15 / fail 0` (`CSS_PAIR_EXIT=0`).
+
+**Client legs and both witnesses on the same head.** `npm run typecheck` `TYPECHECK_EXIT=0`; `npm run build`
+`BUILD_EXIT=0` with `dist/web/src/main.bundle.js` = 5459558 bytes / sha256 `235405a345062896a66daa68bd731493322352bbd618551dd063b99442c3ebcf`, which
+necessarily differs from §4.8's bundle because the stylesheet inputs moved — the identity transcript reports
+`BUILD_MATCHES_WITNESSED=NO` rather than quietly dropping the comparison. `npm test`
+`CLIENT_EXIT=0 DURATION_MS=630804` with block 1 `tests 2258` / `pass 2258` / `fail 0` /
+`duration_ms 452789.5197` then block 2 `tests 16` / `pass 16` / `fail 0` /
+`duration_ms 3211.754`, reported separately and never summed. Served HTTP witness
+`checks=16 passed=16 failed=0` on port 4192 (`doc002-8195bc7d4-served-witness.txt`, `doc002-8195bc7d4-served.json`,
+`"tested_code_sha": "8195bc7d4"`); page witness `Scenarios: 17 passed, 0 failed` on port 4193
+(`doc002-8195bc7d4-browser-witness.txt`, `doc002-8195bc7d4-documents-v26.json`, `"testedCodeSha": "8195bc7d4"`,
+`"gitHead"` starting `8195bc7d4`) with 14 captures listed in that JSON's `screenshots` array, of which the 4 the
+matrix row names are kept head-stamped beside this audit. Empty
+`exceptions`, `consoleErrors` and `apiFailures`. Static e2e pre-flight `DOC002_E2E_PRECHECK_PASS`. Matrix structure on
+this head: `problems_on_this_head=2 introduced_by_this_merge_or_this_unit=0` (`doc002-matrix-structure-check-8195bc7d4.txt`).
 
 ## 5. Decisions left to the owner
 

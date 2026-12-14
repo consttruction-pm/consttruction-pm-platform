@@ -1,0 +1,171 @@
+ran_utc=2026-12-14T18:11:18Z
+command=python doc002-figure-verify.py ; then --selftest
+audit_figures=163 artifacts_scanned=191
+OK   checks=16 passed=16 failed=0
+OK   28 passed in 11.64s
+OK   14 passed in 0.71s
+OK   14 passed in 11.54s
+OK   268 passed in 68.32s
+OK   12 passed in 3.34s
+OK   28 passed
+OK   268 passed
+OK   16 passed
+OK   17 passed
+OK   28 passed in 38.54s
+OK   14 passed in 1.63s
+OK   14 passed in 23.23s
+OK   268 passed in 108.87s
+OK   165 passed in 98.06s
+OK   12 passed in 12.24s
+OK   28 passed in 37.59s
+OK   14 passed in 2.34s
+OK   14 passed in 36.46s
+OK   268 passed in 128.06s
+OK   535 passed, 2 skipped in 316.50s
+OK   341 passed, 3 skipped in 706.76s
+OK   28 passed in 13.42s
+OK   14 passed in 1.57s
+OK   14 passed in 23.98s
+OK   268 passed in 103.46s
+OK   300 passed in 109.10s
+OK   97 passed in 17.92s
+OK   21 passed in 2.16s
+OK   28 passed in 26.65s
+OK   14 passed in 1.64s
+OK   14 passed in 23.71s
+OK   268 passed in 100.06s
+OK   7 passed in 3.54s
+OK   172 passed in 95.28s
+OK   28 passed in 16.59s
+OK   14 passed in 1.02s
+OK   14 passed in 14.85s
+OK   268 passed in 164.26s
+OK   165 passed, 3 skipped in 114.42s
+OK   16 failed
+OK   0 failed
+OK   COMPILE_SCANNED=10 COMPILE_FAILED=0 COMPILE_DELETED=0
+OK   COMPILE_SCANNED=7 COMPILE_FAILED=0 COMPILE_DELETED=0
+OK   COMPILE_SCANNED=17 COMPILE_FAILED=0 COMPILE_DELETED=0
+OK   COMPILE_SCANNED=71 COMPILE_FAILED=0 COMPILE_DELETED=0
+OK   COMPILE_SCANNED=79 COMPILE_FAILED=0 COMPILE_DELETED=0
+OK   COMPILE_SCANNED=82 COMPILE_FAILED=0 COMPILE_DELETED=0
+OK   COMPILE_SCANNED=96 COMPILE_FAILED=0 COMPILE_DELETED=0
+OK   exit=0
+OK   EXIT=0
+OK   EXIT=1
+OK   2,679
+OK   1,358
+OK   5358140
+OK   294965
+OK   205310
+OK   354085
+OK   642731
+OK   073112
+OK   394013
+OK   309514
+OK   672332
+OK   5382607
+OK   361868
+OK   273746
+OK   845755
+OK   5434139
+OK   325198
+OK   190229
+OK   700343
+OK   823743072
+OK   271749
+OK   5459558
+OK   630804
+OK   452789
+OK   bcaac96d5f828db9895a729d03d0fd0c5de8c98ef1e41183abb8bb26b3c94d6f
+OK   265fafb340427ae84b79c140b10486b749b3b405514c3615d47b7fae38f3bf7a
+OK   fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0
+OK   235405a345062896a66daa68bd731493322352bbd618551dd063b99442c3ebcf
+OK   07:31:14
+OK   07:32:06
+OK   07:34:38
+OK   08:24:35
+OK   08:25:10
+OK   11:39:31
+OK   11:40:03
+OK   13:15:37
+OK   13:16:35
+OK   13:57:25
+OK   17:16:31
+OK   11.64s
+OK   0.71s
+OK   11.54s
+OK   68.32s
+OK   3.34s
+OK   38.54s
+OK   1.63s
+OK   23.23s
+OK   108.87s
+OK   98.06s
+OK   12.24s
+OK   37.59s
+OK   2.34s
+OK   36.46s
+OK   128.06s
+OK   316.50s
+OK   706.76s
+OK   13.42s
+OK   1.57s
+OK   23.98s
+OK   103.46s
+OK   109.10s
+OK   17.92s
+OK   2.16s
+OK   26.65s
+OK   1.64s
+OK   23.71s
+OK   100.06s
+OK   3.54s
+OK   95.28s
+OK   5.2s
+OK   4.2s
+OK   3.6s
+OK   6.2s
+OK   4.9s
+OK   16.59s
+OK   1.02s
+OK   14.85s
+OK   164.26s
+OK   114.42s
+OK   tests 2203
+OK   tests 16
+OK   tests 14
+OK   tests 2211
+OK   tests 2241
+OK   tests 15
+OK   tests 2258
+OK   pass 2203
+OK   pass 16
+OK   pass 2201
+OK   pass 14
+OK   pass 2211
+OK   pass 2241
+OK   pass 15
+OK   pass 2258
+OK   fail 0
+OK   fail 2
+OK   duration_ms 205310.4829
+OK   duration_ms 1080.1841
+OK   duration_ms 998.5776
+OK   duration_ms 309514.8172
+OK   duration_ms 1957.5351
+OK   duration_ms 4034.7
+OK   duration_ms 273746.185
+OK   duration_ms 831.0156
+OK   duration_ms 1541.1103
+OK   duration_ms 190229.293
+OK   duration_ms 1171.8599
+OK   duration_ms 5804.0686
+OK   duration_ms 452789.5197
+OK   duration_ms 3211.754
+OK   scenario 05
+DOC002_FIGURES_ALL_BACKED
+exit=0
+SELFTEST probes=['checks=3 passed=1 failed=2', '999 passed', '3 passed', '1 failed', '9,999'] backed=[]
+SELFTEST_PASS: invented figures are rejected
+selftest_exit=0

@@ -2,10 +2,10 @@
   "witness": "doc-002-served",
   "port": 4192,
   "database": "C:\\Users\\SAAM FF\\AppData\\Local\\cubi-gates\\doc002-witness-served.sqlite3",
-  "tested_code_sha": "e36a3d7d8",
+  "tested_code_sha": "8195bc7d4",
   "project_id": "preview-rps-01",
-  "document_plain": "DOC-W26-PLAIN-145835",
-  "document_flag": "DOC-W26-FLAG-145835",
+  "document_plain": "DOC-W26-PLAIN-174643",
+  "document_flag": "DOC-W26-FLAG-174643",
   "legacy_surgery": {
     "performed": true,
     "stored_keys": [
@@ -21,7 +21,7 @@
       "title"
     ]
   },
-  "ran_at": "2026-12-14T14:58:36.553539+00:00",
+  "ran_at": "2026-12-14T17:46:44.956373+00:00",
   "steps": [
     {
       "step": "login-as-admin",
@@ -56,8 +56,8 @@
       "status": 400,
       "code": "DOCUMENT_REQUEST_INVALID",
       "register": [
-        "DOC-W26-FLAG-145835",
-        "DOC-W26-PLAIN-145835"
+        "DOC-W26-FLAG-174643",
+        "DOC-W26-PLAIN-174643"
       ]
     },
     {
@@ -65,8 +65,8 @@
       "pass": true,
       "status": 200,
       "records": {
-        "DOC-W26-FLAG-145835": true,
-        "DOC-W26-PLAIN-145835": false
+        "DOC-W26-FLAG-174643": true,
+        "DOC-W26-PLAIN-174643": false
       }
     },
     {
@@ -75,7 +75,7 @@
       "status": 200,
       "records": [
         [
-          "DOC-W26-FLAG-145835",
+          "DOC-W26-FLAG-174643",
           true
         ]
       ]
@@ -86,7 +86,7 @@
       "status": 200,
       "records": [
         [
-          "DOC-W26-PLAIN-145835",
+          "DOC-W26-PLAIN-174643",
           false
         ]
       ]
@@ -102,7 +102,7 @@
       "pass": true,
       "yes": [
         [
-          "DOC-W26-FLAG-145835",
+          "DOC-W26-FLAG-174643",
           true
         ]
       ],
@@ -169,13 +169,13 @@
       "pass": true,
       "yes": [
         [
-          "DOC-W26-PLAIN-145835",
+          "DOC-W26-PLAIN-174643",
           true
         ]
       ],
       "no": [
         [
-          "DOC-W26-FLAG-145835",
+          "DOC-W26-FLAG-174643",
           false
         ]
       ]
