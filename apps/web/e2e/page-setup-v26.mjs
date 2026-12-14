@@ -2057,12 +2057,20 @@ async function main() {
           byColumn.push({ id, values: values.slice(0, 3), cells: cells.filter((cell) => cell.getAttribute("data-column-id") === id).length });
         }
         const diag = ids.map((id) => {
-          const cell = cells.find((node) => node.getAttribute("data-column-id") === id);
-          if (!cell) return { id, absent: true };
+          const mine = cells.filter((node) => node.getAttribute("data-column-id") === id);
+          if (!mine.length) return { id, absent: true };
+          // The first node of a column is the row the grid leaves empty (run 14: every column's first
+          // cell read no text at all, box 0), which says nothing about a token that comes from the
+          // populated rows. Sample the first cell that carries text and say how many were empty.
+          const cell = mine.find((node) => (node.textContent ?? "").trim() !== "") || mine[0];
           const raw = cell.textContent ?? "";
           const cs = getComputedStyle(cell);
+          const row = cell.closest("tr");
           return {
             id,
+            empty: mine.filter((node) => (node.textContent ?? "").trim() === "").length,
+            of: mine.length,
+            row: row ? (row.dataset.activityId ?? "?") + "/" + (row.dataset.activityKind ?? "?") : "no row",
             codes: [...raw].slice(0, 20).map((ch) => ch.codePointAt(0).toString(16).toUpperCase()),
             html: cell.outerHTML.slice(0, 150),
             clip: {
