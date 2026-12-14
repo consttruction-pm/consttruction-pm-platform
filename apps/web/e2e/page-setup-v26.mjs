@@ -820,6 +820,32 @@ async function setSightLines(page, want) {
  * kept in the run's artifact directory and identified in the report by its digest; the text of each
  * sheet is recovered by `e2e/pdf-text.mjs`, because Chrome writes glyph codes rather than characters.
  */
+/**
+ * A matcher for a DOM token as it can reach the sheet. Chrome's PDF text layer can carry a separator
+ * glyph as an unmapped glyph id instead of its codepoint: run 12's band print read 2026-U+E068-12-U+E068-
+ * 14 where run 11's byte-identical scenario read 2026-12-14, so a strict search can report a band that
+ * is plainly on the paper as absent. The tolerant form keeps every alphanumeric group of the token in
+ * order and allows at most three unmapped characters where the token has a separator, so it contains the
+ * strict match and nothing wider - and every scenario still prints a control without the thing under
+ * test, whose tolerant count has to be zero, which is what proves the form is not simply picking up the
+ * layout's own digits.
+ */
+function paperTokenRegExp(token) {
+  const groups = token.split(/[^0-9A-Za-z]+/).filter(Boolean);
+  if (groups.length < 2) return null;
+  // A two-character group can be made by accident; the tolerance is only for tokens whose own
+  // digits could not line up by chance. Shorter tokens keep the strict search above it.
+  if (groups.join("").length < 6) return null;
+  return new RegExp(groups.join("[^0-9A-Za-z]{0,3}"));
+}
+
+/** True when a sheet's extracted text carries the token, mapped or unmapped. */
+function onPaper(text, token) {
+  if (text.includes(token)) return true;
+  const re = paperTokenRegExp(token);
+  return re !== null && re.test(text);
+}
+
 async function printSheets(page, name, tokens, minSheets = 2) {
   const pdf = await page.cdp.send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
   const bytes = Buffer.from(pdf.data, "base64");
@@ -828,12 +854,21 @@ async function printSheets(page, name, tokens, minSheets = 2) {
   const { sheets, unreadableStreams } = pdfSheetTexts(bytes);
   assert(unreadableStreams === 0, `${name}: ${unreadableStreams} content stream(s) could not be read, so absence proves nothing`);
   assert(sheets.length >= minSheets, `${name}: the printed document has ${sheets.length} sheet(s); fewer than ${minSheets} cannot distinguish a repeated band from a single one`);
-  const counts = tokenSheetCounts(sheets, tokens);
+  const strictCounts = tokenSheetCounts(sheets, tokens);
+  const counts = {};
+  const paperMatchers = {};
   const sheetsHolding = {};
   // The index must be the sheet's own: map first, filter after. Taking it after filter() reports the
   // post-filter index, which is 0 for any single match - run 8's Footer print read "sheet 0" for a band
   // the raw PDF put on the last sheet, and the same shape in the band-placement probe misread its fix.
-  for (const token of tokens) sheetsHolding[token] = sheets.map((sheet, index) => (sheet.text.includes(token) ? index : -1)).filter((index) => index >= 0);
+  for (const token of tokens) {
+    // The index must be the sheet's own: map first, filter after.
+    sheetsHolding[token] = sheets
+      .map((sheet, index) => (onPaper(sheet.text, token) ? index : -1))
+      .filter((index) => index >= 0);
+    counts[token] = sheetsHolding[token].length;
+    paperMatchers[token] = paperTokenRegExp(token)?.source ?? token;
+  }
   printedDocs.push({ name, file, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, sheetCount: sheets.length });
   return {
     name,
@@ -842,8 +877,10 @@ async function printSheets(page, name, tokens, minSheets = 2) {
     bytes: bytes.length,
     sheetCount: sheets.length,
     counts,
+    strictCounts,
     sheetTexts: sheets.map((sheet) => sheet.text),
     sheetsHolding,
+    paperMatchers,
   };
 }
 
@@ -1603,7 +1640,7 @@ async function main() {
       const clearedNodes = await bandNodes(page);
       assert(clearedNodes.bands.length === 0, `clearing every section left ${JSON.stringify(clearedNodes.bodyChildren)}`);
       const control = await printSheets(page, "cb30-bands-cleared", [bandDateToken]);
-      note("control print", { sheets: control.sheetCount, holding: control.counts });
+      note("control print", { sheets: control.sheetCount, holding: control.counts, strict: control.strictCounts, matcher: control.paperMatchers[bandDateToken] });
       assert(control.counts[bandDateToken] === 0, `the band text is on ${control.counts[bandDateToken]} sheet(s) with no band at all, so the token is not band-borne`);
 
       await chooseSelect(page, "pageSetupHeaderSubject1", "printed-date");
@@ -2014,7 +2051,7 @@ async function main() {
       for (const entry of info.byColumn) {
         const fresh = [];
         for (const value of entry.values) {
-          if (control.sheetTexts.some((text) => text.includes(value))) continue;
+          if (control.sheetTexts.some((text) => onPaper(text, value))) continue;
           if (fresh.includes(value)) continue;
           fresh.push(value);
         }
