@@ -317,6 +317,15 @@ proves the closure tool is not vacuous, are recorded in ledger Stage 19.
 `logs-carry-manifest.json` pins the head, exit line and full sha256 of every log, so the
 summary line in each row is quoted from the file whose hash is in the last column.
 
+Landing: pull request #2442 was squash-merged into `main` as
+`aa85076e67e1324360ed4ba3b2c4937e47ba791f`, where all **176** files this branch changed since the
+merge base `f7aa8d4d4` are byte-identical to their branch blobs, and the **32** files `main` had
+changed in the meantime are byte-identical too. `main` moved twice more between the merge ref and
+the merge — `c8352907c` (#2445) and `c467eb919` (#2447). #2445's three `src` edits are
+docstring-only against this branch's base by negative-controlled AST comparison, and #2447 shares
+no path with this branch, so the figures above describe the merged tree without a fourth
+re-stamp. Ledger Stage 20 records both proofs and the exact-head CI numbers.
+
 | module (own pytest invocation) | captured at | how | test functions | cases passed | exit code | wall clock | pytest summary line | log sha256 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `test_complete_project_roundtrip` | `3e8f82381` | carried | 8 | 8 | 0 | 15.85s | `8 passed in 15.85s` | `a830143e4387` |

@@ -1,0 +1,36 @@
+# Run 11 facts, banked as text (the report object was overwritten before it could be copied)
+
+Run 11 executed on head 48a72f773244cde92eb0a265b6cf9c59bb658c2f, wrapper log written to scratch
+`trk003-witness-run11.log`, started 17:04:19Z, ended rc=1 at 17:05:47Z. The report file names are fixed
+(`apps/web/e2e/artifacts/resource-explorer-v26/report.json` and this folder's `witness-report.json`), so
+the next execution overwrites the previous run's copy. The next run was launched from a wrapper whose
+name-substitution silently did nothing (the sed patterns looked for "witness10" in a script that says
+"witness11"), so it reused that same scratch filename and this folder's report path before the copy
+happened. Run 11's own log and report object are therefore not recoverable as files; what follows is the
+verbatim content read from them in the same session, before the overwrite, and it is recorded here rather
+than reconstructed from memory of the code.
+
+report fields as read:
+  capturedAt 2026-12-13T17:04:23.060Z
+  gitHead 48a72f773244cde92eb0a265b6cf9c59bb658c2f
+  testedCodeSha 48a72f773244cde92eb0a265b6cf9c59bb658c2f
+  scenarios S0 pass, S1 pass, S2 pass, S3 pass, S4 pass, S5 fail (S6-S8 not executed)
+
+S5 error, verbatim:
+  Error: ASSERTION_FAILED: filter row 0 op did not accept is empty
+      at assert (apps/web/e2e/resource-explorer-v26.mjs:98:25)
+      at setFilterRow (apps/web/e2e/resource-explorer-v26.mjs:349:3)
+      at async apps/web/e2e/resource-explorer-v26.mjs:1133:7
+      at async scenario (apps/web/e2e/resource-explorer-v26.mjs:109:22)
+      at async main (apps/web/e2e/resource-explorer-v26.mjs:1059:5)
+
+Cause, measured rather than assumed: the read-only DOM probe in op-empty-dom-probe.txt shows the pane
+closing the conditions editor on Apply (editorOpen false, rowCount 0, no explorer-filter-*-0 control)
+while keeping the committed query, and restoring the applied row when Conditions is clicked again. The
+harness stepped on the row after Apply, so the control was absent; the message could not tell "absent"
+from "refused". Fixed in the harness on head eeb206a6d86dd6c1f24da25ffd6c7d251d715d1a: S5 now asserts the
+collapse and the restore, reads the unary value state while the editor is open, and setFilterRow reports
+absent / disabled / refused separately.
+
+What run 11 proves about the product: the wire assertions in S5 up to and including the JSON condition
+document passed on this head, which run 9 and run 10 could not reach.

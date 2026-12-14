@@ -10958,6 +10958,63 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
 .cp-replace-rows th, .cp-replace-rows td { padding: 3px 6px; border: 1px solid var(--cp-border, #cbd5e1); text-align: start; }
 .cp-replace-rows th { color: var(--cp-muted, #64748b); font-weight: 600; }
 
+/* TRK-003 Resource Explorer (Help v26 Ch.8, printed pp.12-17 of 31). The window is the
+   left pane of the Resource Analysis layout, so the two panes share one grid; the
+   Display Options bar keeps Select View / Filter By / Group and Sort By / Columns on a
+   single row and the projection's own numbers are the only thing the table prints. */
+.cp-p6 .cp-resource-layout { display: grid; grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.5fr); gap: 8px; flex: 1 1 auto; min-height: 0; }
+.cp-p6 .cp-explorer-pane { display: flex; flex-direction: column; min-width: 0; min-height: 180px; border: 1px solid #cbd5e1; background: #fff; color: #244463; font-size: 10px; }
+.cp-p6 .cp-explorer-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 8px; padding: 7px 9px; border-bottom: 1px solid #d8e0e9; background: #f2f5f9; }
+.cp-p6 .cp-explorer-bar-title { color: #46586d; font-size: 9.5px; font-weight: 700; letter-spacing: 0.02em; }
+.cp-p6 .cp-explorer-bar label,
+.cp-p6 .cp-explorer-control { display: grid; gap: 2px; color: #718096; font-size: 9px; }
+.cp-p6 .cp-explorer-control { align-items: start; }
+.cp-p6 .cp-explorer-bar select,
+.cp-p6 .cp-explorer-filter select,
+.cp-p6 .cp-explorer-filter input { min-width: 92px; padding: 3px 4px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: #244463; font: inherit; }
+.cp-p6 .cp-explorer-bar button,
+.cp-p6 .cp-explorer-filter button,
+.cp-p6 .cp-explorer-selection button { padding: 3px 7px; border: 1px solid #b8c6d8; border-radius: 3px; background: #fff; color: #2f4f72; font: inherit; cursor: pointer; }
+.cp-p6 .cp-explorer-bar button[aria-pressed="true"],
+.cp-p6 .cp-explorer-bar button.is-open,
+.cp-p6 .cp-explorer-filter button[aria-expanded="true"] { border-color: #2f6fb0; background: #e6f0fa; color: #14456f; font-weight: 700; }
+.cp-p6 .cp-explorer-bar button:disabled { color: #9aabbf; cursor: default; }
+.cp-p6 .cp-explorer-filter { display: grid; gap: 4px; padding: 7px 9px; border-bottom: 1px solid #d8e0e9; background: #fbfcfe; }
+.cp-p6 .cp-explorer-filter-head { display: flex; align-items: center; gap: 8px; color: #718096; font-size: 9px; }
+.cp-p6 .cp-explorer-filter-head label { display: flex; align-items: center; gap: 4px; }
+.cp-p6 .cp-explorer-row { display: grid; grid-template-columns: 1.1fr 1fr 1fr auto; align-items: center; gap: 4px; }
+.cp-p6 .cp-explorer-row input:disabled { background: #f1f4f8; color: #9aabbf; }
+.cp-p6 .cp-explorer-columns { display: grid; gap: 5px; padding: 7px 9px; border-bottom: 1px solid #d8e0e9; background: #fbfcfe; font-size: 9.5px; }
+.cp-p6 .cp-explorer-columns p { margin: 0; color: #718096; font-size: 9px; line-height: 1.5; }
+.cp-p6 .cp-explorer-column-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; max-height: 150px; overflow: auto; }
+.cp-p6 .cp-explorer-column { display: flex; align-items: center; gap: 5px; color: #33465e; }
+.cp-p6 .cp-explorer-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-height: 0; padding: 6px 8px; }
+.cp-p6 .cp-explorer-scroll { flex: 1 1 auto; min-height: 0; }
+.cp-p6 .cp-explorer-table td.cp-explorer-name { position: relative; padding-inline-start: calc(6px + var(--cp-explorer-depth, 0) * 12px); font-weight: 600; }
+.cp-p6 .cp-explorer-table tr[aria-selected="true"] td,
+.cp-p6 .cp-explorer-table tr[aria-selected="true"] th { background: #e6f0fa; }
+.cp-p6 .cp-explorer-table tr[aria-selected="true"] { outline: 1px solid #2f6fb0; outline-offset: -1px; }
+.cp-p6 .cp-explorer-count { margin-inline-start: 5px; padding: 0 4px; border-radius: 7px; background: #eef2f7; color: #66788c; font-size: 8.5px; }
+.cp-p6 .cp-explorer-detached { margin-inline-start: 4px; color: #a0704a; }
+.cp-p6 .cp-explorer-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; padding: 5px 6px; border: 1px dashed #cbd8e6; color: #46586d; font-size: 9px; }
+.cp-p6 .cp-explorer-chip { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 6px; border-radius: 9px; background: #eef4fb; }
+.cp-p6 .cp-explorer-chip em { color: #718096; font-size: 8.5px; font-style: normal; }
+.cp-p6 .cp-explorer-chip strong { color: #173d68; font-variant-numeric: tabular-nums; }
+.cp-p6 .cp-explorer-periods { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cp-p6 .cp-explorer-periods li { display: grid; gap: 1px; padding: 2px 6px; border: 1px solid #d8e0e9; border-radius: 3px; background: #fbfcfe; font-size: 8.5px; }
+.cp-p6 .cp-explorer-periods strong,
+.cp-p6 .cp-explorer-periods em { font-variant-numeric: tabular-nums; }
+.cp-p6 .cp-explorer-periods em { color: #66788c; font-style: normal; }
+.cp-p6 .cp-explorer-unknown,
+.cp-p6 .cp-explorer-superseded { color: #a0704a; }
+.cp-p6 .cp-explorer-hint { margin: 0; color: #718096; font-size: 9px; line-height: 1.5; }
+.cp-p6 .cp-explorer-warnings { margin: 0; padding: 4px 9px 4px 18px; border: 1px solid #e7d8b6; background: #fdf8ec; color: #7a5b12; font-size: 9px; line-height: 1.6; }
+.cp-p6 .cp-explorer-empty { display: grid; flex: 1 1 auto; place-content: center; padding: 10px; color: #6a7789; font-size: 9.5px; text-align: center; }
+.cp-p6 .cp-explorer-foot { display: flex; justify-content: space-between; gap: 8px; padding: 4px 9px; border-top: 1px solid #d8e0e9; background: #f7f9fc; color: #718096; font-size: 8.5px; }
+.cp-p6 .cp-explorer-foot [data-explorer-basis-scope] { color: #46586d; }
+@media (max-width: 1100px) { .cp-p6 .cp-resource-layout { grid-template-columns: minmax(0, 1fr); } .cp-p6 .cp-explorer-pane { min-height: 220px; } }
+@media (max-width: 720px) { .cp-p6 .cp-explorer-column-list { grid-template-columns: 1fr; } .cp-p6 .cp-explorer-row { grid-template-columns: 1fr 1fr; } }
+
 /* ---------------------------------------------------------------------------
    Page Setup dialog (Help v26 p.111 "Page Setup dialog box": the button
    contract at pages.txt 33747-33756, the Page tab at 33759-33783, and the

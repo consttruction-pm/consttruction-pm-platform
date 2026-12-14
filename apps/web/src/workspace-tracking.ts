@@ -1,4 +1,24 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
+import {
+  DEFAULT_EXPLORER_QUERY,
+  EXPLORER_DIRECTIONS,
+  EXPLORER_GROUPS,
+  EXPLORER_SCALES,
+  defaultVisibleColumns,
+  explorerFilterFieldsFor,
+  explorerFiltersFor,
+  explorerGroupFieldsFor,
+  explorerSortsFor,
+  loadResourceExplorer,
+  renderExplorerPane,
+  type ExplorerDirection,
+  type ExplorerFilterRow,
+  type ExplorerGroup,
+  type ExplorerQuery,
+  type ExplorerRead,
+  type ExplorerScale,
+  type ExplorerView,
+} from "./resource-explorer.js";
 import { anchorPoint, openContextMenu } from "./workspace-context-menu.js";
 import {
   openProjectDetailsDialog,
@@ -542,6 +562,19 @@ export async function loadTrackingRead(
   }
 }
 
+type ExplorerState = {
+  query: ExplorerQuery;
+  status: "loading" | "loaded" | "error";
+  /** A read is in flight; the pane never stacks a second one behind it. */
+  pending: boolean;
+  errorCode: string | null;
+  read: ExplorerRead | null;
+  request: number;
+  filterEditorOpen: boolean;
+  columnPickerOpen: boolean;
+  visibleColumns: Record<ExplorerView, string[]>;
+};
+
 type PageState = {
   status: "loading" | "loaded" | "error";
   errorCode: string | null;
@@ -549,6 +582,7 @@ type PageState = {
   view: TrackingView;
   data: TrackingRead | null;
   request: number;
+  explorer: ExplorerState;
 };
 
 function dash(locale: string): string {
@@ -623,6 +657,20 @@ export function mountWorkspaceTrackingPage(
     view: "table",
     data: null,
     request: 0,
+    explorer: {
+      query: { ...DEFAULT_EXPLORER_QUERY },
+      status: "loading",
+      pending: false,
+      errorCode: null,
+      read: null,
+      request: 0,
+      filterEditorOpen: false,
+      columnPickerOpen: false,
+      visibleColumns: {
+        resource: defaultVisibleColumns("resource"),
+        role: defaultVisibleColumns("role"),
+      },
+    },
   };
 
   const say = (en: string, fa: string): string => text(locale, en, fa);
@@ -715,13 +763,167 @@ export function mountWorkspaceTrackingPage(
     return `<div class="cp-tracking-bars" data-tracking-profile-bars>${bars}</div><p class="cp-tracking-hint">${escapeHtml(say("Profile buckets count activity starts and sum published durations per bucket.", "بازه‌های منحنی، شروع فعالیت‌ها را می‌شمارند و مدت‌های منتشرشده را جمع می‌زنند."))}</p>`;
   }
 
+  function explorerPaneHtml(): string {
+    const ex = state.explorer;
+    return renderExplorerPane({
+      locale,
+      query: ex.query,
+      status: ex.status,
+      errorCode: ex.errorCode,
+      read: ex.read,
+      visibleColumns: ex.visibleColumns[ex.query.view],
+      filterEditorOpen: ex.filterEditorOpen,
+      columnPickerOpen: ex.columnPickerOpen,
+    });
+  }
+
+  async function reloadExplorer(): Promise<void> {
+    const explorer = state.explorer;
+    // Help v26 keeps one time scale for the whole Tracking layout ("Scale"
+    // selector, printed p. 10 of 31 in the Tracking chapter), so the explorer
+    // buckets follow the layout scale instead of offering a second one.
+    explorer.query = {
+      ...explorer.query,
+      scale: (EXPLORER_SCALES as readonly string[]).includes(state.query.scale)
+        ? (state.query.scale as ExplorerScale)
+        : explorer.query.scale,
+    };
+    const request = ++explorer.request;
+    explorer.pending = true;
+    explorer.status = "loading";
+    explorer.errorCode = null;
+    render();
+    const result = await loadResourceExplorer(transport, context, explorer.query);
+    if (request !== explorer.request) return;
+    explorer.pending = false;
+    if (!result.ok) {
+      explorer.status = "error";
+      explorer.errorCode = result.error.code;
+      explorer.read = null;
+      render();
+      return;
+    }
+    explorer.status = "loaded";
+    explorer.read = result.data;
+    render();
+  }
+
+  function openExplorer(): void {
+    const explorer = state.explorer;
+    if (explorer.pending) return;
+    const layoutScale = (EXPLORER_SCALES as readonly string[]).includes(state.query.scale)
+      ? (state.query.scale as ExplorerScale)
+      : null;
+    if (explorer.read === null || (layoutScale !== null && explorer.query.scale !== layoutScale)) {
+      void reloadExplorer();
+      return;
+    }
+    render();
+  }
+
+  function explorerAction(action: string, target: HTMLElement): void {
+    const explorer = state.explorer;
+    const query = explorer.query;
+    switch (action) {
+      case "refresh":
+        void reloadExplorer();
+        break;
+      case "columns":
+        explorer.columnPickerOpen = !explorer.columnPickerOpen;
+        render();
+        break;
+      case "filter-rows":
+        explorer.filterEditorOpen = !explorer.filterEditorOpen;
+        render();
+        break;
+      case "clear-selection":
+        if (!query.selected.length) return;
+        explorer.query = { ...query, selected: [] };
+        void reloadExplorer();
+        break;
+      case "add-filter-row": {
+        if (query.filterRows.length >= 40) return;
+        const fields = explorerFilterFieldsFor(query.view);
+        const row: ExplorerFilterRow = { field: fields[0], is: "is", value: "" };
+        explorer.query = {
+          ...query,
+          filter: "customize",
+          filterRows: [...query.filterRows, row],
+        };
+        explorer.filterEditorOpen = true;
+        render();
+        break;
+      }
+      case "remove-filter-row": {
+        const index = Number(target.dataset.explorerRowIndex);
+        if (!Number.isInteger(index) || index < 0 || index >= query.filterRows.length) return;
+        const rows = query.filterRows.filter((_, position) => position !== index);
+        explorer.query = {
+          ...query,
+          filterRows: rows,
+          filter: rows.length ? query.filter : DEFAULT_EXPLORER_QUERY.filter,
+        };
+        if (!rows.length) explorer.filterEditorOpen = false;
+        void reloadExplorer();
+        break;
+      }
+      case "apply-filter":
+        explorer.filterEditorOpen = false;
+        explorer.query = {
+          ...query,
+          filter: query.filterRows.length ? "customize" : query.filter,
+        };
+        void reloadExplorer();
+        break;
+      default:
+        break;
+    }
+  }
+
+  function explorerFilterRowInput(target: HTMLSelectElement | HTMLInputElement): boolean {
+    const match = /^explorer-filter-(field|op|value)-(\d+)$/.exec(target.name);
+    if (!match) return false;
+    const explorer = state.explorer;
+    const index = Number(match[2]);
+    const fields = explorerFilterFieldsFor(explorer.query.view);
+    const rows = explorer.query.filterRows.length
+      ? explorer.query.filterRows
+      : [{ field: fields[0], is: "is", value: "" }];
+    if (index >= rows.length) return true;
+    const current = rows[index];
+    const next: ExplorerFilterRow =
+      match[1] === "field"
+        ? { ...current, field: target.value }
+        : match[1] === "op"
+          ? { ...current, is: target.value }
+          : { ...current, value: target.value };
+    explorer.query = {
+      ...explorer.query,
+      filterRows: rows.map((row, position) => (position === index ? next : row)),
+    };
+    if (match[1] !== "value") render();
+    return true;
+  }
+
   function renderResources(data: TrackingRead): string {
     const analysis = data.resourceAnalysis;
+    const pane = explorerPaneHtml();
     if (analysis.status === "unavailable") {
-      return `<div class="cp-tracking-empty" data-tracking-resource-unavailable data-reason="${escapeHtml(analysis.reason)}">${escapeHtml(say("Resource assignments are not available for this project, so no resource totals are shown.", "تخصیص منابع برای این پروژه در دسترس نیست؛ بنابراین جمع منابع نمایش داده نمی‌شود."))} <code>${escapeHtml(analysis.reason)}</code></div>`;
+      return `<div class="cp-resource-layout">${pane}<div class="cp-tracking-empty" data-tracking-resource-unavailable data-reason="${escapeHtml(analysis.reason)}">${escapeHtml(say("Resource assignments are not available for this project, so no resource totals are shown.", "تخصیص منابع برای این پروژه در دسترس نیست؛ بنابراین جمع منابع نمایش داده نمی‌شود."))} <code>${escapeHtml(analysis.reason)}</code></div></div>`;
     }
-    if (!analysis.resources.length) {
-      return `<div class="cp-tracking-empty" data-tracking-empty>${escapeHtml(say("No resource assignments are stored for this project.", "هیچ تخصیص منبعی برای این پروژه ذخیره نشده است."))}</div>`;
+    // "To display data in the current layout for a resource element, click the
+    // element in the Resource Explorer window" (printed p. 13): the clicked element's
+    // stored resource ids scope the table, and its own rollup replaces the totals.
+    const selection = state.explorer.read?.selection ?? null;
+    const scoped = selection && selection.resolved.length && selection.resourceIds.length
+      ? new Set(selection.resourceIds)
+      : null;
+    const shown = scoped ? analysis.resources.filter((resource) => scoped.has(resource.resourceId)) : analysis.resources;
+    if (!shown.length) {
+      const reason = scoped
+        ? say("The selected explorer element holds no resource row of this layout.", "عنصر انتخاب‌شده کاوشگر، سطر منبعی در این چیدمان ندارد.")
+        : say("No resource assignments are stored for this project.", "هیچ تخصیص منبعی برای این پروژه ذخیره نشده است.");
+      return `<div class="cp-resource-layout">${pane}<div class="cp-tracking-empty" data-tracking-empty>${escapeHtml(reason)}</div></div>`;
     }
     const head = [
       say("Resource", "منبع"),
@@ -738,15 +940,32 @@ export function mountWorkspaceTrackingPage(
     ]
       .map((label) => `<th scope="col">${escapeHtml(label)}</th>`)
       .join("");
-    const body = analysis.resources
+    const body = shown
       .map(
         (resource) =>
-          `<tr data-tracking-resource="${escapeHtml(resource.resourceId)}"><td>${escapeHtml(resource.resourceName ?? resource.resourceId)}</td><td>${display(resource.resourceType, locale)}</td><td>${resource.assignmentCount}</td><td>${resource.activityCount}</td><td>${display(resource.plannedUnits, locale)}</td><td>${display(resource.actualUnits, locale)}</td><td>${display(resource.remainingUnits, locale)}</td><td>${display(resource.plannedCost, locale)}</td><td>${display(resource.actualCost, locale)}</td><td>${display(resource.remainingCost, locale)}</td><td>${display(resource.currency, locale)}</td></tr>`,
+          `<tr data-tracking-resource="${escapeHtml(resource.resourceId)}"${scoped ? ' data-explorer-scoped="true"' : ""}><td>${escapeHtml(resource.resourceName ?? resource.resourceId)}</td><td>${display(resource.resourceType, locale)}</td><td>${resource.assignmentCount}</td><td>${resource.activityCount}</td><td>${display(resource.plannedUnits, locale)}</td><td>${display(resource.actualUnits, locale)}</td><td>${display(resource.remainingUnits, locale)}</td><td>${display(resource.plannedCost, locale)}</td><td>${display(resource.actualCost, locale)}</td><td>${display(resource.remainingCost, locale)}</td><td>${display(resource.currency, locale)}</td></tr>`,
       )
       .join("");
-    const totals = analysis.totals;
-    const totalsRow = `<tr data-tracking-resource-totals><th scope="row">${escapeHtml(say("Total", "جمع"))}</th><td></td><td></td><td></td><td>${display(totals.plannedUnits, locale)}</td><td>${display(totals.actualUnits, locale)}</td><td>${display(totals.remainingUnits, locale)}</td><td>${display(totals.plannedCost, locale)}</td><td>${display(totals.actualCost, locale)}</td><td>${display(totals.remainingCost, locale)}</td><td></td></tr>`;
-    return `<div class="cp-table-scroll"><table class="cp-register-table" data-tracking-resource-table><caption>${escapeHtml(say("Persisted assignment facts", "واقعیت‌های تخصیص ذخیره‌شده"))}</caption><thead><tr>${head}</tr></thead><tbody>${body}${totalsRow}</tbody></table></div>`;
+    const totalsSource = (key: string): string | null => {
+      const raw = selection?.totals[key];
+      return typeof raw === "string" ? raw : null;
+    };
+    const totals = scoped && selection
+      ? {
+          plannedUnits: totalsSource("planned_units"),
+          actualUnits: totalsSource("actual_units"),
+          remainingUnits: totalsSource("remaining_units"),
+          plannedCost: totalsSource("planned_cost"),
+          actualCost: totalsSource("actual_cost"),
+          remainingCost: totalsSource("remaining_cost"),
+        }
+      : analysis.totals;
+    const totalsLabel = scoped ? say("Selection total", "جمع انتخاب") : say("Total", "جمع");
+    const totalsRow = `<tr data-tracking-resource-totals><th scope="row">${escapeHtml(totalsLabel)}</th><td></td><td></td><td></td><td>${display(totals.plannedUnits, locale)}</td><td>${display(totals.actualUnits, locale)}</td><td>${display(totals.remainingUnits, locale)}</td><td>${display(totals.plannedCost, locale)}</td><td>${display(totals.actualCost, locale)}</td><td>${display(totals.remainingCost, locale)}</td><td></td></tr>`;
+    const caption = scoped
+      ? say(`Persisted assignment facts scoped to ${selection?.resolved.join(", ") ?? ""}`, `واقعیت‌های تخصیص ذخیره‌شده معطوف به ${selection?.resolved.join(", ") ?? ""}`)
+      : say("Persisted assignment facts", "واقعیت‌های تخصیص ذخیره‌شده");
+    return `<div class="cp-resource-layout">${pane}<div class="cp-table-scroll"><table class="cp-register-table" data-tracking-resource-table><caption>${escapeHtml(caption)}</caption><thead><tr>${head}</tr></thead><tbody>${body}${totalsRow}</tbody></table></div></div>`;
   }
 
   function renderWarnings(data: TrackingRead): string {
@@ -851,6 +1070,7 @@ export function mountWorkspaceTrackingPage(
     state.status = "loaded";
     state.data = result.data;
     render();
+    if (state.view === "resource-analysis") openExplorer();
   }
 
   host.addEventListener("click", (event) => {
@@ -859,6 +1079,41 @@ export function mountWorkspaceTrackingPage(
     if (view && (TRACKING_VIEWS as readonly string[]).includes(view)) {
       state.view = view as TrackingView;
       render();
+      if (state.view === "resource-analysis") openExplorer();
+      return;
+    }
+    const explorerView = target.closest<HTMLElement>("[data-explorer-view]")?.dataset.explorerView;
+    if (explorerView === "resource" || explorerView === "role") {
+      if (state.explorer.query.view === explorerView) return;
+      // The two Select View By modes project different master rows, so the read is
+      // refetched rather than re-sliced, and the column picker follows the new view.
+      state.explorer.query = {
+        ...DEFAULT_EXPLORER_QUERY,
+        scale: state.explorer.query.scale,
+        view: explorerView,
+        selected: [],
+      };
+      state.explorer.read = null;
+      state.explorer.filterEditorOpen = false;
+      state.explorer.columnPickerOpen = false;
+      void reloadExplorer();
+      return;
+    }
+    const clickedRow = target.closest<HTMLElement>("[data-explorer-element],[data-explorer-group]");
+    const clickedKey = clickedRow?.dataset.explorerElement ?? clickedRow?.dataset.explorerGroup ?? null;
+    if (clickedKey) {
+      // "To display data in the current layout for a resource element, click the
+      // element in the Resource Explorer window" (printed p. 13). Clicking the same
+      // element again clears the scope.
+      const current = state.explorer.query.selected;
+      const cleared = current.length === 1 && current[0] === clickedKey;
+      state.explorer.query = { ...state.explorer.query, selected: cleared ? [] : [clickedKey] };
+      void reloadExplorer();
+      return;
+    }
+    const action = target.closest<HTMLElement>("[data-explorer-action]")?.dataset.explorerAction;
+    if (action) {
+      explorerAction(action, target);
       return;
     }
     if (target.closest("[data-tracking-action='refresh']")) {
@@ -867,12 +1122,13 @@ export function mountWorkspaceTrackingPage(
   });
 
   host.addEventListener("change", (event) => {
-    const target = event.target as HTMLSelectElement;
+    const target = event.target as HTMLSelectElement | HTMLInputElement;
     switch (target.name) {
       case "tracking-scale":
         if (!(TRACKING_SCALES as readonly string[]).includes(target.value)) return;
         state.query.scale = target.value as TrackingScale;
         void reload();
+        if (state.view === "resource-analysis") void reloadExplorer();
         break;
       case "tracking-group":
         state.query.groupBy = target.value === "wbs" ? "wbs" : null;
@@ -888,7 +1144,62 @@ export function mountWorkspaceTrackingPage(
         state.query.direction = target.value as TrackingDirection;
         void reload();
         break;
+      case "explorer-filter":
+        if (!(explorerFiltersFor(state.explorer.query.view) as readonly string[]).includes(target.value)) return;
+        state.explorer.query = {
+          ...state.explorer.query,
+          filter: target.value,
+          filterRows: target.value === "customize" ? state.explorer.query.filterRows : [],
+          selected: [],
+        };
+        state.explorer.filterEditorOpen = target.value === "customize" && state.explorer.filterEditorOpen;
+        void reloadExplorer();
+        break;
+      case "explorer-group":
+        if (!(EXPLORER_GROUPS as readonly string[]).includes(target.value)) return;
+        state.explorer.query = {
+          ...state.explorer.query,
+          group: target.value as ExplorerGroup,
+          groupField:
+            target.value === "customize"
+              ? (state.explorer.query.groupField ?? explorerGroupFieldsFor(state.explorer.query.view)[0])
+              : null,
+          selected: [],
+        };
+        void reloadExplorer();
+        break;
+      case "explorer-group-field":
+        state.explorer.query = { ...state.explorer.query, groupField: target.value, selected: [] };
+        void reloadExplorer();
+        break;
+      case "explorer-sort":
+        if (!(explorerSortsFor(state.explorer.query.view) as readonly string[]).includes(target.value)) return;
+        state.explorer.query = { ...state.explorer.query, sort: target.value };
+        void reloadExplorer();
+        break;
+      case "explorer-direction":
+        if (!(EXPLORER_DIRECTIONS as readonly string[]).includes(target.value)) return;
+        state.explorer.query = { ...state.explorer.query, direction: target.value as ExplorerDirection };
+        void reloadExplorer();
+        break;
+      case "explorer-combinator":
+        if (target.value !== "all" && target.value !== "any") return;
+        state.explorer.query = { ...state.explorer.query, combinator: target.value };
+        break;
+      case "explorer-column": {
+        const view = state.explorer.query.view;
+        const current = state.explorer.visibleColumns[view];
+        const checked = (target as HTMLInputElement).checked !== false;
+        const next = checked
+          ? Array.from(new Set([...current, target.value]))
+          : current.filter((field) => field !== target.value);
+        // A table with no column is unreadable, so the last visible column stays.
+        state.explorer.visibleColumns[view] = next.length ? next : current;
+        render();
+        break;
+      }
       default:
+        explorerFilterRowInput(target);
         break;
     }
   });

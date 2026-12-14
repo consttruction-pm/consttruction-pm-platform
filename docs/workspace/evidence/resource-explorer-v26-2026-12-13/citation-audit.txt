@@ -1,0 +1,33 @@
+needle -> (source line, footer that closes that page), occurrences
+ok a | [(20897, '12')] | left pane of the Tracking Bottom Layout window when a Reso
+ok a | [(20909, '13')] | arrange the resource information in this window according 
+ok a | [(20911, '13')] | To change the display options in the Resource Explorer win
+ok a | [(20913, '13')] | to display data in the current layout for a resource eleme
+ok a | [(20919, '13')] | The All Resources and All Active Resources options display
+ok a | [(20921, '13')] | select another project, its current project resources are 
+ok a | [(20922, '13')] | list gets cleared only when you exit P6 Professional
+ok b | [(20928, '13')] | Open a Resource Analysis layout.
+ok b | [(20929, '13')] | Click the Display Options bar in the Resource Explorer win
+ok b | [(20930, '13')] | By Resource: Displays resources by resource ID.
+ok b | [(20930, '13')] | By Role: Displays all resources by role.
+ok c | [(21136, '17')] | choose Group and Sort By and choose Default to show resour
+ok c | [(21137, '17')] | List to show resources in a flat list
+ok c | [(21137, '17')] | Primary Role to show resources grouped by their primary ro
+ok c | [(21138, '17')] | Customize to specify more detailed group and sort options
+ok c | [(21143, '17')] | When you group resources by resource code or primary role,
+ok d | [(21151, '17')] | choose Filter By and one of the options listed below
+ok d | [(21155, '17')] | All Active Resources: Displays all resources assigned in t
+ok d | [(21156, '17')] | All Resources: Displays all resources defined for the ente
+ok d | [(21157, '17')] | Current Project's Resources: Displays resources assigned t
+ok d | [(21159, '17')] | Customize: Enables you to specify how you want to filter r
+ok d | [(21162, '17')] | All Roles: Displays all roles defined for the enterprise
+ok d | [(21165, '17')] | Customize: Enables you to specify how you want to filter r
+
+range pages (footer that closes the page each boundary line sits on):
+  window: 20896 -> p.12 | 20924 -> p.13
+  listed: 20927 -> p.13 | 20931 -> p.13
+  group/sort: 21124 -> p.16 | 21145 -> p.17
+  filter: 21150 -> p.17 | 21165 -> p.17
+
+needles 23, missing 0, wrong-page 0
+CITATION-AUDIT-OK
