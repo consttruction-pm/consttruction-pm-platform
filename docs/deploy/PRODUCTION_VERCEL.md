@@ -3382,3 +3382,300 @@ DELETE sent to any origin, no session created, closed or read, no cookie sent, s
 inspected, no environment variable read by name or value, no database connection made, no
 Vercel setting, alias or deployment touched. The audited section stays exactly as written;
 every correction lives in this row as a proposal.
+
+## 2026-12-13 20:35Z -> 22:39Z — the production witness arrives: gate == landing == served at one blob, the session cycle closed on the live deployment, and the throttle and rotation clauses observed rather than argued
+
+**Authorization.** The owner issued full Production management rights (Read / Write / Admin,
+including reading values, creating, editing and deleting data and changing settings) at 20:27Z on
+2026-12-13, and the standing `BLOCKED-BY-AUTHORIZATION` label on the production witness is lifted by
+that instruction. What was actually done under it is narrower than what was granted, and the row says
+so per surface: every read below is a GET or a `vercel … ls/inspect`, and the only writes were
+requests to `/api/session` — three create/revoke pairs that the product itself undoes, and failing
+logins that create nothing. **No setting, alias, deployment or environment value was created, changed
+or removed, and no persistent row was written** (@`prod-witness-0200.json`,
+@`e2e-login-prod-68d744da5-1797195793.json`, @`prod-throttle-witness-1797196964.json`,
+@`prod-recovery-witness-1797198203.json`).
+
+**The served head, and the fact that it now equals `main`.** The production alias
+`cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` answers deployment
+`dpl_3ohQXhANzwko3havhA7c8xUNqJUx`, `readyState READY`, `target production`, build
+`bld_d7b48lrzd` (`@vercel/vc-build`, 1 build), created 2026-12-13T20:08:41Z, ready
+2026-12-13T20:09:46Z, `duration.timeToReady = 62,668 ms`
+(@`prod-witness-0210.json` `inspect_full`, @`prod-witness-0240.json`). Its commit is
+`68d744da582b524031c476673316ccde522a8bbe` on ref `main` (@`prod-witness-0210.json`
+`deployment_list[1]`), and a local read shows `origin/main` is exactly that commit
+(`git rev-parse origin/main` = `68d744da5…`, `rev-list --count 68d744da5..origin/main = 0` and the
+reverse `= 0`), with `386bc254c` - the tip this document landed at 19:04:07Z - as its only parent
+(`git rev-list --parents -n1`). The string `386bc254c` appears zero times in this document before the
+sentence you are reading, so no earlier row claimed a build for it; what can be claimed here is
+narrower and better: at the moment these reads
+were taken the gate tip, the landed tip and the served tip are one and the same commit. The only
+duration claim in this row is the deployment's own `62,668 ms`.
+
+**Readiness now answers 200 with real numbers.** `/api/health/live` is 200, 15 bytes,
+`{"status":"ok"}`, `cache-control: no-store`, sha256 prefix `a29ee2b15c494311`, 3.94 s.
+`/api/health/ready` is 200, 491 bytes, sha256 prefix `6e27ccfc997ea148`, 1.28 s, body
+`{"components":[{"healthy":true,"name":"database"}],"pool":{"idle":1,"live":1,"max":2,"pooled":1},"schema":{"drift":{"checksum":[],"current_hash":"871628a87bf8b686","policy":"report","recorded_hash":"871628a87bf8b686","revision":[{"recorded_checksum":"fd930754ba53","recorded_name":"project-lifecycle","recorded_revision":1,"registry_checksum":"31e9fec9fa71","registry_revision":2,"version":5}],"structural":[]},"tables":154,"version":51},"status":"ready"}`
+(@`prod-witness-0200.json`, @`prod-witness-0210.json` `health_bodies`). Two consequences for this
+document. The `48 / 147` pair quoted by the 2026-12-10 incident row is superseded at this blob: the
+same two fields read `version 51`, `tables 154`. And the `fd930754ba53` / `31e9fec9fa71` checksum pair
+that the row above says it "does not re-derive" is still live in the readiness payload as an open
+`revision` drift entry under `policy: report`, which is why the deployment is ready rather than
+blocked; the pair is *observed*, not *resolved*.
+
+**The three "runtime documents" are one document reached three ways, and the instrument that said
+otherwise followed its own redirect.** Fourteen anonymous GETs inside the pass that ran
+20:35:06Z-20:36:53Z (sum of their own measured durations 16.4 s, @`prod-witness-0200.json` `http`) used
+`urllib.request.urlopen`, which follows 301/302 by default, and that artifact stores the *final* URL in its
+own `redirect_url` column. Read that column and the pass contradicts its own status codes: `/login` is 200
+at `/login`, while `/app/` is 200 only after landing on `/login?next=/app%3Fview%3Dlive` and `/workbench/`
+only after landing on `/login?next=/workbench`. A direct probe at 22:38:26Z-22:39:05Z with
+`curl --no-location` over 3 hostnames x 8 paths (@`prod-app-redirect-probe-1797201506.json`) settles it on
+the production deployment this row witnessed, `dpl_3ohQXhANzwko3havhA7c8xUNqJUx` (`68d744da5`): `/app` and
+`/app/` answer **302** with `location: /login?next=/app%3Fview%3Dlive` and `/workbench/` **302** with
+`location: /login?next=/workbench`, each a 0-byte body under `cache-control: no-store` and exactly one
+`HTTP/` header block, so nothing was followed and nothing was chained. The same 302s repeat byte-for-byte on
+the successor deployment and on the alias. So the `22,054`-byte body and prefix `d9c226465e6e6488` at three
+paths are the sign-in document arriving three ways, not one document served in place. This is the identical
+instrument defect the `2026-12-11 09:08Z -> 2026-12-12 00:15Z` row recorded for the preview alias at
+`1e09e5d30`, down to the same `Location` string (lines 2455-2458 of this document), which is the strongest
+reason to fix it here rather than leave it in print. What survives the correction is the security claim at
+its real strength: an anonymous `/app/` cannot reach the workspace on the production alias because the edge
+redirects it to sign-in before the runtime is asked - a stronger statement than serving the gate in place.
+The older published-pages row was right that a visitor to `/app/` is moved and wrong about where: the target
+is this origin's `/login` with a `next` parameter, not the Render demo runtime.
+
+**What the same pass does establish, path by path.** Twelve of those fourteen requests carry a
+`redirect_url` equal to their own request URL, so they are served where they are asked: `/` 5,063 bytes
+(`164f8f273b2faeb0`, 0.95 s), `/platform/` 7,857 (`d4f47e9e9bac4898`), `/pricing/` 9,866
+(`035cd6bcdfad9093`), `/help/` 7,968 (`8c1034540a5a8be8`), `/faq/` 7,726 (`e58b56a6b3d2db32`),
+`/terms/` 7,749 (`f4d5b7a9c2203ebf`), `/privacy/` 7,745 (`5d50672b41d75eb5`) and `/environments/` 15,932
+(`e20739c86e878d49`) all under `cache-control: public, max-age=0, must-revalidate`, and the unauthenticated
+`/api/session` a 401 of 107 bytes (`8cd2d9003e3f5cd1`) whose body is `SESSION_REQUIRED`. `/login` itself is
+200 in place, 22,054 bytes, `cache-control: no-store`.
+
+**The path fingerprints belong to the deployment, not to the commit.** The probe re-ran four of those
+in-place paths on both production deployments of these three hours. Byte lengths are identical and content
+is not: `/` reads `164f8f273b2faeb0` at `dpl_3ohQXhANzwko3havhA7c8xUNqJUx` (`68d744da5`) and
+`bd2e4700f78c57b3` at its successor, `/help/` `8c1034540a5a8be8` then `8a3d3a5a8379736b`, `/platform/`
+`d4f47e9e9bac4898` then `12305241f237905e`, while `/login` (`d9c226465e6e6488`) and `/environments/`
+(`e20739c86e878d49`) are byte-stable across both. Equal length with different bytes across a docs-only merge
+means something per-deployment is stamped into those pages; this row records the observation and claims
+nothing about which field. Consequence for every hash above: read it as this deployment at this minute. The
+served-head claim therefore rests on `meta.githubCommitSha`, never on a body hash.
+
+**The equality is a moment, and the next one holds too.** #2429 landed and the alias moved to
+`dpl_9dCmuKBEkyjS3PvHV2de8DDP5zG7`: `target production`, `state READY`, created 2026-12-13T22:21:20Z, ready
+22:23:19Z, `duration.timeToReady = 116,240 ms`, build `bld_r66y1r5hr` (`@vercel/vc-build`, one build), commit
+`cb03f0cad597e4953c3fd875374f3f8e3f4abcc1` on ref `main` (@`dep-ls-now.json`, @`prod-reread-0300.json`
+`reads.inspect` taken 22:29:34Z-22:30:11Z). At that head `/api/health/live` is the same 15 bytes
+(`a29ee2b15c494311`) and `/api/health/ready` the same 491 bytes (`6e27ccfc997ea148`) - `version 51`,
+`tables 154`, the same open `fd930754ba53` / `31e9fec9fa71` revision-drift entry - and `/app/` is the same
+302. So gate == landing == served held at 20:35Z-21:43Z at `68d744da5` and holds again at 22:29Z at
+`cb03f0cad`; no row in this register describes "the" served head past the minute in its own heading. One
+instrument note: `vercel alias ls` returned rc 0 with zero entries matching this alias in that read
+(@`prod-reread-0300.json` `reads.alias_ls`), so the binding is not claimed from it - the deployment's own
+`aliases` field naming the git-main host, plus the GETs above, are the evidence.
+
+**The session cycle is witnessed on production, and revocation is proven by replay.** At
+21:02:27Z-21:03:13Z, against the host above and the tenant the register names: `GET
+/api/health/ready` 200, `POST /api/session` 200 (body keys `expires_at, roles, tenant_id, user_id`),
+`GET /api/session` 200, `GET /api/projects` 200, `DELETE /api/session` 204, `GET /api/session` 401,
+and a replay of the revoked token 401 — so the 401 is server-side revocation, not a jar that stopped
+sending the cookie (@`e2e-login-prod-68d744da5-1797195793.json` `steps`). The issued cookies are
+recorded as `cp_session` HttpOnly length 43 sha256 prefix `3c262f85` and `cubi_csrf` length 43
+prefix `d661bc90`, both expiring 2026-12-14T09:03:02Z, with `value_recorded: false`; the identity is
+recorded as a length and a prefix (`c32d12d7`, 28 chars) plus `password_sha256_prefix8 0ea23c74`. The
+cookie jar was deleted after the run (`jar_removed: true`).
+
+**The environment inventory, which earlier rows could only read as a name list.**
+`GET /v10/projects/prj_E1psnPyPs9doA82oZ4OcmiIqarle/env` at 20:58:04Z returns 57 entries over 24
+distinct keys, 19 of them targeted at `production`
+(@`prod-env-inventory-0250.json`). The production keys are
+`CONSTRUCTION_PM_PUBLIC_ORIGIN`, `CONSTRUCTION_PM_SESSION_SECRET`,
+`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`,
+`PGSSLMODE`, `POSTGRES_DATABASE`, `POSTGRES_HOST`, `POSTGRES_PASSWORD`, `POSTGRES_PRISMA_URL`,
+`POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_USER`, `SUPABASE_ANON_KEY`,
+`SUPABASE_JWT_SECRET`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`; `CONSTRUCTION_PM_DATABASE_URL`,
+`CONSTRUCTION_PM_DB_CONNECT_TIMEOUT`, `CONSTRUCTION_PM_DB_POOL_SIZE`,
+`CUBI_DATABASE_POOLER_HOST` and `CUBI_PREVIEW_USE_CANONICAL_DATABASE` are non-production only.
+**One reading of this inventory is a trap, and the row closes it before anyone falls in:** the
+entries whose `value` is empty are exactly the 11 entries of type `sensitive`, while all 30 `plain`
+and all 16 `encrypted` entries carry a value. Vercel does not return sensitive values to this
+endpoint, so an empty `value` is the API's behaviour, not evidence that
+`CONSTRUCTION_PM_SESSION_SECRET` is unset on production. Only length and a sha256 prefix of whatever
+the API returned were stored, and no raw secret, token or DSN is in any artifact or in this document.
+
+**The throttle branch and the rotation clause are now observed, not inferred.** At
+21:22:44Z-21:23:09Z the same failing `POST /api/session` was sent six times from this client address:
+attempts 1-5 answered 401 `AUTHENTICATION_FAILED` with no `Retry-After`, and attempt 6 answered
+**429 `AUTHENTICATION_THROTTLED` with `Retry-After: 900`**
+(@`prod-throttle-witness-1797196964.json`). While that window was open, three further failing
+requests carried spoofed client headers — `x-real-ip: 203.0.113.9`, then `x-forwarded-for:
+198.51.100.7`, then both together with a two-entry chain — and all three still answered 429 with
+`AUTHENTICATION_THROTTLED` (`spoof_bypassed_throttle: false`). That is the direct test the clause at
+lines 2344-2347 of this document recorded as `BLOCKED-BY-AUTHORIZATION` precisely because it "cannot be
+witnessed read-only" (the same claim repeated at line 872): the platform overwrites the header, so a
+client cannot rotate the throttle key - now observed rather than argued.
+The window this opened runs to 21:38:09Z
+(`expected_unblock_utc`), it belongs to this host's client address, and the recovery check below is
+part of the same witness. Any other line that needs a production login on this host must wait for
+that minute.
+
+**`CONFIGURATION_REQUIRED` is witnessed without touching production.** The bullet at lines 1786-1794
+of the `## 2026-12-11 01:08Z -> 01:59Z` row
+says exercising the missing-configuration branch "means removing runtime configuration from the
+project, which is a production write", and leaves it `BLOCKED-BY-AUTHORIZATION`. The branch is in
+fact reachable with zero production risk: `tests/test_vercel_entrypoints.py` builds the entrypoint
+application with the configuration removed, and asserts readiness answers 503 with exactly
+`{"status": "not_ready", "code": "CONFIGURATION_REQUIRED"}` (:89), that login answers 503 with the
+same code rather than faking a session (:96), and that the app shell never serves workspace HTML
+unconfigured. Eleven tests, 11 passed, 25.96 s at `68d744da5` (@`entrypoint-conf-required-0300.log`).
+The production write stays costed and deliberately unperformed: deleting a production environment
+value to watch a code path would take the live origin down for the window in which it is missing.
+
+**What still is not witnessed, and why the blocker changed shape.** The Summarize divergence row
+(lines 782-860) wanted `store_available` read from the live deployment. The session part is now done
+above; the route itself is still unreached, and the reason is a fact about this blob rather than
+about permission: `/api/projects/<project_id>/p6/summarize` resolves the project before it touches
+the store (`project_lifecycle_routes.py:926`), and the store object is not even read until :943, and the test tenant owns **zero** projects — the
+authorized `GET /api/projects` inside a live production session returned `count 0` at 21:14:43Z
+(@`prod-summarize-witness-1797196471.json`). Reaching the catalogue therefore needs
+`POST /api/projects` first, and at this blob there is no `DELETE` or archive route for a project (the
+only project-level `DELETE` handlers in that file are sub-resources such as
+`…/p6/code-assignments` at :9587), so the created row would be permanent production data. Under the
+owner's own rule — write only what a blocked row genuinely needs, with a backup and a before/after —
+that trade is not made here, and the row stays `DOCUMENTED DIVERGENCE` with the conversion cost now
+stated exactly: one irreversible project row on the production test tenant.
+
+**Recovery after the throttle window.** A correct `POST /api/session` at 21:43:32Z answered **200**, and
+the matching `DELETE /api/session` returned **204** in 2.72 s inside the same 21:43:23Z-21:43:36Z pass,
+followed by `GET /api/session` 401
+`SESSION_REQUIRED`; the same pass read `/api/health/ready` 200 at 21:43:23Z with the identical
+`version 51` / `tables 154` pair and the same open `fd930754ba53` / `31e9fec9fa71` revision-drift entry
+(@`prod-recovery-witness-1797198203.json`). The window opened by the sixth failing attempt expired on
+its own - the request landed 5 minutes 23 seconds after `expected_unblock_utc 2026-12-13T21:38:09Z` -
+and the shared test account is usable again. One limits note on this artifact: the cookie block records
+`cubi_csrf` (length 43, sha256 prefix `31dc2fde`) and no session-cookie fingerprint, because curl writes
+the HttpOnly cookie with a `#HttpOnly_` line prefix that this instrument's parser skips; the
+name-plus-prefix pair for both cookies is the earlier cycle's (@`e2e-login-prod-68d744da5-1797195793.json`).
+
+**Constraints held.** Three session create/revoke cycles against production, nine failing logins, no
+other POST/PUT/PATCH/DELETE to any origin; every other request in this row is an anonymous GET - fourteen
+followed reads, twenty-four uncrossed `--no-location` reads across three hostnames, and six more in the
+re-read after #2429 landed; no project, activity, document or task row created or
+changed; no environment variable created, edited or deleted (the inventory is a read of names,
+types, targets and value hashes); no alias, domain, deployment promotion, rollback or redeploy; no
+secret, token, cookie value or DSN in any artifact or in this document; no force-push and no local
+merge — this row reaches `main` only through its own pull request and the GitHub checks on it.
+
+## 2026-12-13 20:58Z -> 22:20Z — the required-variables table measured against the project: 2 of its 14 names reach production, and the "yes" DSN is satisfied by a fallback the table never names
+
+**Scope and instruments.** The audited section is `## Required environment variables`, lines 38-61 of
+this document as it stands at `68d744da5`: the two intro sentences at :40-41, the table at :43-56 naming
+14 variables over 12 rows, and the closing paragraph at :58-60. One deployed read carries the whole
+factual weight here - `GET /v10/projects/prj_E1psnPyPs9doA82oZ4OcmiIqarle/env` at 20:58:04Z, HTTP 200,
+57 entries over 24 distinct keys (@`prod-env-inventory-0250.json`) - cross-checked against the table by
+`env-doc-vs-deployed.py`, whose output is @`env-doc-vs-deployed-0300.json`. The read is a name/type/target
+listing: 11 of the 57 entries carry `value_is_empty: true` and they are exactly the 11 entries of type
+`sensitive` (all 30 `plain` and all 16 `encrypted` entries carry a recorded length), which is Vercel's
+non-retrievable-secret behaviour and not evidence that anything is unset.
+Only lengths and sha256 prefixes were stored, and nothing from this read reaches this document as a raw
+value. The code side is one window, `src/construction_pm/deployment/production_runtime.py:396-412`, read
+from the checkout at `68d744da5`. No production setting was created, edited or deleted for this row.
+
+**Five of the fourteen names exist on the project at all.** `CONSTRUCTION_PM_DATABASE_URL` (4 entries,
+type `sensitive`, targets `development` + `preview`), `CONSTRUCTION_PM_DB_CONNECT_TIMEOUT` (5 entries,
+`plain`, `preview` only), `CONSTRUCTION_PM_DB_POOL_SIZE` (6 entries, `plain`, `preview` only),
+`CONSTRUCTION_PM_PUBLIC_ORIGIN` (7 entries, `plain`, `preview` + `production`) and
+`CONSTRUCTION_PM_SESSION_SECRET` (7 entries, `sensitive`, `preview` + `production`). **Nine appear in no
+target at all:** `CONSTRUCTION_PM_DB_SCHEMA`, `CONSTRUCTION_PM_INSECURE_COOKIES`, `CUBI_WEB_ROOT`, and all
+six `CUBI_AI_*` names (`CUBI_AI_ENABLED`, `CUBI_AI_BASE_URL`, `CUBI_AI_API_KEY`, `CUBI_AI_MODEL`,
+`CUBI_AI_ACTIONS_ENABLED`, `CUBI_AI_REQUIRE_DISTINCT_APPROVER`). For three of those nine, absence is what the
+table itself sanctions: `CONSTRUCTION_PM_DB_SCHEMA` is `no` with "Empty means the connection default; used
+only to isolate a disposable test schema, never in production" (:50), `CONSTRUCTION_PM_INSECURE_COOKIES` is
+`never in production` at :56, whose purpose cell says the only thing that avoids the flag is "the loopback E2E
+harness ... by constructing settings directly", and `CUBI_WEB_ROOT` is an override with a stated default
+(:55). On the cookie row the table is not merely consistent with the deployment, it is witnessed: inside the
+21:02:27Z-21:03:13Z session pass both `Set-Cookie` lists the live alias emitted carry `secure` (`cp_session`:
+`httponly, max-age, path, samesite, secure`; `cubi_csrf`: `max-age, path, samesite, secure`, with HttpOnly
+deliberately absent so the page can read the token), and the logout pair repeats both lists at length 0
+(@`e2e-login-prod-68d744da5-1797195793.json` `steps.login.set_cookies`, `steps.logout.set_cookies`; the same
+artifact records `cp_session` `http_only: true`, `cubi_csrf` `http_only: false`, both expiring
+2026-12-14T09:03:02Z). The instrument stores attribute *names*, not values, so this row claims `Secure` and
+`SameSite` are emitted and says nothing about which `SameSite` mode. The remaining six are the `CUBI_AI_*`
+names. Each is marked `no`, :51 documents what unset means - "Unset means the deterministic planner runs and
+capability is reported honestly" - and the composition root at `production_composition.py:848-850` enables the
+assistant only when the value strips to one of `1`, `true`, `yes`, under a docstring at :844-845 that says the
+assistant "is provider-free and uses deterministic command parsing" and "is enabled only when
+CUBI_AI_ENABLED=true with a valid action runtime". No target sets any of the six, so on this project the
+planner is not a preview-side fallback but the only assistant that runs anywhere, while the same section still
+lists those names as variables of a running deployment.
+
+**The table's `Required: yes` column contradicts the project it describes.** Three names are marked
+`yes`: `CONSTRUCTION_PM_DATABASE_URL`, `CONSTRUCTION_PM_SESSION_SECRET`, `CONSTRUCTION_PM_PUBLIC_ORIGIN`.
+Two of the three are set on production; the DSN is not. `CONSTRUCTION_PM_DATABASE_URL` exists only on
+`development` and `preview` (its 4 entries, all `sensitive`), and production answers `/api/health/ready`
+200 with `{"components":[{"healthy":true,"name":"database"}]}` (@`prod-witness-0210.json`
+`health_bodies`, re-read 200 at 21:43:23Z with the same shape in @`prod-recovery-witness-1797198203.json`).
+The reconciliation is in the code the table does not cite: `from_environment` resolves the DSN as
+`CONSTRUCTION_PM_DATABASE_URL` **or** `POSTGRES_URL_NON_POOLING` (`production_runtime.py:407-410`), with
+the comment at :401-406 saying the Supabase Vercel integration publishes the shared session-pooler DSN
+under that name and warning not to fall back to `POSTGRES_URL` because it may use transaction pooling.
+`POSTGRES_URL_NON_POOLING` is on the project exactly once, type `encrypted`, targets
+`development` + `preview` + `production`, stored value length 1,348 characters (@`prod-env-inventory-0250.json`;
+length only). So the production runtime is configured through an integration variable that the
+`Required environment variables` section never mentions, and a reader who follows the table literally -
+"Set on the Vercel project (Production, and Preview only if a separate database is used)" (:40) - has the
+relationship backwards: the named variable is the preview-side one, and the integration value is the
+production-side one.
+
+**An absence that predicts a number, and the number agrees.** `CONSTRUCTION_PM_DB_POOL_SIZE` is set on
+`preview` only (6 entries, each a 1-character value) and on no other target, so production takes the
+documented default of 2. Readiness at `68d744da5` reports `"pool":{"idle":1,"live":1,"max":2,"pooled":1}`
+(@`prod-witness-0210.json`). The `max: 2` is the default arriving exactly as the table says it should, and
+it is the one clause of this section that this row can call confirmed end to end.
+`CONSTRUCTION_PM_DB_CONNECT_TIMEOUT` has the same preview-only shape (5 entries, each 2 characters) and no
+observable production consequence was claimed for it here.
+
+**Two of the nineteen production keys are the table's own, so seventeen are undocumented.** Target-shape
+census over the same 57 entries: 36 entries are `preview` only, 2 are `development` only, 3 are `production`
+only, and 16 carry all three targets - so 19
+distinct keys touch production (2 `plain`, 1 `sensitive`, 16 `encrypted`; every one of the 19 has
+`git_branch: null`, i.e. they are project-level rather than branch-scoped — and the contrast is real,
+because 31 of the 57 entries are pinned to a branch name and all 31 are `preview`-only, so branch scope is
+how this project does preview and not how it does production). Three of those 19 production entries carry
+`target: ["production"]` and nothing else — `PGSSLMODE` (`plain`), `CONSTRUCTION_PM_SESSION_SECRET`
+(`sensitive`) and `CONSTRUCTION_PM_PUBLIC_ORIGIN` (`plain`) — while the other 16 each also cover preview and
+development, which is the whole Supabase/Postgres integration block. Those 17 are
+`PGSSLMODE`, the seven `POSTGRES_*`
+keys (`DATABASE`, `HOST`, `PASSWORD`, `PRISMA_URL`, `URL`, `URL_NON_POOLING`, `USER`), the three
+`NEXT_PUBLIC_SUPABASE_*` keys, the six `SUPABASE_*` keys (`ANON_KEY`, `JWT_SECRET`, `PUBLISHABLE_KEY`,
+`SECRET_KEY`, `SERVICE_ROLE_KEY`, `URL`). Project-wide the undocumented count is 19 rather than 17, because
+`CUBI_DATABASE_POOLER_HOST` and `CUBI_PREVIEW_USE_CANONICAL_DATABASE` are set on preview only and are absent
+from the section too - which is also the exact `deployed_undocumented: 19` figure of the cross-check
+artifact (@`env-doc-vs-deployed-0300.json` `summary`). Every entry in the project was created
+between 2026-11-20T04:31:37Z and 2026-11-22T19:26:21Z, so no environment value has been added to this
+project in the three weeks before this read; the inventory is not drifting under the document. This 19 is
+not the `22 read names unlisted` of the `2026-12-12 05:16Z -> 05:45Z` row heading: that count is over
+variable names the *code* reads (@`env-classified-0053.json`, 34 names with a read marker), this one is
+over keys the *project* sets, and the two universes overlap only partly.
+
+**What this row proposes, and what it deliberately does not do.** The table needs one factual correction
+and one addition: the `Required` cell for `CONSTRUCTION_PM_DATABASE_URL` describes a variable the
+production deployment does not set, and `POSTGRES_URL_NON_POOLING` belongs in the section because it is
+what production actually resolves. Rewriting `## Required environment variables` in place is not done
+here: it is the section another line's rows cite by line number (the `2026-12-12 05:16Z -> 05:45Z` row
+pins :38-61 and the `2026-12-11 01:08Z -> 01:59Z` row pins the same head region), and a silent renumbering
+would break those citations. Both options are costed and left to the owner: (a) amend the two cells and
+re-anchor the citing rows in the same PR - a doc-only change with no runtime effect, at the cost of
+touching lines other rows quote; (b) leave the section as written and let this row plus the prior
+`no deployed read` row carry the correction - zero citation churn, at the cost of a table that still reads
+backwards to a new reader. Until the owner picks, this stands as `DOCUMENTED DIVERGENCE`.
+
+**Constraints held.** Read-only throughout: one `GET /v10/projects/.../env`, two `GET /api/health/ready`
+(the second from the recovery pass), one `sed`/`grep` read of this document, one read of
+`production_runtime.py:396-412`. No environment variable was created, edited, promoted or deleted; no
+`PATCH`/`PUT`/`DELETE` was sent to the Vercel API; no raw value, DSN, secret or token appears in any
+artifact or in this row - lengths, types, targets and sha256 prefixes only.

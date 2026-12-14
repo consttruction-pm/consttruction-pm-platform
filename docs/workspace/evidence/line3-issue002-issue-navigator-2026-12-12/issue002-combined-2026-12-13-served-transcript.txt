@@ -1,0 +1,36 @@
+ISSUE-002 served HTTP witness against http://127.0.0.1:4191 at 2026-12-13T17:38:57.691082+00:00
+PASS preview answers /preview/health :: status=200
+PASS an unauthenticated scan is not served a window :: status=401 body={"code": "SESSION_REQUIRED", "retryable": false, "message_key": "error.session.required", "available_actions": []}
+PASS project administrator logs in :: status=303
+PASS login sets the session cookie :: ["cp_session"]
+PASS the session lists its own projects :: CUBI-REF-003,CUBI-REF-002,preview-rps-01,CUBI-REF-001,preview-nse-02
+PASS the second project is created over HTTP :: status=201 body={"context": {"tenant_id": "cubi-preview-tenant", "project_id": "WITNESS-NAV-173857", "revision": 0, "user_id": "preview-admin", "shared_refe
+PASS issue NAV-S-LINKED-173857 stores over HTTP :: status=200 body={"contract_version": "p6-issue-api.v1", "kind": "p6_issue", "scope": {"tenant_id": "cubi-preview-tenant", "project_id": "preview-rps-01", "p
+PASS issue NAV-S-DONE-173857 stores over HTTP :: status=200 body={"contract_version": "p6-issue-api.v1", "kind": "p6_issue", "scope": {"tenant_id": "cubi-preview-tenant", "project_id": "preview-rps-01", "p
+PASS issue NAV-S-OTHER-173857 stores over HTTP :: status=200 body={"contract_version": "p6-issue-api.v1", "kind": "p6_issue", "scope": {"tenant_id": "cubi-preview-tenant", "project_id": "WITNESS-NAV-173857"
+PASS the navigator read answers 200 :: status=200
+PASS the read carries its own contract :: {"contract_version": "p6-issue-navigator.v1", "kind": "p6_issue_navigator", "state": "open"}
+PASS one read lists both projects :: [["CUBI-REF-001", "CUBI-REF-001-ISS-001", "open"], ["CUBI-REF-001", "CUBI-REF-001-ISS-002", "open"], ["CUBI-REF-001", "CUBI-REF-001-ISS-003", "in_progress"], ["CUBI-REF-001", "CUBI-REF-001-ISS-004", "open"], ["CUBI-REF-001", "CUBI-REF-001-ISS-005", "open"], ["CUBI-REF-001", "CUBI-REF-001-ISS-006", "in_progress"]]
+PASS the aggregated rows order by project then issue id :: [["CUBI-REF-001", "CUBI-REF-001-ISS-001", "open"], ["CUBI-REF-001", "CUBI-REF-001-ISS-002", "open"], ["CUBI-REF-001", "CUBI-REF-001-ISS-003", "in_progress"], ["CUBI-REF-001", "CUBI-REF-001-ISS-004", "open"], ["CUBI-REF-001", "CUBI-REF-001-ISS-005", "open"], ["CUBI-REF-001", "CUBI-REF-001-ISS-006", "in_progress"]]
+PASS the default scan is the open vocabulary only :: [["CUBI-REF-001", "CUBI-REF-001-ISS-001", "open"], ["CUBI-REF-001", "CUBI-REF-001-ISS-002", "open"], ["CUBI-REF-001", "CUBI-REF-001-ISS-003", "in_progress"], ["CUBI-REF-001", "CUBI-REF-001-ISS-004", "open"], ["CUBI-REF-001", "CUBI-REF-001-ISS-005", "open"], ["CUBI-REF-001", "CUBI-REF-001-ISS-006", "in_progress"]]
+PASS the scan covers every project the session lists :: scanned=6 listed_after_create=6
+PASS nothing was skipped for a reader that can open them all :: []
+PASS the per-project counts match the rows they describe :: listed_by_project=[{"project_id": "CUBI-REF-001", "count": 8}, {"project_id": "CUBI-REF-002", "count": 8}, {"project_id": "CUBI-REF-003", "count": 8}, {"project_id": "WITNESS-NAV-173857", "count": 1}, {"project_id": "preview-rps-01", "count": 1}] tally={"CUBI-REF-001": 8, "CUBI-REF-002": 8, "CUBI-REF-003": 8, "WITNESS-NAV-173857": 1, "preview-rps-01": 1}
+PASS state=all reveals the resolved record :: status=200 n=27
+PASS state=all reports itself back :: "all"
+PASS one status filter narrows the aggregate to that status :: status=200 rows=[["NAV-S-DONE-173857", "resolved"]]
+PASS the owner column is searchable across projects :: status=200 rows=["NAV-S-OTHER-173857"]
+PASS a named project scopes the scan :: status=200 scanned=1
+PASS an unlisted project answers as its own skip row :: status=200 body={"contract_version": "p6-issue-navigator.v1", "kind": "p6_issue_navigator", "state": "open", "status": null, "scanned_projects": 0, "skipped": [{"project_id": "NAVIGATOR-NOT-A-PROJECT", "error": "PROJ
+PASS an out-of-vocabulary status is refused as INVALID_STATUS_FILTER :: status=400 code=INVALID_STATUS_FILTER
+PASS an out-of-vocabulary state is refused as INVALID_STATE_FILTER :: status=400 code=INVALID_STATE_FILTER
+PASS an out-of-vocabulary priority is refused as INVALID_PRIORITY_FILTER :: status=400 code=INVALID_PRIORITY_FILTER
+PASS an out-of-vocabulary issue_type is refused as INVALID_ISSUE_TYPE_FILTER :: status=400 code=INVALID_ISSUE_TYPE_FILTER
+PASS a meaningless limit falls back to the display bound :: status=200 limit=200 truncated=False
+PASS a limit above the cap is clamped rather than refused :: status=200 limit=1000
+PASS the limit cuts after ordering and says so :: status=200 n=1 truncated=True limit=1
+PASS a limit above the row count does not claim truncation :: status=200 n=27 truncated=False
+PASS a path under the navigator is not silently matched :: status=404 body={"code": "ROUTE_NOT_FOUND", "retryable": false, "message_key": "error.route.not_found", "available_actions": []}
+
+SERVED_WITNESS_SUMMARY checks=32 passed=32 failed=0
+HEAD=9f72ad4da SERVED_EXIT=0

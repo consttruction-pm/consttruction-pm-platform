@@ -52,9 +52,9 @@
    "help_topic": "Scheduling Projects",
    "help_url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/schedulingprojects.htm",
    "evidence": "apps/web/public/features/scheduling/index.html",
-   "status": "WIRED_WRITE",
+   "status": "VERIFIED",
    "source_status": "IMPLEMENTED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "CPM scheduling, critical path, float and multiple float paths."
   },
   {
@@ -66,9 +66,9 @@
    "help_topic": "Tracking",
    "help_url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/tracking.htm",
    "evidence": "apps/web/public/features/project-controls/index.html",
-   "status": "WIRED_WRITE",
+   "status": "VERIFIED",
    "source_status": "IMPLEMENTED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Baselines, variance, progress and data-date control."
   },
   {
@@ -80,9 +80,9 @@
    "help_topic": "Resources",
    "help_url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/resources.htm",
    "evidence": "apps/web/public/features/resources/index.html",
-   "status": "WIRED_WRITE",
+   "status": "VERIFIED",
    "source_status": "IMPLEMENTED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Resource and role registers, assignments and capacity."
   },
   {
@@ -94,9 +94,9 @@
    "help_topic": "Expenses",
    "help_url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/expenses.htm",
    "evidence": "apps/web/public/features/cost/index.html",
-   "status": "WIRED_READ",
+   "status": "VERIFIED",
    "source_status": "PARTIAL",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Cost accounts, expenses and assignment cost roll-ups."
   },
   {
@@ -108,9 +108,9 @@
    "help_topic": "Work Products and Documents",
    "help_url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/work_products_and_documents.htm",
    "evidence": "apps/web/public/features/documents/index.html",
-   "status": "WIRED_READ",
+   "status": "VERIFIED",
    "source_status": "PARTIAL",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Work products, document assignment and review."
   },
   {
@@ -122,9 +122,9 @@
    "help_topic": "Risks (P6 Professional Only)",
    "help_url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/risks.htm",
    "evidence": "apps/web/public/features/risks/index.html",
-   "status": "WIRED_READ",
+   "status": "VERIFIED",
    "source_status": "PARTIAL",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Risk register, scoring and activity linkage."
   },
   {
@@ -136,9 +136,9 @@
    "help_topic": "Print budget reports",
    "help_url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/print_budget_reports.htm",
    "evidence": "apps/web/public/features/reporting/index.html",
-   "status": "WIRED_READ",
+   "status": "VERIFIED",
    "source_status": "PARTIAL",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Report/print field selection and budget reporting."
   },
   {
@@ -152,7 +152,7 @@
    "evidence": "apps/web/public/features/ai-assistant/index.html",
    "status": "VERIFIED",
    "source_status": "CUBI_OWNED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "CUBI-owned assistant surface; it explains project context and never calculates."
   },
   {
@@ -166,7 +166,7 @@
    "evidence": "apps/web/public/solutions/index.html",
    "status": "VERIFIED",
    "source_status": "CUBI_OWNED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Industry and role solutions."
   },
   {
@@ -178,9 +178,9 @@
    "help_topic": "Importing and exporting data - Future period bucket planning FAQ",
    "help_url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/48617.htm",
    "evidence": "apps/web/public/integrations/index.html",
-   "status": "WIRED_READ",
+   "status": "VERIFIED",
    "source_status": "PARTIAL",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Import/export interchange and API integration."
   },
   {
@@ -194,7 +194,7 @@
    "evidence": "apps/web/public/pricing/index.html",
    "status": "VERIFIED",
    "source_status": "CUBI_OWNED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Commercial plans and checkout entry."
   },
   {
@@ -208,7 +208,7 @@
    "evidence": "apps/web/public/resources/index.html",
    "status": "VERIFIED",
    "source_status": "CUBI_OWNED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Guides, documentation and reference material."
   },
   {
@@ -222,7 +222,7 @@
    "evidence": "apps/web/public/documentation/index.html",
    "status": "VERIFIED",
    "source_status": "CUBI_OWNED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Documentation landing."
   },
   {
@@ -236,7 +236,7 @@
    "evidence": "apps/web/public/help/index.html",
    "status": "VERIFIED",
    "source_status": "CUBI_OWNED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Task-oriented help center."
   },
   {
@@ -250,7 +250,7 @@
    "evidence": "apps/web/public/faq/index.html",
    "status": "VERIFIED",
    "source_status": "CUBI_OWNED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Frequently asked questions."
   },
   {
@@ -264,7 +264,7 @@
    "evidence": "apps/web/public/about/index.html",
    "status": "VERIFIED",
    "source_status": "CUBI_OWNED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Company and product background."
   },
   {
@@ -276,9 +276,9 @@
    "help_topic": "Setting up user security (P6 Professional Only)",
    "help_url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/setting_up_user_security.htm",
    "evidence": "apps/web/public/security/index.html",
-   "status": "WIRED_READ",
+   "status": "VERIFIED",
    "source_status": "PARTIAL",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Authentication, permissions and audit posture."
   },
   {
@@ -292,7 +292,7 @@
    "evidence": "apps/web/public/payments/index.html",
    "status": "VERIFIED",
    "source_status": "CUBI_OWNED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Payment processing and invoice information."
   },
   {
@@ -306,7 +306,7 @@
    "evidence": "apps/web/public/contact/index.html",
    "status": "VERIFIED",
    "source_status": "CUBI_OWNED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Sales and support contact."
   },
   {
@@ -320,7 +320,7 @@
    "evidence": "apps/web/public/get-started/index.html",
    "status": "VERIFIED",
    "source_status": "CUBI_OWNED",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Environment selection and onboarding."
   },
   {
@@ -334,7 +334,7 @@
    "evidence": "apps/web/public/privacy/index.html",
    "status": "VERIFIED",
    "source_status": "LEGAL",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Legal privacy statement."
   },
   {
@@ -348,7 +348,7 @@
    "evidence": "apps/web/public/terms/index.html",
    "status": "VERIFIED",
    "source_status": "LEGAL",
-   "browser": "",
+   "browser": "public-site-responsive",
    "note": "Legal terms of service."
   },
   {
@@ -373,11 +373,11 @@
    "kind": "workspace_page",
    "help_topic": "Working with Toolbars and Menus",
    "help_url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/workingwithtoolbarsandmenus.htm",
-   "evidence": "apps/web/src/workspace-view.test.ts",
+   "evidence": "apps/web/src/workspace-desktop-shell.test.ts",
    "status": "VERIFIED",
    "source_status": "IMPLEMENTED",
    "browser": "preview-e2e",
-   "note": "Active-window-aware menu registry with stable command IDs."
+   "note": "Active-window-aware menu registry with stable command IDs; seven menus on the current baseline (the project-scoped Organization menu is owned by open PR #2175)."
   },
   {
    "environment": "engineering",
@@ -387,11 +387,11 @@
    "kind": "workspace_page",
    "help_topic": "Customizing Toolbars",
    "help_url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/customizingtoolbars.htm",
-   "evidence": "apps/web/src/workspace-visual-demo.test.ts",
+   "evidence": "apps/web/src/workspace-toolbars.test.ts",
    "status": "WIRED_READ",
    "source_status": "PARTIAL",
    "browser": "",
-   "note": "Toolbar families with icons, tooltips and keyboard access."
+   "note": "One command toolbar with ten Activities families, 57 command buttons (46 enabled, 11 disabled with a reason), icons, tooltips and keyboard access; chart-local controls and two mirrored tool rails."
   },
   {
    "environment": "engineering",
@@ -938,6 +938,20 @@
    "source_status": "PARTIAL",
    "browser": "",
    "note": "Global, EPS and project activity codes."
+  },
+  {
+   "environment": "engineering",
+   "page_id": "ENG-WS-AI-WORKBENCH",
+   "page": "/ai-workbench/",
+   "surface": "AI Workbench",
+   "kind": "workspace_page",
+   "help_topic": "",
+   "help_url": "",
+   "evidence": "apps/web/ai-workbench.html",
+   "status": "VERIFIED",
+   "source_status": "CUBI_OWNED",
+   "browser": "",
+   "note": "Deterministic CUBI command panel and five studios over the canonical risk, schedule and analysis services for the pinned project revision. Reached from Enterprise; the document has no third-party assistant runtime."
   }
  ],
  "fields": [
@@ -1138,6 +1152,7 @@
   "ENG-WS-OBS",
   "ENG-WS-UDF",
   "ENG-WS-STEPS",
-  "ENG-WS-ACTIVITY-CODES"
+  "ENG-WS-ACTIVITY-CODES",
+  "ENG-WS-AI-WORKBENCH"
  ]
 }
