@@ -1,0 +1,30 @@
+root C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc25
+scanned files 34 | cites 507 | code-file cites 361 | prose cites 146 | code-span mentions skipped 46
+tally: AGREE=55  ANCHOR-AGREE=75  GROUP=24  NO-QUOTE=207  NOT-IN-CORPUS=146
+code-file tally: AGREE=37  ANCHOR-AGREE=35  GROUP=14  NO-QUOTE=149  NOT-IN-CORPUS=126
+
+=== 1. code-file cites the checker convicts today ===
+convicting code rows: 0 of 361 code cites
+blind cites (NO-QUOTE or NOT-IN-CORPUS in code files): 275
+
+=== 2. page claims in code the checker cannot see ===
+OK           scenario_merge.py:380 cites p.25  truth p.25   at l15678 band 15673-15680 | SCENARIO_NOT_A_REFLECTION guard
+OK           scenario_merge.py:2250 cites p.25  truth p.25   at l15689 band 15689-15691 | grid line for a whole-record row
+OK           scenario_merge.py:2136 cites p.25  truth p.25   at l15698 band 15698-15699 | rows that hide all their details
+OK           scenario_merge.py:581 cites p.24  truth p.24   at l15648 band 15648-15649 | orphaned source link
+OK           scenario_merge.py:636 cites p.24  truth p.24   at l15657 band 15657-15658 | EPS-node create authority
+UNANCHORED   scenario_merge.py:210 cites p.25  truth p.25   at l15690 | DUPLICATE_REASON message (operator-visible, carries no band)
+OK           scenario_merge.py:413 cites p.25  truth p.25   at l15684 band 15684-15684 | checkout refusal
+OK           scenario_merge.py:990 cites p.25  truth p.25   at l15698 band 15698-15699 | hidden date fields
+OK           scenario-merge-dialog.ts:692 cites p.25  truth p.25   at l15689 band 15689-15691 | band box anchor
+OK           scenario_api.py:38 cites p.24  truth p.24   at l15642 band 15642-15643 | module docstring, Source Project column
+OK           scenario_api.py:90 cites p.24  truth p.24   at l15642 band 15642-15643 | SCENARIO_SOURCE_LINKS_VERSION
+OK           scenario_api.py:332 cites p.24  truth p.24   at l15621 band 15621-15621 | OBS carried from the source
+OK           scenario_api.py:475 cites p.24  truth p.24   at l15642 band 15642-15643 | source_links docstring
+OK           scenario_api.py:519 cites p.24  truth p.24   at l15648 band 15648-15649 | orphaned link in source_links
+OK           scenario_api.py:535 cites p.24  truth p.24   at l15642 band 15642-15643 | unlinked vs no answer
+
+sites: 15  ok=14 drift=0 unanchored=1 band-mismatch=0 not-found=0
+
+=== 3. quoted Help wording inside code, paired with the cite that precedes it on the line ===
+quoted fragments that resolve in the corpus: 4 | paraphrases with no corpus sentence: 3 | drifting cites: 0

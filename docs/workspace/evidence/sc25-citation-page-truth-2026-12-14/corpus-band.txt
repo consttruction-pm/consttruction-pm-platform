@@ -1,0 +1,69 @@
+=== band 15640-15720 with the page each line prints on ===
+l15641 p24/61: 4.    Use the        and          buttons to move the field's position.
+l15642 p24/61: 5.    Click OK. The system responds by displaying the name of the Project ID in the Source
+l15643 p24/61: Project field of reflection projects. Note that this field is read-only.
+l15645 p24/61: Q. Can I have multiple reflections pointing to the same source project?
+l15646 p24/61: A. Yes.
+l15648 p24/61: Q. What happens to the reflection when I delete the source project?
+l15649 p24/61: A. The link is deleted from the source project field in the reflection.
+l15651 p24/61: Q. Why don't I see the Create Reflection menu option when I right click on a project?
+l15652 p24/61: A. The right click option is hidden when any of the following is true:
+l15653 p24/61: •     A group band node is selected
+l15654 p24/61: •     More than one project is selected
+l15656 p24/61: Q. Why is the Create Reflection menu option disabled when I right click on a project?
+l15657 p24/61: A. The Create Reflection menu option is disabled when you do not have access to create
+l15658 p24/61: projects within the EPS node.
+l15663 p24/61: Help
+l15664 p24/61: G57535-02                                                                                                     October 9, 2026
+l15665 p24/61: Copyright © 1999, 2026, Oracle and/or its affiliates.                                                          Page 24 of 61
+l15666 p25/61: Chapter 6
+l15667 p25/61: Scheduling Projects
+l15671 p25/61: Q. Why don't I see the Merge Reflection into Source Project menu option when I right
+l15672 p25/61: click on a reflection project?
+l15673 p25/61: A. The right click option is hidden when any of the following is true:
+l15674 p25/61: •     A group band node is selected
+l15675 p25/61: •     More than one project is selected
+l15676 p25/61: •     A non-reflection project is selected (that is the project does not contain a source project
+l15677 p25/61: field value)
+l15678 p25/61: •     The selected project contains a source project field value, but it does not have a what-if
+l15679 p25/61: status
+l15680 p25/61: •     The selected project has a what-if status but it does not contain a source project field value
+l15682 p25/61: Q. Why is the Merge Reflection into Source Project disabled?
+l15683 p25/61: A. The right click option is disabled when any of the following is true:
+l15684 p25/61: •     The source project has been checked out
+l15685 p25/61: •     The source project and/or the reflection has been opened in Exclusive mode by another
+l15686 p25/61: user
+l15687 p25/61: •     You do not have super user privileges to both the source project and the reflection
+l15689 p25/61: Q. What happens when there are duplicate records for resources?
+l15690 p25/61: A. The resources will not be updated. You will have to update the resources in the source
+l15691 p25/61: project manually.
+l15693 p25/61: Q. What happens if the merge fails?
+l15694 p25/61: A. The system responds with a message that the merge process failed, creating the
+l15695 p25/61: prmReflectionMerge.log file in the temporary directory, and notifying of log file's location.
+l15697 p25/61: Q. How are changes to dates handled?
+l15698 p25/61: A. Scheduling related date fields are not shown in the preview but may be updated upon
+l15699 p25/61: merging changes.
+l15701 p25/61: Q. How are baselines handled when the "Replace reflection" option is used?
+l15702 p25/61: A. The new reflection will be created with the same baselines that were in the original
+l15703 p25/61: reflection.
+l15706 p25/61: Scheduling Projects
+l15708 p25/61: Scheduling projects
+l15709 p25/61: Your project schedule can be calculated one of two ways: when you choose the Schedule
+l15710 p25/61: command or each time you make a change that affects schedule dates.
+l15711 p25/61: The Critical Path Method (CPM) scheduling technique is used to calculate project schedules.
+l15712 p25/61: CPM uses activity durations and relationships between activities to calculate the project
+l15713 p25/61: schedule.
+l15716 p25/61: Help
+l15717 p25/61: G57535-02                                                                                                    October 9, 2026
+l15718 p25/61: Copyright © 1999, 2026, Oracle and/or its affiliates.                                                         Page 25 of 61
+l15719 p26/61: Chapter 6
+l15720 p26/61: Scheduling Projects
+
+=== lines 15300-15720 mentioning hidden / What-If / source link ===
+l15359 p19/61: 3.    Has a what-if status.
+l15595 p23/61: A Reflection project is a copy of an active project that can be used for what-if analysis.
+l15596 p23/61: However, unlike a standard what-if project, a Reflection offers the capability to review all
+l15652 p24/61: A. The right click option is hidden when any of the following is true:
+l15673 p25/61: A. The right click option is hidden when any of the following is true:
+l15678 p25/61: •     The selected project contains a source project field value, but it does not have a what-if
+l15680 p25/61: •     The selected project has a what-if status but it does not contain a source project field value

@@ -971,9 +971,9 @@ be updated…"), the failed-merge answer (15694, "The system responds with a mes
 failed, creating the…"), the scheduling-date answer (15698, "Scheduling related date fields are not shown in the
 preview but may be updated upon merging changes"), and the merge-disable list (15682-15687, including "You do
 not have super user privileges to both the source project and the reflection" at 15687 and "The source project
-has been checked out" at 15684). The genuinely-p.24 content stays p.24 and was left alone: the create-hide
-conditions (15651-15658), several reflections per source (15645-15646), and the source-delete rule
-(15648-15649).
+has been checked out" at 15684, and both answers are printed p.25 at 15684-15687. The content that
+genuinely stays p.24 at 15645-15658 was left alone: the create-hide conditions (15651-15658), several
+reflections per source (15645-15646), and the source-delete rule (15648-15649).
 
 **What moved.** Five strings — `scenario_diff.py:356,1009,1111` and `scenario_merge.py:178,1656` — plus the
 comments and docstrings that quote those same sentences (`scenario_diff.py:14,122,247,268`;
@@ -1045,11 +1045,12 @@ the file can confirm.
 ### SC-16 — p.23's risk answer is cited on the page that prints it (note text, 2026-12-10)
 
 **Why this unit existed.** `NOT_COMPARED_DOMAINS["risks"]` said only that the risk register is not merged, and it
-cited **p.22**. Measured by footer rather than remembered: the Keep/Delete check boxes are printed on p.22 (corpus
-15542, 15544, under the `Page 22 of 61` footer at 15554), while the risk sentence itself is the bullet at corpus
-**15563-15566** — "Mark the Keep reflection checkbox if you want to keep a record of Risk data. Otherwise, Risk
-data for the Reflection project will be lost since Risks data is not merged (the source project's Risk data
-remains unchanged)" — which sits above the `Page 23 of 61` footer at 15610. So the note both cited the wrong page
+cited `p.22`. Measured by footer rather than remembered: the
+Keep/Delete check boxes are printed on p.22 at corpus 15542-15544, under the `Page 22 of 61` footer at 15554,
+while the risk sentence itself is the bullet at corpus **15563-15566** — "Mark the Keep reflection checkbox if
+you want to keep a record of Risk data. Otherwise, Risk data for the Reflection project will be lost since Risks
+data is not merged (the source project's Risk data remains unchanged)" — printed p.23 at 15563-15566, above
+the `Page 23 of 61` footer at 15610. So the note both cited the wrong page
 and served only one of the two answers that page gives: the second clause, that the reflection's own risk record
 is lost unless the reflection is kept, was nowhere in the product. SC-16 is that correction and that clause, on
 `line2/scenario-risk-record-p23-2026-12-10`, squash-merged as `c1c5e5b57`.
@@ -1242,21 +1243,22 @@ a reclassified cost, and the reason is costed in DEC-018 rather than left implic
 
 **Why this unit exists.** SC-20's quote check re-ran `audit-help-citations2.py` and three citation/quote pairs still
 disagreed on current main. All three share one shape: the sentence *"By default, if there are any activities with
-changes, all activity check boxes will be marked"* is cited across this surface as **p.21** (and once as **p.20**),
-and the Copy-Baselines sentence as **p.19**. SC-14 applied a footer measurement to the p.24→p.25 drift; this unit
+changes, all activity check boxes will be marked"* is cited across this surface as `p.21` (and once as `p.20`),
+and the Copy-Baselines sentence as `p.19`. SC-14 applied a footer measurement to the `p.24`→`p.25` drift; this unit
 applies the same method to the selection and creation citations, and to the one place that names a dialog the Help
 never names.
 
 **The measured authority.** In `docs/reference/help/engineering-v26/pages.txt` the `Page 21 of 61` footer sits at
 line **15501** and the `Page 22 of 61` footer at **15554**, so the Note bullet at **15508-15509** — the sentence
-above, quoted verbatim by the tests, the modules and the dialog — is printed **p.22**, not p.21. The genuinely-p.21
+above, quoted verbatim by the tests, the modules and the dialog — is printed p.22 at 15508-15509, not `p.21`. The genuinely-p.21
 sentences stay p.21 and were not touched: *"check boxes appear in the Merge column for activity rows"*
 (**15492-15493**) and *"You will also need superuser access to the source project"* (**15468**). The `Page 20 of 61`
 footer is at **15450** and the `Page 19 of 61` footer at **15392**, so the Create-Reflection procedure with
 *"mark checkbox(s) in the Copy column of the Copy Baselines dialog box"* (**15418-15424**, the phrase at **15423**)
-is printed **p.20**, while p.19 holds *"A reflection is a copy of a project"* (15355) and the five-step workflow
-(15376-15380) — which is why the ranges *p.19-20* elsewhere are correct and stayed. The CSH wording *"Since all
-check boxes are selected by default"* is at **33857**, under the `Page 113 of 187` footer at **33896**.
+is printed **p.20** at 15418-15424, while p.19 holds *"A reflection is a copy of a project"* (15355) and the
+five-step workflow (15376-15380) — which is why the ranges *`p.19-20`* elsewhere are correct and stayed. The CSH
+wording *"Since all check boxes are selected by default"* is printed p.113 of 187 at 33857, under the
+`Page 113 of 187` footer at **33896**.
 
 **What moved.** 24 rules across 10 files (19 in this pass, 5 in the completeness pass below): `tests/test_scenario_merge.py:270,274`, `tests/test_scenario_diff.py:675,909`,
 `tests/test_scenario_service.py:538`, `src/construction_pm/scenario_merge.py:19,1078`, `src/construction_pm/scenario_diff.py:253`,
@@ -1569,3 +1571,79 @@ normalized reads, which is the hazard closed. The SC-22 count delta in section 3
 SC-23's committed `census.txt` stays the artifact of its own tree and checker state, hazard comparison
 included; the census beside this entry is the post-fix state. The corpus, the controls fixture, and every
 unit's pins are untouched.
+
+### SC-25 — the sheet over the memory: four measured page drifts in code, and a corpus band for every surviving claim (audit, 2026-12-14)
+
+**Why this unit exists.** SC-09 recorded an off-by-one and deliberately left it for "the next unit that touches that
+file": the merge module citing `p.24` for sentences the v26 sheet prints on `p.25`. SC-22, SC-23 and SC-24 each
+re-counted the census, saw the same eleven DISAGREE rows in the audit log, and carried them forward untouched,
+because each row asserts a page an earlier unit remembered rather than one its own code depends on. Nothing read the
+code's page claims at all. This unit measures both populations against the sheet's own `Page N of M` footers and
+corrects what the measurement convicts.
+
+**The blind spot, counted before it is fixed.** `docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/audit-code-cites.py`
+runs SC-22's committed checker (blob `44f19d28`, verified identical in both trees) over the base tree `25f96e7ee`:
+34 files, 505 cites, 361 of them in `.py`/`.ts`/`.mjs`. Of those 361 code cites, the number the checker convicts is
+zero — no DISAGREE, no ANCHOR-DISAGREE, no AMBIGUOUS — and 288 sit in NO-QUOTE or NOT-IN-CORPUS. The cause is
+structural, not careless writing: a comment that names a Help sentence in its own words pairs with nothing, so the
+checker never reaches a page comparison, and a wrong page in a source comment cannot redden any gate.
+
+**Pass 2 replaces curation with a measurement.** Fifteen code sites are recorded as (file, a marker inside the
+comment, the Help sentence the comment is talking about); the script reads the page the comment cites from the
+comment's own bytes and the page the sentence prints from the footers. On the base tree it reports four drifts and
+eleven claims that are right but unrepeatable. The four are `src/construction_pm/scenario_merge.py:380`, `:2136`,
+`:2250` and `apps/web/src/scenario-merge-dialog.ts:692`; each cited `p.24`, and the sentences they name print p.25 at corpus 15673-15680 (the hide
+reasons), p.25 at 15689-15691 (the duplicate-record answer) and p.25 at 15698-15699 (the scheduling dates). Each correction carries its band on the same physical line as its cite, which is the pairing contract
+`anchor_for` enforces, so the site is guarded from this commit on. On the patched tree the same table reports 14 OK
+and one UNANCHORED, and that one is a decision rather than an oversight: `DUPLICATE_REASON` at
+`src/construction_pm/scenario_merge.py:210` is an operator-visible refusal string, and an internal corpus line number
+does not belong inside a warning a user reads.
+
+**Pass 3 needs no table.** Every code line whose cite sits beside a quotation of twenty characters or more is
+resolved against the corpus and paired with the preceding cite. Seven such fragments exist in the blind population,
+four resolve to a printed sentence, three are paraphrases that name no sentence, and the drifting count is zero in
+both trees — so the refusal clause strings the surface shows an operator (for example the EPS-node create rule at
+corpus 15657-15658 and the Exclusive-mode rule at 15685-15686) agree with the pages they claim.
+
+**The audit log's asserted pages get bands; its reported wrong pages become mentions.** Five regions carried
+assertive page claims with no repeatable measurement: the SC-14 authority paragraph, which said the
+`has been checked out` answer was `p.24` when both answers print p.25 at 15684-15687; the SC-16 paragraph, which
+reported the risk sentence as `p.22` when that bullet prints p.23 at 15563-15566; and three SC-21 paragraphs, whose
+default-checkbox sentence prints p.22 at 15508-15509, whose reflection-default sentence prints p.20 at 15418-15424,
+and whose Clear-All wording prints p.113 of 187 at 33857. The rule applied is the one the checker can execute: a
+page this unit asserts is written as cite-then-band on one line, and a page an earlier unit got wrong is written as a
+mention inside backticks, because `in_code_span` skips quoted code spans in markdown — the sentence still names the
+old number for the reader, and stops testifying for it. In the `.py` and `.ts` files backticks protect nothing, which
+is why the code corrections carry bands rather than formatting.
+
+**SC-24's read-normalization control was re-baselined, deliberately and in writing.** Its negative half required
+exactly three rows to move when the pre-fix read is restored: the `p.114` cite at
+`apps/web/src/scenario-difference-report.ts:702` and two `p.22` cites at `docs/audit/fix-log-scenario.md:1048`. This
+unit anchored those `:1048` rows, so no DISAGREE row is left there to move, and the control now names the one row that
+still observes the seam. The requirement did not soften: the fixed half still demands zero verdict differences between
+an LF tree and a CRLF tree, and the negative half still demands a named red. The seam is unchanged, the hazard is
+still detectable, and the change is recorded in the control's own comment.
+
+**Verification (measured on this tree, 2026-12-14).** `py_compile` clean on `scenario_merge.py` and `scenario_api.py`.
+`pytest tests -k scenario` with this worktree on `PYTHONPATH`: 183 passed, 43 skipped, 8412 deselected in 301.14 s.
+The gates over this tree: `check-anchor-widening.py` sees 507 rows under both checker blobs and moves exactly the one
+SC-22 row at `docs/audit/fix-log-scenario.md:451`; `check-pairing-controls.py` 31 of 31; `check-controls-mutation.py`
+detects all 17 mutants; `check-read-normalization.py` 0 moved under the fix and 1 under the restored read. The
+conviction population: 11 rows on the base tree, 0 on this one (`drill-disagree-base.out` and `drill-disagree.out`).
+The census (`census-sc25.py`) attributes every tally delta row by row over the final tree: 505→507 cites,
+DISAGREE −11, ANCHOR-AGREE +30, AGREE −3, GROUP −1, NO-QUOTE −11, NOT-IN-CORPUS −2, skipped code-span mentions
+30→46. In the code files, where line numbers are stable because each edit replaced text line-for-line, 11 rows moved
+verdict into ANCHOR-AGREE and 4 left and re-entered — the four being the drift sites, one of which sits a line lower
+(`:2136` → `:2137`) after its band was written — so the code-file anchor population goes 20→35 with its convictions
+still at zero. In the audit log, compared as a multiset with the line dropped because its prose was rewritten, the
+eleven DISAGREE rows are gone, one AGREE and one GROUP row went into backticks, and fifteen ANCHOR-AGREE rows
+arrived: seven from the corrected paragraphs and eight from this entry, which states its own pages cite-then-band for
+exactly the reason the rule exists. No row is unexplained in either direction.
+
+**What this unit does not claim.** It does not make the code's page claims machine-guarded as a class. 275 code cites
+are still blind on this tree across 22 files, and `blind-code-cites.txt` beside this entry lists them per file with
+their line numbers, marking the 66 whose line begins inside a string literal reaching an operator or an assertion —
+that list is the population a follow-up unit anchors, and it is not a claim that this unit verified them. It changes no behavior, no runtime string, no test, and no
+decision row: the corpus, the checker, and the registers are untouched apart from the control note above. The
+`p.19-20` ranges the SC-21 entry left standing remain standing — they were measured correct and a range cite is not a
+drift.
