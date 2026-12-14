@@ -1,0 +1,229 @@
+corpus lines: 43090 | booklet sizes present in footers: [3, 5, 6, 16, 18, 28, 31, 48, 49, 61, 66, 68, 79, 93, 187]
+pages requested: [22, 23, 24, 25] | pages of that booklet present: 61 (range 1..61)
+footer lines for this booklet: 61
+
+=== printed page 22 of 61 : 53 corpus lines (15502..15554)
+   15502  Chapter 6
+   15503  Creating and Using Reflections
+   15504  
+   15505  
+   15506  
+   15507  Note
+   15508  •     By default, if there are any activities with changes, all activity check boxes will be
+   15509  marked.
+   15510  •     Marking or clearing an activity check box in the Activity grouping has a
+   15511  corresponding affect in the Subject Area grouping even though the check boxes
+   15512  are not available. Ensure the Activity radio button is marked if you need to
+   15513  understand or change which activities are to be merged.
+   15514  
+   15515  
+   15516  
+   15517  1.    In the Group Changes By, choose how you would like group the changes.
+   15518  2.    If you choose Activity in step 1, select activities to be merged by marking the appropriate
+   15519  Merge checkbox in the Merge column.
+   15520  
+   15521  
+   15522  Tip
+   15523  If the application has detected activities that have changed, two buttons will be
+   15524  enabled: Select All and Clear All. You can use these buttons to save time if you have
+   15525  a lot of activities to consider. For example, suppose you knew that there were only two
+   15526  activities that should be merged out of a large number of changed activities. In this
+   15527  example, you could save time by clicking the Clear All and then marking only the two
+   15528  that should be merged.
+   15529  
+   15530  
+   15531  
+   15532  Determine actions the application should take prior to merging
+   15533  Under Prior to merging, mark the appropriate check box.
+   15534  1.    Mark the Create a copy of the source project as a baseline if you would like to create a
+   15535  baseline in the source project with the name of the project with - Bx appended to it, where
+   15536  x is an incremented number.
+   15537  2.    Mark the Create a backup file of source project if you would like export the project to
+   15538  an .xer file. You could use this file to rollback the source project after the merge.
+   15539  
+   15540  Determine actions the application should take after merging
+   15541  Under After merging, mark the appropriate check box.
+   15542  1.    Mark the Keep reflection check box if you would like the application to keep the reflection
+   15543  in the EPS after the reflection is successfully merged.
+   15544  2.    Mark the Delete reflection check box if you would like the application to delete the
+   15545  reflection from the EPS after the reflection is successfully merged.
+   15546  3.    Mark the Replace reflection checkbox if you would like to replace the reflection with an
+   15547  updated reflection based on the current data in the source project after the merge.
+   15548  
+   15549  
+   15550  
+   15551  
+   15552  Help
+   15553  G57535-02                                                                                                         October 9, 2026
+   15554  Copyright © 1999, 2026, Oracle and/or its affiliates.                                                              Page 22 of 61
+
+=== printed page 23 of 61 : 56 corpus lines (15555..15610)
+   15555  Chapter 6
+   15556  Creating and Using Reflections
+   15557  
+   15558  
+   15559  
+   15560  Note
+   15561  •    If you choose the Replace reflection option, the new reflection will be created
+   15562  with the same baselines that were in the original reflection.
+   15563  •    When connected to a P6 EPPM database: Mark the Keep reflection checkbox
+   15564  if you want to keep a record of Risk data. Otherwise, Risk data for the
+   15565  Reflection project will be lost since Risks data is not merged (the source
+   15566  project's Risk data remains unchanged).
+   15567  
+   15568  
+   15569  Merge the changes
+   15570  If for whatever reason, you decide not to merge the changes in the Reflection into the Source
+   15571  project, click Cancel and no changes will be made to the source project.
+   15572  Otherwise, click Merge Changes to merge the changes into the source project.
+   15573  
+   15574  
+   15575  Note
+   15576  •    We suggest opening and scheduling the source project after merging changes into
+   15577  it.
+   15578  •    When you export resource assignments to an XLSX file, only the lowest level of
+   15579  cost accounts associated with resource assignments is exported to the XLSX file.
+   15580  For example, assume your cost account hierarchy has a cost account named CA,
+   15581  with a subordinate level named CA.A. If you assign the cost account CA.A to a
+   15582  resource assignment, when you export resource assignments to an XLSX file, the
+   15583  XLSX file displays "A" as the cost account, not "CA.A." If you then import this
+   15584  XLSX file to the same project in P6 Professional, in some cases, a duplicate
+   15585  resource assignment will be created that lists "A" as the assigned cost account for
+   15586  the duplicate resource assignment.
+   15587  
+   15588  
+   15589  
+   15590  Using Reflection projects and Activity Owner features to collect and review
+   15591  activity status (P6 EPPM Only)
+   15592  The Reflection project and Activity Owner features can be used together to collect and review
+   15593  activity progress information from project team members who are not assigned as activity
+   15594  resources.
+   15595  A Reflection project is a copy of an active project that can be used for what-if analysis.
+   15596  However, unlike a standard what-if project, a Reflection offers the capability to review all
+   15597  changes and specify which, if any, should be merged into the active source project.
+   15598  An Activity Owner who has Contributor module access (defined in P6) and the required
+   15599  security privileges can update the activity's status and other details in P6. By offering an
+   15600  Activity Owner OBS access to a Reflection project, rather than its associated active source
+   15601  project, Project Managers can collect the data they require and have the ability, through a
+   15602  review process, to ensure data integrity for the active project.
+   15603  To implement these activity status reporting and review capabilities, do the following:
+   15604  •     For the appropriate users, grant the required Contributor module access (assigned using
+   15605  P6), OBS access, and security privileges. Ensure that these users have access only to the
+   15606  
+   15607  
+   15608  Help
+   15609  G57535-02                                                                                                      October 9, 2026
+   15610  Copyright © 1999, 2026, Oracle and/or its affiliates.                                                           Page 23 of 61
+
+=== printed page 24 of 61 : 55 corpus lines (15611..15665)
+   15611  Chapter 6
+   15612  Creating and Using Reflections
+   15613  
+   15614  
+   15615  OBS associated with the Reflection project. If an activity owner is granted OBS access to
+   15616  the source project, their changes will be incorporated into the active project without the
+   15617  review opportunity that a Reflection project provides. So that they can edit activities for
+   15618  which they are designated as Owner, team members must be granted the required project
+   15619  privileges.
+   15620  •     Designate owners for activities.
+   15621  •     Create the Reflection project, assigning it to the appropriate OBS.
+   15622  •     Review and merge changes from the Reflection project to the source project.
+   15623  
+   15624  
+   15625  Note
+   15626  Regardless of security privilege settings, users with Contributor module access
+   15627  (assigned using P6) can not add, delete, or edit WBS elements and they can not
+   15628  add or delete activities or delete resource assignments.
+   15629  
+   15630  
+   15631  
+   15632  Frequently asked questions about reflections
+   15633  Q. Can I view the link in the reflection to the source project?
+   15634  A. Yes. Use the following procedure to view the link
+   15635  1.    From the Enterprise menu, select Projects.
+   15636  2.    From the View menu, select Columns, then select Customize.
+   15637  
+   15638  3.    In the General section of the Available Options column, select Source Project and click
+   15639  to move the Source Project field into the Selected Options column.
+   15640  
+   15641  4.    Use the        and          buttons to move the field's position.
+   15642  5.    Click OK. The system responds by displaying the name of the Project ID in the Source
+   15643  Project field of reflection projects. Note that this field is read-only.
+   15644  
+   15645  Q. Can I have multiple reflections pointing to the same source project?
+   15646  A. Yes.
+   15647  
+   15648  Q. What happens to the reflection when I delete the source project?
+   15649  A. The link is deleted from the source project field in the reflection.
+   15650  
+   15651  Q. Why don't I see the Create Reflection menu option when I right click on a project?
+   15652  A. The right click option is hidden when any of the following is true:
+   15653  •     A group band node is selected
+   15654  •     More than one project is selected
+   15655  
+   15656  Q. Why is the Create Reflection menu option disabled when I right click on a project?
+   15657  A. The Create Reflection menu option is disabled when you do not have access to create
+   15658  projects within the EPS node.
+   15659  
+   15660  
+   15661  
+   15662  
+   15663  Help
+   15664  G57535-02                                                                                                     October 9, 2026
+   15665  Copyright © 1999, 2026, Oracle and/or its affiliates.                                                          Page 24 of 61
+
+=== printed page 25 of 61 : 53 corpus lines (15666..15718)
+   15666  Chapter 6
+   15667  Scheduling Projects
+   15668  
+   15669  
+   15670  
+   15671  Q. Why don't I see the Merge Reflection into Source Project menu option when I right
+   15672  click on a reflection project?
+   15673  A. The right click option is hidden when any of the following is true:
+   15674  •     A group band node is selected
+   15675  •     More than one project is selected
+   15676  •     A non-reflection project is selected (that is the project does not contain a source project
+   15677  field value)
+   15678  •     The selected project contains a source project field value, but it does not have a what-if
+   15679  status
+   15680  •     The selected project has a what-if status but it does not contain a source project field value
+   15681  
+   15682  Q. Why is the Merge Reflection into Source Project disabled?
+   15683  A. The right click option is disabled when any of the following is true:
+   15684  •     The source project has been checked out
+   15685  •     The source project and/or the reflection has been opened in Exclusive mode by another
+   15686  user
+   15687  •     You do not have super user privileges to both the source project and the reflection
+   15688  
+   15689  Q. What happens when there are duplicate records for resources?
+   15690  A. The resources will not be updated. You will have to update the resources in the source
+   15691  project manually.
+   15692  
+   15693  Q. What happens if the merge fails?
+   15694  A. The system responds with a message that the merge process failed, creating the
+   15695  prmReflectionMerge.log file in the temporary directory, and notifying of log file's location.
+   15696  
+   15697  Q. How are changes to dates handled?
+   15698  A. Scheduling related date fields are not shown in the preview but may be updated upon
+   15699  merging changes.
+   15700  
+   15701  Q. How are baselines handled when the "Replace reflection" option is used?
+   15702  A. The new reflection will be created with the same baselines that were in the original
+   15703  reflection.
+   15704  
+   15705  
+   15706  Scheduling Projects
+   15707  
+   15708  Scheduling projects
+   15709  Your project schedule can be calculated one of two ways: when you choose the Schedule
+   15710  command or each time you make a change that affects schedule dates.
+   15711  The Critical Path Method (CPM) scheduling technique is used to calculate project schedules.
+   15712  CPM uses activity durations and relationships between activities to calculate the project
+   15713  schedule.
+   15714  
+   15715  
+   15716  Help
+   15717  G57535-02                                                                                                    October 9, 2026
+   15718  Copyright © 1999, 2026, Oracle and/or its affiliates.                                                         Page 25 of 61
+

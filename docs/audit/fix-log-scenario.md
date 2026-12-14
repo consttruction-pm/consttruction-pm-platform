@@ -1793,3 +1793,84 @@ none of the 19: it makes them visible so that an anchoring unit can answer them,
 deferred. It does not teach the rule which booklet a plural citation names, although one measured line shows why
 that matters; that is a rule change of its own. And `pages N-M` stays unread by design, listed rather than silently
 omitted.
+
+### SC-28 — the plural citations get their corpus address: 18 anchored, 1 proven to belong to another booklet (audit, 2026-12-14)
+
+**Why this unit exists.** SC-27 widened the judge rule and stopped there on purpose: it made `pp.24-25` readable and
+left all 19 of the positions it revealed blind — 7 NO-QUOTE, 12 NOT-IN-CORPUS, no agreements. An unread citation is a
+claim nobody tested, so this unit answers the 19 the way SC-25 answered its four page drifts and SC-26 its six phantom
+quotations: measure what the sheet prints, then put the address of that text next to the cite. Nothing here weakens a
+claim; every anchor had to be found on the page the cite names before it could be written.
+
+**What the sheet actually prints, read with the committed `Corpus`.** `measure-pp-target-pages.py` over
+`engineering-v26/pages.txt` resolves the two pages the 17 `pp.24-25` cites invoke. Printed `p.24` carries the
+Create-Reflection pair: `A. The right click option is hidden when any of the following is true` at corpus 15652 with
+`A group band node is selected` at 15653 and `More than one project is selected` at 15654, then the disabled question
+at 15656 whose answer ends `projects within the EPS node` at 15658. Printed `p.25` carries the Merge-Reflection pair:
+the same two bullets again at 15674 and 15675 inside the hide list at 15673, and the disabled question at 15682 whose
+bullets end at 15687. The plural is therefore *correct in substance* for the two hide shapes — the sentence is printed
+on both pages, verbatim — while the EPS-node scope is `p.24` only and the Exclusive-mode rule `p.25` only, which is
+what the two singular clauses at `scenario_merge.py:693` and `:698` already say. The single `pp.22-23` cite is the same
+shape on other pages: the after-merge heading sits at 15540 on `p.22`, the open-and-schedule advice at 15576-15577 on
+`p.23`.
+
+**The instrument.** Same principle as SC-27, different object: `verify-anchors.py` imports the committed `scan()`/
+`classify()` and replaces only the prefix pattern, and it compares two *trees* rather than one tree against a
+remembered count — the pristine side rebuilt from `git archive HEAD` for exactly the 36 paths the checker's own `SUBS`
+and name rule select, so `selection identical: True` and the 34-file/528-row base is the same population the register's
+SC-27 entry reports. Rows are matched by (file, cited range, occurrence order) instead of line number, because adding
+an anchor to a comment rewraps it and shifts the lines below; a line key would report that as one removed cite plus one
+added.
+
+**What it measures (`verify-anchors.out`, exit 0).** All 18 Engineering sites move from NO-QUOTE or NOT-IN-CORPUS to
+ANCHOR-AGREE, each with both endpoints resolving inside the cited range — 15651/15687 print `p.24` and `p.25` of 61,
+15540/15577 print `p.22` and `p.23`. Over the widened rule, code-scope blind citations go 287 → 269 and ANCHOR-AGREE 44
+→ 62: the +18 and the -18 are the same eighteen rows moving, and the population does not move (+0 rows, -0 rows, 528 →
+528, 69 skipped mentions unchanged) because no anchor introduces a new citation token. Appending this section moves the
+skip tally alone: `verify-anchors-final.out` reads 69 → 89 skipped with the same 528 rows, because the twenty page
+tokens this row carries are all inside code spans. Under the pattern the checkout actually ships, the tree stays 509
+rows with 268 blind code cites and **0 kind changes** — the pairing windows are ±2 and ±4 lines, so a rewrapped comment
+could in principle have re-decided a neighbouring singular cite, and it did not. 19 tracked sites: 18 as required, 1
+held for a reason given below. The comparator was run again once this row was in the tree (`verify-anchors-final.out`,
+VERDICT PASS): still 528 rows and the same verdicts, while the skipped mentions rise 69 -> 89 because the register
+itself now says the word `pp.` in prose - which is the reason every page token in this row sits inside a code span.
+
+**The control that keeps the PASS from being vacuous.** `verify-negative.out` (exit 1) copies the in-scope files to
+scratch, replaces one honest anchor with `corpus 15720-15800` — a range 69 lines further into the same sheet, therefore
+well-formed, resolvable, and wrong only about which pages those lines are on — and the same row comes back
+ANCHOR-DISAGREE with its endpoints resolving to `p.26` and `p.27`. Nothing else moves: 1 row changes kind and the
+ANCHOR-AGREE census goes 102 -> 101, so the failure belongs to the planted anchor rather than to the run.
+`prove-comment-only.out` (exit 0) does the same job for the edits themselves: for the three Python files, the AST is
+identical once docstrings are removed; for the four TypeScript/JS files, every non-whitespace character outside
+comments is identical, with the strict character-for-character comparison reported apart (
+`projects-scenario-menu-state-e2e.mjs` differs only in the blank lines its rewrapped comment leaves behind). The eighth
+file is this register row, and prose has no AST, so its mechanical form of the same claim is append-only: the committed
+text must be a byte-for-byte prefix of the working text, which a rewrite inside any sentence already in the register
+would break. 8 controls pass, including a planted `const x = 2`, a planted template-literal text change that the
+comment stripper must not swallow, a planted Python code change that survives docstring removal, a planted rewrite
+inside an existing register row, and a reordered register line. No shipped string value changes: the two
+operator-visible clause texts and the two assertions that pin them keep their bytes, and their anchors are trailing
+comments.
+
+**The 19th site, and why this unit declines to anchor it.** `tests/e2e_baseline_inactivation_witness.py:11` reads
+`G57530-01 §5 pp.43-51`, a citation into the Administration guide. `check-admin-cite.out` measures that guide's
+committed corpus: 4,401 lines, 78 footers, and the only booklet sizes its own footers print are [1, 2, 3, 4, 5, 7, 9,
+21, 25] — the largest printed page anywhere in the file is 25, so `pp.43-51` is not a footer range in this extraction
+at all. The substance the witness asserts *is* there: `Baseline Types (P6 Professional Only)` at corpus 2207,
+`Create a baseline type` at 2209, `Edit a baseline type` at 2228, a third `Choose Admin, Admin Categories` step at
+2244, the section's own table-of-contents entries at 177-183 pointing at printed pages 1 and 2 of the 9-page booklet
+those lines sit in, and — for the negative half of the claim, which needs a whole-corpus search rather than a page
+glance — 0 lines mentioning inactivate anywhere in the file. So the claim's content stands and its page numbering does
+not resolve, and the honest fix is not an Engineering anchor. This unit leaves the row NOT-IN-CORPUS, edits nothing in
+that file (it belongs to commit 436107571, another lane's closed unit), and records the choice for the owner: either
+the administration corpus gains the pages the cite means, which is line 3's extraction gap and a unit of its own, or
+the witness line is rewritten to the footer range the committed extraction prints, which re-opens a merged unit. Both
+costs are stated; neither is taken here.
+
+**What this unit does not claim.** It changes no behaviour and no expectation: 8 files and 31 inserted lines across the
+7 code files plus this register row, all of them notation. It does not touch the committed checker, so the shipped
+census stays 509 rows for every lane that quotes it. It does not re-verify the 38 plural cites written in the singular
+range form (`p.19-20`, `p.21-22`, `p.112-114`) that the shipped rule already saw — several of those name the 187-page
+and other booklets and belong to the booklet-identification unit, not here. And it does not teach the rule which
+booklet a `G#####-##` id names; the 19th site is precisely the evidence that it should, and that rule change is the
+next unit's scope.

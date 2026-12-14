@@ -493,7 +493,7 @@ test("a failed merge notice names the location of prmReflectionMerge.log (p.25)"
   assert.equal(failureLogNotice("en", undefined), "");
 });
 
-test("the register's disabled scenario entries carry the service's own reason (pp.24-25)", () => {
+test("the register's disabled scenario entries carry the service's own reason (pp.24-25)", () => { // corpus 15656-15687
   // Every code menu_state can report has a sentence in both interface languages, so a
   // disabled item is never a silent one.
   for (const code of [

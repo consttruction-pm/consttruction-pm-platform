@@ -1195,7 +1195,7 @@ def test_a_row_with_only_hidden_fields_still_has_no_grid_line(stack: Harness) ->
     assert result["scheduling_fields_applied"], result
 
 
-# --------------------------------------------- pp.24-25: the row's right-click
+# ------------------------------------- pp.24-25 (corpus 15651-15687): the row's right-click
 
 
 def _blocker_codes(state: dict) -> list[str]:
@@ -1325,9 +1325,9 @@ def test_menu_state_disables_the_merge_entry_for_the_authority_rules_p25_names(
 def test_menu_state_names_the_help_rules_this_product_cannot_observe(
     stack: Harness,
 ) -> None:
-    """pp.24-25's band-node, multi-selection and EPS-node halves have no CUBI state to read.
-    They are returned as divergence records citing the clause and the DEC entry, so the
-    clause is visibly accounted for rather than quietly dropped."""
+    """The pp.24-25 (corpus 15653-15675) band-node, multi-selection and EPS-node halves have no
+    CUBI state to read. They are returned as divergence records citing the clause and the DEC
+    entry, so the clause is visibly accounted for rather than quietly dropped."""
 
     session_id, reflection_id = _plain_reflection(stack)
     state = _merge_service(stack).menu_state(session_id, reflection_id, now=stack.clock())
@@ -1345,8 +1345,8 @@ def test_menu_state_names_the_help_rules_this_product_cannot_observe(
     clauses = {item["code"]: item["clause"] for item in state["divergences"]}
     assert clauses["MENU_CREATE_EPS_NODE_SCOPE"].startswith("G57535-02 p.24:")
     assert clauses["MENU_DISABLE_EXCLUSIVE_OPEN"].startswith("G57535-02 p.25:")
-    assert clauses["MENU_HIDE_GROUP_BAND_NODE"].startswith("G57535-02 pp.24-25:")
-    assert clauses["MENU_HIDE_MULTI_PROJECT_SELECTION"].startswith("G57535-02 pp.24-25:")
+    assert clauses["MENU_HIDE_GROUP_BAND_NODE"].startswith("G57535-02 pp.24-25:")  # corpus 15653-15674
+    assert clauses["MENU_HIDE_MULTI_PROJECT_SELECTION"].startswith("G57535-02 pp.24-25:")  # corpus 15654-15675
 
 
 def test_a_failed_merge_writes_prmreflectionmerge_log_and_names_its_location(

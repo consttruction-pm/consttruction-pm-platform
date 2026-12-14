@@ -1,0 +1,66 @@
+administration corpus lines: 4401 | booklet sizes in footers: [1, 2, 3, 4, 5, 7, 9, 21, 25]
+footer lines: 78
+
+pages present in the 93-page booklet: NONE
+
+=== printed page 43 of 93: 0 lines (-..-) | 0 claim lines
+
+=== printed page 44 of 93: 0 lines (-..-) | 0 claim lines
+
+=== printed page 45 of 93: 0 lines (-..-) | 0 claim lines
+
+=== printed page 46 of 93: 0 lines (-..-) | 0 claim lines
+
+=== printed page 47 of 93: 0 lines (-..-) | 0 claim lines
+
+=== printed page 48 of 93: 0 lines (-..-) | 0 claim lines
+
+=== printed page 49 of 93: 0 lines (-..-) | 0 claim lines
+
+=== printed page 50 of 93: 0 lines (-..-) | 0 claim lines
+
+=== printed page 51 of 93: 0 lines (-..-) | 0 claim lines
+
+corpus lines mentioning inactivate/activation: 0
+
+=== printed page 61 of 93: 0 lines (-..-)
+=== whole-corpus keyword map (administration extraction)
+  baseline types heading       4 lines: [177, 2183, 2207, 2212]
+      177    (1, 1, None)         Baseline Types (P6 Professional Only)                         1
+      2183   (1, 9, None)         Baseline Types: Create, edit, and delete baseline types. Use these categories to standardize
+      2207   (1, 9, None)         Baseline Types (P6 Professional Only)
+      2212   (1, 9, None)         baseline types that you can assign to baselines in any project. You can use baseline types to
+  create a baseline type       2 lines: [179, 2209]
+      179    (1, 1, None)         Create a baseline type                                        1
+      2209   (1, 9, None)         Create a baseline type
+  edit a baseline type         2 lines: [181, 2228]
+      181    (1, 1, None)         Edit a baseline type (P6 Professional Only)                   2
+      2228   (2, 9, None)         Edit a baseline type (P6 Professional Only)
+  delete a baseline type       2 lines: [183, 2242]
+      183    (1, 1, None)         Delete a baseline type (P6 Professional Only)                 2
+      2242   (2, 9, None)         Delete a baseline type (P6 Professional Only)
+  admin categories step       24 lines: [2224, 2230, 2244, 2255, 2261, 2283, 2294, 2308, 2337, 2346, 2356, 2372, 2388, 2401]
+      2224   (2, 9, None)         1. Choose Admin, Admin Categories.
+      2230   (2, 9, None)         1. Choose Admin, Admin Categories.
+      2244   (2, 9, None)         1. Choose Admin, Admin Categories.
+      2255   (2, 9, None)         1. Choose Admin, Admin Categories.
+      2261   (2, 9, None)         1. Choose Admin, Admin Categories.
+      2283   (3, 9, None)         1. Choose Admin, Admin Categories.
+      2294   (3, 9, None)         1. Choose Admin, Admin Categories.
+      2308   (3, 9, None)         1. Choose Admin, Admin Categories.
+  contents entry with a page   4 lines: [177, 179, 181, 183]
+      177    (1, 1, None)         Baseline Types (P6 Professional Only)                         1
+      179    (1, 1, None)         Create a baseline type                                        1
+      181    (1, 1, None)         Edit a baseline type (P6 Professional Only)                   2
+      183    (1, 1, None)         Delete a baseline type (P6 Professional Only)                 2
+  write privilege wording    142 lines: [251, 259, 309, 1667, 1851, 2175, 2590, 2718, 2759, 2822, 2849, 2877, 2987, 2998]
+      251    (1, 1, None)         Global Privilege Definitions (P6 Professional Only)
+      259    (1, 1, None)         Project Privilege Definitions (P6 Professional Only)                                       11
+      309    (1, 1, None)         Global and project privileges for EPS-level activity code security (P6 Professional Only)  1
+      1667   (22, 25, None)       specify, or provide these instructions to users with administrator privileges, who can run the
+      1851   (1, 7, None)         user must have special security privileges to edit them. There are two types of settings:
+      2175   (1, 9, None)         settings, a user must have the have Add/Edit/Delete Categories global privilege to edit them.
+      2590   (1, 2, None)         � Only a user with Admin Superuser privileges can change the base currency and
+      2718   (2, 4, None)         You must have the Add/Edit/Delete Financial Period Calendars global privilege to add
+lines about baselines inside the 9-page booklet: 20, on printed pages [1, 2]
+

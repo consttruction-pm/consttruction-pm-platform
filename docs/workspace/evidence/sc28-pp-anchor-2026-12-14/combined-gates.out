@@ -1,0 +1,15 @@
+base 1cbb18702 | other 37eee7752 | branch HEAD 5bffeab2a
+combined tree (merge-tree, no branch touched): 37bb3afe9e8438da762b394a6ca6efb91c231940
+checker SUBS: src/construction_pm, tests, apps/web/src, apps/web/e2e, docs/audit
+this branch's files: 32 | main's files since base: 6 | overlap: 0
+main's delta by extension: {'.md': 2, '.tsv': 4}
+
+combined-tree blobs equal to this branch for all 32 branch files: True
+combined-tree blobs equal to main for all 6 main files: True
+control: docs/audit/fix-log-commandbar.md is changed by main and the combined tree does NOT match this branch's version of it: True
+
+combined       | 36 paths archived | shipped rule: 34 files | 509 rows | 76 skipped mentions | kinds {'ANCHOR-AGREE': 84, 'NO-QUOTE': 203, 'NOT-IN-CORPUS': 143, 'AGREE': 55, 'GROUP': 24}
+               register rows on the combined tree: 146 | this unit's SC-28 section rows: 43
+pristine base  | 36 paths archived | shipped rule: 34 files | 509 rows | 61 skipped mentions | kinds {'ANCHOR-AGREE': 84, 'NO-QUOTE': 203, 'NOT-IN-CORPUS': 143, 'AGREE': 55, 'GROUP': 24}
+branch tip     | 36 paths archived | shipped rule: 34 files | 509 rows | 76 skipped mentions | kinds {'ANCHOR-AGREE': 84, 'NO-QUOTE': 203, 'NOT-IN-CORPUS': 143, 'AGREE': 55, 'GROUP': 24}
+               combined tree == branch tip for the shipped rule: True

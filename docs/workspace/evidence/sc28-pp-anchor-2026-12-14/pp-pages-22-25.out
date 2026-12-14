@@ -1,0 +1,40 @@
+corpus lines: 43090 | booklet sizes present in footers: [3, 5, 6, 16, 18, 28, 31, 48, 49, 61, 66, 68, 79, 93, 187]
+pages requested: [22, 23, 24, 25] | pages of that booklet present: 61 (range 1..61)
+footer lines for this booklet: 61
+
+=== printed page 22 of 61 : 53 corpus lines (15502..15554)
+   15510  •     Marking or clearing an activity check box in the Activity grouping has a
+   15511  corresponding affect in the Subject Area grouping even though the check boxes
+   15517  1.    In the Group Changes By, choose how you would like group the changes.
+   15518  2.    If you choose Activity in step 1, select activities to be merged by marking the appropriate
+   15524  enabled: Select All and Clear All. You can use these buttons to save time if you have
+   15543  in the EPS after the reflection is successfully merged.
+   15545  reflection from the EPS after the reflection is successfully merged.
+
+=== printed page 23 of 61 : 56 corpus lines (15555..15610)
+   (no line on this page mentions the menu-state vocabulary)
+
+=== printed page 24 of 61 : 55 corpus lines (15611..15665)
+   15635  1.    From the Enterprise menu, select Projects.
+   15636  2.    From the View menu, select Columns, then select Customize.
+   15638  3.    In the General section of the Available Options column, select Source Project and click
+   15639  to move the Source Project field into the Selected Options column.
+   15651  Q. Why don't I see the Create Reflection menu option when I right click on a project?
+   15652  A. The right click option is hidden when any of the following is true:
+   15653  •     A group band node is selected
+   15654  •     More than one project is selected
+   15656  Q. Why is the Create Reflection menu option disabled when I right click on a project?
+   15657  A. The Create Reflection menu option is disabled when you do not have access to create
+   15658  projects within the EPS node.
+
+=== printed page 25 of 61 : 53 corpus lines (15666..15718)
+   15671  Q. Why don't I see the Merge Reflection into Source Project menu option when I right
+   15673  A. The right click option is hidden when any of the following is true:
+   15674  •     A group band node is selected
+   15675  •     More than one project is selected
+   15676  •     A non-reflection project is selected (that is the project does not contain a source project
+   15678  •     The selected project contains a source project field value, but it does not have a what-if
+   15680  •     The selected project has a what-if status but it does not contain a source project field value
+   15682  Q. Why is the Merge Reflection into Source Project disabled?
+   15683  A. The right click option is disabled when any of the following is true:
+
