@@ -158,10 +158,11 @@ async function capture(page, name, clip = null) {
  * window prove nothing about the surface they are named after (run 29's L12-gantt-*.png came out
  * byte-identical to L08-grid-*.png), so the surfaces that are not the whole page are shot as their box.
  * Three tiers, learned from runs 30-32:
- *  - own box >=120x40 (run 30's proven floor): shoot the target itself. A short context menu (244x38)
- *    IS its surface, so growing it to a tool column would show a menu nobody asked about.
+ *  - own box >=120x40 (run 30's proven floor): shoot the target itself. The context menu (244 wide,
+ *    244x474 in run 33's own-box record) IS its surface, so growing it to a tool column would show a
+ *    menu nobody asked about.
  *  - smaller than that and a descendant reaches >=260x110 without leaving the panel: grow to that
- *    ancestor. This is the L06/L07 case - a 348x36 empty-state paragraph and a 348x20 error line are
+ *    ancestor. This is the L06/L07 case - a 348x31 empty-state paragraph and a 348x20 error line are
  *    fragments of a panel, and clipped alone they fell back to the viewport and collided
  *    (md5 33a329045cfed6990bac5542f05028dd on both in run 30).
  *  - neither: full-viewport capture, recorded as `viewport-fallback` in report.shots so the fallback is
