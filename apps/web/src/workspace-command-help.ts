@@ -161,7 +161,10 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "admin.permissions": "ENG-WS-ADMIN",
   "admin.settings": "ENG-WS-ADMIN",
   "enterprise.audit": "ENG-WS-ADMIN",
-  "enterprise.currencies": "ENG-WS-EXPENSES",
+  // CB-34: "enterprise.currencies" mapped here is gone with the invented rail row it served.
+  // Help v26 puts Currencies under Admin (pages.txt:30247-30249, :4148, Alt-A, C at :2204), and
+  // admin.currencies above carries that row; an Enterprise-scoped currency command is not a
+  // Help command, so no map entry replaces the removed "enterprise.currencies".
   "enterprise.security": "ENG-WS-ADMIN",
   "enterprise.udfs": "ENG-WS-UDF",
   "enterprise.users": "ENG-WS-ADMIN",

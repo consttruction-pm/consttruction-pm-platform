@@ -65,7 +65,6 @@ layout.font-row	Table Font	قلم جدول	layout	command:dialog.font-row	schedu
 prefs.user	User Preferences	ترجیحات کاربر	layout+administrator+administration	command:dialog.user-preferences		no	yes	no
 enterprise.users	Users	کاربران	administrator	command:admin.users		yes	yes	no
 enterprise.security	Security Profiles	پروفایل‌های امنیتی	administrator	command:admin.permissions		yes	yes	no
-enterprise.currencies	Currencies	ارزها	administrator	command:admin.language		yes	yes	yes
 enterprise.audit	Audit History	تاریخچهٔ ممیزی	administrator	command:admin.audit		yes	yes	no
 enterprise.udfs	User-Defined Fields	فیلدهای سفارشی	dictionaries	command:admin.udfs		yes	yes	no
 print.print	Print	چاپ	print+standard-reports	command:file.print		no	yes	no
