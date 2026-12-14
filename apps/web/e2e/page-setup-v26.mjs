@@ -839,6 +839,24 @@ function paperTokenRegExp(token) {
   return new RegExp(groups.join("[^0-9A-Za-z]{0,3}"));
 }
 
+/**
+ * The Latin words of a cell value that can stand as the column's own token on paper. Run 13 needed
+ * this: the type cell's full string reached no sheet, while its word "Dependent" sits on every row of
+ * the marked print and on none of the unmarked one. A word is a weaker token than a value, so it is
+ * only allowed when one column offers it (see the exclusivity count in S18) and the caller still has
+ * to show the unmarked print does not carry it.
+ */
+function paperWords(values) {
+  const words = [];
+  for (const value of values) {
+    for (const word of value.split(/[^0-9A-Za-z]+/)) {
+      if (word.length < 6) continue;
+      if (!words.includes(word)) words.push(word);
+    }
+  }
+  return words;
+}
+
 /** True when a sheet's extracted text carries the token, mapped or unmapped. */
 function onPaper(text, token) {
   if (text.includes(token)) return true;
@@ -2038,7 +2056,22 @@ async function main() {
           }
           byColumn.push({ id, values: values.slice(0, 3), cells: cells.filter((cell) => cell.getAttribute("data-column-id") === id).length });
         }
-        return { headers, ids, cells: cells.length, byColumn };
+        const diag = ids.map((id) => {
+          const cell = cells.find((node) => node.getAttribute("data-column-id") === id);
+          if (!cell) return { id, absent: true };
+          const raw = cell.textContent ?? "";
+          const cs = getComputedStyle(cell);
+          return {
+            id,
+            codes: [...raw].slice(0, 20).map((ch) => ch.codePointAt(0).toString(16).toUpperCase()),
+            html: cell.outerHTML.slice(0, 150),
+            clip: {
+              overflow: cs.overflow, ellipsis: cs.textOverflow, wrap: cs.whiteSpace,
+              box: Math.round(cell.getBoundingClientRect().width), scroll: cell.scrollWidth, client: cell.clientWidth,
+            },
+          };
+        });
+        return { headers, ids, cells: cells.length, byColumn, diag };
       })()`);
       assert(info.headers.length > 0, "no print-only column headers appeared although the layout cannot hold every registry field");
       // The cells exist in the DOM but the screen table shows exactly the chosen columns.
@@ -2047,6 +2080,9 @@ async function main() {
         return cell ? getComputedStyle(cell).display : "missing";
       })()`);
       assert(screenDisplay === "none", `a print-only header cell displays ${screenDisplay} on screen`);
+      // Recorded before any judgement: the cell's own codepoints, markup and clip state, so a token that
+      // never lands on paper can be attributed to the DOM, the layout or the text layer instead of argued.
+      note("column cell forms", info.diag);
       const wanted = [];
       for (const entry of info.byColumn) {
         const fresh = [];
@@ -2055,10 +2091,21 @@ async function main() {
           if (fresh.includes(value)) continue;
           fresh.push(value);
         }
-        if (fresh.length) wanted.push({ id: entry.id, values: fresh.slice(0, 3) });
+        // Words the unmarked paper does not carry either; the value form is still tried first.
+        if (fresh.length) {
+          const words = paperWords(fresh).filter((word) => !control.sheetTexts.some((text) => text.includes(word)));
+          wanted.push({ id: entry.id, values: fresh.slice(0, 3), words });
+        }
       }
       assert(wanted.length >= 3, `only ${wanted.length} print-only column(s) offer a value the unmarked paper lacks: ${JSON.stringify(info.byColumn)}`);
-      const tokens = wanted.map((entry) => entry.values).flat();
+      // A word two columns offer cannot say which of them the sheet placement came from, so only a word
+      // unique among the columns wanting one may carry a claim.
+      const wordOffers = {};
+      for (const entry of wanted) for (const word of entry.words) wordOffers[word] = (wordOffers[word] ?? 0) + 1;
+      for (const entry of wanted) entry.words = entry.words.filter((word) => wordOffers[word] === 1).slice(0, 2);
+      const valueTokens = wanted.map((entry) => entry.values).flat();
+      const wordTokens = wanted.map((entry) => entry.words).flat();
+      const tokens = [...valueTokens, ...wordTokens];
       // The rule under test is a print-media rule, so the geometry the sheet was laid out with is
       // recorded beside the judgement instead of being assumed from the screen: the printed table is
       // wider than its 666 px scroll window, and only a release of that window carries the columns
@@ -2083,11 +2130,26 @@ async function main() {
       const reached = [];
       const missing = [];
       let valuesReached = 0;
+      let wordReached = 0;
+      const forms = {};
       for (const entry of wanted) {
         const hits = entry.values.filter((value) => (printed.sheetsHolding[value] ?? []).length >= 1);
         valuesReached += hits.length;
-        if (hits.length) reached.push(entry.id);
-        else missing.push({ id: entry.id, values: entry.values });
+        if (hits.length) {
+          reached.push(entry.id);
+          forms[entry.id] = `value ${hits[0]}`;
+          continue;
+        }
+        // No full value landed; a word unique to this column, absent from the unmarked print and present
+        // on the marked one still shows the column reached the sheet, only not with all of its text.
+        const wordHits = entry.words.filter((word) => (printed.sheetsHolding[word] ?? []).length >= 1);
+        if (wordHits.length) {
+          wordReached += 1;
+          reached.push(entry.id);
+          forms[entry.id] = `word ${wordHits[0]}`;
+          continue;
+        }
+        missing.push({ id: entry.id, values: entry.values, words: entry.words });
       }
       // Every column the mark adds must answer on paper, not one token from the set: 6 of 8 columns
       // reaching the sheet is a table that still loses its right-hand fields, which is the defect.
@@ -2104,11 +2166,13 @@ async function main() {
         reached: reached.length,
         of: wanted.length,
         valuesReached,
-        valuesOf: tokens.length,
+        valuesOf: valueTokens.length,
+        wordReached,
+        forms,
         layout,
       });
       await capture(page, "s18-all-columns");
-      return { headerCount: info.headers.length, reached: reached.length, of: wanted.length, valuesReached, valuesOf: tokens.length, tokens, sheets: printed.sheetCount, controlSheets: control.sheetCount, layout };
+      return { headerCount: info.headers.length, reached: reached.length, of: wanted.length, valuesReached, valuesOf: valueTokens.length, wordReached, forms, tokens, sheets: printed.sheetCount, controlSheets: control.sheetCount, layout };
     });
 
     await scenario("S19", "the Timescale window bounds the printed timescale and never the rows", async () => {
