@@ -630,15 +630,20 @@ repository; they are not waiting on external input.
 9. CUBI code reference updated with real paths/tests — updated for EVM-001,
    EVM-003, BAS-001, ACT-001 and FRM-ACT-TYPES-001; the generated web catalog
    was regenerated and checked.
-10. Final commits saved on GitHub — implementation/test head `a0823f4c` is
-    pushed to the same branch; exact-head CI is 9/9 green (runs
-    `41578994058`, `41578994123`, `41578994028`, `41578994030`). This
-    ledger-only commit follows that code head.
-11. PR contains latest code, precise description and real CI results — the
-    code and CI are current; the PR body still shows the older
-    `3055 passed / 78d78414` evidence because updating it requires an
-    authenticated GitHub client and credential extraction is forbidden. The
-    PR stays Draft and is not merged.
+10. Final commits saved on GitHub — the branch
+    `feat/stage2-ai-assistant-v1-completion` is pushed through head `dd71179e0`
+    with `git rev-list --count origin/<branch>..HEAD` = **0**, and pull request
+    **#2442** carries that head. (The earlier note about implementation/test
+    head `a0823f4c` describes Stage 11 and is superseded by Stages 14–16.)
+11. PR contains latest code, precise description and real CI results — **partly**.
+    PR #2442 is non-draft, `mergeable: MERGEABLE`, and its body states the
+    merged-tree gate table with the figures from Stages 14–16 rather than the old
+    `3055 passed / 78d78414` evidence. Exact-head CI at `dd71179e0` reported the
+    four `typecheck` jobs, `postgres` and `web` **success**, with
+    `test (3.11)`, `test (3.12)` and `test (3.13)` still **in_progress** when this
+    line was written, so the PR is **not merged yet**. Three Vercel commit
+    statuses fail with a `build-rate-limit` target URL; that is an account
+    limit outside this branch and no code or configuration was changed to hide it.
 12. Unproven capabilities and external limits clearly identified — recorded
     above with zero falsely certified rows.
 
