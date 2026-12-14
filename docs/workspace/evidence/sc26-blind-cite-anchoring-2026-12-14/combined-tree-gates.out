@@ -1,0 +1,457 @@
+SC-26 combined-tree gates, 2026-12-14T13:13:42Z
+head 5237358e2 | main side f22631a77 | unit side f9e4d5866
+main tree copy C:/Users/SAAM FF/AppData/Local/cubi-gates/sc26-mainbase (git archive of origin/main: src/construction_pm, tests, apps/web/src, apps/web/e2e, docs/audit, docs/reference/help/engineering-v26)
+
+=== check-quote-presence.py (merged tree)
+root C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
+files selected 34 | census files 34 | identical sets: True | negative control (drop one path, must be False): True
+code files 33 | prose blobs 1279 | Help-facing blobs 128 | quotations checked 85 | absent from the sheet 19
+
+MISS  apps/web/e2e/activities-v26-scenarios.mjs:502 | WRAP-PARITY  | offered as the Help's wording: no  | cite within 2 lines: no  | 24 words, 153 chars
+      quote ' button Help documents for the Filters dialog. The old test assumed two rows and\n         wrote filter.value.1 into an <input>, but activity_status is a '
+      line  the "Add" button Help documents for the Filters dialog. The old test assumed two rows and
+MISS  apps/web/e2e/activities-v26-scenarios.mjs:556 | WRAP-PARITY  | offered as the Help's wording: no  | cite within 2 lines: no  | 13 words, 80 chars
+      quote " select, so the first level is the one that carries the Help command's\n         "
+      line  "groupBy" select, so the first level is the one that carries the Help command's
+MISS  apps/web/e2e/activities-v26-scenarios.mjs:791 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 18 chars
+      quote 'must stay disabled'
+      line  on (workspace-view.ts:5531-5532). The old "must stay disabled" expectation described the other
+MISS  apps/web/e2e/preview-e2e.mjs:9060 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 21 chars
+      quote 'P6 layout save failed'
+      line  // Deliberate stale-write scenarios log "P6 layout save failed" by design;
+MISS  apps/web/e2e/preview-e2e.mjs:9062 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 9 words, 62 chars
+      quote 'no uncaught browser exceptions or unexpected API 5xx responses'
+      line  record("no uncaught browser exceptions or unexpected API 5xx responses", {
+MISS  apps/web/e2e/preview-e2e.mjs:9102 | WRAP-PARITY  | offered as the Help's wording: no  | cite within 2 lines: no  | 4 words, 46 chars
+      quote ';\n    const evidenceFile = join(artifactsDir, '
+      line  EVIDENCE.status = failure ? "failed" : "passed";
+MISS  apps/web/e2e/projects-scenario-e2e.mjs:1061 | WRAP-PARITY  | offered as the Help's wording: no  | cite within 2 lines: no  | 5 words, 32 chars
+      quote 'the engine never\n picks a winner'
+      line  // created, dropped and refused records the user could not see. DEC-005 ("the engine never
+MISS  apps/web/e2e/projects-scenario-e2e.mjs:1092 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 22 chars
+      quote 'resolve before merging'
+      line  // the diff row's own "resolve before merging" note belongs to the difference report and is
+MISS  src/construction_pm/scenario_repository.py:3 | WRAP-PARITY  | offered as the Help's wording: yes | cite within 2 lines: yes | 11 words, 100 chars
+      quote " object, only *reflection projects* (Help G57535-02,\npdf pages 281-284 of 647). The sheet's chapter "
+      line  P6 v26 has no "scenario" object, only *reflection projects* (Help G57535-02,
+MISS  src/construction_pm/scenario_repository.py:5 | WRAP-PARITY  | offered as the Help's wording: yes | cite within 2 lines: yes | 11 words, 91 chars
+      quote ' (printed p.19, corpus 15355).\nTwo facts from that text drive this schema:\n\n* A reflection '
+      line  defines one: "A reflection is a copy of a project" (printed p.19, corpus 15355).
+MISS  tests/e2e_baseline_inactivation_witness.py:9 | CODEISH      | offered as the Help's wording: no  | cite within 2 lines: no  | 5 words, 33 chars
+      quote 'global.add_edit_delete_categories'
+      line  ("global.add_edit_delete_categories") that administration_api.py:1602 enforces.
+MISS  tests/e2e_baseline_inactivation_witness.py:20 | CODEISH      | offered as the Help's wording: no  | cite within 2 lines: no  | 7 words, 45 chars
+      quote 'C:/Users/SAAM FF/cubi-e2e-secrets/pg-test.env'
+      line  source "C:/Users/SAAM FF/cubi-e2e-secrets/pg-test.env"
+MISS  tests/e2e_baseline_inactivation_witness.py:21 | CODEISH      | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 18 chars
+      quote '$CUBI_E2E_TEST_DSN'
+      line  export CONSTRUCTION_PM_POSTGRES_DSN="$CUBI_E2E_TEST_DSN"
+MISS  tests/test_scenario_identity_fields.py:6 | WRAP-PARITY  | offered as the Help's wording: no  | cite within 2 lines: no  | 15 words, 92 chars
+      quote ' The\nclause then works the Activity ID case out in full (A1000 becomes A1005 and the source '
+      line  into the source project: Project ID, Activity ID, Resource ID, Role ID, Cost Account, and Price/Unit." The
+MISS  tests/test_scenario_identity_fields.py:22 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 22 chars
+      quote 'two different projects'
+      line  difference in it reads as "two different projects" rather than "a change to merge", and the merge cannot
+MISS  tests/test_scenario_identity_fields.py:22 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 17 chars
+      quote 'a change to merge'
+      line  difference in it reads as "two different projects" rather than "a change to merge", and the merge cannot
+MISS  tests/test_scenario_service.py:476 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 28 chars
+      quote 'Tower Block A - Reflection 1'
+      line  session must therefore read "Tower Block A - Reflection 1", "Tower Block A - Reflection 2"
+MISS  tests/test_scenario_service.py:476 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 28 chars
+      quote 'Tower Block A - Reflection 2'
+      line  session must therefore read "Tower Block A - Reflection 1", "Tower Block A - Reflection 2"
+MISS  tests/test_scenario_service.py:477 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 28 chars
+      quote 'Tower Block A - Reflection 3'
+      line  and "Tower Block A - Reflection 3": the source name survives whole and the increment is
+
+misses by shape: CODEISH=3  PROSE=9  WRAP-PARITY=7
+unattributed misses (quoted wording in a Help-facing blob, not offered as the Help's): 19
+FLAGS (quotation attributed to the Help that the sheet does not print): 0
+--- exit 0
+
+=== classify-blind-cites.py (merged tree)
+root C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
+corpus lines 43090 | normalized chars 1761302
+seed grams 308297 | unique 216064 | built in 3.8 s
+code-file cites by kind: AGREE=37  ANCHOR-AGREE=44  GROUP=14  NO-QUOTE=145  NOT-IN-CORPUS=123
+scanned files 34 | cites 509 | code-file cites 363 | blind code cites 268 | convictions today 0
+
+pp-style page mentions in the code files that carry cites: 19 across 8 files -- the checker reads none of them as cites, so they can never be paired or convicted (scenario_merge.py=5, test_scenario_merge.py=4, projects-scenario-menu-state-e2e.mjs=3, scenario-api.ts=3, scenario-api.test.ts=1, scenario-merge-dialog.test.ts=1, e2e_baseline_inactivation_witness.py=1, test_scenario_http_routes.py=1)
+
+=== classification of the blind code cites ===
+  SHORT              170
+  STRING-LITERAL     67
+  NO-WINDOW          31
+  total 268
+
+=== DRIFT: 0 rows ===
+
+=== AMBIGUOUS: 0 rows ===
+
+=== QUOTE-BELOW-FLOOR: 0 rows ===
+
+=== QUOTE-PARITY: 0 rows ===
+
+=== QUOTE-RECORDED: 0 rows ===
+
+=== ANCHOR-PARAPHRASE: 0 rows ===
+
+=== checker kind x measured class ===
+  (SHORT/NO-WINDOW/STRING-LITERAL rows are not carried in `detail`, so only the actionable classes cross-tab)
+
+row listing: blind-classified.txt (268 rows)
+  string-literal rows: 67, of which the checker saw NOT-IN-CORPUS 48 and NO-QUOTE 19
+
+=== per file ===
+src/construction_pm/scenario_merge.py                     50 | SHORT=27  STRING-LITERAL=23
+tests/test_scenario_merge.py                              31 | NO-WINDOW=5  SHORT=14  STRING-LITERAL=12
+tests/test_scenario_http_routes.py                        22 | NO-WINDOW=3  SHORT=11  STRING-LITERAL=8
+apps/web/src/scenario-merge-dialog.ts                     19 | SHORT=19
+apps/web/e2e/projects-scenario-e2e.mjs                    18 | NO-WINDOW=3  SHORT=15
+tests/test_scenario_diff.py                               17 | NO-WINDOW=4  SHORT=8  STRING-LITERAL=5
+src/construction_pm/scenario_diff.py                      15 | SHORT=10  STRING-LITERAL=5
+apps/web/src/scenario-api.ts                              15 | SHORT=15
+apps/web/src/scenario-difference-report.ts                15 | SHORT=15
+src/construction_pm/http/scenario_routes.py               14 | SHORT=13  STRING-LITERAL=1
+apps/web/src/scenario-merge-dialog.test.ts                14 | NO-WINDOW=8  SHORT=2  STRING-LITERAL=4
+tests/test_scenario_identity_fields.py                     8 | SHORT=4  STRING-LITERAL=4
+apps/web/src/scenario-difference-report.test.ts            7 | NO-WINDOW=7
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs          6 | SHORT=6
+tests/test_scenario_source_links.py                        4 | SHORT=1  STRING-LITERAL=3
+src/construction_pm/scenario_api.py                        3 | SHORT=2  STRING-LITERAL=1
+tests/test_scenario_service.py                             3 | SHORT=2  STRING-LITERAL=1
+apps/web/src/scenario-api.test.ts                          3 | NO-WINDOW=1  SHORT=2
+tests/e2e_baseline_inactivation_witness.py                 2 | SHORT=2
+tests/test_scenario_merge_concurrency.py                   1 | SHORT=1
+apps/web/e2e/activities-v26-scenarios.mjs                  1 | SHORT=1
+
+elapsed 13.2 s
+--- exit 0
+
+=== diff-kinds.py main-tree vs merged-tree
+base C:\Users\SAAM FF\AppData\Local\cubi-gates\sc26-mainbase | head C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
+files 34/34 | cites 507/509 | skipped code-span mentions 46/59
+PATH apps/web/src/scenario-difference-report.ts | lines base=729 head=729 equal=True
+   NOT-IN-CORPUS  -> ANCHOR-AGREE    p.113 at line 61
+   NOT-IN-CORPUS  -> ANCHOR-AGREE    p.113 at line 62
+PATH src/construction_pm/scenario_api.py | lines base=975 head=975 equal=True
+   -              -> ANCHOR-AGREE    p.19-21 at line 8
+   NO-QUOTE       -> -               p.19-22 at line 8
+PATH src/construction_pm/scenario_merge.py | lines base=2326 head=2326 equal=True
+   NO-QUOTE       -> ANCHOR-AGREE    p.25 at line 34
+   NO-QUOTE       -> ANCHOR-AGREE    p.22 at line 35
+   NO-QUOTE       -> ANCHOR-AGREE    p.113 at line 35
+   -              -> ANCHOR-AGREE    p.25 at line 506
+PATH src/construction_pm/scenario_repository.py | lines base=1098 head=1098 equal=True
+   -              -> ANCHOR-AGREE    p.19 at line 5
+   NOT-IN-CORPUS  -> -               p.19-22 at line 5
+   -              -> ANCHOR-AGREE    p.25 at line 209
+
+rows that moved: 11
+blind -> paired: 7 | paired -> blind: 0
+code-file blind cites: base 275 -> head 268
+convicting code rows: base 0 -> head 0
+base by kind: AGREE=37  ANCHOR-AGREE=35  GROUP=14  NO-QUOTE=149  NOT-IN-CORPUS=126
+head by kind: AGREE=37  ANCHOR-AGREE=44  GROUP=14  NO-QUOTE=145  NOT-IN-CORPUS=123
+moved rows that are convictions: 0 (must be 0)
+--- exit 0
+
+=== check-comment-only.py main-tree vs merged-tree
+base C:\Users\SAAM FF\AppData\Local\cubi-gates\sc26-mainbase
+head C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
+=== controls on the comparator itself (a prose edit must vanish, a code edit must not)
+  src/construction_pm/scenario_api.py          prose-only edit        | executable identical: True  | expected True  | surviving chars  23323 | ok
+  src/construction_pm/scenario_api.py          comment line appended  | executable identical: True  | expected True  | surviving chars  23323 | ok
+  src/construction_pm/scenario_api.py          executable line appended | executable identical: False | expected False | surviving chars  23323 | ok
+  apps/web/src/scenario-difference-report.ts   prose-only edit        | executable identical: True  | expected True  | surviving chars  22135 | ok
+  apps/web/src/scenario-difference-report.ts   comment line appended  | executable identical: True  | expected True  | surviving chars  22135 | ok
+  apps/web/src/scenario-difference-report.ts   executable line appended | executable identical: False | expected False | surviving chars  22135 | ok
+
+src/construction_pm/scenario_repository.py     | file lines 1098 -> 1098 (unchanged) | executable   37985 ->   37985 chars | identical: yes
+src/construction_pm/scenario_api.py            | file lines  975 ->  975 (unchanged) | executable   23323 ->   23323 chars | identical: yes
+src/construction_pm/scenario_merge.py          | file lines 2326 -> 2326 (unchanged) | executable   61216 ->   61216 chars | identical: yes
+apps/web/src/scenario-difference-report.ts     | file lines  729 ->  729 (unchanged) | executable   22135 ->   22135 chars | identical: yes
+
+paths 4 | executable-identical 4/4 | line-count-neutral 4/4 | control failures 0
+--- exit 0
+
+=== check-sheet-truth.py (merged tree)
+corpus docs/reference/help/engineering-v26/pages.txt | lines 43090
+
+DELETED   norm  25 'About reflection projects'                                      -> not printed  [reachable by occurrences()]
+DELETED   norm  25 'Merge with source project'                                      -> not printed  [reachable by occurrences()]
+DELETED   norm  31 'is linked to the source project'                                -> not printed  [reachable by occurrences()]
+DELETED   norm  66 'copies changes from the reflection project into the source pro' -> not printed  [reachable by occurrences()]
+DELETED   norm  60 'Review the merge log to see which activities were not merged'   -> not printed  [reachable by occurrences()]
+TRUNCATED norm  24 'the merge process failed'                                       -> lines [15694] pages [25]  cited p.25, corpus 15694-15695  [under occurrences()' 25-char guard]
+QUOTED    norm  30 'Creating and Using Reflections'                                 -> lines [569, 571, 15347, 15352, 15374, 15394] pages [1, 19, 20, 21, 22, 23, 24]  cited p.19  [reachable by occurrences()]
+QUOTED    norm  35 'A reflection is a copy of a project'                            -> lines [15355] pages [19]  cited p.19, corpus 15355-15355  [reachable by occurrences()]
+QUOTED    norm  37 'contains a link to the source project'                          -> lines [15357] pages [19]  cited p.19, corpus 15357-15357  [reachable by occurrences()]
+QUOTED    norm  46 'merge selected changes into the source project'                 -> lines [15380, 15462] pages [19, 21]  cited p.21, corpus 15462-15462  [reachable by occurrences()]
+QUOTED    norm  40 'creating the prmReflectionMerge.log file'                       -> lines [15694] pages [25]  cited p.25, corpus 15694-15695  [reachable by occurrences()]
+QUOTED    norm  32 "notifying of log file's location"                               -> lines [15695] pages [25]  cited p.25, corpus 15694-15695  [reachable by occurrences()]
+QUOTED    norm  39 'a message that the merge process failed'                        -> lines [15694] pages [25]  cited p.25, corpus 15694-15695  [reachable by occurrences()]
+QUOTED    norm  33 'The Activity ID appears as a band'                              -> lines [33851] pages [113]  cited p.113, corpus 33851-33852  [reachable by occurrences()]
+QUOTED    norm  46 'Shows all changes made to the project by table'                 -> lines [33849] pages [113]  cited p.113, corpus 33849-33849  [reachable by occurrences()]
+QUOTED    norm  19 'Create a Reflection'                                            -> lines [572, 15376, 15383, 15384, 15418, 15419] pages [1, 19, 20, 48]  cited p.19  [under occurrences()' 25-char guard]
+QUOTED    norm  44 'Merging a Reflection with the Source project'                   -> lines [574, 15456, 41516] pages [1, 21, 48]  cited p.21  [reachable by occurrences()]
+
+cases 17 | failures 0
+guard-sensitive needles (norm < 25, where occurrences() cannot answer): 2
+--- exit 0
+
+=== compile sweep of every python file the merge touched
+controls | valid source passes: True | duplicate-kwarg call rejected: True (SyntaxError)
+merge-side python files 74 | unit-side 9 | compiled 74 | failures 0
+--- exit 0
+
+=== audit-code-cites.py (merged tree)
+root C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
+scanned files 34 | cites 509 | code-file cites 363 | prose cites 146 | code-span mentions skipped 59
+tally: AGREE=55  ANCHOR-AGREE=84  GROUP=24  NO-QUOTE=203  NOT-IN-CORPUS=143
+code-file tally: AGREE=37  ANCHOR-AGREE=44  GROUP=14  NO-QUOTE=145  NOT-IN-CORPUS=123
+
+=== 1. code-file cites the checker convicts today ===
+convicting code rows: 0 of 363 code cites
+blind cites (NO-QUOTE or NOT-IN-CORPUS in code files): 268
+
+=== 2. page claims in code the checker cannot see ===
+OK           scenario_merge.py:380 cites p.25  truth p.25   at l15678 band 15673-15680 | SCENARIO_NOT_A_REFLECTION guard
+OK           scenario_merge.py:2250 cites p.25  truth p.25   at l15689 band 15689-15691 | grid line for a whole-record row
+OK           scenario_merge.py:2136 cites p.25  truth p.25   at l15698 band 15698-15699 | rows that hide all their details
+OK           scenario_merge.py:581 cites p.24  truth p.24   at l15648 band 15648-15649 | orphaned source link
+OK           scenario_merge.py:636 cites p.24  truth p.24   at l15657 band 15657-15658 | EPS-node create authority
+UNANCHORED   scenario_merge.py:210 cites p.25  truth p.25   at l15690 | DUPLICATE_REASON message (operator-visible, carries no band)
+OK           scenario_merge.py:413 cites p.25  truth p.25   at l15684 band 15684-15684 | checkout refusal
+OK           scenario_merge.py:990 cites p.25  truth p.25   at l15698 band 15698-15699 | hidden date fields
+OK           scenario-merge-dialog.ts:692 cites p.25  truth p.25   at l15689 band 15689-15691 | band box anchor
+OK           scenario_api.py:38 cites p.24  truth p.24   at l15642 band 15642-15643 | module docstring, Source Project column
+OK           scenario_api.py:90 cites p.24  truth p.24   at l15642 band 15642-15643 | SCENARIO_SOURCE_LINKS_VERSION
+OK           scenario_api.py:332 cites p.24  truth p.24   at l15621 band 15621-15621 | OBS carried from the source
+OK           scenario_api.py:475 cites p.24  truth p.24   at l15642 band 15642-15643 | source_links docstring
+OK           scenario_api.py:519 cites p.24  truth p.24   at l15648 band 15648-15649 | orphaned link in source_links
+OK           scenario_api.py:535 cites p.24  truth p.24   at l15642 band 15642-15643 | unlinked vs no answer
+
+sites: 15  ok=14 drift=0 unanchored=1 band-mismatch=0 not-found=0
+
+=== 3. quoted Help wording inside code, paired with the cite that precedes it on the line ===
+quoted fragments that resolve in the corpus: 4 | paraphrases with no corpus sentence: 3 | drifting cites: 0
+--- exit 0
+
+=== census-sc25.py (base = main tree, patched = merged tree)
+base    C:\Users\SAAM FF\AppData\Local\cubi-gates\sc26-mainbase | files 34 | rows 507 | skipped 46
+patched C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26 | files 34 | rows 509 | skipped 59
+
+=== tally, all files ===
+  base    AGREE=55  ANCHOR-AGREE=75  GROUP=24  NO-QUOTE=207  NOT-IN-CORPUS=146
+  patched AGREE=55  ANCHOR-AGREE=84  GROUP=24  NO-QUOTE=203  NOT-IN-CORPUS=143
+  delta   ANCHOR-AGREE=+9  NO-QUOTE=-4  NOT-IN-CORPUS=-3
+
+=== tally, code files ===
+  base    AGREE=37  ANCHOR-AGREE=35  GROUP=14  NO-QUOTE=149  NOT-IN-CORPUS=126
+  patched AGREE=37  ANCHOR-AGREE=44  GROUP=14  NO-QUOTE=145  NOT-IN-CORPUS=123
+  delta   ANCHOR-AGREE=+9  NO-QUOTE=-4  NOT-IN-CORPUS=-3
+
+=== A. code-file rows that changed verdict (line-keyed, both trees agree on line numbers) ===
+NOT-IN-CORPUS  -> ANCHOR-AGREE   apps/web/src/scenario-difference-report.ts:61 cites p.113-113
+      base    * One band of the difference grid: everything grouped under an Activity ID (p.113
+      patched * One band of the difference grid: everything grouped under an Activity ID (p.113, corpus 33851-33852:
+NOT-IN-CORPUS  -> ANCHOR-AGREE   apps/web/src/scenario-difference-report.ts:62 cites p.113-113
+      base    * "The Activity ID appears as a band") or under a subject area (p.113 "Shows all changes
+      patched * "The Activity ID appears as a band") or under a subject area (p.113, corpus 33849: "Shows all changes
+NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:34 cites p.25-25
+      base    process failed" plus a log (p.25), not a half-applied project (DEC-008).
+      patched failed" plus a log (p.25, corpus 15694-15695), not a half-applied project (DEC-008).
+NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:35 cites p.22-22
+      base    * **Prior to merging** (p.22, p.113). ``Create a copy of the source project as a
+      patched * **Prior to merging** (p.22, corpus 15534-15536; p.113, corpus 33881). ``Create a copy of the
+NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:35 cites p.113-113
+      base    * **Prior to merging** (p.22, p.113). ``Create a copy of the source project as a
+      patched * **Prior to merging** (p.22, corpus 15534-15536; p.113, corpus 33881). ``Create a copy of the
+REMOVED        src/construction_pm/scenario_api.py:8 cites p.19-22 | NO-QUOTE
+REMOVED        src/construction_pm/scenario_repository.py:5 cites p.19-22 | NOT-IN-CORPUS
+ADDED          src/construction_pm/scenario_api.py:8 cites p.19-21 | ANCHOR-AGREE
+ADDED          src/construction_pm/scenario_merge.py:506 cites p.25-25 | ANCHOR-AGREE
+ADDED          src/construction_pm/scenario_repository.py:5 cites p.19-19 | ANCHOR-AGREE
+ADDED          src/construction_pm/scenario_repository.py:209 cites p.25-25 | ANCHOR-AGREE
+code rows changed=5 removed=2 added=4 (of 361 base / 363 patched code rows)
+
+=== B. audit-log rows that changed verdict (multiset, line dropped) ===
+prose rows: base 146 | patched 146 | delta +0
+
+=== C. the rows the checker convicts, per tree ===
+base     convicting rows 0 | 
+patched  convicting rows 0 | 
+--- exit 0
+
+=== check-anchor-widening.py (merged tree)
+previous checker 082069f41 | working checker working copy | same tree, same corpus
+rows under the previous checker 509 | rows under this checker 509
+  NOT-IN-CORPUS    -> ANCHOR-AGREE     docs/audit/fix-log-scenario.md:451 cites p.25 | evidence under this checker 'at line 15690'
+rows that move under v3 between the two checkers: 1
+OK the widening moves exactly the one row the SC-22 entry claims, and no other
+--- exit 0
+
+=== check-pairing-controls.py (merged tree)
+corpus lines 9004 | planted sentences 17 | cases 31
+=== rule v3 | fixture files 47 | cite rows 37 | code-span mentions skipped 2 ===
+PASS quote-on-line-agrees           want AGREE           got AGREE
+PASS quote-on-line-disagrees        want DISAGREE        got DISAGREE
+PASS anchor-right-line              want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS anchor-wrong-line              want ANCHOR-DISAGREE got ANCHOR-DISAGREE
+PASS anchor-out-of-range            want ANCHOR-OUTSIDE  got ANCHOR-OUTSIDE
+PASS quote-wrapped-across-lines     want AGREE           got AGREE
+PASS group-shares-one-quote         want GROUP           got GROUP
+PASS group-without-a-witness        want NO-QUOTE        got NO-QUOTE
+PASS all-members-wrong              want DISAGREE        got DISAGREE
+PASS no-quote-nearby                want NO-QUOTE        got NO-QUOTE
+PASS quote-not-in-corpus            want NOT-IN-CORPUS   got NOT-IN-CORPUS
+PASS phrase-in-two-booklets         want AMBIGUOUS       got AMBIGUOUS
+PASS hint-scopes-to-other-doc       want OTHER-DOC       got OTHER-DOC
+PASS hint-is-local-not-neighbour    want AGREE           got AGREE
+PASS md-code-span-is-a-mention      want SKIPPED         got SKIPPED
+PASS md-parenthetical-anchor        want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS wrapped-quote-deep-in-file     want AGREE           got AGREE
+PASS line-set-anchor-in-code        want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS bare-pair-outside-the-sheet    want DISAGREE        got DISAGREE
+PASS anchor-precedes-cite           want DISAGREE        got DISAGREE
+PASS distant-owner-must-not-launder want DISAGREE        got DISAGREE
+PASS adjacent-line-adopts           want NO-QUOTE        got NO-QUOTE
+PASS anchor-never-read-backwards    want NO-QUOTE        got NO-QUOTE
+PASS sentence-break-refuses         want NO-QUOTE        got NO-QUOTE
+PASS copula-predicate-refuses       want NO-QUOTE        got NO-QUOTE
+PASS comma-list-adopts              want NO-QUOTE        got NO-QUOTE
+PASS footer-gap-refuses             want NO-QUOTE        got NO-QUOTE
+PASS adjacent-pair-unresolved       want NO-QUOTE        got NO-QUOTE
+PASS keyword-cut-adopts             want NO-QUOTE        got NO-QUOTE
+PASS split-paren-refuses            want NO-QUOTE        got NO-QUOTE
+PASS bullet-boundary-refuses        want NO-QUOTE        got NO-QUOTE
+
+
+rule v3: cases 31 | passed 31 | failed 0
+
+=== rule v4 | fixture files 47 | cite rows 37 | code-span mentions skipped 2 ===
+PASS quote-on-line-agrees           want AGREE           got AGREE
+PASS quote-on-line-disagrees        want DISAGREE        got DISAGREE
+PASS anchor-right-line              want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS anchor-wrong-line              want ANCHOR-DISAGREE got ANCHOR-DISAGREE
+PASS anchor-out-of-range            want ANCHOR-OUTSIDE  got ANCHOR-OUTSIDE
+PASS quote-wrapped-across-lines     want AGREE           got AGREE
+PASS group-shares-one-quote         want GROUP           got GROUP
+PASS group-without-a-witness        want NO-QUOTE        got NO-QUOTE
+PASS all-members-wrong              want DISAGREE        got DISAGREE
+PASS no-quote-nearby                want NO-QUOTE        got NO-QUOTE
+PASS quote-not-in-corpus            want NOT-IN-CORPUS   got NOT-IN-CORPUS
+PASS phrase-in-two-booklets         want AMBIGUOUS       got AMBIGUOUS
+PASS hint-scopes-to-other-doc       want OTHER-DOC       got OTHER-DOC
+PASS hint-is-local-not-neighbour    want AGREE           got AGREE
+PASS md-code-span-is-a-mention      want SKIPPED         got SKIPPED
+PASS md-parenthetical-anchor        want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS wrapped-quote-deep-in-file     want AGREE           got AGREE
+PASS line-set-anchor-in-code        want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS bare-pair-outside-the-sheet    want DISAGREE        got DISAGREE
+PASS anchor-precedes-cite           want DISAGREE        got DISAGREE
+PASS distant-owner-must-not-launder want DISAGREE        got DISAGREE
+PASS adjacent-line-adopts           want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS anchor-never-read-backwards    want NO-QUOTE        got NO-QUOTE
+PASS sentence-break-refuses         want NO-QUOTE        got NO-QUOTE
+PASS copula-predicate-refuses       want NO-QUOTE        got NO-QUOTE
+PASS comma-list-adopts              want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS footer-gap-refuses             want NO-QUOTE        got NO-QUOTE
+PASS adjacent-pair-unresolved       want NO-QUOTE        got NO-QUOTE
+PASS keyword-cut-adopts             want ANCHOR-AGREE    got ANCHOR-AGREE
+PASS split-paren-refuses            want NO-QUOTE        got NO-QUOTE
+PASS bullet-boundary-refuses        want NO-QUOTE        got NO-QUOTE
+
+
+rule v4: cases 31 | passed 31 | failed 0
+
+--- exit 0
+
+=== check-controls-mutation.py (merged tree)
+clean checker | rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 31 | failed 0 | failing cases 0
+
+monotone-range       DETECTED         rule v3: cases 31 | passed 27 | failed 4 | rule v4: cases 31 | passed 27 | failed 4
+     weakens: v2's agreement test again passes any cite numbered above the phrase's page
+     reddens: all-members-wrong, distant-owner-must-not-launder, phrase-in-two-booklets, quote-on-line-disagrees
+
+shifted-positions    DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the joined-text position map carries one extra column per line, as the first draft did
+     reddens: wrapped-quote-deep-in-file
+
+no-hint              DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the booklet hint is never read, so a cite in the wrong booklet looks like a page that merely lacks the phrase
+     reddens: hint-scopes-to-other-doc
+
+window-hint          DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: SC-21's hint rule, which lets a neighbouring line's footer scope the cite
+     reddens: hint-is-local-not-neighbour
+
+no-ownership         DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the demotion that keeps one sentence from condemning every cite in a group
+     reddens: group-shares-one-quote
+
+no-anchors           DETECTED         rule v3: cases 31 | passed 26 | failed 5 | rule v4: cases 31 | passed 26 | failed 5
+     weakens: line-number claims ignored, so the footers cannot decide the cites they printed
+     reddens: anchor-out-of-range, anchor-right-line, anchor-wrong-line, line-set-anchor-in-code, md-parenthetical-anchor
+
+leading-anchor       DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: an anchor inherited by a cite written after it on the joined line
+     reddens: anchor-precedes-cite
+
+unresolved-anchor    DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: a parenthesised number in code counts as a sheet line even when the corpus has no such line
+     reddens: bare-pair-outside-the-sheet
+
+text-keyed-ownership DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: cites grouped by the sentence they quote rather than by the quotation they reached, so one correct paragraph excuses a wrong page three hundred lines away
+     reddens: distant-owner-must-not-launder
+
+md-only-anchors      DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the parenthetical line-set notation restricted to the audit log, as it was first written
+     reddens: line-set-anchor-in-code
+
+v4-window-off        DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 28 | failed 3
+     weakens: the whole adjacent-line window: v4 stops asking the following line who owns the anchor
+     reddens: adjacent-line-adopts, comma-list-adopts, keyword-cut-adopts
+
+v4-structural-off    DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the bullet and heading boundary, so a list item's own notation testifies for the prose above it
+     reddens: bullet-boundary-refuses
+
+v4-break-off         DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the sentence boundary between the cite and the anchor, so the next sentence's line number is borrowed
+     reddens: sentence-break-refuses
+
+v4-cut-keyword-off   DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the keyword requirement on an anchor the line break cuts, so any split paren counts as a line claim
+     reddens: split-paren-refuses
+
+v4-copula-off        DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the predicate test, so `at 15468 is genuinely p.21` is read as p.24's witness
+     reddens: copula-predicate-refuses
+
+v4-footer-off        DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the `Page N of M` phrase test, so a footer measurement becomes the cite above it's evidence
+     reddens: footer-gap-refuses
+
+v4-resolve-off       DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the requirement that a bare number outside the audit log names a line the corpus actually has
+     reddens: adjacent-pair-unresolved
+
+mutants 17 | every rule has a control that goes red when it is removed
+--- exit 0
+
+=== check-read-normalization.py (merged tree)
+fixed checker: LF tree 509 rows | CRLF tree 509 rows
+rows whose verdict moves between LF and CRLF copies: 0
+OK the verdicts depend on the git blob alone
+
+negative control: same comparison with the pre-fix read restored
+rows whose verdict moves without the fix: 1
+  NO-QUOTE       -> AGREE          apps/web/src/scenario-difference-report.ts:702 p.114
+OK the control observes exactly the 1 row(s) the hazard note still names, and the fix removes them
+--- exit 0
+
+ALL_GATES_DONE 2026-12-14T13:18:28Z
