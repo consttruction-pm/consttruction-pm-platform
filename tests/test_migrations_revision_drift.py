@@ -12,11 +12,9 @@ The classifier could not see the difference between that and a step whose identi
 silently edited, so a benign, intended divergence was indistinguishable from a real one.
 
 These tests pin the attribution split. Detection is deliberately not weakened: an
-explained divergence is still reported as drift, an unexplained one still lands in
-the checksum bucket, a renamed or forward-recorded step can never be excused, and
-``drift_policy="fail"`` still refuses to boot. Since the body hash landed in the
-ledger, the explained kind also does what the revision bump promised: the additive
-change rides onto the recorded database through an idempotent re-run.
+explained divergence is still reported as drift, an unexplained one still lands in the
+checksum bucket, a renamed or forward-recorded step can never be excused, and
+``drift_policy="fail"`` still refuses to boot.
 """
 
 from __future__ import annotations
@@ -66,17 +64,13 @@ def _record(
     revision=_UNSET,
     name: str | None = None,
     checksum: str | None = None,
-    body: str | None = _UNSET,
-) -> tuple[int, str, str, None, int | None, str | None]:
+) -> tuple[int, str, str, None, int | None]:
     """A ledger row for ``step``.
 
     Omit ``revision`` for the row a matching registry would have written; pass an integer
     for a row recorded at another revision (the identity hash is derived, not guessed);
     pass ``None`` for a row written before ``step_revision`` existed, which leaves no
-    computable identity and therefore requires an explicit ``checksum``. ``body``
-    defaults to the step's current body hash (the row this code would have written);
-    pass any other string to model a row recorded before the body changed, or ``None``
-    for a row written before body tracking existed.
+    computable identity and therefore requires an explicit ``checksum``.
     """
 
     if revision is _UNSET:
@@ -93,14 +87,12 @@ def _record(
             else _step_checksum_at(step, revision)
         )
     assert recorded_checksum is not None or checksum is not None
-    recorded_body = step.body_hash if body is _UNSET else body
     return (
         step.version,
         step.name if name is None else name,
         checksum if checksum is not None else recorded_checksum,
         None,
         recorded_revision,
-        recorded_body,
     )
 
 
@@ -131,10 +123,6 @@ class _Ledger:
             "SELECT version, name, checksum, structure_hash, step_revision FROM cubi_schema_migration"
         ):
             return _Rows(self.rows)
-        if statement.startswith("SELECT version, body_hash FROM cubi_schema_migration"):
-            return _Rows(
-                [(row[0], row[5] if len(row) > 5 else None) for row in self.rows]
-            )
         if statement.startswith("SELECT table_name, column_name, data_type, is_nullable"):
             return _Rows([])
         return _Rows()
@@ -147,11 +135,7 @@ def test_a_revision_bump_is_attributed_to_the_revision_not_to_a_rewritten_step()
     registry = _registry(1, 2, 1)
     moved = registry[1]
     connection = _Ledger(
-        [
-            _record(registry[0]),
-            _record(moved, revision=1, body="the body this database recorded at revision 1"),
-            _record(registry[2]),
-        ]
+        [_record(registry[0]), _record(moved, revision=1), _record(registry[2])]
     )
 
     report = apply_migrations(connection, steps=registry, drift_policy="report")
@@ -165,15 +149,10 @@ def test_a_revision_bump_is_attributed_to_the_revision_not_to_a_rewritten_step()
     assert item["recorded_checksum"] == _step_checksum_at(moved, 1)[:12]
     assert item["registry_checksum"] == moved.checksum[:12]
     # Attribution is presentation: the divergence is still drift, still non-blocking only
-    # because the policy is "report". The additive change itself now rides onto the
-    # recorded database - the body hash no longer matches, so exactly that step re-runs
-    # idempotently and its row is healed - while nothing else in the registry moves.
+    # because the policy is "report", and nothing is re-run.
     assert report.drift["policy"] == "report"
     assert report.ok is True
     assert report.applied == ()
-    assert [(item["version"], item["reason"]) for item in report.reapplied] == [
-        (2, "body-changed")
-    ]
 
 
 def test_a_fully_matching_record_produces_no_drift_at_all() -> None:
@@ -184,7 +163,6 @@ def test_a_fully_matching_record_produces_no_drift_at_all() -> None:
 
     assert report.drift is None
     assert report.ok is True
-    assert report.reapplied == ()
 
 
 def test_a_divergence_the_revision_cannot_explain_stays_a_checksum_drift() -> None:
@@ -247,7 +225,7 @@ def test_a_row_recorded_before_the_revision_column_is_unexplained() -> None:
     connection = _Ledger(
         [
             _record(registry[0]),
-            _record(registry[1], revision=None, checksum="a" * 64, body=None),
+            _record(registry[1], revision=None, checksum="a" * 64),
             _record(registry[2]),
         ]
     )
@@ -257,11 +235,6 @@ def test_a_row_recorded_before_the_revision_column_is_unexplained() -> None:
     assert report.drift is not None
     assert [item["version"] for item in report.drift["checksum"]] == [2]
     assert report.drift["revision"] == []
-    # Such a row carries no body proof either, so the body runs once more and the row
-    # is healed; the unexplained identity divergence is still reported as drift.
-    assert [(item["version"], item["reason"]) for item in report.reapplied] == [
-        (2, "body-unknown")
-    ]
 
 
 def test_revision_drift_still_refuses_to_boot_under_the_fail_policy() -> None:
@@ -314,10 +287,6 @@ def test_the_ledger_is_widened_before_the_revision_column_is_read() -> None:
     )
     assert any(
         "ALTER TABLE cubi_schema_migration ADD COLUMN IF NOT EXISTS structure_hash" in sql
-        for sql in statements[:first_read]
-    )
-    assert any(
-        "ALTER TABLE cubi_schema_migration ADD COLUMN IF NOT EXISTS body_hash" in sql
         for sql in statements[:first_read]
     )
     # Widening must stay additive: no statement here rewrites or drops a recorded row.

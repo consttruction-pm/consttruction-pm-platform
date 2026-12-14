@@ -14,25 +14,17 @@ This module keeps the same idempotent DDL (no ``DROP``/``TRUNCATE``, only
   applied time, duration and the structural fingerprint observed afterwards;
 * a checksum per step so an edited or reordered step is detected instead of
   silently re-running different DDL under an old version;
-* a body hash per step so DDL added to a step's body *after* the ledger recorded
-  that version still reaches the database: a recorded step whose body hash no
-  longer matches the deployed body - or whose row predates body tracking - is
-  re-run (the DDL is idempotent by rule 3) and its ledger row is healed;
 * a structural fingerprint over ``information_schema`` so columns added or
   removed outside the registry are reported as schema drift.
 
 Rules for changing a step:
 
 1. Additive DDL inside an existing step requires bumping ``revision``. The
-   checksum then differs, which is reported as registry drift on the next run,
-   and the new body rides onto already-recorded databases through the body-hash
-   re-application.
+   checksum then differs, which is reported as registry drift on the next run.
 2. Prefer a *new* step with the next free version for any change that new code
    depends on. Re-running every step is cheap; changing history is not.
 3. Never add destructive statements. A destructive change needs an explicit,
    reviewed migration with a backup and a documented rollback, not this module.
-   Every step must be idempotent: rule 3 is what makes the body-hash
-   re-application of the fourth bullet safe to run at any time.
 
 Drift policy is ``report`` by default: a mismatch produces a structured
 finding and the deployment continues, because a legacy database may legitimately
@@ -44,7 +36,6 @@ explained.
 from __future__ import annotations
 
 import hashlib
-import inspect
 import os
 import time
 from dataclasses import dataclass, field
@@ -64,29 +55,6 @@ class MigrationError(RuntimeError):
         self.detail = detail
 
 
-def _body_hash_of(run: Callable[[Any], None]) -> str:
-    """A stable hash of a step body's source, falling back to its bytecode.
-
-    ``inspect.getsource`` needs the deployed file, which the production runtime
-    has; a callable built at runtime (as tests do) has none, so its code object is
-    hashed instead. Both are deterministic within one environment, which is what
-    the ledger comparison in ``apply_migrations`` needs.
-    """
-
-    try:
-        source = inspect.getsource(run)
-    except (OSError, TypeError):
-        source = ""
-    if source:
-        return hashlib.sha256(source.encode("utf-8")).hexdigest()
-    code = getattr(run, "__code__", None)
-    if code is not None:
-        payload = code.co_code + b"\x00" + repr(code.co_consts).encode("utf-8", "replace")
-        return hashlib.sha256(payload).hexdigest()
-    fallback = f"{getattr(run, '__module__', '')}.{getattr(run, '__qualname__', repr(run))}"
-    return hashlib.sha256(fallback.encode("utf-8")).hexdigest()
-
-
 @dataclass(frozen=True)
 class MigrationStep:
     """One bounded schema change owned by a single component."""
@@ -104,26 +72,12 @@ class MigrationStep:
         payload = f"{self.version}|{self.name}|{self.revision}|{module}.{qualname}"
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
-    @property
-    def body_hash(self) -> str:
-        """A hash of the step's body as deployed, beside ``checksum`` in the ledger.
-
-        The identity checksum above deliberately ignores the body - it must stay
-        reproducible at old revisions - so a body edited after a database recorded
-        the version was invisible and the added DDL never executed. This hash
-        closes that hole: it moves whenever the body does, which is what triggers
-        the idempotent re-application in ``apply_migrations``.
-        """
-
-        return _body_hash_of(self.run)
-
 
 @dataclass(frozen=True)
 class MigrationReport:
     """What happened on this run; safe to log and to turn into evidence."""
 
     applied: tuple[dict[str, object], ...] = ()
-    reapplied: tuple[dict[str, object], ...] = ()
     already_applied: tuple[int, ...] = ()
     drift: Mapping[str, object] | None = None
     schema_hash: str = ""
@@ -1517,8 +1471,7 @@ def _ensure_ledger(connection: Any) -> None:
             applied_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             duration_ms INTEGER NOT NULL DEFAULT 0,
             runtime_version INTEGER NOT NULL,
-            structure_hash TEXT,
-            body_hash TEXT
+            structure_hash TEXT
         )"""
     )
     # A database whose ledger predates the revision column cannot be widened by the
@@ -1526,17 +1479,12 @@ def _ensure_ledger(connection: Any) -> None:
     # raise UndefinedColumn on exactly the deployed databases this code has to boot.
     # Both columns are added idempotently and NULLable: NOT NULL cannot be applied to
     # a table that already holds rows, and a row written before the column existed
-    # legitimately has no revision — such a row is never revision-explained. The
-    # body hash is NULLable for the same reason: a row written before it existed
-    # carries no body proof and is therefore re-run once, then healed.
+    # legitimately has no revision — such a row is never revision-explained.
     connection.execute(
         f"ALTER TABLE {LEDGER_TABLE} ADD COLUMN IF NOT EXISTS structure_hash TEXT"
     )
     connection.execute(
         f"ALTER TABLE {LEDGER_TABLE} ADD COLUMN IF NOT EXISTS step_revision INTEGER"
-    )
-    connection.execute(
-        f"ALTER TABLE {LEDGER_TABLE} ADD COLUMN IF NOT EXISTS body_hash TEXT"
     )
 
 
@@ -1555,20 +1503,6 @@ def _ledger_rows(connection: Any) -> list[_LedgerRow]:
         )
         for row in rows
     ]
-
-
-def _ledger_body_hashes(connection: Any) -> dict[int, str | None]:
-    """What each recorded version's body hashed to when it ran.
-
-    Kept as its own read so the five-column identity read above stays exactly the
-    shape its callers and test harnesses answer; a row without a hash simply maps
-    to ``None``, which the apply loop treats as unproven and re-runs.
-    """
-
-    rows = connection.execute(
-        f"SELECT version, body_hash FROM {LEDGER_TABLE} ORDER BY version"
-    ).fetchall()
-    return {int(row[0]): (None if row[1] is None else str(row[1])) for row in rows}
 
 
 def _drift_policy() -> str:
@@ -1599,12 +1533,6 @@ def apply_migrations(
     drift_policy: str | None = None,
 ) -> MigrationReport:
     """Apply pending steps in order and record the outcome.
-
-    A step the ledger already holds is skipped only when its body hash matches;
-    a recorded version whose body changed - or whose row predates body tracking -
-    is run again (idempotently, by rule 3) and its ledger row is healed, so DDL
-    added to an existing step's body reaches databases that recorded the version
-    before the change. ``reapplied`` reports those runs.
 
     The caller owns the surrounding transaction; this function never commits or
     rolls back so a failed step leaves the whole bootstrap unapplied.
@@ -1654,55 +1582,22 @@ def apply_migrations(
             checksum_drift.append(record)
 
     applied: list[dict[str, object]] = []
-    reapplied: list[dict[str, object]] = []
-    body_hashes = _ledger_body_hashes(connection)
     runtime_version = registry[-1].version
-    last_run_version: int | None = None
     for step in registry:
         if step.version in recorded:
-            recorded_body = body_hashes.get(step.version)
-            if recorded_body == step.body_hash:
-                continue
-            # The body moved (or the row predates body tracking), so the deployed
-            # body's DDL has never run against this database even though the
-            # version is recorded. Every step is idempotent by rule 3, which is
-            # exactly what makes this re-run safe: it is how an additive change
-            # rides onto an already-migrated database. The row is healed in place,
-            # so the next run compares equal and skips again.
-            started = time.monotonic()
-            step.run(connection)
-            duration_ms = int((time.monotonic() - started) * 1000)
-            connection.execute(
-                f"UPDATE {LEDGER_TABLE} SET checksum=%s, step_revision=%s, body_hash=%s, "
-                "duration_ms=%s, runtime_version=%s, applied_at=CURRENT_TIMESTAMP "
-                "WHERE version=%s",
-                (step.checksum, step.revision, step.body_hash, duration_ms, runtime_version,
-                 step.version),
-            )
-            reapplied.append(
-                {
-                    "version": step.version,
-                    "name": step.name,
-                    "duration_ms": duration_ms,
-                    "reason": "body-changed" if recorded_body is not None else "body-unknown",
-                }
-            )
-            last_run_version = step.version
             continue
         started = time.monotonic()
         step.run(connection)
         duration_ms = int((time.monotonic() - started) * 1000)
         connection.execute(
             f"INSERT INTO {LEDGER_TABLE} "
-            "(version, name, checksum, step_revision, body_hash, duration_ms, runtime_version) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-            (step.version, step.name, step.checksum, step.revision, step.body_hash,
-             duration_ms, runtime_version),
+            "(version, name, checksum, step_revision, duration_ms, runtime_version) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (step.version, step.name, step.checksum, step.revision, duration_ms, runtime_version),
         )
         applied.append(
             {"version": step.version, "name": step.name, "duration_ms": duration_ms}
         )
-        last_run_version = step.version
 
     schema_hash, table_count = schema_fingerprint(connection)
 
@@ -1714,12 +1609,12 @@ def apply_migrations(
             break
 
     structural_drift: list[str] = []
-    if last_run_version is not None:
+    if applied:
         # The fingerprint change is explained by this run; record it so the next
         # cold start compares against the migrated shape, not the old one.
         connection.execute(
             f"UPDATE {LEDGER_TABLE} SET structure_hash=%s WHERE version=%s",
-            (schema_hash, last_run_version),
+            (schema_hash, applied[-1]["version"]),
         )
     elif previous_hash is not None and previous_hash != schema_hash:
         structural_drift.append("structure")
@@ -1741,7 +1636,6 @@ def apply_migrations(
     final_rows = _ledger_rows(connection)
     report = MigrationReport(
         applied=tuple(applied),
-        reapplied=tuple(reapplied),
         already_applied=tuple(
             sorted(version for version in recorded if version in known)
         ),
