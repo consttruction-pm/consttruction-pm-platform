@@ -9534,6 +9534,45 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
 .cp-p6 .cp-issue-documents { margin: 4px 0; padding-left: 16px; font-size: 11px; }
 .cp-p6 .cp-issue-comment { display: flex; gap: 6px; align-items: flex-end; margin-top: 8px; font-size: 10px; }
 .cp-p6 .cp-issue-detail-body { padding: 4px 0; }
+/* The Issue Navigator is a <dialog> appended to document.body, so it sits outside .cp-p6 and needs
+   the shared .cp-modal-register scope to reach the rules the register gets from its own ancestor
+   (the same pair the Apply Actuals and Update Progress windows use). */
+.cp-modal-register .cp-issue-status,
+.cp-modal-register .cp-issue-priority {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 9px;
+  font-size: 10px;
+  text-transform: capitalize;
+  background: #eef2f7;
+  border: 1px solid #c9d4e1;
+}
+.cp-modal-register .cp-issue-status[data-status="open"] { background: #fdf6e3; border-color: #e2c98a; }
+.cp-modal-register .cp-issue-status[data-status="in_progress"] { background: #eef4fd; border-color: #9db9de; }
+.cp-modal-register .cp-issue-status[data-status="resolved"] { background: #eefaf0; border-color: #9fcfae; }
+.cp-modal-register .cp-issue-status[data-status="closed"] { background: #f0f2f5; border-color: #c2c9d2; color: #5a6673; }
+.cp-modal-register .cp-issue-priority[data-priority="critical"] { background: #fdecec; border-color: #dda3a3; color: #8d2020; }
+.cp-modal-register .cp-issue-priority[data-priority="high"] { background: #fdf4e7; border-color: #ddbf92; }
+.cp-modal-register .cp-issue-nav-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-bottom: 0;
+  background: #eef2f7;
+  font-size: 9px;
+}
+.cp-modal-register .cp-issue-nav-options label { display: grid; gap: 3px; color: #52657a; }
+.cp-modal-register .cp-issue-nav-options input,
+.cp-modal-register .cp-issue-nav-options select { min-height: 24px; font: inherit; font-size: 9px; }
+.cp-modal-register .cp-issue-nav-toggle { display: flex; flex-direction: row; align-items: center; gap: 5px; }
+.cp-modal-register .cp-issue-nav-table { max-height: 46vh; overflow: auto; border: 1px solid #cbd5e1; background: #fff; }
+.cp-modal-register .cp-issue-nav-table tbody tr[data-issue-nav-row] { cursor: pointer; }
+.cp-modal-register .cp-issue-nav-table tbody tr[data-issue-nav-row]:hover { background: #f4f8fd; }
+.cp-modal-register .cp-issue-nav-table tbody tr[data-issue-nav-row].is-selected { background: #e8f0fa; box-shadow: inset 3px 0 0 #173d68; }
+.cp-modal-register .cp-issue-nav-summary { padding: 6px 2px; color: #52657a; font-size: 9px; }
 .cp-p6 .cp-document-status {
   display: inline-block;
   padding: 1px 6px;

@@ -93,6 +93,9 @@ class ProjectLifecycleWsgiApp:
             # Date it has not committed to yet, and pages its receipts register, both through the
             # query string.
             or (path.startswith("/api/projects/") and "/p6/update-progress" in path)
+            # The Issue Navigator filters, pages and narrows its scan from the query string
+            # (?state, ?status, ?priority, ?owner, ?issue_type, ?search, ?limit, ?project).
+            or path.startswith("/api/p6/")
             or (path.startswith("/api/projects/") and "/administration" in path)
             or (path.startswith("/api/projects/") and "/exchange" in path)
             or (path.startswith("/api/projects/") and "/backup" in path)
