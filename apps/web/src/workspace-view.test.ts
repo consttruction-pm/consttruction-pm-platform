@@ -4294,3 +4294,36 @@ test("CB-31: the Timescale window swaps in a second Gantt board for paper", () =
   renderMainWorkspace(plain as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
   assert.doesNotMatch(plain.innerHTML, /cp-gantt-print-window|cp-gantt-screen-layer|cp-gantt-print-layer/);
 });
+
+test("CB-32: Edit > Dissolve states Help's rule for the row under the pointer, then the server cause", () => {
+  const lonely = { ...wbsActivityState(), selectedActivityId: "A-1" };
+  // Typed against the menu builder's own state parameter: withRelationships returns a
+  // WorkspaceState whose selectedActivityId is nullable, so `typeof lonely` is too narrow.
+  const dissolveItem = (target: Parameters<typeof workspaceMenuItems>[0]["state"]) => workspaceMenuItems(
+    { state: target, options: { canWrite: true } },
+    { kind: "table-activity", activityId: "A-1", anchor: {} as HTMLElement },
+  ).find((item) => item.command === "edit.dissolve");
+  const rel = (id: string, predecessorId: string, successorId: string, type: "FS" | "FF") => ({
+    id, predecessorId, successorId, type, lagValue: "0", lagUnit: "d", recordRevision: 1,
+  });
+
+  // pages.txt:11287-11288: without a predecessor there is nothing to rejoin, and the row
+  // says which half is missing instead of a blanket "unavailable".
+  const bare = dissolveItem(lonely);
+  assert.equal(bare?.disabled, true, "the route cannot answer yet, so the row stays disabled");
+  assert.match(bare?.reason ?? "", /with a predecessor/);
+
+  // A predecessor and no successor is still refused, and the sentence names the successor.
+  const predOnly = withRelationships(lonely, [rel("R-P", "A-2", "A-1", "FS")]);
+  assert.match(dissolveItem(predOnly)?.reason ?? "", /with a successor/);
+  assert.doesNotMatch(dissolveItem(predOnly)?.reason ?? "", /with a predecessor/);
+
+  // Both halves: Help would enable the command, so the reason now carries the measured
+  // server cause rather than the selection rule (dissolve_routes.py:35-38).
+  const both = withRelationships(lonely, [
+    rel("R-P", "A-2", "A-1", "FS"),
+    rel("R-S", "A-1", "B-1", "FF"),
+  ]);
+  assert.match(dissolveItem(both)?.reason ?? "", /route is unreachable/);
+  assert.doesNotMatch(dissolveItem(both)?.reason ?? "", /WBS band/);
+});

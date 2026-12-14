@@ -37,7 +37,7 @@ What the documented dialog demands of this service:
   project with ``- Bx`` appended, ``x`` incremented, through the real
   :class:`~construction_pm.p6_baseline_capture_api.P6BaselineCaptureAPI`. The ``.xer`` half is
   refused, not faked (DEC-004).
-* **After merging** (pp.22-23, p.113-114). ``Keep reflection`` is the supported outcome.
+* **After merging** (pp.22-23, corpus 15540-15577; p.113-114). ``Keep reflection`` is the supported outcome.
   ``Delete reflection`` and ``Replace reflection`` both need a project delete that
   ``src/construction_pm`` does not have, so they are refused (DEC-003). p.23 adds the
   advice the product has to give rather than keep in a payload: "We suggest opening and
@@ -123,8 +123,9 @@ MERGE_SERVICE_VERSION = "scenario-merge.v1"
 OPEN_AND_SCHEDULE_SOURCE_ACTION = "open_and_schedule_source"
 DELETE_LISTED_RECORDS_ACTION = "delete_listed_records_manually"
 
-# The menu-state read (G57535-02 printed pp.24-25 of 61). Its own contract version keeps a
-# register that understands one shape from a server that answers another.
+# The menu-state read (G57535-02 printed pp.24-25 of 61, corpus 15651-15687). Its own
+# contract version keeps a register that understands one shape from a server that answers
+# another.
 MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1"
 
 # "Q. What happens if the merge fails? A. The system responds with a message that the
@@ -524,7 +525,8 @@ class ScenarioMergeService:
     def menu_state(
         self, session_id: str, project_id: str, *, now: datetime | None = None
     ) -> dict[str, Any]:
-        """Answer the Projects register's right-click for one row (G57535-02 pp.24-25).
+        """Answer the Projects register's right-click for one row
+        (G57535-02 pp.24-25, corpus 15651-15687).
 
         p.25 lists five reasons the *Merge Reflection into Source Project* entry is
         hidden and three it is disabled. The hidden half is state the row already
@@ -678,12 +680,12 @@ class ScenarioMergeService:
             "divergences": [
                 {
                     "code": "MENU_HIDE_GROUP_BAND_NODE",
-                    "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",
+                    "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",  # corpus 15653-15674
                     "note": "DEC-011: the Projects register has no group band node to select.",
                 },
                 {
                     "code": "MENU_HIDE_MULTI_PROJECT_SELECTION",
-                    "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",
+                    "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",  # corpus 15654-15675
                     "note": "DEC-011: the register selects one row (data-project-selected), so the case never arises.",
                 },
                 {

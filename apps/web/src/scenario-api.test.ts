@@ -374,8 +374,8 @@ test("post-merge instruction ids parse, and a payload without them still parses"
 
 
 /**
- * One register row as the service answers for it (Help v26 pp.24-25, SC-12): the merge entry
- * visible but disabled, with the same code the write refuses with.
+ * One register row as the service answers for it (Help v26 pp.24-25, corpus 15656-15687, SC-12):
+ * the merge entry visible but disabled, with the same code the write refuses with.
  */
 const menuState = {
   contract_version: "cubi-scenario-menu-state.v1",
