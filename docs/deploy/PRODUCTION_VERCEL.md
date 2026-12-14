@@ -4716,7 +4716,7 @@ naked project hostname is length 57 / `928e12c56556a98b` and the short domain is
 
 **The live confirmation costs nothing and writes nothing.** `production_web.py:551` tests the `Origin`
 before it looks at content-type, before it reads a body, before credentials, before the throttle and
-before the database - `identity.login` is at `:575`, behind the body parse - so an anonymous
+before the database - `identity.login` is at `:573`, behind the body parse - so an anonymous
 `POST /api/session` with `Content-Type: text/plain` is rejected or accepted purely on origin equality
 (`_origin_allowed` at :1004-1015 is exact string equality against `public_origin`, with a `Referer`
 fallback and `return False` when neither header is present). Against the alias, at 16:26:36Z, the own
@@ -4727,7 +4727,7 @@ nothing else (`discriminator.alias` = `{"own": 400, "foreign": 403, "discriminat
 (`probes_wrote_nothing: true`), so no session exists, no credential was sent, and no login-failure counter
 can have moved. Both alias answers carry a three-segment `x-vercel-id` (`fra1::iad1::…`), the compute hop
 this line distinguished from the two-segment edge path in the `## 2026-12-14 13:52Z` row. The refusal
-branch is CI-pinned independently by `tests/test_production_web_app.py:201-210` and `:804-813`. The 200
+branch is CI-pinned independently by `tests/test_production_web_app.py:201-210` and `:804-811`. The 200
 that `e2e-login-prod-68d744da5-1797195793.json` recorded at 21:02:27Z-21:03:13Z against `host` = the same
 alias is consistent with all of this but carries no weight here: that artifact stores response headers
 only, so whether its request sent an `Origin` at all is not readable from it, and this row does not claim
@@ -4789,7 +4789,7 @@ instrument, @`serve-witness-2457-1797265970.json` (16:32:55Z -> 16:33:41Z) and
 @`serve-witness-2457-1797266846.json` (16:47:32Z -> 16:48:36Z), both record the alias resolving to
 `dpl_9jhNkd3gzofarPFfWJqayYd1mQ13`, `target: production`, `meta.githubCommitSha` `1cbb18702d7c…` created
 15:56:23Z - the build of the squash's *parent*, not of the squash. `wait-for-build-2457-1797266845.json`
-polled 18 times over 666 s and every poll returned a 20-row listing with `landed_tip_in_listing: false`, and
+polled 11 times over 666 s and every poll returned a 20-row listing with `landed_tip_in_listing: false`, and
 `GET /repos/{repo}/commits/8e6033e6f/status` reads one status row - `Vercel – cubi-web-preview`, `state: failure`,
 `description: "Deployment rate limited — retry in 24 hours."` - while `check-runs` on that same SHA reads 8 rows with `pending: []` and
 `non_success: []` (@`landed-status-2457-1797267542.json`, `the_two_readings_disagree: true`). That is the account build quota,
