@@ -11090,6 +11090,28 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
     break-before: page;
     page-break-before: always;
   }
+  /* The break above only lands if the sheet can fragment at all, and a clipped box cannot: every
+     box between the sheet and the table's rows is a screen scroller, `overflow: hidden` with a
+     viewport-sized height (`.cp-p6 .cp-p6-split`, `.cp-p6-primary`, `.cp-p6-body`, `.cp-p6-shell`,
+     `.cp-p6-workspace`, `.cp-main`, `#cp-activity-grid`, `.cp-table-wrap`). Chrome's print pass
+     painted all seven groups on one sheet while those boxes held, whatever the row said. Released
+     for print only, and only while the mark is on - measured on the served build: the same marked
+     print goes from 2 sheets to 7, one per group, and a print without the stamp keeps the geometry
+     the CB-29/30 bands were witnessed on. `display` is untouched on purpose: `.cp-p6-split` is
+     `display: grid !important` for the schedule view, and a release that had to out-shout it
+     stacked the panes and moved the board onto the table's first sheet. */
+  #workspace[data-cubi-print-break-groups] .cp-p6-workspace,
+  #workspace[data-cubi-print-break-groups] .cp-p6-shell,
+  #workspace[data-cubi-print-break-groups] .cp-p6-body,
+  #workspace[data-cubi-print-break-groups] .cp-main,
+  #workspace[data-cubi-print-break-groups] .cp-p6-primary,
+  #workspace[data-cubi-print-break-groups] .cp-p6-split,
+  #workspace[data-cubi-print-break-groups] #cp-activity-grid,
+  #workspace[data-cubi-print-break-groups] .cp-table-wrap {
+    overflow: visible;
+    height: auto;
+    max-height: none;
+  }
   /* "If you display the Activity Network Diagram on the top part of the
      layout, Trace logic will print on the following page" (`:33676-33677`). */
   [data-print-break-before="page"] {
