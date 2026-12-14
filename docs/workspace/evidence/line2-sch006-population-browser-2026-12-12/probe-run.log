@@ -1,0 +1,40 @@
+
+[B-en] the en run paints the 2,100 population line inside #cp-schedule-run
+  [en] persona picker
+  [en] persona picker: 6 forms, admin is #3
+  [en] signed in as admin
+  [en] picked preview-rps-01
+  [en] activity grid painted
+  [en] pin weight: nodes=129828 rows=2100 localeControls=2
+  [en] locale control reachable after 1273ms
+  [en] locale change dispatched (attempt 1) and answered in 7509ms
+  [en] pin cause: thread-saturated — 3 of 3 trivial round trips exceeded 2000ms while the dispatch was in flight
+  [en] workspace language pinned to en
+  [en] schedule panel open
+  [en] fetch capture installed
+  [en] Calculate and show results pressed
+  [en] population line painted after 12575ms
+  captured schedule-population\b-en-population-line.png
+  PASS B-en. the en run paints the 2,100 population line inside #cp-schedule-run
+
+[B-fa] the fa run paints the 2,100 population line inside #cp-schedule-run
+  [fa] persona picker
+  [fa] inherited session signed out (0)
+  [fa] persona picker: 6 forms, admin is #3
+  [fa] signed in as admin
+  [fa] activity grid painted
+  [fa] pin weight: nodes=133793 rows=2100 localeControls=2
+  [fa] locale control reachable after 4ms
+  [fa] locale change dispatched (attempt 1) and answered in 5386ms
+  [fa] pin cause: thread-saturated — 2 of 2 trivial round trips exceeded 2000ms while the dispatch was in flight
+  [fa] workspace language pinned to fa
+  [fa] schedule panel open
+  [fa] fetch capture installed
+  [fa] Calculate and show results pressed
+  [fa] population line painted after 8242ms
+  captured schedule-population\b-fa-population-line.png
+  PASS B-fa. the fa run paints the 2,100 population line inside #cp-schedule-run
+
+Evidence: C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sch006\docs\workspace\evidence\line2-sch006-population-browser-2026-12-12
+
+ALL SCENARIOS PASSED

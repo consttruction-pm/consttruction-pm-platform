@@ -525,6 +525,17 @@ When that is done the row can move from `WIRED_WRITE` to `VERIFIED` with the bro
 Until then the matrix row says what §10 and §11 record: implemented, witnessed at three layers and at
 volume, with the browser cell open.
 
+> **§12 discharged on 2026-12-14, on the pushed head.** The click above was made against a preview server started
+> from `c117e491d`'s build on `127.0.0.1:4199`: third login form submitted, `preview-rps-01` opened,
+> **Calculate and show results** pressed once per locale. The paragraph `#cp-schedule-run .cp-schedule-population`
+> was read off the painted page in English and in Persian, all four counts 2,100 with 105 named exclusions, and the
+> painted `data-population-digest` matched the answer digest of that same run in each locale (`185ea04c…` en,
+> `0147bb5b…` fa) rather than `sch-006-client-line-2100.txt`'s `a1648ad9…`. 2/2 scenarios pass, 0 exceptions, 0
+> console errors, 0 API failures. Artifact: `docs/workspace/evidence/line2-sch006-population-browser-2026-12-12/`
+> (`schedule-population-evidence.json`, `b-en-population-line.png`, `b-fa-population-line.png`), recorded in §2.1 of
+> the matrix under 2026-12-14. What this does **not** cover is named above: §5's finish/critical-path/float
+> comparison under filter, collapse and scroll states remains with line 1's bundle.
+
 ## 13. CI on the pushed head, and the one thing it caught
 
 The head §11 pushed went through GitHub's own gates, and the result was not the local picture:

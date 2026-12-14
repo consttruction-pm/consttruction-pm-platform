@@ -271,10 +271,14 @@ build (`last-modified` 17:03 UTC). The short domain
 (`/login` and `/api/*` return 404), i.e. that name is pinned to an older
 deployment and is not following the project's production alias. Reassigning it
 to the project is a dashboard action; if it is kept as the user-facing origin,
-`CONSTRUCTION_PM_PUBLIC_ORIGIN` must match it exactly.
+`CONSTRUCTION_PM_PUBLIC_ORIGIN` must match it exactly. Both names were re-read on
+2026-12-14 and the block at the end of this section states which deployment each
+one resolves to, so this paragraph stands as the 2026-11-13 account it is.
 
 Observed on the production alias on 2026-11-13 17:03 UTC (commit `ca4b3c8e`),
-with the same responses on the branch preview of `e8999339` at 16:54 UTC:
+with the same responses on the branch preview of `e8999339` at 16:54 UTC. The table
+is kept as the dated observation it is; it is not the current state of any origin,
+and the 2026-12-14 reads that replace it are at the end of this section:
 
 | Request | Response |
 | --- | --- |
@@ -287,9 +291,14 @@ with the same responses on the branch preview of `e8999339` at 16:54 UTC:
 | `POST /api/session` | 503 `CONFIGURATION_REQUIRED` |
 | `GET /dist/web/src/main.bundle.js` | 200 JavaScript |
 
-The Python function is deployed and reachable through the Vercel gateway. It
-cannot authenticate anyone yet because the project has no runtime environment
-variables. The complete and exact input needed is:
+At that date the Python function was deployed and reachable through the Vercel
+gateway but could not authenticate anyone because the project had no runtime
+environment variables. That premise no longer holds: on 2026-12-14 the health
+document answers 200 `{"status":"ready"}` with `components: [database=true]` on
+both application origins - schema version 13 over 59 tables on the pinned project
+hostname, 52 over 156 on the alias that follows main
+(@`alias-status-witness-1797250474.json`). The list below is the input set as it
+stood on 2026-11-13, kept for provenance:
 
 1. **A reachable PostgreSQL database** and its DSN in
    `CONSTRUCTION_PM_DATABASE_URL` (Vercel Postgres / Neon / Supabase pooled
@@ -299,7 +308,13 @@ variables. The complete and exact input needed is:
 3. `CONSTRUCTION_PM_PUBLIC_ORIGIN` — the exact origin users open. Use
    `https://cubi-web-preview-foroughichamshir-7811.vercel.app` today, or
    `https://cubi-web-preview.vercel.app` once that domain is reassigned to the
-   project's production deployment. A mismatch is rejected by design.
+   project's production deployment. A mismatch is rejected by design. As of
+   2026-12-14 neither name is a safe default: the first resolves to a
+   2026-11-22 preview build and the second to a 2026-11-13 static build, while
+   main's production build is served at
+   `https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`
+   (@`alias-deployment-map-1797251420.json`). Which origin becomes canonical is
+   an open owner decision, recorded in the 2026-12-14 08:50Z row.
 4. The first real user's password, passed to `scripts/provision_workspace.py`
    on stdin; it is hashed locally and never stored in Git or chat.
 
@@ -309,14 +324,53 @@ required after that: `/api/health/ready` becomes 200 and login works on the
 origin configured in `CONSTRUCTION_PM_PUBLIC_ORIGIN`.
 
 The other two Vercel projects connected to this repository
-(`consttruction-pm-platform-public`, `consttruction-pm-platform-web`) report
-`There is no GitHub account connected to this Vercel account.` on every
-deployment, including main. That failure is pre-existing account/project state,
-is unrelated to this code, and is not used by the CUBI workspace path.
+(`consttruction-pm-platform-public`, `consttruction-pm-platform-web`) were re-read
+on 2026-12-14 by deployment census rather than by status text: each lists 7
+deployments, newest `dpl_2y2hS9EUMFpjaTgYkVLxPYSMQ8cn` and
+`dpl_95m6bs4uENoU4yhEyJeTHtzgoYD9`, both READY and both created
+2026-11-10T04:58:43Z (reads 12:15:44Z and 12:15:49Z,
+@`alias-status-witness-1797250474.json`). No deployment for any 2026-12 main tip
+exists in either project, so nothing on the CUBI workspace path builds there. The
+older sentence's `There is no GitHub account connected to this Vercel account.`
+was not re-read from a deployment record by this unit and is therefore not
+restated as current.
 
-Until the environment above is provided and a real login succeeds **on the
-Vercel domain**, LIF-06 stays `BLOCKED_EXTERNAL`, not `VERIFIED`. Render is not
-used, is not a fallback, and is not referenced by the Vercel build.
+The environment above is provided. What remains for LIF-06 is a real login
+observed on a canonical origin, and the canonical origin is itself the open item
+recorded below, so LIF-06 stays `BLOCKED_EXTERNAL` rather than `VERIFIED`. Render
+is not used, is not a fallback, and is not referenced by the Vercel build: the two
+bundles served at the short domain's `/app` contain no absolute `https://` host at
+all - 0 `onrender.com`, 0 `vercel.app`, `absolute_https_urls: 0`
+(@`short-domain-app-shell-1797250912.json`).
+
+**Canonical origin as measured on 2026-12-14.** Each hostname was resolved through
+`vercel inspect` and then probed anonymously with `curl`; the deployment ids, the
+`target` field and the creation stamps come from Vercel's own records
+(@`alias-deployment-map-1797251420.json`, reads 12:30:33Z to 12:31:03Z), and the
+answers come from the probe run (@`alias-status-witness-1797250474.json`, 12:14:34Z):
+
+| Hostname | Deployment Vercel resolves it to | target | created | `/api/health/ready` | `GET /app` |
+| --- | --- | --- | --- | --- | --- |
+| `cubi-web-preview-foroughichamshir-7811.vercel.app` | `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` (`…-2y8d6xaco-…`) | preview | 2026-11-22 05:19:08Z | 200, 13 / 59 tables, drift `null` | 200, 2,857 B |
+| `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` | `dpl_8DjWB3JNW2nTcm4aJoALZ8hUgDgW` (`…-qdaox9swq-…`) | production | 2026-12-14 12:10:49Z | 200, 52 / 156 tables, `structural: []` | 302 `/login?next=/app%3Fview%3Dlive` |
+| `cubi-web-preview.vercel.app` | `dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` (`…-qkm0lkylp-…`) | production | 2026-11-13 15:44:27Z | 404, 79 B | 200, 1,723 B static shell |
+
+So main's production build does follow main - `vercel project ls` prints the
+`-git-main-` name as the project URL with last update
+`2026-12-14T12:12:03.289Z` - but the naked project hostname is still pinned to the
+2026-11-22 preview deployment that the 2026-11-26 row identified 18 days ago, and
+the short domain is pinned to a 2026-11-13 static deployment whose `/api/*` answers
+404. Three options remain, costed and none executed by this line: re-point the
+project hostname with `vercel alias set <deployment> <alias>` (Vercel CLI 68.7.0,
+`vercel alias --help` read 2026-12-14T12:33:45Z, @`vercel-alias-help-1797251636.json`),
+which must be repeated per release because the deployment URL changes with every
+build; declare the `-git-main-` name canonical and keep
+`CONSTRUCTION_PM_PUBLIC_ORIGIN` equal to it, which needs no per-release action; or
+leave the names as they are and treat the pinned hostname as archived. Assigning
+an alias writes production routing, so it waits for the owner's choice. Which
+origin `CONSTRUCTION_PM_PUBLIC_ORIGIN` currently equals was not read: that means
+reading a production environment value, and no login attempt was made on any
+hostname to infer it from a refusal.
 
 ## 2026-11-26 — read-only root-cause re-check of the canonical aliases
 
@@ -4216,3 +4270,158 @@ including `vercel-env/.env.production-witness` and `vercel-env/.env.local`, whos
 tool's own permission classifier refused - they remain on disk and are declared here rather
 than silently kept. No secret, DSN or credential value appears in any artifact cited here -
 versions, counts, hashes, ids and column names only.
+
+## 2026-12-14 08:50Z -> 12:31Z — the build quota refused one landing and lifted 2 h 50 m later, and the naked production hostname is still pinned to a 22-day-old preview build while main's production build is reachable only at the branch alias
+
+**The refusal is a status line plus an absence, both read from the platform.** `aa85076e6` is the
+squash commit of PR #2442, merged at 08:50:34Z with 176 files, `+42136 -337` against `f7aa8d4d4`
+(`gh api repos/.../pulls/2442` read 12:32:13Z). Five seconds later Vercel posted
+`Vercel – cubi-web-preview` `failure` twice, both `created_at` 2026-12-14T08:50:39Z, both described
+`Deployment rate limited — retry in 24 hours.`, targeting
+`https://vercel.com/foroughichamshir-7811?upgradeToPro=build-rate-limit` and
+`https://vercel.com/hasan-28ad?upgradeToPro=build-rate-limit`. The census taken with it listed 20
+deployments and answered `deployments_for_listed_shas: {"aa85076e6": [], "64a214baa":
+["dpl_AR52AEXTDHyeYq8meZuXpbnjWBAp"], "c467eb919": ["dpl_4G4yJVLLbpDjFiZsnbvCN1LMZXA6"]}` with
+`states_present: ["READY"]` (@`vercel-quota-blocker-1797248558.json`, instrument stamp 11:42:38Z,
+census read 11:43:11Z). No repository change was made for the quota and none is proposed here: it is
+platform capacity state, not a code defect.
+
+**The named 24 hours did not happen.** The same listing carries four production-targeted deployments,
+spanning 08:32:18Z to 12:10:49Z: `dpl_4G4yJVLLbpDjFiZsnbvCN1LMZXA6`
+for `c467eb919` (created 08:32:18Z, READY 08:33:29Z, 71 s), `dpl_AR52AEXTDHyeYq8meZuXpbnjWBAp` for
+`64a214baa` (11:40:43Z -> 11:41:54Z, 71 s), `dpl_75ShMgFZaNAL2bJkmwiYYQjA5mmC` for `0f079b06e`
+(11:41:23Z -> 11:43:01Z, 98 s) and `dpl_8DjWB3JNW2nTcm4aJoALZ8hUgDgW` for `4866aa297` (12:10:49Z ->
+12:12:03Z, 74 s). So production builds resumed 2 h 50 m 04 s after the refusal, not 24 h after it. The
+refused commit's *content* is nevertheless live: `git merge-base --is-ancestor aa85076e6
+0f079b06ec19a36ac723b6d50ac9515c25084c84` exits 0 with `commits_after_rate_limited_on_main: 2`, the
+served build answers `status: ready` at `schema.version: 52`, `tables: 156`, and the instrument's own
+verdict block records `refusal_was_real: true`, `window_lifted: true`,
+`refused_commit_content_is_served: true`, `code_changed_for_the_quota: false`
+(@`vercel-quota-closure-aa85076e6-1797250148.json`, stamp 12:09:13Z, health read 12:09:28Z). What the
+quota cost was a dedicated build for one commit, and the row that needed no build for it
+(`64a214baa`, the step-52 register row) got its build the moment the window opened.
+
+**The step-52 register row is now gate == landing == served, and the served half is new here.** The
+previous row proved the landing (`landing-proof-generic` for #2449: `all_blobs_identical: true`,
+`commit_is_ancestor_of_origin_main: true`, `file_set_matches_pr_file_list: true`, numstat
+`210 19 docs/deploy/PRODUCTION_VERCEL.md`, stamp 11:41:21Z,
+@`landing-proof-generic-2449-1797248467.json`) but was written before the merge, so it had no served
+witness. Today's reads close it: 8 push-triggered rows on the landed commit completed with none
+failing (`pending: []`, `non_success: []`, @`witness-duty-64a214baa.json` read 12:09:38Z) and the
+deployment named in the paragraph above reached READY at 11:41:54Z. The landed document is the one
+the file now carries at the tip: 4,218 lines, the row heading `## 2026-12-14 07:22Z -> 08:58Z` at line
+4037, `MigrationStep(` counting 52 in the landed `migrations.py`, and the head section reading
+"Fifty-two steps" (all four read from `git show origin/main:` blobs, LF-only, zero CR bytes).
+
+**Two other lines' tips were witnessed as they landed, with their own artifacts.** `0f079b06e`
+(#2448, the #2442 evidence records) shows 8 rows, 3 of them still `in_progress` at the 11:48:09Z read
+(@`witness-duty-0f079b06e.json`), then all 8 completed and none failing at the 12:08:31Z record, 55 s
+elapsed over two unchanged polls (@`push-rows-0f079b06e.json`, `all_green: true`). `4866aa297` (TRK-003,
+#2427, merged 12:10:44Z, 102 files, `+30765 -2407` against the same base `f7aa8d4d4`) shows 12 rows
+with `test (3.13)` and `test (3.12)` pending at the 12:22:45Z read (@`witness-duty-4866aa297.json`) and
+12 of 12 completed, `non_success: []`, at 12:26:17Z after 180 s and two stable polls
+(@`push-rows-4866aa297.json`). Neither row is re-recorded here as this line's work; the numbers are
+duty readings of the shared gate, and each line's own evidence documents its content.
+
+**The register's own living status section was 31 days stale and contradicted production.** Lines
+264-319 still stated that the function "cannot authenticate anyone yet because the project has no
+runtime environment variables" and printed a table in which `GET /app` is a 503 configuration page and
+`GET /api/health/ready` answers 503 `CONFIGURATION_REQUIRED`. Re-read anonymously at 12:14:34Z, the
+production hostname answers 200 `{"status":"ready"}` (117 B) and `/app` answers 200 with a 2,857 B
+document, and the branch alias answers 200 (501 B) with `components: [database=true]` and `/app`
+`302 /login?next=/app%3Fview%3Dlive` (@`alias-status-witness-1797250474.json`). The section's only
+still-true present-tense claim is the short domain's 404 on `/login` and `/api/*`. The section is now
+stamped with its observation date instead of reading as current state.
+
+**The alias map is the finding, and it comes from Vercel's own records, not from a hostname.**
+`vercel inspect` of `cubi-web-preview-foroughichamshir-7811.vercel.app` returns deployment
+`dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` = `cubi-web-preview-2y8d6xaco-foroughichamshir-7811.vercel.app`,
+`target preview`, Ready, created `Sun Nov 22 2026 08:49:08 GMT+0330` (05:19:08Z) — 22 days old, and
+the same deployment the 2026-11-26 row identified. `vercel inspect` of
+`cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` returns `dpl_8DjWB3JNW2nTcm4aJoALZ8hUgDgW`,
+`target production`, Ready, created `Mon Dec 14 2026 15:40:49 GMT+0330`, which the deployment listing
+confirms as commit `4866aa297` on branch `main`; `vercel project ls` prints that same branch alias as
+the project's URL with last-update `2026-12-14T12:12:03.289Z`. The short domain resolves to
+`dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` = `…-qkm0lkylp-…`, `target production`, created
+`Fri Nov 13 2026 19:14:27 GMT+0330` — 31 days old. The parser that produced these fields is proven
+against a synthetic six-key block in the same artifact (`all_six_keys_present: true`), so the nulls in
+the first version of this instrument are not being mistaken for absences
+(@`alias-deployment-map-1797251420.json`, stamp 12:30:20Z, per-host reads 12:30:33Z to 12:31:03Z).
+
+**Consequently the schema a visitor sees depends on which name they typed.** The pinned project
+hostname serves `schema.version: 13`, `tables: 59`, `drift: null`; the branch alias serves
+`schema.version: 52`, `tables: 156`, `drift` with `checksum: []`, `body: []`, `structural: []` and the
+single step-5 `revision` item, `current_hash` equal to `recorded_hash` at `421eb7f3d904642b`. Both
+answer `/api/session` `401 SESSION_REQUIRED` and both serve `/login` at 22,076 B and 22,054 B
+respectively, so the difference is the build, not availability (@`alias-status-witness-1797250474.json`).
+On the pinned hostname `GET /app` returns 200 rather than the anonymous redirect the current code
+emits, which is that build's behaviour and not a route defect: the deployment that serves main today
+redirects `302 /login?next=/app%3Fview%3Dlive`, as measured above.
+
+**The short domain's `/app` is the path users type and the path the old row never measured.** It
+answers 200 with 1,723 B titled `CUBI Platform | Workspace`, loading
+`../dist/web/src/landing-entry.bundle.js` and `../dist/web/src/global-assistant-launcher.bundle.js`,
+which resolve on that origin to 200 at 230,413 B and 253,596 B `application/javascript`; neither
+bundle contains a single absolute `https://` host (0 `onrender.com`, 0 `vercel.app`,
+`absolute_https_urls: 0`), and that origin's `/api/health/ready` and `/api/session` answer 404 at 79 B
+`text/plain` (@`short-domain-app-shell-1797250912.json`, reads 12:21:52Z to 12:21:58Z). A response header
+of `Age: 95310` with `X-Vercel-Cache: HIT` says the same 1,723 B document has been served for 26 h.
+So the workspace-titled page on that name cannot reach this backend at all, and the earlier note that
+it redirects visitors to Render is not supported by these bytes - it is the static landing deployment
+answering with its own shell for an unknown path.
+
+**What remains is one routing decision, and it is the owner's.** The measured options, costed:
+(1) re-point the project hostname at the newest production deployment with the CLI's own documented
+form `vercel alias set <deployment> <alias>` (`vercel alias --help` on this machine: Vercel CLI
+68.7.0, version read 12:33:41Z, help read 12:33:45Z, @`vercel-alias-help-1797251636.json`) - one
+command, but the deployment URL changes with every release, so it must be
+repeated or scripted per ship; (2) declare `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`
+the canonical origin and keep `CONSTRUCTION_PM_PUBLIC_ORIGIN` equal to it, which needs no per-release
+action because Vercel moves that alias with main's production build, as the 12:30:55Z read and the
+12:12:03.289Z project update both show; (3) leave the names as they are and treat the pinned hostname
+as archived. This line executed none of them: assigning an alias writes production routing, and the
+standing instruction for this unit is no production write. The row stays `BLOCKED_EXTERNAL` on the
+owner's choice, and one unverified point is declared rather than papered over: which of these origins
+`CONSTRUCTION_PM_PUBLIC_ORIGIN` currently equals was not read, because doing so means reading a
+production environment value, and no login attempt was made on any hostname to infer it from a
+refusal.
+
+**The prediction recorded in the previous row held on every served read since.** That row predicted
+`predicted_next_cold_start_structural_drift: "empty"`; the health documents read at 11:43:13Z,
+11:48:25Z, 12:09:28Z, 12:09:49Z, 12:13:22Z and 12:23:03Z all answer `structural: []` with
+`recorded_hash == current_hash == 421eb7f3d904642b` and the unchanged step-5 `revision` item
+(@`vercel-quota-blocker-1797248558.json`, @`witness-duty-0f079b06e.json`,
+@`vercel-quota-closure-aa85076e6-1797250148.json`, @`witness-duty-64a214baa.json`,
+@`alias-status-witness-1797250474.json`, @`witness-duty-4866aa297.json`). The non-empty `structural`
+category was the fingerprint the 2026-12-14 02:25Z out-of-registry summarize DDL left behind, and
+version 52's stamp overwrote it exactly as the module's re-stamp path predicts.
+
+**The two other Vercel projects on the account are unchanged, and the section's sentence about them
+was replaced with what is actually observable.** `vercel ls consttruction-pm-platform-public` and
+`vercel ls consttruction-pm-platform-web` each return 7 deployments whose newest is
+`dpl_2y2hS9EUMFpjaTgYkVLxPYSMQ8cn` and `dpl_95m6bs4uENoU4yhEyJeTHtzgoYD9`, both READY and both created
+2026-11-10T04:58:43Z, read 12:15:44Z and 12:15:49Z (@`alias-status-witness-1797250474.json`,
+`other_projects_on_the_account`). Nothing from this repository has built there since; the
+"no GitHub account connected" text was not re-read from a deployment status, so the register now
+states the deployment census instead of repeating a claim this unit did not verify.
+
+**The instruments carry their own failures, and they are named.** The first alias-status run recorded
+`TypeError: not all arguments converted during string formatting` for all 21 probes because a
+`"%d" % x % 10**9` expression modulated the formatted string instead of the number; the file
+`alias-status-witness-1797250402.json` is left in place as the failed attempt and every probe figure
+quoted here comes from the corrected re-run at 12:14:34Z. The alias-map parser needed the same
+treatment twice: its first two versions returned six nulls per host because the separator pattern
+assumed the CLI's tab alignment, and the instrument now proves it parses by holding a synthetic block
+whose six keys must all appear. The quota instrument's `health.http` field is curl's exit code, not a
+status code, so no 200 is claimed from that artifact.
+
+**Constraints held.** Every read in this row is an anonymous `curl` GET, a `gh api` read, or a Vercel
+CLI read command (`ls`, `inspect`, `project ls`, `alias --help`); no POST, no DDL, no alias
+assignment, no domain, environment-variable or deployment-setting change, and no production write of
+any kind. No code changed because of the quota, and no code changed for this row: the branch touches
+`docs/deploy/PRODUCTION_VERCEL.md` only. The `.env` files under `cubi-e2e-secrets` remain untouched
+and are declared again, including `vercel-env/.env.production-witness` and `.env.local`, whose
+deletion the tool's permission classifier refuses. Scratch files the instruments created
+(`alias-ls-raw.json`, `short-app.html`, `shell-bundle.tmp`, `probe-hdr-*.txt`) are in the evidence
+directory, outside the repository, and no secret, DSN or credential value appears in any artifact
+cited from this row - deployment ids, hostnames, byte counts, hashes and versions only.
