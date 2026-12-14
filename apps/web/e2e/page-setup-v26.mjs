@@ -725,10 +725,34 @@ async function groupPrintTokens(page) {
         && every.filter((text) => text === cell.text).length === here.filter((text) => text === cell.text).length
       );
       candidates.sort((a, b) => b.text.length - a.text.length || (a.text < b.text ? -1 : 1));
-      return { label: group.label, token: candidates.length ? candidates[0].text : null, candidates: candidates.length };
+      const seen = [];
+      for (const cell of candidates) if (!seen.includes(cell.text) && seen.length < 8) seen.push(cell.text);
+      return { label: group.label, candidates: seen, considered: candidates.length };
     });
     return { groups: picks, rows: rows.length, carriers: groups.length };
   })()`);
+}
+
+/**
+ * Which of the DOM's candidate strings the paper actually carries once, from a real print.
+ *
+ * A cell that is not clipped on screen can still reach the sheet ellipsized: the printed table is A4
+ * landscape wide, not the 1424 px viewport wide, and emulating print media does not change the viewport
+ * the layout was computed against. Run 8 measured both halves of this - the root band and
+ * "Commissioning and handover" were picked from unclipped cells and appeared on no sheet of the PDF at
+ * all, while the paper carried their clipped forms ("−1side Pump Station Upgrade…",
+ * "−6mmissioning and handover…"). So a token is only a token if the paper says so, and "exactly one
+ * sheet" is the test: a string on every sheet is page furniture, a string on none is clipped away.
+ */
+function paperTokens(candidatesByGroup, sheetsHolding) {
+  const picked = [];
+  const dropped = [];
+  for (const entry of candidatesByGroup) {
+    const hit = (entry.candidates ?? []).find((token) => (sheetsHolding[token] ?? []).length === 1);
+    if (hit) picked.push({ label: entry.label, token: hit });
+    else dropped.push({ label: entry.label, candidates: entry.candidates ?? [], onPaper: (entry.candidates ?? []).map((token) => (sheetsHolding[token] ?? []).length) });
+  }
+  return { picked, dropped };
 }
 
 /**
@@ -1801,16 +1825,56 @@ async function main() {
 
     await scenario("S17", "Break Page Every Group starts a new sheet each time the group changes", async () => {
       // Help :33680-33681: the mark starts a new page each time the group changes in the printed
-      // layout. The Gantt Chart mark (:33667-33670) is cleared for the duration of the print, because
-      // both panes paint the same group labels and a label that appears in two panes cannot say which
-      // sheet a group's rows landed on. With the board off the paper the activity table is the only
-      // thing left that can fragment, so the sheet map is the claim, and the mark is put back after.
+      // layout. The claim is read off two real PDFs of the same document that differ by one mark, so a
+      // group has to be locatable on paper - that is what the token machinery below is for. The Gantt
+      // Chart mark (:33667-33670) is cleared for both prints, because both panes paint the same group
+      // labels and a label that appears in two panes cannot say which sheet a group's rows landed on.
+      // With the board off the paper the activity table is the only thing left that can fragment, so the
+      // sheet map is the claim, and the mark is put back after.
       const labels = await pageEval(page, `[...document.querySelectorAll("#cp-activity-grid .cp-p6-wbs-name")].map((node) => node.textContent.trim()).filter(Boolean)`);
       assert(labels.length >= 2, `the workspace shows ${labels.length} group name(s); a one-group print cannot prove a per-group break`);
       assert(new Set(labels).size === labels.length, `group names are not unique text tokens: ${JSON.stringify(labels)}`);
+      // The control comes first: the Gantt Chart mark cleared and Break Page Every Group left at its
+      // shipped off state. Its paper then decides which group names are usable, rather than the screen,
+      // because a cell that is not clipped in a 1424 px viewport is still clipped on an A4 landscape
+      // sheet - run 8 picked "Riverside Pump Station Upgrade" and "Commissioning and handover" from
+      // unclipped cells and met neither on any sheet, while the sheet carried "−1side Pump Station
+      // Upgrade…" and "−6mmissioning and handover…". Choosing tokens off the control also keeps the
+      // choice independent of the claim: no token is selected because it made the marked print look right.
       await openPageSetup(page);
       await press(page, '[data-page-setup-tab="options"]');
       await tickCheckbox(page, "pageSetupPrintGanttChart", false);
+      await tickCheckbox(page, "pageSetupBreakPageEveryGroup", false);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      const unstamped = await pageEval(page, `(() => ({
+        stamp: document.querySelector("#workspace")?.hasAttribute("data-cubi-print-break-groups") ?? null,
+        gantt: document.querySelector("#cp-gantt")?.getAttribute("data-print-include") ?? null,
+      }))()`);
+      assert(unstamped.stamp === false, `the group-break stamp is present with the mark off: ${JSON.stringify(unstamped)}`);
+      assert(unstamped.gantt === "off", `the cleared Gantt Chart mark did not reach the pane: ${JSON.stringify(unstamped)}`);
+      // Candidates are read under print media so their clipped flag is measured in the medium that
+      // matters, even though the paper has the last word.
+      await emulatePrintMedia(page, true);
+      const tokens = await groupPrintTokens(page);
+      await emulatePrintMedia(page, false);
+      const candidateTokens = [...new Set((tokens.groups ?? []).flatMap((entry) => entry.candidates ?? []))];
+      assert(candidateTokens.length > 0, `no group cell offered a printable candidate: ${JSON.stringify(tokens.groups)}`);
+      const flowed = await printSheets(page, "cb31-break-clear", candidateTokens, 1);
+      const { picked, dropped } = paperTokens(tokens.groups ?? [], flowed.sheetsHolding);
+      note("group-break candidates as the control paper takes them", {
+        considered: candidateTokens.length,
+        picked: picked.map((entry) => `${entry.label}=${entry.token}`),
+        dropped: dropped.map((entry) => ({ label: entry.label, onPaper: (entry.candidates ?? []).map((token) => (flowed.sheetsHolding[token] ?? []).length) })),
+      });
+      // At most one group may end up with nothing unique on the paper: the root band, whose only text is
+      // the project name the WBS column clips. More than that and the sheet map is not evidence.
+      assert(picked.length >= labels.length - 1, `only ${picked.length} of ${labels.length} groups have a token the control paper carries once: ${JSON.stringify(dropped)}`);
+      // Now the mark, and the carriers recorded with it: the rows carrying the break, the computed
+      // break-before, and the scroller chain that is the reason runs 6 and 7 printed 2 sheets while both
+      // of those were already correct.
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
       await tickCheckbox(page, "pageSetupBreakPageEveryGroup", true);
       await press(page, "[data-page-setup-apply]");
       await closeDialog(page);
@@ -1819,11 +1883,7 @@ async function main() {
         gantt: document.querySelector("#cp-gantt")?.getAttribute("data-print-include") ?? null,
       }))()`);
       assert(stamped.stamp === true, `the group-break stamp is missing from the workspace root: ${JSON.stringify(stamped)}`);
-      assert(stamped.gantt === "off", `the cleared Gantt Chart mark did not reach the pane: ${JSON.stringify(stamped)}`);
-      // Record the carriers before judging them, so a failed sheet count says which half was missing:
-      // the rows carrying the break, or Chrome's willingness to honour it. Read under print media, which
-      // is the only medium the rule exists in, and with the scroller chain, because a clipped box is
-      // what swallowed the break in runs 6 and 7.
+      assert(stamped.gantt === "off", `the Gantt Chart mark moved while only the group-break mark was touched: ${JSON.stringify(stamped)}`);
       await emulatePrintMedia(page, true);
       const carriers = await pageEval(page, `(() => {
         const root = document.querySelector("#workspace");
@@ -1849,20 +1909,20 @@ async function main() {
           pane: box("#cp-activity-grid"),
         };
       })()`);
-      const tokens = await groupPrintTokens(page);
       await emulatePrintMedia(page, false);
       note("group-break carriers as the print pass finds them", carriers);
       assert(carriers.inTable >= 2 && carriers.stamp === true, `the break did not reach the table's rows: ${JSON.stringify(carriers)}`);
-      const picked = (tokens.groups ?? []).filter((entry) => entry.token);
-      // At most one group may have nothing printable to search for: the root band, whose only text is
-      // the project name the WBS column clips. More than that and the sheet map is not evidence.
-      assert(picked.length >= labels.length - 1, `only ${picked.length} of ${labels.length} groups carry a printable token: ${JSON.stringify(tokens.groups)}`);
-      const broken = await printSheets(page, "cb31-break-groups", picked.map((entry) => entry.token));
+      const broken = await printSheets(page, "cb31-break-groups", candidateTokens);
       const held = picked.map((entry) => broken.sheetsHolding[entry.token] ?? []);
+      const flowHeld = picked.map((entry) => flowed.sheetsHolding[entry.token] ?? []);
       note("group-break print", {
         sheets: broken.sheetCount,
         holding: Object.fromEntries(picked.map((entry, index) => [entry.label, { token: entry.token, sheets: held[index] }])),
-        untokened: (tokens.groups ?? []).filter((entry) => !entry.token).map((entry) => entry.label),
+        untokened: dropped.map((entry) => entry.label),
+      });
+      note("group-break print with the mark cleared", {
+        sheets: flowed.sheetCount,
+        holding: Object.fromEntries(picked.map((entry, index) => [entry.label, flowHeld[index]])),
       });
       for (let i = 0; i < picked.length; i += 1) {
         assert(held[i].length === 1, `group "${picked[i].label}" (token ${JSON.stringify(picked[i].token)}) printed on sheets ${JSON.stringify(held[i])}`);
@@ -1872,21 +1932,20 @@ async function main() {
       }
       assert(new Set(held.map((entry) => entry[0])).size === held.length, `two groups shared a sheet: ${JSON.stringify(held)}`);
       assert(broken.sheetCount >= carriers.inTable, `${broken.sheetCount} sheet(s) cannot hold ${carriers.inTable} group break(s) in the table`);
-      // Clearing the mark clears the stamp; the groups flow together again. Same tokens, same marks
-      // except the stamp, so this is the control that makes the break the cause of the sheets.
+      // The control is the same document with one mark missing, so the sheets it does not start are what
+      // make the break the cause rather than the content.
+      assert(
+        new Set(flowHeld.map((entry) => entry.join("+"))).size < flowHeld.length || flowHeld.some((entry) => entry.length !== 1),
+        `the print without the mark already kept every group alone on a sheet (${JSON.stringify(flowHeld)}); the sheets would not be the mark's doing`,
+      );
+      assert(flowed.sheetCount < broken.sheetCount, `the mark changed nothing: ${flowed.sheetCount} sheets without it, ${broken.sheetCount} with it`);
+      // Clearing the mark clears the stamp.
       await openPageSetup(page);
       await press(page, '[data-page-setup-tab="options"]');
       await tickCheckbox(page, "pageSetupBreakPageEveryGroup", false);
       await press(page, "[data-page-setup-apply]");
       await closeDialog(page);
       assert((await pageEval(page, `!document.querySelector("#workspace")?.hasAttribute("data-cubi-print-break-groups")`)) === true, "the stamp outlived the cleared mark");
-      const flowed = await printSheets(page, "cb31-break-clear", picked.map((entry) => entry.token), 1);
-      const flowHeld = picked.map((entry) => flowed.sheetsHolding[entry.token] ?? []);
-      note("group-break print with the mark cleared", { sheets: flowed.sheetCount, holding: Object.fromEntries(picked.map((entry, index) => [entry.label, flowHeld[index]])) });
-      assert(
-        new Set(flowHeld.map((entry) => entry.join("+"))).size < flowHeld.length || flowHeld.some((entry) => entry.length !== 1),
-        `clearing the mark left every group alone on a sheet of its own (${JSON.stringify(flowHeld)}); the sheets would not be the mark's doing`,
-      );
       // Back to the shipped marks for the scenarios that follow: the board prints again.
       await openPageSetup(page);
       await press(page, '[data-page-setup-tab="options"]');
@@ -1895,7 +1954,7 @@ async function main() {
       await closeDialog(page);
       assert((await pageEval(page, `document.querySelector("#cp-gantt")?.getAttribute("data-print-include")`)) === null, "the Gantt pane stayed out of the print after the mark returned");
       await capture(page, "s17-break-groups");
-      return { labels, sheets: broken.sheetCount, tokens: picked.map((entry) => entry.token), held: held.map((entry) => entry[0]) };
+      return { labels, sheets: broken.sheetCount, controlSheets: flowed.sheetCount, tokens: picked.map((entry) => entry.token), held: held.map((entry) => entry[0]), dropped: dropped.map((entry) => entry.label) };
     });
 
     await scenario("S18", "All Columns prints the registry columns the layout does not carry", async () => {
