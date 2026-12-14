@@ -1,16 +1,16 @@
 {
   "contract": "resource-explorer.v1",
-  "baseUrl": "http://127.0.0.1:4304",
+  "baseUrl": "http://127.0.0.1:4305",
   "projectId": "preview-rps-01",
-  "gitHead": "56bf0919e2b14fa6d829b33be031206ec67586bc",
-  "testedCodeSha": "56bf0919e2b14fa6d829b33be031206ec67586bc",
-  "capturedAt": "2026-12-14T00:54:56.236Z",
+  "gitHead": "0698888970dc3ab6195f0ea1c9eeb86de47f854d",
+  "testedCodeSha": "0698888970dc3ab6195f0ea1c9eeb86de47f854d",
+  "capturedAt": "2026-12-14T02:37:57.866Z",
   "scenarios": [
     {
       "id": "S0",
       "name": "the explorer's facts are seeded through the resource, assignment and period forms",
       "status": "pass",
-      "at": "2026-12-14T00:56:15.467Z",
+      "at": "2026-12-14T02:38:59.569Z",
       "resourcesStored": 5,
       "assignmentsStored": 8,
       "periodsStored": 3,
@@ -21,10 +21,10 @@
       "id": "S1",
       "name": "Resource Analysis opens the explorer beside the layout rows, from stored facts",
       "status": "pass",
-      "at": "2026-12-14T00:56:17.072Z",
+      "at": "2026-12-14T02:39:02.159Z",
       "bundle": {
         "src": "/dist/main.bundle.js",
-        "url": "http://127.0.0.1:4304/dist/main.bundle.js",
+        "url": "http://127.0.0.1:4305/dist/main.bundle.js",
         "status": 200,
         "bytes": 5359591,
         "sha256": "6308568bd79b552f227dccaa0ebef13f3bb6c9908ee89262860733fbf32be43c"
@@ -53,7 +53,7 @@
       "id": "S2",
       "name": "Display Options > Select View switches By Resource to By Role on the wire",
       "status": "pass",
-      "at": "2026-12-14T00:56:17.723Z",
+      "at": "2026-12-14T02:39:03.206Z",
       "resourceRows": 5,
       "roleRows": 3,
       "request": "/api/projects/preview-rps-01/tracking/resource-explorer?view=role&filter=current_project&group=level",
@@ -72,7 +72,7 @@
       "id": "S3",
       "name": "clicking an element drives the current layout with that element's data",
       "status": "pass",
-      "at": "2026-12-14T00:56:19.500Z",
+      "at": "2026-12-14T02:39:07.945Z",
       "clicked": "resource:R-E2E-CIVIL",
       "selectedResources": [
         "R-E2E-CIVIL"
@@ -95,7 +95,7 @@
       "id": "S4",
       "name": "Group and Sort By offers Help's four options and its Tip holds in the DOM",
       "status": "pass",
-      "at": "2026-12-14T00:56:21.800Z",
+      "at": "2026-12-14T02:39:11.247Z",
       "options": [
         "level",
         "list",
@@ -122,7 +122,7 @@
       "id": "S5",
       "name": "Filter By lists Help's options and Customize sends its conditions as JSON",
       "status": "pass",
-      "at": "2026-12-14T00:56:28.260Z",
+      "at": "2026-12-14T02:39:18.092Z",
       "resourceOptions": [
         "All Resources",
         "All Active Resources",
@@ -152,7 +152,7 @@
       "id": "S6",
       "name": "resource security and refusals are reported, not hidden",
       "status": "pass",
-      "at": "2026-12-14T00:56:31.634Z",
+      "at": "2026-12-14T02:39:22.731Z",
       "security": {
         "mode": "unconfigured",
         "reason": "unconfigured",
@@ -169,7 +169,7 @@
       "id": "S7",
       "name": "the pane reads right-to-left in Persian and fits the tested widths",
       "status": "pass",
-      "at": "2026-12-14T00:56:43.950Z",
+      "at": "2026-12-14T02:39:35.105Z",
       "direction": "rtl",
       "indent": {
         "shallow": "6px",
@@ -202,7 +202,7 @@
       "id": "S8",
       "name": "no explorer request failed and the page stayed clean",
       "status": "pass",
-      "at": "2026-12-14T00:56:43.952Z",
+      "at": "2026-12-14T02:39:35.106Z",
       "explorerResponses": 29,
       "methods": {
         "GET": 29
@@ -244,349 +244,349 @@
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209776297
+      "at": 1797215940981
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209776383
+      "at": 1797215941339
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource",
-      "at": 1797209776793
+      "at": 1797215941624
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource",
-      "at": 1797209776879
+      "at": 1797215941930
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=role&filter=current_project&group=level",
-      "at": 1797209777145
+      "at": 1797215942366
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=role&filter=current_project&group=level",
-      "at": 1797209777342
+      "at": 1797215942589
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=role",
-      "at": 1797209777540
+      "at": 1797215942835
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=role",
-      "at": 1797209777577
+      "at": 1797215943007
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209777794
+      "at": 1797215943369
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209777829
+      "at": 1797215943463
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource",
-      "at": 1797209778129
+      "at": 1797215943837
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource",
-      "at": 1797209778174
+      "at": 1797215944052
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level&selected=resource%3AR-E2E-CIVIL",
-      "at": 1797209778261
+      "at": 1797215944242
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level&selected=resource%3AR-E2E-CIVIL",
-      "at": 1797209778357
+      "at": 1797215944994
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&selected=resource%3AR-E2E-CIVIL",
-      "at": 1797209778590
+      "at": 1797215945333
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&selected=resource%3AR-E2E-CIVIL",
-      "at": 1797209778635
+      "at": 1797215946079
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209779199
+      "at": 1797215947223
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209779314
+      "at": 1797215947845
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&group=primary_role",
-      "at": 1797209779523
+      "at": 1797215948187
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&group=primary_role",
-      "at": 1797209779560
+      "at": 1797215948498
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=primary_role",
-      "at": 1797209779637
+      "at": 1797215948608
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=primary_role",
-      "at": 1797209779803
+      "at": 1797215948942
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=list",
-      "at": 1797209780168
+      "at": 1797215949634
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=list",
-      "at": 1797209780208
+      "at": 1797215949773
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=customize&group_field=resource_type",
-      "at": 1797209780775
+      "at": 1797215950288
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=customize&group_field=resource_type",
-      "at": 1797209780822
+      "at": 1797215950488
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=customize&group_field=parent_resource_id",
-      "at": 1797209781116
+      "at": 1797215950691
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=customize&group_field=parent_resource_id",
-      "at": 1797209781182
+      "at": 1797215950860
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209781944
+      "at": 1797215951298
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209782268
+      "at": 1797215951481
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=all&group=level",
-      "at": 1797209782650
+      "at": 1797215951821
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=all&group=level",
-      "at": 1797209782994
+      "at": 1797215952148
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=all",
-      "at": 1797209783219
+      "at": 1797215952310
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=all",
-      "at": 1797209783493
+      "at": 1797215952540
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=customize&group=level&filter_combinator=all&filter_rows=%5B%7B%22field%22%3A%22resource_type%22%2C%22is%22%3A%22is+one+of%22%2C%22value%22%3A%22labor%2Cmaterial%22%7D%5D",
-      "at": 1797209784389
+      "at": 1797215953484
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=customize&group=level&filter_combinator=all&filter_rows=%5B%7B%22field%22%3A%22resource_type%22%2C%22is%22%3A%22is+one+of%22%2C%22value%22%3A%22labor%2Cmaterial%22%7D%5D",
-      "at": 1797209784869
+      "at": 1797215953854
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=customize&group=level&filter_combinator=all&filter_rows=%5B%7B%22field%22%3A%22resource_type%22%2C%22is%22%3A%22is+empty%22%2C%22value%22%3Anull%7D%5D",
-      "at": 1797209785333
+      "at": 1797215954766
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=customize&group=level&filter_combinator=all&filter_rows=%5B%7B%22field%22%3A%22resource_type%22%2C%22is%22%3A%22is+empty%22%2C%22value%22%3Anull%7D%5D",
-      "at": 1797209785680
+      "at": 1797215955047
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209786064
+      "at": 1797215955694
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209786421
+      "at": 1797215956092
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=role&filter=current_project&group=level",
-      "at": 1797209786843
+      "at": 1797215956344
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=role&filter=current_project&group=level",
-      "at": 1797209787131
+      "at": 1797215956662
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209787675
+      "at": 1797215957372
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209788045
+      "at": 1797215957781
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource",
-      "at": 1797209788548
+      "at": 1797215958222
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource",
-      "at": 1797209788938
+      "at": 1797215958551
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=role",
-      "at": 1797209789059
+      "at": 1797215958556
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=role",
-      "at": 1797209789151
+      "at": 1797215958700
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=role&group=primary_role",
-      "at": 1797209789178
+      "at": 1797215958776
     },
     {
       "kind": "response",
       "status": 400,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=role&group=primary_role",
-      "at": 1797209789365
+      "at": 1797215958936
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=customize&group=level&filter_combinator=all&filter_rows=%5B%7B%22field%22%3A%22resource_type%22%2C%22is%22%3A%22is%22%2C%22value%22%3A%22no-such-resource-type%22%7D%5D",
-      "at": 1797209790139
+      "at": 1797215960399
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=customize&group=level&filter_combinator=all&filter_rows=%5B%7B%22field%22%3A%22resource_type%22%2C%22is%22%3A%22is%22%2C%22value%22%3A%22no-such-resource-type%22%7D%5D",
-      "at": 1797209790298
+      "at": 1797215960813
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209791061
+      "at": 1797215962285
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209791441
+      "at": 1797215962491
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209795987
+      "at": 1797215965560
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209796555
+      "at": 1797215966003
     },
     {
       "kind": "request",
       "method": "GET",
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209803455
+      "at": 1797215974004
     },
     {
       "kind": "response",
       "status": 200,
       "url": "/api/projects/preview-rps-01/tracking/resource-explorer?view=resource&filter=current_project&group=level",
-      "at": 1797209803652
+      "at": 1797215975030
     }
   ],
   "counts": {
@@ -599,7 +599,7 @@
   },
   "servedBundle": {
     "src": "/dist/main.bundle.js",
-    "url": "http://127.0.0.1:4304/dist/main.bundle.js",
+    "url": "http://127.0.0.1:4305/dist/main.bundle.js",
     "status": 200,
     "bytes": 5359591,
     "sha256": "6308568bd79b552f227dccaa0ebef13f3bb6c9908ee89262860733fbf32be43c"
