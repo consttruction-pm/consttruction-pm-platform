@@ -1,0 +1,76 @@
+SC-28 evidence bundle — run record
+==================================
+
+tree          1cbb18702 (origin/main at branch creation, worktree cubi-line2-sc28). The unit itself is the
+              8-file working-tree diff this directory documents: `git diff --shortstat HEAD` = 112 insertions,
+              27 deletions, of which 31 inserted lines are in the 7 code files and the rest is the register row.
+date          2026-12-14, runs between 16:20Z and 18:05Z
+interpreter   py -3 (3.13.9); checker docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py
+              blob 44f19d28547076451365882897fad689335732d1 — read, never modified, by every script here
+corpus        docs/reference/help/engineering-v26/pages.txt — 43,090 lines, booklet sizes present in footers
+              [3, 5, 6, 16, 18, 28, 31, 48, 49, 61, 66, 68, 79, 93, 187]; the cited booklet is the 61-page one
+              docs/reference/help/administration-v26/pages.txt — 4,401 lines, 78 footers, sizes
+              [1, 2, 3, 4, 5, 7, 9, 21, 25]
+
+command                                                  exit
+measure-pp-target-pages.py <tree> 61 22 25                  0  -> pp-pages-22-25.out
+measure-pp-target-pages.py <tree> 61 22 25 --full           0  -> pages-22-25-full.out
+inventory-pp-sites.py <tree> <out>                          0  -> inventory-pp-sites.out
+site-context.py <tree> <out>                                0  -> site-context.out
+verify-anchors.py <tree> <out>                              0  -> verify-anchors.out, verify-anchors-final.out
+verify-negative.py <tree> <out>                             1  -> verify-negative.out (1 = the plant was caught)
+prove-comment-only.py <tree> <out>                          0  -> prove-comment-only.out
+check-admin-cite.py <tree> <out>                            0  -> check-admin-cite.out
+local-ci-cheap.py <tree> <out>                              0  -> local-ci-cheap.out
+
+numbers the artifacts agree on
+  committed rule   34 files | 509 rows | 61 skipped mentions
+  plural rule      34 files | 528 rows | 69 skipped on the pristine tree, 89 once this register row exists
+  rows only the plural rule reaches: 19 — 17 `pp.24-25`, 1 `pp.22-23` (both Engineering) and 1 `pp.43-51` (G57530-01)
+  after the anchors: 18/18 Engineering rows ANCHOR-AGREE, the G57530-01 row still NOT-IN-CORPUS by design
+  plural rule, code rows:  blind 287 -> 269, ANCHOR-AGREE 44 -> 62 (+18 and -18 are the same eighteen rows)
+  plural rule, all rows:   blind 365 -> 347, ANCHOR-AGREE 84 -> 102
+  shipped rule, code rows: blind 268 -> 268, ANCHOR-AGREE 44 -> 44, rows 363 -> 363, kind changes 0
+  drift +0/-0 rows, 0 rows added, 0 removed, 0 changed rows outside the tracked sites, selection identical True
+
+what the unit changed. Seven code files plus `docs/audit/fix-log-scenario.md`: 18 corpus addresses written into
+comments and docstrings next to the plural cites SC-27 made readable. `prove-comment-only.py` tests the claim that
+this is notation rather than behaviour — for the three Python files the AST is identical once docstrings are
+dropped, for the four TypeScript/JS files every non-whitespace character outside comments is identical, and for the
+register file the committed text is a byte-for-byte prefix of the working text. Eight controls accompany it, all
+caught: a planted `const x = 2`, a planted JS code change, an added JS comment that must survive as identical code,
+a planted template-literal text change that the comment stripper must not swallow, a planted Python code change that
+must survive docstring removal, a changed docstring that must not change the AST, a planted rewrite inside an
+existing register row, and a reordered register line.
+
+why the comparator's PASS is not vacuous. `verify-negative.py` copies the in-scope files to scratch, replaces one
+honest anchor with `corpus 15720-15800` — 69 lines further into the same sheet, so the plant is well-formed,
+resolvable, and wrong only about which pages those lines are on — and the row comes back ANCHOR-DISAGREE with its
+endpoints resolving to printed `p.26` and `p.27`. Exactly one row moves and the ANCHOR-AGREE census drops 102 -> 101,
+so the failure belongs to the planted anchor and not to the run. It exits 1 because 1 is what "caught" means here.
+
+why the plural rule is not committed. `inventory-pp-sites.py` and `verify-anchors.py` set `ck.CITE` at runtime and
+leave the checker file alone, so the shipped census stays 509 rows for every lane that quotes it. `git diff
+--name-only HEAD -- docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py` is empty on this
+branch.
+
+the 19th site. `tests/e2e_baseline_inactivation_witness.py:11` cites `G57530-01 §5 pp.43-51`. The administration
+extraction has no 51-page range to resolve: `check-admin-cite.out` lists the sizes its own footers print
+([1, 2, 3, 4, 5, 7, 9, 21, 25]), finds no 93-page booklet, and reports 0 corpus lines mentioning inactivate. The
+substance the witness asserts is present and located in the same artifact — `Baseline Types (P6 Professional Only)`
+at 2207, `Create a baseline type` at 2209, `Edit a baseline type` at 2228, `Delete a baseline type` at 2242, a third
+`Choose Admin, Admin Categories` step at 2244, contents entries at 177/179/181/183 naming printed pages 1 and 2 of the
+9-page booklet that holds those body lines. The row is therefore left NOT-IN-CORPUS and that file is not edited: it
+belongs to commit 436107571, another lane's closed unit.
+
+local CI legs that cost no RAM window. `local-ci-cheap.py` compiles every Python file the unit touches or adds with
+`compile()` rather than `ast.parse` (this lane learned that ast accepts what the compiler rejects), parses the
+modified `.mjs` with `node --check`, runs the two Python test files it edited with `PYTHONPATH` pinned to this
+checkout's `src`, and checks that each committed artifact is non-trivial: `tests/test_scenario_http_routes.py` 22
+passed, `tests/test_scenario_merge.py` 46 passed, 0 failures. The client-side legs are not in this bundle: the
+`apps/web` typecheck and the e2e probe belong to the RAM-window queue, and CI runs the same suite.
+
+scratch lives outside the checkout. `verify-anchors.py` and `verify-negative.py` materialise their pristine tree
+(`base-tree`, from `git archive HEAD` of exactly the paths the checker's own `SUBS`/name rule selects) and planted
+tree under %LOCALAPPDATA%\cubi-gates\sc28-build\, never inside a worktree; override with SC28_SCRATCH. The row they
+scan is the same 36-path selection in both directions, which is what `selection identical: True` reports.

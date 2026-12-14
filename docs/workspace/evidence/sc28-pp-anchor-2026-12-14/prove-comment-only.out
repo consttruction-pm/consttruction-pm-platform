@@ -1,0 +1,21 @@
+modified files: 8
+  apps/web/e2e/projects-scenario-menu-state-e2e.mjs code identical (all chars): False | ignoring whitespace: True  | text changed: True
+  apps/web/src/scenario-api.test.ts              code identical (all chars): True  | ignoring whitespace: True  | text changed: True
+  apps/web/src/scenario-api.ts                   code identical (all chars): True  | ignoring whitespace: True  | text changed: True
+  apps/web/src/scenario-merge-dialog.test.ts     code identical (all chars): False | ignoring whitespace: True  | text changed: True
+  docs/audit/fix-log-scenario.md                 append-only over shipped text: True  | bytes appended: 7957
+  src/construction_pm/scenario_merge.py          ast(no-docstring) identical: True  | text changed: True
+  tests/test_scenario_http_routes.py             ast(no-docstring) identical: True  | text changed: True
+  tests/test_scenario_merge.py                   ast(no-docstring) identical: True  | text changed: True
+
+control: planted python code change caught                    PASS
+control: planted js code change caught                        PASS
+control: added js comment survives as identical code          PASS
+control: js string content change is caught through the comment stripper PASS
+control: changed python docstring survives as identical ast   PASS
+control: appended markdown passes the append-only gate        PASS
+control: markdown edit inside an existing row is caught       PASS
+control: markdown line reordered is caught                    PASS
+
+files that fail their gate: 0 | controls failed: 0
+VERDICT PASS

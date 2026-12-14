@@ -1,0 +1,209 @@
+newly reached sites parsed: 19
+
+=== apps/web/e2e/projects-scenario-menu-state-e2e.mjs:3  cite pp.24-25  [NO-QUOTE]
+       1| #!/usr/bin/env node
+       2| /**
+>>     3|  * Browser E2E for the Projects register's pp.24-25 menu state (SC-12, DEC-014).
+       4|  *
+       5|  * G57535-02 printed p.25 of 61 lists five reasons the *Merge Reflection into Source
+       6|  * Project* entry is hidden and three it is disabled. SC-12 makes the register *ask the
+       7|  * merge service* instead of judging for itself, so this probe's subject is the agreement
+
+=== apps/web/e2e/projects-scenario-menu-state-e2e.mjs:346  cite pp.24-25  [NOT-IN-CORPUS]
+     342|       assert(payload.create_reflection.visible === true && payload.create_reflection.enabled === true,
+     343|         `create entry: ${JSON.stringify(payload.create_reflection)}`);
+     344|       const divergenceCodes = (payload.divergences ?? []).map((entry) => entry.code);
+     345|       for (const code of ["MENU_HIDE_GROUP_BAND_NODE", "MENU_HIDE_MULTI_PROJECT_SELECTION", "MENU_CREATE_EPS_NODE_SCOPE", "MENU_DISABLE_EXCLUSIVE_OPEN"]) {
+>>   346|         assert(divergenceCodes.includes(code), `pp.24-25 divergence ${code} not stated: ${JSON.stringify(divergenceCodes)}`);
+     347|       }
+     348|       const repeat = await readMenuState(page, SOURCE);
+     349|       assert(JSON.stringify(repeat.payload) === JSON.stringify(payload), "two menu reads of one row answered differently");
+     350| 
+
+=== apps/web/e2e/projects-scenario-menu-state-e2e.mjs:590  cite pp.24-25  [NO-QUOTE]
+     586|       const sharedRow = reloaded.rows.find((row) => row.id === SHARED_PROJECT);
+     587|       assert(sharedRow?.sharedBadge, `the staged shared row is missing or unbadged: ${JSON.stringify(reloaded.rows.map((row) => row.id))}`);
+     588| 
+     589|       const answer = await readMenuState(page, SHARED_PROJECT);
+>>   590|       // pp.24-25's hide/disable rules cannot invent an entry the register would not otherwise
+     591|       // show: either the service refuses the row outright, or it answers with a create it
+     592|       // does not enable. Anything else would widen the menu beyond the read-only rule.
+     593|       const widened = answer.status === 200
+     594|         && answer.payload.create_reflection?.enabled === true
+
+=== apps/web/src/scenario-api.test.ts:377  cite pp.24-25  [NOT-IN-CORPUS]
+     373| });
+     374| 
+     375| 
+     376| /**
+>>   377|  * One register row as the service answers for it (Help v26 pp.24-25, SC-12): the merge entry
+     378|  * visible but disabled, with the same code the write refuses with.
+     379|  */
+     380| const menuState = {
+     381|   contract_version: "cubi-scenario-menu-state.v1",
+
+=== apps/web/src/scenario-api.ts:142  cite pp.24-25  [NO-QUOTE]
+     138|   merges: readonly ScenarioMergeJournalEntry[];
+     139| }>;
+     140| 
+     141| /**
+>>   142|  * The Projects register's right-click answer for one row (pp.24-25 of 61). The codes are
+     143|  * menu reasons, never HTTP statuses: `hidden_reason` names the row shape p.25 hides the
+     144|  * merge entry for, `blockers` carry the service's own refusal codes for the rules a
+     145|  * client must not evaluate for itself, and `divergences` state the pp.24-25 clauses this
+     146|  * product cannot observe instead of dropping them.
+
+=== apps/web/src/scenario-api.ts:145  cite pp.24-25  [NOT-IN-CORPUS]
+     141| /**
+     142|  * The Projects register's right-click answer for one row (pp.24-25 of 61). The codes are
+     143|  * menu reasons, never HTTP statuses: `hidden_reason` names the row shape p.25 hides the
+     144|  * merge entry for, `blockers` carry the service's own refusal codes for the rules a
+>>   145|  * client must not evaluate for itself, and `divergences` state the pp.24-25 clauses this
+     146|  * product cannot observe instead of dropping them.
+     147|  */
+     148| export const SCENARIO_MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1" as const;
+     149| 
+
+=== apps/web/src/scenario-api.ts:659  cite pp.24-25  [NO-QUOTE]
+     655|     return parsed ? { ok: true, data: parsed } : invalidResponse<ScenarioReflection>();
+     656|   }
+     657| 
+     658|   /**
+>>   659|    * pp.24-25: the row's own menu answer. The register reads it instead of judging authority
+     660|    * itself, so a greyed-out entry and a refused merge always say the same thing.
+     661|    */
+     662|   async getMenuState(context: ProjectContext, projectId: string): Promise<ApiResult<ScenarioMenuState>> {
+     663|     const result = await this.transport.get<unknown>(
+
+=== apps/web/src/scenario-merge-dialog.test.ts:496  cite pp.24-25  [NOT-IN-CORPUS]
+     492|   assert.equal(failureLogNotice("en", {}), "");
+     493|   assert.equal(failureLogNotice("en", undefined), "");
+     494| });
+     495| 
+>>   496| test("the register's disabled scenario entries carry the service's own reason (pp.24-25)", () => {
+     497|   // Every code menu_state can report has a sentence in both interface languages, so a
+     498|   // disabled item is never a silent one.
+     499|   for (const code of [
+     500|     "SCENARIO_SUPERUSER_REQUIRED",
+
+=== src/construction_pm/scenario_merge.py:40  cite pp.22-23  [NO-QUOTE]
+      36|   source project as a baseline`` creates a baseline *in the source project* named after the
+      37|   project with ``- Bx`` appended, ``x`` incremented, through the real
+      38|   :class:`~construction_pm.p6_baseline_capture_api.P6BaselineCaptureAPI`. The ``.xer`` half is
+      39|   refused, not faked (DEC-004).
+>>    40| * **After merging** (pp.22-23, p.113-114). ``Keep reflection`` is the supported outcome.
+      41|   ``Delete reflection`` and ``Replace reflection`` both need a project delete that
+      42|   ``src/construction_pm`` does not have, so they are refused (DEC-003). p.23 adds the
+      43|   advice the product has to give rather than keep in a payload: "We suggest opening and
+      44|   scheduling the source project after merging changes into it" (corpus 15576-15577,
+
+=== src/construction_pm/scenario_merge.py:126  cite pp.24-25  [NOT-IN-CORPUS]
+     122| # length are pinned against the sentences by tests/test_scenario_merge.py.
+     123| OPEN_AND_SCHEDULE_SOURCE_ACTION = "open_and_schedule_source"
+     124| DELETE_LISTED_RECORDS_ACTION = "delete_listed_records_manually"
+     125| 
+>>   126| # The menu-state read (G57535-02 printed pp.24-25 of 61). Its own contract version keeps a
+     127| # register that understands one shape from a server that answers another.
+     128| MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1"
+     129| 
+     130| # "Q. What happens if the merge fails? A. The system responds with a message that the
+
+=== src/construction_pm/scenario_merge.py:527  cite pp.24-25  [NO-QUOTE]
+     523| 
+     524|     def menu_state(
+     525|         self, session_id: str, project_id: str, *, now: datetime | None = None
+     526|     ) -> dict[str, Any]:
+>>   527|         """Answer the Projects register's right-click for one row (G57535-02 pp.24-25).
+     528| 
+     529|         p.25 lists five reasons the *Merge Reflection into Source Project* entry is
+     530|         hidden and three it is disabled. The hidden half is state the row already
+     531|         carries; the disabled half is authority the client must never derive for itself,
+
+=== src/construction_pm/scenario_merge.py:681  cite pp.24-25  [NOT-IN-CORPUS]
+     677|             # words about what this product cannot observe.
+     678|             "divergences": [
+     679|                 {
+     680|                     "code": "MENU_HIDE_GROUP_BAND_NODE",
+>>   681|                     "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",
+     682|                     "note": "DEC-011: the Projects register has no group band node to select.",
+     683|                 },
+     684|                 {
+     685|                     "code": "MENU_HIDE_MULTI_PROJECT_SELECTION",
+
+=== src/construction_pm/scenario_merge.py:686  cite pp.24-25  [NOT-IN-CORPUS]
+     682|                     "note": "DEC-011: the Projects register has no group band node to select.",
+     683|                 },
+     684|                 {
+     685|                     "code": "MENU_HIDE_MULTI_PROJECT_SELECTION",
+>>   686|                     "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",
+     687|                     "note": "DEC-011: the register selects one row (data-project-selected), so the case never arises.",
+     688|                 },
+     689|                 {
+     690|                     "code": "MENU_CREATE_EPS_NODE_SCOPE",
+
+=== tests/e2e_baseline_inactivation_witness.py:11  cite pp.43-51  [NOT-IN-CORPUS]
+       7| path through the Admin Categories dialog - including the is_active transition -
+       8| is gated on the DICTIONARY_WRITE_PRIVILEGE
+       9| ("global.add_edit_delete_categories") that administration_api.py:1602 enforces.
+      10| 
+>>    11| G57530-01 §5 pp.43-51 documents three baseline-type commands (Create, Edit,
+      12| Delete). It never names an Inactivate button; §8 p.61 gives the privilege that
+      13| opens every Admin Categories tab to write. CUBI's is_active column is a
+      14| beyond-Help extension of the Edit path the guide already describes: it flips
+      15| the boolean the dictionary row already carries. This witness proves the flip
+
+=== tests/test_scenario_http_routes.py:237  cite pp.24-25  [NOT-IN-CORPUS]
+     233|     assert body["code"] == "SCENARIO_NOT_A_REFLECTION", body
+     234| 
+     235| 
+     236| def test_the_menu_state_route_answers_both_rows_and_writes_nothing(runtime) -> None:
+>>   237|     """pp.24-25 are about the right-click, so the register asks the service, not a guess.
+     238| 
+     239|     The route is a read: it must answer both row shapes p.25 describes, change nothing,
+     240|     and give the same bytes twice, because a menu that journalled its own refusals would
+     241|     turn opening a right-click into an event nobody asked for.
+
+=== tests/test_scenario_merge.py:1198  cite pp.24-25  [NOT-IN-CORPUS]
+    1194|     assert updated == [], result["grid"]
+    1195|     assert result["scheduling_fields_applied"], result
+    1196| 
+    1197| 
+>>  1198| # --------------------------------------------- pp.24-25: the row's right-click
+    1199| 
+    1200| 
+    1201| def _blocker_codes(state: dict) -> list[str]:
+    1202|     return [item["code"] for item in state["merge_reflection"]["blockers"]]
+
+=== tests/test_scenario_merge.py:1328  cite pp.24-25  [NO-QUOTE]
+    1324| 
+    1325| def test_menu_state_names_the_help_rules_this_product_cannot_observe(
+    1326|     stack: Harness,
+    1327| ) -> None:
+>>  1328|     """pp.24-25's band-node, multi-selection and EPS-node halves have no CUBI state to read.
+    1329|     They are returned as divergence records citing the clause and the DEC entry, so the
+    1330|     clause is visibly accounted for rather than quietly dropped."""
+    1331| 
+    1332|     session_id, reflection_id = _plain_reflection(stack)
+
+=== tests/test_scenario_merge.py:1348  cite pp.24-25  [NOT-IN-CORPUS]
+    1344|     # both. A clause that loses its page cannot be audited, so the page is asserted here.
+    1345|     clauses = {item["code"]: item["clause"] for item in state["divergences"]}
+    1346|     assert clauses["MENU_CREATE_EPS_NODE_SCOPE"].startswith("G57535-02 p.24:")
+    1347|     assert clauses["MENU_DISABLE_EXCLUSIVE_OPEN"].startswith("G57535-02 p.25:")
+>>  1348|     assert clauses["MENU_HIDE_GROUP_BAND_NODE"].startswith("G57535-02 pp.24-25:")
+    1349|     assert clauses["MENU_HIDE_MULTI_PROJECT_SELECTION"].startswith("G57535-02 pp.24-25:")
+    1350| 
+    1351| 
+    1352| def test_a_failed_merge_writes_prmreflectionmerge_log_and_names_its_location(
+
+=== tests/test_scenario_merge.py:1349  cite pp.24-25  [NOT-IN-CORPUS]
+    1345|     clauses = {item["code"]: item["clause"] for item in state["divergences"]}
+    1346|     assert clauses["MENU_CREATE_EPS_NODE_SCOPE"].startswith("G57535-02 p.24:")
+    1347|     assert clauses["MENU_DISABLE_EXCLUSIVE_OPEN"].startswith("G57535-02 p.25:")
+    1348|     assert clauses["MENU_HIDE_GROUP_BAND_NODE"].startswith("G57535-02 pp.24-25:")
+>>  1349|     assert clauses["MENU_HIDE_MULTI_PROJECT_SELECTION"].startswith("G57535-02 pp.24-25:")
+    1350| 
+    1351| 
+    1352| def test_a_failed_merge_writes_prmreflectionmerge_log_and_names_its_location(
+    1353|     stack: Harness, tmp_path
+

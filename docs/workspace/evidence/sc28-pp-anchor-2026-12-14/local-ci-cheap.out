@@ -1,0 +1,40 @@
+compile gate — every Python file this unit touches or adds
+  src/construction_pm/scenario_merge.py                                    compiles
+  tests/test_scenario_http_routes.py                                       compiles
+  tests/test_scenario_merge.py                                             compiles
+  docs\workspace\evidence\sc28-pp-anchor-2026-12-14\check-admin-cite.py    compiles
+  docs\workspace\evidence\sc28-pp-anchor-2026-12-14\inventory-pp-sites.py  compiles
+  docs\workspace\evidence\sc28-pp-anchor-2026-12-14\measure-pp-target-pages.py compiles
+  docs\workspace\evidence\sc28-pp-anchor-2026-12-14\prove-comment-only.py  compiles
+  docs\workspace\evidence\sc28-pp-anchor-2026-12-14\site-context.py        compiles
+  docs\workspace\evidence\sc28-pp-anchor-2026-12-14\verify-anchors.py      compiles
+  docs\workspace\evidence\sc28-pp-anchor-2026-12-14\verify-negative.py     compiles
+
+node parse check
+  apps/web/e2e/projects-scenario-menu-state-e2e.mjs                        rc=0 
+
+pytest legs on the two touched Python test files (PYTHONPATH pinned to this checkout's src)
+  tests/test_scenario_http_routes.py                                       rc=0 | 22 passed in 107.20s (0:01:47)
+  tests/test_scenario_merge.py                                             rc=0 | 46 passed in 21.12s
+
+committed artifacts are real: sizes and the verdict lines they carry
+  RUN-NOTES.txt                        5866 B selection identical: True
+  check-admin-cite.out                 4274 B 
+  check-admin-cite.py                  5353 B 
+  inventory-pp-sites.out              14494 B rows only the widened rule reaches: 19
+  inventory-pp-sites.py                5062 B 
+  measure-pp-target-pages.py           3045 B 
+  pages-22-25-full.out                12974 B 
+  pp-pages-22-25.out                   2736 B 
+  prove-comment-only.out               1590 B VERDICT PASS
+  prove-comment-only.py               10021 B 
+  site-context.out                    12527 B 
+  site-context.py                      2190 B 
+  verify-anchors-final.out             5419 B selection identical: True; VERDICT PASS
+  verify-anchors.out                   5419 B selection identical: True; VERDICT PASS
+  verify-anchors.py                   10161 B 
+  verify-negative.out                  1089 B VERDICT CONTROL
+  verify-negative.py                   8622 B 
+
+failures: 0
+VERDICT PASS

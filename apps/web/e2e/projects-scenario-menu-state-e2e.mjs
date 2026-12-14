@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Browser E2E for the Projects register's pp.24-25 menu state (SC-12, DEC-014).
+ * Browser E2E for the Projects register's pp.24-25 (corpus 15651-15687) menu state (SC-12, DEC-014).
  *
  * G57535-02 printed p.25 of 61 lists five reasons the *Merge Reflection into Source
  * Project* entry is hidden and three it is disabled. SC-12 makes the register *ask the
@@ -343,7 +343,7 @@ async function main() {
         `create entry: ${JSON.stringify(payload.create_reflection)}`);
       const divergenceCodes = (payload.divergences ?? []).map((entry) => entry.code);
       for (const code of ["MENU_HIDE_GROUP_BAND_NODE", "MENU_HIDE_MULTI_PROJECT_SELECTION", "MENU_CREATE_EPS_NODE_SCOPE", "MENU_DISABLE_EXCLUSIVE_OPEN"]) {
-        assert(divergenceCodes.includes(code), `pp.24-25 divergence ${code} not stated: ${JSON.stringify(divergenceCodes)}`);
+        assert(divergenceCodes.includes(code), `pp.24-25 divergence ${code} not stated: ${JSON.stringify(divergenceCodes)}`); // corpus 15653-15685
       }
       const repeat = await readMenuState(page, SOURCE);
       assert(JSON.stringify(repeat.payload) === JSON.stringify(payload), "two menu reads of one row answered differently");
@@ -587,9 +587,10 @@ async function main() {
       assert(sharedRow?.sharedBadge, `the staged shared row is missing or unbadged: ${JSON.stringify(reloaded.rows.map((row) => row.id))}`);
 
       const answer = await readMenuState(page, SHARED_PROJECT);
-      // pp.24-25's hide/disable rules cannot invent an entry the register would not otherwise
-      // show: either the service refuses the row outright, or it answers with a create it
-      // does not enable. Anything else would widen the menu beyond the read-only rule.
+      // pp.24-25 (corpus 15652-15687) hide/disable rules cannot invent an entry the register
+      // would not otherwise show: either the service refuses the row outright, or it answers
+      // with a create it does not enable. Anything else would widen the menu beyond the
+      // read-only rule.
       const widened = answer.status === 200
         && answer.payload.create_reflection?.enabled === true
         && answer.payload.merge_reflection?.visible !== false;
