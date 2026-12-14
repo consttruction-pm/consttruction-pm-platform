@@ -3569,3 +3569,113 @@ changed; no environment variable created, edited or deleted (the inventory is a 
 types, targets and value hashes); no alias, domain, deployment promotion, rollback or redeploy; no
 secret, token, cookie value or DSN in any artifact or in this document; no force-push and no local
 merge — this row reaches `main` only through its own pull request and the GitHub checks on it.
+
+## 2026-12-13 20:58Z -> 22:20Z — the required-variables table measured against the project: 2 of its 14 names reach production, and the "yes" DSN is satisfied by a fallback the table never names
+
+**Scope and instruments.** The audited section is `## Required environment variables`, lines 38-61 of
+this document as it stands at `68d744da5`: the two intro sentences at :40-41, the table at :43-56 naming
+14 variables over 12 rows, and the closing paragraph at :58-60. One deployed read carries the whole
+factual weight here - `GET /v10/projects/prj_E1psnPyPs9doA82oZ4OcmiIqarle/env` at 20:58:04Z, HTTP 200,
+57 entries over 24 distinct keys (@`prod-env-inventory-0250.json`) - cross-checked against the table by
+`env-doc-vs-deployed.py`, whose output is @`env-doc-vs-deployed-0300.json`. The read is a name/type/target
+listing: 11 of the 57 entries carry `value_is_empty: true` and they are exactly the 11 entries of type
+`sensitive` (all 30 `plain` and all 16 `encrypted` entries carry a recorded length), which is Vercel's
+non-retrievable-secret behaviour and not evidence that anything is unset.
+Only lengths and sha256 prefixes were stored, and nothing from this read reaches this document as a raw
+value. The code side is one window, `src/construction_pm/deployment/production_runtime.py:396-412`, read
+from the checkout at `68d744da5`. No production setting was created, edited or deleted for this row.
+
+**Five of the fourteen names exist on the project at all.** `CONSTRUCTION_PM_DATABASE_URL` (4 entries,
+type `sensitive`, targets `development` + `preview`), `CONSTRUCTION_PM_DB_CONNECT_TIMEOUT` (5 entries,
+`plain`, `preview` only), `CONSTRUCTION_PM_DB_POOL_SIZE` (6 entries, `plain`, `preview` only),
+`CONSTRUCTION_PM_PUBLIC_ORIGIN` (7 entries, `plain`, `preview` + `production`) and
+`CONSTRUCTION_PM_SESSION_SECRET` (7 entries, `sensitive`, `preview` + `production`). **Nine appear in no
+target at all:** `CONSTRUCTION_PM_DB_SCHEMA`, `CONSTRUCTION_PM_INSECURE_COOKIES`, `CUBI_WEB_ROOT`, and all
+six `CUBI_AI_*` names (`CUBI_AI_ENABLED`, `CUBI_AI_BASE_URL`, `CUBI_AI_API_KEY`, `CUBI_AI_MODEL`,
+`CUBI_AI_ACTIONS_ENABLED`, `CUBI_AI_REQUIRE_DISTINCT_APPROVER`). For three of those nine, absence is what the
+table itself sanctions: `CONSTRUCTION_PM_DB_SCHEMA` is `no` with "Empty means the connection default; used
+only to isolate a disposable test schema, never in production" (:50), `CONSTRUCTION_PM_INSECURE_COOKIES` is
+`never in production` at :56, whose purpose cell says the only thing that avoids the flag is "the loopback E2E
+harness ... by constructing settings directly", and `CUBI_WEB_ROOT` is an override with a stated default
+(:55). On the cookie row the table is not merely consistent with the deployment, it is witnessed: inside the
+21:02:27Z-21:03:13Z session pass both `Set-Cookie` lists the live alias emitted carry `secure` (`cp_session`:
+`httponly, max-age, path, samesite, secure`; `cubi_csrf`: `max-age, path, samesite, secure`, with HttpOnly
+deliberately absent so the page can read the token), and the logout pair repeats both lists at length 0
+(@`e2e-login-prod-68d744da5-1797195793.json` `steps.login.set_cookies`, `steps.logout.set_cookies`; the same
+artifact records `cp_session` `http_only: true`, `cubi_csrf` `http_only: false`, both expiring
+2026-12-14T09:03:02Z). The instrument stores attribute *names*, not values, so this row claims `Secure` and
+`SameSite` are emitted and says nothing about which `SameSite` mode. The remaining six are the `CUBI_AI_*`
+names. Each is marked `no`, :51 documents what unset means - "Unset means the deterministic planner runs and
+capability is reported honestly" - and the composition root at `production_composition.py:848-850` enables the
+assistant only when the value strips to one of `1`, `true`, `yes`, under a docstring at :844-845 that says the
+assistant "is provider-free and uses deterministic command parsing" and "is enabled only when
+CUBI_AI_ENABLED=true with a valid action runtime". No target sets any of the six, so on this project the
+planner is not a preview-side fallback but the only assistant that runs anywhere, while the same section still
+lists those names as variables of a running deployment.
+
+**The table's `Required: yes` column contradicts the project it describes.** Three names are marked
+`yes`: `CONSTRUCTION_PM_DATABASE_URL`, `CONSTRUCTION_PM_SESSION_SECRET`, `CONSTRUCTION_PM_PUBLIC_ORIGIN`.
+Two of the three are set on production; the DSN is not. `CONSTRUCTION_PM_DATABASE_URL` exists only on
+`development` and `preview` (its 4 entries, all `sensitive`), and production answers `/api/health/ready`
+200 with `{"components":[{"healthy":true,"name":"database"}]}` (@`prod-witness-0210.json`
+`health_bodies`, re-read 200 at 21:43:23Z with the same shape in @`prod-recovery-witness-1797198203.json`).
+The reconciliation is in the code the table does not cite: `from_environment` resolves the DSN as
+`CONSTRUCTION_PM_DATABASE_URL` **or** `POSTGRES_URL_NON_POOLING` (`production_runtime.py:407-410`), with
+the comment at :401-406 saying the Supabase Vercel integration publishes the shared session-pooler DSN
+under that name and warning not to fall back to `POSTGRES_URL` because it may use transaction pooling.
+`POSTGRES_URL_NON_POOLING` is on the project exactly once, type `encrypted`, targets
+`development` + `preview` + `production`, stored value length 1,348 characters (@`prod-env-inventory-0250.json`;
+length only). So the production runtime is configured through an integration variable that the
+`Required environment variables` section never mentions, and a reader who follows the table literally -
+"Set on the Vercel project (Production, and Preview only if a separate database is used)" (:40) - has the
+relationship backwards: the named variable is the preview-side one, and the integration value is the
+production-side one.
+
+**An absence that predicts a number, and the number agrees.** `CONSTRUCTION_PM_DB_POOL_SIZE` is set on
+`preview` only (6 entries, each a 1-character value) and on no other target, so production takes the
+documented default of 2. Readiness at `68d744da5` reports `"pool":{"idle":1,"live":1,"max":2,"pooled":1}`
+(@`prod-witness-0210.json`). The `max: 2` is the default arriving exactly as the table says it should, and
+it is the one clause of this section that this row can call confirmed end to end.
+`CONSTRUCTION_PM_DB_CONNECT_TIMEOUT` has the same preview-only shape (5 entries, each 2 characters) and no
+observable production consequence was claimed for it here.
+
+**Two of the nineteen production keys are the table's own, so seventeen are undocumented.** Target-shape
+census over the same 57 entries: 36 entries are `preview` only, 2 are `development` only, 3 are `production`
+only, and 16 carry all three targets - so 19
+distinct keys touch production (2 `plain`, 1 `sensitive`, 16 `encrypted`; every one of the 19 has
+`git_branch: null`, i.e. they are project-level rather than branch-scoped — and the contrast is real,
+because 31 of the 57 entries are pinned to a branch name and all 31 are `preview`-only, so branch scope is
+how this project does preview and not how it does production). Three of those 19 production entries carry
+`target: ["production"]` and nothing else — `PGSSLMODE` (`plain`), `CONSTRUCTION_PM_SESSION_SECRET`
+(`sensitive`) and `CONSTRUCTION_PM_PUBLIC_ORIGIN` (`plain`) — while the other 16 each also cover preview and
+development, which is the whole Supabase/Postgres integration block. Those 17 are
+`PGSSLMODE`, the seven `POSTGRES_*`
+keys (`DATABASE`, `HOST`, `PASSWORD`, `PRISMA_URL`, `URL`, `URL_NON_POOLING`, `USER`), the three
+`NEXT_PUBLIC_SUPABASE_*` keys, the six `SUPABASE_*` keys (`ANON_KEY`, `JWT_SECRET`, `PUBLISHABLE_KEY`,
+`SECRET_KEY`, `SERVICE_ROLE_KEY`, `URL`). Project-wide the undocumented count is 19 rather than 17, because
+`CUBI_DATABASE_POOLER_HOST` and `CUBI_PREVIEW_USE_CANONICAL_DATABASE` are set on preview only and are absent
+from the section too - which is also the exact `deployed_undocumented: 19` figure of the cross-check
+artifact (@`env-doc-vs-deployed-0300.json` `summary`). Every entry in the project was created
+between 2026-11-20T04:31:37Z and 2026-11-22T19:26:21Z, so no environment value has been added to this
+project in the three weeks before this read; the inventory is not drifting under the document. This 19 is
+not the `22 read names unlisted` of the `2026-12-12 05:16Z -> 05:45Z` row heading: that count is over
+variable names the *code* reads (@`env-classified-0053.json`, 34 names with a read marker), this one is
+over keys the *project* sets, and the two universes overlap only partly.
+
+**What this row proposes, and what it deliberately does not do.** The table needs one factual correction
+and one addition: the `Required` cell for `CONSTRUCTION_PM_DATABASE_URL` describes a variable the
+production deployment does not set, and `POSTGRES_URL_NON_POOLING` belongs in the section because it is
+what production actually resolves. Rewriting `## Required environment variables` in place is not done
+here: it is the section another line's rows cite by line number (the `2026-12-12 05:16Z -> 05:45Z` row
+pins :38-61 and the `2026-12-11 01:08Z -> 01:59Z` row pins the same head region), and a silent renumbering
+would break those citations. Both options are costed and left to the owner: (a) amend the two cells and
+re-anchor the citing rows in the same PR - a doc-only change with no runtime effect, at the cost of
+touching lines other rows quote; (b) leave the section as written and let this row plus the prior
+`no deployed read` row carry the correction - zero citation churn, at the cost of a table that still reads
+backwards to a new reader. Until the owner picks, this stands as `DOCUMENTED DIVERGENCE`.
+
+**Constraints held.** Read-only throughout: one `GET /v10/projects/.../env`, two `GET /api/health/ready`
+(the second from the recovery pass), one `sed`/`grep` read of this document, one read of
+`production_runtime.py:396-412`. No environment variable was created, edited, promoted or deleted; no
+`PATCH`/`PUT`/`DELETE` was sent to the Vercel API; no raw value, DSN, secret or token appears in any
+artifact or in this row - lengths, types, targets and sha256 prefixes only.
