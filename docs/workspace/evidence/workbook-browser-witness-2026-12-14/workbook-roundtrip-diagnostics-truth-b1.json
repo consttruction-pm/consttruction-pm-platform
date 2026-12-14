@@ -1,0 +1,2127 @@
+{
+  "contract": "cubi-workbook-browser-witness.diagnostics.v1",
+  "label": "truth-b1",
+  "measuredAt": "2026-12-14T16:39:48.444Z",
+  "pageErrors": [
+    {
+      "where": "page",
+      "detail": "TypeError: Cannot read properties of null (reading 'calendars')",
+      "url": "http://127.0.0.1:4481/dist/main.bundle.js",
+      "line": 41965
+    },
+    {
+      "where": "page",
+      "detail": "TypeError: Cannot read properties of null (reading 'calendars')",
+      "url": "http://127.0.0.1:4481/dist/main.bundle.js",
+      "line": 41965
+    },
+    {
+      "where": "page",
+      "detail": "TypeError: Cannot read properties of null (reading 'calendars')",
+      "url": "http://127.0.0.1:4481/dist/main.bundle.js",
+      "line": 41965
+    },
+    {
+      "where": "page",
+      "detail": "TypeError: Cannot read properties of null (reading 'calendars')",
+      "url": "http://127.0.0.1:4481/dist/main.bundle.js",
+      "line": 41965
+    },
+    {
+      "where": "page",
+      "detail": "TypeError: Cannot read properties of null (reading 'calendars')",
+      "url": "http://127.0.0.1:4481/dist/main.bundle.js",
+      "line": 41965
+    },
+    {
+      "where": "page",
+      "detail": "TypeError: Cannot read properties of null (reading 'calendars')",
+      "url": "http://127.0.0.1:4481/dist/main.bundle.js",
+      "line": 41965
+    }
+  ],
+  "promiseRejections": [
+    {
+      "where": "page",
+      "detail": "Cannot read properties of null (reading 'calendars')"
+    },
+    {
+      "where": "page",
+      "detail": "Cannot read properties of null (reading 'calendars')"
+    },
+    {
+      "where": "page",
+      "detail": "Cannot read properties of null (reading 'calendars')"
+    },
+    {
+      "where": "page",
+      "detail": "Cannot read properties of null (reading 'calendars')"
+    },
+    {
+      "where": "page",
+      "detail": "Cannot read properties of null (reading 'calendars')"
+    },
+    {
+      "where": "page",
+      "detail": "Cannot read properties of null (reading 'calendars')"
+    }
+  ],
+  "timeouts": [],
+  "protocolErrors": [],
+  "serverTimings": [
+    {
+      "op": "control-room/read:CUBI-REF-003",
+      "ms": 9810,
+      "status": 200
+    },
+    {
+      "op": "control-room/read:CUBI-WB-TARGET-b1t",
+      "ms": 59,
+      "status": 200
+    },
+    {
+      "op": "exchange/workbook:CUBI-REF-003",
+      "ms": 1651,
+      "status": 200,
+      "bytes": 70287
+    },
+    {
+      "op": "control-room/read:CUBI-WB-TARGET-b1t",
+      "ms": 3202,
+      "status": 200
+    },
+    {
+      "op": "exchange/workbook:CUBI-WB-TARGET-b1t",
+      "ms": 2337,
+      "status": 200,
+      "bytes": 69029
+    }
+  ],
+  "phaseTimings": {
+    "projectClick": {
+      "clickAtIso": "2026-12-14T16:40:37.678Z",
+      "clickPageMs": 2990,
+      "rowsPageMs": 31300,
+      "clickToRowsPageMs": 28310,
+      "snapshot": {
+        "navigation": {
+          "responseStartMs": 500,
+          "domInteractiveMs": 521,
+          "domContentLoadedMs": 2365,
+          "loadEventMs": 2368
+        },
+        "api": [
+          {
+            "url": "/api/session",
+            "startMs": 2257,
+            "responseEndMs": 2478,
+            "durationMs": 221,
+            "transferSize": 435
+          },
+          {
+            "url": "/api/projects",
+            "startMs": 2482,
+            "responseEndMs": 2673,
+            "durationMs": 191,
+            "transferSize": 1327
+          },
+          {
+            "url": "/api/shared-projects",
+            "startMs": 2677,
+            "responseEndMs": 2844,
+            "durationMs": 167,
+            "transferSize": 315
+          },
+          {
+            "url": "/api/projects",
+            "startMs": 2996,
+            "responseEndMs": 3264,
+            "durationMs": 268,
+            "transferSize": 1327
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/open",
+            "startMs": 3270,
+            "responseEndMs": 3505,
+            "durationMs": 236,
+            "transferSize": 632
+          },
+          {
+            "url": "/api/v2/workspace/control-room/read",
+            "startMs": 3511,
+            "responseEndMs": 12585,
+            "durationMs": 9074,
+            "transferSize": 22819
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 12620,
+            "responseEndMs": 12863,
+            "durationMs": 243,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/snapshot",
+            "startMs": 12866,
+            "responseEndMs": 13516,
+            "durationMs": 650,
+            "transferSize": 909
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/day-facts",
+            "startMs": 13519,
+            "responseEndMs": 13870,
+            "durationMs": 351,
+            "transferSize": 673
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/fields/p6-field-registry.v1",
+            "startMs": 13922,
+            "responseEndMs": 14099,
+            "durationMs": 178,
+            "transferSize": 1210
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/layouts/project/activity",
+            "startMs": 13923,
+            "responseEndMs": 14235,
+            "durationMs": 312,
+            "transferSize": 413
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/scenario/menu-state",
+            "startMs": 14240,
+            "responseEndMs": 15084,
+            "durationMs": 844,
+            "transferSize": 1018
+          },
+          {
+            "url": "/api/projects/CUBI-REF-002/scenario/menu-state",
+            "startMs": 14241,
+            "responseEndMs": 15421,
+            "durationMs": 1180,
+            "transferSize": 1017
+          },
+          {
+            "url": "/api/projects/preview-rps-01/scenario/menu-state",
+            "startMs": 14241,
+            "responseEndMs": 15823,
+            "durationMs": 1582,
+            "transferSize": 1014
+          },
+          {
+            "url": "/api/projects/rt-disposable-001/scenario/menu-state",
+            "startMs": 14241,
+            "responseEndMs": 16030,
+            "durationMs": 1789,
+            "transferSize": 1020
+          },
+          {
+            "url": "/api/projects/rt-test-002/scenario/menu-state",
+            "startMs": 14242,
+            "responseEndMs": 16699,
+            "durationMs": 2457,
+            "transferSize": 1017
+          },
+          {
+            "url": "/api/projects/rt-fix-test/scenario/menu-state",
+            "startMs": 14242,
+            "responseEndMs": 17192,
+            "durationMs": 2950,
+            "transferSize": 1016
+          },
+          {
+            "url": "/api/projects/CUBI-REF-001/scenario/menu-state",
+            "startMs": 14242,
+            "responseEndMs": 17564,
+            "durationMs": 3322,
+            "transferSize": 1017
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-001/scenario/menu-state",
+            "startMs": 14243,
+            "responseEndMs": 17766,
+            "durationMs": 3524,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1c/scenario/menu-state",
+            "startMs": 14243,
+            "responseEndMs": 17877,
+            "durationMs": 3634,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/scenario/menu-state",
+            "startMs": 14243,
+            "responseEndMs": 18264,
+            "durationMs": 4021,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-r1/scenario/menu-state",
+            "startMs": 14243,
+            "responseEndMs": 18457,
+            "durationMs": 4214,
+            "transferSize": 1021
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-r1c/scenario/menu-state",
+            "startMs": 14244,
+            "responseEndMs": 18612,
+            "durationMs": 4368,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/preview-nse-02/scenario/menu-state",
+            "startMs": 14244,
+            "responseEndMs": 18692,
+            "durationMs": 4448,
+            "transferSize": 1015
+          },
+          {
+            "url": "/api/scenario/source-links?projects=CUBI-REF-003%2CCUBI-REF-002%2Cpreview-rps-01%2Crt-disposable-001%2Crt-test-002%2Crt-fix-test%2CCUBI-REF-001%2CCUBI-WB-TARGET-001%2CCUBI-WB-TARGET-b1c%2CCUBI-WB-TARGET-b1t%2CCUBI-WB-TARGET-r1%2CCUBI-WB-TARGET-r1c%2Cpreview-nse-02",
+            "startMs": 14245,
+            "responseEndMs": 19045,
+            "durationMs": 4800,
+            "transferSize": 690
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/layouts/project/activity/revisions",
+            "startMs": 17264,
+            "responseEndMs": 19364,
+            "durationMs": 2100,
+            "transferSize": 539
+          },
+          {
+            "url": "/api/v1/schedule/code-reference",
+            "startMs": 17265,
+            "responseEndMs": 19807,
+            "durationMs": 2542,
+            "transferSize": 39571
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 17282,
+            "responseEndMs": 20000,
+            "durationMs": 2718,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 17289,
+            "responseEndMs": 20293,
+            "durationMs": 3005,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003",
+            "startMs": 17323,
+            "responseEndMs": 20407,
+            "durationMs": 3084,
+            "transferSize": 1113
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/cost-accounts",
+            "startMs": 17324,
+            "responseEndMs": 21053,
+            "durationMs": 3730,
+            "transferSize": 617
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resources",
+            "startMs": 17325,
+            "responseEndMs": 21358,
+            "durationMs": 4033,
+            "transferSize": 1314
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 17327,
+            "responseEndMs": 21701,
+            "durationMs": 4375,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/administration/preferences",
+            "startMs": 17327,
+            "responseEndMs": 22362,
+            "durationMs": 5035,
+            "transferSize": 903
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/baselines",
+            "startMs": 17329,
+            "responseEndMs": 22533,
+            "durationMs": 5204,
+            "transferSize": 776
+          },
+          {
+            "url": "/api/v1/schedule/code-reference",
+            "startMs": 24097,
+            "responseEndMs": 24574,
+            "durationMs": 477,
+            "transferSize": 39571
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 24110,
+            "responseEndMs": 24887,
+            "durationMs": 778,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 24113,
+            "responseEndMs": 25202,
+            "durationMs": 1089,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-assignment-periods",
+            "startMs": 24228,
+            "responseEndMs": 25500,
+            "durationMs": 1271,
+            "transferSize": 2899
+          }
+        ],
+        "nowMs": 139361
+      }
+    },
+    "exchangeOpen": {
+      "menuClickPageMs": 181971,
+      "shellPageMs": 197385,
+      "tabsPageMs": 211105,
+      "clickToShellMs": 15414,
+      "clickToTabsMs": 29134,
+      "snapshot": {
+        "navigation": {
+          "responseStartMs": 500,
+          "domInteractiveMs": 521,
+          "domContentLoadedMs": 2365,
+          "loadEventMs": 2368
+        },
+        "api": [
+          {
+            "url": "/api/session",
+            "startMs": 2257,
+            "responseEndMs": 2478,
+            "durationMs": 221,
+            "transferSize": 435
+          },
+          {
+            "url": "/api/projects",
+            "startMs": 2482,
+            "responseEndMs": 2673,
+            "durationMs": 191,
+            "transferSize": 1327
+          },
+          {
+            "url": "/api/shared-projects",
+            "startMs": 2677,
+            "responseEndMs": 2844,
+            "durationMs": 167,
+            "transferSize": 315
+          },
+          {
+            "url": "/api/projects",
+            "startMs": 2996,
+            "responseEndMs": 3264,
+            "durationMs": 268,
+            "transferSize": 1327
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/open",
+            "startMs": 3270,
+            "responseEndMs": 3505,
+            "durationMs": 236,
+            "transferSize": 632
+          },
+          {
+            "url": "/api/v2/workspace/control-room/read",
+            "startMs": 3511,
+            "responseEndMs": 12585,
+            "durationMs": 9074,
+            "transferSize": 22819
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 12620,
+            "responseEndMs": 12863,
+            "durationMs": 243,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/snapshot",
+            "startMs": 12866,
+            "responseEndMs": 13516,
+            "durationMs": 650,
+            "transferSize": 909
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/day-facts",
+            "startMs": 13519,
+            "responseEndMs": 13870,
+            "durationMs": 351,
+            "transferSize": 673
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/fields/p6-field-registry.v1",
+            "startMs": 13922,
+            "responseEndMs": 14099,
+            "durationMs": 178,
+            "transferSize": 1210
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/layouts/project/activity",
+            "startMs": 13923,
+            "responseEndMs": 14235,
+            "durationMs": 312,
+            "transferSize": 413
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/scenario/menu-state",
+            "startMs": 14240,
+            "responseEndMs": 15084,
+            "durationMs": 844,
+            "transferSize": 1018
+          },
+          {
+            "url": "/api/projects/CUBI-REF-002/scenario/menu-state",
+            "startMs": 14241,
+            "responseEndMs": 15421,
+            "durationMs": 1180,
+            "transferSize": 1017
+          },
+          {
+            "url": "/api/projects/preview-rps-01/scenario/menu-state",
+            "startMs": 14241,
+            "responseEndMs": 15823,
+            "durationMs": 1582,
+            "transferSize": 1014
+          },
+          {
+            "url": "/api/projects/rt-disposable-001/scenario/menu-state",
+            "startMs": 14241,
+            "responseEndMs": 16030,
+            "durationMs": 1789,
+            "transferSize": 1020
+          },
+          {
+            "url": "/api/projects/rt-test-002/scenario/menu-state",
+            "startMs": 14242,
+            "responseEndMs": 16699,
+            "durationMs": 2457,
+            "transferSize": 1017
+          },
+          {
+            "url": "/api/projects/rt-fix-test/scenario/menu-state",
+            "startMs": 14242,
+            "responseEndMs": 17192,
+            "durationMs": 2950,
+            "transferSize": 1016
+          },
+          {
+            "url": "/api/projects/CUBI-REF-001/scenario/menu-state",
+            "startMs": 14242,
+            "responseEndMs": 17564,
+            "durationMs": 3322,
+            "transferSize": 1017
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-001/scenario/menu-state",
+            "startMs": 14243,
+            "responseEndMs": 17766,
+            "durationMs": 3524,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1c/scenario/menu-state",
+            "startMs": 14243,
+            "responseEndMs": 17877,
+            "durationMs": 3634,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/scenario/menu-state",
+            "startMs": 14243,
+            "responseEndMs": 18264,
+            "durationMs": 4021,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-r1/scenario/menu-state",
+            "startMs": 14243,
+            "responseEndMs": 18457,
+            "durationMs": 4214,
+            "transferSize": 1021
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-r1c/scenario/menu-state",
+            "startMs": 14244,
+            "responseEndMs": 18612,
+            "durationMs": 4368,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/preview-nse-02/scenario/menu-state",
+            "startMs": 14244,
+            "responseEndMs": 18692,
+            "durationMs": 4448,
+            "transferSize": 1015
+          },
+          {
+            "url": "/api/scenario/source-links?projects=CUBI-REF-003%2CCUBI-REF-002%2Cpreview-rps-01%2Crt-disposable-001%2Crt-test-002%2Crt-fix-test%2CCUBI-REF-001%2CCUBI-WB-TARGET-001%2CCUBI-WB-TARGET-b1c%2CCUBI-WB-TARGET-b1t%2CCUBI-WB-TARGET-r1%2CCUBI-WB-TARGET-r1c%2Cpreview-nse-02",
+            "startMs": 14245,
+            "responseEndMs": 19045,
+            "durationMs": 4800,
+            "transferSize": 690
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/layouts/project/activity/revisions",
+            "startMs": 17264,
+            "responseEndMs": 19364,
+            "durationMs": 2100,
+            "transferSize": 539
+          },
+          {
+            "url": "/api/v1/schedule/code-reference",
+            "startMs": 17265,
+            "responseEndMs": 19807,
+            "durationMs": 2542,
+            "transferSize": 39571
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 17282,
+            "responseEndMs": 20000,
+            "durationMs": 2718,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 17289,
+            "responseEndMs": 20293,
+            "durationMs": 3005,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003",
+            "startMs": 17323,
+            "responseEndMs": 20407,
+            "durationMs": 3084,
+            "transferSize": 1113
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/cost-accounts",
+            "startMs": 17324,
+            "responseEndMs": 21053,
+            "durationMs": 3730,
+            "transferSize": 617
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resources",
+            "startMs": 17325,
+            "responseEndMs": 21358,
+            "durationMs": 4033,
+            "transferSize": 1314
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 17327,
+            "responseEndMs": 21701,
+            "durationMs": 4375,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/administration/preferences",
+            "startMs": 17327,
+            "responseEndMs": 22362,
+            "durationMs": 5035,
+            "transferSize": 903
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/baselines",
+            "startMs": 17329,
+            "responseEndMs": 22533,
+            "durationMs": 5204,
+            "transferSize": 776
+          },
+          {
+            "url": "/api/v1/schedule/code-reference",
+            "startMs": 24097,
+            "responseEndMs": 24574,
+            "durationMs": 477,
+            "transferSize": 39571
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 24110,
+            "responseEndMs": 24887,
+            "durationMs": 778,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 24113,
+            "responseEndMs": 25202,
+            "durationMs": 1089,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-assignment-periods",
+            "startMs": 24228,
+            "responseEndMs": 25500,
+            "durationMs": 1271,
+            "transferSize": 2899
+          },
+          {
+            "url": "/api/v1/schedule/code-reference",
+            "startMs": 41602,
+            "responseEndMs": 42876,
+            "durationMs": 1274,
+            "transferSize": 39571
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 41617,
+            "responseEndMs": 43748,
+            "durationMs": 2130,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 41623,
+            "responseEndMs": 44478,
+            "durationMs": 2855,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 42128,
+            "responseEndMs": 45139,
+            "durationMs": 3011,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 42128,
+            "responseEndMs": 45900,
+            "durationMs": 3772,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities/CUBI-REF-003-RES-H01",
+            "startMs": 42140,
+            "responseEndMs": 46331,
+            "durationMs": 4190,
+            "transferSize": 860
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 56928,
+            "responseEndMs": 57852,
+            "durationMs": 924,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 56928,
+            "responseEndMs": 58553,
+            "durationMs": 1625,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 56945,
+            "responseEndMs": 59097,
+            "durationMs": 2152,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 56952,
+            "responseEndMs": 59653,
+            "durationMs": 2701,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 79229,
+            "responseEndMs": 80235,
+            "durationMs": 1006,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 79230,
+            "responseEndMs": 80729,
+            "durationMs": 1499,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 79250,
+            "responseEndMs": 82063,
+            "durationMs": 2813,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 79259,
+            "responseEndMs": 82808,
+            "durationMs": 3549,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 106549,
+            "responseEndMs": 107482,
+            "durationMs": 933,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 106550,
+            "responseEndMs": 108104,
+            "durationMs": 1554,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 106569,
+            "responseEndMs": 109076,
+            "durationMs": 2507,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 106581,
+            "responseEndMs": 109494,
+            "durationMs": 2913,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 138536,
+            "responseEndMs": 138703,
+            "durationMs": 167,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 138536,
+            "responseEndMs": 138765,
+            "durationMs": 229,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 138559,
+            "responseEndMs": 138845,
+            "durationMs": 285,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 138572,
+            "responseEndMs": 138784,
+            "durationMs": 211,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/baselines/CUBI-REF-003-BL-001/activities",
+            "startMs": 139008,
+            "responseEndMs": 139408,
+            "durationMs": 400,
+            "transferSize": 2784
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 139354,
+            "responseEndMs": 140210,
+            "durationMs": 856,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 139355,
+            "responseEndMs": 140382,
+            "durationMs": 1027,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 181434,
+            "responseEndMs": 181639,
+            "durationMs": 205,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 181434,
+            "responseEndMs": 181721,
+            "durationMs": 287,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 181462,
+            "responseEndMs": 181791,
+            "durationMs": 329,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 181478,
+            "responseEndMs": 181762,
+            "durationMs": 284,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 181944,
+            "responseEndMs": 182045,
+            "durationMs": 101,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 181945,
+            "responseEndMs": 182071,
+            "durationMs": 126,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/v1/schedule/code-reference",
+            "startMs": 189716,
+            "responseEndMs": 190718,
+            "durationMs": 1002,
+            "transferSize": 39571
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/exchange/datasets",
+            "startMs": 189730,
+            "responseEndMs": 191161,
+            "durationMs": 1431,
+            "transferSize": 1190
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 189751,
+            "responseEndMs": 191397,
+            "durationMs": 1647,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 189768,
+            "responseEndMs": 192013,
+            "durationMs": 2246,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/exceptions",
+            "startMs": 190091,
+            "responseEndMs": 192616,
+            "durationMs": 2525,
+            "transferSize": 532
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities/CUBI-REF-003-RES-H01",
+            "startMs": 190126,
+            "responseEndMs": 192260,
+            "durationMs": 2134,
+            "transferSize": 860
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/exceptions",
+            "startMs": 196961,
+            "responseEndMs": 197631,
+            "durationMs": 670,
+            "transferSize": 532
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 197344,
+            "responseEndMs": 200406,
+            "durationMs": 3062,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 197345,
+            "responseEndMs": 200026,
+            "durationMs": 2682,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/exchange/imports",
+            "startMs": 197350,
+            "responseEndMs": 199421,
+            "durationMs": 2071,
+            "transferSize": 800
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities/CUBI-REF-003-RES-H01",
+            "startMs": 197380,
+            "responseEndMs": 198030,
+            "durationMs": 650,
+            "transferSize": 860
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/exceptions",
+            "startMs": 203862,
+            "responseEndMs": 204477,
+            "durationMs": 614,
+            "transferSize": 532
+          }
+        ],
+        "nowMs": 211425
+      }
+    },
+    "targetSwitchReadyPageMs": 251373,
+    "targetExchangeOpen": {
+      "menuClickPageMs": 251409,
+      "tabsPageMs": 258839,
+      "snapshot": {
+        "navigation": {
+          "responseStartMs": 500,
+          "domInteractiveMs": 521,
+          "domContentLoadedMs": 2365,
+          "loadEventMs": 2368
+        },
+        "api": [
+          {
+            "url": "/api/session",
+            "startMs": 2257,
+            "responseEndMs": 2478,
+            "durationMs": 221,
+            "transferSize": 435
+          },
+          {
+            "url": "/api/projects",
+            "startMs": 2482,
+            "responseEndMs": 2673,
+            "durationMs": 191,
+            "transferSize": 1327
+          },
+          {
+            "url": "/api/shared-projects",
+            "startMs": 2677,
+            "responseEndMs": 2844,
+            "durationMs": 167,
+            "transferSize": 315
+          },
+          {
+            "url": "/api/projects",
+            "startMs": 2996,
+            "responseEndMs": 3264,
+            "durationMs": 268,
+            "transferSize": 1327
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/open",
+            "startMs": 3270,
+            "responseEndMs": 3505,
+            "durationMs": 236,
+            "transferSize": 632
+          },
+          {
+            "url": "/api/v2/workspace/control-room/read",
+            "startMs": 3511,
+            "responseEndMs": 12585,
+            "durationMs": 9074,
+            "transferSize": 22819
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 12620,
+            "responseEndMs": 12863,
+            "durationMs": 243,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/snapshot",
+            "startMs": 12866,
+            "responseEndMs": 13516,
+            "durationMs": 650,
+            "transferSize": 909
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/day-facts",
+            "startMs": 13519,
+            "responseEndMs": 13870,
+            "durationMs": 351,
+            "transferSize": 673
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/fields/p6-field-registry.v1",
+            "startMs": 13922,
+            "responseEndMs": 14099,
+            "durationMs": 178,
+            "transferSize": 1210
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/layouts/project/activity",
+            "startMs": 13923,
+            "responseEndMs": 14235,
+            "durationMs": 312,
+            "transferSize": 413
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/scenario/menu-state",
+            "startMs": 14240,
+            "responseEndMs": 15084,
+            "durationMs": 844,
+            "transferSize": 1018
+          },
+          {
+            "url": "/api/projects/CUBI-REF-002/scenario/menu-state",
+            "startMs": 14241,
+            "responseEndMs": 15421,
+            "durationMs": 1180,
+            "transferSize": 1017
+          },
+          {
+            "url": "/api/projects/preview-rps-01/scenario/menu-state",
+            "startMs": 14241,
+            "responseEndMs": 15823,
+            "durationMs": 1582,
+            "transferSize": 1014
+          },
+          {
+            "url": "/api/projects/rt-disposable-001/scenario/menu-state",
+            "startMs": 14241,
+            "responseEndMs": 16030,
+            "durationMs": 1789,
+            "transferSize": 1020
+          },
+          {
+            "url": "/api/projects/rt-test-002/scenario/menu-state",
+            "startMs": 14242,
+            "responseEndMs": 16699,
+            "durationMs": 2457,
+            "transferSize": 1017
+          },
+          {
+            "url": "/api/projects/rt-fix-test/scenario/menu-state",
+            "startMs": 14242,
+            "responseEndMs": 17192,
+            "durationMs": 2950,
+            "transferSize": 1016
+          },
+          {
+            "url": "/api/projects/CUBI-REF-001/scenario/menu-state",
+            "startMs": 14242,
+            "responseEndMs": 17564,
+            "durationMs": 3322,
+            "transferSize": 1017
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-001/scenario/menu-state",
+            "startMs": 14243,
+            "responseEndMs": 17766,
+            "durationMs": 3524,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1c/scenario/menu-state",
+            "startMs": 14243,
+            "responseEndMs": 17877,
+            "durationMs": 3634,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/scenario/menu-state",
+            "startMs": 14243,
+            "responseEndMs": 18264,
+            "durationMs": 4021,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-r1/scenario/menu-state",
+            "startMs": 14243,
+            "responseEndMs": 18457,
+            "durationMs": 4214,
+            "transferSize": 1021
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-r1c/scenario/menu-state",
+            "startMs": 14244,
+            "responseEndMs": 18612,
+            "durationMs": 4368,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/preview-nse-02/scenario/menu-state",
+            "startMs": 14244,
+            "responseEndMs": 18692,
+            "durationMs": 4448,
+            "transferSize": 1015
+          },
+          {
+            "url": "/api/scenario/source-links?projects=CUBI-REF-003%2CCUBI-REF-002%2Cpreview-rps-01%2Crt-disposable-001%2Crt-test-002%2Crt-fix-test%2CCUBI-REF-001%2CCUBI-WB-TARGET-001%2CCUBI-WB-TARGET-b1c%2CCUBI-WB-TARGET-b1t%2CCUBI-WB-TARGET-r1%2CCUBI-WB-TARGET-r1c%2Cpreview-nse-02",
+            "startMs": 14245,
+            "responseEndMs": 19045,
+            "durationMs": 4800,
+            "transferSize": 690
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/layouts/project/activity/revisions",
+            "startMs": 17264,
+            "responseEndMs": 19364,
+            "durationMs": 2100,
+            "transferSize": 539
+          },
+          {
+            "url": "/api/v1/schedule/code-reference",
+            "startMs": 17265,
+            "responseEndMs": 19807,
+            "durationMs": 2542,
+            "transferSize": 39571
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 17282,
+            "responseEndMs": 20000,
+            "durationMs": 2718,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 17289,
+            "responseEndMs": 20293,
+            "durationMs": 3005,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003",
+            "startMs": 17323,
+            "responseEndMs": 20407,
+            "durationMs": 3084,
+            "transferSize": 1113
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/cost-accounts",
+            "startMs": 17324,
+            "responseEndMs": 21053,
+            "durationMs": 3730,
+            "transferSize": 617
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resources",
+            "startMs": 17325,
+            "responseEndMs": 21358,
+            "durationMs": 4033,
+            "transferSize": 1314
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 17327,
+            "responseEndMs": 21701,
+            "durationMs": 4375,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/administration/preferences",
+            "startMs": 17327,
+            "responseEndMs": 22362,
+            "durationMs": 5035,
+            "transferSize": 903
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/baselines",
+            "startMs": 17329,
+            "responseEndMs": 22533,
+            "durationMs": 5204,
+            "transferSize": 776
+          },
+          {
+            "url": "/api/v1/schedule/code-reference",
+            "startMs": 24097,
+            "responseEndMs": 24574,
+            "durationMs": 477,
+            "transferSize": 39571
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 24110,
+            "responseEndMs": 24887,
+            "durationMs": 778,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 24113,
+            "responseEndMs": 25202,
+            "durationMs": 1089,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-assignment-periods",
+            "startMs": 24228,
+            "responseEndMs": 25500,
+            "durationMs": 1271,
+            "transferSize": 2899
+          },
+          {
+            "url": "/api/v1/schedule/code-reference",
+            "startMs": 41602,
+            "responseEndMs": 42876,
+            "durationMs": 1274,
+            "transferSize": 39571
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 41617,
+            "responseEndMs": 43748,
+            "durationMs": 2130,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 41623,
+            "responseEndMs": 44478,
+            "durationMs": 2855,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 42128,
+            "responseEndMs": 45139,
+            "durationMs": 3011,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 42128,
+            "responseEndMs": 45900,
+            "durationMs": 3772,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities/CUBI-REF-003-RES-H01",
+            "startMs": 42140,
+            "responseEndMs": 46331,
+            "durationMs": 4190,
+            "transferSize": 860
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 56928,
+            "responseEndMs": 57852,
+            "durationMs": 924,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 56928,
+            "responseEndMs": 58553,
+            "durationMs": 1625,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 56945,
+            "responseEndMs": 59097,
+            "durationMs": 2152,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 56952,
+            "responseEndMs": 59653,
+            "durationMs": 2701,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 79229,
+            "responseEndMs": 80235,
+            "durationMs": 1006,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 79230,
+            "responseEndMs": 80729,
+            "durationMs": 1499,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 79250,
+            "responseEndMs": 82063,
+            "durationMs": 2813,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 79259,
+            "responseEndMs": 82808,
+            "durationMs": 3549,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 106549,
+            "responseEndMs": 107482,
+            "durationMs": 933,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 106550,
+            "responseEndMs": 108104,
+            "durationMs": 1554,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 106569,
+            "responseEndMs": 109076,
+            "durationMs": 2507,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 106581,
+            "responseEndMs": 109494,
+            "durationMs": 2913,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 138536,
+            "responseEndMs": 138703,
+            "durationMs": 167,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 138536,
+            "responseEndMs": 138765,
+            "durationMs": 229,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 138559,
+            "responseEndMs": 138845,
+            "durationMs": 285,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 138572,
+            "responseEndMs": 138784,
+            "durationMs": 211,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/baselines/CUBI-REF-003-BL-001/activities",
+            "startMs": 139008,
+            "responseEndMs": 139408,
+            "durationMs": 400,
+            "transferSize": 2784
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 139354,
+            "responseEndMs": 140210,
+            "durationMs": 856,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 139355,
+            "responseEndMs": 140382,
+            "durationMs": 1027,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 181434,
+            "responseEndMs": 181639,
+            "durationMs": 205,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 181434,
+            "responseEndMs": 181721,
+            "durationMs": 287,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 181462,
+            "responseEndMs": 181791,
+            "durationMs": 329,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 181478,
+            "responseEndMs": 181762,
+            "durationMs": 284,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 181944,
+            "responseEndMs": 182045,
+            "durationMs": 101,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 181945,
+            "responseEndMs": 182071,
+            "durationMs": 126,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/v1/schedule/code-reference",
+            "startMs": 189716,
+            "responseEndMs": 190718,
+            "durationMs": 1002,
+            "transferSize": 39571
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/exchange/datasets",
+            "startMs": 189730,
+            "responseEndMs": 191161,
+            "durationMs": 1431,
+            "transferSize": 1190
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 189751,
+            "responseEndMs": 191397,
+            "durationMs": 1647,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 189768,
+            "responseEndMs": 192013,
+            "durationMs": 2246,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/exceptions",
+            "startMs": 190091,
+            "responseEndMs": 192616,
+            "durationMs": 2525,
+            "transferSize": 532
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities/CUBI-REF-003-RES-H01",
+            "startMs": 190126,
+            "responseEndMs": 192260,
+            "durationMs": 2134,
+            "transferSize": 860
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/exceptions",
+            "startMs": 196961,
+            "responseEndMs": 197631,
+            "durationMs": 670,
+            "transferSize": 532
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 197344,
+            "responseEndMs": 200406,
+            "durationMs": 3062,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 197345,
+            "responseEndMs": 200026,
+            "durationMs": 2682,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/exchange/imports",
+            "startMs": 197350,
+            "responseEndMs": 199421,
+            "durationMs": 2071,
+            "transferSize": 800
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities/CUBI-REF-003-RES-H01",
+            "startMs": 197380,
+            "responseEndMs": 198030,
+            "durationMs": 650,
+            "transferSize": 860
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/exceptions",
+            "startMs": 203862,
+            "responseEndMs": 204477,
+            "durationMs": 614,
+            "transferSize": 532
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/exchange/workbook",
+            "startMs": 211933,
+            "responseEndMs": 215653,
+            "durationMs": 3720,
+            "transferSize": 70585
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/schedule/settings",
+            "startMs": 227674,
+            "responseEndMs": 228226,
+            "durationMs": 552,
+            "transferSize": 997
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars",
+            "startMs": 227674,
+            "responseEndMs": 229966,
+            "durationMs": 2292,
+            "transferSize": 1173
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/formula-columns",
+            "startMs": 227688,
+            "responseEndMs": 229313,
+            "durationMs": 1625,
+            "transferSize": 490
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities",
+            "startMs": 227692,
+            "responseEndMs": 229160,
+            "durationMs": 1468,
+            "transferSize": 2020
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/resource-capacities/CUBI-REF-003-RES-H01",
+            "startMs": 234776,
+            "responseEndMs": 236643,
+            "durationMs": 1868,
+            "transferSize": 860
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/p6/calendars/CUBI-REF-003-CAL-SITE/1/exceptions",
+            "startMs": 234782,
+            "responseEndMs": 237003,
+            "durationMs": 2222,
+            "transferSize": 532
+          },
+          {
+            "url": "/api/projects",
+            "startMs": 248531,
+            "responseEndMs": 248882,
+            "durationMs": 351,
+            "transferSize": 1327
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/open",
+            "startMs": 248887,
+            "responseEndMs": 249089,
+            "durationMs": 203,
+            "transferSize": 638
+          },
+          {
+            "url": "/api/v2/workspace/control-room/read",
+            "startMs": 249148,
+            "responseEndMs": 249265,
+            "durationMs": 116,
+            "transferSize": 846
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/calendars",
+            "startMs": 249273,
+            "responseEndMs": 249379,
+            "durationMs": 106,
+            "transferSize": 486
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/fields/p6-field-registry.v1",
+            "startMs": 249382,
+            "responseEndMs": 249547,
+            "durationMs": 165,
+            "transferSize": 1210
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/layouts/project/activity",
+            "startMs": 249383,
+            "responseEndMs": 249743,
+            "durationMs": 360,
+            "transferSize": 413
+          },
+          {
+            "url": "/api/projects/CUBI-REF-003/scenario/menu-state",
+            "startMs": 249818,
+            "responseEndMs": 250110,
+            "durationMs": 292,
+            "transferSize": 1018
+          },
+          {
+            "url": "/api/projects/CUBI-REF-002/scenario/menu-state",
+            "startMs": 249818,
+            "responseEndMs": 250174,
+            "durationMs": 356,
+            "transferSize": 1017
+          },
+          {
+            "url": "/api/projects/preview-rps-01/scenario/menu-state",
+            "startMs": 249819,
+            "responseEndMs": 250206,
+            "durationMs": 388,
+            "transferSize": 1014
+          },
+          {
+            "url": "/api/projects/rt-disposable-001/scenario/menu-state",
+            "startMs": 249819,
+            "responseEndMs": 250228,
+            "durationMs": 409,
+            "transferSize": 1020
+          },
+          {
+            "url": "/api/projects/rt-test-002/scenario/menu-state",
+            "startMs": 249820,
+            "responseEndMs": 250292,
+            "durationMs": 473,
+            "transferSize": 1017
+          },
+          {
+            "url": "/api/projects/rt-fix-test/scenario/menu-state",
+            "startMs": 249820,
+            "responseEndMs": 250314,
+            "durationMs": 494,
+            "transferSize": 1016
+          },
+          {
+            "url": "/api/projects/CUBI-REF-001/scenario/menu-state",
+            "startMs": 249821,
+            "responseEndMs": 250371,
+            "durationMs": 550,
+            "transferSize": 1017
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-001/scenario/menu-state",
+            "startMs": 249821,
+            "responseEndMs": 250438,
+            "durationMs": 617,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1c/scenario/menu-state",
+            "startMs": 249821,
+            "responseEndMs": 250600,
+            "durationMs": 778,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/scenario/menu-state",
+            "startMs": 249822,
+            "responseEndMs": 250680,
+            "durationMs": 859,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-r1/scenario/menu-state",
+            "startMs": 249822,
+            "responseEndMs": 250985,
+            "durationMs": 1163,
+            "transferSize": 1021
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-r1c/scenario/menu-state",
+            "startMs": 249822,
+            "responseEndMs": 251290,
+            "durationMs": 1468,
+            "transferSize": 1022
+          },
+          {
+            "url": "/api/projects/preview-nse-02/scenario/menu-state",
+            "startMs": 249823,
+            "responseEndMs": 251383,
+            "durationMs": 1560,
+            "transferSize": 1015
+          },
+          {
+            "url": "/api/scenario/source-links?projects=CUBI-REF-003%2CCUBI-REF-002%2Cpreview-rps-01%2Crt-disposable-001%2Crt-test-002%2Crt-fix-test%2CCUBI-REF-001%2CCUBI-WB-TARGET-001%2CCUBI-WB-TARGET-b1c%2CCUBI-WB-TARGET-b1t%2CCUBI-WB-TARGET-r1%2CCUBI-WB-TARGET-r1c%2Cpreview-nse-02",
+            "startMs": 249824,
+            "responseEndMs": 251509,
+            "durationMs": 1685,
+            "transferSize": 690
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/layouts/project/activity/revisions",
+            "startMs": 250418,
+            "responseEndMs": 251650,
+            "durationMs": 1232,
+            "transferSize": 545
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/schedule/settings",
+            "startMs": 250472,
+            "responseEndMs": 251734,
+            "durationMs": 1263,
+            "transferSize": 428
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/calendars",
+            "startMs": 250473,
+            "responseEndMs": 251905,
+            "durationMs": 1432,
+            "transferSize": 486
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/formula-columns",
+            "startMs": 250478,
+            "responseEndMs": 251998,
+            "durationMs": 1520,
+            "transferSize": 496
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/resource-capacities",
+            "startMs": 250481,
+            "responseEndMs": 252094,
+            "durationMs": 1613,
+            "transferSize": 371
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t",
+            "startMs": 250486,
+            "responseEndMs": 252566,
+            "durationMs": 2080,
+            "transferSize": 1042
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/cost-accounts",
+            "startMs": 250487,
+            "responseEndMs": 252663,
+            "durationMs": 2176,
+            "transferSize": 364
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/resources",
+            "startMs": 250488,
+            "responseEndMs": 252969,
+            "durationMs": 2481,
+            "transferSize": 356
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/schedule/settings",
+            "startMs": 250488,
+            "responseEndMs": 253873,
+            "durationMs": 3385,
+            "transferSize": 428
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/administration/preferences",
+            "startMs": 250489,
+            "responseEndMs": 253022,
+            "durationMs": 2533,
+            "transferSize": 903
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/baselines",
+            "startMs": 250489,
+            "responseEndMs": 253444,
+            "durationMs": 2954,
+            "transferSize": 356
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/schedule/settings",
+            "startMs": 250954,
+            "responseEndMs": 255372,
+            "durationMs": 4418,
+            "transferSize": 428
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/calendars",
+            "startMs": 250954,
+            "responseEndMs": 254071,
+            "durationMs": 3116,
+            "transferSize": 486
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/formula-columns",
+            "startMs": 250961,
+            "responseEndMs": 254498,
+            "durationMs": 3537,
+            "transferSize": 496
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/resource-capacities",
+            "startMs": 250964,
+            "responseEndMs": 254752,
+            "durationMs": 3788,
+            "transferSize": 371
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/resource-assignment-periods",
+            "startMs": 250986,
+            "responseEndMs": 253485,
+            "durationMs": 2498,
+            "transferSize": 359
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/schedule/settings",
+            "startMs": 251638,
+            "responseEndMs": 256121,
+            "durationMs": 4484,
+            "transferSize": 428
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/calendars",
+            "startMs": 251638,
+            "responseEndMs": 255472,
+            "durationMs": 3834,
+            "transferSize": 486
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/exchange/datasets",
+            "startMs": 251640,
+            "responseEndMs": 253568,
+            "durationMs": 1928,
+            "transferSize": 1190
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/formula-columns",
+            "startMs": 251646,
+            "responseEndMs": 255709,
+            "durationMs": 4063,
+            "transferSize": 496
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/resource-capacities",
+            "startMs": 251650,
+            "responseEndMs": 255937,
+            "durationMs": 4287,
+            "transferSize": 371
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/schedule/settings",
+            "startMs": 252111,
+            "responseEndMs": 256770,
+            "durationMs": 4659,
+            "transferSize": 428
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/calendars",
+            "startMs": 252112,
+            "responseEndMs": 256394,
+            "durationMs": 4282,
+            "transferSize": 486
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/exchange/datasets",
+            "startMs": 252114,
+            "responseEndMs": 255079,
+            "durationMs": 2965,
+            "transferSize": 1190
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/formula-columns",
+            "startMs": 252119,
+            "responseEndMs": 256464,
+            "durationMs": 4346,
+            "transferSize": 496
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/resource-capacities",
+            "startMs": 252122,
+            "responseEndMs": 256688,
+            "durationMs": 4566,
+            "transferSize": 371
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/schedule/settings",
+            "startMs": 252989,
+            "responseEndMs": 257775,
+            "durationMs": 4786,
+            "transferSize": 428
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/calendars",
+            "startMs": 252990,
+            "responseEndMs": 256900,
+            "durationMs": 3910,
+            "transferSize": 486
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/exchange/datasets",
+            "startMs": 252993,
+            "responseEndMs": 256066,
+            "durationMs": 3073,
+            "transferSize": 1190
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/formula-columns",
+            "startMs": 252998,
+            "responseEndMs": 257009,
+            "durationMs": 4012,
+            "transferSize": 496
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/resource-capacities",
+            "startMs": 253001,
+            "responseEndMs": 257660,
+            "durationMs": 4659,
+            "transferSize": 371
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/schedule/settings",
+            "startMs": 253577,
+            "responseEndMs": 257940,
+            "durationMs": 4363,
+            "transferSize": 428
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/calendars",
+            "startMs": 253577,
+            "responseEndMs": 257815,
+            "durationMs": 4238,
+            "transferSize": 486
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/exchange/datasets",
+            "startMs": 253579,
+            "responseEndMs": 256746,
+            "durationMs": 3166,
+            "transferSize": 1190
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/formula-columns",
+            "startMs": 253583,
+            "responseEndMs": 257863,
+            "durationMs": 4280,
+            "transferSize": 496
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/resource-capacities",
+            "startMs": 253587,
+            "responseEndMs": 257902,
+            "durationMs": 4315,
+            "transferSize": 371
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/schedule/settings",
+            "startMs": 253932,
+            "responseEndMs": 258146,
+            "durationMs": 4214,
+            "transferSize": 428
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/calendars",
+            "startMs": 253932,
+            "responseEndMs": 257959,
+            "durationMs": 4027,
+            "transferSize": 486
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/exchange/datasets",
+            "startMs": 253934,
+            "responseEndMs": 257725,
+            "durationMs": 3791,
+            "transferSize": 1190
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/formula-columns",
+            "startMs": 253938,
+            "responseEndMs": 257983,
+            "durationMs": 4046,
+            "transferSize": 496
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/resource-capacities",
+            "startMs": 253940,
+            "responseEndMs": 258058,
+            "durationMs": 4117,
+            "transferSize": 371
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/schedule/settings",
+            "startMs": 254503,
+            "responseEndMs": 258821,
+            "durationMs": 4319,
+            "transferSize": 428
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/calendars",
+            "startMs": 254503,
+            "responseEndMs": 258168,
+            "durationMs": 3665,
+            "transferSize": 486
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/exchange/datasets",
+            "startMs": 254506,
+            "responseEndMs": 257922,
+            "durationMs": 3416,
+            "transferSize": 1190
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/formula-columns",
+            "startMs": 254508,
+            "responseEndMs": 258214,
+            "durationMs": 3706,
+            "transferSize": 496
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/p6/resource-capacities",
+            "startMs": 254511,
+            "responseEndMs": 258739,
+            "durationMs": 4228,
+            "transferSize": 371
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/exchange/imports",
+            "startMs": 254598,
+            "responseEndMs": 255807,
+            "durationMs": 1209,
+            "transferSize": 351
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/exchange/imports",
+            "startMs": 255082,
+            "responseEndMs": 256650,
+            "durationMs": 1568,
+            "transferSize": 351
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/exchange/imports",
+            "startMs": 256070,
+            "responseEndMs": 257052,
+            "durationMs": 983,
+            "transferSize": 351
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/exchange/imports",
+            "startMs": 256748,
+            "responseEndMs": 257881,
+            "durationMs": 1133,
+            "transferSize": 351
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/exchange/imports",
+            "startMs": 257728,
+            "responseEndMs": 258024,
+            "durationMs": 296,
+            "transferSize": 351
+          },
+          {
+            "url": "/api/projects/CUBI-WB-TARGET-b1t/exchange/imports",
+            "startMs": 257925,
+            "responseEndMs": 258233,
+            "durationMs": 308,
+            "transferSize": 351
+          }
+        ],
+        "nowMs": 259052
+      }
+    }
+  }
+}
