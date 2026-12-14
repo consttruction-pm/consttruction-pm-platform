@@ -1,0 +1,2 @@
+-rw-r--r-- 1 SAAM FF 197121 5432251 Dec 14 18:42 C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/apps/web/dist/web/src/main.bundle.js
+BUNDLE 5432251 bytes sha256 be66a2b4933eaa21ad6a608af1fe0d46bce66259377de815b0e14e9e3d3eabfb
