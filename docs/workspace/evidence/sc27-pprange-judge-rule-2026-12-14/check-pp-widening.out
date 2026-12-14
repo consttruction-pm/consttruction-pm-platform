@@ -1,0 +1,59 @@
+=== control 1: strict superset over spelled forms ===
+  see p.24 for the merge notice            committed 1 | plural 1 | singular
+  Help pp.24-25 states both shapes         committed 0 | plural 1 | plural range
+  Help pp.24-pp.25 states both shapes      committed 0 | plural 1 | plural both sides
+  pages 281-284 of the other booklet       committed 0 | plural 0 | spelled-out plural, not claimed
+  up.20 is not a cite                      committed 0 | plural 0 | word tail, must not match
+  the file pages.txt has no cite           committed 0 | plural 0 | extension, must not match
+  p. 7 alone                               committed 1 | plural 1 | spaced singular
+every committed match is still matched identically         PASS 
+every pp. spelling is matched by the plural rule           PASS 
+the newly matched spellings are exactly the plural ones    PASS ['Help pp.24-25 states both shapes', 'Help pp.24-pp.25 states both shapes']
+a word ending in p is not read as a cite                   PASS 
+pages.txt is not read as a cite                            PASS 
+
+=== tree measurement: committed rule vs plural rule ===
+committed 34 files | 509 rows | 59 skipped
+plural    34 files | 528 rows | 60 skipped
+the walked surface is the census population                PASS 34/34 files
+no citation the committed rule reached is lost             PASS []
+no verdict of the 509 existing rows moves                  PASS []
+the rows the new rule adds equal the plural mentions found independently PASS independent 19 | rows 19
+and they are the same positions, per file and line         PASS []
+added rows land in 8 files: projects-scenario-menu-state-e2e.mjs, scenario-api.test.ts, scenario-api.ts, scenario-merge-dialog.test.ts, scenario_merge.py, e2e_baseline_inactivation_witness.py, test_scenario_http_routes.py, test_scenario_merge.py
+
+=== planted fixture: can the plural rule judge the form it now sees? ===
+sentence: corpus line 1593, printed on p.5
+  cited as pp.5-6 (contains the truth) and pp.45-46 (excludes it)
+  scenario-ctl-00.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-01.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-02.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-03.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-04.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-05.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-06.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-07.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-08.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-09.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-10.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-11.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-12.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-13.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-14.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-15.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-16.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-17.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-18.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-ctl-19.py               rows under the plural rule: [('AGREE', 'pp.5-5'), ('AGREE', 'pp.5-5')]
+  scenario-pp-agree.py             rows under the plural rule: [('AGREE', 'pp.5-6')]
+  scenario-pp-convict.py           rows under the plural rule: [('DISAGREE', 'pp.45-46')]
+  scenario-pp-singular.py          rows under the plural rule: [('AGREE', 'pp.5-5')]
+the committed rule sees neither planted plural cite        PASS ['scenario-ctl-00.py', 'scenario-ctl-01.py', 'scenario-ctl-02.py', 'scenario-ctl-03.py', 'scenario-ctl-04.py', 'scenario-ctl-05.py', 'scenario-ctl-06.py', 'scenario-ctl-07.py', 'scenario-ctl-08.py', 'scenario-ctl-09.py', 'scenario-ctl-10.py', 'scenario-ctl-11.py', 'scenario-ctl-12.py', 'scenario-ctl-13.py', 'scenario-ctl-14.py', 'scenario-ctl-15.py', 'scenario-ctl-16.py', 'scenario-ctl-17.py', 'scenario-ctl-18.py', 'scenario-ctl-19.py', 'scenario-pp-singular.py']
+a plural cite whose range contains the truth agrees        PASS ['AGREE']
+a plural cite whose range excludes the truth is convicted  PASS ['DISAGREE']
+the singular citation keeps its verdict under both rules   PASS ['AGREE'] -> ['AGREE']
+a plural mention inside a code span stays a mention        PASS 
+and it is counted where it belongs: the skipped-mention tally PASS 0 -> 1
+
+fixture rows: committed 41 | plural 43 | skipped 0 -> 1
+FAILURES: none
