@@ -848,6 +848,126 @@ UDFs, baselines and roles, on a non-empty fixture.
   failing commit status on `main` is still `Vercel – cubi-web-preview` with the same
   `build-rate-limit` target URL; nothing was changed for it here either.
 
+### Stage 21 — the blocked browser Gantt witness closed by making the read faster, not the budget looser
+
+- Stage 13 recorded the browser witness as **BLOCKED** at `56–70 s` against the 45 s client
+  timeout. It is closed with a real render. `API_REQUEST_TIMEOUT_MS` (`apps/web/src/client.ts:3`)
+  was left at **45 000 ms**: no timeout, budget or assertion was loosened to obtain a pass.
+- Cause, from `py-spy` on a live authenticated read (an unauthenticated read answers 401 in
+  0.18 s and profiles nothing):
+  `evaluate_schedule_snapshot → schedule() → _multiple_float_paths / _max_holding_delay →
+  WorkingTimeResolver.next_working_day / add_working_duration / working_days_between →
+  ExceptionAwareWorkingCalendar.effective_rule`, constructing a fresh `CalendarExceptionResolver`
+  per date probe, and each `resolve()` rebuilding both by-date maps from every exception. An
+  exception overlay has no working-day index by design, so the resolver steps day by day and
+  re-derived the same date rules repeatedly.
+- Fix in `src/construction_pm/scheduling/calendar_exception_overlay.py`: the effective rule is
+  memoized per date in both overlays (`_rule_cache`, plus `_intervals_cache` for the time
+  overlay), keyed on `calendar.to_gregorian(value)`. Layers are frozen tuples and the cached
+  rule/interval values are immutable, so a memoized answer cannot go stale.
+- Gate on the fixed tree: `tests/scheduling/test_calendar_exception_overlay_cache.py` adds **7**
+  tests (counting proxies prove one wrapped-calendar question per date; cached answers equal a
+  fresh uncached overlay with and without inherited layers; duplicate exception dates still raise),
+  and `tests/scheduling` reports **1694 passed, 32 skipped**. A `compile()` sweep of every touched
+  Python file ran before the suite, as always.
+- Measured on one host against one isolated `sqlite3.backup()` copy of
+  `.preview/cubi-preview.sqlite3` served on port 4481 (ports 4216, 4226 and 4299 belong to other
+  lines and were not touched): control-room read for `CUBI-REF-003` went from
+  **43.35 / 45.72 / 47.20 / 50.32 s** before the change to **7.07 / 7.71 / 8.28 s** at
+  `36ccd4d7b`, and **10.28 / 9.53 / 9.67 s** on the combined tree `063b2fe26` plus this change.
+  Click-to-rows render: **19.2 s** and **23.1 s**.
+- Browser witness `apps/web/e2e/gantt-completed-actual-dates.mjs`: **5/5 PASS** on the combined
+  head — no `.cp-shell-error` and no `INVALID_GANTT_DATA` in page exceptions or console, 180 grid
+  rows / 180 Gantt rows / 180 primary bars, the page's own authenticated read publishes actuals
+  for **139/139** completed activities with 0 inverted intervals, every completed activity has a
+  bar, `CUBI-REF-003-ACT-0056` and `ACT-0140` show their recorded dates in the details Status
+  panel, and `gantt-CUBI-REF-003-full.png` came off the rendered page. Scenario 04 first failed on
+  a probe defect (`data-activity-detail-tab` is not a name the live DOM uses); it was corrected to
+  `#cp-details [data-detail-panel="status"]` **before** any pass was claimed.
+- Non-vacuity: the same probe against the same server with two expectations deliberately shifted
+  (ACT-0056 finish +3 d, ACT-0140 finish −5 d) fails, naming exactly those two ids and nothing
+  else. Re-run as a control on the final head, not only on the pre-rebase tree.
+- Raw evidence: `docs/workspace/evidence/gantt-browser-witness-2026-12-14/` (`README.md`,
+  `gantt-completed-actual-dates-final.json`, `gantt-completed-actual-dates-control-final.json`,
+  the PNG, and the superseded pre-rebase records kept with their defects explained).
+- Exact-head CI at `a933d67464209cbfda9189965b6c9e5cfd6ccc9d`: **9 of 9** check-runs `success`,
+  read from `commits/<sha>/check-runs`. PR #2454 squash-merged into `main` as
+  `de97d2fff64da1355dbe495136f2a2757a585aa3` at 2026-12-14T14:09:45Z. Landing proof: every one of
+  the **10** files the branch changed is blob-identical between `a933d6746` and `de97d2fff`
+  (**0** mismatches, compared with `git rev-parse <ref>:<path>` after `git ls-tree | awk` produced
+  a false difference), `git diff --name-only 063b2fe26 de97d2fff` is exactly that file set, the
+  squash tree hash equals the `git merge-tree --write-tree` prediction, and a planted-mismatch
+  control makes the comparator non-vacuous. `main` was never written to directly; no force-push.
+- Not claimed. `Vercel – cubi-web-preview` status contexts stay as the external account-limit
+  blocker and no code changed for them. The `mountSettingsPanel` null-data crash
+  (`apps/web/src/schedule-cycle.ts:1112` reaching `calendarsResult.data` because
+  `apps/web/src/client.ts:220-225` returns `{ok:true,data:null}` for an unparseable 2xx) is
+  recorded as a separate pre-existing finding, not fixed here and not claimed as closed. The
+  Phase C acceptance on `CUBI-DAM-001` stays open: the identity is not seeded by the preview
+  fixtures (`SELECT distinct project_id` over the source database and the isolated copy lists
+  `CUBI-REF-001/002/003`, `preview-nse-02`, `preview-rps-01`, `rt-*` and no `DAM` row), but it is
+  not data-blocked — `apps/web/e2e/projects-scenario-e2e.mjs` stages it through
+  `apps/web/e2e/stage-shared-reference.py` into its own temporary database, so what is missing is
+  a re-stamp on the current head; the last full pass is recorded at `ae59d8bc9` on 2026-12-09.
+
+### Stage 22 — the workbook round-trip witness: risks imported for real, and the controls made honest
+
+- The browser witness found a real fidelity gap: the `risks` sheet travelled out of a project
+  but was never imported. `EXCHANGE_DATASETS["risks"]` was `importable: False` and the sheet sat
+  in `WORKBOOK_READ_ONLY_SHEETS`, so an export → apply lost every risk row. Three independent
+  pre-fix runs (targets `b1t`, `b2t`, `b3t`) reproduced it identically: 6/7 scenarios, the
+  workbook diff naming exactly the `risks` sheet with `15 → 0` rows.
+- Owner decision: implement real import (Option A). `src/construction_pm/exchange_application.py`
+  now carries `risks` in `WORKBOOK_IMPORT_ORDER`, publishes **16** lossless columns
+  (`risk_id`, `title`, `description`, `category`, `status`, `probability`, `impact`, `score`,
+  `exposure`, `owner`, `response_strategy`, `date_identified`, `response_owner`,
+  `response_due_date`, `responsible_manager`, `closure_note` — the export previously dropped
+  `description` and the optional response fields), and writes through
+  `SQLiteRiskStore.create_risk` with a per-risk idempotency key. `project` and `manifest` remain
+  the only read-only sheets, and they say so in the manifest.
+- Validation mirrors the risk model instead of inventing a second rule set: `_validate_risk_row`
+  enforces the category/status/strategy enums, ratings 1–5, ISO dates (a date cell arrives as a
+  datetime and is normalized to its date), `response_due_date >= date_identified`, the closure
+  note a closed risk requires, and `score`/`exposure` agreement with the two ratings.
+  `_check_risks` reports `RISK_ALREADY_EXISTS` and `RISK_ID_DUPLICATE_IN_FILE` before any write.
+- Tests: three targeted ones in `tests/test_exchange_workbook.py` (field-by-field round trip with
+  Persian text and every optional field; five refusal codes for inconsistent rows; replay
+  idempotency plus self-import refusal), and the three contract tests that encoded "risks is
+  read-only" now assert the new contract — the protections they carried (empty register still
+  ships a sheet, existing ids are refused, catalogue truthfulness) were kept, not weakened.
+- Post-fix witness, three fresh independent targets (`p1t`, `p2t`, `p3t`): truth **9/9 ×3** —
+  `1315/1315` accepted, `0` rejected, the workbook data diff **empty** across all 18 sheets
+  (risks `15/15`), the rendered read model equal on activities `180`, relationships `238` and
+  WBS `145`, and the replay scenario proving idempotency in the browser (replay re-validates,
+  apply stays disabled, the target inventory is unchanged). In-place import of a project's own
+  workbook: **6/6 ×3**, `181` accepted / `1134` rejected with the `*_ALREADY_EXISTS` family of
+  codes. Corrupted workbook: **6/6 ×3** with `CONTROL_OK`.
+- The corrupted-workbook control was found vacuous before it was trusted: it asserted only the
+  absence of a summary. The refusal is reported in `[data-exchange-notice][data-state="error"]`
+  ("اعتبارسنجی دفترچه ناموفق بود (EXCHANGE_XLSX_INVALID)") while the summary lives in another
+  element, so the page had been refusing all along and the harness could not see it. The control
+  now requires the server's `400` with its error code **and** the page's own words **and** an
+  untouched target, and the three runs above were re-taken on that basis.
+- Two runs died with `DEVTOOLS_CLOSED` under concurrent load. That is an environment failure and
+  is now classified as `ENVIRONMENT_FAILURE` ("this result proves nothing about the product"),
+  recorded in a separate diagnostics file; the 240 s unattended wait for a summary that a corrupt
+  upload can never produce was removed, which was the longest exposure window on this host.
+- Two more real fixes rode the same unit: `apps/web/src/client.ts` no longer reports an unparseable
+  2xx as `{ok:true, data:null}` (it answers `API_RESPONSE_UNPARSEABLE`, retryable; the empty 204
+  contract is preserved) and `apps/web/src/schedule-cycle.ts` reads `data?.calendars` — the cause
+  of the recurring `Cannot read properties of null (reading 'calendars')`. After rebuilding the
+  bundle, `truth-runtime-proof` is 9/9 with **0** page errors and **0** promise rejections, where
+  every pre-rebuild run recorded 5–6 of them. The `apps/web/e2e/stage-*.py` helpers also discover
+  the checkout root by walking up instead of `parents[2]`, which silently resolved to the
+  editable-installed copy of another clone.
+- Phase C acceptance is re-stamped on this head: `projects-scenario-e2e.mjs` reports
+  **16/16** scenarios (contract `cubi-scenario-register-mount.v7`) including the `CUBI-DAM-001`
+  shared-reference read-only refusal, with its evidence and screenshots recaptured.
+- Not claimed. `Vercel – cubi-web-preview` contexts remain the external account-limit blocker.
+  Real-account verification stays blocked. The browser fixture holds 0 UDF and 0 code rows, so
+  those two sheets round-trip structurally but their field-level fidelity rests on the persisted
+  round-trip tests.
+
 ## Remaining acceptance criteria
 
 1. All core capabilities inspected in real code — yes: every matrix row names
@@ -878,6 +998,10 @@ UDFs, baselines and roles, on a non-empty fixture.
     `git rev-list --count origin/<branch>..HEAD` = **0**, and pull request **#2442** was
     squash-merged into `main` as `aa85076e67e1324360ed4ba3b2c4937e47ba791f` after the blob
     landing proof passed on GitHub's merge ref and again on the merged tree (Stage 20).
+    The follow-up performance branch `perf/calendar-exception-overlay-cache` is pushed through head
+    `a933d67464209cbfda9189965b6c9e5cfd6ccc9d`, pull request **#2454** passed **9/9** exact-head
+    checks and squash-merged into `main` as `de97d2fff64da1355dbe495136f2a2757a585aa3` under the
+    same blob landing proof (Stage 21).
     (The earlier note about implementation/test head `a0823f4c` describes Stage 11 and is
     superseded by Stages 14–16.)
 11. PR contains latest code, precise description and real CI results — **yes**. PR #2442 was
