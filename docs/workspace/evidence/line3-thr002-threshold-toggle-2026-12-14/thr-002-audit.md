@@ -127,6 +127,20 @@ together — `12 passed in 13.16s`, `EXIT=0`, 19 s wall.
 `COMPILE_SCANNED=8 COMPILE_FAILED=0` (`compile()`, not `ast.parse` — §6's gate conventions; the
 eighth file is this directory's `thr-002-served-witness.py`).
 
+**CI on the PR head** — 9 of 9 real checks green on `84a13d420` (the two docs commits over the
+witnessed code head; `git diff bd9610374..84a13d420 -- apps/ src/ tests/` is empty): `postgres`
+1m38s, `test (3.11)` 7m37s, `test (3.12)` 7m41s, `test (3.13)` 7m32s, `web` 3m14s,
+`typecheck (apps/web)` 1m22s, `typecheck (apps/desktop)` 39s, `typecheck (apps/mobile)` 37s,
+`typecheck (apps/client-sync)` 37s. The one red check is `Vercel – cubi-web-preview`, whose
+failing statement is `Deployment rate limited — retry in 24 hours.` — measured as a stale
+ledger entry over a Ready build of this branch: `vercel ls` shows
+`cubi-web-preview-qlm37vzay…` `● Ready` `Preview` (58 s, created 2026-12-14T04:09:49Z, alias
+`cubi-web-preview-git-feat-line3-th-…`), and the deployment it serves was probed directly —
+`GET …/dist/web/src/main.bundle.js` answers 200 with 5,312,361 bytes containing
+`data-threshold-status-editor name="threshold-status-editor"`, the marker only `bd9610374`
+introduces. The rate-limited status (posted 04:10:32Z by a duplicate PR-open deployment)
+therefore contradicts the served artifact, which outranks it.
+
 ## 5. Open decisions for the owner (costed; nothing below was changed silently)
 
 **D1 — Help's words at the window, the wire's codes on the line.** The editor offers exactly
@@ -254,7 +268,9 @@ dies with `cause: bad port` while curl still connects.
 - **Where the proofs run.** Both witnesses execute against dedicated preview databases on
   loopback (ports 4192/4193) over this clone's `src`, in Chromium, against the built bundle —
   not against a deployed Vercel artifact, not against Postgres, and not against the owner's live
-  4188 preview. The page witness walks one seeded project (`preview-rps-01`) and one threshold
-  at a time; it covers the editor gesture, the disable/enable cycle, the run/issue linkage,
-  the filters, the Persian RTL render at 1280×720 and the delete cascade, and it does not cover
-  Gantt, print, or export of threshold data.
+  4188 preview. (The deployed Vercel preview *was* probed separately in §4 and serves this
+  head's tree, but no witness scenario has been re-executed against it, and the deployed-app
+  click-through remains the owner's step.) The page witness walks one seeded project
+  (`preview-rps-01`) and one threshold at a time; it covers the editor gesture, the disable/enable
+  cycle, the run/issue linkage, the filters, the Persian RTL render at 1280×720 and the delete
+  cascade, and it does not cover Gantt, print, or export of threshold data.
