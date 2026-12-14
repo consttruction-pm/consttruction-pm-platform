@@ -1,0 +1,275 @@
+{
+  "contract": "localization-rtl.v1",
+  "baseUrl": "http://127.0.0.1:4309",
+  "projectId": "preview-rps-01",
+  "gitHead": "4866aa29781c6abc0e7c3445c235ec54db457c4e",
+  "testedCodeSha": "4866aa29781c6abc0e7c3445c235ec54db457c4e",
+  "capturedAt": "2026-12-14T12:45:34.318Z",
+  "declaredLocales": [
+    {
+      "locale": "en",
+      "direction": "ltr",
+      "baseline": true
+    },
+    {
+      "locale": "fa",
+      "direction": "rtl"
+    },
+    {
+      "locale": "de",
+      "direction": "ltr"
+    },
+    {
+      "locale": "zh",
+      "direction": "ltr"
+    },
+    {
+      "locale": "ar",
+      "direction": "rtl"
+    },
+    {
+      "locale": "fr",
+      "direction": "ltr"
+    },
+    {
+      "locale": "ja",
+      "direction": "ltr"
+    },
+    {
+      "locale": "ko",
+      "direction": "ltr"
+    },
+    {
+      "locale": "ru",
+      "direction": "ltr"
+    },
+    {
+      "locale": "tr",
+      "direction": "ltr"
+    }
+  ],
+  "rtlLocales": [
+    "fa",
+    "ar"
+  ],
+  "scenarios": [
+    {
+      "id": "L01",
+      "name": "language control inventory and per-option dir",
+      "status": "pass",
+      "at": "2026-12-14T12:46:19.054Z",
+      "options": 10,
+      "rtlMarked": [
+        "fa",
+        "ar"
+      ],
+      "dirAttrSeen": true
+    },
+    {
+      "id": "L02",
+      "name": "documentElement dir/lang follows every locale",
+      "status": "pass",
+      "at": "2026-12-14T12:46:27.975Z",
+      "locales": 10,
+      "rtl": [
+        "fa",
+        "ar"
+      ]
+    },
+    {
+      "id": "L03",
+      "name": "navigation menu mirrors between en and fa",
+      "status": "fail",
+      "at": "2026-12-14T12:46:35.641Z",
+      "error": "Error: ASSERTION_FAILED: the menu popup was not present on both sides\n    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:91:25)\n    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:414:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:82:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:400:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:604:1"
+    }
+  ],
+  "observations": [
+    {
+      "scenario": "L02",
+      "rows": [
+        {
+          "locale": "en",
+          "expected": "ltr",
+          "htmlLang": "en",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "en",
+          "stored": "en",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "fa",
+          "expected": "rtl",
+          "htmlLang": "fa",
+          "htmlDir": "rtl",
+          "bodyDirection": "rtl",
+          "selectValue": "fa",
+          "stored": "fa",
+          "fromHelper": "rtl"
+        },
+        {
+          "locale": "de",
+          "expected": "ltr",
+          "htmlLang": "de",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "de",
+          "stored": "de",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "zh",
+          "expected": "ltr",
+          "htmlLang": "zh",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "zh",
+          "stored": "zh",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "ar",
+          "expected": "rtl",
+          "htmlLang": "ar",
+          "htmlDir": "rtl",
+          "bodyDirection": "rtl",
+          "selectValue": "ar",
+          "stored": "ar",
+          "fromHelper": "rtl"
+        },
+        {
+          "locale": "fr",
+          "expected": "ltr",
+          "htmlLang": "fr",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "fr",
+          "stored": "fr",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "ja",
+          "expected": "ltr",
+          "htmlLang": "ja",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "ja",
+          "stored": "ja",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "ko",
+          "expected": "ltr",
+          "htmlLang": "ko",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "ko",
+          "stored": "ko",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "ru",
+          "expected": "ltr",
+          "htmlLang": "ru",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "ru",
+          "stored": "ru",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "tr",
+          "expected": "ltr",
+          "htmlLang": "tr",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "tr",
+          "stored": "tr",
+          "fromHelper": "ltr"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    "L03-nav-menu-fa.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "counts": {
+    "scenarios": 3,
+    "passed": 2,
+    "failed": 1,
+    "locales": 10,
+    "rtlLocales": 2,
+    "observations": 1,
+    "screenshots": 1,
+    "exceptions": 0,
+    "consoleErrors": 0,
+    "apiFailures": 0
+  },
+  "control": {
+    "tag": "select",
+    "value": "en",
+    "options": [
+      {
+        "value": "en",
+        "dir": "ltr",
+        "label": "English"
+      },
+      {
+        "value": "fa",
+        "dir": "rtl",
+        "label": "فارسی"
+      },
+      {
+        "value": "de",
+        "dir": "ltr",
+        "label": "Deutsch"
+      },
+      {
+        "value": "zh",
+        "dir": "ltr",
+        "label": "中文"
+      },
+      {
+        "value": "ar",
+        "dir": "rtl",
+        "label": "العربية"
+      },
+      {
+        "value": "fr",
+        "dir": "ltr",
+        "label": "Français"
+      },
+      {
+        "value": "ja",
+        "dir": "ltr",
+        "label": "日本語"
+      },
+      {
+        "value": "ko",
+        "dir": "ltr",
+        "label": "한국어"
+      },
+      {
+        "value": "ru",
+        "dir": "ltr",
+        "label": "Русский"
+      },
+      {
+        "value": "tr",
+        "dir": "ltr",
+        "label": "Türkçe"
+      }
+    ]
+  },
+  "servedBundle": {
+    "src": "/dist/main.bundle.js",
+    "url": "http://127.0.0.1:4309/dist/main.bundle.js",
+    "status": 200,
+    "bytes": 5432251,
+    "sha256": "be66a2b4933eaa21ad6a608af1fe0d46bce66259377de815b0e14e9e3d3eabfb"
+  }
+}

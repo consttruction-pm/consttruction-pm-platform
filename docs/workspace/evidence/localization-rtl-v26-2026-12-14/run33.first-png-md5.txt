@@ -1,0 +1,16 @@
+2fc5b648787e7ee2164b1c41f49a6fba *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L03-nav-en.png
+f085d095dde6472a79d19006f4e34962 *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L03-nav-fa.png
+de453330afde02199bc4b675b9ebc75b *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L04-details-en.png
+95817db313b4bb523171d03f25a833aa *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L04-details-fa.png
+5176e60b9cc1de6ce5d16d7d462fd2c0 *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L05-context-en.png
+3b6ddd6e9c4572c4a077c0de699c7a9f *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L05-context-fa.png
+0c913211a4337d5e8bd3a6ef869c5a65 *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L06-empty-fa.png
+48ea480cfdf46bc43e2c5d3866d585e0 *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L07-error-fa.png
+a0c92d8d9cfd60fd135ae0caee8d8b25 *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L08-grid-en.png
+f9839091f19a6172e67620d8b42afb00 *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L08-grid-fa.png
+be9153738a6fc7d3d905e05ee4bcf3e4 *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L11-dialog-en.png
+221c7f5d6115fc97a7dd86a3ca312e91 *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L11-dialog-fa.png
+92472a9e5219506dc488a90c587a99a5 *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L12-gantt-en-revealed.png
+319aeec607882b6060d123e2f5c1702f *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L12-gantt-en.png
+f0d104a89ab5ed1e2bc96d084815094f *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L12-gantt-fa-revealed.png
+d5aaa19dd1d066b70dad35f7c8259ee2 *C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/localization-rtl-v26-2026-12-14/run33.first/L12-gantt-fa.png
