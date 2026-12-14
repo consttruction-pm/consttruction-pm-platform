@@ -44,7 +44,7 @@ is used). Values are never committed.
 | --- | --- | --- |
 | `CONSTRUCTION_PM_DATABASE_URL` | yes | PostgreSQL DSN (`postgresql://…`). Use a pooled/serverless endpoint if the provider offers one; the runtime also keeps a small in-instance pool. |
 | `CONSTRUCTION_PM_SESSION_SECRET` | yes | ≥ 32 characters. Used for CSRF derivation and pseudonymous IP hashing. Rotating it invalidates CSRF tokens and IP hashes, not sessions. |
-| `CONSTRUCTION_PM_PUBLIC_ORIGIN` | yes | Exact HTTPS origin, e.g. `https://cubi-web-preview.vercel.app`. Login/logout/mutations are rejected when `Origin` does not match. |
+| `CONSTRUCTION_PM_PUBLIC_ORIGIN` | yes | Exact HTTPS origin, e.g. `https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` — the value production's own entry carries on 2026-12-14 (@`origin-resolve-witness-1797265511.json`). Login/logout/mutations are rejected when `Origin` does not match. |
 | `CONSTRUCTION_PM_DB_POOL_SIZE` | no | Idle connections per warm instance (1–8, default 2). |
 | `CONSTRUCTION_PM_DB_CONNECT_TIMEOUT` | no | Connect timeout seconds (2–30, default 10). |
 | `CONSTRUCTION_PM_DB_SCHEMA` | no | PostgreSQL schema for the whole runtime (`search_path`). Empty means the connection default; used only to isolate a disposable test schema, never in production. |
@@ -324,16 +324,19 @@ stood on 2026-11-13, kept for provenance:
    endpoint, or any reachable PostgreSQL 12+).
 2. `CONSTRUCTION_PM_SESSION_SECRET` — at least 32 random characters
    (e.g. `python -c "import secrets;print(secrets.token_urlsafe(48))"`).
-3. `CONSTRUCTION_PM_PUBLIC_ORIGIN` — the exact origin users open. Use
-   `https://cubi-web-preview-foroughichamshir-7811.vercel.app` today, or
-   `https://cubi-web-preview.vercel.app` once that domain is reassigned to the
-   project's production deployment. A mismatch is rejected by design. As of
-   2026-12-14 neither name is a safe default: the first resolves to a
-   2026-11-22 preview build and the second to a 2026-11-13 static build, while
-   main's production build is served at
-   `https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`
-   (@`alias-deployment-map-1797251420.json`). Which origin becomes canonical is
-   an open owner decision, recorded in the 2026-12-14 08:50Z row.
+3. `CONSTRUCTION_PM_PUBLIC_ORIGIN` — the exact origin users open. A mismatch is
+   rejected by design, and as of 2026-12-14 production's own entry names
+   `https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`: the
+   `-git-main-` alias, which is where main's production build already answers and
+   which moves with main without per-release action
+   (@`origin-resolve-witness-1797265511.json`, @`alias-deployment-map-1797251420.json`).
+   No environment change is therefore pending; what remains open is which alias
+   the owner promotes, because the naked project hostname resolves to a 2026-11-22
+   preview build - one whose configured origin is that 57-character name, which is
+   a `preview`-target entry and not the production one - and the short domain
+   resolves to a 2026-11-13 static build with no `/api/*` at all. Recorded in the
+   2026-12-14 08:50Z row and superseded on its read by the 2026-12-14
+   15:48Z -> 16:49Z row.
 4. The first real user's password, passed to `scripts/provision_workspace.py`
    on stdin; it is hashed locally and never stored in Git or chat.
 
@@ -387,9 +390,18 @@ build; declare the `-git-main-` name canonical and keep
 `CONSTRUCTION_PM_PUBLIC_ORIGIN` equal to it, which needs no per-release action; or
 leave the names as they are and treat the pinned hostname as archived. Assigning
 an alias writes production routing, so it waits for the owner's choice. Which
-origin `CONSTRUCTION_PM_PUBLIC_ORIGIN` currently equals was not read: that means
-reading a production environment value, and no login attempt was made on any
-hostname to infer it from a refusal.
+origin `CONSTRUCTION_PM_PUBLIC_ORIGIN` equals on production is now measured, and no
+value was ever stored to measure it: the single `production`-target entry
+`R7QaVDdqAWUppL9b` (created 2026-11-22T04:19:36Z, type `plain`) is length 66 with
+sha256[:16] `481b9e0d43850fc9`, which matches exactly one published candidate -
+`https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` - and that
+alias answers a credential-free `POST /api/session` with 400 for its own `Origin`
+and 403 `ORIGIN_NOT_ALLOWED` for a foreign one, while the short domain answers 404
+because the build behind it has no `/api/session` at all
+(@`origin-resolve-witness-1797265511.json`, reads 16:25:11Z-16:27:02Z, and
+@`origin-hash-match-1797264292.json`, local only; the 2026-12-14 15:48Z -> 16:49Z row).
+Option (2) is therefore the deployed state rather than a
+pending action; what stays with the owner is the alias pinning itself.
 
 ## 2026-11-26 — read-only root-cause re-check of the canonical aliases
 
@@ -4675,3 +4687,140 @@ and header values only. `cubi-e2e-secrets` `.env` files remain untouched and are
 including `vercel-env/.env.production-witness` and `.env.local`, whose deletion this tool's permission
 classifier refuses. The Vercel build quota stays an external blocker and no code changed for it; the
 canonical-origin choice stays the owner's.
+
+## 2026-12-14 15:48Z -> 16:49Z — #2457 gate, landing and served numbers, and the origin production actually runs on: `CONSTRUCTION_PM_PUBLIC_ORIGIN` equals the alias that follows main, resolved from a hash already on disk and confirmed by a refusal that needed no credential
+
+**Scope.** Two things close here. The first is bookkeeping in this line's own form: the gate, landing
+and served numbers for #2457, which was the `## 2026-12-14 14:21Z -> 15:10Z` row, get committed homes.
+The second is a finding. The document said twice that which origin `CONSTRUCTION_PM_PUBLIC_ORIGIN` holds
+was left unread - in the closing sentence of the `## Deployment status and the remaining external input`
+section, and again as the declared unverified point of the `## 2026-12-14 08:50Z -> 12:31Z` row - and both
+times the reason given was that answering it "means reading a production environment value, and no login
+attempt was made on any hostname to infer it from a refusal". Neither half survives this row, and the
+sentence in the head section is replaced here rather than left to contradict the measurement; the dated
+row keeps its words, because at 12:31Z they were true.
+
+**The value was never the obstacle; the hash already published was.** The environment inventory this
+line read on 2026-12-13 at 20:58:04Z stores, for each entry of that key, the length and a `sha256[:16]`
+prefix and no value (@`prod-env-inventory-0250.json`), and it holds exactly one production-target entry:
+`R7QaVDdqAWUppL9b`, created 2026-11-22T04:19:36Z, type `plain`, length 66, prefix `481b9e0d43850fc9`. A
+66-character origin is a hostname, and the candidate set is the handful of names this repository itself
+publishes, so `origin-hash-match.py` hashed them locally - 88 candidates, no network call at all - and
+exactly one matched: `https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`, the alias that
+follows main. `origin-resolve-witness.py` then re-read the same listing at 16:25:13Z (HTTP 200, 57 entries
+returned, 7 for this key, still exactly one on `production`) and reproduced the identical pair from the
+identical entry id, so the value is unchanged 19.5 hours later: `same_entry_id: true`,
+`same_value: true`. The comparator is shown to discriminate rather than to agree with everything: the
+naked project hostname is length 57 / `928e12c56556a98b` and the short domain is length 35 /
+`186a05e69363b384`, both `equals_target: false`.
+
+**The live confirmation costs nothing and writes nothing.** `production_web.py:551` tests the `Origin`
+before it looks at content-type, before it reads a body, before credentials, before the throttle and
+before the database - `identity.login` is at `:575`, behind the body parse - so an anonymous
+`POST /api/session` with `Content-Type: text/plain` is rejected or accepted purely on origin equality
+(`_origin_allowed` at :1004-1015 is exact string equality against `public_origin`, with a `Referer`
+fallback and `return False` when neither header is present). Against the alias, at 16:26:36Z, the own
+origin returned 400 with the 32-byte `{"code":"LOGIN_REQUEST_INVALID"}` and a foreign origin returned
+403 with the 29-byte `{"code":"ORIGIN_NOT_ALLOWED"}` at 16:26:40Z: the discriminator is the header and
+nothing else (`discriminator.alias` = `{"own": 400, "foreign": 403, "discriminates": true}`). No
+`Set-Cookie` was issued on any of the six probes and none reached the identity service
+(`probes_wrote_nothing: true`), so no session exists, no credential was sent, and no login-failure counter
+can have moved. Both alias answers carry a three-segment `x-vercel-id` (`fra1::iad1::…`), the compute hop
+this line distinguished from the two-segment edge path in the `## 2026-12-14 13:52Z` row. The refusal
+branch is CI-pinned independently by `tests/test_production_web_app.py:201-210` and `:804-813`. The 200
+that `e2e-login-prod-68d744da5-1797195793.json` recorded at 21:02:27Z-21:03:13Z against `host` = the same
+alias is consistent with all of this but carries no weight here: that artifact stores response headers
+only, so whether its request sent an `Origin` at all is not readable from it, and this row does not claim
+otherwise. Three independent lines - a committed hash, a fresh hash, a live refusal pair - give one answer.
+
+**What that makes of the routing decision.** Option (2) in the head section - "declare the `-git-main-`
+name canonical and keep `CONSTRUCTION_PM_PUBLIC_ORIGIN` equal to it, which needs no per-release action" -
+is not an option to execute, it is the deployed state: production's own entry has named that alias since
+2026-11-22T04:19:36Z. Meanwhile the document told readers otherwise in two places. The
+`CONSTRUCTION_PM_PUBLIC_ORIGIN` row of the required-variables table used
+`https://cubi-web-preview.vercel.app` as its example, and that name resolves to a 2026-11-13 static
+deployment whose `/api/health/ready` answers 404 - observed again here at 16:33:38Z, 404 over 79 B
+(@`serve-witness-2457-1797265970.json` `reads.readiness_short`). Open item 3 of the head section told
+readers to use the naked project hostname "today"; the deployment behind that name accepts
+`Origin: https://cubi-web-preview-foroughichamshir-7811.vercel.app` and refuses a foreign one
+(`discriminator.pinned_naked`: `{"own": 400, "foreign": 403}`), so its `public_origin` is that name - 57
+characters, which is the length of two `preview`-target entries (`oezGHEwUbJRvjn8s`, `Ysjd6WC07ePTJ9JB`,
+prefix `928e12c56556a98b`) and not of the 66-character production one. Behaviour and inventory agree that
+the hostname the document recommends is served by a build configured as a preview. What genuinely remains
+the owner's is narrower than the row it came
+from: re-pointing or retiring the two names, which writes production routing. Nothing was assigned here.
+
+**Gate for #2457.** @`pr-gate-2457-1797265909.json` reads four check-run sets straight from the API: PR
+head `2a09cccc0` 7 rows, `pending: []`, `non_success: []`, 15:48:33Z -> 16:06:18Z; the landed squash
+`8e6033e6f` 8 rows, 16:15:04Z -> 16:29:31Z; its own parent `1cbb18702` 8 rows, 15:56:26Z -> 16:13:18Z;
+and the main tip the branch was cut from `7ecb56a1d` 8 rows, 14:41:01Z -> 14:52:33Z. `all_green: true`,
+`merge_commit_is_origin_main_tip: true`, and the pull record gives `merged_at` 16:14:58Z, 1 commit, 1
+changed file, 135 additions, 5 deletions. The merge needed a retry and the reason is mechanics, not the
+gate: `gh pr merge` shells out to git in the current directory and this line's evidence directory is not
+a repository, so `merge-2457.py` exited 5 with both sides green; `merge-2457-retry.py` used
+`PUT /repos/{repo}/pulls/2457/merge` with `merge_method=squash` and `sha` pinned to the gated head, and
+no `--admin` or bypass was used or needed.
+
+**Landing proof for #2457.** @`landing-proof-2457-1797265318.json`: 21 checks, 0 failed, verdict
+`LANDED`. The squash has one parent, its subject names #2457, it is not the branch head,
+`diff --name-only 1cbb18702 8e6033e6f` is `docs/deploy/PRODUCTION_VERCEL.md` alone, the landed blob is
+`11ecf6d6c66b28071cbe4190740ea235b39562dd` equal to the gated head's and different from the pre-merge
+parent's, the landed tree equals `git merge-tree --write-tree 1cbb18702 2a09cccc0`, the gated head is not
+an ancestor while the parent is, and the landed document is LF-only at 385,779 bytes over 4,677 lines with
+37 dated rows, no `###` heading and one trailing newline.
+
+**Two instrument defects found and fixed here, disclosed rather than buried.** The first belongs to the
+previous row: `landing-proof-2455.py` tested "the landed doc is LF-only" through a subprocess opened with
+`text=True`, which translates CRLF on Windows, so that particular check could never have read a CR and was
+vacuous - the #2455 conclusion still holds, because the same bytes measured through `git cat-file` carry
+`cr_bytes: 0` here too. The second is this row's own: the served witness first computed the document's git
+object id as `sha1("blob" + "\\0" + len + content)` and got `6aa55e6db1`, which is not the landed blob,
+because git's header is `blob <len>\0` with a space. Recomputed with the right header it is
+`11ecf6d6c6`, and the instrument now asserts that equality against `git rev-parse` on the same path
+(`blob_matches_landed_doc_blob: true`) instead of printing a hash nobody checked. A third method note:
+`core.autocrlf=true` made this checkout's copy of the register CRLF while the committed blob was LF, and
+the patch script that wrote the spliced document back with `newline=""` removed that accident, so the
+comparator's positive control is now synthetic - the landed bytes with `\n` widened to `\r\n` report
+4,677 CRs where the landed bytes report 0 (`worktree_copy_cr_bytes: 0` is recorded with that explanation
+rather than deleted).
+
+**Served witness for #2457: landed, not yet served, and the cause is named.** Two runs of the same
+instrument, @`serve-witness-2457-1797265970.json` (16:32:55Z -> 16:33:41Z) and
+@`serve-witness-2457-1797266846.json` (16:47:32Z -> 16:48:36Z), both record the alias resolving to
+`dpl_9jhNkd3gzofarPFfWJqayYd1mQ13`, `target: production`, `meta.githubCommitSha` `1cbb18702d7c…` created
+15:56:23Z - the build of the squash's *parent*, not of the squash. `wait-for-build-2457-1797266845.json`
+polled 18 times over 666 s and every poll returned a 20-row listing with `landed_tip_in_listing: false`, and
+`GET /commits/8e6033e6f/status` reads one status row, `Vercel – cubi-web-preview`, `state: failure`,
+`description: "Deployment rate limited - retry in 24 hours."`. That is the account build quota, treated here
+exactly as the standing brief says: an external blocker, no code changed for it, and `check-runs` on the same
+SHA stays 8/8 green, which is why the merge gate was unaffected. So this row claims a served document, not a
+served commit: `alias_commit_is_the_landed_squash: false`. What the alias does serve answers 200 on `/login`
+with 22,054 B and sha256[:12] `d9c226465e6e`, byte-equal to `apps/web/login.html` at the landed tip
+(`served_matches_committed: true`, with `apps/web/index.html` at `6b3587d7375a` reported as different so the
+comparator is shown to discriminate). `/api/health/ready` answers 200 over 501 B with `status: ready`,
+`components: [database healthy]`, `pool {"idle":1,"live":1,"max":2,"pooled":1}`, and `schema` 52 over 156,
+with `structural`/`checksum`/`body` empty, the fingerprint pair equal at `421eb7f3d904642b`, `policy: report`
+and the one `revision` entry `version 5, recorded 1 -> registry 2, fd930754ba53 -> 31e9fec9fa71` - the entry
+the `## 2026-12-14 14:21Z -> 15:10Z` row measured, reproduced on the build that serves main. Edge behaviour
+matched the `## 2026-12-14 13:52Z` row rather than contradicting it: `/login` answered `MISS` with `age: 0`
+at 14:52Z and `HIT` with `age: 208` then `age: 1100` here under the same `cache-control: no-store`, on a
+two-segment `x-vercel-id`, while both health routes carry three segments
+(`compute_control_is_a_compute_hop: true`). The naked hostname still serves a different document:
+`/login` 200 over 22,076 B at `0d9d265cecd6` with `age: 16427`. The short domain's readiness is 404 over
+79 B in both runs - identical length, differing `sha12`, because that error body embeds the edge request
+id. The document facts are a git read at the landed tip rather than a served read (385,779 B, 4,677 lines,
+37 dated rows, `cr_bytes: 0`, blob `11ecf6d6c6` asserted equal to `git rev-parse` on the same path,
+`head_clause_stamped_52: true`, `head_clause_stale_51: false`), which is the honest form here: no
+deployment carries that tip yet.
+
+**Instruments and constraints.** @`origin-resolve-witness-1797265511.json` (one
+`GET /v10/projects/prj_E1psnPyPs9doA82oZ4OcmiIqarle/env`, six anonymous `POST /api/session` probes across
+three hostnames, three `vercel inspect` resolutions and one `vercel ls` listing) and
+@`origin-hash-match-1797264292.json` (local only). No environment variable was created, edited or deleted;
+no alias was assigned; no credential was sent and no cookie was received; no value is stored in any
+artifact, only key, entry id, target, created time, length and a `sha256` prefix, which is what makes the
+resolution above possible without a leak. The `.env` files under `cubi-e2e-secrets` remain untouched and
+are declared again, including `vercel-env/.env.production-witness` and `.env.local`, whose deletion this
+tool's permission classifier refuses; the token used for the inventory read is the Vercel CLI's own
+credential store, read the same way `prod-env-0250.py` read it. The Vercel build quota stays an external
+blocker and no code changed for it; promoting or retiring an alias stays the owner's decision.
