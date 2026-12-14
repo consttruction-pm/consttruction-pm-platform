@@ -1355,6 +1355,42 @@ def _initialize_leveling_log_register(connection: Any) -> None:
     PostgresLevelingLogStore(connection).initialize()
 
 
+def _initialize_ai_action_idempotency_column(connection: Any) -> None:
+    """Give a deployed proposals register the idempotency column the store binds to.
+
+    ``ai_action_proposals`` is recorded from step 12, and a recorded step is never
+    re-run: only pending versions execute (``:1770``). The store's own DDL later grew a
+    twelfth column (``ai_action_runtime.py:227``) and a unique partial index over it
+    (``:235-238``), so an already-migrated database kept the eleven-column shape while
+    the code that writes and reads proposals assumed twelve. ``create()`` binds the
+    column (``:265``), ``get()`` selects it (``:293``) and
+    ``find_by_idempotency_key()`` filters on it (``:326-328``) -- the lookup the runtime
+    uses to retire a repeated call (``:558-566``) -- so on that shape every proposal
+    write or read answers ``UndefinedColumn:42703``. Production measured exactly that
+    on 2026-12-14: eleven columns read, ``idempotency_key`` and
+    ``idx_ai_action_idempotency`` absent, and both proposal tables holding zero rows
+    (``ai-store-gap-scan-1797232961.json``, whose controls ran the store's own DDL on an
+    empty database and then dropped the named column to prove the comparator notices).
+
+    Rule 2 at the head of this module is why this is its own step rather than a revision
+    bump on step 12: the change is something new code depends on, and rewriting the
+    recorded body of a step that production already trusts is what took the deployment
+    down earlier the same day. The ordering is not interchangeable either -- calling
+    ``PostgresAIActionRuntimeStore.initialize()`` first would abort on its own
+    ``CREATE UNIQUE INDEX`` because that statement names the missing column, so the
+    ``ALTER`` has to converge the table before the index can be created.
+    """
+
+    connection.execute(
+        "ALTER TABLE IF EXISTS ai_action_proposals "
+        "ADD COLUMN IF NOT EXISTS idempotency_key TEXT"
+    )
+
+    from ..ai_action_runtime import PostgresAIActionRuntimeStore
+
+    PostgresAIActionRuntimeStore(connection).initialize()
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1481,6 +1517,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "oauth-authorization-server",
         1,
         _initialize_oauth_authorization_server,
+    ),
+    MigrationStep(
+        52,
+        "ai-action-idempotency-column",
+        1,
+        _initialize_ai_action_idempotency_column,
     ),
 )
 
