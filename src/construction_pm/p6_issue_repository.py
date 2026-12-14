@@ -4,12 +4,18 @@ Issues are project-scoped records with their own identity and revision. They
 are deliberately not bound to the project revision: an issue keeps existing
 when activities or WBS elements change. Writes are revision guarded and every
 write appends an immutable event row so the register keeps an audit trail.
+
+One read crosses projects: the Issue Navigator's aggregated list. It stays a
+tenant-scoped query over the same table and the same vocabularies, and the
+application boundary authorises every project it scans, so widening the read
+never widens what a caller may see.
 """
 
 from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any, Protocol
@@ -195,6 +201,90 @@ _SELECT = (
     "FROM p6_issue"
 )
 
+# Same columns, with the owning project first, for the aggregated navigator read.
+_SELECT_SCOPED = (
+    "SELECT project_id,issue_id,title,description,issue_type,status,priority,owner,"
+    "responsible_manager,date_identified,due_date,wbs_id,activity_id,"
+    "document_refs_json,resolution_note,record_revision,created_at,updated_at "
+    "FROM p6_issue"
+)
+
+# An issue row is not bound to a project revision (see the module docstring), so an
+# aggregated read stamps 0: it records which project owns the row, not which revision
+# of that project was open. P6_ISSUE_NAVIGATOR_REVISION is the value the boundary
+# replaces with the revision it resolved for that project.
+NAVIGATOR_UNBOUND_REVISION = 0
+
+
+def _from_scoped_row(tenant_id: str, row: tuple[object, ...]) -> P6Issue:
+    return _from_row(
+        BackendScope(tenant_id, str(row[0]), NAVIGATOR_UNBOUND_REVISION), tuple(row[1:])
+    )
+
+
+def _validate_navigator_request(
+    tenant_id: str,
+    project_ids: Sequence[str],
+    *,
+    statuses: Sequence[str] | None,
+    priority: str | None,
+    owner: str | None,
+    issue_type: str | None,
+    search: str | None,
+    limit: int | None,
+) -> None:
+    """Reject anything an aggregated read must not carry, with a stable code."""
+    if not isinstance(tenant_id, str) or not tenant_id.strip():
+        raise P6IssuePersistenceError("INVALID_TENANT_SCOPE")
+    if isinstance(project_ids, str) or not isinstance(project_ids, Sequence):
+        raise P6IssuePersistenceError("INVALID_PROJECT_SCOPE")
+    for project_id in project_ids:
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise P6IssuePersistenceError("INVALID_PROJECT_SCOPE")
+    if statuses is not None:
+        if isinstance(statuses, str) or not isinstance(statuses, Sequence) or not statuses:
+            raise P6IssuePersistenceError("INVALID_STATUS_FILTER")
+        for value in statuses:
+            if not isinstance(value, str) or value not in ISSUE_STATUSES:
+                raise P6IssuePersistenceError("INVALID_STATUS_FILTER")
+    _validate_filter("priority", priority, ISSUE_PRIORITIES)
+    _validate_filter("issue_type", issue_type, ISSUE_TYPES)
+    _validate_filter("owner", owner)
+    _validate_filter("search", search)
+    if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool) or limit < 1):
+        raise P6IssuePersistenceError("INVALID_LIMIT_FILTER")
+
+
+def _navigator_predicates(
+    ph: str,
+    *,
+    statuses: Sequence[str] | None,
+    priority: str | None,
+    owner: str | None,
+    issue_type: str | None,
+    search: str | None,
+) -> tuple[str, list[object]]:
+    """Shared WHERE fragment for both backends, so SQLite and Postgres cannot drift."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if statuses:
+        clauses.append("status IN (" + ", ".join([ph] * len(statuses)) + ")")
+        params.extend(statuses)
+    for column, value in (("priority", priority), ("owner", owner), ("issue_type", issue_type)):
+        if value is not None:
+            clauses.append(f"{column}={ph}")
+            params.append(value)
+    if search is not None:
+        clauses.append(
+            f"(LOWER(issue_id) LIKE {ph} OR LOWER(title) LIKE {ph} "
+            f"OR LOWER(description) LIKE {ph} OR LOWER(owner) LIKE {ph})"
+        )
+        needle = f"%{search.lower()}%"
+        params.extend([needle, needle, needle, needle])
+    if not clauses:
+        return "", params
+    return " AND " + " AND ".join(clauses), params
+
 
 class P6IssueRepository(Protocol):
     def create(self, issue: P6Issue, *, actor_id: str, occurred_at: str) -> P6Issue: ...
@@ -210,6 +300,18 @@ class P6IssueRepository(Protocol):
         wbs_id: str | None = None,
         activity_id: str | None = None,
         search: str | None = None,
+    ) -> tuple[P6Issue, ...]: ...
+    def list_across_projects(
+        self,
+        tenant_id: str,
+        project_ids: Sequence[str],
+        *,
+        statuses: Sequence[str] | None = None,
+        priority: str | None = None,
+        owner: str | None = None,
+        issue_type: str | None = None,
+        search: str | None = None,
+        limit: int | None = None,
     ) -> tuple[P6Issue, ...]: ...
     def update(
         self, issue: P6Issue, *, expected_revision: int, actor_id: str, occurred_at: str
@@ -379,6 +481,53 @@ class SQLiteP6IssueRepository:
             params.extend([needle, needle, needle, needle])
         query += " ORDER BY issue_id"
         return tuple(_from_row(scope, row) for row in self.connection.execute(query, params).fetchall())
+
+    def list_across_projects(
+        self,
+        tenant_id: str,
+        project_ids: Sequence[str],
+        *,
+        statuses: Sequence[str] | None = None,
+        priority: str | None = None,
+        owner: str | None = None,
+        issue_type: str | None = None,
+        search: str | None = None,
+        limit: int | None = None,
+    ) -> tuple[P6Issue, ...]:
+        _validate_navigator_request(
+            tenant_id,
+            project_ids,
+            statuses=statuses,
+            priority=priority,
+            owner=owner,
+            issue_type=issue_type,
+            search=search,
+            limit=limit,
+        )
+        wanted = sorted(set(project_ids))
+        if not wanted:
+            return ()
+        marks = ", ".join(["?"] * len(wanted))
+        query = _SELECT_SCOPED + f" WHERE tenant_id=? AND project_id IN ({marks})"
+        params: list[object] = [tenant_id, *wanted]
+        fragment, extra = _navigator_predicates(
+            "?",
+            statuses=statuses,
+            priority=priority,
+            owner=owner,
+            issue_type=issue_type,
+            search=search,
+        )
+        query += fragment
+        params.extend(extra)
+        query += " ORDER BY project_id, issue_id"
+        if limit is not None:
+            query += " LIMIT ?"
+            params.append(limit)
+        return tuple(
+            _from_scoped_row(tenant_id, row)
+            for row in self.connection.execute(query, params).fetchall()
+        )
 
     def update(
         self, issue: P6Issue, *, expected_revision: int, actor_id: str, occurred_at: str
@@ -610,6 +759,53 @@ class PostgresP6IssueRepository:
             params.extend([needle, needle, needle, needle])
         query += " ORDER BY issue_id"
         return tuple(_from_row(scope, row) for row in self.connection.execute(query, params).fetchall())
+
+    def list_across_projects(
+        self,
+        tenant_id: str,
+        project_ids: Sequence[str],
+        *,
+        statuses: Sequence[str] | None = None,
+        priority: str | None = None,
+        owner: str | None = None,
+        issue_type: str | None = None,
+        search: str | None = None,
+        limit: int | None = None,
+    ) -> tuple[P6Issue, ...]:
+        _validate_navigator_request(
+            tenant_id,
+            project_ids,
+            statuses=statuses,
+            priority=priority,
+            owner=owner,
+            issue_type=issue_type,
+            search=search,
+            limit=limit,
+        )
+        wanted = sorted(set(project_ids))
+        if not wanted:
+            return ()
+        marks = ", ".join(["%s"] * len(wanted))
+        query = _SELECT_SCOPED + f" WHERE tenant_id=%s AND project_id IN ({marks})"
+        params: list[object] = [tenant_id, *wanted]
+        fragment, extra = _navigator_predicates(
+            "%s",
+            statuses=statuses,
+            priority=priority,
+            owner=owner,
+            issue_type=issue_type,
+            search=search,
+        )
+        query += fragment
+        params.extend(extra)
+        query += " ORDER BY project_id, issue_id"
+        if limit is not None:
+            query += " LIMIT %s"
+            params.append(limit)
+        return tuple(
+            _from_scoped_row(tenant_id, row)
+            for row in self.connection.execute(query, params).fetchall()
+        )
 
     def update(
         self, issue: P6Issue, *, expected_revision: int, actor_id: str, occurred_at: str
