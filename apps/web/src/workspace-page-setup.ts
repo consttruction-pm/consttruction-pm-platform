@@ -193,7 +193,208 @@ export type PageSetup = {
   /** Absent means the surface prints with no band, which is the contract before this tab existed. */
   header?: PageSetupBand;
   footer?: PageSetupBand;
+  /** Absent means the Options tab has never been written, so the print keeps the shipped defaults. */
+  options?: PageSetupOptions;
 };
+
+/**
+ * Help's Options tab (`pages.txt:33649-33682`), the fifth tab (`:33748-33753`, "not available for
+ * Reports"). It names three groups: a date range ("specify date range, content, and pagination
+ * options when you print window data or layouts"), the seven Print checkboxes and the Page Settings
+ * pagination field.
+ *
+ * DOCUMENTED DIVERGENCE - the date types. Help says only "select the type of date or a custom date"
+ * (`:33654-33658`) and never enumerates the types anywhere in the corpus (`:18183-18184` says "a
+ * standard date or a custom date"; the Timescale dialog at `:36956-36957` is silent on types too).
+ * The types offered here are the dates the corpus does name for a project - Project Start
+ * (`:29029`, `:29034`), Project Finish (`:29031`) and the Data Date that runs through the whole
+ * document - plus the "custom date" Help itself names.
+ *
+ * DOCUMENTED DIVERGENCE - the shipped marks. Help says "Mark to include …" for every Print checkbox
+ * and never says which ones ship marked. The static defaults below are "print what you see": every
+ * pane that is in the layout is included unless the user clears it, and "All Columns" - the one
+ * choice that is NOT what the screen shows - ships cleared.
+ */
+export const PAGE_SETUP_OPTIONS_DATE_KINDS = ["project-start", "project-finish", "data-date", "custom"] as const;
+export type PageSetupOptionsDateKind = (typeof PAGE_SETUP_OPTIONS_DATE_KINDS)[number];
+
+/** One Timescale bound: a type of date, or the custom date Help names. */
+export type PageSetupOptionsDate = {
+  kind: PageSetupOptionsDateKind;
+  /** The day the user picked; present exactly when `kind` is "custom". */
+  date?: string;
+};
+
+/** The seven Print checkboxes, in the order Help lists them (`:33660-33677`). */
+export const PAGE_SETUP_PRINT_KEYS = [
+  "activityTable",
+  "allColumns",
+  "gridLines",
+  "ganttChart",
+  "profile",
+  "spreadsheet",
+  "traceLogic",
+] as const;
+export type PageSetupPrintKey = (typeof PAGE_SETUP_PRINT_KEYS)[number];
+
+export type PageSetupOptions = {
+  /** Null means the printed data runs from the start of the printed timescale. */
+  timescaleStart?: PageSetupOptionsDate | null;
+  /** Null means the printed data runs to the end of the printed timescale. */
+  timescaleFinish?: PageSetupOptionsDate | null;
+  /** Only the keys the user has moved are stored; the rest resolve to PAGE_SETUP_PRINT_DEFAULTS. */
+  print?: Partial<Record<PageSetupPrintKey, boolean>>;
+  /** Help's "Break Page Every Group" (`:33679-33682`). Absent means off. */
+  breakPageEveryGroup?: boolean;
+};
+
+/** The shipped marks: what prints when the user has never touched the tab. */
+export const PAGE_SETUP_PRINT_DEFAULTS: Record<PageSetupPrintKey, boolean> = {
+  activityTable: true,
+  allColumns: false,
+  gridLines: true,
+  ganttChart: true,
+  profile: true,
+  spreadsheet: true,
+  traceLogic: true,
+};
+
+/** The layouts the pane model offers, named here so this module stays free of view imports. */
+export type PageSetupTopLayout = "table-only" | "table-gantt" | "activity-network";
+export type PageSetupBottomLayout = "details" | "trace-logic" | "usage-profile" | "usage-spreadsheet" | "none";
+
+/**
+ * Which Print checkboxes the current view makes available - "The available options on this tab vary
+ * according to the current view displayed when you select the Page Setup option" (`:33651-33652`).
+ * Help states three of the seven explicitly: Profile "available when displaying the profile in the
+ * current layout" (`:33665-33666`), Spreadsheet "when the Resource Usage Spreadsheet or the Activity
+ * Usage Spreadsheet is visible in the bottom view AND the Gantt Chart is visible in the top view"
+ * (`:33667-33670`) and Trace Logic "when displaying Trace Logic in the bottom view of the Activity
+ * Network" (`:33674-33675`). The first four follow the same rule against the panes the top view
+ * carries: the table trio needs the Activity Table, the Gantt checkbox needs the Gantt Chart.
+ */
+export function pageSetupPrintAvailability(
+  top: PageSetupTopLayout | null,
+  bottom: PageSetupBottomLayout,
+): Record<PageSetupPrintKey, boolean> {
+  const table = top !== null && top !== "activity-network";
+  return {
+    activityTable: table,
+    allColumns: table,
+    gridLines: table,
+    ganttChart: top === "table-gantt",
+    profile: bottom === "usage-profile" && top !== null,
+    spreadsheet: bottom === "usage-spreadsheet" && top === "table-gantt",
+    traceLogic: bottom === "trace-logic" && top === "activity-network",
+  };
+}
+
+/**
+ * The marks a checkbox resolves to, before availability gates them: stored choice or shipped mark.
+ * The effect layer reads these and the view decides what exists to print on.
+ */
+export function resolvePageSetupPrint(options: PageSetupOptions | undefined): Record<PageSetupPrintKey, boolean> {
+  const stored = options?.print ?? {};
+  const resolved = { ...PAGE_SETUP_PRINT_DEFAULTS };
+  for (const key of PAGE_SETUP_PRINT_KEYS) {
+    const value = stored[key];
+    if (typeof value === "boolean") resolved[key] = value;
+  }
+  return resolved;
+}
+
+/**
+ * The timescale window, resolved to instants. A bound is a DAY (Help: "the type of date or a custom
+ * date"), so a Start bound is the first millisecond of that day and a Finish bound the last - a
+ * Finish of "2026-01-05" includes the data of January 5. The named kinds resolve against the project
+ * data the caller holds; a kind whose data is missing resolves to null (unbounded) rather than to a
+ * guess.
+ */
+export type PageSetupTimescaleBound = {
+  ms: number;
+  basis: PageSetupOptionsDateKind;
+  /** The day the bound stands for, as "YYYY-MM-DD", the same string the read-out shows. */
+  date: string;
+};
+export type PageSetupTimescaleWindow = {
+  start: PageSetupTimescaleBound | null;
+  finish: PageSetupTimescaleBound | null;
+};
+export type PageSetupTimescaleContext = {
+  projectStartMs?: number | null;
+  projectFinishMs?: number | null;
+  dataDateMs?: number | null;
+};
+
+/** A day string this module accepts as a custom date: a real calendar day in ISO form. */
+export function isPageSetupIsoDay(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+function isoDayOf(ms: number): string {
+  const date = new Date(ms);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function dayFloorMs(year: number, month: number, day: number): number {
+  return new Date(year, month - 1, day).getTime();
+}
+
+function dayCeilMs(year: number, month: number, day: number): number {
+  return new Date(year, month - 1, day).getTime() + 24 * 60 * 60 * 1000 - 1;
+}
+
+function resolvePageSetupBound(
+  bound: PageSetupOptionsDate | null | undefined,
+  side: "start" | "finish",
+  context: PageSetupTimescaleContext,
+): PageSetupTimescaleBound | null {
+  if (!bound) return null;
+  const fromMs = (ms: number): PageSetupTimescaleBound | null => {
+    if (!Number.isFinite(ms)) return null;
+    const date = new Date(ms);
+    return {
+      ms: side === "start"
+        ? dayFloorMs(date.getFullYear(), date.getMonth() + 1, date.getDate())
+        : dayCeilMs(date.getFullYear(), date.getMonth() + 1, date.getDate()),
+      basis: bound.kind,
+      date: isoDayOf(ms),
+    };
+  };
+  if (bound.kind === "custom") {
+    if (!isPageSetupIsoDay(bound.date)) return null;
+    const [year, month, day] = (bound.date as string).split("-").map(Number);
+    return {
+      ms: side === "start" ? dayFloorMs(year, month, day) : dayCeilMs(year, month, day),
+      basis: "custom",
+      date: bound.date as string,
+    };
+  }
+  if (bound.kind === "project-start") return fromMs(context.projectStartMs ?? Number.NaN);
+  if (bound.kind === "project-finish") return fromMs(context.projectFinishMs ?? Number.NaN);
+  return fromMs(context.dataDateMs ?? Number.NaN);
+}
+
+/**
+ * The window the Options tab's Timescale Start and Finish resolve to, or null when the record has
+ * neither bound. A bound whose kind cannot resolve against the project data (for example a Data
+ * Date before the first is read) stays unbounded rather than inventing an edge. The two sides are
+ * independent: setting only a Start prints from that day to the end of the printed timescale.
+ */
+export function resolvePageSetupTimescaleWindow(
+  options: PageSetupOptions | undefined,
+  context: PageSetupTimescaleContext = {},
+): PageSetupTimescaleWindow | null {
+  if (!options) return null;
+  const start = resolvePageSetupBound(options.timescaleStart, "start", context);
+  const finish = resolvePageSetupBound(options.timescaleFinish, "finish", context);
+  if (!start && !finish) return null;
+  return { start, finish };
+}
 
 /** Where a band starts from the paper edge when the user has not moved it (mm). */
 export const DEFAULT_PAGE_SETUP_MARGIN_BAND_OFFSET = 5;
@@ -292,12 +493,12 @@ export function formatPageSetupBandReadout(
 }
 
 /**
- * The tabs Help's dialog has that this surface implements. Help p.111 lists five (`:33748-33753`):
- * Page, Margins, Header, Footer and "Options tab - Page Setup dialog box (not available for
- * Reports)". Options is CB-31 (`:33649-33682`); the four here are the ones whose every control has a
- * print effect.
+ * The tabs Help's dialog has. Help p.111 lists five (`:33748-33753`): Page, Margins, Header, Footer
+ * and "Options tab - Page Setup dialog box (not available for Reports)". Every control on all five
+ * has a print effect; the Options tab is absent from the dialog when the surface being printed is a
+ * Report, which is the one availability rule Help states for a whole tab.
  */
-export const PAGE_SETUP_TABS = ["page", "margins", "header", "footer"] as const;
+export const PAGE_SETUP_TABS = ["page", "margins", "header", "footer", "options"] as const;
 export type PageSetupTab = (typeof PAGE_SETUP_TABS)[number];
 
 export function isPageSetupTab(value: unknown): value is PageSetupTab {
@@ -419,6 +620,57 @@ function parseBand(raw: unknown, kind: PageSetupBandKind): PageSetupBand | "abse
   return { sections, includeOn: band.includeOn as PageSetupIncludeOn, heightIn, subjects, dividerLines: band.dividerLines, offsetMm };
 }
 
+/** One Options tab bound, read fail-closed: a kind that is not one of Help's, or a custom kind with no real day, is not a bound. */
+function parseOptionsDate(raw: unknown): PageSetupOptionsDate | "absent" | null {
+  if (raw === undefined || raw === null) return "absent";
+  if (typeof raw !== "object") return null;
+  const bound = raw as Record<string, unknown>;
+  if (typeof bound.kind !== "string" || !(PAGE_SETUP_OPTIONS_DATE_KINDS as readonly string[]).includes(bound.kind)) return null;
+  const kind = bound.kind as PageSetupOptionsDateKind;
+  if (kind === "custom") {
+    return isPageSetupIsoDay(bound.date) ? { kind, date: bound.date } : null;
+  }
+  // A named kind carries no day of its own; a drifted record that stores one is not this contract.
+  if (bound.date !== undefined && bound.date !== null) return null;
+  return { kind };
+}
+
+/**
+ * The Options block, read the same fail-closed way as the bands: a drifted key or a value that is
+ * not one of the contract's rejects the whole stored setup rather than printing half a record. An
+ * absent block is a record written before this tab existed and means the shipped defaults. The
+ * print block is a partial record by design - only the keys the user moved are stored - so a missing
+ * key is a shipped mark, not a defect.
+ */
+function parseOptions(raw: unknown): PageSetupOptions | "absent" | null {
+  if (raw === undefined || raw === null) return "absent";
+  if (typeof raw !== "object") return null;
+  const options = raw as Record<string, unknown>;
+  const start = parseOptionsDate(options.timescaleStart);
+  if (start === null) return null;
+  const finish = parseOptionsDate(options.timescaleFinish);
+  if (finish === null) return null;
+  const print: Partial<Record<PageSetupPrintKey, boolean>> = {};
+  if (options.print !== undefined && options.print !== null) {
+    if (typeof options.print !== "object") return null;
+    const stored = options.print as Record<string, unknown>;
+    for (const [key, value] of Object.entries(stored)) {
+      if (!(PAGE_SETUP_PRINT_KEYS as readonly string[]).includes(key)) return null;
+      if (typeof value !== "boolean") return null;
+      print[key as PageSetupPrintKey] = value;
+    }
+  }
+  if (options.breakPageEveryGroup !== undefined && options.breakPageEveryGroup !== null && typeof options.breakPageEveryGroup !== "boolean") {
+    return null;
+  }
+  const parsed: PageSetupOptions = {};
+  if (start !== "absent") parsed.timescaleStart = start;
+  if (finish !== "absent") parsed.timescaleFinish = finish;
+  if (Object.keys(print).length) parsed.print = print;
+  if (typeof options.breakPageEveryGroup === "boolean") parsed.breakPageEveryGroup = options.breakPageEveryGroup;
+  return parsed;
+}
+
 /** Fail closed: a malformed or drifted stored value yields null, never a guess. */
 export function parsePageSetup(value: unknown): PageSetup | null {
   if (typeof value !== "object" || value === null) return null;
@@ -443,6 +695,8 @@ export function parsePageSetup(value: unknown): PageSetup | null {
   if (header === null) return null;
   const footer = parseBand(raw.footer, "footer");
   if (footer === null) return null;
+  const options = parseOptions(raw.options);
+  if (options === null) return null;
   const setup: PageSetup = {
     size: size as PageSetupSize,
     orientation: orientation as PageSetupOrientation,
@@ -453,6 +707,7 @@ export function parsePageSetup(value: unknown): PageSetup | null {
   // all: an absent band stays absent rather than becoming an empty object the storage then grows.
   if (header !== "absent") setup.header = header;
   if (footer !== "absent") setup.footer = footer;
+  if (options !== "absent") setup.options = options;
   return setup;
 }
 
@@ -766,6 +1021,85 @@ export function isDefaultPageSetupBand(band: PageSetupBand): boolean {
     && band.subjects.every((subject) => subject === "none");
 }
 
+/**
+ * Options that move nothing are not stored either. A key that is present but holds its shipped mark
+ * counts as untouched, and a bound that is null or absent is the unbounded range - so a dialog whose
+ * every control sits at the shipped position cannot grow the record by a single key.
+ */
+export function isDefaultPageSetupOptions(options: PageSetupOptions): boolean {
+  if (options.timescaleStart !== undefined && options.timescaleStart !== null) return false;
+  if (options.timescaleFinish !== undefined && options.timescaleFinish !== null) return false;
+  if (options.breakPageEveryGroup) return false;
+  for (const key of PAGE_SETUP_PRINT_KEYS) {
+    const value = options.print?.[key];
+    if (typeof value === "boolean" && value !== PAGE_SETUP_PRINT_DEFAULTS[key]) return false;
+  }
+  return true;
+}
+
+/** The form field names the Options tab submits, named the way the rest of the dialog names its fields. */
+function optionsFieldName(field: string): string {
+  return `pageSetup${field}`;
+}
+
+/**
+ * One Options tab read back. The tri-state rule the rest of the dialog follows carries here with one
+ * extra wrinkle: a control the current view does not make available is rendered disabled, submits
+ * nothing, and therefore KEEPS its stored value - clearing the Gantt in a Gantt layout and then
+ * switching to a table-only layout must not silently write the choice away. A bound that is explicitly
+ * cleared submits the empty type and stores null; a custom type with no real day keeps the stored
+ * bound, because a half-filled date is not a choice.
+ */
+function readOptionsForm(
+  data: FormData,
+  previous: PageSetupOptions | undefined,
+): PageSetupOptions {
+  const base = previous ?? {};
+  const readBound = (side: "Start" | "Finish"): PageSetupOptionsDate | null | undefined => {
+    const raw = data.get(optionsFieldName(`Timescale${side}Kind`));
+    if (raw === null) return undefined;
+    const value = typeof raw === "string" ? raw.trim() : "";
+    if (value === "") return null;
+    if (!(PAGE_SETUP_OPTIONS_DATE_KINDS as readonly string[]).includes(value)) return undefined;
+    const kind = value as PageSetupOptionsDateKind;
+    if (kind !== "custom") return { kind };
+    const dateRaw = data.get(optionsFieldName(`Timescale${side}Date`));
+    const date = typeof dateRaw === "string" ? dateRaw.trim() : "";
+    return isPageSetupIsoDay(date) ? { kind, date } : undefined;
+  };
+  const result: PageSetupOptions = {};
+  const start = readBound("Start");
+  if (start !== undefined) result.timescaleStart = start;
+  else if (base.timescaleStart !== undefined) result.timescaleStart = base.timescaleStart;
+  const finish = readBound("Finish");
+  if (finish !== undefined) result.timescaleFinish = finish;
+  else if (base.timescaleFinish !== undefined) result.timescaleFinish = base.timescaleFinish;
+  const print: Partial<Record<PageSetupPrintKey, boolean>> = { ...(base.print ?? {}) };
+  let printMoved = Object.keys(print).length > 0;
+  for (const key of PAGE_SETUP_PRINT_KEYS) {
+    // The dialog pairs every checkbox with the hidden "off" input an unticked box needs to submit
+    // anything (the CB-30 reader lesson), so a ticked box puts ["off", "on"] on the field and only
+    // `getAll` can tell it from an unticked one. An empty answer is the disabled control that
+    // submits nothing and must leave the stored value alone.
+    const values = data
+      .getAll(optionsFieldName(`Print${key[0].toUpperCase()}${key.slice(1)}`))
+      .filter((value): value is string => typeof value === "string");
+    if (!values.length) continue;
+    print[key] = values.some((value) => value.trim() === "on");
+    printMoved = true;
+  }
+  if (printMoved) result.print = print;
+  const breakValues = data
+    .getAll(optionsFieldName("BreakPageEveryGroup"))
+    .filter((value): value is string => typeof value === "string");
+  if (breakValues.length) {
+    result.breakPageEveryGroup = breakValues.some((value) => value.trim() === "on");
+  } else if (base.breakPageEveryGroup !== undefined) {
+    result.breakPageEveryGroup = base.breakPageEveryGroup;
+  }
+  return result;
+}
+
 /** The form field a band control submits, named the way the rest of the dialog names its fields. */
 function bandFieldName(kind: PageSetupBandKind, field: string): string {
   const side = kind === "header" ? "Header" : "Footer";
@@ -887,6 +1221,8 @@ export function readPageSetupForm(data: FormData, previous: PageSetup = DEFAULT_
     // pressing OK on a setup that never asked for a header cannot grow the record by two keys.
     if (!isDefaultPageSetupBand(band)) setup[kind] = band;
   }
+  const options = readOptionsForm(data, previous.options);
+  if (!isDefaultPageSetupOptions(options)) setup.options = options;
   return setup;
 }
 

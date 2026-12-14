@@ -110,3 +110,46 @@ test("the preview banner reservation is a screen rule, so the print box hugs its
   // The print block owns the box now and has to release it.
   assert.match(css, /@media print \{[^]*?\.cp-p6 \{ height: auto; overflow: visible; \}/);
 });
+
+test("the Options tab's print choices ride on DOM stamps and styles.css is the whole print effect", () => {
+  // CB-31. Help's Options tab (`pages.txt:33649-33682`) steers what prints; the mechanism is
+  // render-time stamps plus these rules, never injected CSS - pageSetupCss stays byte-identical and
+  // the downloaded report, whose generated DOM never carries these stamps, is untouched by design.
+  // These assertions pin the stamp vocabulary at the seam: workspace-view.ts emits exactly these
+  // attribute names, and a rename on either side must fail here rather than silently print wrong.
+  const block = css.slice(css.indexOf("CB-31 — File > Page Setup, Options tab"));
+  assert.ok(block.length > 100, "the CB-31 Options print block must exist in styles.css");
+  // "Mark to include … on the printed layout" (`:33661-33677`): a cleared pane leaves the flow.
+  assert.match(
+    block,
+    /@media print \{[^]*?\[data-print-include="off"\] \{ display: none !important; \}/,
+  );
+  // Grid Lines (`:33663`): the dotted Gantt grid and sight lines go, the table's rules turn
+  // transparent - the bars and the text stay put.
+  assert.match(
+    block,
+    /@media print \{[^]*?#workspace\[data-cubi-print-grid="off"\] \.cp-gantt-grid,\s*#workspace\[data-cubi-print-grid="off"\] \.cp-gantt-sight-lines \{ display: none !important; \}/,
+  );
+  for (const rule of [
+    /#workspace\[data-cubi-print-grid="off"\] #cp-activity-grid thead th \{[^}]*?border-bottom-color: transparent;[^}]*?border-inline-end-color: transparent;[^}]*?\}/s,
+    /#workspace\[data-cubi-print-grid="off"\] #cp-activity-grid tbody td \{[^}]*?border-bottom-color: transparent;[^}]*?border-inline-end-color: transparent;[^}]*?\}/s,
+  ]) {
+    assert.match(block, rule, "grid-off must clear the table's cell rules to transparent");
+  }
+  // "Break Page Every Group: Mark to start a new page each time the group changes" (`:33680-33681`).
+  assert.match(
+    block,
+    /@media print \{[^]*?\[data-cubi-print-break-groups\] \[data-print-group-break="first"\] \{[^}]*?break-before: page;/,
+  );
+  // "Trace logic will print on the following page" (`:33676-33677`).
+  assert.match(
+    block,
+    /@media print \{[^]*?\[data-print-break-before="page"\] \{[^}]*?break-before: page;/,
+  );
+  // All Columns (`:33662`): the print-only cells exist in the DOM but show only on paper - the rule
+  // must stay in `@media screen`, or the print would hide the columns it exists to add.
+  assert.match(
+    block,
+    /@media screen \{[^]*?\.cp-print-only-column \{ display: none; \}/,
+  );
+});

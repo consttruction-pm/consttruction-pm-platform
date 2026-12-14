@@ -11055,3 +11055,51 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
   /* The band shares the page with the sheet the workspace prints; a body that clips would drop it. */
   body { overflow: visible; }
 }
+
+/* ---------------------------------------------------------------------- */
+/* CB-31 — File > Page Setup, Options tab (Help pages.txt:33649-33682).   */
+/* The Options tab steers the print through render-time DOM stamps only:   */
+/* pageSetupCss stays byte-identical, so the downloaded report - whose     */
+/* generated DOM never carries these stamps - prints exactly as its        */
+/* generator emits it. The dialog stores choices; the shell stamps the     */
+/* panes it renders; these rules are the whole print effect.               */
+/* ---------------------------------------------------------------------- */
+@media print {
+  /* "Mark to include … on the printed layout" (`:33661-33677`): a pane the
+     author cleared prints nothing. The stamp is on the pane root, so the
+     pane's own subtree leaves the flow with it. */
+  [data-print-include="off"] { display: none !important; }
+  /* Grid Lines (`:33663`): clearing the mark takes the dotted Gantt grid and
+     the sight lines out and drops the table's cell rules to transparent -
+     the bars and the text stay exactly where they are. */
+  #workspace[data-cubi-print-grid="off"] .cp-gantt-grid,
+  #workspace[data-cubi-print-grid="off"] .cp-gantt-sight-lines { display: none !important; }
+  #workspace[data-cubi-print-grid="off"] #cp-activity-grid thead th {
+    border-bottom-color: transparent;
+    border-inline-end-color: transparent;
+  }
+  #workspace[data-cubi-print-grid="off"] #cp-activity-grid tbody td {
+    border-bottom-color: transparent;
+    border-inline-end-color: transparent;
+  }
+  /* "Break Page Every Group: Mark to start a new page each time the group
+     changes in the printed layout" (`:33680-33681`). A forced break at the
+     top of a sheet is ignored per CSS-BREAK §4.1, so the first group's
+     stamp cannot open an empty sheet. */
+  [data-cubi-print-break-groups] [data-print-group-break="first"] {
+    break-before: page;
+    page-break-before: always;
+  }
+  /* "If you display the Activity Network Diagram on the top part of the
+     layout, Trace logic will print on the following page" (`:33676-33677`). */
+  [data-print-break-before="page"] {
+    break-before: page;
+    page-break-before: always;
+  }
+}
+@media screen {
+  /* All Columns (`:33662`): the print-only column cells live in the DOM so
+     the print can widen the table, but on screen the table shows exactly the
+     columns the author chose. */
+  .cp-print-only-column { display: none; }
+}

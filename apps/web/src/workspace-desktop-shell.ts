@@ -2299,6 +2299,12 @@ export function renderDesktopShell(
     // shipped defaults; the host owns the register but the shell renders it.
     pageSetup: state.pageSetup ?? DEFAULT_PAGE_SETUP,
     pageSetupTab: state.pageSetupTab ?? "page",
+    // Help `:33753`: the Options tab is "(not available for Reports)", and the Print checkboxes
+    // follow "the current view displayed when you select the Page Setup option" (`:33650-33651`) -
+    // both read from the window and pane layout the shell state already holds.
+    pageSetupSurface: state.activeWindow === "reports" ? "report" : "layout",
+    activityTopLayout: state.activityTopLayout,
+    activityBottomLayout: state.activityBottomLayout,
     scheduleCheck: state.scheduleCheck ?? null,
     reportWizard: state.reportWizard ?? null,
     reportGroups: state.reportGroups ?? null,
