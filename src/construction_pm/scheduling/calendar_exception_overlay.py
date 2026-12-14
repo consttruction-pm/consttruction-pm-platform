@@ -13,7 +13,12 @@ from decimal import Decimal
 from typing import Iterable
 
 from .calendar import WorkingCalendar, WorkingTimeResolver
-from .calendar_exceptions import CalendarException, CalendarExceptionResolver, CalendarExceptionType
+from .calendar_exceptions import (
+    CalendarException,
+    CalendarExceptionResolver,
+    CalendarExceptionType,
+    EffectiveCalendarDateRule,
+)
 from .time_calendar import TimeAwareWorkingTimeResolver, WorkingTimeCalendar
 
 
@@ -39,6 +44,9 @@ class ExceptionAwareWorkingCalendar:
     def __init__(self, calendar: WorkingCalendar, layers: CalendarExceptionLayers) -> None:
         self.calendar = calendar
         self.layers = layers
+        # See ExceptionAwareWorkingTimeCalendar: the effective rule of a date is a pure
+        # function of the frozen layers and the wrapped calendar, so it is resolved once.
+        self._rule_cache: dict[date, EffectiveCalendarDateRule] = {}
 
     @property
     def working_weekdays(self):
@@ -70,7 +78,10 @@ class ExceptionAwareWorkingCalendar:
 
     def effective_rule(self, value: date):
         target = self.calendar.to_gregorian(value)
-        return CalendarExceptionResolver(
+        cached = self._rule_cache.get(target)
+        if cached is not None:
+            return cached
+        rule = CalendarExceptionResolver(
             standard_is_working=self.calendar.is_working_day(target),
             standard_total_work_hours=self.calendar.hours_per_day,
         ).resolve(
@@ -78,6 +89,8 @@ class ExceptionAwareWorkingCalendar:
             local_exceptions=self.layers.local,
             inherited_exceptions=self.layers.inherited,
         )
+        self._rule_cache[target] = rule
+        return rule
 
     def is_working_day(self, value) -> bool:
         return self.effective_rule(self.calendar.to_gregorian(value)).is_working
@@ -144,6 +157,12 @@ class ExceptionAwareWorkingTimeCalendar:
     def __init__(self, calendar: WorkingTimeCalendar, layers: CalendarExceptionLayers) -> None:
         self.calendar = calendar
         self.layers = layers
+        # ``CalendarExceptionResolver.resolve`` rebuilds its by-date maps from every
+        # exception on each call, and the resolvers probe the same dates repeatedly, so
+        # the answers are memoized here. Layers are frozen tuples and both the rule and
+        # the interval tuples are immutable, so a cached answer cannot go stale.
+        self._rule_cache: dict[date, EffectiveCalendarDateRule] = {}
+        self._intervals_cache: dict[date, tuple[tuple[time, time], ...]] = {}
 
     @property
     def system(self):
@@ -169,12 +188,15 @@ class ExceptionAwareWorkingTimeCalendar:
         return self.calendar.intervals_for(target_date)
 
     def effective_rule(self, value: date):
+        cached = self._rule_cache.get(value)
+        if cached is not None:
+            return cached
         target = value
         standard = self._standard_intervals(target)
         total_hours = None
         if standard:
             total_hours = sum((_interval_hours(interval) for interval in standard), Decimal("0"))
-        return CalendarExceptionResolver(
+        rule = CalendarExceptionResolver(
             standard_is_working=bool(standard),
             standard_total_work_hours=total_hours,
             standard_intervals=standard,
@@ -183,19 +205,27 @@ class ExceptionAwareWorkingTimeCalendar:
             local_exceptions=self.layers.local,
             inherited_exceptions=self.layers.inherited,
         )
+        self._rule_cache[target] = rule
+        return rule
 
     def intervals_for(self, value: date):
+        cached = self._intervals_cache.get(value)
+        if cached is not None:
+            return cached
         rule = self.effective_rule(value)
         if rule.kind is None or rule.kind is CalendarExceptionType.RESET_TO_STANDARD:
-            return self._standard_intervals(value)
-        if rule.kind is CalendarExceptionType.NONWORK:
-            return ()
-        if rule.kind is CalendarExceptionType.DETAILED_WORK_HOURS:
-            return rule.intervals
-        if rule.kind is CalendarExceptionType.TOTAL_WORK_HOURS:
+            intervals = self._standard_intervals(value)
+        elif rule.kind is CalendarExceptionType.NONWORK:
+            intervals = ()
+        elif rule.kind is CalendarExceptionType.DETAILED_WORK_HOURS:
+            intervals = rule.intervals
+        elif rule.kind is CalendarExceptionType.TOTAL_WORK_HOURS:
             standard = self._standard_intervals(value)
-            return _intervals_for_total_hours(value, standard, rule.total_work_hours or Decimal("0"))
-        raise ValueError(f"unsupported effective calendar rule: {rule.kind}")
+            intervals = _intervals_for_total_hours(value, standard, rule.total_work_hours or Decimal("0"))
+        else:
+            raise ValueError(f"unsupported effective calendar rule: {rule.kind}")
+        self._intervals_cache[value] = intervals
+        return intervals
 
 
 def overlay_day_resolver(
