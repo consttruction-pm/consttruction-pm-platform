@@ -427,7 +427,7 @@ def run(work: Path, pytest_logs: list[tuple[str, Path]]) -> dict[str, object]:
 
         harness._projects(app, cookie)
         harness._create_project(app, cookie, SINK, "Witness refusal sink")
-        harness._seed_entities(app, cookie, SRC)
+        harness._seed_entities(runtime, app, cookie, SRC)
 
         source_before = harness._snapshot(app, cookie, SRC)
         fingerprints_before = harness._fingerprints(source_before)
@@ -669,7 +669,7 @@ def run(work: Path, pytest_logs: list[tuple[str, Path]]) -> dict[str, object]:
             rollback_cookie = rollback_admin.session_id
             rollback_app = rollback_runtime.app
             harness._projects(rollback_app, rollback_cookie)
-            harness._seed_entities(rollback_app, rollback_cookie, SRC)
+            harness._seed_entities(rollback_runtime, rollback_app, rollback_cookie, SRC)
             rollback_workbook = harness._workbook_bytes(
                 rollback_app, rollback_cookie, SRC
             )
