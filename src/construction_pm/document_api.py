@@ -75,6 +75,7 @@ class DocumentAPI:
         resource_type: str | None = None,
         status: str | None = None,
         search: str | None = None,
+        deliverable: bool | None = None,
         limit: int | None = None,
     ) -> dict[str, Any]:
         try:
@@ -88,6 +89,7 @@ class DocumentAPI:
                 resource_type=resource_type,
                 status=status,
                 search=search,
+                deliverable=deliverable,
                 **kwargs,
             )
             return {

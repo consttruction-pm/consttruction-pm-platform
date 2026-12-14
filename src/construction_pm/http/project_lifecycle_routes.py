@@ -4584,6 +4584,28 @@ class ProjectLifecycleHttpRoutes:
                             ).items()
                         }
 
+                        def _document_deliverable_filter(raw):
+                            # Help's Deliverable checkbox is a flag, so the register's
+                            # filter is tri-state: an absent parameter is "no filter",
+                            # not "show only non-deliverables".
+                            if raw in (None, ""):
+                                return None
+                            if raw is True or raw == "true":
+                                return True
+                            if raw is False or raw == "false":
+                                return False
+                            raise ValueError("INVALID_DOCUMENT_DELIVERABLE_FILTER")
+
+                        def _document_deliverable_field(payload):
+                            # A JSON boolean only: "yes"/1/"true" would silently turn a
+                            # record into a deliverable, and Help gives the checkbox no
+                            # third state. Absent means unchecked, exactly as an absent
+                            # linked_entity_refs means no links.
+                            value = payload.get("deliverable", False)
+                            if not isinstance(value, bool):
+                                raise ValueError("INVALID_DOCUMENT_DELIVERABLE_FLAG")
+                            return value
+
                         def _document_reply(result: dict[str, object]):
                             code = str(result.get("code", "DOCUMENT_REQUEST_INVALID"))
                             category = str(result.get("category", "validation"))
@@ -4751,6 +4773,9 @@ class ProjectLifecycleHttpRoutes:
                                     resource_type=query.get("resource_type"),
                                     status=query.get("status"),
                                     search=query.get("search"),
+                                    deliverable=_document_deliverable_filter(
+                                        query.get("deliverable")
+                                    ),
                                     limit=(
                                         int(limit_raw)
                                         if limit_raw not in {None, ""}
@@ -4773,6 +4798,7 @@ class ProjectLifecycleHttpRoutes:
                                     linked_entity_refs=tuple(
                                         payload.get("linked_entity_refs") or ()
                                     ),
+                                    deliverable=_document_deliverable_field(payload),
                                 )
                                 result = self._document_api.create(
                                     record,
@@ -4997,6 +5023,7 @@ class ProjectLifecycleHttpRoutes:
                                     linked_entity_refs=tuple(
                                         payload.get("linked_entity_refs") or ()
                                     ),
+                                    deliverable=_document_deliverable_field(payload),
                                 )
                                 expected = payload.get("expected_revision")
                                 if isinstance(expected, bool):
@@ -5034,6 +5061,7 @@ class ProjectLifecycleHttpRoutes:
                                     linked_entity_refs=tuple(
                                         current.get("linked_entity_refs") or ()
                                     ),
+                                    deliverable=bool(current.get("deliverable", False)),
                                 )
                                 expected = payload.get("expected_revision")
                                 if isinstance(expected, bool):
