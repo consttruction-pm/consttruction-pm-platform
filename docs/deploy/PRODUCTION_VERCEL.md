@@ -3679,3 +3679,47 @@ backwards to a new reader. Until the owner picks, this stands as `DOCUMENTED DIV
 `production_runtime.py:396-412`. No environment variable was created, edited, promoted or deleted; no
 `PATCH`/`PUT`/`DELETE` was sent to the Vercel API; no raw value, DSN, secret or token appears in any
 artifact or in this row - lengths, types, targets and sha256 prefixes only.
+
+## 2026-12-14 00:57Z -> 01:12Z — the duty row for the new main tip: eleven check rows all green == PR #2425's squash landing == the deployment the git-main alias serves, 65 seconds created-to-READY
+
+**The gate is the check rows, and on `d691164c7032aa51f811acc491a0683b424394c8` all eleven are `completed`
+with conclusion `success`.** `deploy`, `build`, `web`, `postgres-sync`, the four `typecheck` rows
+(`apps/web`, `apps/desktop`, `apps/mobile`, `apps/client-sync`) and the three `test` rows (3.11, 3.12,
+3.13); `gate_summary.pending` and `gate_summary.non_success` are both empty at the read
+(@`witness-2425-duty.json` `gate.rows`, `gate_summary`, read 2026-12-14T01:11:47Z). Per this line's
+charter the gate is the check rows and not any Vercel commit status, so no such status is quoted here.
+
+**The landing is PR #2425, merged 2026-12-14T00:15:46Z, and its squash commit is this very tip.**
+`merge_commit_sha == d691164c7032aa51f811acc491a0683b424394c8`, base `cb03f0cad597e4953c3fd875374f3f8e3f4abcc1`,
+head `01ae3390a8808504382760dd3229e5d0ef329617`, title "ISSUE-002: Tools ▸ Issue Navigator across projects
+(row MISSING → WIRED_WRITE)" (@`witness-2425-duty.json` `landing`). The tip is another line's unit; the
+claim of this row is the deployment duty on it and nothing about ISSUE-002 itself.
+
+**The served deployment is `dpl_H8f1hX8Dhs8fB572YMcSD4nxS1ih`, state `READY`, on `commit_ref: main` at
+exactly this commit.** Created 2026-12-14T00:15:50Z and ready 00:16:55Z - 65 seconds from creation to
+READY (@`witness-2425-duty.json` `served`, read 01:12:11Z). The same deployment id, state and commit were
+already observed at 00:57:50Z (@`served-head-now.json`), so the alias has been on this deployment for the
+whole window and the two reads agree on every field. The filter is `target == "production"` over
+`vercel ls cubi-web-preview --json`, which is also where `served_build` gets its stamps from.
+
+**The runtime answers `200` with a healthy database and an empty drift census.** `GET /api/health/ready`
+at 01:12:15Z returns `{"status":"ready","components":[{"name":"database","healthy":true}],"pool":{"idle":1,
+"live":1,"max":2,"pooled":1},"schema":{"version":51,"tables":154,...}}` (@`witness-2425-duty.json`
+`health`). `max: 2` is again the documented default arriving as the pool-size row predicts. Under
+`schema.drift`, both `checksum` and `structural` are empty and `current_hash == recorded_hash ==
+871628a87bf8b686`; the one asymmetry the document carries is `schema.drift.revision`, where
+`project-lifecycle` is recorded at revision 1 (checksum `fd930754ba53`) while the registry holds revision 2
+(checksum `31e9fec9fa71`), under `policy: "report"`. This row records that pair and claims nothing from it:
+no migration was run, none is proposed here, and `policy: report` is what the deployment itself says it
+does with the difference. The response headers are `server: Vercel`, `x-vercel-cache: MISS`,
+`cache-control: no-store`, `strict-transport-security: max-age=63072000; includeSubDomains` and
+`x-vercel-id: fra1::iad1::k5rqd-1797210733889-e503c6c47587` (same `health.headers` block).
+
+**The Tools ▸ Summarize divergence is not this row.** That row keeps its `SUMMARIZE_STORE_UNAVAILABLE`
+claim and its own witness obligation; nothing here reads, closes or restates it.
+
+**Constraints held.** Read-only throughout: one `gh api` check-runs read on the tip, one `gh api` pulls
+read on #2425, one `vercel ls --json` read, one unauthenticated `GET /api/health/ready`, and the earlier
+alias read at 00:57:50Z. No Write or Admin call was made against the project or the deployment, no
+environment variable was read or changed, and no value, DSN, secret or token appears in any artifact or in
+this row - deployment ids, commit shas, hashes, lengths and header names only.
