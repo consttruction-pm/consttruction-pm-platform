@@ -2,10 +2,10 @@
 
 P6 v26 has no object called "scenario". The capability the Line-2 brief names
 Scenario Service is what the product calls a **reflection project**: a copy of a
-source project that stays linked to it. The documented cycle is Create reflection
+source project that stays linked to it. The sheet's cycle is Create a Reflection
 → change the reflection → preview differences → print the difference report →
-Merge with source project (Help G57535-02, *About reflection projects* / *Merge
-with source project*; pdf pages 281-284 of 647, printed p.19-22 of 61). This
+merge it into the source (Help G57535-02, Ch. "Creating and Using Reflections",
+printed p.19-21 of 61, corpus 15383-15456; pdf pages 281-284 of 647). This
 service implements that cycle against the authoritative repositories, so the copy
 is ordinary WBS/Activity/Relationship rows under a new ``project_id`` with status
 ``what_if`` — reachable from the Projects register, the Activity Workspace and the
