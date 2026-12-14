@@ -108,3 +108,22 @@ owner's standing instruction, not as a verdict on this payload.
   chase it.
 - Remedy applied: re-run the identical commit (attempt 2 at 18:48Z, attempt 3 at 19:11Z). No workflow
   file, repository setting, or test was edited.
+
+== 8. attempt 3 settled the remedy ==
+Watch transcript committed as doc002-ci-3f73a6eeb-attempt3.txt (watch_start_utc=2026-12-14T19:12:06Z,
+watch_done_utc=2026-12-14T19:17:56Z; one transient gh TLS-handshake timeout at 19:12:53Z retried by
+the watcher, then clean polls).
+Final rollup on the same commit 3f73a6eeb: checks_seen=10 not_green=1.
+  web pass 6m3s  -> https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/
+                     49360679346/job/151937801004 (attempt 3, same 8010198037 tested merge)
+  postgres 1m59s | test (3.11) 16m6s | test (3.12) 14m16s | test (3.13) 12m25s |
+  typecheck (apps/web) 1m58s | (apps/desktop) 40s | (apps/client-sync) 46s | (apps/mobile) 46s = pass
+So the "Browser E2E for rendered assistant avatars" step passed on the third attempt of the identical
+tested commit, with no change to code, workflow, or test - which is what §3 and §4 predict when the
+red is timing rather than content. Attempts 1 and 2 both recorded checks=130 with the same WAIT_TIMEOUT
+while attempt 3 cleared it.
+The single remaining red is the Vercel context (§6), a plan-level refusal recorded as project state, not
+a payload verdict. Every Actions leg on 3f73a6eeb is green.
+Note on sequence: while this CI was being taken to its final number, main moved again (WS-009 ->
+7bd916635), which made #2446 CONFLICTING; the merge-chase law therefore produced the eighth head
+0a9dc786f, whose own gates and CI are recorded separately from this 3f73a6eeb attribution.
