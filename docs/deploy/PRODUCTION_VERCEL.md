@@ -4526,6 +4526,15 @@ third time: the pinned project hostname resolves to `dpl_GFu3TTQZ1CAVsTdaesVk5rJ
 `dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` (`…-qkm0lkylp-…`), `target=production`, Ready, created
 2026-11-13T15:44:27Z - the two deployments the 08:50Z row named, unchanged.
 
+**Every number in this row is re-looked-up where it says it came from.** Because the defect being
+corrected is a figure with no artifact behind it, the row was not committed until each published value
+was read back out of the named JSON: 73 claims, zero failures, verdict `ALL-FIGURES-NAMED`
+@`verify-row-figures-1797257863.json`. It carries its own negative control - the four `/login` ages
+compared against a list with 83 replaced by 99 must be false, and is - and it records the one exclusion
+it needs: the verifier's own output files name 95310 as the string they search for, so
+`verify-row-figures-*.json` is excluded from that search by name and the exclusion is written into the
+artifact rather than hidden.
+
 **Constraints held.** Eleven `curl` GETs with no cookie jar and no `Origin` header, redirects not
 followed, plus `vercel inspect` and `vercel ls` read commands; no POST, no DDL, no alias assignment,
 no domain, environment or deployment-setting change, and no production write of any kind. The `.env`
