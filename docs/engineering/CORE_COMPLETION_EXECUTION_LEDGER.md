@@ -529,6 +529,47 @@ repository; they are not waiting on external input.
   named command on the merged tree at `6b0434ec1`, with no test deselected and no
   configuration weakened to obtain it.
 
+### Stage 15 — second main sync (`6c4754218`) and the witness re-stamped at the PR head
+
+- After Stage 14 was pushed, `origin/main` moved one more time: `13dd9d032` → **`6c4754218`**
+  (`test(audit): SC-24 — the checker reads the blob … (#2438)`). Measured from the merge-base
+  `13dd9d032`, that delta is **1 commit / 9 files**, and the overlap with this branch's own
+  changed files is **0 files** — it is audit evidence under `docs/audit` and
+  `docs/workspace/evidence/sc24-checker-read-normalization-2026-12-14/`.
+- Merge: `git merge --no-edit 6c4754218` produced **`28892afc0`** with **no conflicts**.
+  A `merge-tree --write-tree` dry run taken *before* the merge agreed (`3a9ff631aa`, no
+  conflict output), and `git diff --shortstat origin/main...HEAD` now reports
+  **141 files, +38590 / −324** as this branch's only remaining delta against main. `main`
+  was not written to and no force-push was used.
+- Gate carry, proven rather than repeated: `git diff --name-only 6b0434ec1 28892afc0` lists
+  13 files, all under `docs/`, and **0 files** under `src/`, `tests/` or `apps/web/`. Because
+  the executable tree is byte-identical to `6b0434ec1`, the Stage 14 figures carry to this
+  head by blob identity: `tests/scheduling/` **1687 passed / 32 skipped / 0 failed**, the
+  focused regression plus suspend/resume slice **73 passed**, `npm run typecheck` clean.
+  They were not silently re-labelled as new runs.
+- Compile gate for what the merge actually brings: the **4** Python files in the delta were
+  `compile()`-d — **4 clean, 0 failures**.
+- Functional witness re-run at the exact PR head: a preview server was started from the
+  merged tree on port 4479 and the six-project sweep re-executed, stamped
+  `head=28892afc0`, `measured_at=2026-12-14`
+  (`docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep-merged-28892afc0.json`).
+  This run used a **fresh** isolated copy of the preview database, taken through the SQLite
+  backup API rather than a file copy, because the earlier `iso.sqlite3` had been written to
+  by the abandoned actual-date seeding experiment described in §5.5; the copy reports
+  **574 activity rows**, matching the source. Result is unchanged: **6 of 6 projects `200`**,
+  **0 inverted bars**, **0 of 421 completed activities that publish a bar** carrying a
+  non-recorded date, **0 invalid progress**, **0 non-boolean critical**, and the same three
+  genuine negative-float activities (`ACT-0138/0139/0141`). Population read across the six
+  projects: 574 rows, 560 Gantt bars, 424 completed activities. The two coverage gaps stay
+  open: `rt-fix-test` publishes 0 bars for 14 rows, `CUBI-DAM-001` is absent from this database.
+- Still not claimed at this head: the chunked full backend suite (its exact-head witness is
+  CI), the browser-rendered Gantt witness (56–70 s read against the client's 45 s budget),
+  the workbook round-trip witness, and a re-emitted web build (the on-disk client bundle
+  remains stale relative to the 25 client sources main brought in).
+- Housekeeping: this stage's server (PID 25580, port 4479) was terminated; `:4216` (PID 14364)
+  and `:4299` (PID 15252) were confirmed still listening and untouched. Work stayed
+  single-process throughout on a host with 2.2 GB free of 8 GB.
+
 ## Remaining acceptance criteria
 
 1. All core capabilities inspected in real code — yes: every matrix row names

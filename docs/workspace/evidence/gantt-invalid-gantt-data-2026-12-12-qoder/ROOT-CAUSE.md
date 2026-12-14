@@ -333,6 +333,17 @@ that publish a bar, and the same 3 negative floats in `CUBI-REF-003`. Machine-re
 output: `cross-project-sweep-merged-6b0434ec1.json`. The merge's own gates (73 focused tests,
 `scheduling/` 1687/32, 80-file compile sweep, clean typecheck) are recorded in ledger Stage 14.
 
+**Re-stamped at the PR head (2026-12-14, head `28892afc0`).** `origin/main` moved once more
+(`6c4754218`, 9 audit-evidence files, zero overlap with this branch) and was merged as
+`28892afc0`; that merge changes **no** file under `src/`, `tests/` or `apps/web/`, so the
+scheduling and typecheck figures carry by blob identity instead of being re-run. The sweep
+itself was re-executed against a server started from this tree, on a **fresh** isolated copy
+of the preview database taken through the SQLite backup API (574 activity rows) because the
+earlier `iso.sqlite3` had been written to by the abandoned seeding experiment in §5.5. Same
+outcome: 6 of 6 `200`, 0 inverted bars, 0 of 421 completed-activity date mismatches, 0 invalid
+progress, 0 non-boolean critical, same 3 negative floats. Machine-readable output:
+`cross-project-sweep-merged-28892afc0.json`.
+
 ### 5.6 Browser-rendered witness — attempted on this host, **not achieved**
 
 The workspace bundle was built from this head (`npm run build`, exit 0, 5 bundles in
@@ -371,6 +382,7 @@ sweep in §5.5 and the 47 tests in §5.3 are what the fix is currently claimed o
 | `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep.py` | new — six-project sweep driver; head, base URL, database and output path are passed through `SWEEP_BASE` / `SWEEP_DB` / `SWEEP_HEAD` / `SWEEP_DATE` / `SWEEP_OUT` |
 | `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep.json` | new — its output at `673683c88` |
 | `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep-merged-6b0434ec1.json` | new — the same sweep re-run against the merged tree |
+| `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep-merged-28892afc0.json` | new — the sweep re-stamped at the PR head over a fresh isolated database copy |
 
 ## 7. Remaining limitations
 
