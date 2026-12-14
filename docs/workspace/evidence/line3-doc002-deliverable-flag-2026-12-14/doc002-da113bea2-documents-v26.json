@@ -1,12 +1,12 @@
 {
   "contract": "cubi-documents-v26.v1",
   "baseUrl": "http://127.0.0.1:4193",
-  "gitHead": "fbbf3e85e498769ee15bb62b0abc25f4a32ab3e9",
-  "testedCodeSha": "fbbf3e85e",
+  "gitHead": "da113bea245995c1d7d8f39e8ae8bb264c9859d0",
+  "testedCodeSha": "da113bea2",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-14T08:25:10.622Z",
-  "documentA": "E2E-DOC-MXN0BYLT-A",
-  "documentB": "E2E-DOC-MXN0BYLT-B",
+  "capturedAt": "2026-12-14T11:40:03.189Z",
+  "documentA": "E2E-DOC-MXN7AKZ5-A",
+  "documentB": "E2E-DOC-MXN7AKZ5-B",
   "scenarios": [
     {
       "rows": 0,
@@ -14,11 +14,11 @@
       "id": "01",
       "name": "پنجرهٔ Documents فهرست خالی، پالایه‌ها و جزئیات بدون انتخاب نشان می‌دهد",
       "status": "pass",
-      "at": "2026-12-14T08:25:25.252Z"
+      "at": "2026-12-14T11:40:14.710Z"
     },
     {
       "row": {
-        "id": "E2E-DOC-MXN0BYLT-A",
+        "id": "E2E-DOC-MXN7AKZ5-A",
         "title": "E2E foundation layout drawing",
         "type": "drawing",
         "status": "draft",
@@ -29,13 +29,13 @@
         "selected": true
       },
       "stored": {
-        "document_id": "E2E-DOC-MXN0BYLT-A",
+        "document_id": "E2E-DOC-MXN7AKZ5-A",
         "tenant_id": "cubi-preview-tenant",
         "project_id": "preview-rps-01",
         "resource_type": "drawing",
         "title": "E2E foundation layout drawing",
         "status": "draft",
-        "storage_ref": "s3://cubi-e2e/E2E-DOC-MXN0BYLT-A.pdf",
+        "storage_ref": "s3://cubi-e2e/E2E-DOC-MXN7AKZ5-A.pdf",
         "content_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "linked_entity_refs": [
           "WBS-1.1",
@@ -48,7 +48,7 @@
       "id": "02",
       "name": "ایجاد سند از فرم واقعی به‌صورت پیش‌نویس با نسخهٔ ۱ و هش صریح",
       "status": "pass",
-      "at": "2026-12-14T08:25:27.805Z"
+      "at": "2026-12-14T11:40:17.445Z"
     },
     {
       "revision": 2,
@@ -59,7 +59,7 @@
       "id": "03",
       "name": "ویرایش فراداده با Revision: عنوان ذخیره می‌شود، نسخه ۲ و تاریخچهٔ created/updated ثبت می‌شود",
       "status": "pass",
-      "at": "2026-12-14T08:25:30.343Z"
+      "at": "2026-12-14T11:40:19.724Z"
     },
     {
       "code": "DOCUMENT_STATUS_REQUIRES_TRANSITION",
@@ -67,7 +67,7 @@
       "revision": 2,
       "id": "04",
       "name": "نوشتن فراداده نمی‌تواند وضعیت را تغییر دهد: DOCUMENT_STATUS_REQUIRES_TRANSITION و رکورد پیش‌نویس می‌ماند",
-      "at": "2026-12-14T08:25:30.708Z"
+      "at": "2026-12-14T11:40:20.011Z"
     },
     {
       "conflict": "Document was not saved (DOCUMENT_REVISION_CONFLICT)",
@@ -76,7 +76,7 @@
       "id": "05",
       "name": "نوشتن همزمان بیرونی: ارسال فرم کهنه 409 می‌دهد و رکورد معتبر حفظ می‌شود",
       "status": "pass",
-      "at": "2026-12-14T08:25:32.925Z"
+      "at": "2026-12-14T11:40:21.569Z"
     },
     {
       "status": "pass",
@@ -84,7 +84,7 @@
       "approvalDisabled": true,
       "id": "06",
       "name": "گذار وضعیت مجاز با دلیل ثبت می‌شود و تأیید برای Planner غیرفعال است",
-      "at": "2026-12-14T08:25:34.461Z"
+      "at": "2026-12-14T11:40:23.940Z"
     },
     {
       "status": "pass",
@@ -92,7 +92,7 @@
       "actor": "preview-admin",
       "id": "07",
       "name": "مدیر پروژه سند ارسالی را تأیید می‌کند و تصمیم در تاریخچه ثبت می‌شود",
-      "at": "2026-12-14T08:25:48.646Z"
+      "at": "2026-12-14T11:40:34.890Z"
     },
     {
       "code": "DOCUMENT_INVALID_STATUS_TRANSITION",
@@ -100,17 +100,17 @@
       "revision": 5,
       "id": "08",
       "name": "گذار نامعتبر در نمودار وضعیت با 400 رد می‌شود و رکورد تغییر نمی‌کند",
-      "at": "2026-12-14T08:25:49.034Z"
+      "at": "2026-12-14T11:40:35.028Z"
     },
     {
       "typeRows": 1,
       "statusRows": 1,
-      "searched": "E2E-DOC-MXN0BYLT-B",
+      "searched": "E2E-DOC-MXN7AKZ5-B",
       "serverFiltered": 1,
       "id": "09",
       "name": "پالایه‌ها و جستجوی سمت سرور فقط رکورد مطابق را برمی‌گردانند",
       "status": "pass",
-      "at": "2026-12-14T08:25:55.471Z"
+      "at": "2026-12-14T11:40:40.165Z"
     },
     {
       "status": "pass",
@@ -118,7 +118,7 @@
       "editDisabled": true,
       "id": "10",
       "name": "سند تأییدشده جایگزین می‌شود، ویرایش غیرفعال و گذار بیشتری پیشنهاد نمی‌شود",
-      "at": "2026-12-14T08:25:56.939Z"
+      "at": "2026-12-14T11:40:41.318Z"
     },
     {
       "rows": 2,
@@ -127,7 +127,7 @@
       "id": "11",
       "name": "پس از بارگذاری کامل صفحه، رکوردها وضعیت سرور را حفظ می‌کنند",
       "status": "pass",
-      "at": "2026-12-14T08:26:14.452Z"
+      "at": "2026-12-14T11:40:46.579Z"
     },
     {
       "notice": "DOCUMENT_PERMISSION_DENIED",
@@ -136,7 +136,7 @@
       "id": "12",
       "name": "نقش Viewer فقط می‌خواند: دکمهٔ ایجاد غیرفعال و نوشتن مستقیم 403 می‌شود",
       "status": "pass",
-      "at": "2026-12-14T08:26:40.353Z"
+      "at": "2026-12-14T11:40:53.886Z"
     },
     {
       "innerWidth": 1280,
@@ -186,7 +186,7 @@
       "id": "13",
       "name": "پنجرهٔ Documents در 1280×720 فارسی، راست‌به‌چپ و بدون بریدگی چیدمان رندر می‌شود",
       "status": "pass",
-      "at": "2026-12-14T08:26:43.345Z"
+      "at": "2026-12-14T11:40:56.093Z"
     },
     {
       "marker": "Yes",
@@ -199,7 +199,7 @@
       "id": "14",
       "name": "تیک Deliverable در فرم ویرایش روی رکورد نوشته می‌شود و ستون فهرست همان را نشان می‌دهد",
       "status": "pass",
-      "at": "2026-12-14T08:27:02.650Z"
+      "at": "2026-12-14T11:41:09.844Z"
     },
     {
       "stored": false,
@@ -207,7 +207,7 @@
       "id": "15",
       "name": "پرچم قابل‌تحویل پس از بارگذاری کامل صفحه می‌ماند و با برداشتن تیک برمی‌گردد",
       "status": "pass",
-      "at": "2026-12-14T08:27:21.212Z"
+      "at": "2026-12-14T11:41:18.920Z"
     },
     {
       "markers": "A=no,B=no,C=yes",
@@ -217,7 +217,7 @@
       "id": "16",
       "name": "پالایهٔ سه‌حالتی Deliverable رکورد تحویل‌شدنی را از بقیه جدا می‌کند",
       "status": "pass",
-      "at": "2026-12-14T08:27:26.196Z"
+      "at": "2026-12-14T11:41:22.605Z"
     },
     {
       "createCode": "DOCUMENT_REQUEST_INVALID",
@@ -227,7 +227,7 @@
       "id": "17",
       "name": "مقدار غیربولی برای Deliverable با 400 رد می‌شود و هیچ رکوردی نوشته نمی‌شود",
       "status": "pass",
-      "at": "2026-12-14T08:27:28.594Z"
+      "at": "2026-12-14T11:41:23.729Z"
     }
   ],
   "screenshots": [
@@ -249,5 +249,5 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-12-14T08:27:28.594Z"
+  "finishedAt": "2026-12-14T11:41:23.729Z"
 }

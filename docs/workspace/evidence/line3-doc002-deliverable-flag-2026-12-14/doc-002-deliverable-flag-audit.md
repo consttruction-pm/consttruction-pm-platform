@@ -97,23 +97,27 @@ existing record rather than a new object.
 
 ## 4. Gates and witnesses
 
-Four heads carry legs, and every leg's transcript (or the JSON beside it) names the head it ran on.
-The branch moved twice while it was being witnessed — RES-007 landed as `25f96e7ee`, then main
-advanced to `f7aa8d4d4` and again to `c8352907c` — so the set this unit stands on is the second
-combined tree `fbbf3e85e`: all ten gate legs and both witnesses re-run there (§4.4). §4.1 and §4.3 are
-the first combined tree `64ea5dcb1`, kept because that is the tree the witnesses were first taken on
-and because its served JSON is stamped to it (`doc002-64ea5dcb1-served.json`); §4.2 is kept because
-those heads are the runs that found the two real faults described at its end. No figure is transferred
-between heads.
+Five heads carry legs, and every leg's transcript (or the JSON beside it) names the head it ran on.
+The branch moved three times while it was being witnessed — RES-007 landed as `25f96e7ee`, then main
+advanced to `f7aa8d4d4`, then to `c8352907c`, then to `aa85076e6` — so the set this unit stands on is
+the third combined tree `da113bea2`: every gate leg and both witnesses re-run there (§4.5). That third
+merge was not housekeeping: main's `aa85076e6` edits
+`src/construction_pm/http/project_lifecycle_routes.py`, the same file this unit edits, so a clean
+textual merge is not evidence the combination runs and the whole set was measured on it. §4.4 is the
+second combined tree `fbbf3e85e`, kept because it was the landing candidate until main moved that
+shared file and because its legs were measured and witnessed in full; §4.1 and §4.3 are the first
+combined tree `64ea5dcb1`, kept because that is the tree the witnesses were first taken on and because
+its served JSON is stamped to it (`doc002-64ea5dcb1-served.json`); §4.2 is kept because those heads are
+the runs that found the two real faults described at its end. No figure is transferred between heads.
 
 The documentation commits that carry this audit change nothing the gates measure. Against the landing
-tree `fbbf3e85e` the delta is files under `docs/` only, and the `src` and `apps` subtree oids of the
-tree being committed are the ones `fbbf3e85e` already holds (`adb64ca6e1a6ce11f2c2b49a99438c3ba79a2de7`
-and `9f1af4d47a9d809dd523f89bc784a845e2443fac`) — recorded by `doc002-docs-scope-vs-fbbf3e85e.txt`,
-which is itself part of the docs-only delta it counts, so the check is re-runnable on any later head
-with `git diff --name-only fbbf3e85e..HEAD | grep -v '^docs/'` (empty) and
-`git rev-parse fbbf3e85e:src HEAD:src`. The same measurement against the first combined tree is kept as
-`doc002-docs-scope-vs-64ea5dcb1.txt`.
+tree `da113bea2` the delta is 44 files under `docs/` only with 0 files outside `docs/`, and the `src`
+and `apps` subtree oids of the tree being committed are the ones `da113bea2` already holds
+(`6a7a488c7ef9f3ec07767f396677da2cf1271ce9` and `31dfebf5ef4e9a929173a85a80e5876640111ed3`) — recorded by
+`doc002-docs-scope-vs-da113bea2.txt`, which is itself part of the docs-only delta it counts, so the
+check is re-runnable on any later head with `git diff --name-only da113bea2..HEAD | grep -v '^docs/'`
+(empty) and `git rev-parse da113bea2:src HEAD:src`. The same measurement against the earlier trees is
+kept as `doc002-docs-scope-vs-fbbf3e85e.txt` and `doc002-docs-scope-vs-64ea5dcb1.txt`.
 
 ### 4.1 First combined tree `64ea5dcb1` (gates)
 
@@ -216,9 +220,13 @@ unit keeps copies of the four deliverable-relevant captures — `doc002-64ea5dcb
 `doc002-64ea5dcb1-14-deliverable-flagged.png`, `doc002-64ea5dcb1-15-deliverable-unset.png`,
 `doc002-64ea5dcb1-16-deliverable-filters.png` — plus `doc002-64ea5dcb1-documents-v26.json`, whose
 `"screenshots"` array names all 14 captures, beside this audit so the figures and the images behind
-§4.3 live in one committed bundle.
+§4.3 live in one committed bundle. The harness's own working folder
+`docs/workspace/evidence/documents-v26-2026-12-14/` is scratch: an earlier docs commit on this branch
+(`490e6177d`) carried its captures, and this unit removes them again so that no unstamped image — one
+whose head can only be inferred — survives in the tree that lands. Only the `doc002-<head>-*` copies
+above are committed.
 
-### 4.4 Second combined tree `fbbf3e85e` (authoritative for the landing)
+### 4.4 Second combined tree `fbbf3e85e` (gates and witnesses)
 
 Main advanced again while the first combined tree was being witnessed (`c8352907c`, which
 brought SC-25's `src/construction_pm/scenario_api.py` + `scenario_merge.py` and two docs
@@ -264,6 +272,61 @@ The §4.1 figures stay where they are as the first combined-tree round on `64ea5
 earlier transcripts for the `64ea5dcb1` served JSON are kept as `doc002-64ea5dcb1-served.json`
 because the witness writes one unstamped filename per run and the second run would otherwise
 overwrite the head the §4.3 text names.
+
+### 4.5 Third combined tree `da113bea2` (main moved a shared file)
+
+Main moved again — `aa85076e6`, PR #2442, *fix(scheduling): completed activities keep their
+recorded actual dates* — and across this merge-base main brings 187 files while this
+branch brings 89, exactly one of which the two sides share:
+`src/construction_pm/http/project_lifecycle_routes.py`. The merge is clean, which proves only that the hunks do not overlap textually, so
+the combination was re-measured rather than assumed. Merge attribution:
+`doc002-mergegate-da113bea2-hunk-attribution.txt` — merge-base `c8352907c`, main side `aa85076e6`,
+`git merge-tree --write-tree` printed `b8d33cb21a51c9225f5c67cad8692d1a4dd48de2` and exited 0, which is the tree the merge commit
+holds; `conflict_list_from_merge_tree: []`.
+
+The shared file is 12458 lines on the combined tree. This unit's hunks start at
+lines 4587, 4776, 4801, 5026, 5064 (the document routes) and main's at 7743, 7810, 7828
+(the exchange-workbook routes); the closest pair of hunks is 2,679 lines apart, which is why git could merge them without a conflict. The merged blob is
+then compared against each parent on its own:
+against the unit side it differs by +62/-0 (main's lines arrive,
+nothing of this unit's is removed) and against main's side by +28/-0.
+Grepping the merged file for each side's vocabulary gives 10 `deliverable` lines and
+6 `workbook` lines, while the unit's parent carries 0 `workbook`
+lines and main's parent carries 0 `deliverable` lines — neither side's
+contribution was silently dropped. The
+subtree identity claims stay discriminating: `src_HEAD=6a7a488c7ef9f3ec07767f396677da2cf1271ce9 src_unit=adb64ca6e1a6ce11f2c2b49a99438c3ba79a2de7 src_main=5e0aa990a721c56ff5dfb6c4c620349f9b2a2a92` and `apps_HEAD=31dfebf5ef4e9a929173a85a80e5876640111ed3 apps_unit=9f1af4d47a9d809dd523f89bc784a845e2443fac apps_main=8722f3d3e2927bd686efebf0c3b16f87689cf9c8`, three different oids per
+row.
+
+| leg | command | result | transcript |
+| --- | --- | --- | --- |
+| compile() sweep | `res007-compile-sweep.py <root> 25f96e7ee` | `COMPILE_SCANNED=71 COMPILE_FAILED=0 COMPILE_DELETED=0`, `COMPILE_EXIT=0` | `doc002-da113bea2-compile-sweep.txt` |
+| module origin | `importlib` over six document modules | 6 of 6 lines point into `cubi-line3-res007\src\` | `doc002-da113bea2-module-origin.txt` |
+| the flag's two suites together | `pytest -q tests/test_document_persistence.py tests/test_document_http_routes.py` | `28 passed in 37.59s` | `doc002-da113bea2-targeted-suites.txt` |
+| the same files apart | per file | `tests/test_document_persistence.py` `14 passed in 2.34s`; `tests/test_document_http_routes.py` `14 passed in 36.46s` | `doc002-da113bea2-targeted-per-file.txt` |
+| document family + shared HTTP host | 14 neighbour files | `268 passed in 128.06s` | `doc002-da113bea2-neighbour-suites.txt` |
+| merged-in main code neighbours | derived from main's changed modules: `MAIN_MODULES_CHANGED=25 MATCHED_TEST_FILES=35` | `535 passed, 2 skipped in 316.50s` / `SCENARIO_NEIGHBOURS_EXIT=0` | `doc002-da113bea2-main-code-neighbours.txt` |
+| merged-in main test delta | the `tests/` files between the merge-base and main's side (`c8352907c`..`aa85076e6`) | `341 passed, 3 skipped in 706.76s` / `INCOMING_EXIT=0` | `doc002-da113bea2-incoming-main-delta.txt` |
+| client typecheck | `npm run typecheck` | `TYPECHECK_EXIT=0` | `doc002-da113bea2-typecheck.txt` |
+| client build | `npm run build` | `BUILD_EXIT=0`, `main.bundle.js` 5382607 bytes, sha256 `265fafb340427ae84b79c140b10486b749b3b405514c3615d47b7fae38f3bf7a` | `doc002-da113bea2-build.txt` |
+| client suite | `npm test` | `CLIENT_EXIT=0 DURATION_MS=361868`; `tests 2211`; `pass 2211`; `fail 0`; `duration_ms 273746.185`; `tests 16`; `pass 16`; `fail 0`; `duration_ms 831.0156` — two blocks, never summed | `doc002-da113bea2-client-tests.txt` |
+| stylesheet pair alone | the two CSS-parity files | `tests 14` / `pass 14` / `fail 0` / `duration_ms 1541.1103` / `CSS_PAIR_EXIT=0` | `doc002-da113bea2-css-parity-rerun.txt` |
+| e2e static precheck | `node doc002-e2e-precheck.mjs` in `apps/web` (selector, `say()` pair and header-order assertions before the browser window) | `DOC002_E2E_PRECHECK_PASS` / `PRECHECK_EXIT=0` | `doc002-da113bea2-e2e-precheck.txt` |
+
+**Served HTTP witness re-run** — `doc002-da113bea2-served-witness.txt` and `doc002-da113bea2-served.json`:
+`DOC002_SERVED_SUMMARY checks=16 passed=16 failed=0` over 16 clauses, `"tested_code_sha": "da113bea2"`,
+`"port": 4192`, `"ran_at": "2026-12-14T11:39:31.845755+00:00"`, with the same clause set
+§4.3 lists and the direct-sqlite legacy surgery again performed
+(`legacy_surgery={"performed": true, "stored_keys": ["content_hash", "deliverable", "document_id", "linked_entity_refs", "project_id", "resource_type", "status", "storage_ref", "tenant_id", "title"]}`).
+
+**Page witness re-run** — `doc002-da113bea2-browser-witness.txt`: `Scenarios: 17 passed, 0 failed`, with
+`"testedCodeSha": "da113bea2"`, `"gitHead": "da113bea245995c1d7d8f39e8ae8bb264c9859d0"`,
+`"baseUrl": "http://127.0.0.1:4193"`, `"capturedAt": "2026-12-14T11:40:03.189Z"`,
+14 PNG captures and `"exceptions": []`, `"consoleErrors": []`,
+`"apiFailures": []` in `doc002-da113bea2-documents-v26.json`.
+
+This is the tree the PR lands from, so the matrix row and the PR body carry these numbers; the
+`fbbf3e85e` round stays above as the second combined tree, with its own transcripts and its own
+served JSON, and nothing is transferred between the two.
 
 ## 5. Decisions left to the owner
 
