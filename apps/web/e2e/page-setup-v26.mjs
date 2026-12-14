@@ -702,8 +702,12 @@ async function groupPrintTokens(page) {
     const groups = [];
     let current = null;
     for (const row of rows) {
-      if (row.hasAttribute("data-print-group-break")) {
-        current = { label: (row.querySelector(".cp-p6-wbs-name")?.textContent ?? "").trim(), cells: [] };
+      // The group boundary is the band row, not the print marker: the marker is what this scenario is
+      // being tested, so the segments cannot be cut with it. cp-p6-wbs-band sits on the row in both
+      // states (workspace-view.ts:5695, :5776); run 9 cut on the marker alone and met zero groups once
+      // the mark was off, which is exactly the state the control print has to be in.
+      if (row.classList.contains("cp-p6-wbs-band") || row.hasAttribute("data-print-group-break")) {
+        current = { label: (row.querySelector(".cp-p6-wbs-name")?.textContent ?? "").trim(), cells: [], marked: row.hasAttribute("data-print-group-break") };
         groups.push(current);
       }
       if (!current) continue;
@@ -727,9 +731,9 @@ async function groupPrintTokens(page) {
       candidates.sort((a, b) => b.text.length - a.text.length || (a.text < b.text ? -1 : 1));
       const seen = [];
       for (const cell of candidates) if (!seen.includes(cell.text) && seen.length < 8) seen.push(cell.text);
-      return { label: group.label, candidates: seen, considered: candidates.length };
+      return { label: group.label, candidates: seen, considered: candidates.length, marked: group.marked };
     });
-    return { groups: picks, rows: rows.length, carriers: groups.length };
+    return { groups: picks, rows: rows.length, carriers: groups.length, marked: groups.filter((group) => group.marked).length };
   })()`);
 }
 
