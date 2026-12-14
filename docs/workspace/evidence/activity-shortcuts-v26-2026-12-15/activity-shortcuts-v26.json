@@ -1,0 +1,178 @@
+{
+  "contract": "cubi-activity-shortcuts-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "f75c1ca33ee15aca3157ee5cb70a0dc6c8cb4417",
+  "testedCodeSha": "f75c1ca33ee15aca3157ee5cb70a0dc6c8cb4417",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-14T20:47:52.342Z",
+  "helpTopics": [
+    "https://docs.oracle.com/cd/G48902_01/client_help/en_US/63783.htm"
+  ],
+  "scenarios": [
+    {
+      "rows": 28,
+      "unavailable": [
+        "shortcut.redo",
+        "shortcut.cut",
+        "shortcut.copy",
+        "shortcut.paste",
+        "shortcut.delete",
+        "shortcut.refresh-ctrl-r",
+        "shortcut.commit"
+      ],
+      "withHelp": 14,
+      "withHelpIds": [
+        "shortcut.new",
+        "shortcut.open",
+        "shortcut.print",
+        "shortcut.save-layout",
+        "shortcut.window.schedule",
+        "shortcut.window.project",
+        "shortcut.undo",
+        "shortcut.redo",
+        "shortcut.insert",
+        "shortcut.select-all",
+        "shortcut.schedule",
+        "shortcut.leveling",
+        "shortcut.expand-all",
+        "shortcut.collapse-all"
+      ],
+      "withoutHelpIds": [
+        "shortcut.close-window",
+        "shortcut.refresh",
+        "shortcut.help",
+        "shortcut.documentation",
+        "shortcut.online-help",
+        "shortcut.about",
+        "shortcut.cut",
+        "shortcut.copy",
+        "shortcut.paste",
+        "shortcut.delete",
+        "shortcut.find",
+        "shortcut.find-next",
+        "shortcut.refresh-ctrl-r",
+        "shortcut.commit"
+      ],
+      "id": "01",
+      "name": "F1 lists the whole catalogue with a key for every row and a reason for every unavailable command",
+      "status": "pass",
+      "at": "2026-12-14T20:48:17.801Z"
+    },
+    {
+      "filtered": 1,
+      "restored": 28,
+      "id": "02",
+      "name": "the dialog search narrows the catalogue and clearing it restores every row",
+      "status": "pass",
+      "at": "2026-12-14T20:48:22.073Z"
+    },
+    {
+      "attempts": 2,
+      "trigger": "toolbar.refresh",
+      "repaintAfterMs": 1455,
+      "rowsBeforeRepaint": 28,
+      "rowsAfterRepaint": 1,
+      "hiddenAfterRepaint": 27,
+      "caretRestored": 4,
+      "reopenedRows": 28,
+      "reopenedHidden": 0,
+      "id": "02b",
+      "name": "a background repaint keeps the typed search, its filter and its caret",
+      "status": "pass",
+      "at": "2026-12-14T20:48:37.716Z"
+    },
+    {
+      "selected": 14,
+      "revision": "28→29",
+      "id": "03",
+      "name": "Ctrl+A selects the whole scope and Ctrl+S appends a saved layout revision",
+      "status": "pass",
+      "at": "2026-12-14T20:48:46.593Z"
+    },
+    {
+      "total": 14,
+      "focused": "activity_id",
+      "f5SettledMs": 1666,
+      "f5Writes": 5,
+      "id": "04",
+      "name": "F5 re-reads the project and Insert opens the Add Activity drawer without writing",
+      "status": "pass",
+      "at": "2026-12-14T20:48:53.942Z"
+    },
+    {
+      "bound": "Ctrl+Alt+K",
+      "restored": "—",
+      "reboundAttempts": 1,
+      "id": "05",
+      "name": "Change captures a new chord, persists it across reload and runs the new binding; Reset restores the default",
+      "status": "pass",
+      "at": "2026-12-14T20:49:27.029Z"
+    },
+    {
+      "duplicate": true,
+      "unusable": true,
+      "id": "06",
+      "name": "a duplicate chord and an unusable chord are refused and never stored",
+      "status": "pass",
+      "at": "2026-12-14T20:49:31.132Z"
+    },
+    {
+      "fa": 28,
+      "en": 28,
+      "id": "07",
+      "name": "the dialog localises in fa/RTL at 1280×720 and fits en/LTR at 1920×1080",
+      "status": "pass",
+      "at": "2026-12-14T20:49:39.502Z"
+    },
+    {
+      "exceptions": 0,
+      "consoleErrors": 0,
+      "apiFailures": 0,
+      "id": "08",
+      "name": "the whole run issued no exception, console error or 5xx",
+      "status": "pass",
+      "at": "2026-12-14T20:49:39.502Z"
+    }
+  ],
+  "screenshots": [
+    "01-shortcuts-catalog-en-1440.png",
+    "02-shortcuts-search-en-1440.png",
+    "02b-shortcuts-search-survives-repaint-en-1440.png",
+    "03-insert-add-activity-en-1440.png",
+    "04-shortcut-rebound-en-1440.png",
+    "05-shortcut-refused-en-1440.png",
+    "06-shortcuts-fa-rtl-1280.png",
+    "07-shortcuts-en-1920.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "interactionWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4235/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4235/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4235/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4235/api/projects/preview-rps-01/p6/layouts/project/activity"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4235/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4235/api/projects/preview-rps-01/open"
+    }
+  ],
+  "passed": 9,
+  "failed": 0
+}

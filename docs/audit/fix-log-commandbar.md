@@ -2116,3 +2116,101 @@ with the same cause and owner named.
   the diff, so the Python suite carries from the base under the file-intersection rule. The browser witness stays
   RAM-gated with the schedule-check one (free physical memory 808 MB against this line's 1 500 MB floor).
 
+
+## CB-35 — the shortcuts search survived neither a repaint nor a dismissal (2026-12-15)
+
+- **Authority, and what this unit does not touch**: Help v26 documents the shortcut keys themselves - "Using
+  Shortcut Keys / The following tables list the menu options that have shortcut keys. If an option is not
+  listed, it does not have a shortcut key" (`docs/reference/help/engineering-v26/pages.txt:2215-2217`, TOC
+  entry "Using Shortcut Keys" p.16 at :96). The catalogue CUBI renders from `DESKTOP_SHORTCUTS` is that table
+  and the `ENG-KEY-K0xx` rows are its verdicts; the search box above it is CUBI's own affordance over those
+  documented rows. So this unit adds no command, renames nothing, changes no chord and no availability, and
+  moves no register row. What it fixes is a state defect with two opposite faces: the same typed query could
+  vanish without asking, or refuse to go away.
+- **BEFORE, measured rather than inferred**: at `55ebc80ae^`, `apps/web/src/workspace-desktop-shell.ts:2183`
+  wrote `<input type="search" data-shortcut-search ...>` with no value attribute, and the only place the query
+  lived was the node the `input` listener read at `:3666`, which hid rows in the DOM and recorded nothing. Any
+  `renderDesktopShell` the dialogue did not cause - a layout-revision read-back, a project re-open - therefore
+  rebuilt an empty field over the whole catalogue while the dialogue stayed open, and the rows the query had
+  hidden returned unasked. The second face is the opposite: closing the catalogue is *not* a render. Both the
+  `<form method="dialog">` Close button and Escape only hide the node, so the query and its hidden rows walked
+  into the next `showModal` - witness run 4 caught it in the browser as
+  `ASSERTION_FAILED: reopening kept a stale query "save"`. One path reset nothing, the other reset everything,
+  and the shell's own comment claimed a close always renders, which run 4 disproved.
+- **AFTER** (all in `apps/web/src/workspace-desktop-shell.ts` on `f75c1ca33`): `shortcutSearchByHost` (:2132)
+  is a `WeakMap<HTMLElement, string>`; `recordShortcutSearch` (:2139) is the seam the `input` listener calls
+  (:3745) and `clearShortcutSearch` (:2150) is the single dismissal seam - it drops the record, empties the
+  field, un-hides every `[data-shortcut-row]` and puts `[data-shortcut-empty]` away. The rows are now filtered
+  *while they are built* from the recorded value (:2163) and the field is written with it
+  (`value="${escapeHtml(search)}"`, :2228), so the markup and the filter cannot disagree the way a DOM-only
+  filter could. The caret is read before the write detaches the node (:2314) and re-applied to the rebuilt
+  field with `focus()` + `setSelectionRange` (:2427-2435), because restoring the text but not the caret still
+  leaves the person clicking back into the box. A query belongs to the dialogue open now, so a render
+  arriving with a different one open retires it (:2289), and a capture-phase `close` listener on
+  `[data-desktop-dialog="shortcuts"]` (:3761) covers the dismissal paths that never render - capture because
+  `close` does not bubble.
+- **Negative controls, one in the suite and one in the page**: the DOM test types `a"<b>` and asserts the
+  written markup carries `a&quot;&lt;b&gt;` and never `value="a"<b>` - a typed quote cannot close its own
+  attribute. The browser scenario stamps the live input with `data-cb35-typed` and passes only when that same
+  node is gone after the app's own enabled `[data-desktop-command="workspace.refresh"]` control is clicked, so
+  02b cannot be satisfied by a timing window; when it does pass it reports which trigger it used
+  (`trigger: "toolbar.refresh"`).
+- **Input census for task #18 (reproducible with `cb35-input-census.mjs` on this head)**: `apps/web/src` holds
+  194 non-test modules and 124 typeable `<input>` tags; 100 write their value from a variable at render time.
+  The other 24 are 6 disabled read-outs (`workspace-view.ts:4266-4269,:4275`, `p6-capacity-panel.ts:539`), 4
+  credential/new-record fields where blank is the point (`global-admin.ts:703,:730`,
+  `workspace-administration.ts:5181,:5182`), 2 numeric fields with a fixed `value="0"`
+  (`workspace-view.ts:3753,:7141`), 5 inside `workspace-visual-demo.ts` - a test-only module, since `main.ts:357`
+  imports only the `-route` sibling - and 7 live entry fields in shipped surfaces that depend on an imperative
+  fill rather than the render: `schedule-cycle.ts:1066`, `workspace-view.ts:4612` (reference search),
+  `workspace-dialogs.ts:648` (filter name, filled at :730/:745), `workspace-toolbar-view.ts:789` (custom
+  toolbar name), `p6-capacity-panel.ts:499,:505`, `workspace-tracking-layouts.ts:1711`. Those 7 are the same
+  class as the shortcuts field and stay an open unit: each needs its own proof of when a background render can
+  reach it, and folding seven unproven surfaces into this one would trade a real fix for a claim.
+- **Gates on the final head `f75c1ca33`** (main `486c79486` merged in, so #2459's RTL/LTR work and #2461's
+  CB-32 squash are in the measured tree): `npm test` exit 0 - `tsc -p tsconfig.test.json` clean,
+  `tsx --test src/*.test.ts` 2263 tests / 2263 pass / 0 fail (271 s),
+  `node --test preview-server.test.mjs` 16 / 16 / 0 (2.8 s). The shell suite alone is 75 / 75.
+  `scan-shortcut-catalogue.mjs --check` reports "CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS." and
+  `build-toolbar-parity.mjs --check` reports "toolbar parity matches the register: 139 Help rows,
+  139 verdicts." - both unchanged by this unit, which is the point: no register row moved because no documented
+  command moved. No `.py` file is in the diff, so the Python suites carry from the merged base under the
+  file-intersection rule; CI runs them on the PR head regardless.
+- **Browser witness run 8** (`docs/workspace/evidence/activity-shortcuts-v26-2026-12-15/`, contract
+  `cubi-activity-shortcuts-v26.v1`, `gitHead` = `testedCodeSha` = `f75c1ca33ee15aca3157ee5cb70a0dc6c8cb4417`,
+  captured 2026-12-14T20:47:52Z, 9 scenarios / 9 pass / 0 fail, 0 exceptions, 0 console errors, 0 API failures,
+  8 frames, of which `02-…` and `02b-…` are byte-identical because both end on the filtered dialogue - so 02b's
+  proof is the stamped-node replacement it measures, not a second picture of the same screen):
+  01 catalogue lists 28 rows, 7 unavailable each with a reason, 14 with a Help topic;
+  02 search narrows to 1 row and clearing restores 28;
+  **02b** the repaint half plus the dismissal half in one scenario - 28 rows before, the app's own Refresh
+  control clicked while "save" is typed, after the repaint (`repaintAfterMs` 1455, `attempts` 2) the rebuilt
+  field still holds the query, 1 row visible and 27 hidden, `caretRestored` 4 (the caret sits after the typed
+  word, not in front of it); closing and reopening then gives `reopenedRows` 28 with `reopenedHidden` 0, which
+  is the `close` listener retiring the query; the scenario names its trigger (`toolbar.refresh`) and its
+  attempt count rather than hiding them;
+  03 Ctrl+A selects 14 activities and Ctrl+S appends layout revision 28→29;
+  04 F5 re-read settles (`f5SettledMs` 1666, `f5Writes` 5) and Insert focuses `activity_id` among 14 activities
+  having issued no write; 05 a captured chord binds (`Ctrl+Alt+K`), survives reload, and Reset restores `—`;
+  06 a duplicate and an unusable chord are both refused and never stored; 07 fa/RTL 1280×720 and en/LTR
+  1920×1080 both render all 28 rows - which re-witnesses this dialogue against main's #2459 RTL change;
+  08 the run-wide cleanliness assertion.
+  RAM: free physical memory read 1653 MB when the watch fired, 1495 MB in the pre-launch sample (5 MB under
+  this line's 1 500 MB floor) and 1657 MB at exit; the run was clean end to end, so it is recorded as measured
+  instead of re-run for a tidier number.
+- **Harness repairs the witness forced, each with its root cause - measurement, never the product rule**:
+  run 4 failed 02b on the real product gap above. `1a74392ad` - scenario 04 measured Insert while F5's
+  `/api/projects/<id>/open` re-read was still in flight and reported `Insert issued writes: [POST /open]`
+  (and, one run earlier, `Insert focused ""` because focus was landing on a node being rebuilt); the run now
+  drains the request stream to a quiet window through `Network.requestWillBeSent` / `loadingFinished` /
+  `loadingFailed` and asserts the drain settled before it presses the key, so "Insert writes nothing" is
+  scored on its own terms. `86db5b689` - 02b used to provoke the repaint with a Ctrl+S chord whose success
+  depended on selection state, and run 7 failed with "no repaint replaced the dialog node in 3 attempts"; it
+  now clicks the app's own enabled Refresh control after typing, drains, and requires the stamped node to be
+  gone. Run 8 needed both repairs and still reported `attempts: 2`, which is why the count is in the artifact.
+- **Bundle gate** (`npm run build` exit 0 at 00:08, then content read from disk *and* from the served
+  document, because mtime alone has lied here before): `clearShortcutSearch` 2/2, `recordShortcutSearch` 2/2,
+  `shortcutSearchByHost` 6/6 (disk/served) in `dist/web/src/main.bundle.js`, served 200 at 5 465 532 bytes;
+  the CB-34 removal is in the same bundle (`id: "admin.currencies"` 1/1, `id: "enterprise.currencies"` 0/0),
+  and `apps/web/public/styles.css` 543 556 bytes with sha256 prefix `2a27fd9f925419f227a94860` is byte-identical
+  to the served `/styles.css`.
