@@ -163,11 +163,25 @@ so a probe of `/api/health/ready` migrates too.
   @`boot-witness-redesign-1797226846.json` `scenario_A.boot1` /
   `ledger_after_boot1` for the savepoint shape and
   @`boot-witness-autocommit-1797226757.json` `C_boot1` / `C_ledger` for the
-  autocommit shape). The live production schema answered `{"version": 51,
-  "tables": 156}` at the 2026-12-14 08:21:27Z read - the two extra tables are the
-  out-of-registry summarize tables of the 2026-12-14 02:25Z authorized DDL
-  (@`production-ledger-state-pre-step52-1797236486.json`,
-  @`health-post-landing-2441.json`).
+  autocommit shape). The live production schema answered `{"version": 52,
+  "tables": 156}` at the 2026-12-14 15:09:24Z readiness read on
+  `dpl_CZyNsjEcQcjUBw7qvDuDHfDjY82X` (@`serve-witness-2455-1797260936.json`): step 52
+  landed that morning in `c467eb919` (#2447), and the two extra tables over a fresh
+  registry's 154 are the out-of-registry summarize tables of the 2026-12-14 02:25Z
+  authorized DDL (@`production-ledger-state-pre-step52-1797236486.json`,
+  @`health-post-landing-2441.json`). The same payload reports one entry under
+  `schema.drift.revision` - step 5 `project-lifecycle`, `recorded_revision` 1 against
+  `registry_revision` 2, checksums `fd930754ba53` and `31e9fec9fa71` - and that entry is
+  permanent: a version the ledger holds never re-runs (:1776-1778), and :1729-1744 sorts
+  exactly this shape into `revision` rather than `checksum`. It does not mean the bump's
+  additive object is missing. `1fbc81625` added steps 14 and 15 beside the bump, and step
+  14's body creates `cubi_reference_project` (:1144-1149, then
+  `reference_postgres.py:277-280` and `postgres_project_lifecycle.py:121`), so a database
+  recorded through step 13 receives the table on its next boot while the entry stays open
+  (@`revdrift-witness-1797260751.json`, scenario B). The genuinely-missing shape is
+  distinguishable from outside, because production reports an empty `structural` bucket and
+  `recorded_hash` equal to `current_hash`, and both differ once an object has actually
+  vanished (same artifact, scenario C). See the 2026-12-14 14:21Z -> 15:10Z row.
 
 Run it explicitly with `python scripts/provision_workspace.py init`. The exact
 Supabase/Vercel procedure, including DSN shape, backup and count checks, is in
@@ -225,8 +239,13 @@ The password must be at least 12 characters. It is hashed with scrypt
   `viewer` lacks `PROJECT_WRITE`/`PROJECT_ADMIN`.
 - `/login` is static and is served with `Cache-Control: no-store`,
   `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and
-  `Referrer-Policy: no-referrer`, so the sign-in document is never cached or
-  framed.
+  `Referrer-Policy: no-referrer`, so the sign-in document is not stored by the
+  client and cannot be framed. Those headers do not stop Vercel's edge from
+  storing it and re-serving it: cold-to-warm at 13:52Z on 2026-12-14 gave
+  `MISS age=0` then `HIT age=77/79/83` for three distinct query values and the
+  plain path under one `ETag`, no `Vary`, and a two-segment `x-vercel-id`
+  (@`login-edge-cache-witness-1797256324.json`; see the 2026-12-11 -> 2026-12-12
+  Session and security model row and the 2026-12-14 13:52Z row below).
 - Liveness (`/api/health/live`) never opens a database connection; readiness
   (`/api/health/ready`) performs its own `SELECT 1` and reports
   `503 not_ready` instead of raising. A database outage returns
@@ -4365,7 +4384,10 @@ which resolve on that origin to 200 at 230,413 B and 253,596 B `application/java
 bundle contains a single absolute `https://` host (0 `onrender.com`, 0 `vercel.app`,
 `absolute_https_urls: 0`), and that origin's `/api/health/ready` and `/api/session` answer 404 at 79 B
 `text/plain` (@`short-domain-app-shell-1797250912.json`, reads 12:21:52Z to 12:21:58Z). A response header
-of `Age: 95310` with `X-Vercel-Cache: HIT` says the same 1,723 B document has been served for 26 h.
+of `Age: 95310` with `X-Vercel-Cache: HIT` was published here as saying the same 1,723 B document
+has been served for 26 h; the 2026-12-14 13:52Z row below measures `age` across reads and shows
+both halves of that sentence were wrong: the value is in no committed artifact, and `age` is a
+distance from the cached entry's own `last-modified`, not a duration of service.
 So the workspace-titled page on that name cannot reach this backend at all, and the earlier note that
 it redirects visitors to Render is not supported by these bytes - it is the static landing deployment
 answering with its own shell for an unknown path.
@@ -4425,3 +4447,231 @@ deletion the tool's permission classifier refuses. Scratch files the instruments
 (`alias-ls-raw.json`, `short-app.html`, `shell-bundle.tmp`, `probe-hdr-*.txt`) are in the evidence
 directory, outside the repository, and no secret, DSN or credential value appears in any artifact
 cited from this row - deployment ids, hostnames, byte counts, hashes and versions only.
+
+## 2026-12-14 13:52Z -> 13:56Z — the two findings left uncorrected are closed: `/login` is uncached by the client and stored by the edge, and an `Age` header is a timestamp difference, not a duration
+
+**What was open, and why a row was not enough.** `## Session and security model` bullet 7 ended "so
+the sign-in document is never cached or framed". The 2026-12-11 09:08Z -> 2026-12-12 00:15Z row
+measured four `/login` reads answering `x-vercel-cache: HIT` under `cache-control: no-store`,
+captured a cold-to-warm pair at 08:26Z-08:32Z on 2026-12-13, and closed with "Recommendation, not
+applied: the clause should read 'not cached by the client'". The recommendation had never been
+applied to the head section. The second finding is this line's own: the row landed at 08:50Z today
+turned one header pair into "the same 1,723 B document has been served for 26 h". Both are corrected
+below, in place, against one fresh witness.
+
+**Instrument, and the three controls that had to fire.** `login-edge-cache-witness.py` issued eleven
+anonymous GETs between 13:52:04Z and 13:55:39Z, read full headers plus whole bodies to disk, hashed
+them, and wrote nothing outside @`login-edge-cache-witness-1797256324.json`. A "no difference" answer
+is worthless unless the comparator can see a difference, so the instrument plants its own checks,
+and all three are true in the artifact: `/api/health/live` answered MISS with a three-segment
+`x-vercel-id` (`fra1::iad1::v95pc-1797256537150-c77960d489be`), so the segment counter does separate
+a compute hop from a static answer; the byte comparator reported `apps/web/index.html` (4,167 B,
+sha256[:12] `6b3587d7375a`) as different from the served `/login`, so the identity verdict below is
+not vacuous; and every read returned a non-empty body. `pass` is true.
+
+**`/login` on the alias that follows main, cold to warm inside one round.** The first read of a
+never-issued query value answered 200 at 22,054 B, `x-vercel-cache: MISS`, `age: 0`, with `date` and
+`last-modified` both 13:52:10Z. Seventy-five seconds later three further reads - a second unique
+query value, the plain path, a third unique value - answered 200 `HIT` at `age` 77, 79 and 83. All
+four carried `cache-control: no-store`, all four carried `etag`
+`"df5323ca2a036da8d499657a6f81901b"` and no `vary`, all four were 22,054 B with sha256[:12]
+`d9c226465e6e`, and all four had a two-segment `x-vercel-id`: `fra1::z4d9k-...`, `fra1::hvcrg-...`,
+`fra1::8dglr-...`, `fra1::zn7nd-...`. Four distinct request URIs therefore resolved to one stored
+object, answered without crossing a function, and the served bytes are the committed file - equal
+to `git show HEAD:apps/web/login.html` (blob `87aaf6b849`), which is the same blob on `origin/main`
+`14f229382`. The head-section clause now says what the measurements say: `no-store` is the browser
+contract, and it does not stop the platform from storing the sign-in document and re-serving it,
+with the query string outside the cache key.
+
+**What `Age` reports, measured across reads rather than inferred from one.** On the short domain's
+`/app`, three reads at 13:54:26Z, 13:55:29Z and 13:55:33Z (the last with a unique query value) all
+answered 200 `HIT`, 1,723 B, `cache-control: public, max-age=0, must-revalidate`, one `etag`
+`"42c390849584c6d372d80e54dd52de47"`, one sha256[:12] `0e9e519c9969`, and `age` 101,064, 101,127 and
+101,131. The gap between the first two reads was 63 s and the `age` difference was 63 s, so `age`
+advances with the wall clock; and on all three, `date - age` equals that entry's `last-modified`
+(`Sun, 13 Dec 2026 09:50:02 GMT`) to the second. The identity is not a coincidence of this run. Nine
+static reads already cited in this document satisfy it: @`alias-recheck-0095.json` at 09:52Z on
+2026-12-13 gives short `/` 238,971 against `last-modified` 2026-12-10T15:29:34Z (one second off),
+short `/app` 149 against 09:50:02Z, project-domain `/` 234,900 against 2026-12-10T16:37:32Z,
+project-domain `/login` 209,479 against 2026-12-10T23:41:14Z, and git-main `/` and `/login` 147 and
+125 against 09:50:16Z and 09:50:39Z; @`alias-recheck2-0096.json` gives short `/app` 633 at
+10:00:35Z the same morning, and 10:00:35 minus 633 is again exactly 09:50:02Z. Every three-segment
+compute answer in the same reads reports `age: 0` with no `last-modified`.
+
+**So an `age` value is the distance from a stamp, and a stamp moves while the object does not.** The
+proof is in artifacts this register already carries. `etag` `"df5323ca2a036da8d499657a6f81901b"`
+with sha256[:12] `d9c226465e6e` - one byte-identical document - appears at `last-modified`
+2026-12-11T23:20:29Z with `age` 88 to 93 @`login-cachekey-2321.json`, at `last-modified`
+2026-12-13T08:26:37Z with `age` 0, 1, 3 and 124 @`login-edge-0088.json` and 338, 343, 352
+@`login-edge2-0089.json`, and at `last-modified` 2026-12-14T13:52:10Z with `age` 0 then 77 to 83
+today. Three fills, one object, three different `age` clocks. Reading a single `Age` as "this has
+been served for N hours" therefore overstates it: a refill resets the counter without changing a
+byte, and nothing in the header pair distinguishes the two cases.
+
+**The sentence this row wrote at 08:50Z, corrected in place.** Two defects, both disclosed rather
+than quietly edited. First, the figure `95310` appears in no committed artifact: the instrument that
+sentence cites, @`short-domain-app-shell-1797250912.json`, records `http`, `wire_bytes`,
+`content_type`, `seconds`, `read_utc`, `bytes_read`, `title`, `script_srcs` and
+`absolute_urls_in_html`, and no response headers at all. The value came from a console read during
+that round and was published without a home. Second, the reading itself was wrong by the paragraph
+above. The sentence now names the measurement instead of the inference. What the evidence does
+support is narrower and still carries the paragraph's point: one 1,723 B object with one `etag` and
+one sha256 answered from the edge cache at 09:52Z and 10:00Z on 2026-12-13 and again at 13:54Z to
+13:55Z on 2026-12-14, its `age` clock stamped 2026-12-13T09:50:02Z, so that name served the same
+stale workspace shell across a 28 h window and cannot reach this backend at all - which is what the
+row was arguing when it claimed a duration.
+
+**Alias topology re-checked in the same minute, and one instrument field to read carefully.** The
+pinned project hostname answered `/login` at 22,076 B with `etag`
+`"c528c8612d2610086025c853f366faf2"` and `last-modified` 12:14:46Z, `HIT` at `age` 5,930 then 5,973 -
+a different build's document from main's 22,054 B, so every byte claim above is about the git-main
+alias alone and about that origin only. Naming caution inside the new artifact: its `served_commit`
+field is the witness clone's own HEAD (`9bab28370`, the merged head of #2452), not the commit of the
+deployment that answered. What lets the claim speak for main's build is blob identity - `87aaf6b849`
+is the same blob at `9bab28370` and at `origin/main` `14f229382` - and the commit behind each
+hostname is read separately from Vercel's own records in @`alias-deployment-map-1797257114.json`,
+which resolves the git-main alias to `dpl_G8ZDiWEd9jr4VuBgf4VZjHtz47nu`
+(`cubi-web-preview-hj8sflliu-...`), `target=production`, Ready, created 13:28:10Z, commit
+`14f229382` on `main`. That is main's tip at the minute of the reads, so the cold-to-warm pair above
+was taken against the production build that serves main, and the deployment id, target and creation
+time come from the CLI rather than from a hostname. The same read reproduces the rest of the map a
+third time: the pinned project hostname resolves to `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV`
+(`…-2y8d6xaco-…`), `target=preview`, Ready, created 2026-11-22T05:19:08Z, and the short domain to
+`dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` (`…-qkm0lkylp-…`), `target=production`, Ready, created
+2026-11-13T15:44:27Z - the two deployments the 08:50Z row named, unchanged.
+
+**Every number in this row is re-looked-up where it says it came from.** Because the defect being
+corrected is a figure with no artifact behind it, the row was not committed until each published value
+was read back out of the named JSON: 73 claims, zero failures, verdict `ALL-FIGURES-NAMED`
+@`verify-row-figures-1797257863.json`. It carries its own negative control - the four `/login` ages
+compared against a list with 83 replaced by 99 must be false, and is - and it records the one exclusion
+it needs: the verifier's own output files name 95310 as the string they search for, so
+`verify-row-figures-*.json` is excluded from that search by name and the exclusion is written into the
+artifact rather than hidden.
+
+**Constraints held.** Eleven `curl` GETs with no cookie jar and no `Origin` header, redirects not
+followed, plus `vercel inspect` and `vercel ls` read commands; no POST, no DDL, no alias assignment,
+no domain, environment or deployment-setting change, and no production write of any kind. The `.env`
+files under `cubi-e2e-secrets` remain untouched and are declared again, including
+`vercel-env/.env.production-witness` and `.env.local`, whose deletion the tool's permission
+classifier refuses. No secret, DSN or credential value appears in any artifact cited from this row:
+hostnames, deployment ids, byte counts, hashes, header names and versions only. This branch changes
+`docs/deploy/PRODUCTION_VERCEL.md` only, and the Vercel build quota stays an external blocker: no
+code changed for it. The canonical-origin choice remains the owner's and this row does not narrow
+it - the corrected `age` reading removes one argument from the cost list, not the decision.
+
+## 2026-12-14 14:21Z -> 15:10Z — #2455 gate, landing and served numbers, and the single `schema.drift.revision` entry the document carried as an asymmetry is now measured: it is a permanent report of the additive-change bump in `1fbc81625`, and the object it names reached this database through step 14 of the same commit
+
+**What this row closes, and with which read.** PR #2455 (head `ea22d5eec`) was merged as the squash
+`7ecb56a1d` at 14:40:53Z. @`pr-gate-2455-1797260455.json` stores the four check-run reads the decision
+rested on, straight from `GET /repos/{repo}/commits/{sha}/check-runs`: the gated head carried 7 rows,
+`pending: []` and `non_success: []` across the window 14:21:39Z -> 14:35:42Z; the landed squash 8 rows,
+all completed; its parent `645fdb482` 11 rows and the main tip at the gate read `de97d2fff` 12 rows, all
+completed with `success`. Main moved twice while the gate ran (the landed commit's own ancestry read from git: `de97d2fff` ->
+`fcafb8317` -> `645fdb482`), so the pre-merge base is read from that parent rather than assumed.
+@`landing-proof-2455-1797259584.json` proves the landing the way a squash requires - 15 checks, 0
+failed: the landed commit has one parent, its subject names #2455, `git diff --name-only 645fdb482
+7ecb56a1d` is exactly `docs/deploy/PRODUCTION_VERCEL.md`, the landed blob of that file is
+`9aa74787633918935341faa43cbd39f40789412d` and equals the gated head's blob, its tree equals
+`git merge-tree --write-tree 645fdb482 ea22d5eec`, the gated head is *not* an ancestor of main (the
+fact that makes an ancestor test read false here), and the comparator is shown to be able to fail: the
+same identity test against the pre-merge main blob reads false. Content re-checked on the landed tree:
+4,547 lines, 36 `## 2026-` rows, 0 `###` headings, LF-only.
+
+**Served, with the limit stated.** @`serve-witness-2455-1797259898.json` (reads stamped
+14:52:00Z-14:52:43Z) and @`serve-witness-2455-1797260936.json` (15:09:08Z-15:09:38Z) resolve the alias
+that follows main to `dpl_CZyNsjEcQcjUBw7qvDuDHfDjY82X` (`…-c2aefa5ak-…`), `target=production`,
+`Ready`, created 14:39:16Z, commit `645fdb482ecb99c2421488d3f84c2dcfe2641f6a` on `main` - the pre-merge
+parent. Both artifacts record `alias_commit_is_the_landed_squash: false` over a 20-deployment listing, so
+this row does not claim a build of its own commit; what it claims is narrower and provable: `git diff --name-only
+645fdb482 7ecb56a1d` is the register file alone, so every *served* byte of that build is main's tip byte,
+and the read confirms it - `/login` 200, 22,054 B, sha256[:12] `d9c226465e6e`, `etag`
+`"df5323ca2a036da8d499657a6f81901b"`, equal to `git show 7ecb56a1d:apps/web/login.html` (blob
+`87aaf6b8494c7ce1e62ae7dd6c4a7835c660c131`), MISS `age=0` in the first minute and HIT `age=1021` in the
+second under `cache-control: no-store`, two-segment `x-vercel-id`, while `/api/health/live` answered with
+three segments. That pair is the correction #2455 published, observed again on the build that serves
+main.
+
+**The asymmetry, quoted from the live payload.** Both readiness reads above answered `status: ready`,
+`schema.version: 52`, `schema.tables: 156`, `pool: {"idle": 1, "live": 1, "max": 2, "pooled": 1}` and a
+`drift` object whose `structural`, `checksum` and `body` lists are empty, whose `policy` is `report`,
+whose `recorded_hash` equals its `current_hash` at `421eb7f3d904642b`, and whose `revision` list holds
+exactly one entry: `{"version": 5, "recorded_name": "project-lifecycle", "registry_name":
+"project-lifecycle", "recorded_checksum": "fd930754ba53", "registry_checksum": "31e9fec9fa71",
+"recorded_revision": 1, "registry_revision": 2}`. The document has named that entry three times as an
+open asymmetry and never measured what it costs. `## Schema migrations` is where the cost belongs.
+
+**What the entry is, read off the code.** Step 5 is the registry's only step above revision 1
+(`migrations.py:1402`), and 52 is the registry size (`:1394`). A recorded step is classified by
+`:1729-1744`: same name, a recorded revision below the registry's, and a recorded checksum equal to
+`_step_checksum_at(step, row.revision)` (`:152`) puts it in `revision`, anything else in `checksum`.
+Only versions the ledger does not hold execute (`:1776-1778`), and the row is written with the revision
+current at apply time (`:1784-1789`), so a bump never reaches a database that recorded the step earlier.
+`_step_checksum_at` at revisions 1 and 2 hashes to `fd930754ba53` and `31e9fec9fa71` - the two values
+production publishes - which is the whole content of the entry: `1fbc81625` raised step 5 from 1 to 2
+under the additive-change rule, and this ledger row was written while the registry still said 1.
+
+**The measurement, on a local throw-away Postgres 16.** @`revdrift-witness-1797260751.json`, 35 checks,
+0 failed and all four verdict keys (`entry_explained`, `arrives_through_step_14`, `never_re_runs_step_5`,
+`production_shape_is_B_not_C`) true, run against the landed tree `7ecb56a1d` (`migrations.py` blob
+`42fdb0b1a6`), three databases created and dropped by the instrument. Scenario A, a modern database:
+52 steps applied in 6.37 s to 154 tables, step 5 recorded at revision 2 with body hash `9b2a3918115b`,
+second boot 0 applied and `drift` absent entirely - the bump is invisible to a database that recorded the
+new revision. Scenario B, a pre-`1fbc81625` ledger: 13 steps applied, then step 5's row rewritten to
+revision 1 with the checksum the registry carried at revision 1 and `cubi_reference_project` dropped (the
+current step-5 body creates that table, so a database stamped at revision 1 never had it). One boot then
+applies steps 14-52 - 39 steps in 1.65 s, `failed: []` - and step 14's body (`migrations.py:1144-1149`
+-> `reference_postgres.py:277-280` -> `postgres_project_lifecycle.py:121`) creates the registry table.
+Step 5's recorded revision stays 1, and the settled boot reproduces production field for field:
+`structural`, `checksum` and `body` empty, `recorded_hash` equal to `current_hash` at
+`ecb09daab5aff8af`, and a `revision` list holding that one entry, byte-equal to production's.
+Scenario C, the state production is *not* in: same legacy identity with steps 14-52 already recorded,
+the table dropped - the boot applies nothing, the table stays absent, `structural` becomes non-empty,
+`recorded_hash` `ecb09daab5aff8af` no longer equals `current_hash` `4d3166f6fcf4b365`, and
+`PostgresProjectRepository.list_for_user` raises `UndefinedTable:42P01`.
+
+**So production has the table, and two independent reads say so.** `cubi_reference_project` is not an
+optional name on that path: the project-list query unions it in unconditionally
+(`postgres_project_lifecycle.py:221-234`, same for the owner list at :264-278), the service and route
+that answer `GET /api/projects` wrap no `except` around it (`project_lifecycle.py:767-775`,
+`project_lifecycle_routes.py:1422-1431`), so a missing table would raise through 42P01 and answer 500.
+Instead, the authorized `GET /api/projects` inside a live production session at 21:14:43Z on 2026-12-13
+answered 200 with `{"projects": []}` and a three-segment `x-vercel-id`
+(@`prod-summarize-witness-1797196471.json` `steps.projects_get`) - the query ran. And the fingerprint
+half is visible from outside without a session: scenario C is the only one of the three whose
+`recorded_hash` differs from its `current_hash`, and production's two are equal
+(`421eb7f3d904642b`), with `structural: []`. Reading the single revision entry as "an additive migration
+production never received" is therefore wrong on both signals; the entry is the registry reporting a
+bump it cannot re-apply, which is the behaviour #2441 chose on purpose.
+
+**What remains unproven from outside, and what it would cost.** Which run created the table on this
+database - step 14's first execution after `1fbc81625` deployed, as in scenario B, or a later reference
+import calling `initialize_reference_postgres_schema` (`reference_postgres.py:300-304`) - is a fact about
+`applied_at` in `cubi_schema_migration`, and no anonymous read exposes ledger timestamps; readiness
+gives version, table count and drift only. Naming it needs one authenticated query against the ledger,
+which this line does not run unasked. The claim this row makes does not depend on the answer.
+
+**Controls that had to fire.** `_step_checksum_at` at a planted revision 3 must not equal the recorded
+checksum, and does not; scenario B's project list must execute and scenario C's must raise 42P01, so the
+200 read above carries meaning; the drift comparison must be able to fail, which C's non-empty
+`structural` and unequal hashes demonstrate against B's emptiness; the served `/login` comparator re-checked
+`apps/web/index.html` as a different file. The gate census, the landing proof and the served witness were
+each read from a fresh API call at the minute they are quoted from, not carried over from the last row.
+
+**The living clause stamped.** `## Schema migrations` said the live production schema answered
+`{"version": 51, "tables": 156}` at the 2026-12-14 08:21:27Z read. Step 52 landed later that morning
+(`c467eb919`, #2447) and both reads above answer 52, so the clause now carries `{"version": 52,
+"tables": 156}` with the `health_ready` read stamp behind it (`2026-12-14T15:09:24Z` on
+`dpl_CZyNsjEcQcjUBw7qvDuDHfDjY82X`), the reason the 156 exceeds a fresh registry's 154 (the two
+out-of-registry summarize tables of the 2026-12-14 02:25Z authorized DDL), and one added clause
+recording what the single `revision` entry is and that it does not mean the registry table is absent.
+
+**Constraints held.** No production write of any kind: three `curl`-free anonymous GETs and `vercel
+inspect` / `vercel ls` reads, plus `gh api` reads, and local-only database work - `CREATE DATABASE`,
+`DROP DATABASE`, one `DROP TABLE` and one `UPDATE` inside a throw-away cluster on loopback with `trust`
+auth, so the DSN carries no secret. Nothing was migrated, assigned or altered on the deployed database,
+and no credential, DSN or row value appears in any artifact cited here: names, counts, hashes, states
+and header values only. `cubi-e2e-secrets` `.env` files remain untouched and are declared again,
+including `vercel-env/.env.production-witness` and `.env.local`, whose deletion this tool's permission
+classifier refuses. The Vercel build quota stays an external blocker and no code changed for it; the
+canonical-origin choice stays the owner's.

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   DEFAULT_PAGE_SETUP,
   PAGE_SETUP_PAPER_MM,
+  PAGE_SETUP_PRINT_DEFAULTS,
   PAGE_SETUP_PRINT_TARGET,
   PAGE_SETUP_PRINT_TARGETS,
   PAGE_SETUP_SIZES,
@@ -13,17 +14,22 @@ import {
   formatPageSetupBandReadout,
   formatPageSetupLabel,
   formatPageSetupScalingLabel,
+  isDefaultPageSetupOptions,
+  isPageSetupIsoDay,
   pageSetupBandCss,
   pageSetupBandGeometry,
   pageSetupBandHeightOptions,
   pageSetupBandMarkup,
   pageSetupCss,
   pageSetupIncludeOnOptions,
+  pageSetupPrintAvailability,
   pageSetupStorageKey,
   paperSizeDimensions,
   parsePageSetup,
   readPageSetup,
   readPageSetupForm,
+  resolvePageSetupPrint,
+  resolvePageSetupTimescaleWindow,
   resolvePrintZoom,
   writePageSetup,
   type PageSetup,
@@ -639,5 +645,217 @@ test("the band geometry is reported in millimetres, including when it crosses th
   assert.equal(pageSetupBandGeometry("header", undefined, margins), null);
   // The select is Help's list of inch values, and it spans the band the module accepts.
   assert.deepEqual(pageSetupBandHeightOptions(), [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]);
+});
+
+// CB-31 — the Options tab (`pages.txt:33649-33682`). The corpus names no date kinds ("the type of
+// date or a custom date", `:33650-33651`); the four offered kinds are the charter's DOCUMENTED
+// DIVERGENCE 1, and the shipped print marks are its DOCUMENTED DIVERGENCE 2.
+
+test("CB-31: a drifted Options block is rejected whole, never printed half", () => {
+  const raw = (): Record<string, unknown> => JSON.parse(JSON.stringify(DEFAULT_PAGE_SETUP));
+  // A record written before this tab existed reads back as the same record: the block's absence is
+  // the shipped defaults, not a defect.
+  assert.equal(parsePageSetup(raw())!.options, undefined);
+  // The print block is a partial record by design - only the keys the user moved are stored.
+  const partial = raw();
+  partial.options = { print: { gridLines: false } };
+  assert.deepEqual(parsePageSetup(partial)!.options, { print: { gridLines: false } });
+  for (const options of [
+    { timescaleStart: { kind: "custom", date: "2026-02-30" } }, // not a real calendar day
+    { timescaleStart: { kind: "data-date", date: "2026-01-01" } }, // a named kind carries no day
+    { timescaleFinish: { kind: "sidereal" } }, // not one of the offered kinds
+    { print: { gridColumn: true } }, // drifted print key
+    { print: { gridLines: "off" } }, // not a boolean
+    { breakPageEveryGroup: "on" }, // not a boolean
+  ]) {
+    const drifted = raw();
+    drifted.options = options;
+    assert.equal(parsePageSetup(drifted), null, JSON.stringify(options));
+  }
+});
+
+test("CB-31: a custom date is a real calendar day in ISO form", () => {
+  assert.equal(isPageSetupIsoDay("2026-02-28"), true);
+  assert.equal(isPageSetupIsoDay("2026-02-29"), false, "2026 is not a leap year");
+  assert.equal(isPageSetupIsoDay("2024-02-29"), true);
+  assert.equal(isPageSetupIsoDay("2026-13-01"), false);
+  assert.equal(isPageSetupIsoDay("2026-3-1"), false, "ISO form only");
+  assert.equal(isPageSetupIsoDay(20260228), false);
+});
+
+test("CB-31: the form reader keeps the stored choice unless the control speaks", () => {
+  // A half-filled custom date is not a choice (`:33654-33658`) - the stored bound stays.
+  const previous = { ...DEFAULT_PAGE_SETUP, options: { timescaleStart: { kind: "data-date" as const } } };
+  const halfFilled = new FormData();
+  halfFilled.set("pageSetupTimescaleStartKind", "custom");
+  halfFilled.set("pageSetupTimescaleStartDate", "2026-02-30");
+  assert.deepEqual(readPageSetupForm(halfFilled, previous).options?.timescaleStart, { kind: "data-date" });
+  // A real custom day stores; a named kind stores with no day of its own.
+  const custom = new FormData();
+  custom.set("pageSetupTimescaleStartKind", "custom");
+  custom.set("pageSetupTimescaleStartDate", "2026-02-28");
+  assert.deepEqual(readPageSetupForm(custom, DEFAULT_PAGE_SETUP).options?.timescaleStart, { kind: "custom", date: "2026-02-28" });
+  const named = new FormData();
+  named.set("pageSetupTimescaleStartKind", "project-start");
+  assert.deepEqual(readPageSetupForm(named, DEFAULT_PAGE_SETUP).options?.timescaleStart, { kind: "project-start" });
+  // A control the current view disables submits nothing and keeps the stored value - clearing the
+  // Gantt in a Gantt layout and then switching to a table-only layout must not write it away.
+  const kept = { ...DEFAULT_PAGE_SETUP, options: { print: { ganttChart: false } } };
+  assert.deepEqual(readPageSetupForm(new FormData(), kept).options?.print, { ganttChart: false });
+});
+
+test("CB-31: a cleared type is the unbounded default and cannot resurrect the old bound", () => {
+  const cleared = new FormData();
+  cleared.set("pageSetupTimescaleStartKind", "");
+  // Explicitly cleared while other marks moved: the null is stored next to them.
+  const previous = {
+    ...DEFAULT_PAGE_SETUP,
+    options: { timescaleStart: { kind: "data-date" as const }, print: { gridLines: false } },
+  };
+  assert.deepEqual(readPageSetupForm(cleared, previous).options, {
+    timescaleStart: null,
+    print: { gridLines: false },
+  });
+  // Cleared with nothing else moved: the record shrinks to no options at all.
+  const onlyBound = { ...DEFAULT_PAGE_SETUP, options: { timescaleStart: { kind: "data-date" as const } } };
+  assert.equal(readPageSetupForm(cleared, onlyBound).options, undefined);
+  // An untouched tab cannot grow the record: checkboxes at their shipped marks store nothing.
+  const untouched = new FormData();
+  untouched.append("pageSetupPrintActivityTable", "off");
+  untouched.append("pageSetupPrintActivityTable", "on");
+  untouched.append("pageSetupPrintAllColumns", "off");
+  untouched.append("pageSetupPrintGridLines", "off");
+  untouched.append("pageSetupPrintGridLines", "on");
+  untouched.append("pageSetupPrintGanttChart", "off");
+  untouched.append("pageSetupPrintGanttChart", "on");
+  untouched.append("pageSetupPrintProfile", "off");
+  untouched.append("pageSetupPrintProfile", "on");
+  untouched.append("pageSetupPrintSpreadsheet", "off");
+  untouched.append("pageSetupPrintSpreadsheet", "on");
+  untouched.append("pageSetupPrintTraceLogic", "off");
+  untouched.append("pageSetupPrintTraceLogic", "on");
+  assert.equal(readPageSetupForm(untouched, DEFAULT_PAGE_SETUP).options, undefined);
+  assert.equal(isDefaultPageSetupOptions({ print: { ...PAGE_SETUP_PRINT_DEFAULTS } }), true);
+  // One mark moved is the only key stored.
+  const moved = new FormData();
+  moved.append("pageSetupPrintGridLines", "off");
+  assert.deepEqual(readPageSetupForm(moved, DEFAULT_PAGE_SETUP).options, { print: { gridLines: false } });
+});
+
+test("CB-31: only getAll tells the ticked checkbox from the unticked one", () => {
+  const previous = { ...DEFAULT_PAGE_SETUP, options: { print: { gridLines: false, ganttChart: false } } };
+  const ticked = new FormData();
+  ticked.append("pageSetupPrintGridLines", "off"); // the hidden pair's first value
+  ticked.append("pageSetupPrintGridLines", "on");
+  assert.deepEqual(
+    readPageSetupForm(ticked, previous).options?.print,
+    { gridLines: true, ganttChart: false },
+    "the ticked box wins; the key the disabled control kept stays",
+  );
+  const unticked = new FormData();
+  unticked.append("pageSetupPrintGridLines", "off");
+  assert.deepEqual(readPageSetupForm(unticked, previous).options?.print, { gridLines: false, ganttChart: false });
+  // Break Page Every Group (`:33680-33681`) follows the same hidden pair.
+  const breakOn = new FormData();
+  breakOn.append("pageSetupBreakPageEveryGroup", "off");
+  breakOn.append("pageSetupBreakPageEveryGroup", "on");
+  assert.deepEqual(readPageSetupForm(breakOn, DEFAULT_PAGE_SETUP).options, { breakPageEveryGroup: true });
+  const breakOff = new FormData();
+  breakOff.append("pageSetupBreakPageEveryGroup", "off");
+  assert.equal(readPageSetupForm(breakOff, DEFAULT_PAGE_SETUP).options, undefined, "off is the shipped position");
+});
+
+test("CB-31: the Timescale window resolves each bound to a day floor or day ceil", () => {
+  // A Start bound is the first millisecond of its day and a Finish bound the last - a Finish of
+  // "2026-03-07" includes the data of March 7 (`:33654-33658`).
+  const window = resolvePageSetupTimescaleWindow({
+    timescaleStart: { kind: "custom", date: "2026-03-05" },
+    timescaleFinish: { kind: "custom", date: "2026-03-07" },
+  })!;
+  assert.equal(window.start?.ms, new Date(2026, 2, 5).getTime());
+  assert.equal(window.start?.date, "2026-03-05");
+  assert.equal(window.start?.basis, "custom");
+  assert.equal(window.finish?.ms, new Date(2026, 2, 7, 23, 59, 59, 999).getTime());
+  assert.equal(window.finish?.date, "2026-03-07");
+  // The named kinds resolve against the project data the caller holds.
+  const context = {
+    projectStartMs: new Date(2026, 0, 15, 13, 30).getTime(),
+    projectFinishMs: new Date(2026, 1, 20, 6, 15).getTime(),
+    dataDateMs: new Date(2026, 1, 10, 18, 0).getTime(),
+  };
+  const named = resolvePageSetupTimescaleWindow(
+    { timescaleStart: { kind: "project-start" }, timescaleFinish: { kind: "project-finish" } },
+    context,
+  )!;
+  assert.equal(named.start?.ms, new Date(2026, 0, 15).getTime());
+  assert.equal(named.start?.date, "2026-01-15", "the read-out shows the day the instant stands for");
+  assert.equal(named.start?.basis, "project-start");
+  assert.equal(named.finish?.ms, new Date(2026, 1, 20, 23, 59, 59, 999).getTime());
+  assert.equal(named.finish?.basis, "project-finish");
+  assert.equal(resolvePageSetupTimescaleWindow({ timescaleStart: { kind: "data-date" } }, context)!.start?.date, "2026-02-10");
+  // A kind whose data is missing stays unbounded rather than inventing an edge - and when no
+  // bound resolves at all, the module carries no window, because unbounded on both sides and
+  // unwindowed are the same print.
+  assert.equal(resolvePageSetupTimescaleWindow({ timescaleStart: { kind: "project-start" } }, {}), null);
+  // The two sides are independent: one Start prints from that day to the end of the timescale.
+  const oneSide = resolvePageSetupTimescaleWindow({ timescaleStart: { kind: "custom", date: "2026-03-05" } })!;
+  assert.equal(oneSide.start?.date, "2026-03-05");
+  assert.equal(oneSide.finish, null);
+  // No bounds at all is no window.
+  assert.equal(resolvePageSetupTimescaleWindow({}, {}), null);
+  assert.equal(resolvePageSetupTimescaleWindow(undefined, {}), null);
+});
+
+test("CB-31: the Options tab never moves a single byte of pageSetupCss", () => {
+  // The print choices ride render-time DOM stamps and styles.css (`:33660-33677`); injected CSS
+  // would also reach the downloaded report, whose generated DOM never carries these stamps.
+  const moved = {
+    ...DEFAULT_PAGE_SETUP,
+    options: {
+      timescaleStart: { kind: "custom" as const, date: "2026-03-05" },
+      timescaleFinish: { kind: "project-finish" as const },
+      print: { gridLines: false, allColumns: true },
+      breakPageEveryGroup: true,
+    },
+  };
+  assert.equal(pageSetupCss(moved), pageSetupCss(DEFAULT_PAGE_SETUP));
+  assert.equal(pageSetupCss(moved), pageSetupCss({ ...DEFAULT_PAGE_SETUP }));
+});
+
+test("CB-31: a print mark resolves to the stored choice or the shipped one", () => {
+  assert.deepEqual(resolvePageSetupPrint(undefined), PAGE_SETUP_PRINT_DEFAULTS);
+  const resolved = resolvePageSetupPrint({ print: { gridLines: false, allColumns: true } });
+  assert.equal(resolved.gridLines, false);
+  assert.equal(resolved.allColumns, true);
+  assert.equal(resolved.activityTable, true, "a key the record never moved keeps its shipped mark");
+  assert.equal(isDefaultPageSetupOptions({ timescaleStart: null, timescaleFinish: null }), true, "a cleared bound is the unbounded default");
+  assert.equal(isDefaultPageSetupOptions({ timescaleStart: { kind: "project-start" } }), false);
+  assert.equal(isDefaultPageSetupOptions({ breakPageEveryGroup: true }), false);
+});
+
+test("CB-31: the Print checkboxes follow the panes the current view carries", () => {
+  // The table trio needs the Activity Table (`:33661-33663`); the Gantt checkbox needs the Gantt
+  // Chart (`:33664`).
+  assert.deepEqual(pageSetupPrintAvailability("table-only", "details"), {
+    activityTable: true, allColumns: true, gridLines: true,
+    ganttChart: false, profile: false, spreadsheet: false, traceLogic: false,
+  });
+  assert.deepEqual(pageSetupPrintAvailability("table-gantt", "usage-spreadsheet"), {
+    activityTable: true, allColumns: true, gridLines: true,
+    ganttChart: true, profile: false, spreadsheet: true, traceLogic: false,
+  });
+  // Trace Logic hangs under the Activity Network (`:33674-33675`).
+  assert.deepEqual(pageSetupPrintAvailability("activity-network", "trace-logic"), {
+    activityTable: false, allColumns: false, gridLines: false,
+    ganttChart: false, profile: false, spreadsheet: false, traceLogic: true,
+  });
+  // Profile is available when the profile is in the current layout (`:33665-33666`).
+  assert.equal(pageSetupPrintAvailability("table-gantt", "usage-profile").profile, true);
+  assert.equal(pageSetupPrintAvailability(null, "usage-profile").profile, false);
+  // Spreadsheet needs the bottom spreadsheet AND the Gantt on top (`:33667-33670`).
+  assert.equal(pageSetupPrintAvailability("table-only", "usage-spreadsheet").spreadsheet, false, "the Gantt is not on screen");
+  // Trace Logic needs the bottom pane of the Activity Network.
+  assert.equal(pageSetupPrintAvailability("table-gantt", "trace-logic").traceLogic, false);
+  assert.equal(pageSetupPrintAvailability(null, "details").activityTable, false);
 });
 

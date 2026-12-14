@@ -1,0 +1,22 @@
+root C:\Users\SAAM FF\AppData\Local\cubi-gates\sc26-base
+=== census rows at or near the six sites SC-26 corrected
+  src/construction_pm/scenario_api.py:8 p.19-22 NO-QUOTE       quote=''
+  src/construction_pm/scenario_merge.py:34 p.25 NO-QUOTE       quote=''
+  src/construction_pm/scenario_merge.py:35 p.22 NO-QUOTE       quote=''
+  src/construction_pm/scenario_merge.py:35 p.113 NO-QUOTE       quote=''
+  src/construction_pm/scenario_repository.py:5 p.19-22 NOT-IN-CORPUS  quote=''
+  apps/web/src/scenario-difference-report.ts:61 p.113 NOT-IN-CORPUS  quote=''
+  apps/web/src/scenario-difference-report.ts:62 p.113 NOT-IN-CORPUS  quote=''
+  no row at any of apps/web/src/scenario-difference-report.ts: [60, 63, 64]
+  no row at any of src/construction_pm/scenario_api.py: [5, 6, 7, 9, 10]
+  no row at any of src/construction_pm/scenario_merge.py: [31, 32, 33, 36, 505, 506, 507]
+  no row at any of src/construction_pm/scenario_repository.py: [4, 6, 7, 8, 9, 12, 13, 14, 15, 208, 209, 210, 211, 212]
+=== the checker's own regexes applied to each quoted string
+  raw 25 norm 25 | ck.QUOTE matches: True  | occurrences(): []           | in corpus text: not printed
+  raw 25 norm 25 | ck.QUOTE matches: True  | occurrences(): []           | in corpus text: not printed
+  raw 31 norm 31 | ck.QUOTE matches: True  | occurrences(): []           | in corpus text: not printed
+  raw 66 norm 66 | ck.QUOTE matches: True  | occurrences(): []           | in corpus text: not printed
+  raw 60 norm 60 | ck.QUOTE matches: True  | occurrences(): []           | in corpus text: not printed
+  raw 20 norm 20 | ck.QUOTE matches: False | occurrences(): []           | in corpus text: not printed
+  raw 24 norm 24 | ck.QUOTE matches: False | occurrences(): []           | in corpus text: yes
+total cites in this tree: 507 | files 34 | skipped code-span mentions 46

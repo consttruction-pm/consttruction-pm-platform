@@ -1,19 +1,19 @@
 """Scenario (Reflection) persistence: source link, what-if runs, merge journal.
 
-P6 v26 does not have a "scenario" object; it has *reflection projects* — a copy
-of a source project that stays linked to it (Help G57535-02, Ch. "Projects":
-"About reflection projects", printed p.19-22 of 61; pdf pages 281-284 of 647).
+P6 v26 has no "scenario" object, only *reflection projects* (Help G57535-02,
+pdf pages 281-284 of 647). The sheet's chapter "Creating and Using Reflections"
+defines one: "A reflection is a copy of a project" (printed p.19, corpus 15355).
 Two facts from that text drive this schema:
 
-* A reflection "is linked to the source project" and stays independently
+* A reflection "contains a link to the source project" and stays independently
   editable, so the link is stored once at creation and never rewritten. The
   reflection is itself a project, so its schedule data lives in the ordinary
   ``wbs_master``/``activity_master``/``relationship_master`` tables under its own
   ``project_id`` — this module deliberately stores no schedule copy.
-* Merging "copies changes from the reflection project into the source project",
-  which is a revision-sensitive operation, so every difference report and every
-  merge is recorded with the revisions it was computed against. That is what
-  lets a stale comparison be refused instead of silently applied.
+* Merging "merge selected changes into the source project" is a revision-sensitive
+  operation, so every difference report and every merge is recorded with the
+  revisions it was computed against. That is what lets a stale comparison be
+  refused instead of silently applied.
 
 The tables here therefore hold only what the project store cannot express: the
 source link (``scenario_reflection``), the immutable comparison results
@@ -205,10 +205,10 @@ class ScenarioMergeJournal:
     """Append-only record of what a merge attempt changed.
 
     ``outcome`` is ``applied`` or ``failed``. The journal keeps the per-record
-    results so a partially applied merge can be reported the way the Help
-    describes its failure log ("Review the merge log to see which activities
-    were not merged"), and so the source revision the merge was guarded against
-    stays visible after the source moves on.
+    results so a partially applied merge carries the log the sheet promises on
+    failure (p.25, corpus 15694-15695: "creating the prmReflectionMerge.log file"
+    in the temporary directory), and so the source revision the merge was guarded
+    against stays visible after the source moves on.
     """
 
     merge_id: str

@@ -1647,3 +1647,149 @@ that list is the population a follow-up unit anchors, and it is not a claim that
 decision row: the corpus, the checker, and the registers are untouched apart from the control note above. The
 `p.19-20` ranges the SC-21 entry left standing remain standing — they were measured correct and a range cite is not a
 drift.
+
+### SC-26 — six Help quotations the sheet never wrote, and the reach limits that hid them (audit, 2026-12-14)
+
+**Why this unit exists.** SC-25 measured the pages and left the words: it closed by recording 275 code cites still
+blind. A page-truth audit cannot see the opposite defect — a comment that quotes a sentence the sheet never printed
+beside a page number that happens to be right. That kind of claim reads as evidence, passes every gate, and teaches the
+next reader a Help that does not exist. This unit measures the quotation population instead of the page population and
+corrects what it convicts.
+
+**The instrument.** `docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/check-quote-presence.py` takes every
+prose blob that invokes the Help — a blob containing Help, sheet, corpus, printed, or a G-number — pulls out each
+quotation and each topic name written in italics, and asks whether the sheet prints it. It measures the census's own
+34-file population, asserted equal to `enumerate-cites3.scan`'s selection with a drop-one-path negative control,
+because two probes with different denominators cannot be read side by side. Executable string literals are excluded:
+they are not offered as Help evidence, and SC-25's audit counts that population separately (67 in this census).
+
+**Base tree (`check-quote-presence-base.out`, exit 1).** 33 code files, 1279 prose blobs, 127 of them Help-facing, 84
+quotations of three words or more checked, 24 absent from the sheet — and 6 of those 24 are offered as the Help's own
+wording. Those six are the flags, and none of them prints anywhere in G57535-02:
+
+1. `src/construction_pm/scenario_repository.py:5` cites `p.19-22` for a topic it puts in quotes as *"About reflection
+   projects"*. The sheet has no such title at any page. Its chapter is Creating and Using Reflections (TOC corpus 569,
+   first heading corpus 15352, printed `p.19-24`), and the definition it does print is "A reflection is a copy of a
+   project" (corpus 15355, printed `p.19`) — now what the line says.
+2. `:8` attributes "is linked to the source project" to "that text". Not printed; the characteristic the sheet lists is
+   "contains a link to the source project" (corpus 15357, same page).
+3. `:13` attributes "copies changes from the reflection project into the source project" to the same sentence. Not
+   printed; the merge section's wording is "merge selected changes into the source project" (corpus 15462, printed
+   `p.21`).
+4. `:209` wraps "Review the merge log to see which activities were not merged" across two comment lines. The sheet
+   prints no such instruction; its failure answer is the log file itself — "creating the prmReflectionMerge.log file in
+   the temporary directory" (corpus 15694-15695, printed `p.25`).
+5. `src/construction_pm/scenario_merge.py:505` attributes "review the merge log" to the Help. Absent, as is the
+   phrase's longer form above; the same sentence supplies what the product actually does: "notifying of log file's
+   location".
+6. `src/construction_pm/scenario_api.py:7-8` names *About reflection projects* and *Merge with source project* as the
+   documented cycle. The sheet's titles are Create a Reflection (corpus 15383, printed `p.19`), Printing a reflection
+   difference report (15431, `p.20`) and Merging a Reflection with the Source project (15456, `p.21`); the line now cites
+   that chapter and band instead of two invented topics.
+
+**Why no committed gate saw any of it** (`checker-reach-base.out`). Exactly one of the six is a census row in its own
+right — `scenario_repository.py:5` — and it answers NOT-IN-CORPUS, a blind class that reddens nothing.
+`scenario_api.py:8` answers NO-QUOTE because its topic names are italic, and italics are not a quotation to the
+checker. The other four produce no row at their own line: `:8` and `:13` are 31 and 66 characters, well over the
+25-character floor, but sit eight lines from the nearest cite and so outside the ±2-line pairing window; `:209` wraps
+its quote across comment lines; `scenario_merge.py:505`'s phrase is 20 characters, under the floor. The checker's
+reach, not its judgement, is what let six invented Help sentences be committed as fact. This unit changes no checker
+rule; it adds the measurement that reaches them.
+
+**Two more sites that were unverifiable rather than invented.** `scenario_merge.py:34` quoted the sheet's own sentence
+down to a 24-character fragment beside a bare `p.25` with no band, and `apps/web/src/scenario-difference-report.ts:61-62`
+quoted two `p.113` sentences whose closing quote mark pairs with the wrong opening one when the checker reads the file as
+a whole, so it reported NOT-IN-CORPUS for wording the sheet does print. Both now carry the printed clause with the
+corpus band on the cite's own line — 15694-15695 for the merge failure, 33849 and 33851-33852 for the two grouping
+rules — which is the form `anchor_for` enforces, and it is what clears SC-25's two actionable blind classes,
+QUOTE-BELOW-FLOOR and QUOTE-PARITY, from one row each to zero.
+
+**The interference a comment edit caused, and how it was settled.** The first cut of the `p.25` fix only lengthened the
+quotation, and two rows unrelated to it went red as DISAGREE. The cause is in the checker's own design: it builds quote
+records across the whole file, so moving a closing quote mark changes which sentence the next bullet's cite pairs with,
+and `candidates_v3` lends that sentence to it. The answer was not to shrink the quotation but to give the neighbouring
+cites bands of their own — `p.22` at corpus 15534-15536 and `p.113` at corpus 33881 in that same docstring.
+`diff-kinds.py` is the evidence that the borrowed-quote conviction is gone: 11 rows moved, 7 from blind to paired, 0 the
+other way, 0 convictions among them on either tree, and a line-count check on every differing path because the register
+and the e2e comments name sites by number.
+
+**Measured on this tree (2026-12-14).** `check-quote-presence.py` exit 0: 0 flags, absent quotations 24 to 19, the
+remainder unattributed paraphrases or code-shaped spans that this gate reports without gating them.
+`classify-blind-cites.py`: cites 507 to 509, code-file cites 361 to 363, blind code cites 275 to 268, ANCHOR-AGREE 35
+to 44, AGREE 37 unchanged, GROUP 14 unchanged, NO-QUOTE 149 to 145, NOT-IN-CORPUS 126 to 123, convictions 0 on both
+trees, DRIFT 0, AMBIGUOUS 0. `check-sheet-truth.py`: 17 cases, 0 failures — 5 deleted phrases unprinted, 11 quoted
+phrases printed on the page their comment cites, 1 truncation restored; 2 of those needles fall under
+`occurrences()`' 25-character guard, so the script searches the normalised text itself rather than reading an empty
+list as absence. `check-comment-only.py`: 4 paths, all executable-identical and line-count-neutral at 1098, 975, 2326
+and 729 lines, with 6 controls showing the comparator ignores an appended comment and catches an appended line of code.
+`py_compile` clean on the three Python files. SC-25's five gates re-run over this tree all pass: 0 conviction rows,
+15 audited sites at 14 OK / 1 UNANCHORED / 0 drift / 0 band-mismatch / 0 not-found, the widening gate moving exactly
+its one named row, 31 of 31 pairing controls, 17 of 17 mutants detected, and the read-normalization control naming its
+single surviving row.
+
+**What this unit does not claim.** It changes no behavior: every edited line is inside a docstring or a block comment,
+which `check-comment-only.py` measures rather than asserts, and the suite is not re-run here because no executable line
+differs — CI runs it on this tree. It does not anchor the 268 code cites still blind after this unit: 170 are SHORT, 67
+sit inside operator-visible string literals, and 31 fall outside the pairing window, and `blind-classified.txt` beside
+this entry lists them per file with their line numbers. It does not extend `CITE` to the pp.N-M form, so 19 page
+mentions across 8 files remain unread by any checker — that is a judge rule change, and SC-23's hazard note requires a
+re-baselined widening gate with it, so it belongs to a tooling unit. And it adds no claim row: the register's population
+is unchanged at 509 cites because every page number in this entry sits inside a code span, which the checker skips —
+the 13 tokens it wraps went to the skipped-mention tally instead, which moves 46 to 59 while the row count holds.
+
+### SC-27 — the plural citation form enters the judge rule, with the widening gate re-baselined (tooling, 2026-12-14)
+
+**Why this unit exists.** SC-26's closing paragraph names what it left behind: `CITE` in the committed checker is
+`\bp\.\s?(\d{1,3})…`, and there is no word boundary between the two letters of `pp.`, so every plural citation in
+the walked surface is invisible to the instrument this line's whole audit stands on — 19 mentions across 8 files,
+unread by any checker. SC-23's hazard note requires that a judge-rule change arrive with a re-baselined widening
+gate, because a rule that silently re-verdicts rows would move the census underneath the entries that cite it.
+
+**The instrument.** `enumerate-cites-pp.py` widens the prefix to `p{1,2}\.` and nothing else, and it does that by
+replacing the module-global `CITE` before calling the committed `scan()` — not by forking a second scanner — so
+per-line quote pairing (`candidates_v3`), the markdown code-span skip (`in_code_span`), the booklet-size hint
+(`hint_for`) and the one-sentence-vouches-one-cite grouping (`share_quotes`) stay the shipped code. That is what
+makes the comparison below a measurement instead of an opinion about a rewrite. The spelled-out form
+`pages 281-284` is declined on evidence, not taste: `measure-pp-form.out` finds it twice
+(`src/construction_pm/scenario_api.py:8`, `src/construction_pm/scenario_repository.py:4`) and the sentence reads
+`pdf pages 281-284 of 647` — the big manual's pages, and no page above 187 exists anywhere in the corpus, which is
+what `measure-pp-form.out` reports for both as `no-such-page`. Reading them through this rule would add two
+`NOT-IN-CORPUS` rows against sentences that are correct in the document they actually cite — the same class of
+error the section below finds already present in the surface, once, at a line the widened rule has to read.
+
+**What the widening measures (`check-pp-widening.out`, exit 0, 16 controls, 0 failures).** Over this tree: the
+committed rule gives 34 files, 509 rows, 61 skipped mentions; the plural rule gives 34 files, 528 rows, 69 skipped.
+The skipped tally is this entry's own doing, in the way SC-26's was: every page number written here sits inside a
+code span, so the row count holds at 509 while the mention count rises.
+Added rows 19, dropped rows 0, existing verdicts moved 0. Three independent checks stand behind those numbers.
+At the pattern level, over seven spellings, every position the committed pattern matches is reproduced with the
+same span and the same groups, `up.20` and `pages.txt` are still not citations, and the only spellings the new
+pattern matches alone are the plural ones. Against the tree, a third pattern — `\bpp\.` only, no pipeline — applied
+to the same file list with the same code-span skip names the same 19 positions file by file and line by line, with
+an empty set difference. In a planted fixture, a real corpus sentence printed on `p.5` cited as `pp.5-6` comes out
+AGREE, the same sentence cited as `pp.45-46` comes out DISAGREE, the singular `p.5` keeps its verdict under both
+rules, and `pp.5-6` inside a markdown code span produces no row while the skipped-mention tally moves 0 → 1. The
+committed rule sees neither planted plural cite, so the fixture also proves the widening is what did the work.
+
+**What the 19 are, and what they are worth.** All 19 land blind: 7 NO-QUOTE and 12 NOT-IN-CORPUS, 0 agreements.
+`list-pp-sites.out` prints each line with the document ids it names and the booklet hint it carries, and the ranges
+claimed are `pp.24-25` seventeen times, `pp.22-23` once, `pp.43-51` once. That last one is the finding:
+`tests/e2e_baseline_inactivation_witness.py:11` reads `G57530-01 §5 pp.43-51`, a citation to the Administration
+guide, so its `NOT-IN-CORPUS` is a cross-document citation rather than an unsupported claim — the Engineering
+backlog grows by 18 real sites plus one line the rule cannot tell apart. `classify-pp-sites.out` splits the
+population by where the notation sits: 9 comment lines, 5 docstring lines, 5 inside a double-quoted span on their
+own line. Of those five, `src/construction_pm/scenario_merge.py:681` and `:686` are clause text the service returns
+and `tests/test_scenario_merge.py:1348`/`:1349` assert against that returned text, so they are operator-visible and
+cannot be answered comment-only the way SC-26 answered its six.
+
+**The census consequence.** `measure-blind-population.out`: blind code citations go 268 → 287 (NO-QUOTE 145 → 152,
+NOT-IN-CORPUS 123 → 135) with no blind position lost. The 268 is SC-26's figure re-measured on this tree under the
+committed rule before the change, which is what makes +19 a measurement rather than arithmetic on a carried number.
+
+**What this unit does not claim.** It changes no behaviour. The committed checker is untouched — `hash-object`
+reads `44f19d28547076451365882897fad689335732d1`, the blob SC-22's entry names — so the shipped population stays
+509 rows for every lane that cites it, and this unit adds files only under `docs/workspace/evidence/`. It anchors
+none of the 19: it makes them visible so that an anchoring unit can answer them, which is exactly the work SC-26
+deferred. It does not teach the rule which booklet a plural citation names, although one measured line shows why
+that matters; that is a rule change of its own. And `pages N-M` stays unread by design, listed rather than silently
+omitted.
