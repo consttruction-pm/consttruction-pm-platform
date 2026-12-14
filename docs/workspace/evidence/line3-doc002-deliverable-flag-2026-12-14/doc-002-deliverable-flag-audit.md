@@ -169,8 +169,9 @@ two suites re-ran green on the combined tree: `tests 14`, `pass 14`, `fail 0`,
 `workspace-modal-register-css.test.ts` + `workspace-presentation-css.test.ts` alone, so the pair is
 attributable rather than buried in the 2203-test block). The `npm test` leg started on `9311191ba` was cut
 short by the harness's ten-minute background limit — its transcript ends at 1472 `✔` lines with 0
-`✖` and no summary — so that head has no client-suite figure and none is quoted; the full-client
-figure this unit stands on is §4.1's, from the combined head `64ea5dcb1`.
+`✖` and no summary — so that head has no client-suite figure and none is quoted; at this round the full-client
+figure the bundle stands on was §4.1's, from the first combined tree, and every round since has re-measured it
+on its own head (the witnessed one is §4.8's).
 
 ### 4.3 Witnesses on `64ea5dcb1`
 
@@ -326,7 +327,8 @@ row.
 14 PNG captures and `"exceptions": []`, `"consoleErrors": []`,
 `"apiFailures": []` in `doc002-da113bea2-documents-v26.json`.
 
-This is the tree the PR lands from, so the matrix row and the PR body carry these numbers; the
+This was the tree the PR landed from at its round, and the matrix row and the PR body carried these numbers
+until main moved that shared file again (§4.6, §4.7 and §4.8 are the rounds after it); the
 `fbbf3e85e` round stays above as the second combined tree, with its own transcripts and its own
 served JSON, and nothing is transferred between the two.
 
@@ -490,7 +492,8 @@ and by a rebuild that reproduces the witnessed digest byte for byte. §4.6's wit
 (`doc002-009b27b45-served.json`, `doc002-009b27b45-documents-v26.json`) are therefore the figures this tree
 presents, and they are named as such instead of being restamped to a head that did not run them.
 
-This is the tree the PR lands from. `009b27b45` stays §4.6 with its own transcripts and both of its
+This was the tree the PR landed from at its round, and §4.8 is the head the rows are stamped to now.
+`009b27b45` stays §4.6 with its own transcripts and both of its
 witnesses, the earlier rounds stay where they are, and what moves between sections is only the
 carry argument above — which is a measured oid comparison, not a transferred number.
 
