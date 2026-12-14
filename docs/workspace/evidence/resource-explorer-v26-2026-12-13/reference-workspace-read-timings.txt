@@ -1,0 +1,31 @@
+Why the witness does not run in a reference workspace (measured 2026-12-13, local preview only)
+
+Preview: apps/web/preview-full.mjs --port 4299 --reset, started from the combined head e43291cee,
+own SQLite seed at apps/web/.preview/cubi-preview.sqlite3. Persona: admin (roles project_admin).
+
+Witness run 1 chose CUBI-REF-001 because it is the only seeded project that stores assignments
+(240 assignments, 14400 planned units in the explorer totals). It never reached scenario S1: the
+workspace bootstrap request hung and the page rendered the heading "محیط کار باز نشد" ("the workspace
+did not open") at T+45s, with 0 runtime exceptions and no activity-grid markup ever present.
+
+The blocking read, timed through curl with the headers the route requires
+(X-Tenant-Id / X-Project-Id / X-Project-Revision; project_lifecycle_routes.py:1337-1347 answers
+400 WORKSPACE_READ_REQUEST_INVALID without them), GET /api/v2/workspace/control-room/read:
+
+  preview-rps-01   rev 7   200  0.096623 s   22,267 bytes
+  CUBI-REF-001     rev 1   200 43.020952 s  342,183 bytes
+  CUBI-REF-002     rev 1   200 54.056200 s  343,449 bytes
+  CUBI-REF-003     rev 1   200 63.297779 s  347,187 bytes
+  preview-nse-02   rev 2   200  0.184704 s   12,853 bytes
+
+Not a cold-cache effect - three back-to-back reads of the same reference project:
+
+  CUBI-REF-001  200 60.334935 s
+  CUBI-REF-001  200 53.591684 s
+  CUBI-REF-001  200 53.372594 s
+
+The same condition is already recorded by e2e/launcher-reference-project.mjs (2026-12-10): clicking a
+CUBI-REF-* card "sends POST /api/projects/<id>/open, gets a 200, and then renders nothing: no desktop
+shell, no project tab, no activity grid". That harness owns the defect; TRK-003 does not change the
+workspace bootstrap, so the witness was moved to preview-rps-01 and seeds its own facts through the
+operator forms (scenario S0) rather than waiting on a project that cannot open.
