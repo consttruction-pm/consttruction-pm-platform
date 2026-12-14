@@ -1,0 +1,768 @@
+{
+  "contract": "localization-rtl.v1",
+  "baseUrl": "http://127.0.0.1:4309",
+  "projectId": "preview-rps-01",
+  "gitHead": "4866aa29781c6abc0e7c3445c235ec54db457c4e",
+  "testedCodeSha": "4866aa29781c6abc0e7c3445c235ec54db457c4e",
+  "capturedAt": "2026-12-14T13:22:00.560Z",
+  "declaredLocales": [
+    {
+      "locale": "en",
+      "direction": "ltr",
+      "baseline": true
+    },
+    {
+      "locale": "fa",
+      "direction": "rtl"
+    },
+    {
+      "locale": "de",
+      "direction": "ltr"
+    },
+    {
+      "locale": "zh",
+      "direction": "ltr"
+    },
+    {
+      "locale": "ar",
+      "direction": "rtl"
+    },
+    {
+      "locale": "fr",
+      "direction": "ltr"
+    },
+    {
+      "locale": "ja",
+      "direction": "ltr"
+    },
+    {
+      "locale": "ko",
+      "direction": "ltr"
+    },
+    {
+      "locale": "ru",
+      "direction": "ltr"
+    },
+    {
+      "locale": "tr",
+      "direction": "ltr"
+    }
+  ],
+  "rtlLocales": [
+    "fa",
+    "ar"
+  ],
+  "scenarios": [
+    {
+      "id": "L01",
+      "name": "language control inventory and per-option dir",
+      "status": "pass",
+      "at": "2026-12-14T13:22:36.469Z",
+      "options": 10,
+      "rtlMarked": [
+        "fa",
+        "ar"
+      ],
+      "dirAttrSeen": true
+    },
+    {
+      "id": "L02",
+      "name": "documentElement dir/lang follows every locale",
+      "status": "pass",
+      "at": "2026-12-14T13:22:48.969Z",
+      "locales": 10,
+      "rtl": [
+        "fa",
+        "ar"
+      ]
+    },
+    {
+      "id": "L03",
+      "name": "navigation menu and submenu fly-out mirror between en and fa",
+      "status": "pass",
+      "at": "2026-12-14T13:22:56.070Z",
+      "enPopup": {
+        "left": 126,
+        "right": 388,
+        "width": 262
+      },
+      "faPopup": {
+        "left": 977,
+        "right": 1239,
+        "width": 262
+      },
+      "anchors": 2,
+      "flyEn": {
+        "id": "edit.add",
+        "inlineLeft": "302px",
+        "fly": {
+          "left": 302,
+          "right": 538,
+          "width": 236
+        },
+        "trigger": {
+          "left": 48,
+          "right": 300
+        }
+      },
+      "flyFa": {
+        "id": "edit.add",
+        "inlineLeft": "827px",
+        "fly": {
+          "left": 827,
+          "right": 1063,
+          "width": 236
+        },
+        "trigger": {
+          "left": 1065,
+          "right": 1317
+        }
+      },
+      "mirrored": true
+    },
+    {
+      "id": "L04",
+      "name": "activity details panel mirrors between en and fa",
+      "status": "fail",
+      "at": "2026-12-14T13:23:16.986Z",
+      "error": "Error: WAIT_TIMEOUT: activity details form\n    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/preview-e2e.mjs:2135:11)\n    at async selectActivityRow (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:364:3)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:618:9\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:87:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:614:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:830:1"
+    },
+    {
+      "id": "L05",
+      "name": "activity context menu mirrors between en and fa",
+      "status": "pass",
+      "at": "2026-12-14T13:23:24.179Z",
+      "en": {
+        "left": 71,
+        "right": 315,
+        "width": 244
+      },
+      "fa": {
+        "left": 1030,
+        "right": 1274,
+        "width": 244
+      }
+    },
+    {
+      "id": "L06",
+      "name": "empty state renders rtl and fits",
+      "status": "pass",
+      "at": "2026-12-14T13:23:30.086Z",
+      "direction": "rtl",
+      "text": "هیچ ستون فرمولی برای این پروژه ذخیره نشد"
+    },
+    {
+      "id": "L07",
+      "name": "validation error renders rtl and fits",
+      "status": "pass",
+      "at": "2026-12-14T13:23:36.922Z",
+      "text": "ورود / خروجی ناموفق بود",
+      "direction": "rtl",
+      "textarea": {
+        "direction": "ltr",
+        "textAlign": "left",
+        "caretShape": "auto",
+        "width": 348,
+        "placeholder": "XML ارائه‌دهنده را اینجا جای‌گذاری کنید"
+      }
+    },
+    {
+      "id": "L08",
+      "name": "activity grid column order follows the direction",
+      "status": "pass",
+      "at": "2026-12-14T13:23:39.382Z",
+      "en": {
+        "selector": "thead th[data-column-id]",
+        "present": true,
+        "direction": "ltr",
+        "left": 49,
+        "right": 110,
+        "width": 61,
+        "height": 36,
+        "fromInlineStart": 49,
+        "text": "Activity ID"
+      },
+      "fa": {
+        "selector": "thead th[data-column-id]",
+        "present": true,
+        "direction": "rtl",
+        "left": 1256,
+        "right": 1317,
+        "width": 61,
+        "height": 36,
+        "fromInlineStart": 49,
+        "text": "شناسهٔ فعالیت"
+      }
+    },
+    {
+      "id": "L09",
+      "name": "no Persian/Arabic leakage under the en pin",
+      "status": "fail",
+      "at": "2026-12-14T13:24:01.569Z",
+      "error": "Error: WAIT_TIMEOUT: activity details form\n    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/preview-e2e.mjs:2135:11)\n    at async selectActivityRow (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:364:3)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:756:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:87:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:748:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:830:1"
+    },
+    {
+      "id": "L11",
+      "name": "shell dialog (Keyboard shortcuts) mirrors between en and fa",
+      "status": "fail",
+      "at": "2026-12-14T13:24:09.601Z",
+      "error": "Error: ASSERTION_FAILED: dialog overflows horizontally in rtl by 326px\n    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:100:25)\n    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:782:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:87:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:770:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:830:1"
+    },
+    {
+      "id": "L10",
+      "name": "served bundle identity and report integrity",
+      "status": "pass",
+      "at": "2026-12-14T13:24:11.581Z",
+      "bytes": 5432251,
+      "sha256": "be66a2b4933eaa21",
+      "src": "/dist/main.bundle.js"
+    }
+  ],
+  "observations": [
+    {
+      "scenario": "L02",
+      "rows": [
+        {
+          "locale": "en",
+          "expected": "ltr",
+          "htmlLang": "en",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "en",
+          "stored": "en",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "fa",
+          "expected": "rtl",
+          "htmlLang": "fa",
+          "htmlDir": "rtl",
+          "bodyDirection": "rtl",
+          "selectValue": "fa",
+          "stored": "fa",
+          "fromHelper": "rtl"
+        },
+        {
+          "locale": "de",
+          "expected": "ltr",
+          "htmlLang": "de",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "de",
+          "stored": "de",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "zh",
+          "expected": "ltr",
+          "htmlLang": "zh",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "zh",
+          "stored": "zh",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "ar",
+          "expected": "rtl",
+          "htmlLang": "ar",
+          "htmlDir": "rtl",
+          "bodyDirection": "rtl",
+          "selectValue": "ar",
+          "stored": "ar",
+          "fromHelper": "rtl"
+        },
+        {
+          "locale": "fr",
+          "expected": "ltr",
+          "htmlLang": "fr",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "fr",
+          "stored": "fr",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "ja",
+          "expected": "ltr",
+          "htmlLang": "ja",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "ja",
+          "stored": "ja",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "ko",
+          "expected": "ltr",
+          "htmlLang": "ko",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "ko",
+          "stored": "ko",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "ru",
+          "expected": "ltr",
+          "htmlLang": "ru",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "ru",
+          "stored": "ru",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "tr",
+          "expected": "ltr",
+          "htmlLang": "tr",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "tr",
+          "stored": "tr",
+          "fromHelper": "ltr"
+        }
+      ]
+    },
+    {
+      "scenario": "L03",
+      "en": {
+        "popup": {
+          "surface": "nav-en",
+          "present": true,
+          "instances": 1,
+          "direction": "ltr",
+          "unicodeBidi": "isolate",
+          "textAlign": "start",
+          "paddingInlineStart": "4px",
+          "paddingInlineEnd": "4px",
+          "rect": {
+            "left": 126,
+            "right": 388,
+            "width": 262
+          },
+          "overflowX": 0,
+          "anchors": [
+            {
+              "selector": "[data-desktop-item]",
+              "present": true,
+              "direction": "ltr",
+              "left": 131,
+              "right": 383,
+              "width": 252,
+              "height": 25,
+              "fromInlineStart": 131,
+              "text": "Activities\n    Alt+1"
+            },
+            {
+              "selector": "[data-desktop-submenu-trigger]",
+              "present": true,
+              "direction": "ltr",
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0,
+              "fromInlineStart": 0,
+              "text": "Recent Projects\n      ›"
+            }
+          ]
+        },
+        "fly": {
+          "menu": "edit",
+          "id": "edit.add",
+          "direction": "ltr",
+          "inlineLeft": "302px",
+          "inlineTop": "247px",
+          "cssLeft": "302px",
+          "fly": {
+            "left": 302,
+            "right": 538,
+            "width": 236
+          },
+          "trigger": {
+            "left": 48,
+            "right": 300
+          },
+          "offsetFromTriggerRight": 2,
+          "offsetToTriggerLeft": -490,
+          "firstRowFromInlineStart": 308,
+          "insideViewport": true,
+          "label": "Add…"
+        }
+      },
+      "fa": {
+        "popup": {
+          "surface": "nav-fa",
+          "present": true,
+          "instances": 1,
+          "direction": "rtl",
+          "unicodeBidi": "isolate",
+          "textAlign": "start",
+          "paddingInlineStart": "4px",
+          "paddingInlineEnd": "4px",
+          "rect": {
+            "left": 977,
+            "right": 1239,
+            "width": 262
+          },
+          "overflowX": 0,
+          "anchors": [
+            {
+              "selector": "[data-desktop-item]",
+              "present": true,
+              "direction": "rtl",
+              "left": 982,
+              "right": 1234,
+              "width": 252,
+              "height": 25,
+              "fromInlineStart": 132,
+              "text": "فعالیت‌ها\n    Alt+1"
+            },
+            {
+              "selector": "[data-desktop-submenu-trigger]",
+              "present": true,
+              "direction": "rtl",
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0,
+              "fromInlineStart": 1366,
+              "text": "پروژه‌های اخیر\n      ›"
+            }
+          ]
+        },
+        "fly": {
+          "menu": "edit",
+          "id": "edit.add",
+          "direction": "rtl",
+          "inlineLeft": "827px",
+          "inlineTop": "247px",
+          "cssLeft": "827px",
+          "fly": {
+            "left": 827,
+            "right": 1063,
+            "width": 236
+          },
+          "trigger": {
+            "left": 1065,
+            "right": 1317
+          },
+          "offsetFromTriggerRight": -490,
+          "offsetToTriggerLeft": 2,
+          "firstRowFromInlineStart": 309,
+          "insideViewport": true,
+          "label": "افزودن…"
+        }
+      }
+    },
+    {
+      "scenario": "L05",
+      "en": {
+        "surface": "context-en",
+        "present": true,
+        "instances": 1,
+        "direction": "ltr",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "2px",
+        "paddingInlineEnd": "2px",
+        "rect": {
+          "left": 71,
+          "right": 315,
+          "width": 244
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": "[data-activity-menu-command], .cp-context-menu button",
+            "present": true,
+            "direction": "ltr",
+            "left": 74,
+            "right": 312,
+            "width": 238,
+            "height": 22,
+            "fromInlineStart": 74,
+            "text": "Activity Details"
+          }
+        ]
+      },
+      "fa": {
+        "surface": "context-fa",
+        "present": true,
+        "instances": 1,
+        "direction": "rtl",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "2px",
+        "paddingInlineEnd": "2px",
+        "rect": {
+          "left": 1030,
+          "right": 1274,
+          "width": 244
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": "[data-activity-menu-command], .cp-context-menu button",
+            "present": true,
+            "direction": "rtl",
+            "left": 1033,
+            "right": 1271,
+            "width": 238,
+            "height": 22,
+            "fromInlineStart": 95,
+            "text": "جزئیات فعالیت"
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "L06",
+      "surface": {
+        "surface": "empty",
+        "present": true,
+        "instances": 3,
+        "direction": "rtl",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "8px",
+        "paddingInlineEnd": "8px",
+        "rect": {
+          "left": 39,
+          "right": 387,
+          "width": 348
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": ".cp-empty",
+            "present": true,
+            "direction": "rtl",
+            "left": 39,
+            "right": 387,
+            "width": 348,
+            "height": 31,
+            "fromInlineStart": 979,
+            "text": "هیچ ستون فرمولی برای این پروژه ذخیره نشد"
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "L07",
+      "surface": {
+        "surface": "error",
+        "present": true,
+        "instances": 4,
+        "direction": "rtl",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "0px",
+        "paddingInlineEnd": "0px",
+        "rect": {
+          "left": 39,
+          "right": 387,
+          "width": 348
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": ".cp-interchange-error, [data-interchange-import-status], .cp-dialog-error, [data-details-form-message], [data-details-unauthorized]",
+            "present": true,
+            "direction": "rtl",
+            "left": 39,
+            "right": 387,
+            "width": 348,
+            "height": 20,
+            "fromInlineStart": 979,
+            "text": "ورود / خروجی ناموفق بود"
+          }
+        ]
+      },
+      "textarea": {
+        "direction": "ltr",
+        "textAlign": "left",
+        "caretShape": "auto",
+        "width": 348,
+        "placeholder": "XML ارائه‌دهنده را اینجا جای‌گذاری کنید"
+      },
+      "raised": {
+        "ok": true,
+        "submitLabel": "نگاشت سند"
+      }
+    },
+    {
+      "scenario": "L08",
+      "en": {
+        "surface": "grid-en",
+        "present": true,
+        "instances": 1,
+        "direction": "ltr",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "0px",
+        "paddingInlineEnd": "0px",
+        "rect": {
+          "left": 48,
+          "right": 687,
+          "width": 639
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": "thead th[data-column-id]",
+            "present": true,
+            "direction": "ltr",
+            "left": 49,
+            "right": 110,
+            "width": 61,
+            "height": 36,
+            "fromInlineStart": 49,
+            "text": "Activity ID"
+          },
+          {
+            "selector": "tbody tr[data-activity-id] td[data-column-id]",
+            "present": true,
+            "direction": "ltr",
+            "left": 49,
+            "right": 110,
+            "width": 61,
+            "height": 19,
+            "fromInlineStart": 49,
+            "text": "A100"
+          }
+        ]
+      },
+      "fa": {
+        "surface": "grid-fa",
+        "present": true,
+        "instances": 1,
+        "direction": "rtl",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "0px",
+        "paddingInlineEnd": "0px",
+        "rect": {
+          "left": 679,
+          "right": 1318,
+          "width": 639
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": "thead th[data-column-id]",
+            "present": true,
+            "direction": "rtl",
+            "left": 1256,
+            "right": 1317,
+            "width": 61,
+            "height": 36,
+            "fromInlineStart": 49,
+            "text": "شناسهٔ فعالیت"
+          },
+          {
+            "selector": "tbody tr[data-activity-id] td[data-column-id]",
+            "present": true,
+            "direction": "rtl",
+            "left": 1256,
+            "right": 1317,
+            "width": 61,
+            "height": 19,
+            "fromInlineStart": 49,
+            "text": "A100"
+          }
+        ]
+      }
+    }
+  ],
+  "screenshots": [
+    "L03-nav-en.png",
+    "L03-nav-fa.png",
+    "L05-context-en.png",
+    "L05-context-fa.png",
+    "L06-empty-fa.png",
+    "L07-error-fa.png",
+    "L08-grid-en.png",
+    "L08-grid-fa.png",
+    "L11-dialog-en.png",
+    "L11-dialog-fa.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "counts": {
+    "scenarios": 11,
+    "passed": 8,
+    "failed": 3,
+    "locales": 10,
+    "rtlLocales": 2,
+    "observations": 6,
+    "screenshots": 10,
+    "exceptions": 0,
+    "consoleErrors": 0,
+    "apiFailures": 0
+  },
+  "control": {
+    "tag": "select",
+    "value": "en",
+    "options": [
+      {
+        "value": "en",
+        "dir": "ltr",
+        "label": "English"
+      },
+      {
+        "value": "fa",
+        "dir": "rtl",
+        "label": "فارسی"
+      },
+      {
+        "value": "de",
+        "dir": "ltr",
+        "label": "Deutsch"
+      },
+      {
+        "value": "zh",
+        "dir": "ltr",
+        "label": "中文"
+      },
+      {
+        "value": "ar",
+        "dir": "rtl",
+        "label": "العربية"
+      },
+      {
+        "value": "fr",
+        "dir": "ltr",
+        "label": "Français"
+      },
+      {
+        "value": "ja",
+        "dir": "ltr",
+        "label": "日本語"
+      },
+      {
+        "value": "ko",
+        "dir": "ltr",
+        "label": "한국어"
+      },
+      {
+        "value": "ru",
+        "dir": "ltr",
+        "label": "Русский"
+      },
+      {
+        "value": "tr",
+        "dir": "ltr",
+        "label": "Türkçe"
+      }
+    ]
+  },
+  "servedBundle": {
+    "src": "/dist/main.bundle.js",
+    "url": "http://127.0.0.1:4309/dist/main.bundle.js",
+    "status": 200,
+    "bytes": 5432251,
+    "sha256": "be66a2b4933eaa21ad6a608af1fe0d46bce66259377de815b0e14e9e3d3eabfb"
+  }
+}

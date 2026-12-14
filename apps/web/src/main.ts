@@ -5792,6 +5792,8 @@ function renderApp(
     openWindows: getOpenWindows(),
     presentation: visualPreferences.presentation,
     dataDate: projectDataDate,
+    // CB-31: the Options tab's print stamps come from the stored Page Setup.
+    pageSetup: currentPageSetup(state.context.project_id),
     activityDurationDefault: activeActivityDurationDefaultFor(state.context.project_id),
     toolbarConfig: toolbarWorkspace,
     onToolbarConfigChange: saveToolbarConfig,
