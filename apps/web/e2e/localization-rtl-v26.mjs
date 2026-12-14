@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * WS-009 - RTL/LTR and eight-language coverage witness (draft, not yet run).
+ * WS-009 - RTL/LTR and ten-locale coverage witness (Help documents five languages; the control
+ * offers ten - see the naming gap in docs/workspace/evidence/localization-rtl-v26-2026-12-14/).
  *
  * The matrix row (docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md:39)
  * is a CUBI owner requirement, not a Help claim: "All windows, menus, dialogs, context menus and
@@ -14,12 +15,14 @@
  *   mirrored   - the same anchor flips side between the ltr baseline (en) and the rtl locale (fa)
  *   fits       - no horizontal overflow appears when the direction flips (scrollWidth vs clientWidth)
  *   translated - under "en" no Persian/Arabic codepoints leak into the rendered surfaces
+ *   reachable  - a scrolled surface (the Gantt time axis) still exposes both ends in both directions
  *
  * Run through the TRK-003 preview harness on its own port and its own fresh database:
  *   node apps/web/preview-full.mjs --port 4309 --database <fresh sqlite>
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4309 node apps/web/e2e/localization-rtl-v26.mjs
- * Selector TODOs marked "LIVE:" are the points this draft must confirm against the served DOM before
- * any claim is written from it.
+ * Every selector is now resolved against the served DOM; each "RESOLVED from source" comment names the
+ * file:line it came from and the run that measured it. Run history and numbers:
+ * docs/workspace/evidence/localization-rtl-v26-2026-12-14/ (runs 25-28, run 29 is the post-fix witness).
  */
 import { mkdirSync, writeFileSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
@@ -108,7 +111,9 @@ function assert(condition, message) {
 const report = {
   // v2: L09 measures the product shell with the harness banner subtree excluded (and the excluded
   // subtree recorded on its own), and L11 carries per-table widths. v1 was runs 25-28.
-  contract: "localization-rtl.v2",
+  // v3: routes repaired (planner persona, real mouse row-select, codes form anchor) + L11 per-table fit
+  // + L12 Gantt axis. v2 was the draft that runs 25-27 measured with those routes unproved.
+  contract: "localization-rtl.v3",
   baseUrl,
   projectId,
   gitHead: gitHead(),
@@ -479,7 +484,10 @@ async function openContextMenu(page) {
   assert(box, "no activity row cell to right-click");
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: box.x, y: box.y, button: "right", clickCount: 1 });
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x, y: box.y, button: "right", clickCount: 1 });
-  // LIVE: confirm the context-menu node the shell paints (class or data attribute).
+  // RESOLVED by measurement (run 28, L05): workspace-context-menu.ts:341 gives the node BOTH classes
+  // ("cp-context-menu cp-context-menu-portal"), so the wait below matches and SURFACE_ROOTS.context
+  // reads the same box (run 28: instances=1, computed direction rtl under fa); the items match
+  // [data-activity-menu-command] (first item "Activity Details", 238x22 measured box).
   await page.waitForSelector("[data-context-menu], .cp-context-menu, [data-desktop-submenu-popup]", "context menu", 15000);
   await sleep(400);
   return box;
@@ -501,6 +509,68 @@ async function readDialogTables(page) {
         width: Math.round(t.getBoundingClientRect().width),
         scrollDelta: t.scrollWidth - t.clientWidth,
       })),
+    };
+  })()`);
+}
+
+/**
+ * The Gantt time axis: which box actually scrolls, and which end of the timeline the operator sees at
+ * each scroll position. RESOLVED from source: workspace-view.ts:6160 renders <div class="cp-gantt-board"
+ * style="--cp-gantt-content-width:Npx"> with <div class="cp-gantt-chart"> INSIDE it, styles.css:6257 gives
+ * the board overflow:hidden and styles.css:6278 gives the chart overflow:auto - so the chart is the
+ * scroller and the board can never be (probe 5 measured the board and wrongly concluded "no scroll").
+ * Every tick is absolutely positioned from the timeline start (workspace-view.ts:6064 style="left:N%"),
+ * so under rtl the wider-than-frame content anchors to the inline-start edge (the right) and Chrome's
+ * scrollLeft 0 leaves the newest end in view; scrollLeft must go negative to reach the oldest one.
+ */
+async function readGanttAxis(page) {
+  return page.evaluate(`(() => {
+    const vis = (n) => Boolean(n) && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
+    const board = [...document.querySelectorAll('#cp-gantt .cp-gantt-board, .cp-gantt-board')].filter(vis)[0] ?? null;
+    if (!board) return { present: false, boards: document.querySelectorAll('.cp-gantt-board').length };
+    const chart = board.querySelector('.cp-gantt-chart');
+    const bcs = getComputedStyle(board);
+    const ticks = chart ? [...chart.querySelectorAll('.cp-gantt-axis-tick')].filter(vis) : [];
+    const bars = chart ? [...chart.querySelectorAll('.cp-gantt-bar')].filter(vis) : [];
+    const snapshot = (name) => {
+      if (!chart) return { name, chart: false };
+      const clip = chart.getBoundingClientRect();
+      const inside = (n) => { const r = n.getBoundingClientRect(); return r.right > clip.left && r.left < clip.right; };
+      const first = ticks[0] ?? null;
+      const last = ticks[ticks.length - 1] ?? null;
+      return {
+        name, chart: true,
+        scrollLeft: Math.round(chart.scrollLeft),
+        fromEnd: Math.round(chart.scrollWidth - chart.clientWidth - chart.scrollLeft),
+        ticksOutside: ticks.filter((n) => !inside(n)).length,
+        barsOutside: bars.filter((n) => !inside(n)).length,
+        firstInside: first ? inside(first) : null,
+        lastInside: last ? inside(last) : null,
+        firstLeft: first ? Math.round(first.getBoundingClientRect().left) : null,
+        lastLeft: last ? Math.round(last.getBoundingClientRect().left) : null,
+      };
+    };
+    const positions = [snapshot('load')];
+    if (chart && chart.scrollWidth - chart.clientWidth > 0) {
+      chart.scrollLeft = 99999; positions.push(snapshot('max'));
+      chart.scrollLeft = -99999; positions.push(snapshot('min'));
+      chart.scrollLeft = 0; positions.push(snapshot('restored'));
+    }
+    return {
+      present: true,
+      direction: bcs.direction,
+      board: {
+        overflowX: bcs.overflowX, delta: board.scrollWidth - board.clientWidth, clientWidth: board.clientWidth,
+        contentWidthVar: bcs.getPropertyValue('--cp-gantt-content-width').trim(),
+      },
+      chart: chart
+        ? { overflowX: getComputedStyle(chart).overflowX, direction: getComputedStyle(chart).direction,
+            clientWidth: chart.clientWidth, scrollWidth: chart.scrollWidth,
+            delta: chart.scrollWidth - chart.clientWidth }
+        : null,
+      ticks: ticks.length, bars: bars.length,
+      tickTexts: ticks.slice(0, 4).map((n) => (n.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 12)),
+      positions,
     };
   })()`);
 }
@@ -901,6 +971,55 @@ async function main() {
         en: sides.en.rect, fa: sides.fa.rect, heading: headingFa.text,
         fit: tables.map((t) => ({ locale: t.locale, dialogWidth: t.dialogWidth, contentWidth: t.contentWidth,
                                   scrollDelta: t.scrollDelta, widths: (t.tables ?? []).map((x) => x.width) })),
+      };
+    });
+
+    // L12 - the Gantt time axis is translated and every end stays reachable, on both sides.
+    await scenario("L12", "Gantt time axis translates and stays fully reachable in both directions", async () => {
+      const sides = {};
+      for (const locale of ["en", "fa"]) {
+        await pinWorkspaceLanguage(page, locale);
+        await page.waitForSelector("#cp-gantt .cp-gantt-board", "gantt-board", 15000);
+        await sleep(700);
+        sides[locale] = await readGanttAxis(page);
+        await capture(page, `L12-gantt-${locale}`);
+      }
+      await pinWorkspaceLanguage(page, "en");
+      observations.push({ scenario: "L12", ...sides });
+      assert(sides.en.present && sides.fa.present,
+        `no visible Gantt board on the default Activities layout: en=${JSON.stringify(sides.en)} fa=${JSON.stringify(sides.fa)}`);
+      assert(sides.en.direction === "ltr" && sides.fa.direction === "rtl",
+        `board direction en=${sides.en.direction} fa=${sides.fa.direction}`);
+      const openingEnd = (s) => {
+        const l = s.positions[0];
+        if (l.firstInside && !l.lastInside) return "oldest";
+        if (l.lastInside && !l.firstInside) return "newest";
+        return l.firstInside && l.lastInside ? "both" : "neither";
+      };
+      for (const locale of ["en", "fa"]) {
+        const s = sides[locale];
+        assert(s.ticks > 0 && s.bars > 0, `${locale}: the axis measured ${s.ticks} tick(s) and ${s.bars} bar(s)`);
+        assert(s.chart, `${locale}: the board has no .cp-gantt-chart scroll box while it overflows by ${s.board.delta}px`);
+        assert(s.chart.delta <= 0 || /auto|scroll/.test(s.chart.overflowX),
+          `${locale}: the axis overflows by ${s.chart.delta}px but the chart's overflow-x is ${s.chart.overflowX}`);
+        const reach = (key) => s.positions.some((p) => p[key] === true);
+        assert(reach("firstInside") && reach("lastInside"),
+          `${locale}: no scroll position shows both ends of the axis (${s.ticks} ticks): ${JSON.stringify(s.positions)}`);
+        // Recorded DIVERGENCE, asserted so a future mirroring is caught rather than silently shipped:
+        // Help v26 says nothing about right-to-left (0 hits in all six corpora), and CUBI keeps the
+        // chronology left-to-right in rtl; only the scroll origin and the frame position flip.
+        const l = s.positions[0];
+        assert(l.firstLeft < l.lastLeft,
+          `${locale}: the axis mirrors its chronology (oldest tick left=${l.firstLeft}, newest left=${l.lastLeft})`);
+      }
+      const persian = /[؀-ۿ]/;
+      assert(sides.en.tickTexts.length > 0 && sides.en.tickTexts.every((t) => /^[\x20-\x7e]+$/.test(t)),
+        `en timescale labels are not latin: ${JSON.stringify(sides.en.tickTexts)}`);
+      assert(sides.fa.tickTexts.length > 0 && sides.fa.tickTexts.every((t) => persian.test(t)),
+        `fa timescale labels are not translated: ${JSON.stringify(sides.fa.tickTexts)}`);
+      return {
+        en: { chart: sides.en.chart, board: sides.en.board, opening: openingEnd(sides.en), labels: sides.en.tickTexts },
+        fa: { chart: sides.fa.chart, board: sides.fa.board, opening: openingEnd(sides.fa), labels: sides.fa.tickTexts },
       };
     });
 
