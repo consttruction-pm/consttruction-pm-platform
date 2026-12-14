@@ -1,0 +1,15 @@
+127.0.0.1 - [13/Dec/2026 11:10:59] "GET /preview/health HTTP/1.1" 200 767
+127.0.0.1 - [13/Dec/2026 11:11:13] "POST /preview/login HTTP/1.1" 303 0
+127.0.0.1 - [13/Dec/2026 11:11:14] "GET /api/projects/CUBI-REF-001/tracking/resource-explorer?view=role&filter=all HTTP/1.1" 200 22212
+127.0.0.1 - [13/Dec/2026 11:11:14] "GET /api/projects/CUBI-REF-001/tracking/resource-explorer?view=resource&group=primary_role HTTP/1.1" 200 35950
+127.0.0.1 - [13/Dec/2026 11:11:14] "GET /api/projects/CUBI-REF-001/tracking/resource-explorer?view=resource&group=list HTTP/1.1" 200 33145
+127.0.0.1 - [13/Dec/2026 11:11:15] "GET /api/projects/CUBI-REF-001/tracking/resource-explorer?view=resource&filter=all_active HTTP/1.1" 200 34421
+127.0.0.1 - [13/Dec/2026 11:11:55] "GET /api/projects/CUBI-REF-001/tracking/read?scale=week HTTP/1.1" 200 119364
+127.0.0.1 - [13/Dec/2026 11:12:59] "GET /api/projects/CUBI-REF-001/tracking/resource-explorer?view=resource HTTP/1.1" 200 34426
+127.0.0.1 - [13/Dec/2026 11:12:59] "GET /api/projects/CUBI-REF-001/tracking/resource-explorer?view=resource HTTP/1.1" 200 34426
+127.0.0.1 - [13/Dec/2026 11:12:59] "GET /api/projects/CUBI-REF-001/tracking/resource-explorer?view=role&filter=all HTTP/1.1" 200 22212
+127.0.0.1 - [13/Dec/2026 11:21:39] "GET /app HTTP/1.1" 302 0
+127.0.0.1 - [13/Dec/2026 12:00:24] "GET /preview/health HTTP/1.1" 200 767
+127.0.0.1 - [13/Dec/2026 12:03:57] "GET /api/projects/CUBI-REF-001/tracking/resource-explorer?view=role&filter=all&group=primary_role HTTP/1.1" 400 128
+127.0.0.1 - [13/Dec/2026 12:04:49] "GET /api/projects/CUBI-REF-001/tracking/resource-explorer?view=role HTTP/1.1" 200 22212
+127.0.0.1 - [13/Dec/2026 12:04:58] "GET /api/projects/CUBI-REF-001/tracking/resource-explorer?view=resource&group=primary_role HTTP/1.1" 200 35950

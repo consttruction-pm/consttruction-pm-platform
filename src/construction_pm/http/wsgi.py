@@ -72,6 +72,13 @@ class ProjectLifecycleWsgiApp:
             or (path.startswith("/api/projects/") and "/closeout" in path)
             or (path.startswith("/api/projects/") and path.endswith("/p6/code-assignments"))
             or (path.startswith("/api/projects/") and path.endswith("/tracking/read"))
+            # The Resource Explorer pane takes its view, filter, grouping, conditions and
+            # selected element from the query string (Help v26 Ch. 8, printed pp. 13, 16 and
+            # 17 of 31), so the query has to survive to the route boundary here too.
+            or (
+                path.startswith("/api/projects/")
+                and path.endswith("/tracking/resource-explorer")
+            )
             or (path.startswith("/api/projects/") and "/p6/global-changes" in path)
             or (path.startswith("/api/projects/") and "/p6/tracking-layouts" in path)
             # The saved Global Change specifications register pages its list and takes
@@ -93,6 +100,9 @@ class ProjectLifecycleWsgiApp:
             # Date it has not committed to yet, and pages its receipts register, both through the
             # query string.
             or (path.startswith("/api/projects/") and "/p6/update-progress" in path)
+            # The Issue Navigator filters, pages and narrows its scan from the query string
+            # (?state, ?status, ?priority, ?owner, ?issue_type, ?search, ?limit, ?project).
+            or path.startswith("/api/p6/")
             or (path.startswith("/api/projects/") and "/administration" in path)
             or (path.startswith("/api/projects/") and "/exchange" in path)
             or (path.startswith("/api/projects/") and "/backup" in path)

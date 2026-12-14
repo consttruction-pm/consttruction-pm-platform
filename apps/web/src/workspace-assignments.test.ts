@@ -503,9 +503,11 @@ test("grouping computes exact subtotals, labels activities and keeps unassigned 
 
 test("profile orders stored periods, totals them and finds the peak bucket", () => {
   const periods: AssignmentPeriod[] = [
-    { assignmentId: "AS-1", activityId: "A100", resourceId: "R1", periodStart: "2026-02-01", units: "4", cost: "40" },
-    { assignmentId: "AS-2", activityId: "A110", resourceId: "R1", periodStart: "2026-01-01", units: "99", cost: "990" },
-    { assignmentId: "AS-1", activityId: "A100", resourceId: "R1", periodStart: "2026-01-01", units: "8", cost: "120.50" },
+    // A stored row reports the second series and its provenance too (PDF p. 492); these
+    // fixtures order buckets, so none of them carries a separate remaining plan.
+    { assignmentId: "AS-1", activityId: "A100", resourceId: "R1", periodStart: "2026-02-01", units: "4", cost: "40", remainingUnits: null, remainingCost: null, origin: "MANUAL" },
+    { assignmentId: "AS-2", activityId: "A110", resourceId: "R1", periodStart: "2026-01-01", units: "99", cost: "990", remainingUnits: null, remainingCost: null, origin: "MANUAL" },
+    { assignmentId: "AS-1", activityId: "A100", resourceId: "R1", periodStart: "2026-01-01", units: "8", cost: "120.50", remainingUnits: null, remainingCost: null, origin: "MANUAL" },
   ];
   const profile = buildAssignmentProfile(periods, "AS-1");
   assert.deepEqual(profile.points, [
@@ -532,6 +534,8 @@ test("revision identifiers continue the -R sequence and skip taken numbers", () 
 });
 
 test("period parsing accepts both resource contracts and fails closed on malformed facts", () => {
+  // The three RES-007 keys are part of a stored row (PDF p. 492), so a row written before the
+  // second series existed still parses — it just reports no Remaining plan and no provenance.
   assert.deepEqual(parseAssignmentPeriod(periodEnvelope()), {
     assignmentId: "AS-1",
     activityId: "A100",
@@ -539,7 +543,24 @@ test("period parsing accepts both resource contracts and fails closed on malform
     periodStart: "2026-01-05",
     units: "8",
     cost: "120.50",
+    remainingUnits: null,
+    remainingCost: null,
+    origin: null,
   });
+  assert.deepEqual(
+    parseAssignmentPeriod(periodEnvelope({ ...PERIOD, remaining_units: "6", origin: "MANUAL" })),
+    {
+      assignmentId: "AS-1",
+      activityId: "A100",
+      resourceId: "RPS-CIVIL-CREW",
+      periodStart: "2026-01-05",
+      units: "8",
+      cost: "120.50",
+      remainingUnits: "6",
+      remainingCost: null,
+      origin: "MANUAL",
+    },
+  );
   assert.equal(
     parseAssignmentPeriod(periodEnvelope(PERIOD, "p6-resource-write-api.v1")).periodStart,
     "2026-01-05",

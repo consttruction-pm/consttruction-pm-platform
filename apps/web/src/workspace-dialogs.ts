@@ -8,9 +8,38 @@
 import type { ChromeLayoutState } from "./workspace-chrome.js";
 import {
   DEFAULT_PAGE_SETUP,
+  DEFAULT_PAGE_SETUP_SCALING,
+  PAGE_SETUP_BANDS,
+  PAGE_SETUP_BAND_SUBJECTS,
+  PAGE_SETUP_MARGIN_LIMITS,
   PAGE_SETUP_ORIENTATIONS,
+  PAGE_SETUP_PERCENT_LIMITS,
+  PAGE_SETUP_PAGE_LIMITS,
+  PAGE_SETUP_SECTION_COUNTS,
   PAGE_SETUP_SIZES,
+  PAGE_SETUP_SCALING_MODES,
+  PAGE_SETUP_TABS,
+  defaultPageSetupBand,
+  formatPageSetupBandReadout,
+  formatPageSetupLabel,
+  formatPageSetupScalingLabel,
+  pageSetupBandGeometry,
+  pageSetupBandHasContent,
+  pageSetupBandHeightOptions,
+  pageSetupIncludeOnOptions,
+  isPageSetupTab,
+  paperSizeDimensions,
   type PageSetup,
+  type PageSetupBand,
+  type PageSetupBandKind,
+  type PageSetupBandSubject,
+  type PageSetupIncludeOn,
+  type PageSetupOrientation,
+  type PageSetupScaling,
+  type PageSetupScalingMode,
+  type PageSetupSectionCount,
+  type PageSetupSize,
+  type PageSetupTab,
 } from "./workspace-page-setup.js";
 import {
   REPORT_WIZARD_STEPS,
@@ -221,6 +250,12 @@ export type DialogOptions = {
   calendarFactors?: CalendarFactorSet | null;
   /** Printed page contract for this user and project; defaults to the shipped A4 landscape. */
   pageSetup?: PageSetup;
+  /**
+   * Which Page Setup tab the dialog is showing (Help p.111 gives the dialog a tab strip). This is
+   * a dialog concern, not a print contract, so it is held by the host for the session and never
+   * stored with the paper.
+   */
+  pageSetupTab?: PageSetupTab;
   /**
    * Tools > Check Schedule parameter sheet plus the last report this session
    * produced. Absent means the dialog has never been opened, which renders the
@@ -1389,6 +1424,356 @@ export function syncScheduleCheckTab(dialog: HTMLElement | null, tab: ScheduleCh
   });
   const field = dialog.querySelector<HTMLInputElement>('input[name="scheduleCheckTab"]');
   if (field) field.value = tab;
+}
+
+/**
+ * Page Setup, Header and Footer tabs (Help v26 pages.txt:32468-32474 and :31594-31600). Help names
+ * five controls on each tab - "Divide into section(s)", "Include on", "Height … in inches", "Define
+ * Header: Select the subject area for each header section" and "Show Section Divider Lines" - and
+ * never lists the values of the last three, so the tables below are CUBI's own words over CUBI's own
+ * options; the options themselves are limited to what the print pass can carry, which is what
+ * workspace-page-setup.ts encodes. Every control here changes what lands on the sheet.
+ */
+const PAGE_SETUP_TAB_LABELS: Record<PageSetupTab, [string, string]> = {
+  page: ["Page", "صفحه"],
+  margins: ["Margins", "حاشیه‌ها"],
+  header: ["Header", "سرنویس"],
+  footer: ["Footer", "پاورقی"],
+};
+
+const PAGE_SETUP_INCLUDE_ON_LABELS: Record<PageSetupIncludeOn, [string, string]> = {
+  "all-pages": ["All pages", "همهٔ صفحه‌ها"],
+  "first-page": ["First page only", "فقط صفحهٔ اول"],
+  "last-page": ["Last page only", "فقط صفحهٔ آخر"],
+};
+
+/** The subject areas a band can print, each one resolved from data the application already holds. */
+const PAGE_SETUP_SUBJECT_LABELS: Record<PageSetupBandSubject, [string, string]> = {
+  none: ["— nothing —", "— هیچ —"],
+  "project-name": ["Project name", "نام پروژه"],
+  "project-id": ["Project ID", "شناسهٔ پروژه"],
+  "layout-name": ["Layout name", "نام چیدمان"],
+  "data-date": ["Data date", "تاریخ داده"],
+  "baseline-name": ["Baseline name", "نام خط مبنا"],
+  "user-name": ["User name", "نام کاربر"],
+  "printed-date": ["Print date", "تاریخ چاپ"],
+};
+
+/** The band a tab shows when the stored contract has none: Help's controls, all at their start. */
+function pageSetupBandOf(setup: PageSetup, kind: PageSetupBandKind): PageSetupBand {
+  return setup[kind] ?? defaultPageSetupBand();
+}
+
+/**
+ * One band tab. The section selects are all rendered and the ones past "Divide into section(s)" are
+ * hidden and disabled by syncPageSetupReadouts, so raising the count reveals a control that already
+ * exists rather than rebuilding the form under the user's hands.
+ */
+function pageSetupBandPanel(locale: string, kind: PageSetupBandKind, setup: PageSetup): string {
+  const band = pageSetupBandOf(setup, kind);
+  const side = kind === "header" ? "Header" : "Footer";
+  const field = (name: string) => `pageSetup${side}${name}`;
+  const define = t(locale, kind === "header" ? "Define Header" : "Define Footer", kind === "header" ? "تعریف سرنویس" : "تعریف پاورقی");
+  const subjectSelects = PAGE_SETUP_SECTION_COUNTS.map((count) => {
+    const selected = band.subjects[count - 1] ?? "none";
+    const inside = band.sections >= count;
+    return `<label class="cp-dialog-row cp-dialog-band-section" data-page-setup-band-section="${count}"${inside ? "" : ' hidden'}>
+        <span>${define} ${count}</span>
+        <select name="${field(`Subject${count}`)}" data-page-setup-band-subject aria-label="${esc(`${define} ${count}`)}"${inside ? "" : " disabled aria-disabled=\"true\""}>
+          ${PAGE_SETUP_BAND_SUBJECTS.map((subject) => `<option value="${subject}"${selected === subject ? " selected" : ""}>${esc(t(locale, PAGE_SETUP_SUBJECT_LABELS[subject][0], PAGE_SETUP_SUBJECT_LABELS[subject][1]))}</option>`).join("")}
+        </select>
+      </label>`;
+  }).join("");
+  return `<fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, kind === "header" ? "Header" : "Footer", kind === "header" ? "سرنویس" : "پاورقی"))}</legend>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Divide into section(s)", "تقسیم به چند بخش"))}</span>
+        <select name="${field("Sections")}" data-page-setup-band-sections aria-label="${esc(t(locale, "Divide into section(s)", "تقسیم به چند بخش"))}">
+          ${PAGE_SETUP_SECTION_COUNTS.map((count) => `<option value="${count}"${band.sections === count ? " selected" : ""}>${count}</option>`).join("")}
+        </select>
+      </label>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Include on", "درج در"))}</span>
+        <select name="${field("IncludeOn")}" data-page-setup-band-include aria-label="${esc(t(locale, "Include on", "درج در"))}">
+          ${pageSetupIncludeOnOptions(kind).map((option) => `<option value="${option}"${band.includeOn === option ? " selected" : ""}>${esc(t(locale, PAGE_SETUP_INCLUDE_ON_LABELS[option][0], PAGE_SETUP_INCLUDE_ON_LABELS[option][1]))}</option>`).join("")}
+        </select>
+      </label>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Height (inches)", "ارتفاع (اینچ)"))}</span>
+        <select name="${field("HeightIn")}" data-page-setup-band-height aria-label="${esc(t(locale, "Height (inches)", "ارتفاع (اینچ)"))}">
+          ${pageSetupBandHeightOptions().map((value) => `<option value="${value}"${band.heightIn === value ? " selected" : ""}>${value}</option>`).join("")}
+        </select>
+      </label>
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(define)}</span>
+        <output data-page-setup-band-subjects="${kind}">${esc(band.subjects.filter((subject) => subject !== "none").map((subject) => t(locale, PAGE_SETUP_SUBJECT_LABELS[subject][0], PAGE_SETUP_SUBJECT_LABELS[subject][1])).join(" · ") || t(locale, "nothing", "هیچ"))}</output>
+      </p>
+      ${subjectSelects}
+      <label class="cp-dialog-row cp-dialog-inline-field"><span>${esc(t(locale, "Show Section Divider Lines", "نمایش خطوط جداساز بخش‌ها"))}</span>
+        <input type="hidden" name="${field("Dividers")}" value="off" data-page-setup-band-dividers-hidden>
+        <input type="checkbox" name="${field("Dividers")}" value="on" data-page-setup-band-dividers${band.dividerLines ? " checked" : ""}>
+      </label>
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Prints as", "چاپ به صورت"))}</span>
+        <output data-page-setup-band-readout="${kind}">${esc(formatPageSetupBandReadout(kind, band, setup.margins))}</output>
+      </p>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "The distance of this band from the edge of the paper is the Header and Footer field on the Margins tab. A band set to every page repeats on each sheet; one set to a single page is placed in the flow of the printed content.",
+        "فاصلهٔ این نوار از لبهٔ کاغذ در همان فیلد Header و Footer روی زبانهٔ حاشیه‌ها ست. نواری که روی همهٔ صفحه‌ها تنظیم شود در هر برگ تکرار می‌شود و نوع تک‌صفحه‌ای در جریان محتوای چاپ‌شده جای می‌گیرد.",
+      ))}</p>
+    </fieldset>`;
+}
+
+/**
+ * Where a band strip sits inside the Margins tab's sample. The sample is a scaled sheet, so the
+ * geometry the model reports in millimetres becomes the same percentage insets the printed area uses,
+ * anchored to the edge the band belongs to. Null means the band prints nothing, so no strip is drawn.
+ */
+function pageSetupSampleBandBox(
+  kind: PageSetupBandKind,
+  band: PageSetupBand,
+  setup: PageSetup,
+  paper: { widthMm: number; heightMm: number },
+): { edge: "top" | "bottom"; edgePct: number; heightPct: number; placement: "repeat" | "flow"; overlaps: boolean } | null {
+  if (!pageSetupBandHasContent(band) || paper.heightMm <= 0) return null;
+  const geometry = pageSetupBandGeometry(kind, band, setup.margins);
+  if (!geometry) return null;
+  const pct = (mm: number) => Math.round(Math.min(100, Math.max(0, (mm / paper.heightMm) * 100)) * 100) / 100;
+  return {
+    edge: kind === "header" ? "top" : "bottom",
+    edgePct: kind === "header" ? pct(geometry.startMm) : pct(paper.heightMm - geometry.endMm),
+    heightPct: pct(geometry.endMm - geometry.startMm),
+    placement: band.includeOn === "all-pages" ? "repeat" : "flow",
+    overlaps: geometry.overlaps,
+  };
+}
+
+/** The markup a sample strip carries for that box, shared by the rendered dialog and the live sync. */
+function pageSetupSampleBandAttributes(box: ReturnType<typeof pageSetupSampleBandBox>): string {
+  if (!box) return " hidden";
+  return ` style="${box.edge}:${box.edgePct}%;height:${box.heightPct}%" data-page-setup-band-placement="${box.placement}"${box.overlaps ? ' data-page-setup-band-overlaps="true"' : ""}`;
+}
+
+/**
+ * Page Setup, Margins tab: Help's "Sample: Shows how the selected margins will appear on the
+ * printed page" (pages.txt:33109) is geometry, not a picture, so the inset of the printed area is
+ * the margin as a share of the sheet it is measured against. Clamped so an extreme margin cannot
+ * collapse the sample into nothing.
+ */
+export function pageSampleInset(marginMm: number, paperMm: number): number {
+  if (!Number.isFinite(marginMm) || !Number.isFinite(paperMm) || paperMm <= 0) return 0;
+  return Math.round(Math.min(45, Math.max(0, (marginMm / paperMm) * 100)) * 100) / 100;
+}
+
+/** What the sample is saying in one line: the sheet, and the area the page leaves for content. */
+export function pageSampleLabel(setup: PageSetup): string {
+  const page = paperSizeDimensions(setup.size, setup.orientation);
+  if (!page) return "—";
+  const printedWidth = Math.max(0, page.widthMm - setup.margins.left - setup.margins.right);
+  const printedHeight = Math.max(0, page.heightMm - setup.margins.top - setup.margins.bottom);
+  const mm = (value: number) => `${Math.round(value * 10) / 10} mm`;
+  return `${mm(page.widthMm)} × ${mm(page.heightMm)} · ${mm(printedWidth)} × ${mm(printedHeight)}`;
+}
+
+/**
+ * Page Setup tabs (Help p.111, pages.txt:33748-33753). Switching a tab is display only - every
+ * field submits whichever tab is showing - so Apply from the Margins tab still stores the scaling
+ * the Page tab carries, and the dialog reopens on the tab the user was working on.
+ */
+export function syncPageSetupTab(dialog: HTMLElement | null, tab: PageSetupTab): void {
+  if (!dialog || !isPageSetupTab(tab)) return;
+  dialog.querySelectorAll<HTMLElement>("[data-page-setup-panel]").forEach((panel) => {
+    const name = panel.getAttribute("data-page-setup-panel");
+    if (name === tab) panel.removeAttribute("hidden");
+    else panel.setAttribute("hidden", "");
+  });
+  dialog.querySelectorAll<HTMLElement>("[data-page-setup-tab]").forEach((button) => {
+    const name = button.getAttribute("data-page-setup-tab");
+    const active = name === tab;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  const field = dialog.querySelector<HTMLInputElement>('input[name="pageSetupTab"]');
+  if (field) field.value = tab;
+}
+
+/**
+ * The Page tab's live read-outs. Help lists Width and Height as things the dialog "displays" for
+ * the selected paper (pages.txt:33782-33783), and the Margins tab shows its sample the same way, so
+ * both follow the controls as they stand rather than the last stored contract - the user sees what
+ * a sheet of that size with those margins would do before pressing Apply. Only the selected scaling
+ * mode's number fields stay enabled, because a field the page would ignore cannot be left editable.
+ */
+export function syncPageSetupReadouts(dialog: HTMLElement | null): void {
+  if (!dialog) return;
+  const select = <T extends string>(name: string, allowed: readonly T[], fallback: T): T => {
+    const control = dialog.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
+    const value = control?.value;
+    return value && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+  };
+  const number = (name: string, fallback: number): number => {
+    const control = dialog.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+    const parsed = Number(String(control?.value ?? "").trim());
+    return Number.isFinite(parsed) ? parsed : fallback;
+  };
+  const size = select("pageSetupSize", PAGE_SETUP_SIZES, DEFAULT_PAGE_SETUP.size);
+  const orientation = select("pageSetupOrientation", PAGE_SETUP_ORIENTATIONS, DEFAULT_PAGE_SETUP.orientation);
+  const page = paperSizeDimensions(size, orientation) ?? { widthMm: 0, heightMm: 0 };
+  const widthOut = dialog.querySelector<HTMLElement>("[data-page-setup-paper-width]");
+  if (widthOut) widthOut.textContent = `${page.widthMm} mm`;
+  const heightOut = dialog.querySelector<HTMLElement>("[data-page-setup-paper-height]");
+  if (heightOut) heightOut.textContent = `${page.heightMm} mm`;
+
+  const checked = dialog.querySelector<HTMLInputElement>('input[name="pageSetupScalingMode"]:checked');
+  const modeValue = checked?.value;
+  const mode: PageSetupScalingMode = modeValue && (PAGE_SETUP_SCALING_MODES as readonly string[]).includes(modeValue)
+    ? (modeValue as PageSetupScalingMode)
+    : DEFAULT_PAGE_SETUP.scaling.mode;
+  dialog.querySelectorAll<HTMLElement>("[data-page-setup-scaling]").forEach((group) => {
+    const active = group.getAttribute("data-page-setup-scaling") === mode;
+    group.setAttribute("aria-disabled", active ? "false" : "true");
+    group.querySelectorAll<HTMLInputElement>("input[type=number]").forEach((field) => {
+      field.disabled = !active;
+    });
+  });
+  const bounded = (value: number, limits: { min: number; max: number }) => {
+    const rounded = Math.round(value);
+    return Math.min(limits.max, Math.max(limits.min, Number.isFinite(rounded) ? rounded : limits.min));
+  };
+  const scaling: PageSetupScaling = mode === "fit-pages"
+    ? {
+        mode,
+        wide: bounded(number("pageSetupFitWide", PAGE_SETUP_PAGE_LIMITS.min), PAGE_SETUP_PAGE_LIMITS),
+        tall: bounded(number("pageSetupFitTall", PAGE_SETUP_PAGE_LIMITS.min), PAGE_SETUP_PAGE_LIMITS),
+      }
+    : mode === "fit-timescale"
+      ? { mode, wide: bounded(number("pageSetupFitTimescaleWide", PAGE_SETUP_PAGE_LIMITS.min), PAGE_SETUP_PAGE_LIMITS) }
+      : { mode: "percent", percent: bounded(number("pageSetupScalingPercent", 100), PAGE_SETUP_PERCENT_LIMITS) };
+  const scalingOut = dialog.querySelector<HTMLElement>("[data-page-setup-scaling-value]");
+  if (scalingOut) scalingOut.textContent = formatPageSetupScalingLabel(scaling);
+
+  const margins = {
+    top: number("pageSetupMarginTop", DEFAULT_PAGE_SETUP.margins.top),
+    right: number("pageSetupMarginRight", DEFAULT_PAGE_SETUP.margins.right),
+    bottom: number("pageSetupMarginBottom", DEFAULT_PAGE_SETUP.margins.bottom),
+    left: number("pageSetupMarginLeft", DEFAULT_PAGE_SETUP.margins.left),
+  };
+  const sample = dialog.querySelector<HTMLElement>("[data-page-setup-sample]");
+  if (sample) sample.style.setProperty("--cp-page-sample-ratio", `${page.widthMm}/${page.heightMm}`);
+  const area = dialog.querySelector<HTMLElement>("[data-page-setup-sample-text]");
+  if (area) {
+    area.style.top = `${pageSampleInset(margins.top, page.heightMm)}%`;
+    area.style.right = `${pageSampleInset(margins.right, page.widthMm)}%`;
+    area.style.bottom = `${pageSampleInset(margins.bottom, page.heightMm)}%`;
+    area.style.left = `${pageSampleInset(margins.left, page.widthMm)}%`;
+  }
+  const label = dialog.querySelector<HTMLElement>("[data-page-setup-sample-label]");
+  if (label) label.textContent = pageSampleLabel({ size, orientation, margins, scaling });
+  // CB-30: the Header/Footer tabs and the Margins tab's two band distances. Same rule as the margins
+  // above - the read-outs, the revealed subject selects and the sample strips follow the live
+  // controls, so what the user sees is the band the print pass would write before Apply is pressed.
+  const bandState = (kind: PageSetupBandKind): PageSetupBand => {
+    const side = kind === "header" ? "Header" : "Footer";
+    const base = defaultPageSetupBand();
+    const option = (name: string, allowed: readonly string[], fallback: string) => {
+      const value = dialog.querySelector<HTMLSelectElement>(`select[name="pageSetup${side}${name}"]`)?.value;
+      return value && allowed.includes(value) ? value : fallback;
+    };
+    const sectionsNumber = Number(option("Sections", PAGE_SETUP_SECTION_COUNTS.map(String), String(base.sections)));
+    const sections = (PAGE_SETUP_SECTION_COUNTS as readonly number[]).includes(sectionsNumber)
+      ? (sectionsNumber as PageSetupSectionCount)
+      : base.sections;
+    const includeOn = option("IncludeOn", pageSetupIncludeOnOptions(kind), base.includeOn) as PageSetupIncludeOn;
+    const heightNumber = Number(option("HeightIn", pageSetupBandHeightOptions().map(String), String(base.heightIn)));
+    const heightIn = pageSetupBandHeightOptions().includes(heightNumber) ? heightNumber : base.heightIn;
+    const subjects: PageSetupBandSubject[] = [];
+    for (let index = 1; index <= sections; index += 1) {
+      subjects.push(option(`Subject${index}`, PAGE_SETUP_BAND_SUBJECTS, "none") as PageSetupBandSubject);
+    }
+    const divider = dialog.querySelector<HTMLInputElement>("[data-page-setup-band-dividers]");
+    const offsetRaw = number(`pageSetup${side}OffsetMm`, base.offsetMm);
+    const offsetMm = Number.isInteger(offsetRaw) && offsetRaw >= PAGE_SETUP_MARGIN_LIMITS.min && offsetRaw <= PAGE_SETUP_MARGIN_LIMITS.max
+      ? offsetRaw
+      : base.offsetMm;
+    return {
+      sections,
+      includeOn,
+      heightIn,
+      subjects,
+      dividerLines: divider ? divider.checked : base.dividerLines,
+      offsetMm,
+    };
+  };
+  const sampleSetup: PageSetup = { size, orientation, margins, scaling };
+  for (const kind of PAGE_SETUP_BANDS) {
+    const band = bandState(kind);
+    const side = kind === "header" ? "Header" : "Footer";
+    dialog.querySelectorAll<HTMLElement>(`[data-page-setup-band-section]`).forEach((row) => {
+      if (!row.closest(`[data-page-setup-panel="${kind}"]`)) return;
+      const count = Number(row.getAttribute("data-page-setup-band-section"));
+      const inside = Number.isFinite(count) && count <= band.sections;
+      if (inside) row.removeAttribute("hidden");
+      else row.setAttribute("hidden", "");
+      row.querySelectorAll<HTMLSelectElement>("select").forEach((control) => {
+        control.disabled = !inside;
+        control.setAttribute("aria-disabled", inside ? "false" : "true");
+      });
+    });
+    const subjectsOut = dialog.querySelector<HTMLElement>(`[data-page-setup-band-subjects="${kind}"]`);
+    if (subjectsOut) {
+      // The names come out of the live selects, so the read-out is in the language the dialog was
+      // rendered in without this function being told what that language is.
+      const named: string[] = [];
+      for (let index = 1; index <= band.sections; index += 1) {
+        const subject = band.subjects[index - 1] ?? "none";
+        const control = dialog.querySelector<HTMLSelectElement>(`select[name="pageSetup${side}Subject${index}"]`);
+        let text = "";
+        const options = control?.options;
+        for (let position = 0; options && position < options.length; position += 1) {
+          if (options[position]?.value === subject) text = (options[position]?.textContent ?? "").trim();
+        }
+        named.push(text || subject);
+      }
+      const chosen = band.subjects.filter((subject) => subject !== "none");
+      subjectsOut.textContent = chosen.length ? named.join(" · ") : (named[0] ?? "—");
+    }
+    const bandOut = dialog.querySelector<HTMLElement>(`[data-page-setup-band-readout="${kind}"]`);
+    if (bandOut) bandOut.textContent = formatPageSetupBandReadout(kind, band, margins);
+    const strip = dialog.querySelector<HTMLElement>(`[data-page-setup-sample-band="${kind}"]`);
+    if (strip) {
+      const box = pageSetupSampleBandBox(kind, band, sampleSetup, page);
+      if (box) {
+        strip.removeAttribute("hidden");
+        strip.setAttribute("style", `${box.edge}:${box.edgePct}%;height:${box.heightPct}%`);
+        strip.setAttribute("data-page-setup-band-placement", box.placement);
+        if (box.overlaps) strip.setAttribute("data-page-setup-band-overlaps", "true");
+        else strip.removeAttribute("data-page-setup-band-overlaps");
+      } else {
+        strip.setAttribute("hidden", "");
+        strip.removeAttribute("style");
+        strip.removeAttribute("data-page-setup-band-placement");
+        strip.removeAttribute("data-page-setup-band-overlaps");
+      }
+    }
+  }
+  // The one line that says what pressing the browser's print button would do, on the tab the user
+  // is standing on. It is the same string the helper defines, rendered rather than kept unused, so
+  // a read-out cannot drift from the contract the form writes: both come from this function.
+  const contractOut = dialog.querySelector<HTMLElement>("[data-page-setup-contract]");
+  if (contractOut) contractOut.textContent = formatPageSetupLabel({ size, orientation, margins, scaling });
+  // The tab field carries no behaviour, but a document reload hands a named control back holding
+  // whatever the browser remembered (CB-22's class), so it is re-pointed at the panel that is
+  // actually showing. The dialog reopens on the tab the host stored, and the field follows it.
+  const shown = dialog.querySelector<HTMLElement>("[data-page-setup-panel]:not([hidden])");
+  const shownTab = shown?.getAttribute("data-page-setup-panel");
+  if (isPageSetupTab(shownTab)) syncPageSetupTab(dialog, shownTab);
+}
+
+/** Help's Page Setup footer: OK, Cancel, Apply ("see your selections without closing"), Default, Help. */
+function pageSetupFooter(locale: string): string {
+  return `<div class="cp-dialog-buttons">
+    <button type="submit" class="cp-dialog-primary" data-dialog-ok>${esc(t(locale, "OK", "تأیید"))}</button>
+    <button type="button" data-dialog-cancel>${esc(t(locale, "Cancel", "لغو"))}</button>
+    <button type="submit" data-dialog-apply data-page-setup-apply>${esc(t(locale, "Apply", "اعمال"))}</button>
+    <button type="button" data-dialog-default>${esc(t(locale, "Default", "پیش‌فرض"))}</button>
+    <button type="button" data-dialog-help title="${esc(t(locale, "Keyboard help", "راهنمای کلیدها"))}">${esc(t(locale, "Help", "راهنما"))}</button>
+  </div>`;
 }
 
 /**
@@ -2721,17 +3106,81 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
       <legend>${esc(t(locale, "Display", "نمایش"))}</legend>
       <p class="cp-dialog-note">${esc(t(locale, "Preferences are stored with the saved layout for this project. They do not change schedule data.", "تنظیمات به‌همراه چیدمان ذخیره‌شدهٔ این پروژه نگهداری می‌شود و داده‌های زمان‌بندی را تغییر نمی‌دهد."))}</p>
     </fieldset>`;
-  // Help v26 p.66: Page Setup decides the paper the printed layout goes on. The
-  // values are written into the `@page` rule the browser's print pass reads, so
-  // every control here changes what comes out of Print; nothing is decorative.
+  // Help v26 p.111 "Page Setup dialog box" (:33747-33756) gives the dialog tabs - "Page tab",
+  // "Margins tab", "Header tab", "Footer tab", "Options tab" - plus "Default: Click to use the
+  // default values" and "Apply: Click to see your selections without closing this dialog box".
+  // The Page tab itself (:33757-33786) is Orientation, Scaling and Paper Size with "Width:
+  // Displays the width of the selected paper size" / "Height: …", and the Margins tab
+  // (:33101-33109) is the four distances plus "Sample: Shows how the selected margins will appear
+  // on the printed page". Every control here changes what comes out of Print; nothing is decorative.
   const pageSetup = optionsInput.pageSetup ?? DEFAULT_PAGE_SETUP;
-  const pageSetupBody = `<fieldset class="cp-dialog-group">
-      <legend>${esc(t(locale, "Paper", "کاغذ"))}</legend>
-      <label class="cp-dialog-row"><span>${esc(t(locale, "Paper size", "اندازهٔ کاغذ"))}</span>
-        <select name="pageSetupSize" aria-label="${esc(t(locale, "Paper size", "اندازهٔ کاغذ"))}">
-          ${PAGE_SETUP_SIZES.map((size) => `<option value="${size}"${pageSetup.size === size ? " selected" : ""}>${size}</option>`).join("")}
-        </select>
-      </label>
+  const pageSetupTab = isPageSetupTab(optionsInput.pageSetupTab) ? optionsInput.pageSetupTab : "page";
+  const pageSetupScaling = pageSetup.scaling;
+  const pageSetupPaper = paperSizeDimensions(pageSetup.size, pageSetup.orientation) ?? { widthMm: 0, heightMm: 0 };
+  const scalingGroups: Array<{
+    mode: PageSetupScalingMode;
+    label: [string, string];
+    fields: Array<{ name: string; en: string; fa: string; value: number; limits: { min: number; max: number } }>;
+  }> = [
+    {
+      // "Adjust to % normal size: Choose to increase or reduce the printed size …" (:33764-33766)
+      mode: "percent",
+      label: ["Adjust to % normal size", "تنظیم بر درصد اندازهٔ عادی"],
+      fields: [{
+        name: "pageSetupScalingPercent",
+        en: "Percent of normal size",
+        fa: "درصد اندازهٔ عادی",
+        value: pageSetupScaling.mode === "percent" ? pageSetupScaling.percent : DEFAULT_PAGE_SETUP_SCALING.percent,
+        limits: PAGE_SETUP_PERCENT_LIMITS,
+      }],
+    },
+    {
+      // "Fit to Pages) wide by tall: Choose to explicitly set the number of pages wide … and … tall"
+      mode: "fit-pages",
+      label: ["Fit to pages wide by tall", "جاگذاری در چند صفحه پهنا × ارتفاع"],
+      fields: [
+        {
+          name: "pageSetupFitWide",
+          en: "Pages wide",
+          fa: "صفحه پهنا",
+          value: pageSetupScaling.mode === "fit-pages" ? pageSetupScaling.wide : PAGE_SETUP_PAGE_LIMITS.min,
+          limits: PAGE_SETUP_PAGE_LIMITS,
+        },
+        {
+          name: "pageSetupFitTall",
+          en: "Pages tall",
+          fa: "صفحه ارتفاع",
+          value: pageSetupScaling.mode === "fit-pages" ? pageSetupScaling.tall : PAGE_SETUP_PAGE_LIMITS.min,
+          limits: PAGE_SETUP_PAGE_LIMITS,
+        },
+      ],
+    },
+    {
+      // "Fit timescale to page(s) wide: (option not available for Reports) Choose to compress
+      // spacing and set the number of pages wide … for the displayed layout" (:33775-33777)
+      mode: "fit-timescale",
+      label: ["Fit timescale to page(s) wide", "تنظیم مقیاس زمانی در چند صفحه پهنا"],
+      fields: [{
+        name: "pageSetupFitTimescaleWide",
+        en: "Pages wide",
+        fa: "صفحه پهنا",
+        value: pageSetupScaling.mode === "fit-timescale" ? pageSetupScaling.wide : PAGE_SETUP_PAGE_LIMITS.min,
+        limits: PAGE_SETUP_PAGE_LIMITS,
+      }],
+    },
+  ];
+  const pageSetupScalingMarkup = scalingGroups.map((group) => {
+    const active = pageSetupScaling.mode === group.mode;
+    const disabled = active ? "" : " disabled aria-disabled=\"true\"";
+    return `<div class="cp-dialog-scaling" data-page-setup-scaling="${group.mode}"${active ? "" : ' aria-disabled="true"'}>
+      <label class="cp-dialog-check"><input type="radio" name="pageSetupScalingMode" value="${group.mode}" data-page-setup-scaling-mode${active ? " checked" : ""}> ${esc(t(locale, group.label[0], group.label[1]))}${group.mode === "fit-timescale" ? ` <span class="cp-dialog-aside">${esc(t(locale, "(not available for Reports)", "(برای گزارش‌ها در دسترس نیست)"))}</span>` : ""}</label>
+      ${group.fields.map((field) => `<label class="cp-dialog-row cp-dialog-inline-field"><span>${esc(t(locale, field.en, field.fa))}</span>
+        <input type="number" name="${field.name}" min="${field.limits.min}" max="${field.limits.max}" step="1" value="${field.value}"${disabled} aria-label="${esc(t(locale, field.en, field.fa))}">
+      </label>`).join("")}
+    </div>`;
+  }).join("");
+  const pageSetupPagePanel = `<fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Orientation", "جهت صفحه"))}</legend>
       <label class="cp-dialog-row"><span>${esc(t(locale, "Orientation", "جهت صفحه"))}</span>
         <select name="pageSetupOrientation" aria-label="${esc(t(locale, "Orientation", "جهت صفحه"))}">
           ${PAGE_SETUP_ORIENTATIONS.map((orientation) => `<option value="${orientation}"${pageSetup.orientation === orientation ? " selected" : ""}>${esc(t(locale, orientation === "portrait" ? "Portrait" : "Landscape", orientation === "portrait" ? "عمودی" : "افقی"))}</option>`).join("")}
@@ -2739,17 +3188,77 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
       </label>
     </fieldset>
     <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Scaling", "مقیاس"))}</legend>
+      <div class="cp-dialog-radios" role="radiogroup" aria-label="${esc(t(locale, "Scaling", "مقیاس"))}">
+        ${pageSetupScalingMarkup}
+      </div>
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Printed size", "اندازهٔ چاپ"))}</span>
+        <output data-page-setup-scaling-value>${esc(formatPageSetupScalingLabel(pageSetupScaling))}</output>
+      </p>
+    </fieldset>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Paper size", "اندازهٔ کاغذ"))}</legend>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Paper size", "اندازهٔ کاغذ"))}</span>
+        <select name="pageSetupSize" aria-label="${esc(t(locale, "Paper size", "اندازهٔ کاغذ"))}">
+          ${PAGE_SETUP_SIZES.map((size) => `<option value="${size}"${pageSetup.size === size ? " selected" : ""}>${size}</option>`).join("")}
+        </select>
+      </label>
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Width", "عرض"))}</span>
+        <output data-page-setup-paper-width>${pageSetupPaper.widthMm} mm</output>
+      </p>
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Height", "ارتفاع"))}</span>
+        <output data-page-setup-paper-height>${pageSetupPaper.heightMm} mm</output>
+      </p>
+      <p class="cp-dialog-note">${esc(t(locale, "Help ties the available sizes to the installed printer; CUBI prints through the browser, so it offers the paper names the print pass accepts.", "راهنما اندازه‌ها را به چاپگر نصب‌شده گره می‌زند؛ کابی از طریق مرورگر چاپ می‌کند، پس همان نام‌های کاغذی را نشان می‌دهد که قواعد چاپ مرورگر می‌پذیرد."))}</p>
+    </fieldset>
+    <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Prints as", "چاپ به صورت"))}</span>
+      <output data-page-setup-contract>${esc(formatPageSetupLabel(pageSetup))}</output>
+    </p>`;
+  // Help's Margins tab lists six distances, and the order is the order here: Top, Header, then the
+  // sides, then Bottom and Footer (:33101-33125). The two band distances use the same unit and the
+  // same 0-60 mm range as the edges, because Help measures them the same way - from the paper edge.
+  const pageSetupMarginField = (name: string, label: string, value: number, attribute = "") => `<label class="cp-dialog-row"><span>${esc(label)}</span>
+        <input type="number" name="${name}" min="${PAGE_SETUP_MARGIN_LIMITS.min}" max="${PAGE_SETUP_MARGIN_LIMITS.max}" step="1" value="${value}"${attribute}>
+      </label>`;
+  const pageSetupMarginFields = [
+    pageSetupMarginField("pageSetupMarginTop", t(locale, "Top", "بالا"), pageSetup.margins.top),
+    pageSetupMarginField("pageSetupHeaderOffsetMm", t(locale, "Header", "سرنویس"), pageSetupBandOf(pageSetup, "header").offsetMm, ` data-page-setup-band-offset="header" aria-label="${esc(t(locale, "Header (mm from the paper edge)", "سرنویس (میلی‌متر از لبهٔ کاغذ)"))}"`),
+    pageSetupMarginField("pageSetupMarginLeft", t(locale, "Left", "چپ"), pageSetup.margins.left),
+    pageSetupMarginField("pageSetupMarginRight", t(locale, "Right", "راست"), pageSetup.margins.right),
+    pageSetupMarginField("pageSetupMarginBottom", t(locale, "Bottom", "پایین"), pageSetup.margins.bottom),
+    pageSetupMarginField("pageSetupFooterOffsetMm", t(locale, "Footer", "پاورقی"), pageSetupBandOf(pageSetup, "footer").offsetMm, ` data-page-setup-band-offset="footer" aria-label="${esc(t(locale, "Footer (mm from the paper edge)", "پاورقی (میلی‌متر از لبهٔ کاغذ)"))}"`),
+  ].join("");
+  const pageSetupSampleBands = PAGE_SETUP_BANDS.map((kind) => {
+    const band = pageSetupBandOf(pageSetup, kind);
+    const label = esc(t(locale, kind === "header" ? "Header" : "Footer", kind === "header" ? "سرنویس" : "پاورقی"));
+    const box = pageSetupSampleBandBox(kind, band, pageSetup, pageSetupPaper);
+    const text = box ? label + (band.subjects.some((subject) => subject !== "none") ? ` · ${esc(band.subjects.filter((subject) => subject !== "none").map((subject) => t(locale, PAGE_SETUP_SUBJECT_LABELS[subject][0], PAGE_SETUP_SUBJECT_LABELS[subject][1])).join(" · "))}` : "") : label;
+    return `<div class="cp-page-sample-band cp-page-sample-band-${kind}" data-page-setup-sample-band="${kind}"${pageSetupSampleBandAttributes(box)}>${text}</div>`;
+  }).join("");
+  const pageSetupMarginsPanel = `<fieldset class="cp-dialog-group">
       <legend>${esc(t(locale, "Margins (mm)", "حاشیه‌ها (میلی‌متر)"))}</legend>
-      ${([
-        { edge: "Top", label: t(locale, "Top", "بالا"), value: pageSetup.margins.top },
-        { edge: "Right", label: t(locale, "Right", "راست"), value: pageSetup.margins.right },
-        { edge: "Bottom", label: t(locale, "Bottom", "پایین"), value: pageSetup.margins.bottom },
-        { edge: "Left", label: t(locale, "Left", "چپ"), value: pageSetup.margins.left },
-      ]).map((field) => `<label class="cp-dialog-row"><span>${esc(field.label)}</span>
-        <input type="number" name="pageSetupMargin${field.edge}" min="0" max="60" step="1" value="${field.value}">
-      </label>`).join("")}
-      <p class="cp-dialog-note">${esc(t(locale, "Applies to the printed page through the browser's own print dialog. Help's header and footer tabs are not offered because a browser does not print author-defined page margins.", "روی کاغذ چاپ‌شده از همان دیالوگ چاپ مرورگر اعمال می‌شود. سرصفحه و پاصفحهٔ Help ارائه نمی‌شود چون مرورگر حاشیهٔ نویسه‌ای را چاپ نمی‌کند."))}</p>
+      ${pageSetupMarginFields}
+      <p class="cp-dialog-note">${esc(t(locale, "Top and Bottom are measured to the printed content; Header and Footer are measured from the edge of the paper, as Help separates them.", "بالا و پایین تا محتوای چاپ‌شده سنجیده می‌شوند؛ سرنویس و پاورقی از لبهٔ کاغذ، آن‌طور که راهنما این دو را جدا می‌کند."))}</p>
+      <p class="cp-dialog-note">${esc(t(locale, "Applies to the printed page through the browser's own print dialog.", "روی کاغذ چاپ‌شده از همان دیالوگ چاپ مرورگر اعمال می‌شود."))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Sample", "نمونه"))}</legend>
+      <div class="cp-page-sample" data-page-setup-sample role="img" aria-label="${esc(t(locale, "How the selected margins appear on the printed page", "حاشیه‌های انتخاب‌شده روی صفحهٔ چاپ‌شده"))}" style="--cp-page-sample-ratio:${pageSetupPaper.widthMm}/${pageSetupPaper.heightMm};">
+        <div class="cp-page-sample-text" data-page-setup-sample-text style="top:${pageSampleInset(pageSetup.margins.top, pageSetupPaper.heightMm)}%;right:${pageSampleInset(pageSetup.margins.right, pageSetupPaper.widthMm)}%;bottom:${pageSampleInset(pageSetup.margins.bottom, pageSetupPaper.heightMm)}%;left:${pageSampleInset(pageSetup.margins.left, pageSetupPaper.widthMm)}%;"></div>
+        ${pageSetupSampleBands}
+      </div>
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Printed area", "سطح چاپ"))}</span>
+        <output data-page-setup-sample-label>${pageSampleLabel(pageSetup)}</output>
+      </p>
     </fieldset>`;
+  const pageSetupBody = `<input type="hidden" name="pageSetupTab" value="${pageSetupTab}" data-page-setup-tab-field>
+    <div class="cp-dialog-tabs" role="tablist" aria-label="${esc(t(locale, "Page Setup tabs", "زبانه‌های تنظیم صفحه"))}">
+      ${PAGE_SETUP_TABS.map((tab) => `<button type="button" role="tab" class="cp-dialog-tab${tab === pageSetupTab ? " is-active" : ""}" data-page-setup-tab="${tab}" aria-selected="${tab === pageSetupTab ? "true" : "false"}">${esc(t(locale, PAGE_SETUP_TAB_LABELS[tab][0], PAGE_SETUP_TAB_LABELS[tab][1]))}</button>`).join("")}
+    </div>
+    <div data-page-setup-panel="page"${pageSetupTab === "page" ? "" : ' hidden'}>${pageSetupPagePanel}</div>
+    <div data-page-setup-panel="margins"${pageSetupTab === "margins" ? "" : ' hidden'}>${pageSetupMarginsPanel}</div>
+    <div data-page-setup-panel="header"${pageSetupTab === "header" ? "" : ' hidden'}>${pageSetupBandPanel(locale, "header", pageSetup)}</div>
+    <div data-page-setup-panel="footer"${pageSetupTab === "footer" ? "" : ' hidden'}>${pageSetupBandPanel(locale, "footer", pageSetup)}</div>`;
 
   return [
     shell(locale, "filters", t(locale, "Filters", "فیلترها"), filterEditor(optionsInput), true, filterFooter(locale, optionsInput.presentation.filters)),
@@ -2758,7 +3267,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     shell(locale, "bars", t(locale, "Bar Styles", "سبک میله‌ها"), bars),
     shell(locale, "font-row", t(locale, "Table Font and Row", "قلم و ردیف جدول"), fontRow),
     shell(locale, "user-preferences", t(locale, "User Preferences", "ترجیحات کاربر"), preferences, true),
-    shell(locale, "page-setup", t(locale, "Page Setup", "تنظیم صفحه"), pageSetupBody, true),
+    shell(locale, "page-setup", t(locale, "Page Setup", "تنظیم صفحه"), pageSetupBody, true, pageSetupFooter(locale)),
     scheduleCheckDialogMarkup(optionsInput),
     reportWizardDialogMarkup(optionsInput),
     reportGroupsDialogMarkup(optionsInput),

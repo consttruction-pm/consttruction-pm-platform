@@ -1,0 +1,93 @@
+===== source_export :: e2e-preview-nse-02-exchange.xlsx
+-- project: 1 data rows, 18 columns
+   {"project_id": "preview-nse-02", "name": "نوسازی سامانه شرقی", "start_date": "2027-02-02 00:00:00", "date_system": "jalali", "primary_calendar_id": "CUBI-NSE-CAL", "status": "active", "business_domain": "industrial", "default_activity_type": "Task Dependent", "default_percent_complete_type": "DURATION", "default_duration_type": "Fixed Duration & Units", "activity_id_increment": "10", "increment_activity_id": "False", "checkout_state": "checked_in"}
+-- calendars: 2 data rows, 18 columns
+   {"calendar_id": "CUBI-NSE-CAL", "calendar_version": "1", "name": "NSE Sat-Wed (Jalali)", "kind": "working-day", "calendar_type": "project", "definition_present": "true", "system": "jalali", "working_weekdays": "[0,1,2,5,6]", "holidays": "[\"2027-02-08\"]", "daily_intervals": "{}", "hours_per_day": "8", "hours_per_week": "40", "hours_per_month": "160", "hours_per_year": "2080", "exceptions": "[]", "work_hours": "[]"}
+   {"calendar_id": "CUBI-NSE-CAL-TIME", "calendar_version": "1", "name": "NSE Sat-Wed (Jalali) split shifts", "kind": "working-time", "calendar_type": "project", "definition_present": "true", "system": "jalali", "working_weekdays": "[0,1,2,5,6]", "holidays": "[\"2027-02-08\"]", "daily_intervals": "{\"0\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"1\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"2\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"5\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"6\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]]}", "hours_per_day": "8", "hours_per_week": "40", "hours_per_month": "160", "hours_per_year": "2080", "exceptions": "[]", "work_hours": "[]"}
+-- resources: 1 data rows, 9 columns
+   {"resource_id": "NSE-DESIGN-TEAM", "name": "NSE Design Team", "resource_type": "labor", "calendar_id": "CUBI-NSE-CAL", "unit_of_measure": "team", "is_active": "true"}
+-- wbs: 3 data rows, 5 columns
+   {"wbs_id": "WBS-NSE-DESIGN", "code": "۱", "name": "طراحی و مهندسی", "parent_wbs_id": "WBS-NSE-ROOT", "sequence_number": "10"}
+   {"wbs_id": "WBS-NSE-PROC", "code": "۲", "name": "تدارکات و قرارداد", "parent_wbs_id": "WBS-NSE-ROOT", "sequence_number": "20"}
+   {"wbs_id": "WBS-NSE-ROOT", "code": "1", "name": "نوسازی سامانه شرقی", "sequence_number": "0"}
+-- activities: 6 data rows, 10 columns
+   {"activity_id": "N100", "name": "آغاز طراحی", "activity_type": "Task Dependent", "status": "Not Started", "duration_value": "2", "duration_unit": "working-day", "wbs_id": "WBS-NSE-DESIGN"}
+   {"activity_id": "N110", "name": "طراحی مفهومی", "activity_type": "Task Dependent", "status": "Not Started", "duration_value": "5", "duration_unit": "working-day", "wbs_id": "WBS-NSE-DESIGN"}
+   {"activity_id": "N120", "name": "تأیید مرجع کارفرما", "activity_type": "Task Dependent", "status": "Not Started", "duration_value": "4", "duration_unit": "working-day", "wbs_id": "WBS-NSE-DESIGN"}
+   {"activity_id": "N130", "name": "تهیه اسناد مناقصه", "activity_type": "Task Dependent", "status": "Not Started", "duration_value": "3", "duration_unit": "working-day", "wbs_id": "WBS-NSE-DESIGN"}
+   {"activity_id": "N140", "name": "ارزیابی پیشنهادها", "activity_type": "Task Dependent", "status": "Not Started", "duration_value": "4", "duration_unit": "working-day", "wbs_id": "WBS-NSE-PROC"}
+   {"activity_id": "N150", "name": "واگذاری قرارداد", "activity_type": "Task Dependent", "status": "Not Started", "duration_value": "2", "duration_unit": "working-day", "wbs_id": "WBS-NSE-PROC"}
+-- assignments: 0 data rows, 13 columns
+-- costs: 0 data rows, 11 columns
+-- relationships: 6 data rows, 6 columns
+   {"relationship_id": "REL-NSE-100", "predecessor_id": "N100", "successor_id": "N110", "relationship_type": "FS", "lag_value": "0", "lag_unit": "working-day"}
+   {"relationship_id": "REL-NSE-110", "predecessor_id": "N110", "successor_id": "N120", "relationship_type": "FS", "lag_value": "0", "lag_unit": "working-day"}
+   {"relationship_id": "REL-NSE-120", "predecessor_id": "N110", "successor_id": "N130", "relationship_type": "SS", "lag_value": "2", "lag_unit": "working-day"}
+   {"relationship_id": "REL-NSE-130", "predecessor_id": "N130", "successor_id": "N140", "relationship_type": "FS", "lag_value": "0", "lag_unit": "working-day"}
+   {"relationship_id": "REL-NSE-140", "predecessor_id": "N140", "successor_id": "N150", "relationship_type": "FS", "lag_value": "0", "lag_unit": "working-day"}
+   {"relationship_id": "REL-NSE-150", "predecessor_id": "N120", "successor_id": "N150", "relationship_type": "FS", "lag_value": "0", "lag_unit": "working-day"}
+-- risks: 0 data rows, 11 columns
+-- manifest: 16 data rows, 7 columns
+   {"kind": "schema", "name": "p6-exchange-workbook.v1", "field_count": "0", "row_count": "0", "importable": "false", "note": "project_revision=2"}
+   {"kind": "sheet", "name": "project", "fields": "project_id,name,description,start_date,date_system,primary_calendar_id,status,business_domain,obs_responsible_manager,website_url,default_activity_type,default_percent_complete_type,default_duration_type,activity_id_prefix,activity_id_suffix,activity_id_increment,increment_activity_id,checkout_state", "field_count": "18", "row_count": "1", "importable": "false", "note": "WORKBOOK_SHEET_PROJECT_IDENTITY_READONLY"}
+   {"kind": "sheet", "name": "calendars", "fields": "calendar_id,calendar_version,name,kind,calendar_type,base_calendar_id,base_calendar_version,definition_present,system,working_weekdays,holidays,daily_intervals,hours_per_day,hours_per_week,hours_per_month,hours_per_year,exceptions,work_hours", "field_count": "18", "row_count": "2", "importable": "true"}
+   {"kind": "sheet", "name": "resources", "fields": "resource_id,name,resource_type,parent_resource_id,calendar_id,default_units_per_time,unit_of_measure,email,is_active", "field_count": "9", "row_count": "1", "importable": "true"}
+   {"kind": "sheet", "name": "wbs", "fields": "wbs_id,code,name,parent_wbs_id,sequence_number", "field_count": "5", "row_count": "3", "importable": "true"}
+   {"kind": "sheet", "name": "activities", "fields": "activity_id,name,activity_type,status,actual_start,expected_finish,duration_value,duration_unit,percent_complete,wbs_id", "field_count": "10", "row_count": "6", "importable": "true"}
+   {"kind": "sheet", "name": "assignments", "fields": "assignment_id,activity_id,resource_id,role_id,units,actual_units,remaining_units,planned_cost,actual_cost,remaining_cost,unit,currency,calendar_id", "field_count": "13", "row_count": "0", "importable": "true"}
+   {"kind": "sheet", "name": "costs", "fields": "expense_id,name,category,activity_id,wbs_id,expense_date,planned_cost,actual_cost,remaining_cost,currency,note", "field_count": "11", "row_count": "0", "importable": "true"}
+   {"kind": "sheet", "name": "relationships", "fields": "relationship_id,predecessor_id,successor_id,relationship_type,lag_value,lag_unit", "field_count": "6", "row_count": "6", "importable": "true"}
+   {"kind": "sheet", "name": "risks", "fields": "risk_id,title,category,status,probability,impact,score,exposure,owner,response_strategy,date_identified", "field_count": "11", "row_count": "0", "importable": "false", "note": "WORKBOOK_SHEET_DATASET_READ_ONLY"}
+   {"kind": "unsupported_entity", "name": "baselines", "field_count": "0", "row_count": "0", "importable": "false", "note": "WORKBOOK_ENTITY_NOT_EXPORTED"}
+   {"kind": "unsupported_entity", "name": "baseline_activity_values", "field_count": "0", "row_count": "0", "importable": "false", "note": "WORKBOOK_ENTITY_NOT_EXPORTED"}
+   {"kind": "unsupported_entity", "name": "activity_constraints", "field_count": "0", "row_count": "0", "importable": "false", "note": "WORKBOOK_ENTITY_NOT_EXPORTED"}
+   {"kind": "unsupported_entity", "name": "user_defined_fields", "field_count": "0", "row_count": "0", "importable": "false", "note": "WORKBOOK_ENTITY_NOT_EXPORTED"}
+   {"kind": "unsupported_entity", "name": "activity_codes", "field_count": "0", "row_count": "0", "importable": "false", "note": "WORKBOOK_ENTITY_NOT_EXPORTED"}
+   {"kind": "unsupported_entity", "name": "roles", "field_count": "0", "row_count": "0", "importable": "false", "note": "WORKBOOK_ENTITY_NOT_EXPORTED"}
+===== target2_reexport :: e2e-wb-tgt2-reexport.xlsx
+-- project: 1 data rows, 18 columns
+   {"project_id": "e2e-wb-tgt2", "name": "E2E Replay Target 11-Dec-2026", "date_system": "gregorian", "status": "active", "default_activity_type": "Task Dependent", "default_percent_complete_type": "DURATION", "default_duration_type": "Fixed Duration & Units", "activity_id_increment": "10", "increment_activity_id": "False", "checkout_state": "checked_in"}
+-- calendars: 3 data rows, 18 columns
+   {"calendar_id": "CUBI-E2E-WB-TGT2-216731E2-CAL", "calendar_version": "1", "name": "Project working calendar (Mon-Fri)", "kind": "working-day", "calendar_type": "project", "definition_present": "true", "system": "gregorian", "working_weekdays": "[0,1,2,3,4]", "holidays": "[]", "daily_intervals": "{}", "hours_per_day": "8", "hours_per_week": "40", "hours_per_month": "160", "hours_per_year": "2080", "exceptions": "[]", "work_hours": "[]"}
+   {"calendar_id": "CUBI-NSE-CAL", "calendar_version": "1", "name": "NSE Sat-Wed (Jalali)", "kind": "working-day", "calendar_type": "project", "definition_present": "true", "system": "jalali", "working_weekdays": "[0,1,2,5,6]", "holidays": "[\"2027-02-08\"]", "daily_intervals": "{}", "hours_per_day": "8", "hours_per_week": "40", "hours_per_month": "160", "hours_per_year": "2080", "exceptions": "[]", "work_hours": "[]"}
+   {"calendar_id": "CUBI-NSE-CAL-TIME", "calendar_version": "1", "name": "NSE Sat-Wed (Jalali) split shifts", "kind": "working-time", "calendar_type": "project", "definition_present": "true", "system": "jalali", "working_weekdays": "[0,1,2,5,6]", "holidays": "[\"2027-02-08\"]", "daily_intervals": "{\"0\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"1\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"2\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"5\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"6\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]]}", "hours_per_day": "8", "hours_per_week": "40", "hours_per_month": "160", "hours_per_year": "2080", "exceptions": "[]", "work_hours": "[]"}
+-- resources: 1 data rows, 9 columns
+   {"resource_id": "NSE-DESIGN-TEAM", "name": "NSE Design Team", "resource_type": "labor", "calendar_id": "CUBI-NSE-CAL", "unit_of_measure": "team", "is_active": "true"}
+-- wbs: 3 data rows, 5 columns
+   {"wbs_id": "WBS-NSE-DESIGN", "code": "۱", "name": "طراحی و مهندسی", "parent_wbs_id": "WBS-e2e-wb-tgt2", "sequence_number": "10"}
+   {"wbs_id": "WBS-NSE-PROC", "code": "۲", "name": "تدارکات و قرارداد", "parent_wbs_id": "WBS-e2e-wb-tgt2", "sequence_number": "20"}
+   {"wbs_id": "WBS-e2e-wb-tgt2", "code": "1", "name": "E2E Replay Target 11-Dec-2026", "sequence_number": "0"}
+-- activities: 6 data rows, 10 columns
+   {"activity_id": "N100", "name": "آغاز طراحی", "activity_type": "Task Dependent", "status": "Not Started", "duration_value": "2", "duration_unit": "working-day", "wbs_id": "WBS-NSE-DESIGN"}
+   {"activity_id": "N110", "name": "طراحی مفهومی", "activity_type": "Task Dependent", "status": "Not Started", "duration_value": "5", "duration_unit": "working-day", "wbs_id": "WBS-NSE-DESIGN"}
+   {"activity_id": "N120", "name": "تأیید مرجع کارفرما", "activity_type": "Task Dependent", "status": "Not Started", "duration_value": "4", "duration_unit": "working-day", "wbs_id": "WBS-NSE-DESIGN"}
+   {"activity_id": "N130", "name": "تهیه اسناد مناقصه", "activity_type": "Task Dependent", "status": "Not Started", "duration_value": "3", "duration_unit": "working-day", "wbs_id": "WBS-NSE-DESIGN"}
+   {"activity_id": "N140", "name": "ارزیابی پیشنهادها", "activity_type": "Task Dependent", "status": "Not Started", "duration_value": "4", "duration_unit": "working-day", "wbs_id": "WBS-NSE-PROC"}
+   {"activity_id": "N150", "name": "واگذاری قرارداد", "activity_type": "Task Dependent", "status": "Not Started", "duration_value": "2", "duration_unit": "working-day", "wbs_id": "WBS-NSE-PROC"}
+-- assignments: 0 data rows, 13 columns
+-- costs: 0 data rows, 11 columns
+-- relationships: 6 data rows, 6 columns
+   {"relationship_id": "REL-NSE-100", "predecessor_id": "N100", "successor_id": "N110", "relationship_type": "FS", "lag_value": "0", "lag_unit": "working-day"}
+   {"relationship_id": "REL-NSE-110", "predecessor_id": "N110", "successor_id": "N120", "relationship_type": "FS", "lag_value": "0", "lag_unit": "working-day"}
+   {"relationship_id": "REL-NSE-120", "predecessor_id": "N110", "successor_id": "N130", "relationship_type": "SS", "lag_value": "2", "lag_unit": "working-day"}
+   {"relationship_id": "REL-NSE-130", "predecessor_id": "N130", "successor_id": "N140", "relationship_type": "FS", "lag_value": "0", "lag_unit": "working-day"}
+   {"relationship_id": "REL-NSE-140", "predecessor_id": "N140", "successor_id": "N150", "relationship_type": "FS", "lag_value": "0", "lag_unit": "working-day"}
+   {"relationship_id": "REL-NSE-150", "predecessor_id": "N120", "successor_id": "N150", "relationship_type": "FS", "lag_value": "0", "lag_unit": "working-day"}
+-- risks: 0 data rows, 11 columns
+-- manifest: 16 data rows, 7 columns
+   {"kind": "schema", "name": "p6-exchange-workbook.v1", "field_count": "0", "row_count": "0", "importable": "false", "note": "project_revision=0"}
+   {"kind": "sheet", "name": "project", "fields": "project_id,name,description,start_date,date_system,primary_calendar_id,status,business_domain,obs_responsible_manager,website_url,default_activity_type,default_percent_complete_type,default_duration_type,activity_id_prefix,activity_id_suffix,activity_id_increment,increment_activity_id,checkout_state", "field_count": "18", "row_count": "1", "importable": "false", "note": "WORKBOOK_SHEET_PROJECT_IDENTITY_READONLY"}
+   {"kind": "sheet", "name": "calendars", "fields": "calendar_id,calendar_version,name,kind,calendar_type,base_calendar_id,base_calendar_version,definition_present,system,working_weekdays,holidays,daily_intervals,hours_per_day,hours_per_week,hours_per_month,hours_per_year,exceptions,work_hours", "field_count": "18", "row_count": "3", "importable": "true"}
+   {"kind": "sheet", "name": "resources", "fields": "resource_id,name,resource_type,parent_resource_id,calendar_id,default_units_per_time,unit_of_measure,email,is_active", "field_count": "9", "row_count": "1", "importable": "true"}
+   {"kind": "sheet", "name": "wbs", "fields": "wbs_id,code,name,parent_wbs_id,sequence_number", "field_count": "5", "row_count": "3", "importable": "true"}
+   {"kind": "sheet", "name": "activities", "fields": "activity_id,name,activity_type,status,actual_start,expected_finish,duration_value,duration_unit,percent_complete,wbs_id", "field_count": "10", "row_count": "6", "importable": "true"}
+   {"kind": "sheet", "name": "assignments", "fields": "assignment_id,activity_id,resource_id,role_id,units,actual_units,remaining_units,planned_cost,actual_cost,remaining_cost,unit,currency,calendar_id", "field_count": "13", "row_count": "0", "importable": "true"}
+   {"kind": "sheet", "name": "costs", "fields": "expense_id,name,category,activity_id,wbs_id,expense_date,planned_cost,actual_cost,remaining_cost,currency,note", "field_count": "11", "row_count": "0", "importable": "true"}
+   {"kind": "sheet", "name": "relationships", "fields": "relationship_id,predecessor_id,successor_id,relationship_type,lag_value,lag_unit", "field_count": "6", "row_count": "6", "importable": "true"}
+   {"kind": "sheet", "name": "risks", "fields": "risk_id,title,category,status,probability,impact,score,exposure,owner,response_strategy,date_identified", "field_count": "11", "row_count": "0", "importable": "false", "note": "WORKBOOK_SHEET_DATASET_READ_ONLY"}
+   {"kind": "unsupported_entity", "name": "baselines", "field_count": "0", "row_count": "0", "importable": "false", "note": "WORKBOOK_ENTITY_NOT_EXPORTED"}
+   {"kind": "unsupported_entity", "name": "baseline_activity_values", "field_count": "0", "row_count": "0", "importable": "false", "note": "WORKBOOK_ENTITY_NOT_EXPORTED"}
+   {"kind": "unsupported_entity", "name": "activity_constraints", "field_count": "0", "row_count": "0", "importable": "false", "note": "WORKBOOK_ENTITY_NOT_EXPORTED"}
+   {"kind": "unsupported_entity", "name": "user_defined_fields", "field_count": "0", "row_count": "0", "importable": "false", "note": "WORKBOOK_ENTITY_NOT_EXPORTED"}
+   {"kind": "unsupported_entity", "name": "activity_codes", "field_count": "0", "row_count": "0", "importable": "false", "note": "WORKBOOK_ENTITY_NOT_EXPORTED"}
+   {"kind": "unsupported_entity", "name": "roles", "field_count": "0", "row_count": "0", "importable": "false", "note": "WORKBOOK_ENTITY_NOT_EXPORTED"}

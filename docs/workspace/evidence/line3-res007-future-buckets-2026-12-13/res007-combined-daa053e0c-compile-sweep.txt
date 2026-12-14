@@ -1,0 +1,6 @@
+RES-007 compile() sweep over origin/main...HEAD — head daa053e0c (CI live-twin fix re-stamp)
+ran_utc=2026-12-14T01:49:55Z
+HEAD=daa053e0c435a6eb31e9e5dad1613ad722a93c83
+MERGE_BASE=f6f71a908bea095826fc4abaef269db3b5dc8f65 COMPARE=origin/main
+COMPILE_SCANNED=9 COMPILE_FAILED=0 COMPILE_DELETED=0
+COMPILE_EXIT=0

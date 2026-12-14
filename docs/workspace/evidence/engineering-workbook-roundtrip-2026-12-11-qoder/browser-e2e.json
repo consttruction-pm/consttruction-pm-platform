@@ -1,0 +1,1015 @@
+{
+  "schema": "cubi-workbook-browser-e2e-evidence.v1",
+  "generated_at": "2026-12-11T15:50:29.318353+00:00",
+  "purpose": "Preview end-to-end evidence for the workbook flow, driven through the running application UI in the Qoder in-app Browser, as distinct from the automated witness in roundtrip.json, which drives the same routes over HTTP without a browser.",
+  "environment": {
+    "repository": "cubi-migration-reconciliation",
+    "branch": "feat/stage2-ai-assistant-v1-completion",
+    "head": "b26cc97faaf81ea5a5f5925f9cc83d0acbe37ab9",
+    "dirty_paths": 15,
+    "note_on_dirty_paths": "The increment under test was uncommitted while it was driven; roundtrip.json pins the sha256 of the eight sources the automated witness executed, and this bundle pins the served client bundle below.",
+    "server": "py -3 -m construction_pm.preview --database <temp>/cubi-wb-smoke/e2e.sqlite3 --web-root apps/web --port 4174 (detached process, pid 9156)",
+    "database": "throwaway SQLite file under %LOCALAPPDATA%/Temp/cubi-wb-smoke; not the seeded demo database and not committed",
+    "sessions": "in-memory demo sessions created through POST /preview/login",
+    "personas_used": [
+      {
+        "user_id": "preview-admin",
+        "role_token": "project_admin",
+        "login_role": "admin"
+      },
+      {
+        "user_id": "preview-viewer",
+        "role_token": "viewer",
+        "login_role": "viewer"
+      },
+      {
+        "user_id": "preview-newcomer",
+        "role_token": "project_admin",
+        "login_role": "newcomer",
+        "note": "no project membership"
+      }
+    ],
+    "browser_surface": "Qoder in-app Browser (Chromium) driven through @qoder-space/in-app-browser automation; two scratch tabs; real pointer clicks on the rendered buttons, a real file chooser upload, and a real blob-to-disk save",
+    "page_url_pattern": "/app/exchange?project=<id>&view=live",
+    "source_project": "preview-nse-02 (seeded demo project, Jalali calendar, Persian names)",
+    "target_projects": {
+      "e2e-wb-tgt": "created earlier in the same session for the first import",
+      "e2e-wb-tgt2": "created by POST /api/projects during this run (201) to measure a clean target"
+    }
+  },
+  "artifacts": {
+    "source_export": {
+      "file": "e2e-preview-nse-02-exchange.xlsx",
+      "bytes": 14512,
+      "sha256": "a66ae5cbfc05e761b6d6dcd2b9364870187a2f5a66de4a1c7748409ddd77778c"
+    },
+    "source_reexport_after_writes": {
+      "file": "e2e-preview-nse-02-reexport.xlsx",
+      "bytes": 14512,
+      "sha256": "825afe817462c4c3b6f5f15155ad17dd6372ab7f6fb65df21003f7fa39acf049"
+    },
+    "target1_reexport": {
+      "file": "e2e-wb-tgt-reexport.xlsx",
+      "bytes": 14519,
+      "sha256": "d1b9a4429faf9a0b75fb520ecedfa605ff7ea46665417f8b20ab4e1bdb0c501d"
+    },
+    "target1_reexport_after_viewer_attempt": {
+      "file": "e2e-wb-tgt-after-viewer-attempt.xlsx",
+      "bytes": 14519,
+      "sha256": "4d9d9d2d9423115ae68b52907a3351e3a3978daa4ff80788190680fcd566bf12"
+    },
+    "target2_reexport": {
+      "file": "e2e-wb-tgt2-reexport.xlsx",
+      "bytes": 14520,
+      "sha256": "9f848798630309064518edac6459991d025c16c564fc8ccda45eb6a3ff500b1b"
+    }
+  },
+  "flow": [
+    {
+      "step": 1,
+      "action": "sign in as the project-administrator persona",
+      "observed": "POST /preview/login -> 303 -> /workbench/, /api/session user_id=preview-admin"
+    },
+    {
+      "step": 2,
+      "action": "open the Engineering workspace on the source project",
+      "observed": "document.title='CUBI'; workspace shell mounted; Import/Export module reached through /app?project=preview-nse-02&view=live"
+    },
+    {
+      "step": 3,
+      "action": "click the workbook Export button",
+      "observed": "[data-exchange-workbook-meta] shows file name, byte length and sha256; the blob intercepted in-page has the same 14512 bytes and the same digest"
+    },
+    {
+      "step": 4,
+      "action": "click Save workbook",
+      "observed": "file written to disk; its sha256 equals the digest the page displayed"
+    },
+    {
+      "step": 5,
+      "action": "switch to the target project and upload that exact file",
+      "observed": "notice 'e2e-preview-nse-02-exchange.xlsx · 14512 bytes read'"
+    },
+    {
+      "step": 6,
+      "action": "click Preview (validate) then Apply",
+      "observed": "seven completed staging rows, commit records_persisted=17, notice 'Imported: 17 records'"
+    },
+    {
+      "step": 7,
+      "action": "click Export again on the target and Save",
+      "observed": "target workbook on disk; keyed cell comparison against the source file"
+    },
+    {
+      "step": 8,
+      "action": "sign out, sign in as Viewer, attempt the same import",
+      "observed": "file input disabled, Apply disabled, notice 'Your role cannot import data.', and POST /exchange/workbook over HTTP -> 403 EXCHANGE_PERMISSION_DENIED; the target re-export digest is unchanged"
+    },
+    {
+      "step": 9,
+      "action": "attempt another account's project as a project-admin with no membership",
+      "observed": "403 EXCHANGE_PROJECT_FORBIDDEN on workbook preview"
+    },
+    {
+      "step": 10,
+      "action": "create a clean target project and repeat import under both WBS root policies",
+      "observed": "reject -> one refused row wbs|r4|parent_wbs_id|WBS_ROOT_CONFLICT and Apply disabled; map -> valid 18/18/0 and Apply enabled; commit records_persisted=17"
+    },
+    {
+      "step": 11,
+      "action": "click Apply a second time with the same idempotency key",
+      "observed": "notice 'Replayed import: 17 records', summary suffix '· replayed', and only one apply row in the history"
+    },
+    {
+      "step": 12,
+      "action": "re-export the clean target and compare, then re-export the source",
+      "observed": "source->target keyed comparison 134 fields with 2 documented transformations; source workbook cell-identical to the export taken before any write"
+    }
+  ],
+  "comparisons": {
+    "source_to_target2_keyed": {
+      "a": {
+        "file": "e2e-preview-nse-02-exchange.xlsx",
+        "bytes": 14512,
+        "sha256": "a66ae5cbfc05e761b6d6dcd2b9364870187a2f5a66de4a1c7748409ddd77778c"
+      },
+      "b": {
+        "file": "e2e-wb-tgt2-reexport.xlsx",
+        "bytes": 14520,
+        "sha256": "9f848798630309064518edac6459991d025c16c564fc8ccda45eb6a3ff500b1b"
+      },
+      "sheet_order_equal": true,
+      "sheets": [
+        "project",
+        "calendars",
+        "resources",
+        "wbs",
+        "activities",
+        "assignments",
+        "costs",
+        "relationships",
+        "risks",
+        "manifest"
+      ],
+      "totals": {
+        "rows_shared": 17,
+        "fields_compared": 134,
+        "exact": 132,
+        "mismatch": 2,
+        "documented_semantic_transformation": 2,
+        "unsupported_with_explicit_warning": 0,
+        "unexplained": 0
+      },
+      "per_dataset": {
+        "calendars": {
+          "identity_column": "calendar_id",
+          "rows_a": 2,
+          "rows_b": 3,
+          "rows_shared": 2,
+          "fields_compared": 34,
+          "exact": 34,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [
+            "CUBI-E2E-WB-TGT2-216731E2-CAL"
+          ],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "resources": {
+          "identity_column": "resource_id",
+          "rows_a": 1,
+          "rows_b": 1,
+          "rows_shared": 1,
+          "fields_compared": 8,
+          "exact": 8,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "wbs": {
+          "identity_column": "wbs_id",
+          "rows_a": 3,
+          "rows_b": 3,
+          "rows_shared": 2,
+          "fields_compared": 8,
+          "exact": 6,
+          "mismatch": 2,
+          "only_in_a": [
+            "WBS-NSE-ROOT"
+          ],
+          "only_in_b": [
+            "WBS-e2e-wb-tgt2"
+          ],
+          "mismatch_detail": [
+            {
+              "identity": "WBS-NSE-DESIGN",
+              "field": "parent_wbs_id",
+              "a": "WBS-NSE-ROOT",
+              "b": "WBS-e2e-wb-tgt2",
+              "classification": "documented_semantic_transformation"
+            },
+            {
+              "identity": "WBS-NSE-PROC",
+              "field": "parent_wbs_id",
+              "a": "WBS-NSE-ROOT",
+              "b": "WBS-e2e-wb-tgt2",
+              "classification": "documented_semantic_transformation"
+            }
+          ],
+          "documented": 2,
+          "unexplained": 0
+        },
+        "activities": {
+          "identity_column": "activity_id",
+          "rows_a": 6,
+          "rows_b": 6,
+          "rows_shared": 6,
+          "fields_compared": 54,
+          "exact": 54,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "assignments": {
+          "identity_column": "assignment_id",
+          "rows_a": 0,
+          "rows_b": 0,
+          "rows_shared": 0,
+          "fields_compared": 0,
+          "exact": 0,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "costs": {
+          "identity_column": "expense_id",
+          "rows_a": 0,
+          "rows_b": 0,
+          "rows_shared": 0,
+          "fields_compared": 0,
+          "exact": 0,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "relationships": {
+          "identity_column": "relationship_id",
+          "rows_a": 6,
+          "rows_b": 6,
+          "rows_shared": 6,
+          "fields_compared": 30,
+          "exact": 30,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        }
+      }
+    },
+    "source_to_target1_keyed": {
+      "a": {
+        "file": "e2e-preview-nse-02-exchange.xlsx",
+        "bytes": 14512,
+        "sha256": "a66ae5cbfc05e761b6d6dcd2b9364870187a2f5a66de4a1c7748409ddd77778c"
+      },
+      "b": {
+        "file": "e2e-wb-tgt-reexport.xlsx",
+        "bytes": 14519,
+        "sha256": "d1b9a4429faf9a0b75fb520ecedfa605ff7ea46665417f8b20ab4e1bdb0c501d"
+      },
+      "sheet_order_equal": true,
+      "sheets": [
+        "project",
+        "calendars",
+        "resources",
+        "wbs",
+        "activities",
+        "assignments",
+        "costs",
+        "relationships",
+        "risks",
+        "manifest"
+      ],
+      "totals": {
+        "rows_shared": 17,
+        "fields_compared": 134,
+        "exact": 132,
+        "mismatch": 2,
+        "documented_semantic_transformation": 2,
+        "unsupported_with_explicit_warning": 0,
+        "unexplained": 0
+      },
+      "per_dataset": {
+        "calendars": {
+          "identity_column": "calendar_id",
+          "rows_a": 2,
+          "rows_b": 3,
+          "rows_shared": 2,
+          "fields_compared": 34,
+          "exact": 34,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [
+            "CUBI-E2E-WB-TGT-DD6C1966-CAL"
+          ],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "resources": {
+          "identity_column": "resource_id",
+          "rows_a": 1,
+          "rows_b": 1,
+          "rows_shared": 1,
+          "fields_compared": 8,
+          "exact": 8,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "wbs": {
+          "identity_column": "wbs_id",
+          "rows_a": 3,
+          "rows_b": 3,
+          "rows_shared": 2,
+          "fields_compared": 8,
+          "exact": 6,
+          "mismatch": 2,
+          "only_in_a": [
+            "WBS-NSE-ROOT"
+          ],
+          "only_in_b": [
+            "WBS-e2e-wb-tgt"
+          ],
+          "mismatch_detail": [
+            {
+              "identity": "WBS-NSE-DESIGN",
+              "field": "parent_wbs_id",
+              "a": "WBS-NSE-ROOT",
+              "b": "WBS-e2e-wb-tgt",
+              "classification": "documented_semantic_transformation"
+            },
+            {
+              "identity": "WBS-NSE-PROC",
+              "field": "parent_wbs_id",
+              "a": "WBS-NSE-ROOT",
+              "b": "WBS-e2e-wb-tgt",
+              "classification": "documented_semantic_transformation"
+            }
+          ],
+          "documented": 2,
+          "unexplained": 0
+        },
+        "activities": {
+          "identity_column": "activity_id",
+          "rows_a": 6,
+          "rows_b": 6,
+          "rows_shared": 6,
+          "fields_compared": 54,
+          "exact": 54,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "assignments": {
+          "identity_column": "assignment_id",
+          "rows_a": 0,
+          "rows_b": 0,
+          "rows_shared": 0,
+          "fields_compared": 0,
+          "exact": 0,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "costs": {
+          "identity_column": "expense_id",
+          "rows_a": 0,
+          "rows_b": 0,
+          "rows_shared": 0,
+          "fields_compared": 0,
+          "exact": 0,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "relationships": {
+          "identity_column": "relationship_id",
+          "rows_a": 6,
+          "rows_b": 6,
+          "rows_shared": 6,
+          "fields_compared": 30,
+          "exact": 30,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        }
+      }
+    },
+    "target1_to_target1_after_viewer_attempt_keyed": {
+      "a": {
+        "file": "e2e-wb-tgt-reexport.xlsx",
+        "bytes": 14519,
+        "sha256": "d1b9a4429faf9a0b75fb520ecedfa605ff7ea46665417f8b20ab4e1bdb0c501d"
+      },
+      "b": {
+        "file": "e2e-wb-tgt-after-viewer-attempt.xlsx",
+        "bytes": 14519,
+        "sha256": "4d9d9d2d9423115ae68b52907a3351e3a3978daa4ff80788190680fcd566bf12"
+      },
+      "sheet_order_equal": true,
+      "sheets": [
+        "project",
+        "calendars",
+        "resources",
+        "wbs",
+        "activities",
+        "assignments",
+        "costs",
+        "relationships",
+        "risks",
+        "manifest"
+      ],
+      "totals": {
+        "rows_shared": 19,
+        "fields_compared": 155,
+        "exact": 155,
+        "mismatch": 0,
+        "documented_semantic_transformation": 0,
+        "unsupported_with_explicit_warning": 0,
+        "unexplained": 0
+      },
+      "per_dataset": {
+        "calendars": {
+          "identity_column": "calendar_id",
+          "rows_a": 3,
+          "rows_b": 3,
+          "rows_shared": 3,
+          "fields_compared": 51,
+          "exact": 51,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "resources": {
+          "identity_column": "resource_id",
+          "rows_a": 1,
+          "rows_b": 1,
+          "rows_shared": 1,
+          "fields_compared": 8,
+          "exact": 8,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "wbs": {
+          "identity_column": "wbs_id",
+          "rows_a": 3,
+          "rows_b": 3,
+          "rows_shared": 3,
+          "fields_compared": 12,
+          "exact": 12,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "activities": {
+          "identity_column": "activity_id",
+          "rows_a": 6,
+          "rows_b": 6,
+          "rows_shared": 6,
+          "fields_compared": 54,
+          "exact": 54,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "assignments": {
+          "identity_column": "assignment_id",
+          "rows_a": 0,
+          "rows_b": 0,
+          "rows_shared": 0,
+          "fields_compared": 0,
+          "exact": 0,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "costs": {
+          "identity_column": "expense_id",
+          "rows_a": 0,
+          "rows_b": 0,
+          "rows_shared": 0,
+          "fields_compared": 0,
+          "exact": 0,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        },
+        "relationships": {
+          "identity_column": "relationship_id",
+          "rows_a": 6,
+          "rows_b": 6,
+          "rows_shared": 6,
+          "fields_compared": 30,
+          "exact": 30,
+          "mismatch": 0,
+          "only_in_a": [],
+          "only_in_b": [],
+          "mismatch_detail": [],
+          "documented": 0,
+          "unexplained": 0
+        }
+      }
+    },
+    "source_export_to_source_reexport_all_cells": {
+      "a": {
+        "file": "e2e-preview-nse-02-exchange.xlsx",
+        "bytes": 14512,
+        "sha256": "a66ae5cbfc05e761b6d6dcd2b9364870187a2f5a66de4a1c7748409ddd77778c"
+      },
+      "b": {
+        "file": "e2e-preview-nse-02-reexport.xlsx",
+        "bytes": 14512,
+        "sha256": "825afe817462c4c3b6f5f15155ad17dd6372ab7f6fb65df21003f7fa39acf049"
+      },
+      "sheet_order_equal": true,
+      "totals": {
+        "cells_compared": 394,
+        "mismatch": 0
+      },
+      "per_sheet": {
+        "project": {
+          "rows_a": 2,
+          "rows_b": 2,
+          "cells_compared": 36,
+          "mismatch": 0,
+          "detail": []
+        },
+        "calendars": {
+          "rows_a": 3,
+          "rows_b": 3,
+          "cells_compared": 54,
+          "mismatch": 0,
+          "detail": []
+        },
+        "resources": {
+          "rows_a": 2,
+          "rows_b": 2,
+          "cells_compared": 18,
+          "mismatch": 0,
+          "detail": []
+        },
+        "wbs": {
+          "rows_a": 4,
+          "rows_b": 4,
+          "cells_compared": 20,
+          "mismatch": 0,
+          "detail": []
+        },
+        "activities": {
+          "rows_a": 7,
+          "rows_b": 7,
+          "cells_compared": 70,
+          "mismatch": 0,
+          "detail": []
+        },
+        "assignments": {
+          "rows_a": 1,
+          "rows_b": 1,
+          "cells_compared": 13,
+          "mismatch": 0,
+          "detail": []
+        },
+        "costs": {
+          "rows_a": 1,
+          "rows_b": 1,
+          "cells_compared": 11,
+          "mismatch": 0,
+          "detail": []
+        },
+        "relationships": {
+          "rows_a": 7,
+          "rows_b": 7,
+          "cells_compared": 42,
+          "mismatch": 0,
+          "detail": []
+        },
+        "risks": {
+          "rows_a": 1,
+          "rows_b": 1,
+          "cells_compared": 11,
+          "mismatch": 0,
+          "detail": []
+        },
+        "manifest": {
+          "rows_a": 17,
+          "rows_b": 17,
+          "cells_compared": 119,
+          "mismatch": 0,
+          "detail": []
+        }
+      }
+    },
+    "identity_columns": {
+      "calendars": "calendar_id",
+      "resources": "resource_id",
+      "wbs": "wbs_id",
+      "activities": "activity_id",
+      "assignments": "assignment_id",
+      "costs": "expense_id",
+      "relationships": "relationship_id"
+    },
+    "method": "openpyxl reads every sheet of both files; rows are joined on the dataset identity column so an inserted or removed row cannot hide a change; every non-identity contract column of each shared row is compared as text; rows present on one side only are listed, not averaged away."
+  },
+  "fixture_content": {
+    "note": "What the browser flow actually carried, read from the exported workbook itself.",
+    "sheets": {
+      "project": {
+        "rows": 1
+      },
+      "calendars": {
+        "rows": 2
+      },
+      "resources": {
+        "rows": 1
+      },
+      "wbs": {
+        "rows": 3
+      },
+      "activities": {
+        "rows": 6
+      },
+      "assignments": {
+        "rows": 0
+      },
+      "costs": {
+        "rows": 0
+      },
+      "relationships": {
+        "rows": 6
+      },
+      "risks": {
+        "rows": 0
+      },
+      "manifest": {
+        "rows": 16
+      }
+    },
+    "calendars": {
+      "kinds": [
+        "working-day",
+        "working-time"
+      ],
+      "date_system": "jalali",
+      "populated_fields": [
+        "working_weekdays",
+        "holidays",
+        "daily_intervals",
+        "hours_per_day",
+        "hours_per_week",
+        "hours_per_month",
+        "hours_per_year"
+      ],
+      "rows_as_exported": [
+        {
+          "calendar_id": "CUBI-NSE-CAL",
+          "calendar_version": "1",
+          "name": "NSE Sat-Wed (Jalali)",
+          "kind": "working-day",
+          "calendar_type": "project",
+          "base_calendar_id": "",
+          "base_calendar_version": "",
+          "definition_present": "true",
+          "system": "jalali",
+          "working_weekdays": "[0,1,2,5,6]",
+          "holidays": "[\"2027-02-08\"]",
+          "daily_intervals": "{}",
+          "hours_per_day": "8",
+          "hours_per_week": "40",
+          "hours_per_month": "160",
+          "hours_per_year": "2080",
+          "exceptions": "[]",
+          "work_hours": "[]"
+        },
+        {
+          "calendar_id": "CUBI-NSE-CAL-TIME",
+          "calendar_version": "1",
+          "name": "NSE Sat-Wed (Jalali) split shifts",
+          "kind": "working-time",
+          "calendar_type": "project",
+          "base_calendar_id": "",
+          "base_calendar_version": "",
+          "definition_present": "true",
+          "system": "jalali",
+          "working_weekdays": "[0,1,2,5,6]",
+          "holidays": "[\"2027-02-08\"]",
+          "daily_intervals": "{\"0\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"1\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"2\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"5\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"6\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]]}",
+          "hours_per_day": "8",
+          "hours_per_week": "40",
+          "hours_per_month": "160",
+          "hours_per_year": "2080",
+          "exceptions": "[]",
+          "work_hours": "[]"
+        }
+      ],
+      "empty_in_this_fixture": [
+        "exceptions",
+        "work_hours"
+      ]
+    },
+    "relationships": {
+      "types_present": [
+        "FS",
+        "SS"
+      ],
+      "non_zero_lag_rows": 1
+    },
+    "assignments_rows": 0,
+    "costs_rows": 0,
+    "non_ascii": "WBS codes and names, activity names and the project name are Persian; every one of those cells matched cell-for-cell on the target, which is the only place a UTF-8 round trip can be observed."
+  },
+  "authorization_scenarios": [
+    {
+      "identity": "preview-newcomer",
+      "call": "POST /api/projects/preview-nse-02/exchange/workbook/preview",
+      "status": 403,
+      "code": "EXCHANGE_PROJECT_FORBIDDEN"
+    },
+    {
+      "identity": "preview-admin",
+      "call": "GET /api/projects/preview-nse-02/exchange/workbook",
+      "status": 200,
+      "bytes": 14512
+    }
+  ],
+  "verbatim_dom_observations": {
+    "source_export_meta_and_saved_file": {
+      "transcript_records": [
+        33636,
+        33642
+      ],
+      "ui_meta_text": "preview-nse-02-exchange.xlsx · 14512 bytes · sha256 a66ae5cbfc05e761b6d6dcd2b9364870187a2f5a66de4a1c7748409ddd77778c",
+      "ui_notice_text": "Workbook exported: 14512 bytes · sha256 a66ae5cbfc05…",
+      "saved_file": {
+        "path": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\e2e-preview-nse-02-exchange.xlsx",
+        "bytes": 14512,
+        "sha256": "a66ae5cbfc05e761b6d6dcd2b9364870187a2f5a66de4a1c7748409ddd77778c",
+        "page_blob_size": 14512,
+        "zip_magic": true
+      },
+      "observer": "URL.createObjectURL wrapped after load, before the click; the blob size and the saved file bytes both come from that intercepted blob"
+    },
+    "import_tab_rendered_in_the_browser": {
+      "transcript_record": 33625,
+      "url": "http://127.0.0.1:4174/app/exchange?project=preview-nse-02&view=live",
+      "tabs": [
+        "export",
+        "import",
+        "history"
+      ],
+      "active_tab": "export",
+      "action_buttons": [
+        "reload",
+        "export",
+        "workbook-export"
+      ],
+      "mounted": true
+    },
+    "upload_notice_target2": {
+      "transcript_record": 33984,
+      "ui_notice_text": "e2e-preview-nse-02-exchange.xlsx · 14512 bytes read",
+      "uploaded_through": "real file chooser via automation upload_file on the observed input uid"
+    },
+    "target1_apply_result": {
+      "transcript_record": 33761,
+      "staging_trail": [
+        "upload|completed|sheet_count=10 · total_rows=18",
+        "mapping|completed|entity_mappings_applied=7 · fields_mapped=72 · fields_unmapped=0",
+        "validation|completed|total_checks=18 · passed=18 · warnings=2 · errors=0",
+        "conflict_detection|completed|calendar_conflicts=0 · baseline_conflicts=0 · blocked_operations=0",
+        "preview|completed|total_records=18 · estimated_duration_seconds=0",
+        "commit|completed|records_persisted=17",
+        "results|completed|total_errors=0 · total_warnings=0"
+      ],
+      "created_counts": "calendars: 2 · resources: 1 · wbs: 2 · activities: 6 · relationships: 6",
+      "notice": "Imported: 17 records",
+      "summary": "Sheets: 10 · Rows: 18 · accepted: 18 · rejected: 0",
+      "summary_attributes_valid_total_accepted_rejected": "true/18/18/0"
+    },
+    "target1_reexport_meta_and_saved_file": {
+      "transcript_record": 33767,
+      "ui_meta_text": "e2e-wb-tgt-exchange.xlsx · 14519 bytes · sha256 d1b9a4429faf9a0b75fb520ecedfa605ff7ea46665417f8b20ab4e1bdb0c501d",
+      "saved_file": {
+        "path": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\e2e-wb-tgt-reexport.xlsx",
+        "bytes": 14519,
+        "sha256": "d1b9a4429faf9a0b75fb520ecedfa605ff7ea46665417f8b20ab4e1bdb0c501d"
+      }
+    },
+    "viewer_surface_without_write_grant": {
+      "transcript_record": 33732,
+      "file_input_attributes": [
+        {
+          "attr": "type",
+          "value": "file"
+        },
+        {
+          "attr": "accept",
+          "value": ".xlsx"
+        },
+        {
+          "attr": "data-exchange-workbook-file",
+          "value": ""
+        },
+        {
+          "attr": "disabled",
+          "value": ""
+        }
+      ],
+      "file_input_disabled": true,
+      "workbook_apply_disabled": true,
+      "notice": "Your role cannot import data.",
+      "missing_action": "workbook-preview is not rendered"
+    },
+    "viewer_apply_over_http_after_real_logout": {
+      "transcript_record": 33870,
+      "session_after_preview_logout": null,
+      "session_after_viewer_login": "preview-viewer / Viewer",
+      "status": 403,
+      "code": "EXCHANGE_PERMISSION_DENIED",
+      "target_workbook_rows_before_and_after": [
+        "EXR-workbook-2 | workbook | apply | 18 | 18 | 0 | 2026-12-11T09:15:25.639695+00:00",
+        "EXR-workbook-1 | workbook | preview | 18 | 18 | 0 | 2026-12-11T09:15:05.560577+00:00"
+      ],
+      "viewer_rendered_actions": [
+        "reload",
+        "export",
+        "history",
+        "workbook-export"
+      ],
+      "read_paths_as_viewer": {
+        "export": {
+          "status": 200,
+          "bytes": 14512,
+          "digest_matches_saved_file": true
+        },
+        "preview_of_uploaded_workbook": {
+          "status": 200,
+          "valid": true,
+          "accepted": 18
+        }
+      },
+      "export_digests_before_and_after_viewer_attempt": {
+        "before": "d1b9a4429faf9a0b75fb520ecedfa605ff7ea46665417f8b20ab4e1bdb0c501d",
+        "after": "d1b9a4429faf9a0b75fb520ecedfa605ff7ea46665417f8b20ab4e1bdb0c501d",
+        "equal": true
+      }
+    },
+    "cross_tenant_access": {
+      "transcript_record": 33875,
+      "observations": [
+        {
+          "identity": "preview-newcomer",
+          "call": "POST /api/projects/preview-nse-02/exchange/workbook/preview",
+          "status": 403,
+          "code": "EXCHANGE_PROJECT_FORBIDDEN"
+        },
+        {
+          "identity": "preview-admin",
+          "call": "GET /api/projects/preview-nse-02/exchange/workbook",
+          "status": 200,
+          "bytes": 14512
+        }
+      ]
+    },
+    "clean_target_creation_and_viewer_refusals": {
+      "transcript_record": 33881,
+      "create_project": {
+        "status": 201,
+        "project_id": "e2e-wb-tgt2",
+        "project_name": "E2E Replay Target 11-Dec-2026"
+      },
+      "viewer_upload": {
+        "status": 403,
+        "code": "EXCHANGE_PERMISSION_DENIED"
+      },
+      "viewer_apply": {
+        "status": 403,
+        "code": "EXCHANGE_PERMISSION_DENIED"
+      },
+      "existing_target_workbook_rows": [
+        "EXR-workbook-2 | workbook | apply | 18 | 18 | 0 | 2026-12-11T09:15:25.639695+00:00",
+        "EXR-workbook-1 | workbook | preview | 18 | 18 | 0 | 2026-12-11T09:15:05.560577+00:00"
+      ]
+    },
+    "target2_reject_policy_preview": {
+      "transcript_record": 33990,
+      "error_rows": [
+        "wbs|r4|parent_wbs_id|WBS_ROOT_CONFLICT"
+      ],
+      "summary": "Sheets: 10 · Rows: 18 · accepted: 17 · rejected: 1",
+      "apply_disabled_under_reject": true,
+      "after_switching_policy_to_map": {
+        "summary": "Sheets: 10 · Rows: 18 · accepted: 18 · rejected: 0",
+        "notice": "Workbook is valid and ready to import.",
+        "summary_attributes_valid_total_accepted_rejected": "true/18/18/0",
+        "apply_disabled": false
+      }
+    },
+    "target2_apply_result": {
+      "transcript_record": 33995,
+      "staging_trail": [
+        "upload|completed|sheet_count=10 · total_rows=18",
+        "mapping|completed|entity_mappings_applied=7 · fields_mapped=72 · fields_unmapped=0",
+        "validation|completed|total_checks=18 · passed=18 · warnings=2 · errors=0",
+        "conflict_detection|completed|calendar_conflicts=0 · baseline_conflicts=0 · blocked_operations=0",
+        "preview|completed|total_records=18 · estimated_duration_seconds=0",
+        "commit|completed|records_persisted=17",
+        "results|completed|total_errors=0 · total_warnings=0"
+      ],
+      "created_counts": "calendars: 2 · resources: 1 · wbs: 2 · activities: 6 · relationships: 6",
+      "notice": "Imported: 17 records",
+      "summary": "Sheets: 10 · Rows: 18 · accepted: 18 · rejected: 0"
+    },
+    "target2_idempotent_replay": {
+      "transcript_record": 34000,
+      "notice": "Replayed import: 17 records",
+      "summary": "Sheets: 10 · Rows: 18 · accepted: 18 · rejected: 0 · replayed",
+      "created_counts": "activities: 6 · calendars: 2 · relationships: 6 · resources: 1 · wbs: 2",
+      "workbook_history_rows": [
+        "EXR-workbook-4|apply|18|18/0|2026-12-11T15:15:33.736752+00:00",
+        "EXR-workbook-3|preview|18|18/0|2026-12-11T15:15:10.482517+00:00",
+        "EXR-workbook-2|preview|18|17/1|2026-12-11T15:04:37.273967+00:00",
+        "EXR-workbook-1|preview|18|17/1|2026-12-11T09:30:02.931660+00:00"
+      ],
+      "apply_rows": 1,
+      "preview_rows": 3
+    },
+    "target2_reexport_meta_and_saved_file": {
+      "transcript_record": 34006,
+      "ui_meta_text": "e2e-wb-tgt2-exchange.xlsx · 14520 bytes · sha256 9f848798630309064518edac6459991d025c16c564fc8ccda45eb6a3ff500b1b",
+      "saved_file": {
+        "path": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\e2e-wb-tgt2-reexport.xlsx",
+        "bytes": 14520,
+        "sha256": "9f848798630309064518edac6459991d025c16c564fc8ccda45eb6a3ff500b1b"
+      }
+    }
+  },
+  "limits": [
+    "No screenshot: the in-app Browser panel was never made visible in this session, so activate() and every screenshot call timed out. What is recorded here is the accessibility tree, the DOM text and attributes read back from the rendered page, real file bytes on disk, and HTTP status codes. Visual layout of the workbook tab is therefore unverified.",
+    "assignments and costs carried zero rows in the browser fixture, so those two datasets are not proven by this flow; the automated witness covers them with 2 rows each.",
+    "The browser fixture has FS and SS relationships only; FF and SF are proven by the witness and by the contract tests, not by this run.",
+    "exceptions and work_hours were empty arrays on both calendars in this fixture, so those two calendar fields were compared as empty values; the witness fixture is the one that carries a calendar with a definition absent (CAL-BARE) and a populated split-shift daily_intervals.",
+    "The preview sessions are in-memory demo identities, not production credentials, and the rendered bundle was built from this working tree rather than a deployed environment.",
+    "One intermediate preview on the first target reported accepted: 1 · rejected: 17 with the notice 'The workbook has refusals; the whole file is rejected until they are fixed.' That reading was taken between steps whose state was not re-observed afterwards, so it is recorded as an observation and not used as a claim about which policy produced it."
+  ]
+}

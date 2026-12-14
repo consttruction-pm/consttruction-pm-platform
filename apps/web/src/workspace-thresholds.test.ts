@@ -4,6 +4,7 @@ import test from "node:test";
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
   THRESHOLD_API_VERSION,
+  THRESHOLD_STATUS_CHOICES,
   buildThresholdPayload,
   deleteThreshold,
   loadThresholdHistory,
@@ -11,6 +12,7 @@ import {
   loadThresholds,
   monitorThreshold,
   saveThreshold,
+  thresholdStatusLabel,
   type ThresholdInput,
 } from "./workspace-thresholds.js";
 
@@ -286,6 +288,44 @@ test("threshold edit patches the record with the expected revision", async () =>
     (log.patches[0].request as Record<string, unknown>).upper_threshold,
     "250",
   );
+});
+
+test("status editor speaks Help's Disabled/Enabled and keeps the wire vocabulary", () => {
+  // Help (Adding and Assigning Thresholds > Disable or enable a threshold,
+  // corpus 16907-16910): "double-click in the Status column and select Disabled
+  // or Enabled" — the editor offers exactly these two options, in Help's words.
+  assert.deepEqual(
+    THRESHOLD_STATUS_CHOICES.map((choice) => choice.en),
+    ["Disabled", "Enabled"],
+  );
+  assert.deepEqual(
+    THRESHOLD_STATUS_CHOICES.map((choice) => choice.value),
+    ["inactive", "active"],
+  );
+  assert.equal(thresholdStatusLabel("active", "en"), "Enabled");
+  assert.equal(thresholdStatusLabel("inactive", "en"), "Disabled");
+  assert.equal(thresholdStatusLabel("active", "fa-IR"), "فعال");
+  assert.equal(thresholdStatusLabel("inactive", "fa-IR"), "غیرفعال");
+  assert.equal(thresholdStatusLabel("bogus", "en"), "bogus");
+});
+
+test("status toggle patches the wire code with the expected revision", async () => {
+  const log = calls();
+  const result = await saveThreshold(
+    transportWith({ ok: true, data: { ...THRESHOLD, status: "inactive", revision: 3 } }, log),
+    CONTEXT,
+    input({ status: "inactive" }),
+    2,
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.data.status, "inactive");
+  assert.equal(log.patches.length, 1);
+  const request = log.patches[0].request as Record<string, unknown>;
+  assert.equal(request.status, "inactive");
+  assert.equal(request.expected_revision, 2);
+  // The window's two words never reach the wire — D1 translates at the window.
+  assert.equal("Disabled" in request, false);
 });
 
 test("threshold save does not write invalid definitions", async () => {

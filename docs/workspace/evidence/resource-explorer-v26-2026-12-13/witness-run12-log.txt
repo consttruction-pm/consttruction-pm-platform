@@ -1,0 +1,56 @@
+WITNESS11 START 17:14:00 head=eeb206a6d86dd6c1f24da25ffd6c7d251d715d1a
+CUBI Resource Explorer V26 E2E - http://127.0.0.1:4299 (project preview-rps-01)
+
+[S0] the explorer's facts are seeded through the resource, assignment and period forms
+  PASS S0. the explorer's facts are seeded through the resource, assignment and period forms
+
+[S1] Resource Analysis opens the explorer beside the layout rows, from stored facts
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s1-pane-beside-rows.png
+  PASS S1. Resource Analysis opens the explorer beside the layout rows, from stored facts
+
+[S2] Display Options > Select View switches By Resource to By Role on the wire
+  captured resource-explorer-v26\s2-by-role.png
+  PASS S2. Display Options > Select View switches By Resource to By Role on the wire
+
+[S3] clicking an element drives the current layout with that element's data
+      waiting for explorer status "loaded" (currently loading, 0s)
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s3-clicked-element.png
+      waiting for explorer status "loaded" (currently loading, 0s)
+  PASS S3. clicking an element drives the current layout with that element's data
+
+[S4] Group and Sort By offers Help's four options and its Tip holds in the DOM
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s4-primary-role.png
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s4-flat-list.png
+      waiting for explorer status "loaded" (currently loading, 0s)
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s4-customize.png
+  PASS S4. Group and Sort By offers Help's four options and its Tip holds in the DOM
+
+[S5] Filter By lists Help's options and Customize sends its conditions as JSON
+      waiting for explorer status "loaded" (currently loading, 0s)
+      waiting for explorer status "loaded" (currently loading, 0s)
+      waiting for explorer status "loaded" (currently loading, 0s)
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s5-customize-conditions.png
+      waiting for explorer status "loaded" (currently loading, 0s)
+      waiting for explorer status "loaded" (currently loading, 0s)
+      waiting for explorer status "loaded" (currently loading, 0s)
+  PASS S5. Filter By lists Help's options and Customize sends its conditions as JSON
+
+[S6] resource security and refusals are reported, not hidden
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s6-honest-empty.png
+  FAIL S6. resource security and refusals are reported, not hidden
+
+FAILED Error: ASSERTION_FAILED: a refused query blanked the pane
+    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:98:25)
+    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:1263:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:109:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:1209:5)
+Artifacts: C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\apps\web\e2e\artifacts\resource-explorer-v26
+  captured resource-explorer-v26\failure.png
+WITNESS11 rc=1 at 17:15:46

@@ -31,8 +31,11 @@
 import type { ScenarioMergeGridRow, ScenarioMergeResponse } from "./scenario-api.js";
 import {
   DEFAULT_PAGE_SETUP,
+  PAGE_SETUP_PERCENT_LIMITS,
+  PAGE_SETUP_PRINT_TARGETS,
   PAGE_SETUP_STYLE_MARKER,
   pageSetupCss,
+  REPORT_PRINT_TARGET,
   type PageSetup,
 } from "./workspace-page-setup.js";
 import { getWorkspaceLocaleDirection, translateWorkspaceUiText } from "./workspace-localization.js";
@@ -471,15 +474,49 @@ export function reportLabels(locale: string): ReportUi {
   };
 }
 
-/** The print rules the report document carries: the page-setup contract, not a copy of it. */
+/**
+ * The print rules the report document carries: the page-setup contract, not a copy of it. The
+ * scaling rule names the report's own root, because a downloaded document has no `.cp-p6
+ * #workspace` element to zoom - the same number, applied to the surface that exists there.
+ */
 export function reportPageCss(setup: PageSetup = DEFAULT_PAGE_SETUP): string {
-  return pageSetupCss(setup);
+  return pageSetupCss(setup, null, REPORT_PRINT_TARGET);
 }
 
 const PAGE_RULE = /@page\s*\{\s*size:\s*([A-Za-z0-9]+)\s+(portrait|landscape)\s*;\s*margin:\s*([\d.]+)mm\s+([\d.]+)mm\s+([\d.]+)mm\s+([\d.]+)mm\s*;?\s*\}/;
 
+/**
+ * The scaling rule that rides next to the page rule. The selector is matched through the list the
+ * writer owns rather than being spelled out again here: this module has to read the rule for
+ * whichever surface it was written for - the live workspace or the downloaded report - and a
+ * reader that hard-coded one would silently print the other at normal size. A block that is not a
+ * bare zoom declaration is not matched at all, so an unrelated `zoom` cannot be mistaken for the
+ * page contract.
+ */
+const ZOOM_RULE = new RegExp(
+  `(?:${PAGE_SETUP_PRINT_TARGETS.map((selector) => selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\s*\\{\\s*zoom:\\s*([^;}]+?)\\s*;?\\s*\\}`,
+);
+
+/** A CSS percentage, which is the only unit `pageSetupCss` writes for a zoom. */
+const PERCENT_LITERAL = /^(\d+(?:\.\d+)?)%$/;
+
 /** The order `pageSetupCss` writes the four edges in, kept next to the reader that undoes it. */
 const PAGE_RULE_SOURCE_ORDER = ["top", "right", "bottom", "left"] as const;
+
+/**
+ * The zoom the print rules ask for. A document that carries no scaling rule prints at normal
+ * size, which is exactly the promise `pageSetupCss` makes when nothing changes, so the caller
+ * reads absence as 100 and a rule it cannot parse as null.
+ */
+export function declaredPrintPercent(css: string): number | null {
+  const found = ZOOM_RULE.exec(css || "");
+  if (!found) return null;
+  const percent = Number(PERCENT_LITERAL.exec(found[1])?.[1]);
+  if (!Number.isFinite(percent) || percent < PAGE_SETUP_PERCENT_LIMITS.min || percent > PAGE_SETUP_PERCENT_LIMITS.max) {
+    return null;
+  }
+  return percent;
+}
 
 /**
  * Reads back the rule workspace-page-setup.ts wrote. The report has to print on the paper the
@@ -487,9 +524,16 @@ const PAGE_RULE_SOURCE_ORDER = ["top", "right", "bottom", "left"] as const;
  * `@page` is the only place that contract is kept in a form a browser honours, so the rule is
  * parsed rather than a second default being invented. A rule the module did not write yields
  * null, which sends the caller back to DEFAULT_PAGE_SETUP instead of guessing.
+ *
+ * Scaling rides in the second rule the writer emits on the print surface, because `zoom` is not
+ * an `@page` property. A resolved fit mode therefore arrives here as the number it measured out
+ * to, which is the only thing the downloaded document can act on: it has no laid-out surface to
+ * re-measure. A document written at normal size carries no zoom rule at all, exactly as
+ * `pageSetupCss` promises, so the absent rule reads back as 100% rather than as a lost choice.
  */
 export function parsePageSetupCss(css: string): PageSetup | null {
-  const found = PAGE_RULE.exec(css || "");
+  const source = css || "";
+  const found = PAGE_RULE.exec(source);
   if (!found) return null;
   const size = found[1];
   const orientation = found[2];
@@ -503,10 +547,16 @@ export function parsePageSetupCss(css: string): PageSetup | null {
     if (!Number.isFinite(value)) return null;
     parsed[edge] = value;
   }
+  const percent = declaredPrintPercent(source);
+  // A scaling rule that this module cannot read is not treated as normal size: the same
+  // fail-closed rule as the page applies, so the caller falls back to the shipped contract rather
+  // than printing on the right paper at a guessed scale.
+  if (ZOOM_RULE.test(source) && percent === null) return null;
   return {
     size: size as PageSetup["size"],
     orientation: orientation as PageSetup["orientation"],
     margins: parsed as unknown as PageSetup["margins"],
+    scaling: { mode: "percent", percent: percent ?? 100 },
   };
 }
 

@@ -40,15 +40,23 @@ function assignment(overrides: Partial<AssignmentRecord> = {}): AssignmentRecord
 }
 
 function period(overrides: Partial<AssignmentPeriod> = {}): AssignmentPeriod {
-  return {
+  // A stored row carries the second series and its provenance (PDF p. 492); a fixture that
+  // says nothing about them reads as a bucket with no separate remaining plan.
+  const stored: AssignmentPeriod = {
     assignmentId: "AS-1",
     activityId: "A100",
     resourceId: "RPS-CIVIL-CREW",
     periodStart: "2026-09-30",
     units: "4",
     cost: "640.5",
-    ...overrides,
+    remainingUnits: null,
+    remainingCost: null,
+    origin: "MANUAL",
   };
+  return Object.assign(
+    stored,
+    Object.fromEntries(Object.entries(overrides).filter(([, value]) => value !== undefined)),
+  );
 }
 
 function resolved(capacity: string): CapacityResolution {

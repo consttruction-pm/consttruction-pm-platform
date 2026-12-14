@@ -1,0 +1,73 @@
+RES-007 MERGE-GATE MEASUREMENT against current main (FINAL ROUND)
+=================================================================
+measured_at: 2026-12-14 (UTC run window)
+pre-merge tip (branch): 6062bcabc66419b106a6f9d81d93aa3926319fcb (short 6062bcabc)
+                        (the evidence commit on top of the first combined head 575a36fe5)
+main head:              13dd9d032d7fcc25e7a1a99b8951dc7d49c1e992 (short 13dd9d032)
+                        (= the squash-merge of PR #2440, THR-002 row 120, landed
+                        2026-12-14T04:47:23Z with 11 of 11 checks green)
+merge-base:             f453c98cf31e6c0249da51c4860178d53f956651
+main delta since merge-base: 1 commit (git rev-list --count = 1)
+
+main delta commit:
+  13dd9d032 THR-002: disable and re-enable a threshold from the Status column; delete
+          cascades to its generated issues (row 120) (#2440)
+
+This supersedes res007-mergegate-f453c98cf-hunk-attribution.txt for the gate that counts;
+that file stays as the iteration record for the earlier combined head 575a36fe5.
+
+merge-tree (--write-tree, from the pre-merge tip 6062bcabc against 13dd9d032): MERGE_CLEAN
+merged tree: 42fa808c8edcf7af978e5fa67ab26871368755d6
+(exit 0, no conflict entries; the real merge e6ff9a057^{tree} is byte-identical to it —
+`git rev-parse e6ff9a057^{tree}` = 42fa808c8edcf7af978e5fa67ab26871368755d6)
+
+FILE-SET MEASUREMENT
+--------------------
+branch delta files (f453c98cf..6062bcabc): 116
+main delta files   (f453c98cf..13dd9d032):  53
+SHARED FILE COUNT: 1
+
+1) docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md   [only shared]
+   main side hunks:   1   attributed to 13dd9d032 (THR-002 row 120 NOT_AUDITED -> WIRED_WRITE)
+   branch side hunks: 2   attributed to 649eea327 (RES-007 row 123 flip + its 2026-12-14
+                      section 2.1 history row); the merge commit 575a36fe5 is the only other
+                      branch-side commit touching this file and it carries main's hunk, not new
+                      branch content.
+   The two rows are 120 and 123 — non-adjacent table rows, separate hunks, which is why the
+   merge is CLEAN rather than conflicted.
+
+PYTHON AND CLIENT DISJOINTNESS (measured, not assumed)
+------------------------------------------------------
+branch-side .py files: 9
+main-side .py files:   8
+shared .py files:      0
+The sweep's 17 scanned files are exactly 9 + 8 (see res007-combined-e6ff9a057-compile-sweep.txt),
+which is the arithmetic check that the sweep covered both sides from the merge-base.
+
+main-side code files (THR-002): src/construction_pm/preview/runtime.py (+20),
+  src/construction_pm/deployment/production_runtime.py (+17),
+  src/construction_pm/threshold_application.py (+37),
+  src/construction_pm/threshold_persistence.py (+10),
+  tests/test_threshold_api.py (+7), tests/test_threshold_application.py (+40),
+  tests/test_threshold_http_routes.py (+5), plus apps/web/src/workspace-thresholds.ts
+  (+125/−4), apps/web/src/workspace-thresholds.test.ts (+40/−0) and
+  apps/web/e2e/thresholds-v26.mjs (+260/−28).
+None of these appears in the branch delta list.
+
+GATE CONSEQUENCE
+----------------
+Disjointness of the two deltas is NOT a transfer argument. The merged tree is a combination
+neither line has ever gated, and two of the merge's own facts make re-running mandatory rather
+than merely prudent:
+  - THR-002 edits `preview/runtime.py` and `production_runtime.py`, which are the hosts this
+    unit's served HTTP witness boots; the witness's input therefore changed.
+  - The built bundle changed size and hash across the merge: 5,351,950 bytes /
+    sha256 ff416296...c47ad on 575a36fe5 versus 5,356,252 bytes /
+    sha256 a479ef73d3be1bb01371c96dc3a89ee15e5a9c25470f6aac66385d78d29e84dd on e6ff9a057.
+    The page witness boots that bundle, so its input changed too.
+So the full gate set re-ran on e6ff9a057, with the neighbour list extended by the three
+threshold suites (155 -> 167 passed, 4 skipped unchanged), and both witnesses re-ran on the
+same head. Figures in res007-combined-e6ff9a057-*.txt and
+res007-e6ff9a057-{served,browser}-witness.txt; the round against f453c98cf (merged head
+575a36fe5) stays recorded in res007-mergegate-f453c98cf-hunk-attribution.txt and
+res007-combined-575a36fe5-*.txt as the iteration record.

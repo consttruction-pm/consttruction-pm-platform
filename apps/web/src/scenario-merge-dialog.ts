@@ -689,8 +689,8 @@ function renderGridBody(
       </tr>`);
     // The Merge column marks a band, not a row, so the box belongs to one row per activity
     // inside the group: that activity's first merge-selectable row. Anchoring it to index 0 let
-    // a whole-record row the user cannot mark -- a Duplicate Record, p.24 -- swallow the box of a
-    // record the merge can apply, and subject-area grouping left every activity after the first
+    // a whole-record row the user cannot mark -- a Duplicate Record (p.25 at 15689-15691) -- swallow
+    // the box of a record the merge can apply, and subject-area grouping left every activity after the first
     // one in the group without a box at all. mergeRequest sends explicit ids the moment a box is
     // cleared, so an unmarkable row is a silently dropped record.
     const boxed = new Set<string>();

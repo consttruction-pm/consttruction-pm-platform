@@ -2421,6 +2421,25 @@ def open_preview_runtime(
         issue_api.create(issue, auth_context=context, occurred_at=occurred_at)
         return issue.issue_id
 
+    def _threshold_issue_deleter(tenant_id, project_id, issue_id, *, context, occurred_at):
+        # The cascade runs inside the threshold delete's own PROJECT_WRITE check
+        # (threshold_application._authorize_write), the same permission the issue
+        # delete verb enforces. The register matches on tenant + project + issue
+        # id — the scope's project_revision only labels reads — so the stored
+        # record is resolved first and deleted at its own record revision.
+        scope = BackendScope(tenant_id, project_id, 0)
+        current = repositories.issues.get(scope, issue_id)
+        if current is None:
+            return False
+        repositories.issues.delete(
+            scope,
+            issue_id,
+            expected_revision=current.record_revision,
+            actor_id=context.user_id,
+            occurred_at=occurred_at,
+        )
+        return True
+
     threshold_api = ThresholdAPI(
         ThresholdApplicationService(
             repositories.thresholds,
@@ -2430,6 +2449,7 @@ def open_preview_runtime(
                 repositories.issues, repositories.cost, repositories.budget
             ),
             _threshold_issue_writer,
+            _threshold_issue_deleter,
         )
     )
     risk_api = RiskAPI(
@@ -2491,6 +2511,45 @@ def open_preview_runtime(
             assignment_service=repositories.resource_assignment_service,
             expense_service=repositories.expense_service,
             transaction_manager=repositories.transaction_manager,
+            calendar_api=P6CalendarAPI(
+                repositories.calendars,
+                repositories.calendar_snapshots,
+                repositories.calendar_exceptions,
+                policy,
+                work_hours_repository=repositories.calendar_work_hours,
+                transaction_manager=repositories.transaction_manager,
+            ),
+            relationship_api=P6RelationshipAPI(
+                repositories.relationships,
+                policy,
+                repositories.activities,
+                checkout_lease=checkout_lease,
+            ),
+            constraint_api=P6ConstraintAPI(
+                repositories.constraints,
+                policy,
+                repositories.activities,
+                checkout_lease=checkout_lease,
+            ),
+            # The workbook's code sheets write through the same canonical code
+            # services that /p6/codes and /p6/code-assignments use, so an import
+            # cannot bypass the immutability or count rules of a code dictionary.
+            code_api=P6CodeAPI(
+                repositories.code_service, policy, data_limits=data_limits_policy
+            ),
+            code_assignment_api=P6CodeAssignmentAPI(
+                repositories.code_assignment_service, policy
+            ),
+            # The workbook's UDF sheets write through the same canonical UDF
+            # services that /p6/udfs and /p6/udf-values use, so an import
+            # cannot bypass the definition immutability or typed value rules.
+            udf_definition_service=repositories.udf_service,
+            udf_value_service=repositories.udf_value_service,
+            # The workbook's baseline and role sheets write through the same
+            # canonical services that the baseline and role APIs use.
+            baseline_api=baseline_api,
+            baseline_activity_repository=repositories.baseline_activities,
+            role_repository=repositories.roles,
         )
     )
     # The same append-only central audit register production uses, on the
@@ -2581,6 +2640,12 @@ def open_preview_runtime(
         wbs_master_repository=repositories.wbs,
         tracking_resource_assignment_repository=repositories.resource_assignments,
         tracking_resource_repository=repositories.resources,
+        # The Resource Explorer pane also reads the time-phased assignment values
+        # and the role dictionary (Help Ch. 8, printed pp. 13/16/17 of 31).
+        tracking_resource_period_repository=repositories.resource_periods,
+        tracking_role_repository=repositories.roles,
+        tracking_role_dictionary_repository=repositories.role_dictionary,
+        tracking_resource_security=resource_security,
         workspace_read_v2_service=workspace_v2_service,
         relationship_master_repository=repositories.relationships,
         constraint_master_repository=repositories.constraints,

@@ -1,0 +1,61 @@
+THR-002 Help citations, grep-proven against the corpus at eddb86fd1
+corpus: docs/reference/help/engineering-v26/pages.txt
+recorded: 2026-12-14 (first pass looked in user-guide-v26 by mistake and is superseded by this file)
+
+=== corpus identity ===
+45e98cc3780cbdbad0fecc60bac248b62b20b128
+
+=== phrase: 'no issues are generated' (cited as corpus 16889-16890) ===
+16890:                                     If you monitor a threshold whose status is Disabled, no issues are generated.
+
+=== phrase: 'historical issue data are also deleted' (cited as corpus 16900-16903) ===
+16901:                                     If you delete a threshold, historical issue data are also deleted. If you disable a
+16915:                                     maintained. If you delete a threshold, historical issue data are also deleted.
+
+=== phrase: 'double-click in the Status column' (cited as corpus 16907-16910) ===
+16909:                      2.    Select the threshold, then double-click in the Status column and select Disabled or
+
+=== corpus lines 16880-16920 verbatim (line numbers prepended) ===
+ 16880	                      3.    Click Monitor.
+ 16881	
+ 16882	                      To monitor a specific threshold
+ 16883	                      1.    Choose Project, Thresholds.
+ 16884	                      2.    Select the threshold you want to monitor.
+ 16885	
+ 16886	                      3.    Click      on the Edit toolbar.
+ 16887	
+ 16888	
+ 16889	                                     Note
+ 16890	                                     If you monitor a threshold whose status is Disabled, no issues are generated.
+ 16891	
+ 16892	
+ 16893	
+ 16894	Delete a threshold
+ 16895	                      1.    Choose Project, Thresholds.
+ 16896	                      2.    Select the threshold, then choose Edit, Delete.
+ 16897	                      3.    Click Yes.
+ 16898	
+ 16899	
+ 16900	                                     Note
+ 16901	                                     If you delete a threshold, historical issue data are also deleted. If you disable a
+ 16902	                                     threshold, new issues are not generated for it, but historical issue data are
+ 16903	                                     maintained.
+ 16904	
+ 16905	
+ 16906	
+ 16907	Disable or enable a threshold
+ 16908	                      1.    Choose Project, Thresholds.
+ 16909	                      2.    Select the threshold, then double-click in the Status column and select Disabled or
+ 16910	                            Enabled.
+ 16911	
+ 16912	
+ 16913	                                     Note
+ 16914	                                     A disabled threshold does not generate new issues, but historical issue data are
+ 16915	                                     maintained. If you delete a threshold, historical issue data are also deleted.
+ 16916	
+ 16917	
+ 16918	
+ 16919	View threshold issue details
+ 16920	                      1.    Choose Project, Thresholds.
+
+=== outline.json entry for 'Disable or enable a threshold' ===
