@@ -70,6 +70,27 @@ function assert(condition, message) {
   if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
 }
 
+// A WAIT_TIMEOUT on a row count says the register never reached the expected number of rows, but not what
+// it was showing instead. While its fetch is in flight the register renders no rows at all plus the
+// "Reading project documents…" placeholder (renderRegister in apps/web/src/workspace-documents.ts), so on
+// a contended two-core host a slow answer and a wrong answer are indistinguishable in the transcript.
+// This prints which one it was, then rethrows the same failure: the assertion is not widened.
+async function waitForRowCount(page, expected, label) {
+  try {
+    await page.waitFor(`document.querySelectorAll("[data-document-row]").length === ${expected}`, label);
+  } catch (error) {
+    const observed = await page.evaluate(
+      `JSON.stringify({` +
+        `rows: [...document.querySelectorAll("[data-document-row]")].map((row) => row.dataset.documentId),` +
+        `placeholder: document.querySelector("[data-documents-page] .cp-calendar-empty")?.textContent?.trim() ?? null,` +
+        `notice: document.querySelector("[data-document-notice]")?.textContent?.trim() ?? null,` +
+        `filters: [...document.querySelectorAll("[data-documents-page] select[name^=\\"document-filter\\"]")]` +
+        `.map((select) => select.name + "=" + select.value)})`,
+    );
+    throw new Error(`${error.message} :: observed ${observed}`);
+  }
+}
+
 function record(id, name, status, details = {}) {
   // Details are spread first so a returned record field named `status` can
   // never overwrite this scenario's own pass/fail status.
@@ -593,21 +614,21 @@ async function main() {
 
       await page.setSelect('select[name="document-filter-type"]', "evidence");
       await page.click('[data-document-action="apply-filters"]');
-      await page.waitFor(`document.querySelectorAll("[data-document-row]").length === 1`, "type filter result");
+      await waitForRowCount(page, 1, "type filter result");
       let state = await page.evaluate(documentsState);
       assert(state.rows.length === 1 && state.rows[0].id === documentB, `type filter rows ${JSON.stringify(state.rows)}`);
 
       await page.setSelect('select[name="document-filter-type"]', "");
       await page.setSelect('select[name="document-filter-status"]', "approved");
       await page.click('[data-document-action="apply-filters"]');
-      await page.waitFor(`document.querySelectorAll("[data-document-row]").length === 1`, "status filter result");
+      await waitForRowCount(page, 1, "status filter result");
       state = await page.evaluate(documentsState);
       assert(state.rows.length === 1 && state.rows[0].id === documentA, `status filter rows ${JSON.stringify(state.rows)}`);
 
       await page.setSelect('select[name="document-filter-status"]', "");
       await page.setInput('input[name="document-search"]', documentB);
       await page.click('[data-document-action="apply-filters"]');
-      await page.waitFor(`document.querySelectorAll("[data-document-row]").length === 1`, "search filter result");
+      await waitForRowCount(page, 1, "search filter result");
       state = await page.evaluate(documentsState);
       assert(state.rows.length === 1 && state.rows[0].id === documentB, `search rows ${JSON.stringify(state.rows)}`);
 
@@ -625,7 +646,7 @@ async function main() {
       assert(serverFiltered.body.documents.length === 1 && serverFiltered.body.documents[0].document_id === documentA, `server filter ${JSON.stringify(serverFiltered.body.documents)}`);
 
       await page.click('[data-document-action="clear-filters"]');
-      await page.waitFor(`document.querySelectorAll("[data-document-row]").length === 2`, "clear filters");
+      await waitForRowCount(page, 2, "clear filters");
       await capture(page, "09-filters");
       return { typeRows: 1, statusRows: 1, searched: documentB, serverFiltered: 1 };
     });
@@ -842,7 +863,7 @@ async function main() {
       assert(created.body.deliverable === true, `created answer flag ${JSON.stringify(created.body.deliverable)}`);
 
       await page.click('[data-document-action="reload"]');
-      await page.waitFor('document.querySelectorAll("[data-document-row]").length === 3', "three rows in the register");
+      await waitForRowCount(page, 3, "three rows in the register");
       await sleep(400);
       let state = await page.evaluate(documentsState);
       const markers = state.rows.map((item) => `${item.id.slice(-1)}=${item.deliverableMarker}`).sort().join(",");
@@ -852,14 +873,14 @@ async function main() {
 
       await page.setSelect('select[name="document-filter-deliverable"]', "true");
       await page.click('[data-document-action="apply-filters"]');
-      await page.waitFor('document.querySelectorAll("[data-document-row]").length === 1', "deliverable filter result");
+      await waitForRowCount(page, 1, "deliverable filter result");
       state = await page.evaluate(documentsState);
       assert(state.rows.length === 1 && state.rows[0].id === documentC, `yes-filter rows ${JSON.stringify(state.rows.map((item) => item.id))}`);
       assert(state.filterDeliverable === "true", "the applied deliverable filter did not stick to the control");
 
       await page.setSelect('select[name="document-filter-deliverable"]', "false");
       await page.click('[data-document-action="apply-filters"]');
-      await page.waitFor('document.querySelectorAll("[data-document-row]").length === 2', "non-deliverable filter result");
+      await waitForRowCount(page, 2, "non-deliverable filter result");
       state = await page.evaluate(documentsState);
       assert(state.rows.length === 2 && state.rows.every((item) => item.deliverableMarker === "no"), `no-filter rows ${JSON.stringify(state.rows.map((item) => [item.id, item.deliverableMarker]))}`);
       const serverFalse = await readList(page, "?deliverable=false");
@@ -878,7 +899,7 @@ async function main() {
 
       await page.setSelect('select[name="document-filter-deliverable"]', "");
       await page.click('[data-document-action="apply-filters"]');
-      await page.waitFor('document.querySelectorAll("[data-document-row]").length === 3', "all filter result");
+      await waitForRowCount(page, 3, "all filter result");
       const unfiltered = await readList(page);
       assert(unfiltered.body.documents.length === 3, `unfiltered list ${unfiltered.body.documents.length}`);
       await capture(page, "16-deliverable-filters");
