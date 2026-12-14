@@ -1425,3 +1425,106 @@ out of git, runs both over this tree, and exits non-zero unless one and only one
 above (`check-anchor-widening.out`). Every artifact above was then re-run
 after `origin/main` was merged into this branch and came back byte for byte, so the tallies are the merged tree's
 and not a pre-merge snapshot; the merge brought no file this census scans into scope and moved no cite.
+
+### SC-23 — four clauses no unit claimed: the reflection's name, the job service, the grouping correspondence, and Cancel (pins, 2026-12-14)
+
+**Why this unit exists.** Reading the reflections chapter clause by clause against the tree, four clauses had
+no cite pointing at them from anywhere: the naming rule of "Create a Reflection" (p.19, corpus 15383-15385),
+the job-service note printed under it (p.20, corpus 15411-15414), the Subject Area grouping's correspondence
+note (p.22, corpus 15510-15513), and the Cancel clause of "Merge the changes" (p.23, corpus 15570-15571).
+Everything else in the chapter is already claimed and pinned — the After-merging refusal, the `.xer` refusal,
+the superuser and checked-out and Exclusive-mode rules, the two Group Changes By orders, the default-marked
+note, Select All and Clear All, and the server-side promise that a preview writes nothing. This unit claims
+the four, with pins that run in CI, and names the two places where the product and the sheet do not read the
+same: DEC-019 and DEC-020 in `SCENARIO_SERVICE_DECISION_REGISTER.md`, both DOCUMENTED DIVERGENCE, both
+BLOCKED on the owner's ruling with both options costed, neither treated as decided.
+
+**The name: kept whole, with an increment appended (p.19, corpus 15383-15385).** Help prints, under "Create a
+Reflection": "The reflection you create will have the same name as the source project with an incremental
+number appended to it." Three reflections of Tower Block A created in one session therefore have to read
+"Tower Block A - Reflection 1", "Tower Block A - Reflection 2" and "Tower Block A - Reflection 3": the source
+name survives whole and the increment distinguishes them, which is the clause's own two halves. The suffix's
+exact wording is where the sheet and the product stop agreeing — the clause names an appended number, the
+product appends the word "Reflection" in front of it — and that gap is DEC-019, costed both ways, blocked on
+the owner. The pin (`test_p19s_naming_rule_keeps_the_source_name_and_appends_an_increment`,
+`tests/test_scenario_service.py`) asserts three creations in one session and their derived identities
+(`-R1`, `-R2`, `-R3`), so the keep half and the increment half are both load-bearing in CI, and the suffix
+wording is asserted as the product's own behaviour while DEC-019 is blocked.
+
+**The job service: an EPPM-scoped note, recorded out of scope (p.20, corpus 15411-15414).** The sheet prints, under the same procedure, a note that begins "When connected to a P6 EPPM
+database:" and goes on: "P6 Professional uses a job service to create the reflection", so the user "can carry
+on working while the reflection is created in the background", and "To see the progress of the job, choose
+Tools, Job Status." CUBI's `create_reflection` is synchronous: the call returns the finished reflection or an
+error, there is no background creation, and the product has no Job Status surface to point at. That is the
+mode the note excludes by its own first words — the Professional-against-Professional case, where the
+reflection is created while the user waits — so no behaviour is missing and no test is added. The clause is
+claimed here as a scope record rather than a pin: the note is answered by the architecture it is scoped
+outside of, and inventing a job-service mock to pin an EPPM promise would be a test of nothing this product
+does.
+
+**The grouping correspondence: one mark state, two orders (p.22, corpus 15510-15513).** The sheet's note says
+"Marking or clearing an activity check box in the Activity grouping has a corresponding affect in the Subject
+Area grouping even though the check boxes are not available." — "affect" is the sheet's own spelling. The
+correspondence half is an invariant of the dialog's state and is now pinned: a clear made while the Subject
+Area radio button is marked reads back unchanged when the order switches to Activity, a mark made under
+Activity survives the switch back, and a clear under either grouping clears the other (the pin titled
+`p.22's correspondence: a mark made under one grouping carries to the other`, in
+`apps/web/src/scenario-merge-dialog.test.ts`). The availability half is where the sheet and the product
+diverge: the note says the
+check boxes are not available outside the Activity grouping, while SC-10's pin gives every activity in the
+group its own box under both groupings. That gap is DEC-020, costed both ways — keeping the boxes costs the
+letter of the sentence, taking the boxes away costs SC-10's pin, which this unit will not weaken — and it is
+BLOCKED on the owner's ruling.
+
+**Cancel: the clause is a promise about writes (p.23, corpus 15570-15571).** Under "Merge the changes" the
+sheet prints: "If for whatever reason, you decide not to merge the changes in the Reflection into the Source
+project, click Cancel and no changes will be made to the source project." The clause names its control and
+promises no write follows it, so the pin is a write detector, not a label check: the dialog is mounted over a
+fake document (the same shape `mountHost()` builds in `workspace-remote-exchange.test.ts`, extended to the
+global `document` and the dialog element), the real `ScenarioClient` sits over a recording transport, and a
+click on the footer's `data-scenario-action="cancel"` button — Help's own "Cancel" label in the English
+footer, "لغو" in the Persian one — must leave the recording transport with zero calls while the dialog comes
+off the screen and `onClosed` fires exactly once. The negative is worth its zero only if the detector can go
+red, so the control test clicks the primary button in the same harness and requires exactly one POST, to
+`/api/projects/preview-rps-01-R1/scenario/merge`; without that control a detector that could not observe
+writes would pass the Cancel pin forever.
+
+**An instrument finding, measured and left unfixed here: the checker's quotes are line-ending-sensitive at
+both edges.** The SC-22 census recorded two rows at `docs/audit/fix-log-scenario.md:1048` as DISAGREE; on
+this branch's fresh checkout those two rows read NO-QUOTE, and the cause is not content but line endings. The
+blob in git is LF; this host checks out with `core.autocrlf=true`, so every fresh worktree reads the file
+CRLF, and `quote_records` keeps the carriage returns inside quote content while the quote regex caps that
+content at 220 characters. The quote those rows rest on is 219 characters of text; the two embedded carriage
+returns make it 221, the record drops, and the cites fall back to NO-QUOTE because the per-line fallback
+cannot see a wrapped quote. Normalizing CRLF to LF on read restores the record and the two DISAGREE verdicts,
+byte for byte. The same seam cuts the other way: in `apps/web/src/scenario-difference-report.ts` two short
+quotes (24 and 25 characters counting their carriage returns) fail the quote regex's 25-character floor once
+the returns stop counting, their marks re-pair with the quotes behind them, and a cascade of over-long
+dropped matches eats the record the `p.114` cite at `:702` rests on — so that cite reads AGREE only on a CRLF
+checkout and NO-QUOTE on the blob's own bytes. Three rows move between the two reads, exactly those, and no
+others (measured row by row over the whole census). This unit's census is therefore taken with reads
+normalized to LF — the bytes git stores and Linux CI runs — and the difference against SC-22's committed
+census is stated in the evidence folder rather than absorbed: this unit's new anchor rows arrive, and the
+one AGREE that only CRLF produced is withdrawn as contaminated. The checker itself is SC-22's committed
+artifact and its widening gate compares two checker blobs over one tree; changing the read here would make
+that gate compare two read modes instead of one rule, so the fix is left to a tooling unit with both seams
+named.
+
+**Verification (measured on this tree, 2026-12-14).** The scenario family — `tests/test_scenario_diff.py`,
+`tests/test_scenario_http_routes.py`, `tests/test_scenario_identity_fields.py`, `tests/test_scenario_merge.py`,
+`tests/test_scenario_merge_concurrency.py`, `tests/test_scenario_postgres_runs.py`,
+`tests/test_scenario_source_links.py`, `tests/test_scenario_service.py` — passes 165 tests in 93.86 s. The
+dialog pin's file passes 26 tests under `tsx --test`, `tsc --noEmit` is clean, and the full client suite runs
+green end to end: `tsc -p tsconfig.test.json` clean, `tsx --test src/*.test.ts` 2143 passed and 0 failed in
+196.5 s, `node --test preview-server.test.mjs` 16 passed in 2.0 s — the same legs CI's `typecheck (apps/web)`
+runs. The checker gates over this tree: the widening gate sees 505 rows under both the previous checker blob
+and the working copy and moves exactly one row, the SC-22 row at `docs/audit/fix-log-scenario.md:451`; the
+pairing controls pass 31 of 31; the mutation gate detects all 17 mutants. The census
+(`docs/workspace/evidence/sc23-unclaimed-clauses-2026-12-14/census.py`, reads normalized to the blob's LF)
+counts 505 cites with 28 code-span mentions skipped, and against SC-22's committed census the delta is
+exactly this unit: eleven new anchor-agree rows — the four clause claims of this entry, each cited from its
+summary line and its section heading, the two dialog pin titles, and the service test's naming docstring —
+and the one AGREE the CRLF read produced is withdrawn as contaminated, that cite landing NO-QUOTE on the
+blob bytes where it now sits. GROUP 25, DISAGREE 11 and NOT-IN-CORPUS 148 are unchanged row for row; the
+rows that change verdict between raw and normalized reads are exactly the three named in census.txt section
+2. The byte-level proof of the line-ending hazard is `crlf-read-hazard.txt` beside the census.
