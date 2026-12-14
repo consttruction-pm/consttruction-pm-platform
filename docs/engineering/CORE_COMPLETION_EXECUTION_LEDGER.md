@@ -779,6 +779,75 @@ UDFs, baselines and roles, on a non-empty fixture.
   listener PID through `Get-NetTCPConnection`, and ports 4216 and 4299 were re-checked as still
   served by their original processes.
 
+### Stage 20 — evidence batch pushed, exact-head CI green, PR #2442 merged with the landing proof
+
+- Everything Stage 19 measured shipped as one docs-only commit
+  `b1cefcc793292c482bfa40e88e001f6d14f43e39` (34 files: the matrix tables, the refreshed witness
+  bundle and this ledger) and was pushed in one batch — `dd71179e0..b1cefcc79`, `PUSH_EXIT = 0`,
+  `git rev-list --count origin/feat/stage2-ai-assistant-v1-completion..HEAD` = **0** afterwards.
+  `cubi-qoder-plugin.zip` and the local `logs/` scratch directory stayed untracked on purpose.
+- `origin/main` moved twice more before the merge — `c8352907c` (#2445, SC-25 citation bands) and
+  `c467eb919` (#2447, migrations step 52). A fourth sync was deliberately not run; the gates carry
+  only with an identity argument:
+  - #2445 (`c8352907c`) changes **21** files, of which only three are code:
+    `src/construction_pm/scenario_api.py`, `src/construction_pm/scenario_merge.py` and
+    `apps/web/src/scenario-merge-dialog.ts`. The two Python modules sit on the witness's boot path
+    (`preview/runtime.py` imports `ScenarioService` and `ScenarioMergeService` inside
+    `open_preview_runtime`), so they were compared rather than assumed: with module, class and
+    function docstrings stripped, the AST dump of each is **identical** to its content at the
+    branch's base `f7aa8d4d4` (`scenario_api.py` 43358 → 43393 bytes, `scenario_merge.py`
+    103053 → 103167 bytes, both raw-different and AST-identical) — the drift is prose only. The
+    comparator was negative-controlled on `http/project_lifecycle_routes.py`, where the same
+    comparison reports **not identical**. The `.ts` file is not touched by this branch, so the
+    combined-tree client evidence is the `typecheck (apps/web)` and `web` jobs on `main` at
+    `aa85076e6` recorded below, not the `b22a5b4dc` client runs.
+  - #2447's **11** changed files share **0** paths with this branch's **176**, as do #2445's
+    **21** — both overlaps measured file-by-file, not assumed.
+- Exact-head CI at `b1cefcc79` (workflow run `49240986541`), read from the three downloaded job
+  logs rather than from the check badge alone: `test (3.11)` job `151487173465` **success** —
+  `8962 passed, 25 skipped, 17 subtests passed in 434.55s` (job wall 514 s); `test (3.12)` job
+  `151487172954` **success** — `8962 passed, 25 skipped, 17 subtests passed in 543.36s` (603 s);
+  `test (3.13)` job `151487173488` **success** — `8962 passed, 25 skipped, 17 subtests passed in
+  766.43s` (833 s). No `failed` token appears in any of the three summaries. The node IDs that
+  were red at `dd71179e0` (`test_exchange_postgres_live` on two interpreters and
+  `test_public_page_proof_parity`) pass on all three, and the collected total rose **8952 → 8962**:
+  coverage was added to close Stage 18's gap, nothing was deleted, skipped or deselected. The four
+  `typecheck` jobs, `postgres` and `web` are **success** at the same head.
+- The only failing commit status at `b1cefcc79` is one context, `Vercel – cubi-web-preview`, whose
+  target URL is the account `build-rate-limit` page. It is an external account limit, so no code,
+  workflow or configuration was changed for it; GitHub consequently reports
+  `mergeable = MERGEABLE` with `mergeable_state = unstable`, not `blocked`.
+- Landing proof before merging, against GitHub's own merge ref `refs/pull/2442/merge` =
+  `e7e3b18d8777145c3bf57cd88261431b6747a45c` (parents `c8352907c` and `b1cefcc79`): branch **176**
+  changed files → **176** blobs identical, **39825** non-blank added lines → **0** missing; main
+  **21** changed files → **21** blobs identical, **1539** added lines → **0** missing →
+  `MERGE_REF_LANDING_PROOF = PASS`.
+- Merged as the squash commit `aa85076e67e1324360ed4ba3b2c4937e47ba791f`,
+  `fix(scheduling): completed activities keep their recorded actual dates (#2442)`, matching the
+  current `main` convention. The head branch was **not** deleted: this ledger and the evidence
+  bundle pin `3e8f82381`, `2be15fe26`, `b22a5b4dc` and `b1cefcc79`. `main` was never written to
+  directly and no force-push was used.
+- Landing proof re-run against the real tree rather than the merge ref, because the merge landed on
+  top of `c467eb919`: **176/176** branch blobs byte-identical in `aa85076e6`, and **32/32** files
+  `main` had changed since `f7aa8d4d4` byte-identical — nothing of #2445 or #2447 was dropped —
+  with **0** files in common between the two sets.
+  `src/construction_pm/scheduling/forward_pass.py` is `5a31227d2ad7e3db1834d89fc7bf468bf813e9c7`
+  on both sides. The evidence itself landed: `workbook-roundtrip-2026-12-14/roundtrip.json`,
+  `logs-carry-manifest.json`, **29** module logs,
+  `cross-project-sweep-merged-b22a5b4dc.json`, the fidelity matrix and this ledger. The comparator
+  is negative-controlled — it reports **32** genuinely differing paths between the branch and
+  `c467eb919` — so its identical verdicts are not vacuous → `MERGED_LANDING_PROOF = PASS`.
+- CI on the merged `main` head `aa85076e6` is green across all twelve checks, which is the
+  exact-head combined-tree gate the branch never needed to fake: `ConstructionPM CI` run
+  `49248031933` — `test (3.11)` job `151510795387` **8968 passed, 25 skipped, 17 subtests passed
+  in 595.21s**, `test (3.12)` job `151510795470` **8968 passed, 25 skipped, 17 subtests passed in
+  861.81s**, `test (3.13)` job `151510794853` **8968 passed, 25 skipped, 17 subtests passed in
+  535.42s**, zero `FAILED` lines in the three logs; plus `web`, `postgres`, `postgres-sync`, `build`,
+  `deploy` and the four `typecheck` jobs all **success**. The collected total rises again
+  (**8962 → 8968**) because #2445 and #2447 add their own tests on top of this branch. The single
+  failing commit status on `main` is still `Vercel – cubi-web-preview` with the same
+  `build-rate-limit` target URL; nothing was changed for it here either.
+
 ## Remaining acceptance criteria
 
 1. All core capabilities inspected in real code — yes: every matrix row names
@@ -804,20 +873,22 @@ UDFs, baselines and roles, on a non-empty fixture.
 9. CUBI code reference updated with real paths/tests — updated for EVM-001,
    EVM-003, BAS-001, ACT-001 and FRM-ACT-TYPES-001; the generated web catalog
    was regenerated and checked.
-10. Final commits saved on GitHub — the branch
-    `feat/stage2-ai-assistant-v1-completion` is pushed through head `dd71179e0`
-    with `git rev-list --count origin/<branch>..HEAD` = **0**, and pull request
-    **#2442** carries that head. (The earlier note about implementation/test
-    head `a0823f4c` describes Stage 11 and is superseded by Stages 14–16.)
-11. PR contains latest code, precise description and real CI results — **partly**.
-    PR #2442 is non-draft, `mergeable: MERGEABLE`, and its body states the
-    merged-tree gate table with the figures from Stages 14–16 rather than the old
-    `3055 passed / 78d78414` evidence. Exact-head CI at `dd71179e0` reported the
-    four `typecheck` jobs, `postgres` and `web` **success**, with
-    `test (3.11)`, `test (3.12)` and `test (3.13)` still **in_progress** when this
-    line was written, so the PR is **not merged yet**. Three Vercel commit
-    statuses fail with a `build-rate-limit` target URL; that is an account
-    limit outside this branch and no code or configuration was changed to hide it.
+10. Final commits saved on GitHub — **yes**. The branch
+    `feat/stage2-ai-assistant-v1-completion` is pushed through head `b1cefcc79` with
+    `git rev-list --count origin/<branch>..HEAD` = **0**, and pull request **#2442** was
+    squash-merged into `main` as `aa85076e67e1324360ed4ba3b2c4937e47ba791f` after the blob
+    landing proof passed on GitHub's merge ref and again on the merged tree (Stage 20).
+    (The earlier note about implementation/test head `a0823f4c` describes Stage 11 and is
+    superseded by Stages 14–16.)
+11. PR contains latest code, precise description and real CI results — **yes**. PR #2442 was
+    non-draft, `mergeable: MERGEABLE`, and its body states the merged-tree gate table with the
+    Stage 14–19 figures rather than the old `3055 passed / 78d78414` evidence. Exact-head CI at
+    the merged head `b1cefcc79` is green: `test (3.11)`, `test (3.12)` and `test (3.13)` each
+    report **8962 passed, 25 skipped, 17 subtests passed** with no failures, alongside the four
+    `typecheck` jobs, `postgres` and `web`. One commit status still fails —
+    `Vercel – cubi-web-preview`, pointing at the account `build-rate-limit` page — which is an
+    external account limit outside this branch; no code or configuration was changed to hide it,
+    and that is why the PR reads `mergeable_state = unstable` instead of `clean`.
 12. Unproven capabilities and external limits clearly identified — recorded
     above with zero falsely certified rows.
 
