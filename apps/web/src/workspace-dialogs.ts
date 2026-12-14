@@ -12,9 +12,12 @@ import {
   PAGE_SETUP_BANDS,
   PAGE_SETUP_BAND_SUBJECTS,
   PAGE_SETUP_MARGIN_LIMITS,
+  PAGE_SETUP_OPTIONS_DATE_KINDS,
   PAGE_SETUP_ORIENTATIONS,
   PAGE_SETUP_PERCENT_LIMITS,
   PAGE_SETUP_PAGE_LIMITS,
+  PAGE_SETUP_PRINT_DEFAULTS,
+  PAGE_SETUP_PRINT_KEYS,
   PAGE_SETUP_SECTION_COUNTS,
   PAGE_SETUP_SIZES,
   PAGE_SETUP_SCALING_MODES,
@@ -27,19 +30,25 @@ import {
   pageSetupBandHasContent,
   pageSetupBandHeightOptions,
   pageSetupIncludeOnOptions,
+  pageSetupPrintAvailability,
   isPageSetupTab,
   paperSizeDimensions,
   type PageSetup,
   type PageSetupBand,
   type PageSetupBandKind,
   type PageSetupBandSubject,
+  type PageSetupBottomLayout,
   type PageSetupIncludeOn,
+  type PageSetupOptions,
+  type PageSetupOptionsDateKind,
   type PageSetupOrientation,
+  type PageSetupPrintKey,
   type PageSetupScaling,
   type PageSetupScalingMode,
   type PageSetupSectionCount,
   type PageSetupSize,
   type PageSetupTab,
+  type PageSetupTopLayout,
 } from "./workspace-page-setup.js";
 import {
   REPORT_WIZARD_STEPS,
@@ -256,6 +265,15 @@ export type DialogOptions = {
    * stored with the paper.
    */
   pageSetupTab?: PageSetupTab;
+  /**
+   * Help's "Options tab - Page Setup dialog box (not available for Reports)" (`:33753`): the
+   * surface being printed decides whether the fifth tab exists at all.
+   */
+  pageSetupSurface?: "layout" | "report";
+  /** The pane layout the Activity workspace shows, so the Options tab can follow Help's
+   *  "The available options on this tab vary according to the current view" (`:33651-33652`). */
+  activityTopLayout?: "table-only" | "table-gantt" | "activity-network";
+  activityBottomLayout?: "details" | "trace-logic" | "usage-profile" | "usage-spreadsheet" | "none";
   /**
    * Tools > Check Schedule parameter sheet plus the last report this session
    * produced. Absent means the dialog has never been opened, which renders the
@@ -1439,6 +1457,7 @@ const PAGE_SETUP_TAB_LABELS: Record<PageSetupTab, [string, string]> = {
   margins: ["Margins", "حاشیه‌ها"],
   header: ["Header", "سرنویس"],
   footer: ["Footer", "پاورقی"],
+  options: ["Options", "گزینه‌ها"],
 };
 
 const PAGE_SETUP_INCLUDE_ON_LABELS: Record<PageSetupIncludeOn, [string, string]> = {
@@ -1518,6 +1537,142 @@ function pageSetupBandPanel(locale: string, kind: PageSetupBandKind, setup: Page
         "فاصلهٔ این نوار از لبهٔ کاغذ در همان فیلد Header و Footer روی زبانهٔ حاشیه‌ها ست. نواری که روی همهٔ صفحه‌ها تنظیم شود در هر برگ تکرار می‌شود و نوع تک‌صفحه‌ای در جریان محتوای چاپ‌شده جای می‌گیرد.",
       ))}</p>
     </fieldset>`;
+}
+
+/** The date types the Timescale bound selects offer. Help names only "the type of date or a custom
+ * date" (`:33654-33658`) and never enumerates the types; these are the dates the corpus names for a
+ * project. DOCUMENTED DIVERGENCE - see workspace-page-setup.ts. */
+const PAGE_SETUP_DATE_KIND_LABELS: Record<PageSetupOptionsDateKind, [string, string]> = {
+  "project-start": ["Project Start", "شروع پروژه"],
+  "project-finish": ["Project Finish", "پایان پروژه"],
+  "data-date": ["Data Date", "تاریخ داده"],
+  custom: ["Custom date", "تاریخ دلخواه"],
+};
+
+/** The seven Print checkboxes, in Help's words (`:33660-33677`). */
+const PAGE_SETUP_PRINT_LABELS: Record<PageSetupPrintKey, [string, string]> = {
+  activityTable: ["Activity Table", "جدول فعالیت‌ها"],
+  allColumns: ["All Columns", "همهٔ ستون‌ها"],
+  gridLines: ["Grid Lines", "خطوط شبکه‌ای"],
+  ganttChart: ["Gantt Chart", "نمودار گانت"],
+  profile: ["Profile", "نمایه"],
+  spreadsheet: ["Spreadsheet", "صفحه‌گسترده"],
+  traceLogic: ["Trace Logic", "منطق رهگیری"],
+};
+
+/** The form field one print checkbox submits, matching what `readOptionsForm` reads. */
+function pageSetupPrintFieldName(key: PageSetupPrintKey): string {
+  return `pageSetupPrint${key[0].toUpperCase()}${key.slice(1)}`;
+}
+
+/**
+ * One Timescale bound row: Help's "Click [icon] to select the type of date or a custom date"
+ * (`:33654-33658`) is a type select plus the custom day itself. The custom field is rendered and
+ * disabled by syncPageSetupReadouts until the type asks for it, so switching the type never rebuilds
+ * the form under the user's hands.
+ */
+function pageSetupTimescaleRow(
+  locale: string,
+  side: "Start" | "Finish",
+  bound: PageSetupOptions["timescaleStart"],
+  enabled: boolean,
+): string {
+  const label = side === "Start"
+    ? t(locale, "Timescale Start", "شروع مقیاس زمانی")
+    : t(locale, "Timescale Finish", "پایان مقیاس زمانی");
+  const kind = bound?.kind ?? "";
+  const custom = kind === "custom";
+  return `<label class="cp-dialog-row"><span>${esc(label)}</span>
+        <select name="pageSetupTimescale${side}Kind" data-page-setup-timescale-kind="${side.toLowerCase()}" aria-label="${esc(label)}"${enabled ? "" : " disabled"}>
+          <option value=""${kind === "" ? " selected" : ""}>${esc(t(locale, "(not set)", "— تنظیم‌نشده —"))}</option>
+          ${PAGE_SETUP_OPTIONS_DATE_KINDS.map((value) => `<option value="${value}"${kind === value ? " selected" : ""}>${esc(t(locale, PAGE_SETUP_DATE_KIND_LABELS[value][0], PAGE_SETUP_DATE_KIND_LABELS[value][1]))}</option>`).join("")}
+        </select>
+      </label>
+      <label class="cp-dialog-row cp-dialog-inline-field"><span>${esc(t(locale, "Custom date", "تاریخ دلخواه"))}</span>
+        <input type="date" name="pageSetupTimescale${side}Date" data-page-setup-timescale-date="${side.toLowerCase()}" value="${custom && typeof bound?.date === "string" ? esc(bound.date) : ""}"${custom && enabled ? "" : " disabled"} aria-label="${esc(t(locale, "Custom date", "تاریخ دلخواه"))}">
+      </label>`;
+}
+
+/**
+ * The Options tab (Help `:33649-33682`). The three groups are the ones Help lists: the date range,
+ * the seven Print checkboxes and the Page Settings pagination field. A checkbox the current view
+ * does not make available is rendered disabled on BOTH of its inputs - the hidden "off" input a
+ * checkbox needs to submit anything when unticked must not submit either, or a disabled control
+ * would silently write the stored choice away. The availability note names the pane the checkbox is
+ * waiting for, so the contract is on the tab rather than hidden in code.
+ */
+function pageSetupOptionsPanel(
+  locale: string,
+  setup: PageSetup,
+  top: PageSetupTopLayout | null,
+  bottom: PageSetupBottomLayout,
+): string {
+  const options = setup.options ?? {};
+  const availability = pageSetupPrintAvailability(top, bottom);
+  // The Timescale bounds ("date range … when you print window data or layouts", `:33650-33651`)
+  // govern the printed timescale, so a view with no time-phased pane has nothing for them to bound.
+  const timescaleAvailable = availability.ganttChart || availability.spreadsheet || availability.profile;
+  const printRows = PAGE_SETUP_PRINT_KEYS.map((key) => {
+    // The box shows the mark the print will actually use - the stored choice or the shipped one -
+    // so an untouched tab opens on what it prints rather than on an empty-looking contract.
+    const checked = options.print?.[key] ?? PAGE_SETUP_PRINT_DEFAULTS[key];
+    const available = availability[key];
+    const label = t(locale, PAGE_SETUP_PRINT_LABELS[key][0], PAGE_SETUP_PRINT_LABELS[key][1]);
+    const name = pageSetupPrintFieldName(key);
+    const state = checked ? " checked" : "";
+    const note = available
+      ? ""
+      : ` <span class="cp-dialog-availability-note">${esc(t(locale, "not available in the current view", "در نمای فعلی در دسترس نیست"))}</span>`;
+    return `<label class="cp-dialog-row cp-dialog-inline-field"${available ? "" : ' data-page-setup-print-unavailable="true"'}>
+        <span>${esc(label)}${note}</span>
+        <input type="hidden" name="${name}" value="off"${available ? "" : " disabled"}>
+        <input type="checkbox" name="${name}" value="on"${state}${available ? "" : " disabled aria-disabled=\"true\""} aria-label="${esc(label)}">
+      </label>`;
+  }).join("");
+  return `<fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Options", "گزینه‌ها"))}</legend>
+      ${pageSetupTimescaleRow(locale, "Start", options.timescaleStart, timescaleAvailable)}
+      ${pageSetupTimescaleRow(locale, "Finish", options.timescaleFinish, timescaleAvailable)}
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Prints", "چاپ"))}</span>
+        <output data-page-setup-options-readout data-full-text="${esc(t(locale, "the full timescale", "کل مقیاس زمانی"))}" data-on-text="${esc(t(locale, "on", "روشن"))}" data-off-text="${esc(t(locale, "off", "خاموش"))}" data-moved-none="${esc(t(locale, "shipped marks", "نشانه‌های پیش‌فرض"))}" data-breaks-on="${esc(t(locale, "a new page per group", "صفحهٔ تازه برای هر گروه"))}" data-breaks-off="${esc(t(locale, "no group breaks", "بدون شکست گروهی"))}">${esc(pageSetupOptionsReadout(locale, options))}</output>
+      </p>
+    </fieldset>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Print", "چاپ"))}</legend>
+      ${printRows}
+    </fieldset>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Page Settings", "تنظیمات صفحه"))}</legend>
+      <label class="cp-dialog-row cp-dialog-inline-field"><span>${esc(t(locale, "Break Page Every Group", "شکست صفحه در هر گروه"))}</span>
+        <input type="hidden" name="pageSetupBreakPageEveryGroup" value="off" data-page-setup-break-hidden>
+        <input type="checkbox" name="pageSetupBreakPageEveryGroup" value="on" data-page-setup-break${options.breakPageEveryGroup ? " checked" : ""}>
+      </label>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Help disables this field when the layout has page breaks defined by a grouping band. CUBI's grouping model has no page-break property, so the field is always enabled here.",
+        "راهنما این فیلد را هنگامی که چیدمان با نوار گروه‌بندی دارای شکست صفحه باشد غیرفعال می‌کند. مدل گروه‌بندی CUBI ویژگی شکست صفحه ندارد، بنابراین این فیلد همیشه فعال است.",
+      ))}</p>
+    </fieldset>`;
+}
+
+/** The one line that says what the Options tab will print, following the controls as they stand. */
+function pageSetupOptionsReadout(locale: string, options: PageSetupOptions): string {
+  const bound = (value: PageSetupOptions["timescaleStart"]): string => {
+    if (!value) return t(locale, "the full timescale", "کل مقیاس زمانی");
+    const kindLabel = t(locale, PAGE_SETUP_DATE_KIND_LABELS[value.kind][0], PAGE_SETUP_DATE_KIND_LABELS[value.kind][1]);
+    return value.kind === "custom" && value.date ? `${kindLabel} (${value.date})` : kindLabel;
+  };
+  const moved = PAGE_SETUP_PRINT_KEYS.filter((key) => {
+    const value = options.print?.[key];
+    return typeof value === "boolean" && value !== PAGE_SETUP_PRINT_DEFAULTS[key];
+  });
+  const printPart = moved.length
+    ? moved.map((key) => `${t(locale, PAGE_SETUP_PRINT_LABELS[key][0], PAGE_SETUP_PRINT_LABELS[key][1])}: ${options.print?.[key] ? t(locale, "on", "روشن") : t(locale, "off", "خاموش")}`).join(" · ")
+    : t(locale, "shipped marks", "نشانه‌های پیش‌فرض");
+  const breaks = options.breakPageEveryGroup
+    ? t(locale, "a new page per group", "صفحهٔ تازه برای هر گروه")
+    : t(locale, "no group breaks", "بدون شکست گروهی");
+  return `${bound(options.timescaleStart)} → ${bound(options.timescaleFinish)} · ${printPart} · ${breaks}`;
 }
 
 /**
@@ -1751,6 +1906,51 @@ export function syncPageSetupReadouts(dialog: HTMLElement | null): void {
         strip.removeAttribute("data-page-setup-band-overlaps");
       }
     }
+  }
+  // The Options tab follows its controls the same way: the custom date is editable only when the
+  // type asks for one, and the read-out is assembled from the live selects and checkboxes so it
+  // cannot drift from the form the reader will write. The words it joins come from the rendered
+  // output element's data attributes, so it stays in the language the dialog opened in.
+  for (const side of ["start", "finish"] as const) {
+    const kindControl = dialog.querySelector<HTMLSelectElement>(`select[data-page-setup-timescale-kind="${side}"]`);
+    const dateControl = dialog.querySelector<HTMLInputElement>(`input[data-page-setup-timescale-date="${side}"]`);
+    if (kindControl && dateControl) {
+      const custom = kindControl.value === "custom";
+      dateControl.disabled = !custom;
+      dateControl.setAttribute("aria-disabled", custom ? "false" : "true");
+    }
+  }
+  const optionsOut = dialog.querySelector<HTMLElement>("[data-page-setup-options-readout]");
+  if (optionsOut) {
+    const boundText = (side: "start" | "finish"): string => {
+      const kindControl = dialog.querySelector<HTMLSelectElement>(`select[data-page-setup-timescale-kind="${side}"]`);
+      if (!kindControl || !kindControl.value) return optionsOut.getAttribute("data-full-text") ?? "";
+      const selected = kindControl.selectedOptions[0]?.textContent?.trim() ?? kindControl.value;
+      if (kindControl.value !== "custom") return selected;
+      const dateControl = dialog.querySelector<HTMLInputElement>(`input[data-page-setup-timescale-date="${side}"]`);
+      const day = dateControl?.value.trim() ?? "";
+      return day ? `${selected} (${day})` : selected;
+    };
+    const onText = optionsOut.getAttribute("data-on-text") ?? "on";
+    const offText = optionsOut.getAttribute("data-off-text") ?? "off";
+    const movedParts: string[] = [];
+    for (const key of PAGE_SETUP_PRINT_KEYS) {
+      const box = dialog.querySelector<HTMLInputElement>(`input[type="checkbox"][name="${pageSetupPrintFieldName(key)}"]`);
+      if (!box) continue;
+      const checked = box.checked;
+      if (checked === PAGE_SETUP_PRINT_DEFAULTS[key]) continue;
+      const labelRow = box.closest("label");
+      const labelText = (labelRow?.querySelector("span")?.firstChild?.textContent ?? key).trim();
+      movedParts.push(`${labelText}: ${checked ? onText : offText}`);
+    }
+    const printPart = movedParts.length
+      ? movedParts.join(" · ")
+      : (optionsOut.getAttribute("data-moved-none") ?? "");
+    const breakBox = dialog.querySelector<HTMLInputElement>('input[type="checkbox"][name="pageSetupBreakPageEveryGroup"]');
+    const breaks = breakBox?.checked
+      ? (optionsOut.getAttribute("data-breaks-on") ?? "")
+      : (optionsOut.getAttribute("data-breaks-off") ?? "");
+    optionsOut.textContent = `${boundText("start")} → ${boundText("finish")} · ${printPart} · ${breaks}`;
   }
   // The one line that says what pressing the browser's print button would do, on the tab the user
   // is standing on. It is the same string the helper defines, rendered rather than kept unused, so
@@ -3114,7 +3314,9 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
   // (:33101-33109) is the four distances plus "Sample: Shows how the selected margins will appear
   // on the printed page". Every control here changes what comes out of Print; nothing is decorative.
   const pageSetup = optionsInput.pageSetup ?? DEFAULT_PAGE_SETUP;
-  const pageSetupTab = isPageSetupTab(optionsInput.pageSetupTab) ? optionsInput.pageSetupTab : "page";
+  const pageSetupTab = isPageSetupTab(optionsInput.pageSetupTab) && !(optionsInput.pageSetupTab === "options" && optionsInput.pageSetupSurface === "report")
+    ? optionsInput.pageSetupTab
+    : "page";
   const pageSetupScaling = pageSetup.scaling;
   const pageSetupPaper = paperSizeDimensions(pageSetup.size, pageSetup.orientation) ?? { widthMm: 0, heightMm: 0 };
   const scalingGroups: Array<{
@@ -3251,14 +3453,21 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
         <output data-page-setup-sample-label>${pageSampleLabel(pageSetup)}</output>
       </p>
     </fieldset>`;
+  // Help `:33753`: "Options tab - Page Setup dialog box (not available for Reports)". The surface
+  // being printed decides whether the fifth tab exists at all, and a stored tab of "options" on a
+  // Report surface falls back to the Page tab rather than opening on a panel that is not there.
+  const pageSetupTabs: readonly PageSetupTab[] = optionsInput.pageSetupSurface === "report"
+    ? PAGE_SETUP_TABS.filter((tab) => tab !== "options")
+    : PAGE_SETUP_TABS;
   const pageSetupBody = `<input type="hidden" name="pageSetupTab" value="${pageSetupTab}" data-page-setup-tab-field>
     <div class="cp-dialog-tabs" role="tablist" aria-label="${esc(t(locale, "Page Setup tabs", "زبانه‌های تنظیم صفحه"))}">
-      ${PAGE_SETUP_TABS.map((tab) => `<button type="button" role="tab" class="cp-dialog-tab${tab === pageSetupTab ? " is-active" : ""}" data-page-setup-tab="${tab}" aria-selected="${tab === pageSetupTab ? "true" : "false"}">${esc(t(locale, PAGE_SETUP_TAB_LABELS[tab][0], PAGE_SETUP_TAB_LABELS[tab][1]))}</button>`).join("")}
+      ${pageSetupTabs.map((tab) => `<button type="button" role="tab" class="cp-dialog-tab${tab === pageSetupTab ? " is-active" : ""}" data-page-setup-tab="${tab}" aria-selected="${tab === pageSetupTab ? "true" : "false"}">${esc(t(locale, PAGE_SETUP_TAB_LABELS[tab][0], PAGE_SETUP_TAB_LABELS[tab][1]))}</button>`).join("")}
     </div>
     <div data-page-setup-panel="page"${pageSetupTab === "page" ? "" : ' hidden'}>${pageSetupPagePanel}</div>
     <div data-page-setup-panel="margins"${pageSetupTab === "margins" ? "" : ' hidden'}>${pageSetupMarginsPanel}</div>
     <div data-page-setup-panel="header"${pageSetupTab === "header" ? "" : ' hidden'}>${pageSetupBandPanel(locale, "header", pageSetup)}</div>
-    <div data-page-setup-panel="footer"${pageSetupTab === "footer" ? "" : ' hidden'}>${pageSetupBandPanel(locale, "footer", pageSetup)}</div>`;
+    <div data-page-setup-panel="footer"${pageSetupTab === "footer" ? "" : ' hidden'}>${pageSetupBandPanel(locale, "footer", pageSetup)}</div>
+    ${pageSetupTabs.includes("options") ? `<div data-page-setup-panel="options"${pageSetupTab === "options" ? "" : ' hidden'}>${pageSetupOptionsPanel(locale, pageSetup, optionsInput.activityTopLayout ?? null, optionsInput.activityBottomLayout ?? "none")}</div>` : ""}`;
 
   return [
     shell(locale, "filters", t(locale, "Filters", "فیلترها"), filterEditor(optionsInput), true, filterFooter(locale, optionsInput.presentation.filters)),

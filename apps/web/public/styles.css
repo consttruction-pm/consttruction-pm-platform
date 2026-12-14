@@ -11131,3 +11131,123 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
   /* The band shares the page with the sheet the workspace prints; a body that clips would drop it. */
   body { overflow: visible; }
 }
+
+/* ---------------------------------------------------------------------- */
+/* CB-31 — File > Page Setup, Options tab (Help pages.txt:33649-33682).   */
+/* The Options tab steers the print through render-time DOM stamps only:   */
+/* pageSetupCss stays byte-identical, so the downloaded report - whose     */
+/* generated DOM never carries these stamps - prints exactly as its        */
+/* generator emits it. The dialog stores choices; the shell stamps the     */
+/* panes it renders; these rules are the whole print effect.               */
+/* ---------------------------------------------------------------------- */
+@media print {
+  /* "Mark to include … on the printed layout" (`:33661-33677`): a pane the
+     author cleared prints nothing. The stamp is on the pane root, so the
+     pane's own subtree leaves the flow with it. */
+  [data-print-include="off"] { display: none !important; }
+  /* Grid Lines (`:33663`): clearing the mark takes the dotted Gantt grid and
+     the sight lines out and drops the table's cell rules to transparent -
+     the bars and the text stay exactly where they are. */
+  #workspace[data-cubi-print-grid="off"] .cp-gantt-grid,
+  #workspace[data-cubi-print-grid="off"] .cp-gantt-sight-lines { display: none !important; }
+  #workspace[data-cubi-print-grid="off"] #cp-activity-grid thead th {
+    border-bottom-color: transparent;
+    border-inline-end-color: transparent;
+  }
+  #workspace[data-cubi-print-grid="off"] #cp-activity-grid tbody td {
+    border-bottom-color: transparent;
+    border-inline-end-color: transparent;
+  }
+  /* "Break Page Every Group: Mark to start a new page each time the group
+     changes in the printed layout" (`:33680-33681`). A forced break at the
+     top of a sheet is ignored per CSS-BREAK §4.1, so the first group's
+     stamp cannot open an empty sheet. */
+  [data-cubi-print-break-groups] [data-print-group-break="first"] {
+    break-before: page;
+    page-break-before: always;
+  }
+  /* The break above only lands if the sheet can fragment at all, and a clipped box cannot: every
+     box between the sheet and the table's rows is a screen scroller, `overflow: hidden` with a
+     viewport-sized height (`.cp-p6 .cp-p6-split`, `.cp-p6-primary`, `.cp-p6-body`, `.cp-p6-shell`,
+     `.cp-p6-workspace`, `.cp-main`, `#cp-activity-grid`, `.cp-table-wrap`). Chrome's print pass
+     painted all seven groups on one sheet while those boxes held, whatever the row said. Released
+     for print only, and only while the mark is on - measured on the served build: the same marked
+     print goes from 2 sheets to 7, one per group, and a print without the stamp keeps the geometry
+     the CB-29/30 bands were witnessed on. `display` is untouched on purpose: `.cp-p6-split` is
+     `display: grid !important` for the schedule view, and a release that had to out-shout it
+     stacked the panes and moved the board onto the table's first sheet. */
+  #workspace[data-cubi-print-break-groups] .cp-p6-workspace,
+  #workspace[data-cubi-print-break-groups] .cp-p6-shell,
+  #workspace[data-cubi-print-break-groups] .cp-p6-body,
+  #workspace[data-cubi-print-break-groups] .cp-main,
+  #workspace[data-cubi-print-break-groups] .cp-p6-primary,
+  #workspace[data-cubi-print-break-groups] .cp-p6-split,
+  #workspace[data-cubi-print-break-groups] #cp-activity-grid,
+  #workspace[data-cubi-print-break-groups] .cp-table-wrap {
+    overflow: visible;
+    height: auto;
+    max-height: none;
+  }
+  /* "If you display the Activity Network Diagram on the top part of the
+     layout, Trace logic will print on the following page" (`:33676-33677`). */
+  [data-print-break-before="page"] {
+    break-before: page;
+    page-break-before: always;
+  }
+  /* All Columns (`:33662`): "Mark to include all columns on the printed layout" is a claim about the
+     sheet, and three screen rules stood between the added columns and it. Measured on the served build
+     against the real PDF text (session probe `cb31-columns-probe4.mjs`, scoring every print-only column
+     that has a paper-readable value, not one token from the set): untouched, 2 of 7 reachable columns
+     land. (1) The table is `width: max-content; table-layout: fixed` (`:6093`), so the columns the mark
+     adds keep the screen's column geometry however wide they need. (2) It sits in a 666 px scroll window
+     and a clipped box does not paint past its client edge for print any more than it fragments vertically -
+     releasing `#cp-activity-grid` and `.cp-table-wrap` alone reaches 5 of 7. (3) The pane is still handed
+     half the sheet: `.cp-p6 .cp-p6-split` is `grid-template-columns: minmax(0, var(--cp-split-table, 52%))
+     4px ...`, and A4 landscape at the Page tab's 10 mm margins is about 1047 CSS px of content box
+     against a 1246 px table, so the track goes to a single column and the print-only state's type scale
+     is capped at 9 px over 2 px 3 px padding. At the resulting 1093 px all 7 columns reach the paper and
+     the document stays two sheets. Panes print one below the other in that state, which is the order
+     Help's own print model uses ("If you display the Activity Network Diagram on the top part of the
+     layout, Trace logic will print on the following page", `:33676-33677`). Every selector is keyed on
+     `:has(.cp-print-only-column)`: a print without the mark - CB-29/30's bands, S17's group breaks, and
+     the shipped defaults (`PAGE_SETUP_PRINT_DEFAULTS.allColumns = false`) - keeps the geometry it was
+     witnessed on, and the cap only ever shrinks a layout's own `--cp-p6-font-size`, never raises it. */
+  #workspace:has(.cp-print-only-column) #cp-activity-grid table {
+    width: auto;
+    table-layout: auto;
+  }
+  #workspace:has(.cp-print-only-column) .cp-p6-split {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #workspace:has(.cp-print-only-column) #cp-activity-grid {
+    width: 100%;
+    max-width: none;
+    overflow: visible;
+  }
+  #workspace:has(.cp-print-only-column) #cp-activity-grid .cp-table-wrap {
+    overflow: visible;
+    width: auto;
+    max-width: none;
+  }
+  #workspace:has(.cp-print-only-column) #cp-activity-grid table {
+    font-size: min(9px, var(--cp-p6-font-size, 10.5px));
+  }
+  #workspace:has(.cp-print-only-column) #cp-activity-grid th,
+  #workspace:has(.cp-print-only-column) #cp-activity-grid td {
+    padding: 2px 3px;
+  }
+  /* The Timescale Start/Finish window (`:33654-33658`): the twin Gantt boards
+     swap by media - the printed one is the board recomputed against the
+     window, and none of the screen board's controls print. */
+  .cp-gantt-screen-layer { display: none !important; }
+  .cp-gantt-print-layer .cp-gantt-toolbar,
+  .cp-gantt-print-layer .cp-gantt-legend { display: none !important; }
+}
+@media screen {
+  /* All Columns (`:33662`): the print-only column cells live in the DOM so
+     the print can widen the table, but on screen the table shows exactly the
+     columns the author chose. */
+  .cp-print-only-column { display: none; }
+  /* The windowed board's printed twin never shows on screen. */
+  .cp-gantt-print-layer { display: none; }
+}

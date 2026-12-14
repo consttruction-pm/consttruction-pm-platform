@@ -425,6 +425,10 @@ function watchRead(page, tag) {
       // absence of writes.
       deferred: Number(document.querySelector("[data-desktop-host]")?.dataset?.desktopDeferredRenders ?? 0),
       flushed: Number(document.querySelector("[data-desktop-host]")?.dataset?.desktopFlushedRenders ?? 0),
+      // The other way a parked repaint is resolved: a newer render lands before the release's flush
+      // timer and paints this state, so the held one is moot rather than lost. Read together with the
+      // flush counter, the two cover every repaint the shell said it held back.
+      superseded: Number(document.querySelector("[data-desktop-host]")?.dataset?.desktopSupersededRenders ?? 0),
       destructiveWrites: window.__cb29watch.writes.filter((write) => write.destroysLive).length,
       fetchesWhileOpen: window.__cb29watch.fetchesWhileOpen,
       lastUrl: window.__cb29watch.lastUrl,
@@ -605,6 +609,209 @@ async function bandForm(page, kind) {
 }
 
 /**
+ * The Options tab (CB-31, Help :33649-33682) as the running dialog holds it. Availability is read
+ * from the controls themselves: an unavailable checkbox is disabled on BOTH of its inputs and its
+ * row carries `data-page-setup-print-unavailable`, so a scenario can say the view - not the harness
+ * - made the choice unavailable.
+ */
+async function optionsForm(page) {
+  return pageEval(page, `(() => {
+    const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+    const panel = dialog.querySelector('[data-page-setup-panel="options"]');
+    const kind = (side) => {
+      const node = dialog.querySelector('select[name="pageSetupTimescale' + side + 'Kind"]');
+      return {
+        value: node?.value ?? null,
+        disabled: Boolean(node?.disabled),
+        options: node ? [...node.options].map((option) => option.value) : [],
+        date: dialog.querySelector('input[name="pageSetupTimescale' + side + 'Date"]')?.value ?? null,
+        dateDisabled: Boolean(dialog.querySelector('input[name="pageSetupTimescale' + side + 'Date"]')?.disabled),
+      };
+    };
+    const box = (name) => {
+      const input = [...dialog.querySelectorAll('input[name="' + name + '"]')].find((node) => node.type === "checkbox");
+      const hidden = [...dialog.querySelectorAll('input[name="' + name + '"]')].find((node) => node.type === "hidden");
+      return input ? {
+        checked: input.checked,
+        disabled: input.disabled,
+        hiddenDisabled: Boolean(hidden?.disabled),
+        hiddenValue: hidden?.value ?? null,
+        unavailable: Boolean(input.closest("[data-page-setup-print-unavailable]")),
+        // Judged on the element the dialog emits, not on its English wording: the preview page runs in
+        // Persian, where t(locale, en, fa) renders the note in Persian and a text match would report a
+        // shipped control as missing. The text is still read, so an empty span cannot pass.
+        note: (() => {
+          const span = input.closest("label")?.querySelector(".cp-dialog-availability-note");
+          return Boolean(span && span.textContent.trim().length > 0);
+        })(),
+        noteText: input.closest("label")?.querySelector(".cp-dialog-availability-note")?.textContent?.trim() ?? null,
+      } : null;
+    };
+    return {
+      panelHidden: panel ? panel.hasAttribute("hidden") : null,
+      start: kind("Start"),
+      finish: kind("Finish"),
+      activityTable: box("pageSetupPrintActivityTable"),
+      allColumns: box("pageSetupPrintAllColumns"),
+      gridLines: box("pageSetupPrintGridLines"),
+      ganttChart: box("pageSetupPrintGanttChart"),
+      profile: box("pageSetupPrintProfile"),
+      spreadsheet: box("pageSetupPrintSpreadsheet"),
+      traceLogic: box("pageSetupPrintTraceLogic"),
+      breakGroups: box("pageSetupBreakPageEveryGroup"),
+    };
+  })()`);
+}
+
+/**
+ * The Options tab's one-line read-out, together with the words the shipped markup carries in
+ * data-* attributes. A scenario compares the line to those attributes rather than to an English
+ * literal: the preview page renders through t(locale, en, fa), so the wording belongs to the locale
+ * while the composition belongs to the contract (workspace-dialogs.ts, pageSetupOptionsReadout and
+ * the live re-assembly in the dialog's change handler, which reads the same attributes).
+ */
+async function optionsReadout(page) {
+  return pageEval(page, `(() => {
+    const node = document.querySelector(${JSON.stringify(DIALOG + " [data-page-setup-options-readout]")});
+    if (!node) return null;
+    const words = {};
+    for (const name of ["fullText", "onText", "offText", "movedNone", "breaksOn", "breaksOff"]) {
+      words[name] = node.dataset[name] ?? null;
+    }
+    return { text: node.textContent.trim(), ...words };
+  })()`);
+}
+
+/**
+ * One printable token per group the table breaks for, chosen from the group's own rows before the
+ * sheet exists. A group label cannot be the token: the WBS column carries the author's screen width
+ * into print, so a long name reaches the paper as an ellipsis ("…side Pump Station Upgrade"), and the
+ * root group's band row holds nothing else that the rest of the table does not also hold. So the
+ * token is searched among the group's cells, and a cell qualifies only when the layout the print pass
+ * consumes paints it whole (nothing in the row is clipped), its text appears nowhere outside this
+ * group, it carries no Persian glyphs (the extracted runs are bidi-reordered), and it is not inside a
+ * print band, which repeats on every sheet by design. The scenario says which group had no candidate
+ * rather than assuming one.
+ */
+async function groupPrintTokens(page) {
+  return pageEval(page, `(() => {
+    const grid = document.querySelector("#cp-activity-grid");
+    if (!grid) return { error: "no activity grid in the document" };
+    const rows = [...grid.querySelectorAll("tbody tr")];
+    const bandText = [...document.querySelectorAll("[data-cubi-print-band]")].map((node) => (node.textContent ?? "")).join(" | ");
+    const groups = [];
+    let current = null;
+    for (const row of rows) {
+      // The group boundary is the band row, not the print marker: the marker is what this scenario is
+      // being tested, so the segments cannot be cut with it. cp-p6-wbs-band sits on the row in both
+      // states (workspace-view.ts:5695, :5776); run 9 cut on the marker alone and met zero groups once
+      // the mark was off, which is exactly the state the control print has to be in.
+      if (row.classList.contains("cp-p6-wbs-band") || row.hasAttribute("data-print-group-break")) {
+        current = { label: (row.querySelector(".cp-p6-wbs-name")?.textContent ?? "").trim(), cells: [], marked: row.hasAttribute("data-print-group-break") };
+        groups.push(current);
+      }
+      if (!current) continue;
+      for (const cell of row.querySelectorAll("th, td")) {
+        const text = (cell.textContent ?? "").replace(/\\s+/g, " ").trim();
+        if (!text) continue;
+        const clipped = [cell, ...cell.querySelectorAll("*")].some((node) => node.scrollWidth - node.clientWidth > 1);
+        current.cells.push({ text, clipped });
+      }
+    }
+    const every = groups.flatMap((group) => group.cells.map((cell) => cell.text));
+    const picks = groups.map((group) => {
+      const here = group.cells.filter((cell) => cell.text).map((cell) => cell.text);
+      const candidates = group.cells.filter((cell) =>
+        !cell.clipped
+        && cell.text.length >= 6
+        && !/[\\u0600-\\u06FF\\u200E\\u200F]/.test(cell.text)
+        && !bandText.includes(cell.text)
+        && every.filter((text) => text === cell.text).length === here.filter((text) => text === cell.text).length
+      );
+      candidates.sort((a, b) => b.text.length - a.text.length || (a.text < b.text ? -1 : 1));
+      const seen = [];
+      for (const cell of candidates) if (!seen.includes(cell.text) && seen.length < 8) seen.push(cell.text);
+      return { label: group.label, candidates: seen, considered: candidates.length, marked: group.marked };
+    });
+    return { groups: picks, rows: rows.length, carriers: groups.length, marked: groups.filter((group) => group.marked).length };
+  })()`);
+}
+
+/**
+ * Which of the DOM's candidate strings the paper actually carries once, from a real print.
+ *
+ * A cell that is not clipped on screen can still reach the sheet ellipsized: the printed table is A4
+ * landscape wide, not the 1424 px viewport wide, and emulating print media does not change the viewport
+ * the layout was computed against. Run 8 measured both halves of this - the root band and
+ * "Commissioning and handover" were picked from unclipped cells and appeared on no sheet of the PDF at
+ * all, while the paper carried their clipped forms ("−1side Pump Station Upgrade…",
+ * "−6mmissioning and handover…"). So a token is only a token if the paper says so, and "exactly one
+ * sheet" is the test: a string on every sheet is page furniture, a string on none is clipped away.
+ */
+function paperTokens(candidatesByGroup, sheetsHolding) {
+  const picked = [];
+  const dropped = [];
+  for (const entry of candidatesByGroup) {
+    const hit = (entry.candidates ?? []).find((token) => (sheetsHolding[token] ?? []).length === 1);
+    if (hit) picked.push({ label: entry.label, token: hit });
+    else dropped.push({ label: entry.label, candidates: entry.candidates ?? [], onPaper: (entry.candidates ?? []).map((token) => (sheetsHolding[token] ?? []).length) });
+  }
+  return { picked, dropped };
+}
+
+/**
+ * The Gantt sight-lines layer as the live document holds it.
+ */
+async function sightLayer(page) {
+  return pageEval(page, `(() => {
+    const layer = document.querySelector("#cp-gantt .cp-gantt-sight-lines");
+    return { present: Boolean(layer), lines: layer ? layer.querySelectorAll(".cp-gantt-sight-line").length : 0 };
+  })()`);
+}
+
+/**
+ * Move the "Major horizontal line above every summary" preference through the Bars dialog, which is
+ * the surface the app puts it on, and report the value the dialog held beforehand so the caller can
+ * put it back.
+ *
+ * This exists because sight lines are off in DEFAULT_GANTT (workspace-presentation.ts:479): a preview
+ * database that has been re-seeded renders no .cp-gantt-sight-lines element at all, and a scenario that
+ * then claims "the grid mark took the sight lines off the paper" would be asserting about nothing. Run 5
+ * showed exactly that - the layer was "missing", not "none". So S16 creates the layer first, measures it,
+ * and restores the preference afterwards.
+ */
+async function setSightLines(page, want) {
+  const opened = await pageEval(page, `(() => {
+    const button = [...document.querySelectorAll('[data-desktop-command="dialog.bars"]')]
+      .find((node) => node.getClientRects().length > 0 && !node.disabled);
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(opened, "the Bars dialog command is not rendered, so the sight-line preference is unreachable");
+  await page.waitForSelector('dialog[data-desktop-dialog="bars"][open]', "bars dialog", 8000);
+  await sleep(200);
+  const outcome = await pageEval(page, `(() => {
+    const dialog = document.querySelector('dialog[data-desktop-dialog="bars"]');
+    const form = dialog.querySelector('[data-dialog-form="bars"]');
+    const box = form?.querySelector('[name="gantt.sightLines.beforeSummaries"]');
+    if (!box) return { error: "the Bars dialog carries no sight-line checkbox" };
+    const was = box.checked;
+    if (was === ${JSON.stringify(Boolean(want))}) {
+      dialog.querySelector("[data-dialog-cancel]")?.click();
+      return { was, changed: false };
+    }
+    box.checked = ${JSON.stringify(Boolean(want))};
+    form.querySelector("[data-dialog-ok]").click();
+    return { was, changed: true };
+  })()`);
+  assert(!outcome.error, `setSightLines: ${outcome.error}`);
+  await page.waitFor(`!document.querySelector('dialog[data-desktop-dialog="bars"]')?.open`, "bars dialog closed", 8000);
+  await sleep(outcome.changed ? 700 : 200);
+  return outcome;
+}
+
+/**
  * Print the live document to a real PDF and say which sheets carry each token.
  *
  * This is the measurement the Header and Footer tabs are judged on. "Include on: All Pages" and
@@ -613,20 +820,73 @@ async function bandForm(page, kind) {
  * kept in the run's artifact directory and identified in the report by its digest; the text of each
  * sheet is recovered by `e2e/pdf-text.mjs`, because Chrome writes glyph codes rather than characters.
  */
-async function printSheets(page, name, tokens) {
+/**
+ * A matcher for a DOM token as it can reach the sheet. Chrome's PDF text layer can carry a separator
+ * glyph as an unmapped glyph id instead of its codepoint: run 12's band print read 2026-U+E068-12-U+E068-
+ * 14 where run 11's byte-identical scenario read 2026-12-14, so a strict search can report a band that
+ * is plainly on the paper as absent. The tolerant form keeps every alphanumeric group of the token in
+ * order and allows at most three unmapped characters where the token has a separator, so it contains the
+ * strict match and nothing wider - and every scenario still prints a control without the thing under
+ * test, whose tolerant count has to be zero, which is what proves the form is not simply picking up the
+ * layout's own digits.
+ */
+function paperTokenRegExp(token) {
+  const groups = token.split(/[^0-9A-Za-z]+/).filter(Boolean);
+  if (groups.length < 2) return null;
+  // A two-character group can be made by accident; the tolerance is only for tokens whose own
+  // digits could not line up by chance. Shorter tokens keep the strict search above it.
+  if (groups.join("").length < 6) return null;
+  return new RegExp(groups.join("[^0-9A-Za-z]{0,3}"));
+}
+
+/**
+ * The Latin words of a cell value that can stand as the column's own token on paper. Run 13 needed
+ * this: the type cell's full string reached no sheet, while its word "Dependent" sits on every row of
+ * the marked print and on none of the unmarked one. A word is a weaker token than a value, so it is
+ * only allowed when one column offers it (see the exclusivity count in S18) and the caller still has
+ * to show the unmarked print does not carry it.
+ */
+function paperWords(values) {
+  const words = [];
+  for (const value of values) {
+    for (const word of value.split(/[^0-9A-Za-z]+/)) {
+      if (word.length < 6) continue;
+      if (!words.includes(word)) words.push(word);
+    }
+  }
+  return words;
+}
+
+/** True when a sheet's extracted text carries the token, mapped or unmapped. */
+function onPaper(text, token) {
+  if (text.includes(token)) return true;
+  const re = paperTokenRegExp(token);
+  return re !== null && re.test(text);
+}
+
+async function printSheets(page, name, tokens, minSheets = 2) {
   const pdf = await page.cdp.send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
   const bytes = Buffer.from(pdf.data, "base64");
   const file = join(outDir, `${name}.pdf`);
   writeFileSync(file, bytes);
   const { sheets, unreadableStreams } = pdfSheetTexts(bytes);
   assert(unreadableStreams === 0, `${name}: ${unreadableStreams} content stream(s) could not be read, so absence proves nothing`);
-  assert(sheets.length >= 2, `${name}: the printed document has ${sheets.length} sheet(s); a one-sheet print cannot distinguish a repeated band from a single one`);
-  const counts = tokenSheetCounts(sheets, tokens);
+  assert(sheets.length >= minSheets, `${name}: the printed document has ${sheets.length} sheet(s); fewer than ${minSheets} cannot distinguish a repeated band from a single one`);
+  const strictCounts = tokenSheetCounts(sheets, tokens);
+  const counts = {};
+  const paperMatchers = {};
   const sheetsHolding = {};
   // The index must be the sheet's own: map first, filter after. Taking it after filter() reports the
   // post-filter index, which is 0 for any single match - run 8's Footer print read "sheet 0" for a band
   // the raw PDF put on the last sheet, and the same shape in the band-placement probe misread its fix.
-  for (const token of tokens) sheetsHolding[token] = sheets.map((sheet, index) => (sheet.text.includes(token) ? index : -1)).filter((index) => index >= 0);
+  for (const token of tokens) {
+    // The index must be the sheet's own: map first, filter after.
+    sheetsHolding[token] = sheets
+      .map((sheet, index) => (onPaper(sheet.text, token) ? index : -1))
+      .filter((index) => index >= 0);
+    counts[token] = sheetsHolding[token].length;
+    paperMatchers[token] = paperTokenRegExp(token)?.source ?? token;
+  }
   printedDocs.push({ name, file, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, sheetCount: sheets.length });
   return {
     name,
@@ -635,7 +895,10 @@ async function printSheets(page, name, tokens) {
     bytes: bytes.length,
     sheetCount: sheets.length,
     counts,
+    strictCounts,
+    sheetTexts: sheets.map((sheet) => sheet.text),
     sheetsHolding,
+    paperMatchers,
   };
 }
 
@@ -741,7 +1004,8 @@ async function main() {
   });
 
   const report = {
-    contract: "cubi-page-setup-v26.v2",
+    // v3 = v2's S1-S14 (CB-29/30 paper, margins and bands) plus CB-31's Options tab (S15-S19).
+    contract: "cubi-page-setup-v26.v3",
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
@@ -804,14 +1068,14 @@ async function main() {
       const state = await dialogState(page);
       assert(state.exists && state.open, "the dialog did not open from the File menu row");
       assert(state.title.length > 0, "the dialog has no title");
-      // Help :33747-33756 lists the dialog's tabs; CUBI implements Page, Margins, Header and Footer,
-      // and the surface says so rather than showing an Options tab it cannot honour (Help marks that
-      // one "not available for Reports", :33753; CB-31 owns it).
-      assert(JSON.stringify(state.tabs.map((tab) => tab.id)) === JSON.stringify(["page", "margins", "header", "footer"]), `tab strip is ${JSON.stringify(state.tabs)}`);
+      // Help :33747-33756 lists the dialog's tabs; CB-31 ships the Options tab Help names
+      // (:33753 marks it "not available for Reports" - the report surface drops it, the layout
+      // surface carries it).
+      assert(JSON.stringify(state.tabs.map((tab) => tab.id)) === JSON.stringify(["page", "margins", "header", "footer", "options"]), `tab strip is ${JSON.stringify(state.tabs)}`);
       assert(state.tabs[0].selected === "true" && state.tabs.slice(1).every((tab) => tab.selected === "false"), `aria-selected is ${JSON.stringify(state.tabs)}`);
       assert(
         JSON.stringify(state.panels) === JSON.stringify([
-          { id: "page", hidden: false }, { id: "margins", hidden: true }, { id: "header", hidden: true }, { id: "footer", hidden: true },
+          { id: "page", hidden: false }, { id: "margins", hidden: true }, { id: "header", hidden: true }, { id: "footer", hidden: true }, { id: "options", hidden: true },
         ]),
         `panels are ${JSON.stringify(state.panels)}`,
       );
@@ -837,7 +1101,7 @@ async function main() {
       const state = await dialogState(page);
       assert(
         JSON.stringify(state.panels) === JSON.stringify([
-          { id: "page", hidden: true }, { id: "margins", hidden: false }, { id: "header", hidden: true }, { id: "footer", hidden: true },
+          { id: "page", hidden: true }, { id: "margins", hidden: false }, { id: "header", hidden: true }, { id: "footer", hidden: true }, { id: "options", hidden: true },
         ]),
         `panels are ${JSON.stringify(state.panels)}`,
       );
@@ -1100,6 +1364,11 @@ async function main() {
           after = await watchRead(page, `after the release, +${dataDateWaited} ms`);
         }
         note("state after the release", after);
+        note("how the parked repaint was resolved", {
+          deferredAfterRelease: after.deferred,
+          replayedByFlushTimer: after.flushed,
+          overtakenByNewerRender: after.superseded,
+        });
         note("waited for the read's value to reach the status bar", { dataDateWaited, cell: after.dataDateCell });
         await capture(page, "s9-background-read-while-open");
         // The hold window is the time the document says the pointer was down. CDP delivery lags on a
@@ -1115,7 +1384,17 @@ async function main() {
         assert(during.fetchesWhileOpen >= 1, `no background read resolved while the dialog was open (waited ${waited} ms)`);
         assert(during.deferred >= 1, `the shell parked no repaint during the ${waited} ms the button was down, so the park went untested: ${JSON.stringify(during)}`);
         assert(held.length === 0, `the shell rebuilt the dialog ${held.length} time(s) while the button was down: ${JSON.stringify(held)}`);
-        assert(after.flushed >= 1, `the shell parked ${during.deferred} repaint(s) and replayed ${after.flushed}: the held render was lost`);
+        // The held repaint has to be accounted for, and there are exactly two ways it can be: the
+        // release's flush timer replayed it, or a newer render painted over it - usually the click that
+        // same release produces, which Chrome dispatches ahead of a 0 ms timer. Run 2 of this witness
+        // measured that order (pointer-up 39609, the tab's render 39731, flush 0) and run 9 the other
+        // (pointer-up 21167, flush 21202, click render 21779); both leave the person the same page, so
+        // the scenario judges the accounting, not which task won. Neither counter means the park was
+        // dropped with nothing landing, which is the failure this scenario exists to catch.
+        assert(
+          after.flushed + after.superseded >= 1,
+          `the shell parked ${during.deferred} repaint(s) and resolved none: flushed ${after.flushed}, superseded ${after.superseded}, writes after the release ${JSON.stringify(log.filter((write) => write.t >= up))}`,
+        );
         assert(flushed.length >= 1, `the parked repaint never landed after the release, so the deferred render was lost: ${JSON.stringify(log)}`);
         assert(after.destructiveWrites >= 1, `no repaint of this dialog happened at all, so the carry went untested: ${JSON.stringify(log)}`);
         assert(during.pressedNodeLivesHere === true, `the repaint threw away the control being pressed (connected ${during.pressedNodeConnected})`);
@@ -1139,6 +1418,7 @@ async function main() {
           waitedForPark: waited,
           deferredDuringHold: during.deferred,
           flushedAfterRelease: after.flushed,
+          supersededAfterRelease: after.superseded,
           writesHeld: held.length,
           writesAfterRelease: flushed.length,
           destructiveWrites: after.destructiveWrites,
@@ -1380,7 +1660,7 @@ async function main() {
       const clearedNodes = await bandNodes(page);
       assert(clearedNodes.bands.length === 0, `clearing every section left ${JSON.stringify(clearedNodes.bodyChildren)}`);
       const control = await printSheets(page, "cb30-bands-cleared", [bandDateToken]);
-      note("control print", { sheets: control.sheetCount, holding: control.counts });
+      note("control print", { sheets: control.sheetCount, holding: control.counts, strict: control.strictCounts, matcher: control.paperMatchers[bandDateToken] });
       assert(control.counts[bandDateToken] === 0, `the band text is on ${control.counts[bandDateToken]} sheet(s) with no band at all, so the token is not band-borne`);
 
       await chooseSelect(page, "pageSetupHeaderSubject1", "printed-date");
@@ -1471,6 +1751,504 @@ async function main() {
       assert(empty(record?.header) && empty(record?.footer), `the stored bands are ${JSON.stringify([record?.header, record?.footer])}`);
       await capture(page, "s14-single-sheet-bands");
       return { first, last, clearedCss: cleared.css, storedRecord: record };
+    });
+
+    await scenario("S15", "the Options tab carries Help's controls and the availability map follows the current view", async () => {
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      const form = await optionsForm(page);
+      assert(form.panelHidden === false, "the Options panel stayed hidden");
+      // Help :33650-33651 offers "the type of date or a custom date"; CUBI offers four kinds and
+      // the charter records the naming as DOCUMENTED DIVERGENCE 1.
+      for (const side of ["start", "finish"]) {
+        const kinds = [...form[side].options].sort();
+        assert(JSON.stringify(kinds) === JSON.stringify(["", "custom", "data-date", "project-finish", "project-start"]), `${side} kinds are ${JSON.stringify(form[side].options)}`);
+      }
+      // The current view is table + Gantt on top with the details pane below: the table trio and
+      // the Gantt Chart are available (:33661-33664); Profile (:33665-33666), Spreadsheet
+      // (:33667-33670) and Trace Logic (:33674-33675) wait for panes this view does not carry -
+      // disabled on BOTH inputs so the hidden "off" cannot write the stored choice away.
+      const expected = {
+        activityTable: true, allColumns: true, gridLines: true, ganttChart: true,
+        profile: false, spreadsheet: false, traceLogic: false,
+      };
+      for (const [key, available] of Object.entries(expected)) {
+        const box = form[key];
+        assert(box.disabled === !available, `${key} disabled is ${box.disabled}, expected ${!available}`);
+        assert(box.hiddenDisabled === !available, `${key} hidden input disabled is ${box.hiddenDisabled}`);
+        assert(box.hiddenValue === "off", `${key} hidden pair is ${box.hiddenValue}`);
+        assert(box.unavailable === !available, `${key} row marker is ${box.unavailable}`);
+        assert(box.note === !available, `${key} availability note is ${box.note}`);
+      }
+      // The tab opens on what it will print: the shipped marks (:33661-33677), All Columns clear.
+      assert(form.activityTable.checked && form.gridLines.checked && form.ganttChart.checked && !form.allColumns.checked,
+        `shipped marks are ${JSON.stringify([form.activityTable.checked, form.gridLines.checked, form.ganttChart.checked, form.allColumns.checked])}`);
+      assert(!form.breakGroups.checked, "Break Page Every Group opens on its shipped (cleared) mark");
+      assert(form.start.value === "" && form.finish.value === "", "an untouched record does not read as the full timescale");
+      assert(form.start.dateDisabled && form.finish.dateDisabled, "a custom date is selectable before its kind is chosen");
+      const readout = await optionsReadout(page);
+      // An untouched record prints the whole timescale, with the shipped marks and no group breaks.
+      // The line is a composition (start → finish · marks · breaks), so it is checked as one, built
+      // from the element's own contract words: locale-free, and it pins the shape rather than
+      // demanding that the read-out be a single phrase.
+      assert(readout, "the Options read-out element is missing");
+      const untouched = `${readout.fullText} → ${readout.fullText} · ${readout.movedNone} · ${readout.breaksOff}`;
+      assert([readout.fullText, readout.movedNone, readout.breaksOff].every(Boolean) && readout.text === untouched,
+        `the read-out is ${JSON.stringify(readout)}, expected ${JSON.stringify(untouched)}`);
+      note("options controls as they open", {
+        kinds: form.start.options,
+        available: Object.keys(expected).filter((key) => expected[key]),
+        unavailable: Object.keys(expected).filter((key) => !expected[key]),
+        marks: Object.fromEntries(Object.keys(expected).map((key) => [key, form[key].checked])),
+        breakGroups: form.breakGroups.checked,
+        readout: readout.text,
+        readoutWords: { full: readout.fullText, movedNone: readout.movedNone, breaksOff: readout.breaksOff },
+        availabilityNote: form.profile.noteText,
+      });
+      await capture(page, "s15-options-tab");
+      return { kinds: form.start.options, readout: readout.text };
+    });
+
+    await scenario("S16", "clearing Grid Lines takes the grid and the cell rules off the printed page", async () => {
+      // Give the print rule something to act on: the sight-lines layer only exists while the Gantt
+      // sight-line preference is on, and that preference ships off.
+      const prior = await setSightLines(page, true);
+      let lit = { present: false, lines: 0 };
+      for (let attempt = 0; attempt < 12 && !lit.lines; attempt += 1) {
+        await sleep(300);
+        lit = await sightLayer(page);
+      }
+      assert(lit.present && lit.lines > 0, `the Bars dialog's sight-line pref rendered ${JSON.stringify(lit)}`);
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      assert((await optionsForm(page)).gridLines.checked, "Grid Lines is not on its shipped mark");
+      await tickCheckbox(page, "pageSetupPrintGridLines", false);
+      // The read-out follows the control before anything is applied: the changed mark is named with
+      // the element's own on/off word, and the "shipped marks" phrase is gone. This is the live
+      // re-assembly path in the dialog's change handler, which the server-rendered line never exercises.
+      const afterClear = await optionsReadout(page);
+      assert(afterClear && afterClear.text !== `${afterClear.fullText} → ${afterClear.fullText} · ${afterClear.movedNone} · ${afterClear.breaksOff}`
+        && afterClear.text.includes(": " + afterClear.offText) && !afterClear.text.includes(afterClear.movedNone ?? "\u0000")
+        && afterClear.text.endsWith(afterClear.breaksOff ?? "\u0000"),
+        `the read-out after clearing Grid Lines is ${JSON.stringify(afterClear)}`);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      const stamp = await pageEval(page, `document.querySelector("#workspace")?.getAttribute("data-cubi-print-grid") ?? null`);
+      assert(stamp === "off", `the root stamp is ${stamp}`);
+      // The printed geometry is judged the way the print pass itself reads it: the same computed
+      // styles the sheet is laid out from, under emulated print media.
+      await emulatePrintMedia(page, true);
+      const paper = await pageEval(page, `(() => {
+        const grid = document.querySelector(".cp-gantt-grid");
+        const sight = document.querySelector(".cp-gantt-sight-lines");
+        const th = document.querySelector("#cp-activity-grid thead th:not(.cp-print-only-column)");
+        const td = document.querySelector("#cp-activity-grid tbody td");
+        return {
+          grid: grid ? getComputedStyle(grid).display : "missing",
+          sight: sight ? getComputedStyle(sight).display : "missing",
+          thRule: th ? getComputedStyle(th).borderBottomColor : "missing",
+          tdRule: td ? getComputedStyle(td).borderBottomColor : "missing",
+        };
+      })()`);
+      await emulatePrintMedia(page, false);
+      assert(paper.grid === "none" && paper.sight === "none", `the printed grid layers are ${JSON.stringify(paper)}`);
+      note("grid lines cleared, printed layout", {
+        stamp, ...paper, sightLinesLit: lit.lines, sightLinesPrior: prior.was, readoutAfterClear: afterClear.text,
+      });
+      for (const key of ["thRule", "tdRule"]) {
+        assert(paper[key] === "rgba(0, 0, 0, 0)" || paper[key] === "transparent", `the printed ${key} is ${paper[key]}`);
+      }
+      // Restoring the mark restores the print: nothing may stay off.
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupPrintGridLines", true);
+      // Back to the shipped composition: the read-out tracks the form in both directions, so a line
+      // that only ever moved one way would show the display drifting from what Apply would store.
+      const restoredReadout = await optionsReadout(page);
+      assert(restoredReadout && restoredReadout.text === `${restoredReadout.fullText} → ${restoredReadout.fullText} · ${restoredReadout.movedNone} · ${restoredReadout.breaksOff}`,
+        `the read-out after restoring Grid Lines is ${JSON.stringify(restoredReadout)}`);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      assert((await pageEval(page, `!document.querySelector("#workspace")?.hasAttribute("data-cubi-print-grid")`)) === true, "the cleared stamp outlived the restored mark");
+      // Put the environment back the way S16 found it: the precondition was the scenario's own doing,
+      // and a witness may not leave a Gantt preference flipped.
+      if (prior.changed) {
+        await setSightLines(page, prior.was);
+        let dim = await sightLayer(page);
+        for (let attempt = 0; attempt < 12 && dim.present; attempt += 1) {
+          await sleep(300);
+          dim = await sightLayer(page);
+        }
+        assert(!dim.present, `the restored sight-line preference still renders ${JSON.stringify(dim)}`);
+      }
+      await capture(page, "s16-grid-lines");
+      return { paper, sightLinesLit: lit.lines };
+    });
+
+    await scenario("S17", "Break Page Every Group starts a new sheet each time the group changes", async () => {
+      // Help :33680-33681: the mark starts a new page each time the group changes in the printed
+      // layout. The claim is read off two real PDFs of the same document that differ by one mark, so a
+      // group has to be locatable on paper - that is what the token machinery below is for. The Gantt
+      // Chart mark (:33667-33670) is cleared for both prints, because both panes paint the same group
+      // labels and a label that appears in two panes cannot say which sheet a group's rows landed on.
+      // With the board off the paper the activity table is the only thing left that can fragment, so the
+      // sheet map is the claim, and the mark is put back after.
+      const labels = await pageEval(page, `[...document.querySelectorAll("#cp-activity-grid .cp-p6-wbs-name")].map((node) => node.textContent.trim()).filter(Boolean)`);
+      assert(labels.length >= 2, `the workspace shows ${labels.length} group name(s); a one-group print cannot prove a per-group break`);
+      assert(new Set(labels).size === labels.length, `group names are not unique text tokens: ${JSON.stringify(labels)}`);
+      // The control comes first: the Gantt Chart mark cleared and Break Page Every Group left at its
+      // shipped off state. Its paper then decides which group names are usable, rather than the screen,
+      // because a cell that is not clipped in a 1424 px viewport is still clipped on an A4 landscape
+      // sheet - run 8 picked "Riverside Pump Station Upgrade" and "Commissioning and handover" from
+      // unclipped cells and met neither on any sheet, while the sheet carried "−1side Pump Station
+      // Upgrade…" and "−6mmissioning and handover…". Choosing tokens off the control also keeps the
+      // choice independent of the claim: no token is selected because it made the marked print look right.
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupPrintGanttChart", false);
+      await tickCheckbox(page, "pageSetupBreakPageEveryGroup", false);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      const unstamped = await pageEval(page, `(() => ({
+        stamp: document.querySelector("#workspace")?.hasAttribute("data-cubi-print-break-groups") ?? null,
+        gantt: document.querySelector("#cp-gantt")?.getAttribute("data-print-include") ?? null,
+      }))()`);
+      assert(unstamped.stamp === false, `the group-break stamp is present with the mark off: ${JSON.stringify(unstamped)}`);
+      assert(unstamped.gantt === "off", `the cleared Gantt Chart mark did not reach the pane: ${JSON.stringify(unstamped)}`);
+      // Candidates are read under print media so their clipped flag is measured in the medium that
+      // matters, even though the paper has the last word.
+      await emulatePrintMedia(page, true);
+      const tokens = await groupPrintTokens(page);
+      await emulatePrintMedia(page, false);
+      const candidateTokens = [...new Set((tokens.groups ?? []).flatMap((entry) => entry.candidates ?? []))];
+      assert(candidateTokens.length > 0, `no group cell offered a printable candidate: ${JSON.stringify(tokens.groups)}`);
+      const flowed = await printSheets(page, "cb31-break-clear", candidateTokens, 1);
+      const { picked, dropped } = paperTokens(tokens.groups ?? [], flowed.sheetsHolding);
+      note("group-break candidates as the control paper takes them", {
+        considered: candidateTokens.length,
+        picked: picked.map((entry) => `${entry.label}=${entry.token}`),
+        dropped: dropped.map((entry) => ({ label: entry.label, onPaper: (entry.candidates ?? []).map((token) => (flowed.sheetsHolding[token] ?? []).length) })),
+      });
+      // At most one group may end up with nothing unique on the paper: the root band, whose only text is
+      // the project name the WBS column clips. More than that and the sheet map is not evidence.
+      assert(picked.length >= labels.length - 1, `only ${picked.length} of ${labels.length} groups have a token the control paper carries once: ${JSON.stringify(dropped)}`);
+      // Now the mark, and the carriers recorded with it: the rows carrying the break, the computed
+      // break-before, and the scroller chain that is the reason runs 6 and 7 printed 2 sheets while both
+      // of those were already correct.
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupBreakPageEveryGroup", true);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      const stamped = await pageEval(page, `(() => ({
+        stamp: document.querySelector("#workspace")?.hasAttribute("data-cubi-print-break-groups") ?? null,
+        gantt: document.querySelector("#cp-gantt")?.getAttribute("data-print-include") ?? null,
+      }))()`);
+      assert(stamped.stamp === true, `the group-break stamp is missing from the workspace root: ${JSON.stringify(stamped)}`);
+      assert(stamped.gantt === "off", `the Gantt Chart mark moved while only the group-break mark was touched: ${JSON.stringify(stamped)}`);
+      await emulatePrintMedia(page, true);
+      const carriers = await pageEval(page, `(() => {
+        const root = document.querySelector("#workspace");
+        const rows = [...root.querySelectorAll("[data-print-group-break='first']")];
+        const style = rows[0] ? getComputedStyle(rows[0]) : null;
+        const visible = rows.filter((row) => row.getClientRects().length > 0);
+        const box = (selector) => {
+          const node = document.querySelector(selector);
+          if (!node) return null;
+          const computed = getComputedStyle(node);
+          return computed.overflow + " h" + computed.height + "/" + node.scrollHeight;
+        };
+        return {
+          stamp: root.hasAttribute("data-cubi-print-break-groups"),
+          rows: rows.length,
+          visibleRows: visible.length,
+          inTable: rows.filter((row) => row.closest("#cp-activity-grid")).length,
+          inGantt: rows.filter((row) => row.closest("#cp-gantt")).length,
+          breakBefore: style ? (style.breakBefore || style.pageBreakBefore) : null,
+          tableRows: document.querySelectorAll("#cp-activity-grid tbody tr").length,
+          wrap: box(".cp-p6 .cp-table-wrap"),
+          split: box(".cp-p6 .cp-p6-split"),
+          pane: box("#cp-activity-grid"),
+        };
+      })()`);
+      await emulatePrintMedia(page, false);
+      note("group-break carriers as the print pass finds them", carriers);
+      assert(carriers.inTable >= 2 && carriers.stamp === true, `the break did not reach the table's rows: ${JSON.stringify(carriers)}`);
+      const broken = await printSheets(page, "cb31-break-groups", candidateTokens);
+      const held = picked.map((entry) => broken.sheetsHolding[entry.token] ?? []);
+      const flowHeld = picked.map((entry) => flowed.sheetsHolding[entry.token] ?? []);
+      note("group-break print", {
+        sheets: broken.sheetCount,
+        holding: Object.fromEntries(picked.map((entry, index) => [entry.label, { token: entry.token, sheets: held[index] }])),
+        untokened: dropped.map((entry) => entry.label),
+      });
+      note("group-break print with the mark cleared", {
+        sheets: flowed.sheetCount,
+        holding: Object.fromEntries(picked.map((entry, index) => [entry.label, flowHeld[index]])),
+      });
+      for (let i = 0; i < picked.length; i += 1) {
+        assert(held[i].length === 1, `group "${picked[i].label}" (token ${JSON.stringify(picked[i].token)}) printed on sheets ${JSON.stringify(held[i])}`);
+      }
+      for (let i = 1; i < picked.length; i += 1) {
+        assert(held[i][0] > held[i - 1][0], `group sheets are out of order: ${JSON.stringify(held.map((entry) => entry[0]))} on carriers ${JSON.stringify(carriers)}`);
+      }
+      assert(new Set(held.map((entry) => entry[0])).size === held.length, `two groups shared a sheet: ${JSON.stringify(held)}`);
+      assert(broken.sheetCount >= carriers.inTable, `${broken.sheetCount} sheet(s) cannot hold ${carriers.inTable} group break(s) in the table`);
+      // The control is the same document with one mark missing, so the sheets it does not start are what
+      // make the break the cause rather than the content.
+      assert(
+        new Set(flowHeld.map((entry) => entry.join("+"))).size < flowHeld.length || flowHeld.some((entry) => entry.length !== 1),
+        `the print without the mark already kept every group alone on a sheet (${JSON.stringify(flowHeld)}); the sheets would not be the mark's doing`,
+      );
+      assert(flowed.sheetCount < broken.sheetCount, `the mark changed nothing: ${flowed.sheetCount} sheets without it, ${broken.sheetCount} with it`);
+      // Clearing the mark clears the stamp.
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupBreakPageEveryGroup", false);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      assert((await pageEval(page, `!document.querySelector("#workspace")?.hasAttribute("data-cubi-print-break-groups")`)) === true, "the stamp outlived the cleared mark");
+      // Back to the shipped marks for the scenarios that follow: the board prints again.
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupPrintGanttChart", true);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      assert((await pageEval(page, `document.querySelector("#cp-gantt")?.getAttribute("data-print-include")`)) === null, "the Gantt pane stayed out of the print after the mark returned");
+      await capture(page, "s17-break-groups");
+      return { labels, sheets: broken.sheetCount, controlSheets: flowed.sheetCount, tokens: picked.map((entry) => entry.token), held: held.map((entry) => entry[0]), dropped: dropped.map((entry) => entry.label) };
+    });
+
+    await scenario("S18", "All Columns prints the registry columns the layout does not carry", async () => {
+      // Help :33662: the mark prints every field the registry holds, including the ones this layout has
+      // no column for. The unmarked paper is printed first, and the claim rides on cell *values* rather
+      // than headers, because a header label cannot be read off a sheet at all: RTL text reaches the PDF
+      // in Arabic presentation forms, so the recovered codepoints are not the DOM's and every Persian
+      // header search comes back empty - run 10 failed here on the Actual Finish column, whose
+      // Persian header sits on the page and on no sheet at all. Values carry the claim instead:
+      // a Latin or numeric value the unmarked print does not carry can only have arrived through a
+      // print-only column, which is the stronger of the two claims: language-independent and causal.
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupPrintAllColumns", false);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      assert((await pageEval(page, `document.querySelectorAll("#cp-activity-grid .cp-print-only-column").length`)) === 0, "print-only cells are already in the DOM with the mark off");
+      const control = await printSheets(page, "cb31-all-columns-off", [], 1);
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupPrintAllColumns", true);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      const info = await pageEval(page, `(() => {
+        const label = (node) => (node.textContent ?? "").replace(/\s+/g, " ").trim();
+        const headers = [...document.querySelectorAll("#cp-activity-grid thead th.cp-print-only-column .cp-p6-column-label")]
+          .map((node) => label(node).replace("ƒx", "").trim()).filter(Boolean);
+        const ids = [...new Set([...document.querySelectorAll("#cp-activity-grid thead th.cp-print-only-column")]
+          .map((node) => node.getAttribute("data-column-id") ?? ""))].filter(Boolean);
+        const cells = [...document.querySelectorAll("#cp-activity-grid tbody .cp-print-only-column")];
+        const byColumn = [];
+        for (const id of ids) {
+          const values = [];
+          for (const cell of cells) {
+            if (cell.getAttribute("data-column-id") !== id) continue;
+            const text = label(cell);
+            if (!/^[0-9A-Za-z][0-9A-Za-z .,:\/-]{5,}$/.test(text)) continue;
+            if (!values.includes(text)) values.push(text);
+          }
+          byColumn.push({ id, values: values.slice(0, 3), cells: cells.filter((cell) => cell.getAttribute("data-column-id") === id).length });
+        }
+        const diag = ids.map((id) => {
+          const mine = cells.filter((node) => node.getAttribute("data-column-id") === id);
+          if (!mine.length) return { id, absent: true };
+          // The first node of a column is the row the grid leaves empty (run 14: every column's first
+          // cell read no text at all, box 0), which says nothing about a token that comes from the
+          // populated rows. Sample the first cell that carries text and say how many were empty.
+          const cell = mine.find((node) => (node.textContent ?? "").trim() !== "") || mine[0];
+          const raw = cell.textContent ?? "";
+          const cs = getComputedStyle(cell);
+          const row = cell.closest("tr");
+          return {
+            id,
+            empty: mine.filter((node) => (node.textContent ?? "").trim() === "").length,
+            of: mine.length,
+            row: row ? (row.dataset.activityId ?? "?") + "/" + (row.dataset.activityKind ?? "?") : "no row",
+            codes: [...raw].slice(0, 20).map((ch) => ch.codePointAt(0).toString(16).toUpperCase()),
+            html: cell.outerHTML.slice(0, 150),
+            clip: {
+              overflow: cs.overflow, ellipsis: cs.textOverflow, wrap: cs.whiteSpace,
+              box: Math.round(cell.getBoundingClientRect().width), scroll: cell.scrollWidth, client: cell.clientWidth,
+            },
+          };
+        });
+        return { headers, ids, cells: cells.length, byColumn, diag };
+      })()`);
+      assert(info.headers.length > 0, "no print-only column headers appeared although the layout cannot hold every registry field");
+      // The cells exist in the DOM but the screen table shows exactly the chosen columns.
+      const screenDisplay = await pageEval(page, `(() => {
+        const cell = document.querySelector("#cp-activity-grid thead th.cp-print-only-column");
+        return cell ? getComputedStyle(cell).display : "missing";
+      })()`);
+      assert(screenDisplay === "none", `a print-only header cell displays ${screenDisplay} on screen`);
+      // Recorded before any judgement: the cell's own codepoints, markup and clip state, so a token that
+      // never lands on paper can be attributed to the DOM, the layout or the text layer instead of argued.
+      note("column cell forms", info.diag);
+      const wanted = [];
+      for (const entry of info.byColumn) {
+        const fresh = [];
+        for (const value of entry.values) {
+          if (control.sheetTexts.some((text) => onPaper(text, value))) continue;
+          if (fresh.includes(value)) continue;
+          fresh.push(value);
+        }
+        // Words the unmarked paper does not carry either; the value form is still tried first.
+        if (fresh.length) {
+          const words = paperWords(fresh).filter((word) => !control.sheetTexts.some((text) => text.includes(word)));
+          wanted.push({ id: entry.id, values: fresh.slice(0, 3), words });
+        }
+      }
+      assert(wanted.length >= 3, `only ${wanted.length} print-only column(s) offer a value the unmarked paper lacks: ${JSON.stringify(info.byColumn)}`);
+      // A word two columns offer cannot say which of them the sheet placement came from, so only a word
+      // unique among the columns wanting one may carry a claim.
+      const wordOffers = {};
+      for (const entry of wanted) for (const word of entry.words) wordOffers[word] = (wordOffers[word] ?? 0) + 1;
+      for (const entry of wanted) entry.words = entry.words.filter((word) => wordOffers[word] === 1).slice(0, 2);
+      const valueTokens = wanted.map((entry) => entry.values).flat();
+      const wordTokens = wanted.map((entry) => entry.words).flat();
+      const tokens = [...valueTokens, ...wordTokens];
+      // The rule under test is a print-media rule, so the geometry the sheet was laid out with is
+      // recorded beside the judgement instead of being assumed from the screen: the printed table is
+      // wider than its 666 px scroll window, and only a release of that window carries the columns
+      // past it. Round 11 failed here on activity.late_finish.
+      await emulatePrintMedia(page, true);
+      const layout = await pageEval(page, `(() => {
+        const grid = document.querySelector("#cp-activity-grid");
+        const wrap = grid.querySelector(".cp-table-wrap");
+        const table = grid.querySelector("table");
+        return {
+          gridOverflow: getComputedStyle(grid).overflowX,
+          wrapOverflow: getComputedStyle(wrap).overflowX,
+          wrapClient: wrap.clientWidth,
+          wrapScroll: wrap.scrollWidth,
+          tableWidth: Math.round(table.getBoundingClientRect().width),
+          tableRule: getComputedStyle(table).width,
+          tableLayout: getComputedStyle(table).tableLayout,
+        };
+      })()`);
+      await emulatePrintMedia(page, false);
+      const printed = await printSheets(page, "cb31-all-columns-on", tokens);
+      const reached = [];
+      const missing = [];
+      let valuesReached = 0;
+      let wordReached = 0;
+      const forms = {};
+      for (const entry of wanted) {
+        const hits = entry.values.filter((value) => (printed.sheetsHolding[value] ?? []).length >= 1);
+        valuesReached += hits.length;
+        if (hits.length) {
+          reached.push(entry.id);
+          forms[entry.id] = `value ${hits[0]}`;
+          continue;
+        }
+        // No full value landed; a word unique to this column, absent from the unmarked print and present
+        // on the marked one still shows the column reached the sheet, only not with all of its text.
+        const wordHits = entry.words.filter((word) => (printed.sheetsHolding[word] ?? []).length >= 1);
+        if (wordHits.length) {
+          wordReached += 1;
+          reached.push(entry.id);
+          forms[entry.id] = `word ${wordHits[0]}`;
+          continue;
+        }
+        missing.push({ id: entry.id, values: entry.values, words: entry.words });
+      }
+      // Every column the mark adds must answer on paper, not one token from the set: 6 of 8 columns
+      // reaching the sheet is a table that still loses its right-hand fields, which is the defect.
+      assert(missing.length === 0, `${missing.length} of ${wanted.length} print-only column(s) reach no sheet with the mark on: ${JSON.stringify(missing)} at ${JSON.stringify(layout)}`);
+      note("all-columns", {
+        headerCount: info.headers.length,
+        headers: info.headers,
+        ids: info.ids,
+        cells: info.cells,
+        tokens,
+        columns: wanted.map((entry) => `${entry.id}=${entry.values.join("|")}`),
+        sheets: printed.sheetCount,
+        controlSheets: control.sheetCount,
+        reached: reached.length,
+        of: wanted.length,
+        valuesReached,
+        valuesOf: valueTokens.length,
+        wordReached,
+        forms,
+        layout,
+      });
+      await capture(page, "s18-all-columns");
+      return { headerCount: info.headers.length, reached: reached.length, of: wanted.length, valuesReached, valuesOf: valueTokens.length, wordReached, forms, tokens, sheets: printed.sheetCount, controlSheets: control.sheetCount, layout };
+    });
+
+    await scenario("S19", "the Timescale window bounds the printed timescale and never the rows", async () => {
+      // Help :33654-33658: Start and Finish bound the printed date range. The window is judged on
+      // the layout the print pass consumes - the twin boards swap by media and the bars, ticks and
+      // links of the printed board are recomputed against the window - because bar geometry is
+      // percentages on paper, not text (S17/S18 carry the sheet-level token evidence).
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await chooseSelect(page, "pageSetupTimescaleStartKind", "custom");
+      await typeNumber(page, "pageSetupTimescaleStartDate", "2026-10-05");
+      await chooseSelect(page, "pageSetupTimescaleFinishKind", "custom");
+      await typeNumber(page, "pageSetupTimescaleFinishDate", "2026-10-23");
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      const twin = await pageEval(page, `(() => {
+        const wrapper = document.querySelector(".cp-gantt-print-window.has-print-window");
+        if (!wrapper) return { wrapper: false };
+        const rows = (root) => [...root.querySelectorAll("[data-gantt-activity-id]")].map((node) => node.getAttribute("data-gantt-activity-id")).sort();
+        const geometry = (root) => [...root.querySelectorAll("[data-gantt-activity-id]")].map((node) => {
+          const bar = node.querySelector("[data-gantt-bar-kind]");
+          return node.getAttribute("data-gantt-activity-id") + ":" + (bar ? bar.getAttribute("style") : "");
+        });
+        const screen = wrapper.querySelector(".cp-gantt-screen-layer");
+        const print = wrapper.querySelector(".cp-gantt-print-layer");
+        const screenGeometry = geometry(screen);
+        const printGeometry = geometry(print);
+        return {
+          wrapper: true,
+          screenRows: rows(screen),
+          printRows: rows(print),
+          differing: screenGeometry.filter((entry, index) => entry !== printGeometry[index]).length,
+        };
+      })()`);
+      assert(twin.wrapper, "the windowed workspace did not render the twin boards");
+      // NO row filtering (:33650-33651 "window data or layouts"): the printed board keeps every row.
+      assert(JSON.stringify(twin.screenRows) === JSON.stringify(twin.printRows), "the two boards carry different rows");
+      assert(twin.screenRows.length >= 2, `the board carries ${twin.screenRows.length} row(s); one row cannot show a window`);
+      assert(twin.differing > 0, "no bar geometry changed between the boards, so the window did not reach the printed scale");
+      await emulatePrintMedia(page, true);
+      const swap = await pageEval(page, `(() => ({
+        screen: getComputedStyle(document.querySelector(".cp-gantt-screen-layer")).display,
+        print: getComputedStyle(document.querySelector(".cp-gantt-print-layer")).display,
+        toolbar: getComputedStyle(document.querySelector(".cp-gantt-print-layer .cp-gantt-toolbar")).display,
+      }))()`);
+      await emulatePrintMedia(page, false);
+      assert(swap.screen === "none", `the screen board prints at display ${swap.screen}`);
+      assert(swap.print !== "none", `the printed board is display ${swap.print}`);
+      assert(swap.toolbar === "none", `the printed board's controls print at display ${swap.toolbar}`);
+      note("windowed twin", {
+        rows: twin.screenRows.length,
+        barsWithDifferentGeometry: twin.differing,
+        printedLayerDisplay: swap.print,
+        screenLayerDisplay: swap.screen,
+        printedToolbarDisplay: swap.toolbar,
+      });
+      // Clearing the bounds returns the DOM to exactly one board.
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await chooseSelect(page, "pageSetupTimescaleStartKind", "");
+      await chooseSelect(page, "pageSetupTimescaleFinishKind", "");
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      assert((await pageEval(page, `!document.querySelector(".cp-gantt-print-window")`)) === true, "the twin boards outlived the cleared window");
+      await capture(page, "s19-timescale-window");
+      return { rows: twin.screenRows.length, differing: twin.differing };
     });
 
     await closeDialog(page);
