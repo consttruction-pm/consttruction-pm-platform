@@ -1626,7 +1626,7 @@ still detectable, and the change is recorded in the control's own comment.
 
 **Verification (measured on this tree, 2026-12-14).** `py_compile` clean on `scenario_merge.py` and `scenario_api.py`.
 `pytest tests -k scenario` with this worktree on `PYTHONPATH`: 183 passed, 43 skipped, 8412 deselected in 301.14 s.
-The gates over this tree: `check-anchor-widening.py` sees 499 rows under both checker blobs and moves exactly the one
+The gates over this tree: `check-anchor-widening.py` sees 507 rows under both checker blobs and moves exactly the one
 SC-22 row at `docs/audit/fix-log-scenario.md:451`; `check-pairing-controls.py` 31 of 31; `check-controls-mutation.py`
 detects all 17 mutants; `check-read-normalization.py` 0 moved under the fix and 1 under the restored read. The
 conviction population: 11 rows on the base tree, 0 on this one (`drill-disagree-base.out` and `drill-disagree.out`).
