@@ -16,6 +16,9 @@ from construction_pm.application.authorization import (  # noqa: E402
     default_project_policy,
 )
 from construction_pm.backend_p0.models import BackendScope  # noqa: E402
+from construction_pm.calendar_master_repository import (  # noqa: E402
+    PostgresCalendarMasterRepository,
+)
 from construction_pm.client_sync.postgres_transaction import (  # noqa: E402
     PostgresTransactionManager,
 )
@@ -37,8 +40,17 @@ AUTH = AuthorizationContext(TENANT, PROJECT, "u1", frozenset({"project_admin"}))
 
 
 class _ResourceAPI:
-    def __init__(self, repository, *, fail_on: str | None = None) -> None:
+    """Stand-in for P6ResourceAPI, whose contract includes a calendar repository.
+
+    ExchangeService reads ``resource_api.calendar_repository`` when it validates the
+    resource dataset, so the double has to expose the same seam as the real API.
+    """
+
+    def __init__(
+        self, repository, *, calendar_repository, fail_on: str | None = None
+    ) -> None:
         self.repository = repository
+        self.calendar_repository = calendar_repository
         self.fail_on = fail_on
         self.created: list[str] = []
 
@@ -61,7 +73,9 @@ def _service(connection, *, fail_on: str | None = None):
     repository.initialize()
     store = PostgresExchangeStore(connection)
     store.initialize()
-    api = _ResourceAPI(repository, fail_on=fail_on)
+    calendars = PostgresCalendarMasterRepository(connection)
+    calendars.initialize()
+    api = _ResourceAPI(repository, calendar_repository=calendars, fail_on=fail_on)
     service = ExchangeService(
         store=store,
         activity_repository=type("A", (), {"list": lambda self, scope: ()})(),
