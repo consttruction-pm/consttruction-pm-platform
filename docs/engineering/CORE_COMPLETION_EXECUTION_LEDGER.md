@@ -570,6 +570,41 @@ repository; they are not waiting on external input.
   and `:4299` (PID 15252) were confirmed still listening and untouched. Work stayed
   single-process throughout on a host with 2.2 GB free of 8 GB.
 
+### Stage 16 — PR opened and downstream consumers re-measured on the merged tree
+
+- Push: `ffba7bab3..00a8f3aa2`, verified with `git rev-list --count origin/<branch>..HEAD` =
+  **0**. Pull request **#2442** opened against `main` from
+  `feat/stage2-ai-assistant-v1-completion` at `00a8f3aa2` (non-draft, `mergeable: MERGEABLE`).
+  No merge has been performed; `main` is untouched and no force-push was used.
+- Downstream-consumer gate (matrix row A5) executed on the merged tree at `00a8f3aa2`,
+  single process, `PYTHONPATH=src`: 16 suites that consume the scheduler output rather than
+  produce it — `test_schedule_evaluator.py`, `test_schedule_snapshot_materializer.py`,
+  `test_authoritative_schedule_{query,snapshot_composer,validation}.py`,
+  `test_activity_scale_snapshot_completeness.py`,
+  `test_schedule_input_snapshot_repository.py`,
+  `test_p6_earned_value_{http,read_model,period_series}.py`,
+  `test_project_xlsx_export.py`, `test_report_export.py`, `test_metrics_export.py`,
+  `test_preview_cost_register.py`, `backend_p0/test_workspace_read_provider.py`,
+  `p6/test_activity_registry_alias_resolution_20261003.py` →
+  **277 passed, 4 skipped, 0 failed**, exit 0, **130.53 s**
+  (console capture kept locally as `downstream_00a8f3aa2.log`, not committed). The
+  live-PostgreSQL variants of the EVM and
+  schedule-settings suites were excluded from this slice and are covered by the `postgres`
+  CI job instead.
+- Exact-head CI at `00a8f3aa2`, read from `commits/<sha>/check-runs` (not from stale commit
+  statuses): `typecheck (apps/web)`, `typecheck (apps/desktop)`, `typecheck (apps/mobile)`,
+  `typecheck (apps/client-sync)`, `postgres` and `web` **completed / success**; the three
+  `test (3.11 / 3.12 / 3.13)` jobs of `ConstructionPM CI` were still **in_progress** when this
+  stage was written. Those three jobs are the witness for the full backend population on the
+  merged tree, which was not re-run locally (Stage 14).
+- Three Vercel commit statuses (`consttruction-pm-platform-public`,
+  `consttruction-pm-platform-web`, `cubi-web-preview`) reported **FAILURE** with a target URL
+  carrying `upgradeToPro=build-rate-limit`. That is a genuine build-rate refusal on the
+  account, not a stale-status artifact, and it is recorded rather than worked around.
+- Merge policy for this PR: merge only when the real `test (3.x)` check runs on `00a8f3aa2`
+  report success. The Vercel rate-limit refusal is reported to the owner as a blocker that
+  cannot be cleared from code.
+
 ## Remaining acceptance criteria
 
 1. All core capabilities inspected in real code — yes: every matrix row names
