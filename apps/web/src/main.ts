@@ -109,8 +109,11 @@ import {
 } from "./workspace-shortcut-preferences.js";
 import {
   applyPageSetup,
+  applyPageSetupBands,
   readPageSetup,
   writePageSetup,
+  type PageSetup,
+  type PageSetupBandValues,
   type PageSetupTab,
 } from "./workspace-page-setup.js";
 import {
@@ -525,6 +528,44 @@ function currentPageSetup(projectId: string) {
 function storePageSetup(projectId: string, setup: ReturnType<typeof currentPageSetup>) {
   writePageSetup(activeWorkspaceUserId, projectId, setup);
   applyPageSetup(setup);
+  printedBandSetup = setup;
+}
+/**
+ * CB-30: the values Help's Header/Footer bands print ("Define Header: Select the subject area for
+ * each header section", pages.txt:32473). They are resolved by the render pass, which is the only
+ * place that holds the project label, the layout name and the data date together, and an unresolved
+ * subject prints as an empty section rather than as a guess.
+ */
+let printedBandSetup: PageSetup | null = null;
+let printedBandValues: PageSetupBandValues = {};
+let printedBandFingerprint = "";
+
+function printedDateValue(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * Writes the two bands into the document body. They live outside the shell host on purpose:
+ * renderDesktopShell replaces host.innerHTML, which is the CB-29 defect class, and a band inside that
+ * host would disappear from the sheet mid-repaint. Re-applying is keyed on the contract and the
+ * resolved values, so a render that changes neither touches no node.
+ */
+function applyPrintedBands(setup: PageSetup, values: PageSetupBandValues): void {
+  printedBandSetup = setup;
+  printedBandValues = { ...printedBandValues, ...values };
+  const fingerprint = JSON.stringify([setup.header ?? null, setup.footer ?? null, printedBandValues]);
+  if (fingerprint === printedBandFingerprint) return;
+  printedBandFingerprint = fingerprint;
+  applyPageSetupBands(setup, typeof document === "undefined" ? null : document, printedBandValues);
+}
+
+/** File > Print refreshes only the print date: a session kept open past midnight prints the day the sheet came out. */
+function refreshPrintedBandDate(): void {
+  if (!printedBandSetup) return;
+  if (printedBandValues["printed-date"] === printedDateValue()) return;
+  applyPrintedBands(printedBandSetup, { "printed-date": printedDateValue() });
 }
 /**
  * Which Page Setup tab is showing (Help p.111 gives the dialog a tab strip). Session-only like the
@@ -3057,6 +3098,9 @@ function renderApp(
         return;
       }
       case "file.print":
+        // Help's Print Preview prints what the Page Setup dialog authored, including the bands, so
+        // the print-dated subject is resolved at the moment the sheet comes out.
+        refreshPrintedBandDate();
         window.print();
         return;
       case "help.documentation":
@@ -3900,6 +3944,24 @@ function renderApp(
     layout: layoutDisplayName(state.p6Layout, state.locale),
     filter: state.activityFilter.trim() || t("All Activities", "همهٔ فعالیت‌ها"),
   };
+  // CB-30: the stored paper contract and the printed bands. The contract is what currentPageSetup
+  // reads and the dialog writes; the band nodes are written here because only this pass holds the
+  // values they print. A subject the session has not resolved is left empty, so the sheet says
+  // nothing rather than the placeholder the chrome shows.
+  const pageSetup = currentPageSetup(state.context.project_id);
+  const bandText = (value: string | null | undefined): string => {
+    const text = (value ?? "").trim();
+    return text === "—" ? "" : text;
+  };
+  applyPrintedBands(pageSetup, {
+    "project-name": bandText(chromeProject.name),
+    "project-id": bandText(state.context.project_id),
+    "layout-name": bandText(chromeProject.layout),
+    "data-date": bandText(projectDataDate),
+    "baseline-name": bandText(chromeProject.baseline),
+    "user-name": bandText(activeWorkspaceUserId),
+    "printed-date": printedDateValue(),
+  });
   const chromeLayout = {
     groupBy: state.activityGroupBy,
     ganttScale: state.ganttScale,
@@ -5009,7 +5071,7 @@ function renderApp(
       // Help p.66 Page Setup: the printed paper is a per-user, per-project choice.
       // Reading it here also re-applies the rules, so a restored session prints the
       // way the dialog last left it even when the user never opens it again.
-      pageSetup: currentPageSetup(state.context.project_id),
+      pageSetup,
       pageSetupTab,
       // Tools > Check Schedule (Help p.34): the sheet is per user and project;
       // the report is this session's, produced by the real schedule engine.
