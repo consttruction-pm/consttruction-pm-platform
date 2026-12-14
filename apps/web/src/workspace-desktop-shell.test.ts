@@ -336,6 +336,109 @@ test("File > Page Setup opens the dialog that writes the printed page", () => {
   }
   // The dialog is prefilled from the stored contract, not from a guess.
   assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="A4" selected>/);
+  // Help's dialog is a tabbed box (pages.txt:33747-33756), and the open tab is part of the
+  // submitted form so the Apply/OK pass can report which one the user was looking at.
+  assert.match(host.innerHTML, /<input type="hidden" name="pageSetupTab" value="page" data-page-setup-tab-field>/);
+  assert.match(host.innerHTML, /role="tablist"[\s\S]*?data-page-setup-tab="page" aria-selected="true"/);
+  assert.match(host.innerHTML, /data-page-setup-tab="margins" aria-selected="false"/);
+  assert.match(host.innerHTML, /<div data-page-setup-panel="page">/);
+  assert.match(host.innerHTML, /<div data-page-setup-panel="margins" hidden>/);
+  // "Width: Displays the width of the selected paper size" (:33782-33783): A4 landscape reads the
+  // long side as width, so the display comes from the paper table turned by the orientation.
+  assert.match(host.innerHTML, /<output data-page-setup-paper-width>297 mm<\/output>/);
+  assert.match(host.innerHTML, /<output data-page-setup-paper-height>210 mm<\/output>/);
+  assert.match(host.innerHTML, /<output data-page-setup-scaling-value>100%<\/output>/);
+  // The dialog states the whole contract in one line, so the read-out and the form cannot disagree
+  // about which page printing would use.
+  assert.match(host.innerHTML, /<output data-page-setup-contract>A4 landscape · 10\/10\/10\/10 mm · 100%<\/output>/);
+  // "Sample: Shows how the selected margins will appear on the printed page" (:33101-33109).
+  assert.match(host.innerHTML, /--cp-page-sample-ratio:297\/210;/);
+  assert.match(host.innerHTML, /data-page-setup-sample-text style="top:4\.76%;/);
+  assert.match(host.innerHTML, /<output data-page-setup-sample-label>297 mm × 210 mm · 277 mm × 190 mm<\/output>/);
+  // "Apply: Click to see your selections without closing this dialog box" (:33754).
+  assert.match(host.innerHTML, /<button type="submit" data-dialog-apply data-page-setup-apply>/);
+  // CB-30: Help's box also has a Header and a Footer tab, each with the same five controls
+  // (pages.txt:32468-32474, :31594-31600), and the Margins tab owns the two band distances
+  // (:33105-33106, :33124-33125). Every one of them is rendered, and every one is prefilled.
+  assert.match(host.innerHTML, /data-page-setup-tab="header" aria-selected="false"/);
+  assert.match(host.innerHTML, /data-page-setup-tab="footer" aria-selected="false"/);
+  assert.match(host.innerHTML, /<div data-page-setup-panel="header" hidden>/);
+  assert.match(host.innerHTML, /<div data-page-setup-panel="footer" hidden>/);
+  for (const side of ["Header", "Footer"]) {
+    for (const control of ["Sections", "IncludeOn", "HeightIn", "Subject1", "Dividers", "OffsetMm"]) {
+      assert.match(host.innerHTML, new RegExp(`name="pageSetup${side}${control}"`), `the ${side.toLowerCase()} tab lost ${control}`);
+    }
+  }
+  // A one-section band renders the other subject selects hidden and disabled, so raising the count
+  // reveals a control that exists rather than rebuilding the form under the user's hands.
+  assert.match(host.innerHTML, /data-page-setup-band-section="2" hidden/);
+  assert.match(host.innerHTML, /name="pageSetupHeaderSubject2"[\s\S]{0,200}?disabled aria-disabled="true"/);
+  // The unchecking path needs a submitted value, so the checkbox is preceded by a hidden "off".
+  assert.match(host.innerHTML, /<input type="hidden" name="pageSetupHeaderDividers" value="off"/);
+  // "Header: The distance between the top edge of the paper and the top edge of the printed layout"
+  // sits among the four edges, in the same millimetre range.
+  assert.match(host.innerHTML, /name="pageSetupHeaderOffsetMm" min="0" max="60" step="1" value="5"/);
+  // Nothing selected means nothing printed, and the sample says so by drawing no strip.
+  assert.match(host.innerHTML, /<output data-page-setup-band-readout="header">prints nothing<\/output>/);
+  assert.match(host.innerHTML, /data-page-setup-sample-band="header" hidden>/);
+  assert.match(host.innerHTML, /data-page-setup-sample-band="footer" hidden>/);
+  // The tabs carry Help's names - in this state's language, English; the same table renders the
+  // Persian pair when the shell is in fa.
+  assert.match(host.innerHTML, /data-page-setup-tab="header"[\s\S]*?>Header<\/button>/);
+  assert.match(host.innerHTML, /data-page-setup-tab="footer"[\s\S]*?>Footer<\/button>/);
+});
+
+test("View > Chart Box Template answers Help's letter and opens the sized box dialog", () => {
+  const viewMenu = getDesktopMenus(shellState()).find((menu) => menu.id === "view")!;
+  const row = viewMenu.items.find((item) => item.id === "view.chart-box");
+  assert.ok(row, "the View menu lost its Chart Box Template row");
+  assert.equal(row.command, "dialog.chart-box-template");
+  assert.equal(row.accessKey, "x", "Help's Using Hot Keys prints Alt-V, X for Chart Box Template");
+  assert.equal(row.disabledReason, undefined, "the row opens a dialog that really paints the box");
+  // The row sits with the other chart-format rows, after Table Font and Row.
+  const order = viewMenu.items.map((item) => item.id);
+  assert.ok(order.indexOf("view.font-row") < order.indexOf("view.chart-box"));
+
+  // Help p.63's Top Layout Toolbar row owns the same command in the window that paints the chart
+  // box, and carries the icon registered for it.
+  const toolbar = getDesktopToolbar({ ...shellState(), activeWindow: "wbs" });
+  const rail = toolbar.find((item) => item.id === "toolbar.chart-box");
+  assert.ok(rail, "the layout rail lost its Chart Box Template button");
+  assert.equal(rail.command, "dialog.chart-box-template");
+  assert.equal(rail.icon, "chartBox");
+  assert.equal(rail.group, "layout");
+  assert.deepEqual(rail.windows, ["wbs"]);
+  assert.ok(
+    getDesktopToolbar(shellState()).every((item) => item.id !== "toolbar.chart-box"),
+    "the button belongs to the window that paints the chart box",
+  );
+
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  const wbsState = { ...shellState({}, "en", DEFAULT_PRESENTATION_FOR_TEST), activeWindow: "wbs" as const };
+  renderDesktopShell(host as unknown as HTMLElement, wbsState, {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: () => {},
+  });
+  // The dialog is rendered with its documented controls, not a stub.
+  assert.match(host.innerHTML, /data-desktop-dialog="chart-box-template"/);
+  assert.match(host.innerHTML, /data-chart-box-grid/);
+  assert.match(host.innerHTML, /data-chart-box-total="428"/);
+  assert.match(host.innerHTML, /data-chart-box-add-field/);
+  assert.match(host.innerHTML, /data-chart-box-sample/);
+  // The letter Help prints is on the rendered row, and the row owns the chart-box glyph, so
+  // Alt+V, X walks to the same command the rail button fires.
+  const rowMarkup = /<button[^>]*data-desktop-item="view\.chart-box"[^>]*>[\s\S]*?<\/button>/.exec(host.innerHTML);
+  assert.ok(rowMarkup, "the View row must be rendered so Alt+V, X has a target");
+  assert.match(rowMarkup[0], /data-desktop-command="dialog\.chart-box-template"/);
+  assert.match(rowMarkup[0], /data-desktop-item-access="x"/);
+  assert.match(rowMarkup[0], /data-cp-icon="chartBox"/);
 });
 
 test("File > Print Setup takes Help's letter and opens the printer sheet", () => {
@@ -1368,13 +1471,27 @@ test("Help's Edit flyouts and Tools/Project rows carry their documented letters 
   assert.equal(item("tools", "tools.search")?.accessKey, "e", "search no longer claims Help's Schedule letter");
   for (const [id, letter, target] of [
     ["tools.monitor-thresholds", "m", "thresholds"],
-    ["tools.issue-navigation", "i", "issues"],
   ] as const) {
     const row = item("tools", id);
     assert.equal(row?.accessKey, letter, `${id} answers Help's Alt+T, ${letter.toUpperCase()}`);
     assert.equal(row?.window, target, `${id} opens the canonical ${target} window`);
     assert.equal(row?.disabledReason, undefined);
   }
+
+  // Help v26 Ch.6 names the Issue Navigator as a window of its own ("Choose Tools, Issue
+  // Navigator", then "Select the issue you want to review"), and CUBI now ships it over
+  // p6-issue-navigator.v1. The row keeps Help's Alt+T, I letter and stops being a window switch to
+  // the single-project register: the navigator is the aggregation, the register is a destination.
+  const issueNavigation = item("tools", "tools.issue-navigation");
+  assert.equal(issueNavigation?.accessKey, "i", "tools.issue-navigation answers Help's Alt+T, I");
+  assert.equal(issueNavigation?.command, "tools.issue-navigation");
+  assert.equal(issueNavigation?.window, undefined, "the navigator is a dialog, not a window switch");
+  assert.equal(
+    issueNavigation?.disabledReason,
+    undefined,
+    "the surface and its endpoint exist, so the row must not be greyed",
+  );
+  assert.equal(issueNavigation?.label.fa, "پیمایش مسائل…", "the menu row keeps Help's row name");
 
   // Help v26 Ch.14 (printed "Page 181 of 187") gives Tools > Update Progress its own dialog box,
   // and CUBI now ships that dialog over p6-update-progress.v1. The row therefore runs the command
@@ -1790,8 +1907,9 @@ test("each mapped shortcut also links to its official P6 Help topic", () => {
   assert.match(html, /class="cp-shortcut-help" href="https:\/\/docs\.oracle\.com\/cd\/G48902_01\/client_help\/en_US\/managing_projects_using_the_eps\.htm"/);
   assert.match(html, /aria-label="Help: Managing projects using the EPS"/);
   assert.match(html, /target="_blank" rel="noopener noreferrer"/);
-  // An unmapped CUBI-only command stays without a link instead of citing a guess.
-  assert.match(html, /data-shortcut-id="shortcut\.find"><td>Find activities<\/td><td><kbd>Ctrl\+F<\/kbd><\/td><td class="cp-shortcut-actions">[^<]*<button[^>]*>Change<\/button><\/td><td class="cp-shortcut-help-cell"><\/td>/);
+  // An unmapped CUBI-only command stays without a link instead of citing a guess. Help's Find row
+  // searches the active window (pages.txt:3011-3015), so the catalogue names the window, not activities.
+  assert.match(html, /data-shortcut-id="shortcut\.find"><td>Find in the active window<\/td><td><kbd>Ctrl\+F<\/kbd><\/td><td class="cp-shortcut-actions">[^<]*<button[^>]*>Change<\/button><\/td><td class="cp-shortcut-help-cell"><\/td>/);
 });
 
 test("Tools > Check Schedule runs Help's dialog and is enabled on the Activities window", () => {
@@ -1819,7 +1937,12 @@ test("the rendered shell carries the Check Schedule sheet and the stored Page Se
     host as unknown as HTMLElement,
     {
       ...shellState({ hasActivities: true }),
-      pageSetup: { size: "Legal", orientation: "portrait", margins: { top: 20, right: 15, bottom: 20, left: 15 } },
+      pageSetup: {
+        size: "Legal",
+        orientation: "portrait",
+        margins: { top: 20, right: 15, bottom: 20, left: 15 },
+        scaling: { mode: "fit-pages", wide: 2, tall: 1 },
+      },
     },
     { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} },
   );
@@ -1829,6 +1952,15 @@ test("the rendered shell carries the Check Schedule sheet and the stored Page Se
   // The Page Setup dialog is prefilled from the stored contract, not the shipped default.
   assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="Legal" selected>/);
   assert.match(host.innerHTML, /name="pageSetupMarginTop" min="0" max="60" step="1" value="20"/);
+  // Scaling is prefilled the same way: the stored mode is the checked radio and its own number
+  // is in the box, so reopening the dialog cannot silently move the user back to 100%.
+  assert.match(host.innerHTML, /<div class="cp-dialog-scaling" data-page-setup-scaling="fit-pages">\s*<label class="cp-dialog-check"><input type="radio" name="pageSetupScalingMode" value="fit-pages" data-page-setup-scaling-mode checked>/);
+  assert.match(host.innerHTML, /name="pageSetupFitWide" min="1" max="20" step="1" value="2"/);
+  assert.match(host.innerHTML, /name="pageSetupFitTall" min="1" max="20" step="1" value="1"/);
+  // The modes that are not selected are disabled, so their stale numbers cannot be submitted.
+  assert.match(host.innerHTML, /name="pageSetupScalingPercent" min="10" max="400" step="1" value="100" disabled/);
+  assert.match(host.innerHTML, /data-page-setup-scaling="percent" aria-disabled="true"/);
+  assert.match(host.innerHTML, /<output data-page-setup-contract>Legal portrait · 20\/15\/20\/15 mm · fit 2x1<\/output>/);
 });
 
 /**
@@ -1867,19 +1999,29 @@ test("Tools > Reports is Help's flyout and Report Wizard runs the dialog", () =>
   assert.equal(wizard?.disabledReason, undefined, "the wizard is a live command, not a reason");
   assert.equal(wizard?.accessKey, "w", "Help: Alt-T, W");
 
-  // Publish is documented with the same Alt-T, P letter as Reports; its rows
-  // open one announcement dialog that names what Help promises (layout
-  // snapshots to an EPPM project web site) and that this deployment implements
-  // no publishing endpoint - coarse announcement only, no publish write.
+  // CB-27 replaced the coarse announcement for the two layout rows with what
+  // Help actually documents: Alt-T, ?, A opens "Select Activity Layouts to
+  // Publish" and ?, T opens "Select Tracking Layouts to Publish", each writing
+  // the picked layouts to a file (witnessed in
+  // docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md).
+  // Project Web Site keeps the announcement because this deployment implements
+  // no EPPM publishing endpoint - coarse announcement only, no publish write.
+  // Publish's own letter is the shell's fallback "b", not Help's printed "p"
+  // (p belongs to Tools > Reports); that is pinned in
+  // workspace-desktop-hotkeys.test.ts, not here.
   const publish = byId.get("tools.publish");
   assert.equal(publish?.disabledReason, undefined, "the Publish flyout itself is reachable");
   assert.deepEqual(
-    publish?.submenu?.map((entry) => [entry.accessKey, entry.id]),
-    [["p", "tools.publish.site"], ["a", "tools.publish.activity-layouts"], ["t", "tools.publish.tracking-layouts"]],
+    publish?.submenu?.map((entry) => [entry.accessKey, entry.id, entry.command ?? "disabled"]),
+    [
+      ["p", "tools.publish.site", "dialog.publish-announcement"],
+      ["a", "tools.publish.activity-layouts", "dialog.publish-activity-layouts"],
+      ["t", "tools.publish.tracking-layouts", "dialog.publish-tracking-layouts"],
+    ],
   );
   assert.ok(
-    (publish?.submenu ?? []).every((entry) => entry.command === "dialog.publish-announcement" && !entry.disabledReason),
-    "publish rows run the announcement dialog instead of staying dead",
+    (publish?.submenu ?? []).every((entry) => !entry.disabledReason),
+    "publish rows run a dialog instead of staying dead",
   );
 });
 

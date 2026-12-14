@@ -1,0 +1,20 @@
+
+[01] فهرست آستانهٔ خالی و کنترل ساخت برای Planner نمایش داده می‌شود
+  captured thresholds-v26\01-empty-register.png
+  PASS 01. فهرست آستانهٔ خالی و کنترل ساخت برای Planner نمایش داده می‌شود
+
+[02] آستانهٔ هزینه با کران بالا، سطوح هشدار و مسئله و نسخهٔ ۱ ساخته می‌شود
+  captured thresholds-v26\02-created-threshold.png
+  PASS 02. آستانهٔ هزینه با کران بالا، سطوح هشدار و مسئله و نسخهٔ ۱ ساخته می‌شود
+
+[03] پایش اول مقدار واقعی صفر را عادی ثبت می‌کند و اجرای شمارهٔ ۱ را می‌سازد
+  captured thresholds-v26\03-normal-run.png
+  PASS 03. پایش اول مقدار واقعی صفر را عادی ثبت می‌کند و اجرای شمارهٔ ۱ را می‌سازد
+
+[04] هزینهٔ ۱۲۰ دلاری با عبور از کران بالا سطح هشدار ایجاد می‌کند
+  FAIL 04. هزینهٔ ۱۲۰ دلاری با عبور از کران بالا سطح هشدار ایجاد می‌کند
+Error: ASSERTION_FAILED: runs [{"sequence":1,"observed":"0 USD","level":"Normal","issue":"—","occurred":"2026-12-14T02:35:51.561333+00:00"}]
+    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-thr002/apps/web/e2e/thresholds-v26.mjs:75:25)
+    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-thr002/apps/web/e2e/thresholds-v26.mjs:468:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-thr002/apps/web/e2e/thresholds-v26.mjs:86:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-thr002/apps/web/e2e/thresholds-v26.mjs:453:5)

@@ -11,9 +11,15 @@ from construction_pm.application.authorization import default_project_policy
 from construction_pm.application.project_lifecycle import AuthenticatedSession, ProjectSummary, ProjectLifecycleService
 from construction_pm.application.project_lifecycle_api import ProjectLifecycleAPI
 from construction_pm.backend_p0.models import BackendScope
+from construction_pm.calendar_master_repository import SQLiteCalendarMasterRepository
 from construction_pm.http.project_lifecycle_routes import ProjectLifecycleHttpRoutes
 from construction_pm.http.wsgi import ProjectLifecycleWsgiApp
 from construction_pm.p6_activity_master_api import P6ActivityMasterAPI
+from construction_pm.p6_resource_master_api import P6ResourceAPI
+from construction_pm.p6_resource_master_repository import (
+    P6Resource,
+    SQLiteP6ResourceRepository,
+)
 from construction_pm.p6_wbs_master_api import P6WBSMasterAPI, P6_WBS_MASTER_API_VERSION
 from construction_pm.wbs_master_repository import SQLiteWBSMasterRepository
 from construction_pm.scheduling.activity import (
@@ -171,6 +177,7 @@ def _app(
     default_cost_account_id: str = "",
     cost_accounts: CostAccounts | None = None,
     checkout_holder: str | None = None,
+    resource_register: bool = False,
 ):
     now = datetime(2026, 10, 22, 12, 0, tzinfo=timezone.utc)
     session = AuthenticatedSession(
@@ -190,6 +197,17 @@ def _app(
     )
     connection = sqlite3.connect(db_path)
     repository = SQLiteActivityMasterRepository(connection)
+    # The register is built on the same connection the routes write through, so an
+    # accepted primary-resource id is a row the resource master really holds.
+    resource_api = (
+        P6ResourceAPI(
+            SQLiteP6ResourceRepository(connection),
+            policy,
+            SQLiteCalendarMasterRepository(connection),
+        )
+        if resource_register
+        else None
+    )
     wbs_repository = SQLiteWBSMasterRepository(connection)
     routes = ProjectLifecycleHttpRoutes(
         lifecycle,
@@ -201,6 +219,7 @@ def _app(
             wbs_repository, policy, checkout_lease=Lease(checkout_holder)
         ),
         p6_cost_account_api=accounts,
+        p6_resource_api=resource_api,
     )
     return ProjectLifecycleWsgiApp(routes), repository, connection
 
@@ -1156,6 +1175,221 @@ def test_activity_cost_account_inherits_the_project_default_and_can_change_per_a
         connection.close()
 
 
+def _seed_resource(connection, resource_id: str, name: str, revision: int = 2) -> None:
+    SQLiteP6ResourceRepository(connection).save(
+        P6Resource("t1", "p1", revision, resource_id, name, "labor")
+    )
+
+
+def _seed_root_wbs(app) -> None:
+    status, _ = _request(
+        app,
+        "POST",
+        "/api/projects/p1/p6/wbs",
+        {
+            "contract_version": P6_WBS_MASTER_API_VERSION,
+            "wbs_id": "W-ROOT",
+            "parent_kind": "project",
+            "parent_wbs_id": None,
+            "code": "1",
+            "name": "Project Root",
+            "sequence_number": 0,
+        },
+    )
+    assert status == "201 Created"
+
+
+ACTIVITY_BASE = {
+    "contract_version": "p6-activity-master-api.v1",
+    "duration_value": "5",
+    "duration_unit": "working-day",
+    "wbs_id": "W-ROOT",
+}
+
+
+def test_activity_primary_resource_writes_and_reads_back_through_the_route(tmp_path):
+    """RES-006 over the served route, against the real resource master.
+
+    The register is the same SQLite resource repository the resource routes use, so an
+    accepted id means a resource actually exists in the project — not that a stub
+    answered. Ch. 5 printed pages 25-26 of 68 (PDF 219-220) set this on the activity's
+    General tab, and Ch. 14 printed page 153 of 187 (PDF 674) offers the organization's
+    resources there.
+    """
+    db_path = str(tmp_path / "cubi-activity-primary-resource.sqlite")
+    app, _repository, connection = _app(db_path=db_path, resource_register=True)
+    try:
+        _seed_root_wbs(app)
+        _seed_resource(connection, "R-ELECT", "Electrical Crew")
+        _seed_resource(connection, "R-SURVEY", "Survey Team")
+        path = "/api/projects/p1/p6/activities"
+
+        status, created = _request(
+            app,
+            "POST",
+            path,
+            {**ACTIVITY_BASE, "activity_id": "A-1", "name": "Excavate", "primary_resource_id": "R-ELECT"},
+        )
+        assert status == "201 Created"
+        assert created["activity"]["primary_resource_id"] == "R-ELECT"
+
+        status, reloaded = _request(app, "GET", path + "/A-1")
+        assert status == "200 OK"
+        assert reloaded["activity"]["primary_resource_id"] == "R-ELECT"
+
+        # An omitted key preserves the reference: editing another field cannot drop it.
+        status, patched = _request(
+            app,
+            "PATCH",
+            path + "/A-1",
+            {"contract_version": "p6-activity-master-api.v1", "expected_revision": 1, "name": "Excavate trench"},
+        )
+        assert status == "200 OK"
+        assert patched["activity"]["name"] == "Excavate trench"
+        assert patched["activity"]["primary_resource_id"] == "R-ELECT"
+        assert patched["activity"]["record_revision"] == 2
+
+        # Re-pointing is an ordinary edit of the same field.
+        status, moved = _request(
+            app,
+            "PATCH",
+            path + "/A-1",
+            {
+                "contract_version": "p6-activity-master-api.v1",
+                "expected_revision": 2,
+                "primary_resource_id": "R-SURVEY",
+            },
+        )
+        assert status == "200 OK"
+        assert moved["activity"]["primary_resource_id"] == "R-SURVEY"
+
+        # Clearing is symmetric with setting, by empty string and by explicit null.
+        status, cleared = _request(
+            app,
+            "PATCH",
+            path + "/A-1",
+            {"contract_version": "p6-activity-master-api.v1", "expected_revision": 3, "primary_resource_id": ""},
+        )
+        assert status == "200 OK"
+        assert cleared["activity"]["primary_resource_id"] is None
+        status, after = _request(app, "GET", path + "/A-1")
+        assert after["activity"]["primary_resource_id"] is None
+
+        status, set_again = _request(
+            app,
+            "PATCH",
+            path + "/A-1",
+            {
+                "contract_version": "p6-activity-master-api.v1",
+                "expected_revision": 4,
+                "primary_resource_id": "R-ELECT",
+            },
+        )
+        assert status == "200 OK"
+        assert set_again["activity"]["primary_resource_id"] == "R-ELECT"
+        status, nulled = _request(
+            app,
+            "PATCH",
+            path + "/A-1",
+            {
+                "contract_version": "p6-activity-master-api.v1",
+                "expected_revision": 5,
+                "primary_resource_id": None,
+            },
+        )
+        assert status == "200 OK"
+        assert nulled["activity"]["primary_resource_id"] is None
+    finally:
+        connection.close()
+
+
+def test_activity_primary_resource_refusals_through_the_route(tmp_path):
+    """An id the register does not have, a value that is not an id, and no overflow."""
+    db_path = str(tmp_path / "cubi-activity-primary-resource-refusals.sqlite")
+    app, _repository, connection = _app(db_path=db_path, resource_register=True)
+    try:
+        _seed_root_wbs(app)
+        _seed_resource(connection, "R-ELECT", "Electrical Crew")
+        path = "/api/projects/p1/p6/activities"
+
+        status, error = _request(
+            app,
+            "POST",
+            path,
+            {**ACTIVITY_BASE, "activity_id": "A-BAD", "primary_resource_id": "R-MISSING"},
+        )
+        assert status == "400 Bad Request"
+        assert error["code"] == "P6_ACTIVITY_PRIMARY_RESOURCE_NOT_FOUND"
+        assert _request(app, "GET", path + "/A-BAD")[0] == "404 Not Found"
+
+        status, created = _request(
+            app,
+            "POST",
+            path,
+            {**ACTIVITY_BASE, "activity_id": "A-1", "primary_resource_id": "R-ELECT"},
+        )
+        assert status == "201 Created"
+
+        for value, code in (
+            ("R-MISSING", "P6_ACTIVITY_PRIMARY_RESOURCE_NOT_FOUND"),
+            (7, "INVALID_PRIMARY_RESOURCE_ID"),
+            ("R" * 121, "INVALID_PRIMARY_RESOURCE_ID"),
+        ):
+            status, error = _request(
+                app,
+                "PATCH",
+                path + "/A-1",
+                {
+                    "contract_version": "p6-activity-master-api.v1",
+                    "expected_revision": 1,
+                    "primary_resource_id": value,
+                },
+            )
+            assert status == "400 Bad Request", (value, error)
+            assert error["code"] == code, (value, error)
+            # A refused edit leaves both the stored reference and its revision alone.
+            status, still = _request(app, "GET", path + "/A-1")
+            assert still["activity"]["primary_resource_id"] == "R-ELECT"
+            assert still["activity"]["record_revision"] == 1
+
+        # Whitespace clears rather than being refused: the same rule the cost-account
+        # reference on this record follows, so the field has one symmetric behaviour.
+        status, blanked = _request(
+            app,
+            "PATCH",
+            path + "/A-1",
+            {
+                "contract_version": "p6-activity-master-api.v1",
+                "expected_revision": 1,
+                "primary_resource_id": "   ",
+            },
+        )
+        assert status == "200 OK"
+        assert blanked["activity"]["primary_resource_id"] is None
+        assert blanked["activity"]["record_revision"] == 2
+    finally:
+        connection.close()
+
+
+def test_activity_primary_resource_without_a_resource_register_is_refused(tmp_path):
+    # An unwired register cannot prove the id exists, so the write is refused rather
+    # than storing a reference nobody can resolve.
+    db_path = str(tmp_path / "cubi-activity-primary-resource-unwired.sqlite")
+    app, _repository, connection = _app(db_path=db_path)
+    try:
+        _seed_root_wbs(app)
+        status, error = _request(
+            app,
+            "POST",
+            "/api/projects/p1/p6/activities",
+            {**ACTIVITY_BASE, "activity_id": "A-1", "primary_resource_id": "R-ELECT"},
+        )
+        assert status == "400 Bad Request"
+        assert error["code"] == "P6_RESOURCE_MASTER_UNAVAILABLE"
+    finally:
+        connection.close()
+
+
 def test_checkout_holder_blocks_activity_and_wbs_writes_with_409(tmp_path):
     db_path = str(tmp_path / "cubi-checkout-http.sqlite")
     app, _repository, _connection = _app(db_path=db_path, checkout_holder="u-other")
@@ -1186,3 +1420,177 @@ def test_checkout_holder_blocks_activity_and_wbs_writes_with_409(tmp_path):
     )
     assert status == "409 Conflict"
     assert body["code"] == "PROJECT_CHECKED_OUT_BY_OTHER"
+
+
+def _seed_started_activity(app, *, activity_type="Task Dependent", actual_start="2026-10-05"):
+    """A WBS root plus one activity that satisfies Help's suspend precondition."""
+
+    status, _ = _request(
+        app,
+        "POST",
+        "/api/projects/p1/p6/wbs",
+        {
+            "contract_version": P6_WBS_MASTER_API_VERSION,
+            "wbs_id": "W-ROOT",
+            "parent_kind": "project",
+            "parent_wbs_id": None,
+            "code": "1",
+            "name": "Project Root",
+            "sequence_number": 0,
+        },
+    )
+    assert status == "201 Created"
+    payload = {
+        "contract_version": "p6-activity-master-api.v1",
+        "activity_id": "A-SUS",
+        "name": "Excavate Footings",
+        "activity_type": activity_type,
+        "status": "In Progress",
+        "status_code": "Active",
+        "duration_value": "10",
+        "duration_unit": "working-day",
+        "duration_type": "Fixed Duration & Units",
+        "wbs_id": "W-ROOT",
+    }
+    if actual_start is not None:
+        payload["actual_start"] = actual_start
+    status, created = _request(app, "POST", "/api/projects/p1/p6/activities", payload)
+    assert status == "201 Created", created
+    return "/api/projects/p1/p6/activities/A-SUS"
+
+
+def test_suspend_and_resume_dates_persist_under_revision_control(tmp_path):
+    """Help Ch. 6 printed 16 of 61 (PDF 278): enter a Suspend date, then a Resume date."""
+
+    app, _repo, connection = _app(db_path=str(tmp_path / "cubi-suspend.sqlite"))
+    path = _seed_started_activity(app)
+
+    status, suspended = _request(
+        app,
+        "PATCH",
+        path,
+        {"contract_version": "p6-activity-master-api.v1", "expected_revision": 1, "suspend_date": "2026-10-08"},
+    )
+    assert status == "200 OK", suspended
+    assert suspended["activity"]["suspend_date"] == "2026-10-08"
+    assert suspended["activity"]["resume_date"] is None
+    assert suspended["activity"]["record_revision"] == 2
+
+    # The pair is a partial PATCH field like every other date: an omitted key preserves.
+    status, untouched = _request(
+        app,
+        "PATCH",
+        path,
+        {"contract_version": "p6-activity-master-api.v1", "expected_revision": 2, "name": "Excavate footings"},
+    )
+    assert status == "200 OK", untouched
+    assert untouched["activity"]["suspend_date"] == "2026-10-08"
+
+    status, resumed = _request(
+        app,
+        "PATCH",
+        path,
+        {"contract_version": "p6-activity-master-api.v1", "expected_revision": 3, "resume_date": "2026-10-14"},
+    )
+    assert status == "200 OK", resumed
+    assert (resumed["activity"]["suspend_date"], resumed["activity"]["resume_date"]) == (
+        "2026-10-08",
+        "2026-10-14",
+    )
+
+    # An explicit null clears, and a separate connection proves it is the stored row.
+    status, cleared = _request(
+        app,
+        "PATCH",
+        path,
+        {
+            "contract_version": "p6-activity-master-api.v1",
+            "expected_revision": 4,
+            "suspend_date": None,
+            "resume_date": None,
+        },
+    )
+    assert status == "200 OK", cleared
+    assert cleared["activity"]["suspend_date"] is None
+    assert cleared["activity"]["resume_date"] is None
+
+    connection.commit()
+    persisted = SQLiteActivityMasterRepository(sqlite3.connect(str(tmp_path / "cubi-suspend.sqlite"))).get(
+        BackendScope("t1", "p1", 2), "A-SUS"
+    )
+    assert persisted is not None
+    assert (persisted.suspend_date, persisted.resume_date) == (None, None)
+
+
+def test_suspend_and_resume_refusals_leave_the_stored_pair_alone(tmp_path):
+    app, _repo, _connection = _app(db_path=str(tmp_path / "cubi-suspend-refuse.sqlite"))
+    path = _seed_started_activity(app)
+    base = {"contract_version": "p6-activity-master-api.v1"}
+
+    status, body = _request(
+        app, "PATCH", path, {**base, "expected_revision": 1, "resume_date": "2026-10-09"}
+    )
+    assert status == "400 Bad Request", body
+    assert body["code"] == "RESUME_DATE_WITHOUT_SUSPEND_DATE"
+
+    status, body = _request(app, "PATCH", path, {**base, "expected_revision": 1, "suspend_date": "2026-10-05"})
+    assert status == "400 Bad Request", body
+    assert body["code"] == "SUSPEND_DATE_NOT_AFTER_ACTUAL_START"
+
+    status, body = _request(app, "PATCH", path, {**base, "expected_revision": 1, "suspend_date": "not-a-date"})
+    assert status == "400 Bad Request", body
+    assert body["code"] == "INVALID_SUSPEND_DATE"
+
+    status, stored = _request(
+        app, "PATCH", path, {**base, "expected_revision": 1, "suspend_date": "2026-10-08"}
+    )
+    assert status == "200 OK", stored
+    assert stored["activity"]["record_revision"] == 2
+
+    status, body = _request(
+        app,
+        "PATCH",
+        path,
+        {**base, "expected_revision": 2, "suspend_date": "2026-10-16", "resume_date": "2026-10-15"},
+    )
+    assert status == "400 Bad Request", body
+    assert body["code"] == "RESUME_DATE_NOT_AFTER_SUSPEND_DATE"
+
+    status, reread = _request(
+        app, "PATCH", path, {**base, "expected_revision": 2, "name": "no-op rename"}
+    )
+    assert status == "200 OK", reread
+    assert (reread["activity"]["suspend_date"], reread["activity"]["resume_date"]) == ("2026-10-08", None)
+    assert reread["activity"]["record_revision"] == 3
+
+
+def test_an_activity_without_an_actual_start_cannot_be_suspended(tmp_path):
+    """Help's Note: "The activity must have an actual start date before you can record a suspend date." """
+
+    app, _repo, _connection = _app(db_path=str(tmp_path / "cubi-suspend-nostart.sqlite"))
+    path = _seed_started_activity(app, actual_start=None)
+
+    status, body = _request(
+        app,
+        "PATCH",
+        path,
+        {"contract_version": "p6-activity-master-api.v1", "expected_revision": 1, "suspend_date": "2026-10-08"},
+    )
+    assert status == "400 Bad Request", body
+    assert body["code"] == "SUSPEND_DATE_REQUIRES_ACTUAL_START"
+
+
+def test_suspend_dates_are_refused_on_activity_types_help_excludes(tmp_path):
+    """Help restricts the pair to Task Dependent and Resource Dependent activities."""
+
+    app, _repo, _connection = _app(db_path=str(tmp_path / "cubi-suspend-type.sqlite"))
+    path = _seed_started_activity(app, activity_type="Level of Effort")
+
+    status, body = _request(
+        app,
+        "PATCH",
+        path,
+        {"contract_version": "p6-activity-master-api.v1", "expected_revision": 1, "suspend_date": "2026-10-08"},
+    )
+    assert status == "400 Bad Request", body
+    assert body["code"] == "SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT"

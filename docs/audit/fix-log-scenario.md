@@ -272,7 +272,7 @@ DEC-011 carried **page mounting** as OPEN while the dialog state machine was pro
 by pure-function tests. The mount itself landed in SC-02 (`apps/web/src/main.ts` owns the
 `ScenarioClient`, `workspace-view.ts` offers the `project-row` menu), and the journeys S1–S5
 walk it in a real browser — but nothing drove the dialog's own controls through the page.
-**S4b** does: the default state marks every mergeable activity (printed p.21), Clear All
+**S4b** does: the default state marks every mergeable activity (printed p.22 of 61), Clear All
 empties the marks and disables *Merge Changes* (the client-side mirror of the server's
 `SCENARIO_SELECTION_EMPTY`), Select All restores both, an individual `[data-scenario-mark]`
 toggle moves the Merge state exactly with the mark set, the Activity/Subject-Area switch
@@ -534,7 +534,7 @@ selection only while every *grid-offered* box is marked; the moment the user cle
 exactly those ids. A band with no row can therefore never be sent, so clearing an unrelated checkbox
 silently drops the creation of an added activity or relationship the user was never shown. The
 dialog's default draft marks `selectableActivities(response)` from the same grid, so an invisible
-record is also an unmarkable one (p.21: "all activity check boxes will be marked"). The same
+record is also an unmarkable one (p.22 of 61: "all activity check boxes will be marked"). The same
 `renderGridBody` had the mirror-image bug: it anchored the box to `index === 0`, so in a group whose
 first row is the unmarkable one the band lost its box even though another row of that band *is*
 writable, and under *Group by subject area* every activity after the first in the group had no box at
@@ -726,7 +726,7 @@ rule applies to the sheet rather than to the dialog behind it. Printing delegate
 **p.113's seven operations, each with a named test.** copy →
 `p.113 copy: tab-delimited, banded, and without cell breaks` and
 `a cleared grid copies as nothing marked, and the header stays`; select all → the grid-side default
-asserted at `p.21 default: every mergeable activity check box is marked`; find and find next →
+asserted at `p.22 default: every mergeable activity check box is marked` (SC-21 moved the page; archived evidence logs keep the pre-sweep name); find and find next →
 `p.113 find/find next: case-insensitive, visible only, wrapping, and blank is not a search`;
 print preview → `p.114 output: the file name is safe and the preview carries the document, the
 controls and the named gap`; expand all and collapse all →
@@ -1201,3 +1201,330 @@ record yet**: the Vercel deployment for this branch answered `Deployment rate li
 half of the witness is owed on the next window and is not substituted with a local number. The scenario probe's merge scenarios
 will carry it when that stage runs on this host.
 
+### SC-20 — p.21's six identity fields, taken one at a time: one adds a record, five cannot (test witness, 2026-12-11)
+
+**Why this unit existed.** The clause at corpus **15471-15478** — whose sheet closes with `Copyright … Page 21
+of 61` at **15501** — promises that a change to Project ID, Activity ID, Resource ID, Role ID, Cost Account or
+Price/Unit "will result in new entries being added to the source project". Line 2 had witnessed only the
+Activity ID half of that sentence (the A1000/A1005 example), and the residual analysis of the 61-page chapter
+left the other five unaccounted for. Reading them against the code showed three different situations, not one:
+`activity_id` is excluded from the mergeable field set (`src/construction_pm/scenario_merge.py:216-218`), so a
+rename can only travel the `activity.create` path and Help's two-record outcome is what the product does;
+`cost_account_id` is an ordinary comparable column (`src/construction_pm/scenario_diff.py:155`) whose change
+travels `activity.update` and rewrites the existing source row (`src/construction_pm/scenario_merge.py:972-983`);
+and Resource ID, Role ID and Price/Unit key assignment and expense rows that the difference model never reads,
+because `NOT_COMPARED_DOMAINS` hands those tables to the resource and cost surfaces
+(`src/construction_pm/scenario_diff.py:105-119`). Project ID is excluded as the reflection's own identity
+(`:184-198`, applied at `:779`).
+
+**What changed.** Nothing in the product. The unit adds `tests/test_scenario_identity_fields.py`, which
+measures the three situations instead of asserting the sentence: the Cost Account test runs a real reflection
+edit, a real difference run and a real merge, then pins both the applied value and the fact that the source
+activity ids stayed `A100` and `A110`; the assignment-fields test reads `resources` and `costs` out of the
+**served** contract (`result["coverage"]["not_compared"]`) so the exclusion is stated by the payload rather
+than by this log; the project test first proves the project band reports a field at all (the reflection's own
+description) before asserting that `project_id` is never among them; and every module the file inspects is
+pinned to the checked-out tree, because this host keeps `construction_pm` editable-installed from a second
+clone and a namespace package would otherwise measure the wrong one.
+
+**DEC-018** records the divergence with the same line references, and keeps Help's Activity ID behavior as
+shipped rather than as an exception.
+
+**Witness (measured on the committed head `f101773f0`).** `py -3 -m pytest tests/test_scenario_identity_fields.py` returned **5 pass records, 0 failures, 0 errors, 0 skips** in 15.889 s (junit `tests=5 failures=0 errors=0 skipped=0`, timestamp 2026-12-11T05:48:44.538129+03:30), from a clean worktree at that head. The five: `test_a_changed_cost_account_updates_the_source_activity_itself`, `test_the_activity_id_is_not_a_mergeable_field_at_all`, `test_resource_and_cost_rows_are_outside_the_difference_model`, `test_the_source_project_keeps_its_own_identity_after_a_merge`, `test_activity_master_has_no_column_for_the_p21_assignment_fields`. The Cost Account case is the measured half: after the merge the source still holds exactly `A100` and `A110`, with `A100.cost_account_id` carrying the reflection's new value, so no second record was added; the replay of the stored difference run reports the same row set as the live comparison. The branch then took current main `70f4ca32d` as a parent (`a6d7bdc3c`), because those 125 files include 5 server modules that this unit's tests import through the same package. On that combined tree the same file re-ran from a clean worktree: **5 pass records, 0 failures, 0 errors, 0 skips** in 10.727 s (junit `tests=5 failures=0 errors=0 skipped=0`, timestamp 2026-12-11T12:04:34.545540+03:30), and the scenario family whose helpers it borrows (`test_scenario_diff.py`, `test_scenario_merge.py`, `test_scenario_service.py`) ran with it: **127 records, 0 failures, 0 errors, 0 skips** in 24.703 s. Neither run relies on the installed package: with `PYTHONPATH` pointed at this clone the interpreter resolves `construction_pm.privilege_gates` to `C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc20\src\construction_pm\privilege_gates.py` and, measured in the same command, without it the same interpreter resolves the module to `C:\Users\SAAM FF\Documents\GitHub\consttruction-pm-platform\src\construction_pm\privilege_gates.py` — a second clone. None of main's 125 files touches anything this branch touches (intersection 0), so the merge moves no line the five records assert on.
+
+**What is not claimed.** No browser record: the clause describes data behavior, and the register's p.21 grid
+rows already have their page witness from SC-10 and SC-19. The Cost Account half stays a documented divergence
+until the cost surface itself grows reflection semantics — this unit does not implement a second activity for
+a reclassified cost, and the reason is costed in DEC-018 rather than left implicit.
+
+
+### SC-21 — the default-marked clause prints on p.22 of 61, the Copy column on p.20 (citation sweep, 2026-12-11)
+
+**Why this unit exists.** SC-20's quote check re-ran `audit-help-citations2.py` and three citation/quote pairs still
+disagreed on current main. All three share one shape: the sentence *"By default, if there are any activities with
+changes, all activity check boxes will be marked"* is cited across this surface as **p.21** (and once as **p.20**),
+and the Copy-Baselines sentence as **p.19**. SC-14 applied a footer measurement to the p.24→p.25 drift; this unit
+applies the same method to the selection and creation citations, and to the one place that names a dialog the Help
+never names.
+
+**The measured authority.** In `docs/reference/help/engineering-v26/pages.txt` the `Page 21 of 61` footer sits at
+line **15501** and the `Page 22 of 61` footer at **15554**, so the Note bullet at **15508-15509** — the sentence
+above, quoted verbatim by the tests, the modules and the dialog — is printed **p.22**, not p.21. The genuinely-p.21
+sentences stay p.21 and were not touched: *"check boxes appear in the Merge column for activity rows"*
+(**15492-15493**) and *"You will also need superuser access to the source project"* (**15468**). The `Page 20 of 61`
+footer is at **15450** and the `Page 19 of 61` footer at **15392**, so the Create-Reflection procedure with
+*"mark checkbox(s) in the Copy column of the Copy Baselines dialog box"* (**15418-15424**, the phrase at **15423**)
+is printed **p.20**, while p.19 holds *"A reflection is a copy of a project"* (15355) and the five-step workflow
+(15376-15380) — which is why the ranges *p.19-20* elsewhere are correct and stayed. The CSH wording *"Since all
+check boxes are selected by default"* is at **33857**, under the `Page 113 of 187` footer at **33896**.
+
+**What moved.** 24 rules across 10 files (19 in this pass, 5 in the completeness pass below): `tests/test_scenario_merge.py:270,274`, `tests/test_scenario_diff.py:675,909`,
+`tests/test_scenario_service.py:538`, `src/construction_pm/scenario_merge.py:19,1078`, `src/construction_pm/scenario_diff.py:253`,
+`src/construction_pm/scenario_api.py:22,96`, `apps/web/src/scenario-merge-dialog.ts:7,99`,
+`apps/web/src/scenario-merge-dialog.test.ts:111`, `apps/web/e2e/projects-scenario-e2e.mjs:713,1214,1289`, and
+`docs/audit/fix-log-scenario.md:275,537,729`. Every one is a comment, a docstring, prose, one test **name**, and two
+probe **assertion labels**. `test_scenario_diff.py:909` also lost a term the Help does not print: it cited
+*"Preview Differences"*, which appears nowhere in the corpus; the dialog is the *Preview Changes to Project* dialog
+(corpus 15432).
+
+**What was checked and deliberately left alone.** `scenario_merge.py:203,207,763,818` are **served** strings and their
+pages measure correct — p.113 for the manual-deletion reason, p.21 (15492-15493) with p.112 for the band-without-a-check-box
+reason (p.112 is where the CSH *Preview Changes to Project* entry opens, 33836; the banding sentence it paraphrases is
+printed on p.113, and rewriting a served string is a behavior change this unit refuses to make without a witness), p.21 (15466-15470) with p.25 for the superuser and Exclusive-mode refusals — so this sweep changes no payload
+text and needs no new browser record. The refusal sentence *"if there are any changes to merge"* exists on both p.20
+(15435) and p.21 (15486), so citing p.21 there is right, not drift. `apps/web/src/workspace-administration.ts:4459`
+and the `p.21 step 4` / `p.22 step 2` comments in the financial-period files belong to a different chapter and a
+different page band; they are outside this line's scenario surface and were not touched.
+
+**Gates measured.**
+
+| gate | result |
+| --- | --- |
+| behavior guard (`apply-sweep.py`) | 19/19 rules matched exactly once; the six touched Python files are **AST-identical with docstrings removed**, so no executable line, string literal or assertion moved; all ten files are uniform in both views: 10/10 committed blobs are bare-LF with no CRLF, 10/10 working copies are CRLF with no bare LF (this checkout runs `core.autocrlf=true`), and the sweep left no mixed-ending file |
+| removed-line scan (`git diff -U0 24a3e277c..1bc029b6e`, all nine code files) | with a pattern that also counts `test(` and `it(`, the sweep removes **1** line and adds **1**: `apps/web/src/scenario-merge-dialog.test.ts`'s `test("p.21 default: every mergeable activity check box is ma…` becomes `test("p.22 default: every mergeable activity check box is ma…`. That is the `test-name` rule in *What moved*, and the body of the test is untouched; the two probe assertion labels moved the same way, page token only. The Python-only pattern the sweep used (`assert`/`raise`/`expect`/`def test_`) reports **0**, which is why the pattern is stated with the number. |
+| corpus check (`verify-citations.py`) | **14 rules, 0 failures** — each phrase found at the stated corpus line and the sheet's own footer there is the cited page (9 rules at the first pass, 14 after the completeness pass) |
+| `audit-help-citations2.py` on this tree | `verified_pairs=14, agreeing=14, disagreeing=0` with this row in the tree (11/11/0 over the code files alone, measured before the append; the same script on main reports 10/7/3) |
+| `py -3 -m pytest -q --collect-only` on the three touched test files | **122 tests collected**, with `construction_pm.scenario_merge/.scenario_diff/.scenario_api` resolving inside this worktree's `src/` |
+| full backend suite, `web` leg, typecheck | GitHub CI on this PR's head — recorded in the PR when the legs land; the base head this branch was cut from is 24a3e277c |
+| completeness pass (`enumerate-cites.py` then `apply-sweep2.py`) | 466 `p.NN` cites enumerated over 33 files: 95 quote-checkable and measured against their own footers, 22 flagged and every one inspected by hand, 5 corrected; `verify-citations.py` **14 rules, 0 failures**; `audit-help-citations2.py` **14/14/0**; collect-only still **122 tests** |
+| completeness pass re-run on the merged tree (`1bc029b6e`) | the same checker over the same 33 files: **477 cites** — 99 AGREE, 25 DISAGREE, 171 NO-QUOTE, 182 NOT-IN-CORPUS — against 466 at c9c8e00e8 (95/22/167/182). The 11 added cites and the 3 added disagreements are this row's own prose: it names the old wrong pages while explaining the correction, which is the class the row already discharges below. `verify-citations.py` on this tree still reports **14 rules, 0 failures**, and the three touched test files were **executed** here, not merely collected: **122 records, 0 failures, 0 errors, 0 skips in 22.76 s** (junit `sc21-pytest-combined.xml`, timestamp 2026-12-11T12:15:53.892752+03:30), with `construction_pm.scenario_merge` resolving inside this worktree's `src/`. |
+
+**Completeness pass.** The 19 rules above are the sites one narrow checker could see, so the sweep was re-run
+against the whole surface instead of against that checker: every `p.NN` token in 33 scenario files was
+enumerated, the Help phrase nearest each one was located in `pages.txt`, and the printed page was taken from the
+sheet's own closing footer. Two things came out of it. The first is a second class of error the checker cannot
+represent: the CSH entry *Preview Changes to Project dialog box* **opens** on p.112 of 187 (corpus 33836-33838,
+`Page 112 of 187` footer at 33843), but every field description quoted on this line — "if any changes have been
+made to a project or WBS, these will also be displayed in their respective banding" (33852-33854) and "Select
+All: Marks all check boxes" (33855-33858) — sits after that footer, on **p.113** (footer at 33896). Five cites
+said p.112 while quoting p.113 text, all of them prose: `scenario_diff.py:776,1322` and
+`test_scenario_diff.py:553,618,645`; `apply-sweep2.py` rewrote them under the same AST-identical and CRLF guards,
+and on the code surface the re-enumeration returns no p.112 disagreement: the only three p.112 cites left in code are `src/construction_pm/scenario_diff.py:777`, `src/construction_pm/scenario_merge.py:207`, `tests/test_scenario_http_routes.py:527`, and the checker files all three as NOT-IN-CORPUS (no Help sentence in its window), not as a wrong page. Over the log the same run does report three p.112 DISAGREE lines, all of them inside this row's *Completeness pass* paragraph quoting the old page to explain the correction — so the sentence that used to sit here, that the re-enumeration returns no p.112 disagreement, was measured before this row existed and became false when the row landed. It is replaced by what the run prints.
+
+The second result is negative and belongs on the record: 22 remaining flags were read line by line and
+none is a defect. Six are historical prose that quotes the *old* wrong page to explain the correction
+(`scenario_merge.py:2010,2011`, `test_scenario_merge.py:891`, fix-log 1085/1156 and the SC-21 row itself);
+four are the checker pairing a cite with a different sentence in the same window (p.22 for the baseline copy at
+15534-15536, p.25 for the superuser FAQ at 15687, p.21 for the identity-change note at 15466-15470, p.20 for the
+print-preview steps at 15437-15440 — all measured and correct); the rest are ranges, `pp.22-23`, and page
+mentions that carry no quoted Help sentence. Not one of them was silently accepted: each is named here with the
+corpus line that decides it.
+
+### SC-22 — every cite is paired with its own sentence, or with the corpus line it names (checker + controls, 2026-12-13)
+
+**Why this unit exists.** SC-21 ended with 22 flags that a person had read and cleared, and it named four sites
+where the checker attached one window's sentence to a cite belonging to another:
+`src/construction_pm/scenario_merge.py:1315`, `:1993`, `tests/test_scenario_merge.py:1279`,
+`apps/web/e2e/projects-scenario-e2e.mjs:1554`. A hand-cleared list is an adjudication, not a mechanism: the next
+unit inherits it as folklore. This unit gives the pairing a rule, and proves the rule can still condemn. A checker
+that reports fewer disagreements after being loosened has been loosened, not corrected, so the claim here is
+measured against v2's own rule run over the same tree in the same process.
+
+**What v2 could not see.** Its pairing was positional: one phrase, the first found in a nine-line window, judged
+against every page cite in that window. Its agreement test was monotone in the page number —
+`p_ <= cited <= max(p_, cited_to) and p_ <= cited_to or cited <= p_ <= cited_to` is satisfied by any cite numbered
+*above* the phrase's own page — and running that repair alone with v2's pairing kept (the `v2r` pass) moves
+DISAGREE from 29 to 52: 23 cites were passing arithmetic no cite can fail. And a quote opened on one comment line
+and closed on the next did not exist for a per-line regex, which is the shape of
+`tests/test_scenario_merge.py:1278-1279`.
+
+**What v3 does.** A candidate order per cite (a quote on the cite's own line after it, then before it, then within
+two lines below, then above) instead of one window phrase shared by all. `ANCHOR-AGREE` / `ANCHOR-DISAGREE` /
+`ANCHOR-OUTSIDE`: where a cite names a line of `pages.txt`, the sheet's own footer decides it, and an anchor
+outranks a quotation because it is a direct claim about the file rather than a sentence that may be printed twice;
+this is how `src/construction_pm/scenario_diff.py:777` was finally verified, its p.112 resting on the line at
+33836 and not on any neighbouring prose. `GROUP`, keyed on the *quotation* a set of cites reached — the same
+open-quote/close-quote pair, not the same sentence text — so the bullet that heads "(p.113, p.22, p.23, p.25)"
+over one quote reports its supported member as owner and the rest as grouped, and a correct paragraph three
+hundred lines away cannot excuse a wrong page. A booklet hint read from the cite's own line, after the cite, so a
+neighbour's footer cannot scope it. Quote records taken from the comment-marker-stripped join of the file, so a
+sentence wrapped across comment lines is one phrase.
+
+**The measured census.** `census.txt` in `docs/workspace/evidence/sc22-citation-pairing-2026-12-13`:
+34 files, 494 cites, 26 backticked page strings read as mentions and skipped. v2: AGREE 93,
+DISAGREE 29, OTHER-DOC 4. v3: NO-QUOTE 217, NOT-IN-CORPUS 148, AGREE 59, ANCHOR-AGREE 34, GROUP 25, DISAGREE 11,
+and zero OTHER-DOC, zero AMBIGUOUS, zero ANCHOR-OUTSIDE. 86 of the 494 cites that both rules judge change class
+between them, and the per-cite table is in the same file. ANCHOR-AGREE is 34 and not the 32 an earlier draft of
+this entry wrote: one row comes from `ANCHOR` now reading the bare keyword form (`at line 15665`, `corpus 15542`)
+beside the parenthesised one, which running the previously committed checker and this one side by side over the same
+tree shows moves exactly that row — line 451 above, whose `p.25` rests on "duplicate resources at line 15690",
+which reads `NOT-IN-CORPUS` under the previous checker and `ANCHOR-AGREE` under this one — and
+the other comes from a claim this entry makes about line 1048, verified the same run it was written in.
+The four
+sites SC-21 cleared by hand now clear by rule: `scenario_merge.py:47` reports AGREE on p.113 at 33870 and GROUP on
+the other three with that cite as owner; `test_scenario_merge.py:1279` reports AGREE on p.25 at 15687 through the
+wrapped sentence and GROUP on p.21; `scenario_merge.py:1315` and `:1993` report NOT-IN-CORPUS, because the string
+beside each cite is the dialog's own label and a runtime note rather than Help text — the checker declines instead
+of guessing, and those two page claims remain verified only by SC-21's footer measurement at 15534;
+`projects-scenario-e2e.mjs:1554` reports GROUP with the p.113 menu cite as owner. Two cites v2 could not judge at
+all are now verified by their footers: `tests/test_scenario_diff.py:823` reads ANCHOR-AGREE on p.22 at (15542,
+15544), and `scenario_diff.py:776` reads ANCHOR-AGREE on p.113 at 33852-33854.
+
+**What v4 adds, and what it refuses.** v3 asks a single line who owns an anchor, so a cite whose notation wraps
+gets "nobody". The population was counted before the rule moved (`probe-anchor-gap.py`, output in the evidence
+folder): of the 494 cites, 34 find their anchor on their own line, 24 have one that ownership refuses, 41 sit under
+an anchor on an earlier line of the same paragraph, 40 under one on a later line, and 1 has the anchor's own text
+cut by the break. v4 re-asks the ownership question over the cite's line plus the one line immediately after it,
+and only in that direction. Reading the previous line was built and withdrawn: it moved 26 rows where the
+forward-only rule moves 14, and four of the extra ones were verdicts this log had already read at the sheet —
+among them the footer measurement at line 968 and the cite at `apps/web/src/scenario-merge-dialog.ts:384`. Five
+guards decide whether a following line's notation may testify, each one earned by a row that produced a false
+verdict without it: the neighbour must not open a new structural element (a bullet, a heading, a table row, or a
+numbered item); no full stop, colon, semicolon or exclamation may close the cite's sentence before the anchor is
+reached; an anchor that the break cuts is repaired only when it still opens with its keyword; a copula between the
+anchor and a later cite makes the anchor that cite's predicate; and a `Page N of M` footer phrase in the gap is
+that footer's own measurement. On this tree v4 moves 14 of the 494 cites and every one lands in ANCHOR-AGREE —
+AGREE 56, ANCHOR-AGREE 48, GROUP 23, DISAGREE 10, NOT-IN-CORPUS 144, NO-QUOTE 213 — so no row v3 passed is talked
+out of it, and nothing new turns red. Two of the 14 are the shape this entry called the next checker unit's queue:
+`src/construction_pm/scenario_diff.py:112` ends its line at the word "(corpus" and prints "15542, 15544)" on the
+next, and line 1048's live p.22 rests on the "corpus 15542" the wrap carries down. The cost is named rather than
+buried: the same copula guard refuses line 459's `p.24` a witness it genuinely has, because there the notation is
+written "is at line 15690 = p.25" — the anchor is the predicate of the page that follows it, and taking it for the
+page above convicts a correct line. That row keeps the verdict v3 gives it instead of earning one v4 has not.
+
+**The ten rows that remain, read.** Every one is inside this log; no source, test or e2e file disagrees with
+the sheet. Two classes account for them, and both were read at the sheet rather than argued. Eight rows are narration that
+quotes a page the surface *used* to cite: `:974` (two rows) says content "genuinely p.24" beside a sentence the
+sheet prints on p.25 at 15684; `:1048` (one row) opens the SC-16 paragraph by quoting the wrong page that unit
+moved; `:1245` and `:1246` (five rows) list the
+pages the selection sentence was cited on before it was measured, and that sentence sits at 15508, printed p.22.
+The other two rows are the log's own evidence sitting further back than one line: `:1257` cites p.20 for a
+procedure whose footer sentence ("the `Page 20 of 61` footer is at **15450**") closes two lines earlier, and
+`:1258` does the same with a
+*`p.19-20`* range and a CSH wording the sheet prints under the footer at 33896. `:1048`'s live claim used to be the
+third of that class — its line ended at the word "corpus" and printed `15542, 15544` on the next — and v4 now reads
+it from the line the wrap carries it onto. Both remaining classes are the
+checker refusing to believe prose it cannot reach, not
+a wrong page: each of those footers was re-read from the sheet this round — 15355 and 15392 print p.19, 15418 and
+15450 print p.20, 15501 prints p.21, 15508 and 15554 print p.22, 15684 prints p.25, 33857 and 33896 sit under
+Page 113 of 187 — and none of them is quoted from the row below it. The two artifact classes this entry handed to
+the next checker unit were an anchor whose keyword wraps, which v4 now reads, and an anchor that sits on an earlier
+line of the same paragraph, which v4 refuses on purpose: measured over the 494, 41 cites sit under an earlier
+anchor and the shape is overwhelmingly a footer measurement the sentence argues *from*, so adopting it would
+re-open rows that were read at the sheet.
+
+**The convention that keeps the log out of its own counts.** A page string in backticks is a *mention*: the log
+tabulates `p.23` — 2 the way it tabulates any other string, and the scanner skips it. A page in prose is a *claim*
+and must be able to reach its own evidence, which means writing the corpus line on the same line as the cite, as
+in "p.22 at 15508". This row is written to that rule, and the census above was taken with this row in the file.
+
+**Verification.** Nothing outside `docs/` changed: no product code, no test, no corpus byte, and no existing fix-log
+line was edited. The checker runs beside two gates in the same evidence folder. `check-pairing-controls.py` plants
+sentences in a fixture corpus at known lines under known footers and pins the single verdict each of 31 synthetic
+cites must earn — under `v3` and again under `v4`, so 62 verdicts, 62 passed, 0 failed, and each case is judged on
+its own row rather than on whether a class appears somewhere in the file. Nine cases demand a condemnation under
+`v3`, and ten more cover the window itself under both rules: three shapes v4 must adopt, seven it must refuse, so
+the widening cannot be an excuse to pass everything. `check-controls-mutation.py` then removes one rule
+from the checker at a time and requires that a control goes red: 17 of 17 rules are load-bearing, including the
+off-by-one column in the position map, which no short fixture can see and only the three-hundred-line case catches,
+and the five window guards v4 added. Outputs are `controls.txt` and `mutation.txt`; the two probes that measured
+the population before the rule moved are `probe-anchor-gap.py` and `probe-row-trace.py`, and they resolve the
+checkout from their own path so they run from the folder they are stored in. The claim that the widened keyword
+moves exactly one row is itself gated, not asserted: `check-anchor-widening.py` extracts the checker from `082069f41`
+out of git, runs both over this tree, and exits non-zero unless one and only one row moves and it is the row named
+above (`check-anchor-widening.out`). Every artifact above was then re-run
+after `origin/main` was merged into this branch and came back byte for byte, so the tallies are the merged tree's
+and not a pre-merge snapshot; the merge brought no file this census scans into scope and moved no cite.
+
+### SC-23 — four clauses no unit claimed: the reflection's name, the job service, the grouping correspondence, and Cancel (pins, 2026-12-14)
+
+**Why this unit exists.** Reading the reflections chapter clause by clause against the tree, four clauses had
+no cite pointing at them from anywhere: the naming rule of "Create a Reflection" (p.19, corpus 15383-15385),
+the job-service note printed under it (p.20, corpus 15411-15414), the Subject Area grouping's correspondence
+note (p.22, corpus 15510-15513), and the Cancel clause of "Merge the changes" (p.23, corpus 15570-15571).
+Everything else in the chapter is already claimed and pinned — the After-merging refusal, the `.xer` refusal,
+the superuser and checked-out and Exclusive-mode rules, the two Group Changes By orders, the default-marked
+note, Select All and Clear All, and the server-side promise that a preview writes nothing. This unit claims
+the four, with pins that run in CI, and names the two places where the product and the sheet do not read the
+same: DEC-019 and DEC-020 in `SCENARIO_SERVICE_DECISION_REGISTER.md`, both DOCUMENTED DIVERGENCE, both
+BLOCKED on the owner's ruling with both options costed, neither treated as decided.
+
+**The name: kept whole, with an increment appended (p.19, corpus 15383-15385).** Help prints, under "Create a
+Reflection": "The reflection you create will have the same name as the source project with an incremental
+number appended to it." Three reflections of Tower Block A created in one session therefore have to read
+"Tower Block A - Reflection 1", "Tower Block A - Reflection 2" and "Tower Block A - Reflection 3": the source
+name survives whole and the increment distinguishes them, which is the clause's own two halves. The suffix's
+exact wording is where the sheet and the product stop agreeing — the clause names an appended number, the
+product appends the word "Reflection" in front of it — and that gap is DEC-019, costed both ways, blocked on
+the owner. The pin (`test_p19s_naming_rule_keeps_the_source_name_and_appends_an_increment`,
+`tests/test_scenario_service.py`) asserts three creations in one session and their derived identities
+(`-R1`, `-R2`, `-R3`), so the keep half and the increment half are both load-bearing in CI, and the suffix
+wording is asserted as the product's own behaviour while DEC-019 is blocked.
+
+**The job service: an EPPM-scoped note, recorded out of scope (p.20, corpus 15411-15414).** The sheet prints, under the same procedure, a note that begins "When connected to a P6 EPPM
+database:" and goes on: "P6 Professional uses a job service to create the reflection", so the user "can carry
+on working while the reflection is created in the background", and "To see the progress of the job, choose
+Tools, Job Status." CUBI's `create_reflection` is synchronous: the call returns the finished reflection or an
+error, there is no background creation, and the product has no Job Status surface to point at. That is the
+mode the note excludes by its own first words — the Professional-against-Professional case, where the
+reflection is created while the user waits — so no behaviour is missing and no test is added. The clause is
+claimed here as a scope record rather than a pin: the note is answered by the architecture it is scoped
+outside of, and inventing a job-service mock to pin an EPPM promise would be a test of nothing this product
+does.
+
+**The grouping correspondence: one mark state, two orders (p.22, corpus 15510-15513).** The sheet's note says
+"Marking or clearing an activity check box in the Activity grouping has a corresponding affect in the Subject
+Area grouping even though the check boxes are not available." — "affect" is the sheet's own spelling. The
+correspondence half is an invariant of the dialog's state and is now pinned: a clear made while the Subject
+Area radio button is marked reads back unchanged when the order switches to Activity, a mark made under
+Activity survives the switch back, and a clear under either grouping clears the other (the pin titled
+`p.22's correspondence: a mark made under one grouping carries to the other`, in
+`apps/web/src/scenario-merge-dialog.test.ts`). The availability half is where the sheet and the product
+diverge: the note says the
+check boxes are not available outside the Activity grouping, while SC-10's pin gives every activity in the
+group its own box under both groupings. That gap is DEC-020, costed both ways — keeping the boxes costs the
+letter of the sentence, taking the boxes away costs SC-10's pin, which this unit will not weaken — and it is
+BLOCKED on the owner's ruling.
+
+**Cancel: the clause is a promise about writes (p.23, corpus 15570-15571).** Under "Merge the changes" the
+sheet prints: "If for whatever reason, you decide not to merge the changes in the Reflection into the Source
+project, click Cancel and no changes will be made to the source project." The clause names its control and
+promises no write follows it, so the pin is a write detector, not a label check: the dialog is mounted over a
+fake document (the same shape `mountHost()` builds in `workspace-remote-exchange.test.ts`, extended to the
+global `document` and the dialog element), the real `ScenarioClient` sits over a recording transport, and a
+click on the footer's `data-scenario-action="cancel"` button — Help's own "Cancel" label in the English
+footer, "لغو" in the Persian one — must leave the recording transport with zero calls while the dialog comes
+off the screen and `onClosed` fires exactly once. The negative is worth its zero only if the detector can go
+red, so the control test clicks the primary button in the same harness and requires exactly one POST, to
+`/api/projects/preview-rps-01-R1/scenario/merge`; without that control a detector that could not observe
+writes would pass the Cancel pin forever.
+
+**An instrument finding, measured and left unfixed here: the checker's quotes are line-ending-sensitive at
+both edges.** The SC-22 census recorded two rows at `docs/audit/fix-log-scenario.md:1048` as DISAGREE; on
+this branch's fresh checkout those two rows read NO-QUOTE, and the cause is not content but line endings. The
+blob in git is LF; this host checks out with `core.autocrlf=true`, so every fresh worktree reads the file
+CRLF, and `quote_records` keeps the carriage returns inside quote content while the quote regex caps that
+content at 220 characters. The quote those rows rest on is 219 characters of text; the two embedded carriage
+returns make it 221, the record drops, and the cites fall back to NO-QUOTE because the per-line fallback
+cannot see a wrapped quote. Normalizing CRLF to LF on read restores the record and the two DISAGREE verdicts,
+byte for byte. The same seam cuts the other way: in `apps/web/src/scenario-difference-report.ts` two short
+quotes (24 and 25 characters counting their carriage returns) fail the quote regex's 25-character floor once
+the returns stop counting, their marks re-pair with the quotes behind them, and a cascade of over-long
+dropped matches eats the record the `p.114` cite at `:702` rests on — so that cite reads AGREE only on a CRLF
+checkout and NO-QUOTE on the blob's own bytes. Three rows move between the two reads, exactly those, and no
+others (measured row by row over the whole census). This unit's census is therefore taken with reads
+normalized to LF — the bytes git stores and Linux CI runs — and the difference against SC-22's committed
+census is stated in the evidence folder rather than absorbed: this unit's new anchor rows arrive, and the
+one AGREE that only CRLF produced is withdrawn as contaminated. The checker itself is SC-22's committed
+artifact and its widening gate compares two checker blobs over one tree; changing the read here would make
+that gate compare two read modes instead of one rule, so the fix is left to a tooling unit with both seams
+named.
+
+**Verification (measured on this tree, 2026-12-14).** The scenario family — `tests/test_scenario_diff.py`,
+`tests/test_scenario_http_routes.py`, `tests/test_scenario_identity_fields.py`, `tests/test_scenario_merge.py`,
+`tests/test_scenario_merge_concurrency.py`, `tests/test_scenario_postgres_runs.py`,
+`tests/test_scenario_source_links.py`, `tests/test_scenario_service.py` — passes 165 tests in 93.86 s. The
+dialog pin's file passes 26 tests under `tsx --test`, `tsc --noEmit` is clean, and the full client suite runs
+green end to end: `tsc -p tsconfig.test.json` clean, `tsx --test src/*.test.ts` 2143 passed and 0 failed in
+196.5 s, `node --test preview-server.test.mjs` 16 passed in 2.0 s — the same legs CI's `typecheck (apps/web)`
+runs. The checker gates over this tree: the widening gate sees 505 rows under both the previous checker blob
+and the working copy and moves exactly one row, the SC-22 row at `docs/audit/fix-log-scenario.md:451`; the
+pairing controls pass 31 of 31; the mutation gate detects all 17 mutants. The census
+(`docs/workspace/evidence/sc23-unclaimed-clauses-2026-12-14/census.py`, reads normalized to the blob's LF)
+counts 505 cites with 28 code-span mentions skipped, and against SC-22's committed census the delta is
+exactly this unit: eleven new anchor-agree rows — the four clause claims of this entry, each cited from its
+summary line and its section heading, the two dialog pin titles, and the service test's naming docstring —
+and the one AGREE the CRLF read produced is withdrawn as contaminated, that cite landing NO-QUOTE on the
+blob bytes where it now sits. GROUP 25, DISAGREE 11 and NOT-IN-CORPUS 148 are unchanged row for row; the
+rows that change verdict between raw and normalized reads are exactly the three named in census.txt section
+2. The byte-level proof of the line-ending hazard is `crlf-read-hazard.txt` beside the census.

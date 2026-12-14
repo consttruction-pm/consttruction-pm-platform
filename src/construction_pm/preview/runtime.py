@@ -418,6 +418,7 @@ from construction_pm.p6_user_defined_field_values_repository import (
     P6UserDefinedFieldValueApplicationService,
     SQLiteP6UserDefinedFieldValueRepository,
 )
+from construction_pm.p6_workspace_presentation import ACTIVITY_PRESENTATION_FIELD_IDS
 from construction_pm.project_schedule_settings_repository import (
     ProjectScheduleSettings,
     SQLiteProjectScheduleSettingsRepository,
@@ -636,7 +637,12 @@ class PreviewRepositories:
         rate_service = P6ResourceRateApplicationService(rates, transaction_manager)
         settings = SQLiteProjectScheduleSettingsRepository(connection)
         fields = SQLiteP6FieldRegistryRepository(connection)
-        field_service = P6FieldRegistryApplicationService(fields, transaction_manager)
+        layouts = SQLiteP6LayoutRepository(connection)
+        field_service = P6FieldRegistryApplicationService(
+            fields,
+            transaction_manager,
+            presentation_initializer=lambda scope: backfill_curated_fields(fields, scope),
+        )
         formula_definitions = SQLiteP6FormulaDefinitionRepository(connection)
         formula_definition_service = P6FormulaDefinitionApplicationService(
             formula_definitions, transaction_manager
@@ -654,7 +660,6 @@ class PreviewRepositories:
         mapping_service = P6MappingRegistryApplicationService(
             mappings, transaction_manager
         )
-        layouts = SQLiteP6LayoutRepository(connection)
         codes = SQLiteP6CodeRepository(connection)
         code_service = P6CodeApplicationService(codes, transaction_manager)
         code_assignments = SQLiteP6CodeAssignmentRepository(connection)
@@ -888,6 +893,33 @@ def seed_presentation(repositories: PreviewRepositories, scope: BackendScope) ->
             },
         )
     )
+
+
+def backfill_curated_fields(fields, scope: BackendScope) -> None:
+    """Add the curated fields a project was seeded without; never rewrite its layout.
+
+    The preview seeds the catalogue only when a project is created, so a database written
+    before an id joined ``CURATED_FIELD_IDS`` serves a registry that lacks it, and the
+    Columns dialog can offer no such column -- the field is persisted and served in the
+    read model, yet unreachable from the table. Production avoids that by passing
+    ``ensure_project_presentation`` as the service's ``presentation_initializer``; this is
+    the same idea scoped to the catalogue, so an existing demo project gains only what it
+    is missing and its persisted column order stays untouched.
+
+    The presentation set joins the curated set here rather than being seeded through
+    ``ensure_project_presentation`` itself: RES-006's Primary Resource pair lives in
+    ``ACTIVITY_PRESENTATION_FIELD_IDS``, and taking the whole initializer would also
+    install the default layout over a demo project's saved column order, which is exactly
+    what this function exists to avoid.
+    """
+
+    seeded = {entry.field.field_id for entry in fields.list_fields(scope, REGISTRY_VERSION)}
+    wanted = tuple(dict.fromkeys((*CURATED_FIELD_IDS, *ACTIVITY_PRESENTATION_FIELD_IDS)))
+    missing = tuple(field_id for field_id in wanted if field_id not in seeded)
+    if missing:
+        fields.ensure_catalog(
+            scope, REGISTRY_VERSION, tuple(get_field(field_id) for field_id in missing)
+        )
 
 
 PREVIEW_INTERCHANGE_FORMAT = P6MappingFormat.PRIMAVERA_XML
@@ -1681,6 +1713,10 @@ class PreviewWorkspaceReadProvider:
     formula_column_service: object | None = None
     wbs_repository: object | None = None
     relationship_repository: object | None = None
+    # RES-006: the resource register behind the preview store, so the workspace read can
+    # resolve an activity's Primary Resource id to its name instead of reporting the id
+    # under a name column.
+    resource_repository: object | None = None
 
     def read(
         self,
@@ -1708,6 +1744,7 @@ class PreviewWorkspaceReadProvider:
                 schedule_facts_provider=self.schedule_facts_provider,
                 wbs_repository=self.wbs_repository,  # type: ignore[arg-type]
                 relationship_repository=self.relationship_repository,  # type: ignore[arg-type]
+                resource_repository=self.resource_repository,  # type: ignore[arg-type]
             )
             return provider.read(scope, auth_context=auth_context)
         provider = PersistedWorkspaceReadProvider(
@@ -1717,6 +1754,7 @@ class PreviewWorkspaceReadProvider:
             formula_column_service=self.formula_column_service,  # type: ignore[arg-type]
             schedule_facts_provider=self.schedule_facts_provider,
             wbs_by_activity=self.store.wbs_for(scope.tenant_id, scope.project_id),
+            resource_repository=self.resource_repository,  # type: ignore[arg-type]
         )
         return provider.read(scope, auth_context=auth_context)
 
@@ -1981,6 +2019,7 @@ def open_preview_runtime(
         formula_column_service=repositories.formula_column_service,
         schedule_facts_provider=facts_provider,
         store=store,
+        resource_repository=repositories.resources,
     )
     workspace_service = WorkspaceControlRoomReadService(
         legacy_workspace_provider, policy
@@ -1994,6 +2033,7 @@ def open_preview_runtime(
         store=store,
         wbs_repository=repositories.wbs,
         relationship_repository=repositories.relationships,
+        resource_repository=repositories.resources,
     )
     workspace_v2_service = WorkspaceControlRoomReadService(
         canonical_workspace_provider, policy
@@ -2381,6 +2421,25 @@ def open_preview_runtime(
         issue_api.create(issue, auth_context=context, occurred_at=occurred_at)
         return issue.issue_id
 
+    def _threshold_issue_deleter(tenant_id, project_id, issue_id, *, context, occurred_at):
+        # The cascade runs inside the threshold delete's own PROJECT_WRITE check
+        # (threshold_application._authorize_write), the same permission the issue
+        # delete verb enforces. The register matches on tenant + project + issue
+        # id — the scope's project_revision only labels reads — so the stored
+        # record is resolved first and deleted at its own record revision.
+        scope = BackendScope(tenant_id, project_id, 0)
+        current = repositories.issues.get(scope, issue_id)
+        if current is None:
+            return False
+        repositories.issues.delete(
+            scope,
+            issue_id,
+            expected_revision=current.record_revision,
+            actor_id=context.user_id,
+            occurred_at=occurred_at,
+        )
+        return True
+
     threshold_api = ThresholdAPI(
         ThresholdApplicationService(
             repositories.thresholds,
@@ -2390,6 +2449,7 @@ def open_preview_runtime(
                 repositories.issues, repositories.cost, repositories.budget
             ),
             _threshold_issue_writer,
+            _threshold_issue_deleter,
         )
     )
     risk_api = RiskAPI(

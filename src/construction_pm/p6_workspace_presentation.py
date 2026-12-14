@@ -49,6 +49,10 @@ ACTIVITY_PRESENTATION_FIELD_IDS: tuple[str, ...] = (
     "activity.planned_finish",
     "activity.actual_start",
     "activity.actual_finish",
+    # PRO-004: Help's Tip on the suspend/resume page says these dates "can show as
+    # columns", and a column can only be offered if it is in the curated catalogue.
+    "activity.suspend_date",
+    "activity.resume_date",
     "activity.remaining_duration",
     "activity.duration_percent_complete",
     "activity.early_start",
@@ -58,6 +62,17 @@ ACTIVITY_PRESENTATION_FIELD_IDS: tuple[str, ...] = (
     "activity.total_float",
     "activity.free_float",
     "activity.is_critical",
+    # RES-006. Help Ch. 3 "Primary Resources", printed page 49 of 66 (PDF 171): "P6
+    # Professional allows you to assign primary resources to activities. An activity's
+    # primary resource is typically the resource who is responsible for coordinating an
+    # activity's work." The activity's own Details General tab carries the field: Ch. 16
+    # "General tab - Activity Details" opens on printed page 27 of 79 and its "Primary
+    # Resource: The name of the selected activity's primary resource." line is on printed
+    # page 28 of 79 (PDF 764). The acceptance clause asks for it in the table too, which
+    # is only possible while both registry entries are in the seeded catalogue: the name
+    # resolves through the register, the id is what the editor writes.
+    "activity.primary_resource",
+    "activity.primary_resource_id",
 )
 
 
@@ -76,11 +91,23 @@ def ensure_project_presentation(
     """
 
     scope.validate()
-    if not field_repository.list_fields(scope, registry_version):
+    # Additive, not first-write-wins: a project seeded before the curated set grew must
+    # gain only the fields it lacks, otherwise a field added to the catalogue later is
+    # unreachable for every existing project -- the Columns dialog never offers it, and
+    # "can show as columns" is untestable for the projects that already exist.
+    seeded = {
+        entry.field.field_id for entry in field_repository.list_fields(scope, registry_version)
+    }
+    missing = tuple(
+        field_id
+        for field_id in ACTIVITY_PRESENTATION_FIELD_IDS
+        if field_id not in seeded
+    )
+    if missing:
         field_repository.ensure_catalog(
             scope,
             registry_version,
-            tuple(get_field(field_id) for field_id in ACTIVITY_PRESENTATION_FIELD_IDS),
+            tuple(get_field(field_id) for field_id in missing),
         )
     try:
         existing_layout = layout_repository.get(

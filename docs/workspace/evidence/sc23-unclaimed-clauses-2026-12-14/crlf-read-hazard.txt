@@ -1,0 +1,60 @@
+SC-23 — the checker's reads are line-ending-sensitive (byte-level proof)
+======================================================================
+
+What the checker does on read
+-----------------------------
+enumerate-cites3.py reads every scanned file with open(path, "rb").read().decode("utf-8", "replace")
+(its lines 157 and 559). The bytes are not normalized: a checkout that smudges LF to CRLF hands the
+checker different text for the same git blob. The QUOTE regex ["]([^""]{25,220})["] (straight or
+curly delimiters) counts the carriage returns inside the quote content, so CRLF inflation changes
+which quotes exist, and with them the verdicts that rest on those quotes.
+
+This host runs core.autocrlf=true. docs/audit/fix-log-scenario.md measures, on this branch:
+
+  git blob at HEAD (LF)   138,566 bytes
+  working checkout        147,953 bytes   (1,511 CR bytes = one per line; 1,512 LF-split lines)
+
+git hash-object cannot see the difference: it applies the same clean filter the commit does, so the
+hashes agree while the bytes do not.
+
+Edge 1 — the long edge (fix-log-scenario.md:1048, two rows)
+-----------------------------------------------------------
+The Keep-reflection quote those two cites rest on is 219 characters of text on the LF read (measured
+with the checker's own QUOTE regex against the same bytes; 0 CRs inside). Under CRLF the same quote
+content carries 2 carriage returns: 221 characters, one over the regex's 220 cap. The record never
+forms on the CRLF read, the per-line has_quote fallback cannot see a wrapped quote, and the two rows
+fall to NO-QUOTE. On the LF read the record forms and the rows read DISAGREE — the class the SC-22
+census recorded.
+
+Edge 2 — the short edge and the cascade (scenario-difference-report.ts:702, one row)
+------------------------------------------------------------------------------------
+Two quotes in apps/web/src/scenario-difference-report.ts are 24 and 25 characters counting their
+carriage returns (the content spans (558,52)-(559,21) and (662,45)-(664,14) of the CRLF text). Under
+LF they fall under the regex's 25 floor and stop matching. finditer then re-pairs the surrounding
+marks: an over-span match (dropped by quote_records when e[0]-s[0] > 2) swallows the (702,36)-(703,45)
+record, and the cite at :702 p.114 reads NO-QUOTE on LF but AGREE on CRLF — an AGREE produced only by
+the checkout's line endings. SC-23 treats that AGREE as contaminated; the census records the row as
+NO-QUOTE, which is what the stored bytes produce.
+
+Measured blast radius
+---------------------
+Exactly 3 rows in the whole tree change verdict between the two reads. census.txt section 2 names
+them: the two fix-log-scenario.md:1048 p.22 rows (NO-QUOTE on CRLF, DISAGREE on LF) and
+scenario-difference-report.ts:702 p.114 (AGREE on CRLF, NO-QUOTE on LF). No other row moves; the
+census's section 2 is the reproduction.
+
+Method chosen for SC-23's census
+--------------------------------
+The bytes git stores are LF and Linux CI runs those bytes, so census.py takes the census with
+CRLF->LF normalized reads — the blob's own text — and reports the CRLF reading beside it instead of
+absorbing it. The runner wraps the checker's own open() calls and changes nothing else, and it is
+checkout-independent: any host reproduces the same census.
+
+Why the checker is not fixed in this unit
+-----------------------------------------
+check-anchor-widening.py is a two-checker gate: it runs the previous checker blob (082069f41) and the
+working copy over one tree and requires their difference to be exactly the one SC-22 widening row.
+Normalizing the read inside enumerate-cites3.py would change the working copy's read and turn that
+gate into a comparison of two read modes instead of two judge rules. The fix — normalize on read, or
+read as text with universal newlines — belongs in a tooling unit that can re-baseline the widening
+gate deliberately. Until then the hazard is documented here and the census method compensates.

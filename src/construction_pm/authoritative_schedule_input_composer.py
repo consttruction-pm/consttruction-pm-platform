@@ -473,6 +473,26 @@ class AuthoritativeScheduleInputComposer:
                         "MILESTONE_RESOURCE_ASSIGNMENT_UNSUPPORTED:"
                         f"{item.activity_id}:{milestone_assignments[0].assignment_id}"
                     )
+            if raw_activity_type == ActivityType.WBS_SUMMARY.value:
+                # Help Ch.5, "Define activity types", printed page 6 of 68 (PDF page
+                # 200): "You cannot assign resources that drive activity dates to WBS
+                # summary activities." A WBS Summary's dates are the rollup of its
+                # members, so a driving assignment would silently compete with that
+                # rollup. A nondriving assignment is allowed through: it never drives
+                # dates, and it is ignored by leveling (Ch.6 index 302: "WBS Summary
+                # activities are ignored during the leveling process"). A NULL flag is
+                # not an assertion that the assignment drives, and the placement core
+                # refuses NULL on its own; nothing here coerces it into either value.
+                driving_on_summary = [
+                    assignment
+                    for assignment in assignments_by_activity.get(item.activity_id, [])
+                    if assignment.is_driving is True
+                ]
+                if driving_on_summary:
+                    raise ScheduleInputCompositionError(
+                        "WBS_SUMMARY_DRIVING_RESOURCE_UNSUPPORTED:"
+                        f"{item.activity_id}:{driving_on_summary[0].assignment_id}"
+                    )
             activity_wbs_id = item.wbs_id
             activity_wbs_ancestry: tuple[str, ...] = ()
             if activity_wbs_id is not None:
@@ -782,6 +802,8 @@ class AuthoritativeScheduleInputComposer:
                         actual_finish=self._date_value(item.actual_finish, field_name="actual_finish", activity_id=item.activity_id),
                         remaining_duration=remaining_duration_value,
                         remaining_start=self._date_value(item.remaining_start, field_name="remaining_start", activity_id=item.activity_id),
+                        suspend_date=self._date_value(item.suspend_date, field_name="suspend_date", activity_id=item.activity_id),
+                        resume_date=self._date_value(item.resume_date, field_name="resume_date", activity_id=item.activity_id),
                         percent_complete=item.percent_complete,
                         percent_complete_type=item.percent_complete_type,
                         expected_finish=self._date_value(item.expected_finish, field_name="expected_finish", activity_id=item.activity_id),
@@ -861,6 +883,20 @@ class AuthoritativeScheduleInputComposer:
             ):
                 raise ScheduleInputCompositionError(
                     "LEVEL_OF_EFFORT_CONSTRAINT_UNSUPPORTED:"
+                    f"{constraint.activity_id}"
+                )
+            if (
+                activity_type_by_id.get(constraint.activity_id)
+                is ActivityType.WBS_SUMMARY
+            ):
+                # The same sentence of Help Ch.5, "Define activity types", printed page 6
+                # of 68 (PDF page 200): "You cannot apply constraints to Level of Effort
+                # and WBS Summary activities." p6_constraint_api refuses the write for
+                # both types already; this is the snapshot-side net, which is what keeps a
+                # summary row persisted before that rule from rolling up a date the
+                # reference product says cannot exist.
+                raise ScheduleInputCompositionError(
+                    "WBS_SUMMARY_CONSTRAINT_UNSUPPORTED:"
                     f"{constraint.activity_id}"
                 )
 

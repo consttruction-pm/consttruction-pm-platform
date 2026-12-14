@@ -21,6 +21,7 @@ All paths assume they are run from the audit working directory with the reposito
 | `analyze-stage1.mjs` | joins the batch suite log with the isolated per-spec logs and the specs' own JSON artifacts, extracts scenario-level PASS/FAIL/SKIP, and attributes each failure to a test-side or product cause | `stage1-status.tsv/.json/.md` |
 | `build-key-matrix.mjs` | joins `help-key-register.tsv` (Help side) with `cubi-shortcut-catalogue.tsv` (static side) and every runtime probe, assigns one of the six audit statuses per row, and emits the keyboard matrix | `matrix-keys.tsv`, `matrix-keys.md`, `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.{tsv,md}` |
 | `build-search-matrix.mjs` | regenerates the shortcut-search deliverable from the newest `search-<pass>-c<chunk>.json` per pass, pairing each query with its translation (and each chord with its case variant) so a verdict states which stage measured it; the file was hand-maintained before, which is how the pre-fix stage31 numbers survived two later passes | `CUBI_V26_SHORTCUT_SEARCH_MATRIX_2026-12-01.{tsv,md}` |
+| `preflight-witness-hooks.mjs` | static pre-flight for any `apps/web/e2e/*-v26.mjs` witness: extracts the selectors, `data-*` pairs, command ids and API paths the harness asserts and checks each against `apps/web/src/*.ts` and the Python route modules, so a hook that a merge renamed is found before the RAM window rather than as a scenario failure inside it. Interpolated attributes (`data-desktop-menu="${menu.id}"`) are matched on their value token, and a branch inside an OR selector is satisfied when any sibling resolves | console tally, exit 0 green / 1 stale / 2 unusable |
 
 ## Reproduce
 
@@ -49,6 +50,9 @@ node build-search-matrix.mjs                # writes CUBI_V26_SHORTCUT_SEARCH_MA
 bash "$WORK/run-isolated.sh" e2e-isolated/specs.txt
 node analyze-stage1.mjs            # writes stage1-status.tsv/.json/.md
 node build-stage1-doc.mjs          # writes docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.{md,tsv}
+
+# before any witness window: does the harness still describe the merged sources?
+node preflight-witness-hooks.mjs ../../../../apps/web/e2e/reports-cascade-v26.mjs   # exit 1 = do not run it yet
 ```
 
 `analyze-stage1.mjs` carries a `SPEC_ATTR` table: five scripts are attributed by reading the
@@ -64,6 +68,12 @@ measured verdict in the divergence column, so nothing is quietly rewritten as if
 
 ## Known instrument limits (recorded, not hidden)
 
+* `preflight-witness-hooks.mjs` proves that a harness talks about things that exist; it proves nothing
+  about whether the product behaves the way the row claims. A reference can resolve and the scenario can
+  still fail, so a green pre-flight never entitles a matrix row to move — only a witnessed run does. The
+  corpus is `apps/web/src/**/*.ts` minus `*.test.ts` plus the Python route modules, matched on literal
+  substrings and path segments, so a string assembled at runtime from pieces that never appear together
+  reads as stale; those cases are decided by reading the harness line, not by editing the checker.
 * `probe-v2.mjs` writes each phase's JSON immediately, so a crashed phase still leaves partial
   evidence; `*-DONE.json` distinguishes a complete pass from a backfilled one.
 * The login flow strips `?lang=` (`/app` redirect), so a locale can only be pinned through the

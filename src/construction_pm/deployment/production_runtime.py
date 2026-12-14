@@ -1392,6 +1392,9 @@ class ProductionRuntime:
             schedule_facts_provider=published_schedule_facts,
             wbs_repository=wbs_repository,
             relationship_repository=relationship_repository,
+            # RES-006: resolves an activity's stored Primary Resource id to its register
+            # name for the workspace grid (see PersistedWorkspaceReadProvider).
+            resource_repository=resource_repository,
         )
         workspace_read_service = WorkspaceControlRoomReadService(
             workspace_provider, policy
@@ -1894,6 +1897,22 @@ class ProductionRuntime:
             issue_api.create(issue, auth_context=context, occurred_at=occurred_at)
             return issue.issue_id
 
+        def _threshold_issue_deleter(tenant_id, project_id, issue_id, *, context, occurred_at):
+            # Same cascade as the preview runtime: inside the threshold delete's
+            # PROJECT_WRITE check, resolve then delete at the record's revision.
+            scope = BackendScope(tenant_id, project_id, 0)
+            current = issue_repository.get(scope, issue_id)
+            if current is None:
+                return False
+            issue_repository.delete(
+                scope,
+                issue_id,
+                expected_revision=current.record_revision,
+                actor_id=context.user_id,
+                occurred_at=occurred_at,
+            )
+            return True
+
         threshold_api = ThresholdAPI(
             ThresholdApplicationService(
                 threshold_store,
@@ -1905,6 +1924,7 @@ class ProductionRuntime:
                 # preview-only store.
                 ProjectMetricReader(issue_repository, cost_store, budget_store),
                 _threshold_issue_writer,
+                _threshold_issue_deleter,
             )
         )
         # Calendar masters, snapshots, work hours and exceptions are durable,

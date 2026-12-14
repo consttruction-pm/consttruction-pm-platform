@@ -145,7 +145,6 @@ const R = {
   // shipped too - Report Groups and Batch Reports hold stored contracts and
   // their rows run dialogs - so their reasons are gone with the dead rows.
   publish: reason("Publishing writes to an external target; this deployment exposes no publishing endpoint", "انتشار به مقصدی بیرونی می‌نویسد؛ این محیط پایانهٔ انتشار ارائه نمی‌دهد"),
-  findNext: reason("Find Next needs the current result set; use Find in the activity table", "یافتن مورد بعدی به نتیجهٔ فیلتر جاری نیاز دارد؛ از یافتن در جدول فعالیت استفاده کنید"),
   admin: reason("Requires the project administrator role", "به نقش مدیر پروژه نیاز دارد"),
   activitiesWindow: reason("Switch to the Activities window to use this command", "برای استفاده از این فرمان به پنجرهٔ فعالیت‌ها بروید"),
   layout: reason("This project has no saved layout to write", "این پروژه چیدمان ذخیره‌شده‌ای برای نوشتن ندارد"),
@@ -225,6 +224,15 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // rail button runs it instead of sitting disabled.
   cmd("project.set-default", { en: "Set Default Project", fa: "تنظیم پروژهٔ پیش‌فرض" }, "project", ["project"], run("project.set-default"), { tooltip: { en: "Open this project first in this browser", fa: "این پروژه را نخستین بازشدنی در همین مرورگر می‌کند" } }),
   cmd("project.interchange", { en: "Import / Export", fa: "ورود / خروجی" }, "exchange", ["project-tools", "tools", "project"], run("project.interchange")),
+  // Help v26 pages.txt:2832 and :2849 document File > Check In and File > Check Out as the two
+  // wizard launches, and pages.txt:4033/4062/4066 put both on the Action toolbar under
+  // "File > Check In" / "File > Check Out". The rail buttons run the same commands the menu rows do,
+  // which open the Ch.13 wizard in workspace-remote-exchange.ts; the wizard itself decides whether a
+  // project is open or already leased, so these rows are not pre-disabled. Persian reuses the
+  // checkout glossary the General tab already ships (bootstrap-labels.ts:293 "قفل کردن" /
+  // :294 "باز کردن قفل") instead of inventing a second word for the same lease.
+  cmd("project.check-out", { en: "Check Out", fa: "قفل کردن" }, "lock", ["project-tools", "tools"], run("file.check-out"), { tooltip: { en: "Start the Check Out wizard", fa: "ویزارد Check Out را باز می‌کند" } }),
+  cmd("project.check-in", { en: "Check In", fa: "باز کردن قفل" }, "unlock", ["project-tools", "tools"], run("file.check-in"), { tooltip: { en: "Start the Check In wizard", fa: "ویزارد Check In را باز می‌کند" } }),
   // Help chapter 2 puts "Baselines" on the Project Toolbar and in the Project
   // menu. The baseline surface is real: workspace-cost.ts renders the stored
   // baselines and the capture form that POSTs /p6/baselines/capture, main.ts reads
@@ -362,13 +370,15 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("display.collapse-to", { en: "Collapse To", fa: "بستن تا" }, "collapseTo", ["display", "critical-check"], run("view.collapse-to"), { windows: chartWindows, disabledReason: whenWindow(chartWindows, (context) => (context.capabilities.hasWbs && context.capabilities.groupByWbs ? null : R.wbsGroup)) }),
   cmd("display.fullscreen", { en: "Full Screen", fa: "تمام‌صفحه" }, "fullscreen", ["display"], { kind: "fullscreen" }),
 
-  // Right rail — Find.
-  cmd("find.find", { en: "Find", fa: "یافتن" }, "find", ["find"], run("edit.find"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly) }),
-  // Help v26 gives Find Next its own command (Alt+E, N and F3) and the CUBI
-  // desktop shell now runs it: the button steps through the filtered result set
-  // instead of being parked as unavailable, and it is only greyed when there are
-  // no activities to step through.
-  cmd("find.next", { en: "Find Next", fa: "یافتن مورد بعدی" }, "right", ["find"], run("edit.find-next"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
+  // Right rail — Find. Help v26 gives both rows of this family the window column `All`
+  // (pages.txt:3011-3015 and 3026-3029, printed p.30), and Edit > Find "search[es] for a value you
+  // specify in the active window", so neither button is parked on the schedule any more.
+  cmd("find.find", { en: "Find", fa: "یافتن" }, "find", ["find"], run("edit.find")),
+  // Help v26 gives Find Next its own command (Alt-E, N and F3, pages.txt:2090 and 5070) and binds it
+  // to "the search criteria you previously entered in the Find dialog box". CUBI runs it against the
+  // remembered criteria of whichever window is active; when the window has no remembered Find the
+  // command opens Help's dialog box instead of doing nothing, so the button never needs a reason.
+  cmd("find.next", { en: "Find Next", fa: "یافتن مورد بعدی" }, "right", ["find"], run("edit.find-next")),
 
   // Right rail — Dictionaries. Activity codes have a canonical service in this
   // deployment (/p6/codes plus /p6/code-assignments) and are maintained in the

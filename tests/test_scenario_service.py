@@ -467,6 +467,39 @@ def test_names_and_ids_are_derived_and_stay_unique(harness: Harness) -> None:
     assert second["reflection"]["name"] == "Tower Block A - Reflection 2"
 
 
+def test_p19s_naming_rule_keeps_the_source_name_and_appends_an_increment(harness: Harness) -> None:
+    """Pin p.19's naming rule (corpus 15384-15385) across three creations.
+
+    Help prints, under "Create a Reflection": "The reflection you create will have the same
+    name as the source project with an incremental number appended to it." (corpus 15384-15385,
+    sheet footer `Page 19 of 61` at 15392). Three reflections of Tower Block A created in one
+    session must therefore read "Tower Block A - Reflection 1", "Tower Block A - Reflection 2"
+    and "Tower Block A - Reflection 3": the source name survives whole and the increment is
+    appended. The suffix wording is DEC-019 (DOCUMENTED DIVERGENCE, BLOCKED on the owner's
+    ruling) — the clause names an appended increment and the product appends " - Reflection N"
+    — so this pin asserts the product's own behaviour and the clause's keep-and-append half,
+    not the literal suffix. The `-R1`/`-R2`/`-R3` identity is derived from the same increment.
+    """
+    session_id = harness.sign_in("author-1", ("project_admin",))
+    _seed_source(harness, session_id)
+
+    names: list[str] = []
+    ids: list[str] = []
+    for _ in range(3):
+        result = harness.service.create_reflection(session_id, SOURCE, now=harness.clock())
+        ids.append(result["scenario"]["project_id"])
+        stored = harness.store.get_for_tenant(PREVIEW_TENANT_ID, result["scenario"]["project_id"])
+        assert stored is not None
+        names.append(stored.name)
+
+    assert names == [
+        "Tower Block A - Reflection 1",
+        "Tower Block A - Reflection 2",
+        "Tower Block A - Reflection 3",
+    ]
+    assert ids == [f"{SOURCE}-R1", f"{SOURCE}-R2", f"{SOURCE}-R3"]
+
+
 def test_caller_supplied_identity_is_honoured_and_collisions_refused(
     harness: Harness,
 ) -> None:
@@ -535,7 +568,7 @@ def test_unknown_or_unsupported_dialog_options_are_refused(harness: Harness) -> 
 def test_selected_baselines_are_copied_and_the_others_are_not(
     harness: Harness,
 ) -> None:
-    """Help p.19: the Copy column of the Copy Baselines dialog decides.
+    """Help p.20 of 61: the Copy column of the Copy Baselines dialog decides.
 
     A reflection must hold exactly the baselines the caller marked, with their
     activity values, under the reflection's own scope.

@@ -1,0 +1,375 @@
+{
+  "contract": "cubi-thresholds-v26.v1",
+  "baseUrl": "http://127.0.0.1:4193",
+  "gitHead": "bd96103741931165e697c0d398ed0c448af2b2c0",
+  "testedCodeSha": "bd9610374",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-14T03:50:57.591Z",
+  "thresholdId": "E2E-TH-MXMQJ9UM",
+  "expenseWarningId": "E2E-THEXP-MXMQJ9UM-WARN",
+  "expenseIssueId": "E2E-THEXP-MXMQJ9UM-ISSUE",
+  "knownGaps": [
+    {
+      "id": "d2-monitor-raises-on-disabled",
+      "detail": "Help 16889-16890 says 'no issues are generated' for a disabled threshold. The engine answers 400 THRESHOLD_INACTIVE instead of silently skipping the run (decision D2, owner's call still open); the window surfaces the code in the notice. The Help clause itself holds: no run is stored and no issue is generated while disabled."
+    }
+  ],
+  "scenarios": [
+    {
+      "thresholds": 0,
+      "id": "01",
+      "name": "فهرست آستانهٔ خالی و کنترل ساخت برای Planner نمایش داده می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T03:51:30.783Z"
+    },
+    {
+      "row": {
+        "id": "E2E-TH-MXMQJ9UM",
+        "name": "E2E expense ceiling",
+        "subject": "Cost",
+        "parameter": "Actual expenses (USD)",
+        "bounds": "— / 100",
+        "levels": "10 / 50",
+        "manager": "preview-planner",
+        "status": "Enabled",
+        "wireStatus": "active",
+        "wireRevision": "1",
+        "editorOptions": null,
+        "selected": true,
+        "edit": true,
+        "remove": true
+      },
+      "stored": {
+        "contract_version": "p6-threshold-api.v1",
+        "threshold_id": "E2E-TH-MXMQJ9UM",
+        "name": "E2E expense ceiling",
+        "monitoring_subject": "cost",
+        "parameter": "expense_actual_total",
+        "currency": "USD",
+        "lower_threshold": null,
+        "upper_threshold": "100",
+        "warning_level": "10",
+        "issue_level": "50",
+        "responsible_manager": "preview-planner",
+        "status": "active",
+        "revision": 1
+      },
+      "id": "02",
+      "name": "آستانهٔ هزینه با کران بالا، سطوح هشدار و مسئله و نسخهٔ ۱ ساخته می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T03:51:35.926Z"
+    },
+    {
+      "runs": [
+        {
+          "sequence": 1,
+          "observed": "0 USD",
+          "level": "Normal",
+          "issue": "—",
+          "occurred": "2026-12-14T03:51:36.719624+00:00"
+        }
+      ],
+      "id": "03",
+      "name": "پایش اول مقدار واقعی صفر را عادی ثبت می‌کند و اجرای شمارهٔ ۱ را می‌سازد",
+      "status": "pass",
+      "at": "2026-12-14T03:51:38.936Z"
+    },
+    {
+      "run": {
+        "sequence": 2,
+        "observed": "120 USD",
+        "level": "Warning",
+        "issue": "—",
+        "occurred": "2026-12-14T03:51:39.824523+00:00"
+      },
+      "id": "04",
+      "name": "هزینهٔ ۱۲۰ دلاری با عبور از کران بالا سطح هشدار ایجاد می‌کند",
+      "status": "pass",
+      "at": "2026-12-14T03:51:41.711Z"
+    },
+    {
+      "run": {
+        "sequence": 3,
+        "observed": "320 USD",
+        "level": "Issue",
+        "issue": "THR-E2E-TH-MXMQJ9UM-R3",
+        "occurred": "2026-12-14T03:51:42.486622+00:00"
+      },
+      "issue": {
+        "issue_id": "THR-E2E-TH-MXMQJ9UM-R3",
+        "title": "Threshold breached: E2E expense ceiling",
+        "description": "Threshold E2E-TH-MXMQJ9UM (expense_actual_total) observed 320 against upper 100; level issue.",
+        "issue_type": "cost",
+        "status": "open",
+        "priority": "high",
+        "owner": "preview-planner",
+        "responsible_manager": "preview-planner",
+        "date_identified": "2026-12-14",
+        "due_date": null,
+        "wbs_id": null,
+        "activity_id": null,
+        "document_refs": [],
+        "resolution_note": null,
+        "record_revision": 1,
+        "created_at": "2026-12-14T03:51:42.486622+00:00",
+        "updated_at": "2026-12-14T03:51:42.486622+00:00"
+      },
+      "id": "05",
+      "name": "هزینهٔ ۲۰۰ دلاری سطح مسئله را عبور می‌دهد و یک مسئلهٔ واقعی با شناسهٔ اجرا می‌سازد",
+      "status": "pass",
+      "at": "2026-12-14T03:51:44.665Z"
+    },
+    {
+      "run": {
+        "sequence": 4,
+        "observed": "320 USD",
+        "level": "Issue",
+        "issue": "—",
+        "occurred": "2026-12-14T03:51:45.128383+00:00"
+      },
+      "id": "06",
+      "name": "پایش تکراری در همان سطح مسئله، مسئلهٔ تکراری نمی‌سازد",
+      "status": "pass",
+      "at": "2026-12-14T03:51:46.810Z"
+    },
+    {
+      "runs": 4,
+      "history": [
+        "created · revision 1 · preview-planner · 2026-12-14T03:51:33.906911+00:00"
+      ],
+      "id": "07",
+      "name": "اجراهای تغییرناپذیر و تاریخچهٔ تعریف در پنل جزئیات خوانده می‌شوند",
+      "status": "pass",
+      "at": "2026-12-14T03:51:47.646Z"
+    },
+    {
+      "row": {
+        "id": "E2E-TH-MXMQJ9UM",
+        "name": "E2E expense ceiling",
+        "subject": "Cost",
+        "parameter": "Actual expenses (USD)",
+        "bounds": "— / 2000",
+        "levels": "10 / 50",
+        "manager": "preview-planner",
+        "status": "Enabled",
+        "wireStatus": "active",
+        "wireRevision": "2",
+        "editorOptions": null,
+        "selected": true,
+        "edit": true,
+        "remove": true
+      },
+      "staleStatus": 409,
+      "id": "08",
+      "name": "ویرایش با نسخهٔ جاری ذخیره می‌شود و نوشتن کهنه ۴۰۹ برمی‌گرداند",
+      "status": "pass",
+      "at": "2026-12-14T03:51:52.085Z"
+    },
+    {
+      "filtered": 1,
+      "empty": 0,
+      "id": "09",
+      "name": "صافی‌های موضوع، پارامتر، وضعیت و جستجو روی فهرست اعمال می‌شوند",
+      "status": "pass",
+      "at": "2026-12-14T03:51:57.110Z"
+    },
+    {
+      "row": {
+        "id": "E2E-TH-MXMQJ9UM",
+        "name": "E2E expense ceiling",
+        "subject": "Cost",
+        "parameter": "Actual expenses (USD)",
+        "bounds": "— / 2000",
+        "levels": "10 / 50",
+        "manager": "preview-planner",
+        "status": "Enabled",
+        "wireStatus": "active",
+        "wireRevision": "2",
+        "editorOptions": null,
+        "selected": false,
+        "edit": true,
+        "remove": true
+      },
+      "runs": 4,
+      "history": 2,
+      "id": "10",
+      "name": "پس از بارگذاری کامل صفحه، تعریف، اجراها و نسخه حفظ می‌شوند",
+      "status": "pass",
+      "at": "2026-12-14T03:52:07.031Z"
+    },
+    {
+      "options": [
+        {
+          "text": "Disabled",
+          "value": "inactive",
+          "selected": false
+        },
+        {
+          "text": "Enabled",
+          "value": "active",
+          "selected": true
+        }
+      ],
+      "id": "11",
+      "name": "دوبار کلیک واقعی روی ستون Status ویرایشگر را با Disabled/Enabled باز می‌کند",
+      "status": "pass",
+      "at": "2026-12-14T03:52:08.497Z"
+    },
+    {
+      "row": {
+        "id": "E2E-TH-MXMQJ9UM",
+        "name": "E2E expense ceiling",
+        "subject": "Cost",
+        "parameter": "Actual expenses (USD)",
+        "bounds": "— / 2000",
+        "levels": "10 / 50",
+        "manager": "preview-planner",
+        "status": "Disabled",
+        "wireStatus": "inactive",
+        "wireRevision": "3",
+        "editorOptions": null,
+        "selected": true,
+        "edit": true,
+        "remove": true
+      },
+      "refused": {
+        "code": "THRESHOLD_INACTIVE",
+        "retryable": false,
+        "message_key": "error.request.invalid",
+        "available_actions": []
+      },
+      "issues": [
+        "THR-E2E-TH-MXMQJ9UM-R3"
+      ],
+      "id": "12",
+      "name": "انتخاب Disabled وضعیت را غیرفعال می‌کند و تاریخچه دست‌نخورده می‌ماند",
+      "status": "pass",
+      "at": "2026-12-14T03:52:10.981Z"
+    },
+    {
+      "row": {
+        "id": "E2E-TH-MXMQJ9UM",
+        "name": "E2E expense ceiling",
+        "subject": "Cost",
+        "parameter": "Actual expenses (USD)",
+        "bounds": "— / 2000",
+        "levels": "10 / 50",
+        "manager": "preview-planner",
+        "status": "Disabled",
+        "wireStatus": "inactive",
+        "wireRevision": "3",
+        "editorOptions": null,
+        "selected": false,
+        "edit": true,
+        "remove": true
+      },
+      "id": "13",
+      "name": "پس از بارگذاری کامل پنجره، Disabled ذخیره‌شده می‌ماند",
+      "status": "pass",
+      "at": "2026-12-14T03:52:18.920Z"
+    },
+    {
+      "row": {
+        "id": "E2E-TH-MXMQJ9UM",
+        "name": "E2E expense ceiling",
+        "subject": "Cost",
+        "parameter": "Actual expenses (USD)",
+        "bounds": "— / 2000",
+        "levels": "10 / 50",
+        "manager": "preview-planner",
+        "status": "Enabled",
+        "wireStatus": "active",
+        "wireRevision": "4",
+        "editorOptions": null,
+        "selected": true,
+        "edit": true,
+        "remove": true
+      },
+      "run": {
+        "sequence": 5,
+        "observed": "320 USD",
+        "level": "Normal",
+        "issue": "—",
+        "occurred": "2026-12-14T03:52:20.546516+00:00"
+      },
+      "id": "14",
+      "name": "انتخاب Enabled آستانه را دوباره فعال می‌کند و پایش از سر گرفته می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T03:52:21.497Z"
+    },
+    {
+      "createStatus": 403,
+      "monitorStatus": 403,
+      "id": "15",
+      "name": "نقش Viewer فقط می‌خواند: بدون کنترل نوشتن و پاسخ مستقیم 403",
+      "status": "pass",
+      "at": "2026-12-14T03:52:29.841Z"
+    },
+    {
+      "innerWidth": 1280,
+      "innerHeight": 720,
+      "direction": "rtl",
+      "heading": "آستانه‌های پروژه",
+      "statusLabel": "فعال",
+      "toolbar": {
+        "x": 50,
+        "y": 184,
+        "width": 1172,
+        "height": 39
+      },
+      "panel": {
+        "x": 50,
+        "y": 184,
+        "width": 1172,
+        "height": 311.6875
+      },
+      "table": {
+        "x": 50,
+        "y": 260.21875,
+        "width": 1172,
+        "height": 78.09375
+      },
+      "rows": 1,
+      "runs": 5,
+      "id": "16",
+      "name": "فهرست آستانه در 1280×720 فارسی، راست‌به‌چپ و بدون بریدگی رندر می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T03:52:39.767Z"
+    },
+    {
+      "remaining": 0,
+      "readStatus": 404,
+      "issuesBefore": [
+        "THR-E2E-TH-MXMQJ9UM-R3"
+      ],
+      "issuesAfter": [],
+      "id": "17",
+      "name": "حذف آستانه داده‌های تاریخی مسئلهٔ تولیدشده را هم پاک می‌کند و خواندن بعدی ۴۰۴ است",
+      "status": "pass",
+      "at": "2026-12-14T03:52:43.469Z"
+    }
+  ],
+  "screenshots": [
+    "01-empty-register.png",
+    "02-created-threshold.png",
+    "03-normal-run.png",
+    "04-warning-run.png",
+    "05-issue-run.png",
+    "06-repeat-issue-run.png",
+    "07-runs-and-history.png",
+    "08-edited-and-stale-conflict.png",
+    "09-filtered-register.png",
+    "10-persisted-after-reload.png",
+    "11-status-editor-open.png",
+    "12-status-disabled.png",
+    "13-disabled-after-reload.png",
+    "14-re-enabled-and-resumed.png",
+    "15-viewer-denied.png",
+    "16-thresholds-1280x720-fa.png",
+    "17-deleted-threshold.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-14T03:52:43.469Z"
+}

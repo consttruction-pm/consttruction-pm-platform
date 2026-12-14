@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import type { ScenarioMergeResponse } from "./scenario-api.js";
+import { ScenarioClient } from "./scenario-api.js";
 import {
   afterMergingUnavailableReason,
   carriesCheckBox,
@@ -17,6 +19,7 @@ import {
   mergeTransactionUnavailableReason,
   mergeRequest,
   menuEntryReason,
+  mountScenarioMergeDialog,
   nothingToMergeReason,
   postMergeInstructions,
   postMergeNotice,
@@ -108,7 +111,7 @@ const grid = [
   gridRow({ activity_id: "", entity_id: "E-9", field: "calendar_id", merge_selectable: false, marked: false, will_apply: false, status: "Not in Reflection" }),
 ];
 
-test("p.21 default: every mergeable activity check box is marked", () => {
+test("p.22 default: every mergeable activity check box is marked", () => {
   const draft = createScenarioMergeDraft(response(grid));
 
   assert.equal(draft.group_by, "activity");
@@ -341,6 +344,41 @@ test("subject-area grouping gives every activity in the group its own box", () =
   assert.deepEqual([...boxed].sort(), ["A-1", "A-2", "A-4"]);
 });
 
+// SC-23: the sheet's Subject Area correspondence note is an invariant of the mark state itself,
+// whatever the grouping shows (corpus 15510-15513).
+test("p.22's correspondence: a mark made under one grouping carries to the other (corpus 15510-15513)", () => {
+  // Help prints under the Subject Area grouping: "Marking or clearing an activity check box in the
+  // Activity grouping has a corresponding affect in the Subject Area grouping even though the check
+  // boxes are not available." (corpus 15510-15513, sheet footer `Page 22 of 61` at 15554; the
+  // "affect" typo is Help's own.) The clause has two halves. The availability half is DEC-020
+  // (DOCUMENTED DIVERGENCE, BLOCKED on the owner's ruling): Help leaves the check boxes unavailable
+  // outside the Activity grouping, while the pin above gives every activity in the group its own
+  // box under both groupings. The correspondence half is what this pin asserts: the mark lives on
+  // the activity, never on the grouping, so a clear under one grouping reads identically under the
+  // other the moment the order switches.
+  const grouped = setGroupBy(createScenarioMergeDraft(response(grid)), "subject_area");
+
+  // Marking under the Subject Area grouping carries back to the Activity grouping.
+  const clearedInSubjectArea = toggleActivityMark(response(grid), grouped, "A-1");
+  assert.deepEqual(markedActivities(response(grid), clearedInSubjectArea), ["A-2"]);
+  assert.deepEqual(
+    markedActivities(response(grid), setGroupBy(clearedInSubjectArea, "activity")),
+    ["A-2"],
+  );
+
+  // And the other direction: a mark made under the Activity grouping survives the switch.
+  const backInActivity = setGroupBy(clearedInSubjectArea, "activity");
+  const remarked = toggleActivityMark(response(grid), backInActivity, "A-1");
+  assert.deepEqual(
+    markedActivities(response(grid), setGroupBy(remarked, "subject_area")),
+    ["A-1", "A-2"],
+  );
+
+  // Clearing under one grouping clears the other: one state, two orders.
+  const clearedEverywhere = clearAllActivities(setGroupBy(remarked, "subject_area"));
+  assert.deepEqual(markedActivities(response(grid), setGroupBy(clearedEverywhere, "activity")), []);
+});
+
 // SC-11: the p.113 Display menu is the same seven commands in the reference's order, and the
 // ones that cannot act say why instead of doing nothing.
 const ui = scenarioDialogLabels("en");
@@ -539,4 +577,256 @@ test("a merged reflection is answered in words, and p.23's advice is in them (G5
   assert.deepEqual(postMergeInstructions("en", legacy), [
     "Open and schedule the source project after merging changes (G57535-02 p.23).",
   ]);
+});
+
+// SC-23: the sheet's Cancel clause — "click Cancel and no changes will be made to the source project"
+// (corpus 15570-15571). The guarantee is about writes, so the pin runs the real ScenarioClient
+// over a recording transport and reads the call list.
+
+class FakeTransport implements ApiTransport {
+  calls: Array<{ method: string; path: string; request?: unknown }> = [];
+  responses: ApiResult<unknown>[] = [];
+  async get<T>(path: string, context: ProjectContext): Promise<ApiResult<T>> {
+    this.calls.push({ method: "GET", path });
+    return this.next<T>();
+  }
+  async post<I, O>(path: string, request: I, context: ProjectContext, idempotencyKey?: string): Promise<ApiResult<O>> {
+    this.calls.push({ method: "POST", path, request });
+    return this.next<O>();
+  }
+  private next<T>(): ApiResult<T> {
+    const item = this.responses.shift();
+    if (!item) throw new Error("TEST_RESPONSE_MISSING");
+    return item as ApiResult<T>;
+  }
+}
+
+type FakeEl = {
+  tag: string;
+  dataset: Record<string, string>;
+  textContent: string;
+  removed: boolean;
+  remove: () => void;
+  closest: (selector: string) => FakeEl | null;
+};
+
+type FakeDialog = {
+  className: string;
+  dataset: Record<string, string>;
+  innerHTML: string;
+  open: boolean;
+  removed: boolean;
+  setAttribute: (name: string, value: string) => void;
+  addEventListener: (type: string, listener: (event: unknown) => void) => void;
+  fire: (type: string, target: FakeEl | null) => void;
+  querySelector: (selector: string) => FakeEl | null;
+  querySelectorAll: (selector: string) => FakeEl[];
+  close: () => void;
+  remove: () => void;
+  showModal: () => void;
+  contains: (node: unknown) => boolean;
+};
+
+const camelize = (name: string): string =>
+  name.replace(/-([a-z0-9])/g, (_match, letter: string) => letter.toUpperCase());
+
+/** The data-attribute selectors the dialog's click chain and lookups actually use. */
+function dataSelector(selector: string): { key: string; value?: string } | null {
+  const match = /^\[data-([a-z-]+)(?:=(['"])(.*?)\2)?\]$/.exec(selector);
+  if (!match) return null;
+  return { key: camelize(match[1]), value: match[3] };
+}
+
+function makeFakeEl(tag: string, dataset: Record<string, string>): FakeEl {
+  const el: FakeEl = {
+    tag,
+    dataset,
+    textContent: "",
+    removed: false,
+    remove: () => {
+      el.removed = true;
+    },
+    closest: (selector) => {
+      const want = dataSelector(selector);
+      if (!want) return null;
+      if (!Object.prototype.hasOwnProperty.call(el.dataset, want.key)) return null;
+      if (want.value !== undefined && el.dataset[want.key] !== want.value) return null;
+      return el;
+    },
+  };
+  return el;
+}
+
+/**
+ * Enough DOM to mount the modal dialog: the markup is parsed into elements carrying their
+ * data-attribute identity (the cache-by-signature shape of mountHost() in
+ * workspace-remote-exchange.test.ts), and the dialog's own listeners fire on demand.
+ */
+function mountDialogHarness(): {
+  dialog: FakeDialog;
+  html: () => string;
+  documentListeners: { added: string[]; removed: string[] };
+  restore: () => void;
+} {
+  const documentListeners = { added: [] as string[], removed: [] as string[] };
+  const listeners = new Map<string, (event: unknown) => void>();
+  const parse = (): FakeEl[] => {
+    const elements: FakeEl[] = [];
+    const tagRe = /<([a-z0-9]+)\b([^>]*)>/gi;
+    let tag: RegExpExecArray | null;
+    while ((tag = tagRe.exec(dialog.innerHTML))) {
+      const attrs = tag[2] ?? "";
+      const dataset: Record<string, string> = {};
+      const attrRe = /(?:^|\s)(data-[a-z-]+)(?:="([^"]*)")?/gi;
+      let attr: RegExpExecArray | null;
+      while ((attr = attrRe.exec(attrs))) dataset[camelize(attr[1].slice(5))] = attr[2] ?? "";
+      if (Object.keys(dataset).length) elements.push(makeFakeEl(tag[1].toLowerCase(), dataset));
+    }
+    return elements;
+  };
+  const select = (selector: string): FakeEl[] => {
+    const want = dataSelector(selector);
+    if (!want) return [];
+    return parse().filter(
+      (el) =>
+        Object.prototype.hasOwnProperty.call(el.dataset, want.key) &&
+        (want.value === undefined || el.dataset[want.key] === want.value),
+    );
+  };
+  const dialog: FakeDialog = {
+    className: "",
+    dataset: {},
+    innerHTML: "",
+    open: false,
+    removed: false,
+    setAttribute: () => undefined,
+    addEventListener: (type, listener) => listeners.set(type, listener),
+    fire: (type, target) => listeners.get(type)?.({ target }),
+    querySelector: (selector) => select(selector)[0] ?? null,
+    querySelectorAll: (selector) => select(selector),
+    close: () => {
+      dialog.open = false;
+      listeners.get("close")?.({ target: null });
+    },
+    remove: () => {
+      dialog.removed = true;
+    },
+    showModal: () => {
+      dialog.open = true;
+    },
+    contains: () => true,
+  };
+  const fakeDocument = {
+    querySelectorAll: () => [],
+    createElement: (tag: string): unknown => {
+      if (tag === "dialog") return dialog;
+      throw new Error(`TEST_UNEXPECTED_CREATE_${tag.toUpperCase()}`);
+    },
+    body: { append: () => undefined },
+    addEventListener: (type: string) => documentListeners.added.push(type),
+    removeEventListener: (type: string) => documentListeners.removed.push(type),
+  };
+  const globals = globalThis as { document?: unknown };
+  const previous = globals.document;
+  globals.document = fakeDocument;
+  return {
+    dialog,
+    html: () => dialog.innerHTML,
+    documentListeners,
+    restore: () => {
+      globals.document = previous;
+    },
+  };
+}
+
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+const drain = async (rounds = 6): Promise<void> => {
+  for (let index = 0; index < rounds; index += 1) await settle();
+};
+
+test("p.23's Cancel clause closes the dialog without a single write (corpus 15570-15571)", () => {
+  // Help prints under "Merge the changes": "If for whatever reason, you decide not to merge the
+  // changes in the Reflection into the Source project, click Cancel and no changes will be made
+  // to the source project." (corpus 15570-15571, sheet footer `Page 23 of 61` at 15610.) The
+  // clause names the control ("click Cancel") and promises no write follows, so the pin is a
+  // write detector: the real ScenarioClient over a recording transport must see zero calls after
+  // the footer's Cancel button is clicked — one call is the bug this sentence forbids.
+  const transport = new FakeTransport();
+  const harness = mountDialogHarness();
+  try {
+    const closed: string[] = [];
+    mountScenarioMergeDialog({
+      response: response(grid),
+      locale: "en",
+      canWrite: true,
+      client: new ScenarioClient(transport),
+      context: { tenant_id: "tenant-1", project_id: "preview-rps-01", revision: 7 },
+      onClosed: () => closed.push("closed"),
+    });
+    // The footer carries Help's own label, and the label is the thing the clause tells the
+    // operator to click.
+    assert.ok(
+      harness.html().includes('data-scenario-action="cancel" data-scenario-cancel>Cancel</button>'),
+      "the footer's cancel button is labelled Cancel",
+    );
+
+    const cancel = harness.dialog.querySelector('[data-scenario-action="cancel"]');
+    assert.ok(cancel, "the rendered dialog exposes the cancel button");
+    harness.dialog.fire("click", cancel);
+
+    assert.equal(harness.dialog.removed, true, "Cancel takes the dialog off the screen");
+    assert.deepEqual(closed, ["closed"], "onClosed fires exactly once");
+    assert.deepEqual(transport.calls, [], "Cancel performs no request at all");
+  } finally {
+    harness.restore();
+  }
+
+  // The Persian footer carries its own label; the clause's control is localized, not renamed.
+  const persian = mountDialogHarness();
+  try {
+    mountScenarioMergeDialog({
+      response: response(grid),
+      locale: "fa",
+      canWrite: true,
+      client: new ScenarioClient(transport),
+      context: { tenant_id: "tenant-1", project_id: "preview-rps-01", revision: 7 },
+    });
+    assert.ok(
+      persian.html().includes('data-scenario-action="cancel" data-scenario-cancel>لغو</button>'),
+      "the Persian footer labels the same control",
+    );
+  } finally {
+    persian.restore();
+  }
+});
+
+test("the merge control proves the write detector can go red", async () => {
+  // The negative above is only worth its zero because this control turns the detector red: the
+  // same mount, the same harness, a click on the primary button, and the recording transport
+  // must see the one POST the merge is. Without it a detector that cannot observe writes would
+  // pass the Cancel pin forever.
+  const transport = new FakeTransport();
+  transport.responses.push({ ok: true, data: response(grid, "run-2") });
+  const harness = mountDialogHarness();
+  try {
+    const merged: number[] = [];
+    mountScenarioMergeDialog({
+      response: response(grid),
+      locale: "en",
+      canWrite: true,
+      client: new ScenarioClient(transport),
+      context: { tenant_id: "tenant-1", project_id: "preview-rps-01", revision: 7 },
+      onMerged: () => merged.push(1),
+    });
+    const mergeButton = harness.dialog.querySelector('[data-scenario-action="merge"]');
+    assert.ok(mergeButton, "the rendered dialog exposes the merge button");
+    harness.dialog.fire("click", mergeButton);
+    await drain();
+    assert.equal(merged.length, 1, "a successful merge answers through onMerged");
+  } finally {
+    harness.restore();
+  }
+  assert.equal(transport.calls.length, 1, "a merge click is exactly one request");
+  assert.equal(transport.calls[0]?.method, "POST");
+  assert.equal(transport.calls[0]?.path, "/api/projects/preview-rps-01-R1/scenario/merge");
 });

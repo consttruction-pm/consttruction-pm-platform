@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from enum import Enum
 
+from .activity_suspend_resume import suspend_resume_violation
+
 
 class PercentCompleteType(str, Enum):
     DURATION = "DURATION"
@@ -117,6 +119,11 @@ class Activity:
     actual_finish: date | None = None
     remaining_duration: int | None = None
     remaining_start: date | None = None
+    # P6 records an interruption of progress as two whole days on the activity itself. Help's
+    # dictionary (printed p.4 of 68) defines them and the Activity Details Status tab (printed p.16 of
+    # 61) is where they are entered; the rules are written once in ``activity_suspend_resume``.
+    suspend_date: date | None = None
+    resume_date: date | None = None
     percent_complete: float | None = None
     percent_complete_type: PercentCompleteType = PercentCompleteType.DURATION
     expected_finish: date | None = None
@@ -172,6 +179,24 @@ class Activity:
             raise ValueError("actual_finish requires actual_start")
         if self.actual_start is not None and self.actual_finish is not None and self.actual_finish < self.actual_start:
             raise ValueError("actual_finish must not precede actual_start")
+        if self.suspend_date is not None and (
+            not isinstance(self.suspend_date, date) or isinstance(self.suspend_date, datetime)
+        ):
+            raise TypeError("suspend_date must be a date or None")
+        if self.resume_date is not None and (
+            not isinstance(self.resume_date, date) or isinstance(self.resume_date, datetime)
+        ):
+            raise TypeError("resume_date must be a date or None")
+        if self.suspend_date is not None or self.resume_date is not None:
+            violation = suspend_resume_violation(
+                actual_start=self.actual_start,
+                actual_finish=self.actual_finish,
+                suspend_date=self.suspend_date,
+                resume_date=self.resume_date,
+                activity_type=self.activity_type,
+            )
+            if violation is not None:
+                raise ValueError(f"suspend/resume dates break P6 semantics: {violation}")
         if self.remaining_duration is not None:
             if isinstance(self.remaining_duration, bool) or not isinstance(self.remaining_duration, int):
                 raise TypeError("remaining_duration must be an integer working-day value or None")

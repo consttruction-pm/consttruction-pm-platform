@@ -923,3 +923,753 @@ resolution the way it was taught K133. The re-point moved the head citations to 
 `capturedAt` those rows carry still named the earlier rehearsal run (`13:03:58Z`), so the six places
 that said it now say the run's own timestamp `16:11:20Z`, re-measured against the artifact rather than
 recalled from the previous entry.
+
+### CB-26 - the Tools > Reports flyout shipped, but four register rows still recorded it as absent
+
+Help v26, *Using Hot Keys* (PDF p.45 / printed p.16), binds `Alt-T, P` to the Reports window,
+`Alt-T, P, G` to Report Groups, `Alt-T, P, B` to Batch Reports and `Alt-T, W` to the Report Wizard.
+`K098`-`K101` carried those four rows as BLOCKED / `STATIC` from the 2026-12-01 stage41 cut on
+premises CUBI wrote for itself: `PARENT_NOT_SUBMENU` with the flyout "not opened by P" and the key
+"not consumed", "no submenu on Tools > Reports", "no row on B", and `W` bound to a disabled
+`tools.generate-report`. `CUBI_V26_TOOLBAR_PARITY_2026-12-02.md` and the verdict rows repeated the
+same premise as a GAP: "No report renderer or template store exists" on the wizard row, and Batch
+Reports left waiting on "the same missing report store and on a job queue that does not exist". CB-15 had
+already shipped
+the flyout, the wizard and the stored group/batch contracts (#2288, #2297), and the registers had not
+moved with it.
+
+What this unit adds is the witness and then the correction, in that order:
+
+- `apps/web/e2e/reports-cascade-v26.mjs` - a seven-scenario keyboard-only cascade, no clicks: the
+  Tools menu models Reports as a flyout whose three rows carry Help's own letters, `P` / `G` / `B` /
+  `W` each reach the surface Help names, the writes persist to the server, and `Escape` leaves nothing
+  open and stores nothing. `docs/qa/tools/v26-help-parity-audit/reports-flyout-evidence-summary.mjs`
+  renders the artifact into `summary.md`, so the committed prose is generated rather than typed.
+- The four keyboard rows flipped BLOCKED -> VERIFIED with a `PROBED (this cascade, ...)` basis,
+  composed through the generator's own `applyDisposition()` field order; the four
+  `toolbar-verdicts.tsv` rows re-composed from the artifact; `help-toolbar-parity.tsv` regenerated
+  (139 Help rows / 139 verdicts, `--check` clean) and the parity MD's tallies rebuilt from that TSV;
+  the coverage ledger re-checked against its inputs (974 Help topics);
+  `cubi-command-register.tsv` at 125 commands across 23 families.
+- Register drift the flip uncovered and repaired: five MD rows (`K089`, `K090`, `K091`, `K130`,
+  `K133`) and the `Divergence classes` line had been hand-edited away from the TSV. The whole mirror
+  is now regenerated from the TSV - 136 rows plus both generated header lines - and the pass refuses
+  to call itself done until every MD row reproduces byte for byte. Post-flip tally over those 136
+  rows: 92 VERIFIED, 15 BLOCKED, 29 DOCUMENTED DIVERGENCE.
+- Two citations repaired by measurement rather than memory:
+  `workspace-toolbar-registry.ts:127` had drifted to `:133` under main's merge, and
+  `administration_api.py:385-528` was the wrong span when it was written - the currency routes are at
+  `:462-582`, measured by isolating the `def currencies` block.
+
+The witness had to be re-recorded, not inherited. `origin/main` moved to `4223ae865`, and merging it
+(`fa359ec8b`) changes `workspace-toolbar-registry.ts` and `workspace-desktop-shell.ts` - the exact
+surfaces S1 asserts - so the earlier run on `96e8eeba2` (7/0, bundle fingerprint `e73d8b3fc6c4d134`)
+describes a tree this line no longer has. The first re-run produced an artifact that was then
+rejected: its build gate never fired, because a PowerShell function that echoes two diagnostic
+strings and then returns a boolean hands back a three-element array, and `if ((ReportBundles "PRE"))`
+is true for any non-empty array - so it printed `SKIP BUILD: every bundle already postdates every
+source at this clean head` and opened the browser over whatever `dist` already held. The tell was the
+unchanged fingerprint: the rejected run reported
+`gitHead == testedCodeSha == 6d7f1d91a` with bundle fingerprint `e73d8b3fc6c4d134` - the fingerprint
+of the pre-merge `96e8eeba2` run, which no rebuild over the merged sources can reproduce - and the
+bundles on disk carried none of the three merged tokens that the second pass then proved present.
+An artifact that names a merged commit but tested
+pre-merge bytes is not a cheap witness, it is an invalid one, so the flow was rewritten in bash with
+an unconditional build and a proof over `dist` before the browser opens: no `apps/web/src/*.ts` newer
+than the oldest bundle, and `check-in-xml` / `check-out-xml` / `file.check-in` present in
+`main.bundle.js`.
+
+Gates and witness, measured on `6d7f1d91a`:
+
+- `npm run build` exit 0 ("Done in 3759ms"). Dist proof: newest source
+  `workspace-remote-exchange.ts` 2026-12-11T05:01:42Z against oldest bundle
+  `ai-workbench-entry.bundle.js` 2026-12-11T05:28:40Z - 5 bundles, 3 merged tokens present.
+- `npm test` in `apps/web` (`tsc -p tsconfig.test.json`, then `tsx --test src/*.test.ts`, then
+  `node --test preview-server.test.mjs`): 2107 tests / 2107 passed / 0 failed in 267.85 s, then
+  16 tests / 16 passed / 0 failed in 2.43 s; `WEB_EXIT=0`. The same command measured 2065 tests
+  before the merge, and this branch changes no file under `apps/`, `src/` or `tests/`
+  (`git diff --name-only 4223ae865...HEAD` over those paths is empty), so the 42-test difference is
+  main's, not this unit's.
+- Preview on `127.0.0.1:4216`, healthy after 12 s, against a private store in
+  `%LOCALAPPDATA%\Temp\cb26-merged-<sha>.sqlite3`. `--reset` was deliberately not used: four sibling
+  lines' previews hold the shared `.preview/cubi-preview.sqlite3`.
+- Cascade: 7 passed / 0 failed, `gitHead == testedCodeSha == 6d7f1d91a`, bundle fingerprint
+  `8b0fe101ce8ea952` (changed, as it must be once the tree is rebuilt), 8 frames in capture order,
+  23 keystrokes, 578 API calls, 0 API failures, 0 console errors, 0 exceptions, 0 confirm prompts,
+  0 frames missing, 0 served-vs-disk bundle drift, `capturedAt 2026-12-11T05:29:17.131Z`. The run's
+  own ids are `RPT-CB26-6D7F1D952841`, `GRP-CB26-6D7F1D952841`, `BAT-CB26-6D7F1D952841`; the
+  registers moved 0 -> 1 report, 0 -> 1 group and 0 -> 1 batch, and S7 wrote nothing. Evidence:
+  `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/`.
+- What the run read back, which is what the register rows now quote: 20 Tools items with
+  `tools.reports(3)` and rows `Reports[p] / Report Groups…[g] / Batch Reports…[b]`; the Reports
+  window opening over an empty register with its note verbatim ("No report definitions are stored for
+  this project."); the wizard's subjects agreeing at 3 across the wait, the list route and the
+  catalogue route (`activities, resources, risks`); subject `activities` offering 8 columns; and the
+  batch's member being the very definition the wizard stored earlier in the same cascade.
+
+Named gaps this unit does not close, recorded so the next row cannot inherit them as silence: nothing
+turns a stored definition into previewed or exported output, so
+`docs/workspace/architecture/workspace-dialog-inventory.md` line 64 ("Reports runner") stays Missing
+and `Tools > Job Status` stays GAP; the Batch Reports dialog exposes a Run control (`runControl true`)
+and pressing it is unproved; the run stores a group, not a report placed inside one. The code half of
+the unit is PR #2392, merged into `main` as `fe36b86ff`; this entry records the register half, whose
+witness is now the merged tree.
+
+### CB-20 - File > Select Project Portfolio answers `Alt-F, L`, but the row still recorded CUBI's own Layout letter
+
+Help v26, *Using Hot Keys* (PDF p.43 / printed p.14, `pages.txt:2062`), binds `Alt-F, L` to
+Select Project Portfolio, and its File-menu table (`pages.txt:4081`, PDF p.76 / printed p.47) says the
+row "Opens the Select a Portfolio dialog box". `ENG-KEY-K013` carried the 2026-12-01 stage41 reading:
+`BLOCKED` / `STATIC`, "row on L: file.open-layout", "Select Project Portfolio is modelled as
+file.settings on E", cause `BLOCKED_MISSING_SURFACE` and an ask to schedule the surface. Neither
+premise describes this tree. `c8a63ff93` (2026-12-09, on `main`) gave the File row a real session
+filter - `apps/web/src/workspace-desktop-shell.ts:743` binds `"file.select-portfolio": "l"` and moves
+`file.open-layout` to `t` at `:744` because Help's File block owns `L` - and `d25c2dd5b` (2026-12-09)
+renamed the surface to Help's words; `workspace-dialogs.ts:2347` titles it "Select a Portfolio" and
+`:2301` carries its `data-portfolio-source` note. The surface landed, the row did not move.
+
+The row could not simply be re-pointed, because the only witness for it predates the provenance
+discipline CB-26 established. `apps/web/e2e/artifacts/portfolio-v26/portfolio-v26.json` from
+`7293187a7` has no `bundle` and no `framesMissing` field at all, and since that head `origin/main`
+moved 25 files under `apps/web/src` - including all four surfaces this row asserts - plus 53 files
+under `src/construction_pm`, the server half of `/api/session/portfolio`. So this unit is the harness
+first and the register second:
+
+- `apps/web/e2e/portfolio-v26.mjs` carries the five CB-26 patches, byte-proven as a re-port: patching a
+  fresh copy of the committed harness and `cmp`-ing it against the prepared file reports identical, and
+  the port script takes the target as an argument so the proof can be repeated on any checkout. The
+  artifact directory now belongs to one run (`rmSync` instead of deleting `failure.png`), every built
+  bundle is hashed on disk and again over HTTP before Chrome launches with `SERVED_BUNDLE_NOT_CHECKOUT`
+  on a mismatch, frames are numbered in capture order and reported missing rather than claimed, and the
+  report carries `bundle` and `framesMissing`.
+- `docs/qa/tools/v26-help-parity-audit/portfolio-v26-evidence-summary.mjs` is the committed renderer for
+  the evidence directory; it reads only artifact fields and refuses a run with a failed scenario, an
+  exception, a console error, an API failure, a confirm prompt, a missing frame, a non-commit
+  `testedCodeSha`, a `gitHead` that is not the tested code, or a bundle served differently from this
+  checkout. Verified both directions against a synthetic artifact before the real run: clean renders,
+  dirty aborts and writes nothing.
+- The witness: 8 scenarios / 0 failures (`S1`-`S8` all pass), `gitHead == testedCodeSha == c12761b40`,
+  bundle fingerprint `8b0fe101ce8ea952` over 5 hashed bundles, 8 frames in capture order, 0 frames
+  missing, 540 API calls, 0 API failures, 0 console errors, 0 exceptions, 0 confirm prompts, 0
+  served-vs-disk bundle drift, 1 launcher re-entry, `capturedAt 2026-12-11T06:31:54.935Z`. It ran against
+  a private store in `%LOCALAPPDATA%\Temp\cb20-witness-c12761b40….sqlite3` rather than `--reset`, because
+  four sibling previews hold the shared `.preview` database; the build ran unconditionally, and the
+  freshness proof is measured rather than assumed (newest source `workspace-remote-exchange.ts`
+  05:01:42Z, oldest bundle `ai-workbench-entry` 06:31:15Z), with `dialog.select-portfolio`,
+  `data-portfolio-source` and `Select a Portfolio` each present in `main.bundle.js`. The fingerprint
+  being the same one CB-26 recorded on the merged tree is the expected result, not a stale-build tell:
+  this head differs from it only under `apps/web/e2e` and `docs/`, neither of which enters `dist`.
+- What the run read back, which is what the row now quotes: the `Alt+F` row on `L` is
+  `file.select-portfolio` / `dialog.select-portfolio`, label "Select Project Portfolio… Alt+F, L",
+  visible and not greyed (S1); the real chord raises the same dialog as a cascade with the session
+  moving 4 -> 5 GETs (S3); the dialog lists 4 portfolios = the server's 4 rows over 5 readable projects
+  (all 5, industrial 2, infrastructure 2, oil_gas 1) (S1, S2); OK on Infrastructure writes the session
+  once (0 -> 1) and leaves 2 register rows = 2 server rows (S4); selecting All closes the one open
+  project tab (1 -> 0) and restores the 5-row register (S5), which is Help's "All projects and
+  project-related windows … currently open will be closed" under "Change the current portfolio"
+  (`pages.txt:6757-6759`, PDF p.121 / printed p.92); Cancel writes nothing (2 -> 2, S6); reload re-reads
+  the session (18 -> 19) and keeps the draft (S7); OK on the portfolio already current changes neither
+  writes nor tabs (S8).
+- The register move: `K013` flipped `BLOCKED` -> `VERIFIED` with a `PROBED (this cascade,
+  apps/web/e2e/portfolio-v26.mjs S1-S8 on c12761b40)` basis, composed through the generator's own
+  `applyDisposition()` field order and keeping the superseded chain (`previous verdict BLOCKED (itself
+  superseding PARTIAL)`) and the retired premise verbatim. Post-flip tally over the same 136 rows:
+  93 VERIFIED, 14 BLOCKED, 29 DOCUMENTED DIVERGENCE; the MD mirror regenerated whole (0 pre-existing
+  drift found this time) and the inventory's cause table recomputed from the TSV
+  (`BLOCKED_MISSING_SURFACE` 5 -> 4), its `### ENG-KEY-K013` section replaced by the closure note.
+- Citation repaired by measurement: the disposition cited
+  `workspace-dialog-inventory.md` **row 76**; the portfolio row is **line 76** of that file
+  ("Business Domains / Portfolios | Tree/list, add/edit/delete | Missing"), so both the generator and the
+  row now name a line. Every Help quote in the new cells was read out of
+  `docs/reference/help/engineering-v26/pages.txt` with its PDF page counted from the form feeds, and the
+  Hot Keys anchor reproduces the row's existing "PDF p.43 / printed p.14" exactly, which is what makes
+  the other three page numbers trustworthy.
+
+Local gates on the same tree, after the witness: `npm test` in `apps/web` is 2107 passed / 0 failed, and
+that figure already contains the 16 `preview-server.test.mjs` resolver cases; re-run by name it is 16
+passed / 0 failed. The full pytest was not the measure here because the committed diff touches
+`apps/web/e2e/portfolio-v26.mjs` and a `docs/qa/tools` renderer only - no `src/construction_pm` file -
+and the portfolio route tests that do exist at this head are
+`tests/test_portfolio_selection_routes.py` (17 test functions) and
+`apps/web/src/workspace-portfolio.test.ts` (12 cases).
+
+Named gaps this unit does not close, recorded so the next row cannot inherit them as silence: portfolio
+*authoring* stays Missing at `workspace-dialog-inventory.md` line 76 - CUBI derives portfolios from the
+Business Domain its own projects sit under rather than offering Enterprise > Project Portfolios; the
+close-all step is the browser's tab strip, not a server-side project close, and Help's step 4
+("Click Yes", `pages.txt:6754`) has no CUBI counterpart, which the cascade records as zero confirm
+prompts rather than as a pass on that step; and the portfolios are this tenant's four domain keys, so the
+row claims no band/display-option behaviour from Help's dialog page (`pages.txt:35522`).
+
+### CB-19 - the File print letters were scored against a menu the letter pass had already replaced
+
+Help v26, *Using Hot Keys* (PDF p.42 / printed p.13), binds `Alt-F, U` to File > Page Setup
+(`pages.txt:2043`) and `Alt-F, S` to File > Print Setup (`pages.txt:2044`). The File-menu table says the
+first row "Opens the Page Setup dialog box. In the Page Setup dialog box, you can define page size and
+orientation, set scaling options, change the size of margins, and define a header and footer"
+(`pages.txt:2758-2765`, PDF p.55 / printed p.26) and the second "Opens the Print Setup dialog box. In the
+Print Setup dialog box, you can select a printer and define printer properties" (`:2766-2770`); *Page
+Setup dialog box* lists the tabs a complete surface carries - Page, Margins, Header, Footer, Options
+(`pages.txt:33748-33753`, PDF p.632 / printed p.111).
+
+Both keyboard rows still recited the 2026-12-01 stage41 reading. `ENG-KEY-K004` was `BLOCKED` / `STATIC`,
+cause `BLOCKED_MISSING_DEPENDENCY`, measured "row on U: none" and "Page Setup is modelled as file.settings
+on E", and its ask was "Approve a print-profile API". `ENG-KEY-K005` carried "row on S: file.save-layout"
+and its ask "Same decision as K004." Neither premise describes this tree: `48c6c8b8ab` (2026-12-04) gave
+`file.page-setup` Help's U (`workspace-desktop-shell.ts:729`), `bea119ccfb` (2026-12-04) gave
+`file.print-setup` Help's S and moved CUBI's own Save Layout row to Y (`:735`, `:745`), and `file.settings`
+sits on E (`:747`). As in CB-20, the surfaces landed and the register did not move - and this time two
+committed registers disagreed, because `workspace-dialog-inventory.md` line 16 still called
+"Print Preview / Print / Page Setup" *Missing* with the dependency "Print profile API (not built)" while
+the Page Setup dialog had been shipping for a week.
+
+A re-point was not honest without a fresh witness: the stage41 measurement was a static read, and the
+rows make claims about a live dialog. So the unit is the harness first and the register second.
+
+- `apps/web/e2e/print-letters-v26.mjs` (contract `cubi-page-setup-print.v1`) carries S1-S8: the File
+  model read from the live row set, the chord, the dialog's field groups, a control-level audit of what
+  the dialog offers versus what Help's paragraph promises, OK/Cancel/Default, a full reload, and the
+  three print rows under a `window.print` counter (a headless browser shows no print sheet, so the
+  scenario claims only that each row reaches the print path and raises no in-app surface).
+- Two harness defects had to be fixed before any of it could be trusted. `41b426e4c`: the S3 control
+  audit counted the dialog's own disclaimer note, which *names the tabs it says are missing*, so Help's
+  header and footer words appeared "offered" - the note (`.cp-dialog-note`) is now excluded from the
+  capability count and reported separately, and the S5 reload path had to accept the preview's own
+  project restore instead of forcing a project the reload had already restored. `edcd33637`: the File
+  menu was being read while the shell was still rebuilding its menubar, so the row model could be
+  mid-render; the harness now waits on the node-identity render token until it stops changing (1 render
+  seen, 6 stable polls, settled after 3262 ms) and requires painted rows before accepting the model.
+- `docs/qa/tools/v26-help-parity-audit/print-letters-v26-evidence-summary.mjs` is the committed renderer
+  for the evidence directory. It reads only artifact fields and aborts, writing nothing, on a failed
+  scenario, an exception, a console error, an API failure, a confirm prompt, a missing frame, a non-commit
+  `testedCodeSha`, a `gitHead` that is not the tested code, or a bundle served differently from this
+  checkout; a clean render is byte-idempotent. Proven both directions before the real run: 8 synthetic
+  pollutions all abort, the clean artifact renders twice identically, and the committed `summary.md` is
+  that render. Three prose defects the first pass produced were repaired in the renderer rather than in
+  the output (a scalar storage count that printed "0 key(s)" for one record, an ambiguous "control nodes
+  were read, named", and "1 re-entries").
+- The witness: 8 scenarios / 0 failures (`S1`-`S8` all pass), `gitHead == testedCodeSha == edcd33637`,
+  captured `2026-12-11T07:50:44.549Z`, bundle fingerprint `8b0fe101ce8ea952` over 5 bundles each hashed on
+  disk and again as the preview served it, 8 frames in capture order, 0 frames missing, 155 recorded
+  `/api/` calls, 0 API failures, 0 console errors, 0 exceptions, 0 confirm prompts, 1 launcher re-entry.
+  It ran against a private preview store in `%LOCALAPPDATA%\Temp`, not the shared `.preview` database,
+  because sibling previews hold it.
+- What the run read back, which is what the rows now quote: the File menu the live shell renders has 19
+  rows, 18 painted while the model was read; U is `file.page-setup` / `dialog.page-setup` ("Page Setup…
+  Alt+F, U", visible, not disabled) and S is `file.print-setup` / `file.print` ("Print Setup… Alt+F, S"),
+  with `file.save-layout` on `y` and `file.settings` on `e` (S1). The chord raises `Page Setup` over
+  groups `Paper` and `Margins (mm)` with sizes `A3`/`A4`/`A5`/`Letter`/`Legal`/`Tabloid`, orientations
+  portrait/landscape, four margin inputs at `10 (0-60)`, opened on `A4 landscape`, no other dialog open,
+  OK/Cancel/Default present (S2). 18 control nodes, 6 carrying a name (`pageSetupSize`,
+  `pageSetupOrientation`, `pageSetupMarginTop`/`Right`/`Bottom`/`Left`), with scaling, header, footer,
+  Options and printer all absent at control level and no tab rendered (S3) - measured, not assumed. OK
+  wrote `cubi:workspace-page-setup:v1:preview-admin:preview-rps-01` = Legal portrait 20/15/20/15 and
+  moved `style[data-cubi-page-setup]` from `@page { size: A4 landscape; margin: 10mm … }` to
+  `size: Legal portrait; margin: 20mm 15mm 20mm 15mm`, with API writes flat at 1 -> 1 because a server
+  write here would have been the bug (S4); a full reload re-injected that rule with the dialog never
+  opened and the chord read the same paper back (S5); Cancel after choosing A3 / top 40 left 1 record and
+  the rule untouched (S6); Default restored A4 landscape 10 mm and stored it (S7). `window.print` went
+  0 -> 1 on `Alt-F, S`, 1 -> 2 on `Alt-F, V`, 2 -> 3 on `Alt-F, P`, with no dialog left open and no
+  confirm prompt (S8).
+- The register move: `K004` `BLOCKED` -> `VERIFIED`, coded `RESOLVED_BY_CB19`, basis `PROBED (this
+  cascade, apps/web/e2e/print-letters-v26.mjs S1-S8 on edcd33637)`, composed through the generator's own
+  `applyDisposition()` field order and keeping the superseded chain plus the retired premise verbatim.
+  `K005` stays `BLOCKED` / `BLOCKED_MISSING_DEPENDENCY` with both options costed, because whether CUBI
+  should raise its own Print Setup surface is the owner's decision: (A) score the browser's print sheet as
+  CUBI's Print Setup - one register edit, since the binding and the print path are already witnessed here;
+  (B) require a print-profile surface - a server API that does not exist, a printer catalogue no browser
+  API can enumerate, and a reporting-stack change outside this audit's permission scope. Post-move tally
+  over the same 136 rows: 94 VERIFIED, 13 BLOCKED, 29 DOCUMENTED DIVERGENCE. The MD mirror was regenerated
+  whole through the generator's own projection widths (0 rows that do not reproduce, tally and classes
+  lines reproduce), the blocked/divergence inventory was recounted from the TSV
+  (`BLOCKED_MISSING_DEPENDENCY` 2 -> 1, header 93/14 -> 94/13), its `### ENG-KEY-K004` section replaced by
+  the closure note quoting the retired measurement verbatim, and its K005 section rebuilt from the ledger
+  cells. `build-key-matrix.mjs` `ROW_DISPOSITIONS` for both rows were re-emitted from the committed TSV
+  text, so a future full rebuild reproduces these rows instead of drifting from them.
+  `workspace-dialog-inventory.md` line 16 moves Missing -> Partial on this witness, with the printer
+  surface named as the open K005 decision, and the generator's `inventoryLines` was updated to match.
+- Deliberately not done: `build-key-matrix.mjs` was not run for real. It rebuilds every row from the
+  stale stage41 probes and writes the committed ledgers by absolute path, so `DRY=1` is the only safe
+  invocation; the targeted-cell path above keeps the witnessed rows and leaves the other 134 alone. The
+  citation form was repaired on this unit's lines only (`row 16` -> `line 16`). The p.66 anchor stays
+  theirs: it is in CB-02's and CB-11's own lines - `workspace-desktop-shell.ts:727` and `:730`, the
+  assertion message at `workspace-desktop-shell.test.ts:348`, and the merge-register rows at this file's
+  lines 303 and 305 - and page 66 on either count is inside *Working with Toolbars and Menus*
+  (`pages.txt:3427` is PDF p.66, `:5237` is printed p.66), not the Hot Keys table these rows bind
+  (`pages.txt:2043`, `:2044`, PDF p.42 / printed p.13).
+
+Local gates on the same tree, after the witness: `npm test` in `apps/web` is green in its two disjoint
+invocations - `tsx --test src/*.test.ts` at 2107/2107 passed and `node --test preview-server.test.mjs` at
+16/16, 2123 cases with no file in both sets - and the shell suite run alone, `npx tsx --test
+src/workspace-desktop-shell.test.ts`, is 72/72, which is where these two letters are pinned in code. The
+full pytest is not the measure for this branch: it touches `apps/web/e2e`, `docs/qa` and `docs/workspace`
+only, with no `src/construction_pm` file, and the product code the rows assert was witnessed running.
+
+Named gaps this unit does not close, recorded so the next row cannot inherit them as silence: Help's
+scaling, header, footer and Options tab stay absent from the Page Setup dialog at control level (S3), so
+K004's parity is the key binding plus the paper contract and not Help's whole dialog; no printer is
+chosen anywhere in the product, which is the open K005 decision above; and `Tools > Print` / the reporting
+stack stays outside this audit's permission scope, so nothing here approves a print-profile API.
+
+### CB-22 - `Alt-V, X` was documented, stored chart boxes were already painted, and neither had a surface
+
+Help v26 gives View > Chart Box Template a hot key (`pages.txt:2119`, *Using Hot Keys*, PDF p.44 /
+printed p.15), a Top Layout Toolbar row (`:3252-3253`), a procedure that makes it the way to change the
+information a chart shows (`:7180-7181`: "To change the displayed information, choose View, Chart Box
+Template, then an information type"), and a dialog box section that names its whole control set -
+Sample Box, Field Name, Width, Height, Total Width, Add, Delete, Shift Up, Shift Down (`:29783-29795`).
+CUBI already stored a chart box and painted one line per element: the layout record at
+`/api/projects/preview-rps-01/p6/layouts/project/activity` carries `wbs.chartBoxTemplate`,
+`wbs.chartBoxSizes`, `wbs.chartBoxColor`. What did not exist was any way to change it. The 2026-12-01
+registers said so honestly - `ENG-KEY-K051` was `BLOCKED` with "the row bound to X is absent from the
+menu" and the toolbar row was `GAP` with "Chart boxes (custom bar/shape templates) have no template store
+or renderer" - and both were right about that tree.
+
+The root of the missing surface was in the store, not the dialog. `normalizeChartBoxTemplate`
+(`workspace-presentation.ts:694`) rebuilt the stored list as `WBS_CHART_BOX_FIELDS.filter(...)`, i.e. in
+vocabulary order, so an ordered box was unrepresentable and Help's Shift Up / Shift Down could not have
+an effect worth persisting. `66a5e8183` replaced that with first-seen order over the submitted list, added
+`normalizeChartBoxSizes` (per-element Width/Height clamped to the range the dialog accepts), and shipped the
+surface Help describes: the `view.chart-box` row on X (`workspace-desktop-shell.ts:791`, `:1250`), the
+`toolbar.chart-box` rail control (`:1699`), `chartBoxTemplateDialogMarkup` (`workspace-dialogs.ts:2311`)
+with its six named controls and its own note (`:2378`), and `chartBoxBoxWidth` beside
+`chartBoxTotalWidth` in the renderer - the box is as wide as its widest element, which is CUBI's rule
+stated on the dialog, while Help's Total Width (`:29791`) stays the sum of the widths.
+
+Four defects then had to be found by driving the real dialog, because each one only appears once a user
+edits the same box twice:
+
+- `079ffff00` - a reopened dialog showed sizes it was not rendered with. Every list action re-renders the
+  dialog under the same control names, and Chromium hands the fresh inputs the values last typed rather
+  than the `value=""` attributes this render wrote; a submit posts the live property, so one remembered
+  size reached all five rows of the stored map. `syncChartBoxInputs` now re-pins the inputs to the markup.
+- `f192a8418` - five Width controls shared one `name`. The witness caught the flattened grid directly, so
+  each row's controls are named for that row (`chartBoxWidth-code`) and read by that name, and the grid is
+  scored once the page has settled rather than on the first frame after the repaint.
+- `f9b1aaf32` - the dialog vanished under the user. Help keeps it open across Add / Delete / Shift Up /
+  Shift Down; the shell carried it across the first repaint but not the second one a layout write causes
+  when the stored revision comes back, which the witness saw as a timed-out Apply whose write had landed.
+  `renderDesktopShell` now records the open dialog and re-shows the equivalent node, with `notify: false`
+  so a repaint it started itself never refetches.
+- `b226d9ff4` - a fast second Apply was refused. The next Apply computed its revision from the layout the
+  page held when the button was pressed, so two edits inside one round trip posted the same revision and
+  the server answered `409 IMMUTABLE_LAYOUT_REVISION`; the user's edit disappeared behind a conflict
+  notice for a change that very page had made seconds earlier. Writes are queued and each reads its base
+  revision from the head. This was witnessed twice on `f192a8418` before it was fixed (the record is in the
+  evidence directory as `chart-box-v26-prefix-runM.json` / `-runN.json`: 13 writes over 12 distinct
+  revisions, revision 103 twice, one 409 answered `request < post < save < save`, S6 failing on it).
+
+The witness is `apps/web/e2e/chart-box-v26.mjs` (contract `cubi-chart-box-template.v1`), nine scenarios,
+scored on the served build through CDP: S1 reads the live View model and Help's control set; S2 presses the
+chord as key events; S3 makes grid, sample box and painted chart agree on order, sizes and Total Width and
+reads the min/max off the inputs rather than a constant; S4 reorders; S5 types boundary sizes; S6 adds,
+deletes, and drives the box down to one element; S7 reloads `/app`; S8 cancels a draft; S9 clicks the rail
+control Help's toolbar row names. Before scoring, the run gives every element its documented default
+through the dialog itself, so a flattened map, a missing type or an already-boundary value cannot coincide
+with a correct one - which is why the five same-named Width controls and the remembered-value defect had to
+be measured rather than inferred.
+
+The witness run: 9 scenarios / 0 failures, `gitHead == testedCodeSha == 5c9439c76`, captured
+`2026-12-12T05:54:35.894Z`, bundle fingerprint `4ad2ba5d8ee55c6f` over 5 bundles each hashed on disk and
+again as the preview served it (0 served differently), 9 frames in capture order, 0 frames missing, 272
+recorded `/api/` calls, 0 API failures, 0 console errors, 0 exceptions, 0 confirm prompts, 1 launcher
+re-entry. A repeat run (`chart-box-v26-repeat.json`) is 9 / 0 again over revisions 303-315, and both runs'
+ledgers are complete: 13 layout writes each, stored revisions strictly increasing, every answer 200, one
+publish per list action, Cancel and reload moving no revision. `summary.md` in
+`docs/workspace/evidence/line5-chart-box-v26-2026-12-12/` is the committed renderer's own output
+(`chart-box-v26-evidence-summary.mjs`), which aborts rather than writing on a failed scenario, an exception,
+a console error, an API failure, a confirm prompt, a missing frame, a non-commit `testedCodeSha`, or a
+bundle served differently from this checkout. Three renderer defects were repaired in the renderer, not in
+its output: it counted only scenario-attached writes, so the priming publish was unreported and the ledger
+read 12 where the page sent 13; it asserted the shared-`name` flattening in the pre-fix section, which that
+older artifact does not show; and S6's one-element refusal was a memorised sentence, now the measured
+`[true,true,true]` disabled triple with the reason the control carries.
+
+The register move: `K051` `BLOCKED` -> `VERIFIED`, coded `RESOLVED_BY_CB22`, basis `PROBED (this cascade,
+apps/web/e2e/chart-box-v26.mjs S1-S9 on 5c9439c76)`, composed through `applyDisposition()`'s own field
+order and keeping the superseded chain (FAILED -> BLOCKED -> VERIFIED) plus the retired premise verbatim.
+`toolbar-verdicts.tsv` row 139 moves `GAP` -> `MATCH` on `dialog.chart-box-template` and the generated
+`help-toolbar-parity.tsv` was rebuilt until its own `--check` is green (MATCH 79 -> 80, GAP 26 -> 25). Post-move
+tally over the same 136 keyboard rows: 95 VERIFIED, 12 BLOCKED, 29 DOCUMENTED DIVERGENCE
+(`BLOCKED_SURFACE_PARTIAL` 3 -> 2). The MD mirror was regenerated row-by-row through the builder's own
+projection widths (drift 0 across all 136 rows), the blocked/divergence inventory was recounted from the TSV
+with its `### ENG-KEY-K051` section replaced by the closure note, and `workspace-dialog-inventory.md` line 29
+says in place that the chart box is a separate, now-witnessed surface while its own bar-style controls stay
+Partial. `build-key-matrix.mjs` `ROW_DISPOSITIONS` for the row was re-emitted from the committed TSV text, so
+a future rebuild reproduces it rather than drifting from it - and `DRY=1` stayed the only invocation for the
+same reason CB-19 recorded: the builder re-derives every other row from the stale stage41 probes and writes the
+committed ledgers by absolute path.
+
+Local gates on the final head: `npm test` in `apps/web` is green end to end (`tsc -p tsconfig.test.json`
+first, then the two disjoint sets - `tsx --test src/*.test.ts` at 2126/2126 passed and
+`node --test preview-server.test.mjs` at 16/16, 2142 cases with no file in both). The full pytest is not the
+measure for this branch: `git diff --name-only origin/main...HEAD` returns zero files under
+`src/construction_pm` or `tests` - the diff is `apps/web/**` and `docs/**` - and the product code these rows
+assert was witnessed running against the served build, with the Python suites still carried by CI's real
+checks on the PR.
+
+Named gaps this unit does not close, recorded so the next row cannot inherit them as silence: Help introduces
+this dialog for the Activity Network as well (`pages.txt:29784-29785`) and puts the same command on the
+Projects/Resources/WBS toolbar (`:3252-3253`), while this witness drives the WBS Chart View only - the
+network node is a fixed-size SVG today, so the template does not reach it and no row here claims it. Help's
+rule that the row is disabled when a table or Gantt Chart is the active window is honoured at window level
+(the run navigates to the chart through the real control), not per activity row. The rail label is CUBI's
+short form "Chart Box" against Help's "Chart Box Template". And the witness edits the demo project's own
+layout through the product: the committed record states the state it leaves behind (revision 302 at capture,
+`activities` 400x60, order `activities,code,name,sequence,revision`) rather than hand-restoring the box,
+because a hand-restored store is exactly what a witness must not pretend to have returned.
+
+### CB-28 - the WBS milestone rows shared their field names, so one reload could hand every row one milestone
+
+Help v26 makes the milestone list a table the user grows row by row. *Assign WBS weighted milestones*
+(`pages.txt:7109`) lists its steps: "Select the WBS element to which you want to assign weighted milestones,
+then click the Earned Value tab" (`:7121-7122`), "Click the WBS Milestones tab" (`:7125`), "Click Add, then
+type a name of the task or portion of work signifying a milestone for the selected WBS element in the WBS
+Milestone column" (`:7126-7127`), "Click the corresponding field in the Weight column, then type a number
+indicating the significance of this milestone relative to the others listed" (`:7128-7129`), and "Mark the
+checkbox in the Completed column when each milestone is complete" (`:7130`); the section that introduces the
+technique (`:7014-7019`) is explicit that the user may "define as many milestones as you need and assign a
+level of significance or weight to each of them" (`:7017-7018`). One milestone is therefore one row with its
+own ID, name, weight and checkbox - which is how `workspace-view.ts` rendered it. What it was not is a set of
+fields a browser can tell apart: every row's controls carried the literal names `milestone_id`,
+`milestone_name`, `milestone_weight`, `milestone_completed`, i.e. CB-22's defect class in a second surface.
+
+This one was not found by the name audit. `cb22-name-audit.cjs` looks for a literal `name="…"` inside a
+`.map(` callback body, and the milestone rows had been extracted into a helper, so the shape the scanner
+walks does not exist in that file - the blind spot is recorded here so a later sweep does not read an empty
+result as a clean one. The same sweep's other candidate, `global-admin.ts:699/703`, stayed benign for the
+reason the audit already had: that editor renders one control per name per form and reads them through the
+form-scoped selector at `:840`, so no two live controls inside one `<form>` ever share a name. The
+milestone table was found the way the class actually shows itself: driving the page. On the pre-fix served
+build a focused reload pass over `WBS-RPS-ROOT` - two stored milestones, `PB-ONE-1-1` and `PB-TWO-2-2` -
+came back from three document reloads as two rows holding the same values, collapsed 3 rounds out of 3,
+while the route behind it still held two distinct records. That pass ran from a scratch script
+(`cb26-reload.mjs`), so the figure is reproducible only against a pre-fix build; what is committed and
+re-runnable is the same three-round shape scored against the fixed build (S5 below), and the client's
+duplicate-ID guard (`workspace-view.ts:1085`) is the only thing that kept that collapsed grid from being
+posted back as two identical milestones.
+
+`46426ee37` moved the identity from the reader to the markup. `wbsMilestoneRowMarkup` (`:6476`) is now the
+single producer of a row - the render (`:6582`), Add (`:1544`) and the test fixtures all call it - and each
+control is named for its row's token (`milestone_id_0`, `milestone_weight_0`, …) with
+`nextWbsMilestoneToken` (`:6497`) handing out a number higher than any the form has used, so Remove cannot
+free a name for a later row to inherit. Every reader selects by `data-milestone-field` inside its own row
+instead of by name (`:1070`, and `updateWbsMilestoneRollup` at `:6513`, reached on input at `:989`), and
+`renumberWbsMilestoneRows` (`:6505`) keeps the ordinal column contiguous after a removal (`:1562`). Nothing
+in the shipped path reads `FormData`, so the `name` attribute carries no behaviour - which is what makes
+giving each row its own safe rather than a workaround. `workspace-view.test.ts` grew an invariant test for
+it ("WBS milestone rows never share a field name inside their form"), which splits the document on the
+milestone form so a future second panel cannot reintroduce the collision silently: 139/139 in that file.
+
+The witness is `apps/web/e2e/wbs-milestone-row-names-v26.mjs` (contract
+`cubi-wbs-milestone-row-names.v1`), 8 scenarios / 24 checks scored on the served build through CDP, on
+`17c67cc8c` (bundle fingerprint `8484ca13864ad5c7` over 5 bundles, each hashed on disk and again as the
+preview served it, 0 served differently; 0 exceptions, 0 console errors, 0 API failures). S1 reads the live
+form: 12 named controls over 3 rows, 12 distinct, and the four roles in row order. S2 types into one row and
+scores rows 2-3 byte-identical, with the printed total following the grid. S3/S4 drive Add and Remove: the
+new row arrives blank with an unused token, and after a removal the ordinals read 1/2/3 over tokens
+1/2/3/4. S5 is the reload: 3 rounds, each 3 distinct IDs over 3 rows, matching the record, names unique, 0
+collapsed rounds, and the unsaved draft text absent from all 3 - a reload shows the stored list. S6 saves
+straight after a reload: one write, three distinct IDs surviving, the posted payload equal to the grid, no
+duplicate-ID refusal. S7 types a different value into each cell of each row and toggles Completed in both
+directions, then reads the route: the stored records are the rows, in order, each with its own weight. S8
+repeats the identity read with `document.documentElement.dir === "rtl"`. `summary.md` in
+`docs/workspace/evidence/line5-milestone-row-names-v26-2026-12-13/` is that directory's `contract.json`
+rendered by the committed `wbs-milestone-row-names-v26-evidence-summary.mjs`, which aborts rather than
+writing on a failed check, a failed scenario, an exception, a console error, an API failure, a non-commit
+`testedCodeSha`, or a bundle served differently from this checkout's build.
+
+Four harness defects had to be repaired before that number meant anything, and each was fixed in the
+harness rather than worked around, because each one was the harness misreporting the page:
+`f4b874556` - the field-clearing loop typed from a caret the click had left mid-text, and the Completed
+helper only ever tried to check the box, so an uncheck was unscored; `040794de8` - the checkbox reader passed
+`page.evaluate` an uncalled arrow, which `Runtime.evaluate` serialises as an empty object, so both reads came
+back `[object Object]` and the two-way assertion could never land; `50ca58f50` - a Save ends in
+`refreshWorkspaceAfterWbsMutation` (`main.ts:5874`), and text typed while that refresh is in flight is
+overwritten by it (measured: row 1 went back to its stored name and weight while its typed ID happened to
+match the record), so the grid is now edited only after it stops changing and every cell is read back before
+the next one is touched - that commit also stopped a scenario from printing PASS while carrying failing
+checks, which the first scored run did to S7; `c8958cc47`/`17c67cc8c` - the contract now lands beside the
+frames it belongs to, and a re-render between keystrokes that detaches the focused node is handled as the
+lost focus it is (re-aimed at the named target, read from that target's own value) instead of being reported
+as a field that would not empty. The last two races are in the page's re-render schedule, not in the fix:
+they are recorded because a witness that cannot survive a repaint is not measuring what a user sees.
+
+`wbs-status-milestones-v26.mjs` (WBS-002) selected these controls by `name` in six places, so it was
+migrated to the role attributes in the same commit and re-run on this head: 22/22, contract and frames in
+`docs/workspace/evidence/wbs-002-status-milestones-2026-12-13/`. The register rows that quote it
+(`help-topic-verdicts.tsv:111/:112`, mirrored in `help-coverage-matrix.tsv:118/:125`) now carry that re-run
+beside this witness instead of the 2026-12-01 figures alone; their verdict stays PARTIAL because the missing
+parts those rows name (calendar/OBS/ETC fields, the up/down reorder buttons) are untouched here. The two
+matrix rows that are this unit's Help topics - "Using weighted milestones in the work breakdown structure"
+(`help-coverage-matrix.tsv:120`) and "Assign WBS weighted milestones" (`:126`) - were deliberately not moved:
+they are `AREA_REVIEWED` rows whose `audit_evidence` repeats the WBS area's five-spec list identically across
+every row of that area, so naming the sixth spec there is an area-wide sweep for the next register pass, not
+a single-row edit this unit should make alone.
+
+Named gaps this unit does not close, recorded so the next row cannot inherit them as silence. Help reaches
+the milestone table through the Earned Value tab of the WBS element (`:7121-7125`: select the element, click
+the Earned Value tab, choose WBS Milestones Percent Complete, then click the WBS Milestones tab), while CUBI
+mounts it as a Milestones tab on the same node-details surface; that placement difference is untouched here
+and stands as a divergence, not as parity. The name sweep's blind spot is documented rather than repaired:
+the scanner walks `.map(` bodies and must learn to follow extracted row helpers before its empty result can
+be read as clean, and other surfaces rendered by an extracted helper have not been re-audited since. And the
+witness edits the demo project's own milestone list through the product: it leaves `WBS-RPS-ROOT` holding the
+two probe rows it started from (`PB-ONE-1-1`, `PB-TWO-2-2`), stated in the committed contract rather than
+hand-restored.
+
+### CB-29 - File > Page Setup: a repaint nobody asked for could take the dialog out from under the pointer
+
+Help v26 gives Page Setup a chord, a dialog and a button split. The File-menu hot-key table lists
+"Alt-F, U … Page Setup" (`pages.txt:2043`) and the toolbar table says the command "Opens the Page Setup"
+dialog box (`:5310`, `File > Page Setup`). The dialog "contains the following tabs: Page tab …, Margins tab
+…, Header tab …, Footer tab …, Options tab … (not available for Reports)" and adds "Default: Click to use
+the default values." and "Apply: Click to see your selections without closing this dialog box."
+(`:33747-33756`). The Page tab is there "to specify the page orientation, scaling, and paper size"
+(`:33760-33761`) across the three scalings Help names - "Adjust to % normal size" (`:33768-33770`), "Fit to
+Pages) wide by tall" (`:33771-33773`), "Fit timescale to page(s) wide" (`:33774-33776`) - and a paper size
+whose "Width" and "Height" the dialog *displays* (`:33782-33783`); the Margins tab draws a "Sample: Shows
+how the selected margins will appear on the printed page" (`:33109`).
+
+`workspace-page-setup.ts` + the Page Setup form in `workspace-dialogs.ts` are that surface: A3/A4/A5/
+Letter/Legal/Tabloid (`:28`), portrait/landscape (`:31`), the three-mode scaling union (`:61-68`) bounded to
+10-400 % and 1-20 pages (`:73`, `:76`), margins 0-60 mm (`:70`), one storage key per user and project
+(`:25`, `:130`), and `pageSetupCss` (`:243`) which emits the `@page` rule plus a `zoom` on the print target
+`.cp-p6 #workspace` (`:79`) - the rule the browser's print pass actually consumes. `resolvePrintZoom`
+(`:281`) turns a fit mode into a percent from `measurePrintSurface` (`:316`), so "fit 2x2" is computed
+against the page in front of the person rather than a constant in this file. The chord binding is
+`workspace-desktop-shell.ts:743`. Two of Help's five tabs are on the surface, and the register says so:
+`help-toolbar-parity.tsv` row 92 is `PARTIAL` (Header/Footer/Options are CB-30/CB-31), and row 93 stays
+`GAP` because Help's Print Setup text is "you can select a printer and define printer properties"
+(`:5320-5325`) and CUBI has no printer-selection surface.
+
+What this unit had to fix was not a field, it was a class. A render the user did not cause - a boot
+`loadActive*` read resolving, the automatic P6 layout-revision repaint - writes `host.innerHTML` in
+`renderDesktopShell`, which throws away the `<dialog>` node that is on screen. On the page that reads as a
+tab snapping back to Page and typed numbers vanishing; for a pointer gesture already in flight it reads as
+a dead button, because pointerdown, mousedown, pointerup and mouseup all reach the same node and no `click`
+follows: Chrome does not deliver a click to a mouse-down node that was taken out of the document. A modal
+`<dialog>` also lives in the document's top layer, so putting the old node back is not enough - the first
+attempt (`a04680ca4`) swapped the node into the new tree and run 3 failed at S3 with `press
+[data-page-setup-apply] would land on p.cp-detail-hint`, the page painting over a dialog that looked open.
+
+`845289846` changed the shape of the carry: move the content, not the node. `renderDesktopShell` looks up
+the open dialog of a carried kind (`:2224-2226`; `DIALOGS_CARRIED_ACROSS_RENDERS = new Set(["page-setup"])`
+at `:2972`) only when the render was not user-caused, and after the rebuild transplants the live dialog's
+child nodes into the dialog this render just built (`:2302-2313`), restoring its scroll offset and focused
+control, then lets the existing reopen path call `showModal()` - which is what returns it to the top layer.
+`4b9d68dbd` added the second half: while a pointer is down inside a carried dialog
+(`pressesInCarriedDialog`, counted by capture-phase listeners at `:2960-2963` through `carriedDialogOf` at
+`:3017-3021`), a background shell render is parked with the newest state winning (`:2243-2250`) and replayed
+one macrotask after the release (`:3010-3015`), so Chrome's click is never stranded. `11e114833` made the
+park observable - an absence of writes cannot be told apart from an idle boot window - by reporting
+`data-desktop-deferred-renders` / `data-desktop-flushed-renders` on the host (`:2991-2998`), which is what
+S9 is scored on now.
+
+The button split was a separate defect in the same dialog. The host reopened Page Setup after every notify,
+so the render Apply needs also undid OK's close and OK read as a button that did nothing. `36364bc30` gave
+the host its own keep-open split: `workspace-desktop-shell.ts:3658` derives `keepOpen` from whether the
+submitter is inside `[data-dialog-apply]`, closes when it is not (`:3671`), and reopens only when it is
+(`:3806`), with `main.ts:5026-5031` taking the flag from the handler - Help gives Apply that contract
+(`:33756`) and gives OK no such thing.
+
+The witness is `apps/web/e2e/page-setup-v26.mjs` (contract `cubi-page-setup-v26.v1`), 9 scenarios scored on
+the served build through CDP, on `eaa91b13dc5bf30ef30db2327fae8736a03c962b` after main was merged in
+(bundle fingerprint `8f3d2e416944fcc2` over 5 bundles, each hashed on disk and again as the preview served
+it, 0 served differently; 0 exceptions, 0 console errors, 0 API failures; `gitHead` equals the tested code).
+S1 opens the tabbed dialog from the File menu row (`["page","margins"]`) and reads
+`A4 landscape · 10/10/10/10 mm · 100%` with the paper displayed as 297/210 mm. S2's hit-verified click on
+the Margins tab moves the submitted tab field to `margins` and draws the sample as `297 mm × 210 mm ·
+277 mm × 190 mm` at insets 4.76/3.37 %, i.e. the landscape sheet, not a portrait page inside it. S3 types
+150 and Applies: the dialog stays open, `zoom: 150%` lands on `.cp-p6 #workspace`, and one
+`cubi:workspace-page-setup:v1:preview-planner:preview-rps-01` key is written. S4 resolves `fit-pages 2x2`
+to 147.04 % where the recomputation from that paper, those margins and the measured 1424x606 px surface
+says 147.04 %, and the same selection applied twice gives the same number - which is what shows the
+measurement is taken from unscaled content and does not feed on its own zoom. S5 reloads the document for
+real (`Page.reload`) and finds 147.04 % still on the rule and `fit 2x2` in the reopened dialog. S6 Default
+returns `A4 landscape · 10/10/10/10 mm · 100%` and drops the zoom rule entirely, because 100 % needs none.
+S7 submits margins 5/6/7/8 as `margin: 5mm 6mm 7mm 8mm`, with the sample at 283x198 mm and OK storing the
+whole page object. S8's Cancel closes the dialog and leaves that rule byte-identical with stored top 5; the
+button is `type="button"`, so no submit reaches the apply path at all - the same contract Help gives Cancel
+elsewhere in this dialog family (`:30296`, `:36870`: "close the dialog box without saving changes"). S9 is
+the class this unit was really about: the document is reloaded with 1400 ms of emulated latency so the boot
+reads answer after the dialog is up (12 did, the last `…/p6/cost-accounts`), and the press is held - mouse
+down at 19209 ms, up at 21163 ms, 600 ms of that waiting for the shell to report its first park. During the
+hold the shell parked 2 repaints and rebuilt this dialog 0 times; the pressed control was still the live
+node inside a `:modal` dialog still showing Margins with the typed 9 mm in hand. After the release the
+shell replayed 1 held render and wrote 3 rebuilds, the tab moved `margins`→`page` - a click, not a stranded
+mouse-down - the typed margin stayed 9, and the read's own value reached the status bar
+(`تاریخ داده: 2026-10-12`). `summary.md` beside the artifact is that `page-setup-v26.json` rendered by the
+committed `page-setup-v26-evidence-summary.mjs`, which aborts on a failed scenario, an exception, a console
+error, an API failure, a non-commit `testedCodeSha`, `gitHead` that is not the tested code, a frame the
+directory lacks, a bundle served differently from this checkout's build, or a missing scenario out of S1-S9.
+
+Five harness defects had to be repaired before those numbers meant anything, each fixed at the harness
+rather than worked around, because each was the harness misreporting the page. `304dbe565` taught S9 to
+score the park at all: the watch now records, per write, whether it destroyed the live dialog, plus the
+press timestamps and the host counters. `09a760ce0` came from run 5 failing with "the shell rebuilt the
+dialog 2 time(s) while the button was down": a scratch probe (`cb29-s9c-probe.mjs`) showed a write carried
+`presses: 0` at t=19483 while the page's own `pointerdown` arrived at 19919 - CDP
+`Input.dispatchMouseEvent` is delivered about 628 ms after it is sent on a booting page - so the harness had
+been scoring a window the page never experienced; the hold is measured from the page's events now.
+`0f6489e6f` fixed an assertion that read `.hidden` off two-element arrays, so run 6 reported "the held press
+did not switch the tab" on a run in which it had: the panels are recorded as `{id, hidden}` and both are
+named in the claim. `11e114833` retired a timing lottery - run 7 failed "the parked repaint never landed"
+because the hold began 816 ms after the last boot-burst write, so no render had been requested inside it -
+by scoring on the shell's own counters and slowing boot reads to 1400 ms. `8b2ece659` resolves
+`CUBI_TESTED_CODE_SHA` to a full commit before the run: run 8 passed 9/9 with an abbreviated SHA and the
+committed renderer was right to refuse it. `c0e1efc02` had earlier taught the renderer the Cancel scenario,
+and `8c97a60be` moved register rows 92/93 and repaired the gate scripts on this head.
+
+Local gates on the final head (`eaa91b13d`, main merged in): `npm test` exits 0 - `tsc -p tsconfig.test.json`
+clean, `tsx --test src/*.test.ts` 2140 tests / 2140 pass / 0 fail, `node --test preview-server.test.mjs`
+16 / 16 pass. `scan-shortcut-catalogue.mjs --check` prints `CHECK OK: 26 shortcut rows match
+DESKTOP_SHORTCUTS.` The merge brought 67 files from main, of which two are web files
+(`apps/web/src/main.ts` and an unrelated e2e harness); `main.ts` is a union - 4 hunks from this unit, 9 from
+main's RES-006 - verified against the `merge-tree` result before the merge commit, and the witness was then
+re-run on the merged tree rather than carried over from the pre-merge head, which is why the bundle
+fingerprint changed (`8f3d2e416944fcc2`, `main.bundle.js` 5283075 bytes) and why `gitHead` in the committed
+artifact is the PR head. The 16 Python files main contributed are main's own content, unchanged by this
+branch and already gated there; no Python interpreter is on this shell's PATH, so they were not re-swept
+here. Free RAM was measured before each browser launch (1739 MB and 1987 MB this round, against the 1500 MB
+precondition).
+
+That re-run also closed a register drift this branch had itself introduced. `help-toolbar-parity.tsv` is a
+generated file - `build-toolbar-parity.mjs` derives `parity` and `note` from `toolbar-verdicts.tsv` - and
+`8c97a60be` edited rows 92/93 of the ledger without moving the verdict rows, so `--check` was red on that
+head even though the ledger read correctly. `toolbar-verdicts.tsv:92` now carries `PARTIAL` with the witness
+reason and `:93` carries the `GAP` reason, and the ledger was regenerated from them: `--check` reports
+`toolbar parity matches the register: 139 Help rows, 139 verdicts.` with the counts MATCH 80 / PARTIAL 19 /
+GAP 24 / ENTERPRISE_SCOPE 7 / DOCUMENTED_DIVERGENCE 5 / P6_DESKTOP_ONLY 4, and the regeneration's only
+effect on the ledger is row 92's note text. One inherited piece travels with this branch that is not CB-29's
+work: `a9003994a` was a pre-restart checkpoint of the whole dirty `cb20-portfolio` checkout, so
+`apps/web/src/scenario-difference-report.ts` and its test carry that file's unrelated changes; they are
+covered by the 2140-test gate above and are named here rather than presented as part of this unit.
+
+Named gaps this unit does not close, recorded so the next row cannot inherit them as silence. Help's Page
+Setup dialog has five tabs and CUBI has two: the Header (`pages.txt:32468`), Footer (`:31594`) and Options
+(`:33649-33682`) tab sections are on paper only, and they are absent from the surface rather than rendered
+dead, which is why row 92 is PARTIAL and not MATCH; that is CB-30. Row 93 stays GAP - Help's Print Setup
+"you can select a printer and define printer properties" (`:5320-5325`) has no CUBI surface at all, and the
+browser's print dialog stands in; that is CB-31 and it is a divergence candidate, not a parity claim. Help
+also says the available paper sizes "correspond to the installed printer, or the printer you select"
+(`:33779-33781`); CUBI's list is the fixed six in `workspace-page-setup.ts:28` because nothing here reads a
+printer. And the carry is deliberately narrow: `DIALOGS_CARRIED_ACROSS_RENDERS` holds only `page-setup`, so
+every other desktop dialog can still be rebuilt away from under a held press - the mechanism is central, but
+widening it is a separate unit with its own witness (task: audit the other dialogs for the same class).
+Nothing in this unit shows a sheet of paper coming out of a printer: what is verified is the `@page` and
+`zoom` contract the print pass consumes.
+
+## CB-30 — File > Page Setup: the Header and Footer tabs, measured on the printed sheets
+
+Help's Page Setup dialog is five tabs (`pages.txt:33748-33753`), and the toolbar's own description of the
+button says it lets you "define a header and footer" (`:5314-5318`). CB-29 shipped the Page and Margins
+tabs; CB-30 adds the other two authoring surfaces Help documents: the Header tab's five controls
+("Divide into section(s)", "Include on", "Height … in inches", "Define Header", "Show Section Divider
+Lines", `:32468-32474`), the Footer tab's same five with the last page instead of the first
+(`:31594-31600`), and the two distances that live on the *Margins* tab ("Header:", `:33105-33106`;
+"Footer:", `:33124-33125`).
+
+One dead control was found by the witness and fixed at the reader. `pageSetupBandPanel` gives the
+divider checkbox the hidden `value="off"` input a checkbox needs to submit anything when unticked
+(`workspace-dialogs.ts:1509-1510`), so both inputs share one name and a ticked box submits
+`["off","on"]` in markup order. `readBandForm` asked the field with `data.get()`, which answers the first
+entry: `node -e` on that shape prints `get(): "off" getAll(): ["off","on"]`. The tab's own live preview
+read the checkbox's `.checked`, so it moved while the stored band, the applied rule and the printed node
+never did — S10 read `band attributes are ["3","off","0.75","6","fixed"]` with the box ticked. The reader
+now takes `getAll` and looks for `on` among the values, which is the pattern the other multi-value dialog
+fields already use (`workspace-dialogs.ts:3523`, `workspace-publish-layouts.ts:209`), and an absent field
+still keeps the stored band. `workspace-page-setup.test.ts` carries a new test with the two-entry shape,
+because the existing single-value fixtures could not express the failure: with the hidden input first the
+old reader returned `false` for a box the user ticked.
+
+The witness (apps/web/e2e/page-setup-v26.mjs, contract `cubi-page-setup-v26.v2`) runs 14 scenarios,
+14 pass, on head `f03b9526e42cfe76c160d11686a4d4c80c263b04` with bundle fingerprint `d7de0358376ca04e` over 5 bundles served
+5/5. S10 types 12/14/16/9 mm margins with Header 6 mm and Footer 4 mm on the Margins
+tab, opens the Header tab, and reads the five controls as Help describes them; authoring 3 sections
+(project name / data date / none) at 0.75 in writes
+`[data-cubi-print-band="header"] { display: flex; position: fixed; top: 6mm; left: 14mm; right: 16mm;
+height: 0.75in; }` and no footer rule at all, because a footer *distance* with nobody in the band is a
+distance, not a switch. The read-out converts inches onto the millimetre sheet and reports the crossing of
+the top margin (6 mm + 19.05 mm, one decimal, "6–25 mm"), and the sample strip is drawn from the same
+rounded geometry — 2.86 % inset, 9.05 % tall — so the tab and the rule cannot disagree.
+
+S13 and S14 answer the question only paper can: `Page.printToPDF` renders the running document, and
+`apps/web/e2e/pdf-text.mjs` recovers each sheet's text by walking the content stream and decoding every
+string through the ToUnicode map of the font its preceding `Tf` selected (a raw byte search finds nothing
+because Chrome subsets its fonts — a probe saw 3 sheets and 442 streams and matched no visible token).
+The token is the `printed-date` subject, which the page generates at print time, and the control print
+with the band cleared holds it on 0 sheets, so the counts belong to the header rather than to the layout.
+"Include on: All Pages" puts it on 2 of 2 sheets in order; "First Page" puts it on sheet 0
+alone; the Footer's "Last Page" on sheet 1 alone, from a node that is the last child of
+`document.body`. Clearing both tabs leaves no band rule, no band node, and empty subject lists in the
+stored record.
+
+The first red run stands behind those numbers, and the failure was the product's. Run 7 asserted "the Footer
+band on the last sheet" and read it on sheet 0 of 2. The printed sheets ruled out the easy answers: both
+sheets carry real content (no ghost page) and the PDF's `/Kids` order equals the decoded order (so the
+indices are true page order). The cause was a screen reservation leaking into print. The preview runtime
+appends a fixed banner at the viewport bottom, and the shell reserves its height on screen
+(`body:has(#cubi-preview-banner) .cp-p6 { height: calc(100vh - 46px); }`) so the lowest workspace bar stays
+clear of it. That rule was not in a media block, so in print it beat `@media print { .cp-p6 { height: auto;
+overflow: visible; } }` on specificity (an id from `:has()` against one class) and held the shell box at
+`calc(100vh - 46px)` while the box's content painted across the sheets. A flow band is laid out at the end
+of the box it hangs from, so the footer landed at the box's edge — the first sheet — instead of after the
+printed content — the last one. The measurement says the same thing: under emulated print media the box
+computed to `calc(100vh - 46px)` and the band node sat at the box's end (`top: 759px`, the box's own
+`bottom: 759px`) while the workspace content ran past it. `apps/web/e2e/cb30-band-placement-probe.mjs`
+isolates the rule and stays re-runnable against any build: it stamps the same band and page rule both
+ways and varies only where the reservation lives. Unscoped (the shape that failed) the token holds the
+first sheet; scoped to `@media screen` it holds the last — and that scoping is the fix, because the
+reservation is a screen concern by its own comment. `ui-layout.test.ts` now pins the reservation to
+`@media screen` and requires the print block's `height: auto` to remain. Because the failure lived in
+styles.css, which the bundle fingerprint never sees, the witness now also hashes `styles.css` on disk and
+as the preview serves it and refuses to run when they differ.
+
+The second red run was the witness's own arithmetic, and the raw artifact is what caught it. With the
+fix in place, run 8 printed the Footer band on the last sheet and then read it back as sheet 0:
+`printSheets` took each sheet's index after a `filter()`, so any single-sheet match reported index 0 —
+the same shape the band-placement probe had inherited from this harness. The decoded sheets outrank the
+summary: `cb30-footer-last-page.pdf` puts both band subjects (`printed-date`, `data-date`) at the head of
+sheet 1 of 2 and no token anywhere on sheet 0, while run 7's parked PDF of the same print puts them on
+sheet 0 — the fix moved the band and only the index arithmetic hid it. The line now maps before it
+filters, so an index is the sheet's own; the green run is run 9, run 7's and run
+8's red artifacts are parked outside the committed evidence rather than mixed with it.
+
+The merged head carries its own green run — run 10 — so none of the numbers above rest on a pre-merge
+tree. The witness re-ran 14/14 on the combined head `e99cd6407b6e8e822162bfe984c3727b224d120a` with
+bundle fingerprint `6447b4ba8a11f41c` over 5 bundles served 5/5 (each matching its disk file) and
+`styles.css` `dbe9599df548691fbf899f285394d2a31ce9d19ab0b1a0703eb47cc244c9735c` equal on disk and as
+served, captured 2026-12-14T01:43:59.030Z into
+`docs/workspace/evidence/page-setup-v26-2026-12-14-merged/page-setup-v26.json`. The paper answers repeat
+run 9's on that tree: "All Pages" holds the band subject on sheets [0, 1] of 2 in order while the
+cleared-band control print of the same document holds it on 0 sheets (counts `{"2026-12-14": 0}`), the
+Header's "First Page" on [0] alone, the Footer's "Last Page" on [1] alone — 0 exceptions, 0 console
+errors, 0 API failures, the four PDFs sha256-pinned in the artifact. The RAM gate on this 2C/4T host is
+part of the record: two launch re-checks measured 1280 and 1083 MB free (minutes after the poll had seen
+1584 and 1637 MB) and refused the run rather than racing it; the fire-once launcher's poll caught the
+window later and the same mechanical ≥1500 MB re-check passed the witness through exactly once.
+
+Three harness defects travelled with this unit, each found by running it rather than by reading it: a
+page-code template whose concatenation tokens sat inside a quoted selector reached the browser as an
+invalid selector (`node --check` on the harness cannot see that class of bug, so
+`docs/qa/tools/v26-help-parity-audit` now has `cb30-codecheck`-style parse coverage for emitted page
+code); the band form read six section rows because the Header and Footer panels share
+`data-page-setup-band-section`, so rows and subjects are scoped to the panel; and the status-bar date a
+band subject prints can still be in flight when the dialog opens, which the scenario now waits on with a
+bound and records. The mechanism probe added two more on its own first run. Its sheet index was the filter-then-map shape
+it had copied from this harness's `printSheets` (the very line run 8 hit), so any single-sheet match read
+as sheet 0 — while the PDFs' own decoded texts put the token on sheet 1 of 2 — and its stamp carried the
+app's `data-cubi-print-band` attribute, which `applyPageSetupBands` removes on every shell repaint, so one
+phase's node vanished between the stamp and the print and its absence passed for a result. The probe now
+indexes the sheets before filtering, stamps under its own `data-cb30-probe-band` identity, and refuses to
+print when its node is gone or an app band reappeared beside it.
+
+What this unit does not close. Help's Options tab (`:33649-33682`) is still absent from the surface —
+Timescale Start/Finish, the seven "Print" checkboxes whose availability follows the current layout panes,
+and "Break Page Every Group" — and row 93 (File > Print Setup, `:5320-5325`) names printer selection CUBI
+has no surface for. Both are CB-31, so register row 92 stays PARTIAL with the Options tab as its named
+missing part. The same banner-reservation shape is still unscoped on the demo shell
+(`body:has(#cubi-preview-banner) .cp-vd`, beside this fix in styles.css); no print path crosses that
+shell, so this unit names it rather than changing a surface it does not witness. Nothing here shows a
+physical printer: the sheets are the ones Chrome's print pass renders.

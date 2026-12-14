@@ -1104,6 +1104,126 @@ class ProjectLifecycleHttpRoutes:
             },
         )
 
+    # The navigator reads one tenant's whole project set at once, so it needs the bound a
+    # single-project register never carried: the number of projects a session can open is
+    # not limited anywhere else. A cut is reported as ``truncated``, never hidden.
+    NAVIGATOR_DEFAULT_LIMIT = 200
+    NAVIGATOR_MAX_LIMIT = 1_000
+
+    @classmethod
+    def _navigator_limit(cls, raw: str | None) -> int:
+        """Clamp the ``?limit=`` query to the aggregated read bound.
+
+        A value the client cannot mean (blank, not a number, zero, negative) falls back to
+        the default rather than refusing the window: the limit is a display bound, not a
+        guard against misuse, and Help gives the navigator no error state for it.
+        """
+
+        if raw is None or raw.strip() == "":
+            return cls.NAVIGATOR_DEFAULT_LIMIT
+        try:
+            value = int(raw, 10)
+        except (TypeError, ValueError):
+            return cls.NAVIGATOR_DEFAULT_LIMIT
+        if value < 1:
+            return cls.NAVIGATOR_DEFAULT_LIMIT
+        return min(cls.NAVIGATOR_MAX_LIMIT, value)
+
+    def _handle_issue_navigator_route(
+        self,
+        query: str,
+        *,
+        session_id: str,
+        now: datetime,
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Tools, Issue Navigator: one authorised read over the visible projects.
+
+        Help's task starts "Choose Tools, Issue Navigator" (Chapter 6, pages.txt:16700-16701 on the
+        page footed `Page 43 of 61`) and its window "Lists open issues (and associated details)"
+        (pages.txt:32776-32789, footed `Page 92 of 187`); the
+        matrix criterion for this row asks for issues from multiple projects in one list.
+        So the navigator is not a second register with its own rules — it is the same
+        ``P6IssueAPI`` read, run once over every project the session can see. The target
+        set is deliberately ``GET /api/projects`` narrowed by the session's portfolio
+        choice: the projects the shell already lists are the projects the window scans, and
+        a project the navigator could not reach answers as its own ``skipped`` row instead
+        of failing the read or vanishing.
+
+        Shared reference projects are not filtered out by name here: the scan set is exactly
+        this session's own project list narrowed by its portfolio choice, which is what the
+        shell already shows. What keeps the window single-tenant is the read itself —
+        ``P6IssueAPI.navigator`` refuses a target set that spans tenants rather than joining
+        across them, and the preview runtime lists every project under one tenant.
+        """
+
+        if self._p6_issue_api is None:
+            return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+        params = parse_qs(query, keep_blank_values=True)
+
+        def filter_value(name: str) -> str | None:
+            raw = params.get(name, (None,))[-1]
+            if raw is None:
+                return None
+            trimmed = raw.strip()
+            if trimmed == "":
+                # An empty query field is the client clearing its filter, not a value the
+                # store should reject as INVALID_<NAME>_FILTER.
+                return None
+            return trimmed
+
+        listing = self._api.list_projects(session_id, now=now)
+        visible = {
+            project.project_id: project
+            for project in self._portfolio_visible(session_id, listing.projects)
+        }
+        session = self._api.get_session(session_id, now=now)
+        requested = [value.strip() for value in params.get("project", ()) if value.strip()]
+        targets: list[tuple[BackendScope, AuthorizationContext]] = []
+        skipped: list[dict[str, Any]] = []
+        for project_id in requested or list(visible):
+            if project_id not in visible:
+                # Asking for a project this session's own list does not show is a refusal
+                # about that row; the rest of the window still answers.
+                skipped.append({"project_id": project_id, "error": "PROJECT_NOT_VISIBLE"})
+                continue
+            try:
+                context = self._api.open_project(session_id, project_id, now=now).context
+            except ProjectLifecycleError as exc:
+                skipped.append(
+                    {
+                        "project_id": project_id,
+                        "error": _stable_error_code(
+                            exc, "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED"
+                        ),
+                    }
+                )
+                continue
+            targets.append(
+                (
+                    BackendScope(context.tenant_id, context.project_id, context.revision),
+                    context.authorization_context(session.roles),
+                )
+            )
+        try:
+            payload = self._p6_issue_api.navigator(
+                targets,
+                state=filter_value("state") or "open",
+                status=filter_value("status"),
+                priority=filter_value("priority"),
+                owner=filter_value("owner"),
+                issue_type=filter_value("issue_type"),
+                search=filter_value("search"),
+                limit=self._navigator_limit(params.get("limit", (None,))[-1]),
+            )
+        except AuthorizationError as exc:
+            return self._error(
+                403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied"
+            )
+        except P6IssuePersistenceError as exc:
+            return self._error(400, str(exc), "error.request.invalid")
+        payload["skipped"] = [*skipped, *payload["skipped"]]
+        return self._json(200, payload)
+
     def handle(
         self,
         method: str,
@@ -1312,6 +1432,12 @@ class ProjectLifecycleHttpRoutes:
                 return self._json(200, {
                     "projects": [asdict(project) for project in response.projects]
                 })
+            if method == "GET" and urlsplit(path).path == "/api/p6/issue-navigator":
+                # The window is a top-level command because Help opens it from Tools, not
+                # from a project; the project each row belongs to travels with the row.
+                return self._handle_issue_navigator_route(
+                    urlsplit(path).query, session_id=session_id, now=now
+                )
             if method == "GET" and path.startswith("/api/projects/") and path.count("/") == 3:
                 project_id = path[len("/api/projects/"):]
                 if not project_id:
@@ -3488,6 +3614,64 @@ class ProjectLifecycleHttpRoutes:
                             scope, cost_account_id, auth_context=auth
                         ) is None:
                             raise ValueError("P6_ACTIVITY_COST_ACCOUNT_NOT_FOUND")
+                    # RES-006: Ch. 5 printed pages 25-26 of 68 (PDF 219-220) set the
+                    # Primary Resource on the activity's own General tab, and Ch. 14
+                    # printed page 153 of 187 (PDF 674) offers
+                    # every resource of the organization in the dialog — so the value is
+                    # an activity-level reference resolved against the resource register,
+                    # never a fact derived from the assignment set. The PATCH rule is the
+                    # cost-account one: an omitted key preserves what is stored, an empty
+                    # string clears it, and an id the register does not have is refused.
+                    raw_primary_resource = payload.get(
+                        "primary_resource_id",
+                        existing.primary_resource_id if existing is not None else None,
+                    )
+                    if raw_primary_resource is not None:
+                        if not isinstance(raw_primary_resource, str):
+                            raise ValueError("INVALID_PRIMARY_RESOURCE_ID")
+                        raw_primary_resource = raw_primary_resource.strip() or None
+                    primary_resource_id = raw_primary_resource
+                    if primary_resource_id is not None:
+                        if len(primary_resource_id) > 120:
+                            raise ValueError("INVALID_PRIMARY_RESOURCE_ID")
+                        if self._p6_resource_api is None:
+                            raise ValueError("P6_RESOURCE_MASTER_UNAVAILABLE")
+                        if (
+                            self._p6_resource_api.get(
+                                context.tenant_id,
+                                context.project_id,
+                                context.revision,
+                                primary_resource_id,
+                                auth_context=auth,
+                            )
+                            is None
+                        ):
+                            raise ValueError(
+                                "P6_ACTIVITY_PRIMARY_RESOURCE_NOT_FOUND"
+                            )
+                    suspend_date = parse_activity_date(
+                        "suspend_date",
+                        existing.suspend_date if existing is not None else None,
+                    )
+                    resume_date = parse_activity_date(
+                        "resume_date",
+                        existing.resume_date if existing is not None else None,
+                    )
+                    # Resolved before the constructor so the Help Note about which
+                    # activity types may carry suspend/resume dates can be stated here
+                    # with its own code, instead of surfacing as a persistence failure.
+                    activity_type = P6ActivityType.from_p6_value(
+                        payload.get(
+                            "activity_type",
+                            existing.activity_type.value if existing is not None
+                            else P6ActivityType.TASK_DEPENDENT.value,
+                        )
+                    )
+                    if (suspend_date is not None or resume_date is not None) and activity_type not in (
+                        P6ActivityType.TASK_DEPENDENT,
+                        P6ActivityType.RESOURCE_DEPENDENT,
+                    ):
+                        raise ValueError("SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT")
                     return ActivityMaster(
                         scope=scope,
                         activity_id=activity_id,
@@ -3522,13 +3706,7 @@ class ProjectLifecycleHttpRoutes:
                                 else P6ActivityDurationType.FIXED_DURATION_UNITS.value,
                             )
                         ),
-                        activity_type=P6ActivityType.from_p6_value(
-                            payload.get(
-                                "activity_type",
-                                existing.activity_type.value if existing is not None
-                                else P6ActivityType.TASK_DEPENDENT.value,
-                            )
-                        ),
+                        activity_type=activity_type,
                         status=P6ActivityStatus.from_p6_value(
                             payload.get(
                                 "status",
@@ -3561,6 +3739,16 @@ class ProjectLifecycleHttpRoutes:
                             "wbs_id", existing.wbs_id if existing is not None else None
                         ),
                         cost_account_id=cost_account_id,
+                        primary_resource_id=primary_resource_id,
+                        # Help's Activity Details Status tab (printed p.16 of 61) and the field
+                        # dictionary (printed p.4 of 68) make these two the way P6 records an
+                        # interruption of progress. Both keep this route's existing date semantics --
+                        # an omitted key preserves the stored value and an explicit null clears it --
+                        # and the ordering, actual-start and activity-type constraints are enforced
+                        # once, in ActivityMaster.validate, reaching the client as the released
+                        # SUSPEND_DATE_* / RESUME_DATE_* codes, so a refusal answers 400 untouched.
+                        suspend_date=suspend_date,
+                        resume_date=resume_date,
                     )
 
                 try:

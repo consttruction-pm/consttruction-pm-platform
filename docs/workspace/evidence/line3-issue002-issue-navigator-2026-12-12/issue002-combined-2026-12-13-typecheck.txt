@@ -1,0 +1,5 @@
+
+> @construction-pm/web@0.1.0 typecheck
+> tsc --noEmit
+
+HEAD=03d774b91 TYPECHECK_EXIT=0

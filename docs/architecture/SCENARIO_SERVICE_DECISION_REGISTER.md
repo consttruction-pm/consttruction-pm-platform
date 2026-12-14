@@ -919,3 +919,91 @@ and the print button reaches the report document's own print pass once on the sh
 `size: A4 landscape; margin: 10mm 10mm 10mm 10mm;` (application rule). No page-stepping control exists to click, which is the divergence
 this row records rather than a gap the operator has to discover; the two probe repairs the run itself
 demanded are recorded in the SC-11 fix-log row, not hidden by it.
+
+
+## DEC-018 — p.21's identity-field clause: one of its six fields can add a record, the other five have no reflection surface (DOCUMENTED DIVERGENCE)
+
+**Status: DOCUMENTED DIVERGENCE — recorded with a witness (Line 2, 2026-12-11).** Help lists six fields in one
+breath and predicts the same outcome for all of them, but the outcome it describes belongs to the tables those
+fields key, not to the activity row. CUBI's Scenario Service compares five domains and hands resources and
+costs to their own surfaces, so only the Activity ID case is reproducible by a reflection today. The divergence
+is recorded here with the measurement that shows it, and each of the five stays named rather than quietly
+dropped.
+
+**Question.** When a reflection changes Project ID, Activity ID, Resource ID, Role ID, Cost Account or
+Price/Unit, does the merge add new entries to the source project for all six?
+
+**Help evidence.** "Changes you make to the following fields in a reflection project will result in new entries
+being added to the source project when you merge a reflection into the source project: Project ID, Activity ID,
+Resource ID, Role ID, Cost Account, and Price/Unit. For example, assume that the source project contains an
+activity with an Activity ID of A1000. After creating a reflection, you change the Activity ID from A1000 to
+A1005 in the reflection project. Then, when you merge the reflection project into the source project, the
+source project now contains two activities, A1000 and A1005, which are identical except for the Activity ID."
+(corpus lines 15471-15478, sheet footer `Page 21 of 61` at 15501; the sheet is the 61-page reflections chapter
+of G57535-02, so the page number is meaningless without that size.)
+
+**Decision.** Field by field, following where the value is stored:
+
+- **Activity ID — Help's behavior, shipped.** `_ACTIVITY_FIELDS` (`scenario_merge.py:216-218`) is the record's
+  own field set *minus* `activity_id`, so a renamed id can never be written as an update; the only path that
+  carries it is `activity.create` for a row the source does not have (`:935-953`). A rename therefore leaves
+  the original activity in place and adds the new one — p.21's A1000/A1005 result, already witnessed by
+  `test_a_renamed_activity_id_becomes_a_new_source_record`.
+- **Cost Account — a column, not a record.** `ActivityMaster.cost_account_id` is one comparable column of the
+  activity row (`FIELD_LABELS` at `scenario_diff.py:155`, and the activity comparison skips only `name` and
+  `wbs_id`), and a column change travels `activity.update`, which rebuilds the *existing* source row
+  (`scenario_merge.py:972-983`). The merge applies the new account to the activity the user edited and adds no
+  second record. Costing Option B (an added row per changed column) shows why it is not taken: the row already
+  exists on both sides, so duplicating it on a column edit would fork the activity the moment a planner
+  reclassified costs, and every later difference run would compare two candidates for one id.
+- **Resource ID, Role ID, Price/Unit — no reflection surface.** Those fields key assignment and expense rows,
+  and `NOT_COMPARED_DOMAINS` (`scenario_diff.py:105-119`) declares resources owned by the resource surface and
+  costs owned by the cost surface (CMP-01 §6.5-§6.8). `ActivityMaster` has no column for any of three, so the
+  grid can neither offer the edit nor mark it, and the merge has nothing to add. The domains ride on the served
+  contract (`result["coverage"]["not_compared"]`) so the silence is stated, not implied.
+- **Project ID — the reflection's own identity.** `_PROJECT_VOLUME_FIELDS` (`scenario_diff.py:184-198`) holds
+  `project_id` precisely so that a difference there reads as two different projects rather than a change to
+  merge, and the project comparison skips that set (`:779`). The source keeps its id.
+
+**Consequence.** p.21's clause is covered for the one field whose record the Scenario Service owns, and the
+other five are recorded as divergences with their reason: a column that updates in place, three fields on
+domains the service does not read, and one field that is the reflection's identity. `default_cost_account_id`
+stays excluded from the project band for the reason already registered, and no existing assertion is relaxed:
+the rename test, the marked-band refusal and the duplicate-record handling all keep their witness.
+
+**Witness (measured on `f101773f0`).** `py -3 -m pytest tests/test_scenario_identity_fields.py` returned **5 pass records, 0 failures, 0 errors, 0 skips** in 15.889 s (junit `tests=5 failures=0 errors=0 skipped=0`, timestamp 2026-12-11T05:48:44.538129+03:30), from a clean worktree at that head. The five: `test_a_changed_cost_account_updates_the_source_activity_itself`, `test_the_activity_id_is_not_a_mergeable_field_at_all`, `test_resource_and_cost_rows_are_outside_the_difference_model`, `test_the_source_project_keeps_its_own_identity_after_a_merge`, `test_activity_master_has_no_column_for_the_p21_assignment_fields`. The Cost Account case is the measured half: after the merge the source still holds exactly `A100` and `A110`, with `A100.cost_account_id` carrying the reflection's new value, so no second record was added; the replay of the stored difference run reports the same row set as the live comparison. The branch then took current main `70f4ca32d` as a parent (`a6d7bdc3c`), because those 125 files include 5 server modules that this unit's tests import through the same package. On that combined tree the same file re-ran from a clean worktree: **5 pass records, 0 failures, 0 errors, 0 skips** in 10.727 s (junit `tests=5 failures=0 errors=0 skipped=0`, timestamp 2026-12-11T12:04:34.545540+03:30), and the scenario family whose helpers it borrows (`test_scenario_diff.py`, `test_scenario_merge.py`, `test_scenario_service.py`) ran with it: **127 records, 0 failures, 0 errors, 0 skips** in 24.703 s. Neither run relies on the installed package: with `PYTHONPATH` pointed at this clone the interpreter resolves `construction_pm.privilege_gates` to `C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc20\src\construction_pm\privilege_gates.py` and, measured in the same command, without it the same interpreter resolves the module to `C:\Users\SAAM FF\Documents\GitHub\consttruction-pm-platform\src\construction_pm\privilege_gates.py` — a second clone. None of main's 125 files touches anything this branch touches (intersection 0), so the merge moves no line the five records assert on.
+
+## DEC-019 — the reflection's name: Help's "incremental number appended", the product's " - Reflection N" (DOCUMENTED DIVERGENCE)
+
+**Status: DOCUMENTED DIVERGENCE — recorded with a witness (Line 2, 2026-12-14). BLOCKED on the owner's ruling; both options costed below.** Help promises the source project's name with an incremental number appended to it. The product appends " - Reflection N": the source name survives whole and the distinguishing increment arrives with the word "Reflection" in front of it. The clause's keep-and-append half is shipped and pinned; the exact suffix wording is the product's own choice, and that is what this row costs.
+
+**Question.** When a reflection of "Tower Block A" is created, what name does the new project carry?
+
+**Help evidence.** "The reflection you create will have the same name as the source project with an incremental number appended to it." (corpus 15384-15385, sheet footer `Page 19 of 61` at 15392.) The clause names two things: the source name is kept, and an incremental number is appended. It does not spell a separator, a word, or a format for that increment.
+
+**Decision.** Both readings costed; the owner's ruling decides:
+
+- **Option A — keep " - Reflection N" (what the product ships).** `stored.name` for three creations of Tower Block A reads "Tower Block A - Reflection 1", "Tower Block A - Reflection 2", "Tower Block A - Reflection 3", and the derived identities are `preview-rps-01-R1`, `-R2`, `-R3` from the same increment (`create_reflection`, `scenario_service.py`; pinned by `test_p19s_naming_rule_keeps_the_source_name_and_appends_an_increment` and the earlier `test_names_and_ids_are_derived_and_stay_unique`). Cost: the suffix carries one word the clause never names, so a reader comparing the letter of the sentence to the dialog sees more than the sentence promises.
+- **Option B — append the number alone (the literal reading).** "Tower Block A1", "Tower Block A 1" or "Tower Block A (1)" — the clause fixes none of the three, so the literal reading itself has to choose, and the choice is unverifiable against the sheet. Cost: a rename of the naming rule, every fixture and expected name in the scenario family, and a re-derivation decision for the `-R1` identity convention that the e2e probes and the HTTP routes already key on. No operator value has been identified for it, and "never weaken a test" means Option B cannot land without the owner rewriting the pins on purpose.
+
+**Consequence.** The clause is covered on its keep-and-append half by a real three-creation pin, and the suffix wording is a named divergence instead of an unspoken assumption. Until the owner rules, the product's own behaviour is what the pin asserts, the row stays BLOCKED, and neither option is treated as decided.
+
+**Witness (measured on this branch's worktree, base `f6f71a908`).** `PYTHONPATH=src py -3 -m pytest tests/test_scenario_service.py` returned **42 pass records, 0 failures** in 46.05 s from the SC-23 worktree, and `npx tsx --test src/scenario-merge-dialog.test.ts` returned **26 pass records, 0 failures**; both runs are re-verified on the final tree before the merge witness attaches. The three-creation pin asserts the exact name list and the exact identity list quoted under Option A, so both halves of the clause's sentence are load-bearing in CI and not in prose alone.
+
+## DEC-020 — the merge check boxes outside the Activity grouping: Help says unavailable, the product gives every activity a box (DOCUMENTED DIVERGENCE)
+
+**Status: DOCUMENTED DIVERGENCE — recorded with a witness (Line 2, 2026-12-14). BLOCKED on the owner's ruling; both options costed below.** Help's grouping note says two things in one sentence: marking or clearing a box in the Activity grouping has a corresponding effect in the Subject Area grouping, and the check boxes "are not available" there. The product ships the correspondence half and diverges on the availability half: every activity in the group gets its own box under both groupings.
+
+**Question.** In the Subject Area grouping, does the operator get a merge check box per activity?
+
+**Help evidence.** "Marking or clearing an activity check box in the Activity grouping has a corresponding affect in the Subject Area grouping even though the check boxes are not available. Ensure the Activity radio button is marked if you need to understand or change which activities are to be merged." (corpus 15510-15513, sheet footer `Page 22 of 61` at 15554; the "affect" spelling is the sheet's own.)
+
+**Decision.** Both options costed; the owner's ruling decides:
+
+- **Option A — boxes in both groupings (what the product ships).** `carriesCheckBox` offers one box per selectable activity whichever grouping is on the radio button (`scenario-merge-dialog.ts`), pinned by `test_subject-area grouping gives every activity in the group its own box` (SC-10) and carried across groupings by the pin SC-23 adds under the title "p.22's correspondence: a mark made under one grouping carries to the other". Cost: the letter of "the check boxes are not available" is not what the dialog draws, and Help's advice to mark the Activity radio button first reads as conservative rather than necessary.
+- **Option B — boxes only in the Activity grouping (the literal reading).** The Subject Area grouping would render its rows without boxes, marks would carry invisibly exactly as the clause describes, and the operator would switch to the Activity grouping to change one. Cost: SC-10's pin is rewritten — which "never weaken a test" forbids without an owner decision on purpose — plus an unavailable state in the render and a loss of the direct fix the product offers today when a planner spots a wrong mark while grouping by subject area.
+
+**Consequence.** The correspondence invariant (one mark state, two orders) is pinned as Help behaviour in both directions, and the availability gap is a named divergence with its cost on both sides. The row stays BLOCKED until the owner rules; the shipped behaviour stays pinned meanwhile, so a merge can never drop a record because a band was displayable but unmarkable.
+
+**Witness (measured on this branch's worktree, base `f6f71a908`).** `npx tsx --test src/scenario-merge-dialog.test.ts` returned **26 pass records, 0 failures** (49.97 s for the file's suite), including the correspondence pin (toggle under `subject_area` reads `["A-2"]` under `activity`, the remark reads `["A-1", "A-2"]` back under `subject_area`, and a clear under either grouping clears the other) and SC-10's box pin unchanged. `npx tsc --noEmit` over `apps/web` is clean, so the dialog's own types carry the mark state as one map keyed by activity id, which is the mechanism the correspondence clause describes.
+

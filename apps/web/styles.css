@@ -997,9 +997,15 @@ th {
 .cp-wbs-chart-node {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 1px;
-  min-width: 160px;
-  max-width: 280px;
+  /* Chart Box Template sizes each element on its own and the box ends up exactly as wide as its
+     widest one (Help v26 pages.txt:29789-29791), so Help's Width has to be available to the text
+     instead of being eaten by the node's own padding and border, which the universal border-box
+     rule at the top of this file would do. */
+  box-sizing: content-box;
+  min-width: var(--cp-wbs-chart-width, 160px);
+  max-width: none;
   padding: 6px 9px;
   border: 1px solid var(--cubi-neutral-border);
   border-radius: 6px;
@@ -1025,6 +1031,16 @@ th {
   color: var(--cp-blue);
   font-variant-numeric: tabular-nums;
   font-size: 11px;
+}
+
+/* One data element line inside a chart box. Width and Height arrive inline from Chart Box
+   Template, so the rule only keeps the box model honest: the line respects its own width, wraps
+   inside it, and never pushes the card wider than the widest element. The Chart Box Template
+   Sample Box reuses this class so the preview cannot drift from the painted chart. */
+.cp-wbs-chart-line {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .cp-wbs-chart-node strong {
@@ -3937,6 +3953,26 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-dialog-row select { border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fff; color: #1f2d3d; font: inherit; font-size: 12px; }
 .cp-dialog-radios { display: flex; gap: 18px; margin-top: 8px; font-size: 12px; }
 .cp-dialog-radios label { display: inline-flex; align-items: center; gap: 5px; }
+/* Chart Box Template (Help v26 pages.txt:29783-29795): one row per data element, with Width and
+   Height fields that reach the painted box, a selected radio the list actions work on, and the
+   Total Width read-out under the column. */
+.cp-chart-box-grid { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cp-chart-box-grid th, .cp-chart-box-grid td { padding: 3px 6px; border-block-end: 1px solid var(--cp-ui-border); text-align: start; }
+.cp-chart-box-grid thead th { color: #46586d; font-size: 11px; font-weight: 700; }
+.cp-chart-box-grid input[type="number"] { width: 74px; min-height: 26px; padding: 2px 6px; border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fff; color: #1f2d3d; font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+.cp-chart-box-grid tfoot th { font-size: 11px; font-weight: 700; color: #2b3a4d; }
+.cp-chart-box-grid td[data-chart-box-total] { font-variant-numeric: tabular-nums; font-weight: 600; color: #1f2d3d; }
+.cp-dialog-radios select[name="chartBoxAddField"] { min-width: 150px; }
+.cp-chart-box-sample-wrap {
+  display: flex;
+  padding: 10px;
+  border: 1px dashed var(--cp-ui-border);
+  border-radius: 6px;
+  background: #fff;
+  overflow: auto;
+}
+/* The sample box borrows the chart's own class, so it must not read as clickable here. */
+.cp-chart-box-sample-wrap .cp-wbs-chart-node { cursor: default; }
 .cp-dialog-check { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
 .cp-dialog-buttons { display: flex; justify-content: flex-end; gap: 6px; }
 .cp-dialog-buttons button {
@@ -5241,9 +5277,17 @@ body:has(.cp-vd) .cubi-assistant-launcher { display: none; }
 
 /* The preview runtime appends a fixed banner at the viewport bottom. Reserve
    its height so the lowest workspace bar (language, calendar, Details toggle
-   and theme) stays visible and clickable instead of sliding under the banner. */
-body:has(#cubi-preview-banner) .cp-p6 {
-  height: calc(100vh - 46px);
+   and theme) stays visible and clickable instead of sliding under the banner.
+   Screen only: the reservation is a screen concern, and in print it must not
+   hold the shell box at viewport height. The box is the flow the print pass
+   paginates, and a viewport-height box that overflows (its content paints onto
+   the next sheet) lays out what follows it at the box's edge instead of after
+   the printed content - which put the Footer tab's single-sheet band on the
+   first sheet instead of the last (CB-30's S14). */
+@media screen {
+  body:has(#cubi-preview-banner) .cp-p6 {
+    height: calc(100vh - 46px);
+  }
 }
 .cp-p6 > .cp-desktop-host {
   order: 1;
@@ -9498,6 +9542,45 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
 .cp-p6 .cp-issue-documents { margin: 4px 0; padding-left: 16px; font-size: 11px; }
 .cp-p6 .cp-issue-comment { display: flex; gap: 6px; align-items: flex-end; margin-top: 8px; font-size: 10px; }
 .cp-p6 .cp-issue-detail-body { padding: 4px 0; }
+/* The Issue Navigator is a <dialog> appended to document.body, so it sits outside .cp-p6 and needs
+   the shared .cp-modal-register scope to reach the rules the register gets from its own ancestor
+   (the same pair the Apply Actuals and Update Progress windows use). */
+.cp-modal-register .cp-issue-status,
+.cp-modal-register .cp-issue-priority {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 9px;
+  font-size: 10px;
+  text-transform: capitalize;
+  background: #eef2f7;
+  border: 1px solid #c9d4e1;
+}
+.cp-modal-register .cp-issue-status[data-status="open"] { background: #fdf6e3; border-color: #e2c98a; }
+.cp-modal-register .cp-issue-status[data-status="in_progress"] { background: #eef4fd; border-color: #9db9de; }
+.cp-modal-register .cp-issue-status[data-status="resolved"] { background: #eefaf0; border-color: #9fcfae; }
+.cp-modal-register .cp-issue-status[data-status="closed"] { background: #f0f2f5; border-color: #c2c9d2; color: #5a6673; }
+.cp-modal-register .cp-issue-priority[data-priority="critical"] { background: #fdecec; border-color: #dda3a3; color: #8d2020; }
+.cp-modal-register .cp-issue-priority[data-priority="high"] { background: #fdf4e7; border-color: #ddbf92; }
+.cp-modal-register .cp-issue-nav-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-bottom: 0;
+  background: #eef2f7;
+  font-size: 9px;
+}
+.cp-modal-register .cp-issue-nav-options label { display: grid; gap: 3px; color: #52657a; }
+.cp-modal-register .cp-issue-nav-options input,
+.cp-modal-register .cp-issue-nav-options select { min-height: 24px; font: inherit; font-size: 9px; }
+.cp-modal-register .cp-issue-nav-toggle { display: flex; flex-direction: row; align-items: center; gap: 5px; }
+.cp-modal-register .cp-issue-nav-table { max-height: 46vh; overflow: auto; border: 1px solid #cbd5e1; background: #fff; }
+.cp-modal-register .cp-issue-nav-table tbody tr[data-issue-nav-row] { cursor: pointer; }
+.cp-modal-register .cp-issue-nav-table tbody tr[data-issue-nav-row]:hover { background: #f4f8fd; }
+.cp-modal-register .cp-issue-nav-table tbody tr[data-issue-nav-row].is-selected { background: #e8f0fa; box-shadow: inset 3px 0 0 #173d68; }
+.cp-modal-register .cp-issue-nav-summary { padding: 6px 2px; color: #52657a; font-size: 9px; }
 .cp-p6 .cp-document-status {
   display: inline-block;
   padding: 1px 6px;
@@ -10869,3 +10952,106 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
 .cp-replace-rows { width: 100%; border-collapse: collapse; font-size: 12px; }
 .cp-replace-rows th, .cp-replace-rows td { padding: 3px 6px; border: 1px solid var(--cp-border, #cbd5e1); text-align: start; }
 .cp-replace-rows th { color: var(--cp-muted, #64748b); font-weight: 600; }
+
+/* ---------------------------------------------------------------------------
+   Page Setup dialog (Help v26 p.111 "Page Setup dialog box": the button
+   contract at pages.txt 33747-33756, the Page tab at 33759-33783, and the
+   Margins tab at 33101-33109). The read-out lines are the
+   displays Help names - "Width: Displays the width of the selected paper size",
+   "Height: …" and the printed size the scaling resolves to - and the sample is
+   Help's "Sample: Shows how the selected margins will appear on the printed
+   page", drawn from the same numbers rather than from a picture.
+--------------------------------------------------------------------------- */
+.cp-dialog-readout { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; }
+.cp-dialog-readout > span { min-width: 96px; color: var(--cp-muted, #64748b); }
+.cp-dialog-readout output { font-weight: 600; }
+.cp-dialog-scaling { margin-bottom: 6px; }
+.cp-dialog-scaling[aria-disabled="true"] { opacity: .62; }
+.cp-dialog-inline-field { display: flex; align-items: center; gap: 6px; margin-inline-start: 22px; margin-block: 2px; }
+.cp-dialog-inline-field > span { font-size: 12px; color: var(--cp-muted, #64748b); }
+.cp-dialog-inline-field input { width: 74px; }
+.cp-dialog-inline-field input:disabled { background: #f4f6f9; }
+.cp-dialog-aside { font-size: 11px; color: var(--cp-muted, #64748b); }
+.cp-page-sample {
+  position: relative;
+  height: 118px;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: var(--cp-page-sample-ratio, 1.414);
+  margin: 6px 0;
+  border: 1px solid var(--cp-ui-border, #cbd5e1);
+  background: #fff;
+}
+.cp-page-sample-text {
+  position: absolute;
+  background: rgba(23, 105, 170, .16);
+  border: 1px dashed var(--cubi-engineering-blue, #1769aa);
+}
+
+/* ---------------------------------------------------------------------------
+   Page Setup Header/Footer bands (Help v26 pages.txt:32468-32474, :31594-31600,
+   and the two distances on the Margins tab at :33105-33106, :33124-33125).
+   Two separate concerns live here. The sample strip is a display inside the
+   dialog: it shows where the band sits on the sheet, in the same percentage
+   geometry as the printed area, and is marked when the band crosses the text
+   margin. The printed band itself is a node applyPageSetupBands writes into
+   document.body; its position and height come from the generated rules in the
+   page-setup style element, so nothing below repeats a stored number - only
+   typography, the row of sections, and the divider rules Help's
+   "Show Section Divider Lines" authors. On screen the nodes are hidden because
+   a band belongs to the sheet, not to the workspace.
+--------------------------------------------------------------------------- */
+.cp-page-sample-band {
+  position: absolute;
+  inset-inline: 8%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  gap: 0;
+  padding-inline: 2px;
+  font-size: 7px;
+  line-height: 1;
+  white-space: nowrap;
+  color: #0f172a;
+  background: rgba(23, 105, 170, .30);
+  border: 1px solid var(--cubi-engineering-blue, #1769aa);
+  pointer-events: none;
+}
+.cp-page-sample-band[hidden] { display: none; }
+/* A band placed on one sheet is in the flow of the content, not pinned to the edge. */
+.cp-page-sample-band[data-page-setup-band-placement="flow"] {
+  border-style: dashed;
+  background: rgba(23, 105, 170, .16);
+}
+.cp-page-sample-band[data-page-setup-band-overlaps="true"] {
+  border-color: #b42318;
+  background: rgba(180, 35, 24, .18);
+  color: #7a1a12;
+}
+.cp-dialog-band-section > span { color: var(--cp-muted, #64748b); }
+
+@media screen {
+  [data-cubi-print-band] { display: none; }
+}
+@media print {
+  .cp-print-band {
+    align-items: center;
+    overflow: hidden;
+    font-size: 10pt;
+    line-height: 1.25;
+    color: #111;
+  }
+  .cp-print-band-section {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 2mm;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cp-print-band[data-cubi-print-dividers="on"] .cp-print-band-section + .cp-print-band-section {
+    border-inline-start: 0.5pt solid #1f2937;
+  }
+  /* The band shares the page with the sheet the workspace prints; a body that clips would drop it. */
+  body { overflow: visible; }
+}

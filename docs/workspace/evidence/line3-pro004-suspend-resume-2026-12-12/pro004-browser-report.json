@@ -1,0 +1,204 @@
+{
+  "kind": "suspend-resume-v26",
+  "help": "G57535-02 v26 pages.txt:15181-15211 (printed p.16 of 61), 10820-10833 (printed p.4 of 68)",
+  "clause": "Suspending stores the status and suspend date, resuming restores it, and the schedule answer reflects both",
+  "baseUrl": "http://127.0.0.1:4191",
+  "project": "preview-rps-01",
+  "activities": {
+    "suspended": "A130",
+    "notStarted": "A140"
+  },
+  "testedCodeSha": "59eaf38bb",
+  "initialLocale": "fa",
+  "servedBundle": {
+    "src": "/dist/main.bundle.js",
+    "url": "http://127.0.0.1:4191/dist/main.bundle.js",
+    "status": 200,
+    "bytes": 5218684,
+    "sha256": "e829f700c74845c9d9ff127426af8d1c42088c64a9ef0b5fcacaf7b55945eb05"
+  },
+  "generatedAt": "2026-12-12T02:12:50.335Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the activity editor exposes the suspend/resume pair Help's Status tab edits",
+      "status": "pass",
+      "at": "2026-12-12T02:12:19.144Z",
+      "suspend": {
+        "type": "date",
+        "required": false,
+        "value": "",
+        "caption": "تاریخ توقف"
+      },
+      "resume": {
+        "type": "date",
+        "required": false,
+        "value": "",
+        "caption": "تاریخ ازسرگیری"
+      }
+    },
+    {
+      "id": "02",
+      "name": "Help's actual-start precondition refuses a suspend on a not-started activity",
+      "status": "pass",
+      "at": "2026-12-12T02:12:22.003Z",
+      "alert": "SUSPEND_DATE_REQUIRES_ACTUAL_START",
+      "editorOpen": true,
+      "kept": {
+        "suspend": "",
+        "resume": ""
+      }
+    },
+    {
+      "id": "03",
+      "name": "saving the pair persists it and the editor reopens with the stored dates",
+      "status": "pass",
+      "at": "2026-12-12T02:12:26.094Z",
+      "suspend": "2026-10-09",
+      "resume": "2026-10-13"
+    },
+    {
+      "id": "04",
+      "name": "Activity Details > Status shows both dates the way the Help page names them",
+      "status": "pass",
+      "at": "2026-12-12T02:12:27.852Z",
+      "tabLabel": "وضعیت",
+      "suspend": {
+        "heading": "وضعیت",
+        "label": "توقف",
+        "value": "2026-10-09",
+        "cls": "cp-detail-value"
+      },
+      "resume": {
+        "heading": "وضعیت",
+        "label": "ازسرگیری",
+        "value": "2026-10-13",
+        "cls": "cp-detail-value"
+      }
+    },
+    {
+      "id": "05",
+      "name": "the Columns dialog offers both ids and the table then renders them",
+      "status": "pass",
+      "at": "2026-12-12T02:12:34.434Z",
+      "suspend": {
+        "present": true,
+        "index": 8,
+        "header": "تاریخ توقف",
+        "text": "2026-10-09"
+      },
+      "resume": {
+        "present": true,
+        "index": 9,
+        "header": "تاریخ ازسرگیری",
+        "text": "2026-10-13"
+      },
+      "detailSuspend": {
+        "heading": "وضعیت",
+        "label": "توقف",
+        "value": "2026-10-09",
+        "cls": "cp-detail-value"
+      },
+      "detailResume": {
+        "heading": "وضعیت",
+        "label": "ازسرگیری",
+        "value": "2026-10-13",
+        "cls": "cp-detail-value"
+      },
+      "offered": 22
+    },
+    {
+      "id": "06",
+      "name": "the served Persian locale names both columns and both Status fields",
+      "status": "pass",
+      "at": "2026-12-12T02:12:36.204Z",
+      "suspend": "تاریخ توقف",
+      "resume": "تاریخ ازسرگیری",
+      "tabLabel": "وضعیت",
+      "detailSuspend": "توقف",
+      "detailResume": "ازسرگیری"
+    },
+    {
+      "id": "07",
+      "name": "switching to English renames both columns and both Status fields",
+      "status": "pass",
+      "at": "2026-12-12T02:12:42.083Z",
+      "suspend": "Suspend Date",
+      "resume": "Resume Date",
+      "tabLabel": "Status",
+      "detailSuspend": "Suspend",
+      "detailResume": "Resume"
+    },
+    {
+      "id": "08",
+      "name": "clearing both inputs restores the activity and the cells stop being served",
+      "status": "pass",
+      "at": "2026-12-12T02:12:50.194Z",
+      "suspend": "—",
+      "resume": "—"
+    },
+    {
+      "id": "09",
+      "name": "the walk left no server fault and every write was a pair the scenarios caused",
+      "status": "pass",
+      "at": "2026-12-12T02:12:50.334Z",
+      "exceptions": 0,
+      "consoleErrors": 0,
+      "apiFailures": [
+        "400 projects/preview-rps-01/p6/activities/A140"
+      ],
+      "unexpectedConsoleErrors": 0,
+      "pairWrites": 3
+    }
+  ],
+  "screenshots": [
+    "01-editor-pair-fa.png",
+    "02-refusal-visible.png",
+    "03-details-status-fa.png",
+    "04-columns-fa.png",
+    "05-headers-fa.png",
+    "06-headers-en.png",
+    "07-cleared-en.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [
+    {
+      "url": "http://127.0.0.1:4191/api/projects/preview-rps-01/p6/activities/A140",
+      "status": 400
+    }
+  ],
+  "writes": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4191/api/projects/preview-rps-01/open",
+      "requestId": "16352.34",
+      "post": "",
+      "postUnreadable": true
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:4191/api/projects/preview-rps-01/p6/activities/A140",
+      "requestId": "16352.147",
+      "post": "{\"contract_version\":\"p6-activity-master-api.v1\",\"expected_revision\":1,\"name\":\"Piling and foundations\",\"duration_value\":10,\"duration_unit\":\"working-day\",\"wbs_id\":\"WBS-RPS-CIVIL\",\"duration_type\":\"Fixed Duration & Units\",\"cost_account_id\":null,\"suspend_date\":\"2026-10-09\",\"resume_date\":null}"
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:4191/api/projects/preview-rps-01/p6/activities/A130",
+      "requestId": "16352.150",
+      "post": "{\"contract_version\":\"p6-activity-master-api.v1\",\"expected_revision\":1,\"name\":\"Earthworks\",\"duration_value\":8,\"duration_unit\":\"working-day\",\"wbs_id\":\"WBS-RPS-CIVIL\",\"duration_type\":\"Fixed Duration & Units\",\"cost_account_id\":null,\"suspend_date\":\"2026-10-09\",\"resume_date\":\"2026-10-13\"}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4191/api/projects/preview-rps-01/p6/layouts/project/activity",
+      "requestId": "16352.184",
+      "post": "{\"revision\":2,\"columns\":[{\"field_id\":\"activity.id\",\"visible\":true,\"order\":0,\"label\":\"Activity ID\",\"width\":56,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.name\",\"visible\":true,\"order\":1,\"label\":\"Activity Name\",\"width\":172,\"alignment\":\"start\",\"pinned\":false,\"frozen\":false},{\"field_id\":\"activity.planned_duration\",\"visible\":true,\"order\":2,\"label\":\"Original Duration\",\"width\""
+    },
+    {
+      "method": "PATCH",
+      "url": "http://127.0.0.1:4191/api/projects/preview-rps-01/p6/activities/A130",
+      "requestId": "16352.241",
+      "post": "{\"contract_version\":\"p6-activity-master-api.v1\",\"expected_revision\":2,\"name\":\"Earthworks\",\"duration_value\":8,\"duration_unit\":\"working-day\",\"wbs_id\":\"WBS-RPS-CIVIL\",\"duration_type\":\"Fixed Duration & Units\",\"cost_account_id\":null,\"suspend_date\":null,\"resume_date\":null}"
+    }
+  ]
+}

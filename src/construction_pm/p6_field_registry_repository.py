@@ -496,8 +496,9 @@ class P6FieldRegistryApplicationService:
     # Optional one-time materializer for the canonical catalogue and default
     # layout. It runs inside the read transaction so a scope that was never
     # seeded (for example a project created through the production lifecycle)
-    # reads real fields instead of an empty registry. Preview seeds eagerly at
-    # project creation and leaves this unset; the deployed runtime sets it.
+    # reads real fields instead of an empty registry. Both the preview and the
+    # deployed runtime set it: preview seeds eagerly at project creation, and the
+    # initializer then only backfills catalogue entries added after that seed.
     presentation_initializer: object | None = None
 
     def save_field(self, record: PersistedP6Field) -> PersistedP6Field:

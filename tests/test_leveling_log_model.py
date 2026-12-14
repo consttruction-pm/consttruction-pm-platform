@@ -7,7 +7,10 @@ Resources log file, read out of the committed G57535-02 text:
   printed "Page 39 of 61": "Mark the **Log to File** checkbox to record your leveling
   results in a log file"),
 * an assignment that failed leveling is noted even when others succeeded (index 302,
-  printed "Page 40 of 61"),
+  printed "Page 40 of 61"), including a nondriving assignment that failed placement on
+  an activity whose driving assignments did move -- which is why the log also accepts
+  the run's assignment ledger and notes a failure against its assignment id, driving
+  flag and diagnostic code,
 * the record describes movement and float, because leveling is bounded by total float
   and by "Preserve Minimum Float When Leveling" (index 301) and the priority list
   (index 300).
@@ -44,6 +47,14 @@ from construction_pm.leveling_log import (
     residual_conflicts_after_leveling,
 )
 from construction_pm.scheduling.leveling_boundary import SchedulerLevelingInput
+from construction_pm.scheduling.resource_dependent_placement import (
+    ASSIGNMENT_FAILED,
+    ASSIGNMENT_FIXED_DRIVING,
+    ASSIGNMENT_PLACED,
+    LATE_CAPACITY_EXHAUSTED_CODE,
+    ResourceDependentAssignmentSchedule,
+    ResourceDependentPlacementResult,
+)
 from construction_pm.scheduling.resource_leveling import (
     BackwardLevelingActivity,
     BackwardLevelingShift,
@@ -378,7 +389,213 @@ def test_a_resource_the_run_was_never_given_is_deferred_as_a_selection():
             excess="8",
         )
     assert refused.value.code == "LEVELING_LOG_DEFERRED_REASON"
-    assert set(DEFERRED_REASONS) == {"float-limit", "resource-selection", "no-accepted-shift"}
+    # The fourth reason is the one the conflict loop cannot produce: a placement
+    # that failed on an activity which still moved (Help Ch.6 index 302).
+    assert set(DEFERRED_REASONS) == {
+        "float-limit",
+        "resource-selection",
+        "no-accepted-shift",
+        "assignment-placement-failed",
+    }
+
+
+# --------------------------------- assignment-level deferrals (index 302)
+
+
+def placement_row(
+    assignment_id,
+    *,
+    activity_id="A",
+    resource_id="R-2",
+    status=ASSIGNMENT_FAILED,
+    is_driving=False,
+    total_units="6",
+    early_start=date(2026, 10, 19),
+    late_start=None,
+    activity_start=date(2026, 10, 19),
+    diagnostic_code=LATE_CAPACITY_EXHAUSTED_CODE,
+):
+    """One row of the Shared Core's own assignment ledger, as the engine shapes it.
+
+    A failed row keeps the windows it derived as evidence and never exposes a
+    selected placement, which is what the core's own contract says (and what
+    :meth:`ResourceDependentAssignmentSchedule.to_payload` would print).
+    """
+
+    return ResourceDependentAssignmentSchedule(
+        assignment_id=assignment_id,
+        activity_id=activity_id,
+        resource_id=resource_id,
+        is_driving=is_driving,
+        status=status,
+        activity_start=activity_start,
+        activity_finish=activity_start,
+        start=None if status == ASSIGNMENT_FAILED else early_start,
+        finish=None if status == ASSIGNMENT_FAILED else early_start,
+        total_units=Decimal(total_units),
+        calendar_id="CAL-1",
+        calendar_version="v1",
+        early_start=early_start,
+        early_finish=early_start,
+        late_start=late_start,
+        late_finish=late_start,
+        diagnostic_code=diagnostic_code,
+    )
+
+
+def placement_result(*rows):
+    return ResourceDependentPlacementResult(
+        status="partial" if any(r.status == ASSIGNMENT_FAILED for r in rows) else "placed",
+        assignments=tuple(rows),
+        horizon_start=date(2026, 10, 19),
+        horizon_end=date(2026, 10, 25),
+        input_hash="e" * 64,
+    )
+
+
+def test_a_failed_nondriving_placement_is_noted_although_its_activity_moved():
+    # A is the activity that took the accepted shift, so the conflict loop suppresses
+    # its note. R-2's nondriving assignment still failed placement, and index 302
+    # promises that assignment is noted in the report regardless.
+    log = build_log(
+        forward_shifts=(LevelingShift("A", 1, date(2026, 10, 20), date(2026, 10, 20), 1, 3),),
+        conflicts_before=(),
+        residual_over_allocations=(),
+        resource_dependent_placement=placement_result(
+            placement_row("AS-1", is_driving=True, status=ASSIGNMENT_FIXED_DRIVING, total_units="8"),
+            placement_row("AS-2"),
+        ),
+    )
+    assert [(item.activity_id, item.reason) for item in log.deferred] == [
+        ("A", "assignment-placement-failed")
+    ]
+    note = log.deferred[0]
+    assert note.assignment_id == "AS-2"
+    # The flag and the code are the engine's own row values, copied, not inferred.
+    assert note.is_driving is False
+    assert note.diagnostic_code == LATE_CAPACITY_EXHAUSTED_CODE
+    assert note.period == "2026-10-19"
+    assert note.excess == "6"
+    assert note.total_float == 4  # activity A's float, read off the leveling input
+    assert note.still_over_allocated is False
+    assert log.feasibility.verdict == "feasible"
+    assert log.as_document()["deferred"][0]["assignment_id"] == "AS-2"
+    assert log.as_document()["deferred"][0]["is_driving"] is False
+
+
+def test_a_driving_placement_failure_is_noted_as_driving():
+    log = build_log(
+        conflicts_before=(),
+        resource_dependent_placement=placement_result(
+            placement_row("AS-9", is_driving=True, status=ASSIGNMENT_FAILED, total_units="3"),
+        ),
+    )
+    assert [(item.assignment_id, item.is_driving, item.excess) for item in log.deferred] == [
+        ("AS-9", True, "3")
+    ]
+
+
+def test_a_driven_assignment_and_a_zero_unit_failure_are_not_turned_into_notes():
+    """The log only notes what the run left unplaced.
+
+    A placed driving row is not a failure, and a failed row whose own demand is zero
+    has no unplaced amount to state, so neither may appear. The undated row is the same
+    honesty rule applied to the date: a row with neither a derived window nor an
+    activity start gets no note rather than a date this run never produced.
+    """
+
+    log = build_log(
+        conflicts_before=(),
+        resource_dependent_placement=placement_result(
+            placement_row("AS-1", status=ASSIGNMENT_PLACED, total_units="8"),
+            placement_row("AS-2", total_units="0"),
+            placement_row("AS-3", early_start=None, activity_start=None),
+        ),
+    )
+    assert log.deferred == ()
+    assert log.feasibility.deferred_activity_count == 0
+
+
+def test_an_assignment_note_on_a_resource_day_the_conflict_loop_already_named_is_not_doubled():
+    # A holds the overloaded day, took no shift, and its own nondriving assignment
+    # failed on that same resource-day. The conflict row is the engine's arithmetic, so
+    # it wins and the placement row folds into it rather than printing the same
+    # resource-day twice.
+    log = build_log(
+        forward_shifts=(),
+        conflicts_before=(conflict("R-1"),),
+        residual_over_allocations=(conflict("R-1"),),
+        resource_dependent_placement=placement_result(
+            placement_row("AS-7", activity_id="A", resource_id="R-1"),
+        ),
+    )
+    assert [(item.activity_id, item.reason, item.assignment_id) for item in log.deferred] == [
+        ("A", "no-accepted-shift", None)
+    ]
+    assert log.feasibility.deferred_activity_count == 1
+
+
+def test_the_deferral_count_follows_the_notes_the_two_ledgers_produced():
+    # B took the accepted shift, so the conflict loop's note lands on A; B's own
+    # assignment failed later in the horizon, which is a second note about a second
+    # activity, and the counted deferrals have to follow the rows rather than precede them.
+    log = build_log(
+        forward_shifts=(LevelingShift("B", 1, date(2026, 10, 20), date(2026, 10, 20), 1, 0),),
+        conflicts_before=(conflict("R-1"),),
+        resource_dependent_placement=placement_result(
+            placement_row("AS-2", activity_id="B", resource_id="R-1", early_start=date(2026, 10, 20)),
+        ),
+    )
+    assert [
+        (item.activity_id, item.reason, item.period, item.assignment_id)
+        for item in log.deferred
+    ] == [
+        ("A", "no-accepted-shift", "2026-10-19", None),
+        ("B", "assignment-placement-failed", "2026-10-20", "AS-2"),
+    ]
+    assert log.feasibility.deferred_activity_count == len(
+        {item.activity_id for item in log.deferred}
+    )
+    assert log.feasibility.deferred_activity_count == 2
+
+
+def test_an_assignment_note_without_its_identity_is_refused():
+    base = {
+        "activity_id": "A",
+        "resource_id": "R-2",
+        "period": "2026-10-19",
+        "reason": "assignment-placement-failed",
+        "excess": "6",
+        "assignment_id": "AS-2",
+        "is_driving": False,
+        "diagnostic_code": LATE_CAPACITY_EXHAUSTED_CODE,
+    }
+    for field, code in (
+        ("assignment_id", "LEVELING_LOG_DEFERRED_ASSIGNMENT"),
+        ("is_driving", "LEVELING_LOG_DEFERRED_DRIVING"),
+        ("diagnostic_code", "LEVELING_LOG_DEFERRED_DIAGNOSTIC"),
+    ):
+        payload = dict(base)
+        payload[field] = None
+        with pytest.raises(LevelingLogError) as refused:
+            DeferredRecord(**payload)
+        assert refused.value.code == code, field
+        payload[field] = "  " if field != "is_driving" else "no"
+        with pytest.raises(LevelingLogError) as refused:
+            DeferredRecord(**payload)
+        assert refused.value.code == code, field
+    # The identity keys belong to that reason only when they carry a value; a
+    # conflict-level note stays writable exactly as it was before.
+    kept = DeferredRecord(
+        activity_id="A",
+        resource_id="R-1",
+        period="2026-10-19",
+        reason="no-accepted-shift",
+        excess="8",
+    )
+    assert (kept.assignment_id, kept.is_driving, kept.diagnostic_code) == (None, None, None)
+    original = build_log()
+    assert log_from_payload(original.as_document(), log_id=original.log_id).deferred == original.deferred
 
 
 # ------------------------------------------------------------------ verdict

@@ -4,10 +4,12 @@ import type { WorkspaceTheme } from "./workspace-theme.js";
 import { renderTitleBar, type ChromeLayoutState, type ChromeProjectContext } from "./workspace-chrome.js";
 import {
   DEFAULT_PAGE_SETUP,
+  isPageSetupTab,
   readPageSetupForm,
   type PageSetup,
+  type PageSetupTab,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
   defaultScheduleCheckSettings,
   isScheduleCheckTab,
@@ -62,6 +64,14 @@ import {
   type SummarizeDialogState,
   type SummarizeScope,
 } from "./workspace-summarize.js";
+import {
+  isPublishLayoutsAction,
+  readPublishLayoutsForm,
+  defaultPublishLayoutsDraft,
+  type PublishLayoutKind,
+  type PublishLayoutsAction,
+  type PublishLayoutsDialogState,
+} from "./workspace-publish-layouts.js";
 import { createActivityFilterDateContext, findActivityFilter, normalizeActivityFilter, optimizeActivityFilterCriteria, previewActivityFilter, type ActivityFilterCriterion, type ActivityFilterDefinition } from "./workspace-activity-filters.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon, type WorkspaceIconName } from "./workspace-icons.js";
@@ -97,6 +107,18 @@ export type DesktopCommand =
   | "project.close"
   | "project.close-all"
   | "project.interchange"
+  /**
+   * UTIL-002c. Help v26 documents these as File-menu launches of the Ch.13 remote-project exchange
+   * wizards, not as surfaces another row already covers: pages.txt:2832 "Check In — Starts the Check
+   * In wizard. Use the Check In wizard to check in open projects you currently have checked out."
+   * (printed Page 27 of 93) and pages.txt:2849 "Check Out — Starts the Check Out wizard. Use the
+   * Check Out wizard to check out any open project." (printed Page 28 of 93), with the Hot Keys
+   * table binding Alt-F, H and Alt-F, K at pages.txt:2050 and :2061. Both run
+   * workspace-remote-exchange.ts, which drives the deployed /p6/remote-exchange contract — the same
+   * ProjectLifecycleAPI lease the write fence honours — rather than a second local status column.
+   */
+  | "file.check-in"
+  | "file.check-out"
   /** Help p.68 Project > Set Default Project: remembers this project for the user's next open. */
   | "project.set-default"
   | "file.print"
@@ -193,6 +215,13 @@ export type DesktopCommand =
   // p6-update-progress.v1 (workspace-update-progress.ts), so the chord Alt-T, U runs this command
   // rather than opening the window that stood in for the surface before it existed.
   | "tools.update-progress"
+  // Help v26 Ch.6 "Use the issue navigator" (pages.txt:16700, footer Page 43 of 61) opens a window
+  // of its own from Tools, and the dialog reference (pages.txt:32776-32789, Page 92 of 187) makes it
+  // the place that "Lists open issues (and associated details)" so a selected issue can be jumped to.
+  // CUBI ships that window over p6-issue-navigator.v1 (workspace-issue-navigator.ts), so Alt-T, I runs
+  // this command instead of switching to the single-project Issues register, which is where the row
+  // went while no navigator existed.
+  | "tools.issue-navigation"
   // Help v26 Ch.11 ("Choose Tools, Global Change"; Alt-T, G on the hot-key page) opens the
   // specification register. CUBI's register is the server family mounted at
   // /p6/global-change-definitions, so this command opens that window rather than a one-shot
@@ -239,6 +268,10 @@ export type DesktopCommand =
   // Help p.66: File > Page Setup opens the page-setup dialog, which decides the
   // paper the printed layout goes on.
   | "dialog.page-setup"
+  // Help v26 "Using Hot Keys" Alt-V, X (engineering-v26/pages.txt:2119, PDF p.44 / printed
+  // p.15 of 93): View > Chart Box Template edits the ordered, sized element list every chart
+  // box paints ("Chart Box Template dialog box", pages.txt:29783-29795).
+  | "dialog.chart-box-template"
   // Help p.34 + the Tools toolbar row: Tools > Check Schedule opens the Check
   // Schedule parameter sheet, whose Check Schedule button runs the analysis.
   | "dialog.check-schedule"
@@ -263,6 +296,13 @@ export type DesktopCommand =
   // Help p.16 Tools > Publish rows announce the EPPM web-site snapshot writer;
   // this deployment implements no publishing endpoint, so the dialog says so.
   | "dialog.publish-announcement"
+  // Help v26 printed p.16 of 187 gives Tools > Publish two more children:
+  // `Alt-T, P, A` Activity Layouts and `Alt-T, P, T` Tracking Layouts
+  // (pages.txt:2194-2195), and the action table names the dialog each one opens
+  // (pages.txt:3899, 3906). They are their own dialogs, not the Project Web Site
+  // announcement: Help describes a register of stored layouts with a Select button.
+  | "dialog.publish-activity-layouts"
+  | "dialog.publish-tracking-layouts"
   // Help v26 "Using Hot Keys" binds Alt-F, L to File > Select Project Portfolio
   // (pages.txt:2062) and the action table describes the dialog it opens
   // (pages.txt:2853-2862).
@@ -431,6 +471,8 @@ export type DesktopShellState = {
    * `@page` style the browser print pass reads.
    */
   pageSetup?: PageSetup;
+  /** Page Setup tab showing (Help p.111 tab strip); defaults to the Page tab. */
+  pageSetupTab?: PageSetupTab;
   /**
    * Tools > Check Schedule sheet state (Help p.34): the parameters the user
    * configured, the projects usable as a source, and the last report the host
@@ -457,6 +499,13 @@ export type DesktopShellState = {
    * register held. The host owns every read and write; the shell renders.
    */
   summarize?: SummarizeDialogState | null;
+  /**
+   * Tools > Publish > Activity Layouts / Tracking Layouts: each register as the host read
+   * it, the picks and Display Type sort of the open display, and the snapshot files this
+   * session wrote. The host owns every read and the download; the shell renders.
+   */
+  publishActivityLayouts?: PublishLayoutsDialogState | null;
+  publishTrackingLayouts?: PublishLayoutsDialogState | null;
 };
 
 export type DesktopShellHandlers = {
@@ -467,8 +516,14 @@ export type DesktopShellHandlers = {
   onProjectTabClose?: (projectId: string) => void;
   onCommand: (command: DesktopCommand) => void;
   onLayoutOptions?: (patch: DesktopLayoutPatch) => void;
-  /** Page Setup form applied: the host stores it and re-applies the print rules. */
-  onPageSetup?: (setup: PageSetup) => void;
+  /**
+   * Page Setup form applied: the host stores it and re-applies the print rules. `tab` is which tab
+   * of Help's dialog was showing, so Apply keeps the user where they were working; `null` means the
+   * form carried no tab field. `keepOpen` is Help's button split - only Apply keeps the dialog on
+   * screen (pages.txt:33756, "see your selections without closing this dialog box"), so OK applies
+   * and stays closed.
+   */
+  onPageSetup?: (setup: PageSetup, tab: PageSetupTab | null, keepOpen: boolean) => void;
   /**
    * Check Schedule submit. `action` is the pressed button's value: "run" runs
    * the analysis, "save" stores the sheet, "default" resets it, "copy" loads
@@ -530,6 +585,18 @@ export type DesktopShellHandlers = {
    * whichever control submits the form.
    */
   onSummarize?: (action: SummarizeAction, payload: SummarizeActionPayload) => void;
+  /**
+   * Tools > Publish > Activity Layouts / Tracking Layouts submit. "select" hands the
+   * picked rows to the snapshot writer (one browser download each, Help's "Select the
+   * layouts you want to publish" then "Click the Select button"), "reload" re-reads the
+   * stored register, and "sort" is Help's Display Type column-label click: it reorders
+   * this display and writes nothing. `selected` is the live pick list of the form.
+   */
+  onPublishLayouts?: (
+    kind: PublishLayoutKind,
+    action: PublishLayoutsAction,
+    payload: { selected: readonly string[] },
+  ) => void;
   /** A dialog is about to be shown; the host uses this to fetch what it renders. */
   onDialogOpen?: (name: DesktopDialogName) => void;
   onLocaleChange?: (locale: string) => void;
@@ -672,6 +739,11 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "file.open": "o", // Help: Open
   "file.recent": "j", // Help: Alt+F, J - lists the last four projects opened
   "file.interchange": "i", // Help: Import (CUBI merges Import and Export)
+  // Help v26 "Using Hot Keys" gives both wizard rows their own File letter: pages.txt:2050
+  // "Alt-F, H  Check In" and pages.txt:2061 "Alt-F, K  Check Out". Neither letter is claimed by a
+  // CUBI File row, so unlike the rows below these take Help's letters exactly rather than a free one.
+  "file.check-in": "h", // Help: Alt+F, H
+  "file.check-out": "k", // Help: Alt+F, K
   "file.print": "p", // Help: Print
   // Help v26 (p.66, Using Hot Keys) binds Alt+F, U to File > Page Setup, and no
   // other File row uses U, so the row takes Help's letter exactly.
@@ -730,6 +802,10 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "edit.assign.successors": "s", // Help: Alt+E, I, S
   // View (Alt+V)
   "view.fields": "o", // Help: Layout
+  // Help v26 "Using Hot Keys" (pages.txt:2119, PDF p.44 / printed p.15) binds Alt+V, X to
+  // View > Chart Box Template. No CUBI View row claims x — the View block uses o, y, f, g, m,
+  // n, s, e, c, z, w, h, b, u, l, t, a, r, p, d — so the documented row takes its letter.
+  "view.chart-box": "x", // Help: Alt+V, X Chart Box Template
   // Help's own chord for the register is Alt+V, O (View, Layout, Open), but this shell spends 'o'
   // on the Columns row above, so the register takes the next free letter of "laYouts" rather than
   // stealing a documented row's key.
@@ -782,7 +858,14 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   "tools.reports.window": "p", // Help: Alt-T, P, P
   "tools.reports.groups": "g", // Help: Alt-T, P, G
   "tools.reports.batch": "b", // Help: Alt-T, P, B
-  "tools.publish": "u", // CUBI: Help gives Publish the same p as Reports
+  // Help p.16 gives Publish the parent letter P, which its own page also gives Reports
+  // (that collision is recorded on ENG-KEY-K102), and Tools already answers U to Update
+  // Progress, which Help binds at Alt+T, U. So the row keeps the next free letter of its own
+  // label. It is declared rather than left to the fallback below, because the fallback walks
+  // the rows in menu order and a row added earlier could take the letter without anyone
+  // noticing; `workspace-desktop-hotkeys.test.ts` pins it. The registers are therefore
+  // Alt-T, B, A and Alt-T, B, T - not Help's printed sequence, which stays a divergence.
+  "tools.publish": "b",
   "tools.publish.site": "p", // Help: Alt-T, P, P under Publish
   "tools.publish.activity-layouts": "a", // Help: Alt-T, P, A
   "tools.publish.tracking-layouts": "t", // Help: Alt-T, P, T
@@ -973,6 +1056,28 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         },
         { id: "file.settings", label: { en: "Project properties…", fa: "مشخصات پروژه…" }, command: "project.settings" },
         { id: "file.interchange", label: { en: "Import / Export…", fa: "ورود / خروجی…" }, command: "project.interchange" },
+        {
+          // Help v26 File > Check In: "Starts the Check In wizard. Use the Check In wizard to
+          // check in open projects you currently have checked out." (pages.txt:2832-2837, printed
+          // Page 27 of 93). The chord this row shows is Help's own — pages.txt:2050 binds "Alt-F, H"
+          // to "Check In" — and h is one of the two File-menu access letters still unclaimed in this
+          // shell, so unlike the rows below this one takes Help's letter rather than a free one.
+          id: "file.check-in",
+          label: { en: "Check In…", fa: "باز کردن قفل…" },
+          command: "file.check-in",
+          shortcut: "Alt+F, H",
+        },
+        {
+          // Help v26 File > Check Out: "Starts the Check Out wizard. Use the Check Out wizard to
+          // check out any open project." (pages.txt:2849-2852, printed Page 28 of 93), and Ch.13
+          // walks the same path in prose: "Choose File, Check Out..." (pages.txt:27212). The chord
+          // comes from pages.txt:2061, which binds "Alt-F, K" to "Check Out". Help lists Check In
+          // first, so the rows keep Help's order.
+          id: "file.check-out",
+          label: { en: "Check Out…", fa: "قفل کردن…" },
+          command: "file.check-out",
+          shortcut: "Alt+F, K",
+        },
         separator("workspace.sep3"),
         { id: "file.print", label: { en: "Print…", fa: "چاپ…" }, command: "file.print", shortcut: "Ctrl+P" },
         {
@@ -1091,11 +1196,16 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
             },
           ],
         },
-        { id: "edit.find", label: { en: "Find activities…", fa: "یافتن فعالیت‌ها…" }, command: "edit.find", shortcut: "Ctrl+F" },
-        // Help v26 lists Find (Alt+E, F) and Find Next (Alt+E, N) as separate Edit
-        // rows, and F3 repeats the Find. Both run real commands here: Find places
-        // the caret in the activity filter, Find Next steps through the filtered
-        // result set the grid is showing.
+        // Help v26 prints Find as "Opens the Find dialog box… you can search for a value you specify
+        // in the active window" with the window column `All` (pages.txt:3011-3015, printed p.30, and
+        // the same sentence against Ctrl+F / Edit > Find on printed p.63 at pages.txt:5056-5060). The
+        // Edit-menu table on printed p.14 gives the chord `Alt-E, F` (pages.txt:2089). The row is
+        // therefore labelled Find, not "Find activities": it searches whichever window is active.
+        { id: "edit.find", label: { en: "Find…", fa: "یافتن…" }, command: "edit.find", shortcut: "Ctrl+F" },
+        // Help v26 lists Find Next (Alt-E, N, pages.txt:2090, and F3, pages.txt:5070) as a separate
+        // Edit row that repeats "the search criteria you previously entered in the Find dialog box".
+        // Both rows run real commands here: Find opens the dialog for the active window, Find Next
+        // steps to the next occurrence of that remembered criteria and wraps at the last one.
         { id: "edit.find-next", label: { en: "Find Next", fa: "یافتن مورد بعدی" }, command: "edit.find-next", shortcut: "F3" },
         // Help v26 pages.txt:3030-3032 and 5074-5076 keep Replace with Find: it replaces the text
         // found in the search results, so it is disabled on a surface with no rows to search.
@@ -1150,6 +1260,11 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "view.timescale", label: { en: "Timescale…", fa: "مقیاس زمانی…" }, command: "dialog.timescale" },
         { id: "view.bars", label: { en: "Bar Styles…", fa: "سبک میله‌ها…" }, command: "dialog.bars" },
         { id: "view.font-row", label: { en: "Table Font and Row…", fa: "قلم و ردیف جدول…" }, command: "dialog.font-row" },
+        // Help v26 lists this row in View ("Using Hot Keys", pages.txt:2119) and describes
+        // the sheet in "Chart Box Template dialog box" (pages.txt:29783-29795): an ordered
+        // list of data elements with a width, a height and a total, edited through Add /
+        // Delete / Shift Up / Shift Down, previewed in a Sample Box.
+        { id: "view.chart-box", label: { en: "Chart Box Template…", fa: "الگو کادر نمودار…" }, command: "dialog.chart-box-template" },
         { id: "view.preferences", label: { en: "User Preferences…", fa: "ترجیحات کاربر…" }, command: "dialog.user-preferences" },
         { id: "view.line-numbers", label: { en: "Line Numbers", fa: "شمارهٔ ردیف" }, command: "view.line-numbers", checked: presentation.table.lineNumbers },
         { id: "view.title-bar", label: { en: "Title Bar", fa: "نوار عنوان" }, command: "view.title-bar", checked: presentation.chrome.titleBar },
@@ -1439,10 +1554,19 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // named, so this row opens for everyone the way chunk 482 describes.
         { id: "tools.global-change", label: { en: "Global Change…", fa: "تغییر سراسری…" }, command: "tools.global-change" },
         { id: "tools.monitor-thresholds", label: { en: "Monitor Thresholds…", fa: "پایش آستانه‌ها…" }, window: "thresholds" },
-        { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, window: "issues" },
+        // Help v26 calls this row Issue Navigation on the hot-key page (pages.txt:2186, Page 16 of 93,
+        // Alt-T, I) and Issue Navigator in the task text (pages.txt:16700) and the dialog reference
+        // (pages.txt:32776). It is one window over the issues of every project the session can reach,
+        // whose buttons then navigate to the selected issue's details, and this row runs that window
+        // (workspace-issue-navigator.ts over p6-issue-navigator.v1) instead of switching to the current
+        // project's register, which covered only one project.
+        { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, command: "tools.issue-navigation" },
         separator("tools.sep1"),
         { id: "tools.forms", label: { en: "Forms & Workflows…", fa: "فرم‌ها و گردش‌کار…" }, command: "forms.open" },
-        { id: "tools.search", label: { en: "Search activities", fa: "جست‌وجوی فعالیت‌ها" }, command: "edit.find", shortcut: "Ctrl+F" },
+        // The Tools row runs the same command as Edit > Find, and Help's Find searches "a value you
+        // specify in the active window" (pages.txt:3011-3015), so the row cannot promise a search of
+        // activities only — it opens whatever window the user is standing in.
+        { id: "tools.search", label: { en: "Find…", fa: "یافتن…" }, command: "edit.find", shortcut: "Ctrl+F" },
         { id: "tools.preferences", label: { en: "User Preferences…", fa: "ترجیحات کاربر…" }, command: "dialog.user-preferences" },
         // Help p.16 makes Tools > Reports a flyout with three real rows: Reports
         // (the stored-definition window), Report Groups and Batch Reports. All
@@ -1461,18 +1585,21 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "tools.import-export", label: { en: "Project CSV Import / Export…", fa: "ورود / خروجی CSV پروژه…" }, window: "exchange" },
         { id: "tools.backup", label: { en: "Project Backup / Recovery…", fa: "پشتیبان‌گیری / بازیابی پروژه…" }, window: "backup" },
         { id: "tools.generate-report", label: { en: "Report Wizard…", fa: "جادوگر گزارش…" }, command: "dialog.report-wizard" },
-        // Help p.16 also lists Tools > Publish with Project Web Site, Activity
-        // Layouts and Tracking Layouts. All three write layout snapshots to an
-        // EPPM project web site this deployment does not expose, so the rows
-        // open one announcement dialog that names what Help promises and what
-        // is genuinely absent — coarse announcement only, no publish write.
+        // Help p.16 lists Tools > Publish with Project Web Site, Activity Layouts and
+        // Tracking Layouts (pages.txt:2194-2195), whose own children are P, A and T; the row
+        // letters below are the ones the shell can actually keep, and the parent letter is
+        // explained at ITEM_ACCESS_KEYS. The two layout rows open the
+        // Select-Layouts-to-Publish registers of pages.txt:35611-35618 and
+        // 36279-36286, which read the stored layout registers and hand back a snapshot file;
+        // Project Web Site is the EPPM announcement, because this deployment has no web tier
+        // to publish into. No row performs a publish write.
         {
           id: "tools.publish",
           label: { en: "Publish", fa: "انتشار" },
           submenu: [
             { id: "tools.publish.site", label: { en: "Project Web Site", fa: "وب‌سایت پروژه" }, command: "dialog.publish-announcement" },
-            { id: "tools.publish.activity-layouts", label: { en: "Activity Layouts", fa: "چیدمان فعالیت‌ها" }, command: "dialog.publish-announcement" },
-            { id: "tools.publish.tracking-layouts", label: { en: "Tracking Layouts", fa: "چیدمان رهگیری" }, command: "dialog.publish-announcement" },
+            { id: "tools.publish.activity-layouts", label: { en: "Activity Layouts", fa: "چیدمان فعالیت‌ها" }, command: "dialog.publish-activity-layouts" },
+            { id: "tools.publish.tracking-layouts", label: { en: "Tracking Layouts", fa: "چیدمان رهگیری" }, command: "dialog.publish-tracking-layouts" },
           ],
         },
         { id: "tools.language", label: { en: "Switch language", fa: "تغییر زبان" }, command: "admin.language" },
@@ -1568,7 +1695,7 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.copy", label: { en: "Copy", fa: "کپی" }, title: { en: "Copy the selected activities", fa: "کپی فعالیت‌های انتخاب‌شده" }, command: "edit.copy", shortcut: "Ctrl+C", disabledReason: editSelectionReason, icon: "copy", group: "edit", windows: ["schedule"] },
     { id: "toolbar.paste", label: { en: "Paste", fa: "چسباندن" }, title: { en: "Paste the clipboard into the selected WBS", fa: "چسباندن کلیپ‌بورد در WBS انتخاب‌شده" }, command: "edit.paste", shortcut: "Ctrl+V", disabledReason: pasteReason, icon: "paste", group: "edit", windows: ["schedule"] },
     { id: "toolbar.delete", label: { en: "Delete", fa: "حذف" }, title: { en: "Delete the selected activities", fa: "حذف فعالیت‌های انتخاب‌شده" }, command: "edit.delete", shortcut: "Del", disabledReason: editSelectionReason, icon: "delete", group: "edit", windows: ["schedule"] },
-    { id: "toolbar.find", label: { en: "Find", fa: "یافتن" }, title: { en: "Find activities", fa: "یافتن فعالیت‌ها" }, command: "edit.find", shortcut: "Ctrl+F", icon: "find", group: "edit" },
+    { id: "toolbar.find", label: { en: "Find", fa: "یافتن" }, title: { en: "Find in the active window", fa: "یافتن در پنجرهٔ فعال" }, command: "edit.find", shortcut: "Ctrl+F", icon: "find", group: "edit" },
     // Help v26 pages.txt:3030 puts Replace on the Find Toolbar, available in all windows, so it
     // follows Find here rather than the row-selection buttons that only make sense in a schedule.
     { id: "toolbar.replace", label: { en: "Replace", fa: "جایگزینی" }, title: { en: "Replace text found in the search results", fa: "جایگزینی متن یافت‌شده در نتایج جست‌وجو" }, command: "edit.replace", shortcut: "Ctrl+R", icon: "replace", group: "edit", disabledReason: caps.hasActivities ? undefined : why(REASONS.replace) },
@@ -1590,6 +1717,9 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.group-wbs", label: { en: "Group WBS", fa: "گروه WBS" }, title: { en: "Group activities by WBS", fa: "گروه‌بندی فعالیت‌ها بر اساس WBS" }, command: "edit.group-wbs", active: caps.groupByWbs, icon: "group", group: "layout", windows: ["schedule"] },
     { id: "toolbar.line-numbers", label: { en: "Line Numbers", fa: "شمارهٔ ردیف" }, title: { en: "Show or hide row numbers in the activity table", fa: "نمایش یا پنهان‌کردن شمارهٔ ردیف در جدول فعالیت‌ها" }, command: "view.line-numbers", active: presentation.table.lineNumbers, icon: "lineNumbers", group: "layout", windows: ["schedule"] },
     { id: "toolbar.font-row", label: { en: "Table Font", fa: "قلم جدول" }, title: { en: "Table font, colours and row height", fa: "قلم، رنگ و ارتفاع ردیف جدول" }, command: "dialog.font-row", icon: "rowHeight", group: "layout", windows: ["schedule"] },
+    // Help v26's Top Layout Toolbar row "Chart Box Template" (extract-help-toolbars scan,
+    // help-toolbar-register.tsv line 139; the same command View > Chart Box Template reaches).
+    { id: "toolbar.chart-box", label: { en: "Chart Box", fa: "کادر نمودار" }, title: { en: "Chart box elements, widths and order", fa: "عناصر، عرض و ترتیب کادر نمودار" }, command: "dialog.chart-box-template", icon: "chartBox", group: "layout", windows: ["wbs"] },
     { id: "toolbar.preferences", label: { en: "User Preferences", fa: "ترجیحات کاربر" }, title: { en: "User preferences for the table and bars", fa: "ترجیحات کاربر برای جدول و میله‌ها" }, command: "dialog.user-preferences", icon: "settings", group: "layout" },
 
     // Display: view-only adjustments that never change stored data.
@@ -1835,7 +1965,7 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   { id: "shortcut.paste", label: { en: "Paste", fa: "چسباندن" }, keys: "Ctrl+V", chord: { key: "v", ctrlOrMeta: true }, command: "edit.paste", requires: { test: (caps) => caps.canWrite && caps.hasClipboard, reason: REASONS.clipboard } },
   { id: "shortcut.delete", label: { en: "Delete activity", fa: "حذف فعالیت" }, keys: "Del", chord: { key: "Delete" }, command: "edit.delete", requires: { test: (caps) => caps.canWrite && caps.hasSelectedActivity, reason: REASONS.noSelection } },
   { id: "shortcut.insert", label: { en: "Insert activity", fa: "درج فعالیت" }, keys: "Ins", chord: { key: "Insert" }, command: "project.add-activity", requires: { test: (caps) => caps.hasWbs, reason: REASONS.noWbs } },
-  { id: "shortcut.find", label: { en: "Find activities", fa: "یافتن فعالیت‌ها" }, keys: "Ctrl+F", chord: { key: "f", ctrlOrMeta: true }, command: "edit.find" },
+  { id: "shortcut.find", label: { en: "Find in the active window", fa: "یافتن در پنجرهٔ فعال" }, keys: "Ctrl+F", chord: { key: "f", ctrlOrMeta: true }, command: "edit.find" },
   { id: "shortcut.select-all", label: { en: "Select all visible activities", fa: "انتخاب همهٔ فعالیت‌های نمایان" }, keys: "Ctrl+A", chord: { key: "a", ctrlOrMeta: true }, command: "edit.select-all", requires: { test: (caps) => caps.hasActivities, reason: REASONS.noActivities } },
   { id: "shortcut.find-next", label: { en: "Find next", fa: "یافتن مورد بعدی" }, keys: "F3", chord: { key: "F3" }, command: "edit.find-next" },
   { id: "shortcut.refresh", label: { en: "Refresh project data", fa: "به‌روزرسانی داده‌های پروژه" }, keys: "F5", chord: { key: "F5" }, command: "workspace.refresh" },
@@ -2094,6 +2224,45 @@ export function renderDesktopShell(
   shortcutCaptureByHost.delete(host);
   const openFilter = host.querySelector<HTMLDialogElement>('dialog[data-desktop-dialog="filters"]');
   const filterSnapshot = openFilter?.open ? captureFilterDialog(openFilter) : null;
+  // A render replaces every dialog node it holds, and a layout write renders twice: once for the
+  // change and again when the stored revision comes back. The dialog submit handler reopens after
+  // the first of those, so the second one used to leave the user's open dialog closed underneath
+  // them - which is what a Chart Box Template Add/Delete looks like when it "works" and vanishes.
+  // Whatever was on screen is carried across the render onto the node this render produced, without
+  // notifying the host (the same boundary that keeps the wizard's reopen from recursing).
+  const openBeforeRender = host.querySelector<HTMLDialogElement>("dialog[data-desktop-dialog][open]");
+  const openNameBeforeRender = openBeforeRender?.dataset.desktopDialog ?? null;
+  // The node that is on screen right now, when this render is a background one. Written after the
+  // new markup is in place, by swapping this node back over the copy the render just made.
+  const carriedDialog = openBeforeRender
+    && userDrivenDispatches === 0
+    && DIALOGS_CARRIED_ACROSS_RENDERS.has(openNameBeforeRender ?? "")
+    && typeof document !== "undefined"
+    ? openBeforeRender
+    : null;
+  const carriedFocus = (() => {
+    if (!carriedDialog) return null;
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || !carriedDialog.contains(active)) return null;
+    // Only a text control carries a caret; a button or a select simply gets its focus back.
+    const field = active as Partial<HTMLInputElement>;
+    return {
+      element: active,
+      field,
+      start: typeof field.selectionStart === "number" ? field.selectionStart : null,
+      end: typeof field.selectionEnd === "number" ? field.selectionEnd : null,
+    };
+  })();
+  if (carriedDialog && pressesInCarriedDialog > 0) {
+    // A finger is down inside the dialog this render would rebuild. Writing now would take the pressed
+    // control out of the document, and Chrome then delivers the release without a click - the press
+    // reads as a dead button. The newest state is held and rendered once the gesture is over.
+    pendingShellRenders.set(host, { state, handlers });
+    pendingShellHosts.add(host);
+    noteShellRender(host, "deferred");
+    return;
+  }
+  pendingShellHosts.delete(host);
   const layout = state.layout ?? { groupBy: state.capabilities.groupByWbs ? "wbs" : "none", ganttScale: "day", showRelationships: true, density: "compact" };
   const chrome = {
     locale: state.locale,
@@ -2129,6 +2298,7 @@ export function renderDesktopShell(
     // Page Setup reopened after Apply must show the values it stored, not the
     // shipped defaults; the host owns the register but the shell renders it.
     pageSetup: state.pageSetup ?? DEFAULT_PAGE_SETUP,
+    pageSetupTab: state.pageSetupTab ?? "page",
     scheduleCheck: state.scheduleCheck ?? null,
     reportWizard: state.reportWizard ?? null,
     reportGroups: state.reportGroups ?? null,
@@ -2136,16 +2306,43 @@ export function renderDesktopShell(
     levelResources: state.levelResources ?? null,
     portfolio: state.portfolio ?? null,
     summarize: state.summarize ?? null,
+    publishActivityLayouts: state.publishActivityLayouts ?? null,
+    publishTrackingLayouts: state.publishTrackingLayouts ?? null,
   })}
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
   bindHost(host);
+  if (carriedDialog && openNameBeforeRender) {
+    // The node that stays on screen is the one this render just built. A modal dialog lives in the
+    // document's top layer, and an element taken out of the document does not go back into it, so
+    // putting the old node back would leave the page painting over the dialog - the witness saw
+    // exactly that as a control whose hit test came back with some other panel's paragraph.
+    // What carries is the content: the panels, the values typed into them, the scroll position, and
+    // the very nodes a pointer press already found, moved into the fresh dialog before it is shown.
+    const rebuilt = host.querySelector<HTMLDialogElement>(`dialog[data-desktop-dialog="${openNameBeforeRender}"]`);
+    if (rebuilt) {
+      const scrollTop = carriedDialog.scrollTop;
+      while (rebuilt.firstChild) rebuilt.removeChild(rebuilt.firstChild);
+      for (const child of [...carriedDialog.childNodes]) rebuilt.appendChild(child);
+      rebuilt.scrollTop = scrollTop;
+      if (carriedFocus) {
+        carriedFocus.element.focus();
+        if (carriedFocus.start !== null && carriedFocus.end !== null) {
+          carriedFocus.field.setSelectionRange?.(carriedFocus.start, carriedFocus.end);
+        }
+      }
+    }
+  }
   if (filterSnapshot) {
     const dialog = host.querySelector<HTMLDialogElement>('dialog[data-desktop-dialog="filters"]');
     if (dialog) {
       restoreFilterDialog(dialog, filterSnapshot);
       if (!dialog.open) dialog.showModal();
     }
+  }
+  if (openNameBeforeRender && openNameBeforeRender !== "filters") {
+    const again = host.querySelector<HTMLDialogElement>(`dialog[data-desktop-dialog="${openNameBeforeRender}"]`);
+    if (again && !again.open) openDialog(host, openNameBeforeRender as DesktopDialogName, { notify: false });
   }
   syncFullscreenControls();
 }
@@ -2309,6 +2506,15 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // Help v26 Alt-F, L: File > Select Project Portfolio, a chooser over the projects this
   // session can read (pages.txt:2853-2862).
   | "select-portfolio"
+  // Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and
+  // 161 of 187): the two Select-…-to-Publish registers, each over its own stored layout
+  // list. Distinct from publish-announcement, which is the Project Web Site row (K103).
+  | "publish-activity-layouts"
+  | "publish-tracking-layouts"
+  // View > Chart Box Template (Help v26 pages.txt:29783-29795): the ordered, sized element
+  // list a chart box paints. Distinct from the User Preferences fieldset, which only ticks
+  // which types appear and cannot set a width, a height or an order.
+  | "chart-box-template"
   | "publish-announcement";
 
 type FilterDialogSnapshot = {
@@ -2561,6 +2767,15 @@ function openDialog(
   // The preferences dialog previews its Examples and Samples live, so it has to
   // be rendered from the current controls the moment it opens.
   if (name === "user-preferences") syncPreferenceSamples(dialog);
+  // The chart box grid is the same case one step further on: every list action re-renders the
+  // dialog under the same control names, and the browser hands the new inputs the values the user
+  // last typed rather than the ones this render declared. The dialog is shown from its own markup.
+  if (name === "chart-box-template") syncChartBoxInputs(dialog);
+  // Page Setup reads its own numbers off the controls that are on screen: the paper Width/Height
+  // and the margin sample are displays (Help pages.txt:33782-33783, :33109), and after a document
+  // reload the browser can hand the selects back holding something other than what this render
+  // declared, so the displays are recomputed from the live form rather than from stored state.
+  if (name === "page-setup") syncPageSetupReadouts(dialog);
 }
 
 /** Opens a layout dialog from another region (for example the Gantt command bar). */
@@ -2599,6 +2814,7 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.font-row": return "font-row";
     case "dialog.user-preferences": return "user-preferences";
     case "dialog.page-setup": return "page-setup";
+    case "dialog.chart-box-template": return "chart-box-template";
     case "dialog.check-schedule": return "check-schedule";
     case "dialog.report-wizard": return "report-wizard";
     case "dialog.report-groups": return "report-groups";
@@ -2611,6 +2827,8 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     // read, so mapping them to a second dialog name would be a fiction.
     case "dialog.summarize": return "summarize";
     case "dialog.publish-announcement": return "publish-announcement";
+    case "dialog.publish-activity-layouts": return "publish-activity-layouts";
+    case "dialog.publish-tracking-layouts": return "publish-tracking-layouts";
     case "dialog.select-portfolio": return "select-portfolio";
     default: return null;
   }
@@ -2731,6 +2949,91 @@ function bindFullscreen(): void {
 }
 
 /**
+ * Counts the event dispatches a person caused. Dialog buttons notify their host synchronously from
+ * the handler, so the render that handler queues lands inside the marked dispatch; a background read
+ * resolves in a later task and is not marked. The microtask runs when the dispatch's stack empties,
+ * which is after every synchronous handler of that event has finished.
+ */
+let userDrivenDispatches = 0;
+let userDrivenMarksBound = false;
+const USER_DRIVEN_EVENT_TYPES = ["pointerdown", "mousedown", "click", "change", "input", "keydown", "submit", "drop"];
+
+function markUserDrivenDispatch(): void {
+  userDrivenDispatches += 1;
+  queueMicrotask(() => {
+    userDrivenDispatches -= 1;
+  });
+}
+
+function bindUserDrivenMarks(): void {
+  if (userDrivenMarksBound || typeof document === "undefined") return;
+  userDrivenMarksBound = true;
+  for (const type of USER_DRIVEN_EVENT_TYPES) document.addEventListener(type, markUserDrivenDispatch, true);
+  document.addEventListener("pointerdown", (event) => {
+    if (carriedDialogOf(event.target)) pressesInCarriedDialog += 1;
+  }, true);
+  document.addEventListener("pointerup", releaseCarriedDialogPress, true);
+  document.addEventListener("pointercancel", releaseCarriedDialogPress, true);
+}
+
+/**
+ * Dialogs whose content survives a render the person did not cause. Page Setup is the one: its fields
+ * exist only in the DOM, so a rebuild from the register dropped the visible tab and any number being
+ * typed. A render caused by the dialog's own button is not carried, because that one has to show the
+ * values just applied.
+ */
+const DIALOGS_CARRIED_ACROSS_RENDERS = new Set(["page-setup"]);
+
+/**
+ * Presses held inside a carried dialog, and the renders that arrived while one was down. A mouse-down
+ * node that is taken out of the document before the release strands the gesture: the witness sees
+ * pointer-down, mouse-down, pointer-up and mouse-up all on the right control and no click at all. So
+ * a repaint that would move that subtree waits for the gesture to end and lands one task later, after
+ * the click has been dispatched.
+ */
+let pressesInCarriedDialog = 0;
+const pendingShellRenders = new WeakMap<HTMLElement, { state: DesktopShellState; handlers: DesktopShellHandlers }>();
+const pendingShellHosts = new Set<HTMLElement>();
+const shellRenderCounts = new WeakMap<HTMLElement, { deferred: number; flushed: number }>();
+
+/**
+ * The park is a decision the shell makes and nobody can see from the outside: the page simply does not
+ * change. It is reported on the host so a person (and the witness) can tell "nothing needed repainting"
+ * from "a repaint was held back".
+ */
+function noteShellRender(host: HTMLElement, kind: "deferred" | "flushed"): void {
+  const counts = shellRenderCounts.get(host) ?? { deferred: 0, flushed: 0 };
+  counts[kind] += 1;
+  shellRenderCounts.set(host, counts);
+  if (!host.dataset) return;
+  host.dataset.desktopDeferredRenders = String(counts.deferred);
+  host.dataset.desktopFlushedRenders = String(counts.flushed);
+}
+
+function flushPendingShellRenders(): void {
+  for (const host of [...pendingShellHosts]) {
+    pendingShellHosts.delete(host);
+    const pending = pendingShellRenders.get(host);
+    if (!pending || !host.isConnected) continue;
+    noteShellRender(host, "flushed");
+    renderDesktopShell(host, pending.state, pending.handlers);
+  }
+}
+
+function releaseCarriedDialogPress(): void {
+  if (pressesInCarriedDialog <= 0) return;
+  pressesInCarriedDialog -= 1;
+  // After the click this release produces, not during it.
+  setTimeout(flushPendingShellRenders, 0);
+}
+
+function carriedDialogOf(node: EventTarget | null): boolean {
+  if (!(node instanceof Element)) return false;
+  const dialog = node.closest<HTMLDialogElement>("dialog[data-desktop-dialog]");
+  return Boolean(dialog && dialog.open && DIALOGS_CARRIED_ACROSS_RENDERS.has(dialog.dataset.desktopDialog ?? ""));
+}
+
+/**
  * Shell keyboard handling is registered on `document`, not on the host element.
  * A click on a non-focusable row or the workspace background leaves focus on
  * `document.body`, so host-scoped listeners silently dropped Alt+mnemonic,
@@ -2753,6 +3056,7 @@ function bindHost(host: HTMLElement): void {
   if (boundHosts.has(host)) return;
   boundHosts.add(host);
   bindFullscreen();
+  bindUserDrivenMarks();
   host.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
     if (!target || typeof target.closest !== "function") return;
@@ -2791,6 +3095,9 @@ function bindHost(host: HTMLElement): void {
         Bars: "dialog.bars",
         "Bar Chart Options": "dialog.bars",
         "Table Font and Row": "dialog.font-row",
+        // Help v26 pages.txt:7180 spells the same path in words: "choose View, Chart Box
+        // Template, then an information type".
+        "Chart Box Template": "dialog.chart-box-template",
         "User Preferences": "dialog.user-preferences",
         "Line Numbers": "view.line-numbers",
       };
@@ -2931,11 +3238,15 @@ function bindHost(host: HTMLElement): void {
         });
         return;
       }
-      // Help p.66: Default in Page Setup restores the default paper, not the
-      // layout's default table/gantt presentation.
+      // Help p.111: Default in Page Setup "Click to use the default values" - the shipped paper,
+      // margins and scaling, and the Page tab the dialog opens on.
       if (resetName === "page-setup") {
         resetDialog?.close();
-        runtime.handlers.onPageSetup?.({ ...DEFAULT_PAGE_SETUP, margins: { ...DEFAULT_PAGE_SETUP.margins } });
+        runtime.handlers.onPageSetup?.({
+          ...DEFAULT_PAGE_SETUP,
+          margins: { ...DEFAULT_PAGE_SETUP.margins },
+          scaling: { ...DEFAULT_PAGE_SETUP.scaling },
+        }, "page", true);
         return;
       }
       resetDialog?.close();
@@ -2956,6 +3267,21 @@ function bindHost(host: HTMLElement): void {
       const checkDialog = checkTab.closest<HTMLDialogElement>('dialog[data-desktop-dialog="check-schedule"]');
       const tabName = checkTab.dataset.scheduleCheckTab;
       if (checkDialog && isScheduleCheckTab(tabName)) syncScheduleCheckTab(checkDialog, tabName);
+      return;
+    }
+
+    // Page Setup tabs (Help p.111, pages.txt:33748-33753): like Check Schedule, a tab switch is
+    // display only. The read-outs are re-synced after the switch because the Margins tab holds the
+    // sample, and a sample that was computed while its panel was hidden still has to match the
+    // numbers the Page tab left in the form.
+    const pageSetupTabButton = target.closest<HTMLElement>("[data-page-setup-tab]");
+    if (pageSetupTabButton) {
+      const pageDialog = pageSetupTabButton.closest<HTMLDialogElement>('dialog[data-desktop-dialog="page-setup"]');
+      const tabName = pageSetupTabButton.dataset.pageSetupTab;
+      if (pageDialog && isPageSetupTab(tabName)) {
+        syncPageSetupTab(pageDialog, tabName);
+        syncPageSetupReadouts(pageDialog);
+      }
       return;
     }
 
@@ -3202,6 +3528,14 @@ function bindHost(host: HTMLElement): void {
   host.addEventListener("change", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLSelectElement) && !(target instanceof HTMLInputElement)) return;
+    // Page Setup (Help p.111): the paper Width/Height, the printed-size line, the enabled scaling
+    // fields and the margin sample are displays over the form as it stands, so every control that
+    // feeds one re-renders them the moment it changes - a select needs no Apply to be read back.
+    if (target.name.startsWith("pageSetup")) {
+      const pageDialog = target.closest<HTMLElement>('dialog[data-desktop-dialog="page-setup"]');
+      if (pageDialog) syncPageSetupReadouts(pageDialog);
+      return;
+    }
     // Table Font and Row / User Preferences: the height field follows the
     // "Fixed height for all rows" radio instead of accepting a value the
     // dialog would then ignore.
@@ -3263,6 +3597,28 @@ function bindHost(host: HTMLElement): void {
       }
       return;
     }
+    // Tools > Publish registers: Help's procedure is "Select the layouts you want to
+    // publish" and then "Click the Select button" (pages.txt:22913-22918), so the tick has to
+    // be what enables Select. That gate reads the dialog state's draft, and a draft only
+    // learns a tick when the form is read, so the change is folded through the same reader a
+    // submit uses and handed to the host - otherwise the documented primary action could not
+    // be reached without pressing the unrelated Reload first.
+    if (target instanceof HTMLInputElement && target.name === "publishLayoutPick") {
+      const publishDialog = target.closest<HTMLDialogElement>(
+        'dialog[data-desktop-dialog="publish-activity-layouts"], dialog[data-desktop-dialog="publish-tracking-layouts"]',
+      );
+      const runtime = publishDialog ? runtimeByHost.get(host) : null;
+      if (publishDialog && runtime) {
+        const kind: PublishLayoutKind = publishDialog.getAttribute("data-desktop-dialog") === "publish-activity-layouts" ? "activity" : "tracking";
+        const previous = kind === "activity"
+          ? runtime.state.publishActivityLayouts ?? null
+          : runtime.state.publishTrackingLayouts ?? null;
+        const data = new FormData(publishDialog.querySelector<HTMLFormElement>("[data-dialog-form]") ?? undefined);
+        const draft = readPublishLayoutsForm(data, previous?.draft ?? defaultPublishLayoutsDraft());
+        runtime.handlers.onPublishLayouts?.(kind, "toggle", { selected: draft.selected });
+      }
+      return;
+    }
     if (!(target instanceof HTMLSelectElement)) return;
     if (!target.matches("[data-workspace-language]")) return;
     const runtime = runtimeByHost.get(host);
@@ -3274,6 +3630,13 @@ function bindHost(host: HTMLElement): void {
   // bindings stay disabled while the modal owns the keyboard.
   host.addEventListener("input", (event) => {
     const target = event.target;
+    // Page Setup: a typed margin moves the sample while the field is still focused, the same way
+    // the preferences dialog reformats its Example as it is typed.
+    if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.name.startsWith("pageSetup")) {
+      const pageDialog = target.closest<HTMLElement>('dialog[data-desktop-dialog="page-setup"]');
+      if (pageDialog) syncPageSetupReadouts(pageDialog);
+      return;
+    }
     // Typing an Example on the Time Units tab reformats the preview immediately;
     // a "change" event would only arrive when the field loses focus.
     if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.name.startsWith("formats.")) {
@@ -3322,8 +3685,11 @@ function bindHost(host: HTMLElement): void {
     // Page Setup owns its own contract: it writes the printed page, not the layout
     // patch, so it must not be folded into onLayoutOptions.
     if (dialogName === "page-setup") {
+      const tabValue = data.get("pageSetupTab");
       runtime?.handlers.onPageSetup?.(
         readPageSetupForm(data, runtime.state.pageSetup ?? DEFAULT_PAGE_SETUP),
+        isPageSetupTab(tabValue) ? tabValue : null,
+        keepOpen,
       );
       return;
     }
@@ -3416,6 +3782,21 @@ function bindHost(host: HTMLElement): void {
         draft,
         scope: draft.scope,
       });
+      return;
+    }
+    // Tools > Publish > Activity Layouts / Tracking Layouts own the publish-register
+    // contract, not the layout patch: the picks, the Display Type sort and the snapshot
+    // writes all belong to the host, which reads the stored registers and offers the
+    // files. The shell never fetches and never claims a publish happened.
+    if (dialogName === "publish-activity-layouts" || dialogName === "publish-tracking-layouts") {
+      const kind: PublishLayoutKind = dialogName === "publish-activity-layouts" ? "activity" : "tracking";
+      const previous = kind === "activity"
+        ? runtime?.state.publishActivityLayouts ?? null
+        : runtime?.state.publishTrackingLayouts ?? null;
+      const draft = readPublishLayoutsForm(data, previous?.draft ?? defaultPublishLayoutsDraft());
+      const pressed = data.get(kind === "activity" ? "publishActivityLayoutsAction" : "publishTrackingLayoutsAction");
+      const action: PublishLayoutsAction = isPublishLayoutsAction(pressed) ? pressed : "reload";
+      runtime?.handlers.onPublishLayouts?.(kind, action, { selected: draft.selected });
       return;
     }
     if (dialogName === "report-groups") {

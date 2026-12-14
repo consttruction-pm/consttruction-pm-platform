@@ -1,0 +1,6 @@
+PROBE_HEAD=03d774b91
+PACKAGE_PATHS ['C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-line3-issue002\\src\\construction_pm', 'C:\\Users\\SAAM FF\\Documents\\GitHub\\consttruction-pm-platform\\src\\construction_pm']
+MODULE_ORIGIN_p6_issue_repository=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-issue002\src\construction_pm\p6_issue_repository.py
+MODULE_ORIGIN_privilege_gates=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-issue002\src\construction_pm\privilege_gates.py
+MODULE_ORIGIN_p6_code_reference=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-issue002\src\construction_pm\p6_code_reference.py
+MODULE_ORIGIN_http_project_lifecycle_routes=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-issue002\src\construction_pm\http\project_lifecycle_routes.py
