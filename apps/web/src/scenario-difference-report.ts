@@ -58,10 +58,10 @@ function esc(value: string): string {
 }
 
 /**
- * One band of the difference grid: everything grouped under an Activity ID (p.113
- * "The Activity ID appears as a band") or under a subject area (p.113 "Shows all changes
- * made to the project by table"). Keyed by the same rule the dialog has always used so
- * the two views of the same merge cannot disagree.
+ * One band of the difference grid: everything grouped under an Activity ID (p.113, corpus 33851-33852:
+ * "The Activity ID appears as a band") or under a subject area (p.113, corpus 33849: "Shows all changes
+ * made to the project by table"). Keyed by the same rule the dialog has always used so the two views of
+ * the same merge cannot disagree.
  */
 export type GridGroup = {
   key: string;

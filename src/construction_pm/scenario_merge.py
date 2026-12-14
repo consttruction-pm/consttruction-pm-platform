@@ -29,14 +29,14 @@ What the documented dialog demands of this service:
   exclusive-open half cannot be observed here; that gap is disclosed rather than
   guessed around (DEC-006).
 * **Atomicity.** A merge is one operation on many records, so every write runs inside
-  one ``TransactionManager`` transaction and a failure rolls the source back and
-  journals the attempt as ``failed`` — the Help's own failure answer is "the merge
-  process failed" plus a log (p.25), not a half-applied project (DEC-008).
-* **Prior to merging** (p.22, p.113). ``Create a copy of the source project as a
-  baseline`` creates a baseline *in the source project* named after the project with
-  ``- Bx`` appended, ``x`` incremented, through the real
-  :class:`~construction_pm.p6_baseline_capture_api.P6BaselineCaptureAPI`. The
-  ``.xer`` half is refused, not faked (DEC-004).
+  one ``TransactionManager`` transaction and a failure rolls the source back and journals the
+  attempt as ``failed`` — the Help's own failure answer is "a message that the merge process
+  failed" plus a log (p.25, corpus 15694-15695), not a half-applied project (DEC-008).
+* **Prior to merging** (p.22, corpus 15534-15536; p.113, corpus 33881). ``Create a copy of the
+  source project as a baseline`` creates a baseline *in the source project* named after the
+  project with ``- Bx`` appended, ``x`` incremented, through the real
+  :class:`~construction_pm.p6_baseline_capture_api.P6BaselineCaptureAPI`. The ``.xer`` half is
+  refused, not faked (DEC-004).
 * **After merging** (pp.22-23, p.113-114). ``Keep reflection`` is the supported outcome.
   ``Delete reflection`` and ``Replace reflection`` both need a project delete that
   ``src/construction_pm`` does not have, so they are refused (DEC-003). p.23 adds the
@@ -502,8 +502,8 @@ class ScenarioMergeService:
     ) -> dict[str, Any]:
         """Every merge attempt recorded for one reflection, oldest first.
 
-        Reading the journal is the equivalent of the Help's "review the merge log":
-        it shows what a merge applied and what it left for the user to do by hand.
+        Reading the journal replaces the log the sheet gives for a failed merge:
+        "notifying of log file's location" (p.25, corpus 15694-15695), per attempt.
         """
 
         moment = self._now(now)

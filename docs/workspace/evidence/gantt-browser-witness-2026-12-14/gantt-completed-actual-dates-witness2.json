@@ -1,0 +1,145 @@
+{
+  "contract": "cubi-gantt-browser-witness.v1",
+  "label": "witness2",
+  "measuredAt": "2026-12-14T13:02:26.471Z",
+  "baseUrl": "http://127.0.0.1:4481",
+  "projectId": "CUBI-REF-003",
+  "revision": 1,
+  "gitHead": "36ccd4d7b54280933e14018437db0b38015f0982",
+  "testedCodeSha": "36ccd4d7b",
+  "expectedSource": "completed map read from activity_master of an isolated sqlite backup copy of .preview/cubi-preview.sqlite3 with sqlite3 directly, never from the API",
+  "completedInDatabase": 139,
+  "clientRequestBudgetMs": 45000,
+  "httpWarmReads": null,
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "CUBI-REF-003 renders the workspace without INVALID_GANTT_DATA",
+      "status": "pass",
+      "at": "2026-12-14T13:04:48.165Z",
+      "errorCard": false,
+      "errorText": "",
+      "rows": 180,
+      "ganttRows": 180,
+      "bars": 180,
+      "ganttVisible": true,
+      "renderLatencyMs": 19216
+    },
+    {
+      "id": "02",
+      "name": "the browser's own authenticated read publishes the recorded actual dates",
+      "status": "pass",
+      "at": "2026-12-14T13:05:48.703Z",
+      "bytes": 353307,
+      "pageReadElapsedMs": 18399,
+      "activities": 180,
+      "completed_checked": 139,
+      "published_equal_to_recorded": 139
+    },
+    {
+      "id": "03",
+      "name": "every completed activity renders a primary Gantt bar",
+      "status": "pass",
+      "at": "2026-12-14T13:05:48.798Z",
+      "completed": 139,
+      "missing_bars": 0
+    },
+    {
+      "id": "04",
+      "name": "the reported activities show their recorded actuals in the details pane",
+      "status": "pass",
+      "at": "2026-12-14T13:07:04.112Z",
+      "activities": [
+        {
+          "activityId": "CUBI-REF-003-ACT-0056",
+          "recorded": [
+            "2025-10-19",
+            "2025-10-19"
+          ],
+          "tabs": [
+            "general",
+            "status",
+            "resources",
+            "predecessors",
+            "successors",
+            "relationships",
+            "codes",
+            "notebook",
+            "steps",
+            "wps-docs",
+            "expenses",
+            "issues",
+            "risks",
+            "summary",
+            "udfs",
+            "update-history",
+            "calendar"
+          ],
+          "detailText": "مدت\n          اصلی یا برنامه‌ای3\n          واقعیدر دسترس نیست\n          باقی‌مانده0\n          در پایاندر دسترس نیست\n          شناوری کل263\n          شناوری آزاد3\n        \n        وضعیت\n          شروع‌",
+          "bar": {
+            "left": 190,
+            "width": 10,
+            "top": 2114,
+            "title": "CUBI-REF-003-ACT-0056 · نقطه عطف · 100% · نقطه عطف"
+          }
+        },
+        {
+          "activityId": "CUBI-REF-003-ACT-0140",
+          "recorded": [
+            "2026-11-15",
+            "2026-11-15"
+          ],
+          "tabs": [
+            "general",
+            "status",
+            "resources",
+            "predecessors",
+            "successors",
+            "relationships",
+            "codes",
+            "notebook",
+            "steps",
+            "wps-docs",
+            "expenses",
+            "issues",
+            "risks",
+            "summary",
+            "udfs",
+            "update-history",
+            "calendar"
+          ],
+          "detailText": "\n      مدت\n          اصلی یا برنامه‌ای3\n          واقعیدر دسترس نیست\n          باقی‌مانده0\n          در پایاندر دسترس نیست\n          شناوری کل2\n          شناوری آزاد2\n        \n        وضعیت\n          ",
+          "bar": {
+            "left": 499,
+            "width": 10,
+            "top": 4349,
+            "title": "CUBI-REF-003-ACT-0140 · نقطه عطف · 100% · نقطه عطف"
+          }
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "name": "the rendered Gantt is captured for the reported activities",
+      "status": "pass",
+      "at": "2026-12-14T13:07:10.887Z",
+      "bars": 180,
+      "rows": 180
+    }
+  ],
+  "screenshots": [
+    "gantt-CUBI-REF-003-full.png"
+  ],
+  "exceptions": [
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)",
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)",
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)",
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)",
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)"
+  ],
+  "consoleErrors": [],
+  "renderLatencyMs": 19216,
+  "locale": "fa",
+  "passed": 5,
+  "failed": 0
+}

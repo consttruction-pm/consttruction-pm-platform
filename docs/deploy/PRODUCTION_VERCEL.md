@@ -225,8 +225,13 @@ The password must be at least 12 characters. It is hashed with scrypt
   `viewer` lacks `PROJECT_WRITE`/`PROJECT_ADMIN`.
 - `/login` is static and is served with `Cache-Control: no-store`,
   `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and
-  `Referrer-Policy: no-referrer`, so the sign-in document is never cached or
-  framed.
+  `Referrer-Policy: no-referrer`, so the sign-in document is not stored by the
+  client and cannot be framed. Those headers do not stop Vercel's edge from
+  storing it and re-serving it: cold-to-warm at 13:52Z on 2026-12-14 gave
+  `MISS age=0` then `HIT age=77/79/83` for three distinct query values and the
+  plain path under one `ETag`, no `Vary`, and a two-segment `x-vercel-id`
+  (@`login-edge-cache-witness-1797256324.json`; see the 2026-12-11 -> 2026-12-12
+  Session and security model row and the 2026-12-14 13:52Z row below).
 - Liveness (`/api/health/live`) never opens a database connection; readiness
   (`/api/health/ready`) performs its own `SELECT 1` and reports
   `503 not_ready` instead of raising. A database outage returns
@@ -4365,7 +4370,10 @@ which resolve on that origin to 200 at 230,413 B and 253,596 B `application/java
 bundle contains a single absolute `https://` host (0 `onrender.com`, 0 `vercel.app`,
 `absolute_https_urls: 0`), and that origin's `/api/health/ready` and `/api/session` answer 404 at 79 B
 `text/plain` (@`short-domain-app-shell-1797250912.json`, reads 12:21:52Z to 12:21:58Z). A response header
-of `Age: 95310` with `X-Vercel-Cache: HIT` says the same 1,723 B document has been served for 26 h.
+of `Age: 95310` with `X-Vercel-Cache: HIT` was published here as saying the same 1,723 B document
+has been served for 26 h; the 2026-12-14 13:52Z row below measures `age` across reads and shows
+both halves of that sentence were wrong: the value is in no committed artifact, and `age` is a
+distance from the cached entry's own `last-modified`, not a duration of service.
 So the workspace-titled page on that name cannot reach this backend at all, and the earlier note that
 it redirects visitors to Render is not supported by these bytes - it is the static landing deployment
 answering with its own shell for an unknown path.
@@ -4425,3 +4433,115 @@ deletion the tool's permission classifier refuses. Scratch files the instruments
 (`alias-ls-raw.json`, `short-app.html`, `shell-bundle.tmp`, `probe-hdr-*.txt`) are in the evidence
 directory, outside the repository, and no secret, DSN or credential value appears in any artifact
 cited from this row - deployment ids, hostnames, byte counts, hashes and versions only.
+
+## 2026-12-14 13:52Z -> 13:56Z — the two findings left uncorrected are closed: `/login` is uncached by the client and stored by the edge, and an `Age` header is a timestamp difference, not a duration
+
+**What was open, and why a row was not enough.** `## Session and security model` bullet 7 ended "so
+the sign-in document is never cached or framed". The 2026-12-11 09:08Z -> 2026-12-12 00:15Z row
+measured four `/login` reads answering `x-vercel-cache: HIT` under `cache-control: no-store`,
+captured a cold-to-warm pair at 08:26Z-08:32Z on 2026-12-13, and closed with "Recommendation, not
+applied: the clause should read 'not cached by the client'". The recommendation had never been
+applied to the head section. The second finding is this line's own: the row landed at 08:50Z today
+turned one header pair into "the same 1,723 B document has been served for 26 h". Both are corrected
+below, in place, against one fresh witness.
+
+**Instrument, and the three controls that had to fire.** `login-edge-cache-witness.py` issued eleven
+anonymous GETs between 13:52:04Z and 13:55:39Z, read full headers plus whole bodies to disk, hashed
+them, and wrote nothing outside @`login-edge-cache-witness-1797256324.json`. A "no difference" answer
+is worthless unless the comparator can see a difference, so the instrument plants its own checks,
+and all three are true in the artifact: `/api/health/live` answered MISS with a three-segment
+`x-vercel-id` (`fra1::iad1::v95pc-1797256537150-c77960d489be`), so the segment counter does separate
+a compute hop from a static answer; the byte comparator reported `apps/web/index.html` (4,167 B,
+sha256[:12] `6b3587d7375a`) as different from the served `/login`, so the identity verdict below is
+not vacuous; and every read returned a non-empty body. `pass` is true.
+
+**`/login` on the alias that follows main, cold to warm inside one round.** The first read of a
+never-issued query value answered 200 at 22,054 B, `x-vercel-cache: MISS`, `age: 0`, with `date` and
+`last-modified` both 13:52:10Z. Seventy-five seconds later three further reads - a second unique
+query value, the plain path, a third unique value - answered 200 `HIT` at `age` 77, 79 and 83. All
+four carried `cache-control: no-store`, all four carried `etag`
+`"df5323ca2a036da8d499657a6f81901b"` and no `vary`, all four were 22,054 B with sha256[:12]
+`d9c226465e6e`, and all four had a two-segment `x-vercel-id`: `fra1::z4d9k-...`, `fra1::hvcrg-...`,
+`fra1::8dglr-...`, `fra1::zn7nd-...`. Four distinct request URIs therefore resolved to one stored
+object, answered without crossing a function, and the served bytes are the committed file - equal
+to `git show HEAD:apps/web/login.html` (blob `87aaf6b849`), which is the same blob on `origin/main`
+`14f229382`. The head-section clause now says what the measurements say: `no-store` is the browser
+contract, and it does not stop the platform from storing the sign-in document and re-serving it,
+with the query string outside the cache key.
+
+**What `Age` reports, measured across reads rather than inferred from one.** On the short domain's
+`/app`, three reads at 13:54:26Z, 13:55:29Z and 13:55:33Z (the last with a unique query value) all
+answered 200 `HIT`, 1,723 B, `cache-control: public, max-age=0, must-revalidate`, one `etag`
+`"42c390849584c6d372d80e54dd52de47"`, one sha256[:12] `0e9e519c9969`, and `age` 101,064, 101,127 and
+101,131. The gap between the first two reads was 63 s and the `age` difference was 63 s, so `age`
+advances with the wall clock; and on all three, `date - age` equals that entry's `last-modified`
+(`Sun, 13 Dec 2026 09:50:02 GMT`) to the second. The identity is not a coincidence of this run. Nine
+static reads already cited in this document satisfy it: @`alias-recheck-0095.json` at 09:52Z on
+2026-12-13 gives short `/` 238,971 against `last-modified` 2026-12-10T15:29:34Z (one second off),
+short `/app` 149 against 09:50:02Z, project-domain `/` 234,900 against 2026-12-10T16:37:32Z,
+project-domain `/login` 209,479 against 2026-12-10T23:41:14Z, and git-main `/` and `/login` 147 and
+125 against 09:50:16Z and 09:50:39Z; @`alias-recheck2-0096.json` gives short `/app` 633 at
+10:00:35Z the same morning, and 10:00:35 minus 633 is again exactly 09:50:02Z. Every three-segment
+compute answer in the same reads reports `age: 0` with no `last-modified`.
+
+**So an `age` value is the distance from a stamp, and a stamp moves while the object does not.** The
+proof is in artifacts this register already carries. `etag` `"df5323ca2a036da8d499657a6f81901b"`
+with sha256[:12] `d9c226465e6e` - one byte-identical document - appears at `last-modified`
+2026-12-11T23:20:29Z with `age` 88 to 93 @`login-cachekey-2321.json`, at `last-modified`
+2026-12-13T08:26:37Z with `age` 0, 1, 3 and 124 @`login-edge-0088.json` and 338, 343, 352
+@`login-edge2-0089.json`, and at `last-modified` 2026-12-14T13:52:10Z with `age` 0 then 77 to 83
+today. Three fills, one object, three different `age` clocks. Reading a single `Age` as "this has
+been served for N hours" therefore overstates it: a refill resets the counter without changing a
+byte, and nothing in the header pair distinguishes the two cases.
+
+**The sentence this row wrote at 08:50Z, corrected in place.** Two defects, both disclosed rather
+than quietly edited. First, the figure `95310` appears in no committed artifact: the instrument that
+sentence cites, @`short-domain-app-shell-1797250912.json`, records `http`, `wire_bytes`,
+`content_type`, `seconds`, `read_utc`, `bytes_read`, `title`, `script_srcs` and
+`absolute_urls_in_html`, and no response headers at all. The value came from a console read during
+that round and was published without a home. Second, the reading itself was wrong by the paragraph
+above. The sentence now names the measurement instead of the inference. What the evidence does
+support is narrower and still carries the paragraph's point: one 1,723 B object with one `etag` and
+one sha256 answered from the edge cache at 09:52Z and 10:00Z on 2026-12-13 and again at 13:54Z to
+13:55Z on 2026-12-14, its `age` clock stamped 2026-12-13T09:50:02Z, so that name served the same
+stale workspace shell across a 28 h window and cannot reach this backend at all - which is what the
+row was arguing when it claimed a duration.
+
+**Alias topology re-checked in the same minute, and one instrument field to read carefully.** The
+pinned project hostname answered `/login` at 22,076 B with `etag`
+`"c528c8612d2610086025c853f366faf2"` and `last-modified` 12:14:46Z, `HIT` at `age` 5,930 then 5,973 -
+a different build's document from main's 22,054 B, so every byte claim above is about the git-main
+alias alone and about that origin only. Naming caution inside the new artifact: its `served_commit`
+field is the witness clone's own HEAD (`9bab28370`, the merged head of #2452), not the commit of the
+deployment that answered. What lets the claim speak for main's build is blob identity - `87aaf6b849`
+is the same blob at `9bab28370` and at `origin/main` `14f229382` - and the commit behind each
+hostname is read separately from Vercel's own records in @`alias-deployment-map-1797257114.json`,
+which resolves the git-main alias to `dpl_G8ZDiWEd9jr4VuBgf4VZjHtz47nu`
+(`cubi-web-preview-hj8sflliu-...`), `target=production`, Ready, created 13:28:10Z, commit
+`14f229382` on `main`. That is main's tip at the minute of the reads, so the cold-to-warm pair above
+was taken against the production build that serves main, and the deployment id, target and creation
+time come from the CLI rather than from a hostname. The same read reproduces the rest of the map a
+third time: the pinned project hostname resolves to `dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV`
+(`…-2y8d6xaco-…`), `target=preview`, Ready, created 2026-11-22T05:19:08Z, and the short domain to
+`dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` (`…-qkm0lkylp-…`), `target=production`, Ready, created
+2026-11-13T15:44:27Z - the two deployments the 08:50Z row named, unchanged.
+
+**Every number in this row is re-looked-up where it says it came from.** Because the defect being
+corrected is a figure with no artifact behind it, the row was not committed until each published value
+was read back out of the named JSON: 73 claims, zero failures, verdict `ALL-FIGURES-NAMED`
+@`verify-row-figures-1797257863.json`. It carries its own negative control - the four `/login` ages
+compared against a list with 83 replaced by 99 must be false, and is - and it records the one exclusion
+it needs: the verifier's own output files name 95310 as the string they search for, so
+`verify-row-figures-*.json` is excluded from that search by name and the exclusion is written into the
+artifact rather than hidden.
+
+**Constraints held.** Eleven `curl` GETs with no cookie jar and no `Origin` header, redirects not
+followed, plus `vercel inspect` and `vercel ls` read commands; no POST, no DDL, no alias assignment,
+no domain, environment or deployment-setting change, and no production write of any kind. The `.env`
+files under `cubi-e2e-secrets` remain untouched and are declared again, including
+`vercel-env/.env.production-witness` and `.env.local`, whose deletion the tool's permission
+classifier refuses. No secret, DSN or credential value appears in any artifact cited from this row:
+hostnames, deployment ids, byte counts, hashes, header names and versions only. This branch changes
+`docs/deploy/PRODUCTION_VERCEL.md` only, and the Vercel build quota stays an external blocker: no
+code changed for it. The canonical-origin choice remains the owner's and this row does not narrow
+it - the corrected `age` reading removes one argument from the cost list, not the decision.
