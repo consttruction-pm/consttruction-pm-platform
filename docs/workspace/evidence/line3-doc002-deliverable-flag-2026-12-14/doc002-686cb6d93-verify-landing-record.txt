@@ -1,0 +1,52 @@
+DOC-002 landing-record pass — verification on the pushable head 686cb6d93
+=========================================================================
+
+ran_utc=2026-12-14T23:18:20Z (the matrix-structure artifact's own write time; all five legs ran in one
+shell against that checkout, working tree clean apart from that artifact, which is committed here)
+
+head=686cb6d93 tree=81b7ec6765ebcfa6ced0e780b03d4419a3de2d00
+previous verified head=1d6fa556c (added the CI record for 86baa911d)
+That tree is also what `git merge-tree --write-tree 686cb6d93 origin/main` predicted before this file
+was written, because origin/main a402c4f77 is already merged into the branch: the merge contributes
+nothing new. The landing proof is written against a prediction re-filed on the final tip, after the
+commit that carries this record.
+delta 86baa911d..686cb6d93 = evidence files only (non-evidence paths: 0), so the matrix and the
+audit document are byte-unchanged since the merge head; the legs below still re-ran against this
+tip because the claim being stamped here is "the tip of the PR is clean", not "some ancestor is".
+
+1) doc002-figure-verify.py
+   tail: OK scenario 11 / OK scenario 03 / DOC002_FIGURES_ALL_BACKED
+   Meaning: every figure the DOC-002 rows cite resolves to a real scenario/test id.
+
+2) doc002-matrix-structure.py
+   MATRIX_STRUCTURE_OK head=686cb6d93 introduced=0 pre_existing=2
+   artifact: doc002-matrix-structure-check-686cb6d93.txt
+   The two pre-existing CELL_COUNT_MISMATCH lines are 2026-11-14 SCH-004 (line 162, 9 cells against a
+   4-cell header) and 2026-11-12 ACT-009 (line 208, 5 cells) — both outside this unit's blame scope and
+   both already listed in the audit's pre-existing section. introduced=0 is the gate.
+
+3) doc002-matrix-fig-verify.py
+   MATRIX_DOC002_FIGURES total=62 unbacked=0
+
+4) doc002-glyph-scan-7b.py
+   GLYPH_SCAN_CLEAN. Per file: matrix escapes=0 suspects={} placeholders=5 (committed blob 0/{}/5),
+   audit escapes=0 suspects={} placeholders=0 (committed blob 0/{}/0). The glyph_diff lists are
+   U+060C / U+0622 (inside the Persian block, never flagged) and U+2192 — the arrows and commas this
+   register already uses throughout. No escape sequences written in source form, no CJK, no
+   Arabic-Indic digit, no presentation form.
+
+5) doc002-head-scope-verify.py 686cb6d93
+   NO_BLOCKS stamped to 686cb6d93
+   Expected reading, not a gap: this PR's tip stamps no matrix figure. Its job is to carry main forward
+   and to file the landing evidence, and the scope claim is discharged by subtree identity instead —
+   against origin/main a402c4f77:
+     src    = eded65e04088371116bb6e00358d9129a066099c IDENTICAL
+     apps   = aebe72725c609028dfa94125db66343e00a94e16 IDENTICAL
+     tests  = b27ea55269671de1458d07d57fee422d022b2f66 IDENTICAL
+     scripts= f88b02934179b532e1607007786c26c61a12a2b3 IDENTICAL
+   so every python and client leg of this head is main's, and no measurement of them is restated here.
+
+Delta vs origin/main (a402c4f77): 21 files, all under docs/, non_docs=0.
+
+Hosted CI for this pass: doc002-ci-record-1d6fa556c.txt (8 checks seen, 7 Actions passes, the Vercel
+Hobby refusal recorded as project state). The tip's own run is filed here when it finishes.
