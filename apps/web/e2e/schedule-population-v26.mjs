@@ -509,6 +509,7 @@ async function capturedRuns(page) {
     excluded: run.completeness ? (run.completeness.excluded || []).length : null,
     unexplained: run.completeness ? (run.completeness.unexplained_activity_ids || []).length : null,
     identity: run.completeness ? run.completeness.identity : null,
+    hasCompleteness: run.completeness ? true : false,
     captureError: run.captureError ?? null,
   })))()`);
 }
