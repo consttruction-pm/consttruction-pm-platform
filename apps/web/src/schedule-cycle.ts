@@ -1109,7 +1109,7 @@ async function mountSettingsPanel(
     transport.get<ScheduleSettingsDTO>(path, context),
     transport.get<CalendarCatalogDTO>(calendarsPath, context),
   ]);
-  const projectCalendars = calendarsResult.ok ? calendarsResult.data.calendars : [];
+  const projectCalendars = calendarsResult.ok ? (calendarsResult.data?.calendars ?? []) : [];
   const defaultOptions = Object.fromEntries((catalog?.schedule_options_schema ?? []).map((item) => [item.name, item.default]));
   let saved: ScheduleSettingsDTO | null = savedResult.ok ? savedResult.data : null;
   let missing = !savedResult.ok && savedResult.error.code === "PROJECT_SCHEDULE_SETTINGS_NOT_FOUND";
