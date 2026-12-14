@@ -1979,3 +1979,82 @@ reader: `BLOCKED` is not a legal status — `build-toolbar-parity.mjs:257` accep
 MENU_ONLY, ENTERPRISE_SCOPE, P6_DESKTOP_ONLY, DOCUMENTED_DIVERGENCE and GAP — so a blocked unit is
 recorded as GAP with its measured cause and the owning layer, which is how CB-32 will be written.
 
+## CB-32 — Edit > Dissolve: the shell says Help's command, and the route that swallows it is measured (2026-12-14)
+
+CB-33 landed the register correction and this unit took the dissolve half. The first thing it needed was
+a real reachability result rather than a reading of `owns()`, because a static read says "the mount
+exists at `production_composition.py:1263`" and stops there. An in-process probe of the served
+composition — building the app the way `production_composition` builds it and asking the dispatcher about
+each candidate path, so nothing was written and no server had to be booted — produced three numbers:
+
+- `/api/projects/PRJ%20RPS%2F01/p6/activities/A%20130%2F1/dissolve`, the canonical project-scoped shape
+  that `_parse_scope` (`global_change_routes.py:503-520`) defines and every sibling contract uses, is not
+  owned: `ProjectLifecycleWsgiApp._dispatch` (`http/wsgi.py:163-171`) hands each `extra_routes` family the
+  full request path, and `dissolve_routes.py:35-38` matches only paths that *begin* with
+  `/p6/activities/`, so the answer is `owns=false`, `handle=null`.
+- `/p6/activities/<id>/dissolve` — the shape the family actually owns, which no client emits — answers
+  404 through the served router.
+- `/p6/activities/dissolve` answers 501.
+
+So the engine is not missing and never was. `activity_dissolve_api.py` ships on main with
+`tests/test_activity_dissolve.py`, mounted at `production_composition.py:1263` and `:1315`, landed in
+`d42b7341f`. Three register rows still asserted the opposite: `toolbar-verdicts.tsv` line 58 ("no command
+that performs both"), `help-topic-verdicts.tsv` line 144 ("No dissolve command exists"), and
+`build-key-matrix.mjs`'s K023 block, which cited a draft PR #2352 that does not exist. The existing
+strings in the shell were also wrong in the same direction — the disabled reason told the user the
+*server* had no contract, which the probe disproves.
+
+A third defect surfaced while reading the engine against Help: `pages.txt:11328-11331` says lag is removed
+by default and that with Retain lag "the lag from the predecessor relationship is added to the lag from
+the successor relationship". The engine copies the successor's lag onto every rejoined relationship
+instead, and no test covers either rule. That is line 3's half, so it is recorded in K023's `ask` rather
+than quietly fixed from this side, along with the fact that Help's Retain lag checkbox has no CUBI surface
+yet.
+
+What this unit ships is the client half and the honest shell. `apps/web/src/activity-dissolve.ts` is the
+contract that waits for the route: the canonical escaped path, the request body
+(`contract_version`/`expected_revision`/`idempotency_key`/`retain_lag`), Help's refusal matrix
+(`NO_ACTIVITY`/`NO_PREDECESSOR`/`NO_SUCCESSOR`, `pages.txt:11287-11288`), the rejoin type math
+(first half from the predecessor link, second from the successor link, `:11283-11300`), and the lag rules
+(`:11328-11331`). Its 6 tests reproduce Help's worked example at `:11312-11321` exactly — five links in,
+`A-C SF, A-D SS, A-E SF, A-F SS` out, all five removed — and the lag pair `C 5d, D 3.5d` under Retain lag.
+Two of my own expectations were wrong before the module was believed: I had written `A-C FS` for the
+SF+FF pair and `SS` for the SS+SF pair; the module was right and the tests were corrected, not the reverse.
+
+In the shell, every shipped string now states Help's semantics (`workspace-toolbar-registry.ts:142`,
+`workspace-desktop-shell.ts:698` and the toolbar title at `:1711`, `workspace-view.ts:5448`), the command
+is scoped to the schedule window alone to match Help's Activities column (`workspace-toolbar-registry.ts:288`
+and the regenerated `cubi-command-register.tsv` line 52, which flipped `schedule+wbs` to `schedule`), the
+context row names the missing half before it names the server
+(`workspace-view.ts:5452-5453` plus `dissolveContextReason` at `:5463`), and the Help link moved off the
+WBS page onto the Relationships surface (`workspace-command-help.ts:52`). Nothing was removed or simplified:
+the row stays disabled, because the route does not answer.
+
+Register work came with a trap worth recording. A full `build-key-matrix.mjs` regeneration rewrites 136 of
+136 rows: this tree has no `stage41/en-cascades.json`, so every runtime column degrades to "no runtime
+menu block for this access key and persona" and rows other lines witnessed in the browser flip VERIFIED →
+FAILED. The committed ledger was therefore spliced, not regenerated — `evidence_basis` and `divergence`
+replaced from the generator's own output for ENG-KEY-K023 only, leaving the cascade cells byte-identical
+(1 changed row in the TSV, 1 in the MD; the observed-result cell still carries
+`menu opened by Alt+E: yes / row on O: edit.dissolve (disabled)`). `scan-shortcut-catalogue.mjs` was
+regenerated properly: 26 rows changed and all 26 differ only in the `line` column, verified cell by cell,
+and `--check` went from exit 1 to `CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS`. Derived ledgers
+after the verdict edits: `help-toolbar-parity.tsv` 1 row, `help-coverage-matrix.tsv` 2 rows, every changed
+line naming dissolve; both `--check` guards pass (139 toolbar rows / 139 verdicts, 974 Help topics);
+`CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md` regenerated empty-diff again and was restored.
+
+Gates on this tree, with the files each covers: `tsc --noEmit` exit 0 after one real defect was fixed — my
+test helper was typed `typeof lonely`, which rejects a `WorkspaceState` whose `selectedActivityId` is
+nullable, so the suite passed under tsx while CI would have gone red. Disjoint tsx runs: 26 tests
+(`activity-dissolve`, `workspace-command-help`, `workspace-toolbar-rails`) and 229 tests
+(`workspace-view`, `workspace-desktop-shell`, `workspace-desktop-hotkeys`) → 255 pass, 0 fail; the view
+suite alone re-run after the type fix is 144/144. No `.py` file is in this diff, so the Python suite is
+carried from the base under the file-intersection rule, and the RAM-gated browser witness stays queued
+with the schedule-check one (free physical memory measured 808 MB against a 1 500 MB floor).
+
+Cross-line boundary, verified rather than remembered: PR #2355 is open, base `main`, head `25eedc3e9`,
+8 files, +1358/−0, last updated 2026-12-09 — that is line 3's route registration for dissolve and
+fill-down, and this unit does not duplicate it. K023 stays BLOCKED / `BLOCKED_WRITE_CONTRACT` until that
+PR lands and the engine's lag rule reaches `pages.txt:11328-11331`; the toolbar and topic rows stay GAP
+with the same cause and owner named.
+
