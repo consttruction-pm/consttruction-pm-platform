@@ -4867,7 +4867,7 @@ dropped by the instrument (@`live-postgres-count-1797272554.json`, `database_dro
 past the server and past Chrome, recorded exactly one check - `ok - anonymous /app is redirected to /login` -
 and then died with `EVALUATION_FAILED: TypeError: Cannot set properties of null (setting 'value')` thrown
 from `apps/web/e2e/production-login-e2e.mjs:230`, called from the expression at `:358` (@
-`browser-e2e-probe-PROBENAME.json`, node `rc=1`, no evidence JSON written). The expression assigns to
+`browser-e2e-probe-1797275439.json` (raw output `browser-e2e-live-1797275439.log`), node `rc=1`, no evidence JSON written). The expression assigns to
 `document.querySelector("#cp-login-email").value`, and `apps/web/login.html` ships `cp-login-username`, not
 `cp-login-email`: `git log -S cp-login-email -- apps/web/login.html` ends at `d0c697c6f` (PR #2110,
 2026-11-22, "Username authentication and canonical PostgreSQL foundation"), which is the same commit that
@@ -4947,7 +4947,7 @@ converts this paragraph the way the previous units' paragraphs were converted.
 **Instruments and constraints.** Local runs only, plus CI and REST reads: @`ci-suite-counts-1797272346.json`
 (the three Actions job logs, with each log's byte length and sha256[:12] so a summary line is attributable),
 @`live-postgres-count-1797272554.json`, @`e2e-server-boot-1797275275.json`,
-@`browser-e2e-live-1797275439.json`, @`node-python3-resolution-1797275417.json`,
+@`browser-e2e-probe-1797275439.json`, @`node-python3-resolution-1797275417.json`,
 @`landed-status-2460-1797276959.json`, @`vercel-build-failure-1797276704.json`. The live cells ran against a
 throw-away database on the local PostgreSQL 16.9 already listening on loopback, created and dropped by the
 instrument that used it (`database_dropped: true` in both artifacts); no existing database, role or setting
