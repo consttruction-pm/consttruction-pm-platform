@@ -86,10 +86,12 @@ test("activity grid headers stay sticky while the rows scroll", () => {
 });
 
 test("the Keyboard Shortcuts dialog fits its own frame in both directions", () => {
-  // WS-009. Witness run 27 measured the "Editing" and "View and schedule" tables at 698px and 855px
-  // in ltr and 663px and 844px in rtl inside a 518px content box, so the open dialog scrolled 337px
-  // sideways in en and 326px in fa and the Change/Help columns left the frame. Run 28 reads zero
-  // scroll on both sides; the before/after numbers are in
+  // WS-009. Witness run 28, with this block parked, measured the "Editing" and "View and schedule"
+  // tables at 698px and 855px in ltr and 663px and 844px in rtl against a 518px table area inside a
+  // 558px content box, so the open dialog scrolled 337px sideways in en and 326px in fa and the
+  // Change/Help columns left the frame. Run 29 reads 518/518/518 with zero scroll on both sides, and
+  // the pair is re-taken on every merged head through runs 35 (fixed) and 36 (parked) on the landing
+  // head; the numbers, the screenshots and every red are in
   // docs/workspace/evidence/localization-rtl-v26-2026-12-14.
   const block = /\/\* WS-009 \(RTL\/LTR coverage\)[\s\S]*?\.cp-shortcut-actions \{ white-space: normal; \}/.exec(sourceCss);
   assert.ok(block, "the shortcuts-dialog fit block must exist");
