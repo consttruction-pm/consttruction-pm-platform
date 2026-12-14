@@ -442,15 +442,15 @@ async function main() {
       let replaced = false;
       let attempts = 0;
       let waitedMs = 0;
-      // The trigger has to be an async completion, not a chord: the shell ignores chords while the caret
-      // is in a field (workspace-desktop-shell.ts:3991), and the caret being in the field is the thing
-      // this scenario is measuring. A layout save reads the stored revision back after its write, which
-      // is the second render the shell's own comment about Page Setup describes.
-      for (let attempt = 0; attempt < 3 && !replaced; attempt += 1) {
+      let trigger = "";
+      // The trigger is the app's own Refresh data command (F5's command id, so the toolbar button and the
+      // menu item both reach it). It is a background repaint for this dialog: bootstrap.start answers later,
+      // from a read nobody in the dialogue asked for, and that render rebuilds every dialog node the shell
+      // holds. A chord would not do - the shell ignores chords while the caret is in a field
+      // (workspace-desktop-shell.ts:3991), and the caret being in the field is the thing measured here.
+      for (let attempt = 0; attempt < 2 && !replaced; attempt += 1) {
         attempts = attempt + 1;
         await closeShortcuts(page);
-        await focusShell(page);
-        await press(page, "s", "KeyS", 83, CTRL);
         await openShortcuts(page);
         await page.setInput('[data-desktop-dialog="shortcuts"][open] [data-shortcut-search]', typed);
         // Probe-owned identity: the app never writes this attribute, so its absence on the field after a
@@ -465,7 +465,19 @@ async function main() {
         })()`);
         assert(stamped, `the search field lost focus or vanished before the repaint (attempt ${attempts})`);
         const startedAt = Date.now();
-        for (let tick = 0; tick < 40 && !replaced; tick += 1) {
+        const triggered = await page.evaluate(`(() => {
+          const items = [...document.querySelectorAll('[data-desktop-command="workspace.refresh"]')].filter((el) => !el.disabled);
+          const button = items.find((el) => el.getClientRects().length > 0) ?? items[0];
+          if (!button) return null;
+          button.click();
+          return button.dataset.toolbarCommand ?? button.id ?? button.tagName.toLowerCase();
+        })()`);
+        assert(triggered, "the shell has no enabled Refresh data control to trigger the repaint with");
+        trigger = triggered;
+        // Wait the read out, so a miss below means the render never happened rather than that it is still
+        // on its way: the same drain scenario 04 needs for the opposite claim.
+        const settled = await settleApiTraffic(600, 20000);
+        for (let tick = 0; tick < 20 && !replaced; tick += 1) {
           await sleep(250);
           replaced = await page.evaluate(`(() => {
             const input = document.querySelector('[data-desktop-dialog="shortcuts"][open] [data-shortcut-search]');
@@ -473,8 +485,9 @@ async function main() {
           })()`);
         }
         waitedMs = Date.now() - startedAt;
+        assert(settled.settled, `the refresh read never settled: ${JSON.stringify(settled)}`);
       }
-      assert(replaced, `no repaint replaced the dialog node in ${attempts} attempts, so the restore was never exercised`);
+      assert(replaced, `no repaint replaced the dialog node in ${attempts} attempts (trigger ${trigger}, last wait ${waitedMs} ms), so the restore was never exercised`);
       const after = await shortcutDialogState(page);
       const field = await page.evaluate(`(() => {
         const input = document.querySelector('[data-desktop-dialog="shortcuts"][open] [data-shortcut-search]');
@@ -508,14 +521,31 @@ async function main() {
       );
       assert(reopenedValue === "", `reopening kept a stale query ${JSON.stringify(reopenedValue)}`);
       assert(reopened.count === catalogue.count, `reopening showed ${reopened.count} of ${catalogue.count} rows`);
+      // The other half of the dismissal: the close listener (capture: close does not bubble) resets this
+      // very node in place, so without a render in between the next showModal still has to be whole.
+      const reopenedField = await page.evaluate(`(() => {
+        const input = document.querySelector('[data-desktop-dialog="shortcuts"][open] [data-shortcut-search]');
+        if (!input) return null;
+        const dialog = input.closest("dialog");
+        return {
+          value: input.value,
+          hidden: [...dialog.querySelectorAll("[data-shortcut-row]")].filter((row) => row.hidden).length,
+          emptyNoteHidden: dialog.querySelector("[data-shortcut-empty]")?.hidden ?? null,
+        };
+      })()`);
+      assert(reopenedField, "the reopened catalogue has no search field");
+      assert(reopenedField.hidden === 0, `the dismissal left ${reopenedField.hidden} rows hidden on the node itself`);
+      assert(reopenedField.emptyNoteHidden === true, "the no-match note survived the dismissal");
       return {
         attempts,
+        trigger,
         repaintAfterMs: waitedMs,
         rowsBeforeRepaint: catalogue.count,
         rowsAfterRepaint: after.count,
         hiddenAfterRepaint: field.hidden,
         caretRestored: field.caret,
         reopenedRows: reopened.count,
+        reopenedHidden: reopenedField.hidden,
       };
     });
 
