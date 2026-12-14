@@ -1736,3 +1736,60 @@ mentions across 8 files remain unread by any checker — that is a judge rule ch
 re-baselined widening gate with it, so it belongs to a tooling unit. And it adds no claim row: the register's population
 is unchanged at 509 cites because every page number in this entry sits inside a code span, which the checker skips —
 the 13 tokens it wraps went to the skipped-mention tally instead, which moves 46 to 59 while the row count holds.
+
+### SC-27 — the plural citation form enters the judge rule, with the widening gate re-baselined (tooling, 2026-12-14)
+
+**Why this unit exists.** SC-26's closing paragraph names what it left behind: `CITE` in the committed checker is
+`\bp\.\s?(\d{1,3})…`, and there is no word boundary between the two letters of `pp.`, so every plural citation in
+the walked surface is invisible to the instrument this line's whole audit stands on — 19 mentions across 8 files,
+unread by any checker. SC-23's hazard note requires that a judge-rule change arrive with a re-baselined widening
+gate, because a rule that silently re-verdicts rows would move the census underneath the entries that cite it.
+
+**The instrument.** `enumerate-cites-pp.py` widens the prefix to `p{1,2}\.` and nothing else, and it does that by
+replacing the module-global `CITE` before calling the committed `scan()` — not by forking a second scanner — so
+per-line quote pairing (`candidates_v3`), the markdown code-span skip (`in_code_span`), the booklet-size hint
+(`hint_for`) and the one-sentence-vouches-one-cite grouping (`share_quotes`) stay the shipped code. That is what
+makes the comparison below a measurement instead of an opinion about a rewrite. The spelled-out form
+`pages 281-284` is declined on evidence, not taste: `measure-pp-form.out` finds it twice
+(`src/construction_pm/scenario_api.py:8`, `src/construction_pm/scenario_repository.py:4`) and the sentence reads
+`pdf pages 281-284 of 647` — the big manual's pages, and no page above 187 exists anywhere in the corpus, which is
+what `measure-pp-form.out` reports for both as `no-such-page`. Reading them through this rule would add two
+`NOT-IN-CORPUS` rows against sentences that are correct in the document they actually cite — the same class of
+error the section below finds already present in the surface, once, at a line the widened rule has to read.
+
+**What the widening measures (`check-pp-widening.out`, exit 0, 16 controls, 0 failures).** Over this tree: the
+committed rule gives 34 files, 509 rows, 61 skipped mentions; the plural rule gives 34 files, 528 rows, 69 skipped.
+The skipped tally is this entry's own doing, in the way SC-26's was: every page number written here sits inside a
+code span, so the row count holds at 509 while the mention count rises.
+Added rows 19, dropped rows 0, existing verdicts moved 0. Three independent checks stand behind those numbers.
+At the pattern level, over seven spellings, every position the committed pattern matches is reproduced with the
+same span and the same groups, `up.20` and `pages.txt` are still not citations, and the only spellings the new
+pattern matches alone are the plural ones. Against the tree, a third pattern — `\bpp\.` only, no pipeline — applied
+to the same file list with the same code-span skip names the same 19 positions file by file and line by line, with
+an empty set difference. In a planted fixture, a real corpus sentence printed on `p.5` cited as `pp.5-6` comes out
+AGREE, the same sentence cited as `pp.45-46` comes out DISAGREE, the singular `p.5` keeps its verdict under both
+rules, and `pp.5-6` inside a markdown code span produces no row while the skipped-mention tally moves 0 → 1. The
+committed rule sees neither planted plural cite, so the fixture also proves the widening is what did the work.
+
+**What the 19 are, and what they are worth.** All 19 land blind: 7 NO-QUOTE and 12 NOT-IN-CORPUS, 0 agreements.
+`list-pp-sites.out` prints each line with the document ids it names and the booklet hint it carries, and the ranges
+claimed are `pp.24-25` seventeen times, `pp.22-23` once, `pp.43-51` once. That last one is the finding:
+`tests/e2e_baseline_inactivation_witness.py:11` reads `G57530-01 §5 pp.43-51`, a citation to the Administration
+guide, so its `NOT-IN-CORPUS` is a cross-document citation rather than an unsupported claim — the Engineering
+backlog grows by 18 real sites plus one line the rule cannot tell apart. `classify-pp-sites.out` splits the
+population by where the notation sits: 9 comment lines, 5 docstring lines, 5 inside a double-quoted span on their
+own line. Of those five, `src/construction_pm/scenario_merge.py:681` and `:686` are clause text the service returns
+and `tests/test_scenario_merge.py:1348`/`:1349` assert against that returned text, so they are operator-visible and
+cannot be answered comment-only the way SC-26 answered its six.
+
+**The census consequence.** `measure-blind-population.out`: blind code citations go 268 → 287 (NO-QUOTE 145 → 152,
+NOT-IN-CORPUS 123 → 135) with no blind position lost. The 268 is SC-26's figure re-measured on this tree under the
+committed rule before the change, which is what makes +19 a measurement rather than arithmetic on a carried number.
+
+**What this unit does not claim.** It changes no behaviour. The committed checker is untouched — `hash-object`
+reads `44f19d28547076451365882897fad689335732d1`, the blob SC-22's entry names — so the shipped population stays
+509 rows for every lane that cites it, and this unit adds files only under `docs/workspace/evidence/`. It anchors
+none of the 19: it makes them visible so that an anchoring unit can answer them, which is exactly the work SC-26
+deferred. It does not teach the rule which booklet a plural citation names, although one measured line shows why
+that matters; that is a rule change of its own. And `pages N-M` stays unread by design, listed rather than silently
+omitted.
