@@ -14,7 +14,7 @@ Rows are matched by (file, cited range, occurrence order), not by line number: s
 rewrapping a comment, which shifts the lines below it, and a line-number key would report that as a removed cite
 plus an added one. The ordinal is stable because an edit that adds no new cite cannot reorder the others.
 
-Usage: py -3 verify-anchors.py <worktree> <out.txt>
+Usage: py -3 verify-anchors.py <worktree> <out.txt> [base-ref]
 """
 import importlib.util
 import os
@@ -27,6 +27,9 @@ sys.stdout.reconfigure(encoding="utf-8", newline="\n")
 
 WT = os.path.abspath(sys.argv[1])
 OUT = sys.argv[2]
+# The pristine side is a ref, not "HEAD", because after this unit is committed HEAD carries the
+# anchors too and the deltas would collapse to zero. The recorded run compares against 1cbb18702.
+BASE_REF = sys.argv[3] if len(sys.argv) > 3 else "HEAD"
 # Scratch lives outside the checkout on purpose: this script materialises a second tree to scan, and an
 # untracked directory inside a worktree is not a deliverable. The inventory it reads sits next to the script.
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -67,7 +70,7 @@ def paths_in_scope(root):
     return keep
 
 
-HEAD = subprocess.run(["git", "-C", WT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+HEAD = subprocess.run(["git", "-C", WT, "rev-parse", BASE_REF], capture_output=True, text=True).stdout.strip()
 scope = sorted(set(paths_in_scope(WT) + [CORPUS_REL, CK_NAME.replace(os.sep, "/")]))
 if os.path.isdir(BASE):
     shutil.rmtree(BASE)

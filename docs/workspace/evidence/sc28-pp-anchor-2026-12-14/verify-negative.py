@@ -13,7 +13,7 @@ Nothing is edited inside the checkout. The planted side is a scratch copy of the
 and every other row keeping its verdict; anything else - including a planted row that stays AGREE - is reported and
 drives the exit code.
 
-Usage: py -3 verify-negative.py <worktree> <out.txt>
+Usage: py -3 verify-negative.py <worktree> <out.txt> [base-ref]
 Exit: 1 means the control was caught (the good outcome, matching how the run is quoted in the register);
       0 means the comparator accepted a wrong anchor, i.e. the anchoring evidence is void.
 """
@@ -28,6 +28,9 @@ sys.stdout.reconfigure(encoding="utf-8", newline="\n")
 
 WT = os.path.abspath(sys.argv[1])
 OUT = sys.argv[2]
+# Same reason as verify-anchors.py: the pristine side has to be named, not defaulted to HEAD, once the unit is
+# committed.
+BASE_REF = sys.argv[3] if len(sys.argv) > 3 else "HEAD"
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATES = os.environ.get("SC28_SCRATCH") or os.path.join(
     os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "cubi-gates", "sc28-build")
@@ -70,7 +73,7 @@ def paths_in_scope(root):
 
 
 def rebuild_base():
-    HEAD = subprocess.run(["git", "-C", WT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    HEAD = subprocess.run(["git", "-C", WT, "rev-parse", BASE_REF], capture_output=True, text=True).stdout.strip()
     scope = sorted(set(paths_in_scope(WT) + [CORPUS_REL, CK_NAME.replace(os.sep, "/")]))
     for d in (BASE, PLANT):
         if os.path.isdir(d):

@@ -1,9 +1,10 @@
 SC-28 evidence bundle — run record
 ==================================
 
-tree          1cbb18702 (origin/main at branch creation, worktree cubi-line2-sc28). The unit itself is the
-              8-file working-tree diff this directory documents: `git diff --shortstat HEAD` = 112 insertions,
-              27 deletions, of which 31 inserted lines are in the 7 code files and the rest is the register row.
+tree          1cbb18702 (origin/main at branch creation, worktree cubi-line2-sc28) as the pristine side; the unit is
+              the diff from that commit to the branch tip: `git diff --shortstat 1cbb18702` = 112 insertions,
+              27 deletions over 8 changed files, of which 31 inserted lines are in the 7 code files and the rest is
+              the register row, plus this read-only evidence directory.
 date          2026-12-14, runs between 16:20Z and 18:05Z
 interpreter   py -3 (3.13.9); checker docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py
               blob 44f19d28547076451365882897fad689335732d1 — read, never modified, by every script here
@@ -17,11 +18,12 @@ measure-pp-target-pages.py <tree> 61 22 25                  0  -> pp-pages-22-25
 measure-pp-target-pages.py <tree> 61 22 25 --full           0  -> pages-22-25-full.out
 inventory-pp-sites.py <tree> <out>                          0  -> inventory-pp-sites.out
 site-context.py <tree> <out>                                0  -> site-context.out
-verify-anchors.py <tree> <out>                              0  -> verify-anchors.out, verify-anchors-final.out
-verify-negative.py <tree> <out>                             1  -> verify-negative.out (1 = the plant was caught)
-prove-comment-only.py <tree> <out>                          0  -> prove-comment-only.out
+verify-anchors.py <tree> <out> 1cbb18702                    0  -> verify-anchors.out, verify-anchors-final.out
+verify-negative.py <tree> <out> 1cbb18702                   1  -> verify-negative.out (1 = the plant was caught)
+prove-comment-only.py <tree> <out> 1cbb18702                0  -> prove-comment-only.out
 check-admin-cite.py <tree> <out>                            0  -> check-admin-cite.out
 local-ci-cheap.py <tree> <out>                              0  -> local-ci-cheap.out
+count-singular-ranges.py <tree> <out>                       0  -> count-singular-ranges.out
 
 numbers the artifacts agree on
   committed rule   34 files | 509 rows | 61 skipped mentions
@@ -69,6 +71,20 @@ modified `.mjs` with `node --check`, runs the two Python test files it edited wi
 checkout's `src`, and checks that each committed artifact is non-trivial: `tests/test_scenario_http_routes.py` 22
 passed, `tests/test_scenario_merge.py` 46 passed, 0 failures. The client-side legs are not in this bundle: the
 `apps/web` typecheck and the e2e probe belong to the RAM-window queue, and CI runs the same suite.
+
+reproduced after the commit. The three gate scripts take the pristine side as an argument (`<tree> <out> [base-ref]`)
+for exactly this reason: once the unit is committed, `HEAD` carries the anchors too and the deltas would collapse to
+zero. Re-running all three against 1cbb18702 from the committed tree produced `verify-anchors-repro.out`,
+`verify-negative-repro.out` and `prove-comment-only-repro.out`, byte-identical to the recorded `verify-anchors-final.out`,
+`verify-negative.out` and `prove-comment-only.out` — the numbers above are therefore reproducible from this branch
+rather than a transcript of a state that no longer exists. The `prove-comment-only` run also lists the 19 files the
+unit adds, because an added file has no "before" and cannot participate in a notation gate.
+
+what is *not* in scope, counted. `count-singular-ranges.py` runs the committed pattern unmodified on the committed
+tree: 509 rows, 76 skipped mentions, and 38 rows that cite more than one page in the singular range form (37 in code,
+1 in this register) — `p.19-20` 11 rows, `p.21-22` 9, `p.112-114` 6, `p.112-113` 6, `p.20-21` 2, `p.113-114` 2,
+`p.19-21` 1. Only 3 of those 38 already carry an anchor the shipped rule accepts, and 14 name pages beyond the
+61-page booklet, which is why they belong to the booklet-identification unit rather than to this one.
 
 scratch lives outside the checkout. `verify-anchors.py` and `verify-negative.py` materialise their pristine tree
 (`base-tree`, from `git archive HEAD` of exactly the paths the checker's own `SUBS`/name rule selects) and planted

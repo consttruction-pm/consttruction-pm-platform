@@ -15,7 +15,7 @@ Each half carries a negative control: a planted one-token change (`const x = 1` 
 of a register sentence, a docstring left as the positive case) has to be *caught*, or an equality report means
 nothing.
 
-Usage: py -3 prove-comment-only.py <worktree> <out.txt>
+Usage: py -3 prove-comment-only.py <worktree> <out.txt> [base-ref]
 """
 import ast
 import os
@@ -27,10 +27,12 @@ sys.stdout.reconfigure(encoding="utf-8", newline="\n")
 
 WT = os.path.abspath(sys.argv[1])
 OUT = sys.argv[2]
+# "before" is a ref so the run stays reproducible once the unit is committed; the recorded pass used 1cbb18702.
+REF = sys.argv[3] if len(sys.argv) > 3 else "HEAD"
 
 
 def git_show(rel):
-    p = subprocess.run(["git", "-C", WT, "show", "HEAD:%s" % rel], capture_output=True)
+    p = subprocess.run(["git", "-C", WT, "show", "%s:%s" % (REF, rel)], capture_output=True)
     if p.returncode:
         raise SystemExit("ABORT git show %s: %s" % (rel, p.stderr[:200]))
     return p.stdout.decode("utf-8", "replace")
@@ -135,7 +137,7 @@ def append_only(before, after):
     return False, None, (i, b[max(0, i - 70):i + 70], a[max(0, i - 70):i + 70])
 
 
-targets = subprocess.run(["git", "-C", WT, "diff", "--name-only", "HEAD"], capture_output=True, text=True).stdout.split()
+targets = subprocess.run(["git", "-C", WT, "diff", "--name-only", REF], capture_output=True, text=True).stdout.split()
 if not targets:
     raise SystemExit("ABORT no modified files — nothing to prove")
 o = []
