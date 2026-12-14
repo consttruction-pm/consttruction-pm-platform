@@ -275,3 +275,189 @@ def test_document_list_route_is_bounded_and_validates_the_page_limit() -> None:
     status, rejected = _call(router, "GET", "/api/projects/p1/documents?limit=0")
     assert status == 400
     assert rejected["code"] == "INVALID_DOCUMENT_PAGE_LIMIT"
+
+
+def test_deliverable_flag_is_stored_returned_and_survives_a_reload() -> None:
+    """DOC-002: Help's checkbox is one boolean on the record, and the register reads
+    it back from the store rather than from the request that set it."""
+    store = _new_store()
+    router = routes(store=store)
+
+    status, created = _call(
+        router,
+        "POST",
+        "/api/projects/p1/documents",
+        _payload(document_id="DOC-D", deliverable=True),
+    )
+    assert status == 200, created
+    assert created["deliverable"] is True
+
+    status, listed = _call(router, "GET", "/api/projects/p1/documents")
+    assert status == 200, listed
+    assert [item["deliverable"] for item in listed["documents"]] == [True]
+
+    # a fresh request context over the same database is the reload the matrix asks for
+    status, read = _call(routes(store=store), "GET", "/api/projects/p1/documents/DOC-D")
+    assert status == 200, read
+    assert read["deliverable"] is True
+    assert read["revision"] == 1
+    assert read["title"] == "Structural drawing"
+
+
+def test_deliverable_filter_is_tristate_on_the_register_read() -> None:
+    router = routes()
+    _call(
+        router,
+        "POST",
+        "/api/projects/p1/documents",
+        _payload(document_id="DOC-D", deliverable=True),
+    )
+    _call(
+        router,
+        "POST",
+        "/api/projects/p1/documents",
+        _payload(document_id="DOC-P", deliverable=False),
+    )
+
+    status, unfiltered = _call(router, "GET", "/api/projects/p1/documents")
+    assert status == 200, unfiltered
+    assert sorted(item["document_id"] for item in unfiltered["documents"]) == [
+        "DOC-D",
+        "DOC-P",
+    ]
+
+    status, only = _call(router, "GET", "/api/projects/p1/documents?deliverable=true")
+    assert status == 200, only
+    assert [item["document_id"] for item in only["documents"]] == ["DOC-D"]
+
+    status, without = _call(router, "GET", "/api/projects/p1/documents?deliverable=false")
+    assert status == 200, without
+    assert [item["document_id"] for item in without["documents"]] == ["DOC-P"]
+
+    # the filter combines with the existing ones instead of replacing them
+    status, combined = _call(
+        router, "GET", "/api/projects/p1/documents?deliverable=true&search=structural"
+    )
+    assert status == 200, combined
+    assert [item["document_id"] for item in combined["documents"]] == ["DOC-D"]
+
+    status, rejected = _call(router, "GET", "/api/projects/p1/documents?deliverable=yes")
+    assert status == 400, rejected
+
+
+def test_deliverable_is_an_ordinary_metadata_edit_with_revision_and_audit() -> None:
+    router = routes()
+    _call(router, "POST", "/api/projects/p1/documents", _payload(document_id="DOC-D"))
+
+    status, updated = _call(
+        router,
+        "PUT",
+        "/api/projects/p1/documents/DOC-D",
+        _payload(document_id="DOC-D", deliverable=True, expected_revision=1),
+    )
+    assert status == 200, updated
+    assert updated["deliverable"] is True
+    assert updated["revision"] == 2
+
+    status, history = _call(router, "GET", "/api/projects/p1/documents/DOC-D/history")
+    assert status == 200, history
+    assert [event["event_type"] for event in history["events"]] == ["created", "updated"]
+
+    # and back off again: the flag is neither a one-way nor an approval-gated value
+    status, off = _call(
+        router,
+        "PUT",
+        "/api/projects/p1/documents/DOC-D",
+        _payload(document_id="DOC-D", deliverable=False, expected_revision=2),
+    )
+    assert status == 200, off
+    assert off["deliverable"] is False
+    assert off["revision"] == 3
+
+    # a stale revision cannot win the flag edit
+    status, stale = _call(
+        router,
+        "PUT",
+        "/api/projects/p1/documents/DOC-D",
+        _payload(document_id="DOC-D", deliverable=True, expected_revision=1),
+    )
+    assert status == 409, stale
+
+
+def test_status_transition_preserves_the_deliverable_flag() -> None:
+    router = routes()
+    _call(
+        router,
+        "POST",
+        "/api/projects/p1/documents",
+        _payload(document_id="DOC-D", deliverable=True),
+    )
+    status, moved = _call(
+        router,
+        "POST",
+        "/api/projects/p1/documents/DOC-D/status",
+        {"status": "submitted", "expected_revision": 1, "reason": "issued for review"},
+    )
+    assert status == 200, moved
+    assert moved["status"] == "submitted"
+    assert moved["deliverable"] is True
+
+
+def test_deliverable_rejects_a_non_boolean_and_stores_nothing() -> None:
+    router = routes()
+    status, rejected = _call(
+        router,
+        "POST",
+        "/api/projects/p1/documents",
+        _payload(document_id="DOC-X", deliverable="yes"),
+    )
+    assert status == 400, rejected
+    assert rejected["code"] == "DOCUMENT_REQUEST_INVALID"
+
+    status, listed = _call(router, "GET", "/api/projects/p1/documents")
+    assert status == 200, listed
+    assert listed["documents"] == []
+
+
+def test_a_record_written_before_the_flag_reads_as_not_a_deliverable() -> None:
+    """The preview databases already carry documents whose JSON has no deliverable key."""
+    store = _new_store()
+    legacy = {
+        "document_id": "DOC-LEGACY",
+        "tenant_id": "t1",
+        "project_id": "p1",
+        "resource_type": "rfi",
+        "title": "Legacy RFI",
+        "status": "draft",
+        "storage_ref": "object://documents/DOC-LEGACY",
+        "content_hash": "sha256:" + "a" * 64,
+        "linked_entity_refs": [],
+    }
+    store.connection.execute(
+        "INSERT INTO project_documents "
+        "(tenant_id, project_id, document_id, idempotency_key, fingerprint, revision, "
+        "document_json) VALUES (?,?,?,?,?,?,?)",
+        (
+            "t1",
+            "p1",
+            "DOC-LEGACY",
+            "legacy-key",
+            "0" * 64,
+            1,
+            json.dumps(legacy, sort_keys=True),
+        ),
+    )
+    store.connection.commit()
+    router = routes(store=store)
+
+    status, read = _call(router, "GET", "/api/projects/p1/documents/DOC-LEGACY")
+    assert status == 200, read
+    assert read["deliverable"] is False
+
+    status, flagged = _call(router, "GET", "/api/projects/p1/documents?deliverable=true")
+    assert status == 200, flagged
+    assert flagged["documents"] == []
+
+    status, plain = _call(router, "GET", "/api/projects/p1/documents?deliverable=false")
+    assert status == 200, plain
+    assert [item["document_id"] for item in plain["documents"]] == ["DOC-LEGACY"]

@@ -1,0 +1,9 @@
+DOC-002 merged-in main code neighbours — head fbbf3e85e (main brought scenario_api.py/scenario_merge.py in c8352907c)
+CMD=python -m pytest -q -p no:cacheprovider tests/test_scenario_diff.py tests/test_scenario_http_routes.py tests/test_scenario_identity_fields.py tests/test_scenario_merge.py tests/test_scenario_merge_concurrency.py tests/test_scenario_postgres_runs.py tests/test_scenario_service.py tests/test_scenario_source_links.py 
+started_utc=2026-12-14T08:08:57Z
+........................................................................ [ 43%]
+........................................................................ [ 87%]
+.....................                                                    [100%]
+165 passed in 98.06s (0:01:38)
+SCENARIO_NEIGHBOURS_EXIT=0
+ended_utc=2026-12-14T08:10:43Z

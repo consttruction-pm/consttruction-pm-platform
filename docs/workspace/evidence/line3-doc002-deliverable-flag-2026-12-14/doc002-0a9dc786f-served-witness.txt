@@ -1,0 +1,19 @@
+PASS login-as-admin :: {"status": 303}
+PASS project-under-test :: {"project_id": "preview-rps-01", "visible": 5}
+PASS create-without-flag-defaults-false :: {"status": 200, "code": null, "deliverable": false, "keys_have_flag": true, "revision": 1}
+PASS create-with-flag-true :: {"status": 200, "code": null, "deliverable": true}
+PASS create-with-string-flag-refused :: {"status": 400, "code": "DOCUMENT_REQUEST_INVALID", "register": ["DOC-W26-FLAG-193457", "DOC-W26-PLAIN-193457"]}
+PASS list-unfiltered-shows-both :: {"status": 200, "records": {"DOC-W26-FLAG-193457": true, "DOC-W26-PLAIN-193457": false}}
+PASS list-filter-true-only-deliverable :: {"status": 200, "records": [["DOC-W26-FLAG-193457", true]]}
+PASS list-filter-false-only-plain :: {"status": 200, "records": [["DOC-W26-PLAIN-193457", false]]}
+PASS list-filter-non-boolean-refused :: {"status": 400, "code": "DOCUMENT_REQUEST_INVALID"}
+PASS list-filter-combines-with-search :: {"yes": [["DOC-W26-FLAG-193457", true]], "no": []}
+PASS metadata-edit-toggles-flag :: {"status": 200, "code": null, "deliverable": true, "revision": 2, "events_before": ["created"]}
+PASS flag-edit-lands-an-updated-event :: {"status": 200, "events": ["created", "updated"]}
+PASS replay-with-flipped-flag-refused :: {"status": 409, "code": "DOCUMENT_IDEMPOTENCY_KEY_REUSE", "stored_flag": true, "stored_revision": 2, "read_status": 200}
+PASS status-transition-carries-flag-forward :: {"status": 200, "code": null, "status_after": "submitted", "flag_after": true}
+PASS legacy-row-without-key-reads-false :: {"status": 200, "stored_keys_before_edit": ["content_hash", "deliverable", "document_id", "linked_entity_refs", "project_id", "resource_type", "status", "storage_ref", "tenant_id", "title"], "deliverable": false, "key_in_body": true}
+PASS legacy-row-filters-as-plain :: {"yes": [["DOC-W26-PLAIN-193457", true]], "no": [["DOC-W26-FLAG-193457", false]]}
+
+DOC002_SERVED_SUMMARY checks=16 passed=16 failed=0
+wrote C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\docs\workspace\evidence\line3-doc002-deliverable-flag-2026-12-14\doc-002-served.json

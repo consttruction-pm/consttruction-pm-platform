@@ -1,0 +1,165 @@
+{
+  "contract": "cubi-documents-v26.v1",
+  "baseUrl": "http://127.0.0.1:4193",
+  "gitHead": "0a9dc786f5ab4f71764a19adb4b2e57985c153dc",
+  "testedCodeSha": "0a9dc786f",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-14T19:47:11.813Z",
+  "documentA": "E2E-DOC-MXNOP271-A",
+  "documentB": "E2E-DOC-MXNOP271-B",
+  "scenarios": [
+    {
+      "rows": 0,
+      "empty": "No project documents are stored for this project.",
+      "id": "01",
+      "name": "پنجرهٔ Documents فهرست خالی، پالایه‌ها و جزئیات بدون انتخاب نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-14T19:47:28.560Z"
+    },
+    {
+      "row": {
+        "id": "E2E-DOC-MXNOP271-A",
+        "title": "E2E foundation layout drawing",
+        "type": "drawing",
+        "status": "draft",
+        "deliverable": "No",
+        "deliverableMarker": "no",
+        "links": "2",
+        "revision": "1",
+        "selected": true
+      },
+      "stored": {
+        "document_id": "E2E-DOC-MXNOP271-A",
+        "tenant_id": "cubi-preview-tenant",
+        "project_id": "preview-rps-01",
+        "resource_type": "drawing",
+        "title": "E2E foundation layout drawing",
+        "status": "draft",
+        "storage_ref": "s3://cubi-e2e/E2E-DOC-MXNOP271-A.pdf",
+        "content_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "linked_entity_refs": [
+          "WBS-1.1",
+          "ACT-101"
+        ],
+        "deliverable": false,
+        "contract_version": "1.0",
+        "revision": 1
+      },
+      "id": "02",
+      "name": "ایجاد سند از فرم واقعی به‌صورت پیش‌نویس با نسخهٔ ۱ و هش صریح",
+      "status": "pass",
+      "at": "2026-12-14T19:47:34.259Z"
+    },
+    {
+      "revision": 2,
+      "events": [
+        "created",
+        "updated"
+      ],
+      "id": "03",
+      "name": "ویرایش فراداده با Revision: عنوان ذخیره می‌شود، نسخه ۲ و تاریخچهٔ created/updated ثبت می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T19:47:36.824Z"
+    },
+    {
+      "code": "DOCUMENT_STATUS_REQUIRES_TRANSITION",
+      "status": "pass",
+      "revision": 2,
+      "id": "04",
+      "name": "نوشتن فراداده نمی‌تواند وضعیت را تغییر دهد: DOCUMENT_STATUS_REQUIRES_TRANSITION و رکورد پیش‌نویس می‌ماند",
+      "at": "2026-12-14T19:47:37.266Z"
+    },
+    {
+      "conflict": "Document was not saved (DOCUMENT_REVISION_CONFLICT)",
+      "title": "E2E competing metadata edit",
+      "revision": "3",
+      "id": "05",
+      "name": "نوشتن همزمان بیرونی: ارسال فرم کهنه 409 می‌دهد و رکورد معتبر حفظ می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T19:47:40.670Z"
+    },
+    {
+      "status": "pass",
+      "revision": 4,
+      "approvalDisabled": true,
+      "id": "06",
+      "name": "گذار وضعیت مجاز با دلیل ثبت می‌شود و تأیید برای Planner غیرفعال است",
+      "at": "2026-12-14T19:47:43.039Z"
+    },
+    {
+      "status": "pass",
+      "revision": 5,
+      "actor": "preview-admin",
+      "id": "07",
+      "name": "مدیر پروژه سند ارسالی را تأیید می‌کند و تصمیم در تاریخچه ثبت می‌شود",
+      "at": "2026-12-14T19:48:04.687Z"
+    },
+    {
+      "code": "DOCUMENT_INVALID_STATUS_TRANSITION",
+      "status": "pass",
+      "revision": 5,
+      "id": "08",
+      "name": "گذار نامعتبر در نمودار وضعیت با 400 رد می‌شود و رکورد تغییر نمی‌کند",
+      "at": "2026-12-14T19:48:05.247Z"
+    },
+    {
+      "typeRows": 1,
+      "statusRows": 1,
+      "searched": "E2E-DOC-MXNOP271-B",
+      "serverFiltered": 1,
+      "id": "09",
+      "name": "پالایه‌ها و جستجوی سمت سرور فقط رکورد مطابق را برمی‌گردانند",
+      "status": "pass",
+      "at": "2026-12-14T19:48:10.631Z"
+    },
+    {
+      "status": "pass",
+      "revision": 6,
+      "editDisabled": true,
+      "id": "10",
+      "name": "سند تأییدشده جایگزین می‌شود، ویرایش غیرفعال و گذار بیشتری پیشنهاد نمی‌شود",
+      "at": "2026-12-14T19:48:12.467Z"
+    },
+    {
+      "rows": 2,
+      "superseded": "superseded",
+      "draft": "draft",
+      "id": "11",
+      "name": "پس از بارگذاری کامل صفحه، رکوردها وضعیت سرور را حفظ می‌کنند",
+      "status": "pass",
+      "at": "2026-12-14T19:48:19.155Z"
+    },
+    {
+      "notice": "DOCUMENT_PERMISSION_DENIED",
+      "createStatus": 403,
+      "updateStatus": 403,
+      "id": "12",
+      "name": "نقش Viewer فقط می‌خواند: دکمهٔ ایجاد غیرفعال و نوشتن مستقیم 403 می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T19:48:39.237Z"
+    },
+    {
+      "error": "Error: ASSERTION_FAILED: the register has no layout box at 1280x720\n    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:70:25)\n    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:761:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:104:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:729:5)",
+      "id": "13",
+      "name": "پنجرهٔ Documents در 1280×720 فارسی، راست‌به‌چپ و بدون بریدگی چیدمان رندر می‌شود",
+      "status": "fail",
+      "at": "2026-12-14T19:48:42.009Z"
+    }
+  ],
+  "screenshots": [
+    "01-empty-register.png",
+    "02-created.png",
+    "03-edited-history.png",
+    "05-revision-conflict.png",
+    "06-submitted-planner-gated.png",
+    "07-approved-admin.png",
+    "09-filters.png",
+    "10-superseded-final.png",
+    "11-persisted-after-reload.png",
+    "12-viewer-denied.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-14T19:48:42.010Z"
+}

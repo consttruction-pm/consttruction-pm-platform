@@ -1,0 +1,12 @@
+DOC-002 merged-in main code neighbours — head 009b27b45 (merge base aa85076e67e1324360ed4ba3b2c4937e47ba791f, main side 4866aa297)
+MAIN_MODULES_CHANGED=6 MATCHED_TEST_FILES=10
+CMD=python -m pytest -q -p no:cacheprovider tests/architecture/test_production_runtime_documents_wiring.py tests/architecture/test_production_runtime_route_wiring.py tests/knowledge/test_runtime_mount.py tests/test_production_runtime_boot_ddl.py tests/test_production_runtime_connection_boundary.py tests/test_production_runtime_construction.py tests/test_production_runtime_pool.py tests/test_production_runtime_readiness_counters.py tests/test_resource_explorer.py tests/test_resource_explorer_production_composition.py tests/test_scenario_diff.py tests/test_scenario_http_routes.py tests/test_scenario_identity_fields.py tests/test_scenario_merge.py tests/test_scenario_merge_concurrency.py tests/test_scenario_postgres_runs.py tests/test_scenario_service.py tests/test_scenario_source_links.py 
+started_utc=2026-12-14T12:58:56Z
+........................................................................ [ 24%]
+........................................................................ [ 48%]
+........................................................................ [ 72%]
+........................................................................ [ 96%]
+............                                                             [100%]
+300 passed in 109.10s (0:01:49)
+SCENARIO_NEIGHBOURS_EXIT=0
+ended_utc=2026-12-14T13:00:49Z

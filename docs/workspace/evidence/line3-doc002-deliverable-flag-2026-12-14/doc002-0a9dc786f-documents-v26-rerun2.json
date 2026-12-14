@@ -1,0 +1,69 @@
+{
+  "contract": "cubi-documents-v26.v1",
+  "baseUrl": "http://127.0.0.1:4194",
+  "gitHead": "0a9dc786f5ab4f71764a19adb4b2e57985c153dc",
+  "testedCodeSha": "0a9dc786f",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-14T19:53:33.666Z",
+  "documentA": "E2E-DOC-MXNOX5KW-A",
+  "documentB": "E2E-DOC-MXNOX5KW-B",
+  "scenarios": [
+    {
+      "rows": 0,
+      "empty": "No project documents are stored for this project.",
+      "id": "01",
+      "name": "پنجرهٔ Documents فهرست خالی، پالایه‌ها و جزئیات بدون انتخاب نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-14T19:53:57.463Z"
+    },
+    {
+      "row": {
+        "id": "E2E-DOC-MXNOX5KW-A",
+        "title": "E2E foundation layout drawing",
+        "type": "drawing",
+        "status": "draft",
+        "deliverable": "No",
+        "deliverableMarker": "no",
+        "links": "2",
+        "revision": "1",
+        "selected": true
+      },
+      "stored": {
+        "document_id": "E2E-DOC-MXNOX5KW-A",
+        "tenant_id": "cubi-preview-tenant",
+        "project_id": "preview-rps-01",
+        "resource_type": "drawing",
+        "title": "E2E foundation layout drawing",
+        "status": "draft",
+        "storage_ref": "s3://cubi-e2e/E2E-DOC-MXNOX5KW-A.pdf",
+        "content_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "linked_entity_refs": [
+          "WBS-1.1",
+          "ACT-101"
+        ],
+        "deliverable": false,
+        "contract_version": "1.0",
+        "revision": 1
+      },
+      "id": "02",
+      "name": "ایجاد سند از فرم واقعی به‌صورت پیش‌نویس با نسخهٔ ۱ و هش صریح",
+      "status": "pass",
+      "at": "2026-12-14T19:54:10.538Z"
+    },
+    {
+      "error": "Error: ASSERTION_FAILED: edited revision undefined\n    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:70:25)\n    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:463:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:104:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:445:5)",
+      "id": "03",
+      "name": "ویرایش فراداده با Revision: عنوان ذخیره می‌شود، نسخه ۲ و تاریخچهٔ created/updated ثبت می‌شود",
+      "status": "fail",
+      "at": "2026-12-14T19:54:13.239Z"
+    }
+  ],
+  "screenshots": [
+    "01-empty-register.png",
+    "02-created.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-14T19:54:13.240Z"
+}

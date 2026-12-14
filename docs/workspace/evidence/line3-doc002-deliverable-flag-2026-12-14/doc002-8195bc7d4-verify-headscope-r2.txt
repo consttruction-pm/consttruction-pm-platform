@@ -1,0 +1,5 @@
+NEUTRAL_ARTIFACTS admitted to every scope: doc002-advance-scope-vs-origin-main.txt, doc002-attempt-timings.txt, doc002-ci-vercel-attribution.txt, doc002-css-hunk-gap-recheck.txt, doc002-fifth-tree-resolution-and-carry.txt, doc002-ninth-merge-prediction.txt, doc002-nonoverlap-vs-origin-main.txt, doc002-pr2446-mergeability.txt, doc002-restamp-seventh-output.txt, doc002-sixth-tree-merge-and-carry.txt, doc002-tenth-merge-identity.txt, doc002-tree-identity-green-vs-red.txt, doc002-vercel-contexts-survey.txt, doc002-waitdiag-proof.txt
+[audit section] head=8195bc7d4 figures=23 unbacked_in_scope=0
+[matrix row DOC-002] head=8195bc7d4 figures=23 unbacked_in_scope=0
+[matrix row 2026-12-14] head=8195bc7d4 figures=23 unbacked_in_scope=0
+HEAD_SCOPE_OK head=8195bc7d4 blocks=3 figures=69

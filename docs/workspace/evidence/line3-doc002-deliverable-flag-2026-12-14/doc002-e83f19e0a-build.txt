@@ -1,0 +1,26 @@
+DOC-002 npm run build — head e83f19e0a (tenth combined tree over main 486c79486)
+ran_utc=2026-12-14T21:11:12Z  cwd=apps/web  command=npm run build
+
+> @construction-pm/web@0.1.0 build
+> tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle
+
+
+  dist\web\src\main.bundle.js                         5.2mb
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         544.6kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 15973ms
+BUILD_EXIT=0
+-rw-r--r-- 1 SAAM FF 197121 5464559 Dec 15 00:42 dist/web/src/main.bundle.js
+0fb9cc81de961e3ffac14049372eed10ca0ba9d4471a14b120bbfed73a3afb5b *dist/web/src/main.bundle.js
+head_tree=f3a1270039ce02991b0bc966b8b955bb47a1ea9c
+styles_seventh=0f26eb9db4fc6c46cf9813a4a8869c5f7de1c81d
+styles_eighth=f71c695ec58102fc1c39c132385c0dbb0585d5da
+styles_tenth=f71c695ec58102fc1c39c132385c0dbb0585d5da
+STYLES_SAME_AS_EIGHTH=YES
+STYLES_SAME_AS_SEVENTH=NO
+BUNDLE_MATCHES_EIGHTH=NO
+appended_utc=2026-12-14T21:28:16Z — size restated for the record after the leg, same file: its sha256 still equals the BUILD_EXIT=0 line above
+main bundle is 5464559 bytes, sha256 0fb9cc81de961e3ffac14049372eed10ca0ba9d4471a14b120bbfed73a3afb5b

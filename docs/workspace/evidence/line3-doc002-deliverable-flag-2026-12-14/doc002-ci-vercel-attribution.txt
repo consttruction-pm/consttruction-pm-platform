@@ -1,0 +1,56 @@
+DOC-002 hosted CI — attribution of the single red context on head 2cfc6892a
+
+Collected 2026-12-14T21:15Z, read-only `gh` calls against consttruction-pm/consttruction-pm-platform.
+Purpose: the merge gate needs a statement about the one red check (`doc002-ci-record-2cfc6892a.txt`
+reports checks_seen=10 not_green=1) that is not just "it is not my code". Two controls are recorded
+below: the same context on this unit's *earlier* head, and the same context on two PRs belonging to
+other lines that never touch this unit's files.
+
+1. This unit, earlier head — the context used to pass.
+
+   doc002-ci-4fbb78527.txt (watch_start_utc=2026-12-14T17:12:01Z):
+     Vercel – cubi-web-preview | pass | https://vercel.com/foroughichamshir-7811/cubi-web-preview/9Kt6XX2peTCzQkafJfaEZRbjsAZj | Deployment has completed
+
+   doc002-ci-3f73a6eeb.txt (watch_start_utc=2026-12-14T18:29:52Z):
+     Vercel – cubi-web-preview | fail | https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby | Cannot deploy from a private GitHub organization repository on the Hobby plan
+
+   doc002-ci-2cfc6892a.txt (watch_start_utc=2026-12-14T21:03:28Z): same fail line, same message.
+
+   The flip happened between 17:12Z and 18:29Z. Nothing in 4fbb78527 -> 3f73a6eeb -> 2cfc6892a is a
+   Vercel-facing change: 4fbb78527 -> 3f73a6eeb is two documentation commits (the audit and this
+   evidence folder), and the build leg on the current head produces a byte-identical main.bundle.js to
+   the eighth head (see doc002-e83f19e0a-build.txt, BUNDLE_MATCHES_EIGHTH).
+
+2. Other lines, same moment — the context fails identically where DOC-002 cannot reach it.
+
+   $ gh pr checks 2463 --repo consttruction-pm/consttruction-pm-platform   (docs/line4-verification-table-2026-12-14)
+     Vercel – cubi-web-preview | fail | https://vercel.com/hasan-28ad?upgradeToPro=github-private-org-to-hobby | Cannot deploy from a private GitHub organization repository on the Hobby plan
+     Vercel – consttruction-pm-platform-public | fail | Deployment failed.
+     Vercel – consttruction-pm-platform-web    | fail | Deployment failed.
+     rollup: 7 pass, 3 fail
+
+   $ gh pr checks 2416 --repo consttruction-pm/consttruction-pm-platform   (line2/sc18-post-merge-notice-page-witness-2026-12-12)
+     Vercel – cubi-web-preview | fail | https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby | Cannot deploy from a private GitHub organization repository on the Hobby plan
+     rollup: 8 pass, 1 fail
+
+   PR #2416 branches from 2026-12-12 and contains none of this unit's commits, yet reports the same
+   refusal text and the same upgrade URL. Two different Vercel accounts (foroughichamshir-7811 and
+   hasan-28ad) report it. The refusal is therefore plan-level state on the Vercel side, reproduced
+   across branches and accounts, and it is not a property of head 2cfc6892a or of e83f19e0a.
+
+3. Reading of the message itself.
+
+   The URL carries `?upgradeToPro=github-private-org-to-hobby`, i.e. Vercel is refusing to deploy from
+   a private organization repository because the connected project sits on the Hobby plan. That is an
+   account/billing state, so it cannot be cleared by a code change, and clearing it would mean changing
+   the Vercel plan or the repository visibility. Both are settings changes made to turn a check green,
+   which the charter forbids without the owner's decision, so the block is documented here instead.
+
+4. What the gate therefore rests on.
+
+   Green on head 2cfc6892a: postgres, test (3.11), test (3.12), test (3.13), typecheck
+   (apps/client-sync), typecheck (apps/desktop), typecheck (apps/mobile), typecheck (apps/web), web.
+   Red: Vercel – cubi-web-preview, attributed above to plan state and reproduced on two other lines.
+   The unit's own mergeability is unaffected: gh reports mergeable=MERGEABLE, mergeStateStatus=UNSTABLE
+   (see doc002-pr2446-mergeability.txt), where UNSTABLE is GitHub's label for a non-passing check, not
+   a conflict.

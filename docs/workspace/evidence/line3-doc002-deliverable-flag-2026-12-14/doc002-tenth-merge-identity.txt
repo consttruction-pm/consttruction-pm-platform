@@ -1,0 +1,124 @@
+DOC-002 tenth combined tree — identity against merge-tree, and what CB-32 reached
+measured_utc=2026-12-14T21:20:32Z
+head=e83f19e0af41864207fc6f7866bf9c73d7f10646 tree=f3a1270039ce02991b0bc966b8b955bb47a1ea9c parents=2cfc6892afd8f249c7cebaca4ee1a443e886a315 486c794861236a5d2b492a67435aeeef747acec5
+note=merge-tree is re-run here after the merge; it was not filed before it. Both parents are pushed commits,
+so the computation is the same one that would have been recorded in advance, and the label says when it ran.
+
+merge_tree_rc=0 predicted_tree=f3a1270039ce02991b0bc966b8b955bb47a1ea9c
+conflict_lines=0
+merged_tree=f3a1270039ce02991b0bc966b8b955bb47a1ea9c
+TREE_EQUALS_MERGE_TREE_PREDICTION=YES
+merge_base=7bd9166358c4bfcc1d0bb0cbc410c6aa9e52a585
+main_side_of_the_merge=486c79486 CB-32 — Edit > Dissolve: Help's activity command in the shell, with the route defect measured (#2461)
+
+== what CB-32 brought in (diff 7bd916635..486c79486, the two mains merged since the eighth head) ==
+  A	apps/web/src/activity-dissolve.test.ts
+  A	apps/web/src/activity-dissolve.ts
+  M	apps/web/src/workspace-command-help.ts
+  M	apps/web/src/workspace-desktop-shell.test.ts
+  M	apps/web/src/workspace-desktop-shell.ts
+  M	apps/web/src/workspace-toolbar-registry.ts
+  M	apps/web/src/workspace-view.test.ts
+  M	apps/web/src/workspace-view.ts
+  M	docs/audit/fix-log-commandbar.md
+  M	docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md
+  M	docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv
+  M	docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs
+  M	docs/qa/tools/v26-help-parity-audit/cubi-command-register.tsv
+  M	docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv
+  M	docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv
+  M	docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv
+  M	docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv
+  M	docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv
+non_docs_in_cb32=8
+docs_in_cb32=10
+
+== area oids across the three trees ==
+  src eighth=ac8a1a187c9f48b049284219ad2b8734e91eb8ba ninth=eded65e04088371116bb6e00358d9129a066099c tenth=eded65e04088371116bb6e00358d9129a066099c ninth_vs_tenth=SAME
+  tests eighth=a831dbc05b7c302e5455d679e4c3c935b169111c ninth=b27ea55269671de1458d07d57fee422d022b2f66 tenth=b27ea55269671de1458d07d57fee422d022b2f66 ninth_vs_tenth=SAME
+  apps eighth=c73460b3fdb37f778def040fd37c82d719bf999f ninth=5f7e771aff3ee67bf6c4cee65841d88369e6d348 tenth=aebe72725c609028dfa94125db66343e00a94e16 ninth_vs_tenth=DIFF
+  apps/web/src eighth=0bda486f1cf220abde45edf70b0a3fc8e1091042 ninth=f32d7c45c79d6db3fab4b175181b8dd0ca637902 tenth=b4d50887b3167745519196c8ebfc553c97679c30 ninth_vs_tenth=DIFF
+  apps/web/e2e eighth=7d5ee6d07cd3dc231ec4e114b17ff3b3109b29a5 ninth=85e556cda4d2c2bc2dc148c784fccbd67ed4635b tenth=85e556cda4d2c2bc2dc148c784fccbd67ed4635b ninth_vs_tenth=SAME
+  docs eighth=8504a4031c749ee3467bfb8b203429430c912908 ninth=8b68c0e9bf714488d46e6adea5aadb676e01066d tenth=dc6d9a80c8ed2549a872178bb3f97b08eda4f7da ninth_vs_tenth=DIFF
+
+== 17 measured inputs, blob across eighth / ninth-predicted / tenth ==
+  apps/web/styles.css                                                            UNCHANGED_BY_CB32
+  apps/web/public/styles.css                                                     UNCHANGED_BY_CB32
+  apps/web/e2e/page-setup-v26.mjs                                                UNCHANGED_BY_CB32
+  apps/web/e2e/documents-v26.mjs                                                 UNCHANGED_BY_CB32
+  apps/web/e2e/preview-e2e.mjs                                                   UNCHANGED_BY_CB32
+  apps/web/src/workspace-desktop-shell.ts                                        MOVED_BY_CB32
+      ninth=194867969c4b5850bf90e803b25331bfd8e90304 tenth=5b51cae0d434544e2c39085800973cb01f85bb4a
+      NOTE differs from eighth too: eighth=194867969c4b5850bf90e803b25331bfd8e90304
+  apps/web/src/workspace-documents.ts                                            UNCHANGED_BY_CB32
+  apps/web/src/workspace-documents.test.ts                                       UNCHANGED_BY_CB32
+  apps/web/src/workspace-presentation-css.test.ts                                UNCHANGED_BY_CB32
+  src/construction_pm/document_api.py                                            UNCHANGED_BY_CB32
+  src/construction_pm/document_application.py                                    UNCHANGED_BY_CB32
+  src/construction_pm/document_persistence.py                                    UNCHANGED_BY_CB32
+  src/construction_pm/http/project_lifecycle_routes.py                           UNCHANGED_BY_CB32
+  tests/test_document_http_routes.py                                             UNCHANGED_BY_CB32
+  tests/test_document_persistence.py                                             UNCHANGED_BY_CB32
+  tests/integration/test_document_postgres_live.py                               UNCHANGED_BY_CB32
+  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md   UNCHANGED_BY_CB32
+inputs_moved_by_cb32=1 of 17
+
+== the tenth head vs the ninth prediction, whole-tree ==
+files_differing=51
+  A	apps/web/src/activity-dissolve.test.ts
+  A	apps/web/src/activity-dissolve.ts
+  M	apps/web/src/workspace-command-help.ts
+  M	apps/web/src/workspace-desktop-shell.test.ts
+  M	apps/web/src/workspace-desktop-shell.ts
+  M	apps/web/src/workspace-toolbar-registry.ts
+  M	apps/web/src/workspace-view.test.ts
+  M	apps/web/src/workspace-view.ts
+  M	docs/audit/fix-log-commandbar.md
+  M	docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.md
+  M	docs/qa/CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.tsv
+  M	docs/qa/tools/v26-help-parity-audit/build-key-matrix.mjs
+  M	docs/qa/tools/v26-help-parity-audit/cubi-command-register.tsv
+  M	docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv
+  M	docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv
+  M	docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv
+  M	docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv
+  M	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc-002-deliverable-flag-audit.md
+  M	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc-002-served.json
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-browser-witness-attempt1.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-browser-witness-rerun.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-browser-witness-rerun2.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-browser-witness.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-build.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-client-carry.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-css-parity.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-documents-v26-rerun.json
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-documents-v26-rerun2.json
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-documents-v26.json
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-served-witness.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-tree-merge-and-carry.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-0a9dc786f-typecheck.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-check-runs-3f73a6eeb-attempt3.json
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ci-3f73a6eeb-attempt3.txt
+  M	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ci-attribution-3f73a6eeb.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ci-record-3f73a6eeb-attempt3.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-commit-status-3f73a6eeb-attempt3.json
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-matrix-structure-check-3f73a6eeb.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ninth-merge-prediction.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-pr2446-mergeability.txt
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/failed-run-captures-0a9dc786f/02-created-attempt2.png
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/failed-run-captures-0a9dc786f/03-edited-history-attempt2.png
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/failed-run-captures-0a9dc786f/05-revision-conflict-attempt2.png
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/failed-run-captures-0a9dc786f/06-submitted-planner-gated-attempt2.png
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/failed-run-captures-0a9dc786f/07-approved-admin-attempt2.png
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/failed-run-captures-0a9dc786f/09-filters-attempt2.png
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/failed-run-captures-0a9dc786f/10-superseded-final-attempt2.png
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/failed-run-captures-0a9dc786f/11-persisted-after-reload-attempt2.png
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/failed-run-captures-0a9dc786f/12-viewer-denied-attempt2.png
+  A	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/failed-run-captures-0a9dc786f/documents-v26-attempt2.json
+  M	docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv
+
+== which leg consumes which moved input (the reason the legs below were re-run, not carried) ==
+  typecheck/build/client suite  <- apps/web/src/workspace-desktop-shell.ts (MOVED)
+  css parity pair               <- apps/web/styles.css, apps/web/public/styles.css, workspace-presentation-css.test.ts, workspace-modal-register-css.test.ts
+  served witness                <- project_lifecycle_routes.py, document_*.py, documents-v26.json capture
+  page witness                  <- apps/web/e2e/*.mjs + the built bundle; NOT re-run this round, see §4.12

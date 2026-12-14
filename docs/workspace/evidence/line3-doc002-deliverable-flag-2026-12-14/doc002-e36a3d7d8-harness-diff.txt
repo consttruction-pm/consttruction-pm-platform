@@ -1,0 +1,28 @@
+DOC-002 — what the harness commit e36a3d7d8 changed, from git itself
+ran_utc=2026-12-14T15:20:05Z
+commit=e36a3d7d8e871316c61d3a4fe7cef2b829aadb48
+parents=e84ca1e327f6d5bf2c96c3e5f3160108e6a56962
+subject=test(e2e): say what the register was showing when a row-count wait times out
+
+ apps/web/e2e/documents-v26.mjs | 37 +++++++++++++++++++++++++++++--------
+ 1 file changed, 29 insertions(+), 8 deletions(-)
+
+numstat:
+29	8	apps/web/e2e/documents-v26.mjs
+
+blob: cba751177558d4250a9f5622d25e001272023a87 -> 234e7e4671e66d227a9c20ff4153cfffbd772640 (per doc002-e36a3d7d8-harness-scope.txt)
+
+the eight waits the commit routes through the helper, as the patched file lists them:
+  617:      await waitForRowCount(page, 1, "type filter result");
+  624:      await waitForRowCount(page, 1, "status filter result");
+  631:      await waitForRowCount(page, 1, "search filter result");
+  649:      await waitForRowCount(page, 2, "clear filters");
+  866:      await waitForRowCount(page, 3, "three rows in the register");
+  876:      await waitForRowCount(page, 1, "deliverable filter result");
+  883:      await waitForRowCount(page, 2, "non-deliverable filter result");
+  902:      await waitForRowCount(page, 3, "all filter result");
+
+the waits still direct page.waitFor calls (none of them row counts):
+12
+
+negative control that the diagnostic fires: doc002-waitdiag-proof.txt (stub page, both directions)
