@@ -1,0 +1,10 @@
+DOC-002 merged-in main code neighbours — head 8195bc7d4 (merge base de97d2fff64da1355dbe495136f2a2757a585aa3, main side 20822fcde)
+MAIN_MODULES_CHANGED=3 MATCHED_TEST_FILES=3
+CMD=python -m pytest -q -p no:cacheprovider tests/integration/test_scenario_merge_postgres_live.py tests/test_scenario_diff.py tests/test_scenario_http_routes.py tests/test_scenario_identity_fields.py tests/test_scenario_merge.py tests/test_scenario_merge_concurrency.py tests/test_scenario_postgres_runs.py tests/test_scenario_service.py tests/test_scenario_source_links.py 
+started_utc=2026-12-14T17:25:30Z
+sss..................................................................... [ 42%]
+........................................................................ [ 85%]
+........................                                                 [100%]
+165 passed, 3 skipped in 114.42s (0:01:54)
+SCENARIO_NEIGHBOURS_EXIT=0
+ended_utc=2026-12-14T17:27:31Z

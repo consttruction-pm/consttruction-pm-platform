@@ -258,13 +258,19 @@ The password must be at least 12 characters. It is hashed with scrypt
 
 | Layer | Command | Result |
 | --- | --- | --- |
-| Python unit (identity) | `PYTHONPATH=src python -m pytest tests/test_production_identity_session.py` | 23 passed |
-| Python unit (HTTP boundary) | `PYTHONPATH=src python -m pytest tests/test_production_web_app.py` | 27 passed |
-| Python unit (Vercel entrypoints) | `PYTHONPATH=src python -m pytest tests/test_vercel_entrypoints.py` | 6 passed |
-| Full Python suite | `PYTHONPATH=src python -m pytest -q tests` | 4179 passed, 189 skipped |
-| Live PostgreSQL, real WSGI | `CONSTRUCTION_PM_POSTGRES_DSN=… PYTHONPATH=src python -m pytest tests/integration/test_production_login_postgres_live.py` | 11 passed, including a database-outage probe test |
-| Browser (headless Chrome) | `CONSTRUCTION_PM_POSTGRES_DSN=… node apps/web/e2e/production-login-e2e.mjs` | 10 checks, 3 screenshots, zero exceptions/console errors/5xx |
-| Vercel build (real gateway) | push `e8999339` to `feat/production-vercel-login` | `Vercel – cubi-web-preview` **success**; preview alias issued |
+| Python unit (identity) | `PYTHONPATH=src python -m pytest tests/test_production_identity_session.py` | 26 passed in 17.75 s at `7bd916635` (@`unit-file-counts-1797275939.json`) |
+| Python unit (HTTP boundary) | `PYTHONPATH=src python -m pytest tests/test_production_web_app.py` | 58 passed in 73.91 s (same instrument) |
+| Python unit (Vercel entrypoints) | `PYTHONPATH=src python -m pytest tests/test_vercel_entrypoints.py` | 11 passed in 76.95 s; all three together `95 passed in 62.97 s`, which is `26 + 58 + 11` |
+| Full Python suite | `PYTHONPATH=src python -m pytest -q tests` | 9052 passed, 25 skipped, 17 subtests on each of `test (3.11)` / `test (3.12)` / `test (3.13)` for `37eee7752`, in 1020.09 s / 758.47 s / 670.67 s (CI job logs @`ci-suite-counts-1797272346.json`) |
+| Live PostgreSQL, real WSGI | `CONSTRUCTION_PM_POSTGRES_DSN=… PYTHONPATH=src python -m pytest tests/integration/test_production_login_postgres_live.py` | 13 passed in 25.58 s on PostgreSQL 16.9 against a disposable database that reached 154 tables and schema version 52 (@`live-postgres-count-1797272554.json`), including a database-outage probe test |
+| Browser (headless Chrome) | `CONSTRUCTION_PM_POSTGRES_DSN=… node apps/web/e2e/production-login-e2e.mjs` | **does not pass**: 1 check, then `EVALUATION_FAILED: Cannot set properties of null` from `#cp-login-email`, an id removed from `apps/web/login.html` by `d0c697c6f` (2026-11-22) (@`browser-e2e-probe-1797275439.json`); the server it waits for reaches `CUBI_E2E_READY` in 14.07 s (@`e2e-server-boot-1797275275.json`), so the harness budget is not the cause |
+| Vercel build (real gateway) | squash `37eee7752` on `main` | check rows 9/9 success 17:39:35Z -> 17:57:41Z (@`pr-gate-2460-1797271101.json`), but `Vercel – cubi-web-preview` reads `failure` / `"Deployment failed."` at 18:30:38Z with `target_url: null` (@`landed-status-2460-1797276959.json`) and no deployment exists for the commit (@`vercel-build-failure-1797276704.json`); the alias still serves `1cbb18702` |
+
+The commands above are the portable POSIX forms this section has always printed. On the Windows host that
+re-measured them on 2026-12-14 neither name resolves: `python` and `python3` are absent from PATH and only
+`py.exe` exists (@`node-python3-resolution-1797275417.json`), so the runs used `py -3 -m pytest` with
+`PYTHONPATH=src`, and the browser harness, which spawns `python3` internally, needed a temporary
+`python3.exe` name for the interpreter.
 
 The browser run drives the exact WSGI callable exported by `api/index.py`
 (`apps/web/e2e/production-login-server.py` composes `ProductionRuntime`) and
@@ -4825,3 +4831,134 @@ are declared again, including `vercel-env/.env.production-witness` and `.env.loc
 tool's permission classifier refuses; the token used for the inventory read is the Vercel CLI's own
 credential store, read the same way `prod-env-0250.py` read it. The Vercel build quota stays an external
 blocker and no code changed for it; promoting or retiring an alias stays the owner's decision.
+
+## 2026-12-14 17:19Z -> 19:36Z — #2460 gate, landing and served numbers, and the head section titled "what was actually run" measured again: all seven result cells were stale, two of them by more than double, and the browser harness has been unable to pass since 2026-11-22
+
+**Scope.** #2460 is the `## 2026-12-14 15:48Z -> 16:49Z` row, so its numbers get committed homes here. The
+independent unit is the section `## Verification (what was actually run)`, whose table has not been
+re-measured since the register was short enough for its counts to be true. All seven result cells are
+wrong today, and the commands in the middle column cannot be typed as printed on this host.
+
+**The commands are not executable as written.** Every row invokes `python -m pytest` and the browser row
+invokes a script that spawns `python3`; on this host neither name exists. A resolution probe from a real
+Windows PATH finds `py.exe` only: `python` -> None, `python3` -> None (@`node-python3-resolution-1797275417.json`,
+which also shows `node` resolving `python3` as `Python 3.13.9` once the interpreter directory *is* on PATH -
+the earlier ENOENT readings came from Git Bash rewriting PATH into POSIX form for its children, a host
+artifact that proves nothing about the harness). So the table's middle column is a description of an
+environment, not a command a reader can run, and the corrected rows below say what was actually typed
+(`py -3 -m pytest`, `PYTHONPATH=src`).
+
+**What each cell measures now, on the landed tree `37eee7752`.** **What each cell measures now.** All three Python-unit files were run separately and then together on
+`7bd916635`, the main tip this branch was cut from; `git diff --name-only 37eee7752 7bd916635` is 247 files
+with **none under `src/` or `tests/`**, so these counts are also the counts at `37eee7752`
+(@`unit-file-counts-1797275939.json`). Identity: `26 passed in 17.75s` where the table says 23. HTTP
+boundary: `58 passed in 73.91s` where it says 27. Vercel entrypoints: `11 passed in 76.95s` where it says 6.
+Run together the three report `95 passed in 62.97s`, and `26 + 58 + 11 = 95` is what makes the three
+per-file numbers mutually provable rather than three claims (`verdict.combined_equals_sum: true`,
+`no_failures_anywhere: true`). Full suite: the table says `4179 passed, 189 skipped`; CI's own job logs for
+`test (3.11)`, `test (3.12)` and `test (3.13)` on the landed squash `37eee7752` each end with
+`9052 passed, 25 skipped, ... 17 subtests passed`, in 1020.09 s, 758.47 s and 670.67 s
+(@`ci-suite-counts-1797272346.json`, which stores each log's byte length and sha256[:12] so a summary line is
+attributable to a log). Live PostgreSQL: the table says 11; `13 passed in 25.58s` against a disposable
+database on the local PostgreSQL 16.9, ending at 154 tables and schema version 52, database created and
+dropped by the instrument (@`live-postgres-count-1797272554.json`, `database_dropped: true`).
+
+**The browser cell cannot pass, and the reason is a selector, not an environment.** The second probe run got
+past the server and past Chrome, recorded exactly one check - `ok - anonymous /app is redirected to /login` -
+and then died with `EVALUATION_FAILED: TypeError: Cannot set properties of null (setting 'value')` thrown
+from `apps/web/e2e/production-login-e2e.mjs:230`, called from the expression at `:358` (@
+`browser-e2e-probe-1797275439.json` (raw output `browser-e2e-live-1797275439.log`), node `rc=1`, no evidence JSON written). The expression assigns to
+`document.querySelector("#cp-login-email").value`, and `apps/web/login.html` ships `cp-login-username`, not
+`cp-login-email`: `git log -S cp-login-email -- apps/web/login.html` ends at `d0c697c6f` (PR #2110,
+2026-11-22, "Username authentication and canonical PostgreSQL foundation"), which is the same commit that
+introduced `cp-login-username`. Three call sites in that one file still use the dead id (`:358`, `:370`,
+`:537`), and `grep -rl cp-login-email apps/web/` returns exactly that file. No workflow references any
+`apps/web/e2e/*.mjs`, which is how a harness that has been unable to pass for 22 days sits under a green
+matrix. The first probe attempt failed differently and earlier - `SERVER_NOT_READY` with no child output at
+all inside the harness's fixed 30,000 ms timer (`:306`) - so the 30 s budget was measured separately:
+spawning the same `production-login-server.py` the same way against a fresh disposable database reaches
+`CUBI_E2E_READY 56827` after **14.07 s** (@`e2e-server-boot-1797275275.json`), which is why the first
+attempt is reported as contention on a 2-core host rather than as a broken server, and why the second
+attempt's failure is attributed to the selector instead. The table's `10 checks, 3 screenshots` line is
+therefore not reproducible on any current tree, and is corrected to what the harness can still do.
+
+**Gate for #2460.** @`pr-gate-2460-1797271101.json` reads four check-run sets: PR head `fb45cf641` 7 rows,
+`pending: []`, `non_success: []`, 17:19:04Z -> 17:34:02Z; landed squash `37eee7752` 8 rows, 17:39:35Z ->
+17:57:41Z; its parent `20822fcde` 8 rows, 16:59:00Z -> 17:18:58Z; and the main tip the branch was cut from
+`8e6033e6f` 8 rows, 16:15:04Z -> 16:29:31Z. `all_green: true`, `merge_commit_is_origin_main_tip: true`,
+`merged_at` 17:39:28Z, 3 commits, 1 changed file, 164 additions, 14 deletions.
+
+**Landing proof for #2460.** @`landing-proof-2460-1797270280.json`: 21 checks, 0 failed, verdict `LANDED`.
+Single parent, subject names #2460, `diff --name-only 20822fcde 37eee7752` is
+`docs/deploy/PRODUCTION_VERCEL.md` alone, landed blob `853d9fbc50fdc5b0c5272982802a3705c9ba1ad5` equal to the
+gated head's and different from the parent's, landed tree equal to
+`git merge-tree --write-tree 20822fcde fb45cf641`, gated head not an ancestor while the parent is, and the
+landed document LF-only at 399,713 bytes over 4,827 lines with 38 dated rows and no `###` heading.
+
+**The row witness re-run on the landed tree.** `verify-origin-row.py 37eee7752` gives 110 checks and 0
+failures (@`verify-origin-row-1797270401.json`), so the previous row's figures resolve against the merged
+tree and not only against the branch head. That run also asserts the head-area scope: `currently equals was
+not read` appears 0 times before the first dated row and 1 time after it, which is the difference between
+correcting a living clause and rewriting history.
+
+**Served witness for #2460.** @`serve-witness-2460-1797271791.json` (reads 18:09:54Z -> 18:10:23Z) and
+@`wait-for-build-2460-1797271790.json` (11 polls over 600 s, `found: null`). The alias still resolves to
+`dpl_9jhNkd3gzofarPFfWJqayYd1mQ13`, `target: production`, commit `1cbb18702d7c…` created 15:56:23Z, and
+`landed_tip_in_listing: false`, so `alias_commit_is_the_landed_squash: false`: no production build of either
+landing exists. Measured on the listing, four production builds landed between 14:38:55Z and 15:56:23Z and
+none has appeared in the 2 h 14 m since, while `check-runs` on both landings is 8/8 green - the same
+divergence the previous row recorded for `8e6033e6f`, now two landings deep. The served document therefore
+lags the git document: `git show 1cbb18702:docs/deploy/PRODUCTION_VERCEL.md` is blob `9aa7478763`, 4,547
+lines, 36 dated rows, and its head clause still reads `{"version": 51,` at the 08:21:27Z read, whereas the
+landed tips carry `11ecf6d6c66b` (4,677 lines, 37 rows) and `853d9fbc50` (4,827 lines, 38 rows) with the
+52/156 stamp. What the build does serve matches the tree in the ways that are checkable: `/login` 200 over
+22,054 B at sha256[:12] `d9c226465e6e`, equal to `apps/web/login.html`, whose blob `87aaf6b8494c7ce1e62ae7dd6c4a7835c660c131`
+is identical at `1cbb18702`, `8e6033e6f` and `37eee7752` - so the byte-identity claim holds against the newest
+tip, not merely the one that produced the build. Readiness answers 200 over 501 B with `status: ready`,
+`pool {"idle":1,"live":1,"max":2,"pooled":1}`, 52 over 156, `structural`/`checksum`/`body` empty, the
+fingerprint pair equal at `421eb7f3d904642b`, and the single `revision` entry
+`version 5, recorded 1 -> registry 2, fd930754ba53 -> 31e9fec9fa71`. `/login` was an edge `HIT` with
+`age: 6011` on a two-segment `x-vercel-id` while both health routes carry three segments, and the naked
+hostname served its own older document (200, 22,076 B, `0d9d265cecd6`, `age: 21336`).
+
+**The build for `37eee7752` was reported failed and left no deployment record.** A third reading after the
+served witness changes what this row can say about the previous paragraph. GitHub's status API returns one
+row on the landing - `Vercel – cubi-web-preview`, `state: failure`, `description: "Deployment failed."`,
+`created_at` = `updated_at` = `2026-12-14T18:30:38Z`, `target_url: null`, status id 61553409792 - 51 minutes
+after the squash landed at 17:39:28Z (@`landed-status-2460-1797276959.json`; the first read of that endpoint
+returned `rc=1` on a TLS handshake timeout and the instrument now retries, because an unparsed error would
+otherwise have been recorded as `statuses: []`, an absence that is not true). The deployments API for the same
+project returns 60 rows in which `states_seen: ["READY"]` and `non_ready: []`, with `for_sha: []` - no
+deployment for `37eee7752` at any state - and the newest `production` row is still
+`dpl_9jhNkd3gzofarPFfWJqayYd1mQ13` (`1cbb18702`, created 15:56:23Z), so the alias has been serving the same
+build for 3 h 34 m (@`vercel-build-failure-1797276704.json`, corroborated by the CLI-side scan
+@`deploy-scan-2460-1797276642.json` at 19:30:42Z). What is established: the check-run gate is green (9 rows completed, none non-success, including
+`postgres-sync`, one row more than the previous landing), the commit status is red, and no build artifact
+exists to inspect. What is not established, and is named rather than guessed: whether the platform refused
+the build the way it refused `8e6033e6f` (whose status text was the quota sentence) or accepted and failed it,
+because a failed build with no deployment id has no log window to read - the runtime-logs endpoint needs an
+id, and the 40-minute hobby retention window would not have contained a build event anyway. The candidate
+cause is outside this line: `37eee7752` carries 247 files from `20822fcde` that no production build has yet
+been made from, and the first of those to change a build input is another line's. The action this row takes
+is none: no retrigger, no rollback, no production write. The next duty round re-reads the same three sources,
+and if a build for `37eee7752` or a later tip appears, its `meta.githubCommitSha` plus the alias resolution
+converts this paragraph the way the previous units' paragraphs were converted.
+
+**Instruments and constraints.** Local runs only, plus CI and REST reads: @`ci-suite-counts-1797272346.json`
+(the three Actions job logs, with each log's byte length and sha256[:12] so a summary line is attributable),
+@`live-postgres-count-1797272554.json`, @`e2e-server-boot-1797275275.json`,
+@`browser-e2e-probe-1797275439.json`, @`node-python3-resolution-1797275417.json`,
+@`landed-status-2460-1797276959.json`, @`vercel-build-failure-1797276704.json`. The live cells ran against a
+throw-away database on the local PostgreSQL 16.9 already listening on loopback, created and dropped by the
+instrument that used it (`database_dropped: true` in both artifacts); no existing database, role or setting
+was touched. The e2e harness spawns `python3`, which this host does not provide, so a hardlink of
+`python.exe` under that name was created in the interpreter directory for the run - its removal is reported
+in the artifact rather than assumed, and Windows refuses it while the image is loaded by a running
+interpreter, which is declared here instead of hidden. The harness had already launched Chrome when it
+rejected; one process matching the harness's own `--user-data-dir=cubi-prod-e2e-` pattern was stopped by PID
+and nothing else was signalled. No production write of any kind: anonymous reads, `vercel ls` / `vercel
+inspect`, `gh api` GETs. The `.env` files under `cubi-e2e-secrets` remain untouched and are declared again,
+including `vercel-env/.env.production-witness` and `.env.local`; the local DSN was read from
+`pg-test.env` the same way the previous unit read it and only host, port and database name are stored. The
+Vercel build quota stays an external blocker and no code changed for it; the canonical-origin and alias
+decisions stay the owner's.

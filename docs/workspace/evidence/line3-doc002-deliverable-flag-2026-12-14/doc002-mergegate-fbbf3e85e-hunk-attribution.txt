@@ -1,0 +1,95 @@
+DOC-002 second combined-tree merge gate — attribution
+ran_utc=2026-12-14T08:04:48Z
+HEAD=fbbf3e85e (combined)
+combined_head=fbbf3e85e498769ee15bb62b0abc25f4a32ab3e9
+origin_main=c8352907c3fc92f0ddb3d9fd30126061c2d4acc8
+merge_base=f7aa8d4d48b7994bf884e0a4d5375a63a9b3b460
+parents=fbbf3e85e498769ee15bb62b0abc25f4a32ab3e9 b29dd610eab4e8308a58f74e3f79223cc348c868 c8352907c3fc92f0ddb3d9fd30126061c2d4acc8
+merged_tree=395fbea3def70bab409ddb87c41ff9835c3d5544
+merge_tree_written=395fbea3def70bab409ddb87c41ff9835c3d5544
+merge_tree_exit=0
+
+unit delta files (merge_base..HEAD^1):
+201	3	apps/web/e2e/documents-v26.mjs
+5	0	apps/web/public/styles.css
+3	3	apps/web/src/workspace-activity-details.test.ts
+167	5	apps/web/src/workspace-documents.test.ts
+31	5	apps/web/src/workspace-documents.ts
+5	0	apps/web/styles.css
+2	1	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+286	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc-002-deliverable-flag-audit.md
+326	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc-002-served-witness.py
+187	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc-002-served.json
+-	-	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-13-documents-1280x720-fa.png
+-	-	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-14-deliverable-flagged.png
+-	-	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-15-deliverable-unset.png
+-	-	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-16-deliverable-filters.png
+67	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-browser-witness.txt
+17	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-build.txt
+2266	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-client-tests.txt
+6	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-compile-sweep.txt
+28	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-css-parity-rerun.txt
+253	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-documents-v26.json
+7	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-incoming-main-delta.txt
+10	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-module-origin.txt
+10	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-neighbour-suites.txt
+19	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-served-witness.txt
+5	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-targeted-per-file.txt
+7	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-targeted-suites.txt
+7	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-64ea5dcb1-typecheck.txt
+17	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-9311191ba-build.txt
+1536	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-9311191ba-client-tests.txt
+6	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-9311191ba-compile-sweep.txt
+10	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-9311191ba-module-origin.txt
+10	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-9311191ba-neighbour-suites.txt
+5	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-9311191ba-targeted-per-file.txt
+7	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-9311191ba-targeted-suites.txt
+7	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-9311191ba-typecheck.txt
+17	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ddf05265e-build.txt
+3482	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ddf05265e-client-tests.txt
+6	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ddf05265e-compile-sweep.txt
+10	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ddf05265e-module-origin.txt
+10	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ddf05265e-neighbour-suites.txt
+5	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ddf05265e-targeted-per-file.txt
+7	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ddf05265e-targeted-suites.txt
+7	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ddf05265e-typecheck.txt
+12	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-docs-scope-vs-64ea5dcb1.txt
+46	0	docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-mergegate-64ea5dcb1-hunk-attribution.txt
+2	0	src/construction_pm/document_api.py
+2	0	src/construction_pm/document_application.py
+29	3	src/construction_pm/document_persistence.py
+28	0	src/construction_pm/http/project_lifecycle_routes.py
+121	0	tests/integration/test_document_postgres_live.py
+186	0	tests/test_document_http_routes.py
+52	0	tests/test_document_persistence.py
+
+incoming main delta files (merge_base..HEAD^2):
+2	2	apps/web/src/scenario-merge-dialog.ts
+92	14	docs/audit/fix-log-scenario.md
+190	19	docs/deploy/PRODUCTION_VERCEL.md
+9	7	docs/workspace/evidence/sc24-checker-read-normalization-2026-12-14/check-read-normalization.py
+30	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/audit-code-cites-base.out
+30	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/audit-code-cites.out
+199	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/audit-code-cites.py
+332	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/blind-code-cites.txt
+89	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/census-sc25.out
+130	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/census-sc25.py
+5	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/check-anchor-widening.out
+71	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/check-controls-mutation.out
+73	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/check-pairing-controls.out
+8	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/check-read-normalization.out
+26	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/corpus-band-prose.txt
+69	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/corpus-band.txt
+147	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/drill-disagree-base.out
+80	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/drill-disagree.out
+87	0	docs/workspace/evidence/sc25-citation-page-truth-2026-12-14/drill-disagree.py
+10	10	src/construction_pm/scenario_api.py
+16	16	src/construction_pm/scenario_merge.py
+
+shared files between the two deltas: 
+conflict_list_from_merge_tree: []
+
+blob identity: HEAD src vs HEAD^1 src, HEAD apps vs HEAD^1 apps
+src_HEAD=adb64ca6e1a6ce11f2c2b49a99438c3ba79a2de7 src_unit=9d1d7b4660e3daf599f4d73c71f479cde2157196
+apps_HEAD=9f1af4d47a9d809dd523f89bc784a845e2443fac apps_unit=74a5150cd64c625e5a62f243bf56cb8c709a0449
+src_main=82954fe9eb88ffccd3a44128a85e80539c19aa35 apps_main=e403e4811e069857b229922fbb36e06918b68816

@@ -1,0 +1,111 @@
+DOC-002 eighth head 0a9dc786f - page witness attempt 1 stopped at scenario 11 (root cause notes)
+measured_utc=2026-12-14T19:38:08Z (the run's own finishedAt) - notes written 2026-12-14T19:55Z
+host: 2 cores / 4 threads, 7.91 GB RAM
+
+== 1. what the run said ==
+Transcript: doc002-0a9dc786f-browser-witness.txt (kept, not overwritten)
+Evidence JSON: doc002-0a9dc786f-documents-v26.json
+  gitHead=0a9dc786f5ab4f71764a19adb4b2e57985c153dc testedCodeSha=0a9dc786f
+  captured_at=2026-12-14T19:36:16.832Z finished_at=2026-12-14T19:38:08.529Z
+  scenarios recorded=11 -> 01..10 pass, 11 fail; exceptions=0 consoleErrors=0 apiFailures=0
+  screenshots=8
+Failure text: "Error: WAIT_TIMEOUT: document register settled" at
+  apps/web/e2e/preview-e2e.mjs:2135 (Page.waitFor, timeoutMs default 20000, 100 ms poll)
+  called from apps/web/e2e/documents-v26.mjs:214 (openDocuments) <- scenario 11 at line 679
+The same driver's served leg was green on this head in the same invocation:
+  DOC002_SERVED_SUMMARY checks=16 passed=16 failed=0 (doc002-0a9dc786f-served-witness.txt)
+
+== 2. what the wait actually checks ==
+openDocuments(page) opens the window, then waits for
+  "(() => { const page = document.querySelector(\"[data-documents-page]\");
+     return Boolean(page) && !page.textContent.includes(\"Reading project documents\"); })()"
+It is a negative wait on the in-flight placeholder string, so it can only fail while the register
+element keeps containing the loading text. textContent is not CSS-dependent: display:none, direction
+and the RTL rules do not remove text from it.
+
+== 3. things ruled out by measurement, not assumption ==
+a) The bundle the page ran is byte-identical to the seventh head's witnessed build:
+   dist/web/src/main.bundle.js = 5459558 bytes
+   sha256 235405a345062896a66daa68bd731493322352bbd618551dd063b99442c3ebcf
+   (doc002-0a9dc786f-build.txt, and doc002-8195bc7d4-build.txt for the same digest)
+   TYPECHECK_EXIT=0, head_tree=166cb50465879933baca31da5ff13d3f8eb4d24e on the same head.
+b) The whole shared harness file moved only in a comment:
+   git diff 8195bc7d4 0a9dc786f -- apps/web/e2e/page-setup-v26.mjs -> 5 insertions, 3 deletions, all
+   inside the S12 comment that re-points styles.css line numbers (11005 -> 11128, 3796 -> 3815).
+   Nothing in openDocuments, Page.waitFor, pageSetup or the login path changed.
+c) The server never failed the page. Server log doc002-witness-server-4193.log: 340 x 200, 1 x 302,
+   3 x 303, 2 x 400, 1 x 409; both 400s and the 409 are the suite's own provoked revision-conflict
+   cases (lines 116, 120, 236). Zero 5xx. GET /api/projects/preview-rps-01/documents appears 29 times
+   and every one is 200; the boot payload endpoints (p6/formula-columns x28, p6/calendars,
+   p6/resource-capacities, p6/schedule/settings, /api/v1/schedule/code-reference) are all 200.
+   Exactly one navigation to /app?project=preview-rps-01&view=visual (23:07:39) with its own
+   styles.css + main.bundle.js fetch, so the page was not reloading in a loop.
+d) The stylesheet parity pair passed on this head: pass 16 fail 0, CSS_PAIR_EXIT=0,
+   duration_ms 13509.4167 (doc002-0a9dc786f-css-parity.txt).
+
+== 4. what was competing for the host at that minute ==
+Sampled at 2026-12-14T19:5xZ, right after the run, with Get-CimInstance / Get-NetTCPConnection:
+  FREE_GB=1.16 of 7.91, chrome=24 node=7 python=5 processes alive.
+The live node/python owners are NOT this unit's: five construction_pm.preview servers (ports used by
+the cb20-portfolio clones and a gantt witness database) and preview-full.mjs servers on 4216/4226/
+4235/4299, plus an in-flight "npm run build" -> esbuild 0.28.2 chain rooted in
+C:\Users\SAAM FF\Documents\cubi-cb20-portfolio-cb31\apps\web and an e2e/workbook-integrated-roundtrip.mjs.
+This unit's own processes were gone (nothing listening on 4192/4193), so the contention was external
+build traffic while this witness was mid-scenario.
+On a 2C/4T host that is precisely the condition that turns a 20000 ms waitFor into WAIT_TIMEOUT, and
+it is the same condition that made the shared hosted preview E2E red then green on identical bytes
+(doc002-ci-attribution-3f73a6eeb.txt sections 3-5 and 8).
+
+== 5. decision taken ==
+No product code, no test, and no timeout was changed. The failing transcript stays on disk.
+The page witness was re-run on the same head from doc002-eighth-browser-rerun.sh, which writes
+doc002-0a9dc786f-browser-witness-rerun.txt and doc002-0a9dc786f-documents-v26-rerun.json.
+Until a run is 17/17 the DOC-002 matrix rows are not restamped to 0a9dc786f: they keep the
+8195bc7d4 stamp whose page witness transcript says "Scenarios: 17 passed, 0 failed", and the carry is
+stated rather than assumed.
+
+== 6. attempt 2 (doc002-eighth-browser-rerun.sh, started 2026-12-14T19:46:02Z) ==
+FREE_GB_BEFORE=0.49 - the runner measured the host but did not gate on it, so the run went ahead under
+worse memory pressure than attempt 1. It is recorded as a failed attempt, not as a clean re-test.
+Result: scenarios 01-12 pass (11 and 12, which failed before, both passed), then
+  FAIL 13 "Documents window renders at 1280x720 Persian RTL without layout clipping"
+  Error: ASSERTION_FAILED: the register has no layout box at 1280x720
+  at documents-v26.mjs:761 <- the assert on layout.register.height > 0
+So the two attempts stopped at two different points, which no content change explains: the tree, the
+bundle and the served page are the same bytes in both runs (gitHead 0a9dc786f5ab4f71764a19adb4b2e57985c153dc
+in both JSONs) and nothing in the suite's own setup moved between them.
+
+== 7. the CSS regression hypothesis was tested and excluded ==
+Scenario 13 measures the register's layout box, and this merge moves two stylesheets, so the first
+question was whether WS-009's rules can zero the height of `.cp-register-table-wrap`.
+git diff --numstat 8195bc7d4 0a9dc786f -- apps/web/styles.css apps/web/public/styles.css -> 19 0 and 19 0.
+git diff -U0 shows exactly one hunk per file: @@ -3753,0 +3754,19 @@, i.e. purely additive, nothing
+removed and no existing selector reworded. Every added selector is scoped to
+`.cp-desktop-dialog[data-desktop-dialog="shortcuts"]` (table-layout: fixed, white-space/overflow-wrap,
+the 42/30/17/11 column widths, .cp-shortcut-actions). Grepping the added lines for register,
+table-wrap, issue-filters, details or main returns no match. The Documents window is not a
+`[data-desktop-dialog="shortcuts"]` dialog, so the cascade reaching `.cp-register-table-wrap` is
+byte-identical on both heads; with the bundle and app.html also identical (section 3a), attempt 2 ran
+the same rendering rules the seventh head passed under.
+What the host did not hold constant is memory: 1.16 GB free at the end of attempt 1, 0.49 GB at the
+start of attempt 2, while another line's clone ran npm run build -> esbuild and four preview-full.mjs
+servers plus five construction_pm.preview servers stayed resident.
+
+== 8. next step taken ==
+A gated third run (doc002-eighth-browser-rerun2.sh) refuses to start the browser until the host reports
+free RAM >= 2.0 GB and no foreign node build/e2e process, prints FREE_GB and the process census into the
+transcript, and writes -rerun2.txt so both failed attempts remain on disk. If a gated run passes 17/17 the
+two failures stand recorded as contention; if it fails again at 13 with rows present and height 0, the
+probe then needed is a layout dump, not a re-run, and the row stays on the seventh head meanwhile.
+
+== 9. capture hygiene: four files were deleted, not shipped ==
+doc002-witnesses.sh copies four named PNGs out of docs/workspace/evidence/documents-v26-2026-12-14/ and
+renames them doc002-$SHA-*. It does that whether or not the run reached the scenarios that produce them.
+Attempt 1 stopped at scenario 11, so the four files it wrote as doc002-0a9dc786f-13/14/15/16 were the
+previous run's pixels: sha256 first-16 f6e54dd74cd62a25 / 505b735fe091a3be / ccfb0cab264ffa93 /
+275e753c57fd009d, each equal to the same-named doc002-8195bc7d4-* stamp. Shipping them would have put
+seventh-head pixels behind an eighth-head filename, so they were removed, and the seven captures the two
+partial runs did rewrite in the dated directory were parked under
+failed-run-captures-0a9dc786f/ and the directory restored with git checkout so it again holds the
+8195bc7d4 blobs the matrix row names. The matrix row keeps its 8195bc7d4 witness stamp for that reason.
+

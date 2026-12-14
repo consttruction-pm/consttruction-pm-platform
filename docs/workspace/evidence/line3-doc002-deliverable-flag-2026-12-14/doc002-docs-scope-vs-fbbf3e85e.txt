@@ -1,0 +1,14 @@
+measured_utc=2026-12-14T08:41:16Z
+base=fbbf3e85e base_full=fbbf3e85e498769ee15bb62b0abc25f4a32ab3e9
+index_tree=29b9add690045d302beb3362f33f60a474f07dc7
+worktree_head=fbbf3e85e
+git_diff_name_only_BASE..INDEX_TREE_outside_docs=0
+files_changed_under_docs=39
+diffstat_last_line=39 files changed, 3515 insertions(+), 29 deletions(-)
+src_BASE=adb64ca6e1a6ce11f2c2b49a99438c3ba79a2de7
+src_index=adb64ca6e1a6ce11f2c2b49a99438c3ba79a2de7
+apps_BASE=9f1af4d47a9d809dd523f89bc784a845e2443fac
+apps_index=9f1af4d47a9d809dd523f89bc784a845e2443fac
+unstaged_or_untracked_outside_docs=0
+note_apps_web_styles_css=git status lists it as modified but git diff HEAD -- apps/web/styles.css is 0 bytes: the worktree copy holds 11062 CRLF pairs where HEAD's blob holds none (core.autocrlf checkout conversion), and the two agree byte-for-byte once line endings are normalised. The apps subtree oid above is the proof that nothing under apps/ changes.
+note_self_reference=index_tree is the tree as staged before this file's own bytes were staged; the two commands (git diff --name-only fbbf3e85e..HEAD outside docs, and git rev-parse fbbf3e85e:src HEAD:src) give the same answer on the committed head.

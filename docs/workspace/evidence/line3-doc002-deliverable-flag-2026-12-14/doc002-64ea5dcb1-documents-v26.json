@@ -1,0 +1,253 @@
+{
+  "contract": "cubi-documents-v26.v1",
+  "baseUrl": "http://127.0.0.1:4193",
+  "gitHead": "64ea5dcb19a9277c31a7d5589f0ff9466fade2bb",
+  "testedCodeSha": "64ea5dcb1",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-14T07:32:06.186Z",
+  "documentA": "E2E-DOC-MXMYFKIL-A",
+  "documentB": "E2E-DOC-MXMYFKIL-B",
+  "scenarios": [
+    {
+      "rows": 0,
+      "empty": "No project documents are stored for this project.",
+      "id": "01",
+      "name": "پنجرهٔ Documents فهرست خالی، پالایه‌ها و جزئیات بدون انتخاب نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-14T07:32:23.443Z"
+    },
+    {
+      "row": {
+        "id": "E2E-DOC-MXMYFKIL-A",
+        "title": "E2E foundation layout drawing",
+        "type": "drawing",
+        "status": "draft",
+        "deliverable": "No",
+        "deliverableMarker": "no",
+        "links": "2",
+        "revision": "1",
+        "selected": true
+      },
+      "stored": {
+        "document_id": "E2E-DOC-MXMYFKIL-A",
+        "tenant_id": "cubi-preview-tenant",
+        "project_id": "preview-rps-01",
+        "resource_type": "drawing",
+        "title": "E2E foundation layout drawing",
+        "status": "draft",
+        "storage_ref": "s3://cubi-e2e/E2E-DOC-MXMYFKIL-A.pdf",
+        "content_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "linked_entity_refs": [
+          "WBS-1.1",
+          "ACT-101"
+        ],
+        "deliverable": false,
+        "contract_version": "1.0",
+        "revision": 1
+      },
+      "id": "02",
+      "name": "ایجاد سند از فرم واقعی به‌صورت پیش‌نویس با نسخهٔ ۱ و هش صریح",
+      "status": "pass",
+      "at": "2026-12-14T07:32:27.817Z"
+    },
+    {
+      "revision": 2,
+      "events": [
+        "created",
+        "updated"
+      ],
+      "id": "03",
+      "name": "ویرایش فراداده با Revision: عنوان ذخیره می‌شود، نسخه ۲ و تاریخچهٔ created/updated ثبت می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T07:32:31.313Z"
+    },
+    {
+      "code": "DOCUMENT_STATUS_REQUIRES_TRANSITION",
+      "status": "pass",
+      "revision": 2,
+      "id": "04",
+      "name": "نوشتن فراداده نمی‌تواند وضعیت را تغییر دهد: DOCUMENT_STATUS_REQUIRES_TRANSITION و رکورد پیش‌نویس می‌ماند",
+      "at": "2026-12-14T07:32:31.672Z"
+    },
+    {
+      "conflict": "Document was not saved (DOCUMENT_REVISION_CONFLICT)",
+      "title": "E2E competing metadata edit",
+      "revision": "3",
+      "id": "05",
+      "name": "نوشتن همزمان بیرونی: ارسال فرم کهنه 409 می‌دهد و رکورد معتبر حفظ می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T07:32:33.307Z"
+    },
+    {
+      "status": "pass",
+      "revision": 4,
+      "approvalDisabled": true,
+      "id": "06",
+      "name": "گذار وضعیت مجاز با دلیل ثبت می‌شود و تأیید برای Planner غیرفعال است",
+      "at": "2026-12-14T07:32:35.467Z"
+    },
+    {
+      "status": "pass",
+      "revision": 5,
+      "actor": "preview-admin",
+      "id": "07",
+      "name": "مدیر پروژه سند ارسالی را تأیید می‌کند و تصمیم در تاریخچه ثبت می‌شود",
+      "at": "2026-12-14T07:32:54.029Z"
+    },
+    {
+      "code": "DOCUMENT_INVALID_STATUS_TRANSITION",
+      "status": "pass",
+      "revision": 5,
+      "id": "08",
+      "name": "گذار نامعتبر در نمودار وضعیت با 400 رد می‌شود و رکورد تغییر نمی‌کند",
+      "at": "2026-12-14T07:32:54.808Z"
+    },
+    {
+      "typeRows": 1,
+      "statusRows": 1,
+      "searched": "E2E-DOC-MXMYFKIL-B",
+      "serverFiltered": 1,
+      "id": "09",
+      "name": "پالایه‌ها و جستجوی سمت سرور فقط رکورد مطابق را برمی‌گردانند",
+      "status": "pass",
+      "at": "2026-12-14T07:33:02.053Z"
+    },
+    {
+      "status": "pass",
+      "revision": 6,
+      "editDisabled": true,
+      "id": "10",
+      "name": "سند تأییدشده جایگزین می‌شود، ویرایش غیرفعال و گذار بیشتری پیشنهاد نمی‌شود",
+      "at": "2026-12-14T07:33:03.813Z"
+    },
+    {
+      "rows": 2,
+      "superseded": "superseded",
+      "draft": "draft",
+      "id": "11",
+      "name": "پس از بارگذاری کامل صفحه، رکوردها وضعیت سرور را حفظ می‌کنند",
+      "status": "pass",
+      "at": "2026-12-14T07:33:15.534Z"
+    },
+    {
+      "notice": "DOCUMENT_PERMISSION_DENIED",
+      "createStatus": 403,
+      "updateStatus": 403,
+      "id": "12",
+      "name": "نقش Viewer فقط می‌خواند: دکمهٔ ایجاد غیرفعال و نوشتن مستقیم 403 می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T07:33:40.523Z"
+    },
+    {
+      "innerWidth": 1280,
+      "innerHeight": 720,
+      "direction": "rtl",
+      "toolbar": {
+        "x": 50,
+        "y": 175,
+        "width": 1172,
+        "height": 39
+      },
+      "filters": {
+        "x": 50,
+        "y": 228,
+        "width": 1172,
+        "height": 52.4375
+      },
+      "register": {
+        "x": 50,
+        "y": 294.4375,
+        "width": 1172,
+        "height": 100.1875
+      },
+      "window": {
+        "x": 50,
+        "y": 175,
+        "width": 1172,
+        "height": 477
+      },
+      "bottomDisplay": "none",
+      "collapsed": "true",
+      "rowCount": 2,
+      "headers": [
+        "شناسه سند",
+        "عنوان",
+        "نوع",
+        "وضعیت",
+        "قابل تحویل",
+        "پیوندها",
+        "نسخه"
+      ],
+      "deliverableCells": [
+        "no:خیر",
+        "no:خیر"
+      ],
+      "heading": "اسناد پروژه",
+      "id": "13",
+      "name": "پنجرهٔ Documents در 1280×720 فارسی، راست‌به‌چپ و بدون بریدگی چیدمان رندر می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T07:33:43.393Z"
+    },
+    {
+      "marker": "Yes",
+      "revision": "2",
+      "stored": true,
+      "events": [
+        "created",
+        "updated"
+      ],
+      "id": "14",
+      "name": "تیک Deliverable در فرم ویرایش روی رکورد نوشته می‌شود و ستون فهرست همان را نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-14T07:34:04.664Z"
+    },
+    {
+      "stored": false,
+      "revision": 3,
+      "id": "15",
+      "name": "پرچم قابل‌تحویل پس از بارگذاری کامل صفحه می‌ماند و با برداشتن تیک برمی‌گردد",
+      "status": "pass",
+      "at": "2026-12-14T07:34:30.498Z"
+    },
+    {
+      "markers": "A=no,B=no,C=yes",
+      "yesRows": 1,
+      "noRows": 2,
+      "allRows": 3,
+      "id": "16",
+      "name": "پالایهٔ سه‌حالتی Deliverable رکورد تحویل‌شدنی را از بقیه جدا می‌کند",
+      "status": "pass",
+      "at": "2026-12-14T07:34:37.287Z"
+    },
+    {
+      "createCode": "DOCUMENT_REQUEST_INVALID",
+      "filterStatus": 400,
+      "editCode": "DOCUMENT_REQUEST_INVALID",
+      "stored": true,
+      "id": "17",
+      "name": "مقدار غیربولی برای Deliverable با 400 رد می‌شود و هیچ رکوردی نوشته نمی‌شود",
+      "status": "pass",
+      "at": "2026-12-14T07:34:38.374Z"
+    }
+  ],
+  "screenshots": [
+    "01-empty-register.png",
+    "02-created.png",
+    "03-edited-history.png",
+    "05-revision-conflict.png",
+    "06-submitted-planner-gated.png",
+    "07-approved-admin.png",
+    "09-filters.png",
+    "10-superseded-final.png",
+    "11-persisted-after-reload.png",
+    "12-viewer-denied.png",
+    "13-documents-1280x720-fa.png",
+    "14-deliverable-flagged.png",
+    "15-deliverable-unset.png",
+    "16-deliverable-filters.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-14T07:34:38.374Z"
+}

@@ -1416,10 +1416,13 @@ test("Edit menu exposes Select All, Link/Unlink and honest long-tail entries", (
   assert.equal(item("edit.select-all")?.disabledReason, undefined);
   assert.equal(item("edit.link")?.command, "edit.link");
   assert.equal(item("edit.unlink")?.command, "edit.unlink");
-  // Fill Down and Dissolve have no safe write contract yet, so they must state
-  // the CUBI equivalent instead of pretending a button is enough.
+  // Fill Down states the CUBI equivalent; Dissolve (CB-32) states Help's activity semantics
+  // and the measured reason the command cannot run: the engine is on main, its route is not
+  // reachable, so the row must not read as a missing service nor as a working button.
   assert.match(item("edit.fill-down")?.disabledReason?.en ?? "", /Activity Details/);
-  assert.match(item("edit.dissolve")?.disabledReason?.en ?? "", /server contract/);
+  assert.match(item("edit.dissolve")?.disabledReason?.en ?? "", /deletes the selected activity and rejoins its predecessor/);
+  assert.match(item("edit.dissolve")?.disabledReason?.en ?? "", /route is unreachable/);
+  assert.doesNotMatch(item("edit.dissolve")?.disabledReason?.en ?? "", /WBS band/);
   assert.match(
     getDesktopMenus(shellState()).find((menu) => menu.id === "project")?.items
       .find((entry) => entry.id === "project.additional-activities")?.disabledReason?.en ?? "",

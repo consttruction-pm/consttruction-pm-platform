@@ -49,7 +49,7 @@ edit.select-all	Select All	انتخاب همه	edit+find	command:edit.select-all
 edit.link	Link	پیوند	edit	command:edit.link	schedule	no	yes	yes
 edit.unlink	Unlink	قطع پیوند	edit	command:edit.unlink	schedule	no	yes	yes
 edit.fill-down	Fill Down	پرکردن به پایین	edit	command:edit.select-all	schedule	no	yes	yes
-edit.dissolve	Dissolve	انحلال	edit	command:view.collapse-to	schedule+wbs	no	yes	yes
+edit.dissolve	Dissolve	انحلال	edit	command:view.collapse-to	schedule	no	yes	yes
 layout.open	Open Layout	بازکردن چیدمان	layout	command:layout.open	schedule	no	yes	yes
 view.tracking-layouts	Tracking Layouts	چیدمان‌های رهگیری	layout	command:view.tracking-layouts	schedule	no	yes	yes
 layout.save	Save Layout	ذخیرهٔ چیدمان	layout	command:layout.save	schedule	no	yes	yes

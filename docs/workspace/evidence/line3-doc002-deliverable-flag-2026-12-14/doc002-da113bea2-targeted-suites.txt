@@ -1,0 +1,7 @@
+DOC-002 targeted backend suites, together — head da113bea2
+CMD=python -m pytest -q -p no:cacheprovider tests/test_document_persistence.py tests/test_document_http_routes.py
+started_utc=2026-12-14T08:59:44Z
+............................                                             [100%]
+28 passed in 37.59s
+TOGETHER_EXIT=0
+ended_utc=2026-12-14T09:00:49Z
