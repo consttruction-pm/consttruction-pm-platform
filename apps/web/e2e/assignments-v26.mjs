@@ -99,7 +99,14 @@ function exactSum(values) {
  * digits, so a stored "1800.75" reads "1,800.75" on screen while the service keeps
  * the text it was given. The spec derives the display form from the stored decimal
  * instead of hard-coding one, so a changed fixture still produces a real expectation.
+ *
+ * The currency-symbol preference is tracked the same way. workspace-formats.ts:509-512
+ * renders "symbol + space + number" once Edit > User Preferences sets showCurrencySymbol
+ * together with a currency — scenario 16 pins the product's exact "$ 1,900.75" and never
+ * switches the symbol off again — so the mirror flips at that apply and every later cost
+ * expectation (scenario 19's totals row) follows the page instead of the default form.
  */
+let costCurrencySymbol = "";
 function displayCost(value) {
   if (typeof value !== "string" || value.trim() === "") return "—";
   const text = value.trim();
@@ -107,7 +114,7 @@ function displayCost(value) {
   const [whole = "0", fraction = ""] = (negative ? text.slice(1) : text).split(".");
   const digits = `${fraction}00`.slice(0, 2);
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `${negative ? "-" : ""}${grouped}.${digits}`;
+  return `${negative ? "-" : ""}${costCurrencySymbol}${costCurrencySymbol ? " " : ""}${grouped}.${digits}`;
 }
 
 const assignmentsState = `(() => {
@@ -1004,6 +1011,10 @@ async function main() {
       await setPreference(page, 'select[name="formats.currency"]', "USD");
       await setPreference(page, 'input[name="formats.showCurrencySymbol"]', true);
       await applyPreferences(page);
+      // This apply is where the page starts printing costs as "$ 1,900.75"
+      // (workspace-formats.ts:509-512, symbol + space + number). The preference stays on for
+      // the rest of the run, so displayCost's mirror flips here and stays.
+      costCurrencySymbol = "$";
       const afterApply = await page.evaluate(`(() => {
         const host = document.querySelector("[data-assignments-page]");
         return {
