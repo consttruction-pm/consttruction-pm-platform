@@ -111,7 +111,7 @@ The runtime owns a versioned migration registry in
 `initialize_production_schema` applies every pending step and the caller commits
 (`production_runtime.py:605` acquires the pooled connection with
 `autocommit=False`; `_initialize` commits after the report returns). Each step is
-fail-isolated in its own scope (`_step_scope`, :1598-1637): a savepoint inside the
+fail-isolated in its own scope (`_step_scope`, :1640-1679): a savepoint inside the
 caller's transaction on a transaction-owning connection, a per-step transaction on
 an autocommit one. A step whose body raises is rolled back, logged and reported in
 `MigrationReport.failed` with a `Type:SQLSTATE` signature, and the remaining steps
@@ -123,16 +123,19 @@ applied step committed with its ledger row by that step's own scope. `_initializ
 runs from `_request()` (`production_runtime.py:2290`) *and* from `_readiness()` (:2225),
 so a probe of `/api/health/ready` migrates too.
 
-- Fifty-one steps (`PRODUCTION_STEPS`, :1358): the twelve original domains
+- Fifty-two steps (`PRODUCTION_STEPS`, :1394): the twelve original domains
   (identity, global administration, enterprise tasks, organization access, project
   lifecycle, engineering masters, presentation, scheduling state, risk register,
-  forms library, knowledge/assistant, the AI action runtime) plus thirty-nine later
+  forms library, knowledge/assistant, the AI action runtime) plus forty later
   registers and hardening steps - thresholds, resource spread buckets, cost and
   expense registers, the project-administration family, the central audit register,
-  tracking and leveling registers, the universal AI gateway and the OAuth
-  authorization server. The registry tuple is the authority for the enumeration.
-- Steps are additive in the aggregate - 106 `CREATE TABLE IF NOT EXISTS`, 53
-  `ADD COLUMN IF NOT EXISTS` and 51 `CREATE INDEX IF NOT EXISTS` lines over the 51 bodies -
+  tracking and leveling registers, the universal AI gateway, the OAuth
+  authorization server and the proposals idempotency column. The registry tuple is
+  the authority for the enumeration.
+- Steps are additive in the aggregate - 108 `CREATE TABLE IF NOT EXISTS`, 57
+  `ADD COLUMN IF NOT EXISTS` and 53 `CREATE INDEX IF NOT EXISTS` lines over the 52
+  resolved step corpora (40 of 52 step bodies resolve to reachable SQL, and
+  `unresolved: []`, @`mig-ddl-reach2-520753.json`) -
   and reach no `DROP TABLE`, `DROP COLUMN`, `DROP INDEX`, `TRUNCATE`, `DELETE FROM` or
   `RENAME` from a Postgres connection. One exception is real and deliberate: step 3
   replaces a foreign key - `enterprise_task_repository.py:106-109` runs
@@ -142,24 +145,29 @@ so a probe of `/api/health/ready` migrates too.
   statement-by-statement by the 2026-12-11 03:21Z row, @`mig-ddl-reach2-0339.json`).
   Rule 3 of the module still reads "Never add destructive statements." (migrations.py:37).
 - Re-running applies zero steps: only a version the ledger does not already hold
-  executes (:1734-1736). A recorded step whose deployed body no longer matches its
+  executes (:1776-1778). A recorded step whose deployed body no longer matches its
   recorded `body_hash` is reported as body drift and still not executed
-  (:1704-1729); a row written before body tracking exists is stamped with the
-  current hash as a baseline, which writes one column and runs no DDL (:1716-1720).
+  (:1746-1771); a row written before body tracking exists is stamped with the
+  current hash as a baseline, which writes one column and runs no DDL (:1758-1762).
   Unknown future ledger versions fail closed with `MIGRATION_HISTORY_UNKNOWN`.
 - Checksum, revision, body or structural drift is reported; readiness exposes
   `schema.version`, `schema.tables` and `schema.drift`, whose `body` list is the
-  body-hash category (:1796-1805). The default policy is `report`; `fail` stops
+  body-hash category (:1838-1847). The default policy is `report`; `fail` stops
   readiness once a mismatch is confirmed, naming the first category in the order
-  checksum, revision, body, structure (:1820-1831).
-- On a fresh empty schema the result is 51 steps and 154 tables, with the ledger
-  holding one row per step and a body hash on every row
-  (@`boot-witness-redesign-1797226846.json` `scenario_A.boot1` /
-  `ledger_after_boot1` for the savepoint shape,
+  checksum, revision, body, structure (:1862-1874).
+- On a fresh empty schema the result is 52 steps and 154 tables, with the ledger
+  holding one row per step and a body hash on every row, and a second boot applying
+  zero steps with every `applied_at` and `duration_ms` unchanged
+  (@`boot-witness-step52-1797235797.json` `A_boot1` / `A_boot2` / `A_no_rerun`;
+  the 51-step predecessors of the same claim are
+  @`boot-witness-redesign-1797226846.json` `scenario_A.boot1` /
+  `ledger_after_boot1` for the savepoint shape and
   @`boot-witness-autocommit-1797226757.json` `C_boot1` / `C_ledger` for the
-  autocommit shape). The live production schema answers `{"version": 51,
-  "tables": 156}` - the two extra tables are the out-of-registry summarize tables
-  of the 2026-12-14 02:25Z authorized DDL (@`health-post-landing-2441.json`).
+  autocommit shape). The live production schema answered `{"version": 51,
+  "tables": 156}` at the 2026-12-14 08:21:27Z read - the two extra tables are the
+  out-of-registry summarize tables of the 2026-12-14 02:25Z authorized DDL
+  (@`production-ledger-state-pre-step52-1797236486.json`,
+  @`health-post-landing-2441.json`).
 
 Run it explicitly with `python scripts/provision_workspace.py init`. The exact
 Supabase/Vercel procedure, including DSN shape, backup and count checks, is in
@@ -4025,3 +4033,186 @@ Scratch databases (`cubi_boot_witness`, `cubi_boot_witness_fail`, `cubi_boot_wit
 temporary worktrees were dropped and removed; the five standing `cubi-l4-*` worktrees are intact. No
 secret, DSN or credential value appears in any cited artifact - versions, counts, hashes, ids and column
 names only.
+
+## 2026-12-14 07:22Z -> 08:58Z — step 52 gives the deployed proposals register the idempotency column its own code binds to, and the 51 recorded rows come through byte-identical
+
+**The gap is a measurement, not an inference.** `ai-store-gap-scan.py` read production's
+`ai_action_proposals` at 07:22:34Z and answered `columns_read:
+{"ai_action_proposals": 11, "ai_action_audit_events": 8}`, `missing_columns:
+{"ai_action_proposals": ["idempotency_key"]}`, `missing_indexes:
+["idx_ai_action_idempotency"]`, `row_counts` both 0 (@`ai-store-gap-scan-1797232961.json`,
+scratch database dropped at 07:22:41Z). The expected shape is parsed out of the store's own
+`initialize()` body, not hand-copied, and the comparator was executed against two controls in
+the same run: the store's DDL applied to an empty database scans clean (`zero_gap_control_clean:
+true`) and dropping the named column is caught (`positive_control_names_the_dropped_column:
+true`), so a dirty production scan means something. `production-ledger-state.py` re-read the
+same shape at 08:21:27Z after #2445 was served and got 51 ledger rows, 156 tables, eleven
+proposal columns, zero proposal rows (@`production-ledger-state-pre-step52-1797236486.json`).
+
+**Why the code depends on that column.** `ai_action_runtime.py` creates it in the table
+definition (:227) and a unique partial index over it (:235-238), binds it in `create()`
+(:265, :274), and selects it in `get()` (:293) and `find_by_idempotency_key()`
+(:326-328) - the lookup `AIActionRuntime.propose` uses to retire a repeated call (:558-566).
+Because `create()` wraps any storage failure as `AIActionRuntimeError`, the deployed shape
+answered a masked 500 on every proposal write instead of a schema error.
+
+**The remedy follows the module's own rules.** Rule 2 says a change new code depends on
+arrives as its own step with the next free version, and rule 3 is why nothing in it is
+destructive; step 12 is recorded, and the registry landed in #2441 never re-executes a
+recorded step (`migrations.py:1777`). So `PRODUCTION_STEPS` gains
+`MigrationStep(52, "ai-action-idempotency-column", 1,
+_initialize_ai_action_idempotency_column)`, whose body is one
+`ALTER TABLE IF EXISTS ai_action_proposals ADD COLUMN IF NOT EXISTS idempotency_key TEXT`
+followed by `PostgresAIActionRuntimeStore(connection).initialize()`. The order is forced:
+the store's own `CREATE UNIQUE INDEX` names the column, so calling `initialize()` first
+would raise the same `UndefinedColumn:42703` class that aborted the bootstrap at 03:45:57Z.
+`ALTER TABLE IF EXISTS` mirrors step 47's idiom, so a database without the table still
+converges through the store's own DDL instead of aborting.
+
+**The new test file reproduces the deployed state on a real PostgreSQL.**
+`tests/test_migrations_ai_action_idempotency.py` (373 added lines, 6 tests) pins the
+statement ordering, the additive-only shape, version 52 at the tail of a contiguous
+registry, a ledger recorded through step 51 applying exactly `[52]` while baselining
+1..51, and an idle boot emitting no proposals statement at all. Its live test boots the
+registry, deletes the step-52 row, drops the index and the column to reach the measured
+eleven-column shape, proves `create()` raises `AIActionRuntimeError` with an
+`UndefinedColumn:42703` cause, then re-applies and proves the write stores the row,
+`find_by_idempotency_key()` reads it back, a same-scope duplicate key is refused as
+`UniqueViolation`, two unkeyed proposals still coexist (the index is partial), and a third
+boot applies zero steps.
+
+**Nine sibling files carried the tail enumeration from 51 to 52.** `report_organizations`
+held the only literal `len(PRODUCTION_STEPS) == 51`; `oauth_authorization` additionally
+moved from "this step is the last entry" to "a later entry exists", and
+`identity_account_columns`, `tracking_registers`, `oauth_authorization`,
+`global_change_registers`, `baseline_registers`, `admin_categories`, `consent_notices` and
+`financial_periods` gained 52 in their applied-version lists (@`patch-step52-pins.py`,
+18 anchors each asserted to match exactly once).
+
+**Local suites on the landed tree, four non-overlapping file sets.** `local-suites-step52.py`
+ran the sets in one artifact so the union is honest: the migrations family plus
+`test_production_readiness.py` (13 files) `93 passed in 51.81 s`, the AI-action runtime unit
+plus its live integration module `10 passed in 27.64 s`, database operationalization plus
+parity `33 passed in 154.87 s`, and boot DDL plus global administration plus four live
+register modules (8 files) `55 passed, 3 skipped in 47.94 s` - 191 passed and 3 skipped
+across 25 files, every set `exit_code 0`, `file_overlap: []`, started 08:53:19Z and finished
+08:58:35Z (@`local-suites-step52-1797238397.json`). The instrument carries its own controls:
+`tree_equals_landed_main_tree: true` (worktree tree `ef7a8d4755ba`) and
+`parser_control_detects_failures: true`, so the summary parser is not blind to red. The same
+four families had been run earlier on the branch tip `80925816a` (`93 passed in 45.17 s`) and
+on the pre-merge tree `026d8d3d6` (`93 passed in 38.47 s`); those repeats are not counted in
+the 191, and only this artifact's numbers are.
+
+**Boot witness on the merged tree.** `boot-witness-step52.py` against the local
+throw-away Postgres 16 gives `verdict: true` in both scenarios
+(@`boot-witness-step52-1797235797.json`; the pre-merge tree produced the same verdict in
+@`boot-witness-step52-1797235053.json`). Scenario A: first boot applies 52 of 52, fails 0,
+`drift: null`, 154 tables in 12.16 s; second boot applies 0 and leaves all 52 `applied_at`
+and `duration_ms` values identical, ledger duration total 11,947 ms on both sides.
+Scenario B: 11 columns and indexes `[ai_action_proposals_pkey, idx_ai_action_scope_status]`
+-> `create()` raises `AIActionRuntimeError(UndefinedColumn:42703)` -> one boot applies
+exactly `[52]` in 0.11 s with `drift: null` -> 12 columns, `idx_ai_action_idempotency`
+present with `UNIQUE` and `idempotency_key IS NOT NULL` -> written and read back,
+duplicate refused as `AIActionRuntimeError(UniqueViolation)` -> third boot applies 0.
+
+**The head section's reachable-DDL aggregate is re-measured, not extrapolated.**
+`mig-ddl-reach2-step52.py` (the same instrument as `mig-ddl-reach2-0339.json`) over the
+52-step registry: 108 `CREATE TABLE IF NOT EXISTS`, 57 `ADD COLUMN IF NOT EXISTS` and
+53 `CREATE INDEX IF NOT EXISTS` lines across the resolved step corpora, 40 of 52 bodies
+resolved with `unresolved: []`, and the only Postgres-reachable destructive statement still
+step 3's `DROP CONSTRAINT` (@`mig-ddl-reach2-520753.json`). The lines in
+`## Schema migrations` that cite absolute anchors in `migrations.py` move with the
+insertion: `PRODUCTION_STEPS` :1358 -> :1394, `_step_scope` :1598-1637 -> :1640-1679,
+the pending guard :1734-1736 -> :1776-1778, the body-drift block :1704-1729 ->
+:1746-1771, the baseline UPDATE :1716-1720 -> :1758-1762, the drift dict :1796-1805 ->
+:1838-1847, and the fail-policy category order :1820-1831 -> :1862-1874
+(@`measure-step52-anchors.py`). Each span was then re-checked line by line against the
+landed blob rather than trusted from the arithmetic: :1640 is the `@contextmanager`
+decorator and :1679 the last statement of `_step_scope`, which is the convention the section
+already used for `:1598-1637`.
+
+**Gate, landing and the served build.** PR #2447 (`feat/ai-action-idempotency-step`)
+carries 11 files, +454 -30 against `c8352907c`, and merged `origin/main` into its own branch
+first so the gate measured the combined tree. All 9 check rows on head `80925816a` completed
+green at 08:30:11Z after 706 s (@`gate-2447-80925816a.json`: `pending: []`, `non_success:
+[]`); the PR was squash-merged at 08:32:14Z into `c467eb919`. Landing is proven twice over:
+every one of the 11 files carries an identical blob between the gated head and the squash
+commit, the commit is an ancestor of `origin/main`, the diff against `c8352907c` touches
+exactly those 11 files with `+454 -30`, the instrument's own control reports non-identity for
+two different paths, and `MigrationStep(` counts 52 in the landed file
+(@`landing-proof-2447-c467eb919.json`); stronger still, the landed commit's whole-repository
+*tree* object equals the gated head's (`ef7a8d4755ba0cf1acec73db42c59103b601bd89`, with
+`previous_main_tree` and a second control commit both different) so no file anywhere differs
+between what the gate tested and what production built (@`tree-identity-2447-1797238181.json`).
+The production deployment `dpl_4G4yJVLLbpDjFiZsnbvCN1LMZXA6` was created 08:32:18Z and reached
+READY 08:33:29Z, 71 s (@`witness-duty-c467eb919.json`), and the push-triggered rows on the
+landed commit went 9 of 9 green by 08:47:30Z, recorded 08:48:47Z after two stable polls
+(@`push-rows-c467eb919.json`).
+
+**Production after the deploy.** `/api/health/ready` answered 200 `status: ready` with
+`components: [database=true]`, `schema.version: 52` and `schema.tables: 156` at 08:35:31Z
+(@`witness-duty-c467eb919.json`); the 08:36:12Z catalog read agrees - 52 ledger rows, all
+body-hashed, 156 tables, and `ai_action_proposals` at 12 columns where the gap scan had read
+11 (@`production-ledger-state-post-step52-deploy-1797237372.json`). Step 52's own row is
+`name: ai-action-idempotency-column`, `checksum12: 485badbe85ab`, `step_revision: 1`,
+`applied_at: 08:35:32.563097Z`, `duration_ms: 50`, `body_hash12: 3d6d2137a19c`. Nothing else
+moved: against the 02:22:46Z read all 51 recorded rows are identical on checksum,
+`step_revision`, `applied_at` and `duration_ms`, `rows_changed: 0`,
+`versions_added_since_baseline: [52]`, no row missing, the perturbed-row control caught exactly
+the one field it perturbed, and the ledger duration total went 5,183 ms -> 5,233 ms with the
+whole 50 ms sitting in the new row (@`ledger-no-rerun-step52-1797237799.json`
+`verdict_no_recorded_step_reran: true`). The two missing objects are present:
+`idx_ai_action_idempotency` is `CREATE UNIQUE INDEX ... ON public.ai_action_proposals USING
+btree (tenant_id, project_id, idempotency_key) WHERE (idempotency_key IS NOT NULL)` - the
+store's own DDL, not a hand-written approximation - and the same gap-scan instrument run
+against production again at 08:41:42Z answers `missing_columns: {}`, `missing_indexes: []`,
+`columns_read: {"ai_action_proposals": 12, "ai_action_audit_events": 8}`, with both controls
+still true in that run (@`ai-store-gap-scan-1797237721.json`). Both tables still hold 0 rows,
+so the fix changed schema and nothing else.
+
+**What the served drift document says, and why one category disappeared.** The health
+document's `schema.drift` after the step-52 boot is `policy: report` with
+`checksum: []`, `body: []`, `structural: []` and a single `revision` item - step 5
+`project-lifecycle` recorded at revision 1 (`fd930754ba53`) against registry revision 2
+(`31e9fec9fa71`), the case the #2345 row already documents and that every read since 03:57Z
+carried (@`health-after-revert-0357.json`, @`witness-duty-c8352907c.json`). The `structural`
+category, which was `["structure"]` at 06:11:27Z, 08:19:42Z and in every read between, is
+empty now because the module re-stamps the last applied row's `structure_hash` whenever a run
+applies anything (`migrations.py:1824-1830`): version 52's row carries
+`421eb7f3d904642b`, equal to the health document's `current_hash`, while version 51 keeps the
+previous stamp `871628a87bf8b686` and its 2026-12-10T22:31:27Z `applied_at` (@
+`structure-hash-stamp-check-1797239090.json`, `verdict_top_row_hash_equals_health_current_hash:
+true`). Since the next cold start compares against the newest stamp, the prediction recorded
+here is `predicted_next_cold_start_structural_drift: "empty"`; the earlier non-empty category
+was the fingerprint the 2026-12-14 02:25Z out-of-registry summarize DDL left behind, not
+damage from this step. 29 of the 52 rows carry a structure stamp at all.
+
+**Duty carry-over for #2445, which had no row of its own.** The SC-25 PR merged at 07:37:55Z
+into `c8352907c` with 11 check rows completed and none failing, its production deployment
+`dpl_FqQjZDeUxFzdwTUvhgSzm6f46hJ2` was created 07:37:58Z and READY 07:39:07Z (69 s), and the
+health document answered 200 with `schema.version: 51`, `tables: 156` and `database=true` at
+08:20:54Z (@`witness-duty-c8352907c.json`). It is recorded here in one paragraph rather than a
+row because this branch's evidence is the step-52 unit; the numbers are that artifact's, not
+recounted from memory.
+
+**The document edit is itself accounted.** All nine head-section anchors matched exactly once
+and no stale claim survived (`stale head claims remaining: []`, @`patch-head-section-step52.py`),
+and the head section's numbers are the artifact numbers above, not an extrapolation from the
+51-step figures. The register file went 4,027 lines at `c467eb919` to 4,218 (+210/-19 over the
+whole branch), the appended row carries 14 bold-lead paragraphs and 24 `@artifact` citations
+(@`splice-register-row-step52.py`), and every added line is clean under a scanner whose own
+positive and negative controls both fired - no literal escape, Arabic-Indic digit, U+06C0, CJK
+ideograph, superscript, secret-shaped assignment or credential-bearing URL, with U+2014 the only
+non-ASCII character in the addition (@`scan-doc-additions-1797240271.json`).
+
+**Constraints held.** No DDL and no write of any kind was performed on production for this
+unit: the gap scan and the ledger reads are `SELECT`/`information_schema`/`pg_indexes` only,
+and the column arrives through the registry on the boot after the merge, which is the
+mechanism every one of the preceding 51 steps used. Scratch databases `cubi_step52_boot`,
+`cubi_step52_legacy` and `cubi_ai_probe` were dropped by the scripts that created them, the
+last at 08:42:01Z (@`ai-store-gap-scan-1797237721.json` `cleanup`). Nothing was pushed outside
+this PR branch; the `.env` files under `cubi-e2e-secrets` were read by path and left untouched,
+including `vercel-env/.env.production-witness` and `vercel-env/.env.local`, whose deletion the
+tool's own permission classifier refused - they remain on disk and are declared here rather
+than silently kept. No secret, DSN or credential value appears in any artifact cited here -
+versions, counts, hashes, ids and column names only.
