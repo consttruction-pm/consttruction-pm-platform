@@ -1528,3 +1528,44 @@ and the one AGREE the CRLF read produced is withdrawn as contaminated, that cite
 blob bytes where it now sits. GROUP 25, DISAGREE 11 and NOT-IN-CORPUS 148 are unchanged row for row; the
 rows that change verdict between raw and normalized reads are exactly the three named in census.txt section
 2. The byte-level proof of the line-ending hazard is `crlf-read-hazard.txt` beside the census.
+
+### SC-24 — the checker reads the blob: CRLF normalized on read, and the widening gate fed identical bytes (tooling, 2026-12-14)
+
+**Why this unit exists.** SC-23's instrument finding named the hazard and deferred the fix: the checker read
+checkout bytes, the quote regex counts carriage returns inside quote content, and on a `core.autocrlf=true`
+host three rows flipped verdict between the git blob's text and the smudged checkout's. The fix was left to a
+tooling unit that could re-baseline the widening gate deliberately. This is that unit.
+
+**The patch.** `enumerate-cites3.py` now reads through one helper, `read_text`, at both of its read sites — the
+corpus index and the per-file scan — and `read_text` flattens CRLF to LF before decode. The bytes git stores
+are LF and Linux CI runs those bytes; after this patch every host reads that same text. Nothing in the judge
+rules moved: the anchor widening, the pairing, the quote regex are exactly SC-22's.
+
+**The widening gate, re-baselined on purpose.** `check-anchor-widening.py` compares the previous checker (git
+blob `082069f41`) against the working copy over one tree and asserts the rule delta is exactly one row. With
+the working copy now normalizing its own reads and the previous checker not, a CRLF checkout would have shown
+the three read-sensitive rows as fake rule differences while an LF host showed none — the gate would have
+become checkout-dependent. The gate therefore feeds the previous checker the same normalized bytes before the
+comparison, so the claim under test stays the judge rule and nothing else. The assertion is unchanged: the
+same one row at `docs/audit/fix-log-scenario.md:451`, the SC-22 widening. This is the deliberate re-baseline
+SC-23's hazard note reserved for a tooling unit, written down here with its mechanism.
+
+**The control that can go red.** `check-read-normalization.py` builds two copies of the scanned surface — one
+with pure LF bytes and one with pure CRLF bytes — and requires the fixed checker's verdicts to be identical
+across them. Its negative half restores the pre-fix read and requires exactly the three hazard-note rows to
+move: the `p.114` cite at `apps/web/src/scenario-difference-report.ts:702` and the two `p.22` cites at
+`docs/audit/fix-log-scenario.md:1048`. A control that could not observe the hazard would pass forever, so the
+red half is part of the assertion.
+
+**Measured on this tree (2026-12-14).** The control: 0 rows move between the LF and CRLF copies under the fix,
+and exactly 3 under the restored read, named above. The widening gate: 505 rows under both checkers and
+exactly one moving row. The pairing controls: 31 of 31. The mutation gate: all 17 mutants detected, no
+leftovers. The census over this tree, run with the SC-23 tree as the baseline argument (the runner's section 1
+header names its original comparison; the baseline is the argument): 0 rows differ from the SC-23 tree under
+one rule — the patch changed no verdict on the blob's bytes — and 0 rows now change verdict between raw and
+normalized reads, which is the hazard closed. The SC-22 count delta in section 3 is SC-23's, unchanged.
+
+**What this unit does not do.** It does not restate any claim row: the census population is SC-23's exactly.
+SC-23's committed `census.txt` stays the artifact of its own tree and checker state, hazard comparison
+included; the census beside this entry is the post-fix state. The corpus, the controls fixture, and every
+unit's pins are untouched.

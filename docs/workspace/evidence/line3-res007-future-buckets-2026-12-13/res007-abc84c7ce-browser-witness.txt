@@ -1,0 +1,3 @@
+Error: ASSERTION_FAILED: the reset preview should start with no assignment, got 1
+    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/assignments-v26.mjs:54:25)
+    at main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/assignments-v26.mjs:532:5)

@@ -326,6 +326,12 @@ from ..p6_resource_rate_write_api import (
     P6_RESOURCE_RATE_WRITE_API_VERSION,
 )
 from ..resources.max_units_time import ResourceCapacityBasis
+# RES-007: the interval default and the typed-cell refusal live in the same module the
+# write API converts through, so a route cannot accept a cell the grid grays.
+from ..resources.future_periods import (
+    DEFAULT_TIME_DISTRIBUTED_INTERVAL,
+    FuturePeriodError,
+)
 from ..p6_resource_write_api import P6ResourceWriteAPI, P6_RESOURCE_WRITE_API_VERSION
 from ..p6_resource_assignment_repository import (
     P6ResourceAssignment,
@@ -8926,6 +8932,19 @@ class ProjectLifecycleHttpRoutes:
                     result = self._p6_resource_write_api.save_assignment_period(value, auth_context=auth)
                 except (TypeError, ValueError, ArithmeticError): return self._error(400, "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
                 return self._json(200, result)
+            # RES-007: the spreadsheet's own verbs on one bucket. The plain POST above stays
+            # the reference-file shape; typing, editing and deleting a planned cell are the
+            # three actions the 'Edit Future Periods' box names (PDF p. 492) and go here.
+            if (
+                method in {"POST", "PUT", "PATCH", "DELETE"}
+                and path.startswith("/api/projects/")
+                and "/p6/resource-assignment-periods/" in path
+            ):
+                handled = self._handle_future_bucket_route(
+                    method, path, session_id=session_id, now=now, body=body
+                )
+                if handled is not None:
+                    return handled
             if method == "GET" and path.startswith("/api/projects/") and path.endswith("/p6/resource-spreads"):
                 if self._p6_resource_spread_api is None:
                     return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
@@ -11393,6 +11412,153 @@ class ProjectLifecycleHttpRoutes:
         ):
             return cls._error(409, code, "error.p6.evm.conflict")
         return cls._error(400, code, "error.p6.evm.invalid")
+
+    @classmethod
+    def _future_bucket_error(
+        cls, exc: FuturePeriodError
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Map a typed-cell refusal to the status the grid's behaviour implies.
+
+        PDF p. 248: with an interval of Week the finer buckets "are not editable", which is
+        a state of the user preference rather than a malformed cell, so it answers 409. A
+        cell this vocabulary cannot read is a bad request and reports its own code, which
+        is the same code the client-side graying function refuses.
+        """
+
+        code = exc.code
+        if code in {"BUCKET_INTERVAL_NOT_EDITABLE", "BUCKET_FIELD_NOT_EDITABLE"}:
+            return cls._error(409, code, "error.p6.future_bucket.not_editable")
+        return cls._error(400, code, "error.p6.future_bucket.invalid")
+
+    def _handle_future_bucket_route(
+        self,
+        method: str,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+        body: bytes,
+    ) -> tuple[int, dict[str, str], bytes] | None:
+        """Enter, modify, spread or delete one future-period bucket (RES-007).
+
+        The route family mirrors the verbs the 'Edit Future Periods' box grants (PDF p.
+        492: "enter, modify, and delete future period assignment values in the Planned
+        Units and Remaining (Early) Units fields of the Resource Usage Spreadsheet") plus
+        the even spread of an entered total (PDF p. 247):
+
+        * ``POST   .../p6/resource-assignment-periods/plan`` - type one bucket;
+        * ``POST   .../p6/resource-assignment-periods/spread`` - spread a total over buckets;
+        * ``PUT`` / ``PATCH .../p6/resource-assignment-periods/<assignment>/<period>`` -
+          re-type the bucket the user edited;
+        * ``DELETE .../p6/resource-assignment-periods/<assignment>/<period>`` - remove it.
+
+        No arithmetic happens here. Conversion to the assignment's own Unit/Time, the
+        interval refusal, the Planned/Remaining mirror and the *Manual* curve stamp all
+        live behind :meth:`P6ResourceWriteAPI.plan_future_bucket`, so a posted cell cannot
+        talk around the rule that grays it in the grid. The Calculations-tab link option
+        and the activity's not-started state arrive on the request rather than being read
+        from a project record: persisting that option is audit decision D6.
+        """
+
+        marker = "/p6/resource-assignment-periods/"
+        if method not in {"POST", "PUT", "PATCH", "DELETE"}:
+            return None
+        prefix, suffix = path.split(marker, 1)
+        project_id = prefix[len("/api/projects/"):]
+        parts = [item for item in suffix.rstrip("/").split("/") if item]
+        if method == "POST":
+            if parts not in (["plan"], ["spread"]):
+                return None
+        elif len(parts) != 2:
+            return None
+        if self._p6_resource_write_api is None:
+            return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+        if not project_id or "/" in project_id:
+            return self._error(400, "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
+        try:
+            context = self._api.open_project(session_id, project_id, now=now).context
+        except ProjectLifecycleError as exc:
+            if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                return self._error(
+                    403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied"
+                )
+            raise
+        session = self._api.get_session(session_id, now=now)
+        auth = context.authorization_context(session.roles)
+        try:
+            payload = json.loads(body.decode("utf-8") or "{}")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return self._error(400, "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
+        if not isinstance(payload, dict):
+            return self._error(400, "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
+        scope = BackendScope(context.tenant_id, context.project_id, context.revision)
+        timescale = str(payload.get("timescale") or "day")
+        interval = str(payload.get("interval") or DEFAULT_TIME_DISTRIBUTED_INTERVAL)
+        try:
+            if method == "DELETE":
+                # PDF p. 492's "delete": the repository protects a bucket a reference file
+                # wrote, so this leg cannot erase provenance.
+                result = self._p6_resource_write_api.delete_future_bucket(
+                    scope=scope,
+                    assignment_id=parts[0],
+                    period_start=parts[1],
+                    auth_context=auth,
+                )
+            elif parts == ["spread"]:
+                result = self._p6_resource_write_api.spread_future_buckets(
+                    scope=scope,
+                    assignment_id=str(payload.get("assignment_id") or ""),
+                    total_units=payload.get("total_units"),
+                    period_starts=tuple(
+                        str(item) for item in payload.get("period_starts") or ()
+                    ),
+                    planned_cost=payload.get("planned_cost"),
+                    timescale=timescale,
+                    interval=interval,
+                    auth_context=auth,
+                )
+            else:
+                typed = method in {"PUT", "PATCH"}
+                result = self._p6_resource_write_api.plan_future_bucket(
+                    scope=scope,
+                    assignment_id=parts[0] if typed else str(payload.get("assignment_id") or ""),
+                    period_start=parts[1] if typed else str(payload.get("period_start") or ""),
+                    # ``units`` is the legacy name of the same planned series on the plain
+                    # POST above; a cell typed in neither is refused, never invented.
+                    planned_units=payload.get(
+                        "planned_units", payload.get("units")
+                    ),
+                    planned_cost=payload.get("planned_cost"),
+                    remaining_units=payload.get("remaining_units"),
+                    remaining_cost=payload.get("remaining_cost"),
+                    timescale=timescale,
+                    interval=interval,
+                    link_planned_and_at_completion=bool(
+                        payload.get("link_planned_and_at_completion", False)
+                    ),
+                    not_started=bool(payload.get("not_started", False)),
+                    auth_context=auth,
+                )
+        except FuturePeriodError as exc:
+            return self._future_bucket_error(exc)
+        except ValueError as exc:
+            code = str(exc)
+            if code == "IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE":
+                return self._error(
+                    409, code, "error.resource_assignment.immutable_conflict"
+                )
+            if code == "RESOURCE_ASSIGNMENT_WRITE_SERVICE_NOT_CONFIGURED":
+                return self._error(503, code, "error.resource_assignment.unavailable")
+            if code in {"RESOURCE_ASSIGNMENT_NOT_FOUND", "RESOURCE_NOT_FOUND"}:
+                return self._error(
+                    404, code, "error.p6.resource_assignment_period.not_found"
+                )
+            if code == "REVISION_CONFLICT":
+                return self._error(409, code, "error.resource_assignment.revision_conflict")
+            return self._error(400, "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
+        except (TypeError, ArithmeticError):
+            return self._error(400, "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
+        return self._json(200, result)
 
     def _handle_baseline_capture_route(
         self,

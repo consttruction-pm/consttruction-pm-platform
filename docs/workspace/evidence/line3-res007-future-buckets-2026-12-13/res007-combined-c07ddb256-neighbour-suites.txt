@@ -1,0 +1,8 @@
+RES-007 resource + privilege neighbours — head c07ddb256
+CMD=python -m pytest -q -p no:cacheprovider tests/test_p6_resource_read_api.py tests/test_p6_resource_assignment_repository.py tests/test_p6_resource_write_api.py tests/test_privilege_gates_http.py tests/test_privilege_gates_v26.py tests/test_p6_postgres_resource_assignment.py
+started_utc=2026-12-13T22:08:31Z
+........................................................................ [ 54%]
+.........................................................ssss            [100%]
+129 passed, 4 skipped in 220.07s (0:03:40)
+NEIGHBOURS_EXIT=0
+ended_utc=2026-12-13T22:12:18Z
