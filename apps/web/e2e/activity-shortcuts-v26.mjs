@@ -353,7 +353,11 @@ async function main() {
         "shortcut.new", "shortcut.open", "shortcut.print", "shortcut.save-layout",
         "shortcut.undo", "shortcut.redo", "shortcut.cut", "shortcut.copy", "shortcut.paste",
         "shortcut.delete", "shortcut.insert", "shortcut.find", "shortcut.select-all",
-        "shortcut.find-next", "shortcut.refresh", "shortcut.schedule", "shortcut.schedule-options",
+        // `shortcut.schedule-options` is deliberately absent: 0186e7a25 gave Help's Shift+F9 chord
+        // (63783.htm) back to Level Resources and dropped the invented row, keeping the command on its
+        // menu and toolbar rows. The harness asserts the same absence
+        // (workspace-desktop-shell.test.ts:1092-1095); this list had not caught up.
+        "shortcut.find-next", "shortcut.refresh", "shortcut.schedule",
         "shortcut.leveling", "shortcut.commit", "shortcut.help", "shortcut.about",
       ];
       const ids = catalogue.rows.map((row) => row.id);
@@ -422,7 +426,7 @@ async function main() {
           const input = document.querySelector('[data-desktop-dialog="shortcuts"][open] [data-shortcut-search]');
           if (!input) return false;
           input.setAttribute("data-cb35-typed", "1");
-          input.setSelectionRange(typed.length, typed.length);
+          input.setSelectionRange(${typed.length}, ${typed.length});
           return document.activeElement === input;
         })()`);
         assert(stamped, `the search field lost focus or vanished before the repaint (attempt ${attempts})`);

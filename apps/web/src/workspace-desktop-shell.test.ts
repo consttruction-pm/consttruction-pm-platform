@@ -7,6 +7,7 @@ import {
   getDesktopToolbar,
   getDesktopToolbarGroups,
   contextHelpTopic,
+  clearShortcutSearch,
   matchDesktopShortcut,
   normalizeShortcutSearchText,
   openDesktopDialog,
@@ -1000,13 +1001,57 @@ test("a repaint restores the typed shortcut search rather than an empty box over
   assert.equal(rows(host.innerHTML).filter((row) => row[1] !== " hidden").length, 0, "nothing matches");
   assert.doesNotMatch(host.innerHTML, /data-shortcut-empty hidden/, "the no-match note is visible");
 
-  // Closing the catalogue arrives as a render with no open dialog. The query goes with it: reopening
-  // must not come up filtered by a search nobody can see any more.
+  // A close that does reach the shell arrives as a render with no open dialog. The query goes with it:
+  // reopening must not come up filtered by a search nobody can see any more.
   delete dialogs["dialog[data-desktop-dialog][open]"];
   render();
   assert.match(host.innerHTML, /data-shortcut-search[^>]*value=""/, "the retired query is not restored");
   assert.doesNotMatch(host.innerHTML, /<tr data-shortcut-row hidden/, "the whole catalogue is back");
   assert.match(host.innerHTML, /data-shortcut-empty hidden/);
+});
+
+test("closing the catalogue without a render retires the search on the node too", () => {
+  // The dismissal the shell never sees: form method="dialog" and Escape hide this very node in place, so
+  // the close listener has to reset it. The fake dialog answers only the selectors that listener touches;
+  // each assertion below fails if the reset skips that half, which is what the witness caught.
+  const rows = [{ hidden: true }, { hidden: true }, { hidden: false }];
+  const field = { value: "layout" };
+  const emptyNote = { hidden: false };
+  const dialog = {
+    querySelector: (selector: string) =>
+      selector === "[data-shortcut-search]" ? field : selector === "[data-shortcut-empty]" ? emptyNote : null,
+    querySelectorAll: (selector: string) => (selector === "[data-shortcut-row]" ? rows : []),
+  };
+  // The fake still reports the catalogue open, which isolates the recorded half of the reset from the
+  // render-time rule: without the delete this render restores "layout" however the node was left.
+  const dialogs: Record<string, { open: boolean; dataset: { desktopDialog: string } }> = {
+    'dialog[data-desktop-dialog][open]': { open: true, dataset: { desktopDialog: "shortcuts" } },
+  };
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (dialogs[selector] as unknown as HTMLDialogElement) ?? null,
+    contains: () => true,
+  };
+  const shell = host as unknown as HTMLElement;
+  const handlers = { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} };
+
+  recordShortcutSearch(shell, "layout");
+  clearShortcutSearch(shell, dialog as unknown as HTMLElement);
+  assert.equal(field.value, "", "the box is empty for whoever opens it next");
+  assert.deepEqual(rows.map((row) => row.hidden), [false, false, false], "every row is on screen again");
+  assert.equal(emptyNote.hidden, true, "the no-match note is put away with the query");
+  renderDesktopShell(shell, shellState(), handlers);
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value=""/, "the recorded query is gone as well");
+  assert.doesNotMatch(host.innerHTML, /<tr data-shortcut-row hidden/, "the reopened catalogue is whole");
+
+  // Restoring a value means writing it into an attribute, so the quotes and angle brackets a person can
+  // type have to leave the markup as text rather than as markup of their own.
+  recordShortcutSearch(shell, 'a"<b>');
+  renderDesktopShell(shell, shellState(), handlers);
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value="a&quot;&lt;b&gt;"/);
+  assert.doesNotMatch(host.innerHTML, /value="a"<b>/, "a typed quote cannot close the attribute");
 });
 
 test("the shortcut search finds a row in either language and by id or chord", () => {

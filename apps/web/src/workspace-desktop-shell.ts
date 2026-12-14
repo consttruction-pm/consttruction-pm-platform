@@ -2141,6 +2141,21 @@ export function recordShortcutSearch(host: HTMLElement, value: string): void {
   else shortcutSearchByHost.delete(host);
 }
 
+/**
+ * Ends the query outright: the recorded value goes and so does the state on the node that holds it.
+ * A dismissal never reaches renderDesktopShell (both form method="dialog" and Escape only hide the
+ * node), so without this the next showModal shows the old filter over the rows that node still keeps,
+ * while the same reopen after a background poll shows everything - one action with two outcomes.
+ */
+export function clearShortcutSearch(host: HTMLElement, dialog?: HTMLElement): void {
+  shortcutSearchByHost.delete(host);
+  const field = dialog?.querySelector<HTMLInputElement>("[data-shortcut-search]");
+  if (field) field.value = "";
+  dialog?.querySelectorAll<HTMLElement>("[data-shortcut-row]").forEach((row) => { row.hidden = false; });
+  const empty = dialog?.querySelector<HTMLElement>("[data-shortcut-empty]");
+  if (empty) empty.hidden = true;
+}
+
 function renderShortcutsDialog(state: DesktopShellState, host: HTMLElement): string {
   const locale = state.locale;
   const caps = state.capabilities;
@@ -2267,9 +2282,10 @@ export function renderDesktopShell(
   // notifying the host (the same boundary that keeps the wizard's reopen from recursing).
   const openBeforeRender = host.querySelector<HTMLDialogElement>("dialog[data-desktop-dialog][open]");
   const openNameBeforeRender = openBeforeRender?.dataset.desktopDialog ?? null;
-  // A typed search belongs to the dialog that is open now. Closing it reaches the shell as a render
-  // whose open dialog is none (reopening is a render too), so the recorded query is dropped here and the
-  // next time the catalogue opens it is whole rather than still filtered by a query nobody can see.
+  // A typed search belongs to the dialogue open now, so any render arriving with a different one open
+  // (or none) retires it. That covers the repaint paths; a dismissal that never renders is handled by the
+  // `close` listener instead. Either way reopening shows the whole catalogue rather than a filter over a
+  // box nobody can see any more.
   if (openNameBeforeRender !== "shortcuts") shortcutSearchByHost.delete(host);
   // The node that is on screen right now, when this render is a background one. Written after the
   // new markup is in place, by swapping this node back over the copy the render just made.
@@ -3737,6 +3753,16 @@ function bindHost(host: HTMLElement): void {
     const empty = dialog.querySelector<HTMLElement>("[data-shortcut-empty]");
     if (empty) empty.hidden = visible > 0;
   });
+
+  // Closing the catalogue is not a render: the form's method="dialog" button and Escape both just hide
+  // the node this shell wrote, so the typed query and the rows it hid would survive into the next open.
+  // The `close` event does not bubble, hence capture. The recorded value goes with the node's own state
+  // so a reopen is whole whether or not a background repaint happened in between.
+  host.addEventListener("close", (event) => {
+    const dialog = event.target;
+    if (!(dialog instanceof HTMLDialogElement) || !dialog.matches('[data-desktop-dialog="shortcuts"]')) return;
+    clearShortcutSearch(host, dialog);
+  }, true);
 
   host.addEventListener("submit", (event) => {
     const form = event.target;
