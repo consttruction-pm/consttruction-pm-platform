@@ -6,6 +6,8 @@
  *   - F1 opens the shortcut dialog with every catalogue row, a key for each,
  *     a stated reason for every unavailable command, and no conflict banner;
  *   - the dialog search narrows the catalogue and clearing restores it;
+ *   - a background repaint that lands while the search is open restores the typed query, the rows it
+ *     filtered out and the caret (CB-35);
  *   - executable shortcuts still work: Ctrl+A selects the whole filter scope,
  *     Ctrl+S saves the layout revision, F5 re-reads the project, Insert opens
  *     the Add Activity drawer without writing;
@@ -390,6 +392,93 @@ async function main() {
       const restored = await shortcutDialogState(page);
       assert(restored.count === catalogue.count, `clearing search left ${restored.count} rows`);
       return { filtered: filtered.count, restored: restored.count };
+    });
+
+    // CB-35. A render replaces the whole dialog subtree, and until this unit the typed query lived only
+    // in the input node the render threw away, so a background re-read landing while the catalogue was
+    // open brought back an empty field over the whole catalogue. The unit suite can prove the restore from
+    // the recorded value; only a browser proves the input listener records it in the first place
+    // (`instanceof HTMLInputElement` has no global in the DOM-free harness) and that the caret comes back.
+    await scenario("02b", "a background repaint keeps the typed search, its filter and its caret", async () => {
+      const typed = "save";
+      let replaced = false;
+      let attempts = 0;
+      let waitedMs = 0;
+      // The trigger has to be an async completion, not a chord: the shell ignores chords while the caret
+      // is in a field (workspace-desktop-shell.ts:3991), and the caret being in the field is the thing
+      // this scenario is measuring. A layout save reads the stored revision back after its write, which
+      // is the second render the shell's own comment about Page Setup describes.
+      for (let attempt = 0; attempt < 3 && !replaced; attempt += 1) {
+        attempts = attempt + 1;
+        await closeShortcuts(page);
+        await focusShell(page);
+        await press(page, "s", "KeyS", 83, CTRL);
+        await openShortcuts(page);
+        await page.setInput('[data-desktop-dialog="shortcuts"][open] [data-shortcut-search]', typed);
+        // Probe-owned identity: the app never writes this attribute, so its absence on the field after a
+        // wait is direct evidence the node is a rebuilt one. Without it the asserts below would pass on a
+        // page where no repaint ever landed.
+        const stamped = await page.evaluate(`(() => {
+          const input = document.querySelector('[data-desktop-dialog="shortcuts"][open] [data-shortcut-search]');
+          if (!input) return false;
+          input.setAttribute("data-cb35-typed", "1");
+          input.setSelectionRange(typed.length, typed.length);
+          return document.activeElement === input;
+        })()`);
+        assert(stamped, `the search field lost focus or vanished before the repaint (attempt ${attempts})`);
+        const startedAt = Date.now();
+        for (let tick = 0; tick < 40 && !replaced; tick += 1) {
+          await sleep(250);
+          replaced = await page.evaluate(`(() => {
+            const input = document.querySelector('[data-desktop-dialog="shortcuts"][open] [data-shortcut-search]');
+            return Boolean(input) && !input.hasAttribute("data-cb35-typed");
+          })()`);
+        }
+        waitedMs = Date.now() - startedAt;
+      }
+      assert(replaced, `no repaint replaced the dialog node in ${attempts} attempts, so the restore was never exercised`);
+      const after = await shortcutDialogState(page);
+      const field = await page.evaluate(`(() => {
+        const input = document.querySelector('[data-desktop-dialog="shortcuts"][open] [data-shortcut-search]');
+        if (!input) return null;
+        return {
+          value: input.value,
+          isFocused: document.activeElement === input,
+          caret: input.selectionStart,
+          rows: [...input.closest("dialog").querySelectorAll("[data-shortcut-row]")].length,
+          hidden: [...input.closest("dialog").querySelectorAll("[data-shortcut-row]")].filter((row) => row.hidden).length,
+          emptyNoteHidden: input.closest("dialog").querySelector("[data-shortcut-empty]")?.hidden ?? null,
+        };
+      })()`);
+      assert(field, "the rebuilt dialog has no search field");
+      assert(field.value === typed, `the repaint restored ${JSON.stringify(field.value)} instead of the typed query`);
+      assert(field.isFocused, "the repaint restored the value but left the caret outside the field");
+      assert(field.caret === typed.length, `the caret came back at ${field.caret}, not at ${typed.length}`);
+      assert(after.count > 0 && after.count < catalogue.count, `the repaint kept ${after.count} of ${catalogue.count} rows`);
+      assert(field.rows === catalogue.count, `the repaint rebuilt ${field.rows} rows, not the whole catalogue`);
+      assert(field.hidden === catalogue.count - after.count, `${field.hidden} hidden rows against ${after.count} visible`);
+      assert(after.rows.every((row) => row.text.includes(typed)), "the repaint showed a row the query had filtered out");
+      assert(field.emptyNoteHidden === true, "the no-match note is visible while rows match");
+      await capture(page, "02b-shortcuts-search-survives-repaint-en-1440");
+      // Closing the catalogue drops the query: reopening it must not come back filtered by a search
+      // nobody can any longer see.
+      await closeShortcuts(page);
+      await openShortcuts(page);
+      const reopened = await shortcutDialogState(page);
+      const reopenedValue = await page.evaluate(
+        `document.querySelector('[data-desktop-dialog="shortcuts"][open] [data-shortcut-search]')?.value ?? null`,
+      );
+      assert(reopenedValue === "", `reopening kept a stale query ${JSON.stringify(reopenedValue)}`);
+      assert(reopened.count === catalogue.count, `reopening showed ${reopened.count} of ${catalogue.count} rows`);
+      return {
+        attempts,
+        repaintAfterMs: waitedMs,
+        rowsBeforeRepaint: catalogue.count,
+        rowsAfterRepaint: after.count,
+        hiddenAfterRepaint: field.hidden,
+        caretRestored: field.caret,
+        reopenedRows: reopened.count,
+      };
     });
 
     await scenario("03", "Ctrl+A selects the whole scope and Ctrl+S appends a saved layout revision", async () => {

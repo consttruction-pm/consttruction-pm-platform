@@ -10,6 +10,7 @@ import {
   matchDesktopShortcut,
   normalizeShortcutSearchText,
   openDesktopDialog,
+  recordShortcutSearch,
   renderDesktopShell,
   shortcutConflicts,
   shortcutSearchText,
@@ -955,6 +956,57 @@ test("the shortcuts dialog is searchable and explains conflicts", () => {
   assert.match(html, /data-shortcut-row data-shortcut-text="new project پروژهٔ جدید window project ctrl\+n"/);
   assert.match(html, /data-shortcut-empty hidden/);
   assert.doesNotMatch(html, /cp-shortcut-conflicts/);
+});
+
+test("a repaint restores the typed shortcut search rather than an empty box over a filtered table", () => {
+  // The shell decides what to restore by reading the open dialog out of the DOM before it writes, so
+  // the fake host has to answer that one selector for the render to look like a background repaint.
+  const dialogs: Record<string, { open: boolean; dataset: { desktopDialog: string } }> = {
+    'dialog[data-desktop-dialog][open]': { open: true, dataset: { desktopDialog: "shortcuts" } },
+  };
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (dialogs[selector] as unknown as HTMLDialogElement) ?? null,
+    contains: () => true,
+  };
+  const shell = host as unknown as HTMLElement;
+  const handlers = { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} };
+  const render = () => renderDesktopShell(shell, shellState(), handlers);
+  const rows = (markup: string) => [...markup.matchAll(/<tr data-shortcut-row( hidden)? data-shortcut-text="([^"]*)"/g)];
+
+  render();
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value=""/);
+  assert.doesNotMatch(host.innerHTML, /<tr data-shortcut-row hidden/);
+  assert.ok(rows(host.innerHTML).length > 20, "the whole catalogue is on screen before anything is typed");
+
+  recordShortcutSearch(shell, "layout");
+  render();
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value="layout"/, "the field keeps what was typed");
+  for (const row of rows(host.innerHTML)) {
+    assert.equal(
+      row[1] === " hidden",
+      !row[2].includes("layout"),
+      `row "${row[2]}" hidden=${row[1] === " hidden"} against the restored query`,
+    );
+  }
+  assert.match(host.innerHTML, /data-shortcut-empty hidden/, "rows matched, so the no-match note stays away");
+
+  // A query that matches nothing has to show its own emptiness rather than a table that looks intact.
+  recordShortcutSearch(shell, "zzz");
+  render();
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value="zzz"/);
+  assert.equal(rows(host.innerHTML).filter((row) => row[1] !== " hidden").length, 0, "nothing matches");
+  assert.doesNotMatch(host.innerHTML, /data-shortcut-empty hidden/, "the no-match note is visible");
+
+  // Closing the catalogue arrives as a render with no open dialog. The query goes with it: reopening
+  // must not come up filtered by a search nobody can see any more.
+  delete dialogs["dialog[data-desktop-dialog][open]"];
+  render();
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value=""/, "the retired query is not restored");
+  assert.doesNotMatch(host.innerHTML, /<tr data-shortcut-row hidden/, "the whole catalogue is back");
+  assert.match(host.innerHTML, /data-shortcut-empty hidden/);
 });
 
 test("the shortcut search finds a row in either language and by id or chord", () => {

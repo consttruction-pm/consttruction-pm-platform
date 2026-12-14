@@ -2120,10 +2120,32 @@ export function shortcutSearchText(shortcut: DesktopShortcut, locale: string): s
   ].filter(Boolean).join(" "));
 }
 
-function renderShortcutsDialog(state: DesktopShellState): string {
+/**
+ * The query typed into the shortcuts dialog's search field, per host. Typing filters the rows in the
+ * DOM (`bindHost`'s input listener) because a re-render per keystroke would rebuild a 130-row table,
+ * so the value lived only in the input node - and any background repaint replaced that node with the
+ * empty markup this builder emits, losing both the query and the filter it produced. Recording it here
+ * lets the next render restore both, while the rows themselves stay fresh (which is why the dialog is not
+ * in DIALOGS_CARRIED_ACROSS_RENDERS: carrying the node would also freeze rows a state change has moved).
+ */
+const shortcutSearchByHost = new WeakMap<HTMLElement, string>();
+
+/**
+ * Records the query so the next render can restore it. The input listener is the only caller in the
+ * browser, and it is unreachable from the DOM-free suite (`instanceof HTMLInputElement` has no global
+ * to test against there), so the half that carries a state defect is exposed on its own.
+ */
+export function recordShortcutSearch(host: HTMLElement, value: string): void {
+  if (value) shortcutSearchByHost.set(host, value);
+  else shortcutSearchByHost.delete(host);
+}
+
+function renderShortcutsDialog(state: DesktopShellState, host: HTMLElement): string {
   const locale = state.locale;
   const caps = state.capabilities;
   const overrides = state.shortcutOverrides ?? {};
+  const search = shortcutSearchByHost.get(host) ?? "";
+  const query = normalizeShortcutSearchText(search);
   const groups: Array<{ title: string; rows: DesktopShortcut[] }> = [
     { title: translateWorkspaceUiText(locale, "Workspace", "محیط کار"), rows: [] },
     { title: translateWorkspaceUiText(locale, "Editing", "ویرایش"), rows: [] },
@@ -2162,6 +2184,9 @@ function renderShortcutsDialog(state: DesktopShellState): string {
   const hasOverrides = Object.keys(overrides).length > 0;
   const shortcuts = getDesktopShortcuts(state.openWindows, overrides);
   const conflicts = shortcutConflicts(shortcuts);
+  // Counted while the rows are built so the restored markup decides the "no match" note the same way
+  // the live input listener does: a query that matches nothing shows the note, one that matches shows rows.
+  let matched = 0;
   const sections = groups
     .filter((group) => group.rows.length > 0)
     .map((group) => `<h3>${escapeHtml(group.title)}</h3>
@@ -2169,18 +2194,22 @@ function renderShortcutsDialog(state: DesktopShellState): string {
       <tbody>${group.rows.map((shortcut) => {
         const reason = shortcutUnavailableReason(shortcut, caps);
         const rowText = shortcutSearchText(shortcut, locale);
+        // Restored with the same rule the input listener uses live: the normalized query against the
+        // row's own search text, so a repaint cannot show a row the typed query had filtered out.
+        const shown = !query || rowText.includes(query);
+        if (shown) matched += 1;
         const overridden = Boolean(overrides[shortcut.id]);
         const help = shortcut.command ? commandHelp(shortcut.command) : shortcut.window ? windowHelp(shortcut.window) : null;
         const helpCell = help
           ? `<td class="cp-shortcut-help-cell"><a class="cp-shortcut-help" href="${escapeHtml(help.topic.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`${helpLabel}: ${help.topic.title}`)}" title="${escapeHtml(`${help.topic.source} — ${help.topic.title}`)}">${escapeHtml(helpLabel)}</a></td>`
           : `<td class="cp-shortcut-help-cell"></td>`;
-        return `<tr data-shortcut-row data-shortcut-text="${escapeHtml(rowText)}" data-shortcut-id="${escapeHtml(shortcut.id)}"${reason ? ' class="is-unavailable"' : ""}><td>${escapeHtml(pick(shortcut.label, locale))}</td><td><kbd>${escapeHtml(shortcut.keys)}</kbd>${reason ? ` <span class="cp-shortcut-reason">${escapeHtml(unavailableWord)} — ${escapeHtml(pick(reason, locale))}</span>` : ""}</td><td class="cp-shortcut-actions"><button type="button" data-shortcut-change="${escapeHtml(shortcut.id)}">${escapeHtml(changeLabel)}</button>${overridden ? `<button type="button" data-shortcut-reset="${escapeHtml(shortcut.id)}">${escapeHtml(resetLabel)}</button>` : ""}</td>${helpCell}</tr>`;
+        return `<tr data-shortcut-row${shown ? "" : " hidden"} data-shortcut-text="${escapeHtml(rowText)}" data-shortcut-id="${escapeHtml(shortcut.id)}"${reason ? ' class="is-unavailable"' : ""}><td>${escapeHtml(pick(shortcut.label, locale))}</td><td><kbd>${escapeHtml(shortcut.keys)}</kbd>${reason ? ` <span class="cp-shortcut-reason">${escapeHtml(unavailableWord)} — ${escapeHtml(pick(reason, locale))}</span>` : ""}</td><td class="cp-shortcut-actions"><button type="button" data-shortcut-change="${escapeHtml(shortcut.id)}">${escapeHtml(changeLabel)}</button>${overridden ? `<button type="button" data-shortcut-reset="${escapeHtml(shortcut.id)}">${escapeHtml(resetLabel)}</button>` : ""}</td>${helpCell}</tr>`;
       }).join("")}</tbody></table>`)
     .join("");
   return `<dialog class="cp-desktop-dialog" data-desktop-dialog="shortcuts" aria-labelledby="cp-shortcuts-heading">
     <h2 id="cp-shortcuts-heading">${escapeHtml(heading)}</h2>
     <label class="cp-shortcut-search"><span>${escapeHtml(searchLabel)}</span>
-      <input type="search" data-shortcut-search placeholder="${escapeHtml(searchLabel)}" aria-label="${escapeHtml(searchLabel)}">
+      <input type="search" data-shortcut-search placeholder="${escapeHtml(searchLabel)}" aria-label="${escapeHtml(searchLabel)}" value="${escapeHtml(search)}">
     </label>
     ${conflicts.length
       ? `<p class="cp-shortcut-conflicts" role="alert">${escapeHtml(conflictLabel)} ${conflicts.map((conflict) => escapeHtml(`${conflict.keys} (${conflict.ids.join(", ")})`)).join(", ")}</p>`
@@ -2188,7 +2217,7 @@ function renderShortcutsDialog(state: DesktopShellState): string {
     <p class="cp-shortcut-capture" data-shortcut-capture-status role="status" hidden></p>
     ${sections}
     <p class="cp-shortcut-capture-hint">${escapeHtml(captureHint)}</p>
-    <p class="cp-shortcut-empty" data-shortcut-empty hidden>${escapeHtml(emptyLabel)}</p>
+    <p class="cp-shortcut-empty" data-shortcut-empty${matched > 0 ? " hidden" : ""}>${escapeHtml(emptyLabel)}</p>
     <form method="dialog" class="cp-shortcut-footer">
       ${hasOverrides ? `<button type="button" data-shortcut-reset-all>${escapeHtml(resetAllLabel)}</button>` : ""}
       <button type="submit">${escapeHtml(close)}</button>
@@ -2237,6 +2266,10 @@ export function renderDesktopShell(
   // notifying the host (the same boundary that keeps the wizard's reopen from recursing).
   const openBeforeRender = host.querySelector<HTMLDialogElement>("dialog[data-desktop-dialog][open]");
   const openNameBeforeRender = openBeforeRender?.dataset.desktopDialog ?? null;
+  // A typed search belongs to the dialog that is open now. Closing it reaches the shell as a render
+  // whose open dialog is none (reopening is a render too), so the recorded query is dropped here and the
+  // next time the catalogue opens it is whole rather than still filtered by a query nobody can see.
+  if (openNameBeforeRender !== "shortcuts") shortcutSearchByHost.delete(host);
   // The node that is on screen right now, when this render is a background one. Written after the
   // new markup is in place, by swapping this node back over the copy the render just made.
   const carriedDialog = openBeforeRender
@@ -2258,6 +2291,20 @@ export function renderDesktopShell(
       end: typeof field.selectionEnd === "number" ? field.selectionEnd : null,
     };
   })();
+  // The caret is the other half of the loss this dialog suffers: it is rebuilt rather than carried, so
+  // restoring the value without the caret still leaves the person clicking back into the box to keep
+  // typing. Read here, before the write detaches the node this one is looking at.
+  const searchCaretBeforeRender = openNameBeforeRender === "shortcuts" && typeof document !== "undefined"
+    ? (() => {
+        const active = document.activeElement;
+        if (!(active instanceof HTMLElement) || !active.matches("[data-shortcut-search]")) return null;
+        const field = active as Partial<HTMLInputElement>;
+        return {
+          start: typeof field.selectionStart === "number" ? field.selectionStart : null,
+          end: typeof field.selectionEnd === "number" ? field.selectionEnd : null,
+        };
+      })()
+    : null;
   if (carriedDialog && pressesInCarriedDialog > 0) {
     // A finger is down inside the dialog this render would rebuild. Writing now would take the pressed
     // control out of the document, and Chrome then delivers the release without a click - the press
@@ -2326,7 +2373,7 @@ export function renderDesktopShell(
     publishActivityLayouts: state.publishActivityLayouts ?? null,
     publishTrackingLayouts: state.publishTrackingLayouts ?? null,
   })}
-  ${renderShortcutsDialog(state)}
+  ${renderShortcutsDialog(state, host)}
   ${renderAboutDialog(state)}`;
   bindHost(host);
   if (carriedDialog && openNameBeforeRender) {
@@ -2360,6 +2407,15 @@ export function renderDesktopShell(
   if (openNameBeforeRender && openNameBeforeRender !== "filters") {
     const again = host.querySelector<HTMLDialogElement>(`dialog[data-desktop-dialog="${openNameBeforeRender}"]`);
     if (again && !again.open) openDialog(host, openNameBeforeRender as DesktopDialogName, { notify: false });
+    if (again && searchCaretBeforeRender) {
+      const field = again.querySelector<HTMLInputElement>("[data-shortcut-search]");
+      if (field) {
+        field.focus();
+        if (searchCaretBeforeRender.start !== null && searchCaretBeforeRender.end !== null) {
+          field.setSelectionRange(searchCaretBeforeRender.start, searchCaretBeforeRender.end);
+        }
+      }
+    }
   }
   syncFullscreenControls();
 }
@@ -3666,6 +3722,10 @@ function bindHost(host: HTMLElement): void {
     if (!(target instanceof HTMLInputElement) || !target.matches("[data-shortcut-search]")) return;
     const dialog = target.closest<HTMLDialogElement>('[data-desktop-dialog="shortcuts"]');
     if (!dialog) return;
+    // Recorded as well as applied, because the rows this hides are not the only thing the query decided:
+    // a later render - a background repaint, or the one a Reset click causes - rebuilds the whole table,
+    // and without this it rebuilds an empty box over a field that still looks like a search.
+    recordShortcutSearch(host, target.value);
     const query = normalizeShortcutSearchText(target.value);
     let visible = 0;
     dialog.querySelectorAll<HTMLElement>("[data-shortcut-row]").forEach((row) => {
