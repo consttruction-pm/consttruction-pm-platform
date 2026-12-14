@@ -1,0 +1,46 @@
+main tip 7ecb56a1defa141db6357f46edc1a237ebf9fbb8 - push CI check runs (gh api commits/.../check-runs, fetched 2026-12-14)
+typecheck (apps/mobile)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49311877917/job/151731331681
+typecheck (apps/client-sync)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49311877917/job/151731331549
+typecheck (apps/web)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49311877917/job/151731331419
+typecheck (apps/desktop)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49311877917/job/151731331147
+postgres-sync	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49311877836/job/151731329477
+test (3.12)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49311877887/job/151731329005
+test (3.11)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49311877887/job/151731328760
+test (3.13)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49311877887/job/151731328223
+
+test (3.11) job 151731328760 log, pytest summary line (ANSI stripped):
+  T14:51:10.4233913Z 9052 passed, 25 skipped, 5 warnings, 17 subtests passed in 559.65s (0:09:19)
+  2026-12-14T14:51:11.2975
+
+main tip 8dd45cd8388259e1b587e1ad1af3ad1ec6c86319 (CB-31 #2453) - push CI check runs, fetched 2026-12-14:
+  deploy success | build success | web success | postgres-sync success
+  test (3.11) success | test (3.12) success | test (3.13) success
+  typecheck (apps/web) success | typecheck (apps/desktop) success | typecheck (apps/mobile) success | typecheck (apps/client-sync) success
+  run https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49319438917/job/151758254538
+
+test (3.11) job 151758254538 log, pytest summary line (ANSI stripped):
+  2026-12-14T15:24:48.5557918Z 9052 passed, 25 skipped, 5 warnings, 17 subtests passed in 437.30s (0:07:17)
+
+Python carry proof for WS-009: `git diff --name-only origin/main HEAD -- '*.py'` on the merged head
+94f8e5e9d prints 0 lines (my whole delta is 5 files: 2 styles.css copies, 2 e2e .mjs, 1 .test.ts). The
+Python input set of the merged head is therefore byte-identical to 8dd45cd83's, whose push CI is green
+with the line above; the PR's own CI re-measures it on the landing head.
+
+main tip 1cbb18702d7c1f260cdda437ee630644f5d7aaa5 (SC-27 #2456) and main tip
+8e6033e6f9f9bd2d0448ee72bc91e641edbc216e (PRODUCTION_VERCEL register stamp #2457)
+- push CI check runs, fetched 2026-12-14 via gh api repos/$R/commits/<sha>/check-runs:
+  both heads: test (3.11) / (3.12) / (3.13) success, postgres-sync success,
+  typecheck (apps/web) / (apps/desktop) / (apps/mobile) / (apps/client-sync) success.
+  gh api repos/$R/actions/runs?head_sha=<sha> returns total_count 0 for both while
+  ?branch=main lists them (run 11305 = id 49332233800), so head_sha filtering is an
+  ingestion miss here, not a missing run - same pattern already recorded for a docs-only push.
+
+test (3.11) job 151804277901 of run 49332233800 (main 8e6033e6f), log via
+`gh run view --repo $R --job 151804277901 --log`, pytest summary line:
+  2026-12-14T16:23:59.7911324Z 9052 passed, 25 skipped, 5 warnings, 17 subtests passed in 495.21s (0:08:15)
+
+Why 9052/25/17 is reusable on this newer head rather than merely repeated:
+`git diff --name-only 8dd45cd83 8e6033e6f -- src tests` prints 0 lines, so SC-27 and #2457
+changed no Python under src/ or tests/; the suite input set is byte-identical to the head whose
+job log the line above is read from. And `git diff --name-only origin/main cd93c49fb -- '*.py'`
+prints 0 lines, so the WS-009 landing head adds no Python input either.

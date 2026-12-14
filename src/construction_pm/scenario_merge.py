@@ -29,15 +29,15 @@ What the documented dialog demands of this service:
   exclusive-open half cannot be observed here; that gap is disclosed rather than
   guessed around (DEC-006).
 * **Atomicity.** A merge is one operation on many records, so every write runs inside
-  one ``TransactionManager`` transaction and a failure rolls the source back and
-  journals the attempt as ``failed`` — the Help's own failure answer is "the merge
-  process failed" plus a log (p.25), not a half-applied project (DEC-008).
-* **Prior to merging** (p.22, p.113). ``Create a copy of the source project as a
-  baseline`` creates a baseline *in the source project* named after the project with
-  ``- Bx`` appended, ``x`` incremented, through the real
-  :class:`~construction_pm.p6_baseline_capture_api.P6BaselineCaptureAPI`. The
-  ``.xer`` half is refused, not faked (DEC-004).
-* **After merging** (pp.22-23, p.113-114). ``Keep reflection`` is the supported outcome.
+  one ``TransactionManager`` transaction and a failure rolls the source back and journals the
+  attempt as ``failed`` — the Help's own failure answer is "a message that the merge process
+  failed" plus a log (p.25, corpus 15694-15695), not a half-applied project (DEC-008).
+* **Prior to merging** (p.22, corpus 15534-15536; p.113, corpus 33881). ``Create a copy of the
+  source project as a baseline`` creates a baseline *in the source project* named after the
+  project with ``- Bx`` appended, ``x`` incremented, through the real
+  :class:`~construction_pm.p6_baseline_capture_api.P6BaselineCaptureAPI`. The ``.xer`` half is
+  refused, not faked (DEC-004).
+* **After merging** (pp.22-23, corpus 15540-15577; p.113-114). ``Keep reflection`` is the supported outcome.
   ``Delete reflection`` and ``Replace reflection`` both need a project delete that
   ``src/construction_pm`` does not have, so they are refused (DEC-003). p.23 adds the
   advice the product has to give rather than keep in a payload: "We suggest opening and
@@ -123,8 +123,9 @@ MERGE_SERVICE_VERSION = "scenario-merge.v1"
 OPEN_AND_SCHEDULE_SOURCE_ACTION = "open_and_schedule_source"
 DELETE_LISTED_RECORDS_ACTION = "delete_listed_records_manually"
 
-# The menu-state read (G57535-02 printed pp.24-25 of 61). Its own contract version keeps a
-# register that understands one shape from a server that answers another.
+# The menu-state read (G57535-02 printed pp.24-25 of 61, corpus 15651-15687). Its own
+# contract version keeps a register that understands one shape from a server that answers
+# another.
 MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1"
 
 # "Q. What happens if the merge fails? A. The system responds with a message that the
@@ -377,8 +378,8 @@ class ScenarioMergeService:
         reflection = self._readable(session_id, reflection_project_id, now=moment)
         record = self._scenarios.get(reflection.tenant_id, reflection.project_id)
         if record is None:
-            # p.24: the menu is hidden unless the project carries a source link and a
-            # what-if status. The link is the observable half of that test.
+            # p.25 at 15673-15680: the merge menu is hidden unless the project carries
+            # a source link and a what-if status. The link is the observable half of that test.
             raise ScenarioError("SCENARIO_NOT_A_REFLECTION", reflection.project_id)
         if record.status != SCENARIO_OPEN:
             # A second merge is refused rather than silently re-run: the caller has to
@@ -409,9 +410,9 @@ class ScenarioMergeService:
             source_auth=source_auth, reflection_auth=reflection_auth, actor=actor,
             source=source, reflection=reflection, tenant_id=record.tenant_id,
         )
-        # The source may not be checked out at all (p.21 "nor can it be checked out",
-        # p.25 "The source project has been checked out"), which is stricter than the
-        # write-ownership rule the P6 boundaries apply.
+        # The source may not be checked out at all (p.21 at 15469-15470 "nor can it be
+        # checked out", p.25 at 15684 "The source project has been checked out"), which
+        # is stricter than the write-ownership rule the P6 boundaries apply.
         self._require_free_of_checkout(
             actor=actor, source_scope=source_scope, reflection_scope=reflection_scope,
             record=record, tenant_id=record.tenant_id,
@@ -502,8 +503,8 @@ class ScenarioMergeService:
     ) -> dict[str, Any]:
         """Every merge attempt recorded for one reflection, oldest first.
 
-        Reading the journal is the equivalent of the Help's "review the merge log":
-        it shows what a merge applied and what it left for the user to do by hand.
+        Reading the journal replaces the log the sheet gives for a failed merge:
+        "notifying of log file's location" (p.25, corpus 15694-15695), per attempt.
         """
 
         moment = self._now(now)
@@ -524,7 +525,8 @@ class ScenarioMergeService:
     def menu_state(
         self, session_id: str, project_id: str, *, now: datetime | None = None
     ) -> dict[str, Any]:
-        """Answer the Projects register's right-click for one row (G57535-02 pp.24-25).
+        """Answer the Projects register's right-click for one row
+        (G57535-02 pp.24-25, corpus 15651-15687).
 
         p.25 lists five reasons the *Merge Reflection into Source Project* entry is
         hidden and three it is disabled. The hidden half is state the row already
@@ -578,7 +580,7 @@ class ScenarioMergeService:
             try:
                 source = self._readable(session_id, record.source_project_id, now=moment)
             except ScenarioError as exc:
-                # p.24 says deleting the source removes the link, so a link whose source
+                # p.24 at 15648-15649 says deleting the source removes the link, so a link
                 # no longer answers is a real row state and is named, not swallowed.
                 blockers.append(
                     {"code": exc.code or "PROJECT_NOT_FOUND", "on": ["source"], "detail": {}}
@@ -633,8 +635,8 @@ class ScenarioMergeService:
                     )
 
         # "The Create Reflection menu option is disabled when you do not have access to
-        # create projects within the EPS node" (p.24). CUBI's create authority is the
-        # account rule the lifecycle applies to a reflection create
+        # create projects within the EPS node" (p.24 at 15657-15658). CUBI's create
+        # authority is the account rule the lifecycle applies to a reflection create
         # (``ProjectLifecycleService.create_project``), so the menu reads that predicate;
         # the node-scoped half is listed under ``divergences``.
         creation = AuthorizationContext(
@@ -678,12 +680,12 @@ class ScenarioMergeService:
             "divergences": [
                 {
                     "code": "MENU_HIDE_GROUP_BAND_NODE",
-                    "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",
+                    "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",  # corpus 15653-15674
                     "note": "DEC-011: the Projects register has no group band node to select.",
                 },
                 {
                     "code": "MENU_HIDE_MULTI_PROJECT_SELECTION",
-                    "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",
+                    "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",  # corpus 15654-15675
                     "note": "DEC-011: the register selects one row (data-project-selected), so the case never arises.",
                 },
                 {
@@ -987,10 +989,10 @@ class ScenarioMergeService:
             if not detail.get("shown", True) and detail["field"] in names
         ]
         if hidden:
-            # p.25: "Scheduling related date fields are not shown in the preview but
-            # may be updated upon merging changes." They are applied because the value
-            # they hold in the reflection is the value the user edited, and the journal
-            # lists them so the grid's silence is not the merge's silence.
+            # p.25 at 15698-15699: "Scheduling related date fields are not shown in the
+            # preview but may be updated upon merging changes." They are applied because
+            # the value they hold in the reflection is the value the user edited, and the
+            # journal lists them so the grid's silence is not the merge's silence.
             plan.scheduling_fields.extend(f"{activity_id}.{name}" for name in hidden)
 
     def _plan_relationship(
@@ -2133,8 +2135,8 @@ class ScenarioMergeService:
         them: the dialog would only ever speak Updated fields while the plan created, deleted
         and refused records the user could not see. Such a row gets one line for the record
         itself, with the status, the checkbox the plan can honour and the refusal sentence
-        beside it. A row that *does* carry details and hides them all -- p.24 scheduling
-        dates, DEC-009 -- stays out of the grid, which is what that ruling asks for.
+        beside it. A row that *does* carry details and hides them all -- the scheduling
+        dates of p.25 at 15698-15699, DEC-009 -- stays out of the grid, which is what that ruling asks for.
         """
 
         reasons: dict[tuple[str, str], str] = {}
@@ -2247,8 +2249,8 @@ def _record_detail(row: Mapping[str, Any]) -> dict[str, Any]:
     differences -- the record itself is the change -- so the before/after columns carry the
     record's own title on the side it exists: after merging for an addition, before merging
     for a record the reflection no longer has, and on both sides for a duplicate, which is
-    precisely the state Help p.24 says a merge leaves to the user. The Merge column comes from
-    the row's own ``merge_selectable``, so a duplicate stays unmarkable (DEC-005).
+    precisely the state Help p.25 at 15689-15691 says a merge leaves to the user. The Merge
+    column comes from the row's own ``merge_selectable``, so a duplicate stays unmarkable (DEC-005).
     """
 
     title = str(row.get("title") or row.get("entity_id") or "")

@@ -1,0 +1,64 @@
+DOC-002 sixth combined tree — attribution and carry
+ran_utc=2026-12-14T14:26:18Z
+head=e84ca1e32 full=e84ca1e327f6d5bf2c96c3e5f3160108e6a56962
+parents=e84ca1e327f6d5bf2c96c3e5f3160108e6a56962 e072134bc9558d5a178d0bf963f5d49f89ab78b5 de97d2fff64da1355dbe495136f2a2757a585aa3
+merge_base=14f229382766657d8ea956feb959b744d9bf7edb
+fifth_combined_tree=e072134bc full=e072134bc9558d5a178d0bf963f5d49f89ab78b5
+origin_main=de97d2fff de97d2fff64da1355dbe495136f2a2757a585aa3
+merged_tree=9826612b5f193c8447aa41f22c8cc7442dc83822
+merge_tree_written=9826612b5f193c8447aa41f22c8cc7442dc83822
+merge_tree_exit=0
+predicted_tree_matches_commit_tree=YES
+
+Section 1 — the advance this merge absorbed (main's own delta since the fifth tree)
+files=10
+  apps/web/e2e/gantt-completed-actual-dates.mjs
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/README.md
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-CUBI-REF-003-full.png
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-control-final.json
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-control2.json
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-final.json
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-witness.json
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-witness2.json
+  src/construction_pm/scheduling/calendar_exception_overlay.py
+  tests/scheduling/test_calendar_exception_overlay_cache.py
+unit delta files (this branch since the merge base): 102
+intersection between this unit's delta and main's advance: empty
+
+Section 2 — subtree/blob identity between e072134bc (measured in §4.7) and e84ca1e32 (measured here)
+  src CHANGED 1dc1c6f3c50d81710d1d9e47b1f9cc5ea92041e7 -> c1a9c48ac13da5706987d0b870d6484fd1741f85
+  tests CHANGED 95477b4552b3da2105e2652cc0d7414e5d689a63 -> a831dbc05b7c302e5455d679e4c3c935b169111c
+  apps/web/src IDENTICAL 38344110d6e75f92dc8c3be0219b8a5a45f6f19c
+  apps/web/e2e CHANGED a81619c408f5e810719255da0d28493f03af3262 -> 13a32ced703c5d9a69fe8dc5af821ec8c8f20a82
+  apps/web/styles.css IDENTICAL 0208c060a0499fa08dc4b2274b192e726faadc06
+  apps/web/public/styles.css IDENTICAL 0208c060a0499fa08dc4b2274b192e726faadc06
+  apps/web/package.json IDENTICAL 950de36f7b0a85a82eaf0574d4ccdc450e21d12d
+  apps/web/tsconfig.json IDENTICAL fe4ca0c15aef0c8fa54daa103e267eaced45c30f
+  apps/web/tsconfig.test.json IDENTICAL 374bda79195b07d0698c41bcbfe91ba608690eeb
+  apps/web/tsconfig.build.json IDENTICAL 0d05945279151e26bbd9886f42c4936128f0d730
+  apps/web/e2e/documents-v26.mjs IDENTICAL cba751177558d4250a9f5622d25e001272023a87
+  apps/web/e2e/schedule-population-v26.mjs IDENTICAL e4887deeac023d094996f3980fe687ff645b488b
+  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md IDENTICAL e4b7097d5b7c81451c1b7c3e15d792b1d52cc03e
+  .github/workflows/ci.yml IDENTICAL 6744ea8a637858687b7aa4c40fbc651bac348735
+  .github/workflows/client-typecheck.yml IDENTICAL 3f27e65d149b0037e05d2fd3acdcfc729310eb14
+
+Section 3 — what each changed area means for a leg
+changed_files_between_fifth_and_sixth=10
+  under src/: 1
+  under tests/: 1
+  under apps/web/src/: 0
+  under apps/web/e2e/: 1
+  build inputs (tsconfig.build include set, per the fifth-round transcript): "src/**/*.ts"
+  (empty above means the include literal changed shape, not that it is absent)
+
+Section 4 — the client suite's input area is unchanged, so leg 6 carries and legs 1..5c re-run
+npm scripts on this tree:
+      "build": "tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle",
+      "typecheck": "tsc --noEmit",
+      "test": "tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs",
+
+reading: main's seventh advance moves one scheduling module and its new test, plus a gantt e2e
+harness and seven evidence files; nothing this unit owns. apps/web/src, both stylesheets, the
+tsconfigs, the matrix and the CI workflows are byte-identical to the tree §4.7 measured, so the
+client legs and the page witness's downloaded bundle carry by oid; src/ and tests/ are not, so the
+python legs and both witnesses are re-run on this tree and their figures belong to it.

@@ -1,0 +1,38 @@
+DOC-002 fifth combined tree — client typecheck and rebuild on e072134bc
+ran_utc=2026-12-14T13:57:25Z
+head=e072134bc9558d5a178d0bf963f5d49f89ab78b5
+witnessed_bundle_from=009b27b45
+witnessed_digest=fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0
+witnessed_bytes=5434139
+
+--- npm run typecheck ---
+
+> @construction-pm/web@0.1.0 typecheck
+> tsc --noEmit
+
+TYPECHECK_EXIT=0
+
+--- npm run build ---
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         544.6kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 19163ms
+BUILD_EXIT=0
+
+-rw-r--r-- 1 SAAM FF 197121 5434139 Dec 14 17:31 dist/web/src/main.bundle.js
+fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0 *dist/web/src/main.bundle.js
+5434139
+
+== rebuild verdict (appended by doc002-fix-rebuild-header.py) ==
+witnessed_on_009b27b45: 5434139 bytes sha256 fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0
+rebuilt_on_e072134bc: 5434139 bytes sha256 fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0
+REBUILD_MATCHES_WITNESSED=YES
+typecheck_exit=0 build_exit=0
+
+The build input set is apps/web/tsconfig.build.json's include (src/**/*.ts plus
+../client-sync/src/**/*.ts) and the five named entries, all of which the carry section proves
+byte-identical between the two trees by subtree oid; the identical digest is that argument
+measured on the output rather than assumed from it, and it is the exact file the page witness
+downloaded on the fourth tree.

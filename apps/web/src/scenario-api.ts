@@ -139,11 +139,11 @@ export type ScenarioMergeHistory = Readonly<{
 }>;
 
 /**
- * The Projects register's right-click answer for one row (pp.24-25 of 61). The codes are
- * menu reasons, never HTTP statuses: `hidden_reason` names the row shape p.25 hides the
+ * The Projects register's right-click answer for one row (pp.24-25 of 61, corpus 15651-15687).
+ * The codes are menu reasons, never HTTP statuses: `hidden_reason` names the row shape p.25 hides the
  * merge entry for, `blockers` carry the service's own refusal codes for the rules a
- * client must not evaluate for itself, and `divergences` state the pp.24-25 clauses this
- * product cannot observe instead of dropping them.
+ * client must not evaluate for itself, and `divergences` state the clauses this product
+ * cannot observe (pp.24-25, corpus 15653-15675) instead of dropping them.
  */
 export const SCENARIO_MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1" as const;
 
@@ -656,8 +656,8 @@ export class ScenarioClient {
   }
 
   /**
-   * pp.24-25: the row's own menu answer. The register reads it instead of judging authority
-   * itself, so a greyed-out entry and a refused merge always say the same thing.
+   * pp.24-25 (corpus 15656-15687): the row's own menu answer. The register reads it instead
+   * of judging authority itself, so a greyed-out entry and a refused merge always say the same thing.
    */
   async getMenuState(context: ProjectContext, projectId: string): Promise<ApiResult<ScenarioMenuState>> {
     const result = await this.transport.get<unknown>(

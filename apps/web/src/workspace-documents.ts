@@ -86,6 +86,7 @@ export type DocumentRecord = {
   storageRef: string;
   contentHash: string;
   linkedEntityRefs: readonly string[];
+  deliverable: boolean;
   revision: number;
 };
 
@@ -134,12 +135,14 @@ export type DocumentInput = {
   storageRef: string;
   contentHash: string;
   linkedEntityRefs: readonly string[];
+  deliverable: boolean;
 };
 
 export type DocumentFilters = {
   resourceType: string;
   status: string;
   search: string;
+  deliverable: string;
 };
 
 export type DocumentPageOptions = {
@@ -191,6 +194,15 @@ function integerValue(value: unknown, code: string): number {
   return value;
 }
 
+function deliverableValue(value: unknown, code: string): boolean {
+  // A record written before the Deliverable flag existed carries no key at all, and
+  // Help's checkbox has no third state: absence reads as unchecked, any other type
+  // (a "yes" string, a number) is a contract break rather than a truthy shortcut.
+  if (value === undefined || value === null) return false;
+  if (typeof value !== "boolean") throw new Error(code);
+  return value;
+}
+
 function stringList(value: unknown, code: string): string[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !item.trim())) {
@@ -215,6 +227,7 @@ export function parseDocument(value: unknown): DocumentRecord {
     storageRef: requiredText(value.storage_ref, "INVALID_DOCUMENT_RECORD"),
     contentHash: requiredText(value.content_hash, "INVALID_DOCUMENT_RECORD"),
     linkedEntityRefs: stringList(value.linked_entity_refs, "INVALID_DOCUMENT_RECORD"),
+    deliverable: deliverableValue(value.deliverable, "INVALID_DOCUMENT_RECORD"),
     revision: integerValue(value.revision, "INVALID_DOCUMENT_RECORD"),
   };
 }
@@ -394,6 +407,7 @@ export function buildDocumentPayload(input: DocumentInput, status: string): Reco
     storage_ref: storageRef,
     content_hash: contentHash,
     linked_entity_refs: input.linkedEntityRefs.map((ref) => ref.trim()).filter(Boolean),
+    deliverable: input.deliverable === true,
   };
 }
 
@@ -409,6 +423,11 @@ function filterQuery(filters: DocumentFilters): string {
   if (filters.resourceType.trim()) params.set("resource_type", filters.resourceType.trim());
   if (filters.status.trim()) params.set("status", filters.status.trim());
   if (filters.search.trim()) params.set("search", filters.search.trim());
+  // An empty selection sends nothing: Help's register shows both kinds until the
+  // operator picks one, so "All" must not become deliverable=false.
+  if (filters.deliverable === "true" || filters.deliverable === "false") {
+    params.set("deliverable", filters.deliverable);
+  }
   const query = params.toString();
   return query ? `?${query}` : "";
 }
@@ -416,7 +435,7 @@ function filterQuery(filters: DocumentFilters): string {
 export async function loadDocuments(
   transport: ApiTransport,
   context: ProjectContext,
-  filters: DocumentFilters = { resourceType: "", status: "", search: "" },
+  filters: DocumentFilters = { resourceType: "", status: "", search: "", deliverable: "" },
 ): Promise<ApiResult<readonly DocumentRecord[]>> {
   const result = await transport.get<unknown>(`${documentPath(context)}${filterQuery(filters)}`, context);
   if (!result.ok) return result;
@@ -707,6 +726,7 @@ function emptyDraft(): DocumentInput {
     storageRef: "",
     contentHash: "",
     linkedEntityRefs: [],
+    deliverable: false,
   };
 }
 
@@ -718,6 +738,7 @@ function draftFrom(record: DocumentRecord): DocumentInput {
     storageRef: record.storageRef,
     contentHash: record.contentHash,
     linkedEntityRefs: [...record.linkedEntityRefs],
+    deliverable: record.deliverable,
   };
 }
 
@@ -744,7 +765,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     uploadKey: null,
     downloadBusy: null,
     transitionReason: "",
-    filters: { resourceType: "", status: "", search: "" },
+    filters: { resourceType: "", status: "", search: "", deliverable: "" },
     busy: false,
     notice: null,
   };
@@ -779,9 +800,9 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     }
     const rows = state.documents.map((item) => {
       const active = item.documentId === state.selectedDocumentId;
-      return `<tr data-document-row data-document-id="${escapeHtml(item.documentId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td><strong>${escapeHtml(item.documentId)}</strong></td><td>${escapeHtml(item.title)}</td><td>${escapeHtml(item.resourceType)}</td><td><span class="cp-document-status" data-status="${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></td><td>${item.linkedEntityRefs.length}</td><td>${item.revision}</td></tr>`;
+      return `<tr data-document-row data-document-id="${escapeHtml(item.documentId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td><strong>${escapeHtml(item.documentId)}</strong></td><td>${escapeHtml(item.title)}</td><td>${escapeHtml(item.resourceType)}</td><td><span class="cp-document-status" data-status="${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></td><td><span class="cp-document-deliverable" data-deliverable="${item.deliverable ? "yes" : "no"}">${escapeHtml(item.deliverable ? say("Yes", "بله") : say("No", "خیر"))}</span></td><td>${item.linkedEntityRefs.length}</td><td>${item.revision}</td></tr>`;
     }).join("");
-    return `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Document ID", "شناسه سند"))}</th><th>${escapeHtml(say("Title", "عنوان"))}</th><th>${escapeHtml(say("Type", "نوع"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th>${escapeHtml(say("Links", "پیوندها"))}</th><th>${escapeHtml(say("Rev", "نسخه"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Document ID", "شناسه سند"))}</th><th>${escapeHtml(say("Title", "عنوان"))}</th><th>${escapeHtml(say("Type", "نوع"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th>${escapeHtml(say("Deliverable", "قابل تحویل"))}</th><th>${escapeHtml(say("Links", "پیوندها"))}</th><th>${escapeHtml(say("Rev", "نسخه"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   function renderFilters(): string {
@@ -789,6 +810,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
       <label>${escapeHtml(say("Search", "جستجو"))}<input name="document-search" value="${escapeHtml(state.filters.search)}" placeholder="${escapeHtml(say("ID or title", "شناسه یا عنوان"))}"></label>
       <label>${escapeHtml(say("Type", "نوع"))}<select name="document-filter-type">${optionList(DOCUMENT_TYPES, state.filters.resourceType, say("All", "همه"))}</select></label>
       <label>${escapeHtml(say("Status", "وضعیت"))}<select name="document-filter-status">${optionList(DOCUMENT_STATUSES, state.filters.status, say("All", "همه"))}</select></label>
+      <label>${escapeHtml(say("Deliverable", "قابل تحویل"))}<select name="document-filter-deliverable"><option value="">${escapeHtml(say("All", "همه"))}</option><option value="true"${state.filters.deliverable === "true" ? " selected" : ""}>${escapeHtml(say("Yes", "بله"))}</option><option value="false"${state.filters.deliverable === "false" ? " selected" : ""}>${escapeHtml(say("No", "خیر"))}</option></select></label>
       <button type="button" data-document-action="apply-filters">${escapeHtml(say("Apply", "اعمال"))}</button>
       <button type="button" data-document-action="clear-filters">${escapeHtml(say("Clear", "پاک کردن"))}</button>
     </div>`;
@@ -811,6 +833,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
       ${creating ? `<label class="cp-expense-note">${escapeHtml(say("Source file (optional, uploads after the record is created)", "فایل مبدأ (اختیاری، پس از ایجاد رکورد بارگذاری می‌شود)"))}<input type="file" name="document-create-file" accept="${extensions}" ${state.busy ? "disabled" : ""}></label>` : ""}
       <label class="cp-expense-note">${escapeHtml(say("SHA-256 content hash", "هش محتوای SHA-256"))}<input name="document-hash" value="${escapeHtml(draft.contentHash)}" placeholder="sha256:…" ${chosen ? "readonly" : ""} required></label>
       <label class="cp-expense-note">${escapeHtml(say("Linked records (comma separated)", "رکوردهای پیوندشده (با کاما جدا کنید)"))}<input name="document-links" value="${escapeHtml(draft.linkedEntityRefs.join(", "))}"></label>
+      <label class="cp-document-deliverable-field"><input type="checkbox" name="document-deliverable" ${draft.deliverable ? "checked" : ""} ${state.busy ? "disabled" : ""}>${escapeHtml(say("Deliverable", "قابل تحویل"))}</label>
       ${chosen
         ? `<p class="cp-calendar-notice" data-document-chosen-file>${escapeHtml(say(`Selected ${chosen.name} · ${formatBytes(chosen.byteSize)} · ${chosen.contentHash}`, `انتخاب‌شده ${chosen.name} · ${formatBytes(chosen.byteSize)} · ${chosen.contentHash}`))}</p>`
         : `<p class="cp-calendar-notice">${escapeHtml(say("The hash is computed from the selected file. A file selected here is uploaded immediately after the record is created; the server replaces the source reference with its content-addressed reference and records the verified digest.", "هش از فایل انتخاب‌شده محاسبه می‌شود. فایل انتخاب‌شده بلافاصله پس از ایجاد رکورد بارگذاری می‌شود؛ سرور مرجع مبدأ را با مرجع محتوا‌محور خود جایگزین می‌کند و هش تأییدشده را ثبت می‌کند."))}</p>`}
@@ -1347,16 +1370,18 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
       const search = host.querySelector<HTMLInputElement>("[name=document-search]");
       const type = host.querySelector<HTMLSelectElement>("[name=document-filter-type]");
       const status = host.querySelector<HTMLSelectElement>("[name=document-filter-status]");
+      const deliverable = host.querySelector<HTMLSelectElement>("[name=document-filter-deliverable]");
       state.filters = {
         search: search?.value ?? "",
         resourceType: type?.value ?? "",
         status: status?.value ?? "",
+        deliverable: deliverable?.value ?? "",
       };
       void reload(null);
       return;
     }
     if (action === "clear-filters") {
-      state.filters = { resourceType: "", status: "", search: "" };
+      state.filters = { resourceType: "", status: "", search: "", deliverable: "" };
       void reload(null);
       return;
     }
@@ -1414,6 +1439,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
   host.addEventListener("change", (event) => {
     const target = event.target as HTMLInputElement;
     if (target.name === "document-type") state.draft.resourceType = target.value;
+    if (target.name === "document-deliverable") state.draft.deliverable = target.checked === true;
     if (target.name === "document-content-file" || target.name === "document-create-file") {
       const file = target.files?.[0] ?? null;
       if (target.name === "document-create-file") void chooseCreateContent(file);

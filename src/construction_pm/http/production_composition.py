@@ -122,6 +122,16 @@ from construction_pm.tracking_read_model import (
     TrackingSources,
 )
 from construction_pm.p6_resource_assignment_repository import P6ResourceAssignmentRepository
+from construction_pm.p6_resource_assignment_repository import (
+    P6ResourceAssignmentPeriodRepository,
+)
+from construction_pm.p6_role_repository import P6RoleRepository
+from construction_pm.p6_role_dictionary_repository import P6RoleDictionaryRepository
+from construction_pm.resource_explorer import (
+    ResourceExplorerAPI,
+    ResourceExplorerService,
+    ResourceExplorerSources,
+)
 from construction_pm.p6_resource_master_repository import P6ResourceRepository
 from construction_pm.schedule_calculation_context_repository import CalculationContextRepository
 from construction_pm.schedule_input_snapshot_repository import ScheduleInputSnapshot, ScheduleInputSnapshotRepository
@@ -763,6 +773,11 @@ def build_project_lifecycle_wsgi_app(
     tracking_read_api: TrackingReadAPI | None = None,
     tracking_resource_assignment_repository: P6ResourceAssignmentRepository | None = None,
     tracking_resource_repository: P6ResourceRepository | None = None,
+    tracking_resource_period_repository: P6ResourceAssignmentPeriodRepository | None = None,
+    tracking_role_repository: P6RoleRepository | None = None,
+    tracking_role_dictionary_repository: P6RoleDictionaryRepository | None = None,
+    tracking_resource_security: object | None = None,
+    resource_explorer_api: ResourceExplorerAPI | None = None,
     budget_api: BudgetAPI | None = None,
     cost_api: CostAPI | None = None,
     threshold_api: ThresholdAPI | None = None,
@@ -951,6 +966,27 @@ def build_project_lifecycle_wsgi_app(
                 ),
             ),
             authorization_policy,
+        )
+    if resource_explorer_api is None and (
+        tracking_resource_repository is not None
+        or tracking_resource_assignment_repository is not None
+        or tracking_role_repository is not None
+    ):
+        # The Resource Explorer pane reads the dictionaries and the persisted
+        # assignments, not the schedule projection, so it is composed even where no
+        # snapshot has ever been published (Help Ch. 8, printed p. 12 of 31).
+        resource_explorer_api = ResourceExplorerAPI(
+            ResourceExplorerService(
+                ResourceExplorerSources(
+                    resource_repository=tracking_resource_repository,
+                    assignment_repository=tracking_resource_assignment_repository,
+                    period_repository=tracking_resource_period_repository,
+                    role_repository=tracking_role_repository,
+                    role_dictionary_repository=tracking_role_dictionary_repository,
+                )
+            ),
+            authorization_policy,
+            resource_security=tracking_resource_security,
         )
     runtime_config_requested = (
         ai_action_permission_adapter is not None
@@ -1187,6 +1223,7 @@ def build_project_lifecycle_wsgi_app(
         p6_activity_step_api=p6_activity_step_api,
         document_api=document_api,
         tracking_read_api=tracking_read_api,
+        resource_explorer_api=resource_explorer_api,
         budget_api=budget_api,
         cost_api=cost_api,
         threshold_api=threshold_api,

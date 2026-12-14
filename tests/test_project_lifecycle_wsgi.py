@@ -112,3 +112,29 @@ def test_wsgi_carries_tracking_layout_query_to_the_route_boundary():
     assert routes.paths==[
         "/api/projects/p1/tracking/read?scale=month&group_by=wbs&sort=total_float&direction=desc"
     ]
+
+def test_wsgi_carries_resource_explorer_query_to_the_route_boundary():
+    # Help v26 Ch. 8 puts the whole Resource Explorer under this one read: Select View
+    # (By Resource / By Role), Filter By, Group and Sort By and the clicked element all
+    # arrive as query parameters (printed pp. 13, 16 and 17 of 31). Dropping the query
+    # here would answer every pane control with the default resource view, which the
+    # live preview did until this test existed.
+    routes=PathCaptureRoutes()
+    wsgi=ProjectLifecycleWsgiApp(routes)
+    query="view=role&filter=customize&group=primary_role&scale=month&filter_rows=%5B%7B%22field%22%3A%22name%22%2C%22is%22%3A%22is+one+of%22%2C%22value%22%3A%22a%2Cb%22%7D%5D&selected=role%3AROLE-1"
+    environ={
+        "REQUEST_METHOD":"GET",
+        "PATH_INFO":"/api/projects/p1/tracking/resource-explorer",
+        "QUERY_STRING":query,
+        "HTTP_COOKIE":"cp_session=s1",
+        "CONTENT_LENGTH":"0",
+        "wsgi.input":io.BytesIO(b""),
+    }
+    seen={}
+    def start(status,headers): seen["status"]=status
+    body=b"".join(wsgi(environ,start))
+    assert seen["status"].startswith("200 ")
+    assert body==b"{}"
+    assert routes.paths==[
+        f"/api/projects/p1/tracking/resource-explorer?{query}"
+    ]

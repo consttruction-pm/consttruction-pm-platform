@@ -1,0 +1,135 @@
+DOC-002 seventh combined-tree merge gate — attribution
+ran_utc=2026-12-14T17:18:32Z
+HEAD=8195bc7d4 (combined)
+combined_head=8195bc7d4aec08e43c94cb88903492a9359316b2
+origin_main=20822fcdec05c6f2dbb5d4a8cc66512cdf477939
+merge_base=de97d2fff64da1355dbe495136f2a2757a585aa3
+parents=8195bc7d4aec08e43c94cb88903492a9359316b2 4fbb78527452f9231c7349424f1da91abef2de80 20822fcdec05c6f2dbb5d4a8cc66512cdf477939
+merged_tree=2bc02daebc5d2d0aab183e166c00e7e1ef98f208
+merge_tree_written=2bc02daebc5d2d0aab183e166c00e7e1ef98f208
+merge_tree_exit=0
+predicted_tree_matches_commit_tree=YES
+
+This merge applied cleanly: the conflict list below is empty and merge-tree's oid equals the
+commit's tree, which is the strongest form the gate takes in this audit. The fifth round could not
+say this because main's advance moved the traceability matrix, which this unit also moves; here the
+two deltas share no path at all, so nothing had to be resolved by hand.
+conflict_list_from_merge_tree: []
+
+unit delta files (merge_base..HEAD^1): count=189
+incoming main delta files (merge_base..HEAD^2): count=90
+
+shared files between the two deltas: apps/web/public/styles.css apps/web/styles.css 
+incoming files:
+  apps/web/e2e/page-setup-v26.mjs
+  apps/web/public/styles.css
+  apps/web/src/main.ts
+  apps/web/src/scenario-difference-report.ts
+  apps/web/src/ui-layout.test.ts
+  apps/web/src/workspace-desktop-park.test.ts
+  apps/web/src/workspace-desktop-shell.ts
+  apps/web/src/workspace-dialogs.ts
+  apps/web/src/workspace-page-setup.test.ts
+  apps/web/src/workspace-page-setup.ts
+  apps/web/src/workspace-view.test.ts
+  apps/web/src/workspace-view.ts
+  apps/web/styles.css
+  docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  docs/audit/fix-log-commandbar.md
+  docs/audit/fix-log-scenario.md
+  docs/deploy/PRODUCTION_VERCEL.md
+  docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv
+  docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv
+  docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv
+  docs/qa/tools/v26-help-parity-audit/page-setup-v26-evidence-summary.mjs
+  docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/cb30-bands-cleared.pdf
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/cb30-footer-last-page.pdf
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/cb30-header-all-pages.pdf
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/cb30-header-first-page.pdf
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/cb31-all-columns-off.pdf
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/cb31-all-columns-on.pdf
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/cb31-break-clear.pdf
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/cb31-break-groups.pdf
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/page-setup-v26.json
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s1-page-tab.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s10-header-band-applied.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s11-section-count.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s12-divider-lines.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s13-repeat-every-sheet.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s14-single-sheet-bands.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s15-options-tab.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s16-grid-lines.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s17-break-groups.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s18-all-columns.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s19-timescale-window.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s2-margins-tab.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s3-apply-percent.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s4-fit-pages.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s5-after-reload.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s6-default.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s7-margins-ok.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s8-cancel-discarded.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/s9-background-read-while-open.png
+  docs/workspace/evidence/page-setup-v26-2026-12-14-options/summary.md
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/audit-code-cites.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/blind-classified.txt
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/check-anchor-widening.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/check-comment-only.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/check-comment-only.py
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/check-controls-mutation.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/check-pairing-controls.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/check-quote-presence-base.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/check-quote-presence.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/check-quote-presence.py
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/check-read-normalization.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/check-sheet-truth.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/check-sheet-truth.py
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/checker-reach-base.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/checker-reach.py
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/classify-blind-cites-base.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/classify-blind-cites.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/classify-blind-cites.py
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/combined-tree-gates.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/compile-sweep.py
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/diff-kinds.out
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/diff-kinds.py
+  docs/workspace/evidence/sc26-blind-cite-anchoring-2026-12-14/drill-disagree.out
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/RUN-NOTES.txt
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/check-pp-widening.out
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/check-pp-widening.py
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/classify-pp-sites.out
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/classify-pp-sites.py
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/enumerate-cites-pp.py
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/list-pp-sites.out
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/list-pp-sites.py
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/measure-blind-population.out
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/measure-blind-population.py
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/measure-pp-form.out
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/measure-pp-form.py
+  docs/workspace/evidence/sc27-pprange-judge-rule-2026-12-14/pp-census.out
+  src/construction_pm/scenario_api.py
+  src/construction_pm/scenario_merge.py
+  src/construction_pm/scenario_repository.py
+
+blob identity: this tree against both parents, per measured area
+src_HEAD=ac8a1a187c9f48b049284219ad2b8734e91eb8ba src_unit=c1a9c48ac13da5706987d0b870d6484fd1741f85 src_main=1d4b2edf87c866da7d7af58098a119cbb942d008
+tests_HEAD=a831dbc05b7c302e5455d679e4c3c935b169111c tests_unit=a831dbc05b7c302e5455d679e4c3c935b169111c tests_main=345293b9a0b17a0182554b9b84891072f1df7a3b
+apps_HEAD=315e016310ee22a2f6e32f61f08d4316cc43b4a4 apps_unit=f29c5831ca8f71bed1ef168330b6f8a4b8697fbb apps_main=e33ac91209018b7d330f39eba5ae892c0de2f756
+client_src_HEAD=d08313d48b3b6929fd027fab968fb4da032a80c9 client_src_unit=38344110d6e75f92dc8c3be0219b8a5a45f6f19c client_src_main=0f91ccaf7b82c28f5665f6b4131ad9b32115d0a3
+e2e_HEAD=392bfa600164edee108b311d003c38359a6714a3 e2e_unit=059a6902e013b2435ceca2b2547a02e5b9778b06
+styles_HEAD=0f26eb9db4fc6c46cf9813a4a8869c5f7de1c81d styles_unit=0208c060a0499fa08dc4b2274b192e726faadc06
+matrix_HEAD=b1d57b6ba58157de2a8f33a4f516827f3ddeba3e
+matrix_unit=b1d57b6ba58157de2a8f33a4f516827f3ddeba3e
+matrix_main=2c2622bca369591cd638e1daad1cb25d208a4cc1
+
+markers in the merged matrix blob (this unit's own words, unchanged by the merge):
+deliverable_lines_in_HEAD=2
+deliverable_lines_in_HEAD^1=2
+deliverable_lines_in_HEAD^2=1
+unit_line_121_DOC002=1
+
+cumulative merge state against current main, for the landing sentence:
+branch_files_vs_main=189
+outside_docs=13
+main_tip=20822fcde

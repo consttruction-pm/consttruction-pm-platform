@@ -2,10 +2,10 @@
 
 P6 v26 has no object called "scenario". The capability the Line-2 brief names
 Scenario Service is what the product calls a **reflection project**: a copy of a
-source project that stays linked to it. The documented cycle is Create reflection
+source project that stays linked to it. The sheet's cycle is Create a Reflection
 → change the reflection → preview differences → print the difference report →
-Merge with source project (Help G57535-02, *About reflection projects* / *Merge
-with source project*; pdf pages 281-284 of 647, printed p.19-22 of 61). This
+merge it into the source (Help G57535-02, Ch. "Creating and Using Reflections",
+printed p.19-21 of 61, corpus 15383-15456; pdf pages 281-284 of 647). This
 service implements that cycle against the authoritative repositories, so the copy
 is ordinary WBS/Activity/Relationship rows under a new ``project_id`` with status
 ``what_if`` — reachable from the Projects register, the Activity Workspace and the
@@ -35,7 +35,7 @@ Boundaries this module keeps:
   ``SCENARIO_SHARED_REFERENCE_READ_ONLY`` from the same read model, so the disabled
   menu and the service answer agree (DEC-013).
 * **The register's Source Project column is a read of this link, not a second one.**
-  p.24's FAQ makes it a read-only field of the reflection's row, so
+  p.24's FAQ at 15642-15643 makes it a read-only field of the row, so
   :meth:`ScenarioService.source_links` answers a whole page from
   ``list_for_tenant`` — the repository :meth:`require_reflection` already consults —
   and the client renders exactly what it returns. The cell is never editable, and no
@@ -87,7 +87,7 @@ from .wbs_master_repository import (
 
 SCENARIO_SERVICE_VERSION = "scenario-service.v1"
 
-# The payload version of the register-wide Source Project read (p.24). It is a
+# The payload version of the register-wide Source Project read (p.24 at 15642-15643). It is a
 # separate constant from ``SCENARIO_SERVICE_VERSION`` because the create/read cycle
 # predates the column and a client has to be able to tell a service that answers the
 # batch from one that 404s on it.
@@ -329,10 +329,10 @@ class ScenarioService:
                 # hierarchy; the new project has no cost accounts yet, so the
                 # lifecycle service would reject the reference.
                 default_cost_account_id="",
-                # p.24's create procedure says the reflection is made "assigning it to
-                # the appropriate OBS". CUBI has no dialog that picks an OBS node for a
-                # copy, so the appropriate one is the source's own assignment, carried
-                # through the lifecycle service so the OBS node is still validated.
+                # p.24's create procedure (at 15621) says the reflection is made by
+                # "assigning it to the appropriate OBS". CUBI has no dialog that picks an
+                # OBS node for a copy, so the appropriate one is the source's own
+                # assignment, carried through the lifecycle service so the OBS is validated.
                 obs_id=source.obs_id,
                 activity_id_prefix=source.activity_id_prefix,
                 activity_id_suffix=source.activity_id_suffix,
@@ -472,7 +472,7 @@ class ScenarioService:
     ) -> dict[str, Any]:
         """The Source Project answer for a whole page of register rows.
 
-        G57535-02 p.24's FAQ makes the link a field of the reflection's own row:
+        G57535-02 p.24's FAQ (at 15642-15643) makes the link a field of the row:
         "The system responds by displaying the name of the Project ID in the Source
         Project field of reflection projects. Note that this field is read-only."
         The register paints many rows at once, so the column is answered in one
@@ -516,7 +516,7 @@ class ScenarioService:
                     continue
                 source_id = record.source_project_id
                 if source_id not in resolves:
-                    # p.24's FAQ: deleting the source project takes the value out of the
+                    # p.24's FAQ at 15648-15649: deleting the source project empties the
                     # field. CUBI has no delete-project surface yet, so what this column
                     # can observe is the source no longer resolving for this session,
                     # decided by the same read the reflection list applies (DEC-014).
@@ -532,8 +532,8 @@ class ScenarioService:
             "kind": "scenario_source_links",
             "requested": len(asked),
             # Readable rows that are not reflections. The cell is empty for them, which
-            # is a different statement from "no answer was read" (p.24: the field
-            # belongs to reflection projects).
+            # is a different statement from "no answer was read" (p.24 at 15642-15643:
+            # the field belongs to reflection projects).
             "unlinked": tuple(
                 pid for pid in asked if pid in readable and pid not in links and pid not in orphaned
             ),

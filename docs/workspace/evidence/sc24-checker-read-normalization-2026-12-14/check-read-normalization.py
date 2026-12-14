@@ -6,7 +6,7 @@ the row sets to be identical. SC-23's crlf-read-hazard.txt measured exactly thre
 two reads before this unit's read_text fix; this control pins that number at zero.
 
 The second half proves the control can go red: the same comparison is re-run with the normalization disabled
-(the pre-fix read behavior restored), and it MUST show the three named rows moving. A control that could not
+(the pre-fix read behavior restored), and it MUST show the rows EXPECTED_FLIPS names moving. A control that could not
 observe the hazard would pass forever.
 
 Run:  py -3 check-read-normalization.py > check-read-normalization.out
@@ -26,12 +26,14 @@ CK = os.path.join(ROOT, "docs", "workspace", "evidence", "sc22-citation-pairing-
 CORPUS_REL = os.path.join("docs", "reference", "help", "engineering-v26", "pages.txt")
 SUBS = ("src/construction_pm", "tests", "apps/web/src", "apps/web/e2e", "docs/audit")
 
-# The three rows SC-23's hazard note says moved between the two reads before the fix, in this control's
-# direction: LF verdict (the blob) first, CRLF verdict (the smudged checkout) second.
+# The rows SC-23's hazard note says moved between the two reads before the fix, in this control's direction: LF
+# verdict (the blob) first, CRLF verdict (the smudged checkout) second. SC-23 named three. SC-25 anchored the two
+# docs/audit/fix-log-scenario.md:1048 rows -- that line's p.22 claim became a backticked mention and its measured
+# page got a same-line corpus band -- so a DISAGREE row is no longer there to move, and the seam stays observable
+# through the .ts row. Re-baselined, not relaxed: the fixed half still demands zero, and the negative half still
+# demands that removing the normalization reddens a named row.
 EXPECTED_FLIPS = [
     ("apps/web/src/scenario-difference-report.ts", 702, 114, "NO-QUOTE", "AGREE"),
-    ("docs/audit/fix-log-scenario.md", 1048, 22, "DISAGREE", "NO-QUOTE"),
-    ("docs/audit/fix-log-scenario.md", 1048, 22, "DISAGREE", "NO-QUOTE"),
 ]
 
 
@@ -139,8 +141,8 @@ try:
     got = sorted((k[0], k[1], k[2], ka, kb) for k, ka, kb in raw_moved)
     want = sorted(EXPECTED_FLIPS)
     if got != want:
-        print("FAIL expected exactly the three hazard-note rows %r, got %r" % (want, got))
+        print("FAIL expected exactly the hazard-note rows %r, got %r" % (want, got))
         raise SystemExit(1)
-    print("OK the control observes exactly the three rows the hazard note names, and the fix removes them")
+    print("OK the control observes exactly the %d row(s) the hazard note still names, and the fix removes them" % len(want))
 finally:
     shutil.rmtree(tmp, ignore_errors=True)

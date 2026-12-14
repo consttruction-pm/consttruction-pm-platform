@@ -1,0 +1,16 @@
+✔ workbook parser reads the staging trail and fails closed on drift (7.3301ms)
+✔ workbook base64 matches what the route expects to decode (5.7889ms)
+✔ workbook preview and apply target the workbook routes (0.8823ms)
+✔ workbook download refuses a body that does not match the declared digest (13.5321ms)
+✔ the export tab offers the complete workbook, not only a dataset (3.1529ms)
+✔ an invalid workbook preview is shown with its staging trail and cannot be applied (22.1269ms)
+✔ a valid workbook applies with the chosen root policy and reports the commit (32.7599ms)
+✔ a viewer cannot apply a workbook (18.9168ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 480.0827

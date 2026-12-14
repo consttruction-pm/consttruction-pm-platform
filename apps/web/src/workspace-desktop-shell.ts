@@ -690,7 +690,12 @@ const REASONS = {
   leveling: { en: "Resource leveling is not available in this workspace yet", fa: "تسطیح منابع هنوز در این محیط کار در دسترس نیست" },
   autoReorg: { en: "Automatic WBS reorganization is not available in this workspace yet", fa: "بازآرایی خودکار ساختار شکست هنوز در این محیط کار در دسترس نیست" },
   fillDown: { en: "Fill Down needs editable table cells; CUBI edits each activity in Activity Details", fa: "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرایش می‌کند" },
-  dissolve: { en: "Dissolving a WBS band while keeping its activities has no server contract; move its activities and delete the band instead", fa: "انحلال یک باند WBS با نگه‌داشتن فعالیت‌های آن قرارداد سمت سرور ندارد؛ فعالیت‌ها را منتقل و باند را حذف کنید" },
+  // CB-32: this row used to describe dissolving a WBS band, which is not Help's command
+  // (Help's Dissolve deletes an activity and rejoins its links, pages.txt:2920-2926). The
+  // engine is on main; the HTTP family cannot be reached because it owns only
+  // /p6/activities/… paths while the dispatcher sends /api/projects/<id>/p6/… ones
+  // (src/construction_pm/http/dissolve_routes.py:35-38, src/construction_pm/http/wsgi.py:163-171).
+  dissolve: { en: "Help's Dissolve deletes the selected activity and rejoins its predecessor to its successors; the server engine ships but its route is unreachable, so CUBI cannot run it yet", fa: "Dissolve در Help فعالیت انتخاب‌شده را حذف و پیشین آن را به پسین‌هایش وصل می‌کند؛ موتور سمت سرور موجود است ولی مسیر HTTP آن در دسترس نیست، پس CUBI هنوز نمی‌تواند این فرمان را اجرا کند" },
   additionalActivities: { en: "CUBI keeps one canonical Activities window per project; use the window tabs instead of a second synchronized table", fa: "CUBI برای هر پروژه یک پنجرهٔ فعالیت متعارف نگه می‌دارد؛ به‌جای جدول همگام دوم از زبانه‌های پنجره استفاده کنید" },
   // Chapter 2 follow-up: reasons for the UDF, categories, financial-period, audit,
   // recovery and security-profile rows were dropped once those commands and
@@ -1703,7 +1708,7 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.link", label: { en: "Link", fa: "پیوند" }, title: { en: "Link the selected activities", fa: "پیوند فعالیت‌های انتخاب‌شده" }, command: "edit.link", disabledReason: caps.hasSelectedActivity ? undefined : why(REASONS.noSelection), icon: "link", group: "edit", windows: ["schedule"] },
     { id: "toolbar.unlink", label: { en: "Unlink", fa: "قطع پیوند" }, title: { en: "Remove relationships between the selected activities", fa: "حذف روابط میان فعالیت‌های انتخاب‌شده" }, command: "edit.unlink", disabledReason: !caps.hasMultiSelection ? why(REASONS.noMultiSelection) : caps.hasRelationships ? undefined : why(REASONS.noRelationships), icon: "unlink", group: "edit", windows: ["schedule"] },
     { id: "toolbar.fill-down", label: { en: "Fill Down", fa: "پرکردن به پایین" }, title: { en: "Copy the first selected value down the column", fa: "کپی مقدار ردیف اول در ستون" }, shortcut: "Ctrl+E", disabledReason: why(REASONS.fillDown), icon: "fill", group: "edit", windows: ["schedule"] },
-    { id: "toolbar.dissolve", label: { en: "Dissolve", fa: "انحلال" }, title: { en: "Dissolve the selected WBS band", fa: "انحلال باند WBS انتخاب‌شده" }, disabledReason: why(REASONS.dissolve), icon: "dissolve", group: "edit", windows: ["schedule", "wbs"] },
+    { id: "toolbar.dissolve", label: { en: "Dissolve", fa: "انحلال" }, title: { en: "Dissolve the selected activity and rejoin its predecessor to its successors", fa: "انحلال فعالیت انتخاب‌شده و وصل دوبارهٔ پیشین آن به پسین‌هایش" }, disabledReason: why(REASONS.dissolve), icon: "dissolve", group: "edit", windows: ["schedule"] },
 
     // Layout: the Version 26 Layout toolbar owns every presentation command.
     { id: "toolbar.open-layout", label: { en: "Open Layout", fa: "بازکردن چیدمان" }, title: { en: "Open a saved activity layout", fa: "بازکردن چیدمان ذخیره‌شدهٔ فعالیت‌ها" }, command: "layout.open", disabledReason: caps.canOpenFieldChooser ? undefined : why(REASONS.noFields), icon: "folder", group: "layout", windows: ["schedule"] },
@@ -2262,7 +2267,13 @@ export function renderDesktopShell(
     noteShellRender(host, "deferred");
     return;
   }
-  pendingShellHosts.delete(host);
+  // A render that runs once the gesture is over paints this state, which makes any parked earlier
+  // state moot: this one is newer, since every render is called with the state the shell holds now.
+  // Chrome dispatches the click a release produces ahead of a 0 ms timer, so that click render is the
+  // usual winner of the race with flushPendingShellRenders. The supersession is counted because the
+  // park is otherwise invisible: a witness that reads `flushed` 0 cannot tell a repaint resolved this
+  // way from one that was silently dropped.
+  if (pendingShellHosts.delete(host)) noteShellRender(host, "superseded");
   const layout = state.layout ?? { groupBy: state.capabilities.groupByWbs ? "wbs" : "none", ganttScale: "day", showRelationships: true, density: "compact" };
   const chrome = {
     locale: state.locale,
@@ -2299,6 +2310,12 @@ export function renderDesktopShell(
     // shipped defaults; the host owns the register but the shell renders it.
     pageSetup: state.pageSetup ?? DEFAULT_PAGE_SETUP,
     pageSetupTab: state.pageSetupTab ?? "page",
+    // Help `:33753`: the Options tab is "(not available for Reports)", and the Print checkboxes
+    // follow "the current view displayed when you select the Page Setup option" (`:33650-33651`) -
+    // both read from the window and pane layout the shell state already holds.
+    pageSetupSurface: state.activeWindow === "reports" ? "report" : "layout",
+    activityTopLayout: state.activityTopLayout,
+    activityBottomLayout: state.activityBottomLayout,
     scheduleCheck: state.scheduleCheck ?? null,
     reportWizard: state.reportWizard ?? null,
     reportGroups: state.reportGroups ?? null,
@@ -2994,20 +3011,22 @@ const DIALOGS_CARRIED_ACROSS_RENDERS = new Set(["page-setup"]);
 let pressesInCarriedDialog = 0;
 const pendingShellRenders = new WeakMap<HTMLElement, { state: DesktopShellState; handlers: DesktopShellHandlers }>();
 const pendingShellHosts = new Set<HTMLElement>();
-const shellRenderCounts = new WeakMap<HTMLElement, { deferred: number; flushed: number }>();
+const shellRenderCounts = new WeakMap<HTMLElement, { deferred: number; flushed: number; superseded: number }>();
 
 /**
  * The park is a decision the shell makes and nobody can see from the outside: the page simply does not
  * change. It is reported on the host so a person (and the witness) can tell "nothing needed repainting"
- * from "a repaint was held back".
+ * from "a repaint was held back", and each held repaint is then marked with the way it was resolved -
+ * replayed by the release, or overtaken by a newer render.
  */
-function noteShellRender(host: HTMLElement, kind: "deferred" | "flushed"): void {
-  const counts = shellRenderCounts.get(host) ?? { deferred: 0, flushed: 0 };
+function noteShellRender(host: HTMLElement, kind: "deferred" | "flushed" | "superseded"): void {
+  const counts = shellRenderCounts.get(host) ?? { deferred: 0, flushed: 0, superseded: 0 };
   counts[kind] += 1;
   shellRenderCounts.set(host, counts);
   if (!host.dataset) return;
   host.dataset.desktopDeferredRenders = String(counts.deferred);
   host.dataset.desktopFlushedRenders = String(counts.flushed);
+  host.dataset.desktopSupersededRenders = String(counts.superseded);
 }
 
 function flushPendingShellRenders(): void {

@@ -1,0 +1,39 @@
+DOC-002 Vercel commit-context survey
+ran_utc=2026-12-14T09:17:59Z
+slug=consttruction-pm/consttruction-pm-platform
+branch_heads=fbbf3e85e 490e6177d da113bea2 c8b16fad3 b29dd610e
+main_heads=aa85076e6 c8352907c f7aa8d4d4 13dd9d032
+command=gh api repos/consttruction-pm/consttruction-pm-platform/commits/<sha>/status (read-only)
+
+branch_head=fbbf3e85e statuses_total=0 rollup=pending vercel_contexts=0
+branch_head=490e6177d statuses_total=1 rollup=success vercel_contexts=1
+    Vercel – cubi-web-preview | success | Deployment has completed
+branch_head=da113bea2 statuses_total=1 rollup=success vercel_contexts=1
+    Vercel – cubi-web-preview | success | Deployment has completed
+branch_head=c8b16fad3 statuses_total=3 rollup=failure vercel_contexts=3
+    Vercel – cubi-web-preview | failure | Deployment rate limited — retry in 24 hours.
+    Vercel – consttruction-pm-platform-public | failure | Deployment failed.
+    Vercel – consttruction-pm-platform-web | failure | Deployment failed.
+branch_head=b29dd610e statuses_total=3 rollup=failure vercel_contexts=3
+    Vercel – consttruction-pm-platform-web | failure | Deployment failed.
+    Vercel – consttruction-pm-platform-public | failure | Deployment failed.
+    Vercel – cubi-web-preview | success | Deployment has completed
+main_head=aa85076e6 statuses_total=1 rollup=failure vercel_contexts=1
+    Vercel – cubi-web-preview | failure | Deployment rate limited — retry in 24 hours.
+main_head=c8352907c statuses_total=1 rollup=success vercel_contexts=1
+    Vercel – cubi-web-preview | success | Deployment has completed
+main_head=f7aa8d4d4 statuses_total=1 rollup=success vercel_contexts=1
+    Vercel – cubi-web-preview | success | Deployment has completed
+main_head=13dd9d032 statuses_total=1 rollup=success vercel_contexts=1
+    Vercel – cubi-web-preview | success | Deployment has completed
+
+notes:
+  - The two contexts `Vercel – consttruction-pm-platform-web` and `Vercel – consttruction-pm-platform-public`
+    appear on the two branch heads sampled here (`b29dd610e`, `c8b16fad3`) and on none of the four sampled main
+    heads (`aa85076e6`, `c8352907c`, `f7aa8d4d4`, `13dd9d032`). They belong to other Vercel projects and are
+    filed here as project state, not as a load on this branch, per the owner's instruction of 2026-12-14.
+  - `Vercel – cubi-web-preview` is the context this branch's previews build against: `success` ("Deployment
+    has completed") on `490e6177d` and on `da113bea2`; `failure` with "Deployment rate limited — retry in 24
+    hours" on main's own head `aa85076e6`, i.e. the quota condition is the project's and reaches main too.
+  - `fbbf3e85e` reports statuses_total=0 / rollup=pending because that commit was never pushed; its gates are
+    the local legs in §4.4, and the CI record for the pushed docs head is `doc002-ci-record-490e6177d.txt`.

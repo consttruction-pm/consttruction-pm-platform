@@ -779,8 +779,8 @@
    "kind": "workspace_page",
    "help_topic": "Importing and exporting data - Future period bucket planning FAQ",
    "help_url": "https://docs.oracle.com/cd/G48902_01/client_help/en_US/48617.htm",
-   "evidence": "apps/web/src/p6-interchange-panel.test.ts",
-   "status": "WIRED_READ",
+   "evidence": "apps/web/src/p6-interchange-panel.test.ts; apps/web/src/workspace-exchange-workbook.test.ts; docs/workspace/evidence/engineering-workbook-roundtrip-2026-12-11-qoder/roundtrip.json; docs/workspace/evidence/engineering-workbook-roundtrip-2026-12-11-qoder/browser-e2e.json",
+   "status": "WIRED_WRITE",
    "source_status": "PARTIAL",
    "browser": "",
    "note": "Typed interchange import/export with validation."

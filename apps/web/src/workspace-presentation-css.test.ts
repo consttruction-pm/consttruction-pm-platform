@@ -5,6 +5,13 @@ import { readFileSync } from "node:fs";
 const sourceCss = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const publicCss = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
 
+/** Body of the first rule matching `pattern`, so a missing rule fails loudly. */
+function ruleFor(pattern: RegExp): string {
+  const match = pattern.exec(sourceCss);
+  if (!match) throw new Error(`stylesheet has no rule matching ${pattern}`);
+  return match[1];
+}
+
 test("workspace CSS copies are identical for preview and published assets", () => {
   assert.equal(sourceCss, publicCss);
 });
@@ -76,4 +83,49 @@ test("activity grid headers stay sticky while the rows scroll", () => {
   // A later `position: relative` override would scroll every data column
   // header away with the rows while the sync keeps both panes moving.
   assert.doesNotMatch(sourceCss, /thead th\[data-column-id\] \{ position: relative; \}/);
+});
+
+test("the Keyboard Shortcuts dialog fits its own frame in both directions", () => {
+  // WS-009. Witness run 28, with this block parked, measured the "Editing" and "View and schedule"
+  // tables at 698px and 855px in ltr and 663px and 844px in rtl against a 518px table area inside a
+  // 558px content box, so the open dialog scrolled 337px sideways in en and 326px in fa and the
+  // Change/Help columns left the frame. Run 29 reads 518/518/518 with zero scroll on both sides, and
+  // the pair is re-taken on every merged head through runs 35 (fixed) and 36 (parked) on the landing
+  // head; the numbers, the screenshots and every red are in
+  // docs/workspace/evidence/localization-rtl-v26-2026-12-14.
+  const block = /\/\* WS-009 \(RTL\/LTR coverage\)[\s\S]*?\.cp-shortcut-actions \{ white-space: normal; \}/.exec(sourceCss);
+  assert.ok(block, "the shortcuts-dialog fit block must exist");
+  const rules = block[0].replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(rules, /\[data-desktop-dialog="shortcuts"\] table \{ table-layout: fixed; \}/);
+  assert.match(rules, /\[data-desktop-dialog="shortcuts"\] td \{ white-space: normal; overflow-wrap: anywhere; \}/);
+  assert.match(rules, /\[data-desktop-dialog="shortcuts"\] \.cp-shortcut-actions \{ white-space: normal; \}/);
+  // The four proportional columns are what keeps the fixed layout honest; if one is retuned without
+  // the others the table stops filling the frame, so the sum is the thing under test.
+  const widths = [...rules.matchAll(/td:nth-child\((\d)\) \{ width: (\d+)%; \}/g)];
+  assert.equal(widths.length, 4, "one width per shortcut column");
+  assert.deepEqual(widths.map((w) => Number(w[1])), [1, 2, 3, 4]);
+  assert.equal(widths.reduce((sum, w) => sum + Number(w[2]), 0), 100);
+  // Direction-neutral by construction: nothing here may name a physical edge, and nothing may widen
+  // past the shortcuts dialog into the other desktop dialogs.
+  assert.doesNotMatch(rules, /(margin|padding)-(left|right)\s*:/);
+  assert.doesNotMatch(rules, /(^|[;{])\s*(left|right)\s*:/m);
+  assert.doesNotMatch(rules, /inset-inline|border-(start|end)-/);
+  assert.doesNotMatch(rules, /\.cp-desktop-dialog(?!\[data-desktop-dialog="shortcuts"\])/);
+});
+
+test("the Resource Explorer keeps its own pane, depth indent and selected row", () => {
+  const layout = ruleFor(/\.cp-p6 \.cp-resource-layout \{([^}]*)\}/);
+  // Help v26 Ch.8 puts the window beside the analysis rows, so the grid has two
+  // tracks and neither may collapse the table.
+  assert.match(layout, /grid-template-columns:[^;]*minmax\(260px[^;]*minmax\(0/);
+  assert.match(ruleFor(/\.cp-p6 \.cp-explorer-pane \{([^}]*)\}/), /border: 1px solid/);
+  const name = ruleFor(/\.cp-p6 \.cp-explorer-table td\.cp-explorer-name \{([^}]*)\}/);
+  assert.match(name, /padding-inline-start: calc\(6px \+ var\(--cp-explorer-depth, 0\) \* 12px\)/);
+  assert.match(
+    ruleFor(/\.cp-p6 \.cp-explorer-table tr\[aria-selected="true"\] td,\s*\.cp-p6 \.cp-explorer-table tr\[aria-selected="true"\] th \{([^}]*)\}/),
+    /background: #e6f0fa/,
+  );
+  // A logical property, because the pane reads right-to-left under the fa locale.
+  assert.match(ruleFor(/\.cp-p6 \.cp-explorer-warnings \{([^}]*)\}/), /background: #fdf8ec/);
+  assert.doesNotMatch(sourceCss, /\.cp-explorer[^{]*\{[^}]*padding-left/);
 });

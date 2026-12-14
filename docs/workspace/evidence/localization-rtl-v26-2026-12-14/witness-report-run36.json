@@ -1,0 +1,1501 @@
+{
+  "contract": "localization-rtl.v3",
+  "baseUrl": "http://127.0.0.1:4309",
+  "projectId": "preview-rps-01",
+  "gitHead": "cd93c49fbebe8c6ea5d3419f3bcfd4ae83bd305b",
+  "testedCodeSha": "cd93c49fbebe8c6ea5d3419f3bcfd4ae83bd305b",
+  "capturedAt": "2026-12-14T16:46:22.923Z",
+  "declaredLocales": [
+    {
+      "locale": "en",
+      "direction": "ltr",
+      "baseline": true
+    },
+    {
+      "locale": "fa",
+      "direction": "rtl"
+    },
+    {
+      "locale": "de",
+      "direction": "ltr"
+    },
+    {
+      "locale": "zh",
+      "direction": "ltr"
+    },
+    {
+      "locale": "ar",
+      "direction": "rtl"
+    },
+    {
+      "locale": "fr",
+      "direction": "ltr"
+    },
+    {
+      "locale": "ja",
+      "direction": "ltr"
+    },
+    {
+      "locale": "ko",
+      "direction": "ltr"
+    },
+    {
+      "locale": "ru",
+      "direction": "ltr"
+    },
+    {
+      "locale": "tr",
+      "direction": "ltr"
+    }
+  ],
+  "rtlLocales": [
+    "fa",
+    "ar"
+  ],
+  "scenarios": [
+    {
+      "id": "L01",
+      "name": "language control inventory and per-option dir",
+      "status": "pass",
+      "at": "2026-12-14T16:47:01.366Z",
+      "options": 10,
+      "rtlMarked": [
+        "fa",
+        "ar"
+      ],
+      "dirAttrSeen": true
+    },
+    {
+      "id": "L02",
+      "name": "documentElement dir/lang follows every locale",
+      "status": "pass",
+      "at": "2026-12-14T16:47:12.341Z",
+      "locales": 10,
+      "rtl": [
+        "fa",
+        "ar"
+      ]
+    },
+    {
+      "id": "L03",
+      "name": "navigation menu and submenu fly-out mirror between en and fa",
+      "status": "pass",
+      "at": "2026-12-14T16:47:20.009Z",
+      "enPopup": {
+        "left": 126,
+        "right": 388,
+        "width": 262
+      },
+      "faPopup": {
+        "left": 977,
+        "right": 1239,
+        "width": 262
+      },
+      "anchors": 2,
+      "flyEn": {
+        "id": "edit.add",
+        "inlineLeft": "302px",
+        "fly": {
+          "left": 302,
+          "right": 538,
+          "width": 236
+        },
+        "trigger": {
+          "left": 48,
+          "right": 300
+        }
+      },
+      "flyFa": {
+        "id": "edit.add",
+        "inlineLeft": "827px",
+        "fly": {
+          "left": 827,
+          "right": 1063,
+          "width": 236
+        },
+        "trigger": {
+          "left": 1065,
+          "right": 1317
+        }
+      },
+      "mirrored": true
+    },
+    {
+      "id": "L04",
+      "name": "activity details panel mirrors between en and fa",
+      "status": "pass",
+      "at": "2026-12-14T16:47:29.109Z",
+      "en": {
+        "left": 48,
+        "right": 1326,
+        "width": 1278
+      },
+      "fa": {
+        "left": 40,
+        "right": 1318,
+        "width": 1278
+      },
+      "anchorPairs": [
+        "[data-details-form]",
+        "[data-details-form]"
+      ],
+      "form": {
+        "en": {
+          "left": 56,
+          "width": 1262
+        },
+        "fa": {
+          "left": 48,
+          "width": 1262
+        }
+      }
+    },
+    {
+      "id": "L05",
+      "name": "activity context menu mirrors between en and fa",
+      "status": "pass",
+      "at": "2026-12-14T16:47:37.153Z",
+      "en": {
+        "left": 71,
+        "right": 315,
+        "width": 244
+      },
+      "fa": {
+        "left": 1030,
+        "right": 1274,
+        "width": 244
+      }
+    },
+    {
+      "id": "L06",
+      "name": "empty state renders rtl and fits",
+      "status": "pass",
+      "at": "2026-12-14T16:47:43.467Z",
+      "direction": "rtl",
+      "text": "هیچ ستون فرمولی برای این پروژه ذخیره نشد"
+    },
+    {
+      "id": "L07",
+      "name": "validation error renders rtl and fits",
+      "status": "pass",
+      "at": "2026-12-14T16:47:52.277Z",
+      "text": "ورود / خروجی ناموفق بود",
+      "direction": "rtl",
+      "textarea": {
+        "direction": "ltr",
+        "textAlign": "left",
+        "caretShape": "auto",
+        "width": 348,
+        "placeholder": "XML ارائه‌دهنده را اینجا جای‌گذاری کنید"
+      }
+    },
+    {
+      "id": "L08",
+      "name": "activity grid column order follows the direction",
+      "status": "pass",
+      "at": "2026-12-14T16:47:55.295Z",
+      "en": {
+        "selector": "thead th[data-column-id]",
+        "present": true,
+        "direction": "ltr",
+        "left": 49,
+        "right": 110,
+        "width": 61,
+        "height": 36,
+        "fromInlineStart": 49,
+        "text": "Activity ID"
+      },
+      "fa": {
+        "selector": "thead th[data-column-id]",
+        "present": true,
+        "direction": "rtl",
+        "left": 1256,
+        "right": 1317,
+        "width": 61,
+        "height": 36,
+        "fromInlineStart": 49,
+        "text": "شناسهٔ فعالیت"
+      }
+    },
+    {
+      "id": "L09",
+      "name": "no Persian/Arabic leakage under the en pin",
+      "status": "pass",
+      "at": "2026-12-14T16:48:02.263Z",
+      "scanned": 6,
+      "offenders": 0,
+      "skippedShellNodes": 7,
+      "banner": "پیش‌نمایش محلی — دادهٔ نمایشی — محیط تولید نیست"
+    },
+    {
+      "id": "L11",
+      "name": "shell dialog (Keyboard shortcuts) mirrors between en and fa",
+      "status": "fail",
+      "at": "2026-12-14T16:48:10.158Z",
+      "error": "Error: ASSERTION_FAILED: dialog overflows horizontally in ltr by 337px\n    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:111:25)\n    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:1009:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:98:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:989:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/localization-rtl-v26.mjs:1154:1"
+    },
+    {
+      "id": "L12",
+      "name": "Gantt time axis translates and stays fully reachable in both directions",
+      "status": "pass",
+      "at": "2026-12-14T16:48:19.837Z",
+      "en": {
+        "chart": {
+          "overflowX": "auto",
+          "direction": "ltr",
+          "clientWidth": 635,
+          "scrollWidth": 803,
+          "delta": 168
+        },
+        "board": {
+          "overflowX": "hidden",
+          "delta": 0,
+          "clientWidth": 635,
+          "contentWidthVar": "800px"
+        },
+        "opening": "oldest",
+        "labels": [
+          "Sep",
+          "Oct",
+          "Nov",
+          "Dec"
+        ]
+      },
+      "fa": {
+        "chart": {
+          "overflowX": "auto",
+          "direction": "rtl",
+          "clientWidth": 635,
+          "scrollWidth": 808,
+          "delta": 173
+        },
+        "board": {
+          "overflowX": "hidden",
+          "delta": 0,
+          "clientWidth": 635,
+          "contentWidthVar": "800px"
+        },
+        "opening": "newest",
+        "labels": [
+          "شهریور",
+          "مهر",
+          "آبان",
+          "آذر"
+        ]
+      },
+      "reveal": {
+        "en": {
+          "to": 99999,
+          "scrollLeft": 168,
+          "shown": [
+            "Nov",
+            "Dec"
+          ],
+          "hidden": [
+            "Sep",
+            "Oct"
+          ]
+        },
+        "fa": {
+          "to": -99999,
+          "scrollLeft": -173,
+          "shown": [
+            "شهریور",
+            "مهر",
+            "آبان"
+          ],
+          "hidden": [
+            "آذر"
+          ]
+        }
+      }
+    },
+    {
+      "id": "L10",
+      "name": "served bundle identity and report integrity",
+      "status": "pass",
+      "at": "2026-12-14T16:48:19.838Z",
+      "bytes": 5457670,
+      "sha256": "1796bf045eb7fddd",
+      "src": "/dist/main.bundle.js"
+    }
+  ],
+  "observations": [
+    {
+      "scenario": "L02",
+      "rows": [
+        {
+          "locale": "en",
+          "expected": "ltr",
+          "htmlLang": "en",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "en",
+          "stored": "en",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "fa",
+          "expected": "rtl",
+          "htmlLang": "fa",
+          "htmlDir": "rtl",
+          "bodyDirection": "rtl",
+          "selectValue": "fa",
+          "stored": "fa",
+          "fromHelper": "rtl"
+        },
+        {
+          "locale": "de",
+          "expected": "ltr",
+          "htmlLang": "de",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "de",
+          "stored": "de",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "zh",
+          "expected": "ltr",
+          "htmlLang": "zh",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "zh",
+          "stored": "zh",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "ar",
+          "expected": "rtl",
+          "htmlLang": "ar",
+          "htmlDir": "rtl",
+          "bodyDirection": "rtl",
+          "selectValue": "ar",
+          "stored": "ar",
+          "fromHelper": "rtl"
+        },
+        {
+          "locale": "fr",
+          "expected": "ltr",
+          "htmlLang": "fr",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "fr",
+          "stored": "fr",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "ja",
+          "expected": "ltr",
+          "htmlLang": "ja",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "ja",
+          "stored": "ja",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "ko",
+          "expected": "ltr",
+          "htmlLang": "ko",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "ko",
+          "stored": "ko",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "ru",
+          "expected": "ltr",
+          "htmlLang": "ru",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "ru",
+          "stored": "ru",
+          "fromHelper": "ltr"
+        },
+        {
+          "locale": "tr",
+          "expected": "ltr",
+          "htmlLang": "tr",
+          "htmlDir": "ltr",
+          "bodyDirection": "ltr",
+          "selectValue": "tr",
+          "stored": "tr",
+          "fromHelper": "ltr"
+        }
+      ]
+    },
+    {
+      "scenario": "L03",
+      "en": {
+        "popup": {
+          "surface": "nav-en",
+          "present": true,
+          "instances": 1,
+          "direction": "ltr",
+          "unicodeBidi": "isolate",
+          "textAlign": "start",
+          "paddingInlineStart": "4px",
+          "paddingInlineEnd": "4px",
+          "rect": {
+            "left": 126,
+            "right": 388,
+            "width": 262
+          },
+          "overflowX": 0,
+          "anchors": [
+            {
+              "selector": "[data-desktop-item]",
+              "present": true,
+              "direction": "ltr",
+              "left": 131,
+              "right": 383,
+              "width": 252,
+              "height": 25,
+              "fromInlineStart": 131,
+              "text": "Activities\n    Alt+1"
+            },
+            {
+              "selector": "[data-desktop-submenu-trigger]",
+              "present": true,
+              "direction": "ltr",
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0,
+              "fromInlineStart": 0,
+              "text": "Recent Projects\n      ›"
+            }
+          ]
+        },
+        "fly": {
+          "menu": "edit",
+          "id": "edit.add",
+          "direction": "ltr",
+          "inlineLeft": "302px",
+          "inlineTop": "247px",
+          "cssLeft": "302px",
+          "fly": {
+            "left": 302,
+            "right": 538,
+            "width": 236
+          },
+          "trigger": {
+            "left": 48,
+            "right": 300
+          },
+          "offsetFromTriggerRight": 2,
+          "offsetToTriggerLeft": -490,
+          "firstRowFromInlineStart": 308,
+          "insideViewport": true,
+          "label": "Add…"
+        }
+      },
+      "fa": {
+        "popup": {
+          "surface": "nav-fa",
+          "present": true,
+          "instances": 1,
+          "direction": "rtl",
+          "unicodeBidi": "isolate",
+          "textAlign": "start",
+          "paddingInlineStart": "4px",
+          "paddingInlineEnd": "4px",
+          "rect": {
+            "left": 977,
+            "right": 1239,
+            "width": 262
+          },
+          "overflowX": 0,
+          "anchors": [
+            {
+              "selector": "[data-desktop-item]",
+              "present": true,
+              "direction": "rtl",
+              "left": 982,
+              "right": 1234,
+              "width": 252,
+              "height": 25,
+              "fromInlineStart": 132,
+              "text": "فعالیت‌ها\n    Alt+1"
+            },
+            {
+              "selector": "[data-desktop-submenu-trigger]",
+              "present": true,
+              "direction": "rtl",
+              "left": 0,
+              "right": 0,
+              "width": 0,
+              "height": 0,
+              "fromInlineStart": 1366,
+              "text": "پروژه‌های اخیر\n      ›"
+            }
+          ]
+        },
+        "fly": {
+          "menu": "edit",
+          "id": "edit.add",
+          "direction": "rtl",
+          "inlineLeft": "827px",
+          "inlineTop": "247px",
+          "cssLeft": "827px",
+          "fly": {
+            "left": 827,
+            "right": 1063,
+            "width": 236
+          },
+          "trigger": {
+            "left": 1065,
+            "right": 1317
+          },
+          "offsetFromTriggerRight": -490,
+          "offsetToTriggerLeft": 2,
+          "firstRowFromInlineStart": 309,
+          "insideViewport": true,
+          "label": "افزودن…"
+        }
+      }
+    },
+    {
+      "scenario": "L04",
+      "en": {
+        "surface": "details-en",
+        "present": true,
+        "instances": 1,
+        "direction": "ltr",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "0px",
+        "paddingInlineEnd": "0px",
+        "rect": {
+          "left": 48,
+          "right": 1326,
+          "width": 1278
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": "[data-details-form]",
+            "present": true,
+            "direction": "ltr",
+            "left": 56,
+            "right": 1318,
+            "width": 1262,
+            "height": 135,
+            "fromInlineStart": 56,
+            "text": "Code ID\n              \n            \n    "
+          },
+          {
+            "selector": "[data-details-refresh]",
+            "present": true,
+            "direction": "ltr",
+            "left": 56,
+            "right": 103,
+            "width": 47,
+            "height": 20,
+            "fromInlineStart": 56,
+            "text": "Reload"
+          },
+          {
+            "selector": ".cp-detail-tab.is-active",
+            "present": true,
+            "direction": "ltr",
+            "left": 425,
+            "right": 469,
+            "width": 44,
+            "height": 22,
+            "fromInlineStart": 425,
+            "text": "Codes"
+          },
+          {
+            "selector": ".cp-detail-form-field",
+            "present": true,
+            "direction": "ltr",
+            "left": 67,
+            "right": 236,
+            "width": 169,
+            "height": 42,
+            "fromInlineStart": 67,
+            "text": "Code ID"
+          },
+          {
+            "selector": ".cp-detail-label",
+            "present": true,
+            "direction": "ltr",
+            "left": 56,
+            "right": 99,
+            "width": 43,
+            "height": 13,
+            "fromInlineStart": 56,
+            "text": "Activity"
+          }
+        ]
+      },
+      "fa": {
+        "surface": "details-fa",
+        "present": true,
+        "instances": 1,
+        "direction": "rtl",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "0px",
+        "paddingInlineEnd": "0px",
+        "rect": {
+          "left": 40,
+          "right": 1318,
+          "width": 1278
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": "[data-details-form]",
+            "present": true,
+            "direction": "rtl",
+            "left": 48,
+            "right": 1310,
+            "width": 1262,
+            "height": 135,
+            "fromInlineStart": 56,
+            "text": "شناسهٔ کد\n              \n            \n  "
+          },
+          {
+            "selector": "[data-details-refresh]",
+            "present": true,
+            "direction": "rtl",
+            "left": 1265,
+            "right": 1310,
+            "width": 45,
+            "height": 20,
+            "fromInlineStart": 56,
+            "text": "بازخوانی"
+          },
+          {
+            "selector": ".cp-detail-tab.is-active",
+            "present": true,
+            "direction": "rtl",
+            "left": 1022,
+            "right": 1056,
+            "width": 34,
+            "height": 22,
+            "fromInlineStart": 310,
+            "text": "کدها"
+          },
+          {
+            "selector": ".cp-detail-form-field",
+            "present": true,
+            "direction": "rtl",
+            "left": 1130,
+            "right": 1299,
+            "width": 169,
+            "height": 42,
+            "fromInlineStart": 67,
+            "text": "شناسهٔ کد"
+          },
+          {
+            "selector": ".cp-detail-label",
+            "present": true,
+            "direction": "rtl",
+            "left": 1284,
+            "right": 1310,
+            "width": 26,
+            "height": 13,
+            "fromInlineStart": 56,
+            "text": "فعالیت"
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "L05",
+      "en": {
+        "surface": "context-en",
+        "present": true,
+        "instances": 1,
+        "direction": "ltr",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "2px",
+        "paddingInlineEnd": "2px",
+        "rect": {
+          "left": 71,
+          "right": 315,
+          "width": 244
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": "[data-activity-menu-command], .cp-context-menu button",
+            "present": true,
+            "direction": "ltr",
+            "left": 74,
+            "right": 312,
+            "width": 238,
+            "height": 22,
+            "fromInlineStart": 74,
+            "text": "Activity Details"
+          }
+        ]
+      },
+      "fa": {
+        "surface": "context-fa",
+        "present": true,
+        "instances": 1,
+        "direction": "rtl",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "2px",
+        "paddingInlineEnd": "2px",
+        "rect": {
+          "left": 1030,
+          "right": 1274,
+          "width": 244
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": "[data-activity-menu-command], .cp-context-menu button",
+            "present": true,
+            "direction": "rtl",
+            "left": 1033,
+            "right": 1271,
+            "width": 238,
+            "height": 22,
+            "fromInlineStart": 95,
+            "text": "جزئیات فعالیت"
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "L06",
+      "surface": {
+        "surface": "empty",
+        "present": true,
+        "instances": 2,
+        "direction": "rtl",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "8px",
+        "paddingInlineEnd": "8px",
+        "rect": {
+          "left": 39,
+          "right": 387,
+          "width": 348
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": ".cp-empty",
+            "present": true,
+            "direction": "rtl",
+            "left": 39,
+            "right": 387,
+            "width": 348,
+            "height": 31,
+            "fromInlineStart": 979,
+            "text": "هیچ ستون فرمولی برای این پروژه ذخیره نشد"
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "L07",
+      "surface": {
+        "surface": "error",
+        "present": true,
+        "instances": 4,
+        "direction": "rtl",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "0px",
+        "paddingInlineEnd": "0px",
+        "rect": {
+          "left": 39,
+          "right": 387,
+          "width": 348
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": ".cp-interchange-error, [data-interchange-import-status], .cp-dialog-error, [data-details-form-message], [data-details-unauthorized]",
+            "present": true,
+            "direction": "rtl",
+            "left": 39,
+            "right": 387,
+            "width": 348,
+            "height": 20,
+            "fromInlineStart": 979,
+            "text": "ورود / خروجی ناموفق بود"
+          }
+        ]
+      },
+      "textarea": {
+        "direction": "ltr",
+        "textAlign": "left",
+        "caretShape": "auto",
+        "width": 348,
+        "placeholder": "XML ارائه‌دهنده را اینجا جای‌گذاری کنید"
+      },
+      "raised": {
+        "ok": true,
+        "submitLabel": "نگاشت سند"
+      }
+    },
+    {
+      "scenario": "L08",
+      "en": {
+        "surface": "grid-en",
+        "present": true,
+        "instances": 1,
+        "direction": "ltr",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "0px",
+        "paddingInlineEnd": "0px",
+        "rect": {
+          "left": 48,
+          "right": 687,
+          "width": 639
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": "thead th[data-column-id]",
+            "present": true,
+            "direction": "ltr",
+            "left": 49,
+            "right": 110,
+            "width": 61,
+            "height": 36,
+            "fromInlineStart": 49,
+            "text": "Activity ID"
+          },
+          {
+            "selector": "tbody tr[data-activity-id] td[data-column-id]",
+            "present": true,
+            "direction": "ltr",
+            "left": 49,
+            "right": 110,
+            "width": 61,
+            "height": 19,
+            "fromInlineStart": 49,
+            "text": "A100"
+          }
+        ]
+      },
+      "fa": {
+        "surface": "grid-fa",
+        "present": true,
+        "instances": 1,
+        "direction": "rtl",
+        "unicodeBidi": "isolate",
+        "textAlign": "start",
+        "paddingInlineStart": "0px",
+        "paddingInlineEnd": "0px",
+        "rect": {
+          "left": 679,
+          "right": 1318,
+          "width": 639
+        },
+        "overflowX": 0,
+        "anchors": [
+          {
+            "selector": "thead th[data-column-id]",
+            "present": true,
+            "direction": "rtl",
+            "left": 1256,
+            "right": 1317,
+            "width": 61,
+            "height": 36,
+            "fromInlineStart": 49,
+            "text": "شناسهٔ فعالیت"
+          },
+          {
+            "selector": "tbody tr[data-activity-id] td[data-column-id]",
+            "present": true,
+            "direction": "rtl",
+            "left": 1256,
+            "right": 1317,
+            "width": 61,
+            "height": 19,
+            "fromInlineStart": 49,
+            "text": "A100"
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "L11",
+      "en": {
+        "surface": "dialog-en",
+        "present": true,
+        "instances": 1,
+        "direction": "ltr",
+        "unicodeBidi": "normal",
+        "textAlign": "start",
+        "paddingInlineStart": "20px",
+        "paddingInlineEnd": "20px",
+        "rect": {
+          "left": 403,
+          "right": 963,
+          "width": 560
+        },
+        "overflowX": 337,
+        "anchors": [
+          {
+            "selector": "dialog[open] h2, dialog[open] legend, dialog[open] [data-desktop-dialog]",
+            "present": true,
+            "direction": "ltr",
+            "left": 424,
+            "right": 942,
+            "width": 518,
+            "height": 23,
+            "fromInlineStart": 424,
+            "text": "Keyboard shortcuts"
+          },
+          {
+            "selector": "dialog[open] button[formmethod=\"dialog\"], dialog[open] [data-dialog-cancel]",
+            "present": false
+          }
+        ]
+      },
+      "fa": {
+        "surface": "dialog-fa",
+        "present": true,
+        "instances": 1,
+        "direction": "rtl",
+        "unicodeBidi": "normal",
+        "textAlign": "start",
+        "paddingInlineStart": "20px",
+        "paddingInlineEnd": "20px",
+        "rect": {
+          "left": 403,
+          "right": 963,
+          "width": 560
+        },
+        "overflowX": 326,
+        "anchors": [
+          {
+            "selector": "dialog[open] h2, dialog[open] legend, dialog[open] [data-desktop-dialog]",
+            "present": true,
+            "direction": "rtl",
+            "left": 424,
+            "right": 942,
+            "width": 518,
+            "height": 23,
+            "fromInlineStart": 424,
+            "text": "کلیدهای میانبر"
+          },
+          {
+            "selector": "dialog[open] button[formmethod=\"dialog\"], dialog[open] [data-dialog-cancel]",
+            "present": false
+          }
+        ]
+      },
+      "tables": [
+        {
+          "locale": "en",
+          "present": true,
+          "direction": "ltr",
+          "dialogWidth": 560,
+          "contentWidth": 558,
+          "scrollDelta": 337,
+          "tables": [
+            {
+              "heading": "Workspace",
+              "width": 518,
+              "scrollDelta": 0
+            },
+            {
+              "heading": "Editing",
+              "width": 698,
+              "scrollDelta": 0
+            },
+            {
+              "heading": "View and schedule",
+              "width": 855,
+              "scrollDelta": 0
+            }
+          ]
+        },
+        {
+          "locale": "fa",
+          "present": true,
+          "direction": "rtl",
+          "dialogWidth": 560,
+          "contentWidth": 558,
+          "scrollDelta": 326,
+          "tables": [
+            {
+              "heading": "محیط کار",
+              "width": 518,
+              "scrollDelta": 0
+            },
+            {
+              "heading": "ویرایش",
+              "width": 663,
+              "scrollDelta": 0
+            },
+            {
+              "heading": "نما و زمان‌بندی",
+              "width": 844,
+              "scrollDelta": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "L12",
+      "en": {
+        "present": true,
+        "direction": "ltr",
+        "board": {
+          "overflowX": "hidden",
+          "delta": 0,
+          "clientWidth": 635,
+          "contentWidthVar": "800px"
+        },
+        "chart": {
+          "overflowX": "auto",
+          "direction": "ltr",
+          "clientWidth": 635,
+          "scrollWidth": 803,
+          "delta": 168
+        },
+        "ticks": 4,
+        "bars": 17,
+        "tickTexts": [
+          "Sep",
+          "Oct",
+          "Nov",
+          "Dec"
+        ],
+        "positions": [
+          {
+            "name": "load",
+            "chart": true,
+            "scrollLeft": 0,
+            "fromEnd": 168,
+            "ticksOutside": 1,
+            "barsOutside": 3,
+            "firstInside": true,
+            "lastInside": false,
+            "firstText": "Sep",
+            "lastText": "Dec",
+            "firstLeft": 691,
+            "lastLeft": 1459
+          },
+          {
+            "name": "max",
+            "chart": true,
+            "scrollLeft": 168,
+            "fromEnd": 0,
+            "ticksOutside": 2,
+            "barsOutside": 6,
+            "firstInside": false,
+            "lastInside": true,
+            "firstText": "Sep",
+            "lastText": "Dec",
+            "firstLeft": 523,
+            "lastLeft": 1291
+          },
+          {
+            "name": "min",
+            "chart": true,
+            "scrollLeft": 0,
+            "fromEnd": 168,
+            "ticksOutside": 1,
+            "barsOutside": 3,
+            "firstInside": true,
+            "lastInside": false,
+            "firstText": "Sep",
+            "lastText": "Dec",
+            "firstLeft": 691,
+            "lastLeft": 1459
+          },
+          {
+            "name": "restored",
+            "chart": true,
+            "scrollLeft": 0,
+            "fromEnd": 168,
+            "ticksOutside": 1,
+            "barsOutside": 3,
+            "firstInside": true,
+            "lastInside": false,
+            "firstText": "Sep",
+            "lastText": "Dec",
+            "firstLeft": 691,
+            "lastLeft": 1459
+          }
+        ],
+        "reveal": {
+          "to": 99999,
+          "scrollLeft": 168,
+          "shown": [
+            "Nov",
+            "Dec"
+          ],
+          "hidden": [
+            "Sep",
+            "Oct"
+          ]
+        }
+      },
+      "fa": {
+        "present": true,
+        "direction": "rtl",
+        "board": {
+          "overflowX": "hidden",
+          "delta": 0,
+          "clientWidth": 635,
+          "contentWidthVar": "800px"
+        },
+        "chart": {
+          "overflowX": "auto",
+          "direction": "rtl",
+          "clientWidth": 635,
+          "scrollWidth": 808,
+          "delta": 173
+        },
+        "ticks": 4,
+        "bars": 17,
+        "tickTexts": [
+          "شهریور",
+          "مهر",
+          "آبان",
+          "آذر"
+        ],
+        "positions": [
+          {
+            "name": "load",
+            "chart": true,
+            "scrollLeft": 0,
+            "fromEnd": 173,
+            "ticksOutside": 2,
+            "barsOutside": 6,
+            "firstInside": false,
+            "lastInside": true,
+            "firstText": "شهریور",
+            "lastText": "آذر",
+            "firstLeft": -125,
+            "lastLeft": 647
+          },
+          {
+            "name": "max",
+            "chart": true,
+            "scrollLeft": 0,
+            "fromEnd": 173,
+            "ticksOutside": 2,
+            "barsOutside": 6,
+            "firstInside": false,
+            "lastInside": true,
+            "firstText": "شهریور",
+            "lastText": "آذر",
+            "firstLeft": -125,
+            "lastLeft": 647
+          },
+          {
+            "name": "min",
+            "chart": true,
+            "scrollLeft": -173,
+            "fromEnd": 346,
+            "ticksOutside": 1,
+            "barsOutside": 3,
+            "firstInside": true,
+            "lastInside": false,
+            "firstText": "شهریور",
+            "lastText": "آذر",
+            "firstLeft": 48,
+            "lastLeft": 820
+          },
+          {
+            "name": "restored",
+            "chart": true,
+            "scrollLeft": 0,
+            "fromEnd": 173,
+            "ticksOutside": 2,
+            "barsOutside": 6,
+            "firstInside": false,
+            "lastInside": true,
+            "firstText": "شهریور",
+            "lastText": "آذر",
+            "firstLeft": -125,
+            "lastLeft": 647
+          }
+        ],
+        "reveal": {
+          "to": -99999,
+          "scrollLeft": -173,
+          "shown": [
+            "شهریور",
+            "مهر",
+            "آبان"
+          ],
+          "hidden": [
+            "آذر"
+          ]
+        }
+      }
+    }
+  ],
+  "screenshots": [
+    "L03-nav-en.png",
+    "L03-nav-fa.png",
+    "L04-details-en.png",
+    "L04-details-fa.png",
+    "L05-context-en.png",
+    "L05-context-fa.png",
+    "L06-empty-fa.png",
+    "L07-error-fa.png",
+    "L08-grid-en.png",
+    "L08-grid-fa.png",
+    "L11-dialog-en.png",
+    "L11-dialog-fa.png",
+    "L12-gantt-en.png",
+    "L12-gantt-en-revealed.png",
+    "L12-gantt-fa.png",
+    "L12-gantt-fa-revealed.png"
+  ],
+  "shots": [
+    {
+      "name": "L05-context-en",
+      "selector": ".cp-context-menu-portal",
+      "region": "div.cp-context-menu cp-context-menu-portal",
+      "decision": "own-box",
+      "grew": 0,
+      "x": 71,
+      "y": 290,
+      "width": 244,
+      "height": 474
+    },
+    {
+      "name": "L05-context-fa",
+      "selector": ".cp-context-menu-portal",
+      "region": "div.cp-context-menu cp-context-menu-portal",
+      "decision": "own-box",
+      "grew": 0,
+      "x": 1030,
+      "y": 290,
+      "width": 244,
+      "height": 474
+    },
+    {
+      "name": "L06-empty-fa",
+      "selector": ".cp-empty",
+      "region": "div.",
+      "decision": "grown-to-ancestor",
+      "grew": 3,
+      "x": 39,
+      "y": 0,
+      "width": 348,
+      "height": 549
+    },
+    {
+      "name": "L07-error-fa",
+      "selector": ".cp-interchange-error, [data-details-form-message]:not(:empty), [data-interchange-import-status]:not(:empty), .cp-dialog-error",
+      "region": "div.",
+      "decision": "grown-to-ancestor",
+      "grew": 1,
+      "x": 39,
+      "y": 163,
+      "width": 348,
+      "height": 605
+    },
+    {
+      "name": "L11-dialog-en",
+      "selector": "dialog[open].cp-desktop-dialog[data-desktop-dialog=\"shortcuts\"]",
+      "region": "dialog.cp-desktop-dialog",
+      "decision": "own-box",
+      "grew": 0,
+      "x": 403,
+      "y": 77,
+      "width": 560,
+      "height": 614
+    },
+    {
+      "name": "L11-dialog-fa",
+      "selector": "dialog[open].cp-desktop-dialog[data-desktop-dialog=\"shortcuts\"]",
+      "region": "dialog.cp-desktop-dialog",
+      "decision": "own-box",
+      "grew": 0,
+      "x": 403,
+      "y": 77,
+      "width": 560,
+      "height": 614
+    },
+    {
+      "name": "L12-gantt-en",
+      "selector": "#cp-gantt .cp-gantt-board",
+      "region": "div.cp-gantt-board",
+      "decision": "own-box",
+      "grew": 0,
+      "x": 691,
+      "y": 198,
+      "width": 635,
+      "height": 339
+    },
+    {
+      "name": "L12-gantt-en-revealed",
+      "selector": "#cp-gantt .cp-gantt-board",
+      "region": "div.cp-gantt-board",
+      "decision": "own-box",
+      "grew": 0,
+      "x": 691,
+      "y": 198,
+      "width": 635,
+      "height": 339
+    },
+    {
+      "name": "L12-gantt-fa",
+      "selector": "#cp-gantt .cp-gantt-board",
+      "region": "div.cp-gantt-board",
+      "decision": "own-box",
+      "grew": 0,
+      "x": 40,
+      "y": 198,
+      "width": 635,
+      "height": 339
+    },
+    {
+      "name": "L12-gantt-fa-revealed",
+      "selector": "#cp-gantt .cp-gantt-board",
+      "region": "div.cp-gantt-board",
+      "decision": "own-box",
+      "grew": 0,
+      "x": 40,
+      "y": 198,
+      "width": 635,
+      "height": 339
+    }
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "counts": {
+    "scenarios": 12,
+    "passed": 11,
+    "failed": 1,
+    "locales": 10,
+    "rtlLocales": 2,
+    "observations": 9,
+    "screenshots": 16,
+    "exceptions": 0,
+    "consoleErrors": 0,
+    "apiFailures": 0
+  },
+  "servedBundle": {
+    "src": "/dist/main.bundle.js",
+    "url": "http://127.0.0.1:4309/dist/main.bundle.js",
+    "status": 200,
+    "bytes": 5457670,
+    "sha256": "1796bf045eb7fddd7a3de4161c425170580d2994a3b3ed1fe967d74093402e0b"
+  },
+  "foreignText": {
+    "previewBanner": {
+      "pattern": "[\\u0590-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]",
+      "hits": [
+        {
+          "tag": "span",
+          "cls": "fa",
+          "text": "پیش‌نمایش محلی — دادهٔ نمایشی — محیط تولید نیست"
+        }
+      ],
+      "total": 1,
+      "skipped": 0
+    },
+    "shell": {
+      "pattern": "[\\u0590-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]",
+      "hits": [],
+      "total": 0,
+      "skipped": 7
+    },
+    "grid": {
+      "pattern": "[\\u0590-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]",
+      "hits": [],
+      "total": 0,
+      "skipped": 0
+    },
+    "nav": {
+      "pattern": "[\\u0590-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]",
+      "hits": [],
+      "total": 0,
+      "skipped": 0
+    },
+    "details": {
+      "pattern": "[\\u0590-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]",
+      "hits": [],
+      "total": 0,
+      "skipped": 0
+    },
+    "dialog": {
+      "pattern": "[\\u0590-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]",
+      "hits": [],
+      "total": 0,
+      "skipped": 0
+    }
+  },
+  "harnessBanner": {
+    "present": true,
+    "direction": "rtl",
+    "unicodeBidi": "isolate",
+    "text": "پیش‌نمایش محلی — دادهٔ نمایشی — محیط تولید نیست"
+  },
+  "control": {
+    "tag": "select",
+    "value": "en",
+    "options": [
+      {
+        "value": "en",
+        "dir": "ltr",
+        "label": "English"
+      },
+      {
+        "value": "fa",
+        "dir": "rtl",
+        "label": "فارسی"
+      },
+      {
+        "value": "de",
+        "dir": "ltr",
+        "label": "Deutsch"
+      },
+      {
+        "value": "zh",
+        "dir": "ltr",
+        "label": "中文"
+      },
+      {
+        "value": "ar",
+        "dir": "rtl",
+        "label": "العربية"
+      },
+      {
+        "value": "fr",
+        "dir": "ltr",
+        "label": "Français"
+      },
+      {
+        "value": "ja",
+        "dir": "ltr",
+        "label": "日本語"
+      },
+      {
+        "value": "ko",
+        "dir": "ltr",
+        "label": "한국어"
+      },
+      {
+        "value": "ru",
+        "dir": "ltr",
+        "label": "Русский"
+      },
+      {
+        "value": "tr",
+        "dir": "ltr",
+        "label": "Türkçe"
+      }
+    ]
+  }
+}

@@ -1673,3 +1673,388 @@ missing part. The same banner-reservation shape is still unscoped on the demo sh
 (`body:has(#cubi-preview-banner) .cp-vd`, beside this fix in styles.css); no print path crosses that
 shell, so this unit names it rather than changing a surface it does not witness. Nothing here shows a
 physical printer: the sheets are the ones Chrome's print pass renders.
+
+## CB-31 — File > Page Setup: the Options tab, and the repaint the shell had to admit it held
+
+Help's Page Setup dialog has a fifth tab, and it is the one that decides what reaches the paper: the
+Options tab (`pages.txt:33649-33682`) carries "Timescale Start", "Timescale Finish", the seven "Print"
+marks — Activity Table, All Columns, Grid Lines, Gantt Chart, Profile, Resource/Activity Usage
+Spreadsheet, Trace Logic — and, under "Page Settings", "Break Page Every Group". The topic opens by
+saying "The available options on this tab vary according to the current view displayed when you select
+the Page Setup option" (`:33650-33651`), and each of the last three marks repeats that condition for
+itself (`:33665-33666`, `:33667-33670`, `:33674-33675`). CB-29 shipped Page and Margins, CB-30 Header and
+Footer; CB-31 ships Options, so the dialog is the five tabs Help documents, listed that way at `:33753`
+with the note that the tab is "not available for Reports".
+
+Nothing about the print rules moved into CSS strings. `pageSetupCss` is byte-identical to CB-29's —
+pinned by a test that hashes it against the default contract — because the downloaded report renders
+through that rule and its generated DOM carries no Options markup. The whole feature is instead
+render-time stamps on the DOM the print pass already reads (`data-print-include`,
+`data-cubi-print-grid`, `data-cubi-print-break-groups`, `data-print-group-break`,
+`data-print-break-before`, `.cp-print-only-column`) plus the `@media print` rules in `styles.css` keyed
+on them, and `ui-layout.test.ts` pins those attribute names on the CSS side while
+`workspace-view.test.ts` pins the emitter, so a rename on either side fails a test rather than quietly
+printing the wrong page.
+
+Three defects surfaced while building it, each by running something rather than reading it. The
+marks block sat below the group-row map that consumes it, so the first real render threw
+"Cannot access 'printGroupBreak' before initialization" — `tsc -p tsconfig.test.json` type-checks a
+closure body without executing it, so the compiler was green and the page was not. `dayCeilMs` added a
+fixed 86 400 000 ms to a local midnight, which is not the last millisecond of a day across a
+daylight-saving transition; it now reaches the next day's floor minus one, and a named test carries the
+reason. And editing `styles.css` without `public/styles.css` failed two byte-identity tests, because the
+published copy is pinned against the source — the fix is a copy and a `cmp`, not a relaxed test.
+
+The witness found two of its own. Run 1 (free RAM 1878 MB) failed S2 on a stale expectation: it still
+listed four panels after the Options panel shipped, and the live DOM the run itself recorded was right
+(`[{"page":true},{"margins":false},{"header":true},{"footer":true},{"options":true}]`). Run 3 (free RAM
+1576 MB) failed S15 with "profile availability note is false", and the product was again innocent: the
+preview page runs in Persian, and `pageSetupOptionsPanel` renders that note through
+`t(locale, "not available in the current view", "در نمای فعلی در دسترس نیست")`
+(`workspace-dialogs.ts:1623-1625`), so the scenario was comparing an English literal against a Persian
+sentence. Both reads now judge the seam instead of the wording — the note by the
+`.cp-dialog-availability-note` element with non-empty text, the read-out against its own
+`data-full-text` attribute — which is the stronger of the two claims, because a future wording change in
+either language still has to keep the seams.
+
+The fourth finding is the one worth reading twice, and it began as a red S9 in run 2 (free RAM 2324 MB):
+"the shell parked 2 repaint(s) and replayed 0: the held render was lost". The park is CB-29's mechanism —
+while a pointer is held inside the Page Setup dialog, a render nobody asked for is held back so the
+control under the finger survives (`workspace-desktop-shell.ts:2256-2264`). The release then queues a
+0 ms timer to replay it. Chrome dispatches input ahead of timers, so the click that the same release
+produces usually runs first: it is a user-driven render, it is not carried, it paints, and line 2265
+drops the now-moot pending state — without touching the `flushed` counter. The two orders were both on
+record in the artifacts: run 9 measured pointer-up 21167 with the replay at 21202 and the click render at
+21779; run 2 measured pointer-up 39609 with the click render at 39731 and no replay. The person got the
+same page either way — the tab switched, the typed 9 mm survived, the read's date reached the status bar —
+so the assertion was failing on which task won a race rather than on anything a user can observe. The fix
+is not to soften it: the shell now reports the second resolution as `data-desktop-superseded-renders`
+(`noteShellRender` gained the kind), the scenario requires the park to be counted as replayed **or**
+overtaken, and a hold with neither still fails. `src/workspace-desktop-park.test.ts` picks the order the
+browser cannot: park-then-replay, park-then-overtake, and the negative control where the host leaves the
+document so the repaint is genuinely lost with neither counter moving. Deleting the new counter fails the
+middle test by name ("the parked repaint is marked as overtaken"), which is how the pin was shown not to
+be decorative.
+
+Runs 4 and 5 found two more, and neither was in the product. Run 4 (free RAM 2534 MB) failed S15 on the
+comparison I had just written to replace the English literal: the Options read-out is not a phrase but a
+composed line — `<start> → <finish> · <marks> · <breaks>` — so demanding `text === data-full-text` could
+never hold for an untouched record. The recorded text was right, `کل مقیاس زمانی → کل مقیاس زمانی · نشانه‌های پیش‌فرض · بدون شکست گروهی`, which is the full
+timescale on both sides with the shipped marks and no group breaks; the assertion now rebuilds that
+composition from the element's own `data-full-text`, `data-moved-none` and `data-breaks-off` words and
+requires an exact match. S16 gained the half that was missing: after clearing the mark the live path (the
+dialog's input/change listener calling `syncPageSetupReadouts`, which the server-rendered line never
+exercises) replaces "shipped marks" with the mark's own label and the element's `data-off-text`, and the
+line returns to the shipped composition when the mark is restored. Run 5 (free RAM 2141 MB) then failed
+S16 with `sight: "missing"` rather than `"none"`: the scenario had been asserting that a print rule hides
+the sight-lines layer without ever establishing that the layer exists. `.cp-gantt-sight-lines` is emitted
+only while the Gantt sight-line preference is on (`workspace-view.ts:6232-6242`) and that preference ships
+off (`workspace-presentation.ts:479`), so runs 1-4 measured a layer an earlier unit had switched on in the
+preview database. S16 now lights it through the Bars dialog, waits for the render, and puts the preference
+back at the end — and run 5 is void on its own terms besides: it launched on `ad9a0bb02` while the tree had
+already merged main to `b69911afc`, and the artifact's `gitHead`/`testedCodeSha` agreement check refused it.
+
+S17 took three rounds of its own, and the first two were not the scenario's fault. Runs 6 and 7 (free RAM
+2381 and 1962 MB) printed 2 sheets with all seven groups on sheet 0 while every input was already correct —
+14 `data-print-group-break="first"` rows, computed `break-before: page`, the workspace stamp present. A
+probe against the live served page (session script `cb31-break-probe.mjs`, results in
+`cb31-break-probe.json`) settled it by injection: with the product CSS the marked print holds 2 sheets,
+and with one extra rule releasing the boxes between the sheet and the rows it holds 7, one per group. The
+chain is `.cp-p6-workspace → .cp-p6-shell → .cp-p6-body → .cp-main → .cp-p6-primary → .cp-p6-split →
+#cp-activity-grid → .cp-table-wrap`, each of them a screen scroller with `overflow: hidden` and a
+viewport-derived height, and a clipped box cannot fragment however the row is marked. `styles.css` now
+releases `overflow`, `height` and `max-height` for print only and only under
+`#workspace[data-cubi-print-break-groups]`, so CB-29/30's witnessed band geometry and any print without the
+mark keep the layout they were measured on; `display` is deliberately untouched, because
+`.cp-p6 .cp-p6-workspace[data-active-menu="schedule"] .cp-p6-split { display: grid !important }` means a
+release that out-shouts it restacks the panes and moves the board onto the table's first sheet — candidate
+C in the probe did exactly that. `ui-layout.test.ts` pins the chain box by box and the `display` ban, and
+deleting the rule fails the test by name.
+
+Run 8 (free 1591 MB) then showed 7 sheets and failed S17 for a smaller reason: two groups were located by
+strings that appear on no sheet. `groupPrintTokens` had taken the longest cell that the DOM reported as
+unclipped, but the printed table is A4 landscape wide rather than the 1424 px viewport wide, and
+`Emulation.setEmulatedMedia` does not resize the viewport — "Riverside Pump Station Upgrade" and
+"Commissioning and handover" reach the paper as "…1side Pump Station Upgrade…" and "…6mmissioning and
+handover…". Tokens are now validated against the paper: the scenario prints the control first (Gantt
+cleared, Break Page Every Group at its shipped off state), keeps only candidates that sheet carries exactly
+once, and judges the marked print against those. Selecting off the control rather than off the marked print
+keeps the choice independent of the claim, and the sheet-count bound `sheets >= carriers.inTable` plus the
+control's own flow mean the map is not the only thing holding the scenario up. Run 9 (free 1658 MB)
+caught the last seam: cutting group segments at `[data-print-group-break]` returns nothing in the control
+state, because that attribute is the very thing under test — segments now start at `tr.cp-p6-wbs-band`,
+which `workspace-view.ts:5695` and `:5776` emit in both states.
+
+Run 10 (free 2372 MB) took S17 green and then met the same class of trap in S18, on its first execution:
+`print-only column "پایان واقعی" printed on 0 sheet(s) with the mark on`. The column was on the page — the
+header cell, its `data-column-id`, and the screen `display: none` all read correctly — but the *sheet* never
+carries that string, because Chrome writes RTL text as Arabic presentation forms and `e2e/pdf-text.mjs`
+recovers codepoints that are not the DOM's. Any paper search for a localized label is void in this locale,
+which is the print-side twin of the S15 lesson. `2268ae854` moved the claim to content that paper can answer
+for: S18 now prints the unmarked document first, reads the print-only columns' cell values under the mark,
+keeps the Latin-or-numeric ones the unmarked sheets do not carry, and requires each to reach at least one
+marked sheet and none unmarked. `printSheets` returns `sheetTexts` so that judgement happens against the
+paper rather than against an assumption, and the scenario's note records headers, ids, cell count and both
+sheet counts alongside the values.
+
+Runs 11 to 14 then had to get S18's *claim* right, twice for two different reasons. Run 11 failed it at 2 of
+7 columns, and the geometry recorded beside the failure said why: the table still carried its screen
+`width: max-content` with `table-layout: fixed`, `1093 px table in a 530 px window of 1093 px scrollWidth (visible/visible)`, and the split track handed it half an A4
+landscape sheet. `889cb81e1` added a print-only release keyed entirely on `#workspace:has(.cp-print-only-column)`
+— the same box-chain the group break needed, and equally inert without the mark — so CB-29/30's band geometry
+stays on the layout it was witnessed on. Run 12 then failed a *different* scenario for a reason no assertion
+could have predicted: the same band token read `2026-12-14` in run 11's byte-identical print and
+`2026 U+E068 12 U+E068 14` in run 12's, because Chrome can write a hyphen as a glyph id the font's ToUnicode map
+does not name. `a2421f0f3` made the matcher tolerant in exactly one direction: a token counts when its alphanumeric
+groups appear in order with at most three unmapped characters where the token has a separator, it needs at
+least two groups and six alphanumerics, and the scenario's own control print has to score zero under the same
+matcher — which is what stops the tolerance from measuring the layout instead of the header. Run 13 cleared
+S1–S17 and left S18 on one column, `activity.type`, whose cell read `Ta k Dependent`; `d73e0a5f0` records the
+codepoints, markup and clip state of a cell before any judgement and lets a column be credited through a Latin
+word unique to it that the control paper does not carry, with value hits and word hits counted separately. The
+rule was controlled offline against run 13's own PDFs first (7 assertions, 4 of them negatives: a value the
+control already prints is refused, a column with neither value nor word still fails, a word two columns share
+is dropped), because a fallback that accepts anything is worse than a red run. Run 14 came back 19 of 19 pass on
+`d73e0a5f0`, 0 exceptions, 0 console errors, 0 API failures, and its artifact is what the register rows and the
+evidence directory first carried.
+
+Run 15 exists because main moved underneath that evidence. `14f229382` (TRK-003, the Resource Explorer) landed
+four files this branch also touches — both `styles.css` copies and `help-topic-verdicts.tsv` together with
+`help-coverage-matrix.tsv` — and the stylesheets are not incidental here: the witness pins the served CSS by byte
+count and sha256, and main added 57 lines to each copy. The merge is `b5d7692d8` and its tree equals the
+`merge-tree` prediction exactly, so every file CB-31 owns stays byte-identical to the tree run 14 tested while
+everything else is main's. Because the printed page renders through a stylesheet that changed size, the Options
+claims were re-measured on the merged head rather than carried: `npm run build` to `1796bf045eb7fddd`, then the
+run recorded below.
+
+One disclosure belongs with that last number rather than under it. Run 14's new per-cell note sampled the first
+`.cp-print-only-column` node of each column, and the grid's first row is one it leaves empty, so all sixteen
+entries recorded no codepoints and a zero box — a vacuous diagnostic, not a finding. `0bd63fff0` changed the
+sampler to take the first populated cell and to report how many cells of the column were empty; no assertion
+moved, and the change was proven before it was relied on: the sliced in-page script executed against a stub DOM
+(empty first row, so `empty=1, of=2, row=A110/task`, non-empty codes), and run 15 then executed it inside a real
+witness — 16 columns sampled, 15 of them a populated cell, `activity.primary_resource_id` alone reporting 21 of 21
+empty because it genuinely holds no values.
+
+Run 15 also falsified the explanation this draft carried for the dependency-type token, so the correction is what
+belongs in the record. The wording called `Ta k Dependent` "an unreproduced transient in that page instance". The
+mangled token simply recurs: run 14 wrote it as the column's value while its cell sample was still the empty first
+row, and run 15 wrote the same token (`54 61 20 6B 20 44…`) beside a populated cell sample of the same column
+reading `Task Dependent` (`54 61 73 6B 20 44…`) — the disagreement sits inside one artifact on the identical
+script, head-merged bundles and page, in both runs. "Transient" was therefore wrong, and so was the
+freeblock-residue story attached to it. What is established is narrower and is stated as far as it goes: a live
+re-read of that column after run 15 (same served build, fingerprint `a2a1f09b72547cfb`) enumerated all 21 cells —
+14 populated, 7 empty, which is the artifact's own `empty 7 of 21` — and every populated cell read
+`Task Dependent`, with no cell holding the other spelling. So the mangled token is attributable neither to another
+row, nor to the preview database, nor to the printed sheet, and its cause stays open; it is recorded as open here
+and in the register row instead of explained away.
+
+Nothing in the S18 claim depends on it, and the paper is why — read off the committed PDFs rather than argued. The
+word `Task` occurs 0 times across all 21 sheets of the 8 documents this run printed (0 on the marked All Columns
+print, 0 on the unmarked control), while `Dependent` occurs 14 times in the marked document — 12 on one sheet, 2 on
+the other — and 0 times on the unmarked control. Chrome writes that column's leading word as glyph ids the text
+layer never maps, so no two-word value token of it is matchable on paper in either spelling: the column is credited
+through its word, which is the weaker of the two forms, and the artifact keeps the value and word counts apart for
+exactly that reason.
+
+Run 15 of contract `cubi-page-setup-v26.v3` witnessed head `b5d7692d8` — CB-31's branch with main
+merged four times, `f7aa8d4d4` at `b69911afc`, `c8352907c` at `b830e31a5` and `0f079b06e` at `fe33d2811` with zero
+overlapping files each time, then `14f229382` at `b5d7692d8` where four files meet (both stylesheets and two
+register rows, none of them inside a hunk CB-31 wrote) — launched with 2390 MB free against a 1500 MB floor and finished with 2575 MB, 19 of 19 scenarios pass and 0 fail, 5/5 bundles served at fingerprint a2a1f09b72547cfb with every disk hash equal to the hash the page was served (styles.css 541883 bytes, 0e10a4ae3a905759…), 0 exceptions, 0 console errors and 0 API failures. S15 reads the tab as Help describes it — activityTable, allColumns, gridLines, ganttChart
+available for this layout (table plus Gantt on top, details below) and profile, spreadsheet, traceLogic hidden, disabled
+on *both* the visible checkbox and its hidden `value="off"` pair, and submitting nothing, because a disabled
+pair that still submitted would write a stored mark away when the view merely changed. S16 lights
+7 sight lines (the preference was false before the scenario touched it),
+clears Grid Lines and measures the layout the print pass consumes (`.cp-gantt-grid` and
+`.cp-gantt-sight-lines` at display none/none, the table's own cell rules turned to
+rgba(0, 0, 0, 0) and rgba(0, 0, 0, 0), and the stamp gone once the mark returns); the read-out followed the control
+while the dialog was still open, reading کل مقیاس زمانی → کل مقیاس زمانی · خطوط شبکه‌ای: خاموش · بدون شکست گروهی. S17 prints the same document twice:
+2 sheet(s) with Break Page Every Group at its shipped off state, groups sharing sheets,
+and 7 sheets with it ticked, holding 6 located groups one per sheet in document
+order — sheets 1, 2, 3, 4, 5, 6 = Project management=Project management, Civil works=Site utilities diversion, Procurement=Structural steel procurement, Envelope works=Envelope mock-up approval, MEP works=Commissioning, Commissioning and handover=QA/QC and handover. 41 candidate strings were offered and
+Riverside Pump Station Upgrade had to be rejected because the unmarked sheet does not carry it exactly once. The marked
+print's own carriers are 7 in the table of 14 marked rows at `break-before: page`, with the released boxes
+reading visible h465px/463 / visible h536.109px/536 / visible h521px/521. S18 marks All Columns: 16 registry columns the layout does not carry
+appear as 336 `.cp-print-only-column` cells that are `display:none` on screen, and of the
+7 columns offering a value the unmarked print does not hold, 7 reach the marked sheet —
+activity.actual_finish=2026-09-24|2026-09-30; activity.late_finish=2026-10-08|2026-12-03; activity.late_start=2026-10-08; activity.leveling_priority=Normal; activity.status=Completed|Not Started|In Progre; activity.status_code=Active|Planned; activity.type=Ta k Dependent. The two credit forms are kept apart in the record: 11 of
+12 value tokens landed as the cell's own string and 1 column is credited
+through its word, so the forms read activity.actual_finish: value 2026-09-24; activity.late_finish: value 2026-10-08; activity.late_start: value 2026-10-08; activity.leveling_priority: value Normal; activity.status: value Completed; activity.status_code: value Active; activity.type: word Dependent. The word form is needed because the sheet text fuses
+neighbouring cells (`CompletedActive`, `DependentA`) and the dependency type's first word falls across the bidi
+reorder, so its two-word value appears on no sheet whatever the DOM holds. S19 sets a Timescale window: the printed
+board and the screen board carry the same 14 rows — the window bounds the printed date range, not
+the rows, exactly as `:33650-33651` and `:33654-33658` put it — with 13 bars repositioned
+against the clipped scale, and under print media the screen layer is `display:none` while the
+printed layer is `display:block` with its own toolbar at `display:none`. Clearing the
+bounds leaves one board again. The sheets behind S17/S18 are sha256-pinned in the artifact (cb31-break-clear.pdf f10b3ad06679, 2 sheets, 403671 bytes; cb31-break-groups.pdf 0f784237499b, 7 sheets, 435472 bytes; cb31-all-columns-off.pdf c3425ae64685, 2 sheets, 501801 bytes; cb31-all-columns-on.pdf 4cadfce2521f, 2 sheets, 667409 bytes).
+
+2252 pass / 0 fail on b5d7692d8eea, plus the preview-server suite 16 pass / 0 fail, exit 0 (launched with 2599 MB free, ended with 2278 MB)
+
+What CB-31 does not close, stated with both sides. Help disables "Break Page Every Group" "if the layout
+you are trying to print has page breaks defined by grouping band" (`:33681-33682`). CUBI's grouping model
+has no such property — no page-break-by-grouping field exists in `apps/web/src/p6-field-layout-foundation.ts`
+or under `src/construction_pm/` — so the panel prints the condition as a note under an enabled box instead
+of greying it (`workspace-dialogs.ts:1650-1654`). Fixing it forward means carrying the property through
+the service and the layout model, threading it into `pageSetupPrintAvailability`, and migrating the
+layouts that would then change behaviour; keeping the note leaves register row 92 labelled by that
+divergence rather than by a missing behaviour. The label is a proposal: row 92 stays `PARTIAL` until the owner's
+call closes it either way, because self-granting the divergence label would rewrite the claim rather than
+implement it. Row 93, File > Print Setup (`:5320-5325`), stays GAP on its own terms — printer selection has no
+CUBI surface, since `print.print-setup` routes to `command:file.print` and hands the page to the browser's
+dialog; no CB-31 work changed that, and nothing here shows a physical printer: the sheets are the ones
+Chrome's print pass renders. `help-topic-verdicts.tsv` row 77 also carried a wrong cross-reference (it
+named `print.page-setup` as the print-side GAP row, which is Page Setup, witnessed at row 92); the wording
+is corrected and the GAP verdict stands on the reflection report's own absence.
+
+## CB-33 — The register claimed four shipped features did not exist (2026-12-14)
+
+CB-31 closed at `8dd45cd83` and the next queued unit was CB-32 (ENG-KEY-K023, Edit > Dissolve). Probing
+that endpoint — `POST /api/projects/PRJ-FUNDRPS-01/p6/activities/ACT-MISSING-CB32/dissolve` on the
+line's own preview at 127.0.0.1:4226, with a deliberately nonexistent activity id so nothing could be
+mutated — answered `404 ROUTE_NOT_FOUND` after an authenticated `/preview/login`, and the reason is in
+code line 3 owns: `http/dissolve_routes.py` mounts through `production_composition.py:1260-1315` but
+returns `501 NOT_IMPLEMENTED` and its `owns()` wants a three-segment `/p6/activities/<id>/dissolve`.
+Recording K023 needs a catalogue change, so it waits for its own unit. What did not wait is what the
+probe exposed on the way: the parity registers assert absences that this tree ships.
+
+The sweep was exact-id, not substring. An earlier substring pass listed 23 GAP/PARTIAL rows whose ids
+appear anywhere in the shell, and it was thrown out — it matched shared prefixes like `nav.cost` and
+proved nothing. Requiring the row's proposed command id to appear quoted in
+`workspace-toolbar-registry.ts`, `workspace-desktop-shell.ts`, `main.ts`, `workspace-view.ts` or
+`workspace-dialogs.ts` left 8 candidates; reading each against Help, the code, the tests and the
+committed witness set killed four of them (Dissolve is CB-32's blocked half; Resource/Project Codes are
+disabled on a genuinely missing dictionary contract; Print Setup stays GAP on printer selection, exactly
+as row 93 now says) and confirmed four.
+
+`toolbar-verdicts.tsv` rows 104, 118, 123 and 124 all said GAP. What the tree holds:
+
+- **Check Schedule** — `workspace-dialogs.ts:1314-1427` renders Help p.34's sheet complete: the three
+  tab pages, per-analysis enable plus Target %, Use Check Schedule parameters from, Save Report To,
+  Overwrite existing, and Cancel/Save/Check Schedule/Default/Help. Six of Help's 17 percentage analyses
+  evaluate (`workspace-schedule-check.ts:53-106`); the other 11 are named in a Not-offered fieldset
+  (`:114-117`). The committed witness is `schedule-check-v26-2026-12-07/schedule-check-v26.json`:
+  6 pass / 0 fail, 0 exceptions, a real `POST /api/v1/schedule/query` answered 200, and a graded CSV on
+  disk. It carries to this head by blob identity, not by assumption: `workspace-schedule-check.ts` is
+  `b5c9ffb0b0ee…` on both heads, `apps/web/e2e/schedule-check-v26.mjs` is `0b3f78b911ea…` on both, and
+  the `scheduleCheckDialogMarkup` body is byte-identical at 9 603 characters even though 13 commits
+  touched `workspace-dialogs.ts` after the run.
+- **Global Change**, and with it the sixteen `11 Tools / Global Change` rows of
+  `help-topic-verdicts.tsv` (register rows 37-52), which each asserted that no model, store, route,
+  editor, preview or evaluator exists. The engine, the specification document, both route families, both
+  stores and the register window are all in the tree, and line 1's bundle
+  `docs/workspace/evidence/util-001-global-change-postgres-2026-12-09/summary.md` already carries the
+  functional proof: 8 live PostgreSQL tests (preview 5 matched / 5 affected → apply → `before=4` /
+  `after=6` re-read on a second connection, a refused boundary leaving no run, idempotent replay, spent
+  token / stale row / expired window, cross-tenant isolation, register round-trip) and 222
+  `tests/test_global_change_*` passed. Those rows now read MATCH on edit/rearrange/delete-statement/
+  delete-specification and PARTIAL or GAP where a documented operand really is missing.
+- **Apply Actuals** — the window (`workspace-apply-actuals.ts`) over `p6-apply-actuals.v1`
+  (`apply_actuals-api.ts:39`, both recalculation modes offered from the server's own catalogue at
+  `:264`), `http/apply_actuals_routes.py`, and the period-actual repository PRO-002 landed in #2330.
+- **Set Default Project** — registry `:225`, chord `p` at `workspace-desktop-shell.ts:847`, handler
+  `main.ts:3008-3019`, pinned by `workspace-desktop-shell.test.ts:586-590`.
+
+Two engine facts came out of reading the code rather than the registers, and both are now written where
+the owning layer will find them. A blank-field search cannot work today: a stored `NULL` answers no
+operator because `_matches` returns false before the operator table is consulted
+(`global_change_api.py:295-298`), and Help's `" "` operand is refused as an empty needle (`:497-505`),
+so row 43 stays GAP on the mechanism instead of on a claimed absence. And Check Schedule's sheet neither
+offers nor names Help's three dangling-activity ignore modifiers, which is a disclosure gap in this
+line's own dialog, queued with the 11 analyses that need rules from the schedule engine.
+
+Verification on `8dd45cd83`: targeted `tsx --test` over `workspace-schedule-check`,
+`workspace-global-changes`, `workspace-apply-actuals`, `workspace-desktop-shell`,
+`workspace-desktop-hotkeys` = **121 pass / 0 fail, exit 0**. `build-toolbar-parity.mjs --check` →
+*toolbar parity matches the register: 139 Help rows, 139 verdicts*, distribution now MATCH 80, PARTIAL
+23, GAP 20, ENTERPRISE_SCOPE 7, DOCUMENTED_DIVERGENCE 5, P6_DESKTOP_ONLY 4 (the 4 moved rows are the
+only change from CB-31's 80/19/24). `build-help-coverage-matrix.mjs --check` → *coverage ledger matches
+its inputs: 974 Help topics*, AREA_REVIEWED 699, AUDITED_ROW 211, OUT_OF_SCOPE 64. Both ledgers were
+regenerated by their tools, never hand-written.
+
+No TypeScript source changed in this unit, so no bundle was rebuilt — and no browser was launched: free
+physical memory measured 1 166 MB, under the 1 500 MB witness floor, so the browser half of these
+claims rests on the committed artifacts named above plus the blob-identity carry, and a fresh
+schedule-check witness on this head is queued for the next RAM window. One vocabulary note for the next
+reader: `BLOCKED` is not a legal status — `build-toolbar-parity.mjs:257` accepts only MATCH, PARTIAL,
+MENU_ONLY, ENTERPRISE_SCOPE, P6_DESKTOP_ONLY, DOCUMENTED_DIVERGENCE and GAP — so a blocked unit is
+recorded as GAP with its measured cause and the owning layer, which is how CB-32 will be written.
+
+## CB-32 — Edit > Dissolve: the shell says Help's command, and the route that swallows it is measured (2026-12-14)
+
+CB-33 landed the register correction and this unit took the dissolve half. The first thing it needed was
+a real reachability result rather than a reading of `owns()`, because a static read says "the mount
+exists at `production_composition.py:1263`" and stops there. An in-process probe of the served
+composition — building the app the way `production_composition` builds it and asking the dispatcher about
+each candidate path, so nothing was written and no server had to be booted — produced three numbers:
+
+- `/api/projects/PRJ%20RPS%2F01/p6/activities/A%20130%2F1/dissolve`, the canonical project-scoped shape
+  that `_parse_scope` (`global_change_routes.py:503-520`) defines and every sibling contract uses, is not
+  owned: `ProjectLifecycleWsgiApp._dispatch` (`http/wsgi.py:163-171`) hands each `extra_routes` family the
+  full request path, and `dissolve_routes.py:35-38` matches only paths that *begin* with
+  `/p6/activities/`, so the answer is `owns=false`, `handle=null`.
+- `/p6/activities/<id>/dissolve` — the shape the family actually owns, which no client emits — answers
+  404 through the served router.
+- `/p6/activities/dissolve` answers 501.
+
+So the engine is not missing and never was. `activity_dissolve_api.py` ships on main with
+`tests/test_activity_dissolve.py`, mounted at `production_composition.py:1263` and `:1315`, landed in
+`d42b7341f`. Three register rows still asserted the opposite: `toolbar-verdicts.tsv` line 58 ("no command
+that performs both"), `help-topic-verdicts.tsv` line 144 ("No dissolve command exists"), and
+`build-key-matrix.mjs`'s K023 block, which cited a draft PR #2352 that does not exist. The existing
+strings in the shell were also wrong in the same direction — the disabled reason told the user the
+*server* had no contract, which the probe disproves.
+
+A third defect surfaced while reading the engine against Help: `pages.txt:11328-11331` says lag is removed
+by default and that with Retain lag "the lag from the predecessor relationship is added to the lag from
+the successor relationship". The engine copies the successor's lag onto every rejoined relationship
+instead, and no test covers either rule. That is line 3's half, so it is recorded in K023's `ask` rather
+than quietly fixed from this side, along with the fact that Help's Retain lag checkbox has no CUBI surface
+yet.
+
+What this unit ships is the client half and the honest shell. `apps/web/src/activity-dissolve.ts` is the
+contract that waits for the route: the canonical escaped path, the request body
+(`contract_version`/`expected_revision`/`idempotency_key`/`retain_lag`), Help's refusal matrix
+(`NO_ACTIVITY`/`NO_PREDECESSOR`/`NO_SUCCESSOR`, `pages.txt:11287-11288`), the rejoin type math
+(first half from the predecessor link, second from the successor link, `:11283-11300`), and the lag rules
+(`:11328-11331`). Its 6 tests reproduce Help's worked example at `:11312-11321` exactly — five links in,
+`A-C SF, A-D SS, A-E SF, A-F SS` out, all five removed — and the lag pair `C 5d, D 3.5d` under Retain lag.
+Two of my own expectations were wrong before the module was believed: I had written `A-C FS` for the
+SF+FF pair and `SS` for the SS+SF pair; the module was right and the tests were corrected, not the reverse.
+
+In the shell, every shipped string now states Help's semantics (`workspace-toolbar-registry.ts:142`,
+`workspace-desktop-shell.ts:698` and the toolbar title at `:1711`, `workspace-view.ts:5448`), the command
+is scoped to the schedule window alone to match Help's Activities column (`workspace-toolbar-registry.ts:288`
+and the regenerated `cubi-command-register.tsv` line 52, which flipped `schedule+wbs` to `schedule`), the
+context row names the missing half before it names the server
+(`workspace-view.ts:5452-5453` plus `dissolveContextReason` at `:5463`), and the Help link moved off the
+WBS page onto the Relationships surface (`workspace-command-help.ts:52`). Nothing was removed or simplified:
+the row stays disabled, because the route does not answer.
+
+Register work came with a trap worth recording. A full `build-key-matrix.mjs` regeneration rewrites 136 of
+136 rows: this tree has no `stage41/en-cascades.json`, so every runtime column degrades to "no runtime
+menu block for this access key and persona" and rows other lines witnessed in the browser flip VERIFIED →
+FAILED. The committed ledger was therefore spliced, not regenerated — `evidence_basis` and `divergence`
+replaced from the generator's own output for ENG-KEY-K023 only, leaving the cascade cells byte-identical
+(1 changed row in the TSV, 1 in the MD; the observed-result cell still carries
+`menu opened by Alt+E: yes / row on O: edit.dissolve (disabled)`). `scan-shortcut-catalogue.mjs` was
+regenerated properly: 26 rows changed and all 26 differ only in the `line` column, verified cell by cell,
+and `--check` went from exit 1 to `CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS`. Derived ledgers
+after the verdict edits: `help-toolbar-parity.tsv` 1 row, `help-coverage-matrix.tsv` 2 rows, every changed
+line naming dissolve; both `--check` guards pass (139 toolbar rows / 139 verdicts, 974 Help topics);
+`CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md` regenerated empty-diff again and was restored.
+
+Gates on this tree, with the files each covers: `tsc --noEmit` exit 0 after one real defect was fixed — my
+test helper was typed `typeof lonely`, which rejects a `WorkspaceState` whose `selectedActivityId` is
+nullable, so the suite passed under tsx while CI would have gone red. Disjoint tsx runs: 26 tests
+(`activity-dissolve`, `workspace-command-help`, `workspace-toolbar-rails`) and 229 tests
+(`workspace-view`, `workspace-desktop-shell`, `workspace-desktop-hotkeys`) → 255 pass, 0 fail; the view
+suite alone re-run after the type fix is 144/144. No `.py` file is in this diff, so the Python suite is
+carried from the base under the file-intersection rule, and the RAM-gated browser witness stays queued
+with the schedule-check one (free physical memory measured 808 MB against a 1 500 MB floor).
+
+Cross-line boundary, verified rather than remembered: PR #2355 is open, base `main`, head `25eedc3e9`,
+8 files, +1358/−0, last updated 2026-12-09 — that is line 3's route registration for dissolve and
+fill-down, and this unit does not duplicate it. K023 stays BLOCKED / `BLOCKED_WRITE_CONTRACT` until that
+PR lands and the engine's lag rule reaches `pages.txt:11328-11331`; the toolbar and topic rows stay GAP
+with the same cause and owner named.
+

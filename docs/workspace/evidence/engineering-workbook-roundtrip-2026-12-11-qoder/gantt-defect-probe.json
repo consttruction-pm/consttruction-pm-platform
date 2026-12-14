@@ -1,0 +1,333 @@
+{
+ "schema": "cubi-gantt-bar-defect-probe.v1",
+ "generated_at": "2026-12-11T16:50:48.411707+00:00",
+ "purpose": "Locate the INVALID_GANTT_DATA failure seen on /app?project=CUBI-REF-003 and decide whether it belongs to the workbook unit measured by this evidence bundle.",
+ "environment": {
+  "repository_head": "b26cc97fa",
+  "working_tree": "the same uncommitted increment described in gates.md",
+  "runtime": "python -m construction_pm.preview.server on 127.0.0.1:4179 (detached pid 10592)",
+  "database": "copy of .preview/cubi-preview.sqlite3 taken before this probe; the served database was never the shared preview store",
+  "identity": "preview-admin (POST /preview/login role=admin next=/workbench/)",
+  "read_route": "GET /api/v2/workspace/control-room/read",
+  "read_route_headers": [
+   "X-Tenant-Id",
+   "X-Project-Id",
+   "X-Project-Revision"
+  ]
+ },
+ "project_scan": {
+  "route": "/api/v2/workspace/control-room/read",
+  "projects": [
+   {
+    "project_id": "CUBI-REF-001",
+    "name": "South Caspian Petrochemical Complex Expansion",
+    "revision": "1",
+    "http_status": 200,
+    "activities": 180,
+    "with_gantt": 180,
+    "inverted_bar_count": 0,
+    "inverted_bars": [],
+    "other_validation_failures": [],
+    "would_throw_INVALID_GANTT_DATA": false
+   },
+   {
+    "project_id": "CUBI-REF-002",
+    "name": "Regional Water Treatment & Transmission Program",
+    "revision": "1",
+    "http_status": 200,
+    "activities": 180,
+    "with_gantt": 180,
+    "inverted_bar_count": 0,
+    "inverted_bars": [],
+    "other_validation_failures": [],
+    "would_throw_INVALID_GANTT_DATA": false
+   },
+   {
+    "project_id": "CUBI-REF-003",
+    "name": "Advanced Materials Manufacturing Facility",
+    "revision": "1",
+    "http_status": 200,
+    "activities": 180,
+    "with_gantt": 180,
+    "inverted_bar_count": 2,
+    "inverted_bars": [
+     {
+      "id": "CUBI-REF-003-ACT-0056",
+      "start": "2025-10-20",
+      "finish": "2025-10-18",
+      "days": 2
+     },
+     {
+      "id": "CUBI-REF-003-ACT-0140",
+      "start": "2026-11-16",
+      "finish": "2026-11-14",
+      "days": 2
+     }
+    ],
+    "other_validation_failures": [],
+    "would_throw_INVALID_GANTT_DATA": true
+   },
+   {
+    "project_id": "preview-nse-02",
+    "name": "نوسازی سامانه شرقی",
+    "revision": "2",
+    "http_status": 200,
+    "activities": 6,
+    "with_gantt": 6,
+    "inverted_bar_count": 0,
+    "inverted_bars": [],
+    "other_validation_failures": [],
+    "would_throw_INVALID_GANTT_DATA": false
+   },
+   {
+    "project_id": "preview-rps-01",
+    "name": "Riverside Pump Station Upgrade",
+    "revision": "7",
+    "http_status": 200,
+    "activities": 14,
+    "with_gantt": 14,
+    "inverted_bar_count": 0,
+    "inverted_bars": [],
+    "other_validation_failures": [],
+    "would_throw_INVALID_GANTT_DATA": false
+   },
+   {
+    "project_id": "rt-disposable-001",
+    "name": "Round-Trip Disposable Test Project",
+    "revision": "0",
+    "http_status": 200,
+    "activities": 0,
+    "with_gantt": 0,
+    "inverted_bar_count": 0,
+    "inverted_bars": [],
+    "other_validation_failures": [],
+    "would_throw_INVALID_GANTT_DATA": false
+   },
+   {
+    "project_id": "rt-fix-test",
+    "name": "RT Fix Test",
+    "revision": "0",
+    "http_status": 200,
+    "activities": 14,
+    "with_gantt": 0,
+    "inverted_bar_count": 0,
+    "inverted_bars": [],
+    "other_validation_failures": [],
+    "would_throw_INVALID_GANTT_DATA": false
+   },
+   {
+    "project_id": "rt-test-002",
+    "name": "Round-Trip Test 2",
+    "revision": "0",
+    "http_status": 200,
+    "activities": 0,
+    "with_gantt": 0,
+    "inverted_bar_count": 0,
+    "inverted_bars": [],
+    "other_validation_failures": [],
+    "would_throw_INVALID_GANTT_DATA": false
+   }
+  ],
+  "totals": {
+   "projects_read": 8,
+   "activity_rows": 574,
+   "rows_with_gantt": 560,
+   "inverted_bars": 2,
+   "other_validation_failures": 0
+  }
+ },
+ "defect": {
+  "projects_affected": [
+   "CUBI-REF-003"
+  ],
+  "snapshot_source": {
+   "table": "schedule_input_snapshot",
+   "snapshot_id": "CUBI-REF-003-REF-SNAP-1",
+   "note": "The published payload stores no planned_start for these activities; the bar start/finish come from the calculated early dates returned by the schedule query over that snapshot."
+  },
+  "activities": [
+   {
+    "activity_id": "CUBI-REF-003-ACT-0056",
+    "activity_master": {
+     "activity_id": "CUBI-REF-003-ACT-0056",
+     "duration_value": "3",
+     "duration_unit": "working-day",
+     "actual_start": "2025-10-19",
+     "actual_finish": "2025-10-19",
+     "planned_finish": "2025-10-20",
+     "percent_complete": 100.0,
+     "status": "Completed",
+     "remaining_duration": 0
+    },
+    "read_route_payload": {
+     "gantt": {
+      "start": "2025-10-20",
+      "finish": "2025-10-18",
+      "progressPercent": 100.0,
+      "critical": false
+     },
+     "activity.early_start": "2025-10-20",
+     "activity.early_finish": "2025-10-18",
+     "activity.late_start": "2026-08-22",
+     "activity.late_finish": "2026-08-22",
+     "activity.total_float": 263,
+     "activity.actual_start": "2025-10-19",
+     "activity.actual_finish": "2025-10-19",
+     "activity.planned_finish": "2025-10-20"
+    },
+    "relationships": [
+     {
+      "relationship_type": "FS",
+      "lag_value": "0",
+      "lag_unit": "working-day",
+      "predecessor_id": "CUBI-REF-003-ACT-0055",
+      "successor_id": "CUBI-REF-003-ACT-0056"
+     },
+     {
+      "relationship_type": "SS",
+      "lag_value": "0",
+      "lag_unit": "working-day",
+      "predecessor_id": "CUBI-REF-003-ACT-0056",
+      "successor_id": "CUBI-REF-003-ACT-0057"
+     }
+    ]
+   },
+   {
+    "activity_id": "CUBI-REF-003-ACT-0140",
+    "activity_master": {
+     "activity_id": "CUBI-REF-003-ACT-0140",
+     "duration_value": "3",
+     "duration_unit": "working-day",
+     "actual_start": "2026-11-15",
+     "actual_finish": "2026-11-15",
+     "planned_finish": "2026-11-16",
+     "percent_complete": 100.0,
+     "status": "Completed",
+     "remaining_duration": 0
+    },
+    "read_route_payload": {
+     "gantt": {
+      "start": "2026-11-16",
+      "finish": "2026-11-14",
+      "progressPercent": 100.0,
+      "critical": false
+     },
+     "activity.early_start": "2026-11-16",
+     "activity.early_finish": "2026-11-14",
+     "activity.late_start": "2026-11-17",
+     "activity.late_finish": "2026-11-17",
+     "activity.total_float": 2,
+     "activity.actual_start": "2026-11-15",
+     "activity.actual_finish": "2026-11-15",
+     "activity.planned_finish": "2026-11-16"
+    },
+    "relationships": [
+     {
+      "relationship_type": "FS",
+      "lag_value": "0",
+      "lag_unit": "working-day",
+      "predecessor_id": "CUBI-REF-003-ACT-0139",
+      "successor_id": "CUBI-REF-003-ACT-0140"
+     },
+     {
+      "relationship_type": "FS",
+      "lag_value": "0",
+      "lag_unit": "working-day",
+      "predecessor_id": "CUBI-REF-003-ACT-0140",
+      "successor_id": "CUBI-REF-003-ACT-0141"
+     }
+    ]
+   }
+  ],
+  "client_behaviour": {
+   "throw": "throw new Error(\"INVALID_GANTT_DATA\")",
+   "validator": "apps/web/src/workspace-model.ts:1152-1167",
+   "caller": "apps/web/src/workspace-model.ts:1067-1083 (withActivities validates every row before building state)",
+   "provider_that_copies_the_fact": "src/construction_pm/backend_p0/workspace_read_provider.py:564-583",
+   "observed_effect": "opening /app?project=CUBI-REF-003 renders no activity table; a single inverted bar aborts the whole workspace with no per-row diagnostic"
+  }
+ },
+ "workbook_probe": {
+  "route": "GET /api/projects/CUBI-REF-003/exchange/workbook",
+  "http_status": 200,
+  "bytes": 56635,
+  "x_content_sha256_header": "b3b3aeec4d5b7f9a53fa514906b69bb043923fb74a7cfc6c03086e2b79411372",
+  "sha256_of_file_received": "b3b3aeec4d5b7f9a53fa514906b69bb043923fb74a7cfc6c03086e2b79411372",
+  "header_and_file_digests_equal": true,
+  "sheets": [
+   "project",
+   "calendars",
+   "resources",
+   "wbs",
+   "activities",
+   "assignments",
+   "costs",
+   "relationships",
+   "risks",
+   "manifest"
+  ],
+  "activities_header": [
+   "activity_id",
+   "name",
+   "activity_type",
+   "status",
+   "actual_start",
+   "expected_finish",
+   "duration_value",
+   "duration_unit",
+   "percent_complete",
+   "wbs_id"
+  ],
+  "activity_rows": 180,
+  "rows_with_both_actual_start_and_expected_finish": 0,
+  "inverted_date_pairs_in_export": 0,
+  "defect_activity_rows_as_exported": [
+   {
+    "activity_id": "CUBI-REF-003-ACT-0056",
+    "name": "Safety guarding installation",
+    "activity_type": "Task Dependent",
+    "status": "Completed",
+    "actual_start": "2025-10-19 00:00:00",
+    "expected_finish": null,
+    "duration_value": "3",
+    "duration_unit": "working-day",
+    "percent_complete": "100",
+    "wbs_id": "CUBI-REF-003-WBS-03-PRE-02"
+   },
+   {
+    "activity_id": "CUBI-REF-003-ACT-0140",
+    "name": "Electrical handover",
+    "activity_type": "Task Dependent",
+    "status": "Completed",
+    "actual_start": "2026-11-15 00:00:00",
+    "expected_finish": null,
+    "duration_value": "3",
+    "duration_unit": "working-day",
+    "percent_complete": "100",
+    "wbs_id": "CUBI-REF-003-WBS-07-COM-02"
+   }
+  ],
+  "reading": "The workbook sheet has no column for the computed early dates, so the inverted pair cannot be written; for both affected activities the export carries actual_start with expected_finish empty."
+ },
+ "verdict": {
+  "workbook_fidelity": "unaffected by this defect",
+  "open_defects": [
+   {
+    "id": "shared-core-early-dates-inverted-for-out-of-sequence-progress",
+    "owner_slice": "Shared Core schedule calculation (not the workbook unit)",
+    "statement": "The published fact for a Completed activity can carry early_start after early_finish when the recorded actuals are shorter than the duration and neighbours run later."
+   },
+   {
+    "id": "workspace-aborts-on-a-single-invalid-bar",
+    "owner_slice": "workspace rendering (not the workbook unit)",
+    "statement": "withActivities validates all rows up front, so one invalid gantt object prevents the activity table from rendering at all instead of degrading that row."
+   }
+  ]
+ },
+ "limits": [
+  "The scan covers the eight projects of the copied preview database only; no production account was reachable.",
+  "The probe reproduced the failure over HTTP but captured no screenshot, so the rendering consequence is taken from the client source and the observed page error, not from an image.",
+  "p6_current_activity_value holds no rows for CUBI-REF-003, so planned_start could not be cross-checked against that table.",
+  "The inversion was not re-derived through the calculation engine; the evidence stops at the dates the published snapshot returns."
+ ]
+}

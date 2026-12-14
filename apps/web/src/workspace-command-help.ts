@@ -46,7 +46,10 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "assignments.create": "ENG-WS-RESOURCE-USAGE",
 
   // Editing.
-  "edit.dissolve": "ENG-WS-WBS",
+  // CB-32: Dissolve is Help's activity command whose effect is relationship surgery
+  // (pages.txt:2920-2926, 11283-11300), so its help target is the Relationships surface
+  // beside edit.link/edit.unlink rather than the WBS page the retired reading pointed at.
+  "edit.dissolve": "ENG-WS-RELATIONSHIPS",
   "edit.fill-down": "ENG-WS-ACTIVITY-TABLE",
   "edit.link": "ENG-WS-RELATIONSHIPS",
   "edit.unlink": "ENG-WS-RELATIONSHIPS",

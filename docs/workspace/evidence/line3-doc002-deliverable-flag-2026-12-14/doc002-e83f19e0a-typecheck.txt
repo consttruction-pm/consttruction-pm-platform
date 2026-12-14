@@ -1,0 +1,8 @@
+DOC-002 npm run typecheck — head e83f19e0a (tenth combined tree over main 486c79486)
+ran_utc=2026-12-14T21:09:51Z  cwd=apps/web  command=npm run typecheck
+
+> @construction-pm/web@0.1.0 typecheck
+> tsc --noEmit
+
+TYPECHECK_EXIT=0
+head_tree=f3a1270039ce02991b0bc966b8b955bb47a1ea9c

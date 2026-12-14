@@ -29,7 +29,10 @@ from .scheduling.activity import ActivityType
 
 P6_CONSTRAINT_API_VERSION = "p6-constraint-api.v1"
 
-_UNSUPPORTED_ACTIVITY_TYPES = frozenset(
+# Activity kinds the shared scheduler cannot constrain, so the whole write
+# boundary refuses them. Published because the workbook gate reports the same
+# rule per row at preview time instead of only failing the apply.
+CONSTRAINT_UNSUPPORTED_ACTIVITY_TYPES = frozenset(
     {ActivityType.LEVEL_OF_EFFORT, ActivityType.WBS_SUMMARY}
 )
 
@@ -164,7 +167,7 @@ class P6ConstraintAPI:
             activity = self.activity_repository.get(constraint.scope, constraint.activity_id)
             if activity is None:
                 raise ConstraintPersistenceError("ACTIVITY_NOT_FOUND_OR_SCOPE_MISMATCH")
-            if activity.activity_type in _UNSUPPORTED_ACTIVITY_TYPES:
+            if activity.activity_type in CONSTRAINT_UNSUPPORTED_ACTIVITY_TYPES:
                 raise ConstraintPersistenceError(
                     f"CONSTRAINT_ACTIVITY_TYPE_UNSUPPORTED:{activity.activity_type.value}"
                 )
@@ -178,4 +181,8 @@ class P6ConstraintAPI:
                 raise ConstraintPersistenceError("DUPLICATE_CONSTRAINT_TYPE")
 
 
-__all__ = ["P6_CONSTRAINT_API_VERSION", "P6ConstraintAPI"]
+__all__ = [
+    "CONSTRAINT_UNSUPPORTED_ACTIVITY_TYPES",
+    "P6_CONSTRAINT_API_VERSION",
+    "P6ConstraintAPI",
+]

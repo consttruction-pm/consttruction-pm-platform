@@ -1,0 +1,27 @@
+shipped rule on this tree: 34 files | 509 rows | 76 skipped mentions
+rows citing more than one page: 38  (code 37, register/markdown 1)
+code rows by verdict: {'ANCHOR-AGREE': 3, 'NO-QUOTE': 30, 'NOT-IN-CORPUS': 4}
+all rows by verdict:  {'ANCHOR-AGREE': 3, 'NO-QUOTE': 31, 'NOT-IN-CORPUS': 4}
+
+distinct ranges named by code rows: 7
+   p.19-20   11 rows
+   p.21-22    9 rows
+   p.112-114    6 rows
+   p.112-113    6 rows
+   p.20-21    2 rows
+   p.113-114    2 rows
+   p.19-21    1 rows
+
+ranges that reach outside the 61-page booklet (by cited page > 61): 14
+   apps/web/src/scenario-api.ts                        :6     p.112-114 NO-QUOTE
+   apps/web/src/scenario-api.ts                        :68    p.112-113 NO-QUOTE
+   apps/web/src/scenario-difference-report.ts          :153   p.112-113 NO-QUOTE
+   apps/web/src/scenario-difference-report.ts          :395   p.112-113 NO-QUOTE
+   apps/web/src/scenario-merge-dialog.ts               :3     p.112-114 NO-QUOTE
+   apps/web/src/scenario-merge-dialog.ts               :87    p.112-113 NO-QUOTE
+   src/construction_pm/http/scenario_routes.py         :7     p.112-114 NO-QUOTE
+   src/construction_pm/scenario_merge.py               :5     p.112-114 ANCHOR-AGREE
+   src/construction_pm/scenario_merge.py               :40    p.113-114 NO-QUOTE
+   src/construction_pm/scenario_merge.py               :145   p.113-114 NOT-IN-CORPUS
+   src/construction_pm/scenario_merge.py               :2130  p.112-113 NO-QUOTE
+   tests/test_scenario_http_routes.py                  :5     p.112-114 NO-QUOTE

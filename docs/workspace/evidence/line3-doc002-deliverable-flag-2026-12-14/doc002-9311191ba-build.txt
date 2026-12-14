@@ -1,0 +1,17 @@
+DOC-002 npm run build — head 9311191ba
+ran_utc=2026-12-14T07:09:07Z
+
+> @construction-pm/web@0.1.0 build
+> tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle
+
+
+  dist\web\src\main.bundle.js                         5.1mb
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         544.6kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 14373ms
+BUILD_EXIT=0
+-rw-r--r-- 1 SAAM FF 197121 5358140 Dec 14 10:41 dist/web/src/main.bundle.js
+bcaac96d5f828db9895a729d03d0fd0c5de8c98ef1e41183abb8bb26b3c94d6f *dist/web/src/main.bundle.js

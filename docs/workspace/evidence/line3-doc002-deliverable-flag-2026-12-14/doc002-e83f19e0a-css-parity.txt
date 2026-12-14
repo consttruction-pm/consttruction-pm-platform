@@ -1,0 +1,28 @@
+DOC-002 stylesheet-parity pair re-run — head e83f19e0a (tenth combined tree)
+ran_utc=2026-12-14T21:12:54Z  cwd=apps/web
+command=npx tsx --test src/workspace-modal-register-css.test.ts src/workspace-presentation-css.test.ts
+✔ the two stylesheet copies stay byte-identical across the migration (3.2787ms)
+✔ each register dialog frame carries the shared scope class (8.3596ms)
+✔ line 2's scenario merge dialog is not edited for the shared scope (3.0053ms)
+✔ the scope restates only the inherited token, never the window geometry (26.3016ms)
+✔ every alternative naming the scope is reachable without the app shell (25.4914ms)
+✔ the register chrome the four windows emit reaches them as modals (17.7882ms)
+✔ the window-nested register rules are reported as the remaining gap, not silently skipped (22.1637ms)
+✔ the navigator's armed row is painted differently inside a region that can scroll (75.2844ms)
+✔ workspace CSS copies are identical for preview and published assets (5.1362ms)
+✔ settings module keeps its center visible and gives it a full-width layout (1.4326ms)
+✔ startup, progress, and preview-only empty states have visible styling (0.8486ms)
+✔ WBS level colour fills the row band and the solid hierarchy spines (5.7706ms)
+✔ the WBS chart paints its back and box colours from the presentation (2.542ms)
+✔ activity grid headers stay sticky while the rows scroll (1.4192ms)
+✔ the Keyboard Shortcuts dialog fits its own frame in both directions (6.372ms)
+✔ the Resource Explorer keeps its own pane, depth indent and selected row (5.8701ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4751.6206
+CSS_PAIR_EXIT=0

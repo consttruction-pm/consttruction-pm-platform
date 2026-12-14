@@ -1,0 +1,40 @@
+measured_utc=2026-12-14T21:56:43Z
+witnessed_tree=e83f19e0a e83f19e0af41864207fc6f7866bf9c73d7f10646
+pr_head=b4995e116 b4995e11699629fed41640f03bb6a2b833d26605
+merge_side_base=486c79486 486c794861236a5d2b492a67435aeeef747acec5
+origin_main=f4443d5b72cd4a0c3cd0abdfb45367fa90b176eb
+land_subject=DOC-002: identify a work product as a deliverable (matrix row 121) (#2446)
+pr_head_is_ancestor_of_main=no
+code_files=13
+docs_files=19
+non_docs_paths_in_the_docs_delta=0
+
+subtree identity (the claim that carries the rest):
+src_subtree_witnessed=eded65e04088371116bb6e00358d9129a066099c
+src_subtree_pr_head=eded65e04088371116bb6e00358d9129a066099c
+src_subtree_landed=eded65e04088371116bb6e00358d9129a066099c
+apps_subtree_witnessed=aebe72725c609028dfa94125db66343e00a94e16
+apps_subtree_pr_head=aebe72725c609028dfa94125db66343e00a94e16
+apps_subtree_landed=aebe72725c609028dfa94125db66343e00a94e16
+
+per-file blob comparison, code set (witnessed vs landed):
+code_blobs_identical=13 code_blobs_differing=0 code_blobs_absent_both=0
+per-file blob comparison, docs set (pr head vs landed):
+docs_blobs_identical=19 docs_blobs_differing=0 docs_blobs_absent_both=0
+
+behaviour markers on the landed main:
+deliverable_lines_in_landed_persistence=20
+deliverable_lines_in_landed_routes=10
+workbook_lines_in_landed_routes=6
+
+tree equality against the prediction recorded before merging (the squash claim, in one line):
+predicted_merge_tree=26a389dc026dff3b81dfa6d2af335f8779850b99
+landed_tree=26a389dc026dff3b81dfa6d2af335f8779850b99
+TREE_EQUALS_PREDICTION=YES
+planted_mismatch_control (the same comparison must report a difference for trees that differ):
+  control_reports_mismatch witnessed_tree=f3a1270039ce02991b0bc966b8b955bb47a1ea9c predicted=26a389dc026dff3b81dfa6d2af335f8779850b99
+  control_file_mismatch document_persistence: 60ebf9da8a0a0f7db7a81cc9fdf99c0ecf11892a vs pre-unit d454dff3609a0c70d35470d54bc96863dd42caff
+
+discrimination control (the comparator must be able to see a difference):
+files_where_witnessed_differs_from_pre_unit_base=13 of 13
+negative_control_untouched_file=README.md 95e836524dc5ad6aafe7a6a2ccbf3cd7d79d08c7 vs 95e836524dc5ad6aafe7a6a2ccbf3cd7d79d08c7

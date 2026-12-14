@@ -1,0 +1,35 @@
+DOC-002 non-overlap proof for main's fifth advance
+ran_utc=2026-12-14T13:25:57Z
+witnessed_tree_head=009b27b45 full=009b27b453aacaefa0321dd2059dd9e161380359
+origin_main=063b2fe26 063b2fe26324ccd58893ef25df2a590c62c02e40
+last_merged_main=4866aa297
+merge_base_witnessed_vs_origin_main=4866aa29781c6abc0e7c3445c235ec54db457c4e
+unit_delta_measured_from=aa85076e67e1324360ed4ba3b2c4937e47ba791f (the base the witnessed merge used, per its attribution transcript)
+worktree_head=009b27b45
+
+main's advance files (5):
+  docs/deploy/PRODUCTION_VERCEL.md
+  docs/governance/PROJECT_STATE_LEDGER.md
+  docs/workspace/evidence/resource-explorer-v26-2026-12-13/ci-final-head.txt
+  docs/workspace/evidence/resource-explorer-v26-2026-12-13/land-proof.json
+  docs/workspace/evidence/resource-explorer-v26-2026-12-13/summary.md
+
+intersection with this unit's own delta: 
+code-input files touched by the advance (src|apps|tests|package.json|package-lock|tsconfig): 0
+
+predicted landing tree (git merge-tree --write-tree 009b27b45 origin/main) = 8237430724e3e9ecfd49d81130217b605e2631ac
+merge_tree_exit=0
+conflicts: []
+
+src_witnessed=1dc1c6f3c50d81710d1d9e47b1f9cc5ea92041e7
+src_predicted=1dc1c6f3c50d81710d1d9e47b1f9cc5ea92041e7
+apps_witnessed=6248ddf04cff13b1af819c1e18bded7413104050
+apps_predicted=6248ddf04cff13b1af819c1e18bded7413104050
+
+src_diff_files=0
+apps_diff_files=0
+tests_diff_files=0
+
+note: a docs-only advance changes no byte the compile sweep, the pytest legs, the client suite, the
+build or either witness reads, so §4.6's figures stand on the landing without a re-run; the oids above
+are the measurement of that claim rather than an assumption about it.

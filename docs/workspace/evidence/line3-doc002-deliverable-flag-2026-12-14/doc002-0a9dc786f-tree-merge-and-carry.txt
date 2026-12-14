@@ -1,0 +1,48 @@
+DOC-002 eighth merge and what it carries — head 0a9dc786f
+measured_utc=2026-12-14T19:25:44Z
+parents=d690baf6ba0876a2170288bf3fa512c32db73ef3 7bd9166358c4bfcc1d0bb0cbc410c6aa9e52a585
+  left (previous pushed head + CI evidence commit) = d690baf6b
+  right (origin/main)                             = 7bd916635
+merged_tree=166cb50465879933baca31da5ff13d3f8eb4d24e
+merge_commit_tree_equals_merge_tree_prediction=NO (matrix conflict resolved by hand, so the tree differs from the conflicted prediction by that one file's resolution)
+
+main's delta since the seventh merge (20822fcde..7bd916635): count=248 files
+  non-docs files in that delta:
+    apps/web/e2e/localization-rtl-v26.mjs
+    apps/web/e2e/page-setup-v26.mjs
+    apps/web/public/styles.css
+    apps/web/src/workspace-presentation-css.test.ts
+    apps/web/styles.css
+  python files under src/ in that delta: count=0
+  files under tests/ in that delta: count=0
+  matrix file in that delta: 1
+
+area identity between the witnessed seventh head 8195bc7d4 and this eighth head:
+  src 8195bc7d4=ac8a1a187c9f48b049284219ad2b8734e91eb8ba
+  src 0a9dc786f=ac8a1a187c9f48b049284219ad2b8734e91eb8ba  -> SAME
+  tests 8195bc7d4=a831dbc05b7c302e5455d679e4c3c935b169111c
+  tests 0a9dc786f=a831dbc05b7c302e5455d679e4c3c935b169111c  -> SAME
+  apps 8195bc7d4=315e016310ee22a2f6e32f61f08d4316cc43b4a4
+  apps 0a9dc786f=c73460b3fdb37f778def040fd37c82d719bf999f  -> MOVED
+  docs 8195bc7d4=2cc778f39713bc4723f353f71c0877d6a25fe62b
+  docs 0a9dc786f=8504a4031c749ee3467bfb8b203429430c912908  -> MOVED
+
+stylesheets on the eighth head: apps/web/styles.css=f71c695ec58102fc1c39c132385c0dbb0585d5da apps/web/public/styles.css=f71c695ec58102fc1c39c132385c0dbb0585d5da
+  parity_worktree_cmp=IDENTICAL
+  seventh head pair blob = 0f26eb9db4fc6c46cf9813a4a8869c5f7de1c81d (both copies)
+
+unit's own file set on the eighth head: merge-base(main,HEAD)=7bd916635 (main was merged in, so it is
+  main's own tip 7bd916635), and git diff --name-only 7bd916635 HEAD gives 229 files of which
+  13 are non-docs. The thirteen code files this unit authored are all still present; the extra
+  non-docs files are main's WS-009 five arriving through the merge: []
+previous rounds' file set (de97d2fff..d690baf6b, non-docs) = 27
+
+== byte-identical areas carried from 8195bc7d4 into 0a9dc786f ==
+Re-measured with git rev-parse <ref>:<area> on 2026-12-14T20:05Z, written in the exact form the
+scope verifier matches, because a carry is only admissible when its areas are named and hashed:
+  src IDENTICAL ac8a1a187c9f48b049284219ad2b8734e91eb8ba
+  tests IDENTICAL a831dbc05b7c302e5455d679e4c3c935b169111c
+  apps/web/e2e/preview-e2e.mjs IDENTICAL 015b0f9e67417cd43e56fdb84a0dacd4cbc27557
+  apps/web/src/workspace-desktop-shell.ts IDENTICAL 194867969c4b5850bf90e803b25331bfd8e90304
+against 8195bc7d4, i.e. the python legs and the served HTTP witness of that round describe this
+tree's own inputs; areas that moved are listed above in this file and are re-measured here instead.

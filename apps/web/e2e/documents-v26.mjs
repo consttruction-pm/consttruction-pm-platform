@@ -12,7 +12,9 @@
  * guard, the rule that a metadata write cannot change status, competing writes
  * returning DOCUMENT_REVISION_CONFLICT, the audited status transition graph,
  * role-gated approval, history, filters, persistence after a full page reload,
- * viewer read-only authorization, and the 1280x720 Persian layout.
+ * viewer read-only authorization, the 1280x720 Persian layout, and DOC-002's
+ * Deliverable flag: Help's checkbox on the General tab, the register column,
+ * the tri-state filter, and the refusal of a non-boolean over the real route.
  *
  * Usage:
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4193 node e2e/documents-v26.mjs
@@ -48,8 +50,11 @@ const PROJECT = "preview-rps-01";
 const stamp = Date.now().toString(36).toUpperCase();
 const documentA = `E2E-DOC-${stamp}-A`;
 const documentB = `E2E-DOC-${stamp}-B`;
+const documentC = `E2E-DOC-${stamp}-C`;
+const documentD = `E2E-DOC-${stamp}-D`;
 const hashA = `sha256:${"a".repeat(64)}`;
 const hashB = `sha256:${"b".repeat(64)}`;
+const hashC = `sha256:${"e".repeat(64)}`;
 
 const exceptions = [];
 const consoleErrors = [];
@@ -63,6 +68,27 @@ function log(message) {
 
 function assert(condition, message) {
   if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+}
+
+// A WAIT_TIMEOUT on a row count says the register never reached the expected number of rows, but not what
+// it was showing instead. While its fetch is in flight the register renders no rows at all plus the
+// "Reading project documents…" placeholder (renderRegister in apps/web/src/workspace-documents.ts), so on
+// a contended two-core host a slow answer and a wrong answer are indistinguishable in the transcript.
+// This prints which one it was, then rethrows the same failure: the assertion is not widened.
+async function waitForRowCount(page, expected, label) {
+  try {
+    await page.waitFor(`document.querySelectorAll("[data-document-row]").length === ${expected}`, label);
+  } catch (error) {
+    const observed = await page.evaluate(
+      `JSON.stringify({` +
+        `rows: [...document.querySelectorAll("[data-document-row]")].map((row) => row.dataset.documentId),` +
+        `placeholder: document.querySelector("[data-documents-page] .cp-calendar-empty")?.textContent?.trim() ?? null,` +
+        `notice: document.querySelector("[data-document-notice]")?.textContent?.trim() ?? null,` +
+        `filters: [...document.querySelectorAll("[data-documents-page] select[name^=\\"document-filter\\"]")]` +
+        `.map((select) => select.name + "=" + select.value)})`,
+    );
+    throw new Error(`${error.message} :: observed ${observed}`);
+  }
 }
 
 function record(id, name, status, details = {}) {
@@ -92,8 +118,12 @@ const documentsState = `(() => {
       title: cells[1],
       type: cells[2],
       status: cells[3],
-      links: cells[4],
-      revision: cells[5],
+      // DOC-002 put the Deliverable column between Status and Links, so the two
+      // positional reads below shift with it; the marker is what the cell renders.
+      deliverable: cells[4],
+      deliverableMarker: row.querySelector(".cp-document-deliverable")?.dataset.deliverable ?? null,
+      links: cells[5],
+      revision: cells[6],
       selected: row.getAttribute("aria-selected") === "true",
     };
   });
@@ -127,6 +157,7 @@ const documentsState = `(() => {
       storage: form.querySelector('input[name="document-storage"]')?.value ?? null,
       hash: form.querySelector('input[name="document-hash"]')?.value ?? null,
       links: form.querySelector('input[name="document-links"]')?.value ?? null,
+      deliverable: form.querySelector('input[name="document-deliverable"]')?.checked ?? null,
     } : null,
     notice: page?.querySelector("[data-document-notice]")
       ? {
@@ -139,6 +170,8 @@ const documentsState = `(() => {
     filterType: page?.querySelector("select[name=document-filter-type]")?.value ?? null,
     filterStatus: page?.querySelector("select[name=document-filter-status]")?.value ?? null,
     filterSearch: page?.querySelector("input[name=document-search]")?.value ?? null,
+    filterDeliverable: page?.querySelector("select[name=document-filter-deliverable]")?.value ?? null,
+    headers: [...document.querySelectorAll("[data-documents-page] thead th")].map((cell) => (cell.textContent || "").trim()),
   };
 })()`;
 
@@ -343,6 +376,11 @@ async function main() {
       assert(/No project documents are stored for this project/.test(state.empty ?? ""), `empty state is ${state.empty}`);
       assert(state.caption === "No selection", `details caption is ${state.caption}`);
       assert(state.filterType === "" && state.filterStatus === "" && state.filterSearch === "", `filter defaults ${state.filterType}/${state.filterStatus}/${state.filterSearch}`);
+      // DOC-002: the Deliverable selector ships on "All", so an untouched register
+      // shows both kinds instead of silently filtering to non-deliverables. The
+      // register draws no table at all while it is empty, so the header row is
+      // proven in scenario 02, where the first record exists.
+      assert(state.filterDeliverable === "", `deliverable filter default ${state.filterDeliverable}`);
       const list = await readList(page);
       assert(list.status === 200, `list status ${list.status}`);
       assert(list.body.contract_version === "1.0", `list contract ${list.body.contract_version}`);
@@ -358,6 +396,8 @@ async function main() {
       assert(state.form?.kind === "create", `form kind ${state.form?.kind}`);
       assert(state.form?.type === "drawing", `draft type ${state.form?.type}`);
       assert(state.form?.hash === "" && state.form?.storage === "", "the create form prefilled identity fields");
+      // DOC-002: Help's checkbox has no third state, so a new record starts unticked.
+      assert(state.form?.deliverable === false, `create form deliverable ${state.form?.deliverable}`);
 
       await page.setInput('[data-document-form] input[name="document-id"]', documentA);
       await page.setInput('[data-document-form] input[name="document-title"]', "E2E foundation layout drawing");
@@ -379,6 +419,10 @@ async function main() {
       assert(row, `created row missing: ${JSON.stringify(state.rows)}`);
       assert(row.status === "draft" && row.revision === "1" && row.type === "drawing", `row facts ${JSON.stringify(row)}`);
       assert(row.links === "2", `linked reference count ${row.links}`);
+      // DOC-002: the register carries a Deliverable column and a record created
+      // without the flag reads back as a plain document.
+      assert(state.headers.join("|") === "Document ID|Title|Type|Status|Deliverable|Links|Rev", `register headers ${JSON.stringify(state.headers)}`);
+      assert(row.deliverableMarker === "no" && row.deliverable === "No", `deliverable cell ${JSON.stringify(row)}`);
       assert(row.selected, "the created document is not selected");
       assert(state.caption === documentA, `details caption ${state.caption}`);
       assert(detailValue(state, "Record revision") === "1", `general revision ${detailValue(state, "Record revision")}`);
@@ -388,6 +432,7 @@ async function main() {
       assert(stored.body.status === "draft", `stored status ${stored.body.status}`);
       assert(stored.body.content_hash === hashA, `stored hash ${stored.body.content_hash}`);
       assert(stored.body.revision === 1, `stored revision ${stored.body.revision}`);
+      assert(stored.body.deliverable === false, `stored deliverable ${JSON.stringify(stored.body.deliverable)}`);
 
       const transitions = state.transitions.map((item) => item.status);
       assert(transitions.join("|") === "submitted", `declared transitions for a draft: ${transitions.join("|")}`);
@@ -569,21 +614,21 @@ async function main() {
 
       await page.setSelect('select[name="document-filter-type"]', "evidence");
       await page.click('[data-document-action="apply-filters"]');
-      await page.waitFor(`document.querySelectorAll("[data-document-row]").length === 1`, "type filter result");
+      await waitForRowCount(page, 1, "type filter result");
       let state = await page.evaluate(documentsState);
       assert(state.rows.length === 1 && state.rows[0].id === documentB, `type filter rows ${JSON.stringify(state.rows)}`);
 
       await page.setSelect('select[name="document-filter-type"]', "");
       await page.setSelect('select[name="document-filter-status"]', "approved");
       await page.click('[data-document-action="apply-filters"]');
-      await page.waitFor(`document.querySelectorAll("[data-document-row]").length === 1`, "status filter result");
+      await waitForRowCount(page, 1, "status filter result");
       state = await page.evaluate(documentsState);
       assert(state.rows.length === 1 && state.rows[0].id === documentA, `status filter rows ${JSON.stringify(state.rows)}`);
 
       await page.setSelect('select[name="document-filter-status"]', "");
       await page.setInput('input[name="document-search"]', documentB);
       await page.click('[data-document-action="apply-filters"]');
-      await page.waitFor(`document.querySelectorAll("[data-document-row]").length === 1`, "search filter result");
+      await waitForRowCount(page, 1, "search filter result");
       state = await page.evaluate(documentsState);
       assert(state.rows.length === 1 && state.rows[0].id === documentB, `search rows ${JSON.stringify(state.rows)}`);
 
@@ -601,7 +646,7 @@ async function main() {
       assert(serverFiltered.body.documents.length === 1 && serverFiltered.body.documents[0].document_id === documentA, `server filter ${JSON.stringify(serverFiltered.body.documents)}`);
 
       await page.click('[data-document-action="clear-filters"]');
-      await page.waitFor(`document.querySelectorAll("[data-document-row]").length === 2`, "clear filters");
+      await waitForRowCount(page, 2, "clear filters");
       await capture(page, "09-filters");
       return { typeRows: 1, statusRows: 1, searched: documentB, serverFiltered: 1 };
     });
@@ -704,6 +749,8 @@ async function main() {
           bottomDisplay: bottom ? getComputedStyle(bottom).display : null,
           collapsed: document.querySelector(".cp-main")?.dataset.detailsCollapsed ?? null,
           rowCount: document.querySelectorAll("[data-document-row]").length,
+          headers: [...document.querySelectorAll("[data-documents-page] thead th")].map((cell) => (cell.textContent || "").trim()),
+          deliverableCells: [...document.querySelectorAll("[data-documents-page] .cp-document-deliverable")].map((cell) => cell.dataset.deliverable + ":" + (cell.textContent || "").trim()),
           heading: page?.querySelector(".cp-register-toolbar strong")?.textContent?.trim() ?? null,
         };
       })()`);
@@ -714,6 +761,10 @@ async function main() {
       assert(layout.register && layout.register.height > 0, "the register has no layout box at 1280x720");
       assert(layout.window && layout.window.height > 0, "the Documents window has no layout box at 1280x720");
       assert(layout.rowCount === 2, `register rows at 1280x720: ${layout.rowCount}`);
+      // DOC-002: the new column is part of the Persian register too, and at 1280x720
+      // it must localise rather than fall back to English or clip the table.
+      assert(layout.headers.includes("قابل تحویل"), `Persian deliverable header: ${JSON.stringify(layout.headers)}`);
+      assert(layout.deliverableCells.join(",") === "no:خیر,no:خیر", `Persian deliverable cells ${JSON.stringify(layout.deliverableCells)}`);
       assert(layout.toolbar.x >= 0 && layout.toolbar.x + layout.toolbar.width <= layout.innerWidth + 1, `toolbar overflows: ${JSON.stringify(layout.toolbar)}`);
       assert(layout.window.x + layout.window.width <= layout.innerWidth + 1, `Documents window overflows: ${JSON.stringify(layout.window)}`);
       // Documents renders its own details pane; the shared bottom surface must
@@ -722,6 +773,174 @@ async function main() {
       assert(layout.bottomDisplay === "none", `bottom details are still rendered: ${layout.bottomDisplay}`);
       await capture(page, "13-documents-1280x720-fa");
       return layout;
+    });
+
+    // DOC-002: Help's "Identify a work product or document as a deliverable" (PDF p. 318)
+    // is one checkbox on the General tab; these four scenarios drive it through the real
+    // form, the real register, the real filter control and the real routes.
+    await scenario("14", "تیک Deliverable در فرم ویرایش روی رکورد نوشته می‌شود و ستون فهرست همان را نشان می‌دهد", async () => {
+      await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+      await loginAs(page, "Planner");
+      await openDocuments(page);
+      await sleep(600);
+      await page.click(`[data-document-row][data-document-id="${documentB}"]`);
+      await page.waitForSelector("[data-document-details]", "document details for the flag edit");
+      await page.click('[data-document-action="edit"]');
+      await page.waitForSelector('[data-document-form] input[name="document-deliverable"]', "deliverable checkbox");
+      let state = await page.evaluate(documentsState);
+      assert(state.form?.deliverable === false, `the edit form opened with deliverable=${state.form?.deliverable}`);
+      const before = state.rows.find((item) => item.id === documentB);
+      assert(before?.deliverableMarker === "no" && before?.deliverable === "No", `cell before the tick ${JSON.stringify(before)}`);
+
+      await page.click('[data-document-form] input[name="document-deliverable"]');
+      await page.click('[data-document-form] button[type="submit"]');
+      await page.waitFor(
+        `document.querySelector('[data-document-notice][data-state="ok"]')?.textContent?.includes("Document metadata saved") ?? false`,
+        "deliverable save notice",
+      );
+      await sleep(600);
+
+      state = await page.evaluate(documentsState);
+      const row = state.rows.find((item) => item.id === documentB);
+      assert(row?.deliverableMarker === "yes" && row?.deliverable === "Yes", `cell after the tick ${JSON.stringify(row)}`);
+      assert(row?.revision === "2", `revision after the flag edit ${row?.revision}`);
+      const stored = await readDocument(page, documentB);
+      assert(stored.body.deliverable === true, `stored flag ${JSON.stringify(stored.body.deliverable)}`);
+      const history = await readHistory(page, documentB);
+      const events = history.body.events.map((event) => event.event_type);
+      assert(events.join(",") === "created,updated", `flag history ${JSON.stringify(events)}`);
+      await capture(page, "14-deliverable-flagged");
+      return { marker: row.deliverable, revision: row.revision, stored: stored.body.deliverable, events };
+    });
+
+    await scenario("15", "پرچم قابل‌تحویل پس از بارگذاری کامل صفحه می‌ماند و با برداشتن تیک برمی‌گردد", async () => {
+      await page.navigate(`${baseUrl}/app?project=preview-rps-01&view=visual`, "#cp-activity-grid tbody tr[data-activity-id]", "workspace reload for the flag");
+      await sleep(1200);
+      await openDocuments(page);
+      // scenario 13 left the page in Persian; the notice text checked below is English
+      await setLanguage(page, "en");
+      await sleep(600);
+      let state = await page.evaluate(documentsState);
+      const reloaded = state.rows.find((item) => item.id === documentB);
+      assert(reloaded?.deliverableMarker === "yes", `flag after a full reload ${JSON.stringify(reloaded)}`);
+
+      await page.click(`[data-document-row][data-document-id="${documentB}"]`);
+      await page.waitForSelector("[data-document-details]", "details before un-ticking");
+      await page.click('[data-document-action="edit"]');
+      await page.waitForSelector('[data-document-form] input[name="document-deliverable"]', "deliverable checkbox after reload");
+      state = await page.evaluate(documentsState);
+      // the editor starts from the stored record, not from the request that set it
+      assert(state.form?.deliverable === true, `edit form after reload ${state.form?.deliverable}`);
+      await page.click('[data-document-form] input[name="document-deliverable"]');
+      await page.click('[data-document-form] button[type="submit"]');
+      await page.waitFor(
+        `document.querySelector('[data-document-notice][data-state="ok"]')?.textContent?.includes("Document metadata saved") ?? false`,
+        "flag removal notice",
+      );
+      await sleep(600);
+      const stored = await readDocument(page, documentB);
+      assert(stored.body.deliverable === false, `flag after un-ticking ${JSON.stringify(stored.body.deliverable)}`);
+      assert(stored.body.revision === 3, `revision after un-ticking ${stored.body.revision}`);
+      state = await page.evaluate(documentsState);
+      assert(state.rows.find((item) => item.id === documentB)?.deliverableMarker === "no", "the register still shows the old flag");
+      await capture(page, "15-deliverable-unset");
+      return { stored: stored.body.deliverable, revision: stored.body.revision };
+    });
+
+    await scenario("16", "پالایهٔ سه‌حالتی Deliverable رکورد تحویل‌شدنی را از بقیه جدا می‌کند", async () => {
+      const created = await postDocument(page, {
+        contract_version: "1.0",
+        document_id: documentC,
+        resource_type: "rfi",
+        title: "E2E deliverable transmittal",
+        status: "draft",
+        storage_ref: `s3://cubi-e2e/${documentC}.pdf`,
+        content_hash: hashC,
+        linked_entity_refs: [],
+        deliverable: true,
+      });
+      assert(created.status === 200, `deliverable create ${created.status} ${JSON.stringify(created.body)}`);
+      assert(created.body.deliverable === true, `created answer flag ${JSON.stringify(created.body.deliverable)}`);
+
+      await page.click('[data-document-action="reload"]');
+      await waitForRowCount(page, 3, "three rows in the register");
+      await sleep(400);
+      let state = await page.evaluate(documentsState);
+      const markers = state.rows.map((item) => `${item.id.slice(-1)}=${item.deliverableMarker}`).sort().join(",");
+      // A never had the flag set and B had it taken back off, so both read as plain
+      // documents while the record created with deliverable=true is the only "yes".
+      assert(markers === "A=no,B=no,C=yes", `register markers ${markers}`);
+
+      await page.setSelect('select[name="document-filter-deliverable"]', "true");
+      await page.click('[data-document-action="apply-filters"]');
+      await waitForRowCount(page, 1, "deliverable filter result");
+      state = await page.evaluate(documentsState);
+      assert(state.rows.length === 1 && state.rows[0].id === documentC, `yes-filter rows ${JSON.stringify(state.rows.map((item) => item.id))}`);
+      assert(state.filterDeliverable === "true", "the applied deliverable filter did not stick to the control");
+
+      await page.setSelect('select[name="document-filter-deliverable"]', "false");
+      await page.click('[data-document-action="apply-filters"]');
+      await waitForRowCount(page, 2, "non-deliverable filter result");
+      state = await page.evaluate(documentsState);
+      assert(state.rows.length === 2 && state.rows.every((item) => item.deliverableMarker === "no"), `no-filter rows ${JSON.stringify(state.rows.map((item) => [item.id, item.deliverableMarker]))}`);
+      const serverFalse = await readList(page, "?deliverable=false");
+      assert(
+        serverFalse.status === 200 && serverFalse.body.documents.length === 2,
+        `server false filter ${JSON.stringify(serverFalse.body.documents?.map?.((item) => item.document_id))}`,
+      );
+
+      const combined = await readList(page, `?deliverable=true&search=${encodeURIComponent("transmittal")}`);
+      assert(
+        combined.body.documents.map((item) => item.document_id).join(",") === documentC,
+        `combined filter ${JSON.stringify(combined.body.documents.map((item) => item.document_id))}`,
+      );
+      const excluded = await readList(page, `?deliverable=false&search=${encodeURIComponent("transmittal")}`);
+      assert(excluded.body.documents.length === 0, `combined exclusion ${JSON.stringify(excluded.body.documents.map((item) => item.document_id))}`);
+
+      await page.setSelect('select[name="document-filter-deliverable"]', "");
+      await page.click('[data-document-action="apply-filters"]');
+      await waitForRowCount(page, 3, "all filter result");
+      const unfiltered = await readList(page);
+      assert(unfiltered.body.documents.length === 3, `unfiltered list ${unfiltered.body.documents.length}`);
+      await capture(page, "16-deliverable-filters");
+      return { markers, yesRows: 1, noRows: 2, allRows: 3 };
+    });
+
+    await scenario("17", "مقدار غیربولی برای Deliverable با 400 رد می‌شود و هیچ رکوردی نوشته نمی‌شود", async () => {
+      const rejected = await postDocument(page, {
+        contract_version: "1.0",
+        document_id: documentD,
+        resource_type: "evidence",
+        title: "E2E string deliverable",
+        status: "draft",
+        storage_ref: `s3://cubi-e2e/${documentD}.pdf`,
+        content_hash: hashB,
+        linked_entity_refs: [],
+        deliverable: "yes",
+      });
+      assert(rejected.status === 400, `non-boolean create status ${rejected.status}`);
+      assert(rejected.body.code === "DOCUMENT_REQUEST_INVALID", `non-boolean code ${JSON.stringify(rejected.body)}`);
+      const list = await readList(page);
+      assert(
+        list.body.documents.length === 3 && !list.body.documents.some((item) => item.document_id === documentD),
+        `rejected create leaked ${JSON.stringify(list.body.documents.map((item) => item.document_id))}`,
+      );
+
+      const badFilter = await readList(page, "?deliverable=yes");
+      assert(badFilter.status === 400, `deliverable filter accepted ${badFilter.status}`);
+
+      const current = await readDocument(page, documentC);
+      const badEdit = await putDocument(page, documentC, { ...payloadFromRecord(current.body), deliverable: 1 });
+      assert(badEdit.status === 400, `numeric flag edit accepted ${badEdit.status}`);
+      const untouched = await readDocument(page, documentC);
+      assert(untouched.body.deliverable === true, `refused edit changed the record ${JSON.stringify(untouched.body.deliverable)}`);
+      assert(untouched.body.revision === current.body.revision, `refused edit raised the revision ${untouched.body.revision}`);
+      return {
+        createCode: rejected.body.code,
+        filterStatus: badFilter.status,
+        editCode: badEdit.body.code,
+        stored: untouched.body.deliverable,
+      };
     });
 
     assert(exceptions.length === 0, `uncaught page exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);

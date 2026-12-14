@@ -1,0 +1,56 @@
+root C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
+corpus lines 43090 | normalized chars 1761302
+seed grams 308297 | unique 216064 | built in 3.5 s
+code-file cites by kind: AGREE=37  ANCHOR-AGREE=44  GROUP=14  NO-QUOTE=145  NOT-IN-CORPUS=123
+scanned files 34 | cites 509 | code-file cites 363 | blind code cites 268 | convictions today 0
+
+pp-style page mentions in the code files that carry cites: 19 across 8 files -- the checker reads none of them as cites, so they can never be paired or convicted (scenario_merge.py=5, test_scenario_merge.py=4, projects-scenario-menu-state-e2e.mjs=3, scenario-api.ts=3, scenario-api.test.ts=1, scenario-merge-dialog.test.ts=1, e2e_baseline_inactivation_witness.py=1, test_scenario_http_routes.py=1)
+
+=== classification of the blind code cites ===
+  SHORT              170
+  STRING-LITERAL     67
+  NO-WINDOW          31
+  total 268
+
+=== DRIFT: 0 rows ===
+
+=== AMBIGUOUS: 0 rows ===
+
+=== QUOTE-BELOW-FLOOR: 0 rows ===
+
+=== QUOTE-PARITY: 0 rows ===
+
+=== QUOTE-RECORDED: 0 rows ===
+
+=== ANCHOR-PARAPHRASE: 0 rows ===
+
+=== checker kind x measured class ===
+  (SHORT/NO-WINDOW/STRING-LITERAL rows are not carried in `detail`, so only the actionable classes cross-tab)
+
+row listing: blind-classified.txt (268 rows)
+  string-literal rows: 67, of which the checker saw NOT-IN-CORPUS 48 and NO-QUOTE 19
+
+=== per file ===
+src/construction_pm/scenario_merge.py                     50 | SHORT=27  STRING-LITERAL=23
+tests/test_scenario_merge.py                              31 | NO-WINDOW=5  SHORT=14  STRING-LITERAL=12
+tests/test_scenario_http_routes.py                        22 | NO-WINDOW=3  SHORT=11  STRING-LITERAL=8
+apps/web/src/scenario-merge-dialog.ts                     19 | SHORT=19
+apps/web/e2e/projects-scenario-e2e.mjs                    18 | NO-WINDOW=3  SHORT=15
+tests/test_scenario_diff.py                               17 | NO-WINDOW=4  SHORT=8  STRING-LITERAL=5
+src/construction_pm/scenario_diff.py                      15 | SHORT=10  STRING-LITERAL=5
+apps/web/src/scenario-api.ts                              15 | SHORT=15
+apps/web/src/scenario-difference-report.ts                15 | SHORT=15
+src/construction_pm/http/scenario_routes.py               14 | SHORT=13  STRING-LITERAL=1
+apps/web/src/scenario-merge-dialog.test.ts                14 | NO-WINDOW=8  SHORT=2  STRING-LITERAL=4
+tests/test_scenario_identity_fields.py                     8 | SHORT=4  STRING-LITERAL=4
+apps/web/src/scenario-difference-report.test.ts            7 | NO-WINDOW=7
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs          6 | SHORT=6
+tests/test_scenario_source_links.py                        4 | SHORT=1  STRING-LITERAL=3
+src/construction_pm/scenario_api.py                        3 | SHORT=2  STRING-LITERAL=1
+tests/test_scenario_service.py                             3 | SHORT=2  STRING-LITERAL=1
+apps/web/src/scenario-api.test.ts                          3 | NO-WINDOW=1  SHORT=2
+tests/e2e_baseline_inactivation_witness.py                 2 | SHORT=2
+tests/test_scenario_merge_concurrency.py                   1 | SHORT=1
+apps/web/e2e/activities-v26-scenarios.mjs                  1 | SHORT=1
+
+elapsed 10.6 s

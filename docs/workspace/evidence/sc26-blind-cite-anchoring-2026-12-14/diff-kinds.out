@@ -1,0 +1,25 @@
+base C:\Users\SAAM FF\AppData\Local\cubi-gates\sc26-base | head C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
+files 34/34 | cites 507/509 | skipped code-span mentions 46/59
+PATH apps/web/src/scenario-difference-report.ts | lines base=729 head=729 equal=True
+   NOT-IN-CORPUS  -> ANCHOR-AGREE    p.113 at line 61
+   NOT-IN-CORPUS  -> ANCHOR-AGREE    p.113 at line 62
+PATH src/construction_pm/scenario_api.py | lines base=975 head=975 equal=True
+   -              -> ANCHOR-AGREE    p.19-21 at line 8
+   NO-QUOTE       -> -               p.19-22 at line 8
+PATH src/construction_pm/scenario_merge.py | lines base=2326 head=2326 equal=True
+   NO-QUOTE       -> ANCHOR-AGREE    p.25 at line 34
+   NO-QUOTE       -> ANCHOR-AGREE    p.22 at line 35
+   NO-QUOTE       -> ANCHOR-AGREE    p.113 at line 35
+   -              -> ANCHOR-AGREE    p.25 at line 506
+PATH src/construction_pm/scenario_repository.py | lines base=1098 head=1098 equal=True
+   -              -> ANCHOR-AGREE    p.19 at line 5
+   NOT-IN-CORPUS  -> -               p.19-22 at line 5
+   -              -> ANCHOR-AGREE    p.25 at line 209
+
+rows that moved: 11
+blind -> paired: 7 | paired -> blind: 0
+code-file blind cites: base 275 -> head 268
+convicting code rows: base 0 -> head 0
+base by kind: AGREE=37  ANCHOR-AGREE=35  GROUP=14  NO-QUOTE=149  NOT-IN-CORPUS=126
+head by kind: AGREE=37  ANCHOR-AGREE=44  GROUP=14  NO-QUOTE=145  NOT-IN-CORPUS=123
+moved rows that are convictions: 0 (must be 0)

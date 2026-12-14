@@ -20,6 +20,8 @@ import type { DisplayFormats, WorkspacePresentation } from "./workspace-presenta
 import type { ProjectSummary } from "./session-api.js";
 import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
+import { DEFAULT_PAGE_SETUP } from "./workspace-page-setup.js";
+import type { FieldRegistry, LayoutDefinition } from "./p6-field-layout-foundation.js";
 
 type RenderContainer = {
   innerHTML: string;
@@ -4111,4 +4113,217 @@ test("the register paints the Source Project field as a read-only label", () => 
 test("the Source Project column is named in both register languages", () => {
   assert.match(registerHtml({}), /<th>Source Project<\/th>/);
   assert.match(registerHtml({}, "fa"), /<th>پروژهٔ مبدأ<\/th>/);
+});
+
+// CB-31 — the Options tab's print choices arrive as render-time DOM stamps, never injected CSS.
+// These assertions pin the stamp vocabulary at the emitter end; ui-layout.test.ts pins the same
+// names at the styles.css end, so a rename on either side fails a suite instead of silently
+// printing wrong. Help `pages.txt:33649-33682`.
+
+test("CB-31: the Options tab's marks land as DOM stamps on the root and the panes", () => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { value: { localStorage: layoutStorage({}) }, configurable: true });
+  try {
+    const rootOps: Array<[string, string | null]> = [];
+    const root = {
+      setAttribute: (name: string, value: string) => void rootOps.push([name, value]),
+      removeAttribute: (name: string) => void rootOps.push([name, null]),
+    };
+    const container: RenderContainer & { closest: (selector: string) => unknown } = {
+      innerHTML: "",
+      querySelectorAll: () => [],
+      closest: (selector: string) => (selector === "#workspace" ? root : null),
+    };
+    // Shipped marks: the grid stamp is cleared from the root every render and no pane is stamped
+    // out of the print.
+    renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
+      pageSetup: DEFAULT_PAGE_SETUP,
+    });
+    assert.deepEqual(rootOps, [
+      ["data-cubi-print-grid", null],
+      ["data-cubi-print-break-groups", null],
+    ]);
+    assert.doesNotMatch(container.innerHTML, /data-print-include/);
+    assert.doesNotMatch(container.innerHTML, /data-print-group-break/);
+    assert.doesNotMatch(container.innerHTML, /data-print-break-before/);
+    // Grid Lines off (`:33663`) + Break Page Every Group on (`:33680-33681`): the root stamps
+    // flip, and every group row on both sides marks its page break.
+    rootOps.length = 0;
+    renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
+      pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { gridLines: false }, breakPageEveryGroup: true } },
+    });
+    assert.deepEqual(rootOps, [
+      ["data-cubi-print-grid", "off"],
+      ["data-cubi-print-break-groups", ""],
+    ]);
+    assert.match(container.innerHTML, /data-print-group-break="first" data-wbs-row="W-ROOT"/);
+    assert.match(container.innerHTML, /data-print-group-break="first" data-gantt-wbs-id="W-ROOT"/);
+    // The panes carry their own surface keys: Activity Table (`:33661`) and Gantt (`:33664`).
+    rootOps.length = 0;
+    renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
+      pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { activityTable: false, ganttChart: false } } },
+    });
+    assert.match(container.innerHTML, /id="cp-activity-grid"[^>]*data-print-include="off"/);
+    assert.match(container.innerHTML, /id="cp-gantt"[^>]*data-print-include="off"/);
+    assert.doesNotMatch(container.innerHTML, /id="cp-details"[^>]*data-print-include/);
+  } finally {
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+test("CB-31: the network's Trace Logic surface stamps its include mark and its following-page break", () => {
+  // Help: "Trace logic will print on the following page" (`:33676-33677`) - the break stamp is
+  // tied to the Activity Network + Trace Logic pair, and clearing the mark stamps the surface out
+  // of the print without touching the break.
+  const state = {
+    ...withRelationships(
+      withActivities(createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"), [
+        { id: "A", wbsId: "W1", code: "A", name: "Kickoff" },
+        { id: "B", wbsId: "W1", code: "B", name: "Design" },
+      ]),
+      [{ id: "r1", predecessorId: "A", successorId: "B", type: "FS", lagValue: "2", lagUnit: "working-day", recordRevision: 1 }],
+    ),
+    selectedActivityId: "B",
+  };
+  const storage = layoutStorage({
+    "cubi:workspace:top-layout:tenant-1:project-1:schedule": "activity-network",
+    "cubi:workspace:bottom-layout:tenant-1:project-1:schedule": "trace-logic",
+  });
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { value: { localStorage: storage }, configurable: true });
+  try {
+    const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+    renderMainWorkspace(container as unknown as HTMLElement, state, {
+      pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { traceLogic: false } } },
+    });
+    assert.match(
+      container.innerHTML,
+      /id="cp-details"[^>]*data-print-include="off"[^>]*data-print-break-before="page"/,
+    );
+    // Shipped mark: no include stamp, and the following-page break stays.
+    renderMainWorkspace(container as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
+    assert.doesNotMatch(container.innerHTML, /id="cp-details"[^>]*data-print-include/);
+    assert.match(container.innerHTML, /id="cp-details"[^>]*data-print-break-before="page"/);
+  } finally {
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+test("CB-31: All Columns adds registry-minus-chosen cells that only paper shows", () => {
+  // Help `:33662`: "Mark to include all columns on the printed layout." The extra cells carry
+  // .cp-print-only-column (a screen-none rule in styles.css), sit after the chosen columns in
+  // registry order, and every row carries them so the header and the body keep one cell count.
+  const registry: FieldRegistry = {
+    registry_version: "p6-field-registry.v1",
+    reference_product: "Oracle Primavera P6 Professional",
+    reference_version: "P6-compatible",
+    status: "active",
+    fields: [
+      { field_id: "activity.id", subject_area: "Activity", p6_field: "Id", display_name: "Activity ID", data_type: "string", writable: true, computed: false, disposition: "standard" },
+      { field_id: "activity.name", subject_area: "Activity", p6_field: "Name", display_name: "Activity Name", data_type: "string", writable: true, computed: false, disposition: "standard" },
+      { field_id: "activity.planned_duration", subject_area: "Activity", p6_field: "PlannedDuration", display_name: "Original Duration", data_type: "duration", writable: true, computed: false, disposition: "standard" },
+      { field_id: "wbs.code", subject_area: "WBS", p6_field: "Code", display_name: "WBS Code", data_type: "string", writable: true, computed: false, disposition: "standard" },
+    ],
+  };
+  const layout: LayoutDefinition = {
+    schema_version: "p6-layout.v1",
+    scope: "project",
+    view_id: "activity",
+    revision: 4,
+    columns: [
+      { field_id: "activity.id", visible: true, order: 0, label: "ID", width: 120, alignment: "start", pinned: false, frozen: false },
+      { field_id: "activity.name", visible: true, order: 1, width: 260, alignment: "start", pinned: false, frozen: false },
+    ],
+  };
+  const state = setP6Presentation(wbsActivityState(), registry, layout);
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { allColumns: true } } },
+  });
+  const html = container.innerHTML;
+  // The header gains the two registry columns the layout does not carry, after the chosen ones.
+  assert.match(html, /data-column-id="activity.planned_duration"[^>]*class="cp-p6-column cp-print-only-column/);
+  assert.match(html, /data-column-id="wbs.code"[^>]*class="cp-p6-column cp-print-only-column/);
+  assert.ok(
+    html.indexOf('data-column-id="wbs.code"') > html.indexOf('data-column-id="activity.name"'),
+    "the print-only columns follow the chosen ones",
+  );
+  // An activity row and a WBS band both carry the cells - every row keeps the header's count.
+  assert.match(html, /data-activity-id="A-1"[^]*?data-column-id="activity.planned_duration"[^>]*class="cp-p6-column cp-print-only-column/);
+  assert.match(html, /data-wbs-row="W-ROOT"[^]*?data-column-id="wbs.code"[^>]*class="cp-p6-column cp-p6-wbs-cell-td cp-print-only-column/);
+  // The mark off emits nothing extra: the printed table is exactly the chosen columns.
+  const chosen: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(chosen as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
+  assert.doesNotMatch(chosen.innerHTML, /cp-print-only-column/);
+});
+
+test("CB-31: the Timescale window swaps in a second Gantt board for paper", () => {
+  // Help `:33654-33658`: Start and Finish bound the printed date range - a window on the printed
+  // timescale axis, never a row filter. The screen board keeps the full scale.
+  const state = wbsActivityState();
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    pageSetup: {
+      ...DEFAULT_PAGE_SETUP,
+      options: {
+        timescaleStart: { kind: "custom", date: "2026-09-02" },
+        timescaleFinish: { kind: "custom", date: "2026-09-04" },
+      },
+    },
+  });
+  const html = container.innerHTML;
+  assert.match(html, /class="cp-gantt-print-window has-print-window"/);
+  const screenAt = html.indexOf('class="cp-gantt-screen-layer"');
+  const printAt = html.indexOf('class="cp-gantt-print-layer"');
+  assert.ok(screenAt >= 0 && printAt > screenAt);
+  // NO row filtering: every activity row exists in both boards...
+  assert.equal((html.match(/data-gantt-activity-id="A-1"/g) ?? []).length, 2);
+  // ...but A-1's bar is scaled against a different window on each side, so its geometry
+  // cannot be the same string.
+  const screenBoard = html.slice(screenAt, printAt);
+  const printBoard = html.slice(printAt);
+  const barGeometry = (chunk: string): string | null =>
+    /data-gantt-activity-id="A-1"[\s\S]*?left:([0-9.]+)%;width:([0-9.]+)%/.exec(chunk)?.slice(1).join("/") ?? null;
+  const screenBar = barGeometry(screenBoard);
+  const printBar = barGeometry(printBoard);
+  assert.ok(screenBar && printBar && screenBar !== printBar, `screen ${screenBar} vs print ${printBar}`);
+  // Without a window the markup is exactly one board - the DOM is unchanged.
+  const plain: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(plain as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
+  assert.doesNotMatch(plain.innerHTML, /cp-gantt-print-window|cp-gantt-screen-layer|cp-gantt-print-layer/);
+});
+
+test("CB-32: Edit > Dissolve states Help's rule for the row under the pointer, then the server cause", () => {
+  const lonely = { ...wbsActivityState(), selectedActivityId: "A-1" };
+  // Typed against the menu builder's own state parameter: withRelationships returns a
+  // WorkspaceState whose selectedActivityId is nullable, so `typeof lonely` is too narrow.
+  const dissolveItem = (target: Parameters<typeof workspaceMenuItems>[0]["state"]) => workspaceMenuItems(
+    { state: target, options: { canWrite: true } },
+    { kind: "table-activity", activityId: "A-1", anchor: {} as HTMLElement },
+  ).find((item) => item.command === "edit.dissolve");
+  const rel = (id: string, predecessorId: string, successorId: string, type: "FS" | "FF") => ({
+    id, predecessorId, successorId, type, lagValue: "0", lagUnit: "d", recordRevision: 1,
+  });
+
+  // pages.txt:11287-11288: without a predecessor there is nothing to rejoin, and the row
+  // says which half is missing instead of a blanket "unavailable".
+  const bare = dissolveItem(lonely);
+  assert.equal(bare?.disabled, true, "the route cannot answer yet, so the row stays disabled");
+  assert.match(bare?.reason ?? "", /with a predecessor/);
+
+  // A predecessor and no successor is still refused, and the sentence names the successor.
+  const predOnly = withRelationships(lonely, [rel("R-P", "A-2", "A-1", "FS")]);
+  assert.match(dissolveItem(predOnly)?.reason ?? "", /with a successor/);
+  assert.doesNotMatch(dissolveItem(predOnly)?.reason ?? "", /with a predecessor/);
+
+  // Both halves: Help would enable the command, so the reason now carries the measured
+  // server cause rather than the selection rule (dissolve_routes.py:35-38).
+  const both = withRelationships(lonely, [
+    rel("R-P", "A-2", "A-1", "FS"),
+    rel("R-S", "A-1", "B-1", "FF"),
+  ]);
+  assert.match(dissolveItem(both)?.reason ?? "", /route is unreachable/);
+  assert.doesNotMatch(dissolveItem(both)?.reason ?? "", /WBS band/);
 });

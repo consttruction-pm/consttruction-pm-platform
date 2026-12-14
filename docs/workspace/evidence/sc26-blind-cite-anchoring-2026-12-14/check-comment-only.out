@@ -1,0 +1,16 @@
+base C:\Users\SAAM FF\AppData\Local\cubi-gates\sc26-base
+head C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
+=== controls on the comparator itself (a prose edit must vanish, a code edit must not)
+  src/construction_pm/scenario_api.py          prose-only edit        | executable identical: True  | expected True  | surviving chars  23323 | ok
+  src/construction_pm/scenario_api.py          comment line appended  | executable identical: True  | expected True  | surviving chars  23323 | ok
+  src/construction_pm/scenario_api.py          executable line appended | executable identical: False | expected False | surviving chars  23323 | ok
+  apps/web/src/scenario-difference-report.ts   prose-only edit        | executable identical: True  | expected True  | surviving chars  22135 | ok
+  apps/web/src/scenario-difference-report.ts   comment line appended  | executable identical: True  | expected True  | surviving chars  22135 | ok
+  apps/web/src/scenario-difference-report.ts   executable line appended | executable identical: False | expected False | surviving chars  22135 | ok
+
+src/construction_pm/scenario_repository.py     | file lines 1098 -> 1098 (unchanged) | executable   37985 ->   37985 chars | identical: yes
+src/construction_pm/scenario_api.py            | file lines  975 ->  975 (unchanged) | executable   23323 ->   23323 chars | identical: yes
+src/construction_pm/scenario_merge.py          | file lines 2326 -> 2326 (unchanged) | executable   61216 ->   61216 chars | identical: yes
+apps/web/src/scenario-difference-report.ts     | file lines  729 ->  729 (unchanged) | executable   22135 ->   22135 chars | identical: yes
+
+paths 4 | executable-identical 4/4 | line-count-neutral 4/4 | control failures 0
