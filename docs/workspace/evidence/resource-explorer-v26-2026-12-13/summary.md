@@ -306,3 +306,34 @@ Recorded when the measured run finishes; nothing here is a projection.
 - Chained carry: the parameterised closure tool `trk003k-closure.py` was run twice against the combined head - baseline `64448ce3b` (lineage of the chunks carried at the tenth merge) and baseline `9171e4bcd` (lineage of the chunks measured there) - and a chunk keeps its existing number only when it is clean in its own lineage (blob-identical test files, no import of an src module reaching a changed module, no conftest problem). **2 chunks kept from the `64448ce3b` run** (1,6, clean in both lineages), **0 chunks kept from the `9171e4bcd` run** (none), **21 chunks re-run on the combined head** (0,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22) **8328 passed / 394 skipped / 0 failed / 0 errors**, plus 17 subtests passed over 23 disjoint chunks / 849 test files under a three-way head->chunk mapping (`64448ce3b`: chunks 1,6; `95d066279`: chunks 0,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22); every chunk rc=0, carried chunks only with proven blob identity plus a clean src import closure, no overlapping counts
 - Client gates were re-taken on the combined head (main ships client source, so the bundle figure cannot carry): `tsc --noEmit` rc=0 with 0 `error TS`, `tsc -p tsconfig.test.json` rc=0, src runner **2227 / 2227 / 0 fail**, preview-server runner **16 / 16 / 0 fail** (reported separately, never summed), build rc=0 -> `main.bundle.js` 5407784 bytes / sha256 `52cf54f919ba052e910c62a5886a5d12ee2b83c54818b6953e442cc0bf251ad2`
 - Browser witness run 24 on `95d066279` (own port 4308, fresh SQLite seed): 9 of 9 scenarios, 29 explorer calls, 0 exceptions / 0 console errors / 0 API failures, served bundle identical to the gate build (`52cf54f919ba052e`); capturedAt `2026-12-14T11:38:39.187Z`. Report: `witness-report-run24.json`.
+
+
+## فرود روی `main` (squash merge) و اثباتِblob
+
+**ادغام:** PR #2427 با چشم‌پوشی مالک از ردیف سهمیهٔ Vercel روی هد `95d066279` و پس از سبزی کامل روی
+هد نهایی، در 2026-12-14T12:10:44Z به‌صورت **squash** روی `main` فرود آمد: کامیت فرود `4866aa297` با والد
+`0f079b06e` (نوک `origin/main` در لحظهٔ ادغام). نکتهٔ زمان‌بندی: در فاصلهٔ بررسی تا ادغام، `origin/main`
+۶ کامیت دیگر جلو رفته بود (۲۰۸ فایل، کار واحدهای دیگر)، پس ادعای «برابری درخت کاملِ نوک شاخه با کامیت
+فرود» در این لحظه درست نیست؛ اثبات به‌صورت **برابری دلتای خودِ شاخه** ثبت می‌شود و ابزار آن
+`trk003k-land-proof.py` است (خروجی ماشین‌خوان: `land-proof.json` در همین پوشه):
+
+- **برابری مجموعهٔ فایل:** دلتای شاخه از merge-base `f7aa8d4d4` = 102 فایل؛ دلتای کامیت فرود از والدِ
+  `main` خود = 102 فایل؛ اشتراک دو مجموعه دقیقاً یکی است (۰ فایل جاافتاده، ۰ فایل اضافه).
+- **برابری بایت‌به‌بایت:** 99 فایل از 102 فایل با همان blob OID در درخت نوک شاخه و درخت کامیت
+  فرود. سه فایل مشترک با دلتای main (`src/construction_pm/deployment/production_runtime.py`،
+  `src/construction_pm/http/project_lifecycle_routes.py`، `src/construction_pm/preview/runtime.py`)
+  ذاتاً نمی‌توانند با نوک شاخه یکسان باشند؛ برای این‌ها ادعای قوی‌تر گرفته شد: **OID درخت کامیت فرود
+  (fa4f2269d) با درختِ خودِ `git merge-tree --write-tree 0f079b06e 3e9b840c5` برابر است** — یعنی هر دو
+  طرفِ سه‌راهه (افزودهٔ این واحد و افزودهٔ main) در فایل فرودآمده حاضرند و چیزی اختراع یا گم نشده؛
+  تطبیق blob برای هر ۳ فایل جدا هم بررسی شد (۳/۳).
+- **کنترل منفی:** همان مقایسه‌گر روی جفتِ دانسته-متفاوت `f7aa8d4d4..0f079b06e` تعداد 208 فایل را
+  گزارش می‌کند (صفر نیست)، پس «برابریِ» بالا خروجیِ یک مقایسهٔ تهی نیست.
+- **انتساب باقی‌ماندهٔ تفاوت:** هر 208 فایلی که درخت فرود با نوک شاخه تفاوت دارد درون دلتای خودِ main
+  (`f7aa8d4d4..0f079b06e` = 208 فایل) جا می‌گیرد؛ یعنی هیچ‌کدام کارِ این واحدِ از‌دست‌رفته نیست.
+- **پوشش و حجم:** `apps`: 8, `docs`: 84, `src`: 6, `tests`: 4 — در مجموع +30,765 / -2,407 خط.
+- **CI روی هد نهایی PR (`3e9b840c5`):** CI on the final PR head `3e9b840c5` (measured with `gh api .../check-runs` and `.../status` at 12:09:25 UTC): 9 of 9 GitHub Actions jobs success. Total green rows on the final head: 9 GitHub Actions + 1 check-run(s) + 1 Vercel deployment status = 11, 0 red. No waiver is needed for this head (the quota waiver the owner granted covered the earlier head `95d066279`, whose Vercel row is recorded in `trk003k-vercel-95d066279.txt`). متن کامل در `ci-final-head.txt` در همین پوشه.
+- **CI پس از فرود روی `main` (`4866aa297`):** 9 از 9 کار GitHub Actions موفق (postgres 1m28s, web 4m08s, test (3.11) 11m51s, test (3.12) 14m07s, test (3.13) 13m34s, typecheck (apps/client-sync) 1m01s, typecheck (apps/desktop) 43s, typecheck (apps/mobile) 40s, typecheck (apps/web) 1m24s)؛
+  check-runهای غیر-Actions: `build`, `deploy`, `postgres-sync`؛ وضعیت شخص ثالث: `Vercel – cubi-web-preview` = success؛ combined = `success`.
+
+ردیف ماتریس **WIRED_WRITE** می‌ماند (نه VERIFIED): شکاف‌های enterprise/cross-project/code-dictionary
+پس از فرود هم برجا هستند و برابری production منتظر اکانت تست مالک است.
