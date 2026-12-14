@@ -2010,31 +2010,68 @@ async function main() {
         return cell ? getComputedStyle(cell).display : "missing";
       })()`);
       assert(screenDisplay === "none", `a print-only header cell displays ${screenDisplay} on screen`);
-      const candidates = [];
+      const wanted = [];
       for (const entry of info.byColumn) {
+        const fresh = [];
         for (const value of entry.values) {
           if (control.sheetTexts.some((text) => text.includes(value))) continue;
-          if (candidates.some((found) => found.value === value)) continue;
-          candidates.push({ id: entry.id, value });
+          if (fresh.includes(value)) continue;
+          fresh.push(value);
         }
+        if (fresh.length) wanted.push({ id: entry.id, values: fresh.slice(0, 3) });
       }
-      assert(candidates.length >= 2, `only ${candidates.length} print-only value(s) are absent from the unmarked paper: ${JSON.stringify(info.byColumn)}`);
-      const printed = await printSheets(page, "cb31-all-columns-on", candidates.map((entry) => entry.value));
-      for (const entry of candidates) {
-        assert((printed.sheetsHolding[entry.value] ?? []).length >= 1, `print-only column ${entry.id} value ${JSON.stringify(entry.value)} reached no sheet with the mark on`);
+      assert(wanted.length >= 3, `only ${wanted.length} print-only column(s) offer a value the unmarked paper lacks: ${JSON.stringify(info.byColumn)}`);
+      const tokens = wanted.map((entry) => entry.values).flat();
+      // The rule under test is a print-media rule, so the geometry the sheet was laid out with is
+      // recorded beside the judgement instead of being assumed from the screen: the printed table is
+      // wider than its 666 px scroll window, and only a release of that window carries the columns
+      // past it. Round 11 failed here on activity.late_finish.
+      await emulatePrintMedia(page, true);
+      const layout = await pageEval(page, `(() => {
+        const grid = document.querySelector("#cp-activity-grid");
+        const wrap = grid.querySelector(".cp-table-wrap");
+        const table = grid.querySelector("table");
+        return {
+          gridOverflow: getComputedStyle(grid).overflowX,
+          wrapOverflow: getComputedStyle(wrap).overflowX,
+          wrapClient: wrap.clientWidth,
+          wrapScroll: wrap.scrollWidth,
+          tableWidth: Math.round(table.getBoundingClientRect().width),
+          tableRule: getComputedStyle(table).width,
+          tableLayout: getComputedStyle(table).tableLayout,
+        };
+      })()`);
+      await emulatePrintMedia(page, false);
+      const printed = await printSheets(page, "cb31-all-columns-on", tokens);
+      const reached = [];
+      const missing = [];
+      let valuesReached = 0;
+      for (const entry of wanted) {
+        const hits = entry.values.filter((value) => (printed.sheetsHolding[value] ?? []).length >= 1);
+        valuesReached += hits.length;
+        if (hits.length) reached.push(entry.id);
+        else missing.push({ id: entry.id, values: entry.values });
       }
+      // Every column the mark adds must answer on paper, not one token from the set: 6 of 8 columns
+      // reaching the sheet is a table that still loses its right-hand fields, which is the defect.
+      assert(missing.length === 0, `${missing.length} of ${wanted.length} print-only column(s) reach no sheet with the mark on: ${JSON.stringify(missing)} at ${JSON.stringify(layout)}`);
       note("all-columns", {
         headerCount: info.headers.length,
         headers: info.headers,
         ids: info.ids,
         cells: info.cells,
-        tokens: candidates.map((entry) => entry.value),
-        columns: candidates.map((entry) => `${entry.id}=${entry.value}`),
+        tokens,
+        columns: wanted.map((entry) => `${entry.id}=${entry.values.join("|")}`),
         sheets: printed.sheetCount,
         controlSheets: control.sheetCount,
+        reached: reached.length,
+        of: wanted.length,
+        valuesReached,
+        valuesOf: tokens.length,
+        layout,
       });
       await capture(page, "s18-all-columns");
-      return { headerCount: info.headers.length, tokens: candidates.map((entry) => entry.value), sheets: printed.sheetCount, controlSheets: control.sheetCount };
+      return { headerCount: info.headers.length, reached: reached.length, of: wanted.length, valuesReached, valuesOf: tokens.length, tokens, sheets: printed.sheetCount, controlSheets: control.sheetCount, layout };
     });
 
     await scenario("S19", "the Timescale window bounds the printed timescale and never the rows", async () => {

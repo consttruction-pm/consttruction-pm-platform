@@ -169,10 +169,29 @@ test("the Options tab's print choices ride on DOM stamps and styles.css is the w
     block,
     /@media screen \{[^]*?\.cp-print-only-column \{ display: none; \}/,
   );
-  assert.match(
-    block,
-    /#cp-activity-grid table:has\(\.cp-print-only-column\) \{[^}]*?width: auto;[^}]*?table-layout: auto;/,
-  );
+  // The print-only state's release, pinned rule by rule because run 11 measured the failure at each of
+  // the three layers: the table's fixed screen geometry, the 666 px scroll window that clips the columns
+  // horizontally, and the 52 % split track that hands the pane half an A4 landscape sheet. Releasing the
+  // window alone lifts the marked print from 2 of 7 reachable columns to 5; the track and the print type
+  // cap carry the last two. Every rule is keyed on the same `#workspace:has(.cp-print-only-column)`, so
+  // an unmarked print - CB-29/30's bands, S17's group breaks - keeps the geometry it was witnessed on,
+  // and the key is checked per rule because dropping it from any one of them makes that rule global.
+  const columns = block.match(/\/\* All Columns \(`:33662`\)[^]*?\n  \.cp-gantt-screen-layer/g);
+  assert.ok(columns, "the All Columns print release is missing from styles.css entirely");
+  const columnRules = columns[0].match(/#workspace:has\(\.cp-print-only-column\)[^{]*\{[^}]*\}/g) ?? [];
+  assert.ok(columnRules.length >= 6, `the All Columns release ships ${columnRules.length} rule(s), expected the table geometry, the track, the grid, the wrap, the type cap and the padding`);
+  for (const [needle, why] of [
+    ["width: auto;", "the printed table keeps its fixed screen column geometry"],
+    ["table-layout: auto;", "the print-only columns cannot size to their content"],
+    ["grid-template-columns: minmax(0, 1fr) !important;", "the activity pane is printed inside the screen's 52 % track"],
+    ["overflow: visible;", "the printed table stays clipped to its 666 px scroll window"],
+    ["font-size: min(9px, var(--cp-p6-font-size, 10.5px));", "the 1246 px table cannot reach an A4 landscape sheet"],
+    ["padding: 2px 3px;", "the measured 1093 px table width is lost"],
+  ]) {
+    assert.ok(columns[0].includes(needle), `the All Columns release is missing ${needle.trim()} - ${why}`);
+  }
+  assert.ok(!/display:/.test(columnRules.join(" ")), "the All Columns release must not touch display; the panes stack through the track, and a display change restacks the screen layout too");
+  assert.ok(!/@media screen \{[^}]*cp-print-only-column[^}]*overflow: visible/.test(block), "the All Columns release leaked into the screen media and would take the table's scroller away");
   // The Timescale window's twin boards swap by media (`:33654-33658`): the printed board is the
   // one recomputed against the window, and the screen board's controls never print.
   assert.match(block, /\.cp-gantt-screen-layer \{ display: none !important; \}/);

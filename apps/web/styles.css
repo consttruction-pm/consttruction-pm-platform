@@ -11118,13 +11118,47 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
     break-before: page;
     page-break-before: always;
   }
-  /* All Columns (`:33662`): with the print-only cells in the table the fixed
-     screen geometry has to release, or the added columns get crushed. Keyed
-     on the cells themselves, so a print without them keeps the geometry it
-     has always had. */
-  #cp-activity-grid table:has(.cp-print-only-column) {
+  /* All Columns (`:33662`): "Mark to include all columns on the printed layout" is a claim about the
+     sheet, and three screen rules stood between the added columns and it. Measured on the served build
+     against the real PDF text (session probe `cb31-columns-probe4.mjs`, scoring every print-only column
+     that has a paper-readable value, not one token from the set): untouched, 2 of 7 reachable columns
+     land. (1) The table is `width: max-content; table-layout: fixed` (`:6093`), so the columns the mark
+     adds keep the screen's column geometry however wide they need. (2) It sits in a 666 px scroll window
+     and a clipped box does not paint past its client edge for print any more than it fragments vertically -
+     releasing `#cp-activity-grid` and `.cp-table-wrap` alone reaches 5 of 7. (3) The pane is still handed
+     half the sheet: `.cp-p6 .cp-p6-split` is `grid-template-columns: minmax(0, var(--cp-split-table, 52%))
+     4px ...`, and A4 landscape at the Page tab's 10 mm margins is about 1047 CSS px of content box
+     against a 1246 px table, so the track goes to a single column and the print-only state's type scale
+     is capped at 9 px over 2 px 3 px padding. At the resulting 1093 px all 7 columns reach the paper and
+     the document stays two sheets. Panes print one below the other in that state, which is the order
+     Help's own print model uses ("If you display the Activity Network Diagram on the top part of the
+     layout, Trace logic will print on the following page", `:33676-33677`). Every selector is keyed on
+     `:has(.cp-print-only-column)`: a print without the mark - CB-29/30's bands, S17's group breaks, and
+     the shipped defaults (`PAGE_SETUP_PRINT_DEFAULTS.allColumns = false`) - keeps the geometry it was
+     witnessed on, and the cap only ever shrinks a layout's own `--cp-p6-font-size`, never raises it. */
+  #workspace:has(.cp-print-only-column) #cp-activity-grid table {
     width: auto;
     table-layout: auto;
+  }
+  #workspace:has(.cp-print-only-column) .cp-p6-split {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #workspace:has(.cp-print-only-column) #cp-activity-grid {
+    width: 100%;
+    max-width: none;
+    overflow: visible;
+  }
+  #workspace:has(.cp-print-only-column) #cp-activity-grid .cp-table-wrap {
+    overflow: visible;
+    width: auto;
+    max-width: none;
+  }
+  #workspace:has(.cp-print-only-column) #cp-activity-grid table {
+    font-size: min(9px, var(--cp-p6-font-size, 10.5px));
+  }
+  #workspace:has(.cp-print-only-column) #cp-activity-grid th,
+  #workspace:has(.cp-print-only-column) #cp-activity-grid td {
+    padding: 2px 3px;
   }
   /* The Timescale Start/Finish window (`:33654-33658`): the twin Gantt boards
      swap by media - the printed one is the board recomputed against the
