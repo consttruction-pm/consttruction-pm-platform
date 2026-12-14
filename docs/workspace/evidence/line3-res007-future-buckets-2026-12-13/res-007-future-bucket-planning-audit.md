@@ -302,6 +302,27 @@ must stamp the head it claims.
 Scenario 19 (the totals row) and scenario 20 (the unreadable cell) both pass on this head; scenario
 19's totals row reads `$ 961.00` — the page's own form under the preference scenario 16 leaves on.
 
+### 4.5 The combined-tree rounds: `575a36fe5` against `f453c98cf`, then `e6ff9a057` against `13dd9d032`
+
+The merge gate runs against **current** main, and main moved twice while this PR was in CI. The
+measurement files are `res007-mergegate-91eba2be0-hunk-attribution.txt`, superseded by
+`res007-mergegate-f453c98cf-hunk-attribution.txt` (9 main commits over merge-base `f6f71a908`,
+`merge-tree --write-tree` MERGE_CLEAN, three shared files — matrix, `project_lifecycle_routes.py`,
+`privilege_gates.py` — with every main-side shared hunk attributable to the single pre-merge tip
+`d691164c7`), and then `res007-mergegate-e6ff9a057-hunk-attribution.txt` for the final round.
+
+| round | merged head | gates on the combined tree | witnesses |
+|---|---|---|---|
+| against `f453c98cf` | `575a36fe5` (tree `740a8224fbf5…`) | compile() 19 scanned / 0 failed / 0 deleted; targeted 141 together and 20 + 121 per file; neighbours 155 passed / 4 skipped (2m37s); typecheck exit 0; build 5,351,950 bytes sha256 `ff416296…c47ad`; npm test 2,195 / 2,195 (180,564 ms) + 16 / 16 (675 ms), 283,056 ms wall, blocks never summed | served **24 / 24** (`tested_code_sha 575a36fe5`, `ran_at 2026-12-14T04:33:51Z`), page **20 / 20** (`capturedAt 2026-12-14T04:34:18.984Z` → `finishedAt 2026-12-14T04:35:41.083Z`, `gitHead 575a36fe5c6418d69476281f2a1e805a2cd7ebcc`) — `res007-575a36fe5-{served,browser}-witness.txt` |
+| against `13dd9d032` | `e6ff9a057` (tree `42fa808c8edcf7af978e5fa67ab26871368755d6`) | compile() **17 scanned / 0 failed / 0 deleted** (RES-007's `.py` plus THR-002's seven, swept from the new merge-base `f453c98cf` so both sides are covered); targeted **141 passed** together (14.58 s) and per file (20 in 38.39 s + 121 in 10.97 s); neighbours **167 passed / 4 skipped** (178.84 s) — 155 + THR-002's 12 threshold tests, the family the merge combines into `preview/runtime.py` / `production_runtime.py`; typecheck exit 0 (`ran_utc 2026-12-14T05:00:12Z`); build exit 0, bundle **5,356,252 bytes** sha256 `a479ef73d3be1bb01371c96dc3a89ee15e5a9c25470f6aac66385d78d29e84dd` (+4,302 bytes over the previous round, which is THR-002's editor code inside the served bundle); `npm test` **2,197 / 2,197** (471,083 ms) + **16 / 16** (7,371.9 ms), 588,245 ms wall, blocks never summed — `res007-combined-e6ff9a057-*.txt` | served **24 / 24** (`RES007_SERVED_SUMMARY checks=24 passed=24 failed=0`, `res-007-served.json` `tested_code_sha e6ff9a057`, `ran_at 2026-12-14T05:18:41.929232+00:00`), page **20 / 20** (`capturedAt 2026-12-14T05:20:21.475Z` → `finishedAt 2026-12-14T05:22:36.855Z`, `gitHead e6ff9a05764c5699a424653cd080919686e07b07`, exceptions/console errors/API failures all empty), chain closed by `DONE RES007 WITNESSES SHA=e6ff9a057 served_exit=0 browser_exit=0` — `res007-e6ff9a057-{served,browser}-witness.txt` |
+
+Why the second round was not transferred: THR-002's squash (`13dd9d032`, 53 files) shares exactly
+one file with this branch — this matrix, row 120 against row 123, separate hunks, MERGE_CLEAN — and
+its code files are disjoint from RES-007's. Disjointness is not evidence of harmlessness: the
+merged tree is a combination no line had gated, and the served bundle above is physically different
+from the `575a36fe5` bundle, so the gate set and both witnesses re-ran on `e6ff9a057`. The
+`575a36fe5` round stays as the iteration record.
+
 ## 5. Decisions this unit does not make alone
 
 1. **Schema — taken in code, the owner has not been asked to ratify it.** Serving Planned and Remaining
