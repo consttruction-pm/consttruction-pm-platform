@@ -198,12 +198,109 @@ never states a capacity rejection for entering a future bucket.
 
 ## 4. Gates and witnesses
 
-Empty until the code exists. Planned legs, in this row's shape: a `compile()` sweep over the branch delta,
-the targeted backend suites run together *and* apart, the shortcut/typecheck/build legs, `npm test`, a
-served HTTP witness over the enter→modify→delete cycle with the privilege both granted and withheld, and a
-page witness driving the bucket grid (white vs gray cells, the *Manual* stamp after typing, reload
-persistence). Each figure gets its head SHA and its transcript file here, and no two counts are added
+Every figure below names the head it was measured on and its own transcript; no two counts are added
 together.
+
+### 4.1 The witness iteration on the first code heads
+
+The witnesses were not written green: five heads, each with its own kept transcript pair
+(`res007-<sha>-served-witness.txt`, `res007-<sha>-browser-witness.txt`), each red until the code or the
+expectation was actually right.
+
+| head | served HTTP witness | page witness | what the red was |
+| --- | --- | --- | --- |
+| `06b4aec25` | `checks=24 passed=20 failed=4` | red at scenario 18 | "live mirror": the Remaining cell stayed empty where the link option must fill it (PDF p. 247) |
+| `0fd0ba1be` | aborted at `assignment-available :: {"count": 0}` | red at scenario 11 | the modify leg could not find the bucket it had just written |
+| `abc84c7ce` | `checks=24 passed=20 failed=4` | red at the reset preview | "the reset preview should start with no assignment, got 1" — fixture teardown left a row |
+| `c07ddb256` | `checks=24 passed=23 failed=1` | red at scenario 18 | served: `spread-writes-each-bucket-and-adds-to-the-total` compared the summed text ("3.000000") to the entered total ("3") — the exact textual-comparison trap decision D7 records; page: "draft after write" asserted the link option resets, but `bucketFormVocabulary()` deliberately carries it across a write (PDF p. 247 calls it a project option, not per-cell data) |
+| `9a2829a88` | `checks=24 passed=24 failed=0`, `wrote res-007-served.json`, `23:12:06Z` | 18 passed, red at scenario 19, run stopped before 20 | `delete notice null` — root-caused below (§4.3) |
+
+The `c07ddb256` fixes were witness-side and product-intent-true: the spread comparison became numeric
+(Decimal equality and a per-bucket numeric check), and scenario 18 now asserts what the code means to do
+(the option survives one write; only the entered values reset). `9a2829a88` carries those fixes.
+
+### 4.2 The gates measured on `9a2829a88`
+
+| leg | printed result | transcript |
+| --- | --- | --- |
+| `compile()` sweep over the branch delta | `COMPILE_SCANNED=8 COMPILE_FAILED=0 COMPILE_DELETED=0`, `COMPILE_EXIT=0`, merge-base `68d744da5` compared to `origin/main` | `res007-combined-9a2829a88-compile-sweep.txt` |
+| module origin (in-checkout lines) | **5 of 5** point into `cubi-line3-res007/src/construction_pm`, run `2026-12-13T22:49:14Z` | `res007-combined-9a2829a88-module-origin.txt` |
+| targeted suites together | **141 passed in 11.70 s** | `res007-combined-9a2829a88-targeted-suites.txt` |
+| targeted suites per file | **2 of 2 exit=0** — 20 + 121 = 141, the same population as the together run, never summed | `res007-combined-9a2829a88-targeted-per-file.txt` |
+| neighbour suites | **129 passed, 4 skipped in 153.05 s**, `NEIGHBOURS_EXIT=0`, ended `2026-12-13T22:53:14Z` | `res007-combined-9a2829a88-neighbour-suites.txt` |
+| `npm run typecheck` | `TYPECHECK_EXIT=0` | `res007-combined-9a2829a88-typecheck.txt` |
+| `npm run build` | `BUILD_EXIT=0`, bundle **5,299,948 bytes**, sha256 `dc70af4f453cf5504421097c8a0b747a58c932386cdaf3e335b65cf11a6e9266` (`main.bundle.js`) | `res007-combined-9a2829a88-build.txt` |
+| `npm test` | **2,152 tests / 2,152 pass / 0 fail** (11 suites), then a separate block **16 / 16 / 0**; `CLIENT_EXIT=0 DURATION_MS=613178`. Two suites, never summed. The wall-clock is inflated because the run shared four threads with ISSUE-002's chain on `f643a3fd7` | `res007-combined-9a2829a88-client-tests.txt` |
+| served HTTP witness (24 checks, committed script unmodified) | **24 passed / 0 failed**, `res-007-served.json` written, `23:12:06Z` | `res007-9a2829a88-served-witness.txt` |
+| page witness (20 scenarios) | **18 passed, 1 failed, 1 not run** (`browser_exit=1`) — scenario 19's red is §4.3 | `res007-9a2829a88-browser-witness.txt` |
+
+### 4.3 Scenario 19's red, its root cause, and the fix
+
+Scenario 19 (Edit overwrites the same manual bucket, Delete removes it) failed with `delete notice null`
+after its "bucket removed" wait had passed. The root cause is in the product, not in the timing alone:
+the delete path sets the success notice (`Bucket deleted.`) and then reloads the grid, but
+`renderSpreadsheet`'s loading and error templates rendered **no** notice element — so the feedback
+vanished behind `Reading stored assignment periods…` for the whole reload and stayed gone if the reload
+failed. The page witness's row-removal wait resolves at that loading render (the template drops the table
+there too), and its fixed 300 ms sleep then read a DOM with no notice element at all.
+
+The fix (`0ad738898`) is real behaviour in existing code: one `periodNoticeHtml()` helper now carries the
+notice in all three templates, so the answer to Help's delete verb (PDF p. 492) is visible from the click
+until the user acts again. Scenario 19 synchronizes on the notice text itself instead of a sleep — the
+assertions are unchanged (`kind` ok, `/Bucket deleted/`, two remaining rows, the totals row, and two
+periods left in the API), and the text is only ever set after the route answered `deleted: true`, so the
+wait also proves the write.
+
+The next run (`cdaf8a3cb`) then moved the red one line down: the notice assertions passed, and
+`rows after delete 0` failed instead — because the notice fix makes the answer visible *during* the
+reload window, so the scenario's next read still landed inside it and the loading template has no rows at
+all. That is the same race seen from the other side, not a delete that removed too much: the served
+witness on the same head is 24 of 24, including its own delete-keeps-the-other-buckets checks. The
+witness now waits for the grid to settle (rows or the empty marker) before counting, and the count
+assertion still prints the real number if it is wrong (`a30134e7a`). Both fixes are recorded here rather
+than in a footnote because the row's evidence is the *witness that ran*, and the two reds are part of how
+it was earned.
+
+Scenario 19's third cycle (`a30134e7a`'s browser run) is a **probe-expectation correction, not a product
+defect**. The scenario failed at the totals row with `ASSERTION_FAILED: totals after delete
+Total,12,—,$ 961.00,,` — the page printed `$ 961.00` where the probe expected `961.00`. The page is
+right: scenario 16 applies Edit > User Preferences with `formats.currency=USD` and
+`formats.showCurrencySymbol=true`, pins the product's exact `$ 1,900.75`, and never switches the symbol
+off again, so from that apply on the formatter (`workspace-formats.ts:509-512`, symbol + space + number)
+prints every cost with `$ ` and the probe's default no-symbol form goes stale. The delete arithmetic is
+correct (12 units / $961.00 is the two remaining periods). The fix (`f846fefff`) pins more, not less:
+`displayCost()` now mirrors the currency-symbol preference at scenario 16's apply and the totals
+assertion is unchanged — it computes `$ 961.00` because that is what the page prints under the
+preference the run leaves on. The expectation follows the documented product rule instead of a default
+form.
+
+### 4.4 The final head `f846fefff` — transferred gates, re-stamped client legs, both witnesses green
+
+The probe fix touches exactly one file (`apps/web/e2e/assignments-v26.mjs`), so the gate figures were
+not all re-measured: `res007-fixhead-f846fefff-input-set-proof.txt` prints the full diff
+`a30134e7a..f846fefff` (that single file) and **three empty intersections** — npm-test gate inputs
+(`apps/web/package.json`, `tsconfig*.json`, `src/*.test.ts`, `preview-server.test.mjs`), the Python
+scope (`src`, `tests`), and the typecheck/build inputs (`apps/web/src`, `apps/web/tsconfig*.json`) —
+which licenses transferring the Python and `npm test` figures from `a30134e7a`'s own transcripts.
+Typecheck and build re-stamped on the fix head anyway, and both witnesses re-ran because a witness
+must stamp the head it claims.
+
+| leg | printed result | transcript |
+| --- | --- | --- |
+| `compile()` sweep over the branch delta | `COMPILE_SCANNED=8 COMPILE_FAILED=0`, population unchanged (the fix adds no Python file) — `a30134e7a` | `res007-combined-a30134e7a-compile-sweep.txt` |
+| module origin (in-checkout lines) | **5 of 5** — `a30134e7a`, transferred | `res007-combined-a30134e7a-module-origin.txt` |
+| targeted suites together | **141 passed in 15.50 s**, `TOGETHER_EXIT=0` — `a30134e7a`, transferred | `res007-combined-a30134e7a-targeted-suites.txt` |
+| targeted suites per file | **2 of 2 exit=0** — 20 passed (25.89 s) + 121 passed (25.78 s) = 141, the same population, never summed — `a30134e7a`, transferred | `res007-combined-a30134e7a-targeted-per-file.txt` |
+| neighbour suites | **129 passed, 4 skipped in 240.19 s**, `NEIGHBOURS_EXIT=0`, ended `2026-12-14T00:04:34Z` — `a30134e7a`, transferred | `res007-combined-a30134e7a-neighbour-suites.txt` |
+| `npm test` | **2,152 tests / 2,152 pass / 0 fail** (11 suites) + a separate block **16 / 16 / 0**; `CLIENT_EXIT=0 DURATION_MS=420563`, ended `2026-12-14T00:16:41Z` — two suites, never summed — `a30134e7a`, transferred | `res007-combined-a30134e7a-client-tests.txt` |
+| input-set transfer proof | full diff = 1 file (`apps/web/e2e/assignments-v26.mjs`); all three intersections empty, ended `00:32:51Z` | `res007-fixhead-f846fefff-input-set-proof.txt` |
+| `npm run typecheck` (re-stamped) | `TYPECHECK_EXIT=0 DURATION_MS=86911`, ended `00:34:19Z` | `res007-combined-f846fefff-typecheck.txt` |
+| `npm run build` (re-stamped) | `BUILD_EXIT=0`, bundle **5,300,057 bytes**, sha256 `ed99f945ac7af7e155ff1db97dcb98c4ec01782acd46f60fd27d157f776bf0b3` (`main.bundle.js`), ended `00:36:20Z` | `res007-combined-f846fefff-build.txt` |
+| served HTTP witness (24 checks, committed script unmodified) | **24 passed / 0 failed**, `RES007_SERVED_SUMMARY checks=24 passed=24 failed=0`, `res-007-served.json` carries `tested_code_sha f846fefff`, `ran_at 2026-12-14T00:37:27Z` | `res007-f846fefff-served-witness.txt` |
+| page witness (20 scenarios) | **20 passed / 0 failed**, `BROWSER_EXIT=0`; `apps/web/e2e/artifacts/assignments-v26/assignments-v26.json` carries `testedCodeSha f846fefff`, `gitHead f846fefffdc6e68df58954053b9ef107fb46bd26`, 20 scenarios `status: pass`, `capturedAt 2026-12-14T00:38:05.457Z` → `finishedAt 2026-12-14T00:39:11.368Z`; the chain closed `2026-12-14T00:39:23Z` (`DONE RES007 WITNESSES SHA=f846fefff served_exit=0 browser_exit=0`) | `res007-f846fefff-browser-witness.txt` |
+
+Scenario 19 (the totals row) and scenario 20 (the unreadable cell) both pass on this head; scenario
+19's totals row reads `$ 961.00` — the page's own form under the preference scenario 16 leaves on.
 
 ## 5. Decisions this unit does not make alone
 

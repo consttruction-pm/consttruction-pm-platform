@@ -1,0 +1,489 @@
+{
+  "contract": "cubi-assignments-v26.v1",
+  "baseUrl": "http://127.0.0.1:4193",
+  "gitHead": "f846fefffdc6e68df58954053b9ef107fb46bd26",
+  "testedCodeSha": "f846fefff",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-14T00:38:05.457Z",
+  "createdAssignmentIds": [
+    "AS-D2B-MXMJNAGB-A",
+    "AS-D2B-MXMJNAGB-B",
+    "AS-D2B-MXMJNAGB-C",
+    "AS-D2B-MXMJNAGB-D"
+  ],
+  "knownGaps": [],
+  "closedGaps": [
+    {
+      "id": "preferences-remount-window",
+      "detail": "Applying Edit > User Preferences used to repaint through renderApp, which rebuilt the window body (apps/web/src/workspace-view.ts) so the assignment register re-read its rows from the service and lost the current selection. A presentation change now reattaches the mounted windows instead of replacing them, and each window's own refresher reformats the rows already on screen; scenario 16 reads the spreadsheet and the profile tick without clicking anything after OK, which fails if the state is lost again.",
+      "closedIn": "apps/web/src/workspace-view.ts"
+    }
+  ],
+  "scenarios": [
+    {
+      "columns": [
+        "assignment",
+        "activity",
+        "resource",
+        "role",
+        "units",
+        "unit",
+        "plannedCost",
+        "currency"
+      ],
+      "id": "01",
+      "name": "پنجرهٔ تخصیص‌ها ثبت خالی، هشت ستون پیش‌فرض و گروه‌بندی «هیچ» را از API نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-14T00:38:17.234Z"
+    },
+    {
+      "activityId": "A100",
+      "stored": {
+        "assignment_id": "AS-D2B-MXMJNAGB-A",
+        "activity_id": "A100",
+        "resource_id": "RPS-CIVIL-CREW",
+        "role_id": "RPS-ROLE-CIVIL",
+        "units": "8",
+        "actual_units": null,
+        "remaining_units": null,
+        "planned_cost": "1200.50",
+        "actual_cost": null,
+        "remaining_cost": null,
+        "unit": "hour",
+        "currency": "USD",
+        "calendar_id": null,
+        "note": "E2E crew assignment",
+        "calendar_version": null,
+        "is_driving": null,
+        "units_per_time": null,
+        "units_per_time_period": null,
+        "hours_per_units_time_period": null
+      },
+      "id": "02",
+      "name": "ایجاد تخصیص از فرم واقعی، خواندن دوباره از API و انتخاب پایدار سطر",
+      "status": "pass",
+      "at": "2026-12-14T00:38:20.526Z"
+    },
+    {
+      "duplicateStatus": 409,
+      "code": "IMMUTABLE_RESOURCE_ASSIGNMENT",
+      "id": "03",
+      "name": "ایجاد دوبارهٔ همان شناسه با 409 رد می‌شود و سطر ذخیره‌شده را بازنویسی نمی‌کند",
+      "status": "pass",
+      "at": "2026-12-14T00:38:23.224Z"
+    },
+    {
+      "ids": [
+        "AS-D2B-MXMJNAGB-A",
+        "AS-D2B-MXMJNAGB-B",
+        "AS-D2B-MXMJNAGB-C"
+      ],
+      "activities": [
+        [
+          "AS-D2B-MXMJNAGB-A",
+          "A100"
+        ],
+        [
+          "AS-D2B-MXMJNAGB-B",
+          "A110"
+        ],
+        [
+          "AS-D2B-MXMJNAGB-C",
+          "A100"
+        ]
+      ],
+      "id": "04",
+      "name": "ایجاد دو تخصیص دیگر با فعالیت، منبع و نقش متفاوت برای گروه‌بندی واقعی",
+      "status": "pass",
+      "at": "2026-12-14T00:38:26.014Z"
+    },
+    {
+      "groups": [
+        {
+          "key": "RPS-ROLE-CIVIL",
+          "label": "RPS-ROLE-CIVIL",
+          "count": "(2)",
+          "totals": "Units: 12.5 · Planned Cost: 1,800.75 · Actual Cost: —",
+          "expanded": true
+        },
+        {
+          "key": "",
+          "label": "Unassigned",
+          "count": "(1)",
+          "totals": "Units: 2 · Planned Cost: 100.00 · Actual Cost: —",
+          "expanded": true
+        }
+      ],
+      "id": "05",
+      "name": "گروه‌بندی بر اساس نقش، جمع دقیق واحد و هزینه، و بدون نقش را جدا می‌کند",
+      "status": "pass",
+      "at": "2026-12-14T00:38:27.446Z"
+    },
+    {
+      "totals": "Units: 14.5 · Planned Cost: 1,900.75 · Actual Cost: —",
+      "id": "06",
+      "name": "گروه‌بندی بر اساس منبع یک گروه با جمع کل 14.5 واحد و 1900.75 هزینه می‌سازد",
+      "status": "pass",
+      "at": "2026-12-14T00:38:29.927Z"
+    },
+    {
+      "ascending": [
+        "AS-D2B-MXMJNAGB-C",
+        "AS-D2B-MXMJNAGB-B",
+        "AS-D2B-MXMJNAGB-A"
+      ],
+      "descending": [
+        "AS-D2B-MXMJNAGB-A",
+        "AS-D2B-MXMJNAGB-B",
+        "AS-D2B-MXMJNAGB-C"
+      ],
+      "id": "07",
+      "name": "مرتب‌سازی عددی ستون واحد صعودی و نزولی با نشانگر aria-sort واقعی کار می‌کند",
+      "status": "pass",
+      "at": "2026-12-14T00:38:31.088Z"
+    },
+    {
+      "queryRows": 1,
+      "resourceRows": 3,
+      "activityRows": 2,
+      "id": "08",
+      "name": "جستجو و فیلتر منبع و فعالیت سطرها را واقعاً محدود و سپس بازمی‌گرداند",
+      "status": "pass",
+      "at": "2026-12-14T00:38:32.323Z"
+    },
+    {
+      "hiddenStorage": "{\"groupBy\":\"none\",\"sort\":{\"column\":\"units\",\"dir\":\"desc\"},\"columns\":[\"assignment\",\"activity\",\"resource\",\"role\",\"units\",\"unit\",\"plannedCost\",\"currency\"]}",
+      "id": "09",
+      "name": "انتخاب ستون‌ها هدر را پنهان می‌کند و پس از رفت‌وبرگشت پنجره پایدار می‌ماند",
+      "status": "pass",
+      "at": "2026-12-14T00:38:36.242Z"
+    },
+    {
+      "periods": [
+        [
+          "2026-12-01",
+          "8",
+          "640.75"
+        ],
+        [
+          "2027-01-01",
+          "4",
+          "320.25"
+        ]
+      ],
+      "id": "10",
+      "name": "صفحه‌گسترده دو دورهٔ زمان‌محور را با POST واقعی ذخیره و جمع دقیق را نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-14T00:38:39.727Z"
+    },
+    {
+      "replaced": "9",
+      "restored": "8",
+      "id": "11",
+      "name": "بازخوانی همان دوره با مقدار دیگر، ردیف ذخیره‌شده را جایگزین می‌کند (فعل modify)",
+      "status": "pass",
+      "at": "2026-12-14T00:38:41.147Z"
+    },
+    {
+      "summary": "Units 12 · Cost 961.00 · Peak 8 over 2 period(s)",
+      "bars": [
+        {
+          "start": "2026-12-01",
+          "units": "8",
+          "height": "100%"
+        },
+        {
+          "start": "2027-01-01",
+          "units": "4",
+          "height": "50%"
+        }
+      ],
+      "id": "12",
+      "name": "تب Profile مجموع و اوج دوره‌های ذخیره‌شده را با میله‌های متناسب نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-14T00:38:41.630Z"
+    },
+    {
+      "revisionId": "AS-D2B-MXMJNAGB-A-R2",
+      "nextRevisionId": "AS-D2B-MXMJNAGB-A-R3",
+      "id": "13",
+      "name": "بازنگری، تخصیص را با شناسهٔ جدید -R2 ذخیره می‌کند و رکورد اصلی را دست‌نخورده نگه می‌دارد",
+      "status": "pass",
+      "at": "2026-12-14T00:38:44.516Z"
+    },
+    {
+      "assignments": 4,
+      "periods": 2,
+      "id": "14",
+      "name": "Refresh و رفت‌وبرگشت پنجره، ثبت و دوره‌های ذخیره‌شده را از سرور بازمی‌خوانند",
+      "status": "pass",
+      "at": "2026-12-14T00:38:45.738Z"
+    },
+    {
+      "innerWidth": 1280,
+      "innerHeight": 720,
+      "host": {
+        "x": 58,
+        "y": 207.9375,
+        "width": 1172,
+        "height": 287.75
+      },
+      "toolbar": {
+        "x": 58,
+        "y": 207.9375,
+        "width": 1172,
+        "height": 39
+      },
+      "register": {
+        "x": 58,
+        "y": 254.9375,
+        "width": 1172,
+        "height": 100
+      },
+      "details": {
+        "x": 58,
+        "y": 362.9375,
+        "width": 1172,
+        "height": 150
+      },
+      "rows": 4,
+      "id": "15",
+      "name": "پنجرهٔ تخصیص‌ها در 1280×720 بدون سرریز چیدمان رندر می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T00:38:46.503Z"
+    },
+    {
+      "storedRate": [
+        "8",
+        "day",
+        "8"
+      ],
+      "asDuration": "8h/d",
+      "asPercent": "100%",
+      "costBefore": "1,900.75",
+      "costWithSymbol": "$ 1,900.75",
+      "backToDuration": "8h/d",
+      "dates": {
+        "before": "2026-12-01",
+        "after": "01/Dec/2026",
+        "tick": "01/Dec",
+        "restored": "2026-12-01"
+      },
+      "windowState": {
+        "selectedId": "AS-D2B-MXMJNAGB-A",
+        "tabAfterDatesApply": "spreadsheet",
+        "tabAfterRestore": "profile",
+        "registerRows": 5,
+        "restoredTick": "12-01"
+      },
+      "id": "16",
+      "name": "واحد/زمان از فرم ذخیره می‌شود و Edit > User Preferences همان شبکه را بدون بارگذاری مجدد صفحه بازمی‌گرداند",
+      "status": "pass",
+      "at": "2026-12-14T00:39:04.430Z"
+    },
+    {
+      "locked": [],
+      "carried_code": "BUCKET_INTERVAL_NOT_EDITABLE",
+      "id": "17",
+      "name": "بازهٔ محاسباتی، دورهٔ ریزتر از خودش را در شبکه خاکستری می‌کند",
+      "status": "pass",
+      "at": "2026-12-14T00:39:06.418Z"
+    },
+    {
+      "curve": "Manual",
+      "mirrored": [
+        "2027-02-01",
+        "3",
+        "3",
+        "$ 0.00",
+        "Manual"
+      ],
+      "stored_remaining": "3",
+      "id": "18",
+      "name": "دورهٔ دستی منحنی Manual را می‌سازد و گزینهٔ پیوند، باقی‌مانده (زودرس) را پر می‌کند",
+      "status": "pass",
+      "at": "2026-12-14T00:39:08.064Z"
+    },
+    {
+      "notice": "Bucket deleted.",
+      "rows": 2,
+      "api_periods": 2,
+      "id": "19",
+      "name": "Edit همان دورهٔ دستی را بازنویسی و Delete آن را برمی‌دارد",
+      "status": "pass",
+      "at": "2026-12-14T00:39:09.627Z"
+    },
+    {
+      "entry_refusal": "This cell is not a bucket entry: enter a number, optionally with h, d, w, mo, q or yr.",
+      "notice": "Bucket was not saved (UNKNOWN_BUCKET_UNIT)",
+      "id": "20",
+      "name": "خانه‌ای که ورودیٔ دوره نیست، واژه‌های خودش را پس می‌گیرد و چیزی ذخیره نمی‌شود",
+      "status": "pass",
+      "at": "2026-12-14T00:39:11.292Z"
+    }
+  ],
+  "screenshots": [
+    "01-empty-register.png",
+    "02-created-assignment.png",
+    "03-duplicate-rejected.png",
+    "04-three-assignments.png",
+    "05-role-group-collapsed.png",
+    "06-resource-group.png",
+    "07-sorted-units-desc.png",
+    "08-search-filter.png",
+    "09-column-hidden.png",
+    "10-spreadsheet-periods.png",
+    "11-retype-replaces-bucket.png",
+    "12-profile.png",
+    "13-revision-created.png",
+    "14-reloaded-from-server.png",
+    "15-1280x720.png",
+    "16-preference-percentage-units-time.png",
+    "17-preference-dates-spreadsheet.png",
+    "18-preference-dates-profile.png",
+    "17-interval-refuses-finer-bucket.png",
+    "18-manual-curve-and-linked-remaining.png",
+    "19-edit-and-delete-bucket.png",
+    "20-unreadable-bucket-refused.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finalApi": {
+    "assignments": [
+      {
+        "assignment_id": "AS-D2B-MXMJNAGB-A",
+        "activity_id": "A100",
+        "resource_id": "RPS-CIVIL-CREW",
+        "role_id": "RPS-ROLE-CIVIL",
+        "units": "8",
+        "actual_units": null,
+        "remaining_units": null,
+        "planned_cost": "1200.50",
+        "actual_cost": null,
+        "remaining_cost": null,
+        "unit": "hour",
+        "currency": "USD",
+        "calendar_id": null,
+        "note": "E2E crew assignment",
+        "calendar_version": null,
+        "is_driving": null,
+        "units_per_time": null,
+        "units_per_time_period": null,
+        "hours_per_units_time_period": null
+      },
+      {
+        "assignment_id": "AS-D2B-MXMJNAGB-A-R2",
+        "activity_id": "A100",
+        "resource_id": "RPS-CIVIL-CREW",
+        "role_id": "RPS-ROLE-CIVIL",
+        "units": "8",
+        "actual_units": null,
+        "remaining_units": null,
+        "planned_cost": "1200.50",
+        "actual_cost": null,
+        "remaining_cost": null,
+        "unit": "hour",
+        "currency": "USD",
+        "calendar_id": null,
+        "note": "E2E crew assignment",
+        "calendar_version": null,
+        "is_driving": null,
+        "units_per_time": null,
+        "units_per_time_period": null,
+        "hours_per_units_time_period": null
+      },
+      {
+        "assignment_id": "AS-D2B-MXMJNAGB-B",
+        "activity_id": "A110",
+        "resource_id": "RPS-CIVIL-CREW",
+        "role_id": "RPS-ROLE-CIVIL",
+        "units": "4.5",
+        "actual_units": null,
+        "remaining_units": null,
+        "planned_cost": "600.25",
+        "actual_cost": null,
+        "remaining_cost": null,
+        "unit": "hour",
+        "currency": "USD",
+        "calendar_id": null,
+        "note": "Second crew assignment",
+        "calendar_version": null,
+        "is_driving": null,
+        "units_per_time": null,
+        "units_per_time_period": null,
+        "hours_per_units_time_period": null
+      },
+      {
+        "assignment_id": "AS-D2B-MXMJNAGB-C",
+        "activity_id": "A100",
+        "resource_id": "RPS-CIVIL-CREW",
+        "role_id": null,
+        "units": "2",
+        "actual_units": null,
+        "remaining_units": null,
+        "planned_cost": "100",
+        "actual_cost": null,
+        "remaining_cost": null,
+        "unit": "hour",
+        "currency": "USD",
+        "calendar_id": null,
+        "note": "Unassigned role assignment",
+        "calendar_version": null,
+        "is_driving": null,
+        "units_per_time": null,
+        "units_per_time_period": null,
+        "hours_per_units_time_period": null
+      },
+      {
+        "assignment_id": "AS-D2B-MXMJNAGB-D",
+        "activity_id": "A110",
+        "resource_id": "RPS-CIVIL-CREW",
+        "role_id": "RPS-ROLE-CIVIL",
+        "units": "8",
+        "actual_units": null,
+        "remaining_units": null,
+        "planned_cost": "1900.75",
+        "actual_cost": null,
+        "remaining_cost": null,
+        "unit": "hour",
+        "currency": "USD",
+        "calendar_id": null,
+        "note": "Units/Time acceptance",
+        "calendar_version": null,
+        "is_driving": null,
+        "units_per_time": "8",
+        "units_per_time_period": "day",
+        "hours_per_units_time_period": "8"
+      }
+    ],
+    "periods": [
+      {
+        "assignment_id": "AS-D2B-MXMJNAGB-A",
+        "activity_id": "A100",
+        "resource_id": "RPS-CIVIL-CREW",
+        "period_start": "2026-12-01",
+        "units": "8",
+        "cost": "640.75",
+        "remaining_units": null,
+        "remaining_cost": null,
+        "origin": "MANUAL"
+      },
+      {
+        "assignment_id": "AS-D2B-MXMJNAGB-A",
+        "activity_id": "A100",
+        "resource_id": "RPS-CIVIL-CREW",
+        "period_start": "2027-01-01",
+        "units": "4",
+        "cost": "320.25",
+        "remaining_units": null,
+        "remaining_cost": null,
+        "origin": "MANUAL"
+      }
+    ],
+    "resources": [
+      "RPS-CIVIL-CREW"
+    ]
+  },
+  "finishedAt": "2026-12-14T00:39:11.368Z"
+}
