@@ -683,6 +683,58 @@ async function optionsReadout(page) {
 }
 
 /**
+ * The Gantt sight-lines layer as the live document holds it.
+ */
+async function sightLayer(page) {
+  return pageEval(page, `(() => {
+    const layer = document.querySelector("#cp-gantt .cp-gantt-sight-lines");
+    return { present: Boolean(layer), lines: layer ? layer.querySelectorAll(".cp-gantt-sight-line").length : 0 };
+  })()`);
+}
+
+/**
+ * Move the "Major horizontal line above every summary" preference through the Bars dialog, which is
+ * the surface the app puts it on, and report the value the dialog held beforehand so the caller can
+ * put it back.
+ *
+ * This exists because sight lines are off in DEFAULT_GANTT (workspace-presentation.ts:479): a preview
+ * database that has been re-seeded renders no .cp-gantt-sight-lines element at all, and a scenario that
+ * then claims "the grid mark took the sight lines off the paper" would be asserting about nothing. Run 5
+ * showed exactly that - the layer was "missing", not "none". So S16 creates the layer first, measures it,
+ * and restores the preference afterwards.
+ */
+async function setSightLines(page, want) {
+  const opened = await pageEval(page, `(() => {
+    const button = [...document.querySelectorAll('[data-desktop-command="dialog.bars"]')]
+      .find((node) => node.getClientRects().length > 0 && !node.disabled);
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(opened, "the Bars dialog command is not rendered, so the sight-line preference is unreachable");
+  await page.waitForSelector('dialog[data-desktop-dialog="bars"][open]', "bars dialog", 8000);
+  await sleep(200);
+  const outcome = await pageEval(page, `(() => {
+    const dialog = document.querySelector('dialog[data-desktop-dialog="bars"]');
+    const form = dialog.querySelector('[data-dialog-form="bars"]');
+    const box = form?.querySelector('[name="gantt.sightLines.beforeSummaries"]');
+    if (!box) return { error: "the Bars dialog carries no sight-line checkbox" };
+    const was = box.checked;
+    if (was === ${JSON.stringify(Boolean(want))}) {
+      dialog.querySelector("[data-dialog-cancel]")?.click();
+      return { was, changed: false };
+    }
+    box.checked = ${JSON.stringify(Boolean(want))};
+    form.querySelector("[data-dialog-ok]").click();
+    return { was, changed: true };
+  })()`);
+  assert(!outcome.error, `setSightLines: ${outcome.error}`);
+  await page.waitFor(`!document.querySelector('dialog[data-desktop-dialog="bars"]')?.open`, "bars dialog closed", 8000);
+  await sleep(outcome.changed ? 700 : 200);
+  return outcome;
+}
+
+/**
  * Print the live document to a real PDF and say which sheets carry each token.
  *
  * This is the measurement the Header and Footer tabs are judged on. "Include on: All Pages" and
@@ -1623,6 +1675,15 @@ async function main() {
     });
 
     await scenario("S16", "clearing Grid Lines takes the grid and the cell rules off the printed page", async () => {
+      // Give the print rule something to act on: the sight-lines layer only exists while the Gantt
+      // sight-line preference is on, and that preference ships off.
+      const prior = await setSightLines(page, true);
+      let lit = { present: false, lines: 0 };
+      for (let attempt = 0; attempt < 12 && !lit.lines; attempt += 1) {
+        await sleep(300);
+        lit = await sightLayer(page);
+      }
+      assert(lit.present && lit.lines > 0, `the Bars dialog's sight-line pref rendered ${JSON.stringify(lit)}`);
       await openPageSetup(page);
       await press(page, '[data-page-setup-tab="options"]');
       assert((await optionsForm(page)).gridLines.checked, "Grid Lines is not on its shipped mark");
@@ -1656,7 +1717,9 @@ async function main() {
       })()`);
       await emulatePrintMedia(page, false);
       assert(paper.grid === "none" && paper.sight === "none", `the printed grid layers are ${JSON.stringify(paper)}`);
-      note("grid lines cleared, printed layout", { stamp, ...paper, readoutAfterClear: afterClear.text });
+      note("grid lines cleared, printed layout", {
+        stamp, ...paper, sightLinesLit: lit.lines, sightLinesPrior: prior.was, readoutAfterClear: afterClear.text,
+      });
       for (const key of ["thRule", "tdRule"]) {
         assert(paper[key] === "rgba(0, 0, 0, 0)" || paper[key] === "transparent", `the printed ${key} is ${paper[key]}`);
       }
@@ -1672,8 +1735,19 @@ async function main() {
       await press(page, "[data-page-setup-apply]");
       await closeDialog(page);
       assert((await pageEval(page, `!document.querySelector("#workspace")?.hasAttribute("data-cubi-print-grid")`)) === true, "the cleared stamp outlived the restored mark");
+      // Put the environment back the way S16 found it: the precondition was the scenario's own doing,
+      // and a witness may not leave a Gantt preference flipped.
+      if (prior.changed) {
+        await setSightLines(page, prior.was);
+        let dim = await sightLayer(page);
+        for (let attempt = 0; attempt < 12 && dim.present; attempt += 1) {
+          await sleep(300);
+          dim = await sightLayer(page);
+        }
+        assert(!dim.present, `the restored sight-line preference still renders ${JSON.stringify(dim)}`);
+      }
       await capture(page, "s16-grid-lines");
-      return { paper };
+      return { paper, sightLinesLit: lit.lines };
     });
 
     await scenario("S17", "Break Page Every Group starts a new sheet each time the group changes", async () => {
