@@ -3569,3 +3569,288 @@ changed; no environment variable created, edited or deleted (the inventory is a 
 types, targets and value hashes); no alias, domain, deployment promotion, rollback or redeploy; no
 secret, token, cookie value or DSN in any artifact or in this document; no force-push and no local
 merge — this row reaches `main` only through its own pull request and the GitHub checks on it.
+
+## 2026-12-13 20:58Z -> 22:20Z — the required-variables table measured against the project: 2 of its 14 names reach production, and the "yes" DSN is satisfied by a fallback the table never names
+
+**Scope and instruments.** The audited section is `## Required environment variables`, lines 38-61 of
+this document as it stands at `68d744da5`: the two intro sentences at :40-41, the table at :43-56 naming
+14 variables over 12 rows, and the closing paragraph at :58-60. One deployed read carries the whole
+factual weight here - `GET /v10/projects/prj_E1psnPyPs9doA82oZ4OcmiIqarle/env` at 20:58:04Z, HTTP 200,
+57 entries over 24 distinct keys (@`prod-env-inventory-0250.json`) - cross-checked against the table by
+`env-doc-vs-deployed.py`, whose output is @`env-doc-vs-deployed-0300.json`. The read is a name/type/target
+listing: 11 of the 57 entries carry `value_is_empty: true` and they are exactly the 11 entries of type
+`sensitive` (all 30 `plain` and all 16 `encrypted` entries carry a recorded length), which is Vercel's
+non-retrievable-secret behaviour and not evidence that anything is unset.
+Only lengths and sha256 prefixes were stored, and nothing from this read reaches this document as a raw
+value. The code side is one window, `src/construction_pm/deployment/production_runtime.py:396-412`, read
+from the checkout at `68d744da5`. No production setting was created, edited or deleted for this row.
+
+**Five of the fourteen names exist on the project at all.** `CONSTRUCTION_PM_DATABASE_URL` (4 entries,
+type `sensitive`, targets `development` + `preview`), `CONSTRUCTION_PM_DB_CONNECT_TIMEOUT` (5 entries,
+`plain`, `preview` only), `CONSTRUCTION_PM_DB_POOL_SIZE` (6 entries, `plain`, `preview` only),
+`CONSTRUCTION_PM_PUBLIC_ORIGIN` (7 entries, `plain`, `preview` + `production`) and
+`CONSTRUCTION_PM_SESSION_SECRET` (7 entries, `sensitive`, `preview` + `production`). **Nine appear in no
+target at all:** `CONSTRUCTION_PM_DB_SCHEMA`, `CONSTRUCTION_PM_INSECURE_COOKIES`, `CUBI_WEB_ROOT`, and all
+six `CUBI_AI_*` names (`CUBI_AI_ENABLED`, `CUBI_AI_BASE_URL`, `CUBI_AI_API_KEY`, `CUBI_AI_MODEL`,
+`CUBI_AI_ACTIONS_ENABLED`, `CUBI_AI_REQUIRE_DISTINCT_APPROVER`). For three of those nine, absence is what the
+table itself sanctions: `CONSTRUCTION_PM_DB_SCHEMA` is `no` with "Empty means the connection default; used
+only to isolate a disposable test schema, never in production" (:50), `CONSTRUCTION_PM_INSECURE_COOKIES` is
+`never in production` at :56, whose purpose cell says the only thing that avoids the flag is "the loopback E2E
+harness ... by constructing settings directly", and `CUBI_WEB_ROOT` is an override with a stated default
+(:55). On the cookie row the table is not merely consistent with the deployment, it is witnessed: inside the
+21:02:27Z-21:03:13Z session pass both `Set-Cookie` lists the live alias emitted carry `secure` (`cp_session`:
+`httponly, max-age, path, samesite, secure`; `cubi_csrf`: `max-age, path, samesite, secure`, with HttpOnly
+deliberately absent so the page can read the token), and the logout pair repeats both lists at length 0
+(@`e2e-login-prod-68d744da5-1797195793.json` `steps.login.set_cookies`, `steps.logout.set_cookies`; the same
+artifact records `cp_session` `http_only: true`, `cubi_csrf` `http_only: false`, both expiring
+2026-12-14T09:03:02Z). The instrument stores attribute *names*, not values, so this row claims `Secure` and
+`SameSite` are emitted and says nothing about which `SameSite` mode. The remaining six are the `CUBI_AI_*`
+names. Each is marked `no`, :51 documents what unset means - "Unset means the deterministic planner runs and
+capability is reported honestly" - and the composition root at `production_composition.py:848-850` enables the
+assistant only when the value strips to one of `1`, `true`, `yes`, under a docstring at :844-845 that says the
+assistant "is provider-free and uses deterministic command parsing" and "is enabled only when
+CUBI_AI_ENABLED=true with a valid action runtime". No target sets any of the six, so on this project the
+planner is not a preview-side fallback but the only assistant that runs anywhere, while the same section still
+lists those names as variables of a running deployment.
+
+**The table's `Required: yes` column contradicts the project it describes.** Three names are marked
+`yes`: `CONSTRUCTION_PM_DATABASE_URL`, `CONSTRUCTION_PM_SESSION_SECRET`, `CONSTRUCTION_PM_PUBLIC_ORIGIN`.
+Two of the three are set on production; the DSN is not. `CONSTRUCTION_PM_DATABASE_URL` exists only on
+`development` and `preview` (its 4 entries, all `sensitive`), and production answers `/api/health/ready`
+200 with `{"components":[{"healthy":true,"name":"database"}]}` (@`prod-witness-0210.json`
+`health_bodies`, re-read 200 at 21:43:23Z with the same shape in @`prod-recovery-witness-1797198203.json`).
+The reconciliation is in the code the table does not cite: `from_environment` resolves the DSN as
+`CONSTRUCTION_PM_DATABASE_URL` **or** `POSTGRES_URL_NON_POOLING` (`production_runtime.py:407-410`), with
+the comment at :401-406 saying the Supabase Vercel integration publishes the shared session-pooler DSN
+under that name and warning not to fall back to `POSTGRES_URL` because it may use transaction pooling.
+`POSTGRES_URL_NON_POOLING` is on the project exactly once, type `encrypted`, targets
+`development` + `preview` + `production`, stored value length 1,348 characters (@`prod-env-inventory-0250.json`;
+length only). So the production runtime is configured through an integration variable that the
+`Required environment variables` section never mentions, and a reader who follows the table literally -
+"Set on the Vercel project (Production, and Preview only if a separate database is used)" (:40) - has the
+relationship backwards: the named variable is the preview-side one, and the integration value is the
+production-side one.
+
+**An absence that predicts a number, and the number agrees.** `CONSTRUCTION_PM_DB_POOL_SIZE` is set on
+`preview` only (6 entries, each a 1-character value) and on no other target, so production takes the
+documented default of 2. Readiness at `68d744da5` reports `"pool":{"idle":1,"live":1,"max":2,"pooled":1}`
+(@`prod-witness-0210.json`). The `max: 2` is the default arriving exactly as the table says it should, and
+it is the one clause of this section that this row can call confirmed end to end.
+`CONSTRUCTION_PM_DB_CONNECT_TIMEOUT` has the same preview-only shape (5 entries, each 2 characters) and no
+observable production consequence was claimed for it here.
+
+**Two of the nineteen production keys are the table's own, so seventeen are undocumented.** Target-shape
+census over the same 57 entries: 36 entries are `preview` only, 2 are `development` only, 3 are `production`
+only, and 16 carry all three targets - so 19
+distinct keys touch production (2 `plain`, 1 `sensitive`, 16 `encrypted`; every one of the 19 has
+`git_branch: null`, i.e. they are project-level rather than branch-scoped — and the contrast is real,
+because 31 of the 57 entries are pinned to a branch name and all 31 are `preview`-only, so branch scope is
+how this project does preview and not how it does production). Three of those 19 production entries carry
+`target: ["production"]` and nothing else — `PGSSLMODE` (`plain`), `CONSTRUCTION_PM_SESSION_SECRET`
+(`sensitive`) and `CONSTRUCTION_PM_PUBLIC_ORIGIN` (`plain`) — while the other 16 each also cover preview and
+development, which is the whole Supabase/Postgres integration block. Those 17 are
+`PGSSLMODE`, the seven `POSTGRES_*`
+keys (`DATABASE`, `HOST`, `PASSWORD`, `PRISMA_URL`, `URL`, `URL_NON_POOLING`, `USER`), the three
+`NEXT_PUBLIC_SUPABASE_*` keys, the six `SUPABASE_*` keys (`ANON_KEY`, `JWT_SECRET`, `PUBLISHABLE_KEY`,
+`SECRET_KEY`, `SERVICE_ROLE_KEY`, `URL`). Project-wide the undocumented count is 19 rather than 17, because
+`CUBI_DATABASE_POOLER_HOST` and `CUBI_PREVIEW_USE_CANONICAL_DATABASE` are set on preview only and are absent
+from the section too - which is also the exact `deployed_undocumented: 19` figure of the cross-check
+artifact (@`env-doc-vs-deployed-0300.json` `summary`). Every entry in the project was created
+between 2026-11-20T04:31:37Z and 2026-11-22T19:26:21Z, so no environment value has been added to this
+project in the three weeks before this read; the inventory is not drifting under the document. This 19 is
+not the `22 read names unlisted` of the `2026-12-12 05:16Z -> 05:45Z` row heading: that count is over
+variable names the *code* reads (@`env-classified-0053.json`, 34 names with a read marker), this one is
+over keys the *project* sets, and the two universes overlap only partly.
+
+**What this row proposes, and what it deliberately does not do.** The table needs one factual correction
+and one addition: the `Required` cell for `CONSTRUCTION_PM_DATABASE_URL` describes a variable the
+production deployment does not set, and `POSTGRES_URL_NON_POOLING` belongs in the section because it is
+what production actually resolves. Rewriting `## Required environment variables` in place is not done
+here: it is the section another line's rows cite by line number (the `2026-12-12 05:16Z -> 05:45Z` row
+pins :38-61 and the `2026-12-11 01:08Z -> 01:59Z` row pins the same head region), and a silent renumbering
+would break those citations. Both options are costed and left to the owner: (a) amend the two cells and
+re-anchor the citing rows in the same PR - a doc-only change with no runtime effect, at the cost of
+touching lines other rows quote; (b) leave the section as written and let this row plus the prior
+`no deployed read` row carry the correction - zero citation churn, at the cost of a table that still reads
+backwards to a new reader. Until the owner picks, this stands as `DOCUMENTED DIVERGENCE`.
+
+**Constraints held.** Read-only throughout: one `GET /v10/projects/.../env`, two `GET /api/health/ready`
+(the second from the recovery pass), one `sed`/`grep` read of this document, one read of
+`production_runtime.py:396-412`. No environment variable was created, edited, promoted or deleted; no
+`PATCH`/`PUT`/`DELETE` was sent to the Vercel API; no raw value, DSN, secret or token appears in any
+artifact or in this row - lengths, types, targets and sha256 prefixes only.
+
+## 2026-12-14 00:57Z -> 01:12Z — the duty row for the new main tip: eleven check rows all green == PR #2425's squash landing == the deployment the git-main alias serves, 65 seconds created-to-READY
+
+**The gate is the check rows, and on `d691164c7032aa51f811acc491a0683b424394c8` all eleven are `completed`
+with conclusion `success`.** `deploy`, `build`, `web`, `postgres-sync`, the four `typecheck` rows
+(`apps/web`, `apps/desktop`, `apps/mobile`, `apps/client-sync`) and the three `test` rows (3.11, 3.12,
+3.13); `gate_summary.pending` and `gate_summary.non_success` are both empty at the read
+(@`witness-2425-duty.json` `gate.rows`, `gate_summary`, read 2026-12-14T01:11:47Z). Per this line's
+charter the gate is the check rows and not any Vercel commit status, so no such status is quoted here.
+
+**The landing is PR #2425, merged 2026-12-14T00:15:46Z, and its squash commit is this very tip.**
+`merge_commit_sha == d691164c7032aa51f811acc491a0683b424394c8`, base `cb03f0cad597e4953c3fd875374f3f8e3f4abcc1`,
+head `01ae3390a8808504382760dd3229e5d0ef329617`, title "ISSUE-002: Tools ▸ Issue Navigator across projects
+(row MISSING → WIRED_WRITE)" (@`witness-2425-duty.json` `landing`). The tip is another line's unit; the
+claim of this row is the deployment duty on it and nothing about ISSUE-002 itself.
+
+**The served deployment is `dpl_H8f1hX8Dhs8fB572YMcSD4nxS1ih`, state `READY`, on `commit_ref: main` at
+exactly this commit.** Created 2026-12-14T00:15:50Z and ready 00:16:55Z - 65 seconds from creation to
+READY (@`witness-2425-duty.json` `served`, read 01:12:11Z). The same deployment id, state and commit were
+already observed at 00:57:50Z (@`served-head-now.json`), so the alias has been on this deployment for the
+whole window and the two reads agree on every field. The filter is `target == "production"` over
+`vercel ls cubi-web-preview --json`, which is also where `served_build` gets its stamps from.
+
+**The runtime answers `200` with a healthy database and an empty drift census.** `GET /api/health/ready`
+at 01:12:15Z returns `{"status":"ready","components":[{"name":"database","healthy":true}],"pool":{"idle":1,
+"live":1,"max":2,"pooled":1},"schema":{"version":51,"tables":154,...}}` (@`witness-2425-duty.json`
+`health`). `max: 2` is again the documented default arriving as the pool-size row predicts. Under
+`schema.drift`, both `checksum` and `structural` are empty and `current_hash == recorded_hash ==
+871628a87bf8b686`; the one asymmetry the document carries is `schema.drift.revision`, where
+`project-lifecycle` is recorded at revision 1 (checksum `fd930754ba53`) while the registry holds revision 2
+(checksum `31e9fec9fa71`), under `policy: "report"`. This row records that pair and claims nothing from it:
+no migration was run, none is proposed here, and `policy: report` is what the deployment itself says it
+does with the difference. The response headers are `server: Vercel`, `x-vercel-cache: MISS`,
+`cache-control: no-store`, `strict-transport-security: max-age=63072000; includeSubDomains` and
+`x-vercel-id: fra1::iad1::k5rqd-1797210733889-e503c6c47587` (same `health.headers` block).
+
+**The Tools ▸ Summarize divergence is not this row.** That row keeps its `SUMMARIZE_STORE_UNAVAILABLE`
+claim and its own witness obligation; nothing here reads, closes or restates it.
+
+**Constraints held.** Read-only throughout: one `gh api` check-runs read on the tip, one `gh api` pulls
+read on #2425, one `vercel ls --json` read, one unauthenticated `GET /api/health/ready`, and the earlier
+alias read at 00:57:50Z. No Write or Admin call was made against the project or the deployment, no
+environment variable was read or changed, and no value, DSN, secret or token appears in any artifact or in
+this row - deployment ids, commit shas, hashes, lengths and header names only.
+
+## 2026-12-14 01:47Z -> 02:02Z — the Summarize production witness: the store gap is real on the database, but the row's named refusal is not what production answers — GET and POST both 500 before the store check, so `SUMMARIZE_STORE_UNAVAILABLE` is unreachable (DOCUMENTED DIVERGENCE, two options costed, owner decides)
+
+**The witness obligation is closed by two live runs against the served build `d691164c7`
+(`dpl_H8f1hX8Dhs8fB572YMcSD4nxS1ih`), and both runs refuse the command — but neither refusal is
+the 503 this row names.** `GET /api/projects/<project_id>/p6/summarize` answers `500` with body
+`{"code": "INTERNAL_ERROR"}` and the authenticated `POST` probe with a valid body
+(`{"scope": "open_projects"}`, contract version omitted because every field is optional in
+`summarize_request_from_payload`) answers the same `500 INTERNAL_ERROR` — outcome
+`PRE_STORE_CHECK_DIVERGENCE_GET_500_POST_500` (@`summarize-store-witness-1797213764.json`
+`summarize_get_http`, `refusal_probe_http`, `refusal_probe_code`, `outcome`; the earlier run
+agrees on GET at 01:47:36Z in @`summarize-store-witness-1797212881.json` `summarize_get_http`).
+The 503 branch this row names sits at `src/construction_pm/http/project_lifecycle_routes.py:1010-1014`,
+*after* `self._summarize_rows(scope, auth)` at :959, which runs before the GET/POST split.
+
+**The mechanism is a missing-column crash in the activity-master reader, proven at the code and
+the database.** The production `activity_master` table has **24** columns ending at
+`cost_account_id`; `_ACTIVITY_MASTER_SELECT_COLUMNS`
+(`src/construction_pm/activity_master_repository.py:195-208`) selects a 25-column prefix that
+includes `suspend_date`, `resume_date` and `primary_resource_id`, and **all three are absent**
+(@`activity-master-columns-20261214.json` `columns_count`, `columns_present`,
+`columns_missing_vs_code`, read 2026-12-14T01:56Z). The deployed function log records the exact
+failure for the 01:47:36Z GET: `psycopg.errors.UndefinedColumn: column "suspend_date" does not
+exist`, raised at `activity_master_repository.py:817` through `p6_activity_master_api.py:207`
+and `project_lifecycle_routes.py:861 _summarize_rows` (@`vercel-logs-summarize-500.txt`, frames
+stamped 05:17:36.760 +03:30). `psycopg.errors.UndefinedColumn` is not `(TypeError, KeyError)`,
+so the handler at :964-965 does not catch it and the WSGI layer answers 500. The same query
+runs on every `_summarize_rows` call regardless of data, so this is deterministic for GET and
+POST alike, and the three missing columns affect every reader of that select list, not only
+Summarize.
+
+**The store gap the row's first clause claims is independently corroborated on the same runs.**
+`project_summary_rollup` and `project_summarize_state` are absent from the deployment database
+(`to_regclass` NULL) while `public_tables` is **154**, matching the health document's
+`schema.tables: 154` (@`summarize-store-witness-1797213764.json` `store_tables_on_database`,
+`db_identity`, read 02:02:01Z), and `_build_project_summary_store`
+(`production_composition.py:460-481`) returns `None` for a non-sqlite connection by
+construction. The row's "no migration step" clause therefore stands; what the live witness
+falsifies is only the named refusal code.
+
+**DOCUMENTED DIVERGENCE — proposal only, the owner decides between two costed options.**
+*Option A (fix-then-witness):* land a migration adding `suspend_date`, `resume_date` and
+`primary_resource_id` to `activity_master` (or a code tolerance for their absence), then re-run
+this witness expecting the row's named `503 SUMMARIZE_STORE_UNAVAILABLE`; cost is one migration
+plus one PR plus one witness re-run, and it also repairs every other activity-master reader.
+*Option B (revise the row):* revise this row's claim to the observed refusal (500 before the
+store check, named witness = the POST probe's `500 INTERNAL_ERROR`) and leave the 503 branch
+unproven in production; cost is docs only, and the missing columns remain a live defect.
+Until the owner picks, the row's claim wording stays as-is and this row records both readings;
+nothing here edits the earlier claim.
+
+**Write accounting for the witness runs, separate from any zero-write round figure.** Each run
+performed the one authorized minimal reversible write the open-project precondition required —
+two SQL INSERTs mirroring `create_for_user`
+(`postgres_project_lifecycle.py:377-412`) on scratch key `wtn-summarize-store-20261214`, tenant
+`test-e2e-20261209b` — with export-before recorded (per-table counts all 0, scratch key absent,
+02:02:16Z), the scratch project product-visible after the write
+(`scratch_visible_to_product: true`), and full reversal proven: run 2 deleted 1+1 rows with 0
+remaining at 02:02:44Z (@`summarize-store-witness-1797213764.json` `export_before`, `writes`,
+`projects_after_write`, `cleanup`), run 1 identically at 01:47:30Z -> 01:48:01Z
+(@`summarize-store-witness-1797212881.json` same fields). Session hygiene held on both runs:
+logout `204`, post-logout `401`, token replay `401` (`revocation_proved: true`).
+
+**Constraints held.** Reads were the GitHub/Vercel/health reads already named in the duty row
+plus unauthenticated `GET /api/health/ready`, two authenticated HTTP run sequences, function-log
+reads and direct `SELECT` reads of `information_schema`/`to_regclass` through
+`POSTGRES_URL_NON_POOLING`; no environment variable was changed, no deployment or project
+setting was touched, no table was altered, and no value, DSN, secret or token appears in any
+artifact — table names, column names, counts, shas, deployment ids and header names only. One
+instrument iteration (`summarize-store-witness-1797212725.json`, `DB_EXPORT_BEFORE_FAILED`)
+recorded no product number and is superseded by the two runs cited above.
+
+## 2026-12-14 02:22Z -> 02:41Z — Option A executed: the repo's own migrations applied as minimal reversible DDL (activity_master columns, the two store tables, then user_security_profiles.obs_id) and the Summarize row's named refusal is now exactly what production answers — GET 200 with `store_available=false`, POST 503 `SUMMARIZE_STORE_UNAVAILABLE`
+
+**The owner chose Option A (fix-forward) on 2026-12-14 and this row records its execution.** The
+row's claim as written now matches live behavior exactly: the authenticated `POST` to
+`/api/projects/<project_id>/p6/summarize` is refused with `503 SUMMARIZE_STORE_UNAVAILABLE`
+(body `{"code": "SUMMARIZE_STORE_UNAVAILABLE", "message_key": "error.summarize.unavailable",
+"retryable": true, "available_actions": ["retry"]}`) and the `GET` catalogue answers `200` with
+`store_available: false` and `contract_version: p6-summarize.v1`
+(@`summarize-store-witness-1797216061.json` `summarize_get_http`, `refusal_probe_http`,
+`refusal_probe_code`, `outcome: WITNESSED_STORE_UNAVAILABLE`, run 02:39:42Z -> 02:41:01Z against
+served build `dpl_CYotuRSS4D7igGBRthzrppTkzvih` at `4c5860d333425bce7bdb43d3e3d4b2230d87a89a`,
+READY 02:35:31Z -> 02:36:38Z). All five preconditions now resolve: `project_summary_rollup` and
+`project_summarize_state` are present (`store_tables_on_database.absent` is empty in the same
+artifact). The 503 itself is the documented behavior of `production_composition.py:460-481`
+(`_build_project_summary_store` returns `None` for a non-sqlite connection) and
+`project_lifecycle_routes.py:1010-1014`, which is what the row's claim names.
+
+**Why the code's own migrations had never applied, with numbers.** The migration runner never
+re-runs a version the ledger holds (`deployment/migrations.py:1581-1582`) and the step checksum
+hashes the step's identity, not its body (:60-67), so DDL added to an already-recorded step's
+body never reaches a database that recorded that version. Ledger step 6 `engineering-masters`
+(owner of `PostgresActivityMasterRepository.initialize()`, whose :687-689 name the three columns)
+was recorded 2026-11-22T10:49:39Z while the columns entered the code in `03668e184` (2026-12-12
+02:38:23Z, PR #2415) and `64fcf96fb` (2026-12-13 17:58:16Z, PR #2406); ledger step 31
+`security-profiles` was recorded 2026-12-04T17:31:54Z while `user_security_profiles.obs_id`
+entered the code in `848a16be1` (2026-12-07 20:34:36Z, PR #2286) and its bootstrap is
+`security_profiles.py:637-662` (@`migration-ledger-read-20261214.json` `ledger_rows`,
+@`obs-id-precondition-20261214.json` `ledger_step31`, `obs_id_present: false`, `rows: 0`). The
+two store tables have no migration step at all — their DDL lives only in
+`summarize_persistence.py:49-84` and runs on sqlite3 connections — which is the row's "no
+migration step" clause, corroborated earlier at `to_regclass` NULL.
+
+**DDL 1, committed 02:25:53Z** (`@migration-ddl-1797215148.json` `ddl`, `delta`): `activity_master`
+24 -> 27 columns (`suspend_date`, `resume_date`, `primary_resource_id` added, statements mirrored
+from `activity_master_repository.py:687-689`), public tables 154 -> 156 (both store tables created
+from `summarize_persistence.py:49-84`), `activity_master` rows 73 -> 73 and the ledger 51/51
+untouched. **DDL 2, committed 02:39:12Z** (`@obs-id-ddl-1797215949.json` `ddl`, `delta`): the
+repo's own four statements from `security_profiles.py:637-662` — `user_security_profiles` 7 -> 8
+columns, primary key rebuilt from `(tenant_id, user_id, scope, project_id)` to
+`(tenant_id, user_id, scope, project_id, obs_id)`, rows 0 -> 0. Both runs carry an export-before
+(column lists and counts, row counts, PK definition) and a documented rollback path that is not
+executed; no pre-existing value was written or deleted by either change or would be by their
+reversal. A known side effect of out-of-registry DDL is live and matches its prediction: the cold
+start at 02:26:39Z reported structural drift with `current_hash b5ad70fcafdc90d8` against
+`recorded_hash 871628a87bf8b686` under `policy: report` (deployment/migrations.py:1615-1621).
+
+**Witness accounting for the probe runs.** The final run's scratch cycle — the one authorized
+minimal reversible write the open-project precondition requires — inserted its two rows at
+02:40:23Z and reversed them completely at 02:41:01Z (1+1 deleted, 0 remaining across all five
+tables, `cleanup` in the same artifact); logout `204`, token replay after logout `401`
+(`revocation_proved: true`). The three earlier probe runs (01:47Z, 02:02Z, 02:27Z) hold their own
+records and their own reversals; nothing here re-states their numbers.
+
+**Constraints held.** Production writes were exactly the two authorized DDL sessions and the
+witness instrument's own scratch rows, each with export-before and full reversal; no environment
+variable was changed, no setting touched, no data deleted, and no value, DSN, secret or token
+appears in any artifact — column names, counts, shas, deployment ids and header names only. The
+systemic root cause (the runner's skip of recorded versions) is fixed in its own independent unit
+with a regression test; this row claims only the production execution and the witness.

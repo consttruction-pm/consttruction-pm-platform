@@ -215,6 +215,13 @@ export type DesktopCommand =
   // p6-update-progress.v1 (workspace-update-progress.ts), so the chord Alt-T, U runs this command
   // rather than opening the window that stood in for the surface before it existed.
   | "tools.update-progress"
+  // Help v26 Ch.6 "Use the issue navigator" (pages.txt:16700, footer Page 43 of 61) opens a window
+  // of its own from Tools, and the dialog reference (pages.txt:32776-32789, Page 92 of 187) makes it
+  // the place that "Lists open issues (and associated details)" so a selected issue can be jumped to.
+  // CUBI ships that window over p6-issue-navigator.v1 (workspace-issue-navigator.ts), so Alt-T, I runs
+  // this command instead of switching to the single-project Issues register, which is where the row
+  // went while no navigator existed.
+  | "tools.issue-navigation"
   // Help v26 Ch.11 ("Choose Tools, Global Change"; Alt-T, G on the hot-key page) opens the
   // specification register. CUBI's register is the server family mounted at
   // /p6/global-change-definitions, so this command opens that window rather than a one-shot
@@ -1547,7 +1554,13 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // named, so this row opens for everyone the way chunk 482 describes.
         { id: "tools.global-change", label: { en: "Global Change…", fa: "تغییر سراسری…" }, command: "tools.global-change" },
         { id: "tools.monitor-thresholds", label: { en: "Monitor Thresholds…", fa: "پایش آستانه‌ها…" }, window: "thresholds" },
-        { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, window: "issues" },
+        // Help v26 calls this row Issue Navigation on the hot-key page (pages.txt:2186, Page 16 of 93,
+        // Alt-T, I) and Issue Navigator in the task text (pages.txt:16700) and the dialog reference
+        // (pages.txt:32776). It is one window over the issues of every project the session can reach,
+        // whose buttons then navigate to the selected issue's details, and this row runs that window
+        // (workspace-issue-navigator.ts over p6-issue-navigator.v1) instead of switching to the current
+        // project's register, which covered only one project.
+        { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, command: "tools.issue-navigation" },
         separator("tools.sep1"),
         { id: "tools.forms", label: { en: "Forms & Workflows…", fa: "فرم‌ها و گردش‌کار…" }, command: "forms.open" },
         // The Tools row runs the same command as Edit > Find, and Help's Find searches "a value you

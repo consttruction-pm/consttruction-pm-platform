@@ -122,6 +122,10 @@ MODULE_V26_PAGE = 480
 # is signed in as and to sign out.
 ENGINEERING_PATH_PREFIXES: tuple[str, ...] = (
     "/api/projects/",
+    # Cross-project reads that belong to the /p6 namespace but not to one project id —
+    # today the Issue Navigator. They sit inside the environment just like the
+    # /api/projects/{id}/p6/... registers they aggregate.
+    "/api/p6/",
     "/api/shared-projects",
     "/api/organization",
     "/api/audit",

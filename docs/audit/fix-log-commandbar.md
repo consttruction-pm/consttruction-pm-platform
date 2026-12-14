@@ -1560,3 +1560,116 @@ widening it is a separate unit with its own witness (task: audit the other dialo
 Nothing in this unit shows a sheet of paper coming out of a printer: what is verified is the `@page` and
 `zoom` contract the print pass consumes.
 
+## CB-30 — File > Page Setup: the Header and Footer tabs, measured on the printed sheets
+
+Help's Page Setup dialog is five tabs (`pages.txt:33748-33753`), and the toolbar's own description of the
+button says it lets you "define a header and footer" (`:5314-5318`). CB-29 shipped the Page and Margins
+tabs; CB-30 adds the other two authoring surfaces Help documents: the Header tab's five controls
+("Divide into section(s)", "Include on", "Height … in inches", "Define Header", "Show Section Divider
+Lines", `:32468-32474`), the Footer tab's same five with the last page instead of the first
+(`:31594-31600`), and the two distances that live on the *Margins* tab ("Header:", `:33105-33106`;
+"Footer:", `:33124-33125`).
+
+One dead control was found by the witness and fixed at the reader. `pageSetupBandPanel` gives the
+divider checkbox the hidden `value="off"` input a checkbox needs to submit anything when unticked
+(`workspace-dialogs.ts:1509-1510`), so both inputs share one name and a ticked box submits
+`["off","on"]` in markup order. `readBandForm` asked the field with `data.get()`, which answers the first
+entry: `node -e` on that shape prints `get(): "off" getAll(): ["off","on"]`. The tab's own live preview
+read the checkbox's `.checked`, so it moved while the stored band, the applied rule and the printed node
+never did — S10 read `band attributes are ["3","off","0.75","6","fixed"]` with the box ticked. The reader
+now takes `getAll` and looks for `on` among the values, which is the pattern the other multi-value dialog
+fields already use (`workspace-dialogs.ts:3523`, `workspace-publish-layouts.ts:209`), and an absent field
+still keeps the stored band. `workspace-page-setup.test.ts` carries a new test with the two-entry shape,
+because the existing single-value fixtures could not express the failure: with the hidden input first the
+old reader returned `false` for a box the user ticked.
+
+The witness (apps/web/e2e/page-setup-v26.mjs, contract `cubi-page-setup-v26.v2`) runs 14 scenarios,
+14 pass, on head `f03b9526e42cfe76c160d11686a4d4c80c263b04` with bundle fingerprint `d7de0358376ca04e` over 5 bundles served
+5/5. S10 types 12/14/16/9 mm margins with Header 6 mm and Footer 4 mm on the Margins
+tab, opens the Header tab, and reads the five controls as Help describes them; authoring 3 sections
+(project name / data date / none) at 0.75 in writes
+`[data-cubi-print-band="header"] { display: flex; position: fixed; top: 6mm; left: 14mm; right: 16mm;
+height: 0.75in; }` and no footer rule at all, because a footer *distance* with nobody in the band is a
+distance, not a switch. The read-out converts inches onto the millimetre sheet and reports the crossing of
+the top margin (6 mm + 19.05 mm, one decimal, "6–25 mm"), and the sample strip is drawn from the same
+rounded geometry — 2.86 % inset, 9.05 % tall — so the tab and the rule cannot disagree.
+
+S13 and S14 answer the question only paper can: `Page.printToPDF` renders the running document, and
+`apps/web/e2e/pdf-text.mjs` recovers each sheet's text by walking the content stream and decoding every
+string through the ToUnicode map of the font its preceding `Tf` selected (a raw byte search finds nothing
+because Chrome subsets its fonts — a probe saw 3 sheets and 442 streams and matched no visible token).
+The token is the `printed-date` subject, which the page generates at print time, and the control print
+with the band cleared holds it on 0 sheets, so the counts belong to the header rather than to the layout.
+"Include on: All Pages" puts it on 2 of 2 sheets in order; "First Page" puts it on sheet 0
+alone; the Footer's "Last Page" on sheet 1 alone, from a node that is the last child of
+`document.body`. Clearing both tabs leaves no band rule, no band node, and empty subject lists in the
+stored record.
+
+The first red run stands behind those numbers, and the failure was the product's. Run 7 asserted "the Footer
+band on the last sheet" and read it on sheet 0 of 2. The printed sheets ruled out the easy answers: both
+sheets carry real content (no ghost page) and the PDF's `/Kids` order equals the decoded order (so the
+indices are true page order). The cause was a screen reservation leaking into print. The preview runtime
+appends a fixed banner at the viewport bottom, and the shell reserves its height on screen
+(`body:has(#cubi-preview-banner) .cp-p6 { height: calc(100vh - 46px); }`) so the lowest workspace bar stays
+clear of it. That rule was not in a media block, so in print it beat `@media print { .cp-p6 { height: auto;
+overflow: visible; } }` on specificity (an id from `:has()` against one class) and held the shell box at
+`calc(100vh - 46px)` while the box's content painted across the sheets. A flow band is laid out at the end
+of the box it hangs from, so the footer landed at the box's edge — the first sheet — instead of after the
+printed content — the last one. The measurement says the same thing: under emulated print media the box
+computed to `calc(100vh - 46px)` and the band node sat at the box's end (`top: 759px`, the box's own
+`bottom: 759px`) while the workspace content ran past it. `apps/web/e2e/cb30-band-placement-probe.mjs`
+isolates the rule and stays re-runnable against any build: it stamps the same band and page rule both
+ways and varies only where the reservation lives. Unscoped (the shape that failed) the token holds the
+first sheet; scoped to `@media screen` it holds the last — and that scoping is the fix, because the
+reservation is a screen concern by its own comment. `ui-layout.test.ts` now pins the reservation to
+`@media screen` and requires the print block's `height: auto` to remain. Because the failure lived in
+styles.css, which the bundle fingerprint never sees, the witness now also hashes `styles.css` on disk and
+as the preview serves it and refuses to run when they differ.
+
+The second red run was the witness's own arithmetic, and the raw artifact is what caught it. With the
+fix in place, run 8 printed the Footer band on the last sheet and then read it back as sheet 0:
+`printSheets` took each sheet's index after a `filter()`, so any single-sheet match reported index 0 —
+the same shape the band-placement probe had inherited from this harness. The decoded sheets outrank the
+summary: `cb30-footer-last-page.pdf` puts both band subjects (`printed-date`, `data-date`) at the head of
+sheet 1 of 2 and no token anywhere on sheet 0, while run 7's parked PDF of the same print puts them on
+sheet 0 — the fix moved the band and only the index arithmetic hid it. The line now maps before it
+filters, so an index is the sheet's own; the green run is run 9, run 7's and run
+8's red artifacts are parked outside the committed evidence rather than mixed with it.
+
+The merged head carries its own green run — run 10 — so none of the numbers above rest on a pre-merge
+tree. The witness re-ran 14/14 on the combined head `e99cd6407b6e8e822162bfe984c3727b224d120a` with
+bundle fingerprint `6447b4ba8a11f41c` over 5 bundles served 5/5 (each matching its disk file) and
+`styles.css` `dbe9599df548691fbf899f285394d2a31ce9d19ab0b1a0703eb47cc244c9735c` equal on disk and as
+served, captured 2026-12-14T01:43:59.030Z into
+`docs/workspace/evidence/page-setup-v26-2026-12-14-merged/page-setup-v26.json`. The paper answers repeat
+run 9's on that tree: "All Pages" holds the band subject on sheets [0, 1] of 2 in order while the
+cleared-band control print of the same document holds it on 0 sheets (counts `{"2026-12-14": 0}`), the
+Header's "First Page" on [0] alone, the Footer's "Last Page" on [1] alone — 0 exceptions, 0 console
+errors, 0 API failures, the four PDFs sha256-pinned in the artifact. The RAM gate on this 2C/4T host is
+part of the record: two launch re-checks measured 1280 and 1083 MB free (minutes after the poll had seen
+1584 and 1637 MB) and refused the run rather than racing it; the fire-once launcher's poll caught the
+window later and the same mechanical ≥1500 MB re-check passed the witness through exactly once.
+
+Three harness defects travelled with this unit, each found by running it rather than by reading it: a
+page-code template whose concatenation tokens sat inside a quoted selector reached the browser as an
+invalid selector (`node --check` on the harness cannot see that class of bug, so
+`docs/qa/tools/v26-help-parity-audit` now has `cb30-codecheck`-style parse coverage for emitted page
+code); the band form read six section rows because the Header and Footer panels share
+`data-page-setup-band-section`, so rows and subjects are scoped to the panel; and the status-bar date a
+band subject prints can still be in flight when the dialog opens, which the scenario now waits on with a
+bound and records. The mechanism probe added two more on its own first run. Its sheet index was the filter-then-map shape
+it had copied from this harness's `printSheets` (the very line run 8 hit), so any single-sheet match read
+as sheet 0 — while the PDFs' own decoded texts put the token on sheet 1 of 2 — and its stamp carried the
+app's `data-cubi-print-band` attribute, which `applyPageSetupBands` removes on every shell repaint, so one
+phase's node vanished between the stamp and the print and its absence passed for a result. The probe now
+indexes the sheets before filtering, stamps under its own `data-cb30-probe-band` identity, and refuses to
+print when its node is gone or an app band reappeared beside it.
+
+What this unit does not close. Help's Options tab (`:33649-33682`) is still absent from the surface —
+Timescale Start/Finish, the seven "Print" checkboxes whose availability follows the current layout panes,
+and "Break Page Every Group" — and row 93 (File > Print Setup, `:5320-5325`) names printer selection CUBI
+has no surface for. Both are CB-31, so register row 92 stays PARTIAL with the Options tab as its named
+missing part. The same banner-reservation shape is still unscoped on the demo shell
+(`body:has(#cubi-preview-banner) .cp-vd`, beside this fix in styles.css); no print path crosses that
+shell, so this unit names it rather than changing a surface it does not witness. Nothing here shows a
+physical printer: the sheets are the ones Chrome's print pass renders.

@@ -109,8 +109,11 @@ import {
 } from "./workspace-shortcut-preferences.js";
 import {
   applyPageSetup,
+  applyPageSetupBands,
   readPageSetup,
   writePageSetup,
+  type PageSetup,
+  type PageSetupBandValues,
   type PageSetupTab,
 } from "./workspace-page-setup.js";
 import {
@@ -260,6 +263,7 @@ import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
+import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
 // UTIL-002c: File > Check Out / File > Check In (Help v26 pages.txt:2832 and :2849) open the Ch.13
@@ -279,7 +283,7 @@ import {
   type FindHit,
 } from "./workspace-find.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
-import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
+import { mountWorkspaceIssuesPage, requestIssueReveal } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
 import { loadBaselineActivityDates, loadBaselines, loadScheduleDataDate, mountWorkspaceCostPage, type BaselineRecord } from "./workspace-cost.js";
 import { readProfileOptions } from "./workspace-profile-options.js";
@@ -524,6 +528,44 @@ function currentPageSetup(projectId: string) {
 function storePageSetup(projectId: string, setup: ReturnType<typeof currentPageSetup>) {
   writePageSetup(activeWorkspaceUserId, projectId, setup);
   applyPageSetup(setup);
+  printedBandSetup = setup;
+}
+/**
+ * CB-30: the values Help's Header/Footer bands print ("Define Header: Select the subject area for
+ * each header section", pages.txt:32473). They are resolved by the render pass, which is the only
+ * place that holds the project label, the layout name and the data date together, and an unresolved
+ * subject prints as an empty section rather than as a guess.
+ */
+let printedBandSetup: PageSetup | null = null;
+let printedBandValues: PageSetupBandValues = {};
+let printedBandFingerprint = "";
+
+function printedDateValue(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * Writes the two bands into the document body. They live outside the shell host on purpose:
+ * renderDesktopShell replaces host.innerHTML, which is the CB-29 defect class, and a band inside that
+ * host would disappear from the sheet mid-repaint. Re-applying is keyed on the contract and the
+ * resolved values, so a render that changes neither touches no node.
+ */
+function applyPrintedBands(setup: PageSetup, values: PageSetupBandValues): void {
+  printedBandSetup = setup;
+  printedBandValues = { ...printedBandValues, ...values };
+  const fingerprint = JSON.stringify([setup.header ?? null, setup.footer ?? null, printedBandValues]);
+  if (fingerprint === printedBandFingerprint) return;
+  printedBandFingerprint = fingerprint;
+  applyPageSetupBands(setup, typeof document === "undefined" ? null : document, printedBandValues);
+}
+
+/** File > Print refreshes only the print date: a session kept open past midnight prints the day the sheet came out. */
+function refreshPrintedBandDate(): void {
+  if (!printedBandSetup) return;
+  if (printedBandValues["printed-date"] === printedDateValue()) return;
+  applyPrintedBands(printedBandSetup, { "printed-date": printedDateValue() });
 }
 /**
  * Which Page Setup tab is showing (Help p.111 gives the dialog a tab strip). Session-only like the
@@ -2848,21 +2890,28 @@ function renderApp(
    * window's own selection handler runs.
    */
   const revealFindHit = (menu: WorkspaceMenuKey, hit: FindHit): void => {
+    // Each paint installs its own closures over the state it rendered, so the `state` this function
+    // captured is the state as of *that* paint. A jump from the Issue Navigator renders once to
+    // activate the destination window and then calls here; rebuilding from the captured state would
+    // paint the selection onto the previous window and undo the switch it just made. The last
+    // rendered state is the one that carries the active window, and the row ids a hit names come
+    // from the same model, so it is also the right source for the membership check below.
+    const base = currentWorkspaceState ?? state;
     if (hit.key.startsWith("activity:")) {
       const activityId = hit.key.slice("activity:".length);
       // selectActivity throws on an id the model no longer has; a hit gathered moments ago can still be
       // stale if the schedule reloaded, and a stale Find must do nothing rather than break the shell.
-      if (!state.activities.some((activity) => activity.id === activityId)) return;
+      if (!base.activities.some((activity) => activity.id === activityId)) return;
       pendingDesktopFocusSelector = `#cp-activity-grid tbody tr[data-activity-id="${activityId}"]`;
       expandBandsForActivity(activityId);
-      renderApp(container, selectActivity(state, activityId), persistence);
+      renderApp(container, selectActivity(base, activityId), persistence);
       focusActivityRow(container, activityId);
       return;
     }
     if (hit.key.startsWith("wbs:")) {
       const wbsId = hit.key.slice("wbs:".length);
       pendingDesktopFocusSelector = `[data-wbs-id="${wbsId}"]`;
-      renderApp(container, selectWbs(state, wbsId), persistence);
+      renderApp(container, selectWbs(base, wbsId), persistence);
       return;
     }
     if (!hit.key.startsWith("row:")) return;
@@ -3049,6 +3098,9 @@ function renderApp(
         return;
       }
       case "file.print":
+        // Help's Print Preview prints what the Page Setup dialog authored, including the bands, so
+        // the print-dated subject is resolved at the moment the sheet comes out.
+        refreshPrintedBandDate();
         window.print();
         return;
       case "help.documentation":
@@ -3808,6 +3860,42 @@ function renderApp(
         });
         return;
       }
+      case "tools.issue-navigation": {
+        // Help v26 Ch.6 "Use the issue navigator" (pages.txt:16700-16701, footer Page 43 of 61) and the
+        // window reference (pages.txt:32776-32789, footer Page 92 of 187): one window lists the open
+        // issues of the projects the session can reach,
+        // the user selects a row, and the window's buttons "display the selected issue's details" in
+        // the window that owns them — in that issue's own project. So the read is
+        // /api/p6/issue-navigator, which decides per project what was scanned and what it could not
+        // read; nothing here re-derives which issues count as open. A row in another project runs the
+        // same canonical switch the project tab strip performs, and the destination register is told
+        // which record to land on, because Help's jump is to the issue and not to the window.
+        mountWorkspaceIssueNavigatorDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          projects: currentBootstrap?.openableProjects() ?? [],
+          onJump: (target, row) => {
+            const menu: WorkspaceMenuKey = target === "issues"
+              ? "issues"
+              : target === "wbs" ? "wbs" : "schedule";
+            const sameProject = row.project_id === state.context.project_id;
+            if (target === "issues") requestIssueReveal(row.project_id, row.issue.issueId);
+            if (!sameProject) {
+              switchProjectTab(row.project_id, menu);
+              return;
+            }
+            activateWindow(menu);
+            if (target === "issues") return;
+            // Inside the open project the shell can resolve the row the issue points at, the same
+            // way Find does; across projects the destination window opens and the user selects it.
+            revealFindHit(menu, target === "wbs"
+              ? { key: `wbs:${row.issue.wbsId}`, label: row.issue.wbsId ?? "", detail: row.issue.issueId }
+              : { key: `activity:${row.issue.activityId}`, label: row.issue.activityId ?? "", detail: row.issue.issueId });
+          },
+        });
+        return;
+      }
       case "tools.global-change": {
         // Help v26 Ch.11: Tools > Global Change opens the specification register. The
         // register's own /catalogue response decides which fields and operators the window
@@ -3856,6 +3944,24 @@ function renderApp(
     layout: layoutDisplayName(state.p6Layout, state.locale),
     filter: state.activityFilter.trim() || t("All Activities", "همهٔ فعالیت‌ها"),
   };
+  // CB-30: the stored paper contract and the printed bands. The contract is what currentPageSetup
+  // reads and the dialog writes; the band nodes are written here because only this pass holds the
+  // values they print. A subject the session has not resolved is left empty, so the sheet says
+  // nothing rather than the placeholder the chrome shows.
+  const pageSetup = currentPageSetup(state.context.project_id);
+  const bandText = (value: string | null | undefined): string => {
+    const text = (value ?? "").trim();
+    return text === "—" ? "" : text;
+  };
+  applyPrintedBands(pageSetup, {
+    "project-name": bandText(chromeProject.name),
+    "project-id": bandText(state.context.project_id),
+    "layout-name": bandText(chromeProject.layout),
+    "data-date": bandText(projectDataDate),
+    "baseline-name": bandText(chromeProject.baseline),
+    "user-name": bandText(activeWorkspaceUserId),
+    "printed-date": printedDateValue(),
+  });
   const chromeLayout = {
     groupBy: state.activityGroupBy,
     ganttScale: state.ganttScale,
@@ -4965,7 +5071,7 @@ function renderApp(
       // Help p.66 Page Setup: the printed paper is a per-user, per-project choice.
       // Reading it here also re-applies the rules, so a restored session prints the
       // way the dialog last left it even when the user never opens it again.
-      pageSetup: currentPageSetup(state.context.project_id),
+      pageSetup,
       pageSetupTab,
       // Tools > Check Schedule (Help p.34): the sheet is per user and project;
       // the report is this session's, produced by the real schedule engine.

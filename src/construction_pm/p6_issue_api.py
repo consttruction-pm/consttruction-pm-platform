@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from typing import Any
 
 from .application.authorization import (
@@ -14,6 +15,8 @@ from .application.authorization import (
 )
 from .backend_p0.models import BackendScope
 from .p6_issue_repository import (
+    ISSUE_OPEN_STATUSES,
+    ISSUE_STATUSES,
     P6Issue,
     P6IssueEvent,
     P6IssueRepository,
@@ -21,6 +24,12 @@ from .p6_issue_repository import (
 )
 
 P6_ISSUE_API_VERSION = "p6-issue-api.v1"
+P6_ISSUE_NAVIGATOR_VERSION = "p6-issue-navigator.v1"
+
+# Help, Issue Navigator dialog box: the table "Lists open issues (and associated
+# details)", so the default read excludes resolved and closed work. "all" is the
+# Display Options override, and an explicit status narrows it further.
+NAVIGATOR_STATES = frozenset({"open", "all"})
 
 
 def _require_scope(scope: BackendScope, auth_context: AuthorizationContext) -> None:
@@ -143,6 +152,101 @@ class P6IssueAPI:
                 search=search,
             )
         )
+
+    def navigator(
+        self,
+        targets: Sequence[tuple[BackendScope, AuthorizationContext]],
+        *,
+        state: str = "open",
+        status: str | None = None,
+        priority: str | None = None,
+        owner: str | None = None,
+        issue_type: str | None = None,
+        search: str | None = None,
+        limit: int | None = None,
+    ) -> dict[str, Any]:
+        """Aggregate the register across projects as one authorised read.
+
+        Each project arrives as its own (scope, auth_context) pair, resolved by the
+        caller exactly as a single-project read resolves one. A pair that fails
+        authorisation is reported on its own row instead of aborting the request or
+        vanishing from it, and contributes no rows. ``limit`` is applied by the store
+        after ordering, and one extra row is fetched so ``truncated`` states whether
+        rows exist beyond what was returned rather than guessing from the count.
+        """
+        if state not in NAVIGATOR_STATES:
+            raise P6IssuePersistenceError("INVALID_STATE_FILTER")
+        if status is not None and status not in ISSUE_STATUSES:
+            raise P6IssuePersistenceError("INVALID_STATUS_FILTER")
+        tenant_ids = {scope.tenant_id for scope, _ in targets}
+        if len(tenant_ids) > 1:
+            raise P6IssuePersistenceError("NAVIGATOR_TENANT_MIXED")
+        scanned: list[BackendScope] = []
+        skipped: list[dict[str, Any]] = []
+        for scope, auth_context in targets:
+            try:
+                _require_scope(scope, auth_context)
+                _require_permission(
+                    self.authorization_policy, auth_context, Permission.PROJECT_READ
+                )
+            except (AuthorizationError, P6IssuePersistenceError, ValueError):
+                skipped.append({"project_id": scope.project_id, "error": "PROJECT_NOT_READABLE"})
+                continue
+            scanned.append(scope)
+        rows: tuple[P6Issue, ...] = ()
+        if scanned:
+            statuses: Sequence[str] | None
+            if status is not None:
+                statuses = (status,)
+            elif state == "open":
+                statuses = tuple(sorted(ISSUE_OPEN_STATUSES))
+            else:
+                statuses = None
+            rows = self.repository.list_across_projects(
+                scanned[0].tenant_id,
+                [scope.project_id for scope in scanned],
+                statuses=statuses,
+                priority=priority,
+                owner=owner,
+                issue_type=issue_type,
+                search=search,
+                limit=None if limit is None else limit + 1,
+            )
+        truncated = limit is not None and len(rows) > limit
+        listed = rows[:limit] if truncated else rows
+        revision_by_project = {scope.project_id: scope.project_revision for scope in scanned}
+        counts: dict[str, int] = {}
+        issues: list[dict[str, Any]] = []
+        for issue in listed:
+            project_id = issue.scope.project_id
+            counts[project_id] = counts.get(project_id, 0) + 1
+            issues.append(
+                _dto(
+                    replace(
+                        issue,
+                        scope=BackendScope(
+                            issue.scope.tenant_id,
+                            project_id,
+                            revision_by_project.get(project_id, 0),
+                        ),
+                    )
+                )
+            )
+        return {
+            "contract_version": P6_ISSUE_NAVIGATOR_VERSION,
+            "kind": "p6_issue_navigator",
+            "state": state,
+            "status": status,
+            "scanned_projects": len(scanned),
+            "skipped": skipped,
+            "truncated": truncated,
+            "limit": limit,
+            "listed_by_project": [
+                {"project_id": project_id, "count": counts[project_id]}
+                for project_id in sorted(counts)
+            ],
+            "issues": issues,
+        }
 
     def update(
         self,
