@@ -1,0 +1,41 @@
+# Apply commits and collapses the Resource Explorer conditions editor (recorded 2026-12-13)
+
+Help v26 documents what the Filter By list contains and that Customize "enables you to specify how you
+want to filter resources" (engineering `pages.txt:21150-21165`, the chapter-8 footer page 17 of 31; the
+option-by-option wording for the resource view is at `21151-21159`). It does not say what happens to the
+conditions editor after the user applies a condition, so CUBI's shape here is its own and is recorded
+rather than claimed as Help parity.
+
+Measured on the served preview page (bundle sha256
+12ad3d3298f1b26d76ac0ea741a0f8d33bfbdfc9cc2fd175cd9e37b4e050076c, product head 48a72f773) with the
+read-only probe `trk003-probe-op-empty.mjs` (scratch, requests are the pane's own reads):
+
+- before Apply, with one condition filled in: `editorOpen true`, `rowCount 1`,
+  `explorer-filter-field-0=resource_type`, `explorer-filter-op-0=is one of`,
+  `explorer-filter-value-0=labor,material`, status `loaded`;
+- after clicking Apply: `editorOpen false`, `rowCount 0`, and no `explorer-filter-*-0` control anywhere in
+  the pane, while `[name="explorer-filter"]` still reads `customize` and status stays `loaded`;
+- clicking Conditions again: `editorOpen true`, `rowCount 1` restored with exactly the applied row
+  (`resource_type` / `is one of` / `labor,material`);
+- with the editor reopened, setting the operator to `is empty` answers SET and
+  `explorer-filter-value-0=labor,material (disabled)` - the value control is disabled but keeps its text,
+  and the projection sends `"value":null` for a unary operator (apps/web/src/resource-explorer.ts:108,
+  517).
+
+Two consequences, both pinned by `apps/web/e2e/resource-explorer-v26.mjs` scenario S5:
+
+1. The condition survives the round-trip through committed state, so the window is not losing user input
+   when it collapses. The witness asserts the collapse and the restore, so a future change either way
+   fails visibly instead of silently.
+2. Anything the witness wants to read from an open editor - notably the disabled unary value control -
+   has to be read before Apply. Run 11 read it after Apply and reported
+   "filter row 0 op did not accept is empty", which was a missing node, not a refused option;
+   `setFilterRow` now distinguishes absent, disabled and refused.
+
+The editor's 14 operators are the same list for every field and both views
+(`FILTER_OPERATORS`, apps/web/src/resource-explorer.ts:91-106, rendered per row at 725), so the unary
+pair is always offered. A unary condition goes over the wire with `"value":null` rather than a blank
+string, because the projection refuses a blank one as `RESOURCE_EXPLORER_FILTER_VALUE_FORBIDDEN`
+(apps/web/src/resource-explorer.ts:517-519). Which *fields* are offered is view-scoped by
+`explorerFilterFieldsFor` (apps/web/src/resource-explorer.ts:493-497), and S5 pins both lists on the live
+page.

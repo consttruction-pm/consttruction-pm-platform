@@ -5,6 +5,13 @@ import { readFileSync } from "node:fs";
 const sourceCss = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const publicCss = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
 
+/** Body of the first rule matching `pattern`, so a missing rule fails loudly. */
+function ruleFor(pattern: RegExp): string {
+  const match = pattern.exec(sourceCss);
+  if (!match) throw new Error(`stylesheet has no rule matching ${pattern}`);
+  return match[1];
+}
+
 test("workspace CSS copies are identical for preview and published assets", () => {
   assert.equal(sourceCss, publicCss);
 });
@@ -76,4 +83,21 @@ test("activity grid headers stay sticky while the rows scroll", () => {
   // A later `position: relative` override would scroll every data column
   // header away with the rows while the sync keeps both panes moving.
   assert.doesNotMatch(sourceCss, /thead th\[data-column-id\] \{ position: relative; \}/);
+});
+
+test("the Resource Explorer keeps its own pane, depth indent and selected row", () => {
+  const layout = ruleFor(/\.cp-p6 \.cp-resource-layout \{([^}]*)\}/);
+  // Help v26 Ch.8 puts the window beside the analysis rows, so the grid has two
+  // tracks and neither may collapse the table.
+  assert.match(layout, /grid-template-columns:[^;]*minmax\(260px[^;]*minmax\(0/);
+  assert.match(ruleFor(/\.cp-p6 \.cp-explorer-pane \{([^}]*)\}/), /border: 1px solid/);
+  const name = ruleFor(/\.cp-p6 \.cp-explorer-table td\.cp-explorer-name \{([^}]*)\}/);
+  assert.match(name, /padding-inline-start: calc\(6px \+ var\(--cp-explorer-depth, 0\) \* 12px\)/);
+  assert.match(
+    ruleFor(/\.cp-p6 \.cp-explorer-table tr\[aria-selected="true"\] td,\s*\.cp-p6 \.cp-explorer-table tr\[aria-selected="true"\] th \{([^}]*)\}/),
+    /background: #e6f0fa/,
+  );
+  // A logical property, because the pane reads right-to-left under the fa locale.
+  assert.match(ruleFor(/\.cp-p6 \.cp-explorer-warnings \{([^}]*)\}/), /background: #fdf8ec/);
+  assert.doesNotMatch(sourceCss, /\.cp-explorer[^{]*\{[^}]*padding-left/);
 });
