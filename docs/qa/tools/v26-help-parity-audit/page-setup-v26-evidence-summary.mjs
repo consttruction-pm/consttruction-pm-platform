@@ -12,6 +12,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execSync } from "node:child_process";
+// The sheets this unit is judged on are committed beside the artifact, so the summary re-reads them here
+// rather than restating counts someone typed: a disclosed absence has to be a measurement.
+import { pdfSheetTexts } from "../../../../apps/web/e2e/pdf-text.mjs";
 
 /** git output for a read-only command, or null when this checkout cannot answer. */
 function git(args) {
@@ -111,6 +114,78 @@ const obsOf = (id, label) => {
   return entry ? entry[label] : null;
 };
 
+/**
+ * Everything the S18 disclosure asserts about the dependency-type column, read off this run's own artifact
+ * and this run's own PDFs. Two things are deliberately not typed by hand: the strings the record holds for
+ * that column (the value token the run searched for, and the cell the diagnostic sampled) and the literal
+ * word counts over the recovered sheet text. A run whose DOM readings agree gets a different sentence from
+ * one whose readings differ, and a count of zero here is a measurement over the committed sheets rather
+ * than a claim about them.
+ */
+const typeEvidence = (() => {
+  if (!isOptionsContract) return null;
+  const diag = obsOf("S18", "column cell forms") || [];
+  const note = obsOf("S18", "all-columns") || {};
+  const forms = byId.S18?.forms || {};
+  const hexOf = (value) => [...String(value)].map((ch) => ch.codePointAt(0).toString(16).toUpperCase()).join(" ");
+  const sampled = diag.find((entry) => entry?.id === "activity.type") || {};
+  const cellText = (sampled.codes || []).map((hex) => String.fromCodePoint(parseInt(hex, 16))).join("");
+  const word = String(forms["activity.type"] || "").replace(/^word\s+/, "");
+  // The value form(s) the record offers for that column: whatever token carries the credited word but is
+  // not the word itself.
+  const tokens = word ? (note.tokens || []).filter((token) => token !== word && String(token).includes(word)) : [];
+  const sheetsOf = (name) => {
+    const file = path.join(framesDir, `${name}.pdf`);
+    if (!fs.existsSync(file)) return null;
+    try {
+      const { sheets, unreadableStreams } = pdfSheetTexts(fs.readFileSync(file));
+      return { text: sheets.map((sheet) => String(sheet?.text ?? "")).join("\n"), count: sheets.length, unreadable: unreadableStreams };
+    } catch {
+      return null;
+    }
+  };
+  const lit = (bundle, needle) => (bundle && needle ? bundle.text.split(needle).length - 1 : null);
+  const head = cellText.split(/[^0-9A-Za-z]+/).filter(Boolean)[0] || "";
+  const marked = sheetsOf("cb31-all-columns-on");
+  const control = sheetsOf("cb31-all-columns-off");
+  let allSheets = 0;
+  let headAll = 0;
+  let unreadable = 0;
+  for (const rec of printed) {
+    const bundle = sheetsOf(rec.name);
+    if (!bundle) continue;
+    allSheets += bundle.count;
+    headAll += lit(bundle, head) ?? 0;
+    unreadable += bundle.unreadable;
+  }
+  return {
+    diagCount: diag.length,
+    filled: diag.filter((entry) => (entry?.codes || []).length).length,
+    allEmpty: diag.filter((entry) => entry?.of && entry.empty === entry.of).map((entry) => `${entry.id} ${entry.empty}/${entry.of}`),
+    sampledRow: sampled.row ?? null,
+    sampledEmpty: sampled.empty ?? null,
+    sampledOf: sampled.of ?? null,
+    cellText,
+    tokens,
+    tokenText: tokens.join(", "),
+    tokenHex: tokens.map((token) => hexOf(token)).join(" / "),
+    cellHex: hexOf(cellText),
+    word,
+    head,
+    markedWord: lit(marked, word),
+    controlWord: lit(control, word),
+    markedCell: lit(marked, cellText),
+    controlCell: lit(control, cellText),
+    markedToken: tokens.map((token) => lit(marked, token)),
+    headAll,
+    allSheets,
+    docs: printed.length,
+    unreadable,
+    disagree: tokens.length > 0 && tokens.some((token) => token !== cellText),
+    readable: Boolean(marked && control),
+  };
+})();
+
 // The Options tab is a print-effect witness too: each control either changes the sheets or it does not,
 // so the summary refuses to render unless the PDFs and the numbers behind the claims are in the artifact.
 if (isOptionsContract) {
@@ -121,6 +196,10 @@ if (isOptionsContract) {
   }
   const s15 = byId.S15;
   const opens15 = obsOf("S15", "options controls as they open") || {};
+  // The re-read counts below are absences, so an unreadable stream would make an absence meaningless; the
+  // run asserts this too, and the summary refuses to publish a number it cannot stand behind.
+  if (typeEvidence && !typeEvidence.readable) blows.push("the All Columns PDFs could not be re-read for the sheet word counts");
+  if (typeEvidence && typeEvidence.unreadable) blows.push(`${typeEvidence.unreadable} content stream(s) unreadable when the committed PDFs were re-read`);
   for (const need of ["activityTable", "allColumns", "gridLines", "ganttChart"]) {
     if (!(opens15.available || []).includes(need)) blows.push(`S15 does not list ${need} among the available controls`);
   }
@@ -527,18 +606,38 @@ if (isOptionsContract) {
   p("still fails, and a word two columns share is refused, so one sheet placement cannot stand in for two");
   p("columns (7 assertions, 4 of them negatives).");
   p();
-  p("The per-cell diagnostic that was supposed to settle where the token is lost is itself a later commit");
-  p("than this run: in the witnessed code the sampler took the first cell of each column, and the grid's");
-  p("first row is one it leaves empty, so all sixteen entries recorded no codepoints and a zero box. The");
-  p("note is therefore uninformative here, and the harness was changed to sample the first populated cell");
-  p("and record how many cells of the column were empty. That change is proven without a browser witness");
-  p("(the sliced script executed against a stub DOM) and live against the same served build: 16 columns, 15");
-  p("sampling a populated cell, and `activity.primary_resource_id` reporting 21 of 21 empty because it");
-  p("genuinely carries no values. The same probe reads the dependency-type cell as \"Task Dependent\"");
-  p("(codepoints 54 61 73 6B), while this run's own record holds the token as \"Ta k Dependent\" (54 61 20");
-  p("6B) - a transient in that page instance, unreproduced since, and not stored data. No claim in this");
-  p("summary rests on it: the column is credited because its word is on the marked sheet and on none of the");
-  p("unmarked one.");
+  p(`The per-cell diagnostic beside that credit samples the first populated cell of every print-only column`);
+  p(`and says how many of its cells were empty: ${code(typeEvidence.diagCount)} columns, of which`)
+  p(`${code(typeEvidence.filled)} carry codepoints and ${code(typeEvidence.allEmpty.join(", ") || "none")}`);
+  p("is empty throughout - the one column that genuinely holds no values. An earlier run sampled the grid's");
+  p("empty first row and recorded nothing usable; the witnessed code does not, so the note is evidence here");
+  p("and not a gap.");
+  p();
+  if (typeEvidence.disagree) {
+    p("Where this record disagrees with itself it is disclosed, not explained. The value token the run");
+    p(`searched for the dependency-type column is ${code(typeEvidence.tokenText)} (codepoints`)
+    p(`${typeEvidence.tokenHex}), while the cell it sampled from that same column in the same in-page`)
+    p(`evaluation reads ${code(typeEvidence.cellText)} (codepoints ${typeEvidence.cellHex}) - one codepoint`)
+    p(`apart. The sampled cell is row ${code(typeEvidence.sampledRow)}, one of the`)
+    p(`${code(Number(typeEvidence.sampledOf) - Number(typeEvidence.sampledEmpty))} cells of that column that`)
+    p(`carry text out of ${code(typeEvidence.sampledOf)}. The artifact does not establish the mechanism, and`)
+    p("nothing in this summary or in the register row depends on it, because neither spelling could have");
+    p("been matched on paper whatever the DOM held. That is measured, not argued: the leading word of the");
+    p(`value, ${code(typeEvidence.head)}, appears ${code(typeEvidence.headAll)} time(s) across all`)
+    p(`${code(typeEvidence.allSheets)} sheets of the ${code(typeEvidence.docs)} documents this run printed`)
+    p(`(${code(typeEvidence.markedCell)} on the marked All Columns sheets, ${code(typeEvidence.controlCell)} on`)
+    p("the unmarked control), while the column's own word sits on the marked sheets");
+    p(`${code(typeEvidence.markedWord)} time(s) and on the control ${code(typeEvidence.controlWord)}. The word`)
+    p("credit is therefore the only form the paper can carry for that column, and it is the weaker of the two");
+    p("forms, which is why the counts are kept apart above.");
+  } else {
+    p(`The dependency-type column's recorded token and its sampled cell agree on this run's page`)
+    p(`(${code(typeEvidence.cellText)}), and neither spelling is matchable on the sheets`)
+    p(`(${code(typeEvidence.headAll)} occurrence(s) of ${code(typeEvidence.head)} across`)
+    p(`${code(typeEvidence.allSheets)} sheets), which is why the column is credited by its word`)
+    p(`${code(typeEvidence.word)} - present ${code(typeEvidence.markedWord)} time(s) on the marked sheets and`)
+    p(`${code(typeEvidence.controlWord)} on the unmarked control.`);
+  }
   p();
 
   p("## The Timescale window bounds the printed timescale and never the rows (S19)");
@@ -603,11 +702,27 @@ if (isOptionsContract) {
   p("Two credits are narrower than the headline count and are recorded as such. A column credited through");
   p("its own word rather than its full value shows the sheet carries that word, not that the whole cell");
   p("string survived layout; the value/word counts are kept apart in the artifact for that reason. And the");
-  p("run-14 session recorded one value token with a space where a letter belongs (\"Ta k Dependent\",");
-  p("codepoints in the artifact), a transient in that page instance which the identical script does not");
-  p("reproduce minutes later on the same head and the same bundles (\"Task Dependent\", 54 61 73 6B), and");
-  p("which the stored rows do not contain either. The claim is not resting on it: the column is credited");
-  p("because its word is on the marked paper and absent from the unmarked control.");
+  if (typeEvidence.disagree) {
+    p("same artifact holds two spellings of that column's value - the token the run searched");
+    p(`(${code(typeEvidence.tokenText)}, codepoints ${typeEvidence.tokenHex}) and the cell the diagnostic`)
+    p(`sampled (${code(typeEvidence.cellText)}, codepoints ${typeEvidence.cellHex}) - which differ by one`)
+    p("codepoint. The cause is not established here and is not papered over: the discrepancy is recorded, it");
+    p("reached the artifact through the run's own in-page read, and the register's follow-up note carries the");
+    p("later reading of that column's cells. No judgement depends on it, because the value form was")
+    p("unmatchable on paper in either spelling - the leading word of the sampled value sits");
+    p(`${code(typeEvidence.headAll)} time(s) across all ${code(typeEvidence.allSheets)} sheets of the`)
+    p(`${code(typeEvidence.docs)} printed documents, while the credited word ${code(typeEvidence.word)} is on`)
+    p(`the marked sheets ${code(typeEvidence.markedWord)} time(s) and on the unmarked control`)
+    p(`${code(typeEvidence.controlWord)}. The word credit is the only claim the sheets can carry for that`)
+    p("column, and it is the mark's own effect: the unmarked print holds it nowhere.");
+  } else {
+    p(`recorded token for the dependency-type column agrees with the cell the diagnostic sampled`)
+    p(`(${code(typeEvidence.cellText)}), and the column is still credited by its word`)
+    p(`${code(typeEvidence.word)} because no value form of it is matchable on paper`)
+    p(`(${code(typeEvidence.headAll)} occurrence(s) of ${code(typeEvidence.head)} across`)
+    p(`${code(typeEvidence.allSheets)} sheets; the word appears ${code(typeEvidence.markedWord)} time(s) on the`)
+    p(`marked sheets and ${code(typeEvidence.controlWord)} on the unmarked control).`);
+  }
   p("");
   p("Register row 93 (File > Print Setup, `pages.txt:5320-5325`) keeps its printer-selection half open:");
   p("CUBI has no surface for choosing a device or its driver defaults, so that row is not closed here and");

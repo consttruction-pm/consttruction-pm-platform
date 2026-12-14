@@ -1,10 +1,10 @@
 {
   "contract": "cubi-page-setup-v26.v3",
   "baseUrl": "http://127.0.0.1:4226",
-  "gitHead": "d73e0a5f0b69944e97798d01590999cea0bb77d5",
-  "testedCodeSha": "d73e0a5f0b69944e97798d01590999cea0bb77d5",
+  "gitHead": "b5d7692d8eea212833922f2346db9f781fd89776",
+  "testedCodeSha": "b5d7692d8eea212833922f2346db9f781fd89776",
   "evidenceCommitSha": null,
-  "bundleFingerprint": "9533971ebde4c308",
+  "bundleFingerprint": "a2a1f09b72547cfb",
   "bundleFiles": [
     {
       "name": "ai-workbench-entry.bundle.js",
@@ -28,8 +28,8 @@
     },
     {
       "name": "main.bundle.js",
-      "bytes": 5406138,
-      "sha256": "6f548fc3d89fb9805c2ed0ed605206b31bf77eb56faf666476576eff5d6e6f0d"
+      "bytes": 5457670,
+      "sha256": "1796bf045eb7fddd7a3de4161c425170580d2994a3b3ed1fe967d74093402e0b"
     }
   ],
   "servedBundles": [
@@ -59,25 +59,25 @@
     },
     {
       "name": "main.bundle.js",
-      "diskSha256": "6f548fc3d89fb9805c2ed0ed605206b31bf77eb56faf666476576eff5d6e6f0d",
-      "servedSha256": "6f548fc3d89fb9805c2ed0ed605206b31bf77eb56faf666476576eff5d6e6f0d",
+      "diskSha256": "1796bf045eb7fddd7a3de4161c425170580d2994a3b3ed1fe967d74093402e0b",
+      "servedSha256": "1796bf045eb7fddd7a3de4161c425170580d2994a3b3ed1fe967d74093402e0b",
       "matchesDisk": true
     }
   ],
   "servedCss": {
     "name": "styles.css",
-    "bytes": 536100,
-    "diskSha256": "6fb888d2a776625523c5e69e63317e339f28f26c2b5bce768cfab26ef9fd54df",
-    "servedSha256": "6fb888d2a776625523c5e69e63317e339f28f26c2b5bce768cfab26ef9fd54df",
+    "bytes": 541883,
+    "diskSha256": "0e10a4ae3a905759aa5d621ea038f8ec70682ee67a2564285c6a295a6f0f6cb4",
+    "servedSha256": "0e10a4ae3a905759aa5d621ea038f8ec70682ee67a2564285c6a295a6f0f6cb4",
     "matchesDisk": true
   },
-  "capturedAt": "2026-12-14T12:48:03.522Z",
+  "capturedAt": "2026-12-14T13:53:07.609Z",
   "scenarios": [
     {
       "id": "S1",
       "name": "File > Page Setup opens the tabbed dialog with the page it will print",
       "status": "pass",
-      "at": "2026-12-14T12:48:16.707Z",
+      "at": "2026-12-14T13:53:20.242Z",
       "observed": [
         {
           "style elements before opening": 1
@@ -100,7 +100,7 @@
       "id": "S2",
       "name": "the Margins tab shows the sample without touching the print rules",
       "status": "pass",
-      "at": "2026-12-14T12:48:19.016Z",
+      "at": "2026-12-14T13:53:22.840Z",
       "observed": [
         {
           "press [data-page-setup-tab=\"margins\"] at": {
@@ -136,7 +136,7 @@
       "id": "S3",
       "name": "Apply with a declared percent writes the zoom rule and keeps the dialog open",
       "status": "pass",
-      "at": "2026-12-14T12:48:22.136Z",
+      "at": "2026-12-14T13:53:26.294Z",
       "observed": [
         {
           "press [data-page-setup-tab=\"page\"] at": {
@@ -190,7 +190,7 @@
       "id": "S4",
       "name": "a fit mode resolves against the measured page, twice, without compounding",
       "status": "pass",
-      "at": "2026-12-14T12:48:27.271Z",
+      "at": "2026-12-14T13:53:33.316Z",
       "observed": [
         {
           "surface measured while the page is at 150%": {
@@ -264,7 +264,7 @@
       "id": "S5",
       "name": "the contract survives a real reload for this user and project",
       "status": "pass",
-      "at": "2026-12-14T12:48:36.981Z",
+      "at": "2026-12-14T13:53:45.336Z",
       "observed": [
         {
           "storage keys this run wrote": [
@@ -283,7 +283,7 @@
       "id": "S6",
       "name": "Default returns every field to the shipped contract and drops the zoom rule",
       "status": "pass",
-      "at": "2026-12-14T12:48:38.799Z",
+      "at": "2026-12-14T13:53:47.007Z",
       "observed": [
         {
           "press [data-dialog-default] at": {
@@ -313,7 +313,7 @@
       "id": "S7",
       "name": "the Margins numbers are the page the print pass gets",
       "status": "pass",
-      "at": "2026-12-14T12:48:42.876Z",
+      "at": "2026-12-14T13:53:51.470Z",
       "observed": [
         {
           "press [data-page-setup-tab=\"margins\"] at": {
@@ -377,7 +377,7 @@
       "id": "S8",
       "name": "Cancel closes the dialog and leaves the applied page alone",
       "status": "pass",
-      "at": "2026-12-14T12:48:45.328Z",
+      "at": "2026-12-14T13:53:54.331Z",
       "observed": [
         {
           "press [data-page-setup-tab=\"margins\"] at": {
@@ -430,10 +430,10 @@
       "id": "S9",
       "name": "a read that lands while the dialog is open does not rebuild it away, and a press held across it still clicks",
       "status": "pass",
-      "at": "2026-12-14T12:49:10.194Z",
+      "at": "2026-12-14T13:54:20.539Z",
       "observed": [
         {
-          "dialog node stamped at ms after boot": 17246
+          "dialog node stamped at ms after boot": 17179
         },
         {
           "press [data-page-setup-tab=\"margins\"] at": {
@@ -470,21 +470,21 @@
         },
         {
           "held press waited on the park": {
-            "waited": 200,
-            "pointerDownAt": 18581,
-            "deferred": 2,
-            "fetches": 12
+            "waited": 0,
+            "pointerDownAt": 19715,
+            "deferred": 1,
+            "fetches": 16
           }
         },
         {
           "state while the button is held": {
             "tag": "button still down, the read landed",
             "open": true,
-            "sameNode": true,
+            "sameNode": false,
             "modal": true,
             "pressedNodeLivesHere": true,
             "pressedNodeConnected": true,
-            "heldConnected": true,
+            "heldConnected": false,
             "tabField": "margins",
             "panels": [
               {
@@ -509,34 +509,44 @@
               }
             ],
             "typedTop": "9",
-            "dataDateCell": "تاریخ داده: —",
-            "writes": 2,
+            "dataDateCell": "تاریخ داده: 2026-10-12",
+            "writes": 4,
             "writeLog": [
               {
-                "t": 15760,
+                "t": 15355,
                 "openBefore": false,
                 "destroysLive": false
               },
               {
-                "t": 16138,
+                "t": 15834,
                 "openBefore": false,
                 "destroysLive": false
+              },
+              {
+                "t": 18374,
+                "openBefore": true,
+                "destroysLive": true
+              },
+              {
+                "t": 19159,
+                "openBefore": true,
+                "destroysLive": true
               }
             ],
-            "pressDownAt": 18581,
+            "pressDownAt": 19715,
             "pointerUpAt": null,
-            "deferred": 2,
+            "deferred": 3,
             "flushed": 0,
             "superseded": 0,
-            "destructiveWrites": 0,
-            "fetchesWhileOpen": 12,
-            "lastUrl": "http://127.0.0.1:4226/api/projects/preview-rps-01/p6/resource-capaciti",
-            "openedAt": 17246
+            "destructiveWrites": 2,
+            "fetchesWhileOpen": 18,
+            "lastUrl": "http://127.0.0.1:4226/api/projects/preview-rps-01/p6/formula-columns",
+            "openedAt": 17179
           }
         },
         {
           "state after the release": {
-            "tag": "after the release, +600 ms",
+            "tag": "after the release",
             "open": true,
             "sameNode": false,
             "modal": true,
@@ -568,83 +578,73 @@
             ],
             "typedTop": "9",
             "dataDateCell": "تاریخ داده: 2026-10-12",
-            "writes": 7,
+            "writes": 5,
             "writeLog": [
               {
-                "t": 15760,
+                "t": 15355,
                 "openBefore": false,
                 "destroysLive": false
               },
               {
-                "t": 16138,
+                "t": 15834,
                 "openBefore": false,
                 "destroysLive": false
               },
               {
-                "t": 19477,
+                "t": 18374,
                 "openBefore": true,
                 "destroysLive": true
               },
               {
-                "t": 20103,
+                "t": 19159,
                 "openBefore": true,
                 "destroysLive": true
               },
               {
-                "t": 20783,
-                "openBefore": true,
-                "destroysLive": true
-              },
-              {
-                "t": 21533,
-                "openBefore": true,
-                "destroysLive": true
-              },
-              {
-                "t": 22152,
+                "t": 22596,
                 "openBefore": true,
                 "destroysLive": true
               }
             ],
-            "pressDownAt": 18581,
-            "pointerUpAt": 19442,
-            "deferred": 2,
+            "pressDownAt": 19715,
+            "pointerUpAt": 22406,
+            "deferred": 4,
             "flushed": 1,
             "superseded": 0,
-            "destructiveWrites": 5,
+            "destructiveWrites": 3,
             "fetchesWhileOpen": 24,
-            "lastUrl": "http://127.0.0.1:4226/api/v1/schedule/code-reference",
-            "openedAt": 17246
+            "lastUrl": "http://127.0.0.1:4226/api/projects/preview-rps-01/p6/formula-columns",
+            "openedAt": 17179
           }
         },
         {
           "how the parked repaint was resolved": {
-            "deferredAfterRelease": 2,
+            "deferredAfterRelease": 4,
             "replayedByFlushTimer": 1,
             "overtakenByNewerRender": 0
           }
         },
         {
           "waited for the read's value to reach the status bar": {
-            "dataDateWaited": 600,
+            "dataDateWaited": 0,
             "cell": "تاریخ داده: 2026-10-12"
           }
         }
       ],
-      "openedAt": 17246,
-      "writes": 7,
-      "pointerDownAt": 18581,
-      "pointerUpAt": 19442,
-      "waitedForPark": 200,
-      "deferredDuringHold": 2,
+      "openedAt": 17179,
+      "writes": 5,
+      "pointerDownAt": 19715,
+      "pointerUpAt": 22406,
+      "waitedForPark": 0,
+      "deferredDuringHold": 3,
       "flushedAfterRelease": 1,
       "supersededAfterRelease": 0,
       "writesHeld": 0,
-      "writesAfterRelease": 5,
-      "destructiveWrites": 5,
-      "fetchesWhileOpen": 12,
-      "lastUrl": "http://127.0.0.1:4226/api/projects/preview-rps-01/p6/resource-capaciti",
-      "sameNodeDuring": true,
+      "writesAfterRelease": 1,
+      "destructiveWrites": 3,
+      "fetchesWhileOpen": 18,
+      "lastUrl": "http://127.0.0.1:4226/api/projects/preview-rps-01/p6/formula-columns",
+      "sameNodeDuring": false,
       "modalDuring": true,
       "pressedNodeLivesHere": true,
       "tabBeforeRelease": "margins",
@@ -652,13 +652,13 @@
       "tabAfterRelease": "page",
       "typedTop": "9",
       "dataDateCell": "تاریخ داده: 2026-10-12",
-      "dataDateWaitedMs": 600
+      "dataDateWaitedMs": 0
     },
     {
       "id": "S10",
       "name": "the Header tab's controls and the Margins tab's distance write one printed band",
       "status": "pass",
-      "at": "2026-12-14T12:49:18.353Z",
+      "at": "2026-12-14T13:54:31.365Z",
       "observed": [
         {
           "status cells before the band scenarios": {
@@ -851,7 +851,7 @@
       "id": "S11",
       "name": "lowering the section count takes the extra sections off the printed band",
       "status": "pass",
-      "at": "2026-12-14T12:49:22.414Z",
+      "at": "2026-12-14T13:54:36.893Z",
       "observed": [
         {
           "sections back to two": [
@@ -937,7 +937,7 @@
       "id": "S12",
       "name": "Show Section Divider Lines draws the rule between sections and nothing else",
       "status": "pass",
-      "at": "2026-12-14T12:49:28.273Z",
+      "at": "2026-12-14T13:54:43.539Z",
       "observed": [
         {
           "three sections across the band": {
@@ -1025,7 +1025,7 @@
       "id": "S13",
       "name": "Include on All Pages repeats the band on every sheet of the printed document",
       "status": "pass",
-      "at": "2026-12-14T12:49:40.300Z",
+      "at": "2026-12-14T13:54:54.709Z",
       "observed": [
         {
           "press [data-page-setup-apply] at": {
@@ -1109,7 +1109,7 @@
               0,
               1
             ],
-            "sha": "da8f0d194c37"
+            "sha": "a299056d714b"
           }
         }
       ],
@@ -1117,8 +1117,8 @@
       "control": {
         "name": "cb30-bands-cleared",
         "pdf": "cb30-bands-cleared.pdf",
-        "sha256": "bb5e10e3a9c603f9af3d28a354316c50c8eb33f789586ae91791df265d49715e",
-        "bytes": 431395,
+        "sha256": "26b5e539b0d071362aa61292f2fc69d0abea17d445b6097722d1ae44294fde9f",
+        "bytes": 431010,
         "sheetCount": 2,
         "counts": {
           "2026-12-14": 0
@@ -1127,7 +1127,7 @@
           "2026-12-14": 0
         },
         "sheetTexts": [
-          "ﺎﻫ ﺖﯿﻟﺎﻌﻓ لوﺪﺟﺎﻫ ﺖﯿﻟﺎﻌﻓ ﺶﯾﻻﺎﭘﺖﯿﻌﺿو ،WBS ،مﺎﻧ ،ﻪﺳﺎﻨﺷسﺎﺳا ﺮﺑ یﺪﻨﺑ هوﺮﮔﺖﺴﮑﺷ رﺎتﺧﺎﺳ−1side Pump Station Upgrade…−1Project management00Project kickoff101002026-09-2110Mobilization301002026-09-2210Project closeout2——2026-12-02−2Civil works20 and geotechnical investigation…401002026-09-2530Earthworks8537.52026-10-0740Piling and foundations10——2026-10-1945Site utilities diversion4——2026-10-1960Steel erection7——2026-11-05−3Procurement50Structural steel procurement12——2026-10-19−4Envelope works55Envelope mock-up approval3——2026-10-2380Facade and envelope5——2026-11-16−5MEP works70MEP first fix6——2026-10-2690Commissioning4——2026-11-23−6mmissioning and handover…00QA/QC and handover3——2026-11-27ﺖﻧﺎﮔزورﻪتﻔﻫهﺎﻣﻞﺼﻓلﺎﺳﯽﮕتﺴﺑاو یﺎﻫﺪﻧﻮیپ ﺶﯾﺎﻤﻧﺶﯾﺎﻤﻧﺖﯿﻟﺎﻌﻓ تﺎﯿﺋﺰﺟ—ﺎﻫ ﻪﻧﺎﺑز ﻢﯿﻈﻨتﺖﯿﻟﺎﻌﻓﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ مﺎﻧﺖﺴﯿﻧ سﺮﺘﺳد ردهژوﺮﭘpreview-rps-01ﯽمﻮﻤﻋﺖﯿﻌﺿوﻊﺑﺎﻨﻣﺎﻫزﺎﯿﻧ ﺶﯿپﺎﻫزﺎﯿﻧ ﺲﭘﻂﺑاورﺎﻫﺪﮐﻪﭼﺮﺘﻓدﺎﻫ مﺎﮔدﺎﻨﺳا و یرﺎﮐ تﻻﻮﺼﺤﻣﺎﻫ ﻪﻨﯾﺰﻫﻞﺋﺎﺴﻣﺎﻫ ﮏﺴﯾرﻪﺻﻼﺧﯽﺷرﺎﻔﺳ یﺎﻫﺪﻠﯿﻓتاﺮییﻐﺗ ﻪﭽﺨﯾرﺎت(CUBI) ﻢﯾﻮﻘتﺖﯿﻟﺎﻌﻓ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردتﺪﻣ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﻪﻨﯾﺰﻫ بﺎﺴﺣﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﻓﺮﺸﯿﭘ ﺪﺻرد عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ ﻢﯾﻮﻘﺗﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﺴﮑﺷ رﺎﺘﺧﺎﺳﺖﺴﯿﻧ سﺮﺘﺳد ردلﻮﺌﺴﻣ ﺮﯾﺪﻣﺖﺴﯿﻧ سﺮﺘﺳد ردﯽﻠﺻا ﻊﺒﻨﻣﺖﺴﯿﻧ سﺮﺘﺳد ردنﺎﻣﺪﯿﭼClassic Schedule Layoutr15 · هژوﺮپ نﺎﻣﺪﯿﭼ▾rside Pump Station Upgraderside Pump Station Upgradec-26, 1 Project managementc-26, 1 Project management26, A210 Project closeoutworkseel erectionmentningand handoverand handoverٔﻪﺳﺎﻨﺷﺖﯿﻟﺎﻌﻓﺖﯿﻟﺎﻌﻓ مﺎﻧﻪﯿﻟوا تﺪﻣتﺪﻣهﺪﻧﺎﻣ ﯽﻗﺎﺑﺪﺻردﺖﻓﺮﺸﯿﭘﻪﻣﺎﻧﺮﺑعوﺮﺷرذآLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)Sign out",
+          "ﺎﻫ ﺖﯿﻟﺎﻌﻓ لوﺪﺟﺎﻫ ﺖﯿﻟﺎﻌﻓ ﺶﯾﻻﺎﭘﺖﯿﻌﺿو ،WBS ،مﺎﻧ ،ﻪﺳﺎﻨﺷسﺎﺳا ﺮﺑ یﺪﻨﺑ هوﺮﮔﺖﺴﮑﺷ رﺎتﺧﺎﺳ−1side Pump Station Upgrade…−1Project management00Project kickoff101002026-09-2110Mobilization301002026-09-2210Project closeout2——2026-12-02−2Civil works20 and geotechnical investigation…401002026-09-2530Earthworks8537.52026-10-0740Piling and foundations10——2026-10-1945Site utilities diversion4——2026-10-1960Steel erection7——2026-11-05−3Procurement50Structural steel procurement12——2026-10-19−4Envelope works55Envelope mock-up approval3——2026-10-2380Facade and envelope5——2026-11-16−5MEP works70MEP first fix6——2026-10-2690Commissioning4——2026-11-23−6mmissioning and handover…00QA/QC and handover3——2026-11-27ﺖﻧﺎﮔزورﻪتﻔﻫهﺎﻣﻞﺼﻓلﺎﺳﯽﮕتﺴﺑاو یﺎﻫﺪﻧﻮیپ ﺶﯾﺎﻤﻧﺶﯾﺎﻤﻧﺖﯿﻟﺎﻌﻓ تﺎﯿﺋﺰﺟ—ﺎﻫ ﻪﻧﺎﺑز ﻢﯿﻈﻨتﺖﯿﻟﺎﻌﻓﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ مﺎﻧﺖﺴﯿﻧ سﺮﺘﺳد ردهژوﺮﭘpreview-rps-01ﯽمﻮﻤﻋﺖﯿﻌﺿوﻊﺑﺎﻨﻣﺎﻫزﺎﯿﻧ ﺶﯿپﺎﻫزﺎﯿﻧ ﺲﭘﻂﺑاورﺎﻫﺪﮐﻪﭼﺮﺘﻓدﺎﻫ مﺎﮔدﺎﻨﺳا و یرﺎﮐ تﻻﻮﺼﺤﻣﺎﻫ ﻪﻨﯾﺰﻫﻞﺋﺎﺴﻣﺎﻫ ﮏﺴﯾرﻪﺻﻼﺧﯽﺷرﺎﻔﺳ یﺎﻫﺪﻠﯿﻓتاﺮییﻐﺗ ﻪﭽﺨﯾرﺎت(CUBI) ﻢﯾﻮﻘتﺖﯿﻟﺎﻌﻓ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردتﺪﻣ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﻪﻨﯾﺰﻫ بﺎﺴﺣﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﻓﺮﺸﯿﭘ ﺪﺻرد عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ ﻢﯾﻮﻘﺗﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﺴﮑﺷ رﺎﺘﺧﺎﺳﺖﺴﯿﻧ سﺮﺘﺳد ردلﻮﺌﺴﻣ ﺮﯾﺪﻣﺖﺴﯿﻧ سﺮﺘﺳد ردﯽﻠﺻا ﻊﺒﻨﻣﺖﺴﯿﻧ سﺮﺘﺳد ردنﺎﻣﺪﯿﭼClassic Schedule Layoutr17 · هژوﺮپ نﺎﻣﺪﯿﭼ▾rside Pump Station Upgraderside Pump Station Upgradec-26, 1 Project managementc-26, 1 Project management26, A210 Project closeoutworkseel erectionmentningand handoverand handoverٔﻪﺳﺎﻨﺷﺖﯿﻟﺎﻌﻓﺖﯿﻟﺎﻌﻓ مﺎﻧﻪﯿﻟوا تﺪﻣتﺪﻣهﺪﻧﺎﻣ ﯽﻗﺎﺑﺪﺻردﺖﻓﺮﺸﯿﭘﻪﻣﺎﻧﺮﺑعوﺮﺷرذآLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)Sign out",
           "هداد ﺦﯾرﺎﺗ2026-10-12تﺎﺤﯿﺿﻮﺗﺖﺴﯿﻧ سﺮﺘﺳد رد.ﺪﻧﻮﺷ ﯽمﻧ ﺮپ یدروآﺮﺑ راﺪﻘﻣ ﺎﺑ ﺰﮔﺮﻫ و ﺪﻧﻮﺷ ﯽم هداد ﺶﯾﺎﻤﻧ «ﺖﺴﯿﻧ سﺮﺘﺳد رد» ﺪﻧادﺮﮔ ﯽمﻧﺮﺑ هژوﺮپ نﺪﻧاﻮﺧ لﺪﻣ ﻪﮐ ﯽیﺎﻫﺪﻠﯿﻓLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)"
         ],
         "sheetsHolding": {
@@ -1140,8 +1140,8 @@
       "repeated": {
         "name": "cb30-header-all-pages",
         "pdf": "cb30-header-all-pages.pdf",
-        "sha256": "da8f0d194c37efdd3a446987c40bd940391a87cc7c10c156122f8d2270b0dadd",
-        "bytes": 437804,
+        "sha256": "a299056d714bdeb517870893f66de12c1a9bf2ed8bd2080a89a6e9e5498d581b",
+        "bytes": 437419,
         "sheetCount": 2,
         "counts": {
           "2026-12-14": 2
@@ -1150,7 +1150,7 @@
           "2026-12-14": 2
         },
         "sheetTexts": [
-          "2026-12-14ﺎﻫ ﺖﯿﻟﺎﻌﻓ لوﺪﺟﺎﻫ ﺖﯿﻟﺎﻌﻓ ﺶﯾﻻﺎﭘﺖﯿﻌﺿو ،WBS ،مﺎﻧ ،ﻪﺳﺎﻨﺷسﺎﺳا ﺮﺑ یﺪﻨﺑ هوﺮﮔﺖﺴﮑﺷ رﺎتﺧﺎﺳ−1side Pump Station Upgrade…−1Project management00Project kickoff101002026-09-2110Mobilization301002026-09-2210Project closeout2——2026-12-02−2Civil works20 and geotechnical investigation…401002026-09-2530Earthworks8537.52026-10-0740Piling and foundations10——2026-10-1945Site utilities diversion4——2026-10-1960Steel erection7——2026-11-05−3Procurement50Structural steel procurement12——2026-10-19−4Envelope works55Envelope mock-up approval3——2026-10-2380Facade and envelope5——2026-11-16−5MEP works70MEP first fix6——2026-10-2690Commissioning4——2026-11-23−6mmissioning and handover…00QA/QC and handover3——2026-11-27ﺖﻧﺎﮔزورﻪتﻔﻫهﺎﻣﻞﺼﻓلﺎﺳﯽﮕتﺴﺑاو یﺎﻫﺪﻧﻮیپ ﺶﯾﺎﻤﻧﺶﯾﺎﻤﻧﺖﯿﻟﺎﻌﻓ تﺎﯿﺋﺰﺟ—ﺎﻫ ﻪﻧﺎﺑز ﻢﯿﻈﻨتﺖﯿﻟﺎﻌﻓﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ مﺎﻧﺖﺴﯿﻧ سﺮﺘﺳد ردهژوﺮﭘpreview-rps-01ﯽمﻮﻤﻋﺖﯿﻌﺿوﻊﺑﺎﻨﻣﺎﻫزﺎﯿﻧ ﺶﯿپﺎﻫزﺎﯿﻧ ﺲﭘﻂﺑاورﺎﻫﺪﮐﻪﭼﺮﺘﻓدﺎﻫ مﺎﮔدﺎﻨﺳا و یرﺎﮐ تﻻﻮﺼﺤﻣﺎﻫ ﻪﻨﯾﺰﻫﻞﺋﺎﺴﻣﺎﻫ ﮏﺴﯾرﻪﺻﻼﺧﯽﺷرﺎﻔﺳ یﺎﻫﺪﻠﯿﻓتاﺮییﻐﺗ ﻪﭽﺨﯾرﺎت(CUBI) ﻢﯾﻮﻘتﺖﯿﻟﺎﻌﻓ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردتﺪﻣ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﻪﻨﯾﺰﻫ بﺎﺴﺣﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﻓﺮﺸﯿﭘ ﺪﺻرد عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ ﻢﯾﻮﻘﺗﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﺴﮑﺷ رﺎﺘﺧﺎﺳﺖﺴﯿﻧ سﺮﺘﺳد ردلﻮﺌﺴﻣ ﺮﯾﺪﻣﺖﺴﯿﻧ سﺮﺘﺳد ردﯽﻠﺻا ﻊﺒﻨﻣﺖﺴﯿﻧ سﺮﺘﺳد ردنﺎﻣﺪﯿﭼClassic Schedule Layoutr15 · هژوﺮپ نﺎﻣﺪﯿﭼ▾rside Pump Station Upgraderside Pump Station Upgradec-26, 1 Project managementc-26, 1 Project management26, A210 Project closeoutworkseel erectionmentningand handoverand handoverٔﻪﺳﺎﻨﺷﺖﯿﻟﺎﻌﻓﺖﯿﻟﺎﻌﻓ مﺎﻧﻪﯿﻟوا تﺪﻣتﺪﻣهﺪﻧﺎﻣ ﯽﻗﺎﺑﺪﺻردﺖﻓﺮﺸﯿﭘﻪﻣﺎﻧﺮﺑعوﺮﺷرذآLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)Sign out",
+          "2026-12-14ﺎﻫ ﺖﯿﻟﺎﻌﻓ لوﺪﺟﺎﻫ ﺖﯿﻟﺎﻌﻓ ﺶﯾﻻﺎﭘﺖﯿﻌﺿو ،WBS ،مﺎﻧ ،ﻪﺳﺎﻨﺷسﺎﺳا ﺮﺑ یﺪﻨﺑ هوﺮﮔﺖﺴﮑﺷ رﺎتﺧﺎﺳ−1side Pump Station Upgrade…−1Project management00Project kickoff101002026-09-2110Mobilization301002026-09-2210Project closeout2——2026-12-02−2Civil works20 and geotechnical investigation…401002026-09-2530Earthworks8537.52026-10-0740Piling and foundations10——2026-10-1945Site utilities diversion4——2026-10-1960Steel erection7——2026-11-05−3Procurement50Structural steel procurement12——2026-10-19−4Envelope works55Envelope mock-up approval3——2026-10-2380Facade and envelope5——2026-11-16−5MEP works70MEP first fix6——2026-10-2690Commissioning4——2026-11-23−6mmissioning and handover…00QA/QC and handover3——2026-11-27ﺖﻧﺎﮔزورﻪتﻔﻫهﺎﻣﻞﺼﻓلﺎﺳﯽﮕتﺴﺑاو یﺎﻫﺪﻧﻮیپ ﺶﯾﺎﻤﻧﺶﯾﺎﻤﻧﺖﯿﻟﺎﻌﻓ تﺎﯿﺋﺰﺟ—ﺎﻫ ﻪﻧﺎﺑز ﻢﯿﻈﻨتﺖﯿﻟﺎﻌﻓﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ مﺎﻧﺖﺴﯿﻧ سﺮﺘﺳد ردهژوﺮﭘpreview-rps-01ﯽمﻮﻤﻋﺖﯿﻌﺿوﻊﺑﺎﻨﻣﺎﻫزﺎﯿﻧ ﺶﯿپﺎﻫزﺎﯿﻧ ﺲﭘﻂﺑاورﺎﻫﺪﮐﻪﭼﺮﺘﻓدﺎﻫ مﺎﮔدﺎﻨﺳا و یرﺎﮐ تﻻﻮﺼﺤﻣﺎﻫ ﻪﻨﯾﺰﻫﻞﺋﺎﺴﻣﺎﻫ ﮏﺴﯾرﻪﺻﻼﺧﯽﺷرﺎﻔﺳ یﺎﻫﺪﻠﯿﻓتاﺮییﻐﺗ ﻪﭽﺨﯾرﺎت(CUBI) ﻢﯾﻮﻘتﺖﯿﻟﺎﻌﻓ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردتﺪﻣ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﻪﻨﯾﺰﻫ بﺎﺴﺣﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﻓﺮﺸﯿﭘ ﺪﺻرد عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ ﻢﯾﻮﻘﺗﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﺴﮑﺷ رﺎﺘﺧﺎﺳﺖﺴﯿﻧ سﺮﺘﺳد ردلﻮﺌﺴﻣ ﺮﯾﺪﻣﺖﺴﯿﻧ سﺮﺘﺳد ردﯽﻠﺻا ﻊﺒﻨﻣﺖﺴﯿﻧ سﺮﺘﺳد ردنﺎﻣﺪﯿﭼClassic Schedule Layoutr17 · هژوﺮپ نﺎﻣﺪﯿﭼ▾rside Pump Station Upgraderside Pump Station Upgradec-26, 1 Project managementc-26, 1 Project management26, A210 Project closeoutworkseel erectionmentningand handoverand handoverٔﻪﺳﺎﻨﺷﺖﯿﻟﺎﻌﻓﺖﯿﻟﺎﻌﻓ مﺎﻧﻪﯿﻟوا تﺪﻣتﺪﻣهﺪﻧﺎﻣ ﯽﻗﺎﺑﺪﺻردﺖﻓﺮﺸﯿﭘﻪﻣﺎﻧﺮﺑعوﺮﺷرذآLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)Sign out",
           "2026-12-14هداد ﺦﯾرﺎﺗ2026-10-12تﺎﺤﯿﺿﻮﺗﺖﺴﯿﻧ سﺮﺘﺳد رد.ﺪﻧﻮﺷ ﯽمﻧ ﺮپ یدروآﺮﺑ راﺪﻘﻣ ﺎﺑ ﺰﮔﺮﻫ و ﺪﻧﻮﺷ ﯽم هداد ﺶﯾﺎﻤﻧ «ﺖﺴﯿﻧ سﺮﺘﺳد رد» ﺪﻧادﺮﮔ ﯽمﻧﺮﺑ هژوﺮپ نﺪﻧاﻮﺧ لﺪﻣ ﻪﮐ ﯽیﺎﻫﺪﻠﯿﻓLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)"
         ],
         "sheetsHolding": {
@@ -1168,7 +1168,7 @@
       "id": "S14",
       "name": "a single-page band prints on exactly one sheet, the Header on the first and the Footer on the last",
       "status": "pass",
-      "at": "2026-12-14T12:49:56.595Z",
+      "at": "2026-12-14T13:55:17.009Z",
       "observed": [
         {
           "press [data-page-setup-apply] at": {
@@ -1303,8 +1303,8 @@
       "first": {
         "name": "cb30-header-first-page",
         "pdf": "cb30-header-first-page.pdf",
-        "sha256": "d6b70887bb81945c193456076878d9e779f263efff15b725ad9685daedc23b97",
-        "bytes": 435477,
+        "sha256": "4b41f3b263b6ac79ae47436e1ce675c5849cf5cbb013a17fb449bfb4b696053e",
+        "bytes": 435092,
         "sheetCount": 2,
         "counts": {
           "2026-12-14": 1
@@ -1313,7 +1313,7 @@
           "2026-12-14": 1
         },
         "sheetTexts": [
-          "2026-12-14ﺎﻫ ﺖﯿﻟﺎﻌﻓ لوﺪﺟﺎﻫ ﺖﯿﻟﺎﻌﻓ ﺶﯾﻻﺎﭘﺖﯿﻌﺿو ،WBS ،مﺎﻧ ،ﻪﺳﺎﻨﺷسﺎﺳا ﺮﺑ یﺪﻨﺑ هوﺮﮔﺖﺴﮑﺷ رﺎتﺧﺎﺳ−1side Pump Station Upgrade…−1Project management00Project kickoff101002026-09-2110Mobilization301002026-09-2210Project closeout2——2026-12-02−2Civil works20 and geotechnical investigation…401002026-09-2530Earthworks8537.52026-10-0740Piling and foundations10——2026-10-1945Site utilities diversion4——2026-10-1960Steel erection7——2026-11-05−3Procurement50Structural steel procurement12——2026-10-19−4Envelope works55Envelope mock-up approval3——2026-10-2380Facade and envelope5——2026-11-16−5MEP works70MEP first fix6——2026-10-2690Commissioning4——2026-11-23−6mmissioning and handover…00QA/QC and handover3——2026-11-27ﺖﻧﺎﮔزورﻪتﻔﻫهﺎﻣﻞﺼﻓلﺎﺳﯽﮕتﺴﺑاو یﺎﻫﺪﻧﻮیپ ﺶﯾﺎﻤﻧﺶﯾﺎﻤﻧﺖﯿﻟﺎﻌﻓ تﺎﯿﺋﺰﺟ—ﺎﻫ ﻪﻧﺎﺑز ﻢﯿﻈﻨتﺖﯿﻟﺎﻌﻓﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ مﺎﻧﺖﺴﯿﻧ سﺮﺘﺳد ردهژوﺮﭘpreview-rps-01ﯽمﻮﻤﻋﺖﯿﻌﺿوﻊﺑﺎﻨﻣﺎﻫزﺎﯿﻧ ﺶﯿپﺎﻫزﺎﯿﻧ ﺲﭘﻂﺑاورﺎﻫﺪﮐﻪﭼﺮﺘﻓدﺎﻫ مﺎﮔدﺎﻨﺳا و یرﺎﮐ تﻻﻮﺼﺤﻣﺎﻫ ﻪﻨﯾﺰﻫﻞﺋﺎﺴﻣﺎﻫ ﮏﺴﯾرﻪﺻﻼﺧﯽﺷرﺎﻔﺳ یﺎﻫﺪﻠﯿﻓتاﺮییﻐﺗ ﻪﭽﺨﯾرﺎت(CUBI) ﻢﯾﻮﻘتنﺎﻣﺪﯿﭼClassic Schedule Layoutr15 · هژوﺮپ نﺎﻣﺪﯿﭼ▾rside Pump Station Upgraderside Pump Station Upgradec-26, 1 Project managementc-26, 1 Project management26, A210 Project closeoutworkseel erectionmentningand handoverand handoverٔﻪﺳﺎﻨﺷﺖﯿﻟﺎﻌﻓﺖﯿﻟﺎﻌﻓ مﺎﻧﻪﯿﻟوا تﺪﻣتﺪﻣهﺪﻧﺎﻣ ﯽﻗﺎﺑﺪﺻردﺖﻓﺮﺸﯿﭘﻪﻣﺎﻧﺮﺑعوﺮﺷرذآLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)Sign out",
+          "2026-12-14ﺎﻫ ﺖﯿﻟﺎﻌﻓ لوﺪﺟﺎﻫ ﺖﯿﻟﺎﻌﻓ ﺶﯾﻻﺎﭘﺖﯿﻌﺿو ،WBS ،مﺎﻧ ،ﻪﺳﺎﻨﺷسﺎﺳا ﺮﺑ یﺪﻨﺑ هوﺮﮔﺖﺴﮑﺷ رﺎتﺧﺎﺳ−1side Pump Station Upgrade…−1Project management00Project kickoff101002026-09-2110Mobilization301002026-09-2210Project closeout2——2026-12-02−2Civil works20 and geotechnical investigation…401002026-09-2530Earthworks8537.52026-10-0740Piling and foundations10——2026-10-1945Site utilities diversion4——2026-10-1960Steel erection7——2026-11-05−3Procurement50Structural steel procurement12——2026-10-19−4Envelope works55Envelope mock-up approval3——2026-10-2380Facade and envelope5——2026-11-16−5MEP works70MEP first fix6——2026-10-2690Commissioning4——2026-11-23−6mmissioning and handover…00QA/QC and handover3——2026-11-27ﺖﻧﺎﮔزورﻪتﻔﻫهﺎﻣﻞﺼﻓلﺎﺳﯽﮕتﺴﺑاو یﺎﻫﺪﻧﻮیپ ﺶﯾﺎﻤﻧﺶﯾﺎﻤﻧﺖﯿﻟﺎﻌﻓ تﺎﯿﺋﺰﺟ—ﺎﻫ ﻪﻧﺎﺑز ﻢﯿﻈﻨتﺖﯿﻟﺎﻌﻓﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ مﺎﻧﺖﺴﯿﻧ سﺮﺘﺳد ردهژوﺮﭘpreview-rps-01ﯽمﻮﻤﻋﺖﯿﻌﺿوﻊﺑﺎﻨﻣﺎﻫزﺎﯿﻧ ﺶﯿپﺎﻫزﺎﯿﻧ ﺲﭘﻂﺑاورﺎﻫﺪﮐﻪﭼﺮﺘﻓدﺎﻫ مﺎﮔدﺎﻨﺳا و یرﺎﮐ تﻻﻮﺼﺤﻣﺎﻫ ﻪﻨﯾﺰﻫﻞﺋﺎﺴﻣﺎﻫ ﮏﺴﯾرﻪﺻﻼﺧﯽﺷرﺎﻔﺳ یﺎﻫﺪﻠﯿﻓتاﺮییﻐﺗ ﻪﭽﺨﯾرﺎت(CUBI) ﻢﯾﻮﻘتنﺎﻣﺪﯿﭼClassic Schedule Layoutr17 · هژوﺮپ نﺎﻣﺪﯿﭼ▾rside Pump Station Upgraderside Pump Station Upgradec-26, 1 Project managementc-26, 1 Project management26, A210 Project closeoutworkseel erectionmentningand handoverand handoverٔﻪﺳﺎﻨﺷﺖﯿﻟﺎﻌﻓﺖﯿﻟﺎﻌﻓ مﺎﻧﻪﯿﻟوا تﺪﻣتﺪﻣهﺪﻧﺎﻣ ﯽﻗﺎﺑﺪﺻردﺖﻓﺮﺸﯿﭘﻪﻣﺎﻧﺮﺑعوﺮﺷرذآLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)Sign out",
           "ﺖﯿﻟﺎﻌﻓ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردتﺪﻣ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﻪﻨﯾﺰﻫ بﺎﺴﺣﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﻓﺮﺸﯿﭘ ﺪﺻرد عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ ﻢﯾﻮﻘﺗﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﺴﮑﺷ رﺎﺘﺧﺎﺳﺖﺴﯿﻧ سﺮﺘﺳد ردلﻮﺌﺴﻣ ﺮﯾﺪﻣﺖﺴﯿﻧ سﺮﺘﺳد ردﯽﻠﺻا ﻊﺒﻨﻣﺖﺴﯿﻧ سﺮﺘﺳد ردهداد ﺦﯾرﺎﺗ2026-10-12تﺎﺤﯿﺿﻮﺗﺖﺴﯿﻧ سﺮﺘﺳد رد.ﺪﻧﻮﺷ ﯽمﻧ ﺮپ یدروآﺮﺑ راﺪﻘﻣ ﺎﺑ ﺰﮔﺮﻫ و ﺪﻧﻮﺷ ﯽم هداد ﺶﯾﺎﻤﻧ «ﺖﺴﯿﻧ سﺮﺘﺳد رد» ﺪﻧادﺮﮔ ﯽمﻧﺮﺑ هژوﺮپ نﺪﻧاﻮﺧ لﺪﻣ ﻪﮐ ﯽیﺎﻫﺪﻠﯿﻓLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)"
         ],
         "sheetsHolding": {
@@ -1328,8 +1328,8 @@
       "last": {
         "name": "cb30-footer-last-page",
         "pdf": "cb30-footer-last-page.pdf",
-        "sha256": "18f3ccd9687f431dc8f748b111dd6d552aba83a7800c0f67b8af659f568bdd18",
-        "bytes": 437709,
+        "sha256": "dd5cd03adfb6284530a17c9bb2b72a5b2768bf0af16ddbb3e91f9a007d89d8ba",
+        "bytes": 437324,
         "sheetCount": 2,
         "counts": {
           "2026-12-14": 1
@@ -1338,7 +1338,7 @@
           "2026-12-14": 1
         },
         "sheetTexts": [
-          "ﺎﻫ ﺖﯿﻟﺎﻌﻓ لوﺪﺟﺎﻫ ﺖﯿﻟﺎﻌﻓ ﺶﯾﻻﺎﭘﺖﯿﻌﺿو ،WBS ،مﺎﻧ ،ﻪﺳﺎﻨﺷسﺎﺳا ﺮﺑ یﺪﻨﺑ هوﺮﮔﺖﺴﮑﺷ رﺎتﺧﺎﺳ−1side Pump Station Upgrade…−1Project management00Project kickoff101002026-09-2110Mobilization301002026-09-2210Project closeout2——2026-12-02−2Civil works20 and geotechnical investigation…401002026-09-2530Earthworks8537.52026-10-0740Piling and foundations10——2026-10-1945Site utilities diversion4——2026-10-1960Steel erection7——2026-11-05−3Procurement50Structural steel procurement12——2026-10-19−4Envelope works55Envelope mock-up approval3——2026-10-2380Facade and envelope5——2026-11-16−5MEP works70MEP first fix6——2026-10-2690Commissioning4——2026-11-23−6mmissioning and handover…00QA/QC and handover3——2026-11-27ﺖﻧﺎﮔزورﻪتﻔﻫهﺎﻣﻞﺼﻓلﺎﺳﯽﮕتﺴﺑاو یﺎﻫﺪﻧﻮیپ ﺶﯾﺎﻤﻧﺶﯾﺎﻤﻧﺖﯿﻟﺎﻌﻓ تﺎﯿﺋﺰﺟ—ﺎﻫ ﻪﻧﺎﺑز ﻢﯿﻈﻨتﺖﯿﻟﺎﻌﻓﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ مﺎﻧﺖﺴﯿﻧ سﺮﺘﺳد ردهژوﺮﭘpreview-rps-01ﯽمﻮﻤﻋﺖﯿﻌﺿوﻊﺑﺎﻨﻣﺎﻫزﺎﯿﻧ ﺶﯿپﺎﻫزﺎﯿﻧ ﺲﭘﻂﺑاورﺎﻫﺪﮐﻪﭼﺮﺘﻓدﺎﻫ مﺎﮔدﺎﻨﺳا و یرﺎﮐ تﻻﻮﺼﺤﻣﺎﻫ ﻪﻨﯾﺰﻫﻞﺋﺎﺴﻣﺎﻫ ﮏﺴﯾرﻪﺻﻼﺧﯽﺷرﺎﻔﺳ یﺎﻫﺪﻠﯿﻓتاﺮییﻐﺗ ﻪﭽﺨﯾرﺎت(CUBI) ﻢﯾﻮﻘتﺖﯿﻟﺎﻌﻓ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردتﺪﻣ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﻪﻨﯾﺰﻫ بﺎﺴﺣﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﻓﺮﺸﯿﭘ ﺪﺻرد عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ ﻢﯾﻮﻘﺗﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﺴﮑﺷ رﺎﺘﺧﺎﺳﺖﺴﯿﻧ سﺮﺘﺳد ردلﻮﺌﺴﻣ ﺮﯾﺪﻣﺖﺴﯿﻧ سﺮﺘﺳد ردﯽﻠﺻا ﻊﺒﻨﻣﺖﺴﯿﻧ سﺮﺘﺳد ردنﺎﻣﺪﯿﭼClassic Schedule Layoutr15 · هژوﺮپ نﺎﻣﺪﯿﭼ▾rside Pump Station Upgraderside Pump Station Upgradec-26, 1 Project managementc-26, 1 Project management26, A210 Project closeoutworkseel erectionmentningand handoverand handoverٔﻪﺳﺎﻨﺷﺖﯿﻟﺎﻌﻓﺖﯿﻟﺎﻌﻓ مﺎﻧﻪﯿﻟوا تﺪﻣتﺪﻣهﺪﻧﺎﻣ ﯽﻗﺎﺑﺪﺻردﺖﻓﺮﺸﯿﭘﻪﻣﺎﻧﺮﺑعوﺮﺷرذآLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)Sign out",
+          "ﺎﻫ ﺖﯿﻟﺎﻌﻓ لوﺪﺟﺎﻫ ﺖﯿﻟﺎﻌﻓ ﺶﯾﻻﺎﭘﺖﯿﻌﺿو ،WBS ،مﺎﻧ ،ﻪﺳﺎﻨﺷسﺎﺳا ﺮﺑ یﺪﻨﺑ هوﺮﮔﺖﺴﮑﺷ رﺎتﺧﺎﺳ−1side Pump Station Upgrade…−1Project management00Project kickoff101002026-09-2110Mobilization301002026-09-2210Project closeout2——2026-12-02−2Civil works20 and geotechnical investigation…401002026-09-2530Earthworks8537.52026-10-0740Piling and foundations10——2026-10-1945Site utilities diversion4——2026-10-1960Steel erection7——2026-11-05−3Procurement50Structural steel procurement12——2026-10-19−4Envelope works55Envelope mock-up approval3——2026-10-2380Facade and envelope5——2026-11-16−5MEP works70MEP first fix6——2026-10-2690Commissioning4——2026-11-23−6mmissioning and handover…00QA/QC and handover3——2026-11-27ﺖﻧﺎﮔزورﻪتﻔﻫهﺎﻣﻞﺼﻓلﺎﺳﯽﮕتﺴﺑاو یﺎﻫﺪﻧﻮیپ ﺶﯾﺎﻤﻧﺶﯾﺎﻤﻧﺖﯿﻟﺎﻌﻓ تﺎﯿﺋﺰﺟ—ﺎﻫ ﻪﻧﺎﺑز ﻢﯿﻈﻨتﺖﯿﻟﺎﻌﻓﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ مﺎﻧﺖﺴﯿﻧ سﺮﺘﺳد ردهژوﺮﭘpreview-rps-01ﯽمﻮﻤﻋﺖﯿﻌﺿوﻊﺑﺎﻨﻣﺎﻫزﺎﯿﻧ ﺶﯿپﺎﻫزﺎﯿﻧ ﺲﭘﻂﺑاورﺎﻫﺪﮐﻪﭼﺮﺘﻓدﺎﻫ مﺎﮔدﺎﻨﺳا و یرﺎﮐ تﻻﻮﺼﺤﻣﺎﻫ ﻪﻨﯾﺰﻫﻞﺋﺎﺴﻣﺎﻫ ﮏﺴﯾرﻪﺻﻼﺧﯽﺷرﺎﻔﺳ یﺎﻫﺪﻠﯿﻓتاﺮییﻐﺗ ﻪﭽﺨﯾرﺎت(CUBI) ﻢﯾﻮﻘتﺖﯿﻟﺎﻌﻓ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردتﺪﻣ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﻪﻨﯾﺰﻫ بﺎﺴﺣﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﻓﺮﺸﯿﭘ ﺪﺻرد عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ ﻢﯾﻮﻘﺗﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﺴﮑﺷ رﺎﺘﺧﺎﺳﺖﺴﯿﻧ سﺮﺘﺳد ردلﻮﺌﺴﻣ ﺮﯾﺪﻣﺖﺴﯿﻧ سﺮﺘﺳد ردﯽﻠﺻا ﻊﺒﻨﻣﺖﺴﯿﻧ سﺮﺘﺳد ردنﺎﻣﺪﯿﭼClassic Schedule Layoutr17 · هژوﺮپ نﺎﻣﺪﯿﭼ▾rside Pump Station Upgraderside Pump Station Upgradec-26, 1 Project managementc-26, 1 Project management26, A210 Project closeoutworkseel erectionmentningand handoverand handoverٔﻪﺳﺎﻨﺷﺖﯿﻟﺎﻌﻓﺖﯿﻟﺎﻌﻓ مﺎﻧﻪﯿﻟوا تﺪﻣتﺪﻣهﺪﻧﺎﻣ ﯽﻗﺎﺑﺪﺻردﺖﻓﺮﺸﯿﭘﻪﻣﺎﻧﺮﺑعوﺮﺷرذآLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)Sign out",
           "2026-12-142026-10-12هداد ﺦﯾرﺎﺗ2026-10-12تﺎﺤﯿﺿﻮﺗﺖﺴﯿﻧ سﺮﺘﺳد رد.ﺪﻧﻮﺷ ﯽمﻧ ﺮپ یدروآﺮﺑ راﺪﻘﻣ ﺎﺑ ﺰﮔﺮﻫ و ﺪﻧﻮﺷ ﯽم هداد ﺶﯾﺎﻤﻧ «ﺖﺴﯿﻧ سﺮﺘﺳد رد» ﺪﻧادﺮﮔ ﯽمﻧﺮﺑ هژوﺮپ نﺪﻧاﻮﺧ لﺪﻣ ﻪﮐ ﯽیﺎﻫﺪﻠﯿﻓLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)"
         ],
         "sheetsHolding": {
@@ -1391,7 +1391,7 @@
       "id": "S15",
       "name": "the Options tab carries Help's controls and the availability map follows the current view",
       "status": "pass",
-      "at": "2026-12-14T12:49:57.941Z",
+      "at": "2026-12-14T13:55:19.495Z",
       "observed": [
         {
           "press [data-page-setup-tab=\"options\"] at": {
@@ -1466,7 +1466,7 @@
       "id": "S16",
       "name": "clearing Grid Lines takes the grid and the cell rules off the printed page",
       "status": "pass",
-      "at": "2026-12-14T12:50:12.681Z",
+      "at": "2026-12-14T13:55:37.208Z",
       "observed": [
         {
           "press [data-page-setup-tab=\"options\"] at": {
@@ -1573,7 +1573,7 @@
       "id": "S17",
       "name": "Break Page Every Group starts a new sheet each time the group changes",
       "status": "pass",
-      "at": "2026-12-14T12:50:30.285Z",
+      "at": "2026-12-14T13:56:06.365Z",
       "observed": [
         {
           "press [data-page-setup-tab=\"options\"] at": {
@@ -1877,7 +1877,7 @@
       "id": "S18",
       "name": "All Columns prints the registry columns the layout does not carry",
       "status": "pass",
-      "at": "2026-12-14T12:50:40.391Z",
+      "at": "2026-12-14T13:56:19.214Z",
       "observed": [
         {
           "press [data-page-setup-tab=\"options\"] at": {
@@ -1963,7 +1963,21 @@
           "column cell forms": [
             {
               "id": "activity.actual_finish",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "32",
+                "30",
+                "32",
+                "36",
+                "2D",
+                "30",
+                "39",
+                "2D",
+                "32",
+                "31"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.actual_finish\" data-column-type=\"date\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-colu",
               "clip": {
                 "overflow": "hidden",
@@ -1976,7 +1990,21 @@
             },
             {
               "id": "activity.actual_start",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "32",
+                "30",
+                "32",
+                "36",
+                "2D",
+                "30",
+                "39",
+                "2D",
+                "32",
+                "31"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.actual_start\" data-column-type=\"date\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-colum",
               "clip": {
                 "overflow": "hidden",
@@ -1989,7 +2017,12 @@
             },
             {
               "id": "activity.free_float",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "31"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.free_float\" data-column-type=\"duration\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-col",
               "clip": {
                 "overflow": "hidden",
@@ -2002,7 +2035,12 @@
             },
             {
               "id": "activity.is_critical",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "2014"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.is_critical\" data-column-type=\"boolean\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-col",
               "clip": {
                 "overflow": "hidden",
@@ -2015,7 +2053,21 @@
             },
             {
               "id": "activity.late_finish",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "32",
+                "30",
+                "32",
+                "36",
+                "2D",
+                "31",
+                "30",
+                "2D",
+                "30",
+                "37"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.late_finish\" data-column-type=\"date\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-column",
               "clip": {
                 "overflow": "hidden",
@@ -2028,7 +2080,21 @@
             },
             {
               "id": "activity.late_start",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "32",
+                "30",
+                "32",
+                "36",
+                "2D",
+                "31",
+                "30",
+                "2D",
+                "30",
+                "37"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.late_start\" data-column-type=\"date\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-column-",
               "clip": {
                 "overflow": "hidden",
@@ -2041,7 +2107,17 @@
             },
             {
               "id": "activity.leveling_priority",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "4E",
+                "6F",
+                "72",
+                "6D",
+                "61",
+                "6C"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.leveling_priority\" data-column-type=\"text\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-",
               "clip": {
                 "overflow": "hidden",
@@ -2054,7 +2130,12 @@
             },
             {
               "id": "activity.planned_finish",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "2014"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.planned_finish\" data-column-type=\"date\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-col",
               "clip": {
                 "overflow": "hidden",
@@ -2067,7 +2148,12 @@
             },
             {
               "id": "activity.primary_resource",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "2014"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.primary_resource\" data-column-type=\"text\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-c",
               "clip": {
                 "overflow": "hidden",
@@ -2080,6 +2166,9 @@
             },
             {
               "id": "activity.primary_resource_id",
+              "empty": 21,
+              "of": 21,
+              "row": "?/?",
               "codes": [],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.primary_resource_id\" data-column-type=\"text\" data-column-alignment=\"start\" data-column-pinned=\"false\" dat",
               "clip": {
@@ -2093,7 +2182,12 @@
             },
             {
               "id": "activity.resume_date",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "2014"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.resume_date\" data-column-type=\"datetime\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-co",
               "clip": {
                 "overflow": "hidden",
@@ -2106,7 +2200,20 @@
             },
             {
               "id": "activity.status",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "43",
+                "6F",
+                "6D",
+                "70",
+                "6C",
+                "65",
+                "74",
+                "65",
+                "64"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.status\" data-column-type=\"text\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-column-froz",
               "clip": {
                 "overflow": "hidden",
@@ -2119,7 +2226,17 @@
             },
             {
               "id": "activity.status_code",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "41",
+                "63",
+                "74",
+                "69",
+                "76",
+                "65"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.status_code\" data-column-type=\"enum\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-column",
               "clip": {
                 "overflow": "hidden",
@@ -2132,7 +2249,12 @@
             },
             {
               "id": "activity.suspend_date",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "2014"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.suspend_date\" data-column-type=\"datetime\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-c",
               "clip": {
                 "overflow": "hidden",
@@ -2145,7 +2267,25 @@
             },
             {
               "id": "activity.type",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "54",
+                "61",
+                "73",
+                "6B",
+                "20",
+                "44",
+                "65",
+                "70",
+                "65",
+                "6E",
+                "64",
+                "65",
+                "6E",
+                "74"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.type\" data-column-type=\"text\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-column-frozen",
               "clip": {
                 "overflow": "hidden",
@@ -2158,7 +2298,31 @@
             },
             {
               "id": "activity.wbs",
-              "codes": [],
+              "empty": 7,
+              "of": 21,
+              "row": "A100/task",
+              "codes": [
+                "31",
+                "20",
+                "50",
+                "72",
+                "6F",
+                "6A",
+                "65",
+                "63",
+                "74",
+                "20",
+                "6D",
+                "61",
+                "6E",
+                "61",
+                "67",
+                "65",
+                "6D",
+                "65",
+                "6E",
+                "74"
+              ],
               "html": "<td role=\"gridcell\" data-column-id=\"activity.wbs\" data-column-type=\"text\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-column-frozen=",
               "clip": {
                 "overflow": "hidden",
@@ -2319,7 +2483,7 @@
       "id": "S19",
       "name": "the Timescale window bounds the printed timescale and never the rows",
       "status": "pass",
-      "at": "2026-12-14T12:50:48.872Z",
+      "at": "2026-12-14T13:56:29.016Z",
       "observed": [
         {
           "press [data-page-setup-tab=\"options\"] at": {
@@ -2445,57 +2609,57 @@
     {
       "name": "cb30-bands-cleared",
       "file": "cb30-bands-cleared.pdf",
-      "sha256": "bb5e10e3a9c603f9af3d28a354316c50c8eb33f789586ae91791df265d49715e",
-      "bytes": 431395,
+      "sha256": "26b5e539b0d071362aa61292f2fc69d0abea17d445b6097722d1ae44294fde9f",
+      "bytes": 431010,
       "sheetCount": 2
     },
     {
       "name": "cb30-header-all-pages",
       "file": "cb30-header-all-pages.pdf",
-      "sha256": "da8f0d194c37efdd3a446987c40bd940391a87cc7c10c156122f8d2270b0dadd",
-      "bytes": 437804,
+      "sha256": "a299056d714bdeb517870893f66de12c1a9bf2ed8bd2080a89a6e9e5498d581b",
+      "bytes": 437419,
       "sheetCount": 2
     },
     {
       "name": "cb30-header-first-page",
       "file": "cb30-header-first-page.pdf",
-      "sha256": "d6b70887bb81945c193456076878d9e779f263efff15b725ad9685daedc23b97",
-      "bytes": 435477,
+      "sha256": "4b41f3b263b6ac79ae47436e1ce675c5849cf5cbb013a17fb449bfb4b696053e",
+      "bytes": 435092,
       "sheetCount": 2
     },
     {
       "name": "cb30-footer-last-page",
       "file": "cb30-footer-last-page.pdf",
-      "sha256": "18f3ccd9687f431dc8f748b111dd6d552aba83a7800c0f67b8af659f568bdd18",
-      "bytes": 437709,
+      "sha256": "dd5cd03adfb6284530a17c9bb2b72a5b2768bf0af16ddbb3e91f9a007d89d8ba",
+      "bytes": 437324,
       "sheetCount": 2
     },
     {
       "name": "cb31-break-clear",
       "file": "cb31-break-clear.pdf",
-      "sha256": "83aec2b32527d144afc040ce5be6c9b9698777573761a368549a10653e4248e6",
-      "bytes": 403049,
+      "sha256": "f10b3ad0667905901308962a76b8268a11fc4a44c0b73f441a256b8e7eac4127",
+      "bytes": 403671,
       "sheetCount": 2
     },
     {
       "name": "cb31-break-groups",
       "file": "cb31-break-groups.pdf",
-      "sha256": "c6a9bd4ed67fbbad6a47f68cb5efe91f521ace90b6ee0de38f86bddc9abd5c09",
-      "bytes": 434849,
+      "sha256": "0f784237499bacd4145b8347cb54942b7b97a57d16e05524ce1287f23c474eba",
+      "bytes": 435472,
       "sheetCount": 7
     },
     {
       "name": "cb31-all-columns-off",
       "file": "cb31-all-columns-off.pdf",
-      "sha256": "78f174a66891b2ccb801d40ef14fc919005277c0edebc8e238e9eb683d17c4f5",
-      "bytes": 501179,
+      "sha256": "c3425ae646855b4304ace105c588e82643bdcba838d78a43ea2449eb43d858ec",
+      "bytes": 501801,
       "sheetCount": 2
     },
     {
       "name": "cb31-all-columns-on",
       "file": "cb31-all-columns-on.pdf",
-      "sha256": "a007ec94583eb3a69fd6b5de57a44f64c42c90f021c77706d543e1a0c45136ea",
-      "bytes": 666789,
+      "sha256": "4cadfce2521f59678915b7fd3f3543d1073c60cbbf0bce88daef98b8c608aed2",
+      "bytes": 667409,
       "sheetCount": 2
     }
   ]

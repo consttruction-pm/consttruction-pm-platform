@@ -6,11 +6,10 @@ section (`docs/reference/help/engineering-v26/pages.txt:33649-33682`), and row 9
 Setup, `pages.txt:5320-5325`). Row 93 stays open for the printer-selection half, which CUBI has no
 surface for; the Timescale-window twin on this tab is what row 93 can and does record.
 
-
 ## What this run is
 
-A functional witness on the served build: `http://127.0.0.1:4226`, `gitHead d73e0a5f0b69944e97798d01590999cea0bb77d5`,
-`testedCodeSha d73e0a5f0b69944e97798d01590999cea0bb77d5`, captured `2026-12-14T12:48:03.522Z`.
+A functional witness on the served build: `http://127.0.0.1:4226`, `gitHead b5d7692d8eea212833922f2346db9f781fd89776`,
+`testedCodeSha b5d7692d8eea212833922f2346db9f781fd89776`, captured `2026-12-14T13:53:07.609Z`.
 Result **19 pass / 0 fail** across 19 scenarios, with
 `exceptions 0`, `consoleErrors 0`,
 `apiFailures 0` and 0 bundle(s) served differently from this checkout.
@@ -152,25 +151,25 @@ all; Help gives the same button the same contract elsewhere in this dialog famil
 ## A background read that lands while the dialog is open (S9)
 
 The document was reloaded with 1400 ms of emulated network latency so that the boot reads resolve
-*after* the dialog is on screen: 12 read(s) answered while it was open, the last
-being `http://127.0.0.1:4226/api/projects/preview-rps-01/p6/resource-capaciti`. This is the class of render that used to answer a real pointer press
+*after* the dialog is on screen: 18 read(s) answered while it was open, the last
+being `http://127.0.0.1:4226/api/projects/preview-rps-01/p6/formula-columns`. This is the class of render that used to answer a real pointer press
 with a node that had already been thrown away, so the run holds the button down until the shell has
-something to hold back: the press was kept down for 861 ms
-(down at ms `18581`, up at ms `19442`), of which 200 ms
+something to hold back: the press was kept down for 2691 ms
+(down at ms `19715`, up at ms `22406`), of which 0 ms
 were spent waiting for the shell to report its first parked repaint.
 
 With the mouse still down, the control being pressed was still the live node inside the dialog
 (`true`) and the dialog was still in the document's top layer
 (`true`); it was still showing the Margins tab (`"margins"`) with the
-typed margin in hand (`"9"`). The shell parked 2 repaint(s)
+typed margin in hand (`"9"`). The shell parked 3 repaint(s)
 while the button was down and wrote 0 rebuilds of this dialog in that window: a render
 that would take the mouse-down node out of the document is held back, because Chrome then delivers
 the release without a click. The park is not a loss - the shell replayed
-1 held render(s) after the release, and 5 rebuild(s) of this
-dialog landed from ms `19442` onward, out of 5 across the run.
+1 held render(s) after the release, and 1 rebuild(s) of this
+dialog landed from ms `22406` onward, out of 3 across the run.
 The release moved the tab to `"page"` - a click, not a stranded mouse-down - the
 typed margin stayed `"9"`, and the read's own value reached the page in the same
-window (`"تاریخ داده: 2026-10-12"`, after 600 ms of waiting on the read).
+window (`"تاریخ داده: 2026-10-12"`).
 
 ## What the Header tab holds when it opens, and what it writes (S10)
 
@@ -223,8 +222,8 @@ The token is the printed date ``"2026-12-14"``, a subject the band generates at 
 
 | print | sheets | sheets carrying the token | PDF |
 | --- | --- | --- | --- |
-| band cleared (control) | 2 | 0 ([]) | `cb30-bands-cleared.pdf` bb5e10e3a9c6 |
-| Include on: All Pages | 2 | 2 ([0,1]) | `cb30-header-all-pages.pdf` da8f0d194c37 |
+| band cleared (control) | 2 | 0 ([]) | `cb30-bands-cleared.pdf` 26b5e539b0d0 |
+| Include on: All Pages | 2 | 2 ([0,1]) | `cb30-header-all-pages.pdf` a299056d714b |
 
 The control print matters more than the pass: with no band in the document the token is on
 `0` sheet(s), so the count below belongs to the header and not to
@@ -262,10 +261,10 @@ the dates it prints: `[["پروژه:","Riverside Pump Station Upgrade"],["تار
 
 | printed set | sheets | PDF | sha256 |
 | --- | --- | --- | --- |
-| cb31-break-clear | 2 | cb31-break-clear.pdf | 83aec2b32527d144 |
-| cb31-break-groups | 7 | cb31-break-groups.pdf | c6a9bd4ed67fbbad |
-| cb31-all-columns-off | 2 | cb31-all-columns-off.pdf | 78f174a66891b2cc |
-| cb31-all-columns-on | 2 | cb31-all-columns-on.pdf | a007ec94583eb3a6 |
+| cb31-break-clear | 2 | cb31-break-clear.pdf | f10b3ad066790590 |
+| cb31-break-groups | 7 | cb31-break-groups.pdf | 0f784237499bacd4 |
+| cb31-all-columns-off | 2 | cb31-all-columns-off.pdf | c3425ae646855b43 |
+| cb31-all-columns-on | 2 | cb31-all-columns-on.pdf | 4cadfce2521f5967 |
 
 Every number below is a count of text read back off those sheets, or a computed style taken while
 Chrome's print media was emulated; none of them is a stylesheet comparison.
@@ -358,18 +357,29 @@ anything: a value the control already carries cannot be credited, a column with 
 still fails, and a word two columns share is refused, so one sheet placement cannot stand in for two
 columns (7 assertions, 4 of them negatives).
 
-The per-cell diagnostic that was supposed to settle where the token is lost is itself a later commit
-than this run: in the witnessed code the sampler took the first cell of each column, and the grid's
-first row is one it leaves empty, so all sixteen entries recorded no codepoints and a zero box. The
-note is therefore uninformative here, and the harness was changed to sample the first populated cell
-and record how many cells of the column were empty. That change is proven without a browser witness
-(the sliced script executed against a stub DOM) and live against the same served build: 16 columns, 15
-sampling a populated cell, and `activity.primary_resource_id` reporting 21 of 21 empty because it
-genuinely carries no values. The same probe reads the dependency-type cell as "Task Dependent"
-(codepoints 54 61 73 6B), while this run's own record holds the token as "Ta k Dependent" (54 61 20
-6B) - a transient in that page instance, unreproduced since, and not stored data. No claim in this
-summary rests on it: the column is credited because its word is on the marked sheet and on none of the
-unmarked one.
+The per-cell diagnostic beside that credit samples the first populated cell of every print-only column
+and says how many of its cells were empty: `16` columns, of which
+`15` carry codepoints and `"activity.primary_resource_id 21/21"`
+is empty throughout - the one column that genuinely holds no values. An earlier run sampled the grid's
+empty first row and recorded nothing usable; the witnessed code does not, so the note is evidence here
+and not a gap.
+
+Where this record disagrees with itself it is disclosed, not explained. The value token the run
+searched for the dependency-type column is `"Ta k Dependent"` (codepoints
+54 61 20 6B 20 44 65 70 65 6E 64 65 6E 74), while the cell it sampled from that same column in the same in-page
+evaluation reads `"Task Dependent"` (codepoints 54 61 73 6B 20 44 65 70 65 6E 64 65 6E 74) - one codepoint
+apart. The sampled cell is row `"A100/task"`, one of the
+`14` cells of that column that
+carry text out of `21`. The artifact does not establish the mechanism, and
+nothing in this summary or in the register row depends on it, because neither spelling could have
+been matched on paper whatever the DOM held. That is measured, not argued: the leading word of the
+value, `"Task"`, appears `0` time(s) across all
+`21` sheets of the `8` documents this run printed
+(`0` on the marked All Columns sheets, `0` on
+the unmarked control), while the column's own word sits on the marked sheets
+`14` time(s) and on the control `0`. The word
+credit is therefore the only form the paper can carry for that column, and it is the weaker of the two
+forms, which is why the counts are kept apart above.
 
 ## The Timescale window bounds the printed timescale and never the rows (S19)
 
@@ -382,13 +392,10 @@ computes to `"block"` under print media and
 
 ## Code under witness
 
-The run tested `d73e0a5f0b69944e97798d01590999cea0bb77d5`; this document is committed on `0bd63fff0eaf259d13102ab98bcfba11c28b6d98`, which
-descends from it.
-Files that differ between the witnessed commit and this one (1):
-- `apps/web/e2e/page-setup-v26.mjs`
+The witnessed build and this checkout are the same commit: `b5d7692d8eea212833922f2346db9f781fd89776`.
 
 ## Bundle provenance
-Fingerprint `9533971ebde4c308` over 5 built bundles; each was hashed on disk
+Fingerprint `a2a1f09b72547cfb` over 5 built bundles; each was hashed on disk
 and again as the preview served it.
 
 | bundle | bytes | sha256 (disk) | served identical |
@@ -397,11 +404,11 @@ and again as the preview served it.
 | enterprise-entry.bundle.js | 500380 | 31e3c06c15105edc | true |
 | global-assistant-launcher.bundle.js | 594715 | 7ed2464f5c321794 | true |
 | landing-entry.bundle.js | 514977 | 56fe563387e85b50 | true |
-| main.bundle.js | 5406138 | 6f548fc3d89fb980 | true |
+| main.bundle.js | 5457670 | 1796bf045eb7fddd | true |
 
 `styles.css` carries the print rules this unit is judged on (`@page`, the band rules, and
-the box the flow band hangs from), so it is hashed the same way: 536100 bytes, sha256
-`6fb888d2a7766255` on disk, served identical: true.
+the box the flow band hangs from), so it is hashed the same way: 541883 bytes, sha256
+`0e10a4ae3a905759` on disk, served identical: true.
 
 ## What this evidence does not claim
 
@@ -413,11 +420,18 @@ reported rather than counted as empty - an absence below is a measurement, not a
 Two credits are narrower than the headline count and are recorded as such. A column credited through
 its own word rather than its full value shows the sheet carries that word, not that the whole cell
 string survived layout; the value/word counts are kept apart in the artifact for that reason. And the
-run-14 session recorded one value token with a space where a letter belongs ("Ta k Dependent",
-codepoints in the artifact), a transient in that page instance which the identical script does not
-reproduce minutes later on the same head and the same bundles ("Task Dependent", 54 61 73 6B), and
-which the stored rows do not contain either. The claim is not resting on it: the column is credited
-because its word is on the marked paper and absent from the unmarked control.
+same artifact holds two spellings of that column's value - the token the run searched
+(`"Ta k Dependent"`, codepoints 54 61 20 6B 20 44 65 70 65 6E 64 65 6E 74) and the cell the diagnostic
+sampled (`"Task Dependent"`, codepoints 54 61 73 6B 20 44 65 70 65 6E 64 65 6E 74) - which differ by one
+codepoint. The cause is not established here and is not papered over: the discrepancy is recorded, it
+reached the artifact through the run's own in-page read, and the register's follow-up note carries the
+later reading of that column's cells. No judgement depends on it, because the value form was
+unmatchable on paper in either spelling - the leading word of the sampled value sits
+`0` time(s) across all `21` sheets of the
+`8` printed documents, while the credited word `"Dependent"` is on
+the marked sheets `14` time(s) and on the unmarked control
+`0`. The word credit is the only claim the sheets can carry for that
+column, and it is the mark's own effect: the unmarked print holds it nowhere.
 
 Register row 93 (File > Print Setup, `pages.txt:5320-5325`) keeps its printer-selection half open:
 CUBI has no surface for choosing a device or its driver defaults, so that row is not closed here and
