@@ -138,12 +138,31 @@ function writeReport() {
   writeFileSync(join(evidenceDir, "witness-report.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
 }
 
-async function capture(page, name) {
+async function capture(page, name, clip = null) {
   const file = `localization-rtl-v26/${name}.png`;
-  await page.screenshot(file);
+  await page.screenshot(file, clip);
   copyFileSync(join(artifactsDir, file), join(evidenceDir, `${name}.png`));
   screenshots.push(`${name}.png`);
   return file;
+}
+
+/**
+ * Clip a screenshot to one element's own box, clamped to the viewport. Full-viewport shots of the same
+ * window prove nothing about the surface they are named after (run 29's L12-gantt-*.png came out
+ * byte-identical to L08-grid-*.png), so the surfaces that are not the whole page are shot as their box.
+ */
+async function captureBox(page, name, selector) {
+  const clip = await page.evaluate(`(() => {
+    const vis = (n) => Boolean(n) && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
+    const el = [...document.querySelectorAll('${selector}')].filter(vis)[0];
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const x = Math.max(0, Math.round(r.left));
+    const y = Math.max(0, Math.round(r.top));
+    return { x, y, width: Math.min(Math.round(r.width), 1366 - x), height: Math.min(Math.round(r.height), 768 - y) };
+  })()`);
+  if (!clip || clip.width < 40 || clip.height < 40) return capture(page, name);
+  return capture(page, name, clip);
 }
 
 async function viewport(page, width, height) {
@@ -546,6 +565,8 @@ async function readGanttAxis(page) {
         barsOutside: bars.filter((n) => !inside(n)).length,
         firstInside: first ? inside(first) : null,
         lastInside: last ? inside(last) : null,
+        firstText: first ? (first.textContent || '').replace(/\\s+/g, " ").trim().slice(0, 12) : null,
+        lastText: last ? (last.textContent || '').replace(/\\s+/g, " ").trim().slice(0, 12) : null,
         firstLeft: first ? Math.round(first.getBoundingClientRect().left) : null,
         lastLeft: last ? Math.round(last.getBoundingClientRect().left) : null,
       };
@@ -782,7 +803,7 @@ async function main() {
         await pinWorkspaceLanguage(page, locale);
         await openContextMenu(page);
         sides[locale] = await readSurface(page, `context-${locale}`, SURFACE_ROOTS.context, ANCHORS.context);
-        await capture(page, `L05-context-${locale}`);
+        await captureBox(page, `L05-context-${locale}`, SURFACE_ROOTS.context);
         await page.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
         await sleep(300);
       }
@@ -809,7 +830,7 @@ async function main() {
       })()`);
       assert(present, "no visible .cp-empty state reachable from Workspace > Import / Export…");
       const surface = await readSurface(page, "empty", SURFACE_ROOTS.empty, ANCHORS.empty);
-      await capture(page, "L06-empty-fa");
+      await captureBox(page, "L06-empty-fa", SURFACE_ROOTS.empty);
       assert(surface.direction === "rtl", `empty state direction under fa is ${surface.direction}`);
       assert(surface.overflowX <= 0, `empty state overflows in rtl by ${surface.overflowX}px`);
       await openActivitiesWindow(page);
@@ -844,7 +865,7 @@ async function main() {
         return { direction: s.direction, textAlign: s.textAlign, caretShape: s.caretShape ?? null,
                  width: Math.round(r.width), placeholder: (node.getAttribute("placeholder") ?? "").slice(0, 40) };
       })()`);
-      await capture(page, "L07-error-fa");
+      await captureBox(page, "L07-error-fa", SURFACE_ROOTS.error);
       await closeOpenDialogs(page);
       await openActivitiesWindow(page);
       await pinWorkspaceLanguage(page, "en");
@@ -937,7 +958,7 @@ async function main() {
         // The fit claim is measured per table, because the horizontal scroll of the frame is what the
         // operator loses; run 28 records the pre-fix widths and run 29 the post-fix ones.
         tables.push({ locale, ...(await readDialogTables(page)) });
-        await capture(page, `L11-dialog-${locale}`);
+        await captureBox(page, `L11-dialog-${locale}`, 'dialog[open].cp-desktop-dialog[data-desktop-dialog="shortcuts"]');
         await closeOpenDialogs(page);
       }
       await pinWorkspaceLanguage(page, "en");
@@ -982,7 +1003,33 @@ async function main() {
         await page.waitForSelector("#cp-gantt .cp-gantt-board", "gantt-board", 15000);
         await sleep(700);
         sides[locale] = await readGanttAxis(page);
-        await capture(page, `L12-gantt-${locale}`);
+        await captureBox(page, `L12-gantt-${locale}`, "#cp-gantt .cp-gantt-board");
+        // Shot 2 proves the claim visually: scroll to the end that the load position hides (rtl needs a
+        // negative scrollLeft, probe 6) and show the tick that was outside the frame coming into it.
+        const hidden = sides[locale].positions[0];
+        const reveal = hidden.firstInside ? 99999 : -99999;
+        const moved = await page.evaluate(`(() => {
+          const vis = (n) => Boolean(n) && n.getClientRects().length > 0;
+          const board = [...document.querySelectorAll('#cp-gantt .cp-gantt-board')].filter(vis)[0];
+          const chart = board && board.querySelector('.cp-gantt-chart');
+          if (!chart) return null;
+          chart.scrollLeft = ${reveal};
+          const clip = chart.getBoundingClientRect();
+          const ticks = [...chart.querySelectorAll('.cp-gantt-axis-tick')].filter(vis);
+          const inside = (n) => { const r = n.getBoundingClientRect(); return r.right > clip.left && r.left < clip.right; };
+          return {
+            scrollLeft: Math.round(chart.scrollLeft),
+            shown: ticks.filter(inside).map((n) => (n.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 10)),
+            hidden: ticks.filter((n) => !inside(n)).map((n) => (n.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 10)),
+          };
+        })()`);
+        sides[locale].reveal = { to: reveal, ...(moved ?? {}) };
+        await sleep(250);
+        await captureBox(page, `L12-gantt-${locale}-revealed`, "#cp-gantt .cp-gantt-board");
+        await page.evaluate(`(() => {
+          const b = document.querySelector('#cp-gantt .cp-gantt-board .cp-gantt-chart');
+          if (b) b.scrollLeft = 0;
+        })()`);
       }
       await pinWorkspaceLanguage(page, "en");
       observations.push({ scenario: "L12", ...sides });
@@ -1002,6 +1049,12 @@ async function main() {
         assert(s.chart, `${locale}: the board has no .cp-gantt-chart scroll box while it overflows by ${s.board.delta}px`);
         assert(s.chart.delta <= 0 || /auto|scroll/.test(s.chart.overflowX),
           `${locale}: the axis overflows by ${s.chart.delta}px but the chart's overflow-x is ${s.chart.overflowX}`);
+        // The reveal shot must have actually brought the hidden end into the frame; otherwise the
+        // image is decoration and the reachability claim rests on scroll geometry alone.
+        const hiddenEnd = s.positions[0].firstInside ? s.positions[0].lastText : s.positions[0].firstText;
+        assert(Array.isArray(s.reveal.shown) && s.reveal.shown.includes(hiddenEnd),
+          `${locale}: scrolling to ${s.reveal.to} did not bring "${hiddenEnd}" into the frame ` +
+          `(shown ${JSON.stringify(s.reveal.shown)}, still out ${JSON.stringify(s.reveal.hidden)})`);
         const reach = (key) => s.positions.some((p) => p[key] === true);
         assert(reach("firstInside") && reach("lastInside"),
           `${locale}: no scroll position shows both ends of the axis (${s.ticks} ticks): ${JSON.stringify(s.positions)}`);
@@ -1020,6 +1073,7 @@ async function main() {
       return {
         en: { chart: sides.en.chart, board: sides.en.board, opening: openingEnd(sides.en), labels: sides.en.tickTexts },
         fa: { chart: sides.fa.chart, board: sides.fa.board, opening: openingEnd(sides.fa), labels: sides.fa.tickTexts },
+        reveal: { en: sides.en.reveal, fa: sides.fa.reveal },
       };
     });
 
