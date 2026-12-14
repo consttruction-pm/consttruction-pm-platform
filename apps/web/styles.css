@@ -5277,9 +5277,17 @@ body:has(.cp-vd) .cubi-assistant-launcher { display: none; }
 
 /* The preview runtime appends a fixed banner at the viewport bottom. Reserve
    its height so the lowest workspace bar (language, calendar, Details toggle
-   and theme) stays visible and clickable instead of sliding under the banner. */
-body:has(#cubi-preview-banner) .cp-p6 {
-  height: calc(100vh - 46px);
+   and theme) stays visible and clickable instead of sliding under the banner.
+   Screen only: the reservation is a screen concern, and in print it must not
+   hold the shell box at viewport height. The box is the flow the print pass
+   paginates, and a viewport-height box that overflows (its content paints onto
+   the next sheet) lays out what follows it at the box's edge instead of after
+   the printed content - which put the Footer tab's single-sheet band on the
+   first sheet instead of the last (CB-30's S14). */
+@media screen {
+  body:has(#cubi-preview-banner) .cp-p6 {
+    height: calc(100vh - 46px);
+  }
 }
 .cp-p6 > .cp-desktop-host {
   order: 1;
