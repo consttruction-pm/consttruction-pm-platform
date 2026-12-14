@@ -1,6 +1,7 @@
-SC-26 combined-tree gates, 2026-12-14T13:13:42Z
-head 5237358e2 | main side f22631a77 | unit side f9e4d5866
-main tree copy C:/Users/SAAM FF/AppData/Local/cubi-gates/sc26-mainbase (git archive of origin/main: src/construction_pm, tests, apps/web/src, apps/web/e2e, docs/audit, docs/reference/help/engineering-v26)
+SC-26 combined-tree gates, 2026-12-14T13:38:48Z
+head 442a08d09 | main side 14f229382 | unit side 4c2224391
+main tree copy C:/Users/SAAM FF/AppData/Local/cubi-gates/sc26-mainbase-14f229382 (git archive of origin/main: src/construction_pm, tests, apps/web/src, apps/web/e2e, docs/audit, docs/reference/help/engineering-v26)
+main tree copy archived from 14f229382
 
 === check-quote-presence.py (merged tree)
 root C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
@@ -73,7 +74,7 @@ FLAGS (quotation attributed to the Help that the sheet does not print): 0
 === classify-blind-cites.py (merged tree)
 root C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
 corpus lines 43090 | normalized chars 1761302
-seed grams 308297 | unique 216064 | built in 3.8 s
+seed grams 308297 | unique 216064 | built in 2.8 s
 code-file cites by kind: AGREE=37  ANCHOR-AGREE=44  GROUP=14  NO-QUOTE=145  NOT-IN-CORPUS=123
 scanned files 34 | cites 509 | code-file cites 363 | blind code cites 268 | convictions today 0
 
@@ -126,11 +127,11 @@ tests/e2e_baseline_inactivation_witness.py                 2 | SHORT=2
 tests/test_scenario_merge_concurrency.py                   1 | SHORT=1
 apps/web/e2e/activities-v26-scenarios.mjs                  1 | SHORT=1
 
-elapsed 13.2 s
+elapsed 9.3 s
 --- exit 0
 
 === diff-kinds.py main-tree vs merged-tree
-base C:\Users\SAAM FF\AppData\Local\cubi-gates\sc26-mainbase | head C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
+base C:\Users\SAAM FF\AppData\Local\cubi-gates\sc26-mainbase-14f229382 | head C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
 files 34/34 | cites 507/509 | skipped code-span mentions 46/59
 PATH apps/web/src/scenario-difference-report.ts | lines base=729 head=729 equal=True
    NOT-IN-CORPUS  -> ANCHOR-AGREE    p.113 at line 61
@@ -158,7 +159,7 @@ moved rows that are convictions: 0 (must be 0)
 --- exit 0
 
 === check-comment-only.py main-tree vs merged-tree
-base C:\Users\SAAM FF\AppData\Local\cubi-gates\sc26-mainbase
+base C:\Users\SAAM FF\AppData\Local\cubi-gates\sc26-mainbase-14f229382
 head C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
 === controls on the comparator itself (a prose edit must vanish, a code edit must not)
   src/construction_pm/scenario_api.py          prose-only edit        | executable identical: True  | expected True  | surviving chars  23323 | ok
@@ -203,7 +204,7 @@ guard-sensitive needles (norm < 25, where occurrences() cannot answer): 2
 
 === compile sweep of every python file the merge touched
 controls | valid source passes: True | duplicate-kwarg call rejected: True (SyntaxError)
-merge-side python files 74 | unit-side 9 | compiled 74 | failures 0
+merge-side python files 11 | unit-side 1 | compiled 11 | failures 0
 --- exit 0
 
 === audit-code-cites.py (merged tree)
@@ -240,7 +241,7 @@ quoted fragments that resolve in the corpus: 4 | paraphrases with no corpus sent
 --- exit 0
 
 === census-sc25.py (base = main tree, patched = merged tree)
-base    C:\Users\SAAM FF\AppData\Local\cubi-gates\sc26-mainbase | files 34 | rows 507 | skipped 46
+base    C:\Users\SAAM FF\AppData\Local\cubi-gates\sc26-mainbase-14f229382 | files 34 | rows 507 | skipped 46
 patched C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26 | files 34 | rows 509 | skipped 59
 
 === tally, all files ===
@@ -454,4 +455,4 @@ rows whose verdict moves without the fix: 1
 OK the control observes exactly the 1 row(s) the hazard note still names, and the fix removes them
 --- exit 0
 
-ALL_GATES_DONE 2026-12-14T13:18:28Z
+ALL_GATES_DONE 2026-12-14T13:42:53Z
