@@ -3723,3 +3723,74 @@ read on #2425, one `vercel ls --json` read, one unauthenticated `GET /api/health
 alias read at 00:57:50Z. No Write or Admin call was made against the project or the deployment, no
 environment variable was read or changed, and no value, DSN, secret or token appears in any artifact or in
 this row - deployment ids, commit shas, hashes, lengths and header names only.
+
+## 2026-12-14 01:47Z -> 02:02Z — the Summarize production witness: the store gap is real on the database, but the row's named refusal is not what production answers — GET and POST both 500 before the store check, so `SUMMARIZE_STORE_UNAVAILABLE` is unreachable (DOCUMENTED DIVERGENCE, two options costed, owner decides)
+
+**The witness obligation is closed by two live runs against the served build `d691164c7`
+(`dpl_H8f1hX8Dhs8fB572YMcSD4nxS1ih`), and both runs refuse the command — but neither refusal is
+the 503 this row names.** `GET /api/projects/<project_id>/p6/summarize` answers `500` with body
+`{"code": "INTERNAL_ERROR"}` and the authenticated `POST` probe with a valid body
+(`{"scope": "open_projects"}`, contract version omitted because every field is optional in
+`summarize_request_from_payload`) answers the same `500 INTERNAL_ERROR` — outcome
+`PRE_STORE_CHECK_DIVERGENCE_GET_500_POST_500` (@`summarize-store-witness-1797213764.json`
+`summarize_get_http`, `refusal_probe_http`, `refusal_probe_code`, `outcome`; the earlier run
+agrees on GET at 01:47:36Z in @`summarize-store-witness-1797212881.json` `summarize_get_http`).
+The 503 branch this row names sits at `src/construction_pm/http/project_lifecycle_routes.py:1010-1014`,
+*after* `self._summarize_rows(scope, auth)` at :959, which runs before the GET/POST split.
+
+**The mechanism is a missing-column crash in the activity-master reader, proven at the code and
+the database.** The production `activity_master` table has **24** columns ending at
+`cost_account_id`; `_ACTIVITY_MASTER_SELECT_COLUMNS`
+(`src/construction_pm/activity_master_repository.py:195-208`) selects a 25-column prefix that
+includes `suspend_date`, `resume_date` and `primary_resource_id`, and **all three are absent**
+(@`activity-master-columns-20261214.json` `columns_count`, `columns_present`,
+`columns_missing_vs_code`, read 2026-12-14T01:56Z). The deployed function log records the exact
+failure for the 01:47:36Z GET: `psycopg.errors.UndefinedColumn: column "suspend_date" does not
+exist`, raised at `activity_master_repository.py:817` through `p6_activity_master_api.py:207`
+and `project_lifecycle_routes.py:861 _summarize_rows` (@`vercel-logs-summarize-500.txt`, frames
+stamped 05:17:36.760 +03:30). `psycopg.errors.UndefinedColumn` is not `(TypeError, KeyError)`,
+so the handler at :964-965 does not catch it and the WSGI layer answers 500. The same query
+runs on every `_summarize_rows` call regardless of data, so this is deterministic for GET and
+POST alike, and the three missing columns affect every reader of that select list, not only
+Summarize.
+
+**The store gap the row's first clause claims is independently corroborated on the same runs.**
+`project_summary_rollup` and `project_summarize_state` are absent from the deployment database
+(`to_regclass` NULL) while `public_tables` is **154**, matching the health document's
+`schema.tables: 154` (@`summarize-store-witness-1797213764.json` `store_tables_on_database`,
+`db_identity`, read 02:02:01Z), and `_build_project_summary_store`
+(`production_composition.py:460-481`) returns `None` for a non-sqlite connection by
+construction. The row's "no migration step" clause therefore stands; what the live witness
+falsifies is only the named refusal code.
+
+**DOCUMENTED DIVERGENCE — proposal only, the owner decides between two costed options.**
+*Option A (fix-then-witness):* land a migration adding `suspend_date`, `resume_date` and
+`primary_resource_id` to `activity_master` (or a code tolerance for their absence), then re-run
+this witness expecting the row's named `503 SUMMARIZE_STORE_UNAVAILABLE`; cost is one migration
+plus one PR plus one witness re-run, and it also repairs every other activity-master reader.
+*Option B (revise the row):* revise this row's claim to the observed refusal (500 before the
+store check, named witness = the POST probe's `500 INTERNAL_ERROR`) and leave the 503 branch
+unproven in production; cost is docs only, and the missing columns remain a live defect.
+Until the owner picks, the row's claim wording stays as-is and this row records both readings;
+nothing here edits the earlier claim.
+
+**Write accounting for the witness runs, separate from any zero-write round figure.** Each run
+performed the one authorized minimal reversible write the open-project precondition required —
+two SQL INSERTs mirroring `create_for_user`
+(`postgres_project_lifecycle.py:377-412`) on scratch key `wtn-summarize-store-20261214`, tenant
+`test-e2e-20261209b` — with export-before recorded (per-table counts all 0, scratch key absent,
+02:02:16Z), the scratch project product-visible after the write
+(`scratch_visible_to_product: true`), and full reversal proven: run 2 deleted 1+1 rows with 0
+remaining at 02:02:44Z (@`summarize-store-witness-1797213764.json` `export_before`, `writes`,
+`projects_after_write`, `cleanup`), run 1 identically at 01:47:30Z -> 01:48:01Z
+(@`summarize-store-witness-1797212881.json` same fields). Session hygiene held on both runs:
+logout `204`, post-logout `401`, token replay `401` (`revocation_proved: true`).
+
+**Constraints held.** Reads were the GitHub/Vercel/health reads already named in the duty row
+plus unauthenticated `GET /api/health/ready`, two authenticated HTTP run sequences, function-log
+reads and direct `SELECT` reads of `information_schema`/`to_regclass` through
+`POSTGRES_URL_NON_POOLING`; no environment variable was changed, no deployment or project
+setting was touched, no table was altered, and no value, DSN, secret or token appears in any
+artifact — table names, column names, counts, shas, deployment ids and header names only. One
+instrument iteration (`summarize-store-witness-1797212725.json`, `DB_EXPORT_BEFORE_FAILED`)
+recorded no product number and is superseded by the two runs cited above.

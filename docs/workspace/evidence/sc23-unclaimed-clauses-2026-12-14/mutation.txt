@@ -1,0 +1,71 @@
+clean checker | rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 31 | failed 0 | failing cases 0
+
+monotone-range       DETECTED         rule v3: cases 31 | passed 27 | failed 4 | rule v4: cases 31 | passed 27 | failed 4
+     weakens: v2's agreement test again passes any cite numbered above the phrase's page
+     reddens: all-members-wrong, distant-owner-must-not-launder, phrase-in-two-booklets, quote-on-line-disagrees
+
+shifted-positions    DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the joined-text position map carries one extra column per line, as the first draft did
+     reddens: wrapped-quote-deep-in-file
+
+no-hint              DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the booklet hint is never read, so a cite in the wrong booklet looks like a page that merely lacks the phrase
+     reddens: hint-scopes-to-other-doc
+
+window-hint          DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: SC-21's hint rule, which lets a neighbouring line's footer scope the cite
+     reddens: hint-is-local-not-neighbour
+
+no-ownership         DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the demotion that keeps one sentence from condemning every cite in a group
+     reddens: group-shares-one-quote
+
+no-anchors           DETECTED         rule v3: cases 31 | passed 26 | failed 5 | rule v4: cases 31 | passed 26 | failed 5
+     weakens: line-number claims ignored, so the footers cannot decide the cites they printed
+     reddens: anchor-out-of-range, anchor-right-line, anchor-wrong-line, line-set-anchor-in-code, md-parenthetical-anchor
+
+leading-anchor       DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: an anchor inherited by a cite written after it on the joined line
+     reddens: anchor-precedes-cite
+
+unresolved-anchor    DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: a parenthesised number in code counts as a sheet line even when the corpus has no such line
+     reddens: bare-pair-outside-the-sheet
+
+text-keyed-ownership DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: cites grouped by the sentence they quote rather than by the quotation they reached, so one correct paragraph excuses a wrong page three hundred lines away
+     reddens: distant-owner-must-not-launder
+
+md-only-anchors      DETECTED         rule v3: cases 31 | passed 30 | failed 1 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the parenthetical line-set notation restricted to the audit log, as it was first written
+     reddens: line-set-anchor-in-code
+
+v4-window-off        DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 28 | failed 3
+     weakens: the whole adjacent-line window: v4 stops asking the following line who owns the anchor
+     reddens: adjacent-line-adopts, comma-list-adopts, keyword-cut-adopts
+
+v4-structural-off    DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the bullet and heading boundary, so a list item's own notation testifies for the prose above it
+     reddens: bullet-boundary-refuses
+
+v4-break-off         DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the sentence boundary between the cite and the anchor, so the next sentence's line number is borrowed
+     reddens: sentence-break-refuses
+
+v4-cut-keyword-off   DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the keyword requirement on an anchor the line break cuts, so any split paren counts as a line claim
+     reddens: split-paren-refuses
+
+v4-copula-off        DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the predicate test, so `at 15468 is genuinely p.21` is read as p.24's witness
+     reddens: copula-predicate-refuses
+
+v4-footer-off        DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the `Page N of M` phrase test, so a footer measurement becomes the cite above it's evidence
+     reddens: footer-gap-refuses
+
+v4-resolve-off       DETECTED         rule v3: cases 31 | passed 31 | failed 0 | rule v4: cases 31 | passed 30 | failed 1
+     weakens: the requirement that a bare number outside the audit log names a line the corpus actually has
+     reddens: adjacent-pair-unresolved
+
+mutants 17 | every rule has a control that goes red when it is removed
