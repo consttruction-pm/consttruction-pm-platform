@@ -17,9 +17,18 @@ recorded step's body took readiness down (step 12 ``ai-action-runtime`` named
 The scenario names come from the owner's incident brief: "only change detection
 (body checksum) without re-running non-idempotent steps; every step must be
 fail-isolated".
+
+5. Isolation works on both connection shapes the registry really sees. The
+   production pool connects with ``autocommit=False`` and takes a savepoint; the
+   live integration suites connect with ``autocommit=True``, where Postgres
+   refuses a bare savepoint with SQLSTATE 25P01 (``NoActiveSqlTransaction``) -
+   the mechanism that made the first fail-isolated version apply zero of the 51
+   steps and fail 12 tests on the ``postgres`` and ``test`` gate rows.
 """
 
 from __future__ import annotations
+
+from contextlib import contextmanager
 
 import pytest
 
@@ -197,3 +206,131 @@ def test_body_drift_refuses_to_boot_under_the_fail_policy() -> None:
 
 def _registry(run) -> tuple[MigrationStep, ...]:
     return (MigrationStep(1, "alpha", 1, run),)
+
+
+class _NoActiveSqlTransaction(RuntimeError):
+    """Postgres' answer to a savepoint issued outside a transaction block."""
+
+    sqlstate = "25P01"
+
+
+class _AutoCommitDb(_Db):
+    """The live-integration connection shape: ``autocommit=True``, no block open.
+
+    A bare savepoint is refused exactly as the server refuses it, and only
+    ``transaction()`` opens one - so the fake also tracks which tables survive,
+    which is what proves a failed step left nothing behind.
+    """
+
+    autocommit = True
+
+    def __init__(self, rows=()) -> None:
+        super().__init__(rows)
+        self.in_block = False
+        self.blocks: list[str] = []
+        self.staged: set[str] = set()
+        self.tables: set[str] = set()
+
+    @contextmanager
+    def transaction(self):
+        self.in_block = True
+        self.staged = set()
+        try:
+            yield
+        except BaseException:
+            self.staged = set()
+            self.in_block = False
+            self.blocks.append("rollback")
+            raise
+        self.tables |= self.staged
+        self.staged = set()
+        self.in_block = False
+        self.blocks.append("commit")
+
+    def step_tables(self) -> set[str]:
+        return {name for name in self.tables if name != "cubi_schema_migration"}
+
+    def execute(self, sql: str, params=()):
+        statement = " ".join(sql.split())
+        verb = statement.split()[0].upper() if statement else ""
+        if verb in {"SAVEPOINT", "ROLLBACK", "RELEASE"}:
+            self.calls.append((statement, tuple(params)))
+            raise _NoActiveSqlTransaction(
+                "SAVEPOINT can only be used in transaction blocks"
+            )
+        if statement.startswith("CREATE TABLE"):
+            name = statement.replace("IF NOT EXISTS", "").split()[2].split("(")[0]
+            (self.staged if self.in_block else self.tables).add(name)
+            return _Rows()
+        return super().execute(sql, params)
+
+
+def _creates(name: str):
+    def _step(connection) -> None:
+        connection.execute(
+            f"CREATE TABLE IF NOT EXISTS {name} (id INTEGER PRIMARY KEY)"
+        )
+
+    return _step
+
+
+def _flaky_ddl_factory():
+    """Fails its first run AFTER emitting DDL, succeeds on the retry."""
+
+    state = {"calls": 0}
+
+    def _step(connection) -> None:
+        state["calls"] += 1
+        if state["calls"] == 1:
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS t_fail_probe (id INTEGER PRIMARY KEY)"
+            )
+            raise ValueError("boom")
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS beta_ok (id INTEGER PRIMARY KEY)"
+        )
+
+    return _step
+
+
+def test_an_autocommit_connection_applies_every_pending_step() -> None:
+    registry = (
+        MigrationStep(1, "alpha", 1, _creates("alpha_ok")),
+        MigrationStep(2, "beta", 1, _flaky_ddl_factory()),
+        MigrationStep(3, "gamma", 1, _creates("gamma_ok")),
+    )
+    db = _AutoCommitDb()
+    report = apply_migrations(db, steps=registry, drift_policy="report")  # type: ignore[arg-type]
+    assert [item["version"] for item in report.applied] == [1, 3]
+    assert [(item["version"], item["signature"]) for item in report.failed] == [
+        (2, "ValueError:-")
+    ]
+    # The refused statement is never even attempted on this connection shape.
+    assert [s for s, _ in db.calls if s.startswith("SAVEPOINT")] == []
+    assert db.blocks == ["commit", "rollback", "commit"]
+    assert db.step_tables() == {"alpha_ok", "gamma_ok"}
+    assert "t_fail_probe" not in db.tables  # the failed step's DDL did not survive
+    assert sorted(db.rows) == [1, 3]
+
+    again = apply_migrations(db, steps=registry, drift_policy="report")  # type: ignore[arg-type]
+    assert [item["version"] for item in again.applied] == [2]
+    assert again.failed == ()
+    assert "beta_ok" in db.step_tables()
+    assert "t_fail_probe" not in db.tables
+
+    third = apply_migrations(db, steps=registry, drift_policy="report")  # type: ignore[arg-type]
+    assert third.applied == ()
+    assert third.already_applied == (1, 2, 3)
+
+
+def test_a_transaction_owning_connection_still_uses_savepoints() -> None:
+    registry = (
+        MigrationStep(1, "alpha", 1, _creates("alpha_ok")),
+        MigrationStep(2, "beta", 1, _flaky_ddl_factory()),
+    )
+    db = _Db()
+    apply_migrations(db, steps=registry, drift_policy="report")  # type: ignore[arg-type]
+    statements = db.statements()
+    assert "SAVEPOINT cubi_migration_step_1" in statements
+    assert "ROLLBACK TO SAVEPOINT cubi_migration_step_2" in statements
+    assert "RELEASE SAVEPOINT cubi_migration_step_1" in statements

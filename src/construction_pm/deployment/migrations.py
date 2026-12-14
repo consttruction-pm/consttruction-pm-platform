@@ -18,9 +18,11 @@ This module keeps the same idempotent DDL (no ``DROP``/``TRUNCATE``, only
   recorded that version is detected and reported as body drift - a recorded
   step is never re-run, only pending steps execute, so re-running this
   registry always applies zero recorded steps;
-* fail-isolated execution: every step runs inside its own savepoint, and a
-  step whose body raises is rolled back, logged and reported instead of
-  aborting the bootstrap - one failing step can never take readiness down;
+* fail-isolated execution: every step runs inside its own isolation scope - a
+  savepoint under a transaction-owning connection, a per-step transaction under
+  an autocommit one - and a step whose body raises is rolled back, logged and
+  reported instead of aborting the bootstrap - one failing step can never take
+  readiness down;
 * a structural fingerprint over ``information_schema`` so columns added or
   removed outside the registry are reported as schema drift.
 
@@ -49,8 +51,9 @@ import hashlib
 import inspect
 import os
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any, Callable, Iterable, Iterator, Mapping
 
 LEDGER_TABLE = "cubi_schema_migration"
 DRIFT_POLICY_ENV = "CUBI_SCHEMA_DRIFT_POLICY"
@@ -1592,6 +1595,48 @@ def _validate_registry(steps: Iterable[MigrationStep]) -> tuple[MigrationStep, .
     return ordered
 
 
+@contextmanager
+def _step_scope(connection: Any, version: int) -> Iterator[None]:
+    """Isolate one step so that its failure can never leak half-applied DDL.
+
+    Which primitive provides that isolation depends on how the caller manages
+    its connection, and both shapes are real:
+
+    * A transaction-owning caller (the production pool, which connects with
+      ``autocommit=False``) gets a savepoint inside the caller's transaction:
+      the failing step rolls back, the rest of the bootstrap continues, and the
+      caller still commits or rolls back the whole thing.
+    * An autocommit caller gets psycopg's ``transaction()`` block. Postgres
+      refuses a bare savepoint there - ``SAVEPOINT can only be used in
+      transaction blocks``, SQLSTATE 25P01 - and that is exactly what the live
+      integration suites use, so emitting only the raw statement made every
+      step of a fresh boot report ``NoActiveSqlTransaction:25P01`` and left the
+      database with no tables at all. The block opens a transaction for this
+      step alone and commits it (step plus ledger row) on success.
+
+    A connection object that reports neither (every unit-test double) keeps the
+    savepoint path, which is what those harnesses record.
+    """
+
+    if getattr(connection, "autocommit", False):
+        with connection.transaction():
+            yield
+        return
+
+    savepoint = f"cubi_migration_step_{version}"
+    connection.execute(f"SAVEPOINT {savepoint}")
+    try:
+        yield
+    except BaseException:
+        try:
+            connection.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
+            connection.execute(f"RELEASE SAVEPOINT {savepoint}")
+        except Exception:
+            pass
+        raise
+    connection.execute(f"RELEASE SAVEPOINT {savepoint}")
+
+
 def apply_migrations(
     connection: Any,
     *,
@@ -1603,12 +1648,14 @@ def apply_migrations(
     Only pending steps execute: a version the ledger already holds is never
     re-run, and a recorded step whose body hash no longer matches the deployed
     body is reported as body drift for the operator to apply. Each step runs
-    fail-isolated inside its own savepoint - a step whose body raises is rolled
-    back, logged and reported in ``failed``, and the bootstrap continues, so one
-    failing step can never take readiness down.
+    fail-isolated in its own scope (``_step_scope``) - a step whose body raises
+    is rolled back, logged and reported in ``failed``, and the bootstrap
+    continues, so one failing step can never take readiness down.
 
-    The caller owns the surrounding transaction; this function never commits or
-    rolls back.
+    A transaction-owning caller keeps ownership: this function never commits or
+    rolls back the caller's transaction. An autocommit caller has no surrounding
+    transaction to own, so each applied step is committed with its ledger row by
+    its own scope.
     """
 
     registry = _validate_registry(PRODUCTION_STEPS if steps is None else steps)
@@ -1687,26 +1734,19 @@ def apply_migrations(
     for step in registry:
         if step.version in recorded:
             continue
-        savepoint = f"cubi_migration_step_{step.version}"
         started = time.monotonic()
         try:
-            connection.execute(f"SAVEPOINT {savepoint}")
-            step.run(connection)
-            duration_ms = int((time.monotonic() - started) * 1000)
-            connection.execute(
-                f"INSERT INTO {LEDGER_TABLE} "
-                "(version, name, checksum, step_revision, body_hash, duration_ms, runtime_version) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (step.version, step.name, step.checksum, step.revision, step.body_hash,
-                 duration_ms, runtime_version),
-            )
-            connection.execute(f"RELEASE SAVEPOINT {savepoint}")
+            with _step_scope(connection, step.version):
+                step.run(connection)
+                duration_ms = int((time.monotonic() - started) * 1000)
+                connection.execute(
+                    f"INSERT INTO {LEDGER_TABLE} "
+                    "(version, name, checksum, step_revision, body_hash, duration_ms, runtime_version) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    (step.version, step.name, step.checksum, step.revision, step.body_hash,
+                     duration_ms, runtime_version),
+                )
         except Exception as exc:  # a step failure must never abort the bootstrap
-            try:
-                connection.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
-                connection.execute(f"RELEASE SAVEPOINT {savepoint}")
-            except Exception:
-                pass
             duration_ms = int((time.monotonic() - started) * 1000)
             signature = "%s:%s" % (
                 type(exc).__name__,
