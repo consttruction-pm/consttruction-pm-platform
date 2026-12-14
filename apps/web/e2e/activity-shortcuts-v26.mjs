@@ -53,6 +53,10 @@ const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
 const apiWrites = [];
+// requestId -> url for every non-GET /api request whose response has not been seen yet. A write is only
+// "over" when the reply lands, and a read that re-renders has to be finished before the next press is
+// measured against it.
+const inflightWrites = new Map();
 const scenarios = [];
 const screenshots = [];
 
@@ -229,6 +233,32 @@ async function closeShortcuts(page) {
   await sleep(300);
 }
 
+/**
+ * Resolves once no non-GET /api request is in flight and none has appeared for `quietMs` (so a chained
+ * read is caught), or reports failure at `maxMs`. A fixed sleep cannot stand in for this: CDP hands the
+ * request over asynchronously and the reply re-renders later, so a press measured "1.2 s after F5" can
+ * be measured in the middle of the refresh — run 5 charged that render's lost focus to Insert, run 6
+ * charged the refresh's own POST /open to it.
+ */
+async function settleApiTraffic(quietMs = 600, maxMs = 20000) {
+  const started = Date.now();
+  let quietSince = started;
+  while (Date.now() - started < maxMs) {
+    await sleep(120);
+    if (inflightWrites.size > 0) { quietSince = Date.now(); continue; }
+    if (Date.now() - quietSince >= quietMs) {
+      return { settled: true, writes: apiWrites.length, ms: Date.now() - started };
+    }
+    // Anything still being delivered arrives within the quiet window.
+  }
+  return {
+    settled: false,
+    writes: apiWrites.length,
+    ms: Date.now() - started,
+    pending: [...inflightWrites.values()].map((url) => url.replace(baseUrl, "")).slice(0, 3),
+  };
+}
+
 function readCounts(page) {
   return page.evaluate(`(() => {
     const counts = document.querySelector("[data-activity-counts]");
@@ -280,7 +310,11 @@ async function main() {
     if (params.request.method === "GET" || params.request.method === "OPTIONS") return;
     if (!params.request.url.includes("/api/")) return;
     apiWrites.push({ method: params.request.method, url: params.request.url });
+    inflightWrites.set(params.requestId, params.request.url);
   });
+  for (const settled of ["Network.loadingFinished", "Network.loadingFailed"]) {
+    page.cdp.on(settled, (params) => { inflightWrites.delete(params.requestId); });
+  }
 
   const report = {
     contract: "cubi-activity-shortcuts-v26.v1",
@@ -506,7 +540,11 @@ async function main() {
       await focusShell(page);
       await press(page, "F5", "F5", 116);
       await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "rows after refresh");
-      await sleep(1200);
+      // The rows on screen prove nothing here: F5 does not re-render from memory, it runs
+      // bootstrap.start, which POSTs /api/projects/<id>/open and repaints when the reply lands. Wait the
+      // read out, otherwise the repaint is still ahead of Insert and its consequences get charged to it.
+      const f5 = await settleApiTraffic(700, 25000);
+      assert(f5.settled, `F5 re-read never settled: ${JSON.stringify(f5)}`);
       const refreshed = await readCounts(page);
       assert(refreshed.total === initialCounts.total, `F5 changed the total ${initialCounts.total} -> ${refreshed.total}`);
       await focusShell(page);
@@ -516,8 +554,11 @@ async function main() {
       const focusedId = await page.evaluate('document.activeElement?.name ?? ""');
       assert(focusedId === "activity_id", `Insert focused "${focusedId}" instead of the activity id`);
       await capture(page, "03-insert-add-activity-en-1440");
-      const writesAfter = apiWrites.length;
-      assert(writesAfter === writesBefore, `Insert issued writes: ${JSON.stringify(apiWrites.slice(writesBefore))}`);
+      // Give a stray request the same chance to be delivered that the refresh had, so the pass means
+      // "nothing was sent", not "nothing had arrived at the moment of counting".
+      const quiet = await settleApiTraffic(600, 8000);
+      const issued = apiWrites.slice(writesBefore);
+      assert(issued.length === 0, `Insert issued writes: ${JSON.stringify(issued)} (stream settled=${quiet.settled})`);
       await page.evaluate(`(() => {
         const drawer = document.querySelector("[data-tools-drawer]");
         const close = drawer?.querySelector("[data-tools-close], [data-drawer-close]");
@@ -525,7 +566,7 @@ async function main() {
         return false;
       })()`);
       await sleep(400);
-      return { total: refreshed.total, focused: focusedId };
+      return { total: refreshed.total, focused: focusedId, f5SettledMs: f5.ms, f5Writes: f5.writes };
     });
 
     await scenario("05", "Change captures a new chord, persists it across reload and runs the new binding; Reset restores the default", async () => {
