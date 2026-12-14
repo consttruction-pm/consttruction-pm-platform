@@ -102,6 +102,13 @@ The branch moved during the unit (RES-007 landed as `25f96e7ee`, then main advan
 so the authoritative set is the one on the combined tree `64ea5dcb1`; the earlier columns are kept
 because they are the runs that found the two real faults described at the end of §4.2.
 
+The documentation commits that carry this audit sit on top of `64ea5dcb1` and change nothing the gates
+measure: `doc002-docs-scope-vs-64ea5dcb1.txt` records 0 files outside `docs/` in
+`git diff --name-only 64ea5dcb1..HEAD`, and the `src` and `apps` subtree oids on the branch tip equal
+the ones `64ea5dcb1` holds (`9d1d7b4660e3daf599f4d73c71f479cde2157196` and
+`74a5150cd64c625e5a62f243bf56cb8c709a0449`). What merges therefore has the §4.1 and §4.3 figures
+unchanged, and the PR diff is checked the same way after CI.
+
 ### 4.1 Combined tree `64ea5dcb1` (authoritative)
 
 Merge attribution: `doc002-mergegate-64ea5dcb1-hunk-attribution.txt` — merge-base `25f96e7ee`,
@@ -197,12 +204,13 @@ when pointed at the pre-feature client, which is its negative control.
 The run JSON also carries the cleanliness counters as three empty arrays — `"exceptions": []`,
 `"consoleErrors": []`, `"apiFailures": []` — beside 17 scenario records, and 14 entries under
 `"screenshots"` between `"capturedAt": "2026-12-14T07:32:06.186Z"` and
-`"finishedAt": "2026-12-14T07:34:38.374Z"`. The harness writes the whole set into
-`docs/workspace/evidence/documents-v26-2026-12-14/`; this unit keeps copies of the four
-deliverable-relevant captures — `doc002-64ea5dcb1-13-documents-1280x720-fa.png`,
+`"finishedAt": "2026-12-14T07:34:38.374Z"`. The harness writes the whole set into its own working directory
+`docs/workspace/evidence/documents-v26-2026-12-14/` (a scratch capture folder, not committed); this
+unit keeps copies of the four deliverable-relevant captures — `doc002-64ea5dcb1-13-documents-1280x720-fa.png`,
 `doc002-64ea5dcb1-14-deliverable-flagged.png`, `doc002-64ea5dcb1-15-deliverable-unset.png`,
-`doc002-64ea5dcb1-16-deliverable-filters.png` — plus `doc002-64ea5dcb1-documents-v26.json` beside
-this audit, so the figures and the images behind §4.3 live in one bundle.
+`doc002-64ea5dcb1-16-deliverable-filters.png` — plus `doc002-64ea5dcb1-documents-v26.json`, whose
+`"screenshots"` array names all 14 captures, beside this audit so the figures and the images behind
+§4.3 live in one committed bundle.
 
 ## 5. Decisions left to the owner
 
