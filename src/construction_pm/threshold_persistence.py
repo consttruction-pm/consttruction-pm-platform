@@ -508,6 +508,16 @@ class _SqlThresholdStore:
             occurred_at,
             reason,
         )
+        # Help (Adding and Assigning Thresholds > Disable or enable a threshold,
+        # corpus 16900-16903): "If you delete a threshold, historical issue data
+        # are also deleted." The run rows are that history — each carries the
+        # observed value, the level and the generated issue id — so they leave
+        # with the threshold row instead of orphaning under a deleted key.
+        self._execute(
+            "DELETE FROM project_threshold_run "
+            "WHERE tenant_id=? AND project_id=? AND threshold_id=?",
+            (tenant_id, project_id, threshold_id),
+        )
         self._execute(
             "DELETE FROM project_threshold "
             "WHERE tenant_id=? AND project_id=? AND threshold_id=?",

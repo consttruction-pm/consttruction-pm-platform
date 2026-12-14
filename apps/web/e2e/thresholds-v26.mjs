@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Browser E2E for the Version 26 project threshold register.
+ * Browser E2E for the Version 26 project threshold register, including the
+ * matrix row 120 Status-column gesture.
  *
  * It drives the real local full-stack preview on project preview-rps-01 with
  * headless Chrome through the DevTools protocol. Every threshold definition and
@@ -11,12 +12,23 @@
  *
  * Scenarios cover the empty register, definition creation, normal, warning and
  * issue monitoring levels, one issue per breach transition, immutable runs and
- * history, revision-guarded edit plus a stale 409, register filters, viewer
- * read-only authorization, the 1280x720 Persian right-to-left layout, and
- * deletion with a 404 read.
+ * history, revision-guarded edit plus a stale 409, register filters, and then
+ * row 120 exactly as Help states it (Adding and Assigning Thresholds > Disable
+ * or enable a threshold, corpus 16907-16910: "Select the threshold, then
+ * double-click in the Status column and select Disabled or Enabled"): a REAL
+ * double-click (CDP mouse events, so the browser synthesizes the dblclick)
+ * opens the in-place editor with exactly Disabled/Enabled in Help's words, the
+ * choice stores the wire code through the same PATCH the window sends, the
+ * historical issue and runs stay listed while disabled (corpus 16889-16890),
+ * a full window reload keeps the stored state, re-enabling resumes monitoring,
+ * and deletion removes the generated issue with the threshold (corpus
+ * 16900-16903). Viewer read-only authorization and the 1280x720 Persian
+ * right-to-left layout close the run.
  *
  * Usage:
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4193 node e2e/thresholds-v26.mjs
+ * Optional:
+ *   CUBI_EVIDENCE_DATE=2026-12-14  CUBI_EVIDENCE_DIR=<dir>  CUBI_TESTED_CODE_SHA=<sha>
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -29,7 +41,7 @@ const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-12";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
 const outDir = join(artifactsDir, "thresholds-v26");
-const evidenceDir = join(
+const evidenceDir = process.env.CUBI_EVIDENCE_DIR || join(
   artifactsDir,
   "..",
   "..",
@@ -85,6 +97,8 @@ const registerState = `(() => {
   const thresholds = [...page?.querySelectorAll("[data-threshold-row]") ?? []].map((row) => {
     const values = cells(row);
     const id = row.dataset.thresholdId;
+    const statusCell = row.querySelector("[data-threshold-status-cell]");
+    const editor = row.querySelector("[data-threshold-status-editor]");
     return {
       id,
       name: row.querySelector("td span")?.textContent?.trim() ?? null,
@@ -94,6 +108,11 @@ const registerState = `(() => {
       levels: values[4],
       manager: values[5],
       status: values[6],
+      wireStatus: statusCell?.dataset.thresholdStatus ?? null,
+      wireRevision: statusCell?.dataset.thresholdRevision ?? null,
+      editorOptions: editor
+        ? [...editor.options].map((option) => ({ text: option.textContent.trim(), value: option.value, selected: option.selected }))
+        : null,
       selected: row.classList.contains("is-selected"),
       edit: Boolean(page.querySelector('[data-threshold-edit="' + id + '"]')),
       remove: Boolean(page.querySelector('[data-threshold-delete="' + id + '"]')),
@@ -272,20 +291,85 @@ async function selectThreshold(page, id) {
   await sleep(300);
 }
 
-async function runMonitor(page, id) {
-  await page.click(`[data-threshold-monitor][data-threshold-id="${id}"]`);
-  await page.waitFor(
-    `document.querySelector('[data-threshold-notice]')?.textContent?.includes("Monitoring recorded") ?? false`,
-    "monitoring notice",
-  );
-  await sleep(600);
+/** Waits until every register loader has finished. The window paints "Reading
+ *  project thresholds…", "Reading monitoring runs…" and "Reading threshold
+ *  history…" while its reloads run, and an action's completion render merges
+ *  with those loading renders in the same paint, so a window showing none of
+ *  them has delivered everything the action promised. */
+async function waitSettled(page, label) {
   await page.waitFor(
     `(() => {
       const page = document.querySelector("[data-thresholds-page]");
-      return Boolean(page) && !page.textContent.includes("Reading monitoring runs") && !page.textContent.includes("Reading threshold history");
+      if (!page) return false;
+      const text = page.textContent || "";
+      return !text.includes("Reading project thresholds") &&
+        !text.includes("Reading monitoring runs") &&
+        !text.includes("Reading threshold history");
     })()`,
-    "monitoring runs settled",
+    label,
+    20000,
   );
+}
+
+/** Clicks Run monitoring and waits for the runs TABLE to carry the new row.
+ *  Waiting on the notice is not proof of a new run: the notice is set before
+ *  the runs reload starts, and the previous run's "Monitoring recorded" notice
+ *  satisfies the match while the new response is still in flight — the harness
+ *  fault this suite's row-120 run 3 died on (the served database held run 2
+ *  while the DOM read raced the in-flight request). The row count is the state
+ *  the scenarios assert, so that is what this waits for. */
+async function runMonitor(page, id, expectedRuns) {
+  await page.click(`[data-threshold-monitor][data-threshold-id="${id}"]`);
+  await page.waitFor(
+    `(() => {
+      const page = document.querySelector("[data-thresholds-page]");
+      if (!page) return false;
+      const rows = page.querySelectorAll(".cp-threshold-runs tbody tr").length;
+      const text = page.textContent || "";
+      return rows >= ${expectedRuns} &&
+        !text.includes("Reading project thresholds") &&
+        !text.includes("Reading monitoring runs") &&
+        !text.includes("Reading threshold history");
+    })()`,
+    `monitoring run recorded (runs table reached ${expectedRuns} rows)`,
+    20000,
+  );
+  await sleep(300);
+}
+
+/** Help's gesture is a real double-click on the Status cell. CDP mouse events
+ *  at the cell's centre make the browser synthesize the dblclick itself — the
+ *  page's dblclick listener sees a genuine user event, not a synthetic one. */
+async function realDoubleClickCell(page, selector) {
+  const rect = await page.evaluate(`(() => {
+    const cell = document.querySelector(${JSON.stringify(selector)});
+    if (!cell) return null;
+    const box = cell.getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  })()`);
+  assert(rect, `no cell for ${selector}`);
+  for (const clickCount of [1, 2]) {
+    await page.cdp.send("Input.dispatchMouseEvent", {
+      type: "mousePressed", x: rect.x, y: rect.y, button: "left", clickCount,
+    });
+    await page.cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased", x: rect.x, y: rect.y, button: "left", clickCount,
+    });
+    if (clickCount === 1) await sleep(60);
+  }
+}
+
+/** Keyboard choice in the focused in-place editor (native select, native change). */
+async function chooseStatusEditor(page, key) {
+  const code = key === "ArrowUp" ? "ArrowUp" : "ArrowDown";
+  const virtual = key === "ArrowUp" ? 38 : 40;
+  await page.cdp.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key, code, windowsVirtualKeyCode: virtual,
+  });
+  await page.cdp.send("Input.dispatchKeyEvent", {
+    type: "keyUp", key, code, windowsVirtualKeyCode: virtual,
+  });
+  await sleep(400);
 }
 
 async function main() {
@@ -319,6 +403,12 @@ async function main() {
     thresholdId,
     expenseWarningId,
     expenseIssueId,
+    knownGaps: [
+      {
+        id: "d2-monitor-raises-on-disabled",
+        detail: "Help 16889-16890 says 'no issues are generated' for a disabled threshold. The engine answers 400 THRESHOLD_INACTIVE instead of silently skipping the run (decision D2, owner's call still open); the window surfaces the code in the notice. The Help clause itself holds: no run is stored and no issue is generated while disabled.",
+      },
+    ],
     scenarios,
     screenshots,
     exceptions,
@@ -361,7 +451,11 @@ async function main() {
       const state = await page.evaluate(registerState);
       const row = state.thresholds.find((item) => item.id === thresholdId);
       assert(row, `created threshold missing: ${JSON.stringify(state.thresholds)}`);
-      assert(row.name === "E2E expense ceiling" && row.subject === "Cost" && row.status === "active", `row ${JSON.stringify(row)}`);
+      // The Status column speaks Help's word (Enabled) while the cell carries the
+      // wire code — D1 translates at the window, the wire stays active/inactive.
+      assert(row.name === "E2E expense ceiling" && row.subject === "Cost", `row ${JSON.stringify(row)}`);
+      assert(row.status === "Enabled", `status label is ${row.status}`);
+      assert(row.wireStatus === "active" && row.wireRevision === "1", `status cell ${JSON.stringify(row)}`);
       assert(row.bounds === "— / 100" && row.levels === "10 / 50", `bounds/levels ${JSON.stringify(row)}`);
       const stored = await api(page, "GET", thresholdUrl(`/${encodeURIComponent(thresholdId)}`));
       assert(stored.status === 200 && stored.body.revision === 1, `stored threshold ${JSON.stringify(stored.body)}`);
@@ -374,7 +468,7 @@ async function main() {
       await selectThreshold(page, thresholdId);
       const before = await page.evaluate(registerState);
       assert(before.monitor?.id === thresholdId, `monitor control ${JSON.stringify(before.monitor)}`);
-      await runMonitor(page, thresholdId);
+      await runMonitor(page, thresholdId, 1);
       const state = await page.evaluate(registerState);
       assert(state.runs.length === 1, `runs ${JSON.stringify(state.runs)}`);
       assert(state.runs[0].sequence === 1 && state.runs[0].observed === "0 USD", `run ${JSON.stringify(state.runs[0])}`);
@@ -399,7 +493,7 @@ async function main() {
         idempotency_key: `idem-${expenseWarningId}`,
       });
       assert(created.status === 200, `expense create ${JSON.stringify(created)}`);
-      await runMonitor(page, thresholdId);
+      await runMonitor(page, thresholdId, 2);
       const state = await page.evaluate(registerState);
       assert(state.runs.length === 2, `runs ${JSON.stringify(state.runs)}`);
       assert(state.runs[0].sequence === 2 && state.runs[0].observed === "120 USD", `warning run ${JSON.stringify(state.runs[0])}`);
@@ -421,7 +515,7 @@ async function main() {
         idempotency_key: `idem-${expenseIssueId}`,
       });
       assert(created.status === 200, `expense create ${JSON.stringify(created)}`);
-      await runMonitor(page, thresholdId);
+      await runMonitor(page, thresholdId, 3);
       const state = await page.evaluate(registerState);
       assert(state.runs.length === 3, `runs ${JSON.stringify(state.runs)}`);
       const run = state.runs[0];
@@ -437,7 +531,7 @@ async function main() {
     });
 
     await scenario("06", "پایش تکراری در همان سطح مسئله، مسئلهٔ تکراری نمی‌سازد", async () => {
-      await runMonitor(page, thresholdId);
+      await runMonitor(page, thresholdId, 4);
       const state = await page.evaluate(registerState);
       assert(state.runs.length === 4, `runs ${JSON.stringify(state.runs)}`);
       assert(state.runs[0].sequence === 4 && state.runs[0].level === "Issue", `repeat run ${JSON.stringify(state.runs[0])}`);
@@ -467,7 +561,7 @@ async function main() {
         `document.querySelector('[data-threshold-notice][data-state="ok"]')?.textContent?.includes("Threshold saved.") ?? false`,
         "threshold edit saved",
       );
-      await sleep(600);
+      await waitSettled(page, "register settled after the edit save");
       let state = await page.evaluate(registerState);
       const row = state.thresholds.find((item) => item.id === thresholdId);
       assert(row?.bounds === "— / 2000", `edited row ${JSON.stringify(row)}`);
@@ -528,7 +622,129 @@ async function main() {
       return { row, runs: selected.runs.length, history: selected.history.length };
     });
 
-    await scenario("11", "نقش Viewer فقط می‌خواند: بدون کنترل نوشتن و پاسخ مستقیم 403", async () => {
+    // ---- matrix row 120: the Status-column disable/enable gesture ----
+
+    await scenario("11", "دوبار کلیک واقعی روی ستون Status ویرایشگر را با Disabled/Enabled باز می‌کند", async () => {
+      await selectThreshold(page, thresholdId);
+      await realDoubleClickCell(page, `[data-threshold-row][data-threshold-id="${thresholdId}"] [data-threshold-status-cell]`);
+      await page.waitFor(
+        `(() => {
+          const row = document.querySelector('[data-threshold-row][data-threshold-id="${thresholdId}"]');
+          return Boolean(row?.querySelector("[data-threshold-status-editor]"));
+        })()`,
+        "status editor opened by the double-click",
+        10000,
+      );
+      const state = await page.evaluate(registerState);
+      const row = state.thresholds.find((item) => item.id === thresholdId);
+      // Help 16907-16910: "double-click in the Status column and select Disabled
+      // or Enabled" — the editor offers exactly these two words, in this order.
+      assert(row?.editorOptions?.map((option) => option.text).join("|") === "Disabled|Enabled",
+        `editor options ${JSON.stringify(row?.editorOptions)}`);
+      assert(row.editorOptions.find((option) => option.selected)?.value === "active",
+        `selected option ${JSON.stringify(row.editorOptions.find((option) => option.selected))}`);
+      await capture(page, "11-status-editor-open");
+      return { options: row.editorOptions };
+    });
+
+    await scenario("12", "انتخاب Disabled وضعیت را غیرفعال می‌کند و تاریخچه دست‌نخورده می‌ماند", async () => {
+      await chooseStatusEditor(page, "ArrowUp");
+      await page.waitFor(
+        `(() => {
+          const row = document.querySelector('[data-threshold-row][data-threshold-id="${thresholdId}"]');
+          const text = (row?.querySelector("[data-threshold-status-cell]")?.textContent || "").trim();
+          return text === "Disabled" ? true : false;
+        })()`,
+        "Disabled label after the editor choice",
+        20000,
+      );
+      let state = await page.evaluate(registerState);
+      let row = state.thresholds.find((item) => item.id === thresholdId);
+      // Revision 1 was the create, 2 the scenario-08 edit; the Status editor's
+      // PATCH carries that revision and lands the record on 3.
+      assert(row.status === "Disabled" && row.wireStatus === "inactive" && row.wireRevision === "3",
+        `disabled row ${JSON.stringify(row)}`);
+      assert(state.monitor?.disabled === true, `monitor control ${JSON.stringify(state.monitor)}`);
+      const stored = await api(page, "GET", thresholdUrl(`/${encodeURIComponent(thresholdId)}`));
+      assert(stored.status === 200 && stored.body.status === "inactive" && stored.body.revision === 3,
+        `stored disabled threshold ${JSON.stringify({ status: stored.body?.status, revision: stored.body?.revision })}`);
+      // Help 16889-16890: "no issues are generated" while disabled. Decision D2
+      // keeps the engine's refusal code instead of a silent skip; the served code
+      // is recorded exactly as the engine answered.
+      const refused = await api(page, "POST", thresholdUrl(`/${encodeURIComponent(thresholdId)}/monitor`), {});
+      assert(refused.status === 400 && refused.body.code === "THRESHOLD_INACTIVE",
+        `disabled monitor ${JSON.stringify(refused)}`);
+      // The disable's own PATCH reloads runs and history fire-and-forget; read
+      // them only once the window has delivered both.
+      await waitSettled(page, "runs and history settled after the disable");
+      state = await page.evaluate(registerState);
+      assert(state.runs.length === 4, `runs recorded while disabled ${JSON.stringify(state.runs)}`);
+      // The disable's own PATCH is an "updated" event (created + edit + disable = 3),
+      // and it is appended to the history — nothing is lost while the threshold is
+      // disabled: the runs and the generated issue stay listed.
+      assert(state.history.length === 3, `history while disabled ${JSON.stringify(state.history)}`);
+      const issues = await api(page, "GET", `/api/projects/${PROJECT}/p6/issues`);
+      const ids = (issues.body.issues ?? []).map((item) => item.issue_id ?? item.issue?.issue_id);
+      assert(ids.includes(`THR-${thresholdId}-R3`),
+        `the generated issue vanished while disabled: ${JSON.stringify(ids)}`);
+      await capture(page, "12-status-disabled");
+      return { row, refused: refused.body, issues: ids };
+    });
+
+    await scenario("13", "پس از بارگذاری کامل پنجره، Disabled ذخیره‌شده می‌ماند", async () => {
+      await page.navigate(`${baseUrl}/app?project=preview-rps-01&view=visual`, "#cp-activity-grid tbody tr[data-activity-id]", "workspace reload");
+      await sleep(1200);
+      await openThresholds(page);
+      const state = await page.evaluate(registerState);
+      const row = state.thresholds.find((item) => item.id === thresholdId);
+      assert(row?.status === "Disabled" && row?.wireStatus === "inactive",
+        `row after reload ${JSON.stringify(row)}`);
+      assert(state.monitor === null || state.monitor.disabled === true,
+        `monitor control after reload ${JSON.stringify(state.monitor)}`);
+      await capture(page, "13-disabled-after-reload");
+      return { row };
+    });
+
+    await scenario("14", "انتخاب Enabled آستانه را دوباره فعال می‌کند و پایش از سر گرفته می‌شود", async () => {
+      await selectThreshold(page, thresholdId);
+      await realDoubleClickCell(page, `[data-threshold-row][data-threshold-id="${thresholdId}"] [data-threshold-status-cell]`);
+      await page.waitFor(
+        `(() => {
+          const row = document.querySelector('[data-threshold-row][data-threshold-id="${thresholdId}"]');
+          return Boolean(row?.querySelector("[data-threshold-status-editor]"));
+        })()`,
+        "status editor opened for re-enabling",
+        10000,
+      );
+      await chooseStatusEditor(page, "ArrowDown");
+      await page.waitFor(
+        `(() => {
+          const row = document.querySelector('[data-threshold-row][data-threshold-id="${thresholdId}"]');
+          const text = (row?.querySelector("[data-threshold-status-cell]")?.textContent || "").trim();
+          return text === "Enabled" ? true : false;
+        })()`,
+        "Enabled label after the editor choice",
+        20000,
+      );
+      let state = await page.evaluate(registerState);
+      let row = state.thresholds.find((item) => item.id === thresholdId);
+      assert(row.status === "Enabled" && row.wireStatus === "active" && row.wireRevision === "4",
+        `re-enabled row ${JSON.stringify(row)}`);
+      assert(state.monitor?.disabled === false, `monitor control ${JSON.stringify(state.monitor)}`);
+      // Monitoring resumes without recreating the threshold: the same row takes
+      // run 5 (the upper bound is 2000 since scenario 08, so the level is Normal).
+      await runMonitor(page, thresholdId, 5);
+      state = await page.evaluate(registerState);
+      assert(state.runs.length === 5, `runs after re-enable ${JSON.stringify(state.runs)}`);
+      assert(state.runs[0].sequence === 5 && state.runs[0].level === "Normal", `resumed run ${JSON.stringify(state.runs[0])}`);
+      const stored = await api(page, "GET", thresholdUrl(`/${encodeURIComponent(thresholdId)}`));
+      assert(stored.body.status === "active" && stored.body.revision === 4,
+        `stored re-enabled threshold ${JSON.stringify({ status: stored.body?.status, revision: stored.body?.revision })}`);
+      await capture(page, "14-re-enabled-and-resumed");
+      return { row, run: state.runs[0] };
+    });
+
+    await scenario("15", "نقش Viewer فقط می‌خواند: بدون کنترل نوشتن و پاسخ مستقیم 403", async () => {
       await loginAs(page, "Viewer");
       await openThresholds(page);
       await selectThreshold(page, thresholdId);
@@ -537,6 +753,8 @@ async function main() {
       assert(!state.newThreshold, "viewer received the new threshold button");
       assert(state.thresholds.every((item) => !item.edit && !item.remove), "viewer received a threshold write action");
       assert(state.monitor === null, "viewer received the monitoring action");
+      assert(state.thresholds.every((item) => item.editorOptions === null),
+        "viewer received the Status editor on double-click cells");
       const denied = await api(page, "POST", thresholdUrl(), {
         threshold_id: `${thresholdId}-VIEWER`,
         name: "Viewer must not write",
@@ -548,11 +766,11 @@ async function main() {
       assert(denied.status === 403 && denied.body.code === "THRESHOLD_PERMISSION_DENIED", `viewer create ${JSON.stringify(denied)}`);
       const deniedMonitor = await api(page, "POST", thresholdUrl(`/${encodeURIComponent(thresholdId)}/monitor`), {});
       assert(deniedMonitor.status === 403 && deniedMonitor.body.code === "THRESHOLD_PERMISSION_DENIED", `viewer monitor ${JSON.stringify(deniedMonitor)}`);
-      await capture(page, "11-viewer-denied");
+      await capture(page, "15-viewer-denied");
       return { createStatus: denied.status, monitorStatus: deniedMonitor.status };
     });
 
-    await scenario("12", "فهرست آستانه در 1280×720 فارسی، راست‌به‌چپ و بدون بریدگی رندر می‌شود", async () => {
+    await scenario("16", "فهرست آستانه در 1280×720 فارسی، راست‌به‌چپ و بدون بریدگی رندر می‌شود", async () => {
       await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
       await loginAs(page, "Planner");
       await setLanguage(page, "fa");
@@ -570,6 +788,7 @@ async function main() {
           innerHeight,
           direction: getComputedStyle(document.querySelector(".cp-workspace") || document.body).direction,
           heading: page?.querySelector(":scope > .cp-register-toolbar strong")?.textContent?.trim() ?? null,
+          statusLabel: page?.querySelector("[data-threshold-status-cell]")?.textContent?.trim() ?? null,
           toolbar: rect(page?.querySelector(":scope > .cp-register-toolbar")),
           panel: rect(page),
           table: rect(page?.querySelector(".cp-table-scroll")),
@@ -579,31 +798,42 @@ async function main() {
       })()`);
       assert(layout.direction === "rtl", `workspace direction ${layout.direction}`);
       assert(layout.heading === "آستانه‌های پروژه", `Persian threshold heading ${layout.heading}`);
+      // D1 at the window, Persian side: the same wire code speaks فعال here.
+      assert(layout.statusLabel === "فعال", `Persian status label ${layout.statusLabel}`);
       assert(layout.toolbar && layout.toolbar.width > 0, "the threshold toolbar has no layout box at 1280x720");
       assert(layout.table && layout.table.width > 0, "the threshold table has no layout box at 1280x720");
-      assert(layout.rows === 1 && layout.runs === 4, `rows at 1280x720: ${layout.rows}/${layout.runs}`);
+      assert(layout.rows === 1 && layout.runs === 5, `rows at 1280x720: ${layout.rows}/${layout.runs}`);
       assert(layout.toolbar.x >= 0 && layout.toolbar.x + layout.toolbar.width <= layout.innerWidth + 1, `toolbar overflows: ${JSON.stringify(layout.toolbar)}`);
       assert(layout.table.x >= 0 && layout.table.x + layout.table.width <= layout.innerWidth + 1, `table overflows: ${JSON.stringify(layout.table)}`);
-      await capture(page, "12-thresholds-1280x720-fa");
+      await capture(page, "16-thresholds-1280x720-fa");
       return layout;
     });
 
-    await scenario("13", "حذف آستانه با نسخهٔ جاری انجام می‌شود و خواندن بعدی ۴۰۴ است", async () => {
+    await scenario("17", "حذف آستانه داده‌های تاریخی مسئلهٔ تولیدشده را هم پاک می‌کند و خواندن بعدی ۴۰۴ است", async () => {
       await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
       await setLanguage(page, "en");
       await openThresholds(page);
+      const before = await api(page, "GET", `/api/projects/${PROJECT}/p6/issues`);
+      const beforeIds = (before.body.issues ?? []).map((item) => item.issue_id ?? item.issue?.issue_id);
+      assert(beforeIds.includes(`THR-${thresholdId}-R3`), `generated issue missing before delete: ${JSON.stringify(beforeIds)}`);
       await page.click(`[data-threshold-delete="${thresholdId}"]`);
       await page.waitFor(
         `document.querySelector('[data-threshold-notice][data-state="ok"]')?.textContent?.includes("Threshold deleted.") ?? false`,
         "threshold deleted notice",
       );
-      await sleep(600);
+      await waitSettled(page, "register settled after the delete");
       const state = await page.evaluate(registerState);
       assert(state.thresholds.length === 0, `thresholds after delete ${JSON.stringify(state.thresholds)}`);
       const gone = await api(page, "GET", thresholdUrl(`/${encodeURIComponent(thresholdId)}`));
       assert(gone.status === 404 && gone.body.code === "THRESHOLD_NOT_FOUND", `deleted read ${JSON.stringify(gone)}`);
-      await capture(page, "13-deleted-threshold");
-      return { remaining: state.thresholds.length, readStatus: gone.status };
+      // Help 16900-16903: "If you delete a threshold, historical issue data are
+      // also deleted" — the generated issue leaves the register with the row.
+      const after = await api(page, "GET", `/api/projects/${PROJECT}/p6/issues`);
+      const afterIds = (after.body.issues ?? []).map((item) => item.issue_id ?? item.issue?.issue_id);
+      assert(!afterIds.includes(`THR-${thresholdId}-R3`),
+        `the generated issue survives the threshold delete: ${JSON.stringify(afterIds)}`);
+      await capture(page, "17-deleted-threshold");
+      return { remaining: state.thresholds.length, readStatus: gone.status, issuesBefore: beforeIds, issuesAfter: afterIds };
     });
 
     assert(exceptions.length === 0, `uncaught page exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);
@@ -619,7 +849,9 @@ async function main() {
   }
 
   const failed = scenarios.filter((item) => item.status !== "pass");
-  log(`\nScenarios: ${scenarios.length - failed.length} passed, ${failed.length} failed`);
+  log(`\nTHR002_PAGE_SUMMARY checks=${scenarios.length} passed=${scenarios.length - failed.length} failed=${failed.length}`);
+  log(`testedCodeSha=${testedCodeSha} gitHead=${report.gitHead}`);
+  log(`exceptions=${exceptions.length} consoleErrors=${consoleErrors.length} apiFailures=${apiFailures.length}`);
   if (failed.length) {
     process.exitCode = 1;
   }

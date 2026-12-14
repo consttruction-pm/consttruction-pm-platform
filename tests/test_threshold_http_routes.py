@@ -58,6 +58,10 @@ class Writer:
         self.ids.append(issue.issue_id)
         return issue.issue_id
 
+    def delete(self, tenant_id, project_id, issue_id, *, context, occurred_at) -> bool:
+        self.ids.append(f"deleted:{issue_id}")
+        return True
+
 
 def routes(roles: frozenset[str] = frozenset({"planner"}), *, metrics: Metrics | None = None):
     session = AuthenticatedSession("s1", "u1", "t1", roles, NOW + timedelta(hours=1))
@@ -73,6 +77,7 @@ def routes(roles: frozenset[str] = frozenset({"planner"}), *, metrics: Metrics |
             SQLiteTransactionManager(connection),
             metrics or Metrics("6", "8"),
             writer,
+            writer.delete,
         )
     )
     router = ProjectLifecycleHttpRoutes(

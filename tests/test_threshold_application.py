@@ -64,10 +64,15 @@ class Metrics:
 class Writer:
     def __init__(self) -> None:
         self.issues = []
+        self.deleted = []
 
     def __call__(self, issue, *, context, occurred_at) -> str:
         self.issues.append((issue, context, occurred_at))
         return issue.issue_id
+
+    def delete(self, tenant_id, project_id, issue_id, *, context, occurred_at) -> bool:
+        self.deleted.append(issue_id)
+        return True
 
 
 @pytest.fixture()
@@ -83,6 +88,7 @@ def parts():
         SQLiteTransactionManager(connection),
         metrics,
         writer,
+        writer.delete,
     )
     return service, metrics, writer
 
@@ -165,6 +171,40 @@ def test_inactive_thresholds_are_never_monitored(parts) -> None:
     with pytest.raises(ValueError, match="THRESHOLD_INACTIVE"):
         monitor(service)
     assert metrics.calls == [] and writer.issues == []
+
+
+def test_delete_removes_generated_issues_and_run_history(parts) -> None:
+    service, metrics, writer = parts
+    created = create(service)
+    monitor(service)
+    monitor(service)
+    issue_run = monitor(service)
+    assert issue_run.run.generated_issue_id == "THR-TH-1-R3"
+
+    service.delete_threshold(
+        tenant_id="T-1",
+        project_id="P-1",
+        threshold_id="TH-1",
+        expected_revision=created.revision,
+        context=context(),
+        actor_id="u-1",
+        occurred_at=NOW,
+        reason="watch retired",
+    )
+
+    # Help (Adding and Assigning Thresholds > Disable or enable a threshold,
+    # corpus 16900-16903): "If you delete a threshold, historical issue data are
+    # also deleted." The generated issue leaves the register and the run rows —
+    # the threshold's own historical data — go with the threshold row.
+    assert writer.deleted == ["THR-TH-1-R3"]
+    with pytest.raises(KeyError, match="THRESHOLD_NOT_FOUND"):
+        service.runs(
+            tenant_id="T-1",
+            project_id="P-1",
+            threshold_id="TH-1",
+            context=context("viewer", user="v-1"),
+        )
+    assert service.store.runs("T-1", "P-1", "TH-1") == ()
 
 
 def test_viewer_actor_spoofing_and_cross_scope_are_denied(parts) -> None:
