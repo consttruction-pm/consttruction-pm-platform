@@ -157,35 +157,48 @@ async function capture(page, name, clip = null) {
  * Clip a screenshot to one element's own box, clamped to the viewport. Full-viewport shots of the same
  * window prove nothing about the surface they are named after (run 29's L12-gantt-*.png came out
  * byte-identical to L08-grid-*.png), so the surfaces that are not the whole page are shot as their box.
- * A strip-shaped target (run 30: the empty state 348x36, the error line 348x20) would clip to a sliver
- * that only shows one line of copy, so the box is grown to the nearest ancestor that is a real surface
- * (>=260x110) and the chosen region is recorded in the report next to the shot name.
+ * Three tiers, learned from runs 30-32:
+ *  - own box >=120x40 (run 30's proven floor): shoot the target itself. A short context menu (244x38)
+ *    IS its surface, so growing it to a tool column would show a menu nobody asked about.
+ *  - smaller than that and a descendant reaches >=260x110 without leaving the panel: grow to that
+ *    ancestor. This is the L06/L07 case - a 348x36 empty-state paragraph and a 348x20 error line are
+ *    fragments of a panel, and clipped alone they fell back to the viewport and collided
+ *    (md5 33a329045cfed6990bac5542f05028dd on both in run 30).
+ *  - neither: full-viewport capture, recorded as `viewport-fallback` in report.shots so the fallback is
+ *    visible in the evidence rather than silent.
  */
 async function captureBox(page, name, selector) {
   const clip = await page.evaluate(`(() => {
     const vis = (n) => Boolean(n) && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
-    let el = [...document.querySelectorAll('${selector}')].filter(vis)[0];
+    const el = [...document.querySelectorAll('${selector}')].filter(vis)[0];
     if (!el) return null;
     const box = (n) => n.getBoundingClientRect();
-    const big = (n) => { const r = box(n); return r.width >= 260 && r.height >= 110; };
-    let grew = 0;
-    while (el.parentElement && el.parentElement !== document.body && el.parentElement !== document.documentElement) {
-      if (big(el)) break;
-      el = el.parentElement;
+    const own = box(el);
+    const desc = (n) => n.parentElement && n.parentElement !== document.body
+      && n.parentElement !== document.documentElement;
+    let node = el, grew = 0;
+    while (!(own.width >= 120 && own.height >= 40) && !(box(node).width >= 260 && box(node).height >= 110) && desc(node)) {
+      node = node.parentElement;
       grew += 1;
     }
-    const r = box(el);
-    if (r.width < 260 || r.height < 110) return null;
+    const r = box(node);
+    const usable = (own.width >= 120 && own.height >= 40) || (r.width >= 260 && r.height >= 110);
+    if (!usable) return { fallback: true, tag: el.tagName.toLowerCase(), cls: (el.className || "").toString().slice(0, 60) };
     const x = Math.max(0, Math.round(r.left));
     const y = Math.max(0, Math.round(r.top));
     return {
       x, y, width: Math.min(Math.round(r.width), 1366 - x), height: Math.min(Math.round(r.height), 768 - y),
-      tag: el.tagName.toLowerCase(), cls: (el.className || "").toString().slice(0, 60), grew,
+      tag: node.tagName.toLowerCase(), cls: (node.className || "").toString().slice(0, 60), grew,
+      decision: grew === 0 ? "own-box" : "grown-to-ancestor",
     };
   })()`);
   if (!clip) return capture(page, name);
-  const { tag, cls, grew, ...rect } = clip;
-  shots.push({ name, selector, region: `${tag}.${cls}`, grew, ...rect });
+  if (clip.fallback) {
+    shots.push({ name, selector, region: `${clip.tag}.${clip.cls}`, decision: "viewport-fallback" });
+    return capture(page, name);
+  }
+  const { tag, cls, grew, decision, ...rect } = clip;
+  shots.push({ name, selector, region: `${tag}.${cls}`, decision, grew, ...rect });
   return capture(page, name, rect);
 }
 
