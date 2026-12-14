@@ -325,6 +325,14 @@ HTTP response; nothing is recomputed.
   which still carried the original values. Any future seeded-date experiment must rewrite
   that payload, or it will silently test nothing.
 
+**Re-run on the merged tree (2026-12-14, head `6b0434ec1`).** After `origin/main 13dd9d032`
+was merged into the branch, the same sweep was executed against a server started from the
+merged working tree over the same isolated database copy, and the figures above reproduce
+exactly: 6 of 6 `200`, 0 inverted bars, 0 date mismatches among the 421 completed activities
+that publish a bar, and the same 3 negative floats in `CUBI-REF-003`. Machine-readable
+output: `cross-project-sweep-merged-6b0434ec1.json`. The merge's own gates (73 focused tests,
+`scheduling/` 1687/32, 80-file compile sweep, clean typecheck) are recorded in ledger Stage 14.
+
 ### 5.6 Browser-rendered witness — attempted on this host, **not achieved**
 
 The workspace bundle was built from this head (`npm run build`, exit 0, 5 bundles in
@@ -360,8 +368,9 @@ sweep in §5.5 and the 47 tests in §5.3 are what the fix is currently claimed o
 | `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/ROOT-CAUSE.md` | new — this document |
 | `docs/engineering/ENGINEERING_IMPORT_FIDELITY_MATRIX.md` | resolution status for the observed Gantt defect |
 | `docs/engineering/CORE_COMPLETION_EXECUTION_LEDGER.md` | Stage 12 — the full-suite gate measurement; Stage 13 — the cross-project sweep and the blocked browser witness |
-| `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep.py` | new — the six-project sweep driver re-run at `673683c88` |
-| `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep.json` | new — its machine-readable output |
+| `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep.py` | new — six-project sweep driver; head, base URL, database and output path are passed through `SWEEP_BASE` / `SWEEP_DB` / `SWEEP_HEAD` / `SWEEP_DATE` / `SWEEP_OUT` |
+| `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep.json` | new — its output at `673683c88` |
+| `docs/workspace/evidence/gantt-invalid-gantt-data-2026-12-12-qoder/cross-project-sweep-merged-6b0434ec1.json` | new — the same sweep re-run against the merged tree |
 
 ## 7. Remaining limitations
 
@@ -393,9 +402,13 @@ sweep in §5.5 and the 47 tests in §5.3 are what the fix is currently claimed o
    bar for any of its 14 rows, and `CUBI-DAM-001` is absent from this database, so neither
    was actually exercised. The workbook round-trip witness has likewise still not been
    refreshed at this head.
-6. **Merged-tree gates are pending.** `origin/main` `2d8b19345` merges cleanly by
-   `git merge-tree` and the combined `forward_pass.py` blob keeps both fixes and main's
-   `_suspend_split_remaining_span` in disjoint branches, with all three overlapping
-   Python files passing `py_compile`. That is a static probe, not a gate: the suite and
-   the witness still have to be re-run on the actual combined tree. Nothing has been
-   merged, and the branch is not yet pushed.
+6. **Merged-tree gates are done for the affected slice; the full suite is not re-run there.**
+   `origin/main` moved twice after the first static probe (`2d8b19345` → `74a3db721` →
+   `13dd9d032`), so the merge was measured against current main and executed on this branch as
+   `6b0434ec1` with no conflicts — 668 files in, six files changed on both sides. On that tree:
+   73 focused tests pass, `tests/scheduling/` is **1687 passed / 32 skipped / 0 failed**, all
+   **80** merged Python files compile, the client typechecks, and the §5.5 sweep reproduces zero
+   inversions. Still not re-run at this head: the chunked full backend suite, the workbook
+   round-trip witness, and any browser witness — and because 25 client sources arrived from main,
+   the on-disk web bundle is stale until `npm run build` is repeated. `main` itself is untouched
+   and nothing from this branch has been merged into it.

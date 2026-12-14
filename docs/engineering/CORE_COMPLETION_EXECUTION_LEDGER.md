@@ -477,6 +477,58 @@ repository; they are not waiting on external input.
   witness stays open until a rendered Gantt is captured on a host where the read fits the
   client budget.
 
+### Stage 14 — origin/main merged into the branch and the merged tree gated
+
+- Branch state before the merge, read from real git: `feat/stage2-ai-assistant-v1-completion`
+  at `fb940c7ea` (pushed, 0 unpushed, tracked tree clean), merge-base `314f64e8a`, and
+  `origin/main` had moved twice since the last probe — `2d8b19345` → `74a3db721` →
+  `13dd9d032` — so the earlier static probe against `2d8b19345` was discarded rather than
+  reused. Measured divergence at merge time: **54 behind / 30 ahead**.
+- Merge: `git merge --no-edit 13dd9d032…` produced **`6b0434ec1`** with **no conflicts**.
+  It brings **668 files** into the branch: 532 docs, 67 `apps/web` (25 of them non-test
+  client source), 37 `src`, 31 `tests`. `main` itself was not touched; the merge is on this
+  branch only, and no force-push was used.
+- Shared-file attribution, read against the **pre-merge** branch tip rather than from the
+  merge output: exactly six files were changed on both sides —
+  `scheduling/forward_pass.py`, `http/project_lifecycle_routes.py`, `preview/runtime.py`,
+  `p6_resource_master_repository.py`, `deployment/production_runtime.py`,
+  `ENGINEERING_PAGE_FIELD_HELP_MATRIX.md`. `forward_pass.py` keeps all three behaviors in
+  the combined blob: the completed task branch preserving recorded actuals (line 687), the
+  completed level-of-effort branch preserving them too (line 382), and main's
+  `_suspend_split_remaining_span` (PRO-004 `ef7b090ab`, defined at 216, called at 734 inside
+  the `elif progressed:` branch). The only hunk main contributes inside `forward_pass` is
+  that call-site replacement, so the two changes remain structurally disjoint.
+- Compile gate on the merged tree: all **80** Python files the merge brings in were
+  `compile()`-d — **80 clean, 0 failures**. This gate is separate from the suite because
+  `ast.parse` accepts some constructs that only `compile()` rejects.
+- Test gates on the merged tree, single process at a time (2.5 GB free of 8 GB on this
+  4-thread host):
+  | gate | result |
+  | --- | --- |
+  | `tests/scheduling/test_completed_activity_actual_dates.py` + main's three suspend/resume suites | **73 passed**, exit 0, 24.45 s |
+  | `tests/scheduling/` | **1687 passed, 32 skipped, 0 failed**, exit 0, 7 m 41 s |
+  | `npm run typecheck` (client) | clean, exit 0 |
+- Functional witness re-run on the merged tree: the six-project Gantt sweep was executed
+  again against a preview server started **from the merged working tree** on port 4479 over
+  the same isolated database copy (`cross-project-sweep-merged-6b0434ec1.json`, head stamped
+  `6b0434ec1`, measured 2026-12-14). Result is identical to §5.5 of the root-cause
+  document: 6 of 6 `200`, **0 inverted bars**, **0 of 421 completed activities that publish
+  a bar** carrying a non-recorded date, `CUBI-REF-003` still reporting its 3 valid
+  negative-float activities. The two coverage gaps were re-confirmed, not smoothed over:
+  `rt-fix-test` publishes 0 bars for 14 rows and `CUBI-DAM-001` is still absent from this
+  database.
+- Not re-run at this head, and therefore not claimed: the chunked full backend suite
+  (2 hours of wall clock on this host; the merge adds 31 test files and 37 `src` files from
+  main, which is exactly the population that gate exists to cover), the browser-rendered
+  Gantt witness (blocked by the 56–70 s read against the client's 45 s budget, Stage 13),
+  and the workbook round-trip witness. The web build was not re-emitted, so the merged
+  client bundle on disk is stale relative to the 25 changed client sources.
+- Housekeeping: the preview server started for this stage (port 4479) was closed; the
+  `:4216` and `:4299` servers belong to other lines and were left running.
+- Acceptance criterion: every figure above is the real exit code or HTTP response of the
+  named command on the merged tree at `6b0434ec1`, with no test deselected and no
+  configuration weakened to obtain it.
+
 ## Remaining acceptance criteria
 
 1. All core capabilities inspected in real code — yes: every matrix row names

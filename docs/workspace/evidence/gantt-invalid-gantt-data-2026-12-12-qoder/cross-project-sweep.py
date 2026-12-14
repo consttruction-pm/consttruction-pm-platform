@@ -5,6 +5,7 @@ is read back from the HTTP response the client consumes, not from a recomputatio
 """
 
 import json
+import os
 import sqlite3
 import urllib.error
 import urllib.parse
@@ -13,10 +14,10 @@ from datetime import date
 from http.cookiejar import CookieJar
 from pathlib import Path
 
-BASE = "http://127.0.0.1:4477"
+BASE = os.environ.get("SWEEP_BASE", "http://127.0.0.1:4477")
 ROUTE = "/api/v2/workspace/control-room/read"
 HERE = Path(__file__).resolve().parent
-DB = HERE / "iso.sqlite3"
+DB = Path(os.environ.get("SWEEP_DB", str(HERE / "iso.sqlite3")))
 
 TARGETS = [
     ("CUBI-REF-001", 1),
@@ -30,8 +31,6 @@ TARGETS = [
 cookie = CookieJar()
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookie))
 data = urllib.parse.urlencode({"role": "admin", "next": "/app"}).encode()
-import urllib.parse  # noqa: E402
-
 login = opener.open(urllib.request.Request(BASE + "/preview/login", data=data))
 login_state = {"status": login.status, "final_url": login.geturl()}
 
@@ -134,10 +133,11 @@ for project_id, revision in TARGETS:
 
 report = {
     "schema": "cubi-gantt-cross-project-sweep.v1",
-    "measured_at": "2026-12-13",
-    "head": "673683c88",
+    "measured_at": os.environ.get("SWEEP_DATE", "2026-12-13"),
+    "head": os.environ.get("SWEEP_HEAD", "673683c88"),
     "route": ROUTE,
     "database": "isolated copy of .preview/cubi-preview.sqlite3",
+    "server_base": BASE,
     "login": login_state,
     "projects": results,
     "totals": {
@@ -152,7 +152,7 @@ report = {
         "CUBI-DAM-001": "not present in this preview database (activity_master has no such project)"
     },
 }
-out = HERE / "sweep.json"
+out = Path(os.environ.get("SWEEP_OUT", str(HERE / "sweep.json")))
 out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 print(json.dumps(report["totals"], indent=1))
 for r in results:
