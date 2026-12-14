@@ -4790,10 +4790,11 @@ instrument, @`serve-witness-2457-1797265970.json` (16:32:55Z -> 16:33:41Z) and
 `dpl_9jhNkd3gzofarPFfWJqayYd1mQ13`, `target: production`, `meta.githubCommitSha` `1cbb18702d7c…` created
 15:56:23Z - the build of the squash's *parent*, not of the squash. `wait-for-build-2457-1797266845.json`
 polled 18 times over 666 s and every poll returned a 20-row listing with `landed_tip_in_listing: false`, and
-`GET /commits/8e6033e6f/status` reads one status row, `Vercel – cubi-web-preview`, `state: failure`,
-`description: "Deployment rate limited - retry in 24 hours."`. That is the account build quota, treated here
-exactly as the standing brief says: an external blocker, no code changed for it, and `check-runs` on the same
-SHA stays 8/8 green, which is why the merge gate was unaffected. So this row claims a served document, not a
+`GET /repos/{repo}/commits/8e6033e6f/status` reads one status row - `Vercel – cubi-web-preview`, `state: failure`,
+`description: "Deployment rate limited — retry in 24 hours."` - while `check-runs` on that same SHA reads 8 rows with `pending: []` and
+`non_success: []` (@`landed-status-2457-1797267542.json`, `the_two_readings_disagree: true`). That is the account build quota,
+treated here exactly as the standing brief says: an external blocker, no code changed for it, and
+the gate kept its own readings. So this row claims a served document, not a
 served commit: `alias_commit_is_the_landed_squash: false`. What the alias does serve answers 200 on `/login`
 with 22,054 B and sha256[:12] `d9c226465e6e`, byte-equal to `apps/web/login.html` at the landed tip
 (`served_matches_committed: true`, with `apps/web/index.html` at `6b3587d7375a` reported as different so the
