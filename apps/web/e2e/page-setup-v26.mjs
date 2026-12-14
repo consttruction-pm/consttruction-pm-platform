@@ -425,6 +425,10 @@ function watchRead(page, tag) {
       // absence of writes.
       deferred: Number(document.querySelector("[data-desktop-host]")?.dataset?.desktopDeferredRenders ?? 0),
       flushed: Number(document.querySelector("[data-desktop-host]")?.dataset?.desktopFlushedRenders ?? 0),
+      // The other way a parked repaint is resolved: a newer render lands before the release's flush
+      // timer and paints this state, so the held one is moot rather than lost. Read together with the
+      // flush counter, the two cover every repaint the shell said it held back.
+      superseded: Number(document.querySelector("[data-desktop-host]")?.dataset?.desktopSupersededRenders ?? 0),
       destructiveWrites: window.__cb29watch.writes.filter((write) => write.destroysLive).length,
       fetchesWhileOpen: window.__cb29watch.fetchesWhileOpen,
       lastUrl: window.__cb29watch.lastUrl,
@@ -605,6 +609,54 @@ async function bandForm(page, kind) {
 }
 
 /**
+ * The Options tab (CB-31, Help :33649-33682) as the running dialog holds it. Availability is read
+ * from the controls themselves: an unavailable checkbox is disabled on BOTH of its inputs and its
+ * row carries `data-page-setup-print-unavailable`, so a scenario can say the view - not the harness
+ * - made the choice unavailable.
+ */
+async function optionsForm(page) {
+  return pageEval(page, `(() => {
+    const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+    const panel = dialog.querySelector('[data-page-setup-panel="options"]');
+    const kind = (side) => {
+      const node = dialog.querySelector('select[name="pageSetupTimescale' + side + 'Kind"]');
+      return {
+        value: node?.value ?? null,
+        disabled: Boolean(node?.disabled),
+        options: node ? [...node.options].map((option) => option.value) : [],
+        date: dialog.querySelector('input[name="pageSetupTimescale' + side + 'Date"]')?.value ?? null,
+        dateDisabled: Boolean(dialog.querySelector('input[name="pageSetupTimescale' + side + 'Date"]')?.disabled),
+      };
+    };
+    const box = (name) => {
+      const input = [...dialog.querySelectorAll('input[name="' + name + '"]')].find((node) => node.type === "checkbox");
+      const hidden = [...dialog.querySelectorAll('input[name="' + name + '"]')].find((node) => node.type === "hidden");
+      return input ? {
+        checked: input.checked,
+        disabled: input.disabled,
+        hiddenDisabled: Boolean(hidden?.disabled),
+        hiddenValue: hidden?.value ?? null,
+        unavailable: Boolean(input.closest("[data-page-setup-print-unavailable]")),
+        note: input.closest("label")?.textContent?.includes("not available in the current view") ?? false,
+      } : null;
+    };
+    return {
+      panelHidden: panel ? panel.hasAttribute("hidden") : null,
+      start: kind("Start"),
+      finish: kind("Finish"),
+      activityTable: box("pageSetupPrintActivityTable"),
+      allColumns: box("pageSetupPrintAllColumns"),
+      gridLines: box("pageSetupPrintGridLines"),
+      ganttChart: box("pageSetupPrintGanttChart"),
+      profile: box("pageSetupPrintProfile"),
+      spreadsheet: box("pageSetupPrintSpreadsheet"),
+      traceLogic: box("pageSetupPrintTraceLogic"),
+      breakGroups: box("pageSetupBreakPageEveryGroup"),
+    };
+  })()`);
+}
+
+/**
  * Print the live document to a real PDF and say which sheets carry each token.
  *
  * This is the measurement the Header and Footer tabs are judged on. "Include on: All Pages" and
@@ -741,7 +793,8 @@ async function main() {
   });
 
   const report = {
-    contract: "cubi-page-setup-v26.v2",
+    // v3 = v2's S1-S14 (CB-29/30 paper, margins and bands) plus CB-31's Options tab (S15-S19).
+    contract: "cubi-page-setup-v26.v3",
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
@@ -804,14 +857,14 @@ async function main() {
       const state = await dialogState(page);
       assert(state.exists && state.open, "the dialog did not open from the File menu row");
       assert(state.title.length > 0, "the dialog has no title");
-      // Help :33747-33756 lists the dialog's tabs; CUBI implements Page, Margins, Header and Footer,
-      // and the surface says so rather than showing an Options tab it cannot honour (Help marks that
-      // one "not available for Reports", :33753; CB-31 owns it).
-      assert(JSON.stringify(state.tabs.map((tab) => tab.id)) === JSON.stringify(["page", "margins", "header", "footer"]), `tab strip is ${JSON.stringify(state.tabs)}`);
+      // Help :33747-33756 lists the dialog's tabs; CB-31 ships the Options tab Help names
+      // (:33753 marks it "not available for Reports" - the report surface drops it, the layout
+      // surface carries it).
+      assert(JSON.stringify(state.tabs.map((tab) => tab.id)) === JSON.stringify(["page", "margins", "header", "footer", "options"]), `tab strip is ${JSON.stringify(state.tabs)}`);
       assert(state.tabs[0].selected === "true" && state.tabs.slice(1).every((tab) => tab.selected === "false"), `aria-selected is ${JSON.stringify(state.tabs)}`);
       assert(
         JSON.stringify(state.panels) === JSON.stringify([
-          { id: "page", hidden: false }, { id: "margins", hidden: true }, { id: "header", hidden: true }, { id: "footer", hidden: true },
+          { id: "page", hidden: false }, { id: "margins", hidden: true }, { id: "header", hidden: true }, { id: "footer", hidden: true }, { id: "options", hidden: true },
         ]),
         `panels are ${JSON.stringify(state.panels)}`,
       );
@@ -837,7 +890,7 @@ async function main() {
       const state = await dialogState(page);
       assert(
         JSON.stringify(state.panels) === JSON.stringify([
-          { id: "page", hidden: true }, { id: "margins", hidden: false }, { id: "header", hidden: true }, { id: "footer", hidden: true },
+          { id: "page", hidden: true }, { id: "margins", hidden: false }, { id: "header", hidden: true }, { id: "footer", hidden: true }, { id: "options", hidden: true },
         ]),
         `panels are ${JSON.stringify(state.panels)}`,
       );
@@ -1100,6 +1153,11 @@ async function main() {
           after = await watchRead(page, `after the release, +${dataDateWaited} ms`);
         }
         note("state after the release", after);
+        note("how the parked repaint was resolved", {
+          deferredAfterRelease: after.deferred,
+          replayedByFlushTimer: after.flushed,
+          overtakenByNewerRender: after.superseded,
+        });
         note("waited for the read's value to reach the status bar", { dataDateWaited, cell: after.dataDateCell });
         await capture(page, "s9-background-read-while-open");
         // The hold window is the time the document says the pointer was down. CDP delivery lags on a
@@ -1115,7 +1173,17 @@ async function main() {
         assert(during.fetchesWhileOpen >= 1, `no background read resolved while the dialog was open (waited ${waited} ms)`);
         assert(during.deferred >= 1, `the shell parked no repaint during the ${waited} ms the button was down, so the park went untested: ${JSON.stringify(during)}`);
         assert(held.length === 0, `the shell rebuilt the dialog ${held.length} time(s) while the button was down: ${JSON.stringify(held)}`);
-        assert(after.flushed >= 1, `the shell parked ${during.deferred} repaint(s) and replayed ${after.flushed}: the held render was lost`);
+        // The held repaint has to be accounted for, and there are exactly two ways it can be: the
+        // release's flush timer replayed it, or a newer render painted over it - usually the click that
+        // same release produces, which Chrome dispatches ahead of a 0 ms timer. Run 2 of this witness
+        // measured that order (pointer-up 39609, the tab's render 39731, flush 0) and run 9 the other
+        // (pointer-up 21167, flush 21202, click render 21779); both leave the person the same page, so
+        // the scenario judges the accounting, not which task won. Neither counter means the park was
+        // dropped with nothing landing, which is the failure this scenario exists to catch.
+        assert(
+          after.flushed + after.superseded >= 1,
+          `the shell parked ${during.deferred} repaint(s) and resolved none: flushed ${after.flushed}, superseded ${after.superseded}, writes after the release ${JSON.stringify(log.filter((write) => write.t >= up))}`,
+        );
         assert(flushed.length >= 1, `the parked repaint never landed after the release, so the deferred render was lost: ${JSON.stringify(log)}`);
         assert(after.destructiveWrites >= 1, `no repaint of this dialog happened at all, so the carry went untested: ${JSON.stringify(log)}`);
         assert(during.pressedNodeLivesHere === true, `the repaint threw away the control being pressed (connected ${during.pressedNodeConnected})`);
@@ -1139,6 +1207,7 @@ async function main() {
           waitedForPark: waited,
           deferredDuringHold: during.deferred,
           flushedAfterRelease: after.flushed,
+          supersededAfterRelease: after.superseded,
           writesHeld: held.length,
           writesAfterRelease: flushed.length,
           destructiveWrites: after.destructiveWrites,
@@ -1469,6 +1538,229 @@ async function main() {
       assert(empty(record?.header) && empty(record?.footer), `the stored bands are ${JSON.stringify([record?.header, record?.footer])}`);
       await capture(page, "s14-single-sheet-bands");
       return { first, last, clearedCss: cleared.css, storedRecord: record };
+    });
+
+    await scenario("S15", "the Options tab carries Help's controls and the availability map follows the current view", async () => {
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      const form = await optionsForm(page);
+      assert(form.panelHidden === false, "the Options panel stayed hidden");
+      // Help :33650-33651 offers "the type of date or a custom date"; CUBI offers four kinds and
+      // the charter records the naming as DOCUMENTED DIVERGENCE 1.
+      for (const side of ["start", "finish"]) {
+        const kinds = [...form[side].options].sort();
+        assert(JSON.stringify(kinds) === JSON.stringify(["", "custom", "data-date", "project-finish", "project-start"]), `${side} kinds are ${JSON.stringify(form[side].options)}`);
+      }
+      // The current view is table + Gantt on top with the details pane below: the table trio and
+      // the Gantt Chart are available (:33661-33664); Profile (:33665-33666), Spreadsheet
+      // (:33667-33670) and Trace Logic (:33674-33675) wait for panes this view does not carry -
+      // disabled on BOTH inputs so the hidden "off" cannot write the stored choice away.
+      const expected = {
+        activityTable: true, allColumns: true, gridLines: true, ganttChart: true,
+        profile: false, spreadsheet: false, traceLogic: false,
+      };
+      for (const [key, available] of Object.entries(expected)) {
+        const box = form[key];
+        assert(box.disabled === !available, `${key} disabled is ${box.disabled}, expected ${!available}`);
+        assert(box.hiddenDisabled === !available, `${key} hidden input disabled is ${box.hiddenDisabled}`);
+        assert(box.hiddenValue === "off", `${key} hidden pair is ${box.hiddenValue}`);
+        assert(box.unavailable === !available, `${key} row marker is ${box.unavailable}`);
+        assert(box.note === !available, `${key} availability note is ${box.note}`);
+      }
+      // The tab opens on what it will print: the shipped marks (:33661-33677), All Columns clear.
+      assert(form.activityTable.checked && form.gridLines.checked && form.ganttChart.checked && !form.allColumns.checked,
+        `shipped marks are ${JSON.stringify([form.activityTable.checked, form.gridLines.checked, form.ganttChart.checked, form.allColumns.checked])}`);
+      assert(!form.breakGroups.checked, "Break Page Every Group opens on its shipped (cleared) mark");
+      assert(form.start.value === "" && form.finish.value === "", "an untouched record does not read as the full timescale");
+      assert(form.start.dateDisabled && form.finish.dateDisabled, "a custom date is selectable before its kind is chosen");
+      const readout = await pageEval(page, `document.querySelector(${JSON.stringify(DIALOG + " [data-page-setup-options-readout]")})?.textContent ?? ""`);
+      assert(readout.includes("the full timescale"), `the read-out says ${readout}`);
+      note("options controls as they open", {
+        kinds: form.start.options,
+        available: Object.keys(expected).filter((key) => expected[key]),
+        unavailable: Object.keys(expected).filter((key) => !expected[key]),
+        marks: Object.fromEntries(Object.keys(expected).map((key) => [key, form[key].checked])),
+        breakGroups: form.breakGroups.checked,
+        readout,
+      });
+      await capture(page, "s15-options-tab");
+      return { kinds: form.start.options, readout };
+    });
+
+    await scenario("S16", "clearing Grid Lines takes the grid and the cell rules off the printed page", async () => {
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      assert((await optionsForm(page)).gridLines.checked, "Grid Lines is not on its shipped mark");
+      await tickCheckbox(page, "pageSetupPrintGridLines", false);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      const stamp = await pageEval(page, `document.querySelector("#workspace")?.getAttribute("data-cubi-print-grid") ?? null`);
+      assert(stamp === "off", `the root stamp is ${stamp}`);
+      // The printed geometry is judged the way the print pass itself reads it: the same computed
+      // styles the sheet is laid out from, under emulated print media.
+      await emulatePrintMedia(page, true);
+      const paper = await pageEval(page, `(() => {
+        const grid = document.querySelector(".cp-gantt-grid");
+        const sight = document.querySelector(".cp-gantt-sight-lines");
+        const th = document.querySelector("#cp-activity-grid thead th:not(.cp-print-only-column)");
+        const td = document.querySelector("#cp-activity-grid tbody td");
+        return {
+          grid: grid ? getComputedStyle(grid).display : "missing",
+          sight: sight ? getComputedStyle(sight).display : "missing",
+          thRule: th ? getComputedStyle(th).borderBottomColor : "missing",
+          tdRule: td ? getComputedStyle(td).borderBottomColor : "missing",
+        };
+      })()`);
+      await emulatePrintMedia(page, false);
+      assert(paper.grid === "none" && paper.sight === "none", `the printed grid layers are ${JSON.stringify(paper)}`);
+      note("grid lines cleared, printed layout", { stamp, ...paper });
+      for (const key of ["thRule", "tdRule"]) {
+        assert(paper[key] === "rgba(0, 0, 0, 0)" || paper[key] === "transparent", `the printed ${key} is ${paper[key]}`);
+      }
+      // Restoring the mark restores the print: nothing may stay off.
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupPrintGridLines", true);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      assert((await pageEval(page, `!document.querySelector("#workspace")?.hasAttribute("data-cubi-print-grid")`)) === true, "the cleared stamp outlived the restored mark");
+      await capture(page, "s16-grid-lines");
+      return { paper };
+    });
+
+    await scenario("S17", "Break Page Every Group starts a new sheet each time the group changes", async () => {
+      // The WBS bands of this project print their names; with the mark on, each group must open a
+      // sheet of its own (:33680-33681).
+      const labels = await pageEval(page, `[...document.querySelectorAll("#cp-activity-grid .cp-p6-wbs-name")].map((node) => node.textContent.trim()).filter(Boolean)`);
+      assert(labels.length >= 2, `the workspace shows ${labels.length} group name(s); a one-group print cannot prove a per-group break`);
+      assert(new Set(labels).size === labels.length, `group names are not unique text tokens: ${JSON.stringify(labels)}`);
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupBreakPageEveryGroup", true);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      const stamped = await pageEval(page, `document.querySelector("#workspace")?.hasAttribute("data-cubi-print-break-groups")`);
+      assert(stamped === true, "the group-break stamp is missing from the workspace root");
+      const broken = await printSheets(page, "cb31-break-groups", labels);
+      const held = labels.map((label) => broken.sheetsHolding[label] ?? []);
+      for (let i = 0; i < labels.length; i += 1) {
+        assert(held[i].length === 1, `group "${labels[i]}" printed on sheets ${JSON.stringify(held[i])}`);
+      }
+      for (let i = 1; i < held.length; i += 1) {
+        assert(held[i][0] > held[i - 1][0], `group sheets are out of order: ${JSON.stringify(held)}`);
+      }
+      assert(new Set(held.map((entry) => entry[0])).size === held.length, `two groups shared a sheet: ${JSON.stringify(held)}`);
+      note("group-break print", { sheets: broken.sheetCount, holding: Object.fromEntries(labels.map((label, index) => [label, held[index]])) });
+      // Clearing the mark clears the stamp; the groups flow together again.
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupBreakPageEveryGroup", false);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      assert((await pageEval(page, `!document.querySelector("#workspace")?.hasAttribute("data-cubi-print-break-groups")`)) === true, "the stamp outlived the cleared mark");
+      await capture(page, "s17-break-groups");
+      return { labels, held };
+    });
+
+    await scenario("S18", "All Columns prints the registry columns the layout does not carry", async () => {
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupPrintAllColumns", true);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      const headers = await pageEval(page, `[...document.querySelectorAll("#cp-activity-grid thead th.cp-print-only-column .cp-p6-column-label")].map((node) => node.textContent.replace("ƒx", "").trim()).filter(Boolean)`);
+      assert(headers.length > 0, "no print-only column cells appeared although the layout cannot hold every registry field");
+      // The cells exist in the DOM but the screen table shows exactly the chosen columns.
+      const screenDisplay = await pageEval(page, `(() => {
+        const cell = document.querySelector("#cp-activity-grid thead th.cp-print-only-column");
+        return cell ? getComputedStyle(cell).display : "missing";
+      })()`);
+      assert(screenDisplay === "none", `a print-only header cell displays ${screenDisplay} on screen`);
+      const tokens = headers.slice(0, 3);
+      const printed = await printSheets(page, "cb31-all-columns-on", tokens);
+      for (const token of tokens) {
+        assert(printed.counts[token] >= 1, `print-only column "${token}" printed on ${printed.counts[token]} sheet(s) with the mark on`);
+      }
+      // The same tokens with the mark clear must not reach the paper (:33662's other half).
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupPrintAllColumns", false);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      assert((await pageEval(page, `document.querySelectorAll("#cp-activity-grid .cp-print-only-column").length`)) === 0, "the print-only cells stayed in the DOM after the mark was cleared");
+      const control = await printSheets(page, "cb31-all-columns-off", tokens);
+      for (const token of tokens) {
+        assert((control.counts[token] ?? 0) === 0, `print-only column "${token}" printed ${control.counts[token]} sheet(s) with the mark clear`);
+      }
+      note("all-columns", { headerCount: headers.length, tokens });
+      await capture(page, "s18-all-columns");
+      return { headerCount: headers.length, tokens };
+    });
+
+    await scenario("S19", "the Timescale window bounds the printed timescale and never the rows", async () => {
+      // Help :33654-33658: Start and Finish bound the printed date range. The window is judged on
+      // the layout the print pass consumes - the twin boards swap by media and the bars, ticks and
+      // links of the printed board are recomputed against the window - because bar geometry is
+      // percentages on paper, not text (S17/S18 carry the sheet-level token evidence).
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await chooseSelect(page, "pageSetupTimescaleStartKind", "custom");
+      await typeNumber(page, "pageSetupTimescaleStartDate", "2026-10-05");
+      await chooseSelect(page, "pageSetupTimescaleFinishKind", "custom");
+      await typeNumber(page, "pageSetupTimescaleFinishDate", "2026-10-23");
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      const twin = await pageEval(page, `(() => {
+        const wrapper = document.querySelector(".cp-gantt-print-window.has-print-window");
+        if (!wrapper) return { wrapper: false };
+        const rows = (root) => [...root.querySelectorAll("[data-gantt-activity-id]")].map((node) => node.getAttribute("data-gantt-activity-id")).sort();
+        const geometry = (root) => [...root.querySelectorAll("[data-gantt-activity-id]")].map((node) => {
+          const bar = node.querySelector("[data-gantt-bar-kind]");
+          return node.getAttribute("data-gantt-activity-id") + ":" + (bar ? bar.getAttribute("style") : "");
+        });
+        const screen = wrapper.querySelector(".cp-gantt-screen-layer");
+        const print = wrapper.querySelector(".cp-gantt-print-layer");
+        const screenGeometry = geometry(screen);
+        const printGeometry = geometry(print);
+        return {
+          wrapper: true,
+          screenRows: rows(screen),
+          printRows: rows(print),
+          differing: screenGeometry.filter((entry, index) => entry !== printGeometry[index]).length,
+        };
+      })()`);
+      assert(twin.wrapper, "the windowed workspace did not render the twin boards");
+      // NO row filtering (:33650-33651 "window data or layouts"): the printed board keeps every row.
+      assert(JSON.stringify(twin.screenRows) === JSON.stringify(twin.printRows), "the two boards carry different rows");
+      assert(twin.screenRows.length >= 2, `the board carries ${twin.screenRows.length} row(s); one row cannot show a window`);
+      assert(twin.differing > 0, "no bar geometry changed between the boards, so the window did not reach the printed scale");
+      await emulatePrintMedia(page, true);
+      const swap = await pageEval(page, `(() => ({
+        screen: getComputedStyle(document.querySelector(".cp-gantt-screen-layer")).display,
+        print: getComputedStyle(document.querySelector(".cp-gantt-print-layer")).display,
+        toolbar: getComputedStyle(document.querySelector(".cp-gantt-print-layer .cp-gantt-toolbar")).display,
+      }))()`);
+      await emulatePrintMedia(page, false);
+      assert(swap.screen === "none", `the screen board prints at display ${swap.screen}`);
+      assert(swap.print !== "none", `the printed board is display ${swap.print}`);
+      assert(swap.toolbar === "none", `the printed board's controls print at display ${swap.toolbar}`);
+      note("windowed twin", {
+        rows: twin.screenRows.length,
+        barsWithDifferentGeometry: twin.differing,
+        printedLayerDisplay: swap.print,
+        screenLayerDisplay: swap.screen,
+        printedToolbarDisplay: swap.toolbar,
+      });
+      // Clearing the bounds returns the DOM to exactly one board.
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await chooseSelect(page, "pageSetupTimescaleStartKind", "");
+      await chooseSelect(page, "pageSetupTimescaleFinishKind", "");
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      assert((await pageEval(page, `!document.querySelector(".cp-gantt-print-window")`)) === true, "the twin boards outlived the cleared window");
+      await capture(page, "s19-timescale-window");
+      return { rows: twin.screenRows.length, differing: twin.differing };
     });
 
     await closeDialog(page);
