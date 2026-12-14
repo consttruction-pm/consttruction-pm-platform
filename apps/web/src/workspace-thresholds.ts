@@ -826,6 +826,15 @@ export function mountWorkspaceThresholdsPage(
   }
 
   function selectThreshold(id: string): void {
+    // Selecting the row that is already selected must not re-render. render()
+    // replaces host.innerHTML, and the Status-cell double-click of Help
+    // (corpus 16907-16910, "Select the threshold, then double-click in the
+    // Status column") needs both of its clicks to land on one stable node pair —
+    // a row rebuilt between them leaves the browser no common target, so it
+    // synthesizes no dblclick at all and the editor never opens (the fault the
+    // row-120 page witness died on: both clicks hit the Status cell, no
+    // dblclick event fired).
+    if (state.selectedId === id && state.mode === "browse") return;
     state.selectedId = id;
     state.mode = "browse";
     state.notice = null;
