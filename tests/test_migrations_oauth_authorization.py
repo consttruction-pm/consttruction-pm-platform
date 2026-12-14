@@ -68,6 +68,15 @@ class _LedgerConnection:
             "SELECT version, name, checksum, structure_hash, step_revision FROM cubi_schema_migration"
         ):
             return _Result(list(self.recorded))
+        if statement.startswith(
+            "SELECT version, body_hash FROM cubi_schema_migration"
+        ):
+            # A row recorded by this code carries the body hash it ran with, so
+            # these fixtures answer with the registry's own hashes: the recorded
+            # bodies match and no recorded step is replayed unless a test models
+            # a changed body explicitly.
+            bodies = {step.version: step.body_hash for step in PRODUCTION_STEPS}
+            return _Result([(row[0], bodies.get(row[0])) for row in self.recorded])
         if statement.startswith("SELECT table_name, column_name, data_type, is_nullable"):
             return _Result([])
         if statement.startswith("SELECT rolname FROM pg_roles"):

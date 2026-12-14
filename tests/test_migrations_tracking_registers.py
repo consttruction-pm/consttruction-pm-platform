@@ -94,9 +94,10 @@ class _LedgerConnection:
         "checksum": 2,
         "structure_hash": 3,
         "step_revision": 4,
+        "body_hash": 5,
     }
 
-    def __init__(self, recorded: list[tuple[int, str, str, None, int]]) -> None:
+    def __init__(self, recorded: list[tuple[int, str, str, None, int, str]]) -> None:
         self.recorded = recorded
         self.calls: list[tuple[str, tuple]] = []
 
@@ -186,9 +187,10 @@ def test_both_steps_are_registered_near_the_tail_of_a_contiguous_registry() -> N
 
 def test_a_database_recorded_through_the_global_change_step_applies_both_registers() -> None:
     recorded = [
-        # The fourth slot is ``structure_hash`` (the reader tolerates None) and the fifth is the
-        # recorded ``step_revision``, which the ledger reader now selects.
-        (entry.version, entry.name, entry.checksum, None, entry.revision)
+        # The fourth slot is ``structure_hash`` (the reader tolerates None), the fifth is the
+        # recorded ``step_revision`` and the sixth the body hash the step ran with, which the
+        # ledger reader selects to decide whether a recorded step must run again.
+        (entry.version, entry.name, entry.checksum, None, entry.revision, entry.body_hash)
         for entry in PRODUCTION_STEPS
         if entry.version < 49
     ]
@@ -214,7 +216,7 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
 
 def test_a_converged_database_does_not_replay_the_registers() -> None:
     recorded = [
-        (entry.version, entry.name, entry.checksum, None, entry.revision)
+        (entry.version, entry.name, entry.checksum, None, entry.revision, entry.body_hash)
         for entry in PRODUCTION_STEPS
     ]
     connection = _LedgerConnection(recorded)
@@ -222,6 +224,7 @@ def test_a_converged_database_does_not_replay_the_registers() -> None:
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
     assert report.applied == ()
+    assert report.reapplied == ()
     assert report.drift is None, report.drift
     assert report.ledger_version == len(PRODUCTION_STEPS)
     # Nothing is re-run, so an idle boot cannot disturb a saved layout or a log row.
