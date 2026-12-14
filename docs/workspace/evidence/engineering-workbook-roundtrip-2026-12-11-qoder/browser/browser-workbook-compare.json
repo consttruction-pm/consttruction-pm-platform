@@ -1,0 +1,475 @@
+{
+  "source": {
+    "file": "e2e-preview-nse-02-exchange.xlsx",
+    "bytes": 14512,
+    "sha256": "a66ae5cbfc05e761b6d6dcd2b9364870187a2f5a66de4a1c7748409ddd77778c"
+  },
+  "target": {
+    "file": "e2e-wb-tgt-reexport.xlsx",
+    "bytes": 14519,
+    "sha256": "d1b9a4429faf9a0b75fb520ecedfa605ff7ea46665417f8b20ab4e1bdb0c501d"
+  },
+  "sheets_source": [
+    "project",
+    "calendars",
+    "resources",
+    "wbs",
+    "activities",
+    "assignments",
+    "costs",
+    "relationships",
+    "risks",
+    "manifest"
+  ],
+  "sheets_target": [
+    "project",
+    "calendars",
+    "resources",
+    "wbs",
+    "activities",
+    "assignments",
+    "costs",
+    "relationships",
+    "risks",
+    "manifest"
+  ],
+  "per_sheet": {
+    "project": {
+      "rows_source": 2,
+      "rows_target": 2,
+      "columns_source": 18,
+      "columns_target": 18,
+      "cells_source": 36,
+      "cells_target": 36,
+      "diff_cells": 6
+    },
+    "calendars": {
+      "rows_source": 3,
+      "rows_target": 4,
+      "columns_source": 18,
+      "columns_target": 18,
+      "cells_source": 54,
+      "cells_target": 72,
+      "diff_cells": 27
+    },
+    "resources": {
+      "rows_source": 2,
+      "rows_target": 2,
+      "columns_source": 9,
+      "columns_target": 9,
+      "cells_source": 18,
+      "cells_target": 18,
+      "diff_cells": 0
+    },
+    "wbs": {
+      "rows_source": 4,
+      "rows_target": 4,
+      "columns_source": 5,
+      "columns_target": 5,
+      "cells_source": 20,
+      "cells_target": 20,
+      "diff_cells": 4
+    },
+    "activities": {
+      "rows_source": 7,
+      "rows_target": 7,
+      "columns_source": 10,
+      "columns_target": 10,
+      "cells_source": 70,
+      "cells_target": 70,
+      "diff_cells": 0
+    },
+    "assignments": {
+      "rows_source": 1,
+      "rows_target": 1,
+      "columns_source": 13,
+      "columns_target": 13,
+      "cells_source": 13,
+      "cells_target": 13,
+      "diff_cells": 0
+    },
+    "costs": {
+      "rows_source": 1,
+      "rows_target": 1,
+      "columns_source": 11,
+      "columns_target": 11,
+      "cells_source": 11,
+      "cells_target": 11,
+      "diff_cells": 0
+    },
+    "relationships": {
+      "rows_source": 7,
+      "rows_target": 7,
+      "columns_source": 6,
+      "columns_target": 6,
+      "cells_source": 42,
+      "cells_target": 42,
+      "diff_cells": 0
+    },
+    "risks": {
+      "rows_source": 1,
+      "rows_target": 1,
+      "columns_source": 11,
+      "columns_target": 11,
+      "cells_source": 11,
+      "cells_target": 11,
+      "diff_cells": 0
+    },
+    "manifest": {
+      "rows_source": 17,
+      "rows_target": 17,
+      "columns_source": 7,
+      "columns_target": 7,
+      "cells_source": 119,
+      "cells_target": 119,
+      "diff_cells": 2
+    }
+  },
+  "diff_cells": [
+    {
+      "sheet": "project",
+      "row": 2,
+      "col": 1,
+      "source": "preview-nse-02",
+      "target": "e2e-wb-tgt"
+    },
+    {
+      "sheet": "project",
+      "row": 2,
+      "col": 2,
+      "source": "نوسازی سامانه شرقی",
+      "target": "E2E Workbook Target 11-Dec-2026"
+    },
+    {
+      "sheet": "project",
+      "row": 2,
+      "col": 4,
+      "source": "2027-02-02 00:00:00",
+      "target": ""
+    },
+    {
+      "sheet": "project",
+      "row": 2,
+      "col": 5,
+      "source": "jalali",
+      "target": "gregorian"
+    },
+    {
+      "sheet": "project",
+      "row": 2,
+      "col": 6,
+      "source": "CUBI-NSE-CAL",
+      "target": ""
+    },
+    {
+      "sheet": "project",
+      "row": 2,
+      "col": 8,
+      "source": "industrial",
+      "target": ""
+    },
+    {
+      "sheet": "calendars",
+      "row": 2,
+      "col": 1,
+      "source": "CUBI-NSE-CAL",
+      "target": "CUBI-E2E-WB-TGT-DD6C1966-CAL"
+    },
+    {
+      "sheet": "calendars",
+      "row": 2,
+      "col": 3,
+      "source": "NSE Sat-Wed (Jalali)",
+      "target": "Project working calendar (Mon-Fri)"
+    },
+    {
+      "sheet": "calendars",
+      "row": 2,
+      "col": 9,
+      "source": "jalali",
+      "target": "gregorian"
+    },
+    {
+      "sheet": "calendars",
+      "row": 2,
+      "col": 10,
+      "source": "[0,1,2,5,6]",
+      "target": "[0,1,2,3,4]"
+    },
+    {
+      "sheet": "calendars",
+      "row": 2,
+      "col": 11,
+      "source": "[\"2027-02-08\"]",
+      "target": "[]"
+    },
+    {
+      "sheet": "calendars",
+      "row": 3,
+      "col": 1,
+      "source": "CUBI-NSE-CAL-TIME",
+      "target": "CUBI-NSE-CAL"
+    },
+    {
+      "sheet": "calendars",
+      "row": 3,
+      "col": 3,
+      "source": "NSE Sat-Wed (Jalali) split shifts",
+      "target": "NSE Sat-Wed (Jalali)"
+    },
+    {
+      "sheet": "calendars",
+      "row": 3,
+      "col": 4,
+      "source": "working-time",
+      "target": "working-day"
+    },
+    {
+      "sheet": "calendars",
+      "row": 3,
+      "col": 12,
+      "source": "{\"0\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"1\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"2\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"5\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]],\"6\":[[\"08:00:00\",\"12:00:00\"],[\"13:00:00\",\"17:00:00\"]]}",
+      "target": "{}"
+    },
+    {
+      "sheet": "calendars",
+      "row": 4,
+      "col": 1,
+      "source": null,
+      "target": "CUBI-NSE-CAL-TIME"
+    },
+    {
+      "sheet": "calendars",
+      "row": 4,
+      "col": 2,
+      "source": null,
+      "target": "1"
+    },
+    {
+      "sheet": "calendars",
+      "row": 4,
+      "col": 3,
+      "source": null,
+      "target": "NSE Sat-Wed (Jalali) split shifts"
+    },
+    {
+      "sheet": "calendars",
+      "row": 4,
+      "col": 4,
+      "source": null,
+      "target": "working-time"
+    },
+    {
+      "sheet": "calendars",
+      "row": 4,
+      "col": 5,
+      "source": null,
+      "target": "project"
+    },
+    {
+      "sheet": "wbs",
+      "row": 2,
+      "col": 4,
+      "source": "WBS-NSE-ROOT",
+      "target": "WBS-e2e-wb-tgt"
+    },
+    {
+      "sheet": "wbs",
+      "row": 3,
+      "col": 4,
+      "source": "WBS-NSE-ROOT",
+      "target": "WBS-e2e-wb-tgt"
+    },
+    {
+      "sheet": "wbs",
+      "row": 4,
+      "col": 1,
+      "source": "WBS-NSE-ROOT",
+      "target": "WBS-e2e-wb-tgt"
+    },
+    {
+      "sheet": "wbs",
+      "row": 4,
+      "col": 3,
+      "source": "نوسازی سامانه شرقی",
+      "target": "E2E Workbook Target 11-Dec-2026"
+    },
+    {
+      "sheet": "manifest",
+      "row": 2,
+      "col": 7,
+      "source": "project_revision=2",
+      "target": "project_revision=0"
+    },
+    {
+      "sheet": "manifest",
+      "row": 4,
+      "col": 5,
+      "source": "2",
+      "target": "3"
+    }
+  ],
+  "key_columns": {
+    "calendars": {
+      "header": [
+        "calendar_id",
+        "calendar_version",
+        "name",
+        "kind",
+        "calendar_type",
+        "base_calendar_id",
+        "base_calendar_version",
+        "definition_present",
+        "system",
+        "working_weekdays",
+        "holidays",
+        "daily_intervals",
+        "hours_per_day",
+        "hours_per_week",
+        "hours_per_month",
+        "hours_per_year",
+        "exceptions",
+        "work_hours"
+      ],
+      "source_ids": [
+        "CUBI-NSE-CAL",
+        "CUBI-NSE-CAL-TIME"
+      ],
+      "target_ids": [
+        "CUBI-E2E-WB-TGT-DD6C1966-CAL",
+        "CUBI-NSE-CAL",
+        "CUBI-NSE-CAL-TIME"
+      ]
+    },
+    "resources": {
+      "header": [
+        "resource_id",
+        "name",
+        "resource_type",
+        "parent_resource_id",
+        "calendar_id",
+        "default_units_per_time",
+        "unit_of_measure",
+        "email",
+        "is_active"
+      ],
+      "source_ids": [
+        "NSE-DESIGN-TEAM"
+      ],
+      "target_ids": [
+        "NSE-DESIGN-TEAM"
+      ]
+    },
+    "wbs": {
+      "header": [
+        "wbs_id",
+        "code",
+        "name",
+        "parent_wbs_id",
+        "sequence_number"
+      ],
+      "source_ids": [
+        "WBS-NSE-DESIGN",
+        "WBS-NSE-PROC",
+        "WBS-NSE-ROOT"
+      ],
+      "target_ids": [
+        "WBS-NSE-DESIGN",
+        "WBS-NSE-PROC",
+        "WBS-e2e-wb-tgt"
+      ]
+    },
+    "activities": {
+      "header": [
+        "activity_id",
+        "name",
+        "activity_type",
+        "status",
+        "actual_start",
+        "expected_finish",
+        "duration_value",
+        "duration_unit",
+        "percent_complete",
+        "wbs_id"
+      ],
+      "source_ids": [
+        "N100",
+        "N110",
+        "N120",
+        "N130",
+        "N140",
+        "N150"
+      ],
+      "target_ids": [
+        "N100",
+        "N110",
+        "N120",
+        "N130",
+        "N140",
+        "N150"
+      ]
+    },
+    "assignments": {
+      "header": [
+        "assignment_id",
+        "activity_id",
+        "resource_id",
+        "role_id",
+        "units",
+        "actual_units",
+        "remaining_units",
+        "planned_cost",
+        "actual_cost",
+        "remaining_cost",
+        "unit",
+        "currency",
+        "calendar_id"
+      ],
+      "source_ids": [],
+      "target_ids": []
+    },
+    "costs": {
+      "header": [
+        "expense_id",
+        "name",
+        "category",
+        "activity_id",
+        "wbs_id",
+        "expense_date",
+        "planned_cost",
+        "actual_cost",
+        "remaining_cost",
+        "currency",
+        "note"
+      ],
+      "source_ids": [],
+      "target_ids": []
+    },
+    "relationships": {
+      "header": [
+        "relationship_id",
+        "predecessor_id",
+        "successor_id",
+        "relationship_type",
+        "lag_value",
+        "lag_unit"
+      ],
+      "source_ids": [
+        "REL-NSE-100",
+        "REL-NSE-110",
+        "REL-NSE-120",
+        "REL-NSE-130",
+        "REL-NSE-140",
+        "REL-NSE-150"
+      ],
+      "target_ids": [
+        "REL-NSE-100",
+        "REL-NSE-110",
+        "REL-NSE-120",
+        "REL-NSE-130",
+        "REL-NSE-140",
+        "REL-NSE-150"
+      ]
+    }
+  }
+}

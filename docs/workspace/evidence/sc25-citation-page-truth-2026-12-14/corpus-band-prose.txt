@@ -1,0 +1,26 @@
+=== footers near the bands this unit cites ===
+  footer l15392 -> Page 19 of 61
+  footer l15450 -> Page 20 of 61
+  footer l15501 -> Page 21 of 61
+  footer l15554 -> Page 22 of 61
+  footer l15610 -> Page 23 of 61
+
+  band 15355 -> pages [19] (sizes [61])
+  band 15418-15424 -> pages [20] (sizes [61])
+  band 15450 -> pages [20] (sizes [61])
+  band 15467-15468 -> pages [21] (sizes [61])
+  band 15492-15493 -> pages [21] (sizes [61])
+  band 15508-15509 -> pages [22] (sizes [61])
+  band 15542 -> pages [22] (sizes [61])
+  band 15544 -> pages [22] (sizes [61])
+  band 15563-15566 -> pages [23] (sizes [61])
+  band 33857 -> pages [113] (sizes [187])
+  band 33870 -> pages [113] (sizes [187])
+
+=== the sentences this unit must place ===
+  'assigning it to the appropriate OBS' -> l15621=p24/61@footer l15665
+  'appropriate OBS' -> l15621=p24/61@footer l15665, l23270=p6/31@footer l23279, l35910=p153/187@footer l35931
+  'Scheduling related date fields are not shown' -> l15698=p25/61@footer l15718
+  'The resources will not be updated' -> l15690=p25/61@footer l15718
+  'duplicate records for resources' -> l15689=p25/61@footer l15718
+  'displaying the name of the Project ID in the Source Project field' -> NOT FOUND

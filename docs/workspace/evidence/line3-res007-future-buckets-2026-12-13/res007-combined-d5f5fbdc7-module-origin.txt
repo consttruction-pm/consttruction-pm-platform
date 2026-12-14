@@ -1,0 +1,9 @@
+RES-007 module origin proof — head d5f5fbdc7
+ran_utc=2026-12-13T21:04:36Z
+CWD=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007
+PYTHONPATH=C:/Users/SAAM FF/Documents/GitHub/cubi-line3-res007/src
+MODULE_ORIGIN_construction_pm.resources.future_periods=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\src\construction_pm\resources\future_periods.py
+MODULE_ORIGIN_construction_pm.p6_resource_write_api=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\src\construction_pm\p6_resource_write_api.py
+MODULE_ORIGIN_construction_pm.p6_resource_read_api=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\src\construction_pm\p6_resource_read_api.py
+MODULE_ORIGIN_construction_pm.http.project_lifecycle_routes=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\src\construction_pm\http\project_lifecycle_routes.py
+MODULE_ORIGIN_construction_pm.privilege_gates=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\src\construction_pm\privilege_gates.py

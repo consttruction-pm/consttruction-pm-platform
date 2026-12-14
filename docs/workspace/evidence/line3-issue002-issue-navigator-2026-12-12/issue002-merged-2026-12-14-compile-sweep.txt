@@ -1,0 +1,5 @@
+ISSUE-002 compile() sweep — head f643a3fd7 (base de337f608, two-dot so the merge's files count)
+ran_utc=2026-12-13T22:57:43Z
+PY_FILES_TOUCHED=45
+COMPILE_SCANNED=45 COMPILE_FAILED=0
+COMPILE_EXIT=0

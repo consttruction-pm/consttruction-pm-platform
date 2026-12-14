@@ -188,6 +188,13 @@ def test_postgres_resource_period_write_api_round_trips_through_read_api() -> No
                 "period_start": "2026-10-01",
                 "units": Decimal("4.25"),
                 "cost": Decimal("425.50"),
+                # RES-007 (row 123) extends the period DTO with the Remaining
+                # (Early) series and the bucket origin: a period written without
+                # them round-trips as absent remaining and the reference-arrival
+                # origin, exactly as the write API stored it.
+                "remaining_units": None,
+                "remaining_cost": None,
+                "origin": "IMPORTED",
             },
         }
 

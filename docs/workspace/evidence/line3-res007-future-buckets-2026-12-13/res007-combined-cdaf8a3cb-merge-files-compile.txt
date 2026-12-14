@@ -1,0 +1,22 @@
+RES-007 merge-touched Python files compile() sweep — combined head cdaf8a3cb
+merge commit cdaf8a3cb = 0ad738898 + origin/main f6f71a908; the branch-delta sweep covers the branch's own 8 files, this one covers the 8 files the merge itself introduced:
+docs/workspace/evidence/sc22-citation-pairing-2026-12-13/check-anchor-widening.py
+docs/workspace/evidence/sc22-citation-pairing-2026-12-13/check-controls-mutation.py
+docs/workspace/evidence/sc22-citation-pairing-2026-12-13/check-pairing-controls.py
+docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py
+docs/workspace/evidence/sc22-citation-pairing-2026-12-13/probe-anchor-gap.py
+docs/workspace/evidence/sc22-citation-pairing-2026-12-13/probe-row-trace.py
+scripts/generate_master_page_matrices.py
+tests/p6/test_public_page_proof_parity.py
+---
+OK docs/workspace/evidence/sc22-citation-pairing-2026-12-13/check-anchor-widening.py
+OK docs/workspace/evidence/sc22-citation-pairing-2026-12-13/check-controls-mutation.py
+OK docs/workspace/evidence/sc22-citation-pairing-2026-12-13/check-pairing-controls.py
+OK docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py
+OK docs/workspace/evidence/sc22-citation-pairing-2026-12-13/probe-anchor-gap.py
+OK docs/workspace/evidence/sc22-citation-pairing-2026-12-13/probe-row-trace.py
+OK scripts/generate_master_page_matrices.py
+OK tests/p6/test_public_page_proof_parity.py
+MERGE_FILES_COMPILE_SCANNED 8 FAILED 0
+MERGE_FILES_COMPILE_EXIT=0
+ended_utc=2026-12-13T23:45:09Z

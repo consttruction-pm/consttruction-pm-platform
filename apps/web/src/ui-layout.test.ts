@@ -93,3 +93,20 @@ test("print layout is explicitly sized for A4 landscape project controls output"
   assert.ok(printCss.includes(".cp-gantt-board"));
   assert.ok(printCss.includes("overflow: visible"));
 });
+
+test("the preview banner reservation is a screen rule, so the print box hugs its content", () => {
+  // CB-30's S14 judges the Footer tab's single-sheet band on the printed sheet it lands on. The band
+  // is in the flow, so it hangs from the shell box; when this reservation beat
+  // `@media print { .cp-p6 { height: auto; } }` on specificity and pinned the box at viewport height,
+  // the box's content painted onto the next sheet while the band was laid out at the box's edge and
+  // printed on the first one. The reservation keeps the screen bars clear of the banner and must not
+  // survive into print.
+  const selector = "body:has(#cubi-preview-banner) .cp-p6";
+  assert.equal(css.split(selector).length - 1, 1, "the .cp-p6 banner reservation must appear exactly once");
+  assert.match(
+    css,
+    /@media screen \{\s*body:has\(#cubi-preview-banner\) \.cp-p6 \{\s*height: calc\(100vh - 46px\);\s*\}\s*\}/,
+  );
+  // The print block owns the box now and has to release it.
+  assert.match(css, /@media print \{[^]*?\.cp-p6 \{ height: auto; overflow: visible; \}/);
+});

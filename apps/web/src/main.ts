@@ -82,6 +82,11 @@ import { applyActivityFilterState, createActivityFilterDateContext } from "./wor
 import { fitGanttScale } from "./workspace-gantt.js";
 import { renderWorkspaceStartup } from "./workspace-startup.js";
 import {
+  buildResourceChoices,
+  loadResourceDictionary,
+  type ResourceDictionaryEntry,
+} from "./resource-dictionary.js";
+import {
   getBootstrapLabels,
   getBootstrapErrorCopy,
   isSessionBootstrapError,
@@ -104,8 +109,12 @@ import {
 } from "./workspace-shortcut-preferences.js";
 import {
   applyPageSetup,
+  applyPageSetupBands,
   readPageSetup,
   writePageSetup,
+  type PageSetup,
+  type PageSetupBandValues,
+  type PageSetupTab,
 } from "./workspace-page-setup.js";
 import {
   defaultScheduleCheckSettings,
@@ -254,6 +263,7 @@ import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
+import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
 // UTIL-002c: File > Check Out / File > Check In (Help v26 pages.txt:2832 and :2849) open the Ch.13
@@ -273,7 +283,7 @@ import {
   type FindHit,
 } from "./workspace-find.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
-import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
+import { mountWorkspaceIssuesPage, requestIssueReveal } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
 import { loadBaselineActivityDates, loadBaselines, loadScheduleDataDate, mountWorkspaceCostPage, type BaselineRecord } from "./workspace-cost.js";
 import { readProfileOptions } from "./workspace-profile-options.js";
@@ -452,6 +462,17 @@ let activeProjectSummaryProjectId: string | null = null;
 let activeCostAccounts: CostAccountOption[] = [];
 let activeCostAccountsProjectId: string | null = null;
 const activeCostAccountsInflight = new Set<string>();
+/**
+ * RES-006: the project's resource master, read once per project from the same
+ * register the assignment panel uses. Ch. 5 printed p. 25 offers "Choose a
+ * resource, then click Select.", so the activity editor presents stored
+ * resources rather than free text, and a failed read leaves the stored id
+ * visible instead of inventing alternatives.
+ */
+let activeResourceDictionary: readonly ResourceDictionaryEntry[] = [];
+let activeResourceDictionaryProjectId: string | null = null;
+let activeResourceDictionaryError: string | null = null;
+const activeResourceDictionaryInflight = new Set<string>();
 /** Data Date published by the open project's schedule settings, never guessed. */
 let activeProjectDataDate: string | null = null;
 let activeProjectDataDateProjectId: string | null = null;
@@ -507,7 +528,51 @@ function currentPageSetup(projectId: string) {
 function storePageSetup(projectId: string, setup: ReturnType<typeof currentPageSetup>) {
   writePageSetup(activeWorkspaceUserId, projectId, setup);
   applyPageSetup(setup);
+  printedBandSetup = setup;
 }
+/**
+ * CB-30: the values Help's Header/Footer bands print ("Define Header: Select the subject area for
+ * each header section", pages.txt:32473). They are resolved by the render pass, which is the only
+ * place that holds the project label, the layout name and the data date together, and an unresolved
+ * subject prints as an empty section rather than as a guess.
+ */
+let printedBandSetup: PageSetup | null = null;
+let printedBandValues: PageSetupBandValues = {};
+let printedBandFingerprint = "";
+
+function printedDateValue(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * Writes the two bands into the document body. They live outside the shell host on purpose:
+ * renderDesktopShell replaces host.innerHTML, which is the CB-29 defect class, and a band inside that
+ * host would disappear from the sheet mid-repaint. Re-applying is keyed on the contract and the
+ * resolved values, so a render that changes neither touches no node.
+ */
+function applyPrintedBands(setup: PageSetup, values: PageSetupBandValues): void {
+  printedBandSetup = setup;
+  printedBandValues = { ...printedBandValues, ...values };
+  const fingerprint = JSON.stringify([setup.header ?? null, setup.footer ?? null, printedBandValues]);
+  if (fingerprint === printedBandFingerprint) return;
+  printedBandFingerprint = fingerprint;
+  applyPageSetupBands(setup, typeof document === "undefined" ? null : document, printedBandValues);
+}
+
+/** File > Print refreshes only the print date: a session kept open past midnight prints the day the sheet came out. */
+function refreshPrintedBandDate(): void {
+  if (!printedBandSetup) return;
+  if (printedBandValues["printed-date"] === printedDateValue()) return;
+  applyPrintedBands(printedBandSetup, { "printed-date": printedDateValue() });
+}
+/**
+ * Which Page Setup tab is showing (Help p.111 gives the dialog a tab strip). Session-only like the
+ * Check Schedule tab: the paper is stored, but where the user was standing in the dialog is not a
+ * print contract.
+ */
+let pageSetupTab: PageSetupTab = "page";
 /**
  * Tools > Check Schedule (Help p.34): the parameter sheet persists like Page
  * Setup, but the produced report is a session artefact - it belongs to one
@@ -2844,21 +2909,28 @@ function renderApp(
    * window's own selection handler runs.
    */
   const revealFindHit = (menu: WorkspaceMenuKey, hit: FindHit): void => {
+    // Each paint installs its own closures over the state it rendered, so the `state` this function
+    // captured is the state as of *that* paint. A jump from the Issue Navigator renders once to
+    // activate the destination window and then calls here; rebuilding from the captured state would
+    // paint the selection onto the previous window and undo the switch it just made. The last
+    // rendered state is the one that carries the active window, and the row ids a hit names come
+    // from the same model, so it is also the right source for the membership check below.
+    const base = currentWorkspaceState ?? state;
     if (hit.key.startsWith("activity:")) {
       const activityId = hit.key.slice("activity:".length);
       // selectActivity throws on an id the model no longer has; a hit gathered moments ago can still be
       // stale if the schedule reloaded, and a stale Find must do nothing rather than break the shell.
-      if (!state.activities.some((activity) => activity.id === activityId)) return;
+      if (!base.activities.some((activity) => activity.id === activityId)) return;
       pendingDesktopFocusSelector = `#cp-activity-grid tbody tr[data-activity-id="${activityId}"]`;
       expandBandsForActivity(activityId);
-      renderApp(container, selectActivity(state, activityId), persistence);
+      renderApp(container, selectActivity(base, activityId), persistence);
       focusActivityRow(container, activityId);
       return;
     }
     if (hit.key.startsWith("wbs:")) {
       const wbsId = hit.key.slice("wbs:".length);
       pendingDesktopFocusSelector = `[data-wbs-id="${wbsId}"]`;
-      renderApp(container, selectWbs(state, wbsId), persistence);
+      renderApp(container, selectWbs(base, wbsId), persistence);
       return;
     }
     if (!hit.key.startsWith("row:")) return;
@@ -3045,6 +3117,9 @@ function renderApp(
         return;
       }
       case "file.print":
+        // Help's Print Preview prints what the Page Setup dialog authored, including the bands, so
+        // the print-dated subject is resolved at the moment the sheet comes out.
+        refreshPrintedBandDate();
         window.print();
         return;
       case "help.documentation":
@@ -3804,6 +3879,42 @@ function renderApp(
         });
         return;
       }
+      case "tools.issue-navigation": {
+        // Help v26 Ch.6 "Use the issue navigator" (pages.txt:16700-16701, footer Page 43 of 61) and the
+        // window reference (pages.txt:32776-32789, footer Page 92 of 187): one window lists the open
+        // issues of the projects the session can reach,
+        // the user selects a row, and the window's buttons "display the selected issue's details" in
+        // the window that owns them — in that issue's own project. So the read is
+        // /api/p6/issue-navigator, which decides per project what was scanned and what it could not
+        // read; nothing here re-derives which issues count as open. A row in another project runs the
+        // same canonical switch the project tab strip performs, and the destination register is told
+        // which record to land on, because Help's jump is to the issue and not to the window.
+        mountWorkspaceIssueNavigatorDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          projects: currentBootstrap?.openableProjects() ?? [],
+          onJump: (target, row) => {
+            const menu: WorkspaceMenuKey = target === "issues"
+              ? "issues"
+              : target === "wbs" ? "wbs" : "schedule";
+            const sameProject = row.project_id === state.context.project_id;
+            if (target === "issues") requestIssueReveal(row.project_id, row.issue.issueId);
+            if (!sameProject) {
+              switchProjectTab(row.project_id, menu);
+              return;
+            }
+            activateWindow(menu);
+            if (target === "issues") return;
+            // Inside the open project the shell can resolve the row the issue points at, the same
+            // way Find does; across projects the destination window opens and the user selects it.
+            revealFindHit(menu, target === "wbs"
+              ? { key: `wbs:${row.issue.wbsId}`, label: row.issue.wbsId ?? "", detail: row.issue.issueId }
+              : { key: `activity:${row.issue.activityId}`, label: row.issue.activityId ?? "", detail: row.issue.issueId });
+          },
+        });
+        return;
+      }
       case "tools.global-change": {
         // Help v26 Ch.11: Tools > Global Change opens the specification register. The
         // register's own /catalogue response decides which fields and operators the window
@@ -3852,6 +3963,24 @@ function renderApp(
     layout: layoutDisplayName(state.p6Layout, state.locale),
     filter: state.activityFilter.trim() || t("All Activities", "همهٔ فعالیت‌ها"),
   };
+  // CB-30: the stored paper contract and the printed bands. The contract is what currentPageSetup
+  // reads and the dialog writes; the band nodes are written here because only this pass holds the
+  // values they print. A subject the session has not resolved is left empty, so the sheet says
+  // nothing rather than the placeholder the chrome shows.
+  const pageSetup = currentPageSetup(state.context.project_id);
+  const bandText = (value: string | null | undefined): string => {
+    const text = (value ?? "").trim();
+    return text === "—" ? "" : text;
+  };
+  applyPrintedBands(pageSetup, {
+    "project-name": bandText(chromeProject.name),
+    "project-id": bandText(state.context.project_id),
+    "layout-name": bandText(chromeProject.layout),
+    "data-date": bandText(projectDataDate),
+    "baseline-name": bandText(chromeProject.baseline),
+    "user-name": bandText(activeWorkspaceUserId),
+    "printed-date": printedDateValue(),
+  });
   const chromeLayout = {
     groupBy: state.activityGroupBy,
     ganttScale: state.ganttScale,
@@ -4961,7 +5090,8 @@ function renderApp(
       // Help p.66 Page Setup: the printed paper is a per-user, per-project choice.
       // Reading it here also re-applies the rules, so a restored session prints the
       // way the dialog last left it even when the user never opens it again.
-      pageSetup: currentPageSetup(state.context.project_id),
+      pageSetup,
+      pageSetupTab,
       // Tools > Check Schedule (Help p.34): the sheet is per user and project;
       // the report is this session's, produced by the real schedule engine.
       scheduleCheck: (() => {
@@ -5011,11 +5141,19 @@ function renderApp(
       onLayoutOptions: applyLayoutOptions,
       // Page Setup is browser-local too: store the paper contract, write the @page
       // rules the print pass reads, then re-render so the dialog reopens with the
-      // values the user just applied.
-      onPageSetup: (setup) => {
+      // values the user just applied. Help p.111 "Apply: Click to see your selections
+      // without closing this dialog box" adds one more step: the rules are re-applied
+      // after this render, because a fit-to-pages number measured before the surface was
+      // rebuilt measures the page the user has just changed.
+      // The reopen belongs to Apply alone. The shell closes the dialog before it notifies for every
+      // other button, so reopening here undid OK: the press applied the contract and the dialog was
+      // on screen again in the same tick, which is why OK looked ineffective.
+      onPageSetup: (setup, tab, keepOpen) => {
+        pageSetupTab = tab ?? pageSetupTab;
         storePageSetup(state.context.project_id, setup);
         renderAppPreservingDrafts(container, state, persistence);
-        openDesktopDialog(desktopHost, "page-setup");
+        applyPageSetup(setup);
+        if (keepOpen) openDesktopDialog(desktopHost, "page-setup");
       },
       /**
        * Tools > Check Schedule. "run" saves the sheet, runs the authoritative
@@ -6055,6 +6193,7 @@ function renderApp(
             cost_account_id?: string | null;
             suspend_date?: string | null;
             resume_date?: string | null;
+            primary_resource_id?: string | null;
             record_revision: number;
           };
         }>(`/api/projects/${encodeURIComponent(state.context.project_id)}/p6/activities/${encodeURIComponent(activityId)}`, state.context);
@@ -6157,6 +6296,44 @@ function renderApp(
         costAccountSelect.value = activity.cost_account_id ?? "";
         costAccountLabel.append(costAccountSelect);
         form.append(costAccountLabel);
+        // RES-006: Ch. 5 printed pages 25-26 of 68 (PDF 219-220) set the Primary Resource
+        // on the activity's own General tab, and Ch. 14 printed page 153 of 187 (PDF 674)
+        // lists "the ID of each resource in your
+        // organization", so the editor offers register entries and never free text. The
+        // stored id is kept selectable even when the register read failed or the resource
+        // is inactive, so opening the editor cannot silently drop the reference; the
+        // empty choice is the symmetric clear the route already implements.
+        const primaryResourceLabel = document.createElement("label");
+        primaryResourceLabel.append(document.createTextNode(t("Primary resource", "منبع اصلی") + " "));
+        const primaryResourceSelect = document.createElement("select");
+        primaryResourceSelect.name = "primary_resource_id";
+        const storedPrimaryResource = activity.primary_resource_id ?? "";
+        const noResourceOption = document.createElement("option");
+        noResourceOption.value = "";
+        noResourceOption.textContent = t("No primary resource", "بدون منبع اصلی");
+        primaryResourceSelect.append(noResourceOption);
+        const dictionaryChoices = activeResourceDictionaryProjectId === state.context.project_id
+          ? buildResourceChoices(activeResourceDictionary, storedPrimaryResource)
+          : (storedPrimaryResource ? [{ resourceId: storedPrimaryResource, label: storedPrimaryResource, isActive: false }] : []);
+        for (const choice of dictionaryChoices) {
+          const option = document.createElement("option");
+          option.value = choice.resourceId;
+          option.textContent = choice.isActive
+            ? choice.label
+            : `${choice.label} — ${t("unavailable", "در دسترس نیست")}`;
+          option.selected = choice.resourceId === storedPrimaryResource;
+          primaryResourceSelect.append(option);
+        }
+        primaryResourceSelect.value = storedPrimaryResource;
+        primaryResourceLabel.append(primaryResourceSelect);
+        form.append(primaryResourceLabel);
+        if (activeResourceDictionaryProjectId === state.context.project_id && activeResourceDictionaryError) {
+          const notice = document.createElement("p");
+          notice.dataset.activityResourceNotice = "true";
+          notice.setAttribute("role", "status");
+          notice.textContent = `${t("Stored resources could not be read", "خواندن منابع ذخیره‌شده ناموفق بود")} (${activeResourceDictionaryError})`;
+          form.append(notice);
+        }
         // Help Ch. 6 *Updating Projects* > *Suspend or resume an activity's progress*,
         // printed page 16 of 61 (PDF page 278): "In the Status tab, enter a Suspend
         // date. When the activity resumes, enter a Resume date." The inputs are
@@ -6193,7 +6370,7 @@ function renderApp(
           try {
             if (!aiTransport.patch) throw new Error("PATCH_TRANSPORT_UNAVAILABLE");
             const updated = await aiTransport.patch<
-              { contract_version: string; expected_revision: number; name: string; duration_value: number; duration_unit: string; wbs_id: string; duration_type: string; cost_account_id: string | null; suspend_date: string | null; resume_date: string | null },
+              { contract_version: string; expected_revision: number; name: string; duration_value: number; duration_unit: string; wbs_id: string; duration_type: string; cost_account_id: string | null; suspend_date: string | null; resume_date: string | null; primary_resource_id: string | null },
               { activity: { activity_id: string } }
             >(`/api/projects/${encodeURIComponent(state.context.project_id)}/p6/activities/${encodeURIComponent(activity.activity_id)}`, {
               contract_version: "p6-activity-master-api.v1",
@@ -6206,6 +6383,7 @@ function renderApp(
               cost_account_id: costAccountSelect.value || null,
               suspend_date: suspendInput.value || null,
               resume_date: resumeInput.value || null,
+              primary_resource_id: primaryResourceSelect.value || null,
             }, state.context);
             if (!updated.ok) throw new Error(updated.error.code);
             // The edit is committed; the refreshed grid must not resurrect the
@@ -6912,6 +7090,32 @@ async function loadActiveCostAccounts(
 }
 
 /**
+ * Reads the project's resource master once per opened project so the activity
+ * editor's Primary Resource choices come from the register. A failure is kept as
+ * an error code and the editor still shows the stored id: the read model's rule is
+ * that an unavailable field is reported, not estimated.
+ */
+async function loadActiveResourceDictionary(
+  container: HTMLElement,
+  context: ProjectContext,
+): Promise<void> {
+  const projectId = context.project_id;
+  if (activeResourceDictionaryProjectId === projectId || activeResourceDictionaryInflight.has(projectId)) return;
+  activeResourceDictionaryInflight.add(projectId);
+  try {
+    const result = await loadResourceDictionary(new FetchApiTransport(window.location.origin), context);
+    const current = currentWorkspaceState;
+    if (!current || current.context.project_id !== projectId) return;
+    activeResourceDictionary = result.ok ? result.data : [];
+    activeResourceDictionaryError = result.ok ? null : result.error.code;
+    activeResourceDictionaryProjectId = projectId;
+    renderAppPreservingDrafts(container, current);
+  } finally {
+    activeResourceDictionaryInflight.delete(projectId);
+  }
+}
+
+/**
  * Reads the Data Date once per opened project from the schedule settings the
  * server owns. A missing or failed read leaves the Gantt without a Data Date
  * line instead of inventing a project reference date.
@@ -7217,6 +7421,11 @@ function renderBootstrapState(
       activeCostAccounts = [];
       activeCostAccountsProjectId = null;
     }
+    if (activeResourceDictionaryProjectId !== state.context.project_id) {
+      activeResourceDictionary = [];
+      activeResourceDictionaryProjectId = null;
+      activeResourceDictionaryError = null;
+    }
     if (activeProjectDataDateProjectId !== state.context.project_id) {
       activeProjectDataDate = null;
       activeProjectDataDateProjectId = null;
@@ -7249,6 +7458,7 @@ function renderBootstrapState(
     renderApp(container, applyRememberedMenu(state.workspace));
     void loadActiveProjectSummary(container, bootstrap, state.context.project_id);
     void loadActiveCostAccounts(container, bootstrap, state.context.project_id);
+    void loadActiveResourceDictionary(container, state.context);
     void loadActiveProjectDataDate(container, state.context);
     void loadActiveActivityDurationDefault(container, state.context);
     void loadActiveProjectBaseline(container, state.context);

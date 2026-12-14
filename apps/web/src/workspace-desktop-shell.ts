@@ -4,10 +4,12 @@ import type { WorkspaceTheme } from "./workspace-theme.js";
 import { renderTitleBar, type ChromeLayoutState, type ChromeProjectContext } from "./workspace-chrome.js";
 import {
   DEFAULT_PAGE_SETUP,
+  isPageSetupTab,
   readPageSetupForm,
   type PageSetup,
+  type PageSetupTab,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
   defaultScheduleCheckSettings,
   isScheduleCheckTab,
@@ -213,6 +215,13 @@ export type DesktopCommand =
   // p6-update-progress.v1 (workspace-update-progress.ts), so the chord Alt-T, U runs this command
   // rather than opening the window that stood in for the surface before it existed.
   | "tools.update-progress"
+  // Help v26 Ch.6 "Use the issue navigator" (pages.txt:16700, footer Page 43 of 61) opens a window
+  // of its own from Tools, and the dialog reference (pages.txt:32776-32789, Page 92 of 187) makes it
+  // the place that "Lists open issues (and associated details)" so a selected issue can be jumped to.
+  // CUBI ships that window over p6-issue-navigator.v1 (workspace-issue-navigator.ts), so Alt-T, I runs
+  // this command instead of switching to the single-project Issues register, which is where the row
+  // went while no navigator existed.
+  | "tools.issue-navigation"
   // Help v26 Ch.11 ("Choose Tools, Global Change"; Alt-T, G on the hot-key page) opens the
   // specification register. CUBI's register is the server family mounted at
   // /p6/global-change-definitions, so this command opens that window rather than a one-shot
@@ -462,6 +471,8 @@ export type DesktopShellState = {
    * `@page` style the browser print pass reads.
    */
   pageSetup?: PageSetup;
+  /** Page Setup tab showing (Help p.111 tab strip); defaults to the Page tab. */
+  pageSetupTab?: PageSetupTab;
   /**
    * Tools > Check Schedule sheet state (Help p.34): the parameters the user
    * configured, the projects usable as a source, and the last report the host
@@ -505,8 +516,14 @@ export type DesktopShellHandlers = {
   onProjectTabClose?: (projectId: string) => void;
   onCommand: (command: DesktopCommand) => void;
   onLayoutOptions?: (patch: DesktopLayoutPatch) => void;
-  /** Page Setup form applied: the host stores it and re-applies the print rules. */
-  onPageSetup?: (setup: PageSetup) => void;
+  /**
+   * Page Setup form applied: the host stores it and re-applies the print rules. `tab` is which tab
+   * of Help's dialog was showing, so Apply keeps the user where they were working; `null` means the
+   * form carried no tab field. `keepOpen` is Help's button split - only Apply keeps the dialog on
+   * screen (pages.txt:33756, "see your selections without closing this dialog box"), so OK applies
+   * and stays closed.
+   */
+  onPageSetup?: (setup: PageSetup, tab: PageSetupTab | null, keepOpen: boolean) => void;
   /**
    * Check Schedule submit. `action` is the pressed button's value: "run" runs
    * the analysis, "save" stores the sheet, "default" resets it, "copy" loads
@@ -1537,7 +1554,13 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // named, so this row opens for everyone the way chunk 482 describes.
         { id: "tools.global-change", label: { en: "Global Change…", fa: "تغییر سراسری…" }, command: "tools.global-change" },
         { id: "tools.monitor-thresholds", label: { en: "Monitor Thresholds…", fa: "پایش آستانه‌ها…" }, window: "thresholds" },
-        { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, window: "issues" },
+        // Help v26 calls this row Issue Navigation on the hot-key page (pages.txt:2186, Page 16 of 93,
+        // Alt-T, I) and Issue Navigator in the task text (pages.txt:16700) and the dialog reference
+        // (pages.txt:32776). It is one window over the issues of every project the session can reach,
+        // whose buttons then navigate to the selected issue's details, and this row runs that window
+        // (workspace-issue-navigator.ts over p6-issue-navigator.v1) instead of switching to the current
+        // project's register, which covered only one project.
+        { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, command: "tools.issue-navigation" },
         separator("tools.sep1"),
         { id: "tools.forms", label: { en: "Forms & Workflows…", fa: "فرم‌ها و گردش‌کار…" }, command: "forms.open" },
         // The Tools row runs the same command as Edit > Find, and Help's Find searches "a value you
@@ -2209,6 +2232,37 @@ export function renderDesktopShell(
   // notifying the host (the same boundary that keeps the wizard's reopen from recursing).
   const openBeforeRender = host.querySelector<HTMLDialogElement>("dialog[data-desktop-dialog][open]");
   const openNameBeforeRender = openBeforeRender?.dataset.desktopDialog ?? null;
+  // The node that is on screen right now, when this render is a background one. Written after the
+  // new markup is in place, by swapping this node back over the copy the render just made.
+  const carriedDialog = openBeforeRender
+    && userDrivenDispatches === 0
+    && DIALOGS_CARRIED_ACROSS_RENDERS.has(openNameBeforeRender ?? "")
+    && typeof document !== "undefined"
+    ? openBeforeRender
+    : null;
+  const carriedFocus = (() => {
+    if (!carriedDialog) return null;
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || !carriedDialog.contains(active)) return null;
+    // Only a text control carries a caret; a button or a select simply gets its focus back.
+    const field = active as Partial<HTMLInputElement>;
+    return {
+      element: active,
+      field,
+      start: typeof field.selectionStart === "number" ? field.selectionStart : null,
+      end: typeof field.selectionEnd === "number" ? field.selectionEnd : null,
+    };
+  })();
+  if (carriedDialog && pressesInCarriedDialog > 0) {
+    // A finger is down inside the dialog this render would rebuild. Writing now would take the pressed
+    // control out of the document, and Chrome then delivers the release without a click - the press
+    // reads as a dead button. The newest state is held and rendered once the gesture is over.
+    pendingShellRenders.set(host, { state, handlers });
+    pendingShellHosts.add(host);
+    noteShellRender(host, "deferred");
+    return;
+  }
+  pendingShellHosts.delete(host);
   const layout = state.layout ?? { groupBy: state.capabilities.groupByWbs ? "wbs" : "none", ganttScale: "day", showRelationships: true, density: "compact" };
   const chrome = {
     locale: state.locale,
@@ -2244,6 +2298,7 @@ export function renderDesktopShell(
     // Page Setup reopened after Apply must show the values it stored, not the
     // shipped defaults; the host owns the register but the shell renders it.
     pageSetup: state.pageSetup ?? DEFAULT_PAGE_SETUP,
+    pageSetupTab: state.pageSetupTab ?? "page",
     scheduleCheck: state.scheduleCheck ?? null,
     reportWizard: state.reportWizard ?? null,
     reportGroups: state.reportGroups ?? null,
@@ -2257,6 +2312,27 @@ export function renderDesktopShell(
   ${renderShortcutsDialog(state)}
   ${renderAboutDialog(state)}`;
   bindHost(host);
+  if (carriedDialog && openNameBeforeRender) {
+    // The node that stays on screen is the one this render just built. A modal dialog lives in the
+    // document's top layer, and an element taken out of the document does not go back into it, so
+    // putting the old node back would leave the page painting over the dialog - the witness saw
+    // exactly that as a control whose hit test came back with some other panel's paragraph.
+    // What carries is the content: the panels, the values typed into them, the scroll position, and
+    // the very nodes a pointer press already found, moved into the fresh dialog before it is shown.
+    const rebuilt = host.querySelector<HTMLDialogElement>(`dialog[data-desktop-dialog="${openNameBeforeRender}"]`);
+    if (rebuilt) {
+      const scrollTop = carriedDialog.scrollTop;
+      while (rebuilt.firstChild) rebuilt.removeChild(rebuilt.firstChild);
+      for (const child of [...carriedDialog.childNodes]) rebuilt.appendChild(child);
+      rebuilt.scrollTop = scrollTop;
+      if (carriedFocus) {
+        carriedFocus.element.focus();
+        if (carriedFocus.start !== null && carriedFocus.end !== null) {
+          carriedFocus.field.setSelectionRange?.(carriedFocus.start, carriedFocus.end);
+        }
+      }
+    }
+  }
   if (filterSnapshot) {
     const dialog = host.querySelector<HTMLDialogElement>('dialog[data-desktop-dialog="filters"]');
     if (dialog) {
@@ -2695,6 +2771,11 @@ function openDialog(
   // dialog under the same control names, and the browser hands the new inputs the values the user
   // last typed rather than the ones this render declared. The dialog is shown from its own markup.
   if (name === "chart-box-template") syncChartBoxInputs(dialog);
+  // Page Setup reads its own numbers off the controls that are on screen: the paper Width/Height
+  // and the margin sample are displays (Help pages.txt:33782-33783, :33109), and after a document
+  // reload the browser can hand the selects back holding something other than what this render
+  // declared, so the displays are recomputed from the live form rather than from stored state.
+  if (name === "page-setup") syncPageSetupReadouts(dialog);
 }
 
 /** Opens a layout dialog from another region (for example the Gantt command bar). */
@@ -2868,6 +2949,91 @@ function bindFullscreen(): void {
 }
 
 /**
+ * Counts the event dispatches a person caused. Dialog buttons notify their host synchronously from
+ * the handler, so the render that handler queues lands inside the marked dispatch; a background read
+ * resolves in a later task and is not marked. The microtask runs when the dispatch's stack empties,
+ * which is after every synchronous handler of that event has finished.
+ */
+let userDrivenDispatches = 0;
+let userDrivenMarksBound = false;
+const USER_DRIVEN_EVENT_TYPES = ["pointerdown", "mousedown", "click", "change", "input", "keydown", "submit", "drop"];
+
+function markUserDrivenDispatch(): void {
+  userDrivenDispatches += 1;
+  queueMicrotask(() => {
+    userDrivenDispatches -= 1;
+  });
+}
+
+function bindUserDrivenMarks(): void {
+  if (userDrivenMarksBound || typeof document === "undefined") return;
+  userDrivenMarksBound = true;
+  for (const type of USER_DRIVEN_EVENT_TYPES) document.addEventListener(type, markUserDrivenDispatch, true);
+  document.addEventListener("pointerdown", (event) => {
+    if (carriedDialogOf(event.target)) pressesInCarriedDialog += 1;
+  }, true);
+  document.addEventListener("pointerup", releaseCarriedDialogPress, true);
+  document.addEventListener("pointercancel", releaseCarriedDialogPress, true);
+}
+
+/**
+ * Dialogs whose content survives a render the person did not cause. Page Setup is the one: its fields
+ * exist only in the DOM, so a rebuild from the register dropped the visible tab and any number being
+ * typed. A render caused by the dialog's own button is not carried, because that one has to show the
+ * values just applied.
+ */
+const DIALOGS_CARRIED_ACROSS_RENDERS = new Set(["page-setup"]);
+
+/**
+ * Presses held inside a carried dialog, and the renders that arrived while one was down. A mouse-down
+ * node that is taken out of the document before the release strands the gesture: the witness sees
+ * pointer-down, mouse-down, pointer-up and mouse-up all on the right control and no click at all. So
+ * a repaint that would move that subtree waits for the gesture to end and lands one task later, after
+ * the click has been dispatched.
+ */
+let pressesInCarriedDialog = 0;
+const pendingShellRenders = new WeakMap<HTMLElement, { state: DesktopShellState; handlers: DesktopShellHandlers }>();
+const pendingShellHosts = new Set<HTMLElement>();
+const shellRenderCounts = new WeakMap<HTMLElement, { deferred: number; flushed: number }>();
+
+/**
+ * The park is a decision the shell makes and nobody can see from the outside: the page simply does not
+ * change. It is reported on the host so a person (and the witness) can tell "nothing needed repainting"
+ * from "a repaint was held back".
+ */
+function noteShellRender(host: HTMLElement, kind: "deferred" | "flushed"): void {
+  const counts = shellRenderCounts.get(host) ?? { deferred: 0, flushed: 0 };
+  counts[kind] += 1;
+  shellRenderCounts.set(host, counts);
+  if (!host.dataset) return;
+  host.dataset.desktopDeferredRenders = String(counts.deferred);
+  host.dataset.desktopFlushedRenders = String(counts.flushed);
+}
+
+function flushPendingShellRenders(): void {
+  for (const host of [...pendingShellHosts]) {
+    pendingShellHosts.delete(host);
+    const pending = pendingShellRenders.get(host);
+    if (!pending || !host.isConnected) continue;
+    noteShellRender(host, "flushed");
+    renderDesktopShell(host, pending.state, pending.handlers);
+  }
+}
+
+function releaseCarriedDialogPress(): void {
+  if (pressesInCarriedDialog <= 0) return;
+  pressesInCarriedDialog -= 1;
+  // After the click this release produces, not during it.
+  setTimeout(flushPendingShellRenders, 0);
+}
+
+function carriedDialogOf(node: EventTarget | null): boolean {
+  if (!(node instanceof Element)) return false;
+  const dialog = node.closest<HTMLDialogElement>("dialog[data-desktop-dialog]");
+  return Boolean(dialog && dialog.open && DIALOGS_CARRIED_ACROSS_RENDERS.has(dialog.dataset.desktopDialog ?? ""));
+}
+
+/**
  * Shell keyboard handling is registered on `document`, not on the host element.
  * A click on a non-focusable row or the workspace background leaves focus on
  * `document.body`, so host-scoped listeners silently dropped Alt+mnemonic,
@@ -2890,6 +3056,7 @@ function bindHost(host: HTMLElement): void {
   if (boundHosts.has(host)) return;
   boundHosts.add(host);
   bindFullscreen();
+  bindUserDrivenMarks();
   host.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
     if (!target || typeof target.closest !== "function") return;
@@ -3071,11 +3238,15 @@ function bindHost(host: HTMLElement): void {
         });
         return;
       }
-      // Help p.66: Default in Page Setup restores the default paper, not the
-      // layout's default table/gantt presentation.
+      // Help p.111: Default in Page Setup "Click to use the default values" - the shipped paper,
+      // margins and scaling, and the Page tab the dialog opens on.
       if (resetName === "page-setup") {
         resetDialog?.close();
-        runtime.handlers.onPageSetup?.({ ...DEFAULT_PAGE_SETUP, margins: { ...DEFAULT_PAGE_SETUP.margins } });
+        runtime.handlers.onPageSetup?.({
+          ...DEFAULT_PAGE_SETUP,
+          margins: { ...DEFAULT_PAGE_SETUP.margins },
+          scaling: { ...DEFAULT_PAGE_SETUP.scaling },
+        }, "page", true);
         return;
       }
       resetDialog?.close();
@@ -3096,6 +3267,21 @@ function bindHost(host: HTMLElement): void {
       const checkDialog = checkTab.closest<HTMLDialogElement>('dialog[data-desktop-dialog="check-schedule"]');
       const tabName = checkTab.dataset.scheduleCheckTab;
       if (checkDialog && isScheduleCheckTab(tabName)) syncScheduleCheckTab(checkDialog, tabName);
+      return;
+    }
+
+    // Page Setup tabs (Help p.111, pages.txt:33748-33753): like Check Schedule, a tab switch is
+    // display only. The read-outs are re-synced after the switch because the Margins tab holds the
+    // sample, and a sample that was computed while its panel was hidden still has to match the
+    // numbers the Page tab left in the form.
+    const pageSetupTabButton = target.closest<HTMLElement>("[data-page-setup-tab]");
+    if (pageSetupTabButton) {
+      const pageDialog = pageSetupTabButton.closest<HTMLDialogElement>('dialog[data-desktop-dialog="page-setup"]');
+      const tabName = pageSetupTabButton.dataset.pageSetupTab;
+      if (pageDialog && isPageSetupTab(tabName)) {
+        syncPageSetupTab(pageDialog, tabName);
+        syncPageSetupReadouts(pageDialog);
+      }
       return;
     }
 
@@ -3342,6 +3528,14 @@ function bindHost(host: HTMLElement): void {
   host.addEventListener("change", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLSelectElement) && !(target instanceof HTMLInputElement)) return;
+    // Page Setup (Help p.111): the paper Width/Height, the printed-size line, the enabled scaling
+    // fields and the margin sample are displays over the form as it stands, so every control that
+    // feeds one re-renders them the moment it changes - a select needs no Apply to be read back.
+    if (target.name.startsWith("pageSetup")) {
+      const pageDialog = target.closest<HTMLElement>('dialog[data-desktop-dialog="page-setup"]');
+      if (pageDialog) syncPageSetupReadouts(pageDialog);
+      return;
+    }
     // Table Font and Row / User Preferences: the height field follows the
     // "Fixed height for all rows" radio instead of accepting a value the
     // dialog would then ignore.
@@ -3436,6 +3630,13 @@ function bindHost(host: HTMLElement): void {
   // bindings stay disabled while the modal owns the keyboard.
   host.addEventListener("input", (event) => {
     const target = event.target;
+    // Page Setup: a typed margin moves the sample while the field is still focused, the same way
+    // the preferences dialog reformats its Example as it is typed.
+    if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.name.startsWith("pageSetup")) {
+      const pageDialog = target.closest<HTMLElement>('dialog[data-desktop-dialog="page-setup"]');
+      if (pageDialog) syncPageSetupReadouts(pageDialog);
+      return;
+    }
     // Typing an Example on the Time Units tab reformats the preview immediately;
     // a "change" event would only arrive when the field loses focus.
     if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.name.startsWith("formats.")) {
@@ -3484,8 +3685,11 @@ function bindHost(host: HTMLElement): void {
     // Page Setup owns its own contract: it writes the printed page, not the layout
     // patch, so it must not be folded into onLayoutOptions.
     if (dialogName === "page-setup") {
+      const tabValue = data.get("pageSetupTab");
       runtime?.handlers.onPageSetup?.(
         readPageSetupForm(data, runtime.state.pageSetup ?? DEFAULT_PAGE_SETUP),
+        isPageSetupTab(tabValue) ? tabValue : null,
+        keepOpen,
       );
       return;
     }

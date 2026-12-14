@@ -12,6 +12,23 @@ class P6ResourceAssignmentPersistenceError(ValueError):
     """Raised when resource-assignment persistence data is invalid or conflicts."""
 
 
+# The 'Edit Future Periods' box (Administration Guide G57530-01 as quoted by
+# G57535-02 PDF p. 492) is worded "enter, modify, and delete future period
+# assignment values in the Planned Units and Remaining (Early) Units fields of the
+# Resource Usage Spreadsheet". Enter and modify need to know whether the stored
+# bucket is the user's own, so a bucket records where it came from: a reference
+# file or a schedule spread writes IMPORTED, the spreadsheet's planning write sets
+# MANUAL, and only a MANUAL bucket keeps its identity through an edit.
+ASSIGNMENT_PERIOD_ORIGINS = frozenset({"IMPORTED", "MANUAL"})
+
+# Shared read list: every period SELECT returns these columns in this order, and
+# ``_period_from_row`` indexes them accordingly.
+_ASSIGNMENT_PERIOD_COLUMNS = (
+    "project_revision,assignment_id,activity_id,resource_id,period_start,units,cost,"
+    "remaining_units,remaining_cost,origin"
+)
+
+
 @dataclass(frozen=True)
 class P6ResourceAssignment:
     scope: BackendScope
@@ -548,7 +565,21 @@ class PostgresP6ResourceAssignmentRepository:
 
 @dataclass(frozen=True)
 class P6ResourceAssignmentPeriodValue:
-    """Immutable time-phased value owned by one resource assignment."""
+    """Immutable time-phased value owned by one resource assignment.
+
+    ``units``/``cost`` are the bucket's Planned series, which is what the
+    schedule composer and the reference importer have always written. The
+    Remaining (Early) series of Help's Resource Usage Spreadsheet (G57535-02
+    PDF p. 247, printed p. 53 of 68) is a second pair of columns: an absent
+    value means the assignment carries no separately planned remaining for
+    that bucket, which the read model reports as absent rather than as zero.
+
+    ``origin`` separates a bucket that arrived from a reference file or a
+    schedule spread from one a user typed in the spreadsheet. The typed bucket
+    is editable and deletable (the 'Edit Future Periods' box, PDF p. 492, is
+    worded "enter, modify, and delete"); a stored bucket the user never typed
+    keeps the immutability rule that protected re-imports.
+    """
 
     scope: BackendScope
     assignment_id: str
@@ -557,6 +588,9 @@ class P6ResourceAssignmentPeriodValue:
     period_start: str
     units: Decimal
     cost: Decimal
+    remaining_units: Decimal | None = None
+    remaining_cost: Decimal | None = None
+    origin: str = "IMPORTED"
 
     def validate(self) -> None:
         self.scope.validate()
@@ -573,6 +607,18 @@ class P6ResourceAssignmentPeriodValue:
         for value, code in ((self.units, "UNITS"), (self.cost, "COST")):
             if not isinstance(value, Decimal) or not value.is_finite():
                 raise P6ResourceAssignmentPersistenceError(f"INVALID_{code}")
+        if self.origin not in ASSIGNMENT_PERIOD_ORIGINS:
+            raise P6ResourceAssignmentPersistenceError("INVALID_ASSIGNMENT_PERIOD_ORIGIN")
+        for value, code in (
+            (self.remaining_units, "REMAINING_UNITS"),
+            (self.remaining_cost, "REMAINING_COST"),
+        ):
+            if value is None:
+                continue
+            if not isinstance(value, Decimal) or not value.is_finite():
+                raise P6ResourceAssignmentPersistenceError(f"INVALID_{code}")
+        if self.remaining_cost is not None and self.remaining_units is None:
+            raise P6ResourceAssignmentPersistenceError("INCOMPLETE_ASSIGNMENT_PERIOD_REMAINING")
 
 
 class P6ResourceAssignmentPeriodRepository(Protocol):
@@ -583,6 +629,7 @@ class P6ResourceAssignmentPeriodRepository(Protocol):
     def list(
         self, scope: BackendScope, assignment_id: str | None = None
     ) -> tuple[P6ResourceAssignmentPeriodValue, ...]: ...
+    def delete(self, scope: BackendScope, assignment_id: str, period_start: str) -> bool: ...
 
 
 def _period_key(value: P6ResourceAssignmentPeriodValue) -> tuple[object, ...]:
@@ -600,6 +647,59 @@ def _period_payload(value: P6ResourceAssignmentPeriodValue) -> tuple[object, ...
         value.resource_id,
         str(value.units),
         str(value.cost),
+        _optional_decimal_text(value.remaining_units),
+        _optional_decimal_text(value.remaining_cost),
+        value.origin,
+    )
+
+
+def _optional_decimal_text(value: Decimal | None) -> str | None:
+    return None if value is None else str(value)
+
+
+def _stored_decimal_or_none(value: object) -> Decimal | None:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    return Decimal(str(value))
+
+
+def _stored_period_payload(row: tuple[object, ...]) -> tuple[object, ...]:
+    """The writable columns of a stored row, in ``_period_payload``'s order."""
+
+    return (row[2], row[3], row[5], row[6], row[7], row[8], row[9])
+
+
+def _resolve_period_update(
+    stored_origin: object,
+    stored_payload: tuple[object, ...],
+    incoming: P6ResourceAssignmentPeriodValue,
+) -> bool:
+    """Decide what an existing bucket means for the value being written.
+
+    ``True`` asks the caller to update the row: a typed bucket is editable and
+    re-typing it is the whole point of the 'Edit Future Periods' box (PDF p.
+    492), and the first edit of an untouched bucket adopts it so that the
+    spreadsheet can show the user's own number over the spread it replaces.
+    ``False`` means the stored row already says the same thing and nothing is
+    written. Anything else - a re-import whose file disagrees with a typed
+    bucket, or a second import that changes a stored spread - refuses loudly
+    rather than silently rewriting the project.
+    """
+
+    incoming_payload = _period_payload(incoming)
+    if stored_payload == incoming_payload:
+        return False
+    if incoming.origin == "MANUAL":
+        return True
+    if stored_origin == "MANUAL":
+        # The file disagrees with a bucket the user typed. Rewriting the typed
+        # number silently would undo work the spreadsheet recorded, so this
+        # refuses on the same code the pre-existing rule used.
+        raise P6ResourceAssignmentPersistenceError(
+            "IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE"
+        )
+    raise P6ResourceAssignmentPersistenceError(
+        "IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE"
     )
 
 
@@ -615,6 +715,9 @@ def _period_from_row(
             period_start=str(row[4]),
             units=Decimal(str(row[5])),
             cost=Decimal(str(row[6])),
+            remaining_units=_stored_decimal_or_none(row[7]),
+            remaining_cost=_stored_decimal_or_none(row[8]),
+            origin=str(row[9]) if len(row) > 9 and row[9] else "IMPORTED",
         )
         result.validate()
         return result
@@ -640,9 +743,31 @@ class SQLiteP6ResourceAssignmentPeriodRepository:
               period_start TEXT NOT NULL,
               units TEXT NOT NULL,
               cost TEXT NOT NULL,
+              remaining_units TEXT,
+              remaining_cost TEXT,
+              origin TEXT NOT NULL DEFAULT 'IMPORTED',
               PRIMARY KEY (tenant_id, project_id, assignment_id, period_start)
             )"""
         )
+        columns = {
+            str(row[1])
+            for row in self.connection.execute(
+                "PRAGMA table_info(p6_resource_assignment_period_value)"
+            ).fetchall()
+        }
+        if "remaining_units" not in columns:
+            self.connection.execute(
+                "ALTER TABLE p6_resource_assignment_period_value ADD COLUMN remaining_units TEXT"
+            )
+        if "remaining_cost" not in columns:
+            self.connection.execute(
+                "ALTER TABLE p6_resource_assignment_period_value ADD COLUMN remaining_cost TEXT"
+            )
+        if "origin" not in columns:
+            self.connection.execute(
+                "ALTER TABLE p6_resource_assignment_period_value "
+                "ADD COLUMN origin TEXT NOT NULL DEFAULT 'IMPORTED'"
+            )
         self.connection.execute(
             """CREATE INDEX IF NOT EXISTS idx_p6_resource_assignment_period_scope
             ON p6_resource_assignment_period_value
@@ -653,7 +778,7 @@ class SQLiteP6ResourceAssignmentPeriodRepository:
     def upsert(self, value: P6ResourceAssignmentPeriodValue) -> P6ResourceAssignmentPeriodValue:
         value.validate()
         row = self.connection.execute(
-            "SELECT project_revision,assignment_id,activity_id,resource_id,period_start,units,cost "
+            f"SELECT {_ASSIGNMENT_PERIOD_COLUMNS} "
             "FROM p6_resource_assignment_period_value "
             "WHERE tenant_id=? AND project_id=? AND assignment_id=? AND period_start=?",
             _period_key(value),
@@ -661,20 +786,29 @@ class SQLiteP6ResourceAssignmentPeriodRepository:
         if row is not None:
             if int(row[0]) != value.scope.project_revision:
                 raise P6ResourceAssignmentPersistenceError("REVISION_CONFLICT")
-            if tuple(row[2:4]) + (row[5], row[6]) != (
-                value.activity_id,
-                value.resource_id,
-                str(value.units),
-                str(value.cost),
-            ):
-                raise P6ResourceAssignmentPersistenceError(
-                    "IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE"
+            if _resolve_period_update(row[9], _stored_period_payload(row), value):
+                self.connection.execute(
+                    "UPDATE p6_resource_assignment_period_value "
+                    "SET activity_id=?,resource_id=?,units=?,cost=?,remaining_units=?,"
+                    "remaining_cost=?,origin=? "
+                    "WHERE tenant_id=? AND project_id=? AND assignment_id=? AND period_start=?",
+                    (
+                        value.activity_id,
+                        value.resource_id,
+                        str(value.units),
+                        str(value.cost),
+                        _optional_decimal_text(value.remaining_units),
+                        _optional_decimal_text(value.remaining_cost),
+                        value.origin,
+                        *_period_key(value),
+                    ),
                 )
             return value
         self.connection.execute(
             "INSERT INTO p6_resource_assignment_period_value "
             "(tenant_id,project_id,project_revision,assignment_id,activity_id,resource_id,"
-            "period_start,units,cost) VALUES (?,?,?,?,?,?,?,?,?)",
+            "period_start,units,cost,remaining_units,remaining_cost,origin) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 value.scope.tenant_id,
                 value.scope.project_id,
@@ -685,9 +819,45 @@ class SQLiteP6ResourceAssignmentPeriodRepository:
                 value.period_start,
                 str(value.units),
                 str(value.cost),
+                _optional_decimal_text(value.remaining_units),
+                _optional_decimal_text(value.remaining_cost),
+                value.origin,
             ),
         )
         return value
+
+    def delete(
+        self, scope: BackendScope, assignment_id: str, period_start: str
+    ) -> bool:
+        scope.validate()
+        if not isinstance(assignment_id, str) or not assignment_id.strip():
+            raise P6ResourceAssignmentPersistenceError("INVALID_ASSIGNMENT_ID")
+        if not isinstance(period_start, str) or not period_start.strip():
+            raise P6ResourceAssignmentPersistenceError("INVALID_PERIOD_START")
+        row = self.connection.execute(
+            f"SELECT {_ASSIGNMENT_PERIOD_COLUMNS} "
+            "FROM p6_resource_assignment_period_value "
+            "WHERE tenant_id=? AND project_id=? AND assignment_id=? AND period_start=?",
+            (scope.tenant_id, scope.project_id, assignment_id, period_start),
+        ).fetchone()
+        if row is None:
+            return False
+        if int(row[0]) != scope.project_revision:
+            raise P6ResourceAssignmentPersistenceError("REVISION_CONFLICT")
+        if str(row[9] or "IMPORTED") != "MANUAL":
+            # Help's box lets the user delete the future values they entered; a
+            # bucket that came from a file or a spread is not the user's to drop
+            # from the spreadsheet, and deleting it silently would also delete
+            # planned work the schedule still points at.
+            raise P6ResourceAssignmentPersistenceError(
+                "IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE"
+            )
+        self.connection.execute(
+            "DELETE FROM p6_resource_assignment_period_value "
+            "WHERE tenant_id=? AND project_id=? AND assignment_id=? AND period_start=?",
+            (scope.tenant_id, scope.project_id, assignment_id, period_start),
+        )
+        return True
 
     def get(
         self, scope: BackendScope, assignment_id: str, period_start: str
@@ -698,7 +868,7 @@ class SQLiteP6ResourceAssignmentPeriodRepository:
         if not isinstance(period_start, str) or not period_start.strip():
             raise P6ResourceAssignmentPersistenceError("INVALID_PERIOD_START")
         row = self.connection.execute(
-            "SELECT project_revision,assignment_id,activity_id,resource_id,period_start,units,cost "
+            f"SELECT {_ASSIGNMENT_PERIOD_COLUMNS} "
             "FROM p6_resource_assignment_period_value "
             "WHERE tenant_id=? AND project_id=? AND assignment_id=? AND period_start=?",
             (scope.tenant_id, scope.project_id, assignment_id, period_start),
@@ -714,7 +884,7 @@ class SQLiteP6ResourceAssignmentPeriodRepository:
     ) -> tuple[P6ResourceAssignmentPeriodValue, ...]:
         scope.validate()
         query = (
-            "SELECT project_revision,assignment_id,activity_id,resource_id,period_start,units,cost "
+            f"SELECT {_ASSIGNMENT_PERIOD_COLUMNS} "
             "FROM p6_resource_assignment_period_value "
             "WHERE tenant_id=? AND project_id=? AND project_revision=?"
         )
@@ -750,9 +920,24 @@ class PostgresP6ResourceAssignmentPeriodRepository:
               period_start TEXT NOT NULL,
               units TEXT NOT NULL,
               cost TEXT NOT NULL,
+              remaining_units TEXT,
+              remaining_cost TEXT,
+              origin TEXT NOT NULL DEFAULT 'IMPORTED',
               PRIMARY KEY (tenant_id, project_id, assignment_id, period_start)
             )"""
         )
+        # A database created before the spreadsheet could edit a bucket has the
+        # table without the columns; ADD COLUMN IF NOT EXISTS leaves a fresh one
+        # untouched. Existing rows are files and spreads, so they keep IMPORTED.
+        for statement in (
+            "ALTER TABLE p6_resource_assignment_period_value "
+            "ADD COLUMN IF NOT EXISTS remaining_units TEXT",
+            "ALTER TABLE p6_resource_assignment_period_value "
+            "ADD COLUMN IF NOT EXISTS remaining_cost TEXT",
+            "ALTER TABLE p6_resource_assignment_period_value "
+            "ADD COLUMN IF NOT EXISTS origin TEXT NOT NULL DEFAULT 'IMPORTED'",
+        ):
+            self.connection.execute(statement)
         self.connection.execute(
             """CREATE INDEX IF NOT EXISTS idx_p6_resource_assignment_period_scope
             ON p6_resource_assignment_period_value
@@ -762,24 +947,22 @@ class PostgresP6ResourceAssignmentPeriodRepository:
     def upsert(self, value: P6ResourceAssignmentPeriodValue) -> P6ResourceAssignmentPeriodValue:
         value.validate()
         row = self.connection.execute(
-            "SELECT project_revision,assignment_id,activity_id,resource_id,period_start,units,cost "
+            f"SELECT {_ASSIGNMENT_PERIOD_COLUMNS} "
             "FROM p6_resource_assignment_period_value "
             "WHERE tenant_id=%s AND project_id=%s AND assignment_id=%s AND period_start=%s",
             _period_key(value),
         ).fetchone()
-        payload = (value.activity_id, value.resource_id, str(value.units), str(value.cost))
         if row is not None:
             if int(row[0]) != value.scope.project_revision:
                 raise P6ResourceAssignmentPersistenceError("REVISION_CONFLICT")
-            if tuple(row[2:4]) + (row[5], row[6]) != payload:
-                raise P6ResourceAssignmentPersistenceError(
-                    "IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE"
-                )
+            if _resolve_period_update(row[9], _stored_period_payload(row), value):
+                self._update_row(value)
             return value
         inserted = self.connection.execute(
             "INSERT INTO p6_resource_assignment_period_value "
             "(tenant_id,project_id,project_revision,assignment_id,activity_id,resource_id,"
-            "period_start,units,cost) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+            "period_start,units,cost,remaining_units,remaining_cost,origin) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
             "ON CONFLICT (tenant_id,project_id,assignment_id,period_start) DO NOTHING "
             "RETURNING tenant_id",
             (
@@ -792,12 +975,15 @@ class PostgresP6ResourceAssignmentPeriodRepository:
                 value.period_start,
                 str(value.units),
                 str(value.cost),
+                _optional_decimal_text(value.remaining_units),
+                _optional_decimal_text(value.remaining_cost),
+                value.origin,
             ),
         )
         if inserted.fetchone() is not None:
             return value
         row = self.connection.execute(
-            "SELECT project_revision,assignment_id,activity_id,resource_id,period_start,units,cost "
+            f"SELECT {_ASSIGNMENT_PERIOD_COLUMNS} "
             "FROM p6_resource_assignment_period_value "
             "WHERE tenant_id=%s AND project_id=%s AND assignment_id=%s AND period_start=%s",
             _period_key(value),
@@ -808,11 +994,59 @@ class PostgresP6ResourceAssignmentPeriodRepository:
             )
         if int(row[0]) != value.scope.project_revision:
             raise P6ResourceAssignmentPersistenceError("REVISION_CONFLICT")
-        if tuple(row[2:4]) + (row[5], row[6]) != payload:
+        if _resolve_period_update(row[9], _stored_period_payload(row), value):
+            self._update_row(value)
+        return value
+
+    def _update_row(self, value: P6ResourceAssignmentPeriodValue) -> None:
+        self.connection.execute(
+            "UPDATE p6_resource_assignment_period_value "
+            "SET activity_id=%s,resource_id=%s,units=%s,cost=%s,remaining_units=%s,"
+            "remaining_cost=%s,origin=%s "
+            "WHERE tenant_id=%s AND project_id=%s AND assignment_id=%s AND period_start=%s",
+            (
+                value.activity_id,
+                value.resource_id,
+                str(value.units),
+                str(value.cost),
+                _optional_decimal_text(value.remaining_units),
+                _optional_decimal_text(value.remaining_cost),
+                value.origin,
+                value.scope.tenant_id,
+                value.scope.project_id,
+                value.assignment_id,
+                value.period_start,
+            ),
+        )
+
+    def delete(
+        self, scope: BackendScope, assignment_id: str, period_start: str
+    ) -> bool:
+        scope.validate()
+        if not isinstance(assignment_id, str) or not assignment_id.strip():
+            raise P6ResourceAssignmentPersistenceError("INVALID_ASSIGNMENT_ID")
+        if not isinstance(period_start, str) or not period_start.strip():
+            raise P6ResourceAssignmentPersistenceError("INVALID_PERIOD_START")
+        row = self.connection.execute(
+            f"SELECT {_ASSIGNMENT_PERIOD_COLUMNS} "
+            "FROM p6_resource_assignment_period_value "
+            "WHERE tenant_id=%s AND project_id=%s AND assignment_id=%s AND period_start=%s",
+            (scope.tenant_id, scope.project_id, assignment_id, period_start),
+        ).fetchone()
+        if row is None:
+            return False
+        if int(row[0]) != scope.project_revision:
+            raise P6ResourceAssignmentPersistenceError("REVISION_CONFLICT")
+        if str(row[9] or "IMPORTED") != "MANUAL":
             raise P6ResourceAssignmentPersistenceError(
                 "IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE"
             )
-        return value
+        self.connection.execute(
+            "DELETE FROM p6_resource_assignment_period_value "
+            "WHERE tenant_id=%s AND project_id=%s AND assignment_id=%s AND period_start=%s",
+            (scope.tenant_id, scope.project_id, assignment_id, period_start),
+        )
+        return True
 
     def get(
         self, scope: BackendScope, assignment_id: str, period_start: str
@@ -823,7 +1057,7 @@ class PostgresP6ResourceAssignmentPeriodRepository:
         if not isinstance(period_start, str) or not period_start.strip():
             raise P6ResourceAssignmentPersistenceError("INVALID_PERIOD_START")
         row = self.connection.execute(
-            "SELECT project_revision,assignment_id,activity_id,resource_id,period_start,units,cost "
+            f"SELECT {_ASSIGNMENT_PERIOD_COLUMNS} "
             "FROM p6_resource_assignment_period_value "
             "WHERE tenant_id=%s AND project_id=%s AND assignment_id=%s AND period_start=%s",
             (scope.tenant_id, scope.project_id, assignment_id, period_start),
@@ -839,7 +1073,7 @@ class PostgresP6ResourceAssignmentPeriodRepository:
     ) -> tuple[P6ResourceAssignmentPeriodValue, ...]:
         scope.validate()
         query = (
-            "SELECT project_revision,assignment_id,activity_id,resource_id,period_start,units,cost "
+            f"SELECT {_ASSIGNMENT_PERIOD_COLUMNS} "
             "FROM p6_resource_assignment_period_value "
             "WHERE tenant_id=%s AND project_id=%s AND project_revision=%s"
         )
@@ -880,6 +1114,13 @@ class P6ResourceAssignmentPeriodApplicationService:
     ) -> tuple[P6ResourceAssignmentPeriodValue, ...]:
         with self.transaction_manager.transaction():
             return self.repository.list(scope, assignment_id)
+
+    def remove(self, scope: BackendScope, assignment_id: str, period_start: str) -> bool:
+        """Delete one bucket, honouring the origin rule the repository enforces."""
+
+        scope.validate()
+        with self.transaction_manager.transaction():
+            return self.repository.delete(scope, assignment_id, period_start)
 
 
 __all__ = [

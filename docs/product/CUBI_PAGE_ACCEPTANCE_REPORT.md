@@ -26,8 +26,8 @@
 | Preview server tests | 15 passed → **16** (new `/workbench/` resolver case) |
 | Web typecheck + build | clean (tsc, esbuild) |
 | Browser E2E (workspace, real runtime) | 101 checks, 55 screenshots |
-| Public-site responsive audit | 18/18 |
-| Pages artifact validation | 252 documents, canonicals, 10 locale alternates |
+| Public-site responsive audit | 18/18 at `0014928bf` → **84/84 at `68d744da5`** (run `2026-12-13T2133Z`, section 5) |
+| Pages artifact validation | 252 documents, canonicals, 10 locale alternates → **254 HTML files** at `68d744da5` (section 5) |
 | Capability matrix regeneration | no diff (C01–C35) |
 | Help topic URLs | sampled topics return HTTP 200 (`using_main_windows.htm`, `the_gantt_chart.htm`, EPPM `6608.htm`, `50904.htm`, `6660.htm`) |
 
@@ -81,10 +81,64 @@ Summary: 8 VERIFIED, 4 WIRED_WRITE, 4 WIRED_READ, 9 MISSING. The initial 25-page
 
 ## 4. Status of the remaining register
 
-- **Engineering:** 67 rows — 27 VERIFIED (browser), 16 WIRED_WRITE, 24 WIRED_READ, 0 MISSING pages; field-level audit complete for project creation only.
+- **Engineering:** 68 rows at `68d744da5` — 37 VERIFIED (browser), 13 WIRED_WRITE, 18 WIRED_READ, 0 MISSING pages; field-level audit complete for project creation only. The counts regenerated from `docs/engineering/ENGINEERING_PAGE_FIELD_HELP_MATRIX.md`; at `0014928bf` this section read 67 rows / 27 VERIFIED / 16 WIRED_WRITE / 24 WIRED_READ, and the movement is the nine public rows promoted in section 5 plus two workspace rows the generator picks up from the committed traceability (`ENG-WS-MENUS` now cites `workspace-desktop-shell.test.ts`, and `ENG-WS-AI-WORKBENCH` was added by another line).
 - **Enterprise:** 16 rows — 1 WIRED_WRITE (`/enterprise/`), 1 WIRED_READ (`/environments/`), 14 MISSING (no route).
 
-## 5. What was changed in this revision
+## 5. Public-site responsive re-run — `2026-12-13T2133Z`
+
+The harness `apps/web/e2e/public-site-responsive.mjs` was extended from 6 audited paths to 28 and re-run
+against the assembled Pages artifact rather than against a preview. Every figure below is from the
+committed log `docs/qa/tools/v26-help-parity-audit/logs/public-site-responsive-2026-12-13T2133Z.log`.
+
+| Field | Value |
+|---|---|
+| Verdict | `RESPONSIVE_AUDIT_PASSED 84/84` |
+| Checks | 28 audited paths × 3 viewports (mobile 390×844, tablet 768×1024, desktop 1440×900) |
+| Started / finished | 2026-12-13T21:35:16Z → 2026-12-13T21:40:34Z (317.8 s) |
+| Served artifact | `gate-pages-site-68d744da5` (254 HTML files), assembled at `68d744da5` by the local CI gate |
+| `site_sha` / `audited_sha` | `68d744da582b524031c476673316ccde522a8bbe` (both) |
+| Browser | Chrome/Chromium 158.0.8127.109, headless over CDP with a per-pid `--user-data-dir` |
+| Base URL | `http://127.0.0.1:58891` (`python -m http.server` over the artifact) |
+| Entry point | `cd apps/web && node e2e/public-site-responsive.mjs http://127.0.0.1:58891` |
+
+What each check asserts: no horizontal overflow at that viewport, an `h1` plus `.cubi-public-language`
+on the 27 static pages, and a non-empty document title on `/` (the bundle-rendered dynamic page).
+The three locale paths `/de/features/`, `/ar/` and `/fa/pricing/` carry no traceability row of their
+own; they exist so the run also observes the assembler's locale trees.
+
+Rows proved by this run — all 25 English public-page rows in `PUBLIC_RESPONSIVE`:
+`ENG-PUB-HOME`, `ENG-PUB-PLATFORM`, `ENG-PUB-FEATURES`, `ENG-PUB-FEATURES-SCHEDULING`,
+`ENG-PUB-FEATURES-PROJECT-CONTROLS`, `ENG-PUB-FEATURES-RESOURCES`, `ENG-PUB-FEATURES-COST`,
+`ENG-PUB-FEATURES-DOCUMENTS`, `ENG-PUB-FEATURES-RISKS`, `ENG-PUB-FEATURES-REPORTING`,
+`ENG-PUB-FEATURES-AI-ASSISTANT`, `ENG-PUB-INTEGRATIONS`, `ENG-PUB-SECURITY`, `ENG-PUB-SOLUTIONS`,
+`ENG-PUB-PRICING`, `ENG-PUB-RESOURCES`, `ENG-PUB-DOCUMENTATION`, `ENG-PUB-HELP`, `ENG-PUB-FAQ`,
+`ENG-PUB-ABOUT`, `ENG-PUB-CONTACT`, `ENG-PUB-GET-STARTED`, `ENG-PUB-PAYMENTS`, `ENG-PUB-PRIVACY`,
+`ENG-PUB-TERMS`.
+
+Nine of those read `WIRED_WRITE` or `WIRED_READ` in the matrix before this run and are the rows this
+change promotes to `VERIFIED`: `ENG-PUB-FEATURES-SCHEDULING`, `ENG-PUB-FEATURES-PROJECT-CONTROLS`,
+`ENG-PUB-FEATURES-RESOURCES`, `ENG-PUB-FEATURES-COST`, `ENG-PUB-FEATURES-DOCUMENTS`,
+`ENG-PUB-FEATURES-RISKS`, `ENG-PUB-FEATURES-REPORTING`, `ENG-PUB-INTEGRATIONS`, `ENG-PUB-SECURITY`.
+The other sixteen were already recorded as browser-proved. `tests/p6/test_public_page_proof_parity.py`
+(12 tests) pins the audited set, the promoted set, the generated matrix and this log against each
+other, so the four sources cannot drift apart silently.
+
+## 6. What was changed in the 2026-12-13 revision
+
+- `apps/web/e2e/public-site-responsive.mjs`: exported `AUDITED_PAGES` with per-path traceability ids
+  (6 → 28 paths), `RESPONSIVE_CDP_PORT`, and a hermetic `--user-data-dir` under the temp directory.
+- `scripts/generate_master_page_matrices.py`: `PUBLIC_RESPONSIVE` 3 → 25 ids and the symmetric
+  `WIRED_*` → `VERIFIED` promotion for rows the public audit proves.
+- `tests/p6/test_public_page_proof_parity.py`: new parity guard over harness, generator, matrix and log.
+- `docs/qa/tools/v26-help-parity-audit/logs/public-site-responsive-2026-12-13T2133Z.log`: the committed run.
+- Regenerated matrices: `docs/engineering/ENGINEERING_PAGE_FIELD_HELP_MATRIX.md` / `.json`,
+  `docs/product/CUBI_MASTER_PAGE_COMPONENT_MATRIX.csv` / `.json`.
+- This report: the gates row, section 4 counts, and sections 5–6.
+
+No runtime, route, or Help-content file was modified by this change; the promotion is an evidence
+change, and the proof is the run above.
+
+## 7. What was changed in the 2026-11-20 revision
 
 - `apps/web/src/personal-workbench.ts` + test: real signed-in workbench, ten locales, grant-driven environment selection.
 - `/workbench/` route in the client, the preview server and the production WSGI gate.

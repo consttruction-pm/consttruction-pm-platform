@@ -21,7 +21,7 @@ function renderReference(locale = "en", activeMenu: "schedule" | "reports" = "sc
 }
 
 testCase("the Web reference catalog includes every registered requirement, formula, and documentation track", () => {
-  assert.equal(SCHEDULING_REFERENCE_CATALOG.requirements.length, 72);
+  assert.equal(SCHEDULING_REFERENCE_CATALOG.requirements.length, 73);
   assert.equal(SCHEDULING_REFERENCE_CATALOG.formulas.length, 18);
   assert.equal(SCHEDULING_REFERENCE_CATALOG.documentation.length, 16);
 

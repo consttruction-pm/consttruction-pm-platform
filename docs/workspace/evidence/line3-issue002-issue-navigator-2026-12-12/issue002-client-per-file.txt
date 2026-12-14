@@ -1,0 +1,7 @@
+HEAD=425f4f678
+command: npx tsx --test <file>  (single-file runs of test files that npm test's workspace block runs together; the block itself is 2169 tests, these are not added to it)
+src/workspace-issue-navigator.test.ts -> tests28 pass28 fail0 
+src/workspace-issues.test.ts -> tests13 pass13 fail0 
+src/workspace-modal-register-css.test.ts -> tests8 pass8 fail0 
+src/workspace-desktop-shell.test.ts -> tests73 pass73 fail0 
+src/workspace-shortcut-catalogue.test.ts -> tests4 pass4 fail0 

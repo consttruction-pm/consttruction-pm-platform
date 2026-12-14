@@ -1,0 +1,201 @@
+{
+  "witness": "res-007-served",
+  "port": 4192,
+  "tested_code_sha": "e6ff9a057",
+  "project_id": "preview-rps-01",
+  "assignment_id": "RES-007-051822",
+  "ran_at": "2026-12-14T05:18:41.929232+00:00",
+  "steps": [
+    {
+      "step": "login-as-admin",
+      "pass": true,
+      "status": 303
+    },
+    {
+      "step": "project-under-test",
+      "pass": true,
+      "project_id": "preview-rps-01",
+      "visible": 5
+    },
+    {
+      "step": "project-has-activity-and-resource",
+      "pass": true,
+      "activity_id": "A100",
+      "resource_id": "RPS-CIVIL-CREW"
+    },
+    {
+      "step": "assignment-created-through-the-route",
+      "pass": true,
+      "create": 200,
+      "code": null,
+      "assignment_id": "RES-007-051822"
+    },
+    {
+      "step": "chosen-day-was-empty",
+      "pass": true,
+      "assignment_id": "RES-007-051822",
+      "stored_before": 0,
+      "unit_time": "day"
+    },
+    {
+      "step": "plan-answers-200-and-converts-the-cell",
+      "pass": true,
+      "status": 200,
+      "typed": "1d",
+      "stored_units": "1",
+      "origin": "MANUAL",
+      "curve": "Manual",
+      "unit_time": "day",
+      "error": null
+    },
+    {
+      "step": "link-option-mirrors-into-remaining-and-survives-reload",
+      "pass": true,
+      "status": 200,
+      "planned": "2",
+      "remaining": "2",
+      "reloaded": {
+        "assignment_id": "RES-007-051822",
+        "activity_id": "A100",
+        "resource_id": "RPS-CIVIL-CREW",
+        "period_start": "2031-03-06",
+        "units": "2",
+        "cost": "0",
+        "remaining_units": "2",
+        "remaining_cost": null,
+        "origin": "MANUAL"
+      }
+    },
+    {
+      "step": "put-retypes-the-same-bucket",
+      "pass": true,
+      "status": 200,
+      "before": "1",
+      "after": "3",
+      "reloaded": "3"
+    },
+    {
+      "step": "finer-than-interval-answers-409-with-nothing-stored",
+      "pass": true,
+      "status": 409,
+      "code": "BUCKET_INTERVAL_NOT_EDITABLE",
+      "stored": false
+    },
+    {
+      "step": "unreadable-cells-report-their-own-refusal",
+      "pass": true,
+      "suffix": {
+        "status": 400,
+        "code": "UNKNOWN_BUCKET_UNIT"
+      },
+      "junk": {
+        "status": 400,
+        "code": "INVALID_BUCKET_ENTRY"
+      }
+    },
+    {
+      "step": "spread-writes-each-bucket-and-adds-to-the-total",
+      "pass": true,
+      "status": 200,
+      "total": "3",
+      "buckets": [
+        "1.000000",
+        "1.000000",
+        "1.000000"
+      ],
+      "origins": [
+        "MANUAL"
+      ]
+    },
+    {
+      "step": "reference-post-still-stores-an-imported-bucket",
+      "pass": true,
+      "status": 200,
+      "origin": "IMPORTED"
+    },
+    {
+      "step": "typing-over-an-imported-bucket-adopts-it",
+      "pass": true,
+      "status": 200,
+      "origin": "MANUAL",
+      "code": null
+    },
+    {
+      "step": "delete_refuses_an_imported_bucket_and_leaves_it_stored",
+      "pass": true,
+      "seed": 409,
+      "status": 409,
+      "code": "IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE",
+      "still_stored": true
+    },
+    {
+      "step": "an_adopted_bucket_becomes_deletable",
+      "pass": true,
+      "adopt": "MANUAL",
+      "status": 200,
+      "deleted": true
+    },
+    {
+      "step": "delete-reports-deleted-and-the-row-is-gone",
+      "pass": true,
+      "status": 200,
+      "kind": "resource_assignment_period_delete",
+      "deleted": true,
+      "still_stored": false
+    },
+    {
+      "step": "deleting-an-absent-bucket-says-so",
+      "pass": true,
+      "status": 200,
+      "deleted": false
+    },
+    {
+      "step": "profile-without-the-box-created",
+      "pass": true,
+      "status": 200,
+      "profile_id": "sp-3cd3a9a29688",
+      "code": null
+    },
+    {
+      "step": "the-preview-directory-carries-no-demo-identity",
+      "pass": true,
+      "directory_status": 200,
+      "listed": [],
+      "assign": 404,
+      "code": "USER_NOT_FOUND"
+    },
+    {
+      "step": "login-as-viewer",
+      "pass": true,
+      "status": 303
+    },
+    {
+      "step": "the-viewer-cannot-write-the-cell-and-nothing-is-stored",
+      "pass": true,
+      "status": 403,
+      "code": "RESOURCE_WRITE_NOT_AUTHORIZED",
+      "privilege": null,
+      "help_page": null,
+      "stored": false
+    },
+    {
+      "step": "the-same-profile-still-reads-the-spreadsheet",
+      "pass": true,
+      "status": 200
+    },
+    {
+      "step": "fixture-profile-removed",
+      "pass": true,
+      "delete": 200,
+      "code": null
+    },
+    {
+      "step": "spread-rows-cleaned",
+      "pass": true,
+      "remaining": []
+    }
+  ],
+  "failures": [],
+  "passed": 24,
+  "total": 24
+}
