@@ -1,6 +1,7 @@
 import type { WorkspaceActivityGroupLevel, WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceCellValue, WorkspaceColumn, WorkspaceColumnDataType, WorkspaceGanttScale, WorkspaceProjectCalendar, WorkspaceRelationshipRow, WorkspaceRelationshipType, WorkspaceState, WorkspaceWbsMilestone } from "./workspace-model.js";
 import { computeNextActivityId } from "./activity-id.js";
 import { selectedActivityIdList, toWorkspaceColumnDataType } from "./workspace-model.js";
+import { dissolveRefusal } from "./activity-dissolve.js";
 import { resolvePageSetupPrint, resolvePageSetupTimescaleWindow, type PageSetup, type PageSetupPrintKey, type PageSetupTimescaleWindow } from "./workspace-page-setup.js";
 import type { ProjectSummary } from "./session-api.js";
 import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
@@ -2298,7 +2299,7 @@ function activityMenuItems(
     contextItem(state, "edit.fill-down", ACTIVITY_CONTEXT_LABELS.fillDown, "fill", { shortcut: "Ctrl+E", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.fillDown }),
     contextItem(state, "add", ACTIVITY_CONTEXT_LABELS.add, "plus", { shortcut: "Ins", disabled: !state.wbsNodes.length }),
     contextItem(state, "edit.delete", ACTIVITY_CONTEXT_LABELS.delete, "delete", { shortcut: "Del", disabled: editDisabled, reason: editReason }),
-    contextItem(state, "edit.dissolve", ACTIVITY_CONTEXT_LABELS.dissolve, "dissolve", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.dissolve }),
+    contextItem(state, "edit.dissolve", ACTIVITY_CONTEXT_LABELS.dissolve, "dissolve", { disabled: true, reason: dissolveContextReason(activityId, state.relationships) }),
     contextItem(state, "edit.renumber", ACTIVITY_CONTEXT_LABELS.renumber, "renumber", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.renumber }),
     contextItem(state, "edit.export-excel", ACTIVITY_CONTEXT_LABELS.exportExcel, "excel"),
     assignContextMenuItems(state, hasActivity, false),
@@ -5444,9 +5445,31 @@ const ACTIVITY_CONTEXT_REASONS = {
   noSelection: { en: "This needs a selected activity row.", fa: "این فرمان یک ردیف فعالیت انتخاب‌شده می‌خواهد." },
   clipboard: { en: "Copy or cut an activity first; the clipboard is empty.", fa: "ابتدا فعالیتی را کپی یا برش کنید؛ کلیپ‌بورد خالی است." },
   fillDown: { en: "Fill Down needs editable table cells; CUBI edits each activity in Activity Details.", fa: "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرایش می‌کند." },
-  dissolve: { en: "Dissolving a WBS band while keeping its activities has no server contract; move its activities and delete the band instead.", fa: "انحلال یک باند WBS با نگه‌داشتن فعالیت‌های آن قرارداد سمت سرور ندارد؛ فعالیت‌ها را منتقل و باند را حذف کنید." },
+  dissolve: { en: "Help's Dissolve deletes the selected activity and rejoins its predecessor to its successors; the server engine ships but its route is unreachable, so CUBI cannot run it yet.", fa: "Dissolve در Help فعالیت انتخاب‌شده را حذف و پیشین آن را به پسین‌هایش وصل می‌کند؛ موتور سمت سرور هست ولی مسیر HTTP آن در دسترس نیست، پس CUBI هنوز این فرمان را اجرا نمی‌کند." },
+  // Help pages.txt:11287-11288: "You cannot dissolve an activity unless it has a predecessor
+  // and successor", which is the same rule the command's enablement states at :2924-2926. The
+  // context menu names the missing half off the loaded relationship rows.
+  dissolveNoPredecessor: { en: "Dissolve needs an activity with a predecessor; this row has none.", fa: "انحلال فعالیتی با پیش‌نیاز می‌خواهد؛ این ردیف پیش‌نیاز ندارد." },
+  dissolveNoSuccessor: { en: "Dissolve needs an activity with a successor; this row has none.", fa: "انحلال فعالیتی با پس‌نیاز می‌خواهد؛ این ردیف پس‌نیاز ندارد." },
   renumber: { en: "Activity identifiers are assigned by the project service; bulk renumbering has no server contract.", fa: "شناسهٔ فعالیت‌ها را سرویس پروژه تعیین می‌کند؛ شماره‌گذاری دوبارهٔ گروهی قرارداد سمت سرور ندارد." },
 } as const;
+
+/**
+ * CB-32: the Dissolve row states Help's own refusal for the row under the pointer before it
+ * states the server cause, so a row that Help would leave disabled says why Help leaves it
+ * disabled (pages.txt:11287-11288) and a row Help would enable says what CUBI still lacks.
+ * The command stays disabled either way: dissolve_routes.py cannot answer a served path.
+ */
+function dissolveContextReason(
+  activityId: string | undefined,
+  relationships: readonly WorkspaceRelationshipRow[],
+): { en: string; fa: string } {
+  const refusal = dissolveRefusal(activityId, relationships);
+  if (refusal === "NO_ACTIVITY") return ACTIVITY_CONTEXT_REASONS.noSelection;
+  if (refusal === "NO_PREDECESSOR") return ACTIVITY_CONTEXT_REASONS.dissolveNoPredecessor;
+  if (refusal === "NO_SUCCESSOR") return ACTIVITY_CONTEXT_REASONS.dissolveNoSuccessor;
+  return ACTIVITY_CONTEXT_REASONS.dissolve;
+}
 
 function contextMenuText(label: { en: string; fa: string }, locale: string): string {
   return uiText(locale, label.en, label.fa);
