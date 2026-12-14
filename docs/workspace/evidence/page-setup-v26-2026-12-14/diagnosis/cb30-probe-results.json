@@ -1,0 +1,58 @@
+{
+  "contract": "cubi-band-placement-probe.v1",
+  "baseUrl": "http://127.0.0.1:4216",
+  "note": "PROBEF1 is the flow footer band's first section text; a sheet holding it is a sheet holding the band.",
+  "sheetContentPx": 714.3,
+  "phases": {
+    "A-unscoped": {
+      "layout": {
+        "innerHeight": 805,
+        "cp6Height": "759px",
+        "cp6Overflow": "visible",
+        "cp6Rect": {
+          "top": 0,
+          "height": 759,
+          "bottom": 759
+        },
+        "bandRect": {
+          "top": 759,
+          "height": 48,
+          "bottom": 807
+        }
+      },
+      "printed": {
+        "name": "cb30-probe-A-unscoped",
+        "sheetCount": 2,
+        "holding": [
+          0
+        ],
+        "bytes": 508453
+      }
+    },
+    "B-screen-scoped": {
+      "layout": {
+        "innerHeight": 805,
+        "cp6Height": "728.812px",
+        "cp6Overflow": "visible",
+        "cp6Rect": {
+          "top": 0,
+          "height": 728.8,
+          "bottom": 728.8
+        },
+        "bandRect": {
+          "top": 728.8,
+          "height": 48,
+          "bottom": 776.8
+        }
+      },
+      "printed": {
+        "name": "cb30-probe-B-screen-scoped",
+        "sheetCount": 2,
+        "holding": [
+          1
+        ],
+        "bytes": 508428
+      }
+    }
+  }
+}
