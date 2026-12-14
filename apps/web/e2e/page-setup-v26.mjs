@@ -623,7 +623,10 @@ async function printSheets(page, name, tokens) {
   assert(sheets.length >= 2, `${name}: the printed document has ${sheets.length} sheet(s); a one-sheet print cannot distinguish a repeated band from a single one`);
   const counts = tokenSheetCounts(sheets, tokens);
   const sheetsHolding = {};
-  for (const token of tokens) sheetsHolding[token] = sheets.filter((sheet) => sheet.text.includes(token)).map((sheet, index) => (sheet.text.includes(token) ? index : -1)).filter((index) => index >= 0);
+  // The index must be the sheet's own: map first, filter after. Taking it after filter() reports the
+  // post-filter index, which is 0 for any single match - run 8's Footer print read "sheet 0" for a band
+  // the raw PDF put on the last sheet, and the same shape in the band-placement probe misread its fix.
+  for (const token of tokens) sheetsHolding[token] = sheets.map((sheet, index) => (sheet.text.includes(token) ? index : -1)).filter((index) => index >= 0);
   printedDocs.push({ name, file, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, sheetCount: sheets.length });
   return {
     name,
