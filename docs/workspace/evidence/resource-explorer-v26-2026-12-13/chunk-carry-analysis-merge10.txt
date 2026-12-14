@@ -1,0 +1,77 @@
+proof: HEAD == 9171e4bcd and `git status --porcelain` empty -> tree reads == 9171e4bcd
+src modules indexed: 551
+construction_pm/__init__.py exists (namespace root): False
+changed src modules: 4 | src modules transitively reaching them: 10
+  changed: construction_pm.deployment.production_runtime
+  changed: construction_pm.preview.runtime
+  changed: construction_pm.threshold_application
+  changed: construction_pm.threshold_persistence
+conftest files: 1 | issues: 0
+tree entries: old=7162 new=7252
+CHUNK 00: files=40 blob-diff=0 missing=0 transitive-hits=1 conftest-issues=0 -> RERUN
+         test_ai_action_tool_contracts.py -> construction_pm.preview.runtime
+CHUNK 01: files=40 blob-diff=0 missing=0 transitive-hits=0 conftest-issues=0 -> CARRY
+CHUNK 02: files=40 blob-diff=0 missing=0 transitive-hits=2 conftest-issues=0 -> RERUN
+         test_cubi_database_operationalization_postgres_live.py -> construction_pm.deployment.production_runtime
+         test_engineering_acceptance_postgres_live.py -> construction_pm.deployment.production_runtime
+CHUNK 03: files=40 blob-diff=0 missing=0 transitive-hits=1 conftest-issues=0 -> RERUN
+         test_postgres_enterprise_registers_routes_live.py -> construction_pm.deployment.production_runtime
+CHUNK 04: files=40 blob-diff=0 missing=0 transitive-hits=11 conftest-issues=0 -> RERUN
+         test_postgres_reference_projects_live.py -> construction_pm.deployment.production_runtime
+         test_postgres_user_directory_membership_live.py -> construction_pm.deployment.production_runtime
+         test_production_administration_postgres_live.py -> construction_pm.deployment.production_runtime
+CHUNK 05: files=40 blob-diff=0 missing=0 transitive-hits=1 conftest-issues=0 -> RERUN
+         test_runtime_mount.py -> construction_pm.preview.runtime
+CHUNK 06: files=40 blob-diff=0 missing=0 transitive-hits=0 conftest-issues=0 -> CARRY
+CHUNK 07: files=40 blob-diff=0 missing=0 transitive-hits=0 conftest-issues=0 -> CARRY
+CHUNK 08: files=40 blob-diff=0 missing=0 transitive-hits=0 conftest-issues=0 -> CARRY
+CHUNK 09: files=40 blob-diff=0 missing=0 transitive-hits=7 conftest-issues=0 -> RERUN
+         test_account_types_project_collaboration.py -> construction_pm.preview.runtime
+         test_activity_progress_history.py -> construction_pm.preview.runtime
+         test_admin_categories_v26.py -> construction_pm.preview.runtime
+CHUNK 10: files=40 blob-diff=0 missing=0 transitive-hits=4 conftest-issues=0 -> RERUN
+         test_administration_api.py -> construction_pm.preview.runtime
+         test_administration_production_composition.py -> construction_pm.http.production_composition
+         test_ai_action_project_plan_tools.py -> construction_pm.preview.runtime
+CHUNK 11: files=40 blob-diff=0 missing=0 transitive-hits=4 conftest-issues=0 -> RERUN
+         test_authoritative_schedule_snapshot_composer.py -> construction_pm.http.production_composition
+         test_backup_api.py -> construction_pm.preview.runtime
+         test_calendar_usage_api.py -> construction_pm.preview.runtime
+CHUNK 12: files=40 blob-diff=0 missing=0 transitive-hits=2 conftest-issues=0 -> RERUN
+         test_exchange_api.py -> construction_pm.preview.runtime
+         test_exchange_registers.py -> construction_pm.preview.runtime
+CHUNK 13: files=40 blob-diff=0 missing=0 transitive-hits=7 conftest-issues=0 -> RERUN
+         test_global_change_definition_production_composition.py -> construction_pm.preview.runtime
+         test_global_change_postgres_composition.py -> construction_pm.http.production_composition
+         test_global_change_routes.py -> construction_pm.http.production_composition
+CHUNK 14: files=40 blob-diff=0 missing=0 transitive-hits=1 conftest-issues=0 -> RERUN
+         test_p6_baseline_capture.py -> construction_pm.preview.runtime
+CHUNK 15: files=40 blob-diff=0 missing=0 transitive-hits=3 conftest-issues=0 -> RERUN
+         test_p6_data_limits_v26.py -> construction_pm.preview.runtime
+         test_p6_financial_periods_v26.py -> construction_pm.preview.runtime
+         test_p6_id_lengths_v26.py -> construction_pm.preview.runtime
+CHUNK 16: files=40 blob-diff=0 missing=0 transitive-hits=0 conftest-issues=0 -> CARRY
+CHUNK 17: files=40 blob-diff=0 missing=0 transitive-hits=12 conftest-issues=0 -> RERUN
+         test_p6_time_periods_v26.py -> construction_pm.preview.runtime
+         test_permission_matrix_authority_v26.py -> construction_pm.preview.runtime
+         test_persisted_resource_leveling_resolver.py -> construction_pm.http.production_composition
+CHUNK 18: files=40 blob-diff=0 missing=0 transitive-hits=19 conftest-issues=0 -> RERUN
+         test_preview_documents.py -> construction_pm.preview.runtime
+         test_preview_expenses.py -> construction_pm.preview.runtime
+         test_preview_issues.py -> construction_pm.preview.runtime
+CHUNK 19: files=40 blob-diff=0 missing=0 transitive-hits=16 conftest-issues=0 -> RERUN
+         test_reference_api.py -> construction_pm.preview.runtime
+         test_reference_enterprise.py -> construction_pm.preview.runtime
+         test_reference_persistence.py -> construction_pm.preview.runtime
+CHUNK 20: files=40 blob-diff=3 missing=0 transitive-hits=13 conftest-issues=0 -> RERUN
+         test_security_profiles_http.py -> construction_pm.preview.runtime
+         test_summarize.py -> construction_pm.http.production_composition
+         test_threshold_api.py -> construction_pm.threshold_api
+         blob-diff: tests/test_threshold_api.py
+         blob-diff: tests/test_threshold_application.py
+         blob-diff: tests/test_threshold_http_routes.py
+CHUNK 21: files=7 blob-diff=0 missing=0 transitive-hits=1 conftest-issues=0 -> RERUN
+         test_vercel_preview_runtime.py -> construction_pm.deployment.vercel_preview
+SUMMARY carry=5 [1, 6, 7, 8, 16]
+SUMMARY rerun=17 [0, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21]
+OK wrote trk003j-carry-set.json

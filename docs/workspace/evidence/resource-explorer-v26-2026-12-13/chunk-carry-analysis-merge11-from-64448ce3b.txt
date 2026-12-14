@@ -1,0 +1,103 @@
+targets: baseline=64448ce3b -> head=95d066279; tree reads valid (HEAD==target, porcelain empty)
+changed files: 256 | changed src py: 11 | changed tests: 7
+  changed src module: construction_pm.deployment.migrations
+  changed src module: construction_pm.deployment.production_runtime
+  changed src module: construction_pm.http.project_lifecycle_routes
+  changed src module: construction_pm.p6_resource_assignment_repository
+  changed src module: construction_pm.p6_resource_read_api
+  changed src module: construction_pm.p6_resource_write_api
+  changed src module: construction_pm.preview.runtime
+  changed src module: construction_pm.privilege_gates
+  changed src module: construction_pm.resources.future_periods
+  changed src module: construction_pm.threshold_application
+  changed src module: construction_pm.threshold_persistence
+src modules indexed: 552 | root __init__.py exists: False
+src modules reaching a changed module: 45
+conftest files: 1 | issues: 0 
+CHUNK 00: files=40 blob-diff=0 missing=0 transitive-hits=1 conftest-issues=0 -> RERUN
+         hit: test_ai_action_tool_contracts.py -> construction_pm.ai_action_tool_registry
+CHUNK 01: files=40 blob-diff=0 missing=0 transitive-hits=0 conftest-issues=0 -> CARRY
+CHUNK 02: files=40 blob-diff=0 missing=0 transitive-hits=4 conftest-issues=0 -> RERUN
+         hit: test_cubi_database_operationalization_postgres_live.py -> construction_pm.deployment.schema
+         hit: test_engineering_acceptance_postgres_live.py -> construction_pm.deployment.production_runtime
+         hit: test_exchange_postgres_live.py -> construction_pm.exchange_application
+CHUNK 03: files=40 blob-diff=1 missing=0 transitive-hits=7 conftest-issues=0 -> RERUN
+         blob-diff: tests/integration/test_postgres_issue_678_backend_runtime_regression_live.py
+         hit: test_p6_resource_assignment_postgres_live.py -> construction_pm.p6_resource_assignment_repository
+         hit: test_p6_resource_master_postgres_live.py -> construction_pm.p6_resource_assignment_repository
+         hit: test_p6_role_delete_postgres_live.py -> construction_pm.p6_resource_assignment_repository
+CHUNK 04: files=40 blob-diff=0 missing=0 transitive-hits=13 conftest-issues=0 -> RERUN
+         hit: test_postgres_p6_resource_assignment_concurrency.py -> construction_pm.p6_resource_assignment_repository
+         hit: test_postgres_reference_projects_live.py -> construction_pm.importing.dam_reference_project
+         hit: test_postgres_tracking_layout_live.py -> construction_pm.deployment.migrations
+CHUNK 05: files=40 blob-diff=0 missing=0 transitive-hits=2 conftest-issues=0 -> RERUN
+         hit: test_tracking_postgres_live.py -> construction_pm.tracking_read_model
+         hit: test_runtime_mount.py -> construction_pm.preview.runtime
+CHUNK 06: files=40 blob-diff=0 missing=0 transitive-hits=0 conftest-issues=0 -> CARRY
+CHUNK 07: files=40 blob-diff=0 missing=0 transitive-hits=1 conftest-issues=0 -> RERUN
+         hit: test_max_units_time.py -> construction_pm.p6_resource_assignment_repository
+CHUNK 08: files=40 blob-diff=0 missing=0 transitive-hits=1 conftest-issues=0 -> RERUN
+         hit: test_resource_capacity_contract.py -> construction_pm.p6_resource_assignment_repository
+CHUNK 09: files=40 blob-diff=0 missing=0 transitive-hits=9 conftest-issues=0 -> RERUN
+         hit: test_account_types_project_collaboration.py -> construction_pm.preview.runtime
+         hit: test_activity_progress_history.py -> construction_pm.preview.runtime
+         hit: test_activity_scale_snapshot_completeness.py -> construction_pm.authoritative_schedule_input_composer
+CHUNK 10: files=40 blob-diff=0 missing=0 transitive-hits=18 conftest-issues=0 -> RERUN
+         hit: test_administration_api.py -> construction_pm.preview.runtime
+         hit: test_administration_production_composition.py -> construction_pm.http.production_composition
+         hit: test_ai_action_activity_tools.py -> construction_pm.http.project_lifecycle_routes
+CHUNK 11: files=40 blob-diff=0 missing=0 transitive-hits=11 conftest-issues=0 -> RERUN
+         hit: test_apply_actuals_routes.py -> construction_pm.privilege_gates
+         hit: test_authoritative_schedule_snapshot_composer.py -> construction_pm.p6_resource_assignment_repository
+         hit: test_backup_api.py -> construction_pm.preview.runtime
+CHUNK 12: files=40 blob-diff=0 missing=0 transitive-hits=10 conftest-issues=0 -> RERUN
+         hit: test_document_binary_storage.py -> construction_pm.http.project_lifecycle_routes
+         hit: test_document_http_routes.py -> construction_pm.http.project_lifecycle_routes
+         hit: test_document_ocr_pipeline.py -> construction_pm.http.project_lifecycle_routes
+CHUNK 13: files=40 blob-diff=1 missing=0 transitive-hits=24 conftest-issues=0 -> RERUN
+         blob-diff: tests/test_migrations_tracking_registers.py
+         hit: test_global_change_definition_production_composition.py -> construction_pm.preview.runtime
+         hit: test_global_change_definition_routes.py -> construction_pm.privilege_gates
+         hit: test_global_change_postgres_composition.py -> construction_pm.http.production_composition
+CHUNK 14: files=40 blob-diff=0 missing=0 transitive-hits=11 conftest-issues=0 -> RERUN
+         hit: test_p6_activity_master_http_routes.py -> construction_pm.http.project_lifecycle_routes
+         hit: test_p6_activity_operations.py -> construction_pm.p6_resource_assignment_repository
+         hit: test_p6_activity_operations_http_routes.py -> construction_pm.http.project_lifecycle_routes
+CHUNK 15: files=40 blob-diff=0 missing=0 transitive-hits=6 conftest-issues=0 -> RERUN
+         hit: test_p6_data_limits_v26.py -> construction_pm.preview.runtime
+         hit: test_p6_earned_value_http.py -> construction_pm.http.project_lifecycle_routes
+         hit: test_p6_earned_value_read_model.py -> construction_pm.p6_resource_assignment_repository
+CHUNK 16: files=40 blob-diff=0 missing=0 transitive-hits=13 conftest-issues=0 -> RERUN
+         hit: test_p6_issue_http_routes.py -> construction_pm.http.project_lifecycle_routes
+         hit: test_p6_issue_navigator_routes.py -> construction_pm.http.project_lifecycle_routes
+         hit: test_p6_obs_http_routes.py -> construction_pm.http.project_lifecycle_routes
+CHUNK 17: files=40 blob-diff=0 missing=0 transitive-hits=15 conftest-issues=0 -> RERUN
+         hit: test_p6_resource_write_api.py -> construction_pm.p6_resource_write_api
+         hit: test_p6_role_delete.py -> construction_pm.p6_resource_assignment_repository
+         hit: test_p6_role_http_routes.py -> construction_pm.http.project_lifecycle_routes
+CHUNK 18: files=40 blob-diff=0 missing=0 transitive-hits=25 conftest-issues=0 -> RERUN
+         hit: test_preview_documents.py -> construction_pm.preview.runtime
+         hit: test_preview_expenses.py -> construction_pm.preview.runtime
+         hit: test_preview_issues.py -> construction_pm.preview.runtime
+CHUNK 19: files=40 blob-diff=0 missing=0 transitive-hits=22 conftest-issues=0 -> RERUN
+         hit: test_reference_api.py -> construction_pm.preview.runtime
+         hit: test_reference_enterprise.py -> construction_pm.importing.dam_reference_project
+         hit: test_reference_persistence.py -> construction_pm.importing.reference_persistence
+CHUNK 20: files=40 blob-diff=3 missing=0 transitive-hits=21 conftest-issues=0 -> RERUN
+         blob-diff: tests/test_threshold_api.py
+         blob-diff: tests/test_threshold_application.py
+         blob-diff: tests/test_threshold_http_routes.py
+         hit: test_scheduling_job_http_routes.py -> construction_pm.http.project_lifecycle_routes
+         hit: test_schema_bootstrap.py -> construction_pm.deployment.schema
+         hit: test_security_hardening.py -> construction_pm.exchange_application
+CHUNK 21: files=7 blob-diff=0 missing=0 transitive-hits=1 conftest-issues=0 -> RERUN
+         hit: test_vercel_preview_runtime.py -> construction_pm.deployment.vercel_preview
+CHUNK 22: files=2 blob-diff=2 missing=0 transitive-hits=2 conftest-issues=0 -> RERUN
+         blob-diff: tests/test_migrations_body_change_detection.py
+         blob-diff: tests/test_p6_future_bucket_planning.py
+         hit: test_migrations_body_change_detection.py -> construction_pm.deployment.migrations
+         hit: test_p6_future_bucket_planning.py -> construction_pm.p6_resource_write_api
+SUMMARY carry=2 [1, 6]
+SUMMARY rerun=21 [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+negative control: comparator sees 7 of 7 changed test files (same parse as the chunk loop)
+OK
