@@ -829,8 +829,97 @@ files, 27 of them `docs/`, and exactly 7 non-docs: `src/construction_pm/scenario
 `test_document_persistence.py`, `tests/integration/test_document_postgres_live.py` and the matrix at
 `9b7317a63ccc…` — and the artifact prints `doc002-authored_commits_touching_it=0` for each of the
 seven, because `scenario_merge.py` reaches this branch only through SC-25's squash `c8352907c`.
-So a ninth local merge would re-measure nothing: it is the landing target, and the squash's tree
-should equal `3fbad2c71…`, which is what §4.13 has to prove.
+So a ninth local merge would re-measure nothing: it is a landing target, not a measurement. The sentence
+this paragraph ended with was written before `486c79486` landed, and it named `3fbad2c71…` as that target;
+the target is now whatever `git merge-tree` predicts against main at merge time, which after CB-32 is
+`f3a1270039ce…`. §4.13 records the re-measurement on that tree and the landing proof against it.
+
+### 4.13 Tenth combined tree `e83f19e0a` — the first merge that moves a file this unit reads, and every leg re-measured on it
+
+**Why the round exists.** `486c79486` (CB-32 "Edit > Dissolve", PR #2461) landed on main after
+`a9e6ad7dd`, and unlike WS-009 and SC-28 it edits a file this unit's own figures are read from:
+`apps/web/src/workspace-desktop-shell.ts` goes from blob `194867969c4b5850bf90e803b25331bfd8e90304` to
+`5b51cae0d434544e2c39085800973cb01f85bb4a`. That file is in the 17-input list §4.10 stamps the rows
+against, so carrying the client-side legs again would have been the dishonest option. `doc002-tenth-merge-identity.txt`
+is the round's identity record and it is where the "one of 17" figure comes from.
+
+**Merge identity.** `git merge-tree --write-tree 2cfc6892a 486c79486` reports rc=0, zero CONFLICT lines,
+tree `f3a1270039ce02991b0bc966b8b955bb47a1ea9c` over merge-base `7bd916635`; the merge commit `e83f19e0a`
+(parents `2cfc6892afd8f249c7cebaca4ee1a443e886a315` + `486c794861236a5d2b492a67435aeeef747acec5`) has that
+same tree, `TREE_EQUALS_MERGE_TREE_PREDICTION=YES`. One honesty note, printed in the artifact itself: this
+merge-tree was computed *after* the merge, not filed before it, so the label says when it ran. Both
+parents are pushed commits, so it is the same computation an advance prediction would have been.
+Against §4.12's ninth prediction `3fbad2c71…` the areas `src`, `tests` and `apps/web/e2e` are identical —
+SC-28's contribution landed untouched — while `apps`, `apps/web/src` and `docs` differ by CB-32's own
+18 files. §4.12's closing sentence named `3fbad2c71…` as the squash target; that was written before
+`486c79486` existed and the amended sentence now points at the live prediction instead.
+
+**What the delta reaches.** `a9e6ad7dd..486c79486` is 18 files, 8 non-docs and 10 docs. Of the 17 files
+this unit's figures are read from, 16 are `UNCHANGED_BY_CB32` and one is `MOVED_BY_CB32`, the shell file
+above; `inputs_moved_by_cb32=1 of 17`. Both stylesheets stay at `f71c695ec581…`, the matrix stays at
+`9b7317a63ccc…`, the e2e scripts and every python document file stay where §4.10 put them. So the legs
+whose inputs are the untouched files could have been carried again on the same argument §4.12 makes; they
+were re-run anyway because the one moved file is a client-source file that the build, the bundle and the
+client suite all consume, and running the pair costs seconds next to the argument.
+
+| leg | command | result on `e83f19e0a` | transcript |
+| --- | --- | --- | --- |
+| typecheck | `npm run typecheck` (apps/web) | `TYPECHECK_EXIT=0`, `head_tree=f3a127003…` | `doc002-e83f19e0a-typecheck.txt` |
+| build | `npm run build` | `BUILD_EXIT=0`; `main.bundle.js` 5464559 bytes, sha256 `0fb9cc81de961e3ffac14049372eed10ca0ba9d4471a14b120bbfed73a3afb5b`; `STYLES_SAME_AS_EIGHTH=YES`, `STYLES_SAME_AS_SEVENTH=NO`, `BUNDLE_MATCHES_EIGHTH=NO` — the bundle must differ, the shell file it bundles is the moved one | `doc002-e83f19e0a-build.txt` |
+| stylesheet parity pair | `npx tsx --test src/workspace-modal-register-css.test.ts src/workspace-presentation-css.test.ts` | `tests 16`, `pass 16`, `fail 0`, `CSS_PAIR_EXIT=0` | `doc002-e83f19e0a-css-parity.txt` |
+| served HTTP witness | preview server on port 4196, fresh sqlite `doc002-witness-served-tenth.sqlite3`, then `doc-002-served-witness.py` | server ready after 5 s; `DOC002_SERVED_SUMMARY checks=16 passed=16 failed=0`, `SERVED_EXIT=0`; host free RAM read 0.45 GB at the end of the leg | `doc002-e83f19e0a-served-witness.txt`, `doc002-e83f19e0a-served.json` |
+| client suite | `npm test` | `CLIENT_EXIT=0 DURATION_MS=309288`; block 1 `tests 2266`, `pass 2266`, `fail 0`, `duration_ms 199811.0619`; block 2 `tests 16`, `pass 16`, `fail 0`, `duration_ms 669.9087` — two blocks, never summed | `doc002-e83f19e0a-client-tests.txt` |
+
+The suite is eight cases bigger than §4.10's `2258`, and the arithmetic closes on main's own files rather
+than on anything this unit touched: WS-009 added one registration to `workspace-presentation-css.test.ts`
+(the single moved blob §4.12's carry block names) and CB-32 adds seven, six of them the top-level clauses
+of the new `activity-dissolve.test.ts`. That is 2258 + 1 + 7 = 2266.
+
+**Hosted CI on the published head `2cfc6892a`, and the one red context.** `doc002-ci-record-2cfc6892a.txt`
+reports `checks_seen=10 not_green=1`. Nine are green: `postgres`, `test (3.11)` 21m59s, `test (3.12)`
+14m55s, `test (3.13)` 12m10s, `typecheck (apps/client-sync)` 48s, `typecheck (apps/desktop)` 42s,
+`typecheck (apps/mobile)` 39s, `typecheck (apps/web)` 1m41s, `web` 6m9s. The tenth,
+`Vercel – cubi-web-preview`, fails with "Cannot deploy from a private GitHub organization repository on
+the Hobby plan" and an `?upgradeToPro=` URL. `doc002-ci-vercel-attribution.txt` proves that red is
+account state rather than this branch: the same context was *green* on this unit's own earlier head
+`4fbb78527` at 17:12:01Z with a completed deployment URL, turned red from 18:29:52Z onward across two
+heads and many polls, and reports the identical refusal text on PR #2463 (line 4, a docs branch) and
+PR #2416 (line 2, branched 2026-12-12, none of this unit's commits) — under a second Vercel account on
+top of it. Clearing it would mean changing the Vercel plan or the repository visibility, which is a
+settings change made to turn a check green, so the block is documented instead and the gate rests on the
+nine green contexts plus the local legs. GitHub's own read of the PR is
+`{"mergeable":"MERGEABLE","mergeStateStatus":"UNSTABLE"}`, where UNSTABLE is GitHub's label for a
+non-passing check, not a conflict.
+
+**What this head does not re-stamp.** The page witness is deliberately absent from the tenth round: no
+browser leg starts on a host that just read 0.45 GB free during a python request loop, and §4.12 records
+why three attempts and a gated fourth produced nothing usable. The two matrix rows therefore keep their
+`8195bc7d4` stamp and §4.10's figures; what `e83f19e0a` adds is the knowledge that the merge which moved
+a measured input left every leg that consumes it green, and a served witness that is now 16/16 on three
+different heads. The landing proof below is stated against `e83f19e0a`'s tree.
+
+One bookkeeping line, because the file is shared by name: `doc-002-served.json` is whatever the last
+served run wrote, and this round's run rewrote it to `"tested_code_sha": "e83f19e0a"`, `"port": 4196`
+with documents `DOC-W26-PLAIN-211447` / `DOC-W26-FLAG-211447`. Every earlier capture keeps its own
+per-head copy (`doc002-0a9dc786f-served.json`, `doc002-8195bc7d4-served.json`), so a reader who wants
+§4.10's page-witness input takes the named file, not the shared one. The browser captures — the PNGs and
+`documents-v26.json` — remain `8195bc7d4`'s, exactly as §4.12 explains.
+
+**A verifier defect this round found, because it changes what earlier green runs meant.** Re-running
+`doc002-head-scope-verify.py` for §4.12 turned up three figures that had been accepted as backed and no
+longer were. The cause was the tool's own saved logs: `doc002-verify-figure-7b.txt`,
+`doc002-verify-headscope-7b.txt` and `doc002-verify-matrix-7b.txt` carry no head in their names, so the
+corpus rule admitted them into every section's scope, and they quote the figures they had checked —
+including another head's witness timestamps. A proof tool that reads its own transcripts can certify
+anything, which is the vacuity failure mode §4.4 was written to avoid. The three logs are now refused as
+backing, and per-head logs are named for the head they verify (`doc002-e83f19e0a-verify-headscope.txt`,
+`doc002-0a9dc786f-verify-headscope-r2.txt`, `doc002-8195bc7d4-verify-headscope-r2.txt`). Two of the three
+newly-unbacked figures in §4.12 are GitHub run ids quoted from the ancestor head `3f73a6eeb`'s CI
+attribution; rather than loosen the rule for prose, the tool gained an ancestry clause that is proved by
+`git merge-base --is-ancestor` — the negative control with a non-ancestor head returns ANCESTRY_FAIL, and
+the built-in selftest, which failed before the fix, passes after it. With both rules in place the three
+sections come back `HEAD_SCOPE_OK`: `8195bc7d4` over 69 figures and three blocks, `0a9dc786f` over 13,
+`e83f19e0a` over 14. Nothing in a row or a cell moved; the figures themselves are unchanged.
 
 ## 5. Decisions left to the owner
 
