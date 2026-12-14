@@ -56,6 +56,13 @@ from .exchange_persistence import (
     ExchangeStore,
 )
 from .observability import OperationalMetrics
+from .risk_persistence import (
+    RISK_CATEGORIES,
+    RISK_STATUSES,
+    RISK_STRATEGIES,
+    Risk,
+    risk_exposure_level,
+)
 from .production_readiness import StructuredEventLogger
 from .p6_activity_master_api import P6ActivityMasterAPI
 from .p6_baseline_api import P6BaselineAPI
@@ -140,6 +147,7 @@ ACTIVITY_COLUMNS = (
 RISK_COLUMNS = (
     "risk_id",
     "title",
+    "description",
     "category",
     "status",
     "probability",
@@ -149,6 +157,10 @@ RISK_COLUMNS = (
     "owner",
     "response_strategy",
     "date_identified",
+    "response_owner",
+    "response_due_date",
+    "responsible_manager",
+    "closure_note",
 )
 WBS_COLUMNS = (
     "wbs_id",
@@ -310,7 +322,7 @@ WBS_ROOT_POLICIES = ("reject", "map")
 EXCHANGE_DATASETS: dict[str, dict[str, Any]] = {
     "activities": {"columns": ACTIVITY_COLUMNS, "importable": True},
     "resources": {"columns": RESOURCE_COLUMNS, "importable": True},
-    "risks": {"columns": RISK_COLUMNS, "importable": False},
+    "risks": {"columns": RISK_COLUMNS, "importable": True},
     "wbs": {
         "columns": WBS_COLUMNS,
         "importable": True,
@@ -348,7 +360,7 @@ _TYPED_XLSX_COLUMNS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "resources": (frozenset({"default_units_per_time"}), frozenset()),
     "risks": (
         frozenset({"probability", "impact", "score"}),
-        frozenset({"date_identified"}),
+        frozenset({"date_identified", "response_due_date"}),
     ),
     "wbs": (frozenset({"sequence_number"}), frozenset()),
     "assignments": (
@@ -431,8 +443,9 @@ WORKBOOK_IMPORT_ORDER = (
     "relationships",
     "baselines",
     "baseline_activity_values",
+    "risks",
 )
-WORKBOOK_SHEET_ORDER = ("project",) + WORKBOOK_IMPORT_ORDER + ("risks",)
+WORKBOOK_SHEET_ORDER = ("project",) + WORKBOOK_IMPORT_ORDER
 WORKBOOK_MANIFEST_SHEET = "manifest"
 MANIFEST_COLUMNS = (
     "kind",
@@ -447,7 +460,6 @@ MANIFEST_COLUMNS = (
 # import. Saying so is what stops a skipped sheet from being a silent discard.
 WORKBOOK_READ_ONLY_SHEETS = {
     "project": "WORKBOOK_SHEET_PROJECT_IDENTITY_READONLY",
-    "risks": "WORKBOOK_SHEET_DATASET_READ_ONLY",
     "manifest": "WORKBOOK_SHEET_MANIFEST_READONLY",
 }
 # Entities the mission asks a round trip to carry but no dataset covers yet. They
@@ -1159,6 +1171,14 @@ def _row_error(row: int, field: str, code: str) -> dict[str, Any]:
     return {"row": row, "field": field, "code": code}
 
 
+def _is_iso_date(value: str) -> bool:
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
 def _code_assignment_key(row: Mapping[str, Any]) -> str:
     """The register's own primary key as one reportable string.
 
@@ -1665,6 +1685,7 @@ class ExchangeService:
             {
                 "risk_id": item.risk.risk_id,
                 "title": item.risk.title,
+                "description": item.risk.description,
                 "category": item.risk.category,
                 "status": item.risk.status,
                 "probability": item.risk.probability,
@@ -1674,6 +1695,10 @@ class ExchangeService:
                 "owner": item.risk.owner,
                 "response_strategy": item.risk.response_strategy,
                 "date_identified": item.risk.date_identified,
+                "response_owner": item.risk.response_owner or "",
+                "response_due_date": item.risk.response_due_date or "",
+                "responsible_manager": item.risk.responsible_manager or "",
+                "closure_note": item.risk.closure_note or "",
             }
             for item in stored
         ]
@@ -2352,6 +2377,8 @@ class ExchangeService:
                         entry["parsed_rows"],
                         context,
                         root_plan=entry.get("root_plan"),
+                        occurred_at=occurred_at,
+                        idempotency_key=key,
                     )
                 applied = dict(checked)
                 applied["created"] = created
@@ -2530,6 +2557,8 @@ class ExchangeService:
                     result["parsed_rows"],
                     context,
                     root_plan=result.get("root_plan"),
+                    occurred_at=occurred_at,
+                    idempotency_key=key,
                 )
                 applied = {
                     field: value
@@ -2609,6 +2638,8 @@ class ExchangeService:
         rows: Sequence[Mapping[str, Any]],
         context: AuthorizationContext,
         root_plan: Mapping[str, Any] | None = None,
+        occurred_at: datetime | None = None,
+        idempotency_key: str | None = None,
     ) -> list[str]:
         if dataset == "resources":
             created: list[str] = []
@@ -2983,6 +3014,38 @@ class ExchangeService:
                 )
                 self.role_repository.save(role)
                 created.append(row["role_id"])
+            return created
+
+        if dataset == "risks":
+            if occurred_at is None or idempotency_key is None:
+                raise ExchangeError("EXCHANGE_IDEMPOTENCY_KEY_REQUIRED")
+            created = []
+            for row in sorted(rows, key=lambda item: item["risk_id"]):
+                risk = Risk(
+                    tenant_id=scope.tenant_id,
+                    project_id=scope.project_id,
+                    risk_id=row["risk_id"],
+                    title=row["title"],
+                    description=row["description"],
+                    category=row["category"],
+                    status=row["status"],
+                    probability=int(row["probability"]),
+                    impact=int(row["impact"]),
+                    response_strategy=row["response_strategy"],
+                    owner=row["owner"],
+                    date_identified=row["date_identified"],
+                    response_owner=row["response_owner"] or None,
+                    response_due_date=row["response_due_date"] or None,
+                    responsible_manager=row["responsible_manager"] or None,
+                    closure_note=row["closure_note"] or None,
+                )
+                self.risk_store.create_risk(
+                    risk,
+                    idempotency_key=f"{idempotency_key}:{row['risk_id']}",
+                    actor_id=context.user_id,
+                    occurred_at=occurred_at,
+                )
+                created.append(row["risk_id"])
             return created
 
         if self.expense_service is None:
@@ -3427,6 +3490,7 @@ class ExchangeService:
             "baselines": self._validate_baseline_row,
             "baseline_activity_values": self._validate_baseline_activity_value_row,
             "roles": self._validate_role_row,
+            "risks": self._validate_risk_row,
         }[dataset]
         for offset, raw in rows:
             row, row_errors = validator(offset, raw)
@@ -3471,6 +3535,8 @@ class ExchangeService:
             )
         elif dataset == "roles":
             self._check_roles(scope, parsed, errors)
+        elif dataset == "risks":
+            self._check_risks(scope, parsed, errors)
         else:
             self._check_costs(scope, parsed, errors, pending=pending)
         return parsed, errors, root_plan
@@ -4686,6 +4752,121 @@ class ExchangeService:
                 errors.append(
                     _row_error(row["_row"], "parent_role_id", "ROLE_PARENT_NOT_FOUND")
                 )
+
+    def _validate_risk_row(
+        self, line: int, raw: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """Validate one risk row against the same rules the risk model enforces.
+
+        ``score`` and ``exposure`` are derived facts: the file may state them, but
+        they must agree with ``probability`` and ``impact`` rather than being
+        trusted, so one truth survives the round trip.
+        """
+        errors: list[dict[str, Any]] = []
+        risk_id = _raw_text(raw, "risk_id")
+        if not risk_id or len(risk_id) > 64:
+            errors.append(_row_error(line, "risk_id", "INVALID_RISK_ID"))
+        title = _raw_text(raw, "title")
+        if not title:
+            errors.append(_row_error(line, "title", "INVALID_RISK_TITLE"))
+        owner = _raw_text(raw, "owner")
+        if not owner:
+            errors.append(_row_error(line, "owner", "INVALID_RISK_OWNER"))
+        category = _raw_text(raw, "category")
+        if category not in RISK_CATEGORIES:
+            errors.append(_row_error(line, "category", "INVALID_RISK_CATEGORY"))
+        status = _raw_text(raw, "status")
+        if status not in RISK_STATUSES:
+            errors.append(_row_error(line, "status", "INVALID_RISK_STATUS"))
+        strategy = _raw_text(raw, "response_strategy")
+        if strategy not in RISK_STRATEGIES:
+            errors.append(_row_error(line, "response_strategy", "INVALID_RISK_STRATEGY"))
+
+        def rating(field: str) -> int | None:
+            text = _raw_text(raw, field)
+            value: object = text
+            if text and text.lstrip("-").isdigit():
+                value = int(text)
+            if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 5:
+                errors.append(_row_error(line, field, f"INVALID_RISK_{field.upper()}"))
+                return None
+            return int(value)
+
+        probability = rating("probability")
+        impact = rating("impact")
+        score_text = _raw_text(raw, "score")
+        exposure = _raw_text(raw, "exposure")
+        if probability is not None and impact is not None:
+            expected_score = probability * impact
+            if score_text and score_text.lstrip("-").isdigit() and int(score_text) != expected_score:
+                errors.append(_row_error(line, "score", "INVALID_RISK_SCORE"))
+            expected_exposure = risk_exposure_level(probability, impact)
+            if exposure and exposure != expected_exposure:
+                errors.append(_row_error(line, "exposure", "INVALID_RISK_EXPOSURE"))
+
+        def risk_date(field: str, code: str) -> str:
+            # A date cell reaches the validator as a datetime; the model keeps the
+            # date the file stated, so only the date part survives.
+            text = _raw_text(raw, field)
+            if not text:
+                return ""
+            try:
+                return date.fromisoformat(text[:10]).isoformat()
+            except ValueError:
+                errors.append(_row_error(line, field, code))
+                return text
+
+        date_identified = risk_date("date_identified", "INVALID_RISK_DATE_IDENTIFIED")
+        if not date_identified:
+            errors.append(_row_error(line, "date_identified", "INVALID_RISK_DATE_IDENTIFIED"))
+        identified_ok = bool(date_identified) and _is_iso_date(date_identified)
+        response_due_date = risk_date("response_due_date", "INVALID_RISK_RESPONSE_DUE_DATE")
+        if response_due_date and identified_ok and response_due_date < date_identified:
+            errors.append(_row_error(line, "response_due_date", "RISK_DATE_ORDER_INVALID"))
+        closure_note = _raw_text(raw, "closure_note")
+        if status == "closed" and not closure_note:
+            errors.append(_row_error(line, "closure_note", "RISK_CLOSURE_NOTE_REQUIRED"))
+        response_owner = _raw_text(raw, "response_owner")
+        responsible_manager = _raw_text(raw, "responsible_manager")
+        return (
+            {
+                "_row": line,
+                "risk_id": risk_id,
+                "title": title,
+                "description": _raw_text(raw, "description"),
+                "category": category,
+                "status": status,
+                "probability": probability if probability is not None else 0,
+                "impact": impact if impact is not None else 0,
+                "owner": owner,
+                "response_strategy": strategy,
+                "date_identified": date_identified,
+                "response_owner": response_owner,
+                "response_due_date": response_due_date,
+                "responsible_manager": responsible_manager,
+                "closure_note": closure_note,
+            },
+            errors,
+        )
+
+    def _check_risks(
+        self,
+        scope: BackendScope,
+        rows: Sequence[Mapping[str, Any]],
+        errors: list[dict[str, Any]],
+    ) -> None:
+        existing = {
+            item.risk.risk_id
+            for item in self.risk_store.list_risks(scope.tenant_id, scope.project_id)
+        }
+        seen: set[str] = set()
+        for row in rows:
+            risk_id = row["risk_id"]
+            if risk_id in existing:
+                errors.append(_row_error(row["_row"], "risk_id", "RISK_ALREADY_EXISTS"))
+            if risk_id in seen:
+                errors.append(_row_error(row["_row"], "risk_id", "RISK_ID_DUPLICATE_IN_FILE"))
+            seen.add(risk_id)
 
     def _validate_activity_row(
         self, line: int, raw: Mapping[str, Any]
