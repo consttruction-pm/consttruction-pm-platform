@@ -1325,9 +1325,11 @@ async function main() {
     });
 
     await scenario("S12", "Show Section Divider Lines draws the rule between sections and nothing else", async () => {
-      // The divider rule lives in `@media print` (styles.css:11005), so only a print-media layout can
-      // measure it - but the dialog's own chrome lives in `.cp-desktop-host`, which print media hides
-      // (styles.css:3796), so a control pressed while the emulation is on is "present but not rendered".
+      // The divider rule lives in `@media print` (styles.css:11128, re-pointed on 2026-12-14: WS-009
+      // adds 19 lines at 3754 and an earlier unit had already moved this one), so only a print-media
+      // layout can measure it - but the dialog's own chrome lives in `.cp-desktop-host`, which print
+      // media hides (styles.css:3815), so a control pressed while the emulation is on is
+      // "present but not rendered".
       // Each measurement brackets its own emulation and the presses happen back in the screen layout.
       await emulatePrintMedia(page, true);
       const withDividers = (await bandNodes(page)).bands.find((band) => band.kind === "header");
