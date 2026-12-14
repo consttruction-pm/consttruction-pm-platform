@@ -1,0 +1,2502 @@
+{
+  "contract": "cubi-page-setup-v26.v3",
+  "baseUrl": "http://127.0.0.1:4226",
+  "gitHead": "d73e0a5f0b69944e97798d01590999cea0bb77d5",
+  "testedCodeSha": "d73e0a5f0b69944e97798d01590999cea0bb77d5",
+  "evidenceCommitSha": null,
+  "bundleFingerprint": "9533971ebde4c308",
+  "bundleFiles": [
+    {
+      "name": "ai-workbench-entry.bundle.js",
+      "bytes": 557696,
+      "sha256": "23507da06e54af3636e91394e986a44c93f68f1decc8c7a30add1b7a6452abbf"
+    },
+    {
+      "name": "enterprise-entry.bundle.js",
+      "bytes": 500380,
+      "sha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1"
+    },
+    {
+      "name": "global-assistant-launcher.bundle.js",
+      "bytes": 594715,
+      "sha256": "7ed2464f5c3217948780b649e7a4b465cc0f5c8c299e4f35a2bc6b19ba29d646"
+    },
+    {
+      "name": "landing-entry.bundle.js",
+      "bytes": 514977,
+      "sha256": "56fe563387e85b50fb8391c937386bf008b3014893b587b840a335f36df2117c"
+    },
+    {
+      "name": "main.bundle.js",
+      "bytes": 5406138,
+      "sha256": "6f548fc3d89fb9805c2ed0ed605206b31bf77eb56faf666476576eff5d6e6f0d"
+    }
+  ],
+  "servedBundles": [
+    {
+      "name": "ai-workbench-entry.bundle.js",
+      "diskSha256": "23507da06e54af3636e91394e986a44c93f68f1decc8c7a30add1b7a6452abbf",
+      "servedSha256": "23507da06e54af3636e91394e986a44c93f68f1decc8c7a30add1b7a6452abbf",
+      "matchesDisk": true
+    },
+    {
+      "name": "enterprise-entry.bundle.js",
+      "diskSha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1",
+      "servedSha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1",
+      "matchesDisk": true
+    },
+    {
+      "name": "global-assistant-launcher.bundle.js",
+      "diskSha256": "7ed2464f5c3217948780b649e7a4b465cc0f5c8c299e4f35a2bc6b19ba29d646",
+      "servedSha256": "7ed2464f5c3217948780b649e7a4b465cc0f5c8c299e4f35a2bc6b19ba29d646",
+      "matchesDisk": true
+    },
+    {
+      "name": "landing-entry.bundle.js",
+      "diskSha256": "56fe563387e85b50fb8391c937386bf008b3014893b587b840a335f36df2117c",
+      "servedSha256": "56fe563387e85b50fb8391c937386bf008b3014893b587b840a335f36df2117c",
+      "matchesDisk": true
+    },
+    {
+      "name": "main.bundle.js",
+      "diskSha256": "6f548fc3d89fb9805c2ed0ed605206b31bf77eb56faf666476576eff5d6e6f0d",
+      "servedSha256": "6f548fc3d89fb9805c2ed0ed605206b31bf77eb56faf666476576eff5d6e6f0d",
+      "matchesDisk": true
+    }
+  ],
+  "servedCss": {
+    "name": "styles.css",
+    "bytes": 536100,
+    "diskSha256": "6fb888d2a776625523c5e69e63317e339f28f26c2b5bce768cfab26ef9fd54df",
+    "servedSha256": "6fb888d2a776625523c5e69e63317e339f28f26c2b5bce768cfab26ef9fd54df",
+    "matchesDisk": true
+  },
+  "capturedAt": "2026-12-14T12:48:03.522Z",
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "File > Page Setup opens the tabbed dialog with the page it will print",
+      "status": "pass",
+      "at": "2026-12-14T12:48:16.707Z",
+      "observed": [
+        {
+          "style elements before opening": 1
+        }
+      ],
+      "tabs": [
+        "page",
+        "margins",
+        "header",
+        "footer",
+        "options"
+      ],
+      "contract": "A4 landscape · 10/10/10/10 mm · 100%",
+      "paper": [
+        "297 mm",
+        "210 mm"
+      ]
+    },
+    {
+      "id": "S2",
+      "name": "the Margins tab shows the sample without touching the print rules",
+      "status": "pass",
+      "at": "2026-12-14T12:48:19.016Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"margins\"] at": {
+            "x": 847,
+            "y": 169,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"margins\"]",
+            "matched": "[data-page-setup-tab=\"margins\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              153,
+              810,
+              75,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "tabField": "margins",
+      "sampleLabel": "297 mm × 210 mm · 277 mm × 190 mm",
+      "insets": {
+        "top": "4.76%",
+        "right": "3.37%",
+        "bottom": "4.76%",
+        "left": "3.37%"
+      }
+    },
+    {
+      "id": "S3",
+      "name": "Apply with a declared percent writes the zoom rule and keeps the dialog open",
+      "status": "pass",
+      "at": "2026-12-14T12:48:22.136Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"page\"] at": {
+            "x": 920,
+            "y": 141,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"page\"]",
+            "matched": "[data-page-setup-tab=\"page\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              125,
+              889,
+              62,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 671,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              655,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "css": "@media print {\n  @page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; }\n  .cp-p6 #workspace { zoom: 150%; }\n}",
+      "zoom": "150",
+      "basis": "declared",
+      "storedKeys": [
+        "cubi:workspace-page-setup:v1:preview-planner:preview-rps-01"
+      ]
+    },
+    {
+      "id": "S4",
+      "name": "a fit mode resolves against the measured page, twice, without compounding",
+      "status": "pass",
+      "at": "2026-12-14T12:48:27.271Z",
+      "observed": [
+        {
+          "surface measured while the page is at 150%": {
+            "widthPx": 1424,
+            "heightPx": 606
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 671,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              655,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "percent implied by paper, margins and measurement": 147.04
+        },
+        {
+          "surface measured after the fit rule was applied": {
+            "widthPx": 1424,
+            "heightPx": 606
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 671,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              655,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "resolved": "147.04",
+      "basis": "fit 2x2 over 1424x606px",
+      "surfaceFirst": {
+        "widthPx": 1424,
+        "heightPx": 606
+      },
+      "surfaceSecond": {
+        "widthPx": 1424,
+        "heightPx": 606
+      },
+      "expected": 147.04
+    },
+    {
+      "id": "S5",
+      "name": "the contract survives a real reload for this user and project",
+      "status": "pass",
+      "at": "2026-12-14T12:48:36.981Z",
+      "observed": [
+        {
+          "storage keys this run wrote": [
+            "preview-planner:preview-rps-01"
+          ]
+        }
+      ],
+      "keys": [
+        "preview-planner:preview-rps-01"
+      ],
+      "zoom": "147.04",
+      "basis": "fit 2x2 over 1424x606px",
+      "contract": "A4 landscape · 10/10/10/10 mm · fit 2x2"
+    },
+    {
+      "id": "S6",
+      "name": "Default returns every field to the shipped contract and drops the zoom rule",
+      "status": "pass",
+      "at": "2026-12-14T12:48:38.799Z",
+      "observed": [
+        {
+          "press [data-dialog-default] at": {
+            "x": 580,
+            "y": 671,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-dialog-default]",
+            "matched": "[data-dialog-default]",
+            "hiddenCandidates": 0,
+            "box": [
+              655,
+              540,
+              80,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "contract": "A4 landscape · 10/10/10/10 mm · 100%",
+      "css": "@media print {\n  @page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; }\n}"
+    },
+    {
+      "id": "S7",
+      "name": "the Margins numbers are the page the print pass gets",
+      "status": "pass",
+      "at": "2026-12-14T12:48:42.876Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"margins\"] at": {
+            "x": 847,
+            "y": 169,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"margins\"]",
+            "matched": "[data-page-setup-tab=\"margins\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              153,
+              810,
+              75,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [name=\"pageSetupAction\"][value=\"ok\"] | .cp-dialog-primary | [data-dialog-ok] at": {
+            "x": 770,
+            "y": 699,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] .cp-dialog-primary",
+            "matched": ".cp-dialog-primary",
+            "hiddenCandidates": 0,
+            "box": [
+              683,
+              743,
+              53,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "css": "@media print {\n  @page { size: A4 landscape; margin: 5mm 6mm 7mm 8mm; }\n}",
+      "sampleLabel": "297 mm × 210 mm · 283 mm × 198 mm",
+      "stored": {
+        "size": "A4",
+        "orientation": "landscape",
+        "scaling": {
+          "mode": "percent",
+          "percent": 100
+        },
+        "margins": {
+          "top": 5,
+          "right": 6,
+          "bottom": 7,
+          "left": 8
+        }
+      }
+    },
+    {
+      "id": "S8",
+      "name": "Cancel closes the dialog and leaves the applied page alone",
+      "status": "pass",
+      "at": "2026-12-14T12:48:45.328Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"margins\"] at": {
+            "x": 847,
+            "y": 141,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"margins\"]",
+            "matched": "[data-page-setup-tab=\"margins\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              125,
+              810,
+              75,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-dialog-cancel] at": {
+            "x": 714,
+            "y": 699,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-dialog-cancel]",
+            "matched": "[data-dialog-cancel]",
+            "hiddenCandidates": 0,
+            "box": [
+              683,
+              691,
+              47,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "before": "@media print {\n  @page { size: A4 landscape; margin: 5mm 6mm 7mm 8mm; }\n}",
+      "after": "@media print {\n  @page { size: A4 landscape; margin: 5mm 6mm 7mm 8mm; }\n}",
+      "storedTop": [
+        5
+      ]
+    },
+    {
+      "id": "S9",
+      "name": "a read that lands while the dialog is open does not rebuild it away, and a press held across it still clicks",
+      "status": "pass",
+      "at": "2026-12-14T12:49:10.194Z",
+      "observed": [
+        {
+          "dialog node stamped at ms after boot": 17246
+        },
+        {
+          "press [data-page-setup-tab=\"margins\"] at": {
+            "x": 847,
+            "y": 169,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"margins\"]",
+            "matched": "[data-page-setup-tab=\"margins\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              153,
+              810,
+              75,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "held press aims at": {
+            "x": 920,
+            "y": 141,
+            "box": [
+              889,
+              125,
+              62,
+              32
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "held press waited on the park": {
+            "waited": 200,
+            "pointerDownAt": 18581,
+            "deferred": 2,
+            "fetches": 12
+          }
+        },
+        {
+          "state while the button is held": {
+            "tag": "button still down, the read landed",
+            "open": true,
+            "sameNode": true,
+            "modal": true,
+            "pressedNodeLivesHere": true,
+            "pressedNodeConnected": true,
+            "heldConnected": true,
+            "tabField": "margins",
+            "panels": [
+              {
+                "id": "page",
+                "hidden": true
+              },
+              {
+                "id": "margins",
+                "hidden": false
+              },
+              {
+                "id": "header",
+                "hidden": true
+              },
+              {
+                "id": "footer",
+                "hidden": true
+              },
+              {
+                "id": "options",
+                "hidden": true
+              }
+            ],
+            "typedTop": "9",
+            "dataDateCell": "تاریخ داده: —",
+            "writes": 2,
+            "writeLog": [
+              {
+                "t": 15760,
+                "openBefore": false,
+                "destroysLive": false
+              },
+              {
+                "t": 16138,
+                "openBefore": false,
+                "destroysLive": false
+              }
+            ],
+            "pressDownAt": 18581,
+            "pointerUpAt": null,
+            "deferred": 2,
+            "flushed": 0,
+            "superseded": 0,
+            "destructiveWrites": 0,
+            "fetchesWhileOpen": 12,
+            "lastUrl": "http://127.0.0.1:4226/api/projects/preview-rps-01/p6/resource-capaciti",
+            "openedAt": 17246
+          }
+        },
+        {
+          "state after the release": {
+            "tag": "after the release, +600 ms",
+            "open": true,
+            "sameNode": false,
+            "modal": true,
+            "pressedNodeLivesHere": true,
+            "pressedNodeConnected": true,
+            "heldConnected": false,
+            "tabField": "page",
+            "panels": [
+              {
+                "id": "page",
+                "hidden": false
+              },
+              {
+                "id": "margins",
+                "hidden": true
+              },
+              {
+                "id": "header",
+                "hidden": true
+              },
+              {
+                "id": "footer",
+                "hidden": true
+              },
+              {
+                "id": "options",
+                "hidden": true
+              }
+            ],
+            "typedTop": "9",
+            "dataDateCell": "تاریخ داده: 2026-10-12",
+            "writes": 7,
+            "writeLog": [
+              {
+                "t": 15760,
+                "openBefore": false,
+                "destroysLive": false
+              },
+              {
+                "t": 16138,
+                "openBefore": false,
+                "destroysLive": false
+              },
+              {
+                "t": 19477,
+                "openBefore": true,
+                "destroysLive": true
+              },
+              {
+                "t": 20103,
+                "openBefore": true,
+                "destroysLive": true
+              },
+              {
+                "t": 20783,
+                "openBefore": true,
+                "destroysLive": true
+              },
+              {
+                "t": 21533,
+                "openBefore": true,
+                "destroysLive": true
+              },
+              {
+                "t": 22152,
+                "openBefore": true,
+                "destroysLive": true
+              }
+            ],
+            "pressDownAt": 18581,
+            "pointerUpAt": 19442,
+            "deferred": 2,
+            "flushed": 1,
+            "superseded": 0,
+            "destructiveWrites": 5,
+            "fetchesWhileOpen": 24,
+            "lastUrl": "http://127.0.0.1:4226/api/v1/schedule/code-reference",
+            "openedAt": 17246
+          }
+        },
+        {
+          "how the parked repaint was resolved": {
+            "deferredAfterRelease": 2,
+            "replayedByFlushTimer": 1,
+            "overtakenByNewerRender": 0
+          }
+        },
+        {
+          "waited for the read's value to reach the status bar": {
+            "dataDateWaited": 600,
+            "cell": "تاریخ داده: 2026-10-12"
+          }
+        }
+      ],
+      "openedAt": 17246,
+      "writes": 7,
+      "pointerDownAt": 18581,
+      "pointerUpAt": 19442,
+      "waitedForPark": 200,
+      "deferredDuringHold": 2,
+      "flushedAfterRelease": 1,
+      "supersededAfterRelease": 0,
+      "writesHeld": 0,
+      "writesAfterRelease": 5,
+      "destructiveWrites": 5,
+      "fetchesWhileOpen": 12,
+      "lastUrl": "http://127.0.0.1:4226/api/projects/preview-rps-01/p6/resource-capaciti",
+      "sameNodeDuring": true,
+      "modalDuring": true,
+      "pressedNodeLivesHere": true,
+      "tabBeforeRelease": "margins",
+      "typedTopDuring": "9",
+      "tabAfterRelease": "page",
+      "typedTop": "9",
+      "dataDateCell": "تاریخ داده: 2026-10-12",
+      "dataDateWaitedMs": 600
+    },
+    {
+      "id": "S10",
+      "name": "the Header tab's controls and the Margins tab's distance write one printed band",
+      "status": "pass",
+      "at": "2026-12-14T12:49:18.353Z",
+      "observed": [
+        {
+          "status cells before the band scenarios": {
+            "waitedForSources": 0,
+            "cells": [
+              [
+                "پروژه:",
+                "Riverside Pump Station Upgrade"
+              ],
+              [
+                "تاریخ داده:",
+                "2026-10-12"
+              ],
+              [
+                "خط مبنا:",
+                "—"
+              ],
+              [
+                "کاربر:",
+                "—"
+              ],
+              [
+                "پایگاه داده:",
+                "پیش‌نمایش"
+              ],
+              [
+                "",
+                ""
+              ]
+            ]
+          }
+        },
+        {
+          "press [data-page-setup-tab=\"margins\"] at": {
+            "x": 847,
+            "y": 169,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"margins\"]",
+            "matched": "[data-page-setup-tab=\"margins\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              153,
+              810,
+              75,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-tab=\"header\"] at": {
+            "x": 769,
+            "y": 141,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"header\"]",
+            "matched": "[data-page-setup-tab=\"header\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              125,
+              733,
+              73,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "header tab as it opens": {
+            "readout": "prints nothing",
+            "include": [
+              "all-pages",
+              "first-page"
+            ],
+            "rows": [
+              [
+                "1",
+                false,
+                false
+              ],
+              [
+                "2",
+                true,
+                true
+              ],
+              [
+                "3",
+                true,
+                true
+              ]
+            ]
+          }
+        },
+        {
+          "header tab after authoring": {
+            "readout": "header · 3 sections · 2 printed · every page · 0.75\" · 6–25 mm from the top edge · crosses the top margin at 12 mm",
+            "subjects": "نام پروژه · تاریخ داده · — هیچ —",
+            "strip": {
+              "hidden": false,
+              "top": "2.86%",
+              "bottom": null,
+              "height": "9.05%",
+              "placement": "repeat",
+              "overlaps": "true"
+            }
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "applied rules": "@media print {\n  @page { size: A4 landscape; margin: 12mm 16mm 9mm 14mm; }\n  [data-cubi-print-band=\"header\"] { display: flex; position: fixed; top: 6mm; left: 14mm; right: 16mm; height: 0.75in; }\n}"
+        },
+        {
+          "the page's own values": {
+            "title": "Riverside Pump Station Upgrade",
+            "cells": [
+              {
+                "key": "پروژه:",
+                "value": "Riverside Pump Station Upgrade"
+              },
+              {
+                "key": "تاریخ داده:",
+                "value": "2026-10-12"
+              },
+              {
+                "key": "خط مبنا:",
+                "value": "—"
+              },
+              {
+                "key": "کاربر:",
+                "value": "—"
+              },
+              {
+                "key": "پایگاه داده:",
+                "value": "پیش‌نمایش"
+              },
+              {
+                "key": "",
+                "value": ""
+              }
+            ],
+            "documentDir": "rtl"
+          }
+        }
+      ],
+      "readout": "header · 3 sections · 2 printed · every page · 0.75\" · 6–25 mm from the top edge · crosses the top margin at 12 mm",
+      "rule": "@media print {\n  @page { size: A4 landscape; margin: 12mm 16mm 9mm 14mm; }\n  [data-cubi-print-band=\"header\"] { display: flex; position: fixed; top: 6mm; left: 14mm; right: 16mm; height: 0.75in; }\n}",
+      "sectionTexts": [
+        "Riverside Pump Station Upgrade",
+        "2026-10-12",
+        ""
+      ],
+      "storedHeader": {
+        "sections": 3,
+        "includeOn": "all-pages",
+        "heightIn": 0.75,
+        "subjects": [
+          "project-name",
+          "data-date",
+          "none"
+        ],
+        "dividerLines": true,
+        "offsetMm": 6
+      }
+    },
+    {
+      "id": "S11",
+      "name": "lowering the section count takes the extra sections off the printed band",
+      "status": "pass",
+      "at": "2026-12-14T12:49:22.414Z",
+      "observed": [
+        {
+          "sections back to two": [
+            [
+              "1",
+              false,
+              false
+            ],
+            [
+              "2",
+              false,
+              false
+            ],
+            [
+              "3",
+              true,
+              true
+            ]
+          ]
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "twoSections": [
+        "project-name",
+        "user-name"
+      ],
+      "threeSections": [
+        [
+          "project-name",
+          "Riverside Pump Station Upgrade"
+        ],
+        [
+          "user-name",
+          "preview-planner"
+        ],
+        [
+          "data-date",
+          "2026-10-12"
+        ]
+      ],
+      "css": true
+    },
+    {
+      "id": "S12",
+      "name": "Show Section Divider Lines draws the rule between sections and nothing else",
+      "status": "pass",
+      "at": "2026-12-14T12:49:28.273Z",
+      "observed": [
+        {
+          "three sections across the band": {
+            "widths": [
+              436,
+              437,
+              437
+            ],
+            "bandWidth": 1311,
+            "borders": [
+              0,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "dividers off": {
+            "attribute": "off",
+            "borders": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "widths": [
+        436,
+        437,
+        437
+      ],
+      "bordersOn": [
+        0,
+        1,
+        1
+      ],
+      "bordersOff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "S13",
+      "name": "Include on All Pages repeats the band on every sheet of the printed document",
+      "status": "pass",
+      "at": "2026-12-14T12:49:40.300Z",
+      "observed": [
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "token the printed sheets are searched for": "2026-12-14"
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 627,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              611,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "control print": {
+            "sheets": 2,
+            "holding": {
+              "2026-12-14": 0
+            },
+            "strict": {
+              "2026-12-14": 0
+            },
+            "matcher": "2026[^0-9A-Za-z]{0,3}12[^0-9A-Za-z]{0,3}14"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "all-pages print": {
+            "sheets": 2,
+            "holding": [
+              0,
+              1
+            ],
+            "sha": "da8f0d194c37"
+          }
+        }
+      ],
+      "token": "2026-12-14",
+      "control": {
+        "name": "cb30-bands-cleared",
+        "pdf": "cb30-bands-cleared.pdf",
+        "sha256": "bb5e10e3a9c603f9af3d28a354316c50c8eb33f789586ae91791df265d49715e",
+        "bytes": 431395,
+        "sheetCount": 2,
+        "counts": {
+          "2026-12-14": 0
+        },
+        "strictCounts": {
+          "2026-12-14": 0
+        },
+        "sheetTexts": [
+          "ﺎﻫ ﺖﯿﻟﺎﻌﻓ لوﺪﺟﺎﻫ ﺖﯿﻟﺎﻌﻓ ﺶﯾﻻﺎﭘﺖﯿﻌﺿو ،WBS ،مﺎﻧ ،ﻪﺳﺎﻨﺷسﺎﺳا ﺮﺑ یﺪﻨﺑ هوﺮﮔﺖﺴﮑﺷ رﺎتﺧﺎﺳ−1side Pump Station Upgrade…−1Project management00Project kickoff101002026-09-2110Mobilization301002026-09-2210Project closeout2——2026-12-02−2Civil works20 and geotechnical investigation…401002026-09-2530Earthworks8537.52026-10-0740Piling and foundations10——2026-10-1945Site utilities diversion4——2026-10-1960Steel erection7——2026-11-05−3Procurement50Structural steel procurement12——2026-10-19−4Envelope works55Envelope mock-up approval3——2026-10-2380Facade and envelope5——2026-11-16−5MEP works70MEP first fix6——2026-10-2690Commissioning4——2026-11-23−6mmissioning and handover…00QA/QC and handover3——2026-11-27ﺖﻧﺎﮔزورﻪتﻔﻫهﺎﻣﻞﺼﻓلﺎﺳﯽﮕتﺴﺑاو یﺎﻫﺪﻧﻮیپ ﺶﯾﺎﻤﻧﺶﯾﺎﻤﻧﺖﯿﻟﺎﻌﻓ تﺎﯿﺋﺰﺟ—ﺎﻫ ﻪﻧﺎﺑز ﻢﯿﻈﻨتﺖﯿﻟﺎﻌﻓﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ مﺎﻧﺖﺴﯿﻧ سﺮﺘﺳد ردهژوﺮﭘpreview-rps-01ﯽمﻮﻤﻋﺖﯿﻌﺿوﻊﺑﺎﻨﻣﺎﻫزﺎﯿﻧ ﺶﯿپﺎﻫزﺎﯿﻧ ﺲﭘﻂﺑاورﺎﻫﺪﮐﻪﭼﺮﺘﻓدﺎﻫ مﺎﮔدﺎﻨﺳا و یرﺎﮐ تﻻﻮﺼﺤﻣﺎﻫ ﻪﻨﯾﺰﻫﻞﺋﺎﺴﻣﺎﻫ ﮏﺴﯾرﻪﺻﻼﺧﯽﺷرﺎﻔﺳ یﺎﻫﺪﻠﯿﻓتاﺮییﻐﺗ ﻪﭽﺨﯾرﺎت(CUBI) ﻢﯾﻮﻘتﺖﯿﻟﺎﻌﻓ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردتﺪﻣ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﻪﻨﯾﺰﻫ بﺎﺴﺣﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﻓﺮﺸﯿﭘ ﺪﺻرد عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ ﻢﯾﻮﻘﺗﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﺴﮑﺷ رﺎﺘﺧﺎﺳﺖﺴﯿﻧ سﺮﺘﺳد ردلﻮﺌﺴﻣ ﺮﯾﺪﻣﺖﺴﯿﻧ سﺮﺘﺳد ردﯽﻠﺻا ﻊﺒﻨﻣﺖﺴﯿﻧ سﺮﺘﺳد ردنﺎﻣﺪﯿﭼClassic Schedule Layoutr15 · هژوﺮپ نﺎﻣﺪﯿﭼ▾rside Pump Station Upgraderside Pump Station Upgradec-26, 1 Project managementc-26, 1 Project management26, A210 Project closeoutworkseel erectionmentningand handoverand handoverٔﻪﺳﺎﻨﺷﺖﯿﻟﺎﻌﻓﺖﯿﻟﺎﻌﻓ مﺎﻧﻪﯿﻟوا تﺪﻣتﺪﻣهﺪﻧﺎﻣ ﯽﻗﺎﺑﺪﺻردﺖﻓﺮﺸﯿﭘﻪﻣﺎﻧﺮﺑعوﺮﺷرذآLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)Sign out",
+          "هداد ﺦﯾرﺎﺗ2026-10-12تﺎﺤﯿﺿﻮﺗﺖﺴﯿﻧ سﺮﺘﺳد رد.ﺪﻧﻮﺷ ﯽمﻧ ﺮپ یدروآﺮﺑ راﺪﻘﻣ ﺎﺑ ﺰﮔﺮﻫ و ﺪﻧﻮﺷ ﯽم هداد ﺶﯾﺎﻤﻧ «ﺖﺴﯿﻧ سﺮﺘﺳد رد» ﺪﻧادﺮﮔ ﯽمﻧﺮﺑ هژوﺮپ نﺪﻧاﻮﺧ لﺪﻣ ﻪﮐ ﯽیﺎﻫﺪﻠﯿﻓLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)"
+        ],
+        "sheetsHolding": {
+          "2026-12-14": []
+        },
+        "paperMatchers": {
+          "2026-12-14": "2026[^0-9A-Za-z]{0,3}12[^0-9A-Za-z]{0,3}14"
+        }
+      },
+      "repeated": {
+        "name": "cb30-header-all-pages",
+        "pdf": "cb30-header-all-pages.pdf",
+        "sha256": "da8f0d194c37efdd3a446987c40bd940391a87cc7c10c156122f8d2270b0dadd",
+        "bytes": 437804,
+        "sheetCount": 2,
+        "counts": {
+          "2026-12-14": 2
+        },
+        "strictCounts": {
+          "2026-12-14": 2
+        },
+        "sheetTexts": [
+          "2026-12-14ﺎﻫ ﺖﯿﻟﺎﻌﻓ لوﺪﺟﺎﻫ ﺖﯿﻟﺎﻌﻓ ﺶﯾﻻﺎﭘﺖﯿﻌﺿو ،WBS ،مﺎﻧ ،ﻪﺳﺎﻨﺷسﺎﺳا ﺮﺑ یﺪﻨﺑ هوﺮﮔﺖﺴﮑﺷ رﺎتﺧﺎﺳ−1side Pump Station Upgrade…−1Project management00Project kickoff101002026-09-2110Mobilization301002026-09-2210Project closeout2——2026-12-02−2Civil works20 and geotechnical investigation…401002026-09-2530Earthworks8537.52026-10-0740Piling and foundations10——2026-10-1945Site utilities diversion4——2026-10-1960Steel erection7——2026-11-05−3Procurement50Structural steel procurement12——2026-10-19−4Envelope works55Envelope mock-up approval3——2026-10-2380Facade and envelope5——2026-11-16−5MEP works70MEP first fix6——2026-10-2690Commissioning4——2026-11-23−6mmissioning and handover…00QA/QC and handover3——2026-11-27ﺖﻧﺎﮔزورﻪتﻔﻫهﺎﻣﻞﺼﻓلﺎﺳﯽﮕتﺴﺑاو یﺎﻫﺪﻧﻮیپ ﺶﯾﺎﻤﻧﺶﯾﺎﻤﻧﺖﯿﻟﺎﻌﻓ تﺎﯿﺋﺰﺟ—ﺎﻫ ﻪﻧﺎﺑز ﻢﯿﻈﻨتﺖﯿﻟﺎﻌﻓﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ مﺎﻧﺖﺴﯿﻧ سﺮﺘﺳد ردهژوﺮﭘpreview-rps-01ﯽمﻮﻤﻋﺖﯿﻌﺿوﻊﺑﺎﻨﻣﺎﻫزﺎﯿﻧ ﺶﯿپﺎﻫزﺎﯿﻧ ﺲﭘﻂﺑاورﺎﻫﺪﮐﻪﭼﺮﺘﻓدﺎﻫ مﺎﮔدﺎﻨﺳا و یرﺎﮐ تﻻﻮﺼﺤﻣﺎﻫ ﻪﻨﯾﺰﻫﻞﺋﺎﺴﻣﺎﻫ ﮏﺴﯾرﻪﺻﻼﺧﯽﺷرﺎﻔﺳ یﺎﻫﺪﻠﯿﻓتاﺮییﻐﺗ ﻪﭽﺨﯾرﺎت(CUBI) ﻢﯾﻮﻘتﺖﯿﻟﺎﻌﻓ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردتﺪﻣ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﻪﻨﯾﺰﻫ بﺎﺴﺣﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﻓﺮﺸﯿﭘ ﺪﺻرد عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ ﻢﯾﻮﻘﺗﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﺴﮑﺷ رﺎﺘﺧﺎﺳﺖﺴﯿﻧ سﺮﺘﺳد ردلﻮﺌﺴﻣ ﺮﯾﺪﻣﺖﺴﯿﻧ سﺮﺘﺳد ردﯽﻠﺻا ﻊﺒﻨﻣﺖﺴﯿﻧ سﺮﺘﺳد ردنﺎﻣﺪﯿﭼClassic Schedule Layoutr15 · هژوﺮپ نﺎﻣﺪﯿﭼ▾rside Pump Station Upgraderside Pump Station Upgradec-26, 1 Project managementc-26, 1 Project management26, A210 Project closeoutworkseel erectionmentningand handoverand handoverٔﻪﺳﺎﻨﺷﺖﯿﻟﺎﻌﻓﺖﯿﻟﺎﻌﻓ مﺎﻧﻪﯿﻟوا تﺪﻣتﺪﻣهﺪﻧﺎﻣ ﯽﻗﺎﺑﺪﺻردﺖﻓﺮﺸﯿﭘﻪﻣﺎﻧﺮﺑعوﺮﺷرذآLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)Sign out",
+          "2026-12-14هداد ﺦﯾرﺎﺗ2026-10-12تﺎﺤﯿﺿﻮﺗﺖﺴﯿﻧ سﺮﺘﺳد رد.ﺪﻧﻮﺷ ﯽمﻧ ﺮپ یدروآﺮﺑ راﺪﻘﻣ ﺎﺑ ﺰﮔﺮﻫ و ﺪﻧﻮﺷ ﯽم هداد ﺶﯾﺎﻤﻧ «ﺖﺴﯿﻧ سﺮﺘﺳد رد» ﺪﻧادﺮﮔ ﯽمﻧﺮﺑ هژوﺮپ نﺪﻧاﻮﺧ لﺪﻣ ﻪﮐ ﯽیﺎﻫﺪﻠﯿﻓLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)"
+        ],
+        "sheetsHolding": {
+          "2026-12-14": [
+            0,
+            1
+          ]
+        },
+        "paperMatchers": {
+          "2026-12-14": "2026[^0-9A-Za-z]{0,3}12[^0-9A-Za-z]{0,3}14"
+        }
+      }
+    },
+    {
+      "id": "S14",
+      "name": "a single-page band prints on exactly one sheet, the Header on the first and the Footer on the last",
+      "status": "pass",
+      "at": "2026-12-14T12:49:56.595Z",
+      "observed": [
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "first-page print": {
+            "sheets": 2,
+            "holding": [
+              0
+            ]
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 627,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              611,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-tab=\"footer\"] at": {
+            "x": 698,
+            "y": 213,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"footer\"]",
+            "matched": "[data-page-setup-tab=\"footer\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              197,
+              668,
+              61,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "footer tab after authoring": {
+            "readout": "footer · 2 sections · 2 printed · last page · 0.5\" · 4–16.7 mm from the bottom edge · crosses the bottom margin at 9 mm",
+            "strip": {
+              "hidden": false,
+              "top": null,
+              "bottom": "92.05%",
+              "height": "6.05%",
+              "placement": "flow",
+              "overlaps": "true"
+            }
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "last-page print": {
+            "sheets": 2,
+            "holding": [
+              1
+            ]
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 627,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              611,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "first": {
+        "name": "cb30-header-first-page",
+        "pdf": "cb30-header-first-page.pdf",
+        "sha256": "d6b70887bb81945c193456076878d9e779f263efff15b725ad9685daedc23b97",
+        "bytes": 435477,
+        "sheetCount": 2,
+        "counts": {
+          "2026-12-14": 1
+        },
+        "strictCounts": {
+          "2026-12-14": 1
+        },
+        "sheetTexts": [
+          "2026-12-14ﺎﻫ ﺖﯿﻟﺎﻌﻓ لوﺪﺟﺎﻫ ﺖﯿﻟﺎﻌﻓ ﺶﯾﻻﺎﭘﺖﯿﻌﺿو ،WBS ،مﺎﻧ ،ﻪﺳﺎﻨﺷسﺎﺳا ﺮﺑ یﺪﻨﺑ هوﺮﮔﺖﺴﮑﺷ رﺎتﺧﺎﺳ−1side Pump Station Upgrade…−1Project management00Project kickoff101002026-09-2110Mobilization301002026-09-2210Project closeout2——2026-12-02−2Civil works20 and geotechnical investigation…401002026-09-2530Earthworks8537.52026-10-0740Piling and foundations10——2026-10-1945Site utilities diversion4——2026-10-1960Steel erection7——2026-11-05−3Procurement50Structural steel procurement12——2026-10-19−4Envelope works55Envelope mock-up approval3——2026-10-2380Facade and envelope5——2026-11-16−5MEP works70MEP first fix6——2026-10-2690Commissioning4——2026-11-23−6mmissioning and handover…00QA/QC and handover3——2026-11-27ﺖﻧﺎﮔزورﻪتﻔﻫهﺎﻣﻞﺼﻓلﺎﺳﯽﮕتﺴﺑاو یﺎﻫﺪﻧﻮیپ ﺶﯾﺎﻤﻧﺶﯾﺎﻤﻧﺖﯿﻟﺎﻌﻓ تﺎﯿﺋﺰﺟ—ﺎﻫ ﻪﻧﺎﺑز ﻢﯿﻈﻨتﺖﯿﻟﺎﻌﻓﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ مﺎﻧﺖﺴﯿﻧ سﺮﺘﺳد ردهژوﺮﭘpreview-rps-01ﯽمﻮﻤﻋﺖﯿﻌﺿوﻊﺑﺎﻨﻣﺎﻫزﺎﯿﻧ ﺶﯿپﺎﻫزﺎﯿﻧ ﺲﭘﻂﺑاورﺎﻫﺪﮐﻪﭼﺮﺘﻓدﺎﻫ مﺎﮔدﺎﻨﺳا و یرﺎﮐ تﻻﻮﺼﺤﻣﺎﻫ ﻪﻨﯾﺰﻫﻞﺋﺎﺴﻣﺎﻫ ﮏﺴﯾرﻪﺻﻼﺧﯽﺷرﺎﻔﺳ یﺎﻫﺪﻠﯿﻓتاﺮییﻐﺗ ﻪﭽﺨﯾرﺎت(CUBI) ﻢﯾﻮﻘتنﺎﻣﺪﯿﭼClassic Schedule Layoutr15 · هژوﺮپ نﺎﻣﺪﯿﭼ▾rside Pump Station Upgraderside Pump Station Upgradec-26, 1 Project managementc-26, 1 Project management26, A210 Project closeoutworkseel erectionmentningand handoverand handoverٔﻪﺳﺎﻨﺷﺖﯿﻟﺎﻌﻓﺖﯿﻟﺎﻌﻓ مﺎﻧﻪﯿﻟوا تﺪﻣتﺪﻣهﺪﻧﺎﻣ ﯽﻗﺎﺑﺪﺻردﺖﻓﺮﺸﯿﭘﻪﻣﺎﻧﺮﺑعوﺮﺷرذآLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)Sign out",
+          "ﺖﯿﻟﺎﻌﻓ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردتﺪﻣ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﻪﻨﯾﺰﻫ بﺎﺴﺣﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﻓﺮﺸﯿﭘ ﺪﺻرد عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ ﻢﯾﻮﻘﺗﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﺴﮑﺷ رﺎﺘﺧﺎﺳﺖﺴﯿﻧ سﺮﺘﺳد ردلﻮﺌﺴﻣ ﺮﯾﺪﻣﺖﺴﯿﻧ سﺮﺘﺳد ردﯽﻠﺻا ﻊﺒﻨﻣﺖﺴﯿﻧ سﺮﺘﺳد ردهداد ﺦﯾرﺎﺗ2026-10-12تﺎﺤﯿﺿﻮﺗﺖﺴﯿﻧ سﺮﺘﺳد رد.ﺪﻧﻮﺷ ﯽمﻧ ﺮپ یدروآﺮﺑ راﺪﻘﻣ ﺎﺑ ﺰﮔﺮﻫ و ﺪﻧﻮﺷ ﯽم هداد ﺶﯾﺎﻤﻧ «ﺖﺴﯿﻧ سﺮﺘﺳد رد» ﺪﻧادﺮﮔ ﯽمﻧﺮﺑ هژوﺮپ نﺪﻧاﻮﺧ لﺪﻣ ﻪﮐ ﯽیﺎﻫﺪﻠﯿﻓLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)"
+        ],
+        "sheetsHolding": {
+          "2026-12-14": [
+            0
+          ]
+        },
+        "paperMatchers": {
+          "2026-12-14": "2026[^0-9A-Za-z]{0,3}12[^0-9A-Za-z]{0,3}14"
+        }
+      },
+      "last": {
+        "name": "cb30-footer-last-page",
+        "pdf": "cb30-footer-last-page.pdf",
+        "sha256": "18f3ccd9687f431dc8f748b111dd6d552aba83a7800c0f67b8af659f568bdd18",
+        "bytes": 437709,
+        "sheetCount": 2,
+        "counts": {
+          "2026-12-14": 1
+        },
+        "strictCounts": {
+          "2026-12-14": 1
+        },
+        "sheetTexts": [
+          "ﺎﻫ ﺖﯿﻟﺎﻌﻓ لوﺪﺟﺎﻫ ﺖﯿﻟﺎﻌﻓ ﺶﯾﻻﺎﭘﺖﯿﻌﺿو ،WBS ،مﺎﻧ ،ﻪﺳﺎﻨﺷسﺎﺳا ﺮﺑ یﺪﻨﺑ هوﺮﮔﺖﺴﮑﺷ رﺎتﺧﺎﺳ−1side Pump Station Upgrade…−1Project management00Project kickoff101002026-09-2110Mobilization301002026-09-2210Project closeout2——2026-12-02−2Civil works20 and geotechnical investigation…401002026-09-2530Earthworks8537.52026-10-0740Piling and foundations10——2026-10-1945Site utilities diversion4——2026-10-1960Steel erection7——2026-11-05−3Procurement50Structural steel procurement12——2026-10-19−4Envelope works55Envelope mock-up approval3——2026-10-2380Facade and envelope5——2026-11-16−5MEP works70MEP first fix6——2026-10-2690Commissioning4——2026-11-23−6mmissioning and handover…00QA/QC and handover3——2026-11-27ﺖﻧﺎﮔزورﻪتﻔﻫهﺎﻣﻞﺼﻓلﺎﺳﯽﮕتﺴﺑاو یﺎﻫﺪﻧﻮیپ ﺶﯾﺎﻤﻧﺶﯾﺎﻤﻧﺖﯿﻟﺎﻌﻓ تﺎﯿﺋﺰﺟ—ﺎﻫ ﻪﻧﺎﺑز ﻢﯿﻈﻨتﺖﯿﻟﺎﻌﻓﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ مﺎﻧﺖﺴﯿﻧ سﺮﺘﺳد ردهژوﺮﭘpreview-rps-01ﯽمﻮﻤﻋﺖﯿﻌﺿوﻊﺑﺎﻨﻣﺎﻫزﺎﯿﻧ ﺶﯿپﺎﻫزﺎﯿﻧ ﺲﭘﻂﺑاورﺎﻫﺪﮐﻪﭼﺮﺘﻓدﺎﻫ مﺎﮔدﺎﻨﺳا و یرﺎﮐ تﻻﻮﺼﺤﻣﺎﻫ ﻪﻨﯾﺰﻫﻞﺋﺎﺴﻣﺎﻫ ﮏﺴﯾرﻪﺻﻼﺧﯽﺷرﺎﻔﺳ یﺎﻫﺪﻠﯿﻓتاﺮییﻐﺗ ﻪﭽﺨﯾرﺎت(CUBI) ﻢﯾﻮﻘتﺖﯿﻟﺎﻌﻓ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردتﺪﻣ عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﻪﻨﯾﺰﻫ بﺎﺴﺣﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﻓﺮﺸﯿﭘ ﺪﺻرد عﻮﻧﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﯿﻟﺎﻌﻓ ﻢﯾﻮﻘﺗﺖﺴﯿﻧ سﺮﺘﺳد ردﺖﺴﮑﺷ رﺎﺘﺧﺎﺳﺖﺴﯿﻧ سﺮﺘﺳد ردلﻮﺌﺴﻣ ﺮﯾﺪﻣﺖﺴﯿﻧ سﺮﺘﺳد ردﯽﻠﺻا ﻊﺒﻨﻣﺖﺴﯿﻧ سﺮﺘﺳد ردنﺎﻣﺪﯿﭼClassic Schedule Layoutr15 · هژوﺮپ نﺎﻣﺪﯿﭼ▾rside Pump Station Upgraderside Pump Station Upgradec-26, 1 Project managementc-26, 1 Project management26, A210 Project closeoutworkseel erectionmentningand handoverand handoverٔﻪﺳﺎﻨﺷﺖﯿﻟﺎﻌﻓﺖﯿﻟﺎﻌﻓ مﺎﻧﻪﯿﻟوا تﺪﻣتﺪﻣهﺪﻧﺎﻣ ﯽﻗﺎﺑﺪﺻردﺖﻓﺮﺸﯿﭘﻪﻣﺎﻧﺮﺑعوﺮﺷرذآLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)Sign out",
+          "2026-12-142026-10-12هداد ﺦﯾرﺎﺗ2026-10-12تﺎﺤﯿﺿﻮﺗﺖﺴﯿﻧ سﺮﺘﺳد رد.ﺪﻧﻮﺷ ﯽمﻧ ﺮپ یدروآﺮﺑ راﺪﻘﻣ ﺎﺑ ﺰﮔﺮﻫ و ﺪﻧﻮﺷ ﯽم هداد ﺶﯾﺎﻤﻧ «ﺖﺴﯿﻧ سﺮﺘﺳد رد» ﺪﻧادﺮﮔ ﯽمﻧﺮﺑ هژوﺮپ نﺪﻧاﻮﺧ لﺪﻣ ﻪﮐ ﯽیﺎﻫﺪﻠﯿﻓLOCAL PREVIEW · DEMO DATA · NOT PRODUCTIONﺖﺴﯿﻧ ﺪﯿﻟﻮﺗ ﻂﯿﺤﻣ — یشﯾﺎﻤﻧ ٔهداد — ﯽﻠﺤﻣ ﺶﯾﺎﻤﻧ ﺶﯿﭘSigned in as preview-planner (planner)"
+        ],
+        "sheetsHolding": {
+          "2026-12-14": [
+            1
+          ]
+        },
+        "paperMatchers": {
+          "2026-12-14": "2026[^0-9A-Za-z]{0,3}12[^0-9A-Za-z]{0,3}14"
+        }
+      },
+      "clearedCss": "@media print {\n  @page { size: A4 landscape; margin: 12mm 16mm 9mm 14mm; }\n}",
+      "storedRecord": {
+        "size": "A4",
+        "orientation": "landscape",
+        "scaling": {
+          "mode": "percent",
+          "percent": 100
+        },
+        "margins": {
+          "top": 12,
+          "right": 16,
+          "bottom": 9,
+          "left": 14
+        },
+        "header": {
+          "sections": 1,
+          "includeOn": "first-page",
+          "heightIn": 0.75,
+          "subjects": [
+            "none"
+          ],
+          "dividerLines": true,
+          "offsetMm": 6
+        },
+        "footer": {
+          "sections": 2,
+          "includeOn": "last-page",
+          "heightIn": 0.5,
+          "subjects": [
+            "none",
+            "none"
+          ],
+          "dividerLines": true,
+          "offsetMm": 4
+        }
+      }
+    },
+    {
+      "id": "S15",
+      "name": "the Options tab carries Help's controls and the availability map follows the current view",
+      "status": "pass",
+      "at": "2026-12-14T12:49:57.941Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"options\"] at": {
+            "x": 630,
+            "y": 213,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"options\"]",
+            "matched": "[data-page-setup-tab=\"options\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              197,
+              596,
+              68,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "options controls as they open": {
+            "kinds": [
+              "",
+              "project-start",
+              "project-finish",
+              "data-date",
+              "custom"
+            ],
+            "available": [
+              "activityTable",
+              "allColumns",
+              "gridLines",
+              "ganttChart"
+            ],
+            "unavailable": [
+              "profile",
+              "spreadsheet",
+              "traceLogic"
+            ],
+            "marks": {
+              "activityTable": true,
+              "allColumns": false,
+              "gridLines": true,
+              "ganttChart": true,
+              "profile": true,
+              "spreadsheet": true,
+              "traceLogic": true
+            },
+            "breakGroups": false,
+            "readout": "کل مقیاس زمانی → کل مقیاس زمانی · نشانه‌های پیش‌فرض · بدون شکست گروهی",
+            "readoutWords": {
+              "full": "کل مقیاس زمانی",
+              "movedNone": "نشانه‌های پیش‌فرض",
+              "breaksOff": "بدون شکست گروهی"
+            },
+            "availabilityNote": "در نمای فعلی در دسترس نیست"
+          }
+        }
+      ],
+      "kinds": [
+        "",
+        "project-start",
+        "project-finish",
+        "data-date",
+        "custom"
+      ],
+      "readout": "کل مقیاس زمانی → کل مقیاس زمانی · نشانه‌های پیش‌فرض · بدون شکست گروهی"
+    },
+    {
+      "id": "S16",
+      "name": "clearing Grid Lines takes the grid and the cell rules off the printed page",
+      "status": "pass",
+      "at": "2026-12-14T12:50:12.681Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"options\"] at": {
+            "x": 630,
+            "y": 213,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"options\"]",
+            "matched": "[data-page-setup-tab=\"options\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              197,
+              596,
+              68,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 692,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              676,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "grid lines cleared, printed layout": {
+            "stamp": "off",
+            "grid": "none",
+            "sight": "none",
+            "thRule": "rgba(0, 0, 0, 0)",
+            "tdRule": "rgba(0, 0, 0, 0)",
+            "sightLinesLit": 7,
+            "sightLinesPrior": false,
+            "readoutAfterClear": "کل مقیاس زمانی → کل مقیاس زمانی · خطوط شبکه‌ای: خاموش · بدون شکست گروهی"
+          }
+        },
+        {
+          "press [data-page-setup-tab=\"options\"] at": {
+            "x": 630,
+            "y": 148,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"options\"]",
+            "matched": "[data-page-setup-tab=\"options\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              132,
+              596,
+              68,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 692,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              676,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "paper": {
+        "grid": "none",
+        "sight": "none",
+        "thRule": "rgba(0, 0, 0, 0)",
+        "tdRule": "rgba(0, 0, 0, 0)"
+      },
+      "sightLinesLit": 7
+    },
+    {
+      "id": "S17",
+      "name": "Break Page Every Group starts a new sheet each time the group changes",
+      "status": "pass",
+      "at": "2026-12-14T12:50:30.285Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"options\"] at": {
+            "x": 630,
+            "y": 148,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"options\"]",
+            "matched": "[data-page-setup-tab=\"options\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              132,
+              596,
+              68,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 692,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              676,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "group-break candidates as the control paper takes them": {
+            "considered": 41,
+            "picked": [
+              "Project management=Project management",
+              "Civil works=Site utilities diversion",
+              "Procurement=Structural steel procurement",
+              "Envelope works=Envelope mock-up approval",
+              "MEP works=Commissioning",
+              "Commissioning and handover=QA/QC and handover"
+            ],
+            "dropped": [
+              {
+                "label": "Riverside Pump Station Upgrade",
+                "onPaper": [
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "press [data-page-setup-tab=\"options\"] at": {
+            "x": 630,
+            "y": 148,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"options\"]",
+            "matched": "[data-page-setup-tab=\"options\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              132,
+              596,
+              68,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 692,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              676,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "group-break carriers as the print pass finds them": {
+            "stamp": true,
+            "rows": 14,
+            "visibleRows": 7,
+            "inTable": 7,
+            "inGantt": 7,
+            "breakBefore": "page",
+            "tableRows": 21,
+            "wrap": "visible h465px/463",
+            "split": "visible h536.109px/536",
+            "pane": "visible h521px/521"
+          }
+        },
+        {
+          "group-break print": {
+            "sheets": 7,
+            "holding": {
+              "Project management": {
+                "token": "Project management",
+                "sheets": [
+                  1
+                ]
+              },
+              "Civil works": {
+                "token": "Site utilities diversion",
+                "sheets": [
+                  2
+                ]
+              },
+              "Procurement": {
+                "token": "Structural steel procurement",
+                "sheets": [
+                  3
+                ]
+              },
+              "Envelope works": {
+                "token": "Envelope mock-up approval",
+                "sheets": [
+                  4
+                ]
+              },
+              "MEP works": {
+                "token": "Commissioning",
+                "sheets": [
+                  5
+                ]
+              },
+              "Commissioning and handover": {
+                "token": "QA/QC and handover",
+                "sheets": [
+                  6
+                ]
+              }
+            },
+            "untokened": [
+              "Riverside Pump Station Upgrade"
+            ]
+          }
+        },
+        {
+          "group-break print with the mark cleared": {
+            "sheets": 2,
+            "holding": {
+              "Project management": [
+                0
+              ],
+              "Civil works": [
+                0
+              ],
+              "Procurement": [
+                0
+              ],
+              "Envelope works": [
+                0
+              ],
+              "MEP works": [
+                0
+              ],
+              "Commissioning and handover": [
+                0
+              ]
+            }
+          }
+        },
+        {
+          "press [data-page-setup-tab=\"options\"] at": {
+            "x": 630,
+            "y": 148,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"options\"]",
+            "matched": "[data-page-setup-tab=\"options\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              132,
+              596,
+              68,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 692,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              676,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-tab=\"options\"] at": {
+            "x": 630,
+            "y": 148,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"options\"]",
+            "matched": "[data-page-setup-tab=\"options\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              132,
+              596,
+              68,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 692,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              676,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "labels": [
+        "Riverside Pump Station Upgrade",
+        "Project management",
+        "Civil works",
+        "Procurement",
+        "Envelope works",
+        "MEP works",
+        "Commissioning and handover"
+      ],
+      "sheets": 7,
+      "controlSheets": 2,
+      "tokens": [
+        "Project management",
+        "Site utilities diversion",
+        "Structural steel procurement",
+        "Envelope mock-up approval",
+        "Commissioning",
+        "QA/QC and handover"
+      ],
+      "held": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "dropped": [
+        "Riverside Pump Station Upgrade"
+      ]
+    },
+    {
+      "id": "S18",
+      "name": "All Columns prints the registry columns the layout does not carry",
+      "status": "pass",
+      "at": "2026-12-14T12:50:40.391Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"options\"] at": {
+            "x": 630,
+            "y": 148,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"options\"]",
+            "matched": "[data-page-setup-tab=\"options\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              132,
+              596,
+              68,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 692,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              676,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-tab=\"options\"] at": {
+            "x": 630,
+            "y": 148,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"options\"]",
+            "matched": "[data-page-setup-tab=\"options\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              132,
+              596,
+              68,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 692,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              676,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "column cell forms": [
+            {
+              "id": "activity.actual_finish",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.actual_finish\" data-column-type=\"date\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-colu",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.actual_start",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.actual_start\" data-column-type=\"date\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-colum",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.free_float",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.free_float\" data-column-type=\"duration\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-col",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.is_critical",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.is_critical\" data-column-type=\"boolean\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-col",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.late_finish",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.late_finish\" data-column-type=\"date\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-column",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.late_start",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.late_start\" data-column-type=\"date\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-column-",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.leveling_priority",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.leveling_priority\" data-column-type=\"text\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.planned_finish",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.planned_finish\" data-column-type=\"date\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-col",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.primary_resource",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.primary_resource\" data-column-type=\"text\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-c",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.primary_resource_id",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.primary_resource_id\" data-column-type=\"text\" data-column-alignment=\"start\" data-column-pinned=\"false\" dat",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.resume_date",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.resume_date\" data-column-type=\"datetime\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-co",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.status",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.status\" data-column-type=\"text\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-column-froz",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.status_code",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.status_code\" data-column-type=\"enum\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-column",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.suspend_date",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.suspend_date\" data-column-type=\"datetime\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-c",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.type",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.type\" data-column-type=\"text\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-column-frozen",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            },
+            {
+              "id": "activity.wbs",
+              "codes": [],
+              "html": "<td role=\"gridcell\" data-column-id=\"activity.wbs\" data-column-type=\"text\" data-column-alignment=\"start\" data-column-pinned=\"false\" data-column-frozen=",
+              "clip": {
+                "overflow": "hidden",
+                "ellipsis": "ellipsis",
+                "wrap": "nowrap",
+                "box": 0,
+                "scroll": 0,
+                "client": 0
+              }
+            }
+          ]
+        },
+        {
+          "all-columns": {
+            "headerCount": 16,
+            "headers": [
+              "پایان واقعی",
+              "شروع واقعی",
+              "شناوری آزاد",
+              "بحرانی",
+              "پایان دیرترین",
+              "شروع دیرترین",
+              "اولویت تسطیح",
+              "پایان برنامه‌ای",
+              "Primary Re ource",
+              "Primary Re ource ID",
+              "تاریخ ازسرگیری",
+              "وضعیت",
+              "کد وضعیت",
+              "تاریخ توقف",
+              "Type",
+              "WBS"
+            ],
+            "ids": [
+              "activity.actual_finish",
+              "activity.actual_start",
+              "activity.free_float",
+              "activity.is_critical",
+              "activity.late_finish",
+              "activity.late_start",
+              "activity.leveling_priority",
+              "activity.planned_finish",
+              "activity.primary_resource",
+              "activity.primary_resource_id",
+              "activity.resume_date",
+              "activity.status",
+              "activity.status_code",
+              "activity.suspend_date",
+              "activity.type",
+              "activity.wbs"
+            ],
+            "cells": 336,
+            "tokens": [
+              "2026-09-24",
+              "2026-09-30",
+              "2026-10-08",
+              "2026-12-03",
+              "2026-10-08",
+              "Normal",
+              "Completed",
+              "Not Started",
+              "In Progre",
+              "Active",
+              "Planned",
+              "Ta k Dependent",
+              "Normal",
+              "Completed",
+              "Started",
+              "Active",
+              "Planned",
+              "Dependent"
+            ],
+            "columns": [
+              "activity.actual_finish=2026-09-24|2026-09-30",
+              "activity.late_finish=2026-10-08|2026-12-03",
+              "activity.late_start=2026-10-08",
+              "activity.leveling_priority=Normal",
+              "activity.status=Completed|Not Started|In Progre",
+              "activity.status_code=Active|Planned",
+              "activity.type=Ta k Dependent"
+            ],
+            "sheets": 2,
+            "controlSheets": 2,
+            "reached": 7,
+            "of": 7,
+            "valuesReached": 11,
+            "valuesOf": 12,
+            "wordReached": 1,
+            "forms": {
+              "activity.actual_finish": "value 2026-09-24",
+              "activity.late_finish": "value 2026-10-08",
+              "activity.late_start": "value 2026-10-08",
+              "activity.leveling_priority": "value Normal",
+              "activity.status": "value Completed",
+              "activity.status_code": "value Active",
+              "activity.type": "word Dependent"
+            },
+            "layout": {
+              "gridOverflow": "visible",
+              "wrapOverflow": "visible",
+              "wrapClient": 530,
+              "wrapScroll": 1093,
+              "tableWidth": 1093,
+              "tableRule": "1092.61px",
+              "tableLayout": "auto"
+            }
+          }
+        }
+      ],
+      "headerCount": 16,
+      "reached": 7,
+      "of": 7,
+      "valuesReached": 11,
+      "valuesOf": 12,
+      "wordReached": 1,
+      "forms": {
+        "activity.actual_finish": "value 2026-09-24",
+        "activity.late_finish": "value 2026-10-08",
+        "activity.late_start": "value 2026-10-08",
+        "activity.leveling_priority": "value Normal",
+        "activity.status": "value Completed",
+        "activity.status_code": "value Active",
+        "activity.type": "word Dependent"
+      },
+      "tokens": [
+        "2026-09-24",
+        "2026-09-30",
+        "2026-10-08",
+        "2026-12-03",
+        "2026-10-08",
+        "Normal",
+        "Completed",
+        "Not Started",
+        "In Progre",
+        "Active",
+        "Planned",
+        "Ta k Dependent",
+        "Normal",
+        "Completed",
+        "Started",
+        "Active",
+        "Planned",
+        "Dependent"
+      ],
+      "sheets": 2,
+      "controlSheets": 2,
+      "layout": {
+        "gridOverflow": "visible",
+        "wrapOverflow": "visible",
+        "wrapClient": 530,
+        "wrapScroll": 1093,
+        "tableWidth": 1093,
+        "tableRule": "1092.61px",
+        "tableLayout": "auto"
+      }
+    },
+    {
+      "id": "S19",
+      "name": "the Timescale window bounds the printed timescale and never the rows",
+      "status": "pass",
+      "at": "2026-12-14T12:50:48.872Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"options\"] at": {
+            "x": 630,
+            "y": 148,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"options\"]",
+            "matched": "[data-page-setup-tab=\"options\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              132,
+              596,
+              68,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 692,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              676,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "windowed twin": {
+            "rows": 14,
+            "barsWithDifferentGeometry": 13,
+            "printedLayerDisplay": "block",
+            "screenLayerDisplay": "none",
+            "printedToolbarDisplay": "none"
+          }
+        },
+        {
+          "press [data-page-setup-tab=\"options\"] at": {
+            "x": 630,
+            "y": 148,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"options\"]",
+            "matched": "[data-page-setup-tab=\"options\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              132,
+              596,
+              68,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 692,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              676,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "rows": 14,
+      "differing": 13
+    }
+  ],
+  "screenshots": [
+    "s1-page-tab.png",
+    "s2-margins-tab.png",
+    "s3-apply-percent.png",
+    "s4-fit-pages.png",
+    "s5-after-reload.png",
+    "s6-default.png",
+    "s7-margins-ok.png",
+    "s8-cancel-discarded.png",
+    "s9-background-read-while-open.png",
+    "s10-header-band-applied.png",
+    "s11-section-count.png",
+    "s12-divider-lines.png",
+    "s13-repeat-every-sheet.png",
+    "s14-single-sheet-bands.png",
+    "s15-options-tab.png",
+    "s16-grid-lines.png",
+    "s17-break-groups.png",
+    "s18-all-columns.png",
+    "s19-timescale-window.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "passed": 19,
+  "failed": 0,
+  "printedPdfFiles": [
+    {
+      "name": "cb30-bands-cleared",
+      "file": "cb30-bands-cleared.pdf",
+      "sha256": "bb5e10e3a9c603f9af3d28a354316c50c8eb33f789586ae91791df265d49715e",
+      "bytes": 431395,
+      "sheetCount": 2
+    },
+    {
+      "name": "cb30-header-all-pages",
+      "file": "cb30-header-all-pages.pdf",
+      "sha256": "da8f0d194c37efdd3a446987c40bd940391a87cc7c10c156122f8d2270b0dadd",
+      "bytes": 437804,
+      "sheetCount": 2
+    },
+    {
+      "name": "cb30-header-first-page",
+      "file": "cb30-header-first-page.pdf",
+      "sha256": "d6b70887bb81945c193456076878d9e779f263efff15b725ad9685daedc23b97",
+      "bytes": 435477,
+      "sheetCount": 2
+    },
+    {
+      "name": "cb30-footer-last-page",
+      "file": "cb30-footer-last-page.pdf",
+      "sha256": "18f3ccd9687f431dc8f748b111dd6d552aba83a7800c0f67b8af659f568bdd18",
+      "bytes": 437709,
+      "sheetCount": 2
+    },
+    {
+      "name": "cb31-break-clear",
+      "file": "cb31-break-clear.pdf",
+      "sha256": "83aec2b32527d144afc040ce5be6c9b9698777573761a368549a10653e4248e6",
+      "bytes": 403049,
+      "sheetCount": 2
+    },
+    {
+      "name": "cb31-break-groups",
+      "file": "cb31-break-groups.pdf",
+      "sha256": "c6a9bd4ed67fbbad6a47f68cb5efe91f521ace90b6ee0de38f86bddc9abd5c09",
+      "bytes": 434849,
+      "sheetCount": 7
+    },
+    {
+      "name": "cb31-all-columns-off",
+      "file": "cb31-all-columns-off.pdf",
+      "sha256": "78f174a66891b2ccb801d40ef14fc919005277c0edebc8e238e9eb683d17c4f5",
+      "bytes": 501179,
+      "sheetCount": 2
+    },
+    {
+      "name": "cb31-all-columns-on",
+      "file": "cb31-all-columns-on.pdf",
+      "sha256": "a007ec94583eb3a69fd6b5de57a44f64c42c90f021c77706d543e1a0c45136ea",
+      "bytes": 666789,
+      "sheetCount": 2
+    }
+  ]
+}
