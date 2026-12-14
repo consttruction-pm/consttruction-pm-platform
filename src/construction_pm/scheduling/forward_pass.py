@@ -382,8 +382,12 @@ def _schedule_level_of_effort(
     if completed:
         if activity.actual_start is None:
             raise ValueError("completed activity requires actual dates")
-        start = resolver.normalize_start(activity.actual_start)
-        finish = resolver.normalize_finish(activity.actual_finish)
+        # Recorded actual dates are history, not schedule placements, so they are
+        # never normalized. Normalizing them moves the two endpoints in opposite
+        # directions, so actuals on the same non-working day cross and trip the
+        # guard below, which aborted the whole forward pass.
+        start = activity.actual_start
+        finish = activity.actual_finish
         if finish < start:
             raise ValueError(
                 f"level-of-effort actual dates are invalid:{activity.id}"
@@ -392,7 +396,10 @@ def _schedule_level_of_effort(
             activity_id=activity.id,
             start=start,
             finish=finish,
-            duration=resolver.calculate_duration(start, finish),
+            # A completed activity has no remaining work, so it publishes zero
+            # duration exactly as the task branch does. Working-day arithmetic
+            # cannot express recorded history that falls on non-working days.
+            duration=0,
             remaining_start=None,
             remaining_finish=None,
         )
@@ -677,8 +684,16 @@ def forward_pass(
         if completed:
             if activity.actual_start is None or activity.actual_finish is None:
                 raise ValueError("completed activity requires actual dates")
-            start = activity_resolver.normalize_start(activity.actual_start)
-            finish = activity_resolver.normalize_finish(activity.actual_finish)
+            # Actual dates are recorded history, not schedule placements. Work
+            # that is already finished happened on the recorded days even when
+            # the calendar marks them non-working, so they are never normalized.
+            # Normalizing them is unsafe in both directions at once:
+            # normalize_start moves forward and normalize_finish moves backward,
+            # so actuals on a non-working day cross and produce start > finish.
+            # Activity guarantees actual_finish >= actual_start, so the recorded
+            # interval is always valid and is preserved verbatim here.
+            start = activity.actual_start
+            finish = activity.actual_finish
             remaining_start = None
             remaining_finish = None
         elif progressed:
