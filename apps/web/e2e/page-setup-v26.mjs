@@ -1763,16 +1763,39 @@ async function main() {
       await closeDialog(page);
       const stamped = await pageEval(page, `document.querySelector("#workspace")?.hasAttribute("data-cubi-print-break-groups")`);
       assert(stamped === true, "the group-break stamp is missing from the workspace root");
+      // Record the carriers before judging them, so a failed sheet count says which half was missing:
+      // the rows carrying the break, or Chrome's willingness to honour it. Read under print media, which
+      // is the only medium the rule exists in.
+      await emulatePrintMedia(page, true);
+      const carriers = await pageEval(page, `(() => {
+        const root = document.querySelector("#workspace");
+        const rows = [...root.querySelectorAll("[data-print-group-break='first']")];
+        const style = rows[0] ? getComputedStyle(rows[0]) : null;
+        const visible = rows.filter((row) => row.getClientRects().length > 0);
+        return {
+          stamp: root.hasAttribute("data-cubi-print-break-groups"),
+          rows: rows.length,
+          visibleRows: visible.length,
+          inTable: rows.filter((row) => row.closest("#cp-activity-grid")).length,
+          inGantt: rows.filter((row) => row.closest("#cp-gantt")).length,
+          breakBefore: style ? (style.breakBefore || style.pageBreakBefore) : null,
+          tableRows: document.querySelectorAll("#cp-activity-grid tbody tr").length,
+        };
+      })()`);
+      await emulatePrintMedia(page, false);
+      note("group-break carriers as the print pass finds them", carriers);
       const broken = await printSheets(page, "cb31-break-groups", labels);
       const held = labels.map((label) => broken.sheetsHolding[label] ?? []);
+      note("group-break print", {
+        sheets: broken.sheetCount, holding: Object.fromEntries(labels.map((label, index) => [label, held[index]])),
+      });
       for (let i = 0; i < labels.length; i += 1) {
         assert(held[i].length === 1, `group "${labels[i]}" printed on sheets ${JSON.stringify(held[i])}`);
       }
       for (let i = 1; i < held.length; i += 1) {
-        assert(held[i][0] > held[i - 1][0], `group sheets are out of order: ${JSON.stringify(held)}`);
+        assert(held[i][0] > held[i - 1][0], `group sheets are out of order: ${JSON.stringify(held)} on carriers ${JSON.stringify(carriers)}`);
       }
       assert(new Set(held.map((entry) => entry[0])).size === held.length, `two groups shared a sheet: ${JSON.stringify(held)}`);
-      note("group-break print", { sheets: broken.sheetCount, holding: Object.fromEntries(labels.map((label, index) => [label, held[index]])) });
       // Clearing the mark clears the stamp; the groups flow together again.
       await openPageSetup(page);
       await press(page, '[data-page-setup-tab="options"]');
