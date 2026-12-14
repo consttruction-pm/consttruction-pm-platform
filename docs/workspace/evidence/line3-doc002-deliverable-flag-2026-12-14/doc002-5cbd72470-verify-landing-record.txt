@@ -1,0 +1,44 @@
+DOC-002 landing-record verification on branch head 5cbd72470, run with DOC002_ROOT pointed at the landing-record worktree
+run_utc=2026-12-14T22:12:41Z
+tool_roots_patched_by=doc002-tools-root-patch.py (DOC002_ROOT env, default unchanged)
+
+$ doc002-matrix-structure.py
+
+PROBLEMS (this head):
+  CELL_COUNT_MISMATCH line 162 [2026-11-14 / SCH-004 (Schedule Check and diagnostics)]: 9 cells, table header says 4
+  CELL_COUNT_MISMATCH line 208 [2026-11-12 / ACT-009 (bar styles)]: 5 cells, table header says 4
+
+INTRODUCED HERE: none
+
+$ doc002-glyph-scan-7b.py
+v26-window-traceability-and-acceptance-matrix.md: escapes=0 suspects={} placeholders=5 (committed blob: 0/{}/5) glyph_diff=['060C', '0622']
+doc-002-deliverable-flag-audit.md: escapes=0 suspects={} placeholders=0 (committed blob: 0/{}/0) glyph_diff=['2192']
+GLYPH_SCAN_CLEAN
+
+$ doc002-figure-verify.py
+audit_figures=186 artifacts_scanned=246
+DOC002_FIGURES_ALL_BACKED
+
+$ doc002-matrix-fig-verify.py
+MATRIX_DOC002_FIGURES total=62 unbacked=0
+line_lengths [5760, 8180] multiline_guard True
+
+$ doc002-head-scope-verify.py e83f19e0a
+HEAD_SCOPE_OK head=e83f19e0a blocks=1 figures=14
+
+$ doc002-head-scope-verify.py 0a9dc786f 8195bc7d4 --ancestor 3f73a6eeb
+ANCESTRY_PROOF 3f73a6eeb is an ancestor of 0a9dc786f; its 166876 bytes of transcripts back only the figures this section attributes to it
+HEAD_SCOPE_OK head=0a9dc786f blocks=1 figures=13
+
+$ doc002-head-scope-verify.py 8195bc7d4
+HEAD_SCOPE_OK head=8195bc7d4 blocks=3 figures=69
+
+$ doc002-head-scope-verify.py b4995e116
+HEAD_SCOPE_OK head=b4995e116 blocks=1 figures=0
+
+$ doc002-head-scope-verify.py 0a9dc786f --ancestor e83f19e0a   # negative control, must refuse
+ANCESTRY_FAIL e83f19e0a is not an ancestor of 0a9dc786f (git merge-base --is-ancestor rc=1)
+
+$ doc002-head-scope-verify.py --selftest
+SELFTEST probe="ran_at": "2026-12-14T11:39:31.845755+00:00" present_in_scope=False
+SELFTEST_PASS: the previous head's witness timestamp is not accepted as this head's evidence

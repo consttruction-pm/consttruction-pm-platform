@@ -921,6 +921,52 @@ the built-in selftest, which failed before the fix, passes after it. With both r
 sections come back `HEAD_SCOPE_OK`: `8195bc7d4` over 69 figures and three blocks, `0a9dc786f` over 13,
 `e83f19e0a` over 14. Nothing in a row or a cell moved; the figures themselves are unchanged.
 
+### 4.14 Landing of #2446, and the CI record on `b4995e116`
+
+**The squash was predictable before it happened.** `origin/main` had not moved since CB-32 (`486c79486`),
+and the unit's branch had that commit as an ancestor (`main_is_ancestor_of_pr_head=yes`, merge base
+`486c79486`), so `git merge-tree --write-tree b4995e116 486c79486` returned rc=0 with zero conflict lines
+and printed `26a389dc026dff3b81dfa6d2af335f8779850b99`, which is also `b4995e116^{tree}`. A squash-merge
+recomputes exactly that combination, so the landed tree was known in advance; the prediction and both
+checks are filed in `doc002-pr2446-preland-prediction.txt`, written before the merge ran, not after it.
+
+**Hosted CI on the head that landed.** `doc002-ci-record-b4995e116.txt` reads `checks_seen=10 not_green=1`:
+`postgres` 2m0s, `test (3.11)` 14m11s, `test (3.12)` 14m1s, `test (3.13)` 15m50s, four typecheck jobs
+(`apps/client-sync` 54s, `apps/desktop` 40s, `apps/mobile` 39s, `apps/web` 1m57s) and `web` 4m36s all
+pass, and the only red is `Vercel – cubi-web-preview`, the same Hobby-plan refusal §4.13 attributes for
+`2cfc6892a` — green on this unit's own `4fbb78527` at 17:12:01Z, red from 18:29:52Z with no client-facing
+change between the two, and reporting the identical refusal text on PR #2463 and PR #2416, neither of
+which carries these commits (`doc002-ci-vercel-attribution.txt`). Clearing it means changing the Vercel
+plan or the repository visibility, which is the owner's call and not a step this unit may take to go
+green, so the block stays documented as project state. `gh pr view` for the PR at merge time reads
+`mergeable=MERGEABLE`, `mergeStateStatus=UNSTABLE`, which is that one red context and nothing else.
+
+**The merge.** PR #2446 was squash-merged at 2026-12-14T21:55:54Z as
+`f4443d5b72cd4a0c3cd0abdfb45367fa90b176eb`, subject "DOC-002: identify a work product as a deliverable
+(matrix row 121) (#2446)". Nothing was pushed to `main` directly and nothing was force-pushed. The four
+CI-record artifacts and the landing proof below could not ride that commit — a docs-only commit on top of
+it would have restarted the hosted suite for evidence files — so they are carried on the landing-record
+branch instead, and that choice is stated here rather than left to inference.
+
+**Landing proof.** `doc002-landing-proof.txt` records, against `origin/main` at the moment it was read:
+`landed_tree=26a389dc026dff3b81dfa6d2af335f8779850b99` equal to the pre-merge prediction
+(`TREE_EQUALS_PREDICTION=YES`); `src` = `eded65e04088371116bb6e00358d9129a066099c` and `apps` =
+`aebe72725c609028dfa94125db66343e00a94e16` identical across the witnessed tenth head `e83f19e0a`, the PR
+head `b4995e116` and landed main; 13 of 13 code blobs identical between `e83f19e0a` and main, 19 of 19
+docs blobs identical between `b4995e116` and main, and `non_docs_paths_in_the_docs_delta=0`.
+`pr_head_is_ancestor_of_main=no` is what a squash does to history, which is precisely why the claim is
+carried by tree equality instead of ancestry. Both controls ran in the same pass: the planted mismatch
+reports the witnessed tree `f3a1270039ce…` against the predicted `26a389dc02…` (so the equality line can
+fail), and the discrimination control finds 13 of 13 code files changed against the pre-unit base
+`25f96e7ee` (so "identical" cannot come from a comparator that sees nothing), with `README.md` as the
+untouched-file negative control. Behaviour markers on the landed tree: `document_persistence.py` carries
+20 deliverable lines, `http/project_lifecycle_routes.py` 10 deliverable and 6 workbook lines.
+
+**What the landing does not change.** No row moved status. The register row and the §2.1 history row keep
+their `8195bc7d4` stamp because no browser leg ran on the tenth head (0.45 GB free at the end of the
+served witness on `0a9dc786f`, §4.13), the unit stays WIRED_WRITE rather than VERIFIED, decisions D1-D6 in
+§5 remain the owner's, and VERIFIED still requires the owner's click on a deployed Preview.
+
 ## 5. Decisions left to the owner
 
 The row stays **WIRED_WRITE**, not VERIFIED: the behaviour is implemented and witnessed end to
@@ -976,6 +1022,21 @@ Witnesses, from the checkout root — each leg on its own fresh database and its
 bash "$LOCALAPPDATA/cubi-gates/doc002-witnesses.sh"          # served HTTP + 17-scenario page witness
 node "$LOCALAPPDATA/cubi-gates/doc002-e2e-precheck.mjs"      # static pre-flight for the page leg
 node "$LOCALAPPDATA/cubi-gates/doc002-e2e-precheck.mjs" <pre-feature client>   # the same check's negative control
+```
+
+Tenth round, from the checkout root — the legs that CB-32's delta made payable, then the three
+verifiers, with the carry and ancestry clauses the sections rest on (`HEAD_SCOPE_OK` for all three heads,
+and the non-ancestor control refusing):
+
+```
+bash "$LOCALAPPDATA/cubi-gates/doc002-tenth-legs.sh"                 # typecheck, build, css pair, served witness, npm test
+bash "$LOCALAPPDATA/cubi-gates/doc002-tenth-identity.sh"             # merge-tree identity + the 17-input blob table
+python "$LOCALAPPDATA/cubi-gates/doc002-head-scope-verify.py" e83f19e0a
+python "$LOCALAPPDATA/cubi-gates/doc002-head-scope-verify.py" 0a9dc786f 8195bc7d4 --ancestor 3f73a6eeb
+python "$LOCALAPPDATA/cubi-gates/doc002-head-scope-verify.py" 8195bc7d4
+python "$LOCALAPPDATA/cubi-gates/doc002-head-scope-verify.py" 0a9dc786f --ancestor e83f19e0a   # must print ANCESTRY_FAIL
+python "$LOCALAPPDATA/cubi-gates/doc002-head-scope-verify.py" --selftest                        # must print SELFTEST_PASS
+python "$LOCALAPPDATA/cubi-gates/doc002-figure-verify.py"
 ```
 
 ## 7. What this unit does not prove
