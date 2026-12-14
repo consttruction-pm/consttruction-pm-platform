@@ -1,15 +1,15 @@
 {
   "contract": "cubi-assignments-v26.v1",
   "baseUrl": "http://127.0.0.1:4193",
-  "gitHead": "f846fefffdc6e68df58954053b9ef107fb46bd26",
-  "testedCodeSha": "f846fefff",
+  "gitHead": "575a36fe5c6418d69476281f2a1e805a2cd7ebcc",
+  "testedCodeSha": "575a36fe5",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-14T00:38:05.457Z",
+  "capturedAt": "2026-12-14T04:34:18.984Z",
   "createdAssignmentIds": [
-    "AS-D2B-MXMJNAGB-A",
-    "AS-D2B-MXMJNAGB-B",
-    "AS-D2B-MXMJNAGB-C",
-    "AS-D2B-MXMJNAGB-D"
+    "AS-D2B-MXMS335X-A",
+    "AS-D2B-MXMS335X-B",
+    "AS-D2B-MXMS335X-C",
+    "AS-D2B-MXMS335X-D"
   ],
   "knownGaps": [],
   "closedGaps": [
@@ -34,12 +34,12 @@
       "id": "01",
       "name": "پنجرهٔ تخصیص‌ها ثبت خالی، هشت ستون پیش‌فرض و گروه‌بندی «هیچ» را از API نشان می‌دهد",
       "status": "pass",
-      "at": "2026-12-14T00:38:17.234Z"
+      "at": "2026-12-14T04:34:32.828Z"
     },
     {
       "activityId": "A100",
       "stored": {
-        "assignment_id": "AS-D2B-MXMJNAGB-A",
+        "assignment_id": "AS-D2B-MXMS335X-A",
         "activity_id": "A100",
         "resource_id": "RPS-CIVIL-CREW",
         "role_id": "RPS-ROLE-CIVIL",
@@ -62,7 +62,7 @@
       "id": "02",
       "name": "ایجاد تخصیص از فرم واقعی، خواندن دوباره از API و انتخاب پایدار سطر",
       "status": "pass",
-      "at": "2026-12-14T00:38:20.526Z"
+      "at": "2026-12-14T04:34:36.444Z"
     },
     {
       "duplicateStatus": 409,
@@ -70,32 +70,32 @@
       "id": "03",
       "name": "ایجاد دوبارهٔ همان شناسه با 409 رد می‌شود و سطر ذخیره‌شده را بازنویسی نمی‌کند",
       "status": "pass",
-      "at": "2026-12-14T00:38:23.224Z"
+      "at": "2026-12-14T04:34:38.073Z"
     },
     {
       "ids": [
-        "AS-D2B-MXMJNAGB-A",
-        "AS-D2B-MXMJNAGB-B",
-        "AS-D2B-MXMJNAGB-C"
+        "AS-D2B-MXMS335X-A",
+        "AS-D2B-MXMS335X-B",
+        "AS-D2B-MXMS335X-C"
       ],
       "activities": [
         [
-          "AS-D2B-MXMJNAGB-A",
+          "AS-D2B-MXMS335X-A",
           "A100"
         ],
         [
-          "AS-D2B-MXMJNAGB-B",
+          "AS-D2B-MXMS335X-B",
           "A110"
         ],
         [
-          "AS-D2B-MXMJNAGB-C",
+          "AS-D2B-MXMS335X-C",
           "A100"
         ]
       ],
       "id": "04",
       "name": "ایجاد دو تخصیص دیگر با فعالیت، منبع و نقش متفاوت برای گروه‌بندی واقعی",
       "status": "pass",
-      "at": "2026-12-14T00:38:26.014Z"
+      "at": "2026-12-14T04:34:40.826Z"
     },
     {
       "groups": [
@@ -117,30 +117,30 @@
       "id": "05",
       "name": "گروه‌بندی بر اساس نقش، جمع دقیق واحد و هزینه، و بدون نقش را جدا می‌کند",
       "status": "pass",
-      "at": "2026-12-14T00:38:27.446Z"
+      "at": "2026-12-14T04:34:42.788Z"
     },
     {
       "totals": "Units: 14.5 · Planned Cost: 1,900.75 · Actual Cost: —",
       "id": "06",
       "name": "گروه‌بندی بر اساس منبع یک گروه با جمع کل 14.5 واحد و 1900.75 هزینه می‌سازد",
       "status": "pass",
-      "at": "2026-12-14T00:38:29.927Z"
+      "at": "2026-12-14T04:34:44.017Z"
     },
     {
       "ascending": [
-        "AS-D2B-MXMJNAGB-C",
-        "AS-D2B-MXMJNAGB-B",
-        "AS-D2B-MXMJNAGB-A"
+        "AS-D2B-MXMS335X-C",
+        "AS-D2B-MXMS335X-B",
+        "AS-D2B-MXMS335X-A"
       ],
       "descending": [
-        "AS-D2B-MXMJNAGB-A",
-        "AS-D2B-MXMJNAGB-B",
-        "AS-D2B-MXMJNAGB-C"
+        "AS-D2B-MXMS335X-A",
+        "AS-D2B-MXMS335X-B",
+        "AS-D2B-MXMS335X-C"
       ],
       "id": "07",
       "name": "مرتب‌سازی عددی ستون واحد صعودی و نزولی با نشانگر aria-sort واقعی کار می‌کند",
       "status": "pass",
-      "at": "2026-12-14T00:38:31.088Z"
+      "at": "2026-12-14T04:34:46.225Z"
     },
     {
       "queryRows": 1,
@@ -149,14 +149,14 @@
       "id": "08",
       "name": "جستجو و فیلتر منبع و فعالیت سطرها را واقعاً محدود و سپس بازمی‌گرداند",
       "status": "pass",
-      "at": "2026-12-14T00:38:32.323Z"
+      "at": "2026-12-14T04:34:49.186Z"
     },
     {
       "hiddenStorage": "{\"groupBy\":\"none\",\"sort\":{\"column\":\"units\",\"dir\":\"desc\"},\"columns\":[\"assignment\",\"activity\",\"resource\",\"role\",\"units\",\"unit\",\"plannedCost\",\"currency\"]}",
       "id": "09",
       "name": "انتخاب ستون‌ها هدر را پنهان می‌کند و پس از رفت‌وبرگشت پنجره پایدار می‌ماند",
       "status": "pass",
-      "at": "2026-12-14T00:38:36.242Z"
+      "at": "2026-12-14T04:34:53.390Z"
     },
     {
       "periods": [
@@ -174,7 +174,7 @@
       "id": "10",
       "name": "صفحه‌گسترده دو دورهٔ زمان‌محور را با POST واقعی ذخیره و جمع دقیق را نشان می‌دهد",
       "status": "pass",
-      "at": "2026-12-14T00:38:39.727Z"
+      "at": "2026-12-14T04:34:56.434Z"
     },
     {
       "replaced": "9",
@@ -182,7 +182,7 @@
       "id": "11",
       "name": "بازخوانی همان دوره با مقدار دیگر، ردیف ذخیره‌شده را جایگزین می‌کند (فعل modify)",
       "status": "pass",
-      "at": "2026-12-14T00:38:41.147Z"
+      "at": "2026-12-14T04:35:00.448Z"
     },
     {
       "summary": "Units 12 · Cost 961.00 · Peak 8 over 2 period(s)",
@@ -201,15 +201,15 @@
       "id": "12",
       "name": "تب Profile مجموع و اوج دوره‌های ذخیره‌شده را با میله‌های متناسب نشان می‌دهد",
       "status": "pass",
-      "at": "2026-12-14T00:38:41.630Z"
+      "at": "2026-12-14T04:35:01.402Z"
     },
     {
-      "revisionId": "AS-D2B-MXMJNAGB-A-R2",
-      "nextRevisionId": "AS-D2B-MXMJNAGB-A-R3",
+      "revisionId": "AS-D2B-MXMS335X-A-R2",
+      "nextRevisionId": "AS-D2B-MXMS335X-A-R3",
       "id": "13",
       "name": "بازنگری، تخصیص را با شناسهٔ جدید -R2 ذخیره می‌کند و رکورد اصلی را دست‌نخورده نگه می‌دارد",
       "status": "pass",
-      "at": "2026-12-14T00:38:44.516Z"
+      "at": "2026-12-14T04:35:04.752Z"
     },
     {
       "assignments": 4,
@@ -217,7 +217,7 @@
       "id": "14",
       "name": "Refresh و رفت‌وبرگشت پنجره، ثبت و دوره‌های ذخیره‌شده را از سرور بازمی‌خوانند",
       "status": "pass",
-      "at": "2026-12-14T00:38:45.738Z"
+      "at": "2026-12-14T04:35:06.639Z"
     },
     {
       "innerWidth": 1280,
@@ -250,7 +250,7 @@
       "id": "15",
       "name": "پنجرهٔ تخصیص‌ها در 1280×720 بدون سرریز چیدمان رندر می‌شود",
       "status": "pass",
-      "at": "2026-12-14T00:38:46.503Z"
+      "at": "2026-12-14T04:35:07.465Z"
     },
     {
       "storedRate": [
@@ -270,7 +270,7 @@
         "restored": "2026-12-01"
       },
       "windowState": {
-        "selectedId": "AS-D2B-MXMJNAGB-A",
+        "selectedId": "AS-D2B-MXMS335X-A",
         "tabAfterDatesApply": "spreadsheet",
         "tabAfterRestore": "profile",
         "registerRows": 5,
@@ -279,7 +279,7 @@
       "id": "16",
       "name": "واحد/زمان از فرم ذخیره می‌شود و Edit > User Preferences همان شبکه را بدون بارگذاری مجدد صفحه بازمی‌گرداند",
       "status": "pass",
-      "at": "2026-12-14T00:39:04.430Z"
+      "at": "2026-12-14T04:35:27.187Z"
     },
     {
       "locked": [],
@@ -287,7 +287,7 @@
       "id": "17",
       "name": "بازهٔ محاسباتی، دورهٔ ریزتر از خودش را در شبکه خاکستری می‌کند",
       "status": "pass",
-      "at": "2026-12-14T00:39:06.418Z"
+      "at": "2026-12-14T04:35:30.124Z"
     },
     {
       "curve": "Manual",
@@ -302,7 +302,7 @@
       "id": "18",
       "name": "دورهٔ دستی منحنی Manual را می‌سازد و گزینهٔ پیوند، باقی‌مانده (زودرس) را پر می‌کند",
       "status": "pass",
-      "at": "2026-12-14T00:39:08.064Z"
+      "at": "2026-12-14T04:35:35.020Z"
     },
     {
       "notice": "Bucket deleted.",
@@ -311,7 +311,7 @@
       "id": "19",
       "name": "Edit همان دورهٔ دستی را بازنویسی و Delete آن را برمی‌دارد",
       "status": "pass",
-      "at": "2026-12-14T00:39:09.627Z"
+      "at": "2026-12-14T04:35:37.816Z"
     },
     {
       "entry_refusal": "This cell is not a bucket entry: enter a number, optionally with h, d, w, mo, q or yr.",
@@ -319,7 +319,7 @@
       "id": "20",
       "name": "خانه‌ای که ورودیٔ دوره نیست، واژه‌های خودش را پس می‌گیرد و چیزی ذخیره نمی‌شود",
       "status": "pass",
-      "at": "2026-12-14T00:39:11.292Z"
+      "at": "2026-12-14T04:35:40.691Z"
     }
   ],
   "screenshots": [
@@ -352,7 +352,7 @@
   "finalApi": {
     "assignments": [
       {
-        "assignment_id": "AS-D2B-MXMJNAGB-A",
+        "assignment_id": "AS-D2B-MXMS335X-A",
         "activity_id": "A100",
         "resource_id": "RPS-CIVIL-CREW",
         "role_id": "RPS-ROLE-CIVIL",
@@ -373,7 +373,7 @@
         "hours_per_units_time_period": null
       },
       {
-        "assignment_id": "AS-D2B-MXMJNAGB-A-R2",
+        "assignment_id": "AS-D2B-MXMS335X-A-R2",
         "activity_id": "A100",
         "resource_id": "RPS-CIVIL-CREW",
         "role_id": "RPS-ROLE-CIVIL",
@@ -394,7 +394,7 @@
         "hours_per_units_time_period": null
       },
       {
-        "assignment_id": "AS-D2B-MXMJNAGB-B",
+        "assignment_id": "AS-D2B-MXMS335X-B",
         "activity_id": "A110",
         "resource_id": "RPS-CIVIL-CREW",
         "role_id": "RPS-ROLE-CIVIL",
@@ -415,7 +415,7 @@
         "hours_per_units_time_period": null
       },
       {
-        "assignment_id": "AS-D2B-MXMJNAGB-C",
+        "assignment_id": "AS-D2B-MXMS335X-C",
         "activity_id": "A100",
         "resource_id": "RPS-CIVIL-CREW",
         "role_id": null,
@@ -436,7 +436,7 @@
         "hours_per_units_time_period": null
       },
       {
-        "assignment_id": "AS-D2B-MXMJNAGB-D",
+        "assignment_id": "AS-D2B-MXMS335X-D",
         "activity_id": "A110",
         "resource_id": "RPS-CIVIL-CREW",
         "role_id": "RPS-ROLE-CIVIL",
@@ -459,7 +459,7 @@
     ],
     "periods": [
       {
-        "assignment_id": "AS-D2B-MXMJNAGB-A",
+        "assignment_id": "AS-D2B-MXMS335X-A",
         "activity_id": "A100",
         "resource_id": "RPS-CIVIL-CREW",
         "period_start": "2026-12-01",
@@ -470,7 +470,7 @@
         "origin": "MANUAL"
       },
       {
-        "assignment_id": "AS-D2B-MXMJNAGB-A",
+        "assignment_id": "AS-D2B-MXMS335X-A",
         "activity_id": "A100",
         "resource_id": "RPS-CIVIL-CREW",
         "period_start": "2027-01-01",
@@ -485,5 +485,5 @@
       "RPS-CIVIL-CREW"
     ]
   },
-  "finishedAt": "2026-12-14T00:39:11.368Z"
+  "finishedAt": "2026-12-14T04:35:41.083Z"
 }

@@ -1,10 +1,10 @@
 {
   "witness": "res-007-served",
   "port": 4192,
-  "tested_code_sha": "f846fefff",
+  "tested_code_sha": "575a36fe5",
   "project_id": "preview-rps-01",
-  "assignment_id": "RES-007-003722",
-  "ran_at": "2026-12-14T00:37:27.715676+00:00",
+  "assignment_id": "RES-007-043350",
+  "ran_at": "2026-12-14T04:33:51.845129+00:00",
   "steps": [
     {
       "step": "login-as-admin",
@@ -28,12 +28,12 @@
       "pass": true,
       "create": 200,
       "code": null,
-      "assignment_id": "RES-007-003722"
+      "assignment_id": "RES-007-043350"
     },
     {
       "step": "chosen-day-was-empty",
       "pass": true,
-      "assignment_id": "RES-007-003722",
+      "assignment_id": "RES-007-043350",
       "stored_before": 0,
       "unit_time": "day"
     },
@@ -55,7 +55,7 @@
       "planned": "2",
       "remaining": "2",
       "reloaded": {
-        "assignment_id": "RES-007-003722",
+        "assignment_id": "RES-007-043350",
         "activity_id": "A100",
         "resource_id": "RPS-CIVIL-CREW",
         "period_start": "2031-03-06",
@@ -153,7 +153,7 @@
       "step": "profile-without-the-box-created",
       "pass": true,
       "status": 200,
-      "profile_id": "sp-ea735875fd7d",
+      "profile_id": "sp-d1a209cbc347",
       "code": null
     },
     {
