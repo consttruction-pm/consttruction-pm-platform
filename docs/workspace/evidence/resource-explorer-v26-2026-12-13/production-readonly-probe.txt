@@ -1,0 +1,26 @@
+# Read-only production probe for TRK-003 (the Resource Explorer window), taken 2026-12-13T16:02:06Z
+# against https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app - the deployed main.
+# Unauthenticated GETs only: no cookie, no POST, no PUT, no PATCH, no DELETE, no project created, and no
+# production setting changed, not even temporarily. Same five-request shape as
+# `docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12/production-readonly-probe-merged.txt`.
+# Taken from the combined tree of this unit (branch enterprise/trk-003-resource-explorer, parked head
+# d847175d1bedf66ccb223c69b9a848c89aeeafb1, which already contains origin/main 74a3db721:
+# `git rev-list --count origin/main ^d847175d1` = 0).
+
+GET /api/health/live                                    -> {"status":"ok"} [200]
+GET /api/session                                        -> SESSION_REQUIRED [401]
+GET /api/projects/cubi-hq/p6/resources                  -> SESSION_REQUIRED [401]
+GET /api/projects/cubi-hq/tracking/resource-explorer    -> SESSION_REQUIRED [401]
+GET /app?project=cubi-hq&view=live                      -> [302] Location: /login?next=/app%3Fproject%3Dcubi-hq%26view%3Dlive
+
+# Every 401 body is the same envelope:
+#   {"code":"SESSION_REQUIRED","retryable":false,"message_key":"error.session.required","available_actions":[]}
+# The /app answer is the header, not the followed page: the redirect target is the login page, so
+# authentication runs before routing. A 302 followed to 200 therefore says nothing about the deployed build.
+
+# Consequence for status: the explorer's own route /api/projects/<id>/tracking/resource-explorer and the
+# dictionary routes its pane reads (p6/resources, p6/roles, the assignment-periods route) are all behind a
+# session, and the 401 bodies carry no build identity, so no unauthenticated read can show whether the
+# TRK-003 wiring is live there. Production parity stays a blocker row: the unit is reported WIRED_WRITE,
+# never VERIFIED, until the owner supplies a test account ([[reference-deployed-e2e-requirements]]).
+# Nothing was written to production at any point in this unit.

@@ -1,0 +1,44 @@
+{
+ "pr": 2427,
+ "branch_tip": "3e9b840c535bb03190bcbb2afcbdf429835af813",
+ "squash_commit": "4866aa29781c6abc0e7c3445c235ec54db457c4e",
+ "main_parent": "0f079b06ec19a36ac723b6d50ac9515c25084c84",
+ "main_tip_after": "4866aa29781c6abc0e7c3445c235ec54db457c4e",
+ "merge_base": "f7aa8d4d48b7994bf884e0a4d5375a63a9b3b460",
+ "mergedAt": "2026-12-14T12:10:44Z",
+ "branch_delta_files": 102,
+ "landed_delta_files": 102,
+ "set_equality": true,
+ "blob_identical": 99,
+ "shared_with_main": [
+  "src/construction_pm/deployment/production_runtime.py",
+  "src/construction_pm/http/project_lifecycle_routes.py",
+  "src/construction_pm/preview/runtime.py"
+ ],
+ "merge_tree_oid": "fa4f2269d390236f880ff7cb1832d938d25c9bfe",
+ "squash_tree_oid": "fa4f2269d390236f880ff7cb1832d938d25c9bfe",
+ "tree_equality": true,
+ "tip_vs_main_files": 208,
+ "unattributable": [],
+ "areas": {
+  "apps": 8,
+  "docs": 84,
+  "src": 6,
+  "tests": 4
+ },
+ "lines": {
+  "+": 30765,
+  "-": 2407
+ },
+ "post_merge_ci": {
+  "commit": "4866aa29781c6abc0e7c3445c235ec54db457c4e",
+  "actions": 9,
+  "pending": [],
+  "non_success": [],
+  "durations": "postgres 1m28s, web 4m08s, test (3.11) 11m51s, test (3.12) 14m07s, test (3.13) 13m34s, typecheck (apps/client-sync) 1m01s, typecheck (apps/desktop) 43s, typecheck (apps/mobile) 40s, typecheck (apps/web) 1m24s",
+  "combined": "success",
+  "statuses": "`Vercel – cubi-web-preview` = success",
+  "check_runs_total": 12,
+  "measured_at": "2026-12-14T12:31:12Z"
+ }
+}

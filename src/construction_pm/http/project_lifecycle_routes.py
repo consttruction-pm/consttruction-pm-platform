@@ -196,6 +196,11 @@ from ..tracking_read_model import (
     TrackingReadModelError,
     TrackingRequest,
 )
+from ..resource_explorer import (
+    ResourceExplorerAPI,
+    ResourceExplorerError,
+    ResourceExplorerRequest,
+)
 from ..document_persistence import DocumentRecord
 from ..budget_api import BudgetAPI
 from ..cost_api import CostAPI
@@ -487,6 +492,7 @@ class ProjectLifecycleHttpRoutes:
         p6_activity_step_api: P6ActivityStepReadAPI | None = None,
         document_api: DocumentAPI | None = None,
         tracking_read_api: TrackingReadAPI | None = None,
+        resource_explorer_api: ResourceExplorerAPI | None = None,
         budget_api: BudgetAPI | None = None,
         cost_api: CostAPI | None = None,
         threshold_api: ThresholdAPI | None = None,
@@ -562,6 +568,7 @@ class ProjectLifecycleHttpRoutes:
         self._p6_activity_step_api = p6_activity_step_api
         self._document_api = document_api
         self._tracking_read_api = tracking_read_api
+        self._resource_explorer_api = resource_explorer_api
         self._budget_api = budget_api
         self._cost_api = cost_api
         self._threshold_api = threshold_api
@@ -4558,6 +4565,66 @@ class ProjectLifecycleHttpRoutes:
                             return self._error(400, code, "error.request.invalid")
                         return self._json(200, payload)
 
+            if self._resource_explorer_api is not None:
+                # The Resource Explorer pane of the Tracking Bottom Layout (Help Ch. 8,
+                # printed p. 12 of 31). It is a separate read from /tracking/read
+                # because it needs no published schedule: the window lists resource
+                # and role elements from the dictionaries and the persisted
+                # assignments, which exist before the first run.
+                split = urlsplit(path)
+                if split.path.startswith("/api/projects/") and split.path.endswith(
+                    "/tracking/resource-explorer"
+                ):
+                    explorer_project_id = split.path[
+                        len("/api/projects/"):-len("/tracking/resource-explorer")
+                    ].strip("/")
+                    if explorer_project_id and "/" not in explorer_project_id:
+                        if method != "GET":
+                            return self._error(
+                                400,
+                                "RESOURCE_EXPLORER_METHOD_NOT_ALLOWED",
+                                "error.request.invalid",
+                            )
+                        try:
+                            context = self._api.open_project(
+                                session_id, explorer_project_id, now=now
+                            ).context
+                        except ProjectLifecycleError as exc:
+                            if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                                return self._error(
+                                    403,
+                                    _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                                    "error.authorization.denied",
+                                )
+                            raise
+                        session = self._api.get_session(session_id, now=now)
+                        auth = context.authorization_context(session.roles)
+                        query = {
+                            key: values[-1]
+                            for key, values in parse_qs(
+                                split.query, keep_blank_values=True
+                            ).items()
+                        }
+                        try:
+                            payload = self._resource_explorer_api.read(
+                                BackendScope(
+                                    context.tenant_id,
+                                    context.project_id,
+                                    context.revision,
+                                ),
+                                auth_context=auth,
+                                request=ResourceExplorerRequest.from_query(query),
+                            )
+                        except ResourceExplorerError as exc:
+                            return self._error(400, exc.code, "error.request.invalid")
+                        except AuthorizationError as exc:
+                            return self._error(
+                                403,
+                                _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                                "error.authorization.denied",
+                            )
+                        return self._json(200, payload)
+
             if self._document_api is not None:
                 split = urlsplit(path)
                 if split.path.startswith("/api/projects/"):
@@ -7740,6 +7807,62 @@ class ProjectLifecycleHttpRoutes:
                                     "X-Content-SHA256": str(result["content_sha256"]),
                                 }
                                 return (200, headers, base64.b64decode(encoded))
+                            if method == "GET" and parts == ["workbook"]:
+                                project = asdict(
+                                    self._api.get_project(
+                                        session_id, exchange_project_id, now=now
+                                    )
+                                )
+                                result = self._exchange_api.export_workbook(
+                                    scope=scope,
+                                    context=auth,
+                                    generated_at=now,
+                                    project=project,
+                                )
+                                if "category" in result:
+                                    return _exchange_reply(result)
+                                encoded = result.pop("content_base64", None)
+                                if encoded is None:
+                                    return self._json(200, result)
+                                headers = {
+                                    "Content-Type": str(result["content_type"]),
+                                    "Content-Disposition": content_disposition(
+                                        f"{exchange_project_id}-exchange.xlsx"
+                                    ),
+                                    "X-Content-SHA256": str(result["content_sha256"]),
+                                }
+                                return (200, headers, base64.b64decode(encoded))
+                            if method == "POST" and parts == ["workbook", "preview"]:
+                                return _exchange_reply(
+                                    self._exchange_api.preview_workbook(
+                                        scope=scope,
+                                        content=str(payload.get("content", "")),
+                                        context=auth,
+                                        occurred_at=now,
+                                        wbs_root_policy=str(
+                                            payload.get("wbs_root_policy") or "reject"
+                                        ),
+                                    )
+                                )
+                            if method == "POST" and parts == ["workbook"]:
+                                result = self._exchange_api.apply_workbook(
+                                    scope=scope,
+                                    content=str(payload.get("content", "")),
+                                    idempotency_key=str(
+                                        payload.get("idempotency_key", "")
+                                    ),
+                                    context=auth,
+                                    occurred_at=now,
+                                    wbs_root_policy=str(
+                                        payload.get("wbs_root_policy") or "reject"
+                                    ),
+                                )
+                                if (
+                                    "category" not in result
+                                    and result.get("valid") is False
+                                ):
+                                    return self._json(400, result)
+                                return _exchange_reply(result)
                             if method == "POST" and parts == ["import", "preview"]:
                                 return _exchange_reply(
                                     self._exchange_api.preview_import(
@@ -7750,6 +7873,9 @@ class ProjectLifecycleHttpRoutes:
                                         occurred_at=now,
                                         import_format=str(
                                             payload.get("format") or "csv"
+                                        ),
+                                        root_policy=str(
+                                            payload.get("wbs_root_policy") or "reject"
                                         ),
                                     )
                                 )
@@ -7765,6 +7891,9 @@ class ProjectLifecycleHttpRoutes:
                                     occurred_at=now,
                                     import_format=str(
                                         payload.get("format") or "csv"
+                                    ),
+                                    root_policy=str(
+                                        payload.get("wbs_root_policy") or "reject"
                                     ),
                                 )
                                 if (

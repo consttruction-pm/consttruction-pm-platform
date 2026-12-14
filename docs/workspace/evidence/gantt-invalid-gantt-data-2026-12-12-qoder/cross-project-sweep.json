@@ -1,0 +1,128 @@
+{
+  "schema": "cubi-gantt-cross-project-sweep.v1",
+  "measured_at": "2026-12-13",
+  "head": "673683c88",
+  "route": "/api/v2/workspace/control-room/read",
+  "database": "isolated copy of .preview/cubi-preview.sqlite3",
+  "login": {
+    "status": 200,
+    "final_url": "http://127.0.0.1:4477/app?view=live"
+  },
+  "projects": [
+    {
+      "project_id": "CUBI-REF-001",
+      "revision": 1,
+      "http_status": 200,
+      "rows_read": 180,
+      "gantt_bars": 180,
+      "rows_without_gantt_bar": 0,
+      "inverted_bars": 0,
+      "inverted_detail": [],
+      "completed_activities": 136,
+      "completed_publishing_wrong_dates": 0,
+      "completed_mismatch_detail": [],
+      "invalid_progress_percent": 0,
+      "non_boolean_critical": 0,
+      "negative_float": 0,
+      "negative_float_ids": []
+    },
+    {
+      "project_id": "CUBI-REF-002",
+      "revision": 1,
+      "http_status": 200,
+      "rows_read": 180,
+      "gantt_bars": 180,
+      "rows_without_gantt_bar": 0,
+      "inverted_bars": 0,
+      "inverted_detail": [],
+      "completed_activities": 143,
+      "completed_publishing_wrong_dates": 0,
+      "completed_mismatch_detail": [],
+      "invalid_progress_percent": 0,
+      "non_boolean_critical": 0,
+      "negative_float": 0,
+      "negative_float_ids": []
+    },
+    {
+      "project_id": "CUBI-REF-003",
+      "revision": 1,
+      "http_status": 200,
+      "rows_read": 180,
+      "gantt_bars": 180,
+      "rows_without_gantt_bar": 0,
+      "inverted_bars": 0,
+      "inverted_detail": [],
+      "completed_activities": 139,
+      "completed_publishing_wrong_dates": 0,
+      "completed_mismatch_detail": [],
+      "invalid_progress_percent": 0,
+      "non_boolean_critical": 0,
+      "negative_float": 3,
+      "negative_float_ids": [
+        "CUBI-REF-003-ACT-0138",
+        "CUBI-REF-003-ACT-0139",
+        "CUBI-REF-003-ACT-0141"
+      ]
+    },
+    {
+      "project_id": "preview-nse-02",
+      "revision": 2,
+      "http_status": 200,
+      "rows_read": 6,
+      "gantt_bars": 6,
+      "rows_without_gantt_bar": 0,
+      "inverted_bars": 0,
+      "inverted_detail": [],
+      "completed_activities": 0,
+      "completed_publishing_wrong_dates": 0,
+      "completed_mismatch_detail": [],
+      "invalid_progress_percent": 0,
+      "non_boolean_critical": 0,
+      "negative_float": 0,
+      "negative_float_ids": []
+    },
+    {
+      "project_id": "preview-rps-01",
+      "revision": 7,
+      "http_status": 200,
+      "rows_read": 14,
+      "gantt_bars": 14,
+      "rows_without_gantt_bar": 0,
+      "inverted_bars": 0,
+      "inverted_detail": [],
+      "completed_activities": 3,
+      "completed_publishing_wrong_dates": 0,
+      "completed_mismatch_detail": [],
+      "invalid_progress_percent": 0,
+      "non_boolean_critical": 0,
+      "negative_float": 0,
+      "negative_float_ids": []
+    },
+    {
+      "project_id": "rt-fix-test",
+      "revision": 0,
+      "http_status": 200,
+      "rows_read": 14,
+      "gantt_bars": 0,
+      "rows_without_gantt_bar": 14,
+      "inverted_bars": 0,
+      "inverted_detail": [],
+      "completed_activities": 3,
+      "completed_publishing_wrong_dates": 0,
+      "completed_mismatch_detail": [],
+      "invalid_progress_percent": 0,
+      "non_boolean_critical": 0,
+      "negative_float": 0,
+      "negative_float_ids": []
+    }
+  ],
+  "totals": {
+    "projects_requested": 6,
+    "projects_read_200": 6,
+    "inverted_bars": 0,
+    "completed_publishing_wrong_dates": 0
+  },
+  "unavailable": {
+    "CUBI-DAM-001": "not present in this preview database (activity_master has no such project)"
+  }
+}

@@ -1,0 +1,43 @@
+# TRK-003 CI/commit-status record for the head that merges
+# Taken 2026-12-13T18:42Z via `gh api repos/consttruction-pm/consttruction-pm-platform/commits/<sha>/check-runs`
+# and `/status`, plus `vercel ls <project>` / `vercel project ls`. Read-only throughout.
+
+HEAD 36d8f3650013dec9490e34c0dfd1bdcdd24860d4 (enterprise/trk-003-resource-explorer, PR #2427)
+
+check-runs (all completed, all success):
+  Vercel Preview Comments                      success
+  postgres                                     success
+  test (3.11)                                  success
+  test (3.12)                                  success
+  test (3.13)                                  success
+  typecheck (apps/client-sync)                 success
+  typecheck (apps/desktop)                     success
+  typecheck (apps/mobile)                      success
+  typecheck (apps/web)                         success
+  web                                          success
+  => 10/10 check-runs green on the exact head the witness and the local suite ran on.
+
+commit statuses (Vercel Git integrations):
+  Vercel - cubi-web-preview                    success  "Deployment has completed"
+      https://vercel.com/hasan-28ad/cubi-web-preview/BkZLUBJy7pwT3xyYLa1X2orZkpFD
+      `vercel project ls` puts this project's update at 2026-12-13T18:32:04.843Z, i.e. built from this head.
+  Vercel - consttruction-pm-platform-web       failure  "Deployment failed."  (no target_url)
+  Vercel - consttruction-pm-platform-public    failure  "Deployment failed."  (no target_url)
+
+Why the two failures are not a build of this tree, measured rather than assumed:
+  1. Neither context reports any deployment for this commit: `vercel ls consttruction-pm-platform-web`
+     lists its newest deployment at 34 days old and `consttruction-pm-platform-public` likewise
+     (both projects' `Updated` column reads 2026-11-10T04:59Z / 04:58Z). A build that ran and failed on
+     these bytes would appear in that list.
+  2. The two contexts are not present on the unit's own earlier heads at all
+     (48a72f773, bfacab550, 31202c361 each carry only `Vercel - cubi-web-preview`), and they first appear
+     on this head at the moment PR #2427 was opened, so the trigger is the PR event, not a code change.
+  3. `gh api repos/.../branches/main/protection` returns "Branch not protected" (HTTP 404), so no status
+     context is a required check; GitHub reports the PR `mergeable: MERGEABLE` with
+     `mergeStateStatus: UNSTABLE`, which is its wording for "non-required checks are red".
+  4. The project that actually serves this application - `cubi-web-preview` - is green on this head.
+
+Consequence for the unit's status: nothing here promotes the row. Production parity still needs the
+owner's test account (production-readonly-probe.txt), and the deployed preview of a branch is not a
+substitute because the previews talk to the real database. The failures above are recorded because a
+red status on a merge candidate must be attributed, not skipped.
