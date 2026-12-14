@@ -141,6 +141,7 @@ from ..p6_activity_master_api import P6ActivityMasterAPI
 from ..p6_wbs_master_api import P6WBSMasterAPI
 from ..p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
 from ..p6_relationship_api import P6RelationshipAPI
+from ..p6_constraint_api import P6ConstraintAPI
 from ..p6_baseline_activity_api import P6BaselineActivityAPI
 from ..p6_baseline_activity_repository import PostgresP6BaselineActivityRepository
 from ..p6_baseline_api import P6BaselineAPI
@@ -1768,6 +1769,33 @@ class ProductionRuntime:
                 assignment_service=resource_assignment_service,
                 expense_service=expense_service,
                 transaction_manager=transaction_manager,
+                calendar_api=P6CalendarAPI(
+                    calendar_master_repository,
+                    calendar_snapshot_repository,
+                    calendar_exception_repository,
+                    policy,
+                    work_hours_repository=calendar_work_hours_repository,
+                    transaction_manager=transaction_manager,
+                ),
+                relationship_api=P6RelationshipAPI(
+                    relationship_repository,
+                    policy,
+                    activity_repository,
+                    checkout_lease=checkout_lease,
+                ),
+                constraint_api=P6ConstraintAPI(
+                    constraint_repository,
+                    policy,
+                    activity_repository,
+                    checkout_lease=checkout_lease,
+                ),
+                code_api=p6_code_api,
+                code_assignment_api=p6_code_assignment_api,
+                udf_definition_service=udf_service,
+                udf_value_service=udf_value_service,
+                baseline_api=p6_baseline_api,
+                baseline_activity_repository=baseline_activity_repository,
+                role_repository=role_repository,
             )
         )
         # Project Administration (preferences, dictionary, audit and the

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -237,6 +237,84 @@ class P6CalendarAPI:
             stored = self.calendar_repository.save(calendar, request.expected_revision)
             self._copy_calendar_facts(scope, stored, base, system=request.system)
         return self._calendar_dto(stored)
+
+    def import_calendar(
+        self,
+        scope: BackendScope,
+        *,
+        calendar: CalendarMaster,
+        definition: Mapping[str, object] | None = None,
+        exceptions: Sequence[CalendarException] = (),
+        work_hours: Sequence[CalendarWorkHourRule] = (),
+        auth_context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        """Restore one exported calendar with every stored fact it carries.
+
+        ``create`` treats an inheritance reference and a definition as mutually
+        exclusive because it derives the new calendar's facts from its base. An
+        exchange file instead carries the calendar's own stored definition, so
+        restoring both leaves exactly one source of truth - the definition that
+        was exported. An existing calendar is never replaced or merged.
+        """
+        self._authorize(scope, auth_context, Permission.PROJECT_WRITE)
+        calendar.validate()
+        if calendar.scope != scope:
+            raise CalendarPersistenceError("CALENDAR_SCOPE_MISMATCH")
+        if (
+            self.calendar_repository.get(
+                scope, calendar.calendar_id, calendar.calendar_version
+            )
+            is not None
+        ):
+            raise CalendarPersistenceError("CALENDAR_ALREADY_EXISTS")
+        self._validate_import_base(scope, calendar)
+        parsed = (
+            None
+            if definition is None
+            else _definition_from_payload(calendar.kind, definition)
+        )
+        identity = (calendar.calendar_id, calendar.calendar_version)
+        for exception in exceptions:
+            if (exception.calendar_id, exception.calendar_version) != identity:
+                raise CalendarPersistenceError("EXCEPTION_CALENDAR_MISMATCH")
+        for rule in work_hours:
+            if (rule.calendar_id, rule.calendar_version) != identity:
+                raise CalendarPersistenceError("WORK_HOURS_CALENDAR_MISMATCH")
+        with self._transaction():
+            stored = self.calendar_repository.save(calendar, expected_revision=0)
+            if parsed is not None:
+                self.snapshot_repository.save(stored, parsed)
+            for exception in exceptions:
+                self.exception_repository.save(exception)
+            if work_hours:
+                repository = self._work_hours()
+                for rule in work_hours:
+                    repository.save(rule)
+        return self._calendar_dto(stored)
+
+    def _validate_import_base(self, scope: BackendScope, calendar: CalendarMaster) -> None:
+        if calendar.base_calendar_id is None:
+            return
+        base = self.calendar_repository.get(
+            scope, calendar.base_calendar_id, calendar.base_calendar_version
+        )
+        if base is None:
+            raise CalendarPersistenceError("BASE_CALENDAR_NOT_FOUND")
+        if base.kind != calendar.kind:
+            raise P6CalendarAPIError("BASE_CALENDAR_KIND_MISMATCH")
+        seen = {(calendar.calendar_id, calendar.calendar_version)}
+        cursor: CalendarMaster | None = base
+        while cursor is not None:
+            key = (cursor.calendar_id, cursor.calendar_version)
+            if key in seen:
+                raise P6CalendarAPIError("CALENDAR_BASE_CYCLE")
+            seen.add(key)
+            if cursor.base_calendar_id and cursor.base_calendar_version:
+                cursor = self.calendar_repository.get(
+                    scope, cursor.base_calendar_id, cursor.base_calendar_version
+                )
+            else:
+                cursor = None
 
     def update(self, scope: BackendScope, request: P6CalendarCreateRequest, *, auth_context: AuthorizationContext) -> dict[str, Any]:
         request.validate()

@@ -2511,6 +2511,45 @@ def open_preview_runtime(
             assignment_service=repositories.resource_assignment_service,
             expense_service=repositories.expense_service,
             transaction_manager=repositories.transaction_manager,
+            calendar_api=P6CalendarAPI(
+                repositories.calendars,
+                repositories.calendar_snapshots,
+                repositories.calendar_exceptions,
+                policy,
+                work_hours_repository=repositories.calendar_work_hours,
+                transaction_manager=repositories.transaction_manager,
+            ),
+            relationship_api=P6RelationshipAPI(
+                repositories.relationships,
+                policy,
+                repositories.activities,
+                checkout_lease=checkout_lease,
+            ),
+            constraint_api=P6ConstraintAPI(
+                repositories.constraints,
+                policy,
+                repositories.activities,
+                checkout_lease=checkout_lease,
+            ),
+            # The workbook's code sheets write through the same canonical code
+            # services that /p6/codes and /p6/code-assignments use, so an import
+            # cannot bypass the immutability or count rules of a code dictionary.
+            code_api=P6CodeAPI(
+                repositories.code_service, policy, data_limits=data_limits_policy
+            ),
+            code_assignment_api=P6CodeAssignmentAPI(
+                repositories.code_assignment_service, policy
+            ),
+            # The workbook's UDF sheets write through the same canonical UDF
+            # services that /p6/udfs and /p6/udf-values use, so an import
+            # cannot bypass the definition immutability or typed value rules.
+            udf_definition_service=repositories.udf_service,
+            udf_value_service=repositories.udf_value_service,
+            # The workbook's baseline and role sheets write through the same
+            # canonical services that the baseline and role APIs use.
+            baseline_api=baseline_api,
+            baseline_activity_repository=repositories.baseline_activities,
+            role_repository=repositories.roles,
         )
     )
     # The same append-only central audit register production uses, on the
