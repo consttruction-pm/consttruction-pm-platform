@@ -36,3 +36,13 @@ unit's own file set on the eighth head: merge-base(main,HEAD)=7bd916635 (main wa
   13 are non-docs. The thirteen code files this unit authored are all still present; the extra
   non-docs files are main's WS-009 five arriving through the merge: []
 previous rounds' file set (de97d2fff..d690baf6b, non-docs) = 27
+
+== byte-identical areas carried from 8195bc7d4 into 0a9dc786f ==
+Re-measured with git rev-parse <ref>:<area> on 2026-12-14T20:05Z, written in the exact form the
+scope verifier matches, because a carry is only admissible when its areas are named and hashed:
+  src IDENTICAL ac8a1a187c9f48b049284219ad2b8734e91eb8ba
+  tests IDENTICAL a831dbc05b7c302e5455d679e4c3c935b169111c
+  apps/web/e2e/preview-e2e.mjs IDENTICAL 015b0f9e67417cd43e56fdb84a0dacd4cbc27557
+  apps/web/src/workspace-desktop-shell.ts IDENTICAL 194867969c4b5850bf90e803b25331bfd8e90304
+against 8195bc7d4, i.e. the python legs and the served HTTP witness of that round describe this
+tree's own inputs; areas that moved are listed above in this file and are re-measured here instead.

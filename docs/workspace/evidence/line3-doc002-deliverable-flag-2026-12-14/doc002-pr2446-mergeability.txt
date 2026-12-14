@@ -1,0 +1,12 @@
+DOC-002 PR #2446 mergeability as GitHub saw it, before the round-8 push
+measured_utc=2026-12-14T20:31:37Z
+local_branch_tip=b22106f9c6571241200c381610dc69f176aef175
+{"headRefOid":"3f73a6eeb280445256141c8fc1ed1b5e64b402df","mergeStateStatus":"UNKNOWN","mergeable":"UNKNOWN","number":2446,"state":"OPEN"}
+
+== the same question for the local line: does 0a9dc786f conflict with main a9e6ad7dd? ==
+3fbad2c7119621ec367e85c706ef343318631c2b
+MERGE_TREE_RC=0
+
+== the same question nine minutes earlier, from the first gh call of this round ==
+measured_utc~2026-12-14T20:12Z (batched gh pr view for 2443 and 2446; the line below is the 2446 answer verbatim, truncated at the check rollup)
+{"headRefName":"feat/line3-doc002-deliverable","headRefOid":"3f73a6eeb280445256141c8fc1ed1b5e64b402df","mergeStateStatus":"DIRTY","mergeable":"CONFLICTING","number":2446,"state":"OPEN","statusCheckRollup":[{"__typename":"CheckRun","completedAt":"2026-12-14T18:

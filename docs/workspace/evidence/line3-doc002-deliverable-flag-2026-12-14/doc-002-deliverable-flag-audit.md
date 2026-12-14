@@ -693,6 +693,145 @@ same self-reference the docs-scope paragraph above states for `doc002-docs-scope
 measurement was taken again after the restamp and reads `52` files under `docs/`, 0 outside it,
 with the `src` and `apps` subtrees unchanged at `ac8a1a187` and `315e01631`.
 
+### 4.12 Eighth combined tree `0a9dc786f` — main moved again, and what that delta could and could not touch
+
+**Why the round exists.** While §4.11's rows were being pushed, `origin/main` advanced twice more:
+`7bd916635` (WS-009, RTL/LTR across windows, menus, dialogs, context menus and empty/error states,
+PR #2459) and `a9e6ad7dd` (SC-28, corpus addresses for the eighteen Engineering plural citations,
+PR #2462). `gh pr view 2446` answered `mergeable=CONFLICTING` with `mergeStateStatus=DIRTY` at
+20:12Z on the head still published there (`3f73a6eeb`; the same call nine minutes later returned
+`UNKNOWN` while GitHub recomputed against the new main — `doc002-pr2446-mergeability.txt`), and the
+matrix showed a real content collision: WS-009
+edits the same two parity stylesheets this unit edits and the same §2.1 table this unit writes a row
+into. The merge-chase law therefore applies again — merge, resolve, re-measure whatever the delta
+moves — rather than landing onto a stale base.
+
+**The merge identity.** `0a9dc786f` has parents `d690baf6b` (branch) and `7bd916635` (main) over
+merge-base `20822fcde`. `git merge-tree` exited 0 with the predicted tree `166cb504…`, and the real
+merge commit's tree is the same object (`doc002-0a9dc786f-tree-merge-and-carry.txt`). One file
+conflicted: `v26-window-traceability-and-acceptance-matrix.md`, at the §2.1 insertion point, because
+both sides appended a dated row after the same line. It was resolved by verbatim union — the DOC-002
+row first, WS-009's after it — and no body line was rewritten (`doc002-eighth-merge-resolution.txt`
+records the conflict list and the ordering rule). Both stylesheets auto-merged to one blob,
+`f71c695ec58102fc1c39c132385c0dbb0585d5da`, and the published copy is byte-identical to its source,
+which is the assertion the parity pair exists to make.
+
+**What the delta moves and what it cannot.** main's side of this merge is 248 files, 243 of them under
+`docs/`. Non-docs: `apps/web/styles.css`, `apps/web/public/styles.css`,
+`apps/web/e2e/page-setup-v26.mjs`, `apps/web/e2e/localization-rtl-v26.mjs` and
+`apps/web/src/workspace-presentation-css.test.ts`. So `src/` moved by 0 files and `tests/` by 0 files:
+the subtrees stay `ac8a1a187c9f48b049284219ad2b8734e91eb8ba` and `a831dbc05b7c302e5455d679e4c3c935b169111c`
+from `8195bc7d4` to `0a9dc786f`. That is a measurement, not an assumption, and it is what lets the four
+hosted python legs and the served HTTP witness of §4.10 carry into this round instead of being re-run —
+stated here rather than reused quietly.
+
+**Re-measured legs on `0a9dc786f`.**
+`npm run typecheck` `TYPECHECK_EXIT=0` with `head_tree=166cb50465879933baca31da5ff13d3f8eb4d24e`
+printed in the same transcript; `npm run build` `BUILD_EXIT=0` with
+`dist/web/src/main.bundle.js` = 5459558 bytes / sha256
+`235405a345062896a66daa68bd731493322352bbd618551dd063b99442c3ebcf` — the same digest §4.10 recorded,
+because stylesheets are not inputs of that bundle; `STYLES_SAME_AS_SEVENTH=NO` in the same transcript,
+because they are inputs of the served CSS. The stylesheet-parity pair alone: `tests 16 / pass 16 /
+fail 0`, `CSS_PAIR_EXIT=0`, `duration_ms 13509.4167` (`doc002-0a9dc786f-css-parity.txt`). The served
+HTTP witness re-ran on this head too: `DOC002_SERVED_SUMMARY checks=16 passed=16 failed=0`
+(`doc002-0a9dc786f-served-witness.txt`, `doc002-0a9dc786f-served.json`).
+
+**The client suite is carried on a per-blob proof, not on the subtree oid.** Here the subtree argument
+does not reach: `apps` moved, because `apps/web/src` holds the changed parity test. So the suite's own
+inputs were enumerated (`doc002-0a9dc786f-client-carry.txt`): `apps/web/src` contains 416
+`.ts`/`.tsx` files on both heads and `git diff --raw` between the heads lists exactly one changed
+blob — `bb4512f0d` to `9f03e8c8c`, `apps/web/src/workspace-presentation-css.test.ts` — while
+`package.json`, `package-lock.json`, `tsconfig.json`, `tsconfig.test.json`, `preview-server.mjs` and
+`preview-server.test.mjs` are each `IDENTICAL`. The three blocks `npm test` runs (`tsc -p
+tsconfig.test.json`, `tsx --test src/*.test.ts`, `node --test preview-server.test.mjs`) therefore had
+one moved input between them, and that input's own block is the parity pair, re-run above at 16/16/0.
+§4.10's `CLIENT_EXIT=0 DURATION_MS=630804` with its `2258 tests / 2258 pass / 0 fail` and `16/16`
+blocks is carried on that evidence and named as carried; the ten-minute suite was not re-run to dress
+up the round.
+
+**The CSS delta is scoped, and that was checked rather than assumed.**
+`git diff --numstat 8195bc7d4 0a9dc786f -- apps/web/styles.css apps/web/public/styles.css` is `19 0`
+for each file, and `git diff -U0` shows exactly one purely additive hunk per file at
+`@@ -3753,0 +3754,19 @@`. Every added selector is scoped to
+`.cp-desktop-dialog[data-desktop-dialog="shortcuts"]`. Grepping the added lines for `register`,
+`table-wrap`, `issue-filters`, `details` or `main` returns nothing, and the Documents window is not a
+shortcuts dialog, so the cascade that reaches `.cp-register-table-wrap` is identical on both heads.
+`apps/web/e2e/page-setup-v26.mjs` moved by 5 inserted and 3 deleted lines, all inside one comment that
+re-points `styles.css` line numbers (`11005` to `11128`, `3796` to `3815`).
+
+**Hosted CI on the pushed seventh-round docs head `3f73a6eeb`, taken to its final number.**
+`doc002-ci-record-3f73a6eeb.txt`: `checks_seen=10 not_green=2`. The two reds were the shared
+`web` job and the Vercel context; all four python legs, the postgres leg and all four typecheck legs
+passed. The `web` failure was `WAIT_TIMEOUT: schedule flyout opens` in
+`apps/web/e2e/preview-e2e.mjs`, i.e. the 20 s `Page.waitFor` on `[data-nav-flyout]` — a control this
+unit never edits, since `data-nav-flyout-toggle` is referenced only by that e2e script (§5 of the
+attribution). Two things settled it. First, the tested merge of the red run is `8010198037` =
+`37eee7752` + `3f73a6eeb`, whose `merge-tree` prediction is `d79770a6…`, and its `src`, `apps`,
+`tests`, `apps/web/src`, `styles.css`, shell and `preview-e2e.mjs` oids are identical to the green
+tested merge `4fd90234…` (`20822fcde` + `4fbb78527`, tree `2bc02dae…`) that passed the same step 90
+minutes earlier; only `docs/` differs (`2cc778f3…` vs `fa92052f…`). Second, main's own
+`7bd916635` failed the same assertion at 18:39:33Z and passed it at 19:05:07Z with no code change at
+all. The remedy allowed by the charter was then applied — `gh run rerun 49360679346 --failed`, twice —
+and attempt 3 (`job 151937801004`) reported `web pass 6m3s` on that same tested merge, leaving
+`checks_seen=10 not_green=1` (`doc002-ci-record-3f73a6eeb-attempt3.txt`,
+`doc002-ci-3f73a6eeb-attempt3.txt`) with the single remaining red being the Vercel plan-level refusal
+("Cannot deploy from a private GitHub organization repository on the Hobby plan", no Ready preview
+behind it), recorded as project state per the owner's standing instruction. No workflow file,
+repository setting, or test was edited anywhere in this round.
+
+**The page witness did not complete on this head, and four attempts are on record.** Attempt 1
+(`doc002-0a9dc786f-browser-witness.txt`) stopped at scenario 11 with
+`WAIT_TIMEOUT: document register settled`; attempt 2
+(`doc002-0a9dc786f-browser-witness-rerun.txt`), started with the host at 0.49 GB free, passed 11 and
+12 and stopped at 13 with `ASSERTION_FAILED: the register has no layout box at 1280x720`; attempt 3
+(`doc002-0a9dc786f-browser-witness-rerun2.txt`), the first one that gated before launching Chromium,
+stopped at scenario 03 with `edited revision undefined`. Each of the three JSONs carries
+`gitHead=0a9dc786f5ab4f71764a19adb4b2e57985c153dc`, `exceptions=0 consoleErrors=0 apiFailures=0`, and
+the server log answers all 29 `GET /api/projects/preview-rps-01/documents` calls with 200 and no 5xx
+(`doc002-0a9dc786f-browser-witness-attempt1.txt` sections 1-8). Three failures at three different
+scenarios on byte-identical bundle, HTML and register cascade is a capacity signature, not a content
+one. The host census says the same: five foreign `construction_pm.preview` servers, four foreign
+`preview-full.mjs` ports and another clone's `npm run build` -> esbuild chain resident while this
+unit's runs were mid-scenario. A fourth attempt (`doc002-eighth-browser-gated.sh`, `TAG=rerun4`,
+`MIN_FREE=2.5`, two consecutive qualifying probes, 36 rounds) never passed its gate: free RAM read
+2.03 GB then 1.41 GB in the same minute, and the runner shell was stopped at its 25-minute harness
+limit while still probing, so no `rerun4` transcript exists. That gap is recorded as a gap rather
+than as a `GATE_NOT_MET` line the script never printed. One defect in that runner is worth naming:
+its `Get-CimInstance -Filter "Name=''python.exe''"` clause is a malformed WQL string once bash quoting
+is resolved, so every probe printed `PYTHON=0` while foreign python servers were alive. The gate
+condition itself was `FREE_GB` and `BUSY_NODE`, both of which were read correctly, so no run started
+on a false pass; the python column simply proved nothing, and the attempt-1 census that does back the
+contention claim was taken separately.
+
+**Why the two rows are still stamped to `8195bc7d4`.** A row moves only to a head whose own transcripts
+say what the row prints. Nothing was loosened to make this head reach 17/17 — no wait, no selector, no
+scenario was edited — so the rows keep the `8195bc7d4` stamp, §4.10's witness figures stay there, and
+this round's re-measured legs are recorded above with their own transcripts. The three failed runs'
+captures were parked under `failed-run-captures-0a9dc786f/` and the dated evidence directory restored
+to `8195bc7d4`'s blobs, because the witness's copy step renames whatever pixels are already in that
+directory — shipping them under an `0a9dc786f` name would have stamped stale captures to a head that
+never produced them.
+
+**The next combination was measured, and it owes no local merge.**
+`gh pr view 2446` reports the conflict against the head that is actually published (`3f73a6eeb`), which
+is one docs commit behind `d690baf6b` and predates the WS-009 resolution above. Against this line the
+next step is clean: `git merge-tree --write-tree 0a9dc786f a9e6ad7dd` exits 0 with predicted tree
+`3fbad2c7119621ec367e85c706ef343318631c2b` and zero conflicted files over merge-base `7bd916635`
+(`doc002-ninth-merge-prediction.txt`, `doc002-pr2446-mergeability.txt`). That combination touches 34
+files, 27 of them `docs/`, and exactly 7 non-docs: `src/construction_pm/scenario_merge.py`,
+`tests/test_scenario_merge.py`, `tests/test_scenario_http_routes.py`, `apps/web/src/scenario-api.ts`,
+`apps/web/src/scenario-api.test.ts`, `apps/web/src/scenario-merge-dialog.test.ts` and
+`apps/web/e2e/projects-scenario-menu-state-e2e.mjs`. All 17 files this unit's figures are read from are
+`IDENTICAL` between `0a9dc786f` and that predicted tree — both stylesheets at `f71c695ec581…`,
+`page-setup-v26.mjs`, `documents-v26.mjs`, `preview-e2e.mjs`, `workspace-desktop-shell.ts`,
+`workspace-documents.ts` and its test, the parity test, `document_api.py`, `document_application.py`,
+`document_persistence.py`, `project_lifecycle_routes.py`, `test_document_http_routes.py`,
+`test_document_persistence.py`, `tests/integration/test_document_postgres_live.py` and the matrix at
+`9b7317a63ccc…` — and the artifact prints `doc002-authored_commits_touching_it=0` for each of the
+seven, because `scenario_merge.py` reaches this branch only through SC-25's squash `c8352907c`.
+So a ninth local merge would re-measure nothing: it is the landing target, and the squash's tree
+should equal `3fbad2c71…`, which is what §4.13 has to prove.
+
 ## 5. Decisions left to the owner
 
 The row stays **WIRED_WRITE**, not VERIFIED: the behaviour is implemented and witnessed end to
