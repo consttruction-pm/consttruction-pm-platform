@@ -1,0 +1,22 @@
+corpus docs/reference/help/engineering-v26/pages.txt | lines 43090
+
+DELETED   norm  25 'About reflection projects'                                      -> not printed  [reachable by occurrences()]
+DELETED   norm  25 'Merge with source project'                                      -> not printed  [reachable by occurrences()]
+DELETED   norm  31 'is linked to the source project'                                -> not printed  [reachable by occurrences()]
+DELETED   norm  66 'copies changes from the reflection project into the source pro' -> not printed  [reachable by occurrences()]
+DELETED   norm  60 'Review the merge log to see which activities were not merged'   -> not printed  [reachable by occurrences()]
+TRUNCATED norm  24 'the merge process failed'                                       -> lines [15694] pages [25]  cited p.25, corpus 15694-15695  [under occurrences()' 25-char guard]
+QUOTED    norm  30 'Creating and Using Reflections'                                 -> lines [569, 571, 15347, 15352, 15374, 15394] pages [1, 19, 20, 21, 22, 23, 24]  cited p.19  [reachable by occurrences()]
+QUOTED    norm  35 'A reflection is a copy of a project'                            -> lines [15355] pages [19]  cited p.19, corpus 15355-15355  [reachable by occurrences()]
+QUOTED    norm  37 'contains a link to the source project'                          -> lines [15357] pages [19]  cited p.19, corpus 15357-15357  [reachable by occurrences()]
+QUOTED    norm  46 'merge selected changes into the source project'                 -> lines [15380, 15462] pages [19, 21]  cited p.21, corpus 15462-15462  [reachable by occurrences()]
+QUOTED    norm  40 'creating the prmReflectionMerge.log file'                       -> lines [15694] pages [25]  cited p.25, corpus 15694-15695  [reachable by occurrences()]
+QUOTED    norm  32 "notifying of log file's location"                               -> lines [15695] pages [25]  cited p.25, corpus 15694-15695  [reachable by occurrences()]
+QUOTED    norm  39 'a message that the merge process failed'                        -> lines [15694] pages [25]  cited p.25, corpus 15694-15695  [reachable by occurrences()]
+QUOTED    norm  33 'The Activity ID appears as a band'                              -> lines [33851] pages [113]  cited p.113, corpus 33851-33852  [reachable by occurrences()]
+QUOTED    norm  46 'Shows all changes made to the project by table'                 -> lines [33849] pages [113]  cited p.113, corpus 33849-33849  [reachable by occurrences()]
+QUOTED    norm  19 'Create a Reflection'                                            -> lines [572, 15376, 15383, 15384, 15418, 15419] pages [1, 19, 20, 48]  cited p.19  [under occurrences()' 25-char guard]
+QUOTED    norm  44 'Merging a Reflection with the Source project'                   -> lines [574, 15456, 41516] pages [1, 21, 48]  cited p.21  [reachable by occurrences()]
+
+cases 17 | failures 0
+guard-sensitive needles (norm < 25, where occurrences() cannot answer): 2
