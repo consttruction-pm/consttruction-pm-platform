@@ -2122,11 +2122,12 @@ export function shortcutSearchText(shortcut: DesktopShortcut, locale: string): s
 
 /**
  * The query typed into the shortcuts dialog's search field, per host. Typing filters the rows in the
- * DOM (`bindHost`'s input listener) because a re-render per keystroke would rebuild a 130-row table,
- * so the value lived only in the input node - and any background repaint replaced that node with the
- * empty markup this builder emits, losing both the query and the filter it produced. Recording it here
- * lets the next render restore both, while the rows themselves stay fresh (which is why the dialog is not
- * in DIALOGS_CARRIED_ACROSS_RENDERS: carrying the node would also freeze rows a state change has moved).
+ * DOM (`bindHost`'s input listener) because a re-render per keystroke would rebuild the whole catalogue
+ * (28 rows with the Project and Activities windows open), so the value lived only in the input node -
+ * and any background repaint replaced that node with the empty markup this builder emits, losing both the
+ * query and the filter it produced. Recording it here lets the next render restore both, while the rows
+ * themselves stay fresh (which is why the dialog is not in DIALOGS_CARRIED_ACROSS_RENDERS: carrying the
+ * node would also freeze rows a state change has moved).
  */
 const shortcutSearchByHost = new WeakMap<HTMLElement, string>();
 
