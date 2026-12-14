@@ -1,0 +1,5 @@
+previous checker 082069f41 | working checker working copy | same tree, same corpus
+rows under the previous checker 505 | rows under this checker 505
+  NOT-IN-CORPUS    -> ANCHOR-AGREE     docs/audit/fix-log-scenario.md:451 cites p.25 | evidence under this checker 'at line 15690'
+rows that move under v3 between the two checkers: 1
+OK the widening moves exactly the one row the SC-22 entry claims, and no other
