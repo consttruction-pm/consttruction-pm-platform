@@ -11096,10 +11096,26 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
     break-before: page;
     page-break-before: always;
   }
+  /* All Columns (`:33662`): with the print-only cells in the table the fixed
+     screen geometry has to release, or the added columns get crushed. Keyed
+     on the cells themselves, so a print without them keeps the geometry it
+     has always had. */
+  #cp-activity-grid table:has(.cp-print-only-column) {
+    width: auto;
+    table-layout: auto;
+  }
+  /* The Timescale Start/Finish window (`:33654-33658`): the twin Gantt boards
+     swap by media - the printed one is the board recomputed against the
+     window, and none of the screen board's controls print. */
+  .cp-gantt-screen-layer { display: none !important; }
+  .cp-gantt-print-layer .cp-gantt-toolbar,
+  .cp-gantt-print-layer .cp-gantt-legend { display: none !important; }
 }
 @media screen {
   /* All Columns (`:33662`): the print-only column cells live in the DOM so
      the print can widen the table, but on screen the table shows exactly the
      columns the author chose. */
   .cp-print-only-column { display: none; }
+  /* The windowed board's printed twin never shows on screen. */
+  .cp-gantt-print-layer { display: none; }
 }

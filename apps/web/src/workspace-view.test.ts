@@ -21,6 +21,7 @@ import type { ProjectSummary } from "./session-api.js";
 import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
 import { DEFAULT_PAGE_SETUP } from "./workspace-page-setup.js";
+import type { FieldRegistry, LayoutDefinition } from "./p6-field-layout-foundation.js";
 
 type RenderContainer = {
   innerHTML: string;
@@ -4208,4 +4209,88 @@ test("CB-31: the network's Trace Logic surface stamps its include mark and its f
     if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
     else delete (globalThis as { window?: unknown }).window;
   }
+});
+
+test("CB-31: All Columns adds registry-minus-chosen cells that only paper shows", () => {
+  // Help `:33662`: "Mark to include all columns on the printed layout." The extra cells carry
+  // .cp-print-only-column (a screen-none rule in styles.css), sit after the chosen columns in
+  // registry order, and every row carries them so the header and the body keep one cell count.
+  const registry: FieldRegistry = {
+    registry_version: "p6-field-registry.v1",
+    reference_product: "Oracle Primavera P6 Professional",
+    reference_version: "P6-compatible",
+    status: "active",
+    fields: [
+      { field_id: "activity.id", subject_area: "Activity", p6_field: "Id", display_name: "Activity ID", data_type: "string", writable: true, computed: false, disposition: "standard" },
+      { field_id: "activity.name", subject_area: "Activity", p6_field: "Name", display_name: "Activity Name", data_type: "string", writable: true, computed: false, disposition: "standard" },
+      { field_id: "activity.planned_duration", subject_area: "Activity", p6_field: "PlannedDuration", display_name: "Original Duration", data_type: "duration", writable: true, computed: false, disposition: "standard" },
+      { field_id: "wbs.code", subject_area: "WBS", p6_field: "Code", display_name: "WBS Code", data_type: "string", writable: true, computed: false, disposition: "standard" },
+    ],
+  };
+  const layout: LayoutDefinition = {
+    schema_version: "p6-layout.v1",
+    scope: "project",
+    view_id: "activity",
+    revision: 4,
+    columns: [
+      { field_id: "activity.id", visible: true, order: 0, label: "ID", width: 120, alignment: "start", pinned: false, frozen: false },
+      { field_id: "activity.name", visible: true, order: 1, width: 260, alignment: "start", pinned: false, frozen: false },
+    ],
+  };
+  const state = setP6Presentation(wbsActivityState(), registry, layout);
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { allColumns: true } } },
+  });
+  const html = container.innerHTML;
+  // The header gains the two registry columns the layout does not carry, after the chosen ones.
+  assert.match(html, /data-column-id="activity.planned_duration"[^>]*class="cp-p6-column cp-print-only-column/);
+  assert.match(html, /data-column-id="wbs.code"[^>]*class="cp-p6-column cp-print-only-column/);
+  assert.ok(
+    html.indexOf('data-column-id="wbs.code"') > html.indexOf('data-column-id="activity.name"'),
+    "the print-only columns follow the chosen ones",
+  );
+  // An activity row and a WBS band both carry the cells - every row keeps the header's count.
+  assert.match(html, /data-activity-id="A-1"[^]*?data-column-id="activity.planned_duration"[^>]*class="cp-p6-column cp-print-only-column/);
+  assert.match(html, /data-wbs-row="W-ROOT"[^]*?data-column-id="wbs.code"[^>]*class="cp-p6-column cp-p6-wbs-cell-td cp-print-only-column/);
+  // The mark off emits nothing extra: the printed table is exactly the chosen columns.
+  const chosen: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(chosen as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
+  assert.doesNotMatch(chosen.innerHTML, /cp-print-only-column/);
+});
+
+test("CB-31: the Timescale window swaps in a second Gantt board for paper", () => {
+  // Help `:33654-33658`: Start and Finish bound the printed date range - a window on the printed
+  // timescale axis, never a row filter. The screen board keeps the full scale.
+  const state = wbsActivityState();
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    pageSetup: {
+      ...DEFAULT_PAGE_SETUP,
+      options: {
+        timescaleStart: { kind: "custom", date: "2026-09-02" },
+        timescaleFinish: { kind: "custom", date: "2026-09-04" },
+      },
+    },
+  });
+  const html = container.innerHTML;
+  assert.match(html, /class="cp-gantt-print-window has-print-window"/);
+  const screenAt = html.indexOf('class="cp-gantt-screen-layer"');
+  const printAt = html.indexOf('class="cp-gantt-print-layer"');
+  assert.ok(screenAt >= 0 && printAt > screenAt);
+  // NO row filtering: every activity row exists in both boards...
+  assert.equal((html.match(/data-gantt-activity-id="A-1"/g) ?? []).length, 2);
+  // ...but A-1's bar is scaled against a different window on each side, so its geometry
+  // cannot be the same string.
+  const screenBoard = html.slice(screenAt, printAt);
+  const printBoard = html.slice(printAt);
+  const barGeometry = (chunk: string): string | null =>
+    /data-gantt-activity-id="A-1"[\s\S]*?left:([0-9.]+)%;width:([0-9.]+)%/.exec(chunk)?.slice(1).join("/") ?? null;
+  const screenBar = barGeometry(screenBoard);
+  const printBar = barGeometry(printBoard);
+  assert.ok(screenBar && printBar && screenBar !== printBar, `screen ${screenBar} vs print ${printBar}`);
+  // Without a window the markup is exactly one board - the DOM is unchanged.
+  const plain: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(plain as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
+  assert.doesNotMatch(plain.innerHTML, /cp-gantt-print-window|cp-gantt-screen-layer|cp-gantt-print-layer/);
 });

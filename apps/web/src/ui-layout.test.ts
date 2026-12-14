@@ -147,9 +147,22 @@ test("the Options tab's print choices ride on DOM stamps and styles.css is the w
     /@media print \{[^]*?\[data-print-break-before="page"\] \{[^}]*?break-before: page;/,
   );
   // All Columns (`:33662`): the print-only cells exist in the DOM but show only on paper - the rule
-  // must stay in `@media screen`, or the print would hide the columns it exists to add.
+  // must stay in `@media screen`, or the print would hide the columns it exists to add. With the
+  // cells present the print table releases its fixed screen geometry so the added columns can show.
   assert.match(
     block,
     /@media screen \{[^]*?\.cp-print-only-column \{ display: none; \}/,
   );
+  assert.match(
+    block,
+    /#cp-activity-grid table:has\(\.cp-print-only-column\) \{[^}]*?width: auto;[^}]*?table-layout: auto;/,
+  );
+  // The Timescale window's twin boards swap by media (`:33654-33658`): the printed board is the
+  // one recomputed against the window, and the screen board's controls never print.
+  assert.match(block, /\.cp-gantt-screen-layer \{ display: none !important; \}/);
+  assert.match(
+    block,
+    /\.cp-gantt-print-layer \.cp-gantt-toolbar,\s*\.cp-gantt-print-layer \.cp-gantt-legend \{ display: none !important; \}/,
+  );
+  assert.match(block, /\.cp-gantt-print-layer \{ display: none; \}/);
 });
