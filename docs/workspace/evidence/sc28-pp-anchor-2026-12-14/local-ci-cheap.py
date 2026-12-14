@@ -6,7 +6,12 @@ were re-anchored still have to pass — an anchor that breaks an f-string or a d
 this lane is that ast accepts constructs the compiler rejects. Node gets a parse check on the .mjs and the corpus
 page dump is re-read to prove the committed artifacts are not empty placeholders.
 
-Usage: py -3 local-ci-cheap.py <worktree> <out.txt>
+Usage: py -3 local-ci-cheap.py <worktree> <out.txt> [base-ref]
+
+The unit's file set comes from `git diff --name-only <base-ref>`, and after this unit is committed that ref has to be
+the pristine base rather than HEAD: with HEAD as the basis the diff is empty, the three code files drop out of the
+compile gate, the .mjs leaves the node check, and the two pytest legs disappear while the script still prints PASS.
+That is the silent-failure mode this script had once; the ref argument is what keeps the recorded legs honest.
 """
 import os
 import re
@@ -17,16 +22,19 @@ sys.stdout.reconfigure(encoding="utf-8", newline="\n")
 
 WT = os.path.abspath(sys.argv[1])
 OUT = sys.argv[2]
+REF = sys.argv[3] if len(sys.argv) > 3 else "HEAD"
 o = []
 w = o.append
 fails = 0
 
-touched = subprocess.run(["git", "-C", WT, "diff", "--name-only", "HEAD"], capture_output=True, text=True).stdout.split()
-py_files = [f for f in touched if f.endswith(".py")]
+touched = subprocess.run(["git", "-C", WT, "diff", "--name-only", REF], capture_output=True, text=True).stdout.split()
 ev = os.path.join("docs", "workspace", "evidence", "sc28-pp-anchor-2026-12-14")
 ev_py = sorted(os.path.join(ev, f) for f in os.listdir(os.path.join(WT, ev)) if f.endswith(".py"))
+# the evidence scripts are inside the unit's diff once the base ref is the pristine tree, so they are swept by the
+# ev_py walk alone — listing them twice would make the compile gate look like it had more inputs than it has
+py_files = [f for f in touched if f.endswith(".py") and not f.replace("/", os.sep).startswith(ev + os.sep)]
 
-w("compile gate — every Python file this unit touches or adds")
+w("compile gate — every Python file this unit touches or adds (diff basis: %s)" % REF)
 for rel in py_files + ev_py:
     src = open(os.path.join(WT, rel.replace("/", os.sep)), encoding="utf-8").read()
     try:

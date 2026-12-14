@@ -137,12 +137,29 @@ def append_only(before, after):
     return False, None, (i, b[max(0, i - 70):i + 70], a[max(0, i - 70):i + 70])
 
 
-targets = subprocess.run(["git", "-C", WT, "diff", "--name-only", REF], capture_output=True, text=True).stdout.split()
+def _diff(filter_spec, ref):
+    p = subprocess.run(["git", "-C", WT, "diff", "--name-only", "--diff-filter=%s" % filter_spec, ref],
+                       capture_output=True, text=True)
+    if p.returncode:
+        raise SystemExit("ABORT git diff --diff-filter=%s %s: %s" % (filter_spec, ref, p.stderr[:200]))
+    return p.stdout.split()
+
+
+# Modified and added are two different claims and only one of them can be gated. A modified file has a "before" to
+# compare notation against; an added file has none, so listing it is the honest output and a gate would be vacuous.
+# Without the filter, `git diff REF` also returns the added paths, and `git show REF:<added>` then aborts the run -
+# which is how this script's own recorded artifacts and this file fell out of step once, after files were added.
+targets = _diff("M", REF)
+added = _diff("A", REF)
 if not targets:
     raise SystemExit("ABORT no modified files — nothing to prove")
 o = []
 w = o.append
-w("modified files: %d" % len(targets))
+w("modified files: %d | files added by the unit: %d" % (len(targets), len(added)))
+for rel in added:
+    ap = os.path.join(WT, rel.replace("/", os.sep))
+    raw = open(ap, "rb").read() if os.path.isfile(ap) else b""
+    w("  added %s  %5d B | crlf=%s" % (rel, len(raw), b"\r\n" in raw))
 fails = 0
 for rel in targets:
     before, after = git_show(rel), read(rel)

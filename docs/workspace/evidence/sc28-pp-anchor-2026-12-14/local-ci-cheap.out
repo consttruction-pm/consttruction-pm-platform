@@ -1,9 +1,12 @@
-compile gate — every Python file this unit touches or adds
+compile gate — every Python file this unit touches or adds (diff basis: 1cbb18702)
   src/construction_pm/scenario_merge.py                                    compiles
   tests/test_scenario_http_routes.py                                       compiles
   tests/test_scenario_merge.py                                             compiles
   docs\workspace\evidence\sc28-pp-anchor-2026-12-14\check-admin-cite.py    compiles
+  docs\workspace\evidence\sc28-pp-anchor-2026-12-14\combined-gates.py      compiles
+  docs\workspace\evidence\sc28-pp-anchor-2026-12-14\count-singular-ranges.py compiles
   docs\workspace\evidence\sc28-pp-anchor-2026-12-14\inventory-pp-sites.py  compiles
+  docs\workspace\evidence\sc28-pp-anchor-2026-12-14\local-ci-cheap.py      compiles
   docs\workspace\evidence\sc28-pp-anchor-2026-12-14\measure-pp-target-pages.py compiles
   docs\workspace\evidence\sc28-pp-anchor-2026-12-14\prove-comment-only.py  compiles
   docs\workspace\evidence\sc28-pp-anchor-2026-12-14\site-context.py        compiles
@@ -14,27 +17,36 @@ node parse check
   apps/web/e2e/projects-scenario-menu-state-e2e.mjs                        rc=0 
 
 pytest legs on the two touched Python test files (PYTHONPATH pinned to this checkout's src)
-  tests/test_scenario_http_routes.py                                       rc=0 | 22 passed in 107.20s (0:01:47)
-  tests/test_scenario_merge.py                                             rc=0 | 46 passed in 21.12s
+  tests/test_scenario_http_routes.py                                       rc=0 | 22 passed in 90.01s (0:01:30)
+  tests/test_scenario_merge.py                                             rc=0 | 46 passed in 26.41s
 
 committed artifacts are real: sizes and the verdict lines they carry
-  RUN-NOTES.txt                        5866 B selection identical: True
+  RUN-NOTES.txt                        9775 B selection identical: True
   check-admin-cite.out                 4274 B 
   check-admin-cite.py                  5353 B 
+  combined-gates.out                   1330 B 
+  combined-gates.py                    8007 B 
+  count-singular-ranges.out            1537 B 
+  count-singular-ranges.py             2392 B 
   inventory-pp-sites.out              14494 B rows only the widened rule reaches: 19
   inventory-pp-sites.py                5062 B 
+  local-ci-cheap.out                   2666 B selection identical: True; rows only the widened rule reaches: 19; VERDICT PASS; VERDICT CONTROL
+  local-ci-cheap.py                    4278 B 
   measure-pp-target-pages.py           3045 B 
   pages-22-25-full.out                12974 B 
   pp-pages-22-25.out                   2736 B 
-  prove-comment-only.out               1590 B VERDICT PASS
-  prove-comment-only.py               10021 B 
+  prove-comment-only-repro.out         4251 B VERDICT PASS
+  prove-comment-only.out               4251 B VERDICT PASS
+  prove-comment-only.py               11179 B 
   site-context.out                    12527 B 
   site-context.py                      2190 B 
   verify-anchors-final.out             5419 B selection identical: True; VERDICT PASS
+  verify-anchors-repro.out             5419 B selection identical: True; VERDICT PASS
   verify-anchors.out                   5419 B selection identical: True; VERDICT PASS
-  verify-anchors.py                   10161 B 
+  verify-anchors.py                   10424 B 
+  verify-negative-repro.out            1089 B VERDICT CONTROL
   verify-negative.out                  1089 B VERDICT CONTROL
-  verify-negative.py                   8622 B 
+  verify-negative.py                   8815 B 
 
 failures: 0
 VERDICT PASS

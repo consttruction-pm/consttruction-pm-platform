@@ -2,9 +2,11 @@ SC-28 evidence bundle — run record
 ==================================
 
 tree          1cbb18702 (origin/main at branch creation, worktree cubi-line2-sc28) as the pristine side; the unit is
-              the diff from that commit to the branch tip: `git diff --shortstat 1cbb18702` = 112 insertions,
-              27 deletions over 8 changed files, of which 31 inserted lines are in the 7 code files and the rest is
-              the register row, plus this read-only evidence directory.
+              the diff from that commit to the branch tip. Two counts, because they answer different questions:
+              `git diff --shortstat 1cbb18702 HEAD` = 2415 insertions, 27 deletions over 32 files, of which 24 files
+              are this read-only evidence directory; `git diff --shortstat 1cbb18702 HEAD -- apps src tests
+              docs/audit/fix-log-scenario.md` = 112 insertions, 27 deletions over 8 changed files, and 31 of those
+              inserted lines are in the 7 code files, the remaining 81 being the register row.
 date          2026-12-14, runs between 16:20Z and 18:05Z
 interpreter   py -3 (3.13.9); checker docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py
               blob 44f19d28547076451365882897fad689335732d1 — read, never modified, by every script here
@@ -22,11 +24,13 @@ verify-anchors.py <tree> <out> 1cbb18702                    0  -> verify-anchors
 verify-negative.py <tree> <out> 1cbb18702                   1  -> verify-negative.out (1 = the plant was caught)
 prove-comment-only.py <tree> <out> 1cbb18702                0  -> prove-comment-only.out
 check-admin-cite.py <tree> <out>                            0  -> check-admin-cite.out
-local-ci-cheap.py <tree> <out>                              0  -> local-ci-cheap.out
+local-ci-cheap.py <tree> <out> 1cbb18702                   0  -> local-ci-cheap.out
 count-singular-ranges.py <tree> <out>                       0  -> count-singular-ranges.out
+combined-gates.py <tree> <out> 1cbb18702 origin/main        0  -> combined-gates.out
 
 numbers the artifacts agree on
-  committed rule   34 files | 509 rows | 61 skipped mentions
+  committed rule   34 files | 509 rows | 61 skipped mentions on the pristine tree, 76 once this register row exists
+                   (both from combined-gates.out, same 36-path selection, rows unchanged at 509 in both directions)
   plural rule      34 files | 528 rows | 69 skipped on the pristine tree, 89 once this register row exists
   rows only the plural rule reaches: 19 — 17 `pp.24-25`, 1 `pp.22-23` (both Engineering) and 1 `pp.43-51` (G57530-01)
   after the anchors: 18/18 Engineering rows ANCHOR-AGREE, the G57530-01 row still NOT-IN-CORPUS by design
@@ -69,16 +73,29 @@ local CI legs that cost no RAM window. `local-ci-cheap.py` compiles every Python
 `compile()` rather than `ast.parse` (this lane learned that ast accepts what the compiler rejects), parses the
 modified `.mjs` with `node --check`, runs the two Python test files it edited with `PYTHONPATH` pinned to this
 checkout's `src`, and checks that each committed artifact is non-trivial: `tests/test_scenario_http_routes.py` 22
-passed, `tests/test_scenario_merge.py` 46 passed, 0 failures. The client-side legs are not in this bundle: the
-`apps/web` typecheck and the e2e probe belong to the RAM-window queue, and CI runs the same suite.
+passed in 90.01s, `tests/test_scenario_merge.py` 46 passed in 26.41s, 0 failures. The `apps/web` client legs are not
+run locally — `typecheck (apps/web)` runs the whole client suite and needs the RAM window — but CI ran that leg green
+on this branch's head (`ci-watch-<head>.txt` in the gate directory), so the gap is closed by the pipeline rather than
+claimed here. `local-ci-cheap.py` now takes the base ref for the same reason the other gates do: its target list is a
+`git diff`, and against `HEAD` after committing that list is empty while the script still prints PASS.
 
-reproduced after the commit. The three gate scripts take the pristine side as an argument (`<tree> <out> [base-ref]`)
-for exactly this reason: once the unit is committed, `HEAD` carries the anchors too and the deltas would collapse to
-zero. Re-running all three against 1cbb18702 from the committed tree produced `verify-anchors-repro.out`,
-`verify-negative-repro.out` and `prove-comment-only-repro.out`, byte-identical to the recorded `verify-anchors-final.out`,
-`verify-negative.out` and `prove-comment-only.out` — the numbers above are therefore reproducible from this branch
-rather than a transcript of a state that no longer exists. The `prove-comment-only` run also lists the 19 files the
-unit adds, because an added file has no "before" and cannot participate in a notation gate.
+reproduced after the commit, and one defect found while doing it. The gate scripts take the pristine side as an
+argument (`<tree> <out> [base-ref]`) for exactly this reason: once the unit is committed, `HEAD` carries the anchors
+too and the deltas would collapse to zero. Re-running against 1cbb18702 from the committed tree gives
+`verify-anchors-repro.out` and `verify-negative-repro.out`, which `cmp` reports byte-identical to the recorded
+`verify-anchors-final.out` and `verify-negative.out` — the numbers above are therefore reproducible from this branch
+rather than a transcript of a state that no longer exists.
+
+That check is what exposed the exception. The first post-commit `prove-comment-only` run exited 1 with
+`ABORT git show …RUN-NOTES.txt: exists on disk, but not in '1cbb18702'`, and reading the committed script showed why:
+it enumerated its targets with an unfiltered `git diff --name-only <ref>`, so files the unit *adds* entered the
+modified-file loop, where there is no "before" to compare. The recorded `prove-comment-only.out` in this directory had
+been produced by a locally patched copy that was never committed, so the artifact and the committed script disagreed —
+a reproduction claim that did not reproduce. The script now carries that split (`--diff-filter=M` for gated files,
+`--diff-filter=A` listed for the record), and both `prove-comment-only.out` and `prove-comment-only-repro.out` were
+regenerated from it: identical 4251-byte runs, 8 modified files passing their gates, 8 controls caught, and the 26
+files the unit adds named with their sizes, because an added file has no "before" and cannot participate in a
+notation gate.
 
 what is *not* in scope, counted. `count-singular-ranges.py` runs the committed pattern unmodified on the committed
 tree: 509 rows, 76 skipped mentions, and 38 rows that cite more than one page in the singular range form (37 in code,
@@ -86,7 +103,23 @@ tree: 509 rows, 76 skipped mentions, and 38 rows that cite more than one page in
 `p.19-21` 1. Only 3 of those 38 already carry an anchor the shipped rule accepts, and 14 name pages beyond the
 61-page booklet, which is why they belong to the booklet-identification unit rather than to this one.
 
+merged tree, measured before any merge happened. Main moved three commits after this branch was cut (1cbb18702 ->
+37eee7752), so `combined-gates.py` writes the tree a merge would produce with `git merge-tree --write-tree` — no branch,
+no commit, no push — and reports three things. Its own output names the three refs it measured, because this bundle is
+part of the diff it counts and the file totals therefore move with every commit here. Attribution: every branch path
+carries this branch's blob in the combined tree and every main path carries main's, with 0 overlap between the two
+file sets; main's delta is 2 markdown and 4 TSV files, no Python, TypeScript or JS, so the recorded pytest legs and
+the client legs carry unchanged. Non-vacuity: the same comparison applied to `docs/audit/fix-log-commandbar.md`, which
+main rewrote, comes back *different* from this branch's version — the equality report is a measurement, not a
+comparator that always says yes. Census: the committed checker run for real over the combined tree gives 34 files |
+509 rows | 76 skipped, with a kind-by-kind verdict census identical to the branch tip's (ANCHOR-AGREE 84, AGREE 55,
+GROUP 24, NO-QUOTE 203, NOT-IN-CORPUS 143), which is what the register's 509-row figure rests on after landing. The
+run is repeated against the final pushed head from the gate directory before the merge, and the squash commit is then
+proved against that prediction by the landing proof rather than by this file.
+
 scratch lives outside the checkout. `verify-anchors.py` and `verify-negative.py` materialise their pristine tree
-(`base-tree`, from `git archive HEAD` of exactly the paths the checker's own `SUBS`/name rule selects) and planted
-tree under %LOCALAPPDATA%\cubi-gates\sc28-build\, never inside a worktree; override with SC28_SCRATCH. The row they
-scan is the same 36-path selection in both directions, which is what `selection identical: True` reports.
+(`base-tree`, from `git archive <base-ref>` of exactly the paths the checker's own `SUBS`/name rule selects) and
+planted tree under %LOCALAPPDATA%\cubi-gates\sc28-build\, never inside a worktree; override with SC28_SCRATCH. The row
+they scan is the same 36-path selection in both directions, which is what `selection identical: True` reports, and
+`combined-gates.py` archives that same 36-path set for the combined tree. The CI reading lives in the gate directory
+too (`ci-watch-<head>.txt`), not here, because it is a live log that changes until the pipeline settles.

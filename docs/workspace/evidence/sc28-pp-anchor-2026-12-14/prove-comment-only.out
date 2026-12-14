@@ -1,4 +1,30 @@
-modified files: 8
+modified files: 8 | files added by the unit: 26
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/RUN-NOTES.txt   9775 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/check-admin-cite.out   4274 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/check-admin-cite.py   5353 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/combined-gates.out   1330 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/combined-gates.py   8007 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/count-singular-ranges.out   1537 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/count-singular-ranges.py   2392 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/inventory-pp-sites.out  14494 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/inventory-pp-sites.py   5062 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/local-ci-cheap.out   2666 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/local-ci-cheap.py   4278 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/measure-pp-target-pages.py   3045 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/pages-22-25-full.out  12974 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/pp-pages-22-25.out   2736 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/prove-comment-only-repro.out   4251 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/prove-comment-only.out   1590 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/prove-comment-only.py  11179 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/site-context.out  12527 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/site-context.py   2190 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-anchors-final.out   5419 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-anchors-repro.out   5419 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-anchors.out   5419 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-anchors.py  10424 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-negative-repro.out   1089 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-negative.out   1089 B | crlf=False
+  added docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-negative.py   8815 B | crlf=False
   apps/web/e2e/projects-scenario-menu-state-e2e.mjs code identical (all chars): False | ignoring whitespace: True  | text changed: True
   apps/web/src/scenario-api.test.ts              code identical (all chars): True  | ignoring whitespace: True  | text changed: True
   apps/web/src/scenario-api.ts                   code identical (all chars): True  | ignoring whitespace: True  | text changed: True
