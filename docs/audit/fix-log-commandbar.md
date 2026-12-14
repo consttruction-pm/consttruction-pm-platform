@@ -1905,3 +1905,77 @@ dialog; no CB-31 work changed that, and nothing here shows a physical printer: t
 Chrome's print pass renders. `help-topic-verdicts.tsv` row 77 also carried a wrong cross-reference (it
 named `print.page-setup` as the print-side GAP row, which is Page Setup, witnessed at row 92); the wording
 is corrected and the GAP verdict stands on the reflection report's own absence.
+
+## CB-33 — The register claimed four shipped features did not exist (2026-12-14)
+
+CB-31 closed at `8dd45cd83` and the next queued unit was CB-32 (ENG-KEY-K023, Edit > Dissolve). Probing
+that endpoint — `POST /api/projects/PRJ-FUNDRPS-01/p6/activities/ACT-MISSING-CB32/dissolve` on the
+line's own preview at 127.0.0.1:4226, with a deliberately nonexistent activity id so nothing could be
+mutated — answered `404 ROUTE_NOT_FOUND` after an authenticated `/preview/login`, and the reason is in
+code line 3 owns: `http/dissolve_routes.py` mounts through `production_composition.py:1260-1315` but
+returns `501 NOT_IMPLEMENTED` and its `owns()` wants a three-segment `/p6/activities/<id>/dissolve`.
+Recording K023 needs a catalogue change, so it waits for its own unit. What did not wait is what the
+probe exposed on the way: the parity registers assert absences that this tree ships.
+
+The sweep was exact-id, not substring. An earlier substring pass listed 23 GAP/PARTIAL rows whose ids
+appear anywhere in the shell, and it was thrown out — it matched shared prefixes like `nav.cost` and
+proved nothing. Requiring the row's proposed command id to appear quoted in
+`workspace-toolbar-registry.ts`, `workspace-desktop-shell.ts`, `main.ts`, `workspace-view.ts` or
+`workspace-dialogs.ts` left 8 candidates; reading each against Help, the code, the tests and the
+committed witness set killed four of them (Dissolve is CB-32's blocked half; Resource/Project Codes are
+disabled on a genuinely missing dictionary contract; Print Setup stays GAP on printer selection, exactly
+as row 93 now says) and confirmed four.
+
+`toolbar-verdicts.tsv` rows 104, 118, 123 and 124 all said GAP. What the tree holds:
+
+- **Check Schedule** — `workspace-dialogs.ts:1314-1427` renders Help p.34's sheet complete: the three
+  tab pages, per-analysis enable plus Target %, Use Check Schedule parameters from, Save Report To,
+  Overwrite existing, and Cancel/Save/Check Schedule/Default/Help. Six of Help's 17 percentage analyses
+  evaluate (`workspace-schedule-check.ts:53-106`); the other 11 are named in a Not-offered fieldset
+  (`:114-117`). The committed witness is `schedule-check-v26-2026-12-07/schedule-check-v26.json`:
+  6 pass / 0 fail, 0 exceptions, a real `POST /api/v1/schedule/query` answered 200, and a graded CSV on
+  disk. It carries to this head by blob identity, not by assumption: `workspace-schedule-check.ts` is
+  `b5c9ffb0b0ee…` on both heads, `apps/web/e2e/schedule-check-v26.mjs` is `0b3f78b911ea…` on both, and
+  the `scheduleCheckDialogMarkup` body is byte-identical at 9 603 characters even though 13 commits
+  touched `workspace-dialogs.ts` after the run.
+- **Global Change**, and with it the sixteen `11 Tools / Global Change` rows of
+  `help-topic-verdicts.tsv` (register rows 37-52), which each asserted that no model, store, route,
+  editor, preview or evaluator exists. The engine, the specification document, both route families, both
+  stores and the register window are all in the tree, and line 1's bundle
+  `docs/workspace/evidence/util-001-global-change-postgres-2026-12-09/summary.md` already carries the
+  functional proof: 8 live PostgreSQL tests (preview 5 matched / 5 affected → apply → `before=4` /
+  `after=6` re-read on a second connection, a refused boundary leaving no run, idempotent replay, spent
+  token / stale row / expired window, cross-tenant isolation, register round-trip) and 222
+  `tests/test_global_change_*` passed. Those rows now read MATCH on edit/rearrange/delete-statement/
+  delete-specification and PARTIAL or GAP where a documented operand really is missing.
+- **Apply Actuals** — the window (`workspace-apply-actuals.ts`) over `p6-apply-actuals.v1`
+  (`apply_actuals-api.ts:39`, both recalculation modes offered from the server's own catalogue at
+  `:264`), `http/apply_actuals_routes.py`, and the period-actual repository PRO-002 landed in #2330.
+- **Set Default Project** — registry `:225`, chord `p` at `workspace-desktop-shell.ts:847`, handler
+  `main.ts:3008-3019`, pinned by `workspace-desktop-shell.test.ts:586-590`.
+
+Two engine facts came out of reading the code rather than the registers, and both are now written where
+the owning layer will find them. A blank-field search cannot work today: a stored `NULL` answers no
+operator because `_matches` returns false before the operator table is consulted
+(`global_change_api.py:295-298`), and Help's `" "` operand is refused as an empty needle (`:497-505`),
+so row 43 stays GAP on the mechanism instead of on a claimed absence. And Check Schedule's sheet neither
+offers nor names Help's three dangling-activity ignore modifiers, which is a disclosure gap in this
+line's own dialog, queued with the 11 analyses that need rules from the schedule engine.
+
+Verification on `8dd45cd83`: targeted `tsx --test` over `workspace-schedule-check`,
+`workspace-global-changes`, `workspace-apply-actuals`, `workspace-desktop-shell`,
+`workspace-desktop-hotkeys` = **121 pass / 0 fail, exit 0**. `build-toolbar-parity.mjs --check` →
+*toolbar parity matches the register: 139 Help rows, 139 verdicts*, distribution now MATCH 80, PARTIAL
+23, GAP 20, ENTERPRISE_SCOPE 7, DOCUMENTED_DIVERGENCE 5, P6_DESKTOP_ONLY 4 (the 4 moved rows are the
+only change from CB-31's 80/19/24). `build-help-coverage-matrix.mjs --check` → *coverage ledger matches
+its inputs: 974 Help topics*, AREA_REVIEWED 699, AUDITED_ROW 211, OUT_OF_SCOPE 64. Both ledgers were
+regenerated by their tools, never hand-written.
+
+No TypeScript source changed in this unit, so no bundle was rebuilt — and no browser was launched: free
+physical memory measured 1 166 MB, under the 1 500 MB witness floor, so the browser half of these
+claims rests on the committed artifacts named above plus the blob-identity carry, and a fresh
+schedule-check witness on this head is queued for the next RAM window. One vocabulary note for the next
+reader: `BLOCKED` is not a legal status — `build-toolbar-parity.mjs:257` accepts only MATCH, PARTIAL,
+MENU_ONLY, ENTERPRISE_SCOPE, P6_DESKTOP_ONLY, DOCUMENTED_DIVERGENCE and GAP — so a blocked unit is
+recorded as GAP with its measured cause and the owning layer, which is how CB-32 will be written.
+
