@@ -20,6 +20,7 @@ import type { DisplayFormats, WorkspacePresentation } from "./workspace-presenta
 import type { ProjectSummary } from "./session-api.js";
 import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
+import { DEFAULT_PAGE_SETUP } from "./workspace-page-setup.js";
 
 type RenderContainer = {
   innerHTML: string;
@@ -4111,4 +4112,100 @@ test("the register paints the Source Project field as a read-only label", () => 
 test("the Source Project column is named in both register languages", () => {
   assert.match(registerHtml({}), /<th>Source Project<\/th>/);
   assert.match(registerHtml({}, "fa"), /<th>پروژهٔ مبدأ<\/th>/);
+});
+
+// CB-31 — the Options tab's print choices arrive as render-time DOM stamps, never injected CSS.
+// These assertions pin the stamp vocabulary at the emitter end; ui-layout.test.ts pins the same
+// names at the styles.css end, so a rename on either side fails a suite instead of silently
+// printing wrong. Help `pages.txt:33649-33682`.
+
+test("CB-31: the Options tab's marks land as DOM stamps on the root and the panes", () => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { value: { localStorage: layoutStorage({}) }, configurable: true });
+  try {
+    const rootOps: Array<[string, string | null]> = [];
+    const root = {
+      setAttribute: (name: string, value: string) => void rootOps.push([name, value]),
+      removeAttribute: (name: string) => void rootOps.push([name, null]),
+    };
+    const container: RenderContainer & { closest: (selector: string) => unknown } = {
+      innerHTML: "",
+      querySelectorAll: () => [],
+      closest: (selector: string) => (selector === "#workspace" ? root : null),
+    };
+    // Shipped marks: the grid stamp is cleared from the root every render and no pane is stamped
+    // out of the print.
+    renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
+      pageSetup: DEFAULT_PAGE_SETUP,
+    });
+    assert.deepEqual(rootOps, [
+      ["data-cubi-print-grid", null],
+      ["data-cubi-print-break-groups", null],
+    ]);
+    assert.doesNotMatch(container.innerHTML, /data-print-include/);
+    assert.doesNotMatch(container.innerHTML, /data-print-group-break/);
+    assert.doesNotMatch(container.innerHTML, /data-print-break-before/);
+    // Grid Lines off (`:33663`) + Break Page Every Group on (`:33680-33681`): the root stamps
+    // flip, and every group row on both sides marks its page break.
+    rootOps.length = 0;
+    renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
+      pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { gridLines: false }, breakPageEveryGroup: true } },
+    });
+    assert.deepEqual(rootOps, [
+      ["data-cubi-print-grid", "off"],
+      ["data-cubi-print-break-groups", ""],
+    ]);
+    assert.match(container.innerHTML, /data-print-group-break="first" data-wbs-row="W-ROOT"/);
+    assert.match(container.innerHTML, /data-print-group-break="first" data-gantt-wbs-id="W-ROOT"/);
+    // The panes carry their own surface keys: Activity Table (`:33661`) and Gantt (`:33664`).
+    rootOps.length = 0;
+    renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
+      pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { activityTable: false, ganttChart: false } } },
+    });
+    assert.match(container.innerHTML, /id="cp-activity-grid"[^>]*data-print-include="off"/);
+    assert.match(container.innerHTML, /id="cp-gantt"[^>]*data-print-include="off"/);
+    assert.doesNotMatch(container.innerHTML, /id="cp-details"[^>]*data-print-include/);
+  } finally {
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+test("CB-31: the network's Trace Logic surface stamps its include mark and its following-page break", () => {
+  // Help: "Trace logic will print on the following page" (`:33676-33677`) - the break stamp is
+  // tied to the Activity Network + Trace Logic pair, and clearing the mark stamps the surface out
+  // of the print without touching the break.
+  const state = {
+    ...withRelationships(
+      withActivities(createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"), [
+        { id: "A", wbsId: "W1", code: "A", name: "Kickoff" },
+        { id: "B", wbsId: "W1", code: "B", name: "Design" },
+      ]),
+      [{ id: "r1", predecessorId: "A", successorId: "B", type: "FS", lagValue: "2", lagUnit: "working-day", recordRevision: 1 }],
+    ),
+    selectedActivityId: "B",
+  };
+  const storage = layoutStorage({
+    "cubi:workspace:top-layout:tenant-1:project-1:schedule": "activity-network",
+    "cubi:workspace:bottom-layout:tenant-1:project-1:schedule": "trace-logic",
+  });
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { value: { localStorage: storage }, configurable: true });
+  try {
+    const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+    renderMainWorkspace(container as unknown as HTMLElement, state, {
+      pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { traceLogic: false } } },
+    });
+    assert.match(
+      container.innerHTML,
+      /id="cp-details"[^>]*data-print-include="off"[^>]*data-print-break-before="page"/,
+    );
+    // Shipped mark: no include stamp, and the following-page break stays.
+    renderMainWorkspace(container as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
+    assert.doesNotMatch(container.innerHTML, /id="cp-details"[^>]*data-print-include/);
+    assert.match(container.innerHTML, /id="cp-details"[^>]*data-print-break-before="page"/);
+  } finally {
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else delete (globalThis as { window?: unknown }).window;
+  }
 });

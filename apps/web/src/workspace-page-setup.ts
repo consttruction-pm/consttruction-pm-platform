@@ -345,7 +345,10 @@ function dayFloorMs(year: number, month: number, day: number): number {
 }
 
 function dayCeilMs(year: number, month: number, day: number): number {
-  return new Date(year, month - 1, day).getTime() + 24 * 60 * 60 * 1000 - 1;
+  // The last millisecond of the day, reached through the next day's floor so a
+  // DST-shortened or -lengthened day cannot land the bound inside the day or
+  // reach past it - a fixed 24h does both.
+  return new Date(year, month - 1, day + 1).getTime() - 1;
 }
 
 function resolvePageSetupBound(
