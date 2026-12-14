@@ -97,27 +97,29 @@ existing record rather than a new object.
 
 ## 4. Gates and witnesses
 
-Five heads carry legs, and every leg's transcript (or the JSON beside it) names the head it ran on.
-The branch moved three times while it was being witnessed — RES-007 landed as `25f96e7ee`, then main
-advanced to `f7aa8d4d4`, then to `c8352907c`, then to `aa85076e6` — so the set this unit stands on is
-the third combined tree `da113bea2`: every gate leg and both witnesses re-run there (§4.5). That third
-merge was not housekeeping: main's `aa85076e6` edits
-`src/construction_pm/http/project_lifecycle_routes.py`, the same file this unit edits, so a clean
-textual merge is not evidence the combination runs and the whole set was measured on it. §4.4 is the
-second combined tree `fbbf3e85e`, kept because it was the landing candidate until main moved that
-shared file and because its legs were measured and witnessed in full; §4.1 and §4.3 are the first
-combined tree `64ea5dcb1`, kept because that is the tree the witnesses were first taken on and because
-its served JSON is stamped to it (`doc002-64ea5dcb1-served.json`); §4.2 is kept because those heads are
-the runs that found the two real faults described at its end. No figure is transferred between heads.
+Six combined trees carry legs, plus one harness commit, and every leg's transcript (or the JSON beside it)
+names the head it ran on. Main advanced six times while this unit was being witnessed — `f7aa8d4d4`,
+`c8352907c`, `aa85076e6`, `4866aa297`, `14f229382`, `de97d2fff` — and each advance was merged and measured
+rather than argued around because each one moved the input of a real leg: the third edited
+`src/construction_pm/http/project_lifecycle_routes.py`, the file this unit edits (§4.5); the fourth moved both
+stylesheets, which the parity pins read (§4.6); the fifth moved the matrix and conflicted on it (§4.7); the
+sixth moved one module under `src/` and one test under `tests/` (§4.8). The set this unit stands on is the
+sixth combined tree `e84ca1e32` with the harness commit `e36a3d7d8` on top of it, and `e36a3d7d8` is the head
+both witnesses are stamped to. §4.1 to §4.7 are kept because each was the landing candidate until main moved
+again, because §4.2 is where the two real faults were found, and because every leg was re-measured on its own
+tree. No figure is transferred between heads except where a written oid comparison names the areas that are
+byte-identical and therefore carry (§4.7's client areas, §4.8's ten areas).
 
-The documentation commits that carry this audit change nothing the gates measure. Against the landing
-tree `da113bea2` the delta is 44 files under `docs/` only with 0 files outside `docs/`, and the `src`
-and `apps` subtree oids of the tree being committed are the ones `da113bea2` already holds
-(`6a7a488c7ef9f3ec07767f396677da2cf1271ce9` and `31dfebf5ef4e9a929173a85a80e5876640111ed3`) — recorded by
-`doc002-docs-scope-vs-da113bea2.txt`, which is itself part of the docs-only delta it counts, so the
-check is re-runnable on any later head with `git diff --name-only da113bea2..HEAD | grep -v '^docs/'`
-(empty) and `git rev-parse da113bea2:src HEAD:src`. The same measurement against the earlier trees is
-kept as `doc002-docs-scope-vs-fbbf3e85e.txt` and `doc002-docs-scope-vs-64ea5dcb1.txt`.
+The documentation commits that carry this audit change nothing the gates measure. Against the witnessed landing
+tree `e36a3d7d8` the delta is 88 files under `docs/` only with 0 files outside `docs/`, and the `src` and `apps`
+subtree oids of the tree being committed are the ones `e36a3d7d8` already holds
+(`c1a9c48ac13da5706987d0b870d6484fd1741f85` and `f29c5831ca8f71bed1ef168330b6f8a4b8697fbb`) — recorded by
+`doc002-docs-scope-vs-e36a3d7d8.txt`, which is itself part of the docs-only delta it counts, so the check is
+re-runnable on any later head with `bash doc002-docs-scope-landing.sh <head>`, or by hand with
+`git diff --name-only <head>..HEAD | grep -v '^docs/'` (empty) and `git rev-parse <head>:src HEAD:src`. The same
+measurement against the earlier landing trees is kept as `doc002-docs-scope-vs-da113bea2.txt` (44 files,
+`src` `6a7a488c7ef9f3ec07767f396677da2cf1271ce9`), `doc002-docs-scope-vs-fbbf3e85e.txt` and
+`doc002-docs-scope-vs-64ea5dcb1.txt`.
 
 ### 4.1 First combined tree `64ea5dcb1` (gates)
 
@@ -327,6 +329,265 @@ row.
 This is the tree the PR lands from, so the matrix row and the PR body carry these numbers; the
 `fbbf3e85e` round stays above as the second combined tree, with its own transcripts and its own
 served JSON, and nothing is transferred between the two.
+
+### 4.6 Fourth combined tree `009b27b45` (both stylesheets shared with main)
+
+Main moved a fourth time while this unit was being documented: `4866aa297` is TRK-003, the
+Resource Explorer window (Help Ch.8), landed through PR #2427 together with two documentation
+pulls. Across the merge-base `aa85076e6` main brings 105 files and this branch brings
+102, and this time the two deltas share four files — `apps/web/public/styles.css`, `apps/web/styles.css`, `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md`, `src/construction_pm/http/project_lifecycle_routes.py`. Two of them are the
+stylesheet copies a parity test compares, and the fourth is the traceability matrix itself, so
+"the merge had no conflicts" is the least informative fact available about this combination.
+Attribution (`doc002-mergegate-009b27b45-hunk-attribution.txt`): `git merge-tree --write-tree` printed
+`a476e1c9b818b273c0c3153e99a987a732edb6b7` and exited 0, which is the tree the merge commit itself holds, and
+`conflict_list_from_merge_tree: []`. Each shared file was then attributed on its own, in base coordinates, because that
+is what decides whether git could merge them at all:
+
+| shared file | merged lines | this unit's hunk positions in the base | main's hunk positions in the base | nearest pair |
+| --- | --- | --- | --- | --- |
+| `apps/web/public/styles.css` | 11119 | 9597 | 10955 | 1,358 lines apart |
+| `apps/web/styles.css` | 11119 | 9597 | 10955 | 1,358 lines apart |
+| `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md` | 425 | 121, 139 | 125, 140 | 1 line apart |
+| `src/construction_pm/http/project_lifecycle_routes.py` | 12525 | 4586, 4753, 4775, 4999, 5036 | 198, 489, 564, 4560 | 26 lines apart |
+
+The last column is arithmetic on the two position columns, not a fourth measurement. The stylesheet distance
+`1,358 = 10955 − 9597` was quoted here without any transcript printing it, so it is now recorded in
+`doc002-css-hunk-gap-recheck.txt`, which re-derives both operands from the `@@` headers of
+`doc002-mergegate-009b27b45-hunk-attribution.txt` and states that the sixth tree has no stylesheet hunk pair
+to re-measure because its two deltas share no path.
+
+Neither side's work was dropped by the merge, and the counts below are the proof rather than an
+assertion: each row greps the merged blob for one marker per side, then greps both parents for the
+same markers. The unit-side marker of the stylesheets is `deliverable`, of the route module
+`deliverable`, and of the matrix the most-added row id in each side's own diff (`DOC-002` against
+`TRK-003`), so no marker was chosen to fit a result:
+
+| shared file | unit marker in HEAD (parents unit/main) | main marker in HEAD (parents unit/main) | HEAD vs unit side | HEAD vs main side |
+| --- | --- | --- | --- | --- |
+| `apps/web/public/styles.css` | `deliverable` 4 (4/0) | `.cp-p6` 1719 (1667/1715) | +57/−0 | +5/−0 |
+| `apps/web/styles.css` | `deliverable` 4 (4/0) | `.cp-p6` 1719 (1667/1715) | +57/−0 | +5/−0 |
+| `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md` | `DOC-002` 3 (3/2) | `TRK-003` 3 (2/3) | +2/−1 | +2/−1 |
+| `src/construction_pm/http/project_lifecycle_routes.py` | `deliverable` 10 (10/0) | `resource_explorer` 5 (0/5) | +67/−0 | +28/−0 |
+
+The matrix row is the one place the two sides genuinely touched adjacent lines: the unit rewrites
+line 121 and inserts a §2.1 history row after base line 139, main rewrites line 125 and inserts its
+own history row after base line 140. Git kept both insertions, so the merged cell counts are 3
+`DOC-002` and 3
+`TRK-003` against 3/2 and 2/3 on the two parents, and the table's shape is checked structurally
+rather than by eye (`doc002-matrix-structure-check-009b27b45.txt` records the column counts of every row
+in the merged file). The subtree claims stay discriminating — three different oids per row, which a
+comparator that always said "identical" could not print: `src_HEAD=1dc1c6f3c50d81710d1d9e47b1f9cc5ea92041e7 src_unit=6a7a488c7ef9f3ec07767f396677da2cf1271ce9 src_main=20ca9a4a815646ea96fe282071b78fedd94ff0f8` and `apps_HEAD=6248ddf04cff13b1af819c1e18bded7413104050 apps_unit=31dfebf5ef4e9a929173a85a80e5876640111ed3 apps_main=438e9c7542ff01e337c9d4822c068fece89607cf`.
+
+Every gate leg was then re-measured on this tree:
+
+| leg | command | result | transcript |
+| --- | --- | --- | --- |
+| compile() sweep | `res007-compile-sweep.py <root> 25f96e7ee` | `COMPILE_SCANNED=79 COMPILE_FAILED=0 COMPILE_DELETED=0`, `COMPILE_EXIT=0` | `doc002-009b27b45-compile-sweep.txt` |
+| module origin | `importlib` over six document modules | 6 of 6 lines point into `cubi-line3-res007\src\` | `doc002-009b27b45-module-origin.txt` |
+| the flag's two suites together | `pytest -q tests/test_document_persistence.py tests/test_document_http_routes.py` | `28 passed in 13.42s` | `doc002-009b27b45-targeted-suites.txt` |
+| the same files apart | per file | `tests/test_document_persistence.py` `14 passed in 1.57s`; `tests/test_document_http_routes.py` `14 passed in 23.98s` | `doc002-009b27b45-targeted-per-file.txt` |
+| document family + shared HTTP host | 14 neighbour files | `268 passed in 103.46s` / `NEIGHBOURS_EXIT=0` | `doc002-009b27b45-neighbour-suites.txt` |
+| merged-in main code neighbours | derived from main's changed modules: `MAIN_MODULES_CHANGED=6 MATCHED_TEST_FILES=10` | `300 passed in 109.10s` / `SCENARIO_NEIGHBOURS_EXIT=0` | `doc002-009b27b45-main-code-neighbours.txt` |
+| merged-in main test delta | the `tests/` files between `aa85076e6` and `4866aa297` | `97 passed in 17.92s` / `INCOMING_EXIT=0` | `doc002-009b27b45-incoming-main-delta.txt` |
+| client typecheck | `npm run typecheck` | `TYPECHECK_EXIT=0` | `doc002-009b27b45-typecheck.txt` |
+| client build | `npm run build` | `BUILD_EXIT=0`, `main.bundle.js` 5434139 bytes, sha256 `fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0` | `doc002-009b27b45-build.txt` |
+| client suite | `npm test` | `CLIENT_EXIT=0 DURATION_MS=325198`; `tests 2241`; `pass 2241`; `fail 0`; `duration_ms 190229.293`; `tests 16`; `pass 16`; `fail 0`; `duration_ms 1171.8599` — two blocks, reported separately and never summed | `doc002-009b27b45-client-tests.txt` |
+| stylesheet pair alone | `workspace-modal-register-css.test.ts` + `workspace-presentation-css.test.ts` | `tests 15` / `pass 15` / `fail 0` / `duration_ms 5804.0686` / `CSS_PAIR_EXIT=0` | the pair grew from 14 to 15 tests because main's Resource Explorer CSS test arrives with the merge, which is the parity suite doing its job | `doc002-009b27b45-css-parity-rerun.txt` |
+| e2e static precheck | `node doc002-e2e-precheck.mjs` in `apps/web` | `DOC002_E2E_PRECHECK_PASS` / `PRECHECK_EXIT=0` | `doc002-009b27b45-e2e-precheck.txt` |
+
+**Served HTTP witness re-run** — `doc002-009b27b45-served-witness.txt` and `doc002-009b27b45-served.json`:
+`DOC002_SERVED_SUMMARY checks=16 passed=16 failed=0` over 16 clauses on port 4192 with `"tested_code_sha": "009b27b45"`
+and `"ran_at": "2026-12-14T13:15:37.700343+00:00"`, the same clause set §4.3 lists, and the direct-sqlite legacy
+surgery again performed (`legacy_surgery={"performed": true, "stored_keys": ["content_hash", "deliverable", "document_id", "linked_entity_refs", "project_id", "resource_type", "status", "storage_ref", "tenant_id", "title"]}`).
+
+**Page witness re-run** — `doc002-009b27b45-browser-witness.txt`: `Scenarios: 17 passed, 0 failed`, with
+`"testedCodeSha": "009b27b45"`, `"gitHead": "009b27b453aacaefa0321dd2059dd9e161380359"`,
+`"baseUrl": "http://127.0.0.1:4193"`, `"capturedAt": "2026-12-14T13:16:35.867Z"`,
+14 PNG captures and `"exceptions": []`, `"consoleErrors": []`,
+`"apiFailures": []` in `doc002-009b27b45-documents-v26.json`.
+
+Main moved a fifth time after this round (`063b2fe26`, recorded here against `063b2fe26`), through
+two documentation pulls. That advance was checked rather than waved through:
+`doc002-nonoverlap-vs-origin-main.txt` lists its 5 files, records that the intersection with
+this unit's own delta is empty, counts `0` files under `src/`, `apps/` or `tests/`, and
+asks `git merge-tree --write-tree` to predict the landing tree (`823743072`). That prediction holds
+this tree's code subtrees byte for byte — `src` `1dc1c6f3c50d81710d1d9e47b1f9cc5ea92041e7` and `apps` `6248ddf04cff13b1af819c1e18bded7413104050` on both sides, with
+0/0/0 changed files under `src`, `apps` and `tests` respectively
+between the witnessed tree and the predicted landing tree. A measured figure is invalidated by a
+change to its inputs, and a documentation advance changes none of the inputs any leg reads, so no
+leg was re-run for that tip. The next advance did move a shared file, and that one is merged and
+measured rather than carried: §4.7 records the fifth combined tree.
+
+This is the fourth combined tree. §4.7 records the fifth (`e072134bc`), which main forced by
+moving the shared matrix again through `14f229382`; there each leg is either re-measured or
+carried on an explicit blob-identity argument, and no figure is moved between the two sections by
+assertion. The `da113bea2` round stays above as the third combined tree with its own transcripts and
+both of its witnesses, `64ea5dcb1` and `fbbf3e85e` stay as the first and second, and nothing is
+transferred between them: a figure appears here only if a file named `doc002-009b27b45-*` prints it.
+
+### 4.7 Fifth combined tree `e072134bc` (the merge conflicted, so the resolution is proved)
+
+Main moved a sixth time (`14f229382`, PR #2412: SCH-006's population line read off a painted
+page, plus the two documentation pulls already counted above), and this advance moved a file this
+unit moves. Unlike the fifth tip, it could not be waved through on a docs-only argument, so it was
+merged: `e072134bc` has parents `009b27b45` and `14f229382` over merge-base `4866aa297`. The changed areas
+are `src` 0, `apps/web/src` 0, `apps/web/e2e` 1, `apps/web/public` 0, `tests` 0, `docs` 16, stylesheets 0, configs 0.
+
+**The merge conflicted, and `git merge-tree` says so.** Its exit is `1` and its conflict
+list names the matrix at all three stages — base `ee0e1ec31`, ours `634d13529`, theirs `2c2622bca` — so the tree it
+wrote (`14ec7effc6a3fe7e45d39b05e0d79c8c161f75c7`) is *not* this commit's tree (`ff5bf24ddb081706fa6b7f55139ea80098528bf2`). Every earlier round in §4 leaned
+on those two oids agreeing; here the only proof that both sides survived is the resolution itself,
+checked against the committed blob rather than asserted:
+
+* each side's added lines, taken from its own diff against `4866aa297`, are present verbatim in
+  `git show e072134bc` of the file: side=HEAD^1 (this unit) added=2 kept=2 dropped=0 removed=1 reintroduced_nonprose=0 and side=HEAD^2 (main) added=2 kept=2 dropped=0 removed=1 reintroduced_nonprose=0, with the checker's own negative
+  control passing (`doc002-resolution-proof.py --selftest` refuses a resolution that drops a row).
+* the 3 2026-12-14 history rows that result are `DOC-002` 1 and
+  `SCH-006` 1 occurrence each, ordered newest-evidence-first, which is the rule the
+  section's own header states.
+* the merged file is 426 lines and its shape is checked structurally, not by eye:
+  `5` tables, `427` lines, and the history table reads `table_start_line=138 rows=108 cells=4 mismatched_rows=2`. The
+  `2` rows that do not match their header are already malformed on the tip the structure
+  check compared against (`14f229382`, recorded in the artifact's provenance line) and on
+  `da113bea2` (`pre_existing_keys=['2026-11-12 / ACT-009 (bar styles)', '2026-11-14 / SCH-004 (Schedule Check and diagnostics)']`), so they belong to other units and are reported, not repaired here;
+  `problems_on_this_head=2 introduced_by_this_merge_or_this_unit=0`.
+* marker counts round the resolution: `DOC-002` appears 3 times in the merged
+  blob against 3/2 on the two parents, and `SCH-006` 3 against 2/3.
+  The one-sided diffs are symmetric and small — +2/−1 against this unit's side and +2/−1 against
+  main's (added/removed), which is what a union of two single-row insertions has to look like.
+
+**What carries to this tree, and on what evidence.** A leg carries only if every input it reads is
+byte-identical between the witnessed tree and this one, measured by subtree oid rather than by
+filename: `apps/web/public/styles.css` IDENTICAL, `apps/web/src` IDENTICAL, `apps/web/styles.css` IDENTICAL, `src` IDENTICAL, `tests` IDENTICAL.
+That covers `src/` and `tests/`, so the compile sweep's inputs, the module-origin check, the
+flag's two suites, the document-family and HTTP-host neighbours, main's incoming test delta, and
+both witnesses' server code are the same bytes §4.6 measured. It covers both stylesheet copies, so
+the CSS-parity pair has the same input. And it covers `apps/web/src`, which is the client the
+e2e precheck parses and the page witness loads. The single changed area is `apps/web/e2e`, main's
+new `schedule-population-v26.mjs`, and the reason no leg above reads it is printed rather than
+assumed: the client suite is `tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs`, typecheck is `tsc --noEmit` and build is `tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts…`,
+with `['src/**/*.ts']` in `tsconfig.json` and `['src/**/*.test.ts']` in `tsconfig.test.json` — the `e2e/` directory
+appears only in the two `test:e2e:*` scripts and `audit:responsive`, none of which is a DOC-002
+gate leg. The matrix itself is cited by 4 python files, but the only consumer that touches it is
+`tests/test_p6_code_reference.py::test_every_referenced_cubi_repository_path_exists`, which asserts
+existence and not content; `tests/test_tracking_layout_*.py` name it in docstrings only.
+
+**What was re-measured on this tree anyway**, because it is cheap or because it is the thing the
+merge touched:
+
+| leg | result | transcript |
+| --- | --- | --- |
+| reference path list (the suite that reads the matrix path) | `21 passed in 2.16s`, `P6REF_EXIT=0` | `doc002-fifth-tree-resolution-and-carry.txt` §6 |
+| compile() sweep over this tree | `80` where §4.6 measured `79`; the extra file is main's `docs/workspace/evidence/line2-sch006-population-browser-2026-12-12/stage-and-serve.py`, and the sweep is `git diff --name-only 25f96e7ee...HEAD -- '*.py'`, so the count is explained rather than absorbed | same transcript §6 |
+| merged matrix, structural | `problems_on_this_head=2 introduced_by_this_merge_or_this_unit=0` and the run's verdict line `MATRIX_STRUCTURE_OK head=e072134bc introduced=0` | `doc002-matrix-structure-check-e072134bc.txt`, quoted in `doc002-fifth-tree-resolution-and-carry.txt` §5 |
+| hand resolution | `RESOLUTION_PROOF_OK`, both sides `dropped=0` | `doc002-fifth-tree-resolution-and-carry.txt` §4 |
+| client typecheck | `TYPECHECK_EXIT=0` | `doc002-e072134bc-client-rebuild.txt` |
+| client rebuild | `BUILD_EXIT=0`, and `main.bundle.js` comes back 5434139 bytes / sha256 `fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0` — the same bytes §4.6 records from the fourth tree, so the page witness's downloaded file is this tree's file too | `doc002-e072134bc-client-rebuild.txt` (ran 2026-12-14T13:57:25Z) |
+
+The witnesses were not re-run on this tree, and the reason is the two lines above rather than
+convenience: the server reads `src/` and the page reads the bundle, both proved unchanged by oid
+and by a rebuild that reproduces the witnessed digest byte for byte. §4.6's witness records
+(`doc002-009b27b45-served.json`, `doc002-009b27b45-documents-v26.json`) are therefore the figures this tree
+presents, and they are named as such instead of being restamped to a head that did not run them.
+
+This is the tree the PR lands from. `009b27b45` stays §4.6 with its own transcripts and both of its
+witnesses, the earlier rounds stay where they are, and what moves between sections is only the
+carry argument above — which is a measured oid comparison, not a transferred number.
+
+### 4.8 Sixth combined tree `e84ca1e32` (clean merge), harness commit `e36a3d7d8`, every leg re-run
+
+Main moved a seventh time (`de97d2fff`, `perf(scheduling): resolve each exception-overlay date once (#2454)`). It shares no path with this unit — 10 incoming
+files against 102 of ours, intersection empty, the matrix not among them — but it does move one module under
+`src/` and one test under `tests/`, which are the inputs of real legs, and the rule this bundle has
+followed is that an advance which moves a leg's input is measured rather than argued around. So
+`e84ca1e32` has parents `e072134bc` and `de97d2fff` over merge-base `14f229382`.
+
+**The merge applied cleanly, and that is itself a measurement.** `git merge-tree` exited `0`, its
+conflict list is `[]`, and the tree it wrote is the same oid as the commit's tree
+(`9826612b5f193c8447aa41f22c8cc7442dc83822`) — printed independently in both transcripts. §4.7 could not say this: that merge
+conflicted on the matrix and needed a line-exact resolution proof. Where the two oids agree, nothing
+about the combination is taken on trust, because the landing content was predictable before the merge existed.
+
+**What carries, by oid.** Byte-identical from §4.7's tree to this one: `apps/web/src`, `apps/web/styles.css`, `apps/web/public/styles.css`, `apps/web/package.json`, `apps/web/tsconfig.json`, `apps/web/tsconfig.test.json`, `apps/web/tsconfig.build.json`, `apps/web/e2e/documents-v26.mjs`, `apps/web/e2e/schedule-population-v26.mjs`, `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md`, `.github/workflows/ci.yml`, `.github/workflows/client-typecheck.yml`
+(— that is 12 areas). Moved: `src`, `tests`, `apps/web/e2e`: 1 file under `src/`, 1 under `tests/`, 1 added under
+`apps/web/e2e/`, 0 under `apps/web/src/`, out of 10 changed files. That split decided the round:
+the python legs were re-run, and the client legs — whose whole input area is unchanged — were re-run too,
+on the head the witnesses then used, so that this row can be stamped to one commit instead of four.
+
+| leg | measured on | result | transcript |
+| --- | --- | --- | --- |
+| compile() sweep over `25f96e7ee...e84ca1e32` | `e84ca1e32` | `COMPILE_SCANNED=82 COMPILE_FAILED=0 COMPILE_DELETED=0`; the 2 files past §4.7's `COMPILE_SCANNED=80` are main's own `src/construction_pm/scheduling/calendar_exception_overlay.py` and `tests/scheduling/test_calendar_exception_overlay_cache.py`, derived from a set difference rather than absorbed | `doc002-e84ca1e32-compile-sweep.txt` |
+| module origin | `e84ca1e32` | all 6 import targets resolve under this checkout's `src/` (6/6), not an installed copy | `doc002-e84ca1e32-module-origin.txt` |
+| the flag's two suites together | `e84ca1e32` | `28 passed in 26.65s` | `doc002-e84ca1e32-targeted-suites.txt` |
+| the same two files apart | `e84ca1e32` | `14 passed in 1.64s` (`tests/test_document_persistence.py`), `14 passed in 23.71s` (`tests/test_document_http_routes.py`), both `exit=0` | `doc002-e84ca1e32-targeted-per-file.txt` |
+| document family + shared HTTP host | `e84ca1e32` | `268 passed in 100.06s` | `doc002-e84ca1e32-neighbour-suites.txt` |
+| main's delta across *this* merge | `e84ca1e32` | `7 passed in 3.54s` over one file, `tests/scheduling/test_calendar_exception_overlay_cache.py` | `doc002-e84ca1e32-incoming-main-delta.txt` |
+| suites covering main's merged code | `e84ca1e32` | `172 passed in 95.28s`, `MAIN_MODULES_CHANGED=1 MATCHED_TEST_FILES=1`, the derived set including main's new cache test | `doc002-e84ca1e32-main-code-neighbours.txt` |
+| stylesheet parity pair | `e84ca1e32` | `tests 15 / pass 15`, `CSS_PAIR_EXIT=0` | `doc002-e84ca1e32-css-parity-rerun.txt` |
+| `npm run typecheck` | `e36a3d7d8` | `TYPECHECK_EXIT=0` | `doc002-e36a3d7d8-typecheck.txt` |
+| `npm run build` | `e36a3d7d8` | `BUILD_EXIT=0`; `5434139 bytes sha256 fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0` — the same bytes and digest §4.6 built and §4.7 rebuilt, so the bundle the witnesses drove is this tree's | `doc002-e36a3d7d8-build.txt`, `doc002-e36a3d7d8-bundle-identity.txt` |
+| `npm test` | `e36a3d7d8` | `CLIENT_EXIT=0 DURATION_MS=271749`, blocks tests 2241 / pass 2241 / fail 0 + tests 16 / pass 16 / fail 0 (two suites, never summed) | `doc002-e36a3d7d8-client-tests.txt` |
+| e2e static precheck | `e36a3d7d8` | `DOC002_E2E_PRECHECK_PASS`, injected reader `3664` chars | `doc002-e36a3d7d8-e2e-precheck.txt` |
+| served HTTP witness | `e36a3d7d8` | `checks=16 passed=16 failed=0`, `"tested_code_sha": "e36a3d7d8"` | `doc002-e36a3d7d8-served-witness.txt`, `doc002-e36a3d7d8-served.json` |
+| browser page witness | `e36a3d7d8` | `Scenarios: 17 passed, 0 failed`, `4 PNGs`, `"gitHead": "e36a3d7d8e871316c61d3a4fe7cef2b829aadb48"`, `"testedCodeSha": "e36a3d7d8"`, empty `exceptions` and `consoleErrors` | `doc002-e36a3d7d8-browser-witness.txt`, `doc002-e36a3d7d8-documents-v26.json` |
+| matrix, structural | `e36a3d7d8` | `problems_on_this_head=2 introduced_by_this_merge_or_this_unit=0`; the matrix blob is byte-identical to §4.7's, and the 2 rows that do not match their header are the ones already malformed on `7ecb56a1d` | `doc002-matrix-structure-check-e36a3d7d8.txt` |
+
+**The two red page-witness attempts on `e84ca1e32`, and what their records do and do not say.** Their raw
+transcripts are in this directory (`doc002-attempt-a-e84ca1e32-*`, `doc002-attempt-b-e84ca1e32-*`, copied
+verbatim by `doc002-attempt-timings.py`, whose own record `doc002-attempt-timings.txt` is where the seconds
+below come from), and the earlier reading of them — that the host was 4–8× slow
+across the run — is not supported by the timestamps and is withdrawn here:
+
+* attempt a stopped at scenario 05 with `ASSERTION_FAILED: authoritative revision after conflict undefined`,
+  a median stamp of 5.2s across the four steps it timed, against 4.2s and 3.6s for the two green runs;
+* attempt b passed 01–08 and then spent 23.8 s on the row-count wait for the type filter, against the
+  harness's own 20 s budget and the same scenario's 6.2s in the green run on `e36a3d7d8`; its median for the
+  whole run was 4.9s — 3.9x on that one step inside an otherwise ordinary run.
+* under both red runs the served leg — same code, same server, no browser — was 16/16, and
+  `apps/web/src` is one oid across every tree in the list, so the client bytes the red and green page
+  runs drove are identical.
+
+That leaves the two failures disclosed and unreproduced rather than explained. What was missing was the
+ability to tell a late answer from a wrong one at the moment of the timeout: `renderRegister` in
+`apps/web/src/workspace-documents.ts` draws *no rows* plus a "Reading project documents…" placeholder
+while its fetch is in flight, so `length === 1` is false for two unrelated reasons.
+
+**So the harness was made to speak, and only the harness changed.** On `e36a3d7d8`: 29 added and 8 deleted
+lines in one file, routing the 8 row-count waits through a helper that prints the observed ids,
+placeholder, notice and live filter values before rethrowing the same error; the other 12
+`page.waitFor` calls are untouched, no assertion was widened and no budget was raised. Its scope is
+measured (`doc002-e36a3d7d8-harness-scope.txt`): 0 python files, 0 files under `apps/web/src`, 1 under
+`apps/web/e2e/`, with `src`, `tests`, both stylesheets, `package.json`, all three tsconfigs and the
+matrix byte-identical to `e84ca1e32`; the only npm scripts naming that directory are test:e2e:preview / test:e2e:forms / audit:responsive, none of
+them a DOC-002 gate leg. Because a wrapper that is dormant on a green run proves nothing by existing,
+it was exercised against a stub page in both directions (`doc002-waitdiag-proof.txt`): the original
+message survives, the diagnostic attaches only on timeout — `observed {"rows":[],"placeholder":"Reading project documents…","notice":null,"filters":["document-filter-type=evidence"…`.
+
+`e84ca1e32` is the tree the code lands from and `e36a3d7d8` is the tree every leg above is stamped to; main had
+reached `645fdb482` by the time attribution ran, and §4.9 records what the hosted run says about
+that combination. The earlier rounds keep their own transcripts and their own witness records, and what
+moves between sections is only a measured oid comparison — no figure is restamped to a head that did
+not produce it.
+
+**What the two matrix rows were checked against after the restamp.** `doc002-restamp-sixth.py` rewrites rows
+121 and 140 of the matrix by reading each old literal out of the superseded round's own artifact
+(`da113bea2`, kept in §4.5 as the earlier landing candidate) and each new literal out of the artifact of the
+head that measured that leg, and it aborts when an old literal is no longer in the row; it applied 34
+substitutions across 2 lines and left the matrix otherwise untouched. After it
+`doc002-matrix-fig-verify.py` reports 64 figures with 0 unbacked and both rows still one line each;
+`doc002-figure-verify.py` reports 143 audit figures all backed across 160 artifacts, with its `--selftest`
+still refusing an invented figure, so the pass is not vacuous; `doc002-head-scope-verify.py e36a3d7d8` prints
+`HEAD_SCOPE_OK blocks=3 figures=72`, and it admits `e84ca1e32`'s python figures into a block stamped to
+`e36a3d7d8` only because `doc002-e36a3d7d8-harness-scope.txt` proves the 10 byte-identical areas listed
+above — that tool's whole purpose is to refuse a mixed-head row without such a record. The structural check
+on the restamped matrix gives `problems_on_this_head=2 introduced_by_this_merge_or_this_unit=0`. Two things
+the restamp surfaced as row defects rather than as figure changes: the bundle was quoted path-first
+(`main.bundle.js` then its size), a word order no `ls -la` transcript prints, since there the path follows the
+size, so both rows now print `dist/web/src/main.bundle.js` = 5434139 bytes as the record does; and §4.4's
+`1,358 lines apart` was arithmetic on two hunk positions that nothing printed, so it is derived into
+`doc002-css-hunk-gap-recheck.txt` from the round-4 attribution's own `@@` headers — `1,358 = 10955 − 9597`,
+the same gap on both stylesheets — and that file also records why it cannot be re-measured here: the sixth
+round's deltas share no path, so no stylesheet hunk pair exists on it.
 
 ## 5. Decisions left to the owner
 

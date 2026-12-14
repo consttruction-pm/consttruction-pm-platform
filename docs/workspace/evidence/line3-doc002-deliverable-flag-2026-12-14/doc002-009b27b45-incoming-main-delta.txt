@@ -1,0 +1,8 @@
+DOC-002 merged-in main delta suites — head 009b27b45 vs origin/main 4866aa297
+CMD=python -m pytest -q -p no:cacheprovider tests/architecture/test_production_runtime_route_wiring.py tests/test_project_lifecycle_wsgi.py tests/test_resource_explorer.py tests/test_resource_explorer_production_composition.py 
+started_utc=2026-12-14T12:58:27Z
+........................................................................ [ 74%]
+.........................                                                [100%]
+97 passed in 17.92s
+INCOMING_EXIT=0
+ended_utc=2026-12-14T12:58:49Z
