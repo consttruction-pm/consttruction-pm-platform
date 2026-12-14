@@ -106,7 +106,9 @@ function assert(condition, message) {
 }
 
 const report = {
-  contract: "localization-rtl.v1",
+  // v2: L09 measures the product shell with the harness banner subtree excluded (and the excluded
+  // subtree recorded on its own), and L11 carries per-table widths. v1 was runs 25-28.
+  contract: "localization-rtl.v2",
   baseUrl,
   projectId,
   gitHead: gitHead(),
@@ -121,6 +123,9 @@ const report = {
   consoleErrors,
   apiFailures,
   counts: {},
+  servedBundle: null,
+  foreignText: null,
+  harnessBanner: null,
 };
 
 function writeReport() {
@@ -237,20 +242,22 @@ async function readSurface(page, surface, rootSelector, anchorSelectors) {
 }
 
 /** Collect non-Latin-script text under a root, so an English pin can be proven clean or not. */
-async function readForeignText(page, rootSelector, limit = 12) {
+async function readForeignText(page, rootSelector, limit = 12, skipSelector = null) {
   return page.evaluate(`(() => {
     const root = document.querySelector(${JSON.stringify(rootSelector)}) ?? document.body;
     const pattern = new RegExp(${JSON.stringify(NON_EN)});
     const hits = [];
+    let skipped = 0;
     for (const node of root.querySelectorAll("*")) {
       if (!node.getClientRects().length) continue;
+      if (${JSON.stringify(skipSelector)} && node.closest(${JSON.stringify(skipSelector)})) { skipped += 1; continue; }
       const own = [...node.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ").trim();
       if (own && pattern.test(own)) {
         hits.push({ tag: node.tagName.toLowerCase(), cls: node.className?.toString().slice(0, 60) ?? "", text: own.slice(0, 60) });
         if (hits.length >= ${limit}) break;
       }
     }
-    return { pattern: ${JSON.stringify(NON_EN)}, hits, total: hits.length };
+    return { pattern: ${JSON.stringify(NON_EN)}, hits, total: hits.length, skipped };
   })()`);
 }
 
@@ -487,6 +494,7 @@ async function readDialogTables(page) {
       present: true,
       direction: getComputedStyle(d).direction,
       dialogWidth: Math.round(d.getBoundingClientRect().width),
+      contentWidth: d.clientWidth,
       scrollDelta: d.scrollWidth - d.clientWidth,
       tables: [...d.querySelectorAll("table")].map((t) => ({
         heading: (t.previousElementSibling?.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 24),
@@ -807,7 +815,18 @@ async function main() {
     await scenario("L09", "no Persian/Arabic leakage under the en pin", async () => {
       await pinWorkspaceLanguage(page, "en");
       const surfaces = {};
-      surfaces.shell = await readForeignText(page, "body");
+      // RESOLVED from source: the preview server appends a safety banner of its own
+      // (src/construction_pm/preview/server.py:922-958) that states "LOCAL PREVIEW · DEMO DATA ·
+      // NOT PRODUCTION" in English and, in the same bar, "پیش‌نمایش محلی — دادهٔ نمایشی — محیط تولید
+      // نیست" inside <span class="fa" style="direction: rtl; unicode-bidi: isolate">. The two lines
+      // are deliberate and always visible whatever the workspace locale is; Help v26 documents no
+      // such banner, and the string exists nowhere in apps/web. Run 28 failed the leakage claim on
+      // exactly that span, so the claim is measured on the product shell with the harness banner
+      // subtree skipped - and the skipped subtree is scanned and recorded on its own, so the report
+      // shows what was taken out instead of hiding it, plus a positive check that the Persian line
+      // is itself direction-isolated.
+      surfaces.previewBanner = await readForeignText(page, "#cubi-preview-banner");
+      surfaces.shell = await readForeignText(page, "body", 12, "#cubi-preview-banner");
       surfaces.grid = await readForeignText(page, SURFACE_ROOTS.grid);
       await openMenuPopup(page, "project");
       surfaces.nav = await readForeignText(page, SURFACE_ROOTS.nav);
@@ -818,12 +837,23 @@ async function main() {
       await openShortcutsDialog(page);
       surfaces.dialog = await readForeignText(page, SURFACE_ROOTS.dialog);
       await closeOpenDialogs(page);
-      const offenders = Object.entries(surfaces).flatMap(([name, scan]) =>
-        scan.hits.map((hit) => ({ surface: name, ...hit })),
-      );
+      const banner = await page.evaluate(`(() => {
+        const span = document.querySelector('#cubi-preview-banner span.fa');
+        if (!span) return { present: false };
+        const s = getComputedStyle(span);
+        return { present: true, direction: s.direction, unicodeBidi: s.unicodeBidi,
+                 text: (span.textContent || "").trim().slice(0, 60) };
+      })()`);
+      const offenders = Object.entries(surfaces)
+        .filter(([name]) => name !== "previewBanner")
+        .flatMap(([name, scan]) => scan.hits.map((hit) => ({ surface: name, ...hit })));
       report.foreignText = surfaces;
+      report.harnessBanner = banner;
+      assert(banner.present && banner.direction === "rtl" && banner.unicodeBidi === "isolate",
+        `the preview banner is not isolated as documented: ${JSON.stringify(banner)}`);
+      assert(surfaces.shell.skipped > 0, "the shell scan skipped nothing, so the banner exclusion is inert");
       assert(!offenders.length, `${offenders.length} element(s) render Persian/Arabic copy under the en pin: ${JSON.stringify(offenders.slice(0, 4))}`);
-      return { scanned: Object.keys(surfaces).length, offenders: 0 };
+      return { scanned: Object.keys(surfaces).length, offenders: 0, skippedShellNodes: surfaces.shell.skipped, banner: banner.text };
     });
 
     // L11 - a real shell dialog mirrors: heading, rows, close control (Help: Keyboard shortcuts).
@@ -851,9 +881,14 @@ async function main() {
       assert(sides.fa.overflowX <= 0, `dialog overflows horizontally in rtl by ${sides.fa.overflowX}px`);
       for (const side of tables) {
         assert(side.present, `no shortcuts dialog measured for ${side.locale}`);
-        const wide = (side.tables ?? []).filter((t) => t.scrollDelta > 0);
-        assert(!wide.length, `${side.locale}: ${wide.length} table(s) scroll inside the dialog: `
-          + JSON.stringify(wide.map((t) => `${t.heading}=${t.width}px/+${t.scrollDelta}`)));
+        // The dialog's own scroll is exactly the widest table minus its content box (run 28:
+        // 855 - 518 = 337 in ltr, 844 - 518 = 326 in rtl), so the per-table width is the cause and
+        // the frame's scrollDelta is what the operator loses. Both are asserted, not one.
+        const wide = (side.tables ?? []).filter((t) => t.width > side.contentWidth);
+        assert(!wide.length, `${side.locale}: ${wide.length} table(s) are wider than the dialog's `
+          + `${side.contentWidth}px content box: `
+          + JSON.stringify(wide.map((t) => `${t.heading}=${t.width}px`)));
+        assert(side.scrollDelta <= 0, `${side.locale}: the dialog scrolls ${side.scrollDelta}px sideways`);
       }
       const headingFa = sides.fa.anchors.find((a) => a.present && a.width > 0);
       const headingEn = sides.en.anchors.find((a) => a.present && a.width > 0);
@@ -864,8 +899,8 @@ async function main() {
         `dialog heading sits ${headingFa.fromInlineStart}px from rtl inline start vs ${headingEn.fromInlineStart}px in ltr`);
       return {
         en: sides.en.rect, fa: sides.fa.rect, heading: headingFa.text,
-        fit: tables.map((t) => ({ locale: t.locale, dialogWidth: t.dialogWidth, scrollDelta: t.scrollDelta,
-                                  widths: (t.tables ?? []).map((x) => x.width) })),
+        fit: tables.map((t) => ({ locale: t.locale, dialogWidth: t.dialogWidth, contentWidth: t.contentWidth,
+                                  scrollDelta: t.scrollDelta, widths: (t.tables ?? []).map((x) => x.width) })),
       };
     });
 
