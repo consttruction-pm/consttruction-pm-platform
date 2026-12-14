@@ -2421,6 +2421,25 @@ def open_preview_runtime(
         issue_api.create(issue, auth_context=context, occurred_at=occurred_at)
         return issue.issue_id
 
+    def _threshold_issue_deleter(tenant_id, project_id, issue_id, *, context, occurred_at):
+        # The cascade runs inside the threshold delete's own PROJECT_WRITE check
+        # (threshold_application._authorize_write), the same permission the issue
+        # delete verb enforces. The register matches on tenant + project + issue
+        # id — the scope's project_revision only labels reads — so the stored
+        # record is resolved first and deleted at its own record revision.
+        scope = BackendScope(tenant_id, project_id, 0)
+        current = repositories.issues.get(scope, issue_id)
+        if current is None:
+            return False
+        repositories.issues.delete(
+            scope,
+            issue_id,
+            expected_revision=current.record_revision,
+            actor_id=context.user_id,
+            occurred_at=occurred_at,
+        )
+        return True
+
     threshold_api = ThresholdAPI(
         ThresholdApplicationService(
             repositories.thresholds,
@@ -2430,6 +2449,7 @@ def open_preview_runtime(
                 repositories.issues, repositories.cost, repositories.budget
             ),
             _threshold_issue_writer,
+            _threshold_issue_deleter,
         )
     )
     risk_api = RiskAPI(

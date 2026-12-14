@@ -375,6 +375,28 @@ function trimmedOrNull(value: string | null): string | null {
   return trimmed ? trimmed : null;
 }
 
+/**
+ * Help (Adding and Assigning Thresholds > Disable or enable a threshold, corpus
+ * 16907-16910) is exact about the Status gesture: "double-click in the Status
+ * column and select Disabled or Enabled". The window therefore speaks Help's two
+ * words and translates at the boundary — the stored/wire vocabulary stays
+ * `active`/`inactive` (decision D1), so the editor offers exactly these two
+ * options and nothing else.
+ */
+export const THRESHOLD_STATUS_CHOICES: ReadonlyArray<{
+  value: ThresholdStatus;
+  en: string;
+  fa: string;
+}> = [
+  { value: "inactive", en: "Disabled", fa: "غیرفعال" },
+  { value: "active", en: "Enabled", fa: "فعال" },
+];
+
+export function thresholdStatusLabel(status: string, locale: string): string {
+  const choice = THRESHOLD_STATUS_CHOICES.find((entry) => entry.value === status);
+  return choice ? text(locale, choice.en, choice.fa) : status;
+}
+
 export function buildThresholdPayload(input: ThresholdInput): Record<string, unknown> {
   const thresholdId = input.thresholdId.trim();
   const name = input.name.trim();
@@ -525,6 +547,7 @@ type PageState = {
   selectedId: string | null;
   mode: "browse" | "create" | "edit";
   editingRevision: number | null;
+  editingStatusId: string | null;
   draft: ThresholdInput;
   filters: ThresholdFilters;
   runs: readonly ThresholdRunRecord[];
@@ -581,6 +604,7 @@ export function mountWorkspaceThresholdsPage(
     selectedId: null,
     mode: "browse",
     editingRevision: null,
+    editingStatusId: null,
     draft: emptyDraft(),
     filters: { monitoringSubject: "", parameter: "", status: "", search: "" },
     runs: [],
@@ -632,7 +656,15 @@ export function mountWorkspaceThresholdsPage(
       const actions = canWrite
         ? `<button type="button" data-threshold-edit="${escapeHtml(item.thresholdId)}">${escapeHtml(say("Edit", "ویرایش"))}</button><button type="button" data-threshold-delete="${escapeHtml(item.thresholdId)}" data-threshold-revision="${item.revision}">${escapeHtml(say("Delete", "حذف"))}</button>`
         : "—";
-      return `<tr data-threshold-row data-threshold-id="${escapeHtml(item.thresholdId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td><strong>${escapeHtml(item.thresholdId)}</strong><br><span>${escapeHtml(item.name)}</span></td><td>${escapeHtml(subjectLabel(item.monitoringSubject))}</td><td>${escapeHtml(parameterLabel(item.parameter))}${item.currency ? ` (${escapeHtml(item.currency)})` : ""}</td><td>${escapeHtml(item.lowerThreshold ?? "—")} / ${escapeHtml(item.upperThreshold ?? "—")}</td><td>${escapeHtml(item.warningLevel ?? "—")} / ${escapeHtml(item.issueLevel ?? "—")}</td><td>${escapeHtml(item.responsibleManager ?? "—")}</td><td>${escapeHtml(item.status)}</td><td class="cp-register-actions">${actions}</td></tr>`;
+      const editing = canWrite && item.thresholdId === state.editingStatusId;
+      // The editor select's name is not decoration: the change handler dispatches
+      // on target.name, and an unnamed select made "select Disabled or Enabled"
+      // (Help corpus 16909-16910) a dead choice — the change event fired and fell
+      // through the switch. Keep name in step with the "threshold-status-editor" case.
+      const statusCell = editing
+        ? `<td data-threshold-status-cell data-threshold-id="${escapeHtml(item.thresholdId)}"><select data-threshold-status-editor name="threshold-status-editor" data-threshold-editor-for="${escapeHtml(item.thresholdId)}">${THRESHOLD_STATUS_CHOICES.map((choice) => `<option value="${choice.value}" ${item.status === choice.value ? "selected" : ""}>${escapeHtml(say(choice.en, choice.fa))}</option>`).join("")}</select></td>`
+        : `<td data-threshold-status-cell data-threshold-id="${escapeHtml(item.thresholdId)}" data-threshold-revision="${item.revision}" data-threshold-status="${escapeHtml(item.status)}"${canWrite ? ` title="${escapeHtml(say("Double-click to disable or enable", "برای غیرفعال یا فعال‌کردن دوبار کلیک کنید"))}"` : ""}>${escapeHtml(thresholdStatusLabel(item.status, locale))}</td>`;
+      return `<tr data-threshold-row data-threshold-id="${escapeHtml(item.thresholdId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td><strong>${escapeHtml(item.thresholdId)}</strong><br><span>${escapeHtml(item.name)}</span></td><td>${escapeHtml(subjectLabel(item.monitoringSubject))}</td><td>${escapeHtml(parameterLabel(item.parameter))}${item.currency ? ` (${escapeHtml(item.currency)})` : ""}</td><td>${escapeHtml(item.lowerThreshold ?? "—")} / ${escapeHtml(item.upperThreshold ?? "—")}</td><td>${escapeHtml(item.warningLevel ?? "—")} / ${escapeHtml(item.issueLevel ?? "—")}</td><td>${escapeHtml(item.responsibleManager ?? "—")}</td>${statusCell}<td class="cp-register-actions">${actions}</td></tr>`;
     });
     return `<div class="cp-table-scroll"><table class="cp-register-table"><thead><tr><th>${escapeHtml(say("Threshold", "آستانه"))}</th><th>${escapeHtml(say("Subject", "موضوع"))}</th><th>${escapeHtml(say("Parameter", "پارامتر"))}</th><th>${escapeHtml(say("Lower / Upper", "حد پایین / بالا"))}</th><th>${escapeHtml(say("Warning / Issue", "هشدار / مسئله"))}</th><th>${escapeHtml(say("Manager", "مدیر"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
   }
@@ -645,7 +677,7 @@ export function mountWorkspaceThresholdsPage(
       (value) => `<option value="${value}" ${state.filters.parameter === value ? "selected" : ""}>${escapeHtml(parameterLabel(value))}</option>`,
     ).join("");
     const statusOptions = THRESHOLD_STATUSES.map(
-      (value) => `<option value="${value}" ${state.filters.status === value ? "selected" : ""}>${escapeHtml(value)}</option>`,
+      (value) => `<option value="${value}" ${state.filters.status === value ? "selected" : ""}>${escapeHtml(thresholdStatusLabel(value, locale))}</option>`,
     ).join("");
     return `<div class="cp-register-filters">
       <label>${escapeHtml(say("Subject", "موضوع"))}<select name="threshold-subject-filter"><option value="">${escapeHtml(say("All subjects", "همهٔ موضوع‌ها"))}</option>${subjectOptions}</select></label>
@@ -676,7 +708,7 @@ export function mountWorkspaceThresholdsPage(
       <label>${escapeHtml(say("Warning Level", "سطح هشدار"))}<input name="threshold-warning" value="${escapeHtml(draft.warningLevel ?? "")}" inputmode="decimal"></label>
       <label>${escapeHtml(say("Issue Level", "سطح مسئله"))}<input name="threshold-issue" value="${escapeHtml(draft.issueLevel ?? "")}" inputmode="decimal"></label>
       <label>${escapeHtml(say("Responsible Manager", "مدیر مسئول"))}<input name="threshold-manager" value="${escapeHtml(draft.responsibleManager ?? "")}"></label>
-      <label>${escapeHtml(say("Status", "وضعیت"))}<select name="threshold-status">${THRESHOLD_STATUSES.map((value) => `<option value="${value}" ${draft.status === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>
+      <label>${escapeHtml(say("Status", "وضعیت"))}<select name="threshold-status">${THRESHOLD_STATUSES.map((value) => `<option value="${value}" ${draft.status === value ? "selected" : ""}>${escapeHtml(thresholdStatusLabel(value, locale))}</option>`).join("")}</select></label>
       <div class="cp-calendar-panel-actions"><button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(editing ? say("Save threshold", "ذخیره آستانه") : say("Create threshold", "ایجاد آستانه"))}</button><button type="button" data-threshold-action="cancel">${escapeHtml(say("Cancel", "لغو"))}</button></div>
     </form>`;
   }
@@ -729,7 +761,7 @@ export function mountWorkspaceThresholdsPage(
       ${row(say("Warning Level", "سطح هشدار"), item.warningLevel)}
       ${row(say("Issue Level", "سطح مسئله"), item.issueLevel)}
       ${row(say("Responsible Manager", "مدیر مسئول"), item.responsibleManager)}
-      ${row(say("Status", "وضعیت"), item.status)}
+      ${row(say("Status", "وضعیت"), thresholdStatusLabel(item.status, locale))}
       ${row(say("Revision", "نسخه"), String(item.revision))}
     </div>
     <div class="cp-calendar-panel-actions">${canWrite ? `<button type="button" data-threshold-monitor data-threshold-id="${escapeHtml(item.thresholdId)}" ${state.busy || item.status !== "active" ? "disabled" : ""}>${escapeHtml(say("Run monitoring", "اجرای پایش"))}</button>` : ""}</div>
@@ -737,12 +769,23 @@ export function mountWorkspaceThresholdsPage(
     <section class="cp-threshold-history"><header><strong>${escapeHtml(say("Definition History", "تاریخچهٔ تعریف"))}</strong></header>${renderHistory()}</section>`;
   }
 
+  let rendering = false;
+
   function render(): void {
+    // The Status editor lives in the register rows; a full re-render must not
+    // silently drop the user's focus from it (async reloads land mid-edit).
+    const refocusStatusEditor = document.activeElement instanceof HTMLElement
+      && document.activeElement.matches("[data-threshold-status-editor]");
+    rendering = true;
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Project Thresholds", "آستانه‌های پروژه"))}</strong><div>${canWrite ? `<button type="button" data-threshold-action="new" ${state.busy ? "disabled" : ""}>${escapeHtml(say("New Threshold", "آستانهٔ جدید"))}</button>` : ""}<button type="button" data-threshold-action="reload" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
       ${renderFilters()}
       ${renderRegister()}
       <section class="cp-register-details"><header><strong>${escapeHtml(say("Threshold Details", "جزئیات آستانه"))}</strong><span>${selected() ? escapeHtml(selected()?.thresholdId ?? "") : escapeHtml(say("No selection", "بدون انتخاب"))}</span></header><div class="cp-register-detail-content">${renderDetails()}</div></section>
       ${state.notice ? `<p class="cp-calendar-notice" data-threshold-notice data-state="${state.notice.kind}" role="status">${escapeHtml(state.notice.message)}</p>` : ""}`;
+    rendering = false;
+    if (refocusStatusEditor && state.editingStatusId) {
+      host.querySelector<HTMLElement>("[data-threshold-status-editor]")?.focus();
+    }
   }
 
   async function reloadThresholds(keepSelection: string | null): Promise<void> {
@@ -787,6 +830,15 @@ export function mountWorkspaceThresholdsPage(
   }
 
   function selectThreshold(id: string): void {
+    // Selecting the row that is already selected must not re-render. render()
+    // replaces host.innerHTML, and the Status-cell double-click of Help
+    // (corpus 16907-16910, "Select the threshold, then double-click in the
+    // Status column") needs both of its clicks to land on one stable node pair —
+    // a row rebuilt between them leaves the browser no common target, so it
+    // synthesizes no dblclick at all and the editor never opens (the fault the
+    // row-120 page witness died on: both clicks hit the Status cell, no
+    // dblclick event fired).
+    if (state.selectedId === id && state.mode === "browse") return;
     state.selectedId = id;
     state.mode = "browse";
     state.notice = null;
@@ -825,6 +877,36 @@ export function mountWorkspaceThresholdsPage(
     await reloadThresholds(null);
   }
 
+  async function runStatusChange(item: ThresholdRecord, next: ThresholdStatus): Promise<void> {
+    if (state.busy || next === item.status) {
+      state.editingStatusId = null;
+      render();
+      return;
+    }
+    state.busy = true;
+    state.editingStatusId = null;
+    render();
+    const draft = draftFromThreshold(item);
+    draft.status = next;
+    const result = await saveThreshold(transport, context, draft, item.revision);
+    state.busy = false;
+    if (!result.ok) {
+      state.notice = {
+        kind: "error",
+        message: `${say("Status was not changed", "وضعیت تغییر نکرد")} (${result.error.code})`,
+      };
+      await reloadThresholds(item.thresholdId);
+      return;
+    }
+    state.notice = {
+      kind: "ok",
+      message: `${say("Status saved", "وضعیت ذخیره شد")}: ${thresholdStatusLabel(next, locale)}`,
+    };
+    await reloadThresholds(item.thresholdId);
+    void reloadRuns(item.thresholdId);
+    void reloadHistory(item.thresholdId);
+  }
+
   async function runMonitor(id: string): Promise<void> {
     state.busy = true;
     render();
@@ -850,6 +932,30 @@ export function mountWorkspaceThresholdsPage(
     void reloadRuns(id);
     void reloadHistory(id);
   }
+
+  // Help (Adding and Assigning Thresholds > Disable or enable a threshold,
+  // corpus 16907-16910): "Select the threshold, then double-click in the Status
+  // column and select Disabled or Enabled." The double-click opens an in-place
+  // two-option editor over the Status cell; blur or Escape restores the label.
+  host.addEventListener("dblclick", (event) => {
+    if (!canWrite || state.busy || state.mode !== "browse") return;
+    const target = event.target as HTMLElement;
+    const id = target.closest<HTMLElement>("[data-threshold-status-cell]")?.dataset.thresholdId;
+    if (!id) return;
+    const item = state.thresholds.find((row) => row.thresholdId === id);
+    if (!item || state.editingStatusId === id) return;
+    state.editingStatusId = id;
+    render();
+    host.querySelector<HTMLSelectElement>("[data-threshold-status-editor]")?.focus();
+  });
+
+  host.addEventListener("focusout", (event) => {
+    if (rendering || !state.editingStatusId) return;
+    const target = event.target as HTMLElement;
+    if (!target.matches("[data-threshold-status-editor]")) return;
+    state.editingStatusId = null;
+    render();
+  });
 
   host.addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
@@ -900,6 +1006,11 @@ export function mountWorkspaceThresholdsPage(
   });
 
   host.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && state.editingStatusId) {
+      state.editingStatusId = null;
+      render();
+      return;
+    }
     if (event.key !== "Enter" && event.key !== " ") return;
     const target = event.target as HTMLElement;
     if (target.matches("input, select, textarea")) return;
@@ -936,6 +1047,16 @@ export function mountWorkspaceThresholdsPage(
         render();
         return;
       case "threshold-status": state.draft.status = target.value; break;
+      case "threshold-status-editor": {
+        const item = state.thresholds.find((row) => row.thresholdId === state.editingStatusId);
+        if (!item) {
+          state.editingStatusId = null;
+          render();
+          return;
+        }
+        void runStatusChange(item, target.value as ThresholdStatus);
+        return;
+      }
       case "threshold-subject-filter":
         state.filters.monitoringSubject = target.value;
         void reloadThresholds(state.selectedId);
