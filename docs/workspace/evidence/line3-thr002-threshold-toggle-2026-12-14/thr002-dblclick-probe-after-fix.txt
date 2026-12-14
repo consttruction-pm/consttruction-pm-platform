@@ -1,0 +1,72 @@
+PERSONA_CLICKED = true
+THRESHOLD_CREATED = 409
+THRESHOLDS_MENU = true
+CELL_RECT = {"x":327.3125,"y":338,"w":109.6875,"h":47.5}
+EVENTS = [
+ {
+  "type": "mousedown",
+  "detail": 1,
+  "hitsCell": true,
+  "x": 327,
+  "y": 338,
+  "t": 8564,
+  "target": "TD[STATUS-CELL][data-threshold-id=E2E-TH-PROBE01] < TR.is-selected[ROW][data-threshold-id=E2E-TH-PROBE01] < TBODY < TABLE.cp-register-table < DIV.cp-table-scroll < DIV.cp-register-window.cp-thresholds-window < DIV.cp-p6-module-body"
+ },
+ {
+  "type": "mouseup",
+  "detail": 1,
+  "hitsCell": true,
+  "x": 327,
+  "y": 338,
+  "t": 8662,
+  "target": "TD[STATUS-CELL][data-threshold-id=E2E-TH-PROBE01] < TR.is-selected[ROW][data-threshold-id=E2E-TH-PROBE01] < TBODY < TABLE.cp-register-table < DIV.cp-table-scroll < DIV.cp-register-window.cp-thresholds-window < DIV.cp-p6-module-body"
+ },
+ {
+  "type": "click",
+  "detail": 1,
+  "hitsCell": true,
+  "x": 327,
+  "y": 338,
+  "t": 8663,
+  "target": "TD[STATUS-CELL][data-threshold-id=E2E-TH-PROBE01] < TR.is-selected[ROW][data-threshold-id=E2E-TH-PROBE01] < TBODY < TABLE.cp-register-table < DIV.cp-table-scroll < DIV.cp-register-window.cp-thresholds-window < DIV.cp-p6-module-body"
+ },
+ {
+  "type": "mousedown",
+  "detail": 2,
+  "hitsCell": true,
+  "x": 327,
+  "y": 338,
+  "t": 8752,
+  "target": "TD[STATUS-CELL][data-threshold-id=E2E-TH-PROBE01] < TR.is-selected[ROW][data-threshold-id=E2E-TH-PROBE01] < TBODY < TABLE.cp-register-table < DIV.cp-table-scroll < DIV.cp-register-window.cp-thresholds-window < DIV.cp-p6-module-body"
+ },
+ {
+  "type": "mouseup",
+  "detail": 2,
+  "hitsCell": true,
+  "x": 327,
+  "y": 338,
+  "t": 8766,
+  "target": "TD[STATUS-CELL][data-threshold-id=E2E-TH-PROBE01] < TR.is-selected[ROW][data-threshold-id=E2E-TH-PROBE01] < TBODY < TABLE.cp-register-table < DIV.cp-table-scroll < DIV.cp-register-window.cp-thresholds-window < DIV.cp-p6-module-body"
+ },
+ {
+  "type": "click",
+  "detail": 2,
+  "hitsCell": true,
+  "x": 327,
+  "y": 338,
+  "t": 8766,
+  "target": "TD[STATUS-CELL][data-threshold-id=E2E-TH-PROBE01] < TR.is-selected[ROW][data-threshold-id=E2E-TH-PROBE01] < TBODY < TABLE.cp-register-table < DIV.cp-table-scroll < DIV.cp-register-window.cp-thresholds-window < DIV.cp-p6-module-body"
+ },
+ {
+  "type": "dblclick",
+  "detail": 2,
+  "hitsCell": true,
+  "x": 327,
+  "y": 338,
+  "t": 8768,
+  "target": "TD[STATUS-CELL][data-threshold-id=E2E-TH-PROBE01] < TR.is-selected[ROW][data-threshold-id=E2E-TH-PROBE01] < TBODY < TABLE.cp-register-table < DIV.cp-table-scroll < DIV.cp-register-window.cp-thresholds-window < DIV.cp-p6-module-body"
+ }
+]
+EDITOR_OPEN = true
+ELEMENT_AT_POINT = TD hitsCell:true
+PROBE_DONE

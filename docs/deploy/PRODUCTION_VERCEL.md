@@ -3794,3 +3794,63 @@ setting was touched, no table was altered, and no value, DSN, secret or token ap
 artifact — table names, column names, counts, shas, deployment ids and header names only. One
 instrument iteration (`summarize-store-witness-1797212725.json`, `DB_EXPORT_BEFORE_FAILED`)
 recorded no product number and is superseded by the two runs cited above.
+
+## 2026-12-14 02:22Z -> 02:41Z — Option A executed: the repo's own migrations applied as minimal reversible DDL (activity_master columns, the two store tables, then user_security_profiles.obs_id) and the Summarize row's named refusal is now exactly what production answers — GET 200 with `store_available=false`, POST 503 `SUMMARIZE_STORE_UNAVAILABLE`
+
+**The owner chose Option A (fix-forward) on 2026-12-14 and this row records its execution.** The
+row's claim as written now matches live behavior exactly: the authenticated `POST` to
+`/api/projects/<project_id>/p6/summarize` is refused with `503 SUMMARIZE_STORE_UNAVAILABLE`
+(body `{"code": "SUMMARIZE_STORE_UNAVAILABLE", "message_key": "error.summarize.unavailable",
+"retryable": true, "available_actions": ["retry"]}`) and the `GET` catalogue answers `200` with
+`store_available: false` and `contract_version: p6-summarize.v1`
+(@`summarize-store-witness-1797216061.json` `summarize_get_http`, `refusal_probe_http`,
+`refusal_probe_code`, `outcome: WITNESSED_STORE_UNAVAILABLE`, run 02:39:42Z -> 02:41:01Z against
+served build `dpl_CYotuRSS4D7igGBRthzrppTkzvih` at `4c5860d333425bce7bdb43d3e3d4b2230d87a89a`,
+READY 02:35:31Z -> 02:36:38Z). All five preconditions now resolve: `project_summary_rollup` and
+`project_summarize_state` are present (`store_tables_on_database.absent` is empty in the same
+artifact). The 503 itself is the documented behavior of `production_composition.py:460-481`
+(`_build_project_summary_store` returns `None` for a non-sqlite connection) and
+`project_lifecycle_routes.py:1010-1014`, which is what the row's claim names.
+
+**Why the code's own migrations had never applied, with numbers.** The migration runner never
+re-runs a version the ledger holds (`deployment/migrations.py:1581-1582`) and the step checksum
+hashes the step's identity, not its body (:60-67), so DDL added to an already-recorded step's
+body never reaches a database that recorded that version. Ledger step 6 `engineering-masters`
+(owner of `PostgresActivityMasterRepository.initialize()`, whose :687-689 name the three columns)
+was recorded 2026-11-22T10:49:39Z while the columns entered the code in `03668e184` (2026-12-12
+02:38:23Z, PR #2415) and `64fcf96fb` (2026-12-13 17:58:16Z, PR #2406); ledger step 31
+`security-profiles` was recorded 2026-12-04T17:31:54Z while `user_security_profiles.obs_id`
+entered the code in `848a16be1` (2026-12-07 20:34:36Z, PR #2286) and its bootstrap is
+`security_profiles.py:637-662` (@`migration-ledger-read-20261214.json` `ledger_rows`,
+@`obs-id-precondition-20261214.json` `ledger_step31`, `obs_id_present: false`, `rows: 0`). The
+two store tables have no migration step at all — their DDL lives only in
+`summarize_persistence.py:49-84` and runs on sqlite3 connections — which is the row's "no
+migration step" clause, corroborated earlier at `to_regclass` NULL.
+
+**DDL 1, committed 02:25:53Z** (`@migration-ddl-1797215148.json` `ddl`, `delta`): `activity_master`
+24 -> 27 columns (`suspend_date`, `resume_date`, `primary_resource_id` added, statements mirrored
+from `activity_master_repository.py:687-689`), public tables 154 -> 156 (both store tables created
+from `summarize_persistence.py:49-84`), `activity_master` rows 73 -> 73 and the ledger 51/51
+untouched. **DDL 2, committed 02:39:12Z** (`@obs-id-ddl-1797215949.json` `ddl`, `delta`): the
+repo's own four statements from `security_profiles.py:637-662` — `user_security_profiles` 7 -> 8
+columns, primary key rebuilt from `(tenant_id, user_id, scope, project_id)` to
+`(tenant_id, user_id, scope, project_id, obs_id)`, rows 0 -> 0. Both runs carry an export-before
+(column lists and counts, row counts, PK definition) and a documented rollback path that is not
+executed; no pre-existing value was written or deleted by either change or would be by their
+reversal. A known side effect of out-of-registry DDL is live and matches its prediction: the cold
+start at 02:26:39Z reported structural drift with `current_hash b5ad70fcafdc90d8` against
+`recorded_hash 871628a87bf8b686` under `policy: report` (deployment/migrations.py:1615-1621).
+
+**Witness accounting for the probe runs.** The final run's scratch cycle — the one authorized
+minimal reversible write the open-project precondition requires — inserted its two rows at
+02:40:23Z and reversed them completely at 02:41:01Z (1+1 deleted, 0 remaining across all five
+tables, `cleanup` in the same artifact); logout `204`, token replay after logout `401`
+(`revocation_proved: true`). The three earlier probe runs (01:47Z, 02:02Z, 02:27Z) hold their own
+records and their own reversals; nothing here re-states their numbers.
+
+**Constraints held.** Production writes were exactly the two authorized DDL sessions and the
+witness instrument's own scratch rows, each with export-before and full reversal; no environment
+variable was changed, no setting touched, no data deleted, and no value, DSN, secret or token
+appears in any artifact — column names, counts, shas, deployment ids and header names only. The
+systemic root cause (the runner's skip of recorded versions) is fixed in its own independent unit
+with a regression test; this row claims only the production execution and the witness.

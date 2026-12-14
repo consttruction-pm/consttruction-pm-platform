@@ -148,13 +148,25 @@ def show(s, n=60):
     return re.sub(r"\s+", " ", s or "").strip()[:n]
 
 
+def read_text(path):
+    """The git blob's text: CRLF flattened to LF before decode. (SC-24.)
+
+    The quote regex counts every character of quote content, so a checkout that smudges LF to CRLF inflates
+    wrapped quotes past both regex edges and moves verdicts — SC-23's crlf-read-hazard.txt measured exactly
+    three rows doing that. The bytes git stores are LF and Linux CI runs those bytes; normalizing here makes
+    every read on every host give that same text. Patchable via the module's `open` so census runners can
+    still wrap reads.
+    """
+    return open(path, "rb").read().replace(b"\r\n", b"\n").decode("utf-8", "replace")
+
+
 class Corpus:
     """The v26 sheet text indexed so a phrase answers with every page it is printed on."""
 
     def __init__(self, path):
         if not os.path.isfile(path):
             raise SystemExit("ABORT no v26 corpus at %s — nothing would be measured" % path)
-        self.lines = open(path, "rb").read().decode("utf-8", "replace").split(chr(10))
+        self.lines = read_text(path).split(chr(10))
         parts = [norm(l) for l in self.lines]
         self.joined = " " + " ".join(parts) + " "
         starts, pos = [], 0
@@ -556,7 +568,7 @@ def scan(corpus, root, rule):
     skipped = 0
     for path in files:
         rel = os.path.relpath(path, root).replace(chr(92), "/")
-        text = open(path, "rb").read().decode("utf-8", "replace")
+        text = read_text(path)
         lines = text.split(chr(10))
         records = quote_records(lines)
         patterns = (ANCHOR, ANCHOR_MD)

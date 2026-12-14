@@ -292,6 +292,11 @@ _V26_PAGES: dict[str, int] = {
     # actuals to activities in a project", read out of the same committed chunk, right
     # below the Level Resources box (footer "Page 35 of 49").
     "project.apply_actuals": 489,
+    # "Edit Future Periods option … enter, modify, and delete future period assignment
+    # values in the Planned Units and Remaining (Early) Units fields of the Resource
+    # Usage Spreadsheet using P6 Professional", read out of the same committed chunk
+    # alongside "Add/Edit Activities Except Relationships" (footer "Page 38 of 49").
+    "project.edit_future_periods": 492,
 }
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -394,6 +399,20 @@ GATE_RULES: tuple[_Rule, ...] = (
         ("DELETE",),
         "global.delete_resources",
         "DELETE /api/projects/<id>/p6/resources[...]",
+    ),
+    # The Resource Usage Spreadsheet's future buckets (G57535-02 PDF pp. 226-249,
+    # printed pp. 32-34 and 51-55 of 68). The 'Edit Future Periods' box is quoted at
+    # PDF p. 492 as "enter, modify, and delete future period assignment values in
+    # the Planned Units and Remaining (Early) Units fields of the Resource Usage
+    # Spreadsheet", and the chapter repeats the requirement twice ("You must have
+    # the 'Edit Future Periods' project privilege to enter or edit future
+    # period data manually", PDF p. 247). All three verbs land on this one route family:
+    # POST writes a bucket, PUT/PATCH edits it, DELETE removes it.
+    _rule(
+        "resource-assignment-periods",
+        WRITE_METHODS,
+        "project.edit_future_periods",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/resource-assignment-periods[...]",
     ),
     _rule(
         "roles",
