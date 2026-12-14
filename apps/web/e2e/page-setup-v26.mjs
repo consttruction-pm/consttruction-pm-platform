@@ -842,6 +842,7 @@ async function printSheets(page, name, tokens, minSheets = 2) {
     bytes: bytes.length,
     sheetCount: sheets.length,
     counts,
+    sheetTexts: sheets.map((sheet) => sheet.text),
     sheetsHolding,
   };
 }
@@ -1962,38 +1963,78 @@ async function main() {
     });
 
     await scenario("S18", "All Columns prints the registry columns the layout does not carry", async () => {
+      // Help :33662: the mark prints every field the registry holds, including the ones this layout has
+      // no column for. The unmarked paper is printed first, and the claim rides on cell *values* rather
+      // than headers, because a header label cannot be read off a sheet at all: RTL text reaches the PDF
+      // in Arabic presentation forms, so the recovered codepoints are not the DOM's and every Persian
+      // header search comes back empty - run 10 failed here on the Actual Finish column, whose
+      // Persian header sits on the page and on no sheet at all. Values carry the claim instead:
+      // a Latin or numeric value the unmarked print does not carry can only have arrived through a
+      // print-only column, which is the stronger of the two claims: language-independent and causal.
+      await openPageSetup(page);
+      await press(page, '[data-page-setup-tab="options"]');
+      await tickCheckbox(page, "pageSetupPrintAllColumns", false);
+      await press(page, "[data-page-setup-apply]");
+      await closeDialog(page);
+      assert((await pageEval(page, `document.querySelectorAll("#cp-activity-grid .cp-print-only-column").length`)) === 0, "print-only cells are already in the DOM with the mark off");
+      const control = await printSheets(page, "cb31-all-columns-off", [], 1);
       await openPageSetup(page);
       await press(page, '[data-page-setup-tab="options"]');
       await tickCheckbox(page, "pageSetupPrintAllColumns", true);
       await press(page, "[data-page-setup-apply]");
       await closeDialog(page);
-      const headers = await pageEval(page, `[...document.querySelectorAll("#cp-activity-grid thead th.cp-print-only-column .cp-p6-column-label")].map((node) => node.textContent.replace("ƒx", "").trim()).filter(Boolean)`);
-      assert(headers.length > 0, "no print-only column cells appeared although the layout cannot hold every registry field");
+      const info = await pageEval(page, `(() => {
+        const label = (node) => (node.textContent ?? "").replace(/\s+/g, " ").trim();
+        const headers = [...document.querySelectorAll("#cp-activity-grid thead th.cp-print-only-column .cp-p6-column-label")]
+          .map((node) => label(node).replace("ƒx", "").trim()).filter(Boolean);
+        const ids = [...new Set([...document.querySelectorAll("#cp-activity-grid thead th.cp-print-only-column")]
+          .map((node) => node.getAttribute("data-column-id") ?? ""))].filter(Boolean);
+        const cells = [...document.querySelectorAll("#cp-activity-grid tbody .cp-print-only-column")];
+        const byColumn = [];
+        for (const id of ids) {
+          const values = [];
+          for (const cell of cells) {
+            if (cell.getAttribute("data-column-id") !== id) continue;
+            const text = label(cell);
+            if (!/^[0-9A-Za-z][0-9A-Za-z .,:\/-]{5,}$/.test(text)) continue;
+            if (!values.includes(text)) values.push(text);
+          }
+          byColumn.push({ id, values: values.slice(0, 3), cells: cells.filter((cell) => cell.getAttribute("data-column-id") === id).length });
+        }
+        return { headers, ids, cells: cells.length, byColumn };
+      })()`);
+      assert(info.headers.length > 0, "no print-only column headers appeared although the layout cannot hold every registry field");
       // The cells exist in the DOM but the screen table shows exactly the chosen columns.
       const screenDisplay = await pageEval(page, `(() => {
         const cell = document.querySelector("#cp-activity-grid thead th.cp-print-only-column");
         return cell ? getComputedStyle(cell).display : "missing";
       })()`);
       assert(screenDisplay === "none", `a print-only header cell displays ${screenDisplay} on screen`);
-      const tokens = headers.slice(0, 3);
-      const printed = await printSheets(page, "cb31-all-columns-on", tokens);
-      for (const token of tokens) {
-        assert(printed.counts[token] >= 1, `print-only column "${token}" printed on ${printed.counts[token]} sheet(s) with the mark on`);
+      const candidates = [];
+      for (const entry of info.byColumn) {
+        for (const value of entry.values) {
+          if (control.sheetTexts.some((text) => text.includes(value))) continue;
+          if (candidates.some((found) => found.value === value)) continue;
+          candidates.push({ id: entry.id, value });
+        }
       }
-      // The same tokens with the mark clear must not reach the paper (:33662's other half).
-      await openPageSetup(page);
-      await press(page, '[data-page-setup-tab="options"]');
-      await tickCheckbox(page, "pageSetupPrintAllColumns", false);
-      await press(page, "[data-page-setup-apply]");
-      await closeDialog(page);
-      assert((await pageEval(page, `document.querySelectorAll("#cp-activity-grid .cp-print-only-column").length`)) === 0, "the print-only cells stayed in the DOM after the mark was cleared");
-      const control = await printSheets(page, "cb31-all-columns-off", tokens);
-      for (const token of tokens) {
-        assert((control.counts[token] ?? 0) === 0, `print-only column "${token}" printed ${control.counts[token]} sheet(s) with the mark clear`);
+      assert(candidates.length >= 2, `only ${candidates.length} print-only value(s) are absent from the unmarked paper: ${JSON.stringify(info.byColumn)}`);
+      const printed = await printSheets(page, "cb31-all-columns-on", candidates.map((entry) => entry.value));
+      for (const entry of candidates) {
+        assert((printed.sheetsHolding[entry.value] ?? []).length >= 1, `print-only column ${entry.id} value ${JSON.stringify(entry.value)} reached no sheet with the mark on`);
       }
-      note("all-columns", { headerCount: headers.length, tokens });
+      note("all-columns", {
+        headerCount: info.headers.length,
+        headers: info.headers,
+        ids: info.ids,
+        cells: info.cells,
+        tokens: candidates.map((entry) => entry.value),
+        columns: candidates.map((entry) => `${entry.id}=${entry.value}`),
+        sheets: printed.sheetCount,
+        controlSheets: control.sheetCount,
+      });
       await capture(page, "s18-all-columns");
-      return { headerCount: headers.length, tokens };
+      return { headerCount: info.headers.length, tokens: candidates.map((entry) => entry.value), sheets: printed.sheetCount, controlSheets: control.sheetCount };
     });
 
     await scenario("S19", "the Timescale window bounds the printed timescale and never the rows", async () => {
