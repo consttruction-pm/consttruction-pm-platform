@@ -163,11 +163,25 @@ so a probe of `/api/health/ready` migrates too.
   @`boot-witness-redesign-1797226846.json` `scenario_A.boot1` /
   `ledger_after_boot1` for the savepoint shape and
   @`boot-witness-autocommit-1797226757.json` `C_boot1` / `C_ledger` for the
-  autocommit shape). The live production schema answered `{"version": 51,
-  "tables": 156}` at the 2026-12-14 08:21:27Z read - the two extra tables are the
-  out-of-registry summarize tables of the 2026-12-14 02:25Z authorized DDL
-  (@`production-ledger-state-pre-step52-1797236486.json`,
-  @`health-post-landing-2441.json`).
+  autocommit shape). The live production schema answered `{"version": 52,
+  "tables": 156}` at the 2026-12-14 15:09:24Z readiness read on
+  `dpl_CZyNsjEcQcjUBw7qvDuDHfDjY82X` (@`serve-witness-2455-1797260936.json`): step 52
+  landed that morning in `c467eb919` (#2447), and the two extra tables over a fresh
+  registry's 154 are the out-of-registry summarize tables of the 2026-12-14 02:25Z
+  authorized DDL (@`production-ledger-state-pre-step52-1797236486.json`,
+  @`health-post-landing-2441.json`). The same payload reports one entry under
+  `schema.drift.revision` - step 5 `project-lifecycle`, `recorded_revision` 1 against
+  `registry_revision` 2, checksums `fd930754ba53` and `31e9fec9fa71` - and that entry is
+  permanent: a version the ledger holds never re-runs (:1776-1778), and :1729-1744 sorts
+  exactly this shape into `revision` rather than `checksum`. It does not mean the bump's
+  additive object is missing. `1fbc81625` added steps 14 and 15 beside the bump, and step
+  14's body creates `cubi_reference_project` (:1144-1149, then
+  `reference_postgres.py:277-280` and `postgres_project_lifecycle.py:121`), so a database
+  recorded through step 13 receives the table on its next boot while the entry stays open
+  (@`revdrift-witness-1797260751.json`, scenario B). The genuinely-missing shape is
+  distinguishable from outside, because production reports an empty `structural` bucket and
+  `recorded_hash` equal to `current_hash`, and both differ once an object has actually
+  vanished (same artifact, scenario C). See the 2026-12-14 14:21Z -> 15:10Z row.
 
 Run it explicitly with `python scripts/provision_workspace.py init`. The exact
 Supabase/Vercel procedure, including DSN shape, backup and count checks, is in
@@ -4545,3 +4559,119 @@ hostnames, deployment ids, byte counts, hashes, header names and versions only. 
 `docs/deploy/PRODUCTION_VERCEL.md` only, and the Vercel build quota stays an external blocker: no
 code changed for it. The canonical-origin choice remains the owner's and this row does not narrow
 it - the corrected `age` reading removes one argument from the cost list, not the decision.
+
+## 2026-12-14 14:21Z -> 15:10Z — #2455 gate, landing and served numbers, and the single `schema.drift.revision` entry the document carried as an asymmetry is now measured: it is a permanent report of the additive-change bump in `1fbc81625`, and the object it names reached this database through step 14 of the same commit
+
+**What this row closes, and with which read.** PR #2455 (head `ea22d5eec`) was merged as the squash
+`7ecb56a1d` at 14:40:53Z. @`pr-gate-2455-1797260455.json` stores the four check-run reads the decision
+rested on, straight from `GET /repos/{repo}/commits/{sha}/check-runs`: the gated head carried 7 rows,
+`pending: []` and `non_success: []` across the window 14:21:39Z -> 14:35:42Z; the landed squash 8 rows,
+all completed; its parent `645fdb482` 11 rows and the main tip at the gate read `de97d2fff` 12 rows, all
+completed with `success`. Main moved twice while the gate ran (the landed commit's own ancestry read from git: `de97d2fff` ->
+`fcafb8317` -> `645fdb482`), so the pre-merge base is read from that parent rather than assumed.
+@`landing-proof-2455-1797259584.json` proves the landing the way a squash requires - 15 checks, 0
+failed: the landed commit has one parent, its subject names #2455, `git diff --name-only 645fdb482
+7ecb56a1d` is exactly `docs/deploy/PRODUCTION_VERCEL.md`, the landed blob of that file is
+`9aa74787633918935341faa43cbd39f40789412d` and equals the gated head's blob, its tree equals
+`git merge-tree --write-tree 645fdb482 ea22d5eec`, the gated head is *not* an ancestor of main (the
+fact that makes an ancestor test read false here), and the comparator is shown to be able to fail: the
+same identity test against the pre-merge main blob reads false. Content re-checked on the landed tree:
+4,547 lines, 36 `## 2026-` rows, 0 `###` headings, LF-only.
+
+**Served, with the limit stated.** @`serve-witness-2455-1797259898.json` (reads stamped
+14:52:00Z-14:52:43Z) and @`serve-witness-2455-1797260936.json` (15:09:08Z-15:09:38Z) resolve the alias
+that follows main to `dpl_CZyNsjEcQcjUBw7qvDuDHfDjY82X` (`…-c2aefa5ak-…`), `target=production`,
+`Ready`, created 14:39:16Z, commit `645fdb482ecb99c2421488d3f84c2dcfe2641f6a` on `main` - the pre-merge
+parent. Both artifacts record `alias_commit_is_the_landed_squash: false` over a 20-deployment listing, so
+this row does not claim a build of its own commit; what it claims is narrower and provable: `git diff --name-only
+645fdb482 7ecb56a1d` is the register file alone, so every *served* byte of that build is main's tip byte,
+and the read confirms it - `/login` 200, 22,054 B, sha256[:12] `d9c226465e6e`, `etag`
+`"df5323ca2a036da8d499657a6f81901b"`, equal to `git show 7ecb56a1d:apps/web/login.html` (blob
+`87aaf6b8494c7ce1e62ae7dd6c4a7835c660c131`), MISS `age=0` in the first minute and HIT `age=1021` in the
+second under `cache-control: no-store`, two-segment `x-vercel-id`, while `/api/health/live` answered with
+three segments. That pair is the correction #2455 published, observed again on the build that serves
+main.
+
+**The asymmetry, quoted from the live payload.** Both readiness reads above answered `status: ready`,
+`schema.version: 52`, `schema.tables: 156`, `pool: {"idle": 1, "live": 1, "max": 2, "pooled": 1}` and a
+`drift` object whose `structural`, `checksum` and `body` lists are empty, whose `policy` is `report`,
+whose `recorded_hash` equals its `current_hash` at `421eb7f3d904642b`, and whose `revision` list holds
+exactly one entry: `{"version": 5, "recorded_name": "project-lifecycle", "registry_name":
+"project-lifecycle", "recorded_checksum": "fd930754ba53", "registry_checksum": "31e9fec9fa71",
+"recorded_revision": 1, "registry_revision": 2}`. The document has named that entry three times as an
+open asymmetry and never measured what it costs. `## Schema migrations` is where the cost belongs.
+
+**What the entry is, read off the code.** Step 5 is the registry's only step above revision 1
+(`migrations.py:1402`), and 52 is the registry size (`:1394`). A recorded step is classified by
+`:1729-1744`: same name, a recorded revision below the registry's, and a recorded checksum equal to
+`_step_checksum_at(step, row.revision)` (`:152`) puts it in `revision`, anything else in `checksum`.
+Only versions the ledger does not hold execute (`:1776-1778`), and the row is written with the revision
+current at apply time (`:1784-1789`), so a bump never reaches a database that recorded the step earlier.
+`_step_checksum_at` at revisions 1 and 2 hashes to `fd930754ba53` and `31e9fec9fa71` - the two values
+production publishes - which is the whole content of the entry: `1fbc81625` raised step 5 from 1 to 2
+under the additive-change rule, and this ledger row was written while the registry still said 1.
+
+**The measurement, on a local throw-away Postgres 16.** @`revdrift-witness-1797260751.json`, 35 checks,
+0 failed and all four verdict keys (`entry_explained`, `arrives_through_step_14`, `never_re_runs_step_5`,
+`production_shape_is_B_not_C`) true, run against the landed tree `7ecb56a1d` (`migrations.py` blob
+`42fdb0b1a6`), three databases created and dropped by the instrument. Scenario A, a modern database:
+52 steps applied in 6.37 s to 154 tables, step 5 recorded at revision 2 with body hash `9b2a3918115b`,
+second boot 0 applied and `drift` absent entirely - the bump is invisible to a database that recorded the
+new revision. Scenario B, a pre-`1fbc81625` ledger: 13 steps applied, then step 5's row rewritten to
+revision 1 with the checksum the registry carried at revision 1 and `cubi_reference_project` dropped (the
+current step-5 body creates that table, so a database stamped at revision 1 never had it). One boot then
+applies steps 14-52 - 39 steps in 1.65 s, `failed: []` - and step 14's body (`migrations.py:1144-1149`
+-> `reference_postgres.py:277-280` -> `postgres_project_lifecycle.py:121`) creates the registry table.
+Step 5's recorded revision stays 1, and the settled boot reproduces production field for field:
+`structural`, `checksum` and `body` empty, `recorded_hash` equal to `current_hash` at
+`ecb09daab5aff8af`, and a `revision` list holding that one entry, byte-equal to production's.
+Scenario C, the state production is *not* in: same legacy identity with steps 14-52 already recorded,
+the table dropped - the boot applies nothing, the table stays absent, `structural` becomes non-empty,
+`recorded_hash` `ecb09daab5aff8af` no longer equals `current_hash` `4d3166f6fcf4b365`, and
+`PostgresProjectRepository.list_for_user` raises `UndefinedTable:42P01`.
+
+**So production has the table, and two independent reads say so.** `cubi_reference_project` is not an
+optional name on that path: the project-list query unions it in unconditionally
+(`postgres_project_lifecycle.py:221-234`, same for the owner list at :264-278), the service and route
+that answer `GET /api/projects` wrap no `except` around it (`project_lifecycle.py:767-775`,
+`project_lifecycle_routes.py:1422-1431`), so a missing table would raise through 42P01 and answer 500.
+Instead, the authorized `GET /api/projects` inside a live production session at 21:14:43Z on 2026-12-13
+answered 200 with `{"projects": []}` and a three-segment `x-vercel-id`
+(@`prod-summarize-witness-1797196471.json` `steps.projects_get`) - the query ran. And the fingerprint
+half is visible from outside without a session: scenario C is the only one of the three whose
+`recorded_hash` differs from its `current_hash`, and production's two are equal
+(`421eb7f3d904642b`), with `structural: []`. Reading the single revision entry as "an additive migration
+production never received" is therefore wrong on both signals; the entry is the registry reporting a
+bump it cannot re-apply, which is the behaviour #2441 chose on purpose.
+
+**What remains unproven from outside, and what it would cost.** Which run created the table on this
+database - step 14's first execution after `1fbc81625` deployed, as in scenario B, or a later reference
+import calling `initialize_reference_postgres_schema` (`reference_postgres.py:300-304`) - is a fact about
+`applied_at` in `cubi_schema_migration`, and no anonymous read exposes ledger timestamps; readiness
+gives version, table count and drift only. Naming it needs one authenticated query against the ledger,
+which this line does not run unasked. The claim this row makes does not depend on the answer.
+
+**Controls that had to fire.** `_step_checksum_at` at a planted revision 3 must not equal the recorded
+checksum, and does not; scenario B's project list must execute and scenario C's must raise 42P01, so the
+200 read above carries meaning; the drift comparison must be able to fail, which C's non-empty
+`structural` and unequal hashes demonstrate against B's emptiness; the served `/login` comparator re-checked
+`apps/web/index.html` as a different file. The gate census, the landing proof and the served witness were
+each read from a fresh API call at the minute they are quoted from, not carried over from the last row.
+
+**The living clause stamped.** `## Schema migrations` said the live production schema answered
+`{"version": 51, "tables": 156}` at the 2026-12-14 08:21:27Z read. Step 52 landed later that morning
+(`c467eb919`, #2447) and both reads above answer 52, so the clause now carries `{"version": 52,
+"tables": 156}` with the `health_ready` read stamp behind it (`2026-12-14T15:09:24Z` on
+`dpl_CZyNsjEcQcjUBw7qvDuDHfDjY82X`), the reason the 156 exceeds a fresh registry's 154 (the two
+out-of-registry summarize tables of the 2026-12-14 02:25Z authorized DDL), and one added clause
+recording what the single `revision` entry is and that it does not mean the registry table is absent.
+
+**Constraints held.** No production write of any kind: three `curl`-free anonymous GETs and `vercel
+inspect` / `vercel ls` reads, plus `gh api` reads, and local-only database work - `CREATE DATABASE`,
+`DROP DATABASE`, one `DROP TABLE` and one `UPDATE` inside a throw-away cluster on loopback with `trust`
+auth, so the DSN carries no secret. Nothing was migrated, assigned or altered on the deployed database,
+and no credential, DSN or row value appears in any artifact cited here: names, counts, hashes, states
+and header values only. `cubi-e2e-secrets` `.env` files remain untouched and are declared again,
+including `vercel-env/.env.production-witness` and `.env.local`, whose deletion this tool's permission
+classifier refuses. The Vercel build quota stays an external blocker and no code changed for it; the
+canonical-origin choice stays the owner's.
