@@ -637,7 +637,14 @@ async function optionsForm(page) {
         hiddenDisabled: Boolean(hidden?.disabled),
         hiddenValue: hidden?.value ?? null,
         unavailable: Boolean(input.closest("[data-page-setup-print-unavailable]")),
-        note: input.closest("label")?.textContent?.includes("not available in the current view") ?? false,
+        // Judged on the element the dialog emits, not on its English wording: the preview page runs in
+        // Persian, where t(locale, en, fa) renders the note in Persian and a text match would report a
+        // shipped control as missing. The text is still read, so an empty span cannot pass.
+        note: (() => {
+          const span = input.closest("label")?.querySelector(".cp-dialog-availability-note");
+          return Boolean(span && span.textContent.trim().length > 0);
+        })(),
+        noteText: input.closest("label")?.querySelector(".cp-dialog-availability-note")?.textContent?.trim() ?? null,
       } : null;
     };
     return {
@@ -1573,15 +1580,22 @@ async function main() {
       assert(!form.breakGroups.checked, "Break Page Every Group opens on its shipped (cleared) mark");
       assert(form.start.value === "" && form.finish.value === "", "an untouched record does not read as the full timescale");
       assert(form.start.dateDisabled && form.finish.dateDisabled, "a custom date is selectable before its kind is chosen");
-      const readout = await pageEval(page, `document.querySelector(${JSON.stringify(DIALOG + " [data-page-setup-options-readout]")})?.textContent ?? ""`);
-      assert(readout.includes("the full timescale"), `the read-out says ${readout}`);
+      const readoutNode = await pageEval(page, `(() => {
+        const node = document.querySelector(${JSON.stringify(DIALOG + " [data-page-setup-options-readout]")});
+        return node ? { text: node.textContent.trim(), fullText: node.dataset.fullText ?? null } : null;
+      })()`);
+      // The untouched tab says it prints the whole timescale, and it says it in the language the page
+      // runs in: compared against the contract's own data-full-text rather than an English literal.
+      assert(readoutNode, "the Options read-out element is missing");
+      assert(readoutNode.fullText && readoutNode.text === readoutNode.fullText, `the read-out is ${JSON.stringify(readoutNode)}`);
       note("options controls as they open", {
         kinds: form.start.options,
         available: Object.keys(expected).filter((key) => expected[key]),
         unavailable: Object.keys(expected).filter((key) => !expected[key]),
         marks: Object.fromEntries(Object.keys(expected).map((key) => [key, form[key].checked])),
         breakGroups: form.breakGroups.checked,
-        readout,
+        readout: readoutNode.text,
+        availabilityNote: form.profile.noteText,
       });
       await capture(page, "s15-options-tab");
       return { kinds: form.start.options, readout };
