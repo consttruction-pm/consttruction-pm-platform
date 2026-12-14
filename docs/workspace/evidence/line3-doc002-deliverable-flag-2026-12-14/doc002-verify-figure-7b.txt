@@ -1,6 +1,6 @@
-ran_utc=2026-12-14T18:11:18Z
-command=python doc002-figure-verify.py ; then --selftest
-audit_figures=163 artifacts_scanned=191
+ran_utc=2026-12-14T18:24:39Z
+command=python doc002-figure-verify.py ; then --selftest (final §4.11 content)
+audit_figures=165 artifacts_scanned=194
 OK   checks=16 passed=16 failed=0
 OK   28 passed in 11.64s
 OK   14 passed in 0.71s
@@ -77,6 +77,7 @@ OK   271749
 OK   5459558
 OK   630804
 OK   452789
+OK   956373
 OK   bcaac96d5f828db9895a729d03d0fd0c5de8c98ef1e41183abb8bb26b3c94d6f
 OK   265fafb340427ae84b79c140b10486b749b3b405514c3615d47b7fae38f3bf7a
 OK   fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0
@@ -92,6 +93,7 @@ OK   13:15:37
 OK   13:16:35
 OK   13:57:25
 OK   17:16:31
+OK   17:46:44
 OK   11.64s
 OK   0.71s
 OK   11.54s

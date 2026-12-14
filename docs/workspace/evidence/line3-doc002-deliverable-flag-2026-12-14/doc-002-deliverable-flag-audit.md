@@ -113,7 +113,7 @@ byte-identical and therefore carry (§4.7's client areas, §4.8's ten areas); §
 inputs all moved.
 
 The documentation commits that carry this audit change nothing the gates measure. Against the witnessed landing
-tree `8195bc7d4` the delta is 45 files under `docs/` only with 0 files outside `docs/`, and the `src` and `apps`
+tree `8195bc7d4` the delta is 52 files under `docs/` only with 0 files outside `docs/`, and the `src` and `apps`
 subtree oids of the tree being committed are the ones `8195bc7d4` already holds
 (`ac8a1a187c9f48b049284219ad2b8734e91eb8ba` and `315e016310ee22a2f6e32f61f08d4316cc43b4a4`) — recorded by
 `doc002-docs-scope-vs-8195bc7d4.txt`, which is itself part of the docs-only delta it counts, so the check is
@@ -652,6 +652,46 @@ necessarily differs from §4.8's bundle because the stylesheet inputs moved — 
 matrix row names are kept head-stamped beside this audit. Empty
 `exceptions`, `consoleErrors` and `apiFailures`. Static e2e pre-flight `DOC002_E2E_PRECHECK_PASS`. Matrix structure on
 this head: `problems_on_this_head=2 introduced_by_this_merge_or_this_unit=0` (`doc002-matrix-structure-check-8195bc7d4.txt`).
+
+### 4.11 Both matrix rows re-stamped onto the seventh head; the docs commit that carries them `4d5e7cd5c`
+
+The two DOC-002 rows still carried §4.8's figures, which are stamped to two different commits — python legs on
+`e84ca1e32`, client legs and both witnesses on its harness child `e36a3d7d8` — while §4.10 measured everything on
+one head. `doc002-restamp-seventh.py` rewrote rows 121 and 140
+from the seventh round's artifacts: 21 distinct figure substitutions covering 41 occurrences across
+the two rows, each old literal read out of the round-6 transcript that produced it and each
+new one out of `doc002-8195bc7d4-*.txt` or the JSON beside it, with refusals wired for an old form missing from both
+rows, a witness JSON naming another head, a conflicted merge, and an old head still referenced outside the
+kept-rounds list. The history row's merge sentence was rebuilt from
+`doc002-mergegate-8195bc7d4-hunk-attribution.txt` and `doc002-8195bc7d4-tree-merge-and-carry.txt` in the same run —
+merge-base `de97d2fff`, main's `7`-commit advance of `90` files against this branch's `189`, the two
+deltas sharing `apps/web/styles.css` and its published copy `apps/web/public/styles.css`, and the predicted tree
+`2bc02daebc5d2d0aab183e166c00e7e1ef98f208` equal to the commit's own — and the run's stdout is kept as `doc002-restamp-seventh-output.txt` rather
+than paraphrased.
+
+What the rows now print, re-checked after the substitution rather than before it: the served witness
+`DOC002_SERVED_SUMMARY checks=16 passed=16 failed=0` on port 4192 stamped with the JSON's own
+`"ran_at": "2026-12-14T17:46:44.956373+00:00"`, and the page witness `Scenarios: 17 passed, 0 failed` on port
+4193 over the 14
+captures its JSON lists — of which 4 are kept head-stamped beside this
+audit (`4d5e7cd5c`'s own copies of `13-documents-1280x720-fa`, `14-deliverable-flagged`, `15-deliverable-unset` and
+`16-deliverable-filters`).
+
+Three verifiers ran against the restamped working copy, and their output is in the bundle:
+`doc002-figure-verify.py` → `DOC002_FIGURES_ALL_BACKED`, whose `--selftest` feeds fabricated probes through the
+same matcher and prints `SELFTEST_PASS: invented figures are rejected`
+(`doc002-verify-figure-7b.txt`);
+`doc002-matrix-fig-verify.py` → `MATRIX_DOC002_FIGURES total=60 unbacked=0` on `line_lengths [5075, 7015]`
+with the multi-line guard active; `doc002-head-scope-verify.py 8195bc7d4` → `HEAD_SCOPE_OK head=8195bc7d4 blocks=3 figures=69`, i.e. the audit section and
+both rows read only figures present in `8195bc7d4`-stamped or declared-neutral artifacts, and its selftest rejects
+the previous head's witness timestamp. The rows are 5075 and 7015 characters apiece, so the
+table's shape also had to survive: `doc002-matrix-structure.py`
+counts cells outside inline code spans and reports `problems_on_this_head=2 introduced_by_this_merge_or_this_unit=0` for the docs commit `4d5e7cd5c`
+(`doc002-matrix-structure-check-4d5e7cd5c.txt`). A docs commit cannot record the structure check of its own content,
+so this section names the commit whose blob was analysed and the artifact lands in the next docs commit — the
+same self-reference the docs-scope paragraph above states for `doc002-docs-scope-vs-8195bc7d4.txt`. That scope
+measurement was taken again after the restamp and reads `52` files under `docs/`, 0 outside it,
+with the `src` and `apps` subtrees unchanged at `ac8a1a187` and `315e01631`.
 
 ## 5. Decisions left to the owner
 

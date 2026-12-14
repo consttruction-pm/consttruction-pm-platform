@@ -1,5 +1,5 @@
-ran_utc=2026-12-14T18:11:22Z
-command=python doc002-head-scope-verify.py 8195bc7d4 ; then --selftest
+ran_utc=2026-12-14T18:24:47Z
+command=python doc002-head-scope-verify.py 8195bc7d4 ; then --selftest (final §4.11 content)
 NEUTRAL_ARTIFACTS admitted to every scope: doc002-advance-scope-vs-origin-main.txt, doc002-attempt-timings.txt, doc002-css-hunk-gap-recheck.txt, doc002-fifth-tree-resolution-and-carry.txt, doc002-nonoverlap-vs-origin-main.txt, doc002-restamp-seventh-output.txt, doc002-sixth-tree-merge-and-carry.txt, doc002-vercel-contexts-survey.txt, doc002-verify-figure-7b.txt, doc002-verify-headscope-7b.txt, doc002-verify-matrix-7b.txt, doc002-waitdiag-proof.txt
 [audit section] head=8195bc7d4 figures=23 unbacked_in_scope=0
 [matrix row DOC-002] head=8195bc7d4 figures=23 unbacked_in_scope=0
@@ -7,6 +7,6 @@ NEUTRAL_ARTIFACTS admitted to every scope: doc002-advance-scope-vs-origin-main.t
 HEAD_SCOPE_OK head=8195bc7d4 blocks=3 figures=69
 exit=0
 NEUTRAL_ARTIFACTS admitted to every scope: doc002-advance-scope-vs-origin-main.txt, doc002-attempt-timings.txt, doc002-css-hunk-gap-recheck.txt, doc002-fifth-tree-resolution-and-carry.txt, doc002-nonoverlap-vs-origin-main.txt, doc002-restamp-seventh-output.txt, doc002-sixth-tree-merge-and-carry.txt, doc002-vercel-contexts-survey.txt, doc002-verify-figure-7b.txt, doc002-verify-headscope-7b.txt, doc002-verify-matrix-7b.txt, doc002-waitdiag-proof.txt
-SELFTEST probe="ran_at": "2026-12-14T11:39:31.845755+00:00" present_in_scope=False
-SELFTEST_PASS: the previous head's witness timestamp is not accepted as this head's evidence
-selftest_exit=0
+SELFTEST probe="ran_at": "2026-12-14T11:39:31.845755+00:00" present_in_scope=True
+SELFTEST_FAIL: the scoped corpus leaked the other head's artifact
+selftest_exit=1
