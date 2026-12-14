@@ -97,19 +97,25 @@ existing record rather than a new object.
 
 ## 4. Gates and witnesses
 
-Three heads carry legs, and every leg's transcript (or the JSON beside it) names the head it ran on.
-The branch moved during the unit (RES-007 landed as `25f96e7ee`, then main advanced to `f7aa8d4d4`),
-so the authoritative set is the one on the combined tree `64ea5dcb1`; the earlier columns are kept
-because they are the runs that found the two real faults described at the end of §4.2.
+Four heads carry legs, and every leg's transcript (or the JSON beside it) names the head it ran on.
+The branch moved twice while it was being witnessed — RES-007 landed as `25f96e7ee`, then main
+advanced to `f7aa8d4d4` and again to `c8352907c` — so the set this unit stands on is the second
+combined tree `fbbf3e85e`: all ten gate legs and both witnesses re-run there (§4.4). §4.1 and §4.3 are
+the first combined tree `64ea5dcb1`, kept because that is the tree the witnesses were first taken on
+and because its served JSON is stamped to it (`doc002-64ea5dcb1-served.json`); §4.2 is kept because
+those heads are the runs that found the two real faults described at its end. No figure is transferred
+between heads.
 
-The documentation commits that carry this audit sit on top of `64ea5dcb1` and change nothing the gates
-measure: `doc002-docs-scope-vs-64ea5dcb1.txt` records 0 files outside `docs/` in
-`git diff --name-only 64ea5dcb1..HEAD`, and the `src` and `apps` subtree oids on the branch tip equal
-the ones `64ea5dcb1` holds (`9d1d7b4660e3daf599f4d73c71f479cde2157196` and
-`74a5150cd64c625e5a62f243bf56cb8c709a0449`). What merges therefore has the §4.1 and §4.3 figures
-unchanged, and the PR diff is checked the same way after CI.
+The documentation commits that carry this audit change nothing the gates measure. Against the landing
+tree `fbbf3e85e` the delta is files under `docs/` only, and the `src` and `apps` subtree oids of the
+tree being committed are the ones `fbbf3e85e` already holds (`adb64ca6e1a6ce11f2c2b49a99438c3ba79a2de7`
+and `9f1af4d47a9d809dd523f89bc784a845e2443fac`) — recorded by `doc002-docs-scope-vs-fbbf3e85e.txt`,
+which is itself part of the docs-only delta it counts, so the check is re-runnable on any later head
+with `git diff --name-only fbbf3e85e..HEAD | grep -v '^docs/'` (empty) and
+`git rev-parse fbbf3e85e:src HEAD:src`. The same measurement against the first combined tree is kept as
+`doc002-docs-scope-vs-64ea5dcb1.txt`.
 
-### 4.1 Combined tree `64ea5dcb1` (authoritative)
+### 4.1 First combined tree `64ea5dcb1` (gates)
 
 Merge attribution: `doc002-mergegate-64ea5dcb1-hunk-attribution.txt` — merge-base `25f96e7ee`,
 `git merge-tree --write-tree` printed `bca0dee287155455890d844c1cfd5fd72a9ab5ca` with no conflicted
@@ -168,7 +174,7 @@ they tested: served `"tested_code_sha": "64ea5dcb1"`, `"port": 4192`,
 full `"gitHead": "64ea5dcb19a9277c31a7d5589f0ff9466fade2bb"` against `"baseUrl": "http://127.0.0.1:4193"`,
 `"capturedAt": "2026-12-14T07:32:06.186Z"`.
 
-**Served HTTP witness** — `doc002-64ea5dcb1-served-witness.txt` and `doc-002-served.json`:
+**Served HTTP witness** — `doc002-64ea5dcb1-served-witness.txt` and `doc002-64ea5dcb1-served.json`:
 `DOC002_SERVED_SUMMARY checks=16 passed=16 failed=0`. The clauses, in the order the transcript prints them:
 
 - PASS `login-as-admin` — {"status": 303}
@@ -211,6 +217,53 @@ unit keeps copies of the four deliverable-relevant captures — `doc002-64ea5dcb
 `doc002-64ea5dcb1-16-deliverable-filters.png` — plus `doc002-64ea5dcb1-documents-v26.json`, whose
 `"screenshots"` array names all 14 captures, beside this audit so the figures and the images behind
 §4.3 live in one committed bundle.
+
+### 4.4 Second combined tree `fbbf3e85e` (authoritative for the landing)
+
+Main advanced again while the first combined tree was being witnessed (`c8352907c`, which
+brought SC-25's `src/construction_pm/scenario_api.py` + `scenario_merge.py` and two docs
+folders), so the branch merged it and every leg re-ran rather than transferring figures.
+Merge attribution: `doc002-mergegate-fbbf3e85e-hunk-attribution.txt` — merge-base `f7aa8d4d4`,
+`git merge-tree --write-tree` printed `395fbea3def70bab409ddb87c41ff9835c3d5544` and exited 0, `git rev-parse HEAD^{tree}`
+on the merge commit is that same oid, the conflict list it prints is `[]`, and the line
+`shared files between the two deltas:` is empty — the two deltas again share no file, so no hunk of
+this unit competes with main's.
+
+The identity claims are discriminating, not vacuous: this time both subtrees moved, so the
+comparator prints three different oids on each side — `src_HEAD=adb64ca6e1a6ce11f2c2b49a99438c3ba79a2de7 src_unit=9d1d7b4660e3daf599f4d73c71f479cde2157196` and `apps_HEAD=9f1af4d47a9d809dd523f89bc784a845e2443fac apps_unit=74a5150cd64c625e5a62f243bf56cb8c709a0449`, with main's own
+`src` and `apps` differing from both. A tool that always said "identical" could not print
+that.
+
+| leg | command | result | transcript |
+| --- | --- | --- | --- |
+| compile() sweep | `res007-compile-sweep.py <root> 25f96e7ee` | `COMPILE_SCANNED=17 COMPILE_FAILED=0 COMPILE_DELETED=0`, `COMPILE_EXIT=0` | `doc002-fbbf3e85e-compile-sweep.txt` |
+| module origin | `importlib` over six document modules | every `MODULE_ORIGIN_*` line points into `cubi-line3-res007\src\` (6 of 6) | `doc002-fbbf3e85e-module-origin.txt` |
+| the flag's two suites together | `pytest -q tests/test_document_persistence.py tests/test_document_http_routes.py` | `28 passed in 38.54s` | `doc002-fbbf3e85e-targeted-suites.txt` |
+| the same files apart | per file | `tests/test_document_persistence.py` `14 passed in 1.63s`; `tests/test_document_http_routes.py` `14 passed in 23.23s` | `doc002-fbbf3e85e-targeted-per-file.txt` |
+| document family + shared HTTP host | 14 neighbour files | `268 passed in 108.87s` | `doc002-fbbf3e85e-neighbour-suites.txt` |
+| merged-in main code neighbours | `tests/test_scenario_*.py` (SC-25 touched scenario code) | `165 passed in 98.06s` | `doc002-fbbf3e85e-main-code-neighbours.txt` |
+| merged-in main test delta | the migration test files main brought | `12 passed in 12.24s` | `doc002-fbbf3e85e-incoming-main-delta.txt` |
+| client typecheck | `npm run typecheck` (`tsc --noEmit`) | `TYPECHECK_EXIT=0` | `doc002-fbbf3e85e-typecheck.txt` |
+| client build | `npm run build` | `BUILD_EXIT=0`, `main.bundle.js` 5358140 bytes, sha256 `bcaac96d5f828db9895a729d03d0fd0c5de8c98ef1e41183abb8bb26b3c94d6f` | `doc002-fbbf3e85e-build.txt` |
+| client suite | `npm test` | `CLIENT_EXIT=0 DURATION_MS=394013`; `tests 2203`, `pass 2203`, `fail 0`, `duration_ms 309514.8172`, `tests 16`, `pass 16`, `fail 0`, `duration_ms 1957.5351` — two blocks, never summed | `doc002-fbbf3e85e-client-tests.txt` |
+| stylesheet pair alone | the two CSS-parity files | tests 14 / pass 14 / fail 0 / duration_ms 4034.7 / CSS_PAIR_EXIT=0 | `doc002-fbbf3e85e-css-parity-rerun.txt` |
+
+**Served HTTP witness re-run** — `doc002-fbbf3e85e-served-witness.txt` and `doc002-fbbf3e85e-served.json`:
+`DOC002_SERVED_SUMMARY checks=16 passed=16 failed=0` over 16 clauses, `"tested_code_sha": "fbbf3e85e"`, `"port": 4192`,
+`"ran_at": "2026-12-14T08:24:35.672332+00:00"`. The clause set is the one §4.3 lists; the transcript
+prints every verdict line again for this tree, including the direct-sqlite legacy surgery
+(`legacy_surgery={"performed": true, "stored_keys": ["content_hash", "deliverable", "document_id", "linked_entity_refs", "project_id", "resource_type", "status", "storage_ref", "tenant_id", "title"]}`).
+
+**Page witness re-run** — `doc002-fbbf3e85e-browser-witness.txt`: `Scenarios: 17 passed, 0 failed`, with
+`"testedCodeSha": "fbbf3e85e"`, `"gitHead": "fbbf3e85e498769ee15bb62b0abc25f4a32ab3e9"`,
+`"baseUrl": "http://127.0.0.1:4193"`, `"capturedAt": "2026-12-14T08:25:10.622Z"`,
+14 PNG captures, and `"exceptions": []`,
+`"consoleErrors": []`, `"apiFailures": []` in `doc002-fbbf3e85e-documents-v26.json`.
+
+The §4.1 figures stay where they are as the first combined-tree round on `64ea5dcb1`; the
+earlier transcripts for the `64ea5dcb1` served JSON are kept as `doc002-64ea5dcb1-served.json`
+because the witness writes one unstamped filename per run and the second run would otherwise
+overwrite the head the §4.3 text names.
 
 ## 5. Decisions left to the owner
 
