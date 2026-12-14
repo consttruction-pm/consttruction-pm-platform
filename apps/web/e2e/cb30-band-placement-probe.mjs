@@ -18,6 +18,14 @@
  *   phase B - the same reservation inside `@media screen` (the fix): the token must hold the LAST.
  * It also reports the print-media geometry (the shell box and the band node) both ways.
  *
+ * The stamp carries `data-cb30-probe-band`, not the app's `data-cubi-print-band`. The workspace
+ * re-applies its own bands on every shell repaint (applyPageSetupBands, workspace-page-setup.ts)
+ * and removes anything matching `[data-cubi-print-band="<kind>"]` first, which silently ate the
+ * probe's node between the stamp and the print in the probe's first run. A probe-owned identity
+ * keeps the app's band lifecycle out of the measurement; the rules below still spell out the band's
+ * whole printed footprint, and the probe asserts its node survived to the print and that no app band
+ * reappeared beside it.
+ *
  * Usage (against a preview built from this checkout):
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 node e2e/cb30-band-placement-probe.mjs
  * PDFs and probe-results.json land in docs/workspace/evidence/page-setup-v26-<date>/diagnosis/.
@@ -62,13 +70,15 @@ const LAYOUT_READ = `(() => {
     cp6Height: style ? style.height : null,
     cp6Overflow: style ? style.overflow : null,
     cp6Rect: rect(cp),
-    bandRect: rect(document.querySelector('[data-cubi-print-band="footer"]')),
+    bandRect: rect(document.querySelector('[data-cb30-probe-band="footer"]')),
   };
 })()`;
 
-// The band is stamped exactly as pageSetupBandMarkup writes it (workspace-page-setup.ts) and the
+// The band is stamped with the shape pageSetupBandMarkup writes (workspace-page-setup.ts) and the
 // rule exactly as pageSetupBandCss writes it for a flow footer: the Margins tab's bottom 9 mm and
 // the Footer distance 4 mm give `margin-bottom: -5mm`, the height is Help's 0.5 in (`pages.txt:31598`).
+// The identity attribute is the probe's own: the app's applyPageSetupBands removes
+// `[data-cubi-print-band="<kind>"]` on every shell repaint, which ate the first run's stamp.
 function stampSource(reservation) {
   return `(() => {
   const head = document.head;
@@ -77,10 +87,10 @@ function stampSource(reservation) {
   style.setAttribute("data-cubi-probe", "1");
   style.textContent = ${JSON.stringify(reservation)};
   head.appendChild(style);
-  document.querySelector('[data-cubi-print-band="footer"]')?.remove();
+  for (const node of [...document.querySelectorAll('[data-cb30-probe-band], [data-cubi-print-band]')]) node.remove();
   const node = document.createElement("div");
   node.className = "cp-print-band cp-print-band-footer";
-  node.setAttribute("data-cubi-print-band", "footer");
+  node.setAttribute("data-cb30-probe-band", "footer");
   node.setAttribute("data-cubi-print-flow", "flow");
   node.setAttribute("data-cubi-print-sections", "2");
   node.setAttribute("data-cubi-print-dividers", "on");
@@ -102,7 +112,7 @@ function stampSource(reservation) {
 const PAGE_RULE = [
   "@media print {",
   "  @page { size: A4 landscape; margin: 12mm 16mm 9mm 14mm; }",
-  `  [data-cubi-print-band="footer"] { display: flex; position: static; margin-bottom: -5mm; height: 0.5in; }`,
+  `  [data-cb30-probe-band="footer"] { display: flex; position: static; margin-bottom: -5mm; height: 0.5in; }`,
   "}",
 ].join("\n");
 
@@ -116,7 +126,9 @@ async function printSheets(page, name) {
   writeFileSync(join(outDir, `${name}.pdf`), bytes);
   const { sheets, unreadableStreams } = pdfSheetTexts(bytes);
   assert(unreadableStreams === 0, `${name}: ${unreadableStreams} content stream(s) could not be read, so absence proves nothing`);
-  const holding = sheets.filter((sheet) => sheet.text.includes(TOKEN_A)).map((sheet, index) => (sheet.text.includes(TOKEN_A) ? index : -1)).filter((index) => index >= 0);
+  // The index must be the sheet's own: map first, filter after (a filter-then-map reports the
+  // post-filter index, which is 0 for any single match and hid the true sheet in the first run).
+  const holding = sheets.map((sheet, index) => (sheet.text.includes(TOKEN_A) ? index : -1)).filter((index) => index >= 0);
   log(`  ${name}: ${sheets.length} sheets, ${TOKEN_A} on [${holding.join(",")}], ${bytes.length} bytes`);
   return { name, sheetCount: sheets.length, holding, bytes: bytes.length };
 }
@@ -162,6 +174,14 @@ async function main() {
       const layout = await page.evaluate(LAYOUT_READ);
       await page.cdp.send("Emulation.setEmulatedMedia", { media: "" });
       await sleep(250);
+      // The stamp must survive to the print (the app's repaints removed it once), and no app band
+      // may sit beside it (a second band contaminates both the sheets and the layout).
+      const alive = await page.evaluate(`({
+        probe: Boolean(document.querySelector('[data-cb30-probe-band="footer"]')),
+        app: document.querySelectorAll("[data-cubi-print-band]").length,
+      })`);
+      assert(alive.probe, `phase ${phase}: the probe stamp was removed before the print`);
+      assert(alive.app === 0, `phase ${phase}: ${alive.app} app band node(s) reappeared beside the stamp`);
       const printed = await printSheets(page, `cb30-probe-${phase}`);
       log(`    layout under print media: ${JSON.stringify(layout)}`);
       results.phases[phase] = { layout, printed };
