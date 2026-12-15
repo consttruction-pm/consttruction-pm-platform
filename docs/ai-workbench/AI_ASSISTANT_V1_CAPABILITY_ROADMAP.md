@@ -280,7 +280,37 @@ reads.
   execution) is not exposed as tools yet; the event payload is free-form
   evidence and per-type schemas are a future refinement, not a refusal today.
 
+### `draft_change_request` — `change.draft_request`
+
+- Canonical services: `ChangeClaimAPI` over `ChangeClaimService` and the new
+  durable `SQLiteChangeClaimRepository` (the in-memory repository proved the
+  contract; this one persists the same records and the same append-only
+  idempotency/audit trail); code paths
+  `src/construction_pm/ai_action_change_tools.py`,
+  `src/construction_pm/change_claims.py`, `src/construction_pm/change_claim_api.py`.
+- Status: `WIRED_WRITE` in both the preview and production compositions. The
+  tool drafts a typed claim — `change`, `variation`, `notice` or `claim` —
+  carrying its reason, its impact assumptions and the source revision it was
+  estimated against, with optional evidence references; any other claim type is
+  refused with the supported list, and a non-draft status is refused because
+  approving or rejecting a claim is the domain flow's decision, never a
+  natural-language write. The project scope, the timezone-aware date and the
+  three required draft fields are validated before a proposal exists; the write
+  waits for human approval and the stored draft is read back in the same
+  execution.
+- Tests: `tests/test_ai_action_change_tools.py` — **4 passed** (registry
+  contract and the supported claim-type list, the refusals — unsupported type,
+  non-draft status, naive timestamp, missing impact/source-revision, bad
+  evidence refs — the SQLite persist/read-back/idempotency round trip, and the
+  full assistant journey propose → approval → execution → read-back with a
+  fresh-connection durability check). Focused regression (architecture
+  contracts + tool registry + orchestrator + field tools) **63 passed**.
+- Remaining gap: the domain's submit/approve/reject transitions stay behind the
+  change/claim workflow API and are deliberately not exposed as tools; a
+  status-transition capability would be a separate future slice.
+
 **Blockers and next dependency:** conversational turns need the provider key
 (`CUBI_AI_ENABLED`) — the deterministic command path runs every tool without
 it. Production/MCP wiring of the scenario service is #1989's integration.
-Next capability by the approved priority: P1 `generate_custom_report`.
+Next capability by the approved priority: P1 `check_compliance` (dependent on
+Project Checker #2370, which has not landed on main).

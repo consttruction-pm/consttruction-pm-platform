@@ -97,6 +97,8 @@ from ..field_operations import (
     FieldOperationService,
     SQLiteFieldOperationRepository,
 )
+from ..change_claim_api import ChangeClaimAPI
+from ..change_claims import ChangeClaimService, SQLiteChangeClaimRepository
 from ..field_operations_api import FieldOperationAPI
 from ..ai_gateway_persistence import PostgresAIGatewayStore
 from ..gateway_engineering_authorization import EngineeringGatewayAuthorizer
@@ -1596,6 +1598,11 @@ class ProductionRuntime:
             permission_adapter=ai_permission_adapter,
             audit_sink=ai_action_store,
             tools=build_ai_action_tools(
+                change_claims=ChangeClaimAPI(
+                    service=ChangeClaimService(SQLiteChangeClaimRepository(connection)),
+                    repository=SQLiteChangeClaimRepository(connection),
+                    authorization=policy,
+                ),
                 field_operations=FieldOperationAPI(
                     service=FieldOperationService(SQLiteFieldOperationRepository(connection)),
                     repository=SQLiteFieldOperationRepository(connection),
