@@ -91,7 +91,8 @@ sentence quoted verbatim) → `e040804e9` (merge of main `c4c69644c`, CB-34b) �
 this evidence bundle committed) → `5b197b73c` (merge of main `bb9cb6863`: CB-35 #2474 and the assistant
 tools #2476 #2477 #2479) → `86089397b` (the witness gate reads available commit, not free RAM) →
 `c0674cb8b` (the gate may escalate to a reachable commit floor) → `3c330c648` (the witness leg reports
-its own exit) = landing head.
+its own exit) → `2e4fc563b` (wrapped Help cites widened to their whole sentence, nine files, comment-only)
+→ the stamped landing head, whose only further commits are evidence and the matrix/QA stamps.
 
 Only `docs/` paths changed from `5b197b73c` onward — `tools003-c0674cb8b-merge-attribution.txt` prints the
 tree-wide diff (one file, the witness driver) next to the area blobs, which are identical on both heads:
