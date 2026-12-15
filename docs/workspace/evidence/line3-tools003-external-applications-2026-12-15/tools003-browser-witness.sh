@@ -20,6 +20,14 @@ MIN_FREE="${MIN_FREE:-2.6}"
 # when no node process matches. ROOMY below is now unused, left because the r7 transcript shows the rule
 # that was retired.
 MIN_COMMIT="${MIN_COMMIT:-2.4}"
+# After ESC_AFTER rounds the leg settles at ESC_FLOOR commit instead, because the comfortable floor and
+# the reachable floor differ on this box: available commit sat at 0.43-0.92 with BUSY_NODE=0, PYTHON=1
+# and CHROME=0 (tools003-86089397b-legs.floorhistory.txt), so a 2.4 GB demand would wait forever. The
+# escalation is only safe because the driver distinguishes a memory failure from a functional one and
+# re-attempts the former, so a leg the host cannot fund yields a recorded starved attempt rather than a
+# number. mode=planned|escalated is printed with every grant.
+ESC_AFTER="${ESC_AFTER:-12}"
+ESC_FLOOR="${ESC_FLOOR:-1.1}"
 ROOMY="${ROOMY:-0}"
 MAX_ROUNDS="${MAX_ROUNDS:-40}"
 SHA=$(git -C "$ROOT" rev-parse --short HEAD)
@@ -55,8 +63,10 @@ for round in $(seq 1 "$MAX_ROUNDS"); do
   # what a process can actually reserve before malloc fails. This leg spawns esbuild, a preview server
   # and Chromium, and a witness killed at exit 137 with COMMIT_GB below one is a host verdict, not a
   # product verdict — legs3's compile sweep proved that on this same tree with FREE_GB=1.8 in hand.
-  OK=$(awk -v f="$FREE" -v m="$MIN_FREE" -v c="$COMMIT" -v k="$MIN_COMMIT" 'BEGIN{print (f>=m && c>=k) ? "yes" : "no"}')
-  echo "gate round=$round $READOUT need_free>=$MIN_FREE need_commit>=$MIN_COMMIT ok=$OK busy_node=$BUSY"
+  MODE=planned; NEED_COMMIT="$MIN_COMMIT"
+  if [ "$round" -gt "$ESC_AFTER" ]; then MODE=escalated; NEED_COMMIT="$ESC_FLOOR"; fi
+  OK=$(awk -v f="$FREE" -v m="$MIN_FREE" -v c="$COMMIT" -v k="$NEED_COMMIT" 'BEGIN{print (f>=m && c>=k) ? "yes" : "no"}')
+  echo "gate round=$round $READOUT need_free>=$MIN_FREE need_commit>=$NEED_COMMIT mode=$MODE ok=$OK busy_node=$BUSY"
   if [ "$OK" = "yes" ]; then STREAK=$((STREAK+1)); else STREAK=0; fi
   if [ "$STREAK" -ge 2 ]; then GATE=yes; break; fi
   sleep 30
