@@ -830,3 +830,99 @@ test("the merge control proves the write detector can go red", async () => {
   assert.equal(transport.calls[0]?.method, "POST");
   assert.equal(transport.calls[0]?.path, "/api/projects/preview-rps-01-R1/scenario/merge");
 });
+
+// The dialog marked a row "(not applied)" and kept the service's sentence in the parsed model
+// without ever showing it. The unit that fixed this put the sentence on the screen twice: once per
+// row, as the marker's own explanation, and once under the grid, because the sheet's instruction is
+// about a set of element kinds rather than about one line of a table.
+const MANUAL_DELETION = [
+  "merging will not necessarily remove items from the source project that were deleted from the",
+  "reflection; Activities, Resource Assignments, WBS elements, Work Products and Documents,",
+  "Project Expenses and Project Issues have to be deleted from the source by hand",
+].join(" ");
+
+function planWithRefusal(reason: string): ScenarioMergeResponse {
+  return response([
+    ...grid,
+    gridRow({
+      activity_id: "A-9",
+      entity_id: "A-9",
+      status: "Not in Reflection",
+      merge_selectable: false,
+      marked: false,
+      will_apply: false,
+      not_applied_reason: reason,
+    }),
+  ]);
+}
+
+function mountedWith(reason: string, locale: string): { html: () => string; restore: () => void } {
+  const harness = mountDialogHarness();
+  mountScenarioMergeDialog({
+    response: planWithRefusal(reason),
+    locale,
+    canWrite: true,
+    client: new ScenarioClient(new FakeTransport()),
+    context: { tenant_id: "tenant-1", project_id: "preview-rps-01", revision: 7 },
+  });
+  return harness;
+}
+
+test("the grid's marker carries the sentence the service gave for that row", () => {
+  const harness = mountedWith(MANUAL_DELETION, "en");
+  try {
+    const html = harness.html();
+    assert.ok(html.includes("<small class=\"cp-scenario-not-applied\" title="), "the marker is annotated");
+    assert.ok(html.includes("Work Products and Documents"), `the row's own explanation is the service's sentence: ${html.slice(html.indexOf("cp-scenario-not-applied"), html.indexOf("cp-scenario-not-applied") + 300)}`);
+  } finally {
+    harness.restore();
+  }
+});
+
+test("one plan, one notice: the manual-deletion instruction is said under the grid", () => {
+  const harness = mountedWith(MANUAL_DELETION, "en");
+  try {
+    const html = harness.html();
+    assert.ok(html.includes('class="cp-scenario-manual-deletion" role="note"'), "the notice is a note, not a row");
+    assert.ok(html.includes("Project Issues have to be deleted from the source project by hand"), "and it names the kinds");
+  } finally {
+    harness.restore();
+  }
+});
+
+test("the notice reads in Persian when the dialog does", () => {
+  const harness = mountedWith(MANUAL_DELETION, "fa");
+  try {
+    const html = harness.html();
+    assert.ok(html.includes("مسائل پروژه"), "the Persian notice names Project Issues in Persian");
+    assert.ok(!html.includes("have to be deleted from the source project by hand"), "the English sentence is not what a Persian screen shows");
+  } finally {
+    harness.restore();
+  }
+});
+
+test("a plan with nothing refused prints no notice, and a reasonless marker gets no empty title", () => {
+  const clean = mountDialogHarness();
+  try {
+    mountScenarioMergeDialog({
+      response: response(grid),
+      locale: "en",
+      canWrite: true,
+      client: new ScenarioClient(new FakeTransport()),
+      context: { tenant_id: "tenant-1", project_id: "preview-rps-01", revision: 7 },
+    });
+    assert.ok(!clean.html().includes("cp-scenario-manual-deletion"), "no refusal, no notice");
+  } finally {
+    clean.restore();
+  }
+
+  const bare = mountedWith("", "en");
+  try {
+    const html = bare.html();
+    assert.ok(html.includes('<small class="cp-scenario-not-applied">'), "the marker is still shown");
+    assert.ok(!html.includes('<small class="cp-scenario-not-applied" title='), "and no empty title is invented for it");
+    assert.ok(!html.includes("cp-scenario-manual-deletion"), "an empty reason is not the manual-deletion instruction");
+  } finally {
+    bare.restore();
+  }
+});

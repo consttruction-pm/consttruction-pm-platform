@@ -200,7 +200,7 @@ const SHARED_READ_ONLY_REASON = "Shared reference projects are read-only and can
 // that source on the same head and aborts on any difference, so this probe asserts the product's own
 // sentence rather than a paraphrase of it, and a drift in the client fails the check rather than the run.
 // The join is postMergeNotice's: the head first, then each instruction the service's ids named, with a
-// single space — Help v26 p.23's advice riding on the applied answer, in the workspace's locale.
+// single space — Help v26 p.23's advice (“We suggest opening and scheduling the source project after merging changes into it.”) riding on the applied answer, in the workspace's locale.
 // ---------------------------------------------------------------------------
 const POST_MERGE_HEAD = {
   en: (operations, projectId) => `Merge applied: ${operations} record operations written to ${projectId}.`,
@@ -1056,18 +1056,19 @@ async function main() {
           hasBody: Boolean(row.body) && typeof row.body === "object", bodyError: row.bodyError ?? null })) };
     });
 
-    await scenario("S5b", "the applied merge paints p.23's instruction on the register, in English", async () => {
+    // Help p.23: “We suggest opening and scheduling the source project after merging changes into it.”
+    await scenario("S5b", "the applied merge paints the post-merge instruction on the register, in English", async () => {
       assert(s5painted, "S5 never read the painted notice");
       assert(s5apply && s5apply.status === 200,
         `no 200 apply answer on either door: ${JSON.stringify({ s5apply, via: s5applyVia, state: s5captureState })}`);
       const answer = s5apply.body ?? {};
-      // The service, not the page, decides which instructions apply — and p.23's is the one this unit exists for.
+      // The service, not the page, decides which instructions apply — and p.23's (“We suggest opening and scheduling the source project after merging changes into it.”) is the one this unit exists for.
       const keys = answer.next_action_keys ?? [];
-      assert(keys.includes("open_and_schedule_source"), `the apply answer carries no p.23 instruction id: ${JSON.stringify(keys)}`);
+      assert(keys.includes("open_and_schedule_source"), `the apply answer carries no p.23 instruction id (“We suggest opening and scheduling the source project after merging changes into it.”): ${JSON.stringify(keys)}`);
       assert((answer.next_actions ?? []).length === keys.length,
         `ids and sentences differ in length: ${JSON.stringify(answer.next_actions)} / ${JSON.stringify(keys)}`);
       assert(!(answer.next_actions ?? []).some((s) => /p\.22/.test(s)),
-        `a served instruction still cites p.22: ${JSON.stringify(answer.next_actions)}`);
+        `a served instruction still cites p.22 (“By default, if there are any activities with changes, all activity check boxes will be marked.”): ${JSON.stringify(answer.next_actions)}`);
       assert(s5painted.nodes === 1, `the register paints ${s5painted.nodes} operation notices`);
       assert(s5painted.state === "ok" && s5painted.role === "status",
         `notice state/role: ${JSON.stringify({ state: s5painted.state, role: s5painted.role })}`);
@@ -1077,7 +1078,7 @@ async function main() {
       assert(s5painted.text === expected,
         `the painted sentence differs from the client's own line:\n  painted:  ${s5painted.text}\n  expected: ${expected}`);
       assert(s5painted.text.includes(NEXT_ACTION_SENTENCES.en.open_and_schedule_source),
-        "p.23's instruction is absent from the painted notice");
+        "p.23's instruction (“We suggest opening and scheduling the source project after merging changes into it.”) is absent from the painted notice");
       assert(/Merge applied: \d+ record operations written to preview-rps-01\./.test(s5painted.text),
         `the notice does not lead with the applied answer: ${s5painted.text}`);
       // The same rule as S16: the interface localizes from the id, so the painted line is the client's
@@ -1088,7 +1089,7 @@ async function main() {
       // 8, an `applied` entry in the merge history) and still could not read the notice: the source re-read the
       // apply triggers ends in `renderApp`, which rebuilds the shell (main.ts:2151) and unmounts the paragraph
       // `onMerged` had just painted. An operator who looks away for a second must still be able to finish
-      // reading p.23's instruction, so the witness reads it again once the repaint has had time to land.
+      // reading p.23's instruction (“We suggest opening and scheduling the source project after merging changes into it.”), so the witness reads it again once the repaint has had time to land.
       await sleep(2500);
       const again = await page.evaluate(`(() => {
         const nodes = [...document.querySelectorAll("[data-scenario-operation-notice]")];
@@ -1816,6 +1817,29 @@ async function main() {
       const shownRelationship = rows.filter((row) => /^Not in Reflection/.test(row.status) && row.fields.includes(pairTitle));
       assert(shownRelationship.length === 1, `the removed relationship must render once: ${JSON.stringify(rows)}`);
       assert(!/\(not applied\)/i.test(shownRelationship[0].status), `a row the merge applies must not read as refused: ${JSON.stringify(shownRelationship[0])}`);
+
+      // The sentence the service computed for that row has to reach the screen, not only the payload.
+      // Help's own words name a list of element kinds, so the probe reads the list back: a marker that
+      // says "not applied" without saying what to delete by hand is the defect this closes.
+      const surfaced = await page.evaluate(`(() => {
+        const dialog = document.querySelector("[data-scenario-merge-dialog]");
+        const marks = [...dialog.querySelectorAll('[data-scenario-grid] .cp-scenario-not-applied')].map((node) => ({
+          text: node.textContent.trim(),
+          title: node.getAttribute("title") ?? "",
+        }));
+        const notes = [...dialog.querySelectorAll("[data-scenario-manual-deletion]")].map((node) => node.textContent.trim());
+        return { marks, notes };
+      })()`);
+      const refusedMark = surfaced.marks.find((mark) => /Project Issues/.test(mark.title));
+      assert(refusedMark, `the refused row must carry the sheet's list of kinds as its own explanation: ${JSON.stringify(surfaced.marks)}`);
+      assert(/by hand/i.test(refusedMark.title), "and the instruction, not only the list");
+      assert(surfaced.notes.length === 1, `the dialog says the manual-deletion instruction exactly once: ${JSON.stringify(surfaced.notes)}`);
+      for (const kind of ["Activities", "Resource Assignments", "WBS elements", "Work Products and Documents", "Project Expenses", "Project Issues"]) {
+        assert(surfaced.notes[0].includes(kind), `the notice loses the listed kind ${kind}: ${surfaced.notes[0]}`);
+      }
+      assert(surfaced.marks.filter((mark) => /by hand/i.test(mark.title)).length
+        === preview.rows.filter((row) => !row.will_apply && /deleted from the source by hand/i.test(row.not_applied_reason)).length,
+        `every refused row's sentence has to reach the screen once: ${JSON.stringify({ marks: surfaced.marks, rows: preview.rows.filter((row) => !row.will_apply) })}`);
       await capture(page, "s12-not-in-reflection-in-the-grid");
 
       const ending = await page.evaluate(`(async () => {
@@ -2367,7 +2391,8 @@ async function main() {
     // English literals. It is the half SC-18 left owed — the fix-log pins both locales in
     // apps/web/src/scenario-merge-dialog.test.ts, but nothing had read the notice off a painted page in
     // either, and the Persian one is the sentence the operator in question actually sees.
-    await scenario("S16", "the same applied merge paints p.23's instruction in Persian", async () => {
+    // Help p.23: “We suggest opening and scheduling the source project after merging changes into it.”
+    await scenario("S16", "the same applied merge paints the post-merge instruction in Persian", async () => {
       const pinned = await pinWorkspaceLanguage(page, "fa");
       const before = await page.evaluate(registerState);
       assert(before.headers.length > 0, "the register lost its headers when the locale changed");
@@ -2458,7 +2483,7 @@ async function main() {
           pageRows: forFa(captured).length, cdpRows: netFa.rows.length })}`);
       const answer = apply.body ?? {};
       assert((answer.next_action_keys ?? []).includes("open_and_schedule_source"),
-        `the fa apply answer carries no p.23 instruction id: ${JSON.stringify(answer.next_action_keys)}`);
+        `the fa apply answer carries no p.23 instruction id (“We suggest opening and scheduling the source project after merging changes into it.”): ${JSON.stringify(answer.next_action_keys)}`);
       assert(answer.source?.project_id === "preview-rps-01", `fa merge source: ${JSON.stringify(answer.source)}`);
       assert(painted.nodes === 1, `the fa register paints ${painted.nodes} operation notices`);
       assert(painted.state === "ok" && painted.role === "status",
@@ -2468,7 +2493,7 @@ async function main() {
       assert(painted.text === expected,
         `the painted fa sentence differs from the client's own line:\n  painted:  ${painted.text}\n  expected: ${expected}`);
       assert(painted.text.includes(NEXT_ACTION_SENTENCES.fa.open_and_schedule_source),
-        "p.23's instruction is absent from the painted fa notice");
+        "p.23's instruction (“We suggest opening and scheduling the source project after merging changes into it.”) is absent from the painted fa notice");
       assert(!/Merge applied/.test(painted.text),
         `the painted notice still carries the English head: ${painted.text}`);
       // The service's sentences are journalled English with a Help citation attached
