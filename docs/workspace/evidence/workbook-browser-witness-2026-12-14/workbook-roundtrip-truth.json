@@ -1,0 +1,84 @@
+{
+  "contract": "cubi-workbook-browser-witness.v1",
+  "label": "truth",
+  "corruptWorkbook": false,
+  "measuredAt": "2026-12-14T14:40:40.341Z",
+  "baseUrl": "http://127.0.0.1:4481",
+  "projectId": "CUBI-REF-003",
+  "revision": "1",
+  "role": "admin",
+  "gitHead": "a933d67464209cbfda9189965b6c9e5cfd6ccc9d",
+  "testedCodeSha": "a933d67464209cbfda9189965b6c9e5cfd6ccc9d",
+  "clientRequestBudgetMs": 45000,
+  "scenarios": [
+    {
+      "name": "01 out-of-band inventory baseline",
+      "status": "pass",
+      "at": "2026-12-14T14:40:52.959Z",
+      "activities": 180,
+      "uniqueActivityIds": 180,
+      "relationships": 238,
+      "roles": 0,
+      "calendars": 0,
+      "baselines": 0,
+      "codes": 0,
+      "udfDefinitions": 0,
+      "wbsNodes": 145
+    },
+    {
+      "name": "02 the exported workbook is a real package with a verified digest",
+      "status": "pass",
+      "at": "2026-12-14T14:40:56.882Z",
+      "bytes": 70287,
+      "sha256": "efff9ff05688863c…",
+      "headerMatched": true
+    },
+    {
+      "name": "03 the exchange page opens with the workbook section",
+      "status": "pass",
+      "at": "2026-12-14T14:44:12.289Z",
+      "tabs": [
+        "export",
+        "import",
+        "history"
+      ],
+      "hasExport": true,
+      "pageText": "ورود / خروجیبه‌روزرسانی خروجیورودتاریخچهٔ ورود مجموعه دادهactivitiesresourcesriskswbsassignmentscostscalendarsrelationshipsconstraintscode_definitionscode_assignmentsudf_definitionsudf_valuesbaselines"
+    },
+    {
+      "name": "04 export in the page reports a digest of the bytes the page holds",
+      "status": "fail",
+      "at": "2026-12-14T14:44:26.703Z",
+      "error": "ASSERTION_FAILED: page blob could not be read: download control has no href"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)",
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)",
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)",
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)",
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)"
+  ],
+  "consoleErrors": [],
+  "baselineInventory": {
+    "activities": 180,
+    "uniqueActivityIds": 180,
+    "relationships": 238,
+    "roles": 0,
+    "calendars": 0,
+    "baselines": 0,
+    "codes": 0,
+    "udfDefinitions": 0,
+    "wbsNodes": 145
+  },
+  "exportedWorkbook": {
+    "bytes": 70287,
+    "sha256": "efff9ff05688863c13aded4f482ccc496dd937ab3ce10b35898f21c8f59d9aff",
+    "disposition": "attachment; filename=\"CUBI-REF-003-exchange.xlsx\"; filename*=UTF-8''CUBI-REF-003-exchange.xlsx",
+    "truthFile": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-migration-reconciliation\\apps\\web\\e2e\\artifacts\\workbook-roundtrip-truth\\CUBI-REF-003-exported.xlsx"
+  },
+  "renderLatencyMs": 18930,
+  "passed": 3,
+  "failed": 1
+}

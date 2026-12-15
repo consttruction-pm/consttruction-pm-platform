@@ -1,0 +1,23 @@
+DOC-002 PR #2446 merge result, read from the landing-record worktree
+collected_utc=2026-12-14T22:07:41Z
+slug=consttruction-pm/consttruction-pm-platform
+
+$ gh pr view 2446 --json state,mergedAt,mergeCommit
+{"base":"main","head":"feat/line3-doc002-deliverable","mergeCommit":"f4443d5b72cd4a0c3cd0abdfb45367fa90b176eb","mergedAt":"2026-12-14T21:55:54Z","state":"MERGED","title":"DOC-002: identify a work product as a deliverable (matrix row 121)"}
+
+$ git log -1 --format='%H %cI %s' origin/main
+f4443d5b72cd4a0c3cd0abdfb45367fa90b176eb 2026-12-15T01:25:53+03:30 DOC-002: identify a work product as a deliverable (matrix row 121) (#2446)
+
+$ git rev-parse origin/main^{tree}  (must equal the pre-land prediction 26a389dc026dff3b81dfa6d2af335f8779850b99)
+26a389dc026dff3b81dfa6d2af335f8779850b99
+
+$ git rev-parse origin/main:src origin/main:apps
+eded65e04088371116bb6e00358d9129a066099c
+aebe72725c609028dfa94125db66343e00a94e16
+
+$ git merge-base --is-ancestor b4995e116 origin/main  (a squash drops ancestry, so rc=1 here is expected)
+rc=1
+
+$ git rev-parse e83f19e0a:src e83f19e0a:apps  (the witnessed tenth head e83f19e0a and the PR head b4995e116 print the same pair, see doc002-landing-proof.txt)
+eded65e04088371116bb6e00358d9129a066099c
+aebe72725c609028dfa94125db66343e00a94e16

@@ -1,0 +1,23 @@
+DOC-002 pre-landing prediction for PR #2446 (filed BEFORE the squash-merge)
+measured_utc=2026-12-14T21:37:07Z
+repository=consttruction-pm/consttruction-pm-platform  pr=2446
+pr_head=b4995e11699629fed41640f03bb6a2b833d26605 tree=26a389dc026dff3b81dfa6d2af335f8779850b99
+origin_main=486c794861236a5d2b492a67435aeeef747acec5  (CB-32 — Edit > Dissolve: Help's activity command in the shell, with the route defect measured (#2461))
+merge_base=486c794861236a5d2b492a67435aeeef747acec5
+main_is_ancestor_of_pr_head=yes (git merge-base --is-ancestor rc=0)
+merge_tree_rc=0 predicted_tree=26a389dc026dff3b81dfa6d2af335f8779850b99 conflict_lines=0
+
+Because main is already an ancestor of the PR head, the combination merge-tree computes is the PR
+head's own tree: the two oids above are equal, so the squash is fully predicted — a landed tree of
+26a389dc026dff3b81dfa6d2af335f8779850b99 means every path in main equals the witnessed head, and nothing else can be true if main
+has not moved between this measurement and the merge.
+
+The landing proof to run after merging:
+  PREDICTED_TREE=26a389dc026dff3b81dfa6d2af335f8779850b99 bash doc002-land-proof.sh e83f19e0a b4995e116 486c79486
+  (witnessed combined tree, published PR head, main's side of the merge; if main moved, re-run
+  this prediction against the new origin/main first — the gate is the prediction, not the oid.)
+
+If origin/main still equals 486c79486 at merge time, also expect:
+  landed_tree == 26a389dc026dff3b81dfa6d2af335f8779850b99
+  src subtree landed == src subtree of b4995e116
+  apps subtree landed == apps subtree of b4995e116

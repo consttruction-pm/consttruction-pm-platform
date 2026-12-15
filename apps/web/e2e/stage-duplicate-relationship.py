@@ -37,7 +37,19 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+def _repo_root() -> Path:
+    """Find the checkout that owns src/construction_pm.
+
+    A fixed parents[] index is wrong for this path (e2e -> web -> apps -> repo) and
+    would silently fall back to the editable-installed copy of another clone.
+    """
+    for candidate in Path(__file__).resolve().parents:
+        if (candidate / "src" / "construction_pm").is_dir():
+            return candidate
+    raise SystemExit("repo root with src/construction_pm not found")
+
+
+ROOT = _repo_root()
 sys.path.insert(0, str(ROOT / "src"))
 
 from construction_pm.backend_p0.models import BackendScope  # noqa: E402
