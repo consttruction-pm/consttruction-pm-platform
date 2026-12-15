@@ -72,6 +72,13 @@ class ProjectLifecycleWsgiApp:
             or (path.startswith("/api/projects/") and "/closeout" in path)
             or (path.startswith("/api/projects/") and path.endswith("/p6/code-assignments"))
             or (path.startswith("/api/projects/") and path.endswith("/tracking/read"))
+            # The Resource Explorer pane takes its view, filter, grouping, conditions and
+            # selected element from the query string (Help v26 Ch. 8, printed pp. 13, 16 and
+            # 17 of 31), so the query has to survive to the route boundary here too.
+            or (
+                path.startswith("/api/projects/")
+                and path.endswith("/tracking/resource-explorer")
+            )
             or (path.startswith("/api/projects/") and "/p6/global-changes" in path)
             or (path.startswith("/api/projects/") and "/p6/tracking-layouts" in path)
             # The saved Global Change specifications register pages its list and takes
@@ -88,6 +95,17 @@ class ProjectLifecycleWsgiApp:
             # The Project Checker pages its run register from the query string (?limit=)
             # and answers report.html for a stored run.
             or (path.startswith("/api/projects/") and "/p6/project-checker" in path)
+            # The authorization server reads its request - client, scope, PKCE
+            # challenge and callback state - from the query string.
+            or path.startswith("/api/oauth/")
+            or path == "/.well-known/oauth-authorization-server"
+            # The Update Progress dialog asks for its counts and its plan against a New Data
+            # Date it has not committed to yet, and pages its receipts register, both through the
+            # query string.
+            or (path.startswith("/api/projects/") and "/p6/update-progress" in path)
+            # The Issue Navigator filters, pages and narrows its scan from the query string
+            # (?state, ?status, ?priority, ?owner, ?issue_type, ?search, ?limit, ?project).
+            or path.startswith("/api/p6/")
             or (path.startswith("/api/projects/") and "/administration" in path)
             or (path.startswith("/api/projects/") and "/exchange" in path)
             or (path.startswith("/api/projects/") and "/backup" in path)
@@ -161,6 +179,15 @@ class ProjectLifecycleWsgiApp:
     def _body_limit(self, method: str, path: str) -> int:
         path = urlsplit(path).path
         if method == "POST" and path.startswith("/api/projects/") and "/p6/interchange/" in path and path.endswith("/import"):
+            return self._p6_import_body_limit
+        # Ch.13's Finish is the same payload by another door: a check-in apply carries the XML
+        # document the user picked, so it gets the import limit rather than the default.
+        if (
+            method == "POST"
+            and path.startswith("/api/projects/")
+            and "/p6/remote-exchange/sessions/" in path
+            and path.endswith("/apply")
+        ):
             return self._p6_import_body_limit
         if method == "POST" and (
             path.endswith("/forms/assets") or path == "/api/forms/organization/assets"

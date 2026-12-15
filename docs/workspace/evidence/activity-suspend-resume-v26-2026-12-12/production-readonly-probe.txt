@@ -1,0 +1,15 @@
+# Read-only production probe for Suspend/Resume progress, 2026-12-12T01:22:37Z.
+# Base: https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app (the deployed main). Unauthenticated GETs only:
+# no cookie, no POST, no PATCH, no project created, no setting changed - not even temporarily.
+# Unlike a client-only surface, this unit has real routes, so the probe names the exact ones the witness exercised and
+# shows that none of them can be read on production without the owner's test account.
+
+GET /api/health/live                                    -> {"status":"ok"} [200]
+GET /app?project=cubi-hq&view=live                      -> [302] (the app shell is served only after login)
+GET /api/session                                        -> SESSION_REQUIRED [401]
+GET /api/projects/cubi-hq/p6/activities                 -> SESSION_REQUIRED [401]
+GET /api/projects/cubi-hq/p6/schedule/snapshots         -> SESSION_REQUIRED [401]
+
+# Consequence for status: the suspend/resume pair, its POST /p6/schedule/snapshots publication and the
+# POST /api/v1/schedule/query forward pass are all reachable only behind a session, so production parity stays a
+# blocker row and the unit is reported WIRED_WRITE, never VERIFIED.

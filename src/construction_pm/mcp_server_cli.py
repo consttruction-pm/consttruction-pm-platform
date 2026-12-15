@@ -13,52 +13,57 @@ import sys
 
 from .ai_action_activity_tools import SQLiteAIActionExecutionIdempotencyStore
 from .ai_action_comparison_tools import ProjectComparisonDependencies, build_project_comparison_tool
+from .ai_action_form_tools import FormToolDependencies
 from .ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     build_baseline_variance_tool,
 )
+from .ai_action_report_intelligence_tools import ReportToolDependencies
 from .ai_action_runtime import AIActionRuntimeError
 from .ai_action_tool_registry import build_ai_action_tools
 from .ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
+from .application.authorization import default_project_policy
+from .activity_master_repository import SQLiteActivityMasterRepository
 from .backend_p0.transactions import SQLiteTransactionManager
+from .form_builder_api import FormBuilderAPI
+from .form_builder_repository import SQLiteFormBuilderRepository
+from .gateway_audit_sqlite import SQLiteGatewayAuditSink
+from .gateway_engineering_authorization import EngineeringGatewayAuthorizer
+from .identity_session import IdentityService, SQLiteIdentityStore
+from .mcp_authentication import MCPAuthenticator
 from .mcp_server import MCPServerConfig, run_mcp_server
+from .oauth_authorization import OAuthAuthorizationService
+from .oauth_store import SQLiteOAuthStore
+from .preview.storage import PreviewStore
+from .p6_baseline_activity_repository import SQLiteP6BaselineActivityRepository
+from .p6_baseline_repository import SQLiteP6BaselineRepository
+from .p6_baseline_update import P6BaselineUpdateService
+from .p6_current_activity_value_repository import SQLiteP6CurrentActivityRepository
+from .p6_resource_master_repository import SQLiteP6ResourceRepository
+from .project_collaboration import ProjectAccessService, SqlProjectAccessStore
 from .project_comparison import ProjectComparisonService
 from .qoder_capability_registration import register_tools_as_capabilities
+from .report_api import ReportAPI
+from .report_application import (
+    AuthoritativeReportDataset,
+    ReportApplicationService,
+)
+from .report_organizations import (
+    ReportOrganizationService,
+    SQLiteReportOrganizationStore,
+)
+from .report_persistence import SQLiteReportStore
+from .report_schedules import ReportScheduleService, SQLiteReportScheduleStore
+from .risk_persistence import SQLiteRiskStore
 from .schedule_input_snapshot_repository import SQLiteScheduleInputSnapshotRepository
-
-
-class _AllowAllAuthorizer:
-    """Development authorizer that allows all operations.
-
-    Production deployments MUST replace this with a real authorizer
-    backed by CUBI identity and entitlement services.
-    """
-
-    def allowed(self, principal, contract) -> bool:
-        return True
-
-
-class _InMemoryAuditSink:
-    """In-memory audit sink for development. Production uses PostgresAIGatewayStore."""
-
-    def __init__(self) -> None:
-        self.events: list[dict] = []
-
-    def record(self, *, principal, capability_id, version, event_type, metadata) -> None:
-        self.events.append({
-            "principal_subject": principal.subject_id,
-            "tenant_id": principal.tenant_id,
-            "capability_id": capability_id,
-            "version": version,
-            "event_type": event_type,
-            "metadata": dict(metadata),
-        })
 
 
 def main() -> None:
     """Run the CUBI MCP Server."""
     import os
-    db_path = os.environ.get("CUBI_MCP_DB", ":memory:")
+    import secrets
+
+    db_path = (os.environ.get("CUBI_MCP_DB") or "").strip() or ":memory:"
     conn = sqlite3.connect(db_path)
     conn.execute("PRAGMA foreign_keys = ON")
 
@@ -67,21 +72,40 @@ def main() -> None:
     snapshot_repository = SQLiteScheduleInputSnapshotRepository(conn)
 
     registry = CapabilityRegistry()
-    audit_sink = _InMemoryAuditSink()
-    authorizer = _AllowAllAuthorizer()
+    # Real Engineering authorization over a durable audit trail. An allow-all
+    # authorizer made every registered capability reachable by any session, and an
+    # in-memory sink lost the record of who ran what when the process exited.
+    audit_sink = SQLiteGatewayAuditSink(conn)
+    audit_sink.initialize()
+    access_store = SqlProjectAccessStore.for_preview(conn)
+    # ``ensure_schema`` only adds the grant columns; the membership table itself belongs
+    # to the preview registers, which a store nobody has bootstrapped does not have. The
+    # plugin launches with an empty environment, so without this the connector died on an
+    # OperationalError traceback before it could answer a single JSON-RPC request.
+    PreviewStore(conn)
+    access_store.ensure_schema()
+    project_access = ProjectAccessService(access_store)
+    policy = default_project_policy()
+    authorizer = EngineeringGatewayAuthorizer(policy=policy, grants=project_access)
 
     gateway = UniversalCapabilityGateway(
         registry,
         authorizer=authorizer,
         audit_sink=audit_sink,
+        # The same sink journalls writes, so a write capability is not refused for
+        # wanting durable replay protection the audit trail already provides.
+        invocation_journal=audit_sink,
     )
 
-    # Build a minimal comparison service for the MCP server
-    baseline_service = type("MockBaselineService", (), {
-        "compare_from_source": lambda self, scope, baseline_id: [],
-    })()
+    # The comparison tool reads real baseline repositories. A stub that returned
+    # no rows would report an empty comparison as a finding.
     comparison_service = ProjectComparisonService(
-        baseline_service=baseline_service,
+        baseline_service=P6BaselineUpdateService(
+            repository=SQLiteP6BaselineActivityRepository(conn),
+            transaction_manager=transaction_manager,
+            baseline_repository=SQLiteP6BaselineRepository(conn),
+            current_source=SQLiteP6CurrentActivityRepository(conn),
+        ),
         activity_repository=None,
         snapshot_repository=snapshot_repository,
     )
@@ -90,22 +114,112 @@ def main() -> None:
         comparison_service=comparison_service,
     )
 
+    form_repository = SQLiteFormBuilderRepository(conn)
+    form_api = FormBuilderAPI(form_repository, policy)
+    form_deps = FormToolDependencies(
+        form_api=form_api,
+        authorization_policy=policy,
+        project_access=project_access,
+    )
+
+    # Reports read the same registers the platform writes, so the connector composes the
+    # real stores over this connection rather than a stub dataset: a project with no
+    # activities answers with an empty table, and a report invented by the model would be
+    # worse. When CUBI_MCP_DB names the deployed SQLite file, these are the engineer's own
+    # rows. Only the report family is created here - the activity and resource tables
+    # belong to the schema that already owns them, and a missing one answers
+    # REPORT_DATASET_UNAVAILABLE instead of an empty report.
+    report_store = SQLiteReportStore(conn)
+    report_store.initialize()
+    report_schedule_store = SQLiteReportScheduleStore(conn)
+    report_schedule_store.initialize()
+    report_organization_store = SQLiteReportOrganizationStore(conn)
+    report_organization_store.initialize()
+    report_activity_repository = SQLiteActivityMasterRepository(conn)
+    report_resource_repository = SQLiteP6ResourceRepository(conn)
+    report_risk_store = SQLiteRiskStore(conn)
+    report_risk_store.initialize()
+    report_api = ReportAPI(
+        ReportApplicationService(
+            report_store,
+            AuthoritativeReportDataset(
+                report_activity_repository, report_resource_repository, report_risk_store
+            ),
+            policy,
+            transaction_manager,
+        ),
+        schedules=ReportScheduleService(
+            report_schedule_store, report_store, policy, transaction_manager
+        ),
+        organizations=ReportOrganizationService(
+            report_organization_store, report_store, policy, transaction_manager
+        ),
+    )
+
     tools = build_ai_action_tools(
         idempotency_store=idempotency_store,
         transaction_manager=transaction_manager,
         project_comparison=comparison_deps,
+        form_tools=form_deps,
+        report_intelligence=ReportToolDependencies(
+            report_api=report_api,
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
     )
     register_tools_as_capabilities(registry, tools)
 
-    config = MCPServerConfig(
-        tenant_id="default",
-        subject_id="mcp-user",
-        project_id="default-project",
-        revision_id="0",
-        roles=("project_manager",),
+    # The plugin's own launch ships an empty environment, so an anonymous store is the
+    # common case rather than the exception. stdout carries JSON-RPC only, so the fact
+    # goes to stderr where the host's server log shows it: "no capabilities discovered"
+    # otherwise reads as a broken deployment instead of a store nobody named.
+    print(
+        "cubi-mcp: {} capabilities registered over {}".format(
+            len(tools),
+            "an ephemeral in-memory store (set CUBI_MCP_DB to the engineer database)"
+            if db_path == ":memory:"
+            else db_path,
+        ),
+        file=sys.stderr,
+        flush=True,
     )
 
-    run_mcp_server(gateway, config)
+    # Real CUBI identity — no hardcoded principal, no AllowAll on the MCP path.
+    identity_store = SQLiteIdentityStore(conn)
+    identity_store.initialize()
+    csrf_secret = os.environ.get("CUBI_MCP_CSRF_SECRET") or secrets.token_hex(32)
+    identity_service = IdentityService(identity_store, csrf_secret=csrf_secret)
+
+    # §9 step 7: a connector may present an OAuth access token instead of a
+    # password. The grant rows live in this same store, so a bearer is resolved
+    # against the live account here rather than trusted. A deployment that names no
+    # public origin has no authorization server to check against, so this server
+    # refuses every bearer (MCP_AUTHENTICATION_BEARER_UNCONFIGURED) instead of
+    # guessing which grants are real.
+    issuer = (os.environ.get("CUBI_PUBLIC_ORIGIN") or "").strip()
+    oauth_service: OAuthAuthorizationService | None = None
+    if issuer:
+        grants = SQLiteOAuthStore(conn)
+        grants.initialize()
+        oauth_service = OAuthAuthorizationService(grants, identity_service, issuer=issuer)
+    authenticator = MCPAuthenticator(identity_service, oauth_service=oauth_service)
+
+    # An operator may pin the deployment to one project. With nothing pinned, a
+    # session discovers nothing until cubi/project_select authorizes a membership.
+    # A connector that finished the §9 browser flow can also be given its bearer in
+    # the environment, so no password ever passes through Qoder or this process.
+    config = MCPServerConfig(
+        project_id=(os.environ.get("CUBI_MCP_PROJECT") or "").strip() or None,
+        revision_id=(os.environ.get("CUBI_MCP_REVISION") or "").strip() or None,
+        credential=(os.environ.get("CUBI_MCP_CREDENTIAL") or "").strip() or None,
+    )
+
+    run_mcp_server(
+        gateway,
+        config,
+        authenticator=authenticator,
+        project_access=project_access,
+    )
 
 
 if __name__ == "__main__":

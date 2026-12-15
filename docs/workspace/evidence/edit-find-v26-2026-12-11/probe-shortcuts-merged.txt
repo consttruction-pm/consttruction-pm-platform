@@ -1,0 +1,153 @@
+SERVED_BUNDLE {"status":200,"bytes":5217180,"sha256":"19d368e94657a2b12bb9846600ef854a7938d7a340426ea6320a6b9247915181"}
+BEFORE {
+ "label": "BEFORE",
+ "lang": "en",
+ "activeWindow": "schedule",
+ "triggers": [
+  {
+   "tag": "button",
+   "text": "Keyboard shortcuts",
+   "visible": false,
+   "rects": 0,
+   "disabled": false,
+   "chain": "div.cp-menubar-popup[desktopPopup=tools] < div.cp-menubar-group < div.cp-menubar < section.cp-desktop[desktopShell=] < div.cp-desktop-host[desktopHost=,density=compact] < div.cp-app-shell"
+  },
+  {
+   "tag": "button",
+   "text": "Keyboard shortcuts",
+   "visible": false,
+   "rects": 0,
+   "disabled": false,
+   "chain": "div.cp-menubar-popup[desktopPopup=help] < div.cp-menubar-group < div.cp-menubar < section.cp-desktop[desktopShell=] < div.cp-desktop-host[desktopHost=,density=compact] < div.cp-app-shell"
+  },
+  {
+   "tag": "button",
+   "text": "Help",
+   "visible": true,
+   "rects": 1,
+   "disabled": false,
+   "chain": "div.cp-toolbar-group[toolbarGroup=view] < div.cp-toolbar-scroll < div.cp-toolbar < section.cp-desktop[desktopShell=] < div.cp-desktop-host[desktopHost=,density=compact] < div.cp-app-shell"
+  },
+  {
+   "tag": "button",
+   "text": "Help",
+   "visible": false,
+   "rects": 0,
+   "disabled": false,
+   "chain": "div.cp-toolbar-overflow-popup[toolbarOverflowPopup=] < div.cp-toolbar < section.cp-desktop[desktopShell=] < div.cp-desktop-host[desktopHost=,density=compact] < div.cp-app-shell < div.[dirtyIndicators=bound]"
+  }
+ ],
+ "dialogs": [
+  {
+   "open": false,
+   "connected": true,
+   "rows": 28,
+   "findRow": true
+  }
+ ],
+ "openModals": []
+}
+PROGRAMMATIC clicked button:Help
+AFTER_PROGRAMMATIC {
+ "label": "AFTER_PROGRAMMATIC",
+ "lang": "en",
+ "activeWindow": "schedule",
+ "triggers": [
+  {
+   "tag": "button",
+   "text": "Keyboard shortcuts",
+   "visible": false,
+   "rects": 0,
+   "disabled": false,
+   "chain": "div.cp-menubar-popup[desktopPopup=tools] < div.cp-menubar-group < div.cp-menubar < section.cp-desktop[desktopShell=] < div.cp-desktop-host[desktopHost=,density=compact] < div.cp-app-shell"
+  },
+  {
+   "tag": "button",
+   "text": "Keyboard shortcuts",
+   "visible": false,
+   "rects": 0,
+   "disabled": false,
+   "chain": "div.cp-menubar-popup[desktopPopup=help] < div.cp-menubar-group < div.cp-menubar < section.cp-desktop[desktopShell=] < div.cp-desktop-host[desktopHost=,density=compact] < div.cp-app-shell"
+  },
+  {
+   "tag": "button",
+   "text": "Help",
+   "visible": true,
+   "rects": 1,
+   "disabled": false,
+   "chain": "div.cp-toolbar-group[toolbarGroup=view] < div.cp-toolbar-scroll < div.cp-toolbar < section.cp-desktop[desktopShell=] < div.cp-desktop-host[desktopHost=,density=compact] < div.cp-app-shell"
+  },
+  {
+   "tag": "button",
+   "text": "Help",
+   "visible": false,
+   "rects": 0,
+   "disabled": false,
+   "chain": "div.cp-toolbar-overflow-popup[toolbarOverflowPopup=] < div.cp-toolbar < section.cp-desktop[desktopShell=] < div.cp-desktop-host[desktopHost=,density=compact] < div.cp-app-shell < div.[dirtyIndicators=bound]"
+  }
+ ],
+ "dialogs": [
+  {
+   "open": true,
+   "connected": true,
+   "rows": 28,
+   "findRow": true
+  }
+ ],
+ "openModals": [
+  "shortcuts"
+ ]
+}
+TOOLBAR_HELP_BOX {"x":1023.8125,"y":59.5,"text":"Help"}
+AFTER_MOUSE_TOOLBAR_HELP {
+ "label": "AFTER_MOUSE_TOOLBAR_HELP",
+ "lang": "en",
+ "activeWindow": "schedule",
+ "triggers": [
+  {
+   "tag": "button",
+   "text": "Keyboard shortcuts",
+   "visible": false,
+   "rects": 0,
+   "disabled": false,
+   "chain": "div.cp-menubar-popup[desktopPopup=tools] < div.cp-menubar-group < div.cp-menubar < section.cp-desktop[desktopShell=] < div.cp-desktop-host[desktopHost=,density=compact] < div.cp-app-shell"
+  },
+  {
+   "tag": "button",
+   "text": "Keyboard shortcuts",
+   "visible": false,
+   "rects": 0,
+   "disabled": false,
+   "chain": "div.cp-menubar-popup[desktopPopup=help] < div.cp-menubar-group < div.cp-menubar < section.cp-desktop[desktopShell=] < div.cp-desktop-host[desktopHost=,density=compact] < div.cp-app-shell"
+  },
+  {
+   "tag": "button",
+   "text": "Help",
+   "visible": true,
+   "rects": 1,
+   "disabled": false,
+   "chain": "div.cp-toolbar-group[toolbarGroup=view] < div.cp-toolbar-scroll < div.cp-toolbar < section.cp-desktop[desktopShell=] < div.cp-desktop-host[desktopHost=,density=compact] < div.cp-app-shell"
+  },
+  {
+   "tag": "button",
+   "text": "Help",
+   "visible": false,
+   "rects": 0,
+   "disabled": false,
+   "chain": "div.cp-toolbar-overflow-popup[toolbarOverflowPopup=] < div.cp-toolbar < section.cp-desktop[desktopShell=] < div.cp-desktop-host[desktopHost=,density=compact] < div.cp-app-shell < div.[dirtyIndicators=bound]"
+  }
+ ],
+ "dialogs": [
+  {
+   "open": true,
+   "connected": true,
+   "rows": 28,
+   "findRow": true
+  }
+ ],
+ "openModals": [
+  "shortcuts"
+ ]
+}
+PAGE_ERRORS []
+PROBE-DONE

@@ -1,0 +1,238 @@
+checkout: C:/Users/SAAM FF/Documents/GitHub/cubi-line2-sc28
+scan: 34 files walked | 528 rows | 69 code-span skips
+
+shipped rule: 34 files | 509 rows | 61 skipped
+widened rule: 34 files | 528 rows | 69 skipped
+rows only the widened rule reaches: 19
+
+--- newly reached ---
+  apps/web/e2e/projects-scenario-menu-state-e2e.mjs:3 cites pp.24-25 -> NO-QUOTE
+  apps/web/e2e/projects-scenario-menu-state-e2e.mjs:346 cites pp.24-25 -> NOT-IN-CORPUS
+  apps/web/e2e/projects-scenario-menu-state-e2e.mjs:590 cites pp.24-25 -> NO-QUOTE
+  apps/web/src/scenario-api.test.ts:377 cites pp.24-25 -> NOT-IN-CORPUS
+  apps/web/src/scenario-api.ts:142 cites pp.24-25 -> NO-QUOTE
+  apps/web/src/scenario-api.ts:145 cites pp.24-25 -> NOT-IN-CORPUS
+  apps/web/src/scenario-api.ts:659 cites pp.24-25 -> NO-QUOTE
+  apps/web/src/scenario-merge-dialog.test.ts:496 cites pp.24-25 -> NOT-IN-CORPUS
+  src/construction_pm/scenario_merge.py:40 cites pp.22-23 -> NO-QUOTE
+  src/construction_pm/scenario_merge.py:126 cites pp.24-25 -> NOT-IN-CORPUS
+  src/construction_pm/scenario_merge.py:527 cites pp.24-25 -> NO-QUOTE
+  src/construction_pm/scenario_merge.py:681 cites pp.24-25 -> NOT-IN-CORPUS
+  src/construction_pm/scenario_merge.py:686 cites pp.24-25 -> NOT-IN-CORPUS
+  tests/e2e_baseline_inactivation_witness.py:11 cites pp.43-51 -> NOT-IN-CORPUS
+  tests/test_scenario_http_routes.py:237 cites pp.24-25 -> NOT-IN-CORPUS
+  tests/test_scenario_merge.py:1198 cites pp.24-25 -> NOT-IN-CORPUS
+  tests/test_scenario_merge.py:1328 cites pp.24-25 -> NO-QUOTE
+  tests/test_scenario_merge.py:1348 cites pp.24-25 -> NOT-IN-CORPUS
+  tests/test_scenario_merge.py:1349 cites pp.24-25 -> NOT-IN-CORPUS
+
+plural pp.N-M sites: 57
+
+=== apps/web/e2e/projects-scenario-menu-state-e2e.mjs
+  line 3     cite pp.24-25 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        * Browser E2E for the Projects register's pp.24-25 menu state (SC-12, DEC-014).
+        phrase: 
+  line 346   cite pp.24-25 | verdict NOT-IN-CORPUS  | booklet (none on line) | in-double-quote False
+        assert(divergenceCodes.includes(code), `pp.24-25 divergence ${code} not stated: ${JSON.stringify(divergenceCodes)}`);
+        phrase: 
+  line 590   cite pp.24-25 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        // pp.24-25's hide/disable rules cannot invent an entry the register would not otherwise
+        phrase: 
+
+=== apps/web/src/scenario-api.test.ts
+  line 377   cite pp.24-25 | verdict NOT-IN-CORPUS  | booklet (none on line) | in-double-quote False
+        * One register row as the service answers for it (Help v26 pp.24-25, SC-12): the merge entry
+        phrase: 
+
+=== apps/web/src/scenario-api.ts
+  line 5     cite p.19-20 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        * p.19-20 of 61) and the *Preview Changes to Project* dialog (p.21-22 of 61 and
+        phrase: 
+  line 5     cite p.21-22 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        * p.19-20 of 61) and the *Preview Changes to Project* dialog (p.21-22 of 61 and
+        phrase: 
+  line 6     cite p.112-114 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        * p.112-114 of 187). Every response is shape-checked before it reaches a caller,
+        phrase: 
+  line 68    cite p.112-113 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        /** One grid line of the *Preview Changes to Project* dialog (p.112-113). */
+        phrase: 
+  line 142   cite pp.24-25 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        * The Projects register's right-click answer for one row (pp.24-25 of 61). The codes are
+        phrase: 
+  line 145   cite pp.24-25 | verdict NOT-IN-CORPUS  | booklet (none on line) | in-double-quote False
+        * client must not evaluate for itself, and `divergences` state the pp.24-25 clauses this
+        phrase: 
+  line 620   cite p.19-20 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        /** p.19-20: every reflection of one source project this session may read. */
+        phrase: 
+  line 631   cite p.19-20 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        /** p.19-20: the Create Reflection command, including its Copy Baselines answer. */
+        phrase: 
+  line 659   cite pp.24-25 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        * pp.24-25: the row's own menu answer. The register reads it instead of judging authority
+        phrase: 
+
+=== apps/web/src/scenario-difference-report.ts
+  line 153   cite p.112-113 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        /** p.112-113: the row is listed but the plan will not apply it. */
+        phrase: 
+  line 395   cite p.112-113 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        /** p.112-113: the scheduling fields the merge may still move, though they are not listed. */
+        phrase: 
+
+=== apps/web/src/scenario-merge-dialog.test.ts
+  line 496   cite pp.24-25 | verdict NOT-IN-CORPUS  | booklet (none on line) | in-double-quote True
+        test("the register's disabled scenario entries carry the service's own reason (pp.24-25)", () => {
+        phrase: 
+
+=== apps/web/src/scenario-merge-dialog.ts
+  line 2     cite p.21-22 | verdict NO-QUOTE       | booklet G57535-02 | in-double-quote False
+        * The *Preview Changes to Project* dialog (Help G57535-02, printed p.21-22 of 61
+        phrase: 
+  line 3     cite p.112-114 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        * and p.112-114 of 187) — Line 2 scenario wiring.
+        phrase: 
+  line 87    cite p.112-113 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        /** The activities whose Merge check box the dialog may mark (p.112-113). */
+        phrase: 
+
+=== docs/audit/fix-log-scenario.md
+  line 65    cite p.19-24 | verdict NO-QUOTE       | booklet G57535-02 | in-double-quote False
+        Help G57535-02 p.19-24: a normal project row right-clicks into **Create Reflection**, a
+        phrase: 
+
+=== src/construction_pm/http/scenario_routes.py
+  line 4     cite p.19-20 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        in the Projects view context menu (printed p.19-20 of 61, with the Copy Baselines
+        phrase: 
+  line 6     cite p.21-22 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        which opens the *Preview Changes to Project* dialog (printed p.21-22 of 61 and
+        phrase: 
+  line 7     cite p.112-114 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        p.112-114 of 187). This module serves both under ``/api/projects/{id}/scenario*``:
+        phrase: 
+  line 43    cite p.19-20 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        # Help p.19-20: the Copy Baselines dialog answers before the copy is made. The
+        phrase: 
+  line 206   cite p.19-20 | verdict NOT-IN-CORPUS  | booklet (none on line) | in-double-quote False
+        # p.19-20: the source-scoped half of the journey. The list feeds the
+        phrase: 
+  line 295   cite p.19-20 | verdict NOT-IN-CORPUS  | booklet (none on line) | in-double-quote True
+        """Shape-check the Create Reflection dialog's inputs (p.19-20)."""
+        phrase: 
+
+=== src/construction_pm/scenario_api.py
+  line 8     cite p.19-21 | verdict ANCHOR-AGREE   | booklet (none on line) | in-double-quote False
+        printed p.19-21 of 61, corpus 15383-15456; pdf pages 281-284 of 647). This
+        phrase: corpus 15383-15456
+        hits: l15383:p19/61, l15456:p21/61
+  line 588   cite p.19-20 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        (p.19-20); a shared reference build is listed apart from the personal
+        phrase: 
+
+=== src/construction_pm/scenario_diff.py
+  line 6     cite p.20-21 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        report* / *Preview changes to be merged* (printed p.20-21 of 61) and the
+        phrase: 
+
+=== src/construction_pm/scenario_merge.py
+  line 4     cite p.21-22 | verdict ANCHOR-AGREE   | booklet (none on line) | in-double-quote False
+        (printed p.21-22 of 61, corpus lines 15456-15572), the *Preview Changes to Project
+        phrase: corpus lines 15456-15572
+        hits: l15456:p21/61, l15572:p23/61
+  line 5     cite p.112-114 | verdict ANCHOR-AGREE   | booklet (none on line) | in-double-quote False
+        dialog box* reference (printed p.112-114 of 187, corpus lines 33836-33902) and the
+        phrase: corpus lines 33836-33902
+        hits: l33836:p112/187, l33902:p114/187
+  line 19    cite p.21-22 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote True
+        * **Selection** (p.21-22, p.113). Check boxes exist "for activity rows" (p.21) and
+        phrase: 
+  line 40    cite pp.22-23 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        * **After merging** (pp.22-23, p.113-114). ``Keep reflection`` is the supported outcome.
+        phrase: 
+  line 40    cite p.113-114 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        * **After merging** (pp.22-23, p.113-114). ``Keep reflection`` is the supported outcome.
+        phrase: 
+  line 126   cite pp.24-25 | verdict NOT-IN-CORPUS  | booklet G57535-02 | in-double-quote False
+        # The menu-state read (G57535-02 printed pp.24-25 of 61). Its own contract version keeps a
+        phrase: 
+  line 144   cite p.113-114 | verdict NOT-IN-CORPUS  | booklet (none on line) | in-double-quote True
+        # The "After merging" radio group (p.22, p.113-114).
+        phrase: 
+  line 527   cite pp.24-25 | verdict NO-QUOTE       | booklet G57535-02 | in-double-quote True
+        """Answer the Projects register's right-click for one row (G57535-02 pp.24-25).
+        phrase: 
+  line 681   cite pp.24-25 | verdict NOT-IN-CORPUS  | booklet G57535-02 | in-double-quote True
+        "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",
+        phrase: 
+  line 686   cite pp.24-25 | verdict NOT-IN-CORPUS  | booklet G57535-02 | in-double-quote True
+        "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",
+        phrase: 
+  line 2128  cite p.112-113 | verdict NO-QUOTE       | booklet G57535-02 | in-double-quote False
+        (G57535-02 printed p.112-113; CMP-01 §29 asks the same disclosure in the report).
+        phrase: 
+
+=== tests/e2e_baseline_inactivation_witness.py
+  line 11    cite pp.43-51 | verdict NOT-IN-CORPUS  | booklet G57530-01 | in-double-quote False
+        G57530-01 §5 pp.43-51 documents three baseline-type commands (Create, Edit,
+        phrase: 
+
+=== tests/test_scenario_diff.py
+  line 10    cite p.20-21 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        changes to be merged* (printed p.20-21 of 61), the *Preview Changes to Project
+        phrase: 
+
+=== tests/test_scenario_http_routes.py
+  line 4     cite p.21-22 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        Reflection into Source Project*, which opens the dialog (printed p.21-22 of 61 and
+        phrase: 
+  line 5     cite p.112-114 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        p.112-114 of 187). Those are the routes under test here, served by
+        phrase: 
+  line 12    cite p.19-20 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        routes (printed p.19-20 of 61 — the Create Reflection command and the source's
+        phrase: 
+  line 156   cite p.19-20 | verdict NOT-IN-CORPUS  | booklet (none on line) | in-double-quote False
+        # Creation travels over the real route (p.19-20), so every merge test below also
+        phrase: 
+  line 237   cite pp.24-25 | verdict NOT-IN-CORPUS  | booklet (none on line) | in-double-quote True
+        """pp.24-25 are about the right-click, so the register asks the service, not a guess.
+        phrase: 
+  line 387   cite p.19-20 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote True
+        """p.19-20: Create Reflection copies the schedule; the source lists its reflections.
+        phrase: 
+  line 527   cite p.112-113 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        # Help's four dialog columns, named as the reference names them (p.112-113).
+        phrase: 
+
+=== tests/test_scenario_merge.py
+  line 1     cite p.21-22 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote True
+        """Merging a reflection into its source: the Merge Changes button of Help p.21-22.
+        phrase: 
+  line 6     cite p.21-22 | verdict NO-QUOTE       | booklet G57535-02 | in-double-quote False
+        anchored in Help G57535-02: printed p.21-22 of 61 (the procedure and its notes),
+        phrase: 
+  line 7     cite p.112-114 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        printed p.112-114 of 187 (the Preview Changes to Project dialog reference) and printed
+        phrase: 
+  line 270   cite p.21-22 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote False
+        # ------------------------------------------------------------- selection (p.21-22)
+        phrase: 
+  line 1198  cite pp.24-25 | verdict NOT-IN-CORPUS  | booklet (none on line) | in-double-quote False
+        # --------------------------------------------- pp.24-25: the row's right-click
+        phrase: 
+  line 1328  cite pp.24-25 | verdict NO-QUOTE       | booklet (none on line) | in-double-quote True
+        """pp.24-25's band-node, multi-selection and EPS-node halves have no CUBI state to read.
+        phrase: 
+  line 1348  cite pp.24-25 | verdict NOT-IN-CORPUS  | booklet G57535-02 | in-double-quote True
+        assert clauses["MENU_HIDE_GROUP_BAND_NODE"].startswith("G57535-02 pp.24-25:")
+        phrase: 
+  line 1349  cite pp.24-25 | verdict NOT-IN-CORPUS  | booklet G57535-02 | in-double-quote True
+        assert clauses["MENU_HIDE_MULTI_PROJECT_SELECTION"].startswith("G57535-02 pp.24-25:")
+        phrase: 
+
+newly reached rows naming a non-Engineering booklet ID: 1
+  tests/e2e_baseline_inactivation_witness.py:11 G57530-01 §5 pp.43-51 documents three baseline-type commands (Create, Edit,
+
+newly reached rows naming G57535-02 on the cite line: 6

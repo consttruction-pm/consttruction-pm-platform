@@ -1,0 +1,11 @@
+DOC-002 merged-in main delta suites — head da113bea2 vs origin/main aa85076e6
+CMD=python -m pytest -q -p no:cacheprovider tests/integration/test_exchange_postgres_live.py tests/scheduling/test_completed_activity_actual_dates.py tests/test_calendar_baseline_protection.py tests/test_complete_project_roundtrip.py tests/test_excel_fidelity.py tests/test_exchange_api.py tests/test_exchange_calendar_relationship.py tests/test_exchange_wbs_root_policy.py tests/test_exchange_workbook.py tests/test_golden_datasets.py tests/test_import_fidelity.py tests/test_migrations_admin_categories.py tests/test_migrations_ai_action_idempotency.py tests/test_migrations_baseline_registers.py tests/test_migrations_consent_notices.py tests/test_migrations_financial_periods.py tests/test_migrations_global_change_registers.py tests/test_migrations_identity_account_columns.py tests/test_migrations_oauth_authorization.py tests/test_migrations_report_organizations.py tests/test_migrations_tracking_registers.py tests/test_msproject_xml_fidelity.py tests/test_p6_constraint_api.py tests/test_p6_xer_fidelity.py tests/test_p6_xml_fidelity.py tests/test_project_xlsx_export.py tests/test_reverse_mapping.py tests/test_round_trip_verification.py tests/test_staging_workflow.py 
+started_utc=2026-12-14T09:04:23Z
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+......................................................s................. [ 62%]
+.....s.................................................................. [ 83%]
+.......................................................                  [100%]
+341 passed, 3 skipped in 706.76s (0:11:46)
+INCOMING_EXIT=0
+ended_utc=2026-12-14T09:16:17Z

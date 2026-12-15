@@ -14,7 +14,12 @@ import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
 import { ScenarioClient, type ScenarioMenuState, type ScenarioSourceLink } from "./scenario-api.js";
-import { mountScenarioMergeDialog, refusalNotice } from "./scenario-merge-dialog.js";
+import {
+  mountScenarioMergeDialog,
+  postMergeNotice,
+  refusalNotice,
+  statusWriteDeniedReason,
+} from "./scenario-merge-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import { WebSyncRuntime } from "./sync-runtime.js";
 import { WorkspaceReadClient } from "./workspace-read-api.js";
@@ -42,6 +47,7 @@ import {
   setCalendarMode,
   setGanttScale,
   setGanttRelationshipsVisible,
+  type WorkspaceActivityRow,
   type WorkspaceActivityGroupLevel,
   type WorkspaceActivitySortLevel,
   type WorkspaceLocale,
@@ -62,7 +68,7 @@ import {
   storeWorkspaceTopLayout,
   type ScenarioContextCommand,
 } from "./workspace-view.js";
-import { collapseAllWbsIds, getCollapsedWbsIds, setCollapsedWbsIds } from "./workspace-wbs-display.js";
+import { collapseAllWbsIds, getCollapsedWbsIds, setCollapsedWbsIds, wbsPathIds } from "./workspace-wbs-display.js";
 import { wbsClipboardLabels } from "./workspace-wbs-clipboard.js";
 import { wbsMovePlan } from "./workspace-wbs-hierarchy.js";
 import { filterAndSortActivities } from "./workspace-filter-sort.js";
@@ -75,6 +81,11 @@ import {
 import { applyActivityFilterState, createActivityFilterDateContext } from "./workspace-activity-filters.js";
 import { fitGanttScale } from "./workspace-gantt.js";
 import { renderWorkspaceStartup } from "./workspace-startup.js";
+import {
+  buildResourceChoices,
+  loadResourceDictionary,
+  type ResourceDictionaryEntry,
+} from "./resource-dictionary.js";
 import {
   getBootstrapLabels,
   getBootstrapErrorCopy,
@@ -98,8 +109,12 @@ import {
 } from "./workspace-shortcut-preferences.js";
 import {
   applyPageSetup,
+  applyPageSetupBands,
   readPageSetup,
   writePageSetup,
+  type PageSetup,
+  type PageSetupBandValues,
+  type PageSetupTab,
 } from "./workspace-page-setup.js";
 import {
   defaultScheduleCheckSettings,
@@ -167,6 +182,13 @@ import {
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
 import {
+  ALL_PORTFOLIO_KEY,
+  loadPortfolioSelection,
+  portfolioDraftKey,
+  storePortfolioSelection,
+  type PortfolioSelectionDialogState,
+} from "./workspace-portfolio.js";
+import {
   buildSummarizeRunBody,
   defaultSummarizeDraft,
   defaultSummarizeState,
@@ -194,6 +216,7 @@ import {
   LAYOUT_SELECTION_STORAGE_PREFIX,
   layoutDisplayName,
   layoutHasUnsavedChanges,
+  layoutScopeLabel,
   loadLayoutCatalog,
   mountWorkspaceLayoutSelector,
   parseLayoutDocument,
@@ -204,21 +227,64 @@ import {
   type LayoutSelection,
   type StoredLayoutScope,
 } from "./workspace-layout-selector.js";
+import {
+  layoutAvailabilityLabel,
+} from "./workspace-tracking-layouts.js";
+import {
+  TRACKING_LAYOUT_LIST_LIMIT_MAX,
+  listTrackingLayouts,
+  openTrackingLayout,
+} from "./tracking-layout-api.js";
+import {
+  activityPublishRows,
+  defaultPublishLayoutsDraft,
+  nextPublishLayoutSort,
+  offerPublishDownload,
+  publishFileName,
+  publishSnapshotByteSize,
+  publishSnapshotDocument,
+  trackingPublishRows,
+  trackingLayoutSections,
+  type PublishLayoutColumn,
+  type PublishLayoutKind,
+  type PublishLayoutRow,
+  type PublishLayoutWritten,
+  type PublishLayoutsAction,
+  type PublishLayoutsDialogState,
+} from "./workspace-publish-layouts.js";
 import { mountWorkspaceExpensesPage } from "./workspace-expenses.js";
 import { mountWorkspaceRisksPage } from "./workspace-risks.js";
 import { mountWorkspaceReportsPage } from "./workspace-reports.js";
 import { mountWorkspaceTrackingPage } from "./workspace-tracking.js";
-import { loadPreferences, mountWorkspaceAdministrationPage } from "./workspace-administration.js";
+import { loadPreferences, loadUsers, mountWorkspaceAdministrationPage } from "./workspace-administration.js";
 import { mountWorkspaceExchangePage } from "./workspace-exchange.js";
 import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-activity-export.js";
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceProjectCheckerDialog } from "./workspace-project-checker.js";
+import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
+import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
+import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
+// UTIL-002c: File > Check Out / File > Check In (Help v26 pages.txt:2832 and :2849) open the Ch.13
+// wizard, which drives the served p6-remote-exchange.v1 contract.
+import { mountWorkspaceRemoteExchangeDialog } from "./workspace-remote-exchange.js";
+import type { RemoteExchangeProcedure } from "./remote-exchange-api.js";
 import { mountWorkspaceReplaceDialog } from "./workspace-replace.js";
+import {
+  activityFindHits,
+  clearWorkspaceFindSession,
+  elementFindHits,
+  findWindowRows,
+  mountWorkspaceFindDialog,
+  repeatWorkspaceFind,
+  wbsFindHits,
+  type FindCriteria,
+  type FindHit,
+} from "./workspace-find.js";
 import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
-import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
+import { mountWorkspaceIssuesPage, requestIssueReveal } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
 import { loadBaselineActivityDates, loadBaselines, loadScheduleDataDate, mountWorkspaceCostPage, type BaselineRecord } from "./workspace-cost.js";
 import { readProfileOptions } from "./workspace-profile-options.js";
@@ -397,6 +463,17 @@ let activeProjectSummaryProjectId: string | null = null;
 let activeCostAccounts: CostAccountOption[] = [];
 let activeCostAccountsProjectId: string | null = null;
 const activeCostAccountsInflight = new Set<string>();
+/**
+ * RES-006: the project's resource master, read once per project from the same
+ * register the assignment panel uses. Ch. 5 printed p. 25 offers "Choose a
+ * resource, then click Select.", so the activity editor presents stored
+ * resources rather than free text, and a failed read leaves the stored id
+ * visible instead of inventing alternatives.
+ */
+let activeResourceDictionary: readonly ResourceDictionaryEntry[] = [];
+let activeResourceDictionaryProjectId: string | null = null;
+let activeResourceDictionaryError: string | null = null;
+const activeResourceDictionaryInflight = new Set<string>();
 /** Data Date published by the open project's schedule settings, never guessed. */
 let activeProjectDataDate: string | null = null;
 let activeProjectDataDateProjectId: string | null = null;
@@ -452,7 +529,51 @@ function currentPageSetup(projectId: string) {
 function storePageSetup(projectId: string, setup: ReturnType<typeof currentPageSetup>) {
   writePageSetup(activeWorkspaceUserId, projectId, setup);
   applyPageSetup(setup);
+  printedBandSetup = setup;
 }
+/**
+ * CB-30: the values Help's Header/Footer bands print ("Define Header: Select the subject area for
+ * each header section", pages.txt:32473). They are resolved by the render pass, which is the only
+ * place that holds the project label, the layout name and the data date together, and an unresolved
+ * subject prints as an empty section rather than as a guess.
+ */
+let printedBandSetup: PageSetup | null = null;
+let printedBandValues: PageSetupBandValues = {};
+let printedBandFingerprint = "";
+
+function printedDateValue(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * Writes the two bands into the document body. They live outside the shell host on purpose:
+ * renderDesktopShell replaces host.innerHTML, which is the CB-29 defect class, and a band inside that
+ * host would disappear from the sheet mid-repaint. Re-applying is keyed on the contract and the
+ * resolved values, so a render that changes neither touches no node.
+ */
+function applyPrintedBands(setup: PageSetup, values: PageSetupBandValues): void {
+  printedBandSetup = setup;
+  printedBandValues = { ...printedBandValues, ...values };
+  const fingerprint = JSON.stringify([setup.header ?? null, setup.footer ?? null, printedBandValues]);
+  if (fingerprint === printedBandFingerprint) return;
+  printedBandFingerprint = fingerprint;
+  applyPageSetupBands(setup, typeof document === "undefined" ? null : document, printedBandValues);
+}
+
+/** File > Print refreshes only the print date: a session kept open past midnight prints the day the sheet came out. */
+function refreshPrintedBandDate(): void {
+  if (!printedBandSetup) return;
+  if (printedBandValues["printed-date"] === printedDateValue()) return;
+  applyPrintedBands(printedBandSetup, { "printed-date": printedDateValue() });
+}
+/**
+ * Which Page Setup tab is showing (Help p.111 gives the dialog a tab strip). Session-only like the
+ * Check Schedule tab: the paper is stored, but where the user was standing in the dialog is not a
+ * print contract.
+ */
+let pageSetupTab: PageSetupTab = "page";
 /**
  * Tools > Check Schedule (Help p.34): the parameter sheet persists like Page
  * Setup, but the produced report is a session artefact - it belongs to one
@@ -505,9 +626,24 @@ let reportBatchesLoading = false;
 let levelResourcesState: LevelResourcesDialogState | null = null;
 let levelResourcesKey = "";
 let levelResourcesLoading = false;
+// File > Select Project Portfolio (Help v26 Alt-F, L): the session's portfolio contract, the
+// radio the user is on, and whether a read is already in flight. Host-owned like every other
+// dialog state, because the shell never fetches.
+let portfolioState: PortfolioSelectionDialogState | null = null;
+let portfolioLoading = false;
 let summarizeState: SummarizeDialogState | null = null;
 let summarizeKey = "";
 let summarizeLoading = false;
+/**
+ * Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and 161 of
+ * 187): one register state per dialog, host-owned like every other dialog's, plus the scope
+ * key they were read for and a per-kind in-flight flag. The registers are read-only here:
+ * publishing writes a file, never a layout.
+ */
+let publishActivityLayoutsState: PublishLayoutsDialogState | null = null;
+let publishTrackingLayoutsState: PublishLayoutsDialogState | null = null;
+let publishLayoutsKey = "";
+const publishLayoutsLoading: Record<PublishLayoutKind, boolean> = { activity: false, tracking: false };
 function currentReportGroupsState(): ReportGroupsDialogState {
   return reportGroupsState ?? defaultReportGroupsState();
 }
@@ -786,6 +922,9 @@ function switchProjectWindows(projectId: string): void {
   if (activeWorkspaceProjectId === projectId) return;
   rememberProjectWorkspaceWindows(activeWorkspaceProjectId, getOpenWindows());
   activeWorkspaceProjectId = projectId;
+  // Find's remembered criteria belong to the project they were typed in: the next project starts
+  // with no Find to repeat, exactly as it starts with its own window set.
+  clearWorkspaceFindSession();
   // A project that has never been open starts from the default window set,
   // not from whatever the previous project happened to leave open.
   openWindowKeys = readProjectWorkspaceWindows(projectId, undefined, DEFAULT_OPEN_WINDOWS);
@@ -2029,6 +2168,22 @@ function renderAppPreservingDrafts(
 // own nested render queued, and both live in different invocations.
 let pendingLayoutRevisionRepaint: Promise<unknown> | null = null;
 
+// Layout writes this page issues are serial, and each one reads its base revision only when it runs.
+// Without the queue, a second Apply clicked while the first write is still in flight bumps the same
+// base: the server refuses it with IMMUTABLE_LAYOUT_REVISION, the shell reloads the head and the
+// user's second edit is gone - a refused save for an edit this very page made moments earlier.
+// A genuinely external conflict is untouched: this queue only orders this page's own writes, so a
+// head moved by another session still arrives as a stale revision and still fails closed.
+let pendingLayoutPublish: Promise<unknown> = Promise.resolve();
+
+/** Runs a layout publish after every layout publish already queued, keeping its result and failure. */
+function queueLayoutPublish<T>(publish: () => Promise<T>): Promise<T> {
+  const settled = () => undefined;
+  const result = pendingLayoutPublish.then(publish, publish);
+  pendingLayoutPublish = result.then(settled, settled);
+  return result;
+}
+
 function renderApp(
   container: HTMLElement,
   state: WorkspaceState,
@@ -2316,6 +2471,17 @@ function renderApp(
             "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند."), "error");
           return;
         }
+        if (created.error.code === "SCENARIO_STATUS_WRITE_DENIED") {
+          // p.88's Note (G57535-02 printed p.88 of 93, corpus 6541-6542) refused the what-if
+          // mark, so this is a grant problem and not a broken write. The generic line
+          // below can only name the code, and it stays silent about the reflection
+          // project that *was* created and left unlinked; the refusal's own sentence
+          // says both, in the interface language, from the same table the dialog uses.
+          scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+            `Create Reflection failed: ${statusWriteDeniedReason("en")}`,
+            `ساختن بازتاب ناموفق بود: ${statusWriteDeniedReason("fa")}`), "error");
+          return;
+        }
         scenarioOperationNotice(translateWorkspaceUiText(state.locale,
           `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
           `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`), "error");
@@ -2350,7 +2516,12 @@ function renderApp(
       canWrite: canWriteProject(activeWorkspaceRoles),
       client,
       context: scenarioContext,
-      onMerged: () => {
+      onMerged: (merged) => {
+        // p.23 of 61: "We suggest opening and scheduling the source project after
+        // merging changes into it." The dialog closes on success, so this notice is the
+        // only place that instruction reaches the operator — and it is the applied
+        // answer's own lines, localized from the ids the service sent (DEC-014).
+        scenarioOperationNotice(postMergeNotice(state.locale, merged), "ok");
         // The source project's records changed. Re-read it only when it is the
         // open project; a background source must not hijack the workspace.
         const after = currentWorkspaceState;
@@ -2661,6 +2832,114 @@ function renderApp(
     ).map((activity) => activity.id);
   };
 
+  /**
+   * The body of one window. `data-workspace-menu` carries every window a pane belongs to, so the
+   * pane that names a single key is the window itself while a multi-key pane (the Details rail, the
+   * WBS drawer) is shared chrome. Tie-breaks fall to document order, which is the outer section.
+   */
+  const findPaneForWindow = (menu: WorkspaceMenuKey): Element | null => {
+    const panes = [...container.querySelectorAll(`[data-workspace-menu~="${menu}"]`)];
+    const keys = (pane: Element): number => (pane.getAttribute("data-workspace-menu") ?? "").split(/\s+/).filter(Boolean).length;
+    return panes.sort((left, right) => keys(left) - keys(right))[0] ?? null;
+  };
+
+  /**
+   * Help v26 pages.txt:3011-3015: Find searches "a value you specify in the active window", and the
+   * Toolbars table gives that row the window column `All` — so the hit set is built from the window
+   * the user is standing in, not from a fixed table. Two row sources, measured on the local preview
+   * 2026-12-11 (`probe-find-dom.mjs`): the Activities grid paints 14 of the 560 demo rows, so a DOM
+   * scan there would silently miss rows and schedule/WBS hits come from the model the grid renders;
+   * a register window stamps its own rows with a marker, so there the search reads the text shown.
+   * Schedule hits follow the same filter/sort/group order the grid lays out, because Find searches
+   * what the window displays.
+   */
+  const collectFindHits = (menu: WorkspaceMenuKey, criteria: FindCriteria): FindHit[] => {
+    if (menu === "schedule") {
+      const order = new Map(visibleActivityIds().map((id, index) => [id, index]));
+      const rows = state.activities
+        .filter((activity) => order.has(activity.id))
+        .sort((left, right) => (order.get(left.id) ?? 0) - (order.get(right.id) ?? 0));
+      return activityFindHits(rows, state.columns, criteria, state.locale);
+    }
+    if (menu === "wbs") return wbsFindHits(state.wbsNodes, criteria);
+    const pane = findPaneForWindow(menu);
+    return pane ? elementFindHits(findWindowRows(pane, menu), criteria) : [];
+  };
+
+  /**
+   * The activity table paints only the rows whose WBS band is expanded — `workspace-view.ts:3410`
+   * reads the same collapse store the band toggles write — so a hit that lives in a collapsed branch
+   * would be selected and stay invisible. Help's Find Next walks *occurrences the user can step to*,
+   * so revealing one first opens the band it sits in and every band above it.
+   */
+  const expandBandsForActivity = (activityId: string): void => {
+    const collapsed = [...getCollapsedWbsIds(state.context.project_id)];
+    if (!collapsed.length) return;
+    const activity = state.activities.find((entry) => entry.id === activityId);
+    if (!activity) return;
+    // The node plus every ancestor, from the same helper "Collapse To…" uses, so the reveal cannot
+    // drift from the way the register itself decides a branch is open.
+    const chain = wbsPathIds(activity.wbsId, state.wbsNodes);
+    if (collapsed.every((id) => !chain.has(id))) return;
+    setCollapsedWbsIds(state.context.project_id, collapsed.filter((id) => !chain.has(id)));
+  };
+
+  /**
+   * Selects the row a hit names, through the same paths a click would take: the activity table is
+   * re-rendered with the row selected and refocused, the WBS register runs `selectWbs`, and a
+   * register row is re-resolved in the live DOM (rows can shift as data reloads) and clicked so the
+   * window's own selection handler runs.
+   */
+  const revealFindHit = (menu: WorkspaceMenuKey, hit: FindHit): void => {
+    // Each paint installs its own closures over the state it rendered, so the `state` this function
+    // captured is the state as of *that* paint. A jump from the Issue Navigator renders once to
+    // activate the destination window and then calls here; rebuilding from the captured state would
+    // paint the selection onto the previous window and undo the switch it just made. The last
+    // rendered state is the one that carries the active window, and the row ids a hit names come
+    // from the same model, so it is also the right source for the membership check below.
+    const base = currentWorkspaceState ?? state;
+    if (hit.key.startsWith("activity:")) {
+      const activityId = hit.key.slice("activity:".length);
+      // selectActivity throws on an id the model no longer has; a hit gathered moments ago can still be
+      // stale if the schedule reloaded, and a stale Find must do nothing rather than break the shell.
+      if (!base.activities.some((activity) => activity.id === activityId)) return;
+      pendingDesktopFocusSelector = `#cp-activity-grid tbody tr[data-activity-id="${activityId}"]`;
+      expandBandsForActivity(activityId);
+      renderApp(container, selectActivity(base, activityId), persistence);
+      focusActivityRow(container, activityId);
+      return;
+    }
+    if (hit.key.startsWith("wbs:")) {
+      const wbsId = hit.key.slice("wbs:".length);
+      pendingDesktopFocusSelector = `[data-wbs-id="${wbsId}"]`;
+      renderApp(container, selectWbs(base, wbsId), persistence);
+      return;
+    }
+    if (!hit.key.startsWith("row:")) return;
+    const index = Number(hit.key.slice("row:".length));
+    const pane = findPaneForWindow(menu);
+    const row = pane ? findWindowRows(pane, menu)[index] : undefined;
+    if (!(row instanceof HTMLElement)) return;
+    row.scrollIntoView({ block: "nearest", inline: "nearest" });
+    row.click();
+    row.focus?.({ preventScroll: true });
+  };
+
+  /** Help's Find dialog box, opened for whichever window is active (pages.txt:5056 Edit > Find). */
+  const openFindDialog = (): void => {
+    const menu = state.activeMenu;
+    mountWorkspaceFindDialog({
+      window: menu,
+      windowTitle: translateWorkspaceUiText(state.locale, WINDOW_TITLES[menu].en, WINDOW_TITLES[menu].fa),
+      locale: state.locale,
+      // The activity table already holds a search string; Help's Replace starts from the text the
+      // Find box has, so Find starts from the text the window has.
+      seedValue: menu === "schedule" ? state.activityFilter : "",
+      collectHits: (criteria) => collectFindHits(menu, criteria),
+      revealHit: (hit) => revealFindHit(menu, hit),
+    });
+  };
+
   const runDesktopCommand = (command: DesktopCommand): void => {
     // Toolbar family visibility: hiding a family never disables its commands,
     // so the same entries remain reachable from the menus and the shortcuts.
@@ -2786,7 +3065,43 @@ function renderApp(
         activateWindow("project");
         openWorkspaceDrawer(container, "[data-tools-drawer]");
         return;
+      case "file.check-out":
+      case "file.check-in": {
+        // Help v26 File > Check Out "Starts the Check Out wizard. Use the Check Out wizard to check
+        // out any open project" (pages.txt:2849-2852) and File > Check In "…check in open projects
+        // you currently have checked out" (pages.txt:2832-2837). Both open the Ch.13 wizard on the
+        // procedure the menu row names, and the wizard reads its windows, its selectable projects and
+        // its Finish gate from the served p6-remote-exchange.v1 session rather than from this shell.
+        // The two inputs Finish needs come from the workspace's own state: the activities are the
+        // rows the interchange API exports (Ch.13's XML target is that same document), and the
+        // baseline names are the project's stored baselines, read before the dialog mounts because
+        // p.3 offers them as a selection rather than a free-text guess. A Finish writes the register's
+        // lease through ProjectLifecycleAPI, so the workspace is re-read on apply and on close, the
+        // same way the other write dialogs do it.
+        const procedure: RemoteExchangeProcedure =
+          command === "file.check-out" ? "check-out-xml" : "check-in-xml";
+        const transport = new FetchApiTransport(window.location.origin);
+        void (async () => {
+          const listed = await loadBaselines(transport, state.context);
+          mountWorkspaceRemoteExchangeDialog({
+            transport,
+            context: state.context,
+            locale: state.locale,
+            canRecord: canWriteProject(activeWorkspaceRoles),
+            projects: currentBootstrap?.openableProjects() ?? [],
+            activities: state.activities.map((activity) => ({ id: activity.id, name: activity.name })),
+            baselines: listed.ok ? listed.data.map((baseline) => baseline.name) : [],
+            initialProcedure: procedure,
+            onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+            onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          });
+        })();
+        return;
+      }
       case "file.print":
+        // Help's Print Preview prints what the Page Setup dialog authored, including the bands, so
+        // the print-dated subject is resolved at the moment the sheet comes out.
+        refreshPrintedBandDate();
         window.print();
         return;
       case "help.documentation":
@@ -2802,33 +3117,20 @@ function renderApp(
         void redoLayout();
         return;
       case "edit.find-next": {
-        // Help v26 documents Edit > Find Next (Alt+E, N and F3) as repeating the
-        // last Find. CUBI's Find is the activity-table filter, so the repeat steps
-        // the selection to the next row of the same result set and wraps at the
-        // end. With no activities loaded the row falls back to Find, which is what
-        // the user needs first.
-        const ids = visibleActivityIds();
-        if (!ids.length) {
-          pendingDesktopFocusSelector = "[data-activity-filter]";
-          activateWindow("schedule");
-          return;
-        }
-        const at = state.selectedActivityId ? ids.indexOf(state.selectedActivityId) : -1;
-        const nextId = ids[(at + 1) % ids.length] ?? ids[0] ?? null;
-        if (!nextId) return;
-        pendingDesktopFocusSelector = `#cp-activity-grid tbody tr[data-activity-id="${nextId}"]`;
-        renderApp(container, {
-          ...state,
-          selectedActivityId: nextId,
-          selectedActivityIds: [nextId],
-          selectionAnchorId: nextId,
-        }, persistence);
-        focusActivityRow(container, nextId);
+        // Help v26 pages.txt:3026-3029 and 5070-5073: Find Next "Finds the next occurrence of the
+        // search criteria you previously entered in the Find dialog box", bound to F3 and Alt+E, N.
+        // The remembered criteria wrap through workspace-find.ts, so the step works with the dialog
+        // closed. When this window has no remembered Find — or its rows no longer match — Help's
+        // Find dialog box is the honest answer, and that is what the command opens.
+        if (repeatWorkspaceFind(state.activeMenu)) return;
+        openFindDialog();
         return;
       }
       case "edit.find":
-        pendingDesktopFocusSelector = "[data-activity-filter]";
-        activateWindow("schedule");
+        // Help's window column for Find is `All` and the sentence says "the active window", so the
+        // dialog searches whichever window the user is standing in. The command no longer moves the
+        // operator to the Activities table to search there.
+        openFindDialog();
         return;
       case "edit.replace": {
         // Help v26 pages.txt:3030-3032: Replace takes the text found in the search results and
@@ -3376,6 +3678,36 @@ function renderApp(
         if (name && name.trim()) void saveLayoutAs(name.trim());
         return;
       }
+      case "view.tracking-layouts": {
+        // Help v26 Ch.8, printed "Page 2 of 31": "Choose Enterprise, Tracking, then choose View,
+        // Layout, Open" (docs/reference/help/engineering-v26/pages.txt). This is the server's
+        // tracking-layout register — the documents under
+        // /p6/tracking-layouts — not the CUBI activity-layout chooser above, which saves a
+        // presentation snapshot in the layout document. The window's own /catalogue read decides
+        // which kinds and availability rows it offers, `canRecord` only disables writes the
+        // project's own privilege gate would refuse, and the "Another User" directory is passed as
+        // a loader because /administration/users is an admin route: a tracker reads the register
+        // without reading the directory, and the window then shares by id. Closing needs no
+        // workspace re-read: the register stores layout documents and touches no activity row.
+        mountWorkspaceTrackingLayoutsDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          // Help p.3 words the availability choice as "All Users, the Current User, or Another
+          // User"; the register stores the id, so the frame is told which account that is.
+          currentUserId: activeWorkspaceUserId,
+          fields: state.p6FieldRegistry?.fields ?? [],
+          users: async () => {
+            const view = await loadUsers(
+              new FetchApiTransport(window.location.origin),
+              state.context,
+            );
+            return view.ok ? view.data.users : [];
+          },
+        });
+        return;
+      }
       case "view.zoom-in":
       case "view.zoom-out": {
         const order: WorkspaceState["ganttScale"][] = ["year", "quarter", "month", "week", "day"];
@@ -3523,6 +3855,64 @@ function renderApp(
         });
         return;
       }
+      case "tools.update-progress": {
+        // Help v26 Ch.14 (printed "Page 181 of 187"): Update Progress is a dialog of its own on
+        // the open project — a New Data Date field, the three "Update Progress For" rules, and
+        // the recalculation switch — and its Apply "changes Current Data date to the New Data
+        // Date you specify" (printed "Page 182 of 187"). So the window takes this project's
+        // context and the layout's selection, and reads every date, label and count from
+        // /p6/update-progress rather than guessing them here. `canRecord` mirrors the Admin >
+        // Project "Apply Actuals" box (G57530-01, chunk 489) that both writes bind to; the server
+        // stays the authority. A run rewrites activity rows and moves the data date, so the
+        // workspace is re-read when the run is applied and again when the dialog closes.
+        mountWorkspaceUpdateProgressDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          selectedActivityIds: selectedActivityIdList(state),
+          projectName: activeProjectLabel(state.context.project_id),
+          onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.issue-navigation": {
+        // Help v26 Ch.6 "Use the issue navigator" (pages.txt:16700-16701, footer Page 43 of 61) and the
+        // window reference (pages.txt:32776-32789, footer Page 92 of 187): one window lists the open
+        // issues of the projects the session can reach,
+        // the user selects a row, and the window's buttons "display the selected issue's details" in
+        // the window that owns them — in that issue's own project. So the read is
+        // /api/p6/issue-navigator, which decides per project what was scanned and what it could not
+        // read; nothing here re-derives which issues count as open. A row in another project runs the
+        // same canonical switch the project tab strip performs, and the destination register is told
+        // which record to land on, because Help's jump is to the issue and not to the window.
+        mountWorkspaceIssueNavigatorDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          projects: currentBootstrap?.openableProjects() ?? [],
+          onJump: (target, row) => {
+            const menu: WorkspaceMenuKey = target === "issues"
+              ? "issues"
+              : target === "wbs" ? "wbs" : "schedule";
+            const sameProject = row.project_id === state.context.project_id;
+            if (target === "issues") requestIssueReveal(row.project_id, row.issue.issueId);
+            if (!sameProject) {
+              switchProjectTab(row.project_id, menu);
+              return;
+            }
+            activateWindow(menu);
+            if (target === "issues") return;
+            // Inside the open project the shell can resolve the row the issue points at, the same
+            // way Find does; across projects the destination window opens and the user selects it.
+            revealFindHit(menu, target === "wbs"
+              ? { key: `wbs:${row.issue.wbsId}`, label: row.issue.wbsId ?? "", detail: row.issue.issueId }
+              : { key: `activity:${row.issue.activityId}`, label: row.issue.activityId ?? "", detail: row.issue.issueId });
+          },
+        });
+        return;
+      }
       case "tools.global-change": {
         // Help v26 Ch.11: Tools > Global Change opens the specification register. The
         // register's own /catalogue response decides which fields and operators the window
@@ -3571,6 +3961,24 @@ function renderApp(
     layout: layoutDisplayName(state.p6Layout, state.locale),
     filter: state.activityFilter.trim() || t("All Activities", "همهٔ فعالیت‌ها"),
   };
+  // CB-30: the stored paper contract and the printed bands. The contract is what currentPageSetup
+  // reads and the dialog writes; the band nodes are written here because only this pass holds the
+  // values they print. A subject the session has not resolved is left empty, so the sheet says
+  // nothing rather than the placeholder the chrome shows.
+  const pageSetup = currentPageSetup(state.context.project_id);
+  const bandText = (value: string | null | undefined): string => {
+    const text = (value ?? "").trim();
+    return text === "—" ? "" : text;
+  };
+  applyPrintedBands(pageSetup, {
+    "project-name": bandText(chromeProject.name),
+    "project-id": bandText(state.context.project_id),
+    "layout-name": bandText(chromeProject.layout),
+    "data-date": bandText(projectDataDate),
+    "baseline-name": bandText(chromeProject.baseline),
+    "user-name": bandText(activeWorkspaceUserId),
+    "printed-date": printedDateValue(),
+  });
   const chromeLayout = {
     groupBy: state.activityGroupBy,
     ganttScale: state.ganttScale,
@@ -3657,8 +4065,11 @@ function renderApp(
       const endRepaint = beginWorkspaceRepaint(workspace);
       renderApp(container, next, persistence);
       const publishPreference = async (): Promise<void> => {
-        if (next.p6Layout && next.p6FieldRegistry) {
-          const base = next.p6Layout;
+        // Read the layout when the write actually runs, not when the Apply was clicked: by then an
+        // earlier Apply's revision has landed, so this one appends instead of clashing with it.
+        const current = currentWorkspaceState ?? next;
+        if (current.p6Layout && current.p6FieldRegistry) {
+          const base = current.p6Layout;
           const bumped: LayoutDefinition = {
             ...base,
             revision: base.revision + 1,
@@ -3668,13 +4079,13 @@ function renderApp(
               presentationUpdatedAt: visualPreferences.updatedAt,
             },
           };
-          await commitLayout(setP6Presentation(next, next.p6FieldRegistry, bumped));
+          await commitLayout(setP6Presentation(current, current.p6FieldRegistry, bumped));
         }
         // A render before or during the write can already have started the
         // revision refetch; its repaint belongs to the same apply.
         await pendingLayoutRevisionRepaint;
       };
-      void publishPreference().finally(endRepaint);
+      void queueLayoutPublish(publishPreference).finally(endRepaint);
       return;
     }
     if (next !== state) renderApp(container, next, persistence);
@@ -3828,6 +4239,186 @@ function renderApp(
       ? { ...currentReportWizardState(), draft, catalogue: loaded.catalogue, reports: loaded.reports, busy: false, error: null, preview: reportWizardDefinitionPreview(draft, { ...wizard, catalogue: loaded.catalogue }) }
       : { ...currentReportWizardState(), draft, busy: false, error: loaded.error, preview: reportWizardDefinitionPreview(draft, wizard) };
     reportWizardReopen();
+  };
+
+  /**
+   * Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and 161
+   * of 187; procedures pages.txt:22913-22918 and 22922-22927). The rows are the two stored
+   * layout registers, read when the dialog opens — `activityPublishRows` over
+   * /p6/layouts/{project,user}/activity, `trackingPublishRows` over the /p6/tracking-layouts
+   * list, whose own row shape carries the name and the kind Help calls Display Type.
+   *
+   * Select produces Help's published layout as far as this deployment can: one snapshot
+   * document per chosen layout, whose columns are the ones the stored layout defines and
+   * whose body is the project's activity rows read through them, offered through the
+   * browser's own download. Help's "specify a location and type a filename" step cannot
+   * exist in a page, which is the DOCUMENTED DIVERGENCE recorded against K104/K105 rather
+   * than a claim that a web site was written. Sorting the Display Type column reorders the
+   * display and issues no request at all.
+   */
+  const publishLayoutsDialogName = (kind: PublishLayoutKind): "publish-activity-layouts" | "publish-tracking-layouts" =>
+    kind === "activity" ? "publish-activity-layouts" : "publish-tracking-layouts";
+  const currentPublishLayouts = (kind: PublishLayoutKind): PublishLayoutsDialogState =>
+    (kind === "activity" ? publishActivityLayoutsState : publishTrackingLayoutsState)
+    ?? { kind, rows: [], draft: defaultPublishLayoutsDraft(), busy: false, error: null, written: [] };
+  const storePublishLayouts = (kind: PublishLayoutKind, next: PublishLayoutsDialogState): void => {
+    if (kind === "activity") publishActivityLayoutsState = next;
+    else publishTrackingLayoutsState = next;
+  };
+  const publishLayoutsReopen = (kind: PublishLayoutKind): void => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, publishLayoutsDialogName(kind), { notify: false });
+  };
+  const publishLayoutsFailure = (kind: PublishLayoutKind, code: string): string =>
+    translateWorkspaceUiText(
+      state.locale,
+      `${kind === "activity" ? "Activity" : "Tracking"} layout register read failed (${code})`,
+      `خواندن رجیستر چیدمان‌های ${kind === "activity" ? "فعالیت" : "رهگیری"} شکست خورد (${code})`,
+    );
+  /** The rows Help publishes: the full read model, never the filtered or collapsed grid. */
+  const publishSnapshotActivities = (): readonly WorkspaceActivityRow[] =>
+    currentWorkspaceState?.activities ?? state.activities ?? [];
+  const readPublishLayoutRows = async (kind: PublishLayoutKind): Promise<{ rows: readonly PublishLayoutRow[]; error: string | null }> => {
+    if (kind === "activity") {
+      const catalog = await loadLayoutCatalog(aiTransport, state.context, "activity");
+      return { rows: activityPublishRows(catalog, state.locale), error: null };
+    }
+    const listed = await listTrackingLayouts(aiTransport, state.context, { limit: TRACKING_LAYOUT_LIST_LIMIT_MAX });
+    if (!listed.ok) return { rows: [], error: publishLayoutsFailure(kind, listed.error.code) };
+    return { rows: trackingPublishRows(listed.data.layouts, state.locale), error: null };
+  };
+  const openPublishLayouts = async (kind: PublishLayoutKind): Promise<void> => {
+    const key = `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
+    if (publishLayoutsKey !== key) {
+      // A pick list belongs to the project whose registers it names; carrying it across
+      // the boundary would offer an id the new project's register does not hold.
+      publishLayoutsKey = key;
+      publishActivityLayoutsState = null;
+      publishTrackingLayoutsState = null;
+    }
+    const current = currentPublishLayouts(kind);
+    if (publishLayoutsLoading[kind]) {
+      publishLayoutsReopen(kind);
+      return;
+    }
+    publishLayoutsLoading[kind] = true;
+    storePublishLayouts(kind, { ...current, busy: true, error: null });
+    publishLayoutsReopen(kind);
+    try {
+      const read = await readPublishLayoutRows(kind);
+      storePublishLayouts(kind, {
+        ...currentPublishLayouts(kind),
+        rows: read.rows,
+        // Rows the register no longer holds are dropped from the picks, so the Select
+        // button can never name a layout the server does not have.
+        draft: { ...currentPublishLayouts(kind).draft, selected: currentPublishLayouts(kind).draft.selected.filter((id) => read.rows.some((row) => row.id === id)) },
+        busy: false,
+        error: read.error,
+      });
+    } finally {
+      publishLayoutsLoading[kind] = false;
+      publishLayoutsReopen(kind);
+    }
+  };
+  /**
+   * One snapshot document per picked layout. The activity register already carries the
+   * columns; a tracking list row does not (the service returns `as_entry`), so its stored
+   * document is opened here and each visible pane becomes a section of the file.
+   */
+  const publishLayoutsSelect = async (kind: PublishLayoutKind, selected: readonly string[]): Promise<void> => {
+    const current = currentPublishLayouts(kind);
+    const picked = current.rows.filter((row) => selected.includes(row.id));
+    if (!picked.length) {
+      storePublishLayouts(kind, { ...current, draft: { ...current.draft, selected }, busy: false, error: null });
+      publishLayoutsReopen(kind);
+      return;
+    }
+    storePublishLayouts(kind, { ...current, draft: { ...current.draft, selected }, busy: true, error: null });
+    publishLayoutsReopen(kind);
+    const activities = publishSnapshotActivities();
+    const projectLabel = activeProjectLabel(state.context.project_id);
+    const written: PublishLayoutWritten[] = [];
+    let failure: string | null = null;
+    try {
+      for (const row of picked) {
+        let sections: { title: string; columns: readonly PublishLayoutColumn[] }[];
+        let scopeLabel: string | null = null;
+        if (kind === "activity") {
+          sections = [{ title: translateWorkspaceUiText(state.locale, "Activities", "فعالیت‌ها"), columns: row.columns }];
+          scopeLabel = layoutScopeLabel(row.id as StoredLayoutScope, state.locale);
+        } else {
+          const opened = await openTrackingLayout(aiTransport, state.context, row.id);
+          if (!opened.ok) {
+            failure = publishLayoutsFailure(kind, opened.error.code);
+            continue;
+          }
+          sections = trackingLayoutSections(opened.data.layout, state.locale);
+          scopeLabel = layoutAvailabilityLabel(opened.data.layout.available_to, state.locale);
+        }
+        if (!sections.some((section) => section.columns.length)) {
+          failure = translateWorkspaceUiText(
+            state.locale,
+            `The layout "${row.name}" defines no visible columns, so nothing was written for it.`,
+            `چیدمان «${row.name}» هیچ ستون آشکاری تعریف نمی‌کند، بنابراین برای آن چیزی نوشته نشد.`,
+          );
+          continue;
+        }
+        const text = publishSnapshotDocument({ kind, row, sections, activities, projectLabel, locale: state.locale, scopeLabel });
+        const fileName = publishFileName(row.name);
+        offerPublishDownload(fileName, text);
+        written.push({
+          layoutId: row.id,
+          layoutName: row.name,
+          fileName,
+          byteSize: publishSnapshotByteSize(text),
+          rowCount: activities.length,
+          columnCount: sections.reduce((total, section) => total + section.columns.length, 0),
+        });
+      }
+    } finally {
+      storePublishLayouts(kind, {
+        ...currentPublishLayouts(kind),
+        busy: false,
+        error: failure,
+        written: written.length
+          ? [...currentPublishLayouts(kind).written, ...written].slice(-10)
+          : currentPublishLayouts(kind).written,
+      });
+      publishLayoutsReopen(kind);
+    }
+  };
+  const applyPublishLayouts = async (
+    kind: PublishLayoutKind,
+    action: PublishLayoutsAction,
+    payload: { selected: readonly string[] },
+  ): Promise<void> => {
+    if (action === "reload") {
+      await openPublishLayouts(kind);
+      return;
+    }
+    if (action === "select") {
+      await publishLayoutsSelect(kind, payload.selected);
+      return;
+    }
+    if (action === "toggle") {
+      // Help's tick is a display-state change only: nothing is fetched and nothing is
+      // written, and the reopened dialog is what enables Select for the layouts picked.
+      const current = currentPublishLayouts(kind);
+      storePublishLayouts(kind, { ...current, draft: { ...current.draft, selected: payload.selected }, busy: false, error: null });
+      publishLayoutsReopen(kind);
+      return;
+    }
+    // Help p.161: "To sort the display, click the Display Type column label." That is a
+    // display order over the rows already read; the stored layout is untouched, and the
+    // witness proves it by re-reading the register after the click.
+    const current = currentPublishLayouts(kind);
+    storePublishLayouts(kind, {
+      ...current,
+      draft: { selected: payload.selected, sort: nextPublishLayoutSort(current.draft.sort) },
+      busy: false,
+      error: null,
+    });
+    publishLayoutsReopen(kind);
   };
 
   /**
@@ -4099,6 +4690,109 @@ function renderApp(
         store({ busy: false, runError: error instanceof Error ? error.message : "LEVEL_RESOURCES_RUN_FAILED" });
       }
       return;
+    }
+  };
+  /**
+   * File > Select Project Portfolio host half (Help v26 Alt-F, L; the dialog sentence is
+   * pages.txt:2853-2862 and the procedure "Change the current portfolio" is pages.txt:6750-6759).
+   * Open reads the session's portfolio contract; OK stores the choice and then applies Help's own
+   * consequence in Help's order - the projects that are open close, and the Projects window
+   * re-renders from the register the server narrowed through that choice. The dialog never shows
+   * a portfolio the read did not return, and a stored preference is re-read from the server rather
+   * than echoed from what was clicked.
+   */
+  const portfolioReopen = (): void => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "select-portfolio", { notify: false });
+  };
+  const currentPortfolioState = (): PortfolioSelectionDialogState =>
+    portfolioState ?? {
+      selection: null,
+      draftKey: ALL_PORTFOLIO_KEY,
+      busy: false,
+      loaded: false,
+      error: null,
+    };
+  const openPortfolioPicker = async (): Promise<void> => {
+    if (portfolioLoading) {
+      portfolioReopen();
+      return;
+    }
+    portfolioLoading = true;
+    portfolioState = { ...currentPortfolioState(), busy: true, error: null };
+    portfolioReopen();
+    try {
+      const selection = await loadPortfolioSelection(aiTransport, state.context);
+      portfolioState = {
+        selection,
+        draftKey: portfolioDraftKey(selection, currentPortfolioState()),
+        busy: false,
+        loaded: true,
+        error: null,
+      };
+    } catch (error) {
+      portfolioState = {
+        ...currentPortfolioState(),
+        busy: false,
+        loaded: false,
+        error: error instanceof Error ? error.message : "PORTFOLIO_SELECTION_UNAVAILABLE",
+      };
+    } finally {
+      portfolioLoading = false;
+      portfolioReopen();
+    }
+  };
+  const applyPortfolioSelection = async (
+    action: "select" | "reload",
+    payload: { portfolioKey: string },
+  ): Promise<void> => {
+    const current = currentPortfolioState();
+    if (action === "reload") {
+      await openPortfolioPicker();
+      return;
+    }
+    if (!current.selection) {
+      portfolioReopen();
+      return;
+    }
+    if (!current.selection.persisted) {
+      portfolioState = { ...current, busy: false, error: "PORTFOLIO_STORE_UNAVAILABLE" };
+      portfolioReopen();
+      return;
+    }
+    if (payload.portfolioKey === current.selection.current) {
+      // Help closes the open projects as a consequence of opening a portfolio. Choosing the
+      // portfolio that is already current has no such consequence, so nothing is written and no
+      // project is closed - the dialog just reports the state it read.
+      portfolioReopen();
+      return;
+    }
+    portfolioState = { ...current, draftKey: payload.portfolioKey, busy: true, error: null };
+    portfolioReopen();
+    try {
+      const selection = await storePortfolioSelection(
+        aiTransport,
+        state.context,
+        payload.portfolioKey,
+      );
+      portfolioState = {
+        selection,
+        draftKey: selection.current,
+        busy: false,
+        loaded: true,
+        error: null,
+      };
+      // The Projects window renders the bootstrap's cached register, so it has to be re-read
+      // before the close-all render or the narrowing would be invisible.
+      await currentBootstrap?.refreshProjects();
+      runDesktopCommand("project.close-all");
+    } catch (error) {
+      portfolioState = {
+        ...currentPortfolioState(),
+        busy: false,
+        error: error instanceof Error ? error.message : "PORTFOLIO_SELECTION_STORE_FAILED",
+      };
+      portfolioReopen();
     }
   };
   /**
@@ -4394,7 +5088,8 @@ function renderApp(
       // Help p.66 Page Setup: the printed paper is a per-user, per-project choice.
       // Reading it here also re-applies the rules, so a restored session prints the
       // way the dialog last left it even when the user never opens it again.
-      pageSetup: currentPageSetup(state.context.project_id),
+      pageSetup,
+      pageSetupTab,
       // Tools > Check Schedule (Help p.34): the sheet is per user and project;
       // the report is this session's, produced by the real schedule engine.
       scheduleCheck: (() => {
@@ -4421,10 +5116,18 @@ function renderApp(
       // Tools > Level Resources: the catalogue contract and draft the host owns;
       // without this pass the dialog would forever show its loading state.
       levelResources: currentLevelResourcesState(),
+      // File > Select Project Portfolio: the session's portfolio rows and current choice,
+      // read by the host. Without this pass the dialog would forever show its loading state.
+      portfolio: currentPortfolioState(),
       // Tools > Summarize: the p6-summarize.v1 catalogue, the scope the fly-out chose
       // and the draft the host owns; without this pass the dialog would forever show
       // its loading state.
       summarize: currentSummarizeState(),
+      // Tools > Publish > Activity Layouts / Tracking Layouts: the two stored layout
+      // registers the host read, the picks and sort of the open display, and the snapshot
+      // files this session wrote. Without this pass the dialogs show their loading state.
+      publishActivityLayouts: currentPublishLayouts("activity"),
+      publishTrackingLayouts: currentPublishLayouts("tracking"),
     },
     {
       onWindowOpen: activateWindow,
@@ -4436,11 +5139,19 @@ function renderApp(
       onLayoutOptions: applyLayoutOptions,
       // Page Setup is browser-local too: store the paper contract, write the @page
       // rules the print pass reads, then re-render so the dialog reopens with the
-      // values the user just applied.
-      onPageSetup: (setup) => {
+      // values the user just applied. Help p.111 "Apply: Click to see your selections
+      // without closing this dialog box" adds one more step: the rules are re-applied
+      // after this render, because a fit-to-pages number measured before the surface was
+      // rebuilt measures the page the user has just changed.
+      // The reopen belongs to Apply alone. The shell closes the dialog before it notifies for every
+      // other button, so reopening here undid OK: the press applied the contract and the dialog was
+      // on screen again in the same tick, which is why OK looked ineffective.
+      onPageSetup: (setup, tab, keepOpen) => {
+        pageSetupTab = tab ?? pageSetupTab;
         storePageSetup(state.context.project_id, setup);
         renderAppPreservingDrafts(container, state, persistence);
-        openDesktopDialog(desktopHost, "page-setup");
+        applyPageSetup(setup);
+        if (keepOpen) openDesktopDialog(desktopHost, "page-setup");
       },
       /**
        * Tools > Check Schedule. "run" saves the sheet, runs the authoritative
@@ -4528,7 +5239,12 @@ function renderApp(
         if (name === "report-groups") void openReportGroups();
         if (name === "report-batches") void openReportBatches();
         if (name === "level-resources") void openLevelResources();
+        if (name === "select-portfolio") void openPortfolioPicker();
         if (name === "summarize") void openSummarize();
+        // Tools > Publish > Activity Layouts / Tracking Layouts read their own register on
+        // open, so the dialog never renders a layout the stored contract does not hold.
+        if (name === "publish-activity-layouts") void openPublishLayouts("activity");
+        if (name === "publish-tracking-layouts") void openPublishLayouts("tracking");
         // publish-announcement is static: the announcement dialog has no fetch.
       },
       onReportWizard: (action, payload) => {
@@ -4543,8 +5259,14 @@ function renderApp(
       onLevelResources: (action, payload) => {
         void applyLevelResources(action, payload);
       },
+      onPortfolio: (action, payload) => {
+        void applyPortfolioSelection(action, payload);
+      },
       onSummarize: (action, payload) => {
         void applySummarize(action, payload);
+      },
+      onPublishLayouts: (kind, action, payload) => {
+        void applyPublishLayouts(kind, action, payload);
       },
       onHome: goWorkspaceHome,
       // Rebinding is a browser-local preference: persist it, then re-render so
@@ -4656,18 +5378,24 @@ function renderApp(
 
   const saveCurrentLayout = async (name?: string): Promise<void> => {
     if (!state.p6Layout || !state.p6FieldRegistry) return;
-    const base = state.p6Layout;
-    const bumped = withGroupSortMetadata({
-      ...base,
-      revision: base.revision + 1,
-      metadata: {
-        ...(base.metadata ?? {}),
-        ...(name ? { layoutName: name } : {}),
-        presentation: visualPreferences.presentation,
-        presentationUpdatedAt: visualPreferences.updatedAt,
-      },
-    }, state.activityGroupBy, state.activitySortLevels, Date.now(), state.activityGroupLevels);
-    const saved = await commitLayout(setP6Presentation(state, state.p6FieldRegistry, bumped));
+    const saved = await queueLayoutPublish(async () => {
+      // Same reason as the preference apply: the base has to be the revision this page holds when the
+      // write runs, so a Save pressed right after a dialog Apply appends rather than clashes.
+      const current = currentWorkspaceState ?? state;
+      if (!current.p6Layout || !current.p6FieldRegistry) return null;
+      const base = current.p6Layout;
+      const bumped = withGroupSortMetadata({
+        ...base,
+        revision: base.revision + 1,
+        metadata: {
+          ...(base.metadata ?? {}),
+          ...(name ? { layoutName: name } : {}),
+          presentation: visualPreferences.presentation,
+          presentationUpdatedAt: visualPreferences.updatedAt,
+        },
+      }, current.activityGroupBy, current.activitySortLevels, Date.now(), current.activityGroupLevels);
+      return commitLayout(setP6Presentation(current, current.p6FieldRegistry, bumped));
+    });
     if (saved) {
       layoutPreviewBase = null;
       layoutPreviewScope = null;
@@ -4909,11 +5637,16 @@ function renderApp(
   };
 
   const mutateLayout = (mutate: () => WorkspaceState): void => {
-    try {
-      void commitLayout(mutate());
-    } catch (error) {
-      void reportLayoutFailure(error);
-    }
+    void queueLayoutPublish(async () => {
+      try {
+        return await commitLayout(mutate());
+      } catch (error) {
+        // Queued work cannot reach the caller's try block, so the failure the caller used to report
+        // synchronously is reported here instead.
+        await reportLayoutFailure(error);
+        return null;
+      }
+    });
   };
 
   /**
@@ -5057,6 +5790,8 @@ function renderApp(
     openWindows: getOpenWindows(),
     presentation: visualPreferences.presentation,
     dataDate: projectDataDate,
+    // CB-31: the Options tab's print stamps come from the stored Page Setup.
+    pageSetup: currentPageSetup(state.context.project_id),
     activityDurationDefault: activeActivityDurationDefaultFor(state.context.project_id),
     toolbarConfig: toolbarWorkspace,
     onToolbarConfigChange: saveToolbarConfig,
@@ -5456,6 +6191,9 @@ function renderApp(
             wbs_id: string | null;
             duration_type?: string;
             cost_account_id?: string | null;
+            suspend_date?: string | null;
+            resume_date?: string | null;
+            primary_resource_id?: string | null;
             record_revision: number;
           };
         }>(`/api/projects/${encodeURIComponent(state.context.project_id)}/p6/activities/${encodeURIComponent(activityId)}`, state.context);
@@ -5558,6 +6296,64 @@ function renderApp(
         costAccountSelect.value = activity.cost_account_id ?? "";
         costAccountLabel.append(costAccountSelect);
         form.append(costAccountLabel);
+        // RES-006: Ch. 5 printed pages 25-26 of 68 (PDF 219-220) set the Primary Resource
+        // on the activity's own General tab, and Ch. 14 printed page 153 of 187 (PDF 674)
+        // lists "the ID of each resource in your
+        // organization", so the editor offers register entries and never free text. The
+        // stored id is kept selectable even when the register read failed or the resource
+        // is inactive, so opening the editor cannot silently drop the reference; the
+        // empty choice is the symmetric clear the route already implements.
+        const primaryResourceLabel = document.createElement("label");
+        primaryResourceLabel.append(document.createTextNode(t("Primary resource", "منبع اصلی") + " "));
+        const primaryResourceSelect = document.createElement("select");
+        primaryResourceSelect.name = "primary_resource_id";
+        const storedPrimaryResource = activity.primary_resource_id ?? "";
+        const noResourceOption = document.createElement("option");
+        noResourceOption.value = "";
+        noResourceOption.textContent = t("No primary resource", "بدون منبع اصلی");
+        primaryResourceSelect.append(noResourceOption);
+        const dictionaryChoices = activeResourceDictionaryProjectId === state.context.project_id
+          ? buildResourceChoices(activeResourceDictionary, storedPrimaryResource)
+          : (storedPrimaryResource ? [{ resourceId: storedPrimaryResource, label: storedPrimaryResource, isActive: false }] : []);
+        for (const choice of dictionaryChoices) {
+          const option = document.createElement("option");
+          option.value = choice.resourceId;
+          option.textContent = choice.isActive
+            ? choice.label
+            : `${choice.label} — ${t("unavailable", "در دسترس نیست")}`;
+          option.selected = choice.resourceId === storedPrimaryResource;
+          primaryResourceSelect.append(option);
+        }
+        primaryResourceSelect.value = storedPrimaryResource;
+        primaryResourceLabel.append(primaryResourceSelect);
+        form.append(primaryResourceLabel);
+        if (activeResourceDictionaryProjectId === state.context.project_id && activeResourceDictionaryError) {
+          const notice = document.createElement("p");
+          notice.dataset.activityResourceNotice = "true";
+          notice.setAttribute("role", "status");
+          notice.textContent = `${t("Stored resources could not be read", "خواندن منابع ذخیره‌شده ناموفق بود")} (${activeResourceDictionaryError})`;
+          form.append(notice);
+        }
+        // Help Ch. 6 *Updating Projects* > *Suspend or resume an activity's progress*,
+        // printed page 16 of 61 (PDF page 278): "In the Status tab, enter a Suspend
+        // date. When the activity resumes, enter a Resume date." The inputs are
+        // optional -- Help makes the pair a modifier on an activity that already has
+        // an actual start -- and an empty one is sent as an explicit null, because the
+        // route preserves an omitted key and clears a null one.
+        const addDateInput = (name: string, labelText: string, value: string | null | undefined) => {
+          const label = document.createElement("label");
+          label.append(document.createTextNode(labelText + " "));
+          const input = document.createElement("input");
+          input.name = name;
+          input.type = "date";
+          input.required = false;
+          input.value = value ? value.slice(0, 10) : "";
+          label.append(input);
+          form.append(label);
+          return input;
+        };
+        const suspendInput = addDateInput("suspend_date", t("Suspend date", "تاریخ توقف"), activity.suspend_date);
+        const resumeInput = addDateInput("resume_date", t("Resume date", "تاریخ ازسرگیری"), activity.resume_date);
         const save = document.createElement("button");
         save.type = "submit";
         save.textContent = t("Save changes", "ذخیره تغییرات");
@@ -5574,7 +6370,7 @@ function renderApp(
           try {
             if (!aiTransport.patch) throw new Error("PATCH_TRANSPORT_UNAVAILABLE");
             const updated = await aiTransport.patch<
-              { contract_version: string; expected_revision: number; name: string; duration_value: number; duration_unit: string; wbs_id: string; duration_type: string; cost_account_id: string | null },
+              { contract_version: string; expected_revision: number; name: string; duration_value: number; duration_unit: string; wbs_id: string; duration_type: string; cost_account_id: string | null; suspend_date: string | null; resume_date: string | null; primary_resource_id: string | null },
               { activity: { activity_id: string } }
             >(`/api/projects/${encodeURIComponent(state.context.project_id)}/p6/activities/${encodeURIComponent(activity.activity_id)}`, {
               contract_version: "p6-activity-master-api.v1",
@@ -5585,6 +6381,9 @@ function renderApp(
               wbs_id: wbsId,
               duration_type: durationTypeSelect.value,
               cost_account_id: costAccountSelect.value || null,
+              suspend_date: suspendInput.value || null,
+              resume_date: resumeInput.value || null,
+              primary_resource_id: primaryResourceSelect.value || null,
             }, state.context);
             if (!updated.ok) throw new Error(updated.error.code);
             // The edit is committed; the refreshed grid must not resurrect the
@@ -6291,6 +7090,32 @@ async function loadActiveCostAccounts(
 }
 
 /**
+ * Reads the project's resource master once per opened project so the activity
+ * editor's Primary Resource choices come from the register. A failure is kept as
+ * an error code and the editor still shows the stored id: the read model's rule is
+ * that an unavailable field is reported, not estimated.
+ */
+async function loadActiveResourceDictionary(
+  container: HTMLElement,
+  context: ProjectContext,
+): Promise<void> {
+  const projectId = context.project_id;
+  if (activeResourceDictionaryProjectId === projectId || activeResourceDictionaryInflight.has(projectId)) return;
+  activeResourceDictionaryInflight.add(projectId);
+  try {
+    const result = await loadResourceDictionary(new FetchApiTransport(window.location.origin), context);
+    const current = currentWorkspaceState;
+    if (!current || current.context.project_id !== projectId) return;
+    activeResourceDictionary = result.ok ? result.data : [];
+    activeResourceDictionaryError = result.ok ? null : result.error.code;
+    activeResourceDictionaryProjectId = projectId;
+    renderAppPreservingDrafts(container, current);
+  } finally {
+    activeResourceDictionaryInflight.delete(projectId);
+  }
+}
+
+/**
  * Reads the Data Date once per opened project from the schedule settings the
  * server owns. A missing or failed read leaves the Gantt without a Data Date
  * line instead of inventing a project reference date.
@@ -6596,6 +7421,11 @@ function renderBootstrapState(
       activeCostAccounts = [];
       activeCostAccountsProjectId = null;
     }
+    if (activeResourceDictionaryProjectId !== state.context.project_id) {
+      activeResourceDictionary = [];
+      activeResourceDictionaryProjectId = null;
+      activeResourceDictionaryError = null;
+    }
     if (activeProjectDataDateProjectId !== state.context.project_id) {
       activeProjectDataDate = null;
       activeProjectDataDateProjectId = null;
@@ -6628,6 +7458,7 @@ function renderBootstrapState(
     renderApp(container, applyRememberedMenu(state.workspace));
     void loadActiveProjectSummary(container, bootstrap, state.context.project_id);
     void loadActiveCostAccounts(container, bootstrap, state.context.project_id);
+    void loadActiveResourceDictionary(container, state.context);
     void loadActiveProjectDataDate(container, state.context);
     void loadActiveActivityDurationDefault(container, state.context);
     void loadActiveProjectBaseline(container, state.context);

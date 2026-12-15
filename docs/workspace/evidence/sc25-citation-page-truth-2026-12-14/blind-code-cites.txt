@@ -1,0 +1,332 @@
+SC-25 work list for the next citation unit: code-file cites the checker cannot pair with a corpus sentence.
+A row is blind in the sense that the checker reads its page token, finds no phrase to pair with it, and a wrong
+page there would not redden any gate. Anchoring one means putting `at <corpus line>` on the same physical line
+as the cite, which is anchor_for's contract and what SC-25 did for the fifteen sites pass 2 measures here: fourteen
+of them in scenario_merge.py, scenario_api.py and scenario-merge-dialog.ts carry a band now, and the fifteenth is an
+operator-visible refusal string that carries one by design.
+Rows whose line begins inside a string literal are marked with an asterisk: there the page reaches a refusal
+clause, a dialog label, or a test's expected text, so the band belongs in the comment above, not in the string.
+
+tree: this working copy, after SC-25. scanned files 34 | rows 507 | skipped mentions 46 | code-file blind cites 275
+files with blind cites: 22
+
+src/construction_pm/scenario_merge.py  (53)
+  l19    NO-QUOTE       cites p.21   | * **Selection** (p.21-22, p.113). Check boxes exist "for activity rows" (p.21) and
+  l19    NO-QUOTE       cites p.113  | * **Selection** (p.21-22, p.113). Check boxes exist "for activity rows" (p.21) and
+  l19    NO-QUOTE       cites p.21   | * **Selection** (p.21-22, p.113). Check boxes exist "for activity rows" (p.21) and
+  l25    NO-QUOTE       cites p.21   | * **Refusals** (p.21 note, p.25 FAQ). The merge needs project-superuser access to
+  l25    NO-QUOTE       cites p.25   | * **Refusals** (p.21 note, p.25 FAQ). The merge needs project-superuser access to
+  l34    NO-QUOTE       cites p.25   | process failed" plus a log (p.25), not a half-applied project (DEC-008).
+  l35    NO-QUOTE       cites p.22   | * **Prior to merging** (p.22, p.113). ``Create a copy of the source project as a
+  l35    NO-QUOTE       cites p.113  | * **Prior to merging** (p.22, p.113). ``Create a copy of the source project as a
+  l40    NO-QUOTE       cites p.113  | * **After merging** (pp.22-23, p.113-114). ``Keep reflection`` is the supported outcome.
+  l52    NOT-IN-CORPUS  cites p.21   | * **Identity changes** (p.21 note). A changed Activity ID yields a *new* record in the
+  l136   NOT-IN-CORPUS  cites p.25   | # p.25's hide rules for the *Merge Reflection into Source Project* entry. They are menu
+  l144   NOT-IN-CORPUS  cites p.22   | # The "After merging" radio group (p.22, p.113-114).
+  l144   NOT-IN-CORPUS  cites p.113  | # The "After merging" radio group (p.22, p.113-114).
+  l195   NOT-IN-CORPUS  cites p.113  | # Help p.113 names the element kinds a merge never deletes from the source. They are
+  l203   NOT-IN-CORPUS  cites p.113 *| "elements have to be deleted from the source by hand (G57535-02 p.113)"
+  l207   NOT-IN-CORPUS  cites p.21  *| "change is displayed but not merged (G57535-02 p.21, p.112)"
+  l207   NOT-IN-CORPUS  cites p.112 *| "change is displayed but not merged (G57535-02 p.21, p.112)"
+  l210   NOT-IN-CORPUS  cites p.25  *| "a Duplicate Record is not resolved automatically by a merge (G57535-02 p.25)"
+  l340   NO-QUOTE       cites p.25   | # failure happens" — which is what p.25 describes. A deployment that keeps its
+  l431   NOT-IN-CORPUS  cites p.21   | # p.21: "If there are any changes to merge, the system responds by
+  l529   NO-QUOTE       cites p.25   | p.25 lists five reasons the *Merge Reflection into Source Project* entry is
+  l545   NO-QUOTE       cites p.25   | # Three of p.25's five hide reasons are this row's own state. The other two name
+  l691   NOT-IN-CORPUS  cites p.24  *| "clause": "G57535-02 p.24: disabled without access to create projects within the EPS node",
+  l696   NOT-IN-CORPUS  cites p.25  *| "clause": "G57535-02 p.25: disabled when the source and/or reflection is opened in Exclusive mode by ano
+  l763   NOT-IN-CORPUS  cites p.21  *| "source project (G57535-02 p.21, p.25)",
+  l763   NOT-IN-CORPUS  cites p.25  *| "source project (G57535-02 p.21, p.25)",
+  l785   NO-QUOTE       cites p.25   | # Any holder blocks a merge, including the actor's own session (p.25).
+  l818   NOT-IN-CORPUS  cites p.21  *| "opened in Exclusive mode by another user, to merge (G57535-02 p.21, p.25)",
+  l818   NOT-IN-CORPUS  cites p.25  *| "opened in Exclusive mode by another user, to merge (G57535-02 p.21, p.25)",
+  l1078  NO-QUOTE       cites p.22   | # p.22 of 61: "By default, if there are any activities with changes, all
+  l1233  NO-QUOTE       cites p.22   | Returns ``(requested, name_override, currency_override)``. Help p.22 gives the box
+  l1280  NOT-IN-CORPUS  cites p.22  *| "(G57535-02 p.22); the merge cannot be rolled back through this service",
+  l1300  NOT-IN-CORPUS  cites p.22  *| "(G57535-02 p.22)",
+  l1315  NOT-IN-CORPUS  cites p.22   | with ``- Bx`` appended, x incremented (p.22), so the name is derived from the
+  l1328  NOT-IN-CORPUS  cites p.22  *| "(G57535-02 p.22); the merge cannot be rolled back through this service",
+  l1350  NOT-IN-CORPUS  cites p.22   | f"{source.project_id} (G57535-02 p.22)"
+  l1462  NO-QUOTE       cites p.25   | # p.25 notifies of the log file's location, so the refusal the caller
+  l1635  NOT-IN-CORPUS  cites p.22  *| "(G57535-02 p.22, DEC-003)",
+  l1681  NO-QUOTE       cites p.25  *| """Journal a rolled-back attempt, write p.25's log, then let the caller see it.
+  l1722  NO-QUOTE       cites p.25   | # The journal answers "what was attempted"; p.25 promises the operator a file
+  l1748  NO-QUOTE       cites p.25  *| """Append the failed attempt to ``prmReflectionMerge.log`` (G57535-02 p.25).
+  l1752  NO-QUOTE       cites p.25   | descriptor is returned to the caller because p.25 also requires *notifying of
+  l1768  NOT-IN-CORPUS  cites p.25   | f"prmReflectionMerge.log - reflection merge failure (G57535-02 p.25)",
+  l1825  NO-QUOTE       cites p.19   | The copy gives the root its own id (p.19), so the same activity slot has two
+  l1973  NOT-IN-CORPUS  cites p.113  | # to the source afterwards", and a relationship removal is not on Help p.113's
+  l1985  NOT-IN-CORPUS  cites p.113 *| "project: a merge does not delete them (G57535-02 p.113)."
+  l1990  NOT-IN-CORPUS  cites p.22  *| "rollback copy in the source project (G57535-02 p.22)."
+  l1993  NOT-IN-CORPUS  cites p.22  *| "rollback copy in the source project (G57535-02 p.22)."
+  l2016  NOT-IN-CORPUS  cites p.23  *| "(G57535-02 p.23)."
+  l2021  NOT-IN-CORPUS  cites p.113 *| "leaves them in place (G57535-02 p.113)."
+  l2128  NO-QUOTE       cites p.112  | (G57535-02 printed p.112-113; CMP-01 §29 asks the same disclosure in the report).
+  l2130  NO-QUOTE       cites p.113  | Three of the four statuses p.113 of 187 names describe a whole record rather than a
+  l2159  NO-QUOTE       cites p.25   | # p.25: "Scheduling related date fields are not shown in the preview
+
+tests/test_scenario_merge.py  (31)
+  l1     NO-QUOTE       cites p.21  *| """Merging a reflection into its source: the Merge Changes button of Help p.21-22.
+  l6     NO-QUOTE       cites p.21   | anchored in Help G57535-02: printed p.21-22 of 61 (the procedure and its notes),
+  l7     NO-QUOTE       cites p.112  | printed p.112-114 of 187 (the Preview Changes to Project dialog reference) and printed
+  l8     NO-QUOTE       cites p.25   | p.25 of 61 (the reflection FAQ). Where the Help cannot be honoured at all the test
+  l270   NO-QUOTE       cites p.21   | # ------------------------------------------------------------- selection (p.21-22)
+  l327   NO-QUOTE       cites p.113 *| """p.113 keeps Clear All to mark a few boxes afterwards. A merge with nothing
+  l356   NOT-IN-CORPUS  cites p.21  *| """p.21 gives check boxes to activity rows only, so a reflection whose only edit is
+  l394   NOT-IN-CORPUS  cites p.21   | # ------------------------------------------------------- refusal states (p.21, p.25)
+  l394   NOT-IN-CORPUS  cites p.25   | # ------------------------------------------------------- refusal states (p.21, p.25)
+  l398   NOT-IN-CORPUS  cites p.21  *| """p.21: the dialog only appears "if there are any changes to merge"."""
+  l540   NO-QUOTE       cites p.113 *| """p.113 protects activities, WBS elements and the other named elements from a merge
+  l555   NOT-IN-CORPUS  cites p.113 *| """p.113: "merging will not necessarily remove items from the source project ... you
+  l615   NOT-IN-CORPUS  cites p.21  *| """p.21: after changing A1000 to A1005 in the reflection, "the source project now
+  l660   NO-QUOTE       cites p.21   | changes have no check box (p.21), so the refusal names what to create."""
+  l723   NO-QUOTE       cites p.22   | # --------------------------------------------------- prior to / after merging (p.22)
+  l911   NOT-IN-CORPUS  cites p.23   | assert "G57535-02 p.23" in sentences[0], (label, sentences)
+  l912   NOT-IN-CORPUS  cites p.22   | assert all("p.22" not in note for note in sentences), (label, sentences)
+  l924   NOT-IN-CORPUS  cites p.113  | p.113's "you will have to manually delete them from the source project" is only an
+  l942   NOT-IN-CORPUS  cites p.113  | assert "p.113" in result["next_actions"][1], result
+  l978   NOT-IN-CORPUS  cites p.25  *| """p.25 answers a failed merge with "the merge process failed" plus a log, not a
+  l1099  NO-QUOTE       cites p.113  | # ------------------------------------- whole-record rows in the grid (p.113 of 187)
+  l1103  NO-QUOTE       cites p.113 *| """p.113: the Status column can say *Added*. An added activity carries no field
+  l1126  NO-QUOTE       cites p.113 *| """p.113's third status, and the reason it cannot be applied: the merge leaves the source
+  l1208  NO-QUOTE       cites p.25  *| """p.25 hides *Merge Reflection into Source Project* for a project with no source
+  l1231  NO-QUOTE       cites p.24   | # The create half of p.24 is the account's own authority; a project admin has it.
+  l1316  NO-QUOTE       cites p.24   | # p.24's create rule is CUBI's account rule, read from the same policy the create
+  l1343  NOT-IN-CORPUS  cites p.24   | # p.24, the merge halves p.25, and the two hide shapes both pages list are cited to
+  l1343  NOT-IN-CORPUS  cites p.25   | # p.24, the merge halves p.25, and the two hide shapes both pages list are cited to
+  l1346  NOT-IN-CORPUS  cites p.24   | assert clauses["MENU_CREATE_EPS_NODE_SCOPE"].startswith("G57535-02 p.24:")
+  l1347  NOT-IN-CORPUS  cites p.25   | assert clauses["MENU_DISABLE_EXCLUSIVE_OPEN"].startswith("G57535-02 p.25:")
+  l1355  NO-QUOTE       cites p.25  *| """p.25: a failed merge answers with the message *and* the ``prmReflectionMerge.log``
+
+tests/test_scenario_http_routes.py  (22)
+  l4     NO-QUOTE       cites p.21   | Reflection into Source Project*, which opens the dialog (printed p.21-22 of 61 and
+  l5     NO-QUOTE       cites p.112  | p.112-114 of 187). Those are the routes under test here, served by
+  l12    NO-QUOTE       cites p.19   | routes (printed p.19-20 of 61 — the Create Reflection command and the source's
+  l156   NOT-IN-CORPUS  cites p.19   | # Creation travels over the real route (p.19-20), so every merge test below also
+  l219   NOT-IN-CORPUS  cites p.24  *| """The dialog labels two projects; p.24 hides the command unless the link exists."""
+  l239   NO-QUOTE       cites p.25   | The route is a read: it must answer both row shapes p.25 describes, change nothing,
+  l276   NOT-IN-CORPUS  cites p.25   | # p.25 gives for a row that is not a reflection.
+  l387   NO-QUOTE       cites p.19  *| """p.19-20: Create Reflection copies the schedule; the source lists its reflections.
+  l389   NO-QUOTE       cites p.24   | The FAQ allows several reflections per source (p.24), so the list names every
+  l447   NOT-IN-CORPUS  cites p.19   | # The source itself can never become its own reflection (p.19: it is a copy).
+  l493   NOT-IN-CORPUS  cites p.21  *| """p.21 previews before it merges: the grid, the plan, and no source change."""
+  l527   NO-QUOTE       cites p.112  | # Help's four dialog columns, named as the reference names them (p.112-113).
+  l536   NOT-IN-CORPUS  cites p.25   | # p.25: scheduling date fields stay out of the grid; the apply lists them by name.
+  l550   NO-QUOTE       cites p.23  *| """G57535-02 printed p.23 says why the Keep reflection box matters for risk data, and the
+  l569   NO-QUOTE       cites p.23   | assert "p.23" in note, note
+  l575   NOT-IN-CORPUS  cites p.25  *| """Apply writes through the P6 boundaries; the journal is the merge log (p.25)."""
+  l626   NOT-IN-CORPUS  cites p.22   | # the journal row it wrote carries the same pair. A citation that drifts back to p.22
+  l629   NOT-IN-CORPUS  cites p.23   | assert any("G57535-02 p.23" in note for note in applied["next_actions"]), applied
+  l630   NOT-IN-CORPUS  cites p.22   | assert all("p.22" not in note for note in applied["next_actions"]), applied
+  l647   NOT-IN-CORPUS  cites p.21  *| """p.21/p.25 need a project superuser; Invariant 1 keeps the owner un-narrowed."""
+  l647   NOT-IN-CORPUS  cites p.25  *| """p.21/p.25 need a project superuser; Invariant 1 keeps the owner un-narrowed."""
+  l1074  NO-QUOTE       cites p.88  *| """p.88's Note over the deployed composition: a grant refusal, in words, at 403.
+
+apps/web/src/scenario-merge-dialog.ts  (19)
+  l2     NO-QUOTE       cites p.21   | * The *Preview Changes to Project* dialog (Help G57535-02, printed p.21-22 of 61
+  l3     NO-QUOTE       cites p.112  | * and p.112-114 of 187) — Line 2 scenario wiring.
+  l87    NO-QUOTE       cites p.112  | /** The activities whose Merge check box the dialog may mark (p.112-113). */
+  l253   NO-QUOTE       cites p.88   | * p.88's Note, in the page's own words: the reflection exists, but it never became
+  l344   NO-QUOTE       cites p.25   | // p.25 does not let a failed merge end as a bare sentence: the notification carries the
+  l351   NO-QUOTE       cites p.25   | * p.25: "If the merge fails, P6 displays a message and writes prmReflectionMerge.log in
+  l432   NO-QUOTE       cites p.23   | * applied answer itself — what was written and where — and the rest is p.23's
+  l449   NO-QUOTE       cites p.25   | * The sentence a disabled register menu item carries (Help v26 p.25: the entry is
+  l525   NO-QUOTE       cites p.113  | /** p.113 Display menu items, and the reason a disabled one is disabled. */
+  l721   NO-QUOTE       cites p.20   | * What the grid is showing right now: the node state from p.20 step 4, whether the p.113
+  l721   NO-QUOTE       cites p.113  | * What the grid is showing right now: the node state from p.20 step 4, whether the p.113
+  l769   NO-QUOTE       cites p.113  | * p.113's Display menu, in the order the reference names it: copy, select all, find, find next,
+  l939   NOT-IN-CORPUS  cites p.113  | /** The p.113 Display state: which nodes are collapsed, whether the menu is open, what find is running. 
+  l1018  NO-QUOTE       cites p.20   | /** p.20 step 5-7: the report is previewed as its own document, and that document is what prints. */
+  l1046  NOT-IN-CORPUS  cites p.114  | /** p.114 "Outputs the report to an HTML file and location you specify". */
+  l1171  NOT-IN-CORPUS  cites p.20   | // p.20 step 4, and the same set feeds the report: this click is the printout's layout.
+  l1229  NO-QUOTE       cites p.20   | // Re-banding changes the nodes themselves, so the collapsed set cannot survive it; p.20
+  l1257  NOT-IN-CORPUS  cites p.114  | /** p.114's controls, as they act on this code base: print, HTML output, magnify/reduce, close. */
+  l1273  NO-QUOTE       cites p.20   | // p.20 step 5: "Right click anywhere inside the grid and choose Print Preview from the context
+
+apps/web/e2e/projects-scenario-e2e.mjs  (18)
+  l18    NO-QUOTE       cites p.22   | * Prior-to-merging baseline box ticked (it arrives unticked, Help p.22), Merge
+  l90    NO-QUOTE       cites p.24   | // that order has already moved once: SC-13's Source Project column (p.24 of 61) went
+  l398   NO-QUOTE       cites p.20   | // The print-preview surface is a document of its own (p.20 step 6 prints the preview, not the
+  l444   NO-QUOTE       cites p.113  | /** Clicks one command of the Display menu, which is the surface Help p.113 names. */
+  l713   NOT-IN-CORPUS  cites p.22   | `Help p.22 marks every mergeable activity by default: ${JSON.stringify(initial.marks)}`);
+  l719   NOT-IN-CORPUS  cites p.113  | // Help p.113 renders the pair as "Display: Reflection Differences": the span
+  l886   NOT-IN-CORPUS  cites p.22   | // Help p.22: the box is offered, unticked, and the naming rule is stated.
+  l937   NOT-IN-CORPUS  cites p.22   | assert(String(created.notes ?? "").includes(secondId) && String(created.notes ?? "").includes("p.22"),
+  l975   NO-QUOTE       cites p.25   | // SC-13's menu states (p.25's disabled shapes, merged in 6ce5e8c65) changed how this
+  l1213  NOT-IN-CORPUS  cites p.113  | // Help G57535-02 printed p.113 of 187 lists *Added* among the four statuses the Preview
+  l1214  NOT-IN-CORPUS  cites p.22   | // Changes dialog can show, and p.22 says every changed activity's check box is marked by
+  l1289  NO-QUOTE       cites p.22   | `p.22 marks every changed activity by default: ${JSON.stringify(addedRow)}`);
+  l1361  NOT-IN-CORPUS  cites p.113  | // The third of Help p.113's four statuses. It describes a record the source project still
+  l1631  NO-QUOTE       cites p.20   | // Print preview is not copy's question. p.20 steps 3-5 collapse the nodes that must not
+  l1644  NOT-IN-CORPUS  cites p.20   | // p.20 step 5 reaches the same menu by right-clicking inside the grid, at the cursor.
+  l1806  NO-QUOTE       cites p.113  | // The commands live in the menu over the grid (p.113), and the menu markup only exists while it
+  l1840  NO-QUOTE       cites p.114  | // p.114's HTML output. The blob and the file name the product handed the browser are the
+  l1870  NOT-IN-CORPUS  cites p.114  | // p.114's magnify/reduce pair, measured on the same document.
+
+tests/test_scenario_diff.py  (17)
+  l10    NO-QUOTE       cites p.20   | changes to be merged* (printed p.20-21 of 61), the *Preview Changes to Project
+  l11    NO-QUOTE       cites p.113  | dialog box* reference (printed p.113 of 187) and its FAQ (printed p.25).
+  l11    NO-QUOTE       cites p.25   | dialog box* reference (printed p.113 of 187) and its FAQ (printed p.25).
+  l253   NOT-IN-CORPUS  cites p.113 *| """Help p.113: Status, Field, Value before merging, Value after merging."""
+  l299   NOT-IN-CORPUS  cites p.25  *| """Help p.25: scheduling-related dates are hidden from the preview."""
+  l317   NOT-IN-CORPUS  cites p.25   | assert "G57535-02 p.25" in planned["note"]
+  l318   NOT-IN-CORPUS  cites p.25   | # Recorded, so the merge step can still apply them (p.25: "may be updated
+  l386   NO-QUOTE       cites p.113 *| """Help p.113 gives two causes; the pinned revision decides which one is said.
+  l411   NOT-IN-CORPUS  cites p.113  | assert "G57535-02 p.113" in row["note"]
+  l497   NO-QUOTE       cites p.113 *| """Help p.113: Duplicate Record appears when two rows carry the same identity.
+  l619   NOT-IN-CORPUS  cites p.21   | grouping has (Help p.21 of 61, p.113 of 187), so the subject-area view
+  l619   NOT-IN-CORPUS  cites p.113  | grouping has (Help p.21 of 61, p.113 of 187), so the subject-area view
+  l647   NOT-IN-CORPUS  cites p.113  | # it; the WBS rename keeps its own band (Help p.113 of 187), and a
+  l817   NO-QUOTE       cites p.23  *| """G57535-02 printed p.23 answers two questions in the same bullet.
+  l834   NO-QUOTE       cites p.23   | assert "p.23" in note
+  l835   NO-QUOTE       cites p.22   | assert "p.22" not in note
+  l914   NO-QUOTE       cites p.20   | Help p.20 puts the *Preview Changes to Project* dialog in the same workflow as
+
+apps/web/src/scenario-difference-report.ts  (17)
+  l19    NO-QUOTE       cites p.20   | * `@page { size … ; margin … }` — the only page rule a browser honours — and p.20 step 6
+  l24    NO-QUOTE       cites p.114  | * DOCUMENTED DIVERGENCE (p.114, "Print Preview dialog box"): the reference surface also
+  l61    NOT-IN-CORPUS  cites p.113  | * One band of the difference grid: everything grouped under an Activity ID (p.113
+  l62    NOT-IN-CORPUS  cites p.113  | * "The Activity ID appears as a band") or under a subject area (p.113 "Shows all changes
+  l124   NO-QUOTE       cites p.113  | /** p.113 "collapse all": every band node in the current grouping. */
+  l129   NO-QUOTE       cites p.113  | /** p.113 "expand all". */
+  l153   NO-QUOTE       cites p.112  | /** p.112-113: the row is listed but the plan will not apply it. */
+  l195   NO-QUOTE       cites p.20   | * with the node state from p.20 step 4 applied. Nothing here knows about HTML or the
+  l287   NO-QUOTE       cites p.113  | * p.113 "copy": the tab-delimited text the grid puts on the clipboard. The leading Group
+  l337   NO-QUOTE       cites p.113  | * p.113 "find": every visible cell that contains the needle, in document order,
+  l357   NO-QUOTE       cites p.113  | * p.113 "find next": advance one match, wrapping at the end so the control keeps working
+  l395   NO-QUOTE       cites p.112  | /** p.112-113: the scheduling fields the merge may still move, though they are not listed. */
+  l404   NO-QUOTE       cites p.114  | /** The named gap from p.114, said on the surface it applies to rather than hidden in code. */
+  l523   NO-QUOTE       cites p.20   | * application is already using (p.20 step 6 points at one page-setup contract, not two), and
+  l579   NOT-IN-CORPUS  cites p.114  | /** p.114 "Outputs the report to an HTML file and location you specify". */
+  l691   NO-QUOTE       cites p.114  | * p.114 magnify/reduce. The preview scales the sheet it shows; clamped so a run of clicks
+  l702   NO-QUOTE       cites p.114  | * The Print Preview surface (p.114: "Use the Print Preview dialog box to preview the selected
+
+src/construction_pm/scenario_diff.py  (15)
+  l6     NO-QUOTE       cites p.20   | report* / *Preview changes to be merged* (printed p.20-21 of 61) and the
+  l7     NO-QUOTE       cites p.113  | *Preview Changes to Project dialog box* reference (printed p.113 of 187)
+  l112   NOT-IN-CORPUS  cites p.23   | # G57535-02 printed p.23, not p.22: the Keep/Delete check boxes are p.22 (corpus
+  l112   NOT-IN-CORPUS  cites p.22   | # G57535-02 printed p.23, not p.22: the Keep/Delete check boxes are p.22 (corpus
+  l112   NOT-IN-CORPUS  cites p.22   | # G57535-02 printed p.23, not p.22: the Keep/Delete check boxes are p.22 (corpus
+  l116   NOT-IN-CORPUS  cites p.23  *| "record survives only while the reflection is kept (G57535-02 p.23)"
+  l128   NO-QUOTE       cites p.25   | # Help p.25: scheduling-related date fields are recorded but not displayed.
+  l253   NO-QUOTE       cites p.22   | Help p.21 gives check boxes to activity rows (corpus 15492-15493) and p.22
+  l254   NO-QUOTE       cites p.25   | marks every changed one by default (15508-15509), while p.25 says a duplicate
+  l275   NO-QUOTE       cites p.25   | # Help p.25: a duplicate is not resolved automatically by a merge, so
+  l363   NOT-IN-CORPUS  cites p.25  *| "updated when changes are merged (G57535-02 p.25)"
+  l681   NO-QUOTE       cites p.113  | # Help p.113 gives two causes for a *Not in Reflection* row: deleted from
+  l691   NOT-IN-CORPUS  cites p.113 *| "copied (G57535-02 p.113)"
+  l1017  NOT-IN-CORPUS  cites p.25  *| "automatically (G57535-02 p.25)"
+  l1119  NOT-IN-CORPUS  cites p.25  *| "— update the resources in the source project manually (G57535-02 p.25)"
+
+apps/web/src/scenario-api.ts  (15)
+  l5     NO-QUOTE       cites p.19   | * p.19-20 of 61) and the *Preview Changes to Project* dialog (p.21-22 of 61 and
+  l5     NO-QUOTE       cites p.21   | * p.19-20 of 61) and the *Preview Changes to Project* dialog (p.21-22 of 61 and
+  l6     NO-QUOTE       cites p.112  | * p.112-114 of 187). Every response is shape-checked before it reaches a caller,
+  l68    NO-QUOTE       cites p.112  | /** One grid line of the *Preview Changes to Project* dialog (p.112-113). */
+  l143   NO-QUOTE       cites p.25   | * menu reasons, never HTTP statuses: `hidden_reason` names the row shape p.25 hides the
+  l185   NOT-IN-CORPUS  cites p.24   | * One register row's Source Project answer (Help G57535-02 p.24).
+  l206   NO-QUOTE       cites p.24   | /** Reflections whose stored source no longer resolves for this session (p.24's delete rule). */
+  l620   NO-QUOTE       cites p.19   | /** p.19-20: every reflection of one source project this session may read. */
+  l631   NO-QUOTE       cites p.19   | /** p.19-20: the Create Reflection command, including its Copy Baselines answer. */
+  l647   NO-QUOTE       cites p.24   | /** p.24: the stored source link for one reflection, or the 404 refusal. */
+  l673   NO-QUOTE       cites p.24   | * p.24: the Source Project field for a page of register rows, in one read.
+  l698   NO-QUOTE       cites p.21   | /** p.21/p.112: preview the grid; the server writes nothing in this call. */
+  l698   NO-QUOTE       cites p.112  | /** p.21/p.112: preview the grid; the server writes nothing in this call. */
+  l710   NO-QUOTE       cites p.22   | /** p.22: apply the marked changes; run_id pins the grid the user saw. */
+  l722   NO-QUOTE       cites p.24   | /** p.24: the merge log for one reflection, oldest first. */
+
+src/construction_pm/http/scenario_routes.py  (14)
+  l4     NO-QUOTE       cites p.19   | in the Projects view context menu (printed p.19-20 of 61, with the Copy Baselines
+  l6     NO-QUOTE       cites p.21   | which opens the *Preview Changes to Project* dialog (printed p.21-22 of 61 and
+  l7     NO-QUOTE       cites p.112  | p.112-114 of 187). This module serves both under ``/api/projects/{id}/scenario*``:
+  l11    NO-QUOTE       cites p.24   | (printed p.24 of 61) — sits under ``/api/scenario`` because a page of rows has no
+  l39    NO-QUOTE       cites p.113  | # Help p.113 names the element kinds a merge never deletes; the transport only needs
+  l43    NO-QUOTE       cites p.19   | # Help p.19-20: the Copy Baselines dialog answers before the copy is made. The
+  l76    NOT-IN-CORPUS  cites p.88   | # p.88's Note refused the what-if mark: a grant problem the session can ask an
+  l159   NO-QUOTE       cites p.24   | # because the column answers a page of rows at once (p.24).
+  l182   NO-QUOTE       cites p.24   | # Project column (p.24). A pure read like menu-state: nothing is audited,
+  l199   NOT-IN-CORPUS  cites p.24   | # stored link is not a reflection, and p.24 hides the menu for it.
+  l206   NOT-IN-CORPUS  cites p.19   | # p.19-20: the source-scoped half of the journey. The list feeds the
+  l246   NO-QUOTE       cites p.25   | # p.25's hide/disable rules are read here so the register states the same
+  l295   NOT-IN-CORPUS  cites p.19  *| """Shape-check the Create Reflection dialog's inputs (p.19-20)."""
+  l384   NO-QUOTE       cites p.25   | # from SC-12 on, the ``prmReflectionMerge.log`` location p.25 promises to notify -
+
+apps/web/src/scenario-merge-dialog.test.ts  (14)
+  l114   NOT-IN-CORPUS  cites p.22   | test("p.22 default: every mergeable activity check box is marked", () => {
+  l243   NOT-IN-CORPUS  cites p.88   | test("p.88's Note reads as the grant refusal it is, in both locales (G57535-02 p.88 of 93)", () => {
+  l243   NOT-IN-CORPUS  cites p.88   | test("p.88's Note reads as the grant refusal it is, in both locales (G57535-02 p.88 of 93)", () => {
+  l382   NO-QUOTE       cites p.113  | // SC-11: the p.113 Display menu is the same seven commands in the reference's order, and the
+  l392   NOT-IN-CORPUS  cites p.113  | test("Display menu carries p.113's seven operations in the reference order", () => {
+  l447   NOT-IN-CORPUS  cites p.25   | test("a failed merge notice names the location of prmReflectionMerge.log (p.25)", () => {
+  l459   NOT-IN-CORPUS  cites p.25   | // p.25 promises a *message* that the merge process failed, before it promises the file.
+  l529   NOT-IN-CORPUS  cites p.23   | next_actions: ["Open and schedule the source project after merging changes (G57535-02 p.23)."],
+  l550   NOT-IN-CORPUS  cites p.23  *| "Open and schedule the source project after merging changes (G57535-02 p.23).",
+  l551   NOT-IN-CORPUS  cites p.113 *| "Delete the listed records from the source project manually; a merge leaves them in place (G57535-02 p.1
+  l563   NOT-IN-CORPUS  cites p.99   | next_actions: ["Do the thing a newer service invented (G57535-02 p.99)."],
+  l567   NOT-IN-CORPUS  cites p.99  *| "Do the thing a newer service invented (G57535-02 p.99).",
+  l574   NOT-IN-CORPUS  cites p.23   | next_actions: ["Open and schedule the source project after merging changes (G57535-02 p.23)."],
+  l578   NOT-IN-CORPUS  cites p.23  *| "Open and schedule the source project after merging changes (G57535-02 p.23).",
+
+tests/test_scenario_identity_fields.py  (8)
+  l1     NO-QUOTE       cites p.21  *| """SC-20: Help p.21's identity-field clause, taken field by field.
+  l80    NOT-IN-CORPUS  cites p.21  *| """p.21 names Cost Account among the fields whose edit "will result in new entries being added to the
+  l117   NO-QUOTE       cites p.21   | new id into the source. This is the mechanism behind p.21's A1000/A1005 example."""
+  l122   NO-QUOTE       cites p.21   | # Every other p.21 field is absent from the mergeable column set of an activity row.
+  l128   NOT-IN-CORPUS  cites p.21  *| """p.21's Resource ID, Role ID and Price/Unit key assignment and expense rows. The Scenario Service neve
+  l173   NO-QUOTE       cites p.21  *| """p.21 also names Project ID. ``project_id`` is a volume field of the reflection's own identity, so a
+  l200   NO-QUOTE       cites p.21   | # ...while the identity field p.21 names is never offered as a change.
+  l212   NO-QUOTE       cites p.21   | reason those three clauses of p.21 have no reflection-side surface in CUBI."""
+
+apps/web/src/scenario-difference-report.test.ts  (7)
+  l157   NOT-IN-CORPUS  cites p.113  | test("p.113 Activity banding vs Subject Area banding both reach the report", () => {
+  l165   NOT-IN-CORPUS  cites p.20   | test("p.20 step 4: a collapsed node hides its rows from the printout, not from the counts", () => {
+  l189   NOT-IN-CORPUS  cites p.113  | test("p.113 copy: tab-delimited, banded, and without cell breaks", () => {
+  l211   NOT-IN-CORPUS  cites p.113  | test("p.113 find/find next: case-insensitive, visible only, wrapping, and blank is not a search", () => 
+  l297   NOT-IN-CORPUS  cites p.20   | test("p.20 step 4 on paper: the collapsed band prints its node line and none of its rows", () => {
+  l322   NOT-IN-CORPUS  cites p.114  | test("p.114 output: the file name is safe and the preview carries the document, the controls and the nam
+  l338   NOT-IN-CORPUS  cites p.114  | test("p.114 magnify/reduce stay inside a usable range", () => {
+
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs  (6)
+  l5     NO-QUOTE       cites p.25   | * G57535-02 printed p.25 of 61 lists five reasons the *Merge Reflection into Source
+  l20    NO-QUOTE       cites p.25   | * before this unit's wiring; this file exists because that probe cannot see the p.25
+  l90    NO-QUOTE       cites p.24   | // that order has already moved once: SC-13's Source Project column (p.24 of 61) went
+  l297   NOT-IN-CORPUS  cites p.25   | // The p.25 merge-failure notification (``prmReflectionMerge.log`` and its location in
+  l300   NO-QUOTE       cites p.25   | // p.25's clause covers a merge that began and rolled back. It is pinned instead by
+  l334   NOT-IN-CORPUS  cites p.25   | // p.25's first hide reason: an ordinary project is not a reflection, so the merge
+
+src/construction_pm/scenario_api.py  (4)
+  l8     NO-QUOTE       cites p.19   | with source project*; pdf pages 281-284 of 647, printed p.19-22 of 61). This
+  l347   NO-QUOTE       cites p.68   | # (G57530-01 p.68) governs it: the lifecycle service's refusal is
+  l588   NO-QUOTE       cites p.19   | (p.19-20); a shared reference build is listed apart from the personal
+  l686   NOT-IN-CORPUS  cites p.88  *| """Answer p.88's Note as the refusal it is, not as a broken write.
+
+tests/test_scenario_source_links.py  (4)
+  l1     NO-QUOTE       cites p.24  *| """SC-13: the three open printed-p.24 clauses, read the way the clause states them.
+  l50    NOT-IN-CORPUS  cites p.24  *| """Two reflections of one source, which p.24 explicitly allows."""
+  l227   NOT-IN-CORPUS  cites p.24  *| """p.24's create procedure: "assigning it to the appropriate OBS."
+  l271   NO-QUOTE       cites p.24   | so p.24's sentence is read again instead of quietly becoming unenforced.
+
+tests/test_scenario_service.py  (3)
+  l571   NO-QUOTE       cites p.20  *| """Help p.20 of 61: the Copy column of the Copy Baselines dialog decides.
+  l766   NO-QUOTE       cites p.88   | Splitting p.88's Note out is only correct if nothing that was a failure before
+  l839   NO-QUOTE       cites p.68   | G57530-01 p.68 (v26 p.488) makes "Add Projects" the box that decides project
+
+apps/web/src/scenario-api.test.ts  (3)
+  l331   NOT-IN-CORPUS  cites p.23   | // SC-18 adds `next_action_keys` to the v1 answer (G57535-02 printed p.23 of 61). It is
+  l399   NOT-IN-CORPUS  cites p.25   | clause: "G57535-02 p.25: disabled when the source is opened in Exclusive mode by another user",
+  l442   NO-QUOTE       cites p.24   | * One page of register rows as the service answers them (Help v26 p.24, SC-13): the
+
+tests/e2e_baseline_inactivation_witness.py  (2)
+  l12    NOT-IN-CORPUS  cites p.61   | Delete). It never names an Inactivate button; §8 p.61 gives the privilege that
+  l189   NO-QUOTE       cites p.61   | Help §8 p.61 names Add/Edit/Delete Categories as the privilege. The
+
+src/construction_pm/scenario_repository.py  (1)
+  l5     NOT-IN-CORPUS  cites p.19  *| "About reflection projects", printed p.19-22 of 61; pdf pages 281-284 of 647).
+
+tests/test_scenario_merge_concurrency.py  (1)
+  l46    NOT-IN-CORPUS  cites p.21   | # "no changes to merge" refusal (p.21), so it is an honest outcome, not a defect.
+
+apps/web/e2e/activities-v26-scenarios.mjs  (1)
+  l758   NOT-IN-CORPUS  cites p.85   | // Help v26 (p.85) binds F1 to the active window's Help topic; the shortcut
+
+string-literal rows in the list: 66 of 275

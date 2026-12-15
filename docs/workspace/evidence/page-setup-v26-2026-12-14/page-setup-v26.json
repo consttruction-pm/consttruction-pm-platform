@@ -1,0 +1,1379 @@
+{
+  "contract": "cubi-page-setup-v26.v2",
+  "baseUrl": "http://127.0.0.1:4216",
+  "gitHead": "f03b9526e42cfe76c160d11686a4d4c80c263b04",
+  "testedCodeSha": "f03b9526e42cfe76c160d11686a4d4c80c263b04",
+  "evidenceCommitSha": null,
+  "bundleFingerprint": "d7de0358376ca04e",
+  "bundleFiles": [
+    {
+      "name": "ai-workbench-entry.bundle.js",
+      "bytes": 557696,
+      "sha256": "23507da06e54af3636e91394e986a44c93f68f1decc8c7a30add1b7a6452abbf"
+    },
+    {
+      "name": "enterprise-entry.bundle.js",
+      "bytes": 500380,
+      "sha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1"
+    },
+    {
+      "name": "global-assistant-launcher.bundle.js",
+      "bytes": 594715,
+      "sha256": "7ed2464f5c3217948780b649e7a4b465cc0f5c8c299e4f35a2bc6b19ba29d646"
+    },
+    {
+      "name": "landing-entry.bundle.js",
+      "bytes": 514977,
+      "sha256": "56fe563387e85b50fb8391c937386bf008b3014893b587b840a335f36df2117c"
+    },
+    {
+      "name": "main.bundle.js",
+      "bytes": 5309984,
+      "sha256": "10e3684f7e6afd49ea30398ceb66d3a42d594d64a82842bc4b9ccab9999057cb"
+    }
+  ],
+  "servedBundles": [
+    {
+      "name": "ai-workbench-entry.bundle.js",
+      "diskSha256": "23507da06e54af3636e91394e986a44c93f68f1decc8c7a30add1b7a6452abbf",
+      "servedSha256": "23507da06e54af3636e91394e986a44c93f68f1decc8c7a30add1b7a6452abbf",
+      "matchesDisk": true
+    },
+    {
+      "name": "enterprise-entry.bundle.js",
+      "diskSha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1",
+      "servedSha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1",
+      "matchesDisk": true
+    },
+    {
+      "name": "global-assistant-launcher.bundle.js",
+      "diskSha256": "7ed2464f5c3217948780b649e7a4b465cc0f5c8c299e4f35a2bc6b19ba29d646",
+      "servedSha256": "7ed2464f5c3217948780b649e7a4b465cc0f5c8c299e4f35a2bc6b19ba29d646",
+      "matchesDisk": true
+    },
+    {
+      "name": "landing-entry.bundle.js",
+      "diskSha256": "56fe563387e85b50fb8391c937386bf008b3014893b587b840a335f36df2117c",
+      "servedSha256": "56fe563387e85b50fb8391c937386bf008b3014893b587b840a335f36df2117c",
+      "matchesDisk": true
+    },
+    {
+      "name": "main.bundle.js",
+      "diskSha256": "10e3684f7e6afd49ea30398ceb66d3a42d594d64a82842bc4b9ccab9999057cb",
+      "servedSha256": "10e3684f7e6afd49ea30398ceb66d3a42d594d64a82842bc4b9ccab9999057cb",
+      "matchesDisk": true
+    }
+  ],
+  "servedCss": {
+    "name": "styles.css",
+    "bytes": 526530,
+    "diskSha256": "51af8c337429ab17fd04ce926b5c8c04272e3b0d7f95880ec217360db2d13de0",
+    "servedSha256": "51af8c337429ab17fd04ce926b5c8c04272e3b0d7f95880ec217360db2d13de0",
+    "matchesDisk": true
+  },
+  "capturedAt": "2026-12-14T00:59:27.879Z",
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "File > Page Setup opens the tabbed dialog with the page it will print",
+      "status": "pass",
+      "at": "2026-12-14T00:59:37.695Z",
+      "observed": [
+        {
+          "style elements before opening": 1
+        }
+      ],
+      "tabs": [
+        "page",
+        "margins",
+        "header",
+        "footer"
+      ],
+      "contract": "A4 landscape · 10/10/10/10 mm · 100%",
+      "paper": [
+        "297 mm",
+        "210 mm"
+      ]
+    },
+    {
+      "id": "S2",
+      "name": "the Margins tab shows the sample without touching the print rules",
+      "status": "pass",
+      "at": "2026-12-14T00:59:42.000Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"margins\"] at": {
+            "x": 847,
+            "y": 169,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"margins\"]",
+            "matched": "[data-page-setup-tab=\"margins\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              153,
+              810,
+              75,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "tabField": "margins",
+      "sampleLabel": "297 mm × 210 mm · 277 mm × 190 mm",
+      "insets": {
+        "top": "4.76%",
+        "right": "3.37%",
+        "bottom": "4.76%",
+        "left": "3.37%"
+      }
+    },
+    {
+      "id": "S3",
+      "name": "Apply with a declared percent writes the zoom rule and keeps the dialog open",
+      "status": "pass",
+      "at": "2026-12-14T00:59:45.704Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"page\"] at": {
+            "x": 920,
+            "y": 141,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"page\"]",
+            "matched": "[data-page-setup-tab=\"page\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              125,
+              889,
+              62,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 671,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              655,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "css": "@media print {\n  @page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; }\n  .cp-p6 #workspace { zoom: 150%; }\n}",
+      "zoom": "150",
+      "basis": "declared",
+      "storedKeys": [
+        "cubi:workspace-page-setup:v1:preview-planner:preview-rps-01"
+      ]
+    },
+    {
+      "id": "S4",
+      "name": "a fit mode resolves against the measured page, twice, without compounding",
+      "status": "pass",
+      "at": "2026-12-14T00:59:51.914Z",
+      "observed": [
+        {
+          "surface measured while the page is at 150%": {
+            "widthPx": 1424,
+            "heightPx": 606
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 671,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              655,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "percent implied by paper, margins and measurement": 147.04
+        },
+        {
+          "surface measured after the fit rule was applied": {
+            "widthPx": 1424,
+            "heightPx": 606
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 671,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              655,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "resolved": "147.04",
+      "basis": "fit 2x2 over 1424x606px",
+      "surfaceFirst": {
+        "widthPx": 1424,
+        "heightPx": 606
+      },
+      "surfaceSecond": {
+        "widthPx": 1424,
+        "heightPx": 606
+      },
+      "expected": 147.04
+    },
+    {
+      "id": "S5",
+      "name": "the contract survives a real reload for this user and project",
+      "status": "pass",
+      "at": "2026-12-14T01:00:01.714Z",
+      "observed": [
+        {
+          "storage keys this run wrote": [
+            "preview-planner:preview-rps-01"
+          ]
+        }
+      ],
+      "keys": [
+        "preview-planner:preview-rps-01"
+      ],
+      "zoom": "147.04",
+      "basis": "fit 2x2 over 1424x606px",
+      "contract": "A4 landscape · 10/10/10/10 mm · fit 2x2"
+    },
+    {
+      "id": "S6",
+      "name": "Default returns every field to the shipped contract and drops the zoom rule",
+      "status": "pass",
+      "at": "2026-12-14T01:00:03.398Z",
+      "observed": [
+        {
+          "press [data-dialog-default] at": {
+            "x": 580,
+            "y": 671,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-dialog-default]",
+            "matched": "[data-dialog-default]",
+            "hiddenCandidates": 0,
+            "box": [
+              655,
+              540,
+              80,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "contract": "A4 landscape · 10/10/10/10 mm · 100%",
+      "css": "@media print {\n  @page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; }\n}"
+    },
+    {
+      "id": "S7",
+      "name": "the Margins numbers are the page the print pass gets",
+      "status": "pass",
+      "at": "2026-12-14T01:00:07.337Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"margins\"] at": {
+            "x": 847,
+            "y": 169,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"margins\"]",
+            "matched": "[data-page-setup-tab=\"margins\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              153,
+              810,
+              75,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [name=\"pageSetupAction\"][value=\"ok\"] | .cp-dialog-primary | [data-dialog-ok] at": {
+            "x": 770,
+            "y": 699,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] .cp-dialog-primary",
+            "matched": ".cp-dialog-primary",
+            "hiddenCandidates": 0,
+            "box": [
+              683,
+              743,
+              53,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "css": "@media print {\n  @page { size: A4 landscape; margin: 5mm 6mm 7mm 8mm; }\n}",
+      "sampleLabel": "297 mm × 210 mm · 283 mm × 198 mm",
+      "stored": {
+        "size": "A4",
+        "orientation": "landscape",
+        "scaling": {
+          "mode": "percent",
+          "percent": 100
+        },
+        "margins": {
+          "top": 5,
+          "right": 6,
+          "bottom": 7,
+          "left": 8
+        }
+      }
+    },
+    {
+      "id": "S8",
+      "name": "Cancel closes the dialog and leaves the applied page alone",
+      "status": "pass",
+      "at": "2026-12-14T01:00:09.672Z",
+      "observed": [
+        {
+          "press [data-page-setup-tab=\"margins\"] at": {
+            "x": 847,
+            "y": 141,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"margins\"]",
+            "matched": "[data-page-setup-tab=\"margins\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              125,
+              810,
+              75,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-dialog-cancel] at": {
+            "x": 714,
+            "y": 699,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-dialog-cancel]",
+            "matched": "[data-dialog-cancel]",
+            "hiddenCandidates": 0,
+            "box": [
+              683,
+              691,
+              47,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "before": "@media print {\n  @page { size: A4 landscape; margin: 5mm 6mm 7mm 8mm; }\n}",
+      "after": "@media print {\n  @page { size: A4 landscape; margin: 5mm 6mm 7mm 8mm; }\n}",
+      "storedTop": [
+        5
+      ]
+    },
+    {
+      "id": "S9",
+      "name": "a read that lands while the dialog is open does not rebuild it away, and a press held across it still clicks",
+      "status": "pass",
+      "at": "2026-12-14T01:00:37.001Z",
+      "observed": [
+        {
+          "dialog node stamped at ms after boot": 19853
+        },
+        {
+          "press [data-page-setup-tab=\"margins\"] at": {
+            "x": 847,
+            "y": 169,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"margins\"]",
+            "matched": "[data-page-setup-tab=\"margins\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              153,
+              810,
+              75,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "held press aims at": {
+            "x": 920,
+            "y": 141,
+            "box": [
+              889,
+              125,
+              62,
+              32
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "held press waited on the park": {
+            "waited": 0,
+            "pointerDownAt": 22476,
+            "deferred": 3,
+            "fetches": 17
+          }
+        },
+        {
+          "state while the button is held": {
+            "tag": "button still down, the read landed",
+            "open": true,
+            "sameNode": false,
+            "modal": true,
+            "pressedNodeLivesHere": true,
+            "pressedNodeConnected": true,
+            "heldConnected": false,
+            "tabField": "margins",
+            "panels": [
+              {
+                "id": "page",
+                "hidden": true
+              },
+              {
+                "id": "margins",
+                "hidden": false
+              },
+              {
+                "id": "header",
+                "hidden": true
+              },
+              {
+                "id": "footer",
+                "hidden": true
+              }
+            ],
+            "typedTop": "9",
+            "dataDateCell": "تاریخ داده: 2026-10-12",
+            "writes": 4,
+            "writeLog": [
+              {
+                "t": 18132,
+                "openBefore": false,
+                "destroysLive": false
+              },
+              {
+                "t": 18628,
+                "openBefore": false,
+                "destroysLive": false
+              },
+              {
+                "t": 21187,
+                "openBefore": true,
+                "destroysLive": true
+              },
+              {
+                "t": 21927,
+                "openBefore": true,
+                "destroysLive": true
+              }
+            ],
+            "pressDownAt": 22476,
+            "pointerUpAt": null,
+            "deferred": 3,
+            "flushed": 0,
+            "destructiveWrites": 2,
+            "fetchesWhileOpen": 18,
+            "lastUrl": "http://127.0.0.1:4216/api/projects/preview-rps-01/p6/resource-assignme",
+            "openedAt": 19853
+          }
+        },
+        {
+          "state after the release": {
+            "tag": "after the release",
+            "open": true,
+            "sameNode": false,
+            "modal": true,
+            "pressedNodeLivesHere": true,
+            "pressedNodeConnected": true,
+            "heldConnected": false,
+            "tabField": "page",
+            "panels": [
+              {
+                "id": "page",
+                "hidden": false
+              },
+              {
+                "id": "margins",
+                "hidden": true
+              },
+              {
+                "id": "header",
+                "hidden": true
+              },
+              {
+                "id": "footer",
+                "hidden": true
+              }
+            ],
+            "typedTop": "9",
+            "dataDateCell": "تاریخ داده: 2026-10-12",
+            "writes": 5,
+            "writeLog": [
+              {
+                "t": 18132,
+                "openBefore": false,
+                "destroysLive": false
+              },
+              {
+                "t": 18628,
+                "openBefore": false,
+                "destroysLive": false
+              },
+              {
+                "t": 21187,
+                "openBefore": true,
+                "destroysLive": true
+              },
+              {
+                "t": 21927,
+                "openBefore": true,
+                "destroysLive": true
+              },
+              {
+                "t": 24783,
+                "openBefore": true,
+                "destroysLive": true
+              }
+            ],
+            "pressDownAt": 22476,
+            "pointerUpAt": 24613,
+            "deferred": 4,
+            "flushed": 1,
+            "destructiveWrites": 3,
+            "fetchesWhileOpen": 23,
+            "lastUrl": "http://127.0.0.1:4216/api/projects/preview-rps-01/p6/schedule/settings",
+            "openedAt": 19853
+          }
+        },
+        {
+          "waited for the read's value to reach the status bar": {
+            "dataDateWaited": 0,
+            "cell": "تاریخ داده: 2026-10-12"
+          }
+        }
+      ],
+      "openedAt": 19853,
+      "writes": 5,
+      "pointerDownAt": 22476,
+      "pointerUpAt": 24613,
+      "waitedForPark": 0,
+      "deferredDuringHold": 3,
+      "flushedAfterRelease": 1,
+      "writesHeld": 0,
+      "writesAfterRelease": 1,
+      "destructiveWrites": 3,
+      "fetchesWhileOpen": 18,
+      "lastUrl": "http://127.0.0.1:4216/api/projects/preview-rps-01/p6/resource-assignme",
+      "sameNodeDuring": false,
+      "modalDuring": true,
+      "pressedNodeLivesHere": true,
+      "tabBeforeRelease": "margins",
+      "typedTopDuring": "9",
+      "tabAfterRelease": "page",
+      "typedTop": "9",
+      "dataDateCell": "تاریخ داده: 2026-10-12",
+      "dataDateWaitedMs": 0
+    },
+    {
+      "id": "S10",
+      "name": "the Header tab's controls and the Margins tab's distance write one printed band",
+      "status": "pass",
+      "at": "2026-12-14T01:00:45.301Z",
+      "observed": [
+        {
+          "status cells before the band scenarios": {
+            "waitedForSources": 0,
+            "cells": [
+              [
+                "پروژه:",
+                "Riverside Pump Station Upgrade"
+              ],
+              [
+                "تاریخ داده:",
+                "2026-10-12"
+              ],
+              [
+                "خط مبنا:",
+                "—"
+              ],
+              [
+                "کاربر:",
+                "—"
+              ],
+              [
+                "پایگاه داده:",
+                "پیش‌نمایش"
+              ],
+              [
+                "",
+                ""
+              ]
+            ]
+          }
+        },
+        {
+          "press [data-page-setup-tab=\"margins\"] at": {
+            "x": 847,
+            "y": 169,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"margins\"]",
+            "matched": "[data-page-setup-tab=\"margins\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              153,
+              810,
+              75,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-tab=\"header\"] at": {
+            "x": 769,
+            "y": 141,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"header\"]",
+            "matched": "[data-page-setup-tab=\"header\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              125,
+              733,
+              73,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "header tab as it opens": {
+            "readout": "prints nothing",
+            "include": [
+              "all-pages",
+              "first-page"
+            ],
+            "rows": [
+              [
+                "1",
+                false,
+                false
+              ],
+              [
+                "2",
+                true,
+                true
+              ],
+              [
+                "3",
+                true,
+                true
+              ]
+            ]
+          }
+        },
+        {
+          "header tab after authoring": {
+            "readout": "header · 3 sections · 2 printed · every page · 0.75\" · 6–25 mm from the top edge · crosses the top margin at 12 mm",
+            "subjects": "نام پروژه · تاریخ داده · — هیچ —",
+            "strip": {
+              "hidden": false,
+              "top": "2.86%",
+              "bottom": null,
+              "height": "9.05%",
+              "placement": "repeat",
+              "overlaps": "true"
+            }
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "applied rules": "@media print {\n  @page { size: A4 landscape; margin: 12mm 16mm 9mm 14mm; }\n  [data-cubi-print-band=\"header\"] { display: flex; position: fixed; top: 6mm; left: 14mm; right: 16mm; height: 0.75in; }\n}"
+        },
+        {
+          "the page's own values": {
+            "title": "Riverside Pump Station Upgrade",
+            "cells": [
+              {
+                "key": "پروژه:",
+                "value": "Riverside Pump Station Upgrade"
+              },
+              {
+                "key": "تاریخ داده:",
+                "value": "2026-10-12"
+              },
+              {
+                "key": "خط مبنا:",
+                "value": "—"
+              },
+              {
+                "key": "کاربر:",
+                "value": "—"
+              },
+              {
+                "key": "پایگاه داده:",
+                "value": "پیش‌نمایش"
+              },
+              {
+                "key": "",
+                "value": ""
+              }
+            ],
+            "documentDir": "rtl"
+          }
+        }
+      ],
+      "readout": "header · 3 sections · 2 printed · every page · 0.75\" · 6–25 mm from the top edge · crosses the top margin at 12 mm",
+      "rule": "@media print {\n  @page { size: A4 landscape; margin: 12mm 16mm 9mm 14mm; }\n  [data-cubi-print-band=\"header\"] { display: flex; position: fixed; top: 6mm; left: 14mm; right: 16mm; height: 0.75in; }\n}",
+      "sectionTexts": [
+        "Riverside Pump Station Upgrade",
+        "2026-10-12",
+        ""
+      ],
+      "storedHeader": {
+        "sections": 3,
+        "includeOn": "all-pages",
+        "heightIn": 0.75,
+        "subjects": [
+          "project-name",
+          "data-date",
+          "none"
+        ],
+        "dividerLines": true,
+        "offsetMm": 6
+      }
+    },
+    {
+      "id": "S11",
+      "name": "lowering the section count takes the extra sections off the printed band",
+      "status": "pass",
+      "at": "2026-12-14T01:00:49.692Z",
+      "observed": [
+        {
+          "sections back to two": [
+            [
+              "1",
+              false,
+              false
+            ],
+            [
+              "2",
+              false,
+              false
+            ],
+            [
+              "3",
+              true,
+              true
+            ]
+          ]
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "twoSections": [
+        "project-name",
+        "user-name"
+      ],
+      "threeSections": [
+        [
+          "project-name",
+          "Riverside Pump Station Upgrade"
+        ],
+        [
+          "user-name",
+          "preview-planner"
+        ],
+        [
+          "data-date",
+          "2026-10-12"
+        ]
+      ],
+      "css": true
+    },
+    {
+      "id": "S12",
+      "name": "Show Section Divider Lines draws the rule between sections and nothing else",
+      "status": "pass",
+      "at": "2026-12-14T01:00:55.095Z",
+      "observed": [
+        {
+          "three sections across the band": {
+            "widths": [
+              436,
+              437,
+              437
+            ],
+            "bandWidth": 1311,
+            "borders": [
+              0,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "dividers off": {
+            "attribute": "off",
+            "borders": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "widths": [
+        436,
+        437,
+        437
+      ],
+      "bordersOn": [
+        0,
+        1,
+        1
+      ],
+      "bordersOff": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "S13",
+      "name": "Include on All Pages repeats the band on every sheet of the printed document",
+      "status": "pass",
+      "at": "2026-12-14T01:01:07.425Z",
+      "observed": [
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "token the printed sheets are searched for": "2026-12-14"
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 627,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              611,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "control print": {
+            "sheets": 2,
+            "holding": {
+              "2026-12-14": 0
+            }
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "all-pages print": {
+            "sheets": 2,
+            "holding": [
+              0,
+              1
+            ],
+            "sha": "a8d7e3567054"
+          }
+        }
+      ],
+      "token": "2026-12-14",
+      "control": {
+        "name": "cb30-bands-cleared",
+        "pdf": "cb30-bands-cleared.pdf",
+        "sha256": "b20ce189d84d5c84be93c96d7ed21effc2939e77fd8bfd6304433a060296a8e8",
+        "bytes": 432279,
+        "sheetCount": 2,
+        "counts": {
+          "2026-12-14": 0
+        },
+        "sheetsHolding": {
+          "2026-12-14": []
+        }
+      },
+      "repeated": {
+        "name": "cb30-header-all-pages",
+        "pdf": "cb30-header-all-pages.pdf",
+        "sha256": "a8d7e35670545b1abcf51cce131bce758c7644ee3ec6c27b064147fae318038c",
+        "bytes": 438688,
+        "sheetCount": 2,
+        "counts": {
+          "2026-12-14": 2
+        },
+        "sheetsHolding": {
+          "2026-12-14": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "id": "S14",
+      "name": "a single-page band prints on exactly one sheet, the Header on the first and the Footer on the last",
+      "status": "pass",
+      "at": "2026-12-14T01:01:20.519Z",
+      "observed": [
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "first-page print": {
+            "sheets": 2,
+            "holding": [
+              0
+            ]
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 627,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              611,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "press [data-page-setup-tab=\"footer\"] at": {
+            "x": 698,
+            "y": 213,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-tab=\"footer\"]",
+            "matched": "[data-page-setup-tab=\"footer\"]",
+            "hiddenCandidates": 0,
+            "box": [
+              197,
+              668,
+              61,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "footer tab after authoring": {
+            "readout": "footer · 2 sections · 2 printed · last page · 0.5\" · 4–16.7 mm from the bottom edge · crosses the bottom margin at 9 mm",
+            "strip": {
+              "hidden": false,
+              "top": null,
+              "bottom": "92.05%",
+              "height": "6.05%",
+              "placement": "flow",
+              "overlaps": "true"
+            }
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 635,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              619,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        },
+        {
+          "last-page print": {
+            "sheets": 2,
+            "holding": [
+              1
+            ]
+          }
+        },
+        {
+          "press [data-page-setup-apply] at": {
+            "x": 655,
+            "y": 627,
+            "matchedSelector": "dialog[data-desktop-dialog=\"page-setup\"] [data-page-setup-apply]",
+            "matched": "[data-page-setup-apply]",
+            "hiddenCandidates": 0,
+            "box": [
+              611,
+              626,
+              59,
+              32
+            ],
+            "viewport": [
+              1424,
+              805
+            ],
+            "hit": "self"
+          }
+        }
+      ],
+      "first": {
+        "name": "cb30-header-first-page",
+        "pdf": "cb30-header-first-page.pdf",
+        "sha256": "534cff1ecbea4c1b08f2951298ca26c111ce7505b0c2b82b4fad31b8576fd1d1",
+        "bytes": 436343,
+        "sheetCount": 2,
+        "counts": {
+          "2026-12-14": 1
+        },
+        "sheetsHolding": {
+          "2026-12-14": [
+            0
+          ]
+        }
+      },
+      "last": {
+        "name": "cb30-footer-last-page",
+        "pdf": "cb30-footer-last-page.pdf",
+        "sha256": "abd2902ea9f74d184b25938e9f31c2475d13f9fef518d23e306589dcad96e002",
+        "bytes": 438593,
+        "sheetCount": 2,
+        "counts": {
+          "2026-12-14": 1
+        },
+        "sheetsHolding": {
+          "2026-12-14": [
+            1
+          ]
+        }
+      },
+      "clearedCss": "@media print {\n  @page { size: A4 landscape; margin: 12mm 16mm 9mm 14mm; }\n}",
+      "storedRecord": {
+        "size": "A4",
+        "orientation": "landscape",
+        "scaling": {
+          "mode": "percent",
+          "percent": 100
+        },
+        "margins": {
+          "top": 12,
+          "right": 16,
+          "bottom": 9,
+          "left": 14
+        },
+        "header": {
+          "sections": 1,
+          "includeOn": "first-page",
+          "heightIn": 0.75,
+          "subjects": [
+            "none"
+          ],
+          "dividerLines": true,
+          "offsetMm": 6
+        },
+        "footer": {
+          "sections": 2,
+          "includeOn": "last-page",
+          "heightIn": 0.5,
+          "subjects": [
+            "none",
+            "none"
+          ],
+          "dividerLines": true,
+          "offsetMm": 4
+        }
+      }
+    }
+  ],
+  "screenshots": [
+    "s1-page-tab.png",
+    "s2-margins-tab.png",
+    "s3-apply-percent.png",
+    "s4-fit-pages.png",
+    "s5-after-reload.png",
+    "s6-default.png",
+    "s7-margins-ok.png",
+    "s8-cancel-discarded.png",
+    "s9-background-read-while-open.png",
+    "s10-header-band-applied.png",
+    "s11-section-count.png",
+    "s12-divider-lines.png",
+    "s13-repeat-every-sheet.png",
+    "s14-single-sheet-bands.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "passed": 14,
+  "failed": 0,
+  "printedPdfFiles": [
+    {
+      "name": "cb30-bands-cleared",
+      "file": "cb30-bands-cleared.pdf",
+      "sha256": "b20ce189d84d5c84be93c96d7ed21effc2939e77fd8bfd6304433a060296a8e8",
+      "bytes": 432279,
+      "sheetCount": 2
+    },
+    {
+      "name": "cb30-header-all-pages",
+      "file": "cb30-header-all-pages.pdf",
+      "sha256": "a8d7e35670545b1abcf51cce131bce758c7644ee3ec6c27b064147fae318038c",
+      "bytes": 438688,
+      "sheetCount": 2
+    },
+    {
+      "name": "cb30-header-first-page",
+      "file": "cb30-header-first-page.pdf",
+      "sha256": "534cff1ecbea4c1b08f2951298ca26c111ce7505b0c2b82b4fad31b8576fd1d1",
+      "bytes": 436343,
+      "sheetCount": 2
+    },
+    {
+      "name": "cb30-footer-last-page",
+      "file": "cb30-footer-last-page.pdf",
+      "sha256": "abd2902ea9f74d184b25938e9f31c2475d13f9fef518d23e306589dcad96e002",
+      "bytes": 438593,
+      "sheetCount": 2
+    }
+  ]
+}

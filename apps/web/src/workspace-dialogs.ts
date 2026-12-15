@@ -8,9 +8,47 @@
 import type { ChromeLayoutState } from "./workspace-chrome.js";
 import {
   DEFAULT_PAGE_SETUP,
+  DEFAULT_PAGE_SETUP_SCALING,
+  PAGE_SETUP_BANDS,
+  PAGE_SETUP_BAND_SUBJECTS,
+  PAGE_SETUP_MARGIN_LIMITS,
+  PAGE_SETUP_OPTIONS_DATE_KINDS,
   PAGE_SETUP_ORIENTATIONS,
+  PAGE_SETUP_PERCENT_LIMITS,
+  PAGE_SETUP_PAGE_LIMITS,
+  PAGE_SETUP_PRINT_DEFAULTS,
+  PAGE_SETUP_PRINT_KEYS,
+  PAGE_SETUP_SECTION_COUNTS,
   PAGE_SETUP_SIZES,
+  PAGE_SETUP_SCALING_MODES,
+  PAGE_SETUP_TABS,
+  defaultPageSetupBand,
+  formatPageSetupBandReadout,
+  formatPageSetupLabel,
+  formatPageSetupScalingLabel,
+  pageSetupBandGeometry,
+  pageSetupBandHasContent,
+  pageSetupBandHeightOptions,
+  pageSetupIncludeOnOptions,
+  pageSetupPrintAvailability,
+  isPageSetupTab,
+  paperSizeDimensions,
   type PageSetup,
+  type PageSetupBand,
+  type PageSetupBandKind,
+  type PageSetupBandSubject,
+  type PageSetupBottomLayout,
+  type PageSetupIncludeOn,
+  type PageSetupOptions,
+  type PageSetupOptionsDateKind,
+  type PageSetupOrientation,
+  type PageSetupPrintKey,
+  type PageSetupScaling,
+  type PageSetupScalingMode,
+  type PageSetupSectionCount,
+  type PageSetupSize,
+  type PageSetupTab,
+  type PageSetupTopLayout,
 } from "./workspace-page-setup.js";
 import {
   REPORT_WIZARD_STEPS,
@@ -33,6 +71,11 @@ import {
   type ReportGroupsDialogState,
 } from "./workspace-report-organizations.js";
 import {
+  ALL_PORTFOLIO_KEY,
+  portfolioLabel,
+  type PortfolioSelectionDialogState,
+} from "./workspace-portfolio.js";
+import {
   defaultLevelResourcesDraft,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
@@ -44,6 +87,10 @@ import {
   type SummarizeNodeRow,
   type SummarizeScope,
 } from "./workspace-summarize.js";
+import {
+  sortPublishRows,
+  type PublishLayoutsDialogState,
+} from "./workspace-publish-layouts.js";
 import {
   SCHEDULE_CHECK_TABS,
   SCHEDULE_CHECK_TARGET_MAX_PERCENT,
@@ -68,6 +115,12 @@ import {
   GANTT_TIMESCALE_INTERVALS,
   TABLE_FONT_FAMILIES,
   WBS_CHART_BOX_FIELDS,
+  CHART_BOX_HEIGHT_LIMITS,
+  CHART_BOX_WIDTH_LIMITS,
+  DEFAULT_CHART_BOX_SIZES,
+  chartBoxBoxWidth,
+  chartBoxTotalWidth,
+  cloneChartBoxSizes,
   isHexColor,
   isIsoDate,
   normalizeBarStyle,
@@ -81,6 +134,7 @@ import {
   type GanttTimescale,
   type TableFontFamily,
   type TablePresentation,
+  type WbsChartBoxField,
   type WorkspacePresentation,
 } from "./workspace-presentation.js";
 import { timescaleTickScale } from "./workspace-gantt.js";
@@ -206,6 +260,21 @@ export type DialogOptions = {
   /** Printed page contract for this user and project; defaults to the shipped A4 landscape. */
   pageSetup?: PageSetup;
   /**
+   * Which Page Setup tab the dialog is showing (Help p.111 gives the dialog a tab strip). This is
+   * a dialog concern, not a print contract, so it is held by the host for the session and never
+   * stored with the paper.
+   */
+  pageSetupTab?: PageSetupTab;
+  /**
+   * Help's "Options tab - Page Setup dialog box (not available for Reports)" (`:33753`): the
+   * surface being printed decides whether the fifth tab exists at all.
+   */
+  pageSetupSurface?: "layout" | "report";
+  /** The pane layout the Activity workspace shows, so the Options tab can follow Help's
+   *  "The available options on this tab vary according to the current view" (`:33651-33652`). */
+  activityTopLayout?: "table-only" | "table-gantt" | "activity-network";
+  activityBottomLayout?: "details" | "trace-logic" | "usage-profile" | "usage-spreadsheet" | "none";
+  /**
    * Tools > Check Schedule parameter sheet plus the last report this session
    * produced. Absent means the dialog has never been opened, which renders the
    * shipped defaults rather than an empty form.
@@ -232,12 +301,27 @@ export type DialogOptions = {
    */
   levelResources?: LevelResourcesDialogState | null;
   /**
+   * File > Select Project Portfolio state over the session's stored choice
+   * (`cubi-portfolio-selection.v1`). Absent means the dialog has never been opened
+   * this session; opening triggers the read, so nothing is rendered from a guess.
+   */
+  portfolio?: PortfolioSelectionDialogState | null;
+  /**
    * Tools > Summarize state over the `p6-summarize.v1` catalogue: the scope the
    * fly-out chose, the project's summarization settings and the last roll the
    * register held. Absent means the dialog has never been opened this session,
    * which renders "nothing read yet" instead of a table of invented values.
    */
   summarize?: SummarizeDialogState | null;
+  /**
+   * Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and
+   * 161 of 187). Each state is one register read: the activity half comes from the two
+   * stored `/p6/layouts/{scope}/activity` documents, the tracking half from the
+   * `/p6/tracking-layouts` list. Absent means the dialog has not been opened this
+   * session, so the register renders "reading" rather than a table of invented layouts.
+   */
+  publishActivityLayouts?: PublishLayoutsDialogState | null;
+  publishTrackingLayouts?: PublishLayoutsDialogState | null;
 };
 
 function t(locale: string, en: string, persian: string): string {
@@ -1361,6 +1445,538 @@ export function syncScheduleCheckTab(dialog: HTMLElement | null, tab: ScheduleCh
 }
 
 /**
+ * Page Setup, Header and Footer tabs (Help v26 pages.txt:32468-32474 and :31594-31600). Help names
+ * five controls on each tab - "Divide into section(s)", "Include on", "Height … in inches", "Define
+ * Header: Select the subject area for each header section" and "Show Section Divider Lines" - and
+ * never lists the values of the last three, so the tables below are CUBI's own words over CUBI's own
+ * options; the options themselves are limited to what the print pass can carry, which is what
+ * workspace-page-setup.ts encodes. Every control here changes what lands on the sheet.
+ */
+const PAGE_SETUP_TAB_LABELS: Record<PageSetupTab, [string, string]> = {
+  page: ["Page", "صفحه"],
+  margins: ["Margins", "حاشیه‌ها"],
+  header: ["Header", "سرنویس"],
+  footer: ["Footer", "پاورقی"],
+  options: ["Options", "گزینه‌ها"],
+};
+
+const PAGE_SETUP_INCLUDE_ON_LABELS: Record<PageSetupIncludeOn, [string, string]> = {
+  "all-pages": ["All pages", "همهٔ صفحه‌ها"],
+  "first-page": ["First page only", "فقط صفحهٔ اول"],
+  "last-page": ["Last page only", "فقط صفحهٔ آخر"],
+};
+
+/** The subject areas a band can print, each one resolved from data the application already holds. */
+const PAGE_SETUP_SUBJECT_LABELS: Record<PageSetupBandSubject, [string, string]> = {
+  none: ["— nothing —", "— هیچ —"],
+  "project-name": ["Project name", "نام پروژه"],
+  "project-id": ["Project ID", "شناسهٔ پروژه"],
+  "layout-name": ["Layout name", "نام چیدمان"],
+  "data-date": ["Data date", "تاریخ داده"],
+  "baseline-name": ["Baseline name", "نام خط مبنا"],
+  "user-name": ["User name", "نام کاربر"],
+  "printed-date": ["Print date", "تاریخ چاپ"],
+};
+
+/** The band a tab shows when the stored contract has none: Help's controls, all at their start. */
+function pageSetupBandOf(setup: PageSetup, kind: PageSetupBandKind): PageSetupBand {
+  return setup[kind] ?? defaultPageSetupBand();
+}
+
+/**
+ * One band tab. The section selects are all rendered and the ones past "Divide into section(s)" are
+ * hidden and disabled by syncPageSetupReadouts, so raising the count reveals a control that already
+ * exists rather than rebuilding the form under the user's hands.
+ */
+function pageSetupBandPanel(locale: string, kind: PageSetupBandKind, setup: PageSetup): string {
+  const band = pageSetupBandOf(setup, kind);
+  const side = kind === "header" ? "Header" : "Footer";
+  const field = (name: string) => `pageSetup${side}${name}`;
+  const define = t(locale, kind === "header" ? "Define Header" : "Define Footer", kind === "header" ? "تعریف سرنویس" : "تعریف پاورقی");
+  const subjectSelects = PAGE_SETUP_SECTION_COUNTS.map((count) => {
+    const selected = band.subjects[count - 1] ?? "none";
+    const inside = band.sections >= count;
+    return `<label class="cp-dialog-row cp-dialog-band-section" data-page-setup-band-section="${count}"${inside ? "" : ' hidden'}>
+        <span>${define} ${count}</span>
+        <select name="${field(`Subject${count}`)}" data-page-setup-band-subject aria-label="${esc(`${define} ${count}`)}"${inside ? "" : " disabled aria-disabled=\"true\""}>
+          ${PAGE_SETUP_BAND_SUBJECTS.map((subject) => `<option value="${subject}"${selected === subject ? " selected" : ""}>${esc(t(locale, PAGE_SETUP_SUBJECT_LABELS[subject][0], PAGE_SETUP_SUBJECT_LABELS[subject][1]))}</option>`).join("")}
+        </select>
+      </label>`;
+  }).join("");
+  return `<fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, kind === "header" ? "Header" : "Footer", kind === "header" ? "سرنویس" : "پاورقی"))}</legend>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Divide into section(s)", "تقسیم به چند بخش"))}</span>
+        <select name="${field("Sections")}" data-page-setup-band-sections aria-label="${esc(t(locale, "Divide into section(s)", "تقسیم به چند بخش"))}">
+          ${PAGE_SETUP_SECTION_COUNTS.map((count) => `<option value="${count}"${band.sections === count ? " selected" : ""}>${count}</option>`).join("")}
+        </select>
+      </label>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Include on", "درج در"))}</span>
+        <select name="${field("IncludeOn")}" data-page-setup-band-include aria-label="${esc(t(locale, "Include on", "درج در"))}">
+          ${pageSetupIncludeOnOptions(kind).map((option) => `<option value="${option}"${band.includeOn === option ? " selected" : ""}>${esc(t(locale, PAGE_SETUP_INCLUDE_ON_LABELS[option][0], PAGE_SETUP_INCLUDE_ON_LABELS[option][1]))}</option>`).join("")}
+        </select>
+      </label>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Height (inches)", "ارتفاع (اینچ)"))}</span>
+        <select name="${field("HeightIn")}" data-page-setup-band-height aria-label="${esc(t(locale, "Height (inches)", "ارتفاع (اینچ)"))}">
+          ${pageSetupBandHeightOptions().map((value) => `<option value="${value}"${band.heightIn === value ? " selected" : ""}>${value}</option>`).join("")}
+        </select>
+      </label>
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(define)}</span>
+        <output data-page-setup-band-subjects="${kind}">${esc(band.subjects.filter((subject) => subject !== "none").map((subject) => t(locale, PAGE_SETUP_SUBJECT_LABELS[subject][0], PAGE_SETUP_SUBJECT_LABELS[subject][1])).join(" · ") || t(locale, "nothing", "هیچ"))}</output>
+      </p>
+      ${subjectSelects}
+      <label class="cp-dialog-row cp-dialog-inline-field"><span>${esc(t(locale, "Show Section Divider Lines", "نمایش خطوط جداساز بخش‌ها"))}</span>
+        <input type="hidden" name="${field("Dividers")}" value="off" data-page-setup-band-dividers-hidden>
+        <input type="checkbox" name="${field("Dividers")}" value="on" data-page-setup-band-dividers${band.dividerLines ? " checked" : ""}>
+      </label>
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Prints as", "چاپ به صورت"))}</span>
+        <output data-page-setup-band-readout="${kind}">${esc(formatPageSetupBandReadout(kind, band, setup.margins))}</output>
+      </p>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "The distance of this band from the edge of the paper is the Header and Footer field on the Margins tab. A band set to every page repeats on each sheet; one set to a single page is placed in the flow of the printed content.",
+        "فاصلهٔ این نوار از لبهٔ کاغذ در همان فیلد Header و Footer روی زبانهٔ حاشیه‌ها ست. نواری که روی همهٔ صفحه‌ها تنظیم شود در هر برگ تکرار می‌شود و نوع تک‌صفحه‌ای در جریان محتوای چاپ‌شده جای می‌گیرد.",
+      ))}</p>
+    </fieldset>`;
+}
+
+/** The date types the Timescale bound selects offer. Help names only "the type of date or a custom
+ * date" (`:33654-33658`) and never enumerates the types; these are the dates the corpus names for a
+ * project. DOCUMENTED DIVERGENCE - see workspace-page-setup.ts. */
+const PAGE_SETUP_DATE_KIND_LABELS: Record<PageSetupOptionsDateKind, [string, string]> = {
+  "project-start": ["Project Start", "شروع پروژه"],
+  "project-finish": ["Project Finish", "پایان پروژه"],
+  "data-date": ["Data Date", "تاریخ داده"],
+  custom: ["Custom date", "تاریخ دلخواه"],
+};
+
+/** The seven Print checkboxes, in Help's words (`:33660-33677`). */
+const PAGE_SETUP_PRINT_LABELS: Record<PageSetupPrintKey, [string, string]> = {
+  activityTable: ["Activity Table", "جدول فعالیت‌ها"],
+  allColumns: ["All Columns", "همهٔ ستون‌ها"],
+  gridLines: ["Grid Lines", "خطوط شبکه‌ای"],
+  ganttChart: ["Gantt Chart", "نمودار گانت"],
+  profile: ["Profile", "نمایه"],
+  spreadsheet: ["Spreadsheet", "صفحه‌گسترده"],
+  traceLogic: ["Trace Logic", "منطق رهگیری"],
+};
+
+/** The form field one print checkbox submits, matching what `readOptionsForm` reads. */
+function pageSetupPrintFieldName(key: PageSetupPrintKey): string {
+  return `pageSetupPrint${key[0].toUpperCase()}${key.slice(1)}`;
+}
+
+/**
+ * One Timescale bound row: Help's "Click [icon] to select the type of date or a custom date"
+ * (`:33654-33658`) is a type select plus the custom day itself. The custom field is rendered and
+ * disabled by syncPageSetupReadouts until the type asks for it, so switching the type never rebuilds
+ * the form under the user's hands.
+ */
+function pageSetupTimescaleRow(
+  locale: string,
+  side: "Start" | "Finish",
+  bound: PageSetupOptions["timescaleStart"],
+  enabled: boolean,
+): string {
+  const label = side === "Start"
+    ? t(locale, "Timescale Start", "شروع مقیاس زمانی")
+    : t(locale, "Timescale Finish", "پایان مقیاس زمانی");
+  const kind = bound?.kind ?? "";
+  const custom = kind === "custom";
+  return `<label class="cp-dialog-row"><span>${esc(label)}</span>
+        <select name="pageSetupTimescale${side}Kind" data-page-setup-timescale-kind="${side.toLowerCase()}" aria-label="${esc(label)}"${enabled ? "" : " disabled"}>
+          <option value=""${kind === "" ? " selected" : ""}>${esc(t(locale, "(not set)", "— تنظیم‌نشده —"))}</option>
+          ${PAGE_SETUP_OPTIONS_DATE_KINDS.map((value) => `<option value="${value}"${kind === value ? " selected" : ""}>${esc(t(locale, PAGE_SETUP_DATE_KIND_LABELS[value][0], PAGE_SETUP_DATE_KIND_LABELS[value][1]))}</option>`).join("")}
+        </select>
+      </label>
+      <label class="cp-dialog-row cp-dialog-inline-field"><span>${esc(t(locale, "Custom date", "تاریخ دلخواه"))}</span>
+        <input type="date" name="pageSetupTimescale${side}Date" data-page-setup-timescale-date="${side.toLowerCase()}" value="${custom && typeof bound?.date === "string" ? esc(bound.date) : ""}"${custom && enabled ? "" : " disabled"} aria-label="${esc(t(locale, "Custom date", "تاریخ دلخواه"))}">
+      </label>`;
+}
+
+/**
+ * The Options tab (Help `:33649-33682`). The three groups are the ones Help lists: the date range,
+ * the seven Print checkboxes and the Page Settings pagination field. A checkbox the current view
+ * does not make available is rendered disabled on BOTH of its inputs - the hidden "off" input a
+ * checkbox needs to submit anything when unticked must not submit either, or a disabled control
+ * would silently write the stored choice away. The availability note names the pane the checkbox is
+ * waiting for, so the contract is on the tab rather than hidden in code.
+ */
+function pageSetupOptionsPanel(
+  locale: string,
+  setup: PageSetup,
+  top: PageSetupTopLayout | null,
+  bottom: PageSetupBottomLayout,
+): string {
+  const options = setup.options ?? {};
+  const availability = pageSetupPrintAvailability(top, bottom);
+  // The Timescale bounds ("date range … when you print window data or layouts", `:33650-33651`)
+  // govern the printed timescale, so a view with no time-phased pane has nothing for them to bound.
+  const timescaleAvailable = availability.ganttChart || availability.spreadsheet || availability.profile;
+  const printRows = PAGE_SETUP_PRINT_KEYS.map((key) => {
+    // The box shows the mark the print will actually use - the stored choice or the shipped one -
+    // so an untouched tab opens on what it prints rather than on an empty-looking contract.
+    const checked = options.print?.[key] ?? PAGE_SETUP_PRINT_DEFAULTS[key];
+    const available = availability[key];
+    const label = t(locale, PAGE_SETUP_PRINT_LABELS[key][0], PAGE_SETUP_PRINT_LABELS[key][1]);
+    const name = pageSetupPrintFieldName(key);
+    const state = checked ? " checked" : "";
+    const note = available
+      ? ""
+      : ` <span class="cp-dialog-availability-note">${esc(t(locale, "not available in the current view", "در نمای فعلی در دسترس نیست"))}</span>`;
+    return `<label class="cp-dialog-row cp-dialog-inline-field"${available ? "" : ' data-page-setup-print-unavailable="true"'}>
+        <span>${esc(label)}${note}</span>
+        <input type="hidden" name="${name}" value="off"${available ? "" : " disabled"}>
+        <input type="checkbox" name="${name}" value="on"${state}${available ? "" : " disabled aria-disabled=\"true\""} aria-label="${esc(label)}">
+      </label>`;
+  }).join("");
+  return `<fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Options", "گزینه‌ها"))}</legend>
+      ${pageSetupTimescaleRow(locale, "Start", options.timescaleStart, timescaleAvailable)}
+      ${pageSetupTimescaleRow(locale, "Finish", options.timescaleFinish, timescaleAvailable)}
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Prints", "چاپ"))}</span>
+        <output data-page-setup-options-readout data-full-text="${esc(t(locale, "the full timescale", "کل مقیاس زمانی"))}" data-on-text="${esc(t(locale, "on", "روشن"))}" data-off-text="${esc(t(locale, "off", "خاموش"))}" data-moved-none="${esc(t(locale, "shipped marks", "نشانه‌های پیش‌فرض"))}" data-breaks-on="${esc(t(locale, "a new page per group", "صفحهٔ تازه برای هر گروه"))}" data-breaks-off="${esc(t(locale, "no group breaks", "بدون شکست گروهی"))}">${esc(pageSetupOptionsReadout(locale, options))}</output>
+      </p>
+    </fieldset>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Print", "چاپ"))}</legend>
+      ${printRows}
+    </fieldset>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Page Settings", "تنظیمات صفحه"))}</legend>
+      <label class="cp-dialog-row cp-dialog-inline-field"><span>${esc(t(locale, "Break Page Every Group", "شکست صفحه در هر گروه"))}</span>
+        <input type="hidden" name="pageSetupBreakPageEveryGroup" value="off" data-page-setup-break-hidden>
+        <input type="checkbox" name="pageSetupBreakPageEveryGroup" value="on" data-page-setup-break${options.breakPageEveryGroup ? " checked" : ""}>
+      </label>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Help disables this field when the layout has page breaks defined by a grouping band. CUBI's grouping model has no page-break property, so the field is always enabled here.",
+        "راهنما این فیلد را هنگامی که چیدمان با نوار گروه‌بندی دارای شکست صفحه باشد غیرفعال می‌کند. مدل گروه‌بندی CUBI ویژگی شکست صفحه ندارد، بنابراین این فیلد همیشه فعال است.",
+      ))}</p>
+    </fieldset>`;
+}
+
+/** The one line that says what the Options tab will print, following the controls as they stand. */
+function pageSetupOptionsReadout(locale: string, options: PageSetupOptions): string {
+  const bound = (value: PageSetupOptions["timescaleStart"]): string => {
+    if (!value) return t(locale, "the full timescale", "کل مقیاس زمانی");
+    const kindLabel = t(locale, PAGE_SETUP_DATE_KIND_LABELS[value.kind][0], PAGE_SETUP_DATE_KIND_LABELS[value.kind][1]);
+    return value.kind === "custom" && value.date ? `${kindLabel} (${value.date})` : kindLabel;
+  };
+  const moved = PAGE_SETUP_PRINT_KEYS.filter((key) => {
+    const value = options.print?.[key];
+    return typeof value === "boolean" && value !== PAGE_SETUP_PRINT_DEFAULTS[key];
+  });
+  const printPart = moved.length
+    ? moved.map((key) => `${t(locale, PAGE_SETUP_PRINT_LABELS[key][0], PAGE_SETUP_PRINT_LABELS[key][1])}: ${options.print?.[key] ? t(locale, "on", "روشن") : t(locale, "off", "خاموش")}`).join(" · ")
+    : t(locale, "shipped marks", "نشانه‌های پیش‌فرض");
+  const breaks = options.breakPageEveryGroup
+    ? t(locale, "a new page per group", "صفحهٔ تازه برای هر گروه")
+    : t(locale, "no group breaks", "بدون شکست گروهی");
+  return `${bound(options.timescaleStart)} → ${bound(options.timescaleFinish)} · ${printPart} · ${breaks}`;
+}
+
+/**
+ * Where a band strip sits inside the Margins tab's sample. The sample is a scaled sheet, so the
+ * geometry the model reports in millimetres becomes the same percentage insets the printed area uses,
+ * anchored to the edge the band belongs to. Null means the band prints nothing, so no strip is drawn.
+ */
+function pageSetupSampleBandBox(
+  kind: PageSetupBandKind,
+  band: PageSetupBand,
+  setup: PageSetup,
+  paper: { widthMm: number; heightMm: number },
+): { edge: "top" | "bottom"; edgePct: number; heightPct: number; placement: "repeat" | "flow"; overlaps: boolean } | null {
+  if (!pageSetupBandHasContent(band) || paper.heightMm <= 0) return null;
+  const geometry = pageSetupBandGeometry(kind, band, setup.margins);
+  if (!geometry) return null;
+  const pct = (mm: number) => Math.round(Math.min(100, Math.max(0, (mm / paper.heightMm) * 100)) * 100) / 100;
+  return {
+    edge: kind === "header" ? "top" : "bottom",
+    edgePct: kind === "header" ? pct(geometry.startMm) : pct(paper.heightMm - geometry.endMm),
+    heightPct: pct(geometry.endMm - geometry.startMm),
+    placement: band.includeOn === "all-pages" ? "repeat" : "flow",
+    overlaps: geometry.overlaps,
+  };
+}
+
+/** The markup a sample strip carries for that box, shared by the rendered dialog and the live sync. */
+function pageSetupSampleBandAttributes(box: ReturnType<typeof pageSetupSampleBandBox>): string {
+  if (!box) return " hidden";
+  return ` style="${box.edge}:${box.edgePct}%;height:${box.heightPct}%" data-page-setup-band-placement="${box.placement}"${box.overlaps ? ' data-page-setup-band-overlaps="true"' : ""}`;
+}
+
+/**
+ * Page Setup, Margins tab: Help's "Sample: Shows how the selected margins will appear on the
+ * printed page" (pages.txt:33109) is geometry, not a picture, so the inset of the printed area is
+ * the margin as a share of the sheet it is measured against. Clamped so an extreme margin cannot
+ * collapse the sample into nothing.
+ */
+export function pageSampleInset(marginMm: number, paperMm: number): number {
+  if (!Number.isFinite(marginMm) || !Number.isFinite(paperMm) || paperMm <= 0) return 0;
+  return Math.round(Math.min(45, Math.max(0, (marginMm / paperMm) * 100)) * 100) / 100;
+}
+
+/** What the sample is saying in one line: the sheet, and the area the page leaves for content. */
+export function pageSampleLabel(setup: PageSetup): string {
+  const page = paperSizeDimensions(setup.size, setup.orientation);
+  if (!page) return "—";
+  const printedWidth = Math.max(0, page.widthMm - setup.margins.left - setup.margins.right);
+  const printedHeight = Math.max(0, page.heightMm - setup.margins.top - setup.margins.bottom);
+  const mm = (value: number) => `${Math.round(value * 10) / 10} mm`;
+  return `${mm(page.widthMm)} × ${mm(page.heightMm)} · ${mm(printedWidth)} × ${mm(printedHeight)}`;
+}
+
+/**
+ * Page Setup tabs (Help p.111, pages.txt:33748-33753). Switching a tab is display only - every
+ * field submits whichever tab is showing - so Apply from the Margins tab still stores the scaling
+ * the Page tab carries, and the dialog reopens on the tab the user was working on.
+ */
+export function syncPageSetupTab(dialog: HTMLElement | null, tab: PageSetupTab): void {
+  if (!dialog || !isPageSetupTab(tab)) return;
+  dialog.querySelectorAll<HTMLElement>("[data-page-setup-panel]").forEach((panel) => {
+    const name = panel.getAttribute("data-page-setup-panel");
+    if (name === tab) panel.removeAttribute("hidden");
+    else panel.setAttribute("hidden", "");
+  });
+  dialog.querySelectorAll<HTMLElement>("[data-page-setup-tab]").forEach((button) => {
+    const name = button.getAttribute("data-page-setup-tab");
+    const active = name === tab;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  const field = dialog.querySelector<HTMLInputElement>('input[name="pageSetupTab"]');
+  if (field) field.value = tab;
+}
+
+/**
+ * The Page tab's live read-outs. Help lists Width and Height as things the dialog "displays" for
+ * the selected paper (pages.txt:33782-33783), and the Margins tab shows its sample the same way, so
+ * both follow the controls as they stand rather than the last stored contract - the user sees what
+ * a sheet of that size with those margins would do before pressing Apply. Only the selected scaling
+ * mode's number fields stay enabled, because a field the page would ignore cannot be left editable.
+ */
+export function syncPageSetupReadouts(dialog: HTMLElement | null): void {
+  if (!dialog) return;
+  const select = <T extends string>(name: string, allowed: readonly T[], fallback: T): T => {
+    const control = dialog.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
+    const value = control?.value;
+    return value && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+  };
+  const number = (name: string, fallback: number): number => {
+    const control = dialog.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+    const parsed = Number(String(control?.value ?? "").trim());
+    return Number.isFinite(parsed) ? parsed : fallback;
+  };
+  const size = select("pageSetupSize", PAGE_SETUP_SIZES, DEFAULT_PAGE_SETUP.size);
+  const orientation = select("pageSetupOrientation", PAGE_SETUP_ORIENTATIONS, DEFAULT_PAGE_SETUP.orientation);
+  const page = paperSizeDimensions(size, orientation) ?? { widthMm: 0, heightMm: 0 };
+  const widthOut = dialog.querySelector<HTMLElement>("[data-page-setup-paper-width]");
+  if (widthOut) widthOut.textContent = `${page.widthMm} mm`;
+  const heightOut = dialog.querySelector<HTMLElement>("[data-page-setup-paper-height]");
+  if (heightOut) heightOut.textContent = `${page.heightMm} mm`;
+
+  const checked = dialog.querySelector<HTMLInputElement>('input[name="pageSetupScalingMode"]:checked');
+  const modeValue = checked?.value;
+  const mode: PageSetupScalingMode = modeValue && (PAGE_SETUP_SCALING_MODES as readonly string[]).includes(modeValue)
+    ? (modeValue as PageSetupScalingMode)
+    : DEFAULT_PAGE_SETUP.scaling.mode;
+  dialog.querySelectorAll<HTMLElement>("[data-page-setup-scaling]").forEach((group) => {
+    const active = group.getAttribute("data-page-setup-scaling") === mode;
+    group.setAttribute("aria-disabled", active ? "false" : "true");
+    group.querySelectorAll<HTMLInputElement>("input[type=number]").forEach((field) => {
+      field.disabled = !active;
+    });
+  });
+  const bounded = (value: number, limits: { min: number; max: number }) => {
+    const rounded = Math.round(value);
+    return Math.min(limits.max, Math.max(limits.min, Number.isFinite(rounded) ? rounded : limits.min));
+  };
+  const scaling: PageSetupScaling = mode === "fit-pages"
+    ? {
+        mode,
+        wide: bounded(number("pageSetupFitWide", PAGE_SETUP_PAGE_LIMITS.min), PAGE_SETUP_PAGE_LIMITS),
+        tall: bounded(number("pageSetupFitTall", PAGE_SETUP_PAGE_LIMITS.min), PAGE_SETUP_PAGE_LIMITS),
+      }
+    : mode === "fit-timescale"
+      ? { mode, wide: bounded(number("pageSetupFitTimescaleWide", PAGE_SETUP_PAGE_LIMITS.min), PAGE_SETUP_PAGE_LIMITS) }
+      : { mode: "percent", percent: bounded(number("pageSetupScalingPercent", 100), PAGE_SETUP_PERCENT_LIMITS) };
+  const scalingOut = dialog.querySelector<HTMLElement>("[data-page-setup-scaling-value]");
+  if (scalingOut) scalingOut.textContent = formatPageSetupScalingLabel(scaling);
+
+  const margins = {
+    top: number("pageSetupMarginTop", DEFAULT_PAGE_SETUP.margins.top),
+    right: number("pageSetupMarginRight", DEFAULT_PAGE_SETUP.margins.right),
+    bottom: number("pageSetupMarginBottom", DEFAULT_PAGE_SETUP.margins.bottom),
+    left: number("pageSetupMarginLeft", DEFAULT_PAGE_SETUP.margins.left),
+  };
+  const sample = dialog.querySelector<HTMLElement>("[data-page-setup-sample]");
+  if (sample) sample.style.setProperty("--cp-page-sample-ratio", `${page.widthMm}/${page.heightMm}`);
+  const area = dialog.querySelector<HTMLElement>("[data-page-setup-sample-text]");
+  if (area) {
+    area.style.top = `${pageSampleInset(margins.top, page.heightMm)}%`;
+    area.style.right = `${pageSampleInset(margins.right, page.widthMm)}%`;
+    area.style.bottom = `${pageSampleInset(margins.bottom, page.heightMm)}%`;
+    area.style.left = `${pageSampleInset(margins.left, page.widthMm)}%`;
+  }
+  const label = dialog.querySelector<HTMLElement>("[data-page-setup-sample-label]");
+  if (label) label.textContent = pageSampleLabel({ size, orientation, margins, scaling });
+  // CB-30: the Header/Footer tabs and the Margins tab's two band distances. Same rule as the margins
+  // above - the read-outs, the revealed subject selects and the sample strips follow the live
+  // controls, so what the user sees is the band the print pass would write before Apply is pressed.
+  const bandState = (kind: PageSetupBandKind): PageSetupBand => {
+    const side = kind === "header" ? "Header" : "Footer";
+    const base = defaultPageSetupBand();
+    const option = (name: string, allowed: readonly string[], fallback: string) => {
+      const value = dialog.querySelector<HTMLSelectElement>(`select[name="pageSetup${side}${name}"]`)?.value;
+      return value && allowed.includes(value) ? value : fallback;
+    };
+    const sectionsNumber = Number(option("Sections", PAGE_SETUP_SECTION_COUNTS.map(String), String(base.sections)));
+    const sections = (PAGE_SETUP_SECTION_COUNTS as readonly number[]).includes(sectionsNumber)
+      ? (sectionsNumber as PageSetupSectionCount)
+      : base.sections;
+    const includeOn = option("IncludeOn", pageSetupIncludeOnOptions(kind), base.includeOn) as PageSetupIncludeOn;
+    const heightNumber = Number(option("HeightIn", pageSetupBandHeightOptions().map(String), String(base.heightIn)));
+    const heightIn = pageSetupBandHeightOptions().includes(heightNumber) ? heightNumber : base.heightIn;
+    const subjects: PageSetupBandSubject[] = [];
+    for (let index = 1; index <= sections; index += 1) {
+      subjects.push(option(`Subject${index}`, PAGE_SETUP_BAND_SUBJECTS, "none") as PageSetupBandSubject);
+    }
+    const divider = dialog.querySelector<HTMLInputElement>("[data-page-setup-band-dividers]");
+    const offsetRaw = number(`pageSetup${side}OffsetMm`, base.offsetMm);
+    const offsetMm = Number.isInteger(offsetRaw) && offsetRaw >= PAGE_SETUP_MARGIN_LIMITS.min && offsetRaw <= PAGE_SETUP_MARGIN_LIMITS.max
+      ? offsetRaw
+      : base.offsetMm;
+    return {
+      sections,
+      includeOn,
+      heightIn,
+      subjects,
+      dividerLines: divider ? divider.checked : base.dividerLines,
+      offsetMm,
+    };
+  };
+  const sampleSetup: PageSetup = { size, orientation, margins, scaling };
+  for (const kind of PAGE_SETUP_BANDS) {
+    const band = bandState(kind);
+    const side = kind === "header" ? "Header" : "Footer";
+    dialog.querySelectorAll<HTMLElement>(`[data-page-setup-band-section]`).forEach((row) => {
+      if (!row.closest(`[data-page-setup-panel="${kind}"]`)) return;
+      const count = Number(row.getAttribute("data-page-setup-band-section"));
+      const inside = Number.isFinite(count) && count <= band.sections;
+      if (inside) row.removeAttribute("hidden");
+      else row.setAttribute("hidden", "");
+      row.querySelectorAll<HTMLSelectElement>("select").forEach((control) => {
+        control.disabled = !inside;
+        control.setAttribute("aria-disabled", inside ? "false" : "true");
+      });
+    });
+    const subjectsOut = dialog.querySelector<HTMLElement>(`[data-page-setup-band-subjects="${kind}"]`);
+    if (subjectsOut) {
+      // The names come out of the live selects, so the read-out is in the language the dialog was
+      // rendered in without this function being told what that language is.
+      const named: string[] = [];
+      for (let index = 1; index <= band.sections; index += 1) {
+        const subject = band.subjects[index - 1] ?? "none";
+        const control = dialog.querySelector<HTMLSelectElement>(`select[name="pageSetup${side}Subject${index}"]`);
+        let text = "";
+        const options = control?.options;
+        for (let position = 0; options && position < options.length; position += 1) {
+          if (options[position]?.value === subject) text = (options[position]?.textContent ?? "").trim();
+        }
+        named.push(text || subject);
+      }
+      const chosen = band.subjects.filter((subject) => subject !== "none");
+      subjectsOut.textContent = chosen.length ? named.join(" · ") : (named[0] ?? "—");
+    }
+    const bandOut = dialog.querySelector<HTMLElement>(`[data-page-setup-band-readout="${kind}"]`);
+    if (bandOut) bandOut.textContent = formatPageSetupBandReadout(kind, band, margins);
+    const strip = dialog.querySelector<HTMLElement>(`[data-page-setup-sample-band="${kind}"]`);
+    if (strip) {
+      const box = pageSetupSampleBandBox(kind, band, sampleSetup, page);
+      if (box) {
+        strip.removeAttribute("hidden");
+        strip.setAttribute("style", `${box.edge}:${box.edgePct}%;height:${box.heightPct}%`);
+        strip.setAttribute("data-page-setup-band-placement", box.placement);
+        if (box.overlaps) strip.setAttribute("data-page-setup-band-overlaps", "true");
+        else strip.removeAttribute("data-page-setup-band-overlaps");
+      } else {
+        strip.setAttribute("hidden", "");
+        strip.removeAttribute("style");
+        strip.removeAttribute("data-page-setup-band-placement");
+        strip.removeAttribute("data-page-setup-band-overlaps");
+      }
+    }
+  }
+  // The Options tab follows its controls the same way: the custom date is editable only when the
+  // type asks for one, and the read-out is assembled from the live selects and checkboxes so it
+  // cannot drift from the form the reader will write. The words it joins come from the rendered
+  // output element's data attributes, so it stays in the language the dialog opened in.
+  for (const side of ["start", "finish"] as const) {
+    const kindControl = dialog.querySelector<HTMLSelectElement>(`select[data-page-setup-timescale-kind="${side}"]`);
+    const dateControl = dialog.querySelector<HTMLInputElement>(`input[data-page-setup-timescale-date="${side}"]`);
+    if (kindControl && dateControl) {
+      const custom = kindControl.value === "custom";
+      dateControl.disabled = !custom;
+      dateControl.setAttribute("aria-disabled", custom ? "false" : "true");
+    }
+  }
+  const optionsOut = dialog.querySelector<HTMLElement>("[data-page-setup-options-readout]");
+  if (optionsOut) {
+    const boundText = (side: "start" | "finish"): string => {
+      const kindControl = dialog.querySelector<HTMLSelectElement>(`select[data-page-setup-timescale-kind="${side}"]`);
+      if (!kindControl || !kindControl.value) return optionsOut.getAttribute("data-full-text") ?? "";
+      const selected = kindControl.selectedOptions[0]?.textContent?.trim() ?? kindControl.value;
+      if (kindControl.value !== "custom") return selected;
+      const dateControl = dialog.querySelector<HTMLInputElement>(`input[data-page-setup-timescale-date="${side}"]`);
+      const day = dateControl?.value.trim() ?? "";
+      return day ? `${selected} (${day})` : selected;
+    };
+    const onText = optionsOut.getAttribute("data-on-text") ?? "on";
+    const offText = optionsOut.getAttribute("data-off-text") ?? "off";
+    const movedParts: string[] = [];
+    for (const key of PAGE_SETUP_PRINT_KEYS) {
+      const box = dialog.querySelector<HTMLInputElement>(`input[type="checkbox"][name="${pageSetupPrintFieldName(key)}"]`);
+      if (!box) continue;
+      const checked = box.checked;
+      if (checked === PAGE_SETUP_PRINT_DEFAULTS[key]) continue;
+      const labelRow = box.closest("label");
+      const labelText = (labelRow?.querySelector("span")?.firstChild?.textContent ?? key).trim();
+      movedParts.push(`${labelText}: ${checked ? onText : offText}`);
+    }
+    const printPart = movedParts.length
+      ? movedParts.join(" · ")
+      : (optionsOut.getAttribute("data-moved-none") ?? "");
+    const breakBox = dialog.querySelector<HTMLInputElement>('input[type="checkbox"][name="pageSetupBreakPageEveryGroup"]');
+    const breaks = breakBox?.checked
+      ? (optionsOut.getAttribute("data-breaks-on") ?? "")
+      : (optionsOut.getAttribute("data-breaks-off") ?? "");
+    optionsOut.textContent = `${boundText("start")} → ${boundText("finish")} · ${printPart} · ${breaks}`;
+  }
+  // The one line that says what pressing the browser's print button would do, on the tab the user
+  // is standing on. It is the same string the helper defines, rendered rather than kept unused, so
+  // a read-out cannot drift from the contract the form writes: both come from this function.
+  const contractOut = dialog.querySelector<HTMLElement>("[data-page-setup-contract]");
+  if (contractOut) contractOut.textContent = formatPageSetupLabel({ size, orientation, margins, scaling });
+  // The tab field carries no behaviour, but a document reload hands a named control back holding
+  // whatever the browser remembered (CB-22's class), so it is re-pointed at the panel that is
+  // actually showing. The dialog reopens on the tab the host stored, and the field follows it.
+  const shown = dialog.querySelector<HTMLElement>("[data-page-setup-panel]:not([hidden])");
+  const shownTab = shown?.getAttribute("data-page-setup-panel");
+  if (isPageSetupTab(shownTab)) syncPageSetupTab(dialog, shownTab);
+}
+
+/** Help's Page Setup footer: OK, Cancel, Apply ("see your selections without closing"), Default, Help. */
+function pageSetupFooter(locale: string): string {
+  return `<div class="cp-dialog-buttons">
+    <button type="submit" class="cp-dialog-primary" data-dialog-ok>${esc(t(locale, "OK", "تأیید"))}</button>
+    <button type="button" data-dialog-cancel>${esc(t(locale, "Cancel", "لغو"))}</button>
+    <button type="submit" data-dialog-apply data-page-setup-apply>${esc(t(locale, "Apply", "اعمال"))}</button>
+    <button type="button" data-dialog-default>${esc(t(locale, "Default", "پیش‌فرض"))}</button>
+    <button type="button" data-dialog-help title="${esc(t(locale, "Keyboard help", "راهنمای کلیدها"))}">${esc(t(locale, "Help", "راهنما"))}</button>
+  </div>`;
+}
+
+/**
  * Tools > Report Wizard, Help v26 Reporting Guide p.7 and the p.73 Tools row.
  *
  * The wizard authors a `p6-report-api.v1` definition: one subject, an ordered
@@ -2112,6 +2728,407 @@ export function publishAnnouncementDialogMarkup(optionsInput: DialogOptions): st
   );
 }
 
+/**
+ * The register both Select-Layouts-to-Publish dialogs show. Help gives each dialog its
+ * own column set - `Activity View Name` for Activity Layouts (pages.txt:35611-35618,
+ * printed p.147 of 187), `Tracking Layout` and `Display Type` for Tracking Layouts
+ * (pages.txt:36279-36286, printed p.161 of 187) - so `kind` decides the header, and
+ * nothing else is rendered as a column. Every row comes from the stored register, and a
+ * register that returned nothing says so instead of showing an empty table.
+ */
+function publishLayoutRowsTable(state: PublishLayoutsDialogState, locale: string): string {
+  const kind = state.kind;
+  const ordered = sortPublishRows(state.rows, state.draft.sort);
+  if (!ordered.length) {
+    return `<p class="cp-dialog-note" data-publish-layouts-empty>${esc(
+      kind === "activity"
+        ? t(locale, "No activity layouts are stored for this project.", "هیچ چیدمان فعالیتی برای این پروژه ذخیره نشده است.")
+        : t(locale, "No tracking layouts are stored for this project.", "هیچ چیدمان رهگیری‌ای برای این پروژه ذخیره نشده است."),
+    )}</p>`;
+  }
+  const arrow = state.draft.sort === "asc" ? "▲" : state.draft.sort === "desc" ? "▼" : "";
+  const displayTypeHeader = kind === "tracking"
+    ? `<th><button type="submit" name="publishTrackingLayoutsAction" value="sort" data-publish-sort-display-type aria-label="${esc(t(locale, "Sort by Display Type", "ترتیب بر اساس نوع نمایش"))}">${esc(t(locale, "Display Type", "نوع نمایش"))}</button><span data-publish-sort-direction="${esc(state.draft.sort)}">${arrow}</span></th>`
+    : "";
+  const header = kind === "activity"
+    ? `<tr><th>${esc(t(locale, "Activity View Name", "نام نمای فعالیت"))}</th><th></th></tr>`
+    : `<tr><th>${esc(t(locale, "Tracking Layout", "چیدمان رهگیری"))}</th>${displayTypeHeader}<th></th></tr>`;
+  const rows = ordered
+    .map((row) => {
+      const picked = state.draft.selected.includes(row.id);
+      const cells = kind === "activity"
+        ? `<td>${esc(row.name)}</td>`
+        : `<td>${esc(row.name)}</td><td>${esc(row.displayType ?? "")}</td>`;
+      return `<tr data-publish-layout-row="${esc(row.id)}">
+        ${cells}
+        <td class="cp-dialog-actions"><label class="cp-dialog-row"><input type="checkbox" name="publishLayoutPick" value="${esc(row.id)}"${picked ? " checked" : ""}${state.busy ? " disabled" : ""} aria-label="${esc(t(locale, "Select", "انتخاب"))}: ${esc(row.name)}"></label></td>
+      </tr>`;
+    })
+    .join("");
+  return `<table class="cp-register-table" data-publish-layout-list><thead>${header}</thead><tbody>${rows}</tbody></table>`;
+}
+
+function publishLayoutWrittenNote(state: PublishLayoutsDialogState, locale: string): string {
+  if (!state.written.length) return "";
+  const files = state.written.map((item) => `${item.fileName} (${item.rowCount} × ${item.columnCount})`).join(", ");
+  return `<p class="cp-dialog-note" data-publish-layout-written>${esc(
+    t(
+      locale,
+      `Snapshot written this session: ${files}. The browser's download folder is the location; each file is the layout as of this moment and does not update with the schedule.`,
+      `عکس فوری نوشته‌شده در این نشست: ${files}. مقصد، پوشهٔ دانلود خودِ مرورگر است؛ هر پرونده همان چیدمان در این لحظه است و با زمان‌بندی به‌روز نمی‌شود.`,
+    ),
+  )}</p>`;
+}
+
+/**
+ * Tools > Publish > Activity Layouts (Help v26 printed p.147 of 187; the procedure is
+ * pages.txt:22913-22918). Help's Select button hands the chosen layouts to the publishing
+ * writer; this workspace has no web tier to write into, so Select writes one snapshot
+ * document per chosen layout through the browser's download - the same path the layout
+ * export and the activities workbook already use. That substitution is recorded against
+ * ENG-KEY-K104 as a proposed DOCUMENTED DIVERGENCE, not applied to the register.
+ */
+export function publishActivityLayoutsDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.publishActivityLayouts ?? null;
+  const body = state
+    ? `${publishLayoutRowsTable(state, locale)}
+      ${state.error ? `<p class="cp-dialog-error" data-publish-layouts-error>${esc(state.error)}</p>` : ""}
+      ${publishLayoutWrittenNote(state, locale)}
+      <p class="cp-dialog-note">${esc(
+        t(
+          locale,
+          "Pick the layouts to publish, then click Select. The columns of the published page are the ones the layout defines, and the rows are the project's activities whatever the current filters hide.",
+          "چیدمان‌های مورد نظر را علامت بزنید، سپس Select را بزنید. ستون‌های صفحهٔ منتشرشده همان‌هایی است که چیدمان تعریف می‌کند و ردیف‌ها فعالیت‌های پروژه‌اند، فارغ از اینکه فیلترهای فعلی چه چیزی را پنهان کرده‌اند.",
+        ),
+      )}</p>
+      ${state.busy ? `<p class="cp-dialog-note" data-publish-layouts-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`
+    : `<p class="cp-dialog-note" data-publish-layouts-loading>${esc(
+        t(locale, "Reading the stored activity layouts…", "در حال خواندن چیدمان‌های فعالیت ذخیره‌شده…"),
+      )}</p>`;
+  return shell(
+    locale,
+    "publish-activity-layouts",
+    t(locale, "Select Activity Layouts to Publish", "انتخاب چیدمان‌های فعالیت برای انتشار"),
+    body,
+    false,
+    `<div class="cp-dialog-buttons">
+      <button type="submit" class="cp-dialog-primary" name="publishActivityLayoutsAction" value="select"${state?.busy || !state?.draft.selected.length ? " disabled" : ""}>${esc(t(locale, "Select", "انتخاب"))}</button>
+      <button type="submit" name="publishActivityLayoutsAction" value="reload"${state?.busy ? " disabled" : ""}>${esc(t(locale, "Reload", "بازخوانی"))}</button>
+      <button type="button" data-dialog-cancel>${esc(t(locale, "Close", "بستن"))}</button>
+    </div>`,
+  );
+}
+
+/**
+ * Tools > Publish > Tracking Layouts (Help v26 printed p.161 of 187; the procedure is
+ * pages.txt:22922-22927). Help's own words for the second column - "Display Type: Lists
+ * each tracking layout's display type. To sort the display, click the Display Type column
+ * label" - are what the header button does: it reorders these rows and writes nothing,
+ * which the witness checks by re-reading the stored list after the sort.
+ */
+export function publishTrackingLayoutsDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.publishTrackingLayouts ?? null;
+  const body = state
+    ? `${publishLayoutRowsTable(state, locale)}
+      ${state.error ? `<p class="cp-dialog-error" data-publish-layouts-error>${esc(state.error)}</p>` : ""}
+      ${publishLayoutWrittenNote(state, locale)}
+      <p class="cp-dialog-note">${esc(
+        t(
+          locale,
+          "Pick the layouts to publish, then click Select. Click the Display Type label to sort this list; the stored layout is not changed by sorting.",
+          "چیدمان‌های مورد نظر را علامت بزنید، سپس Select را بزنید. برای ترتیب دادن این فهرست روی برچسب Display Type کلیک کنید؛ مرتب‌سازی چیدمان ذخیره‌شده را تغییر نمی‌دهد.",
+        ),
+      )}</p>
+      ${state.busy ? `<p class="cp-dialog-note" data-publish-layouts-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`
+    : `<p class="cp-dialog-note" data-publish-layouts-loading>${esc(
+        t(locale, "Reading the stored tracking layouts…", "در حال خواندن چیدمان‌های رهگیری ذخیره‌شده…"),
+      )}</p>`;
+  return shell(
+    locale,
+    "publish-tracking-layouts",
+    t(locale, "Select Tracking Layouts to Publish", "انتخاب چیدمان‌های رهگیری برای انتشار"),
+    body,
+    false,
+    `<div class="cp-dialog-buttons">
+      <button type="submit" class="cp-dialog-primary" name="publishTrackingLayoutsAction" value="select"${state?.busy || !state?.draft.selected.length ? " disabled" : ""}>${esc(t(locale, "Select", "انتخاب"))}</button>
+      <button type="submit" name="publishTrackingLayoutsAction" value="reload"${state?.busy ? " disabled" : ""}>${esc(t(locale, "Reload", "بازخوانی"))}</button>
+      <button type="button" data-dialog-cancel>${esc(t(locale, "Close", "بستن"))}</button>
+    </div>`,
+  );
+}
+
+/**
+ * The five stored WBS facts, named the way the chart box names them. Both the User
+ * Preferences fieldset and View > Chart Box Template read this one table, so a field cannot
+ * be offered under two different names by two dialogs.
+ */
+const CHART_BOX_FIELD_LABELS: Record<WbsChartBoxField, [string, string]> = {
+  code: ["WBS Code", "کد WBS"],
+  name: ["WBS Name", "نام WBS"],
+  activities: ["Activities", "فعالیت‌ها"],
+  sequence: ["Sequence", "ترتیب"],
+  revision: ["Revision", "بازنگری"],
+};
+
+/**
+ * View > Chart Box Template (Help v26 "Using Hot Keys" Alt-V, X at
+ * docs/reference/help/engineering-v26/pages.txt:2119, PDF p.44 / printed p.15 of 93;
+ * the dialog itself is "Chart Box Template dialog box" at pages.txt:29783-29795, PDF
+ * p.555 / printed p.34 of 187; the procedure that puts it on the menu is
+ * pages.txt:7180, "To change the displayed information, choose View, Chart Box Template,
+ * then an information type").
+ *
+ * Help gives the dialog six named controls over an ordered list — Field Name, Width,
+ * Height, Total Width, and Add / Delete / Shift Up / Shift Down — plus a Sample Box that
+ * "Shows the data elements selected for the box, in the order in which they will appear in
+ * the box". Nothing here is decorative: every row reads and writes the presentation the
+ * WBS chart paints (apps/web/src/workspace-view.ts, renderWbsChart), the sample box uses
+ * the chart's own `.cp-wbs-chart-node` class so the preview cannot drift from the product,
+ * and each submit goes through readLayoutPatch, which saves the answer with the layout.
+ *
+ * The information types are the five stored WBS fields, because CUBI's chart box draws a
+ * stored fact per line. Help's own sentence for the same surface is honest about this: "To
+ * change the displayed information, choose View, Chart Box Template, then an information
+ * type" — the palette is the data the product has, never a list of names it cannot draw.
+ */
+export function chartBoxTemplateDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const wbs = optionsInput.presentation.wbs;
+  const template = wbs.chartBoxTemplate;
+  const remaining = WBS_CHART_BOX_FIELDS.filter((field) => !template.includes(field));
+  const total = chartBoxTotalWidth(template, wbs.chartBoxSizes);
+  const widest = chartBoxBoxWidth(template, wbs.chartBoxSizes);
+  const single = template.length <= 1;
+  // Help's Width and Height are numbers the user gives to one data element at a time
+  // (pages.txt:29789-29790), so each row's controls are named for that element. Naming them all
+  // `chartBoxWidth` is not a cosmetic choice: when the shell repaints after a layout write, the
+  // browser re-creates the same-named group and restores one remembered value across it, so every
+  // Width field silently shows the number the user typed last while the Sample Box and Total Width
+  // still read the real sizes - and the next Apply posts that flattened grid. A name per row removes
+  // the group the browser could spread, which is the only way the dialog can promise that what it
+  // displays is what it stores. readLayoutPatch accepts both spellings.
+  const rows = template.map((field) => {
+    const size = wbs.chartBoxSizes[field] ?? DEFAULT_CHART_BOX_SIZES[field];
+    return `<tr data-chart-box-row="${esc(field)}">
+      <td data-chart-box-field-name><input type="hidden" name="chartBoxField" value="${esc(field)}">${esc(t(locale, ...CHART_BOX_FIELD_LABELS[field]))}</td>
+      <td><input type="number" name="chartBoxWidth-${esc(field)}" min="${CHART_BOX_WIDTH_LIMITS.min}" max="${CHART_BOX_WIDTH_LIMITS.max}" step="1" value="${size.width}" data-chart-box-width aria-label="${esc(t(locale, `${CHART_BOX_FIELD_LABELS[field][0]} width`, `عرض ${CHART_BOX_FIELD_LABELS[field][1]}`))}"></td>
+      <td><input type="number" name="chartBoxHeight-${esc(field)}" min="${CHART_BOX_HEIGHT_LIMITS.min}" max="${CHART_BOX_HEIGHT_LIMITS.max}" step="1" value="${size.height}" data-chart-box-height aria-label="${esc(t(locale, `${CHART_BOX_FIELD_LABELS[field][0]} height`, `ارتفاع ${CHART_BOX_FIELD_LABELS[field][1]}`))}"></td>
+      <td><input type="radio" name="chartBoxSelected" value="${esc(field)}"${template[0] === field ? " checked" : ""} data-chart-box-selected aria-label="${esc(t(locale, "Select this data element", "انتخاب این عنصر داده"))}"></td>
+    </tr>`;
+  }).join("");
+  const sample = template.map((field) => {
+    const size = wbs.chartBoxSizes[field] ?? DEFAULT_CHART_BOX_SIZES[field];
+    return `<span class="cp-wbs-chart-line" data-chart-box-sample-line="${esc(field)}" style="width:${size.width}px;min-height:${size.height}px">${esc(t(locale, ...CHART_BOX_FIELD_LABELS[field]))}</span>`;
+  }).join("");
+  const body = `<input type="hidden" name="chartBoxEditor" value="1">
+    <p class="cp-dialog-note">${esc(t(
+    locale,
+    "Customize the chart box content and appearance for the boxes this project draws. The order below is the order the box paints.",
+    "محتوا و ظاهر کادر نمودار را برای کادرهایی که این پروژه می‌کشد تنظیم کنید. ترتیبِ زیر همان ترتیبی است که کادر نقاشی می‌شود.",
+  ))}</p>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Data elements in the box", "عناصر داده در کادر"))}</legend>
+      <table class="cp-chart-box-grid" data-chart-box-grid>
+        <thead>
+          <tr>
+            <th scope="col">${esc(t(locale, "Field Name", "نام فیلد"))}</th>
+            <th scope="col">${esc(t(locale, "Width", "عرض"))}</th>
+            <th scope="col">${esc(t(locale, "Height", "ارتفاع"))}</th>
+            <th scope="col">${esc(t(locale, "Selected", "انتخاب‌شده"))}</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">${esc(t(locale, "Total Width", "مجموع عرض"))}</th>
+            <td colspan="3" data-chart-box-total="${total}">${total} px</td>
+          </tr>
+        </tfoot>
+      </table>
+      <div class="cp-dialog-radios" role="group" aria-label="${esc(t(locale, "Box list actions", "عملیات فهرست کادر"))}">
+        <label><span>${esc(t(locale, "Information type", "نوع اطلاعات"))}</span>
+          <select name="chartBoxAddField" data-chart-box-add-field${remaining.length ? "" : " disabled"}>
+            ${remaining.map((field) => `<option value="${esc(field)}">${esc(t(locale, ...CHART_BOX_FIELD_LABELS[field]))}</option>`).join("") || `<option value="">${esc(t(locale, "all types are in the box", "همهٔ انواع در کادر هستند"))}</option>`}
+          </select>
+        </label>
+        <button type="submit" class="cp-dialog-apply" name="chartBoxAction" value="add" data-dialog-apply data-chart-box-add${remaining.length ? "" : ` disabled title="${esc(t(locale, "Every stored WBS field is already in the box.", "همهٔ فیلدهای ذخیره‌شدهٔ WBS از قبل در کادر هستند."))}"`}>${esc(t(locale, "Add", "افزودن"))}</button>
+        <button type="submit" class="cp-dialog-apply" name="chartBoxAction" value="delete" data-dialog-apply data-chart-box-delete${single ? ` disabled title="${esc(t(locale, "A chart box keeps at least one data element.", "کادر نمودار دست‌کم یک عنصر داده را نگه می‌دارد."))}"` : ""}>${esc(t(locale, "Delete", "حذف"))}</button>
+        <button type="submit" class="cp-dialog-apply" name="chartBoxAction" value="shift-up" data-dialog-apply data-chart-box-shift-up${single ? " disabled" : ""}>${esc(t(locale, "Shift Up", "انتقال به بالا"))}</button>
+        <button type="submit" class="cp-dialog-apply" name="chartBoxAction" value="shift-down" data-dialog-apply data-chart-box-shift-down${single ? " disabled" : ""}>${esc(t(locale, "Shift Down", "انتقال به پایین"))}</button>
+      </div>
+      <p class="cp-dialog-note">${esc(t(
+      locale,
+      "Delete, Shift Up and Shift Down act on the selected row. Width and Height are in CSS pixels and reach the painted box; Total Width is the sum of the widths, and the box itself is as wide as its widest element.",
+      "حذف، انتقال به بالا و انتقال به پایین روی ردیفِ انتخاب‌شده اعمال می‌شوند. عرض و ارتفاع به پیکسل CSS هستند و روی کادرِ نقاشی‌شده اثر می‌کنند؛ مجموع عرض جمعِ عرض‌هاست و خودِ کادر به اندازهٔ پهناورترین عنصرش پهنا دارد.",
+    ))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Sample Box", "نمونهٔ کادر"))}</legend>
+      <div class="cp-chart-box-sample-wrap">
+        <span class="cp-wbs-chart-node" data-chart-box-sample data-chart-box-sample-total="${total}" style="--cp-wbs-chart-width:${widest}px">${sample}</span>
+      </div>
+    </fieldset>`;
+  return shell(locale, "chart-box-template", t(locale, "Chart Box Template", "الگو کادر نمودار"), body);
+}
+
+/**
+ * Help's grid holds one Width and one Height per data element (pages.txt:29789-29790), so the row as
+ * rendered is the answer the dialog must show. Chromium does not agree: it restores values into
+ * controls that are re-created under a name it has seen, and a submit posts the live property rather
+ * than the value="" attribute - which is how a grid rendered from correct per-element sizes can end up
+ * displaying one size on every row, and store it on the next Apply. Naming each control for its
+ * element (see chartBoxTemplateDialogMarkup) removes the group the browser could spread; this helper
+ * still re-pins every control to what the render declared, and re-derives the read-outs from those
+ * same controls, so the dialog cannot display one number and post another.
+ */
+export function syncChartBoxInputs(dialog: HTMLElement): void {
+  const grid = dialog.querySelector<HTMLElement>("[data-chart-box-grid]");
+  if (!grid) return;
+  for (const input of dialog.querySelectorAll<HTMLInputElement>("input[data-chart-box-width], input[data-chart-box-height]")) {
+    const declared = input.getAttribute("value") ?? "";
+    if (declared && input.value !== declared) input.value = declared;
+  }
+  const radios = [...dialog.querySelectorAll<HTMLInputElement>('input[name="chartBoxSelected"]')];
+  const wanted = radios.find((radio) => radio.hasAttribute("checked")) ?? radios[0];
+  for (const radio of radios) radio.checked = radio === wanted;
+  const addSelect = dialog.querySelector<HTMLSelectElement>('select[name="chartBoxAddField"]');
+  if (addSelect && !addSelect.disabled) {
+    const first = [...addSelect.options].find((option) => option.value);
+    if (first && addSelect.value !== first.value) addSelect.value = first.value;
+  }
+  const rows = [...grid.querySelectorAll<HTMLElement>("[data-chart-box-row]")];
+  const sizeOf = (row: HTMLElement | undefined, kind: "width" | "height") =>
+    Number(row?.querySelector<HTMLInputElement>(`input[data-chart-box-${kind}]`)?.value);
+  let total = 0;
+  let widest = 0;
+  for (const row of rows) {
+    const width = sizeOf(row, "width");
+    if (Number.isFinite(width)) {
+      total += width;
+      if (width > widest) widest = width;
+    }
+  }
+  // The Sample Box is Help's preview of this very grid, so it follows the controls rather than the
+  // numbers the render happened to start from.
+  for (const line of dialog.querySelectorAll<HTMLElement>("[data-chart-box-sample-line]")) {
+    const row = rows.find((item) => item.dataset.chartBoxRow === line.dataset.chartBoxSampleLine);
+    if (!row) continue;
+    const width = sizeOf(row, "width");
+    const height = sizeOf(row, "height");
+    if (Number.isFinite(width)) line.style.width = `${width}px`;
+    if (Number.isFinite(height)) line.style.minHeight = `${height}px`;
+  }
+  const totalCell = grid.querySelector<HTMLElement>("[data-chart-box-total]");
+  if (totalCell) {
+    totalCell.setAttribute("data-chart-box-total", String(total));
+    totalCell.textContent = `${total} px`;
+  }
+  const sample = dialog.querySelector<HTMLElement>("[data-chart-box-sample]");
+  if (sample) {
+    sample.setAttribute("data-chart-box-sample-total", String(total));
+    // The node is the chart's own class, so the box width travels the same way the product sets it.
+    sample.style.setProperty("--cp-wbs-chart-width", `${widest}px`);
+  }
+}
+
+/**
+ * File > Select Project Portfolio (Help v26 "Using Hot Keys" Alt-F, L at
+ * docs/reference/help/engineering-v26/pages.txt:2062; dialog description
+ * pages.txt:2853-2862; procedure pages.txt:6750-6759; the Open Project dialog's filter
+ * sentence pages.txt:33562).
+ *
+ * The rows are the server's answer, never a browser-side list: CUBI replaces P6's EPS with
+ * Business Domain (src/construction_pm/application/project_lifecycle.py:87-90), so
+ * `derive_portfolios` reads them off this tenant's persisted projects and each row carries the
+ * count of projects that actually have it. Help's "click Yes" step is Help's own confirmation
+ * that opening a portfolio closes the projects that are open; in a browser module the open
+ * projects are this client's tabs, so the dialog says that plainly instead of claiming a server
+ * closed anything.
+ */
+export function selectPortfolioDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.portfolio ?? null;
+  const selection = state?.selection ?? null;
+  const draftKey = state?.draftKey ?? ALL_PORTFOLIO_KEY;
+  const busy = state?.busy === true;
+  const options = selection?.portfolios ?? [];
+  const rows = options
+    .map(
+      (option) =>
+        `<label class="cp-dialog-row" data-portfolio-row="${esc(option.key)}"><span><input type="radio" name="portfolioKey" value="${esc(option.key)}"${option.key === draftKey ? " checked" : ""}${busy ? " disabled" : ""} /> ${esc(option.label)} <span class="cp-dialog-note" data-portfolio-count="${option.projectCount}">(${option.projectCount})</span></span></label>`,
+    )
+    .join("");
+  const body = selection
+    ? `${rows
+      ? `<fieldset class="cp-dialog-group" data-portfolio-options><legend>${esc(
+          t(locale, "Select Project Portfolio", "انتخاب پورتفوی پروژه"),
+        )}</legend>${rows}<p class="cp-dialog-note" data-portfolio-source>${esc(
+          t(
+            locale,
+            `Each row is a Business Domain that at least one project this account can open is stored under (the portfolio's source is the project register, not a list written into the page). ${selection.totalProjectCount} project(s) are readable in total; ${portfolioLabel(selection, selection.current)} is current with ${selection.currentProjectCount}.`,
+            `هر ردیف یک دامنهٔ کسب‌وکار است که دست‌کم یک پروژهٔ قابل‌دسترس این حساب زیر آن ذخیره شده (منبع پورتفوی دفتر ثبت پروژه‌هاست، نه فهرستی نوشته‌شده در صفحه). در مجموع ${selection.totalProjectCount} پروژه قابل خواندن است؛ اکنون ${portfolioLabel(selection, selection.current)} با ${selection.currentProjectCount} پروژه انتخاب شده است.`,
+          ),
+        )}</p></fieldset>`
+      : `<p class="cp-dialog-error" data-portfolio-empty>${esc(
+          t(
+            locale,
+            "The server returned no portfolio rows. Nothing is invented here: the project register this account can read has no business domain stored on it yet.",
+            "کار هیچ ردیف پورتفویی برنگرداند. اینجا چیزی ساخته نمی‌شود: در دفتر ثبت پروژه‌های قابل‌دسترس این حساب هنوز دامنهٔ کسب‌وکاری ذخیره نشده است.",
+          ),
+        )}</p>`}
+      <p class="cp-dialog-note" data-portfolio-effect>${esc(
+        t(
+          locale,
+          `Choosing a portfolio closes the projects this browser has open, then shows only the projects of the selected portfolio in the Projects window (Help pages.txt:2853-2862). Closing open projects is client-side in CUBI: the tabs of this browser session, not a server session.`,
+          `انتخاب یک پورتفوی، پروژه‌های باز این مرورگر را می‌بندد و سپس فقط پروژه‌های پورتفوی انتخاب‌شده را در پنجرهٔ Projects نشان می‌دهد (Help pages.txt:2853-2862). بستن پروژه‌های باز در CUBI سمت کارفرماست: زبانه‌های همین نشست مرورگر، نه نشست سمت سرور.`,
+        ),
+      )}</p>`
+    : `<p class="cp-dialog-note" data-portfolio-loading>${esc(
+        t(locale, "Reading the session's portfolios…", "در حال خواندن پورتفوی‌های نشست…"),
+      )}</p>`;
+  // Help's dialog has two buttons, OK and Cancel; the third control CUBI needs is a
+  // re-read of the session, because the rows come from the project register and a project
+  // created since the dialog opened is not in them. Cancel closes without a write, which is
+  // the honest form of Help's Cancel: the stored portfolio is unchanged.
+  const footer = `<div class="cp-dialog-buttons">
+      <button type="submit" class="cp-dialog-primary" name="portfolioAction" value="select" data-portfolio-ok${
+        busy || !selection || !selection.persisted ? " disabled aria-disabled=\"true\"" : ""
+      }>${esc(t(locale, "OK", "تأیید"))}</button>
+      <button type="submit" name="portfolioAction" value="reload" data-portfolio-reload${
+        busy ? " disabled aria-disabled=\"true\"" : ""
+      }>${esc(t(locale, "Reload", "بازخوانی"))}</button>
+      <button type="button" data-dialog-cancel>${esc(t(locale, "Cancel", "لغو"))}</button>
+      <button type="button" data-dialog-help title="${esc(t(locale, "Keyboard help", "راهنمای کلیدها"))}">${esc(
+        t(locale, "Help", "راهنما"),
+      )}</button>
+    </div>`;
+  return shell(
+    locale,
+    "select-portfolio",
+    // Help names the surface, not just the menu row: "Opens the Select a Portfolio dialog box"
+    // (pages.txt:4081), and its reference page is titled "Select a Portfolio dialog box"
+    // (pages.txt:35522). The File row keeps Help's command name; the dialog carries the dialog name.
+    t(locale, "Select a Portfolio", "انتخاب یک پورتفوی"),
+    `<input type="hidden" name="portfolioCurrent" value="${esc(selection?.current ?? ALL_PORTFOLIO_KEY)}" data-portfolio-current="${esc(selection?.current ?? ALL_PORTFOLIO_KEY)}">
+      ${state?.error ? `<p class="cp-dialog-error" data-portfolio-error>${esc(state.error)}</p>` : ""}
+      ${selection && !selection.persisted
+        ? `<p class="cp-dialog-error" data-portfolio-unstored>${esc(
+            t(
+              locale,
+              "This deployment cannot store the choice, so OK is refused; the rows below are real, only remembering them across requests is unavailable.",
+              "این استقرار نمی‌تواند انتخاب را ذخیره کند، بنابراین OK رد می‌شود؛ ردیف‌های زیر واقعی‌اند، فقط به‌خاطرسپردن آن‌ها میان درخواست‌ها در دسترس نیست.",
+            ),
+          )}</p>`
+        : ""}
+      ${body}
+      ${busy ? `<p class="cp-dialog-note" data-portfolio-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
+    false,
+    footer,
+  );
+}
+
 export function renderLayoutDialogs(optionsInput: DialogOptions): string {
   const { locale, layout } = optionsInput;
   const sortColumns = optionsInput.sortColumns.some((column) => column.id === "wbs")
@@ -2269,17 +3286,11 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
   // chart view owns a background colour, a box colour and the information types
   // drawn inside each box. All three are presentation-only and saved with the
   // layout, and an old layout keeps the box it draws today.
-  const chartFieldLabels: Record<(typeof WBS_CHART_BOX_FIELDS)[number], [string, string]> = {
-    code: ["WBS Code", "کد WBS"],
-    name: ["WBS Name", "نام WBS"],
-    activities: ["Activities", "فعالیت‌ها"],
-    sequence: ["Sequence", "ترتیب"],
-    revision: ["Revision", "بازنگری"],
-  };
+  const chartFieldLabels = CHART_BOX_FIELD_LABELS;
   const wbsChart = `<fieldset class="cp-dialog-group">
       <legend>${esc(t(locale, "WBS chart format", "قالب نمودار WBS"))}</legend>
       <input type="hidden" name="wbsChartFields" value="1">
-      <p class="cp-dialog-note">${esc(t(locale, "Chart View paints one box per WBS element. Back Color is the surface behind the boxes, Box Color is the fill of each box, and the template decides which of the stored WBS fields a box shows.", "نمای نمودار برای هر عنصر WBS یک کادر می‌کشد. رنگ پس‌زمینه سطح پشت کادرها، رنگ کادر پرکردن هر کادر است و الگو مشخص می‌کند کادر کدام فیلدهای ذخیره‌شدهٔ WBS را نشان دهد."))}</p>
+      <p class="cp-dialog-note">${esc(t(locale, "Chart View paints one box per WBS element. Back Color is the surface behind the boxes, Box Color is the fill of each box, and the template decides which of the stored WBS fields a box shows. Ticks only add or remove a type here - use View, Chart Box Template to set the order and the width and height of each element.", "نمای نمودار برای هر عنصر WBS یک کادر می‌کشد. رنگ پس‌زمینه سطح پشت کادرها، رنگ کادر پرکردن هر کادر است و الگو مشخص می‌کند کادر کدام فیلدهای ذخیره‌شدهٔ WBS را نشان دهد. این تیک‌ها فقط یک نوع را افزوده یا حذف می‌کنند؛ برای تنظیم ترتیب و عرض و ارتفاع هر عنصر از View, Chart Box Template استفاده کنید."))}</p>
       <label class="cp-dialog-row"><span>${esc(t(locale, "Chart back color", "رنگ پس‌زمینهٔ نمودار"))}</span>
         <input type="color" name="wbs.chartBackColor" value="${esc(wbs.chartBackColor)}" aria-label="${esc(t(locale, "WBS chart back colour", "رنگ پس‌زمینهٔ نمودار WBS"))}">
       </label>
@@ -2295,17 +3306,83 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
       <legend>${esc(t(locale, "Display", "نمایش"))}</legend>
       <p class="cp-dialog-note">${esc(t(locale, "Preferences are stored with the saved layout for this project. They do not change schedule data.", "تنظیمات به‌همراه چیدمان ذخیره‌شدهٔ این پروژه نگهداری می‌شود و داده‌های زمان‌بندی را تغییر نمی‌دهد."))}</p>
     </fieldset>`;
-  // Help v26 p.66: Page Setup decides the paper the printed layout goes on. The
-  // values are written into the `@page` rule the browser's print pass reads, so
-  // every control here changes what comes out of Print; nothing is decorative.
+  // Help v26 p.111 "Page Setup dialog box" (:33747-33756) gives the dialog tabs - "Page tab",
+  // "Margins tab", "Header tab", "Footer tab", "Options tab" - plus "Default: Click to use the
+  // default values" and "Apply: Click to see your selections without closing this dialog box".
+  // The Page tab itself (:33757-33786) is Orientation, Scaling and Paper Size with "Width:
+  // Displays the width of the selected paper size" / "Height: …", and the Margins tab
+  // (:33101-33109) is the four distances plus "Sample: Shows how the selected margins will appear
+  // on the printed page". Every control here changes what comes out of Print; nothing is decorative.
   const pageSetup = optionsInput.pageSetup ?? DEFAULT_PAGE_SETUP;
-  const pageSetupBody = `<fieldset class="cp-dialog-group">
-      <legend>${esc(t(locale, "Paper", "کاغذ"))}</legend>
-      <label class="cp-dialog-row"><span>${esc(t(locale, "Paper size", "اندازهٔ کاغذ"))}</span>
-        <select name="pageSetupSize" aria-label="${esc(t(locale, "Paper size", "اندازهٔ کاغذ"))}">
-          ${PAGE_SETUP_SIZES.map((size) => `<option value="${size}"${pageSetup.size === size ? " selected" : ""}>${size}</option>`).join("")}
-        </select>
-      </label>
+  const pageSetupTab = isPageSetupTab(optionsInput.pageSetupTab) && !(optionsInput.pageSetupTab === "options" && optionsInput.pageSetupSurface === "report")
+    ? optionsInput.pageSetupTab
+    : "page";
+  const pageSetupScaling = pageSetup.scaling;
+  const pageSetupPaper = paperSizeDimensions(pageSetup.size, pageSetup.orientation) ?? { widthMm: 0, heightMm: 0 };
+  const scalingGroups: Array<{
+    mode: PageSetupScalingMode;
+    label: [string, string];
+    fields: Array<{ name: string; en: string; fa: string; value: number; limits: { min: number; max: number } }>;
+  }> = [
+    {
+      // "Adjust to % normal size: Choose to increase or reduce the printed size …" (:33764-33766)
+      mode: "percent",
+      label: ["Adjust to % normal size", "تنظیم بر درصد اندازهٔ عادی"],
+      fields: [{
+        name: "pageSetupScalingPercent",
+        en: "Percent of normal size",
+        fa: "درصد اندازهٔ عادی",
+        value: pageSetupScaling.mode === "percent" ? pageSetupScaling.percent : DEFAULT_PAGE_SETUP_SCALING.percent,
+        limits: PAGE_SETUP_PERCENT_LIMITS,
+      }],
+    },
+    {
+      // "Fit to Pages) wide by tall: Choose to explicitly set the number of pages wide … and … tall"
+      mode: "fit-pages",
+      label: ["Fit to pages wide by tall", "جاگذاری در چند صفحه پهنا × ارتفاع"],
+      fields: [
+        {
+          name: "pageSetupFitWide",
+          en: "Pages wide",
+          fa: "صفحه پهنا",
+          value: pageSetupScaling.mode === "fit-pages" ? pageSetupScaling.wide : PAGE_SETUP_PAGE_LIMITS.min,
+          limits: PAGE_SETUP_PAGE_LIMITS,
+        },
+        {
+          name: "pageSetupFitTall",
+          en: "Pages tall",
+          fa: "صفحه ارتفاع",
+          value: pageSetupScaling.mode === "fit-pages" ? pageSetupScaling.tall : PAGE_SETUP_PAGE_LIMITS.min,
+          limits: PAGE_SETUP_PAGE_LIMITS,
+        },
+      ],
+    },
+    {
+      // "Fit timescale to page(s) wide: (option not available for Reports) Choose to compress
+      // spacing and set the number of pages wide … for the displayed layout" (:33775-33777)
+      mode: "fit-timescale",
+      label: ["Fit timescale to page(s) wide", "تنظیم مقیاس زمانی در چند صفحه پهنا"],
+      fields: [{
+        name: "pageSetupFitTimescaleWide",
+        en: "Pages wide",
+        fa: "صفحه پهنا",
+        value: pageSetupScaling.mode === "fit-timescale" ? pageSetupScaling.wide : PAGE_SETUP_PAGE_LIMITS.min,
+        limits: PAGE_SETUP_PAGE_LIMITS,
+      }],
+    },
+  ];
+  const pageSetupScalingMarkup = scalingGroups.map((group) => {
+    const active = pageSetupScaling.mode === group.mode;
+    const disabled = active ? "" : " disabled aria-disabled=\"true\"";
+    return `<div class="cp-dialog-scaling" data-page-setup-scaling="${group.mode}"${active ? "" : ' aria-disabled="true"'}>
+      <label class="cp-dialog-check"><input type="radio" name="pageSetupScalingMode" value="${group.mode}" data-page-setup-scaling-mode${active ? " checked" : ""}> ${esc(t(locale, group.label[0], group.label[1]))}${group.mode === "fit-timescale" ? ` <span class="cp-dialog-aside">${esc(t(locale, "(not available for Reports)", "(برای گزارش‌ها در دسترس نیست)"))}</span>` : ""}</label>
+      ${group.fields.map((field) => `<label class="cp-dialog-row cp-dialog-inline-field"><span>${esc(t(locale, field.en, field.fa))}</span>
+        <input type="number" name="${field.name}" min="${field.limits.min}" max="${field.limits.max}" step="1" value="${field.value}"${disabled} aria-label="${esc(t(locale, field.en, field.fa))}">
+      </label>`).join("")}
+    </div>`;
+  }).join("");
+  const pageSetupPagePanel = `<fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Orientation", "جهت صفحه"))}</legend>
       <label class="cp-dialog-row"><span>${esc(t(locale, "Orientation", "جهت صفحه"))}</span>
         <select name="pageSetupOrientation" aria-label="${esc(t(locale, "Orientation", "جهت صفحه"))}">
           ${PAGE_SETUP_ORIENTATIONS.map((orientation) => `<option value="${orientation}"${pageSetup.orientation === orientation ? " selected" : ""}>${esc(t(locale, orientation === "portrait" ? "Portrait" : "Landscape", orientation === "portrait" ? "عمودی" : "افقی"))}</option>`).join("")}
@@ -2313,17 +3390,84 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
       </label>
     </fieldset>
     <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Scaling", "مقیاس"))}</legend>
+      <div class="cp-dialog-radios" role="radiogroup" aria-label="${esc(t(locale, "Scaling", "مقیاس"))}">
+        ${pageSetupScalingMarkup}
+      </div>
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Printed size", "اندازهٔ چاپ"))}</span>
+        <output data-page-setup-scaling-value>${esc(formatPageSetupScalingLabel(pageSetupScaling))}</output>
+      </p>
+    </fieldset>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Paper size", "اندازهٔ کاغذ"))}</legend>
+      <label class="cp-dialog-row"><span>${esc(t(locale, "Paper size", "اندازهٔ کاغذ"))}</span>
+        <select name="pageSetupSize" aria-label="${esc(t(locale, "Paper size", "اندازهٔ کاغذ"))}">
+          ${PAGE_SETUP_SIZES.map((size) => `<option value="${size}"${pageSetup.size === size ? " selected" : ""}>${size}</option>`).join("")}
+        </select>
+      </label>
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Width", "عرض"))}</span>
+        <output data-page-setup-paper-width>${pageSetupPaper.widthMm} mm</output>
+      </p>
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Height", "ارتفاع"))}</span>
+        <output data-page-setup-paper-height>${pageSetupPaper.heightMm} mm</output>
+      </p>
+      <p class="cp-dialog-note">${esc(t(locale, "Help ties the available sizes to the installed printer; CUBI prints through the browser, so it offers the paper names the print pass accepts.", "راهنما اندازه‌ها را به چاپگر نصب‌شده گره می‌زند؛ کابی از طریق مرورگر چاپ می‌کند، پس همان نام‌های کاغذی را نشان می‌دهد که قواعد چاپ مرورگر می‌پذیرد."))}</p>
+    </fieldset>
+    <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Prints as", "چاپ به صورت"))}</span>
+      <output data-page-setup-contract>${esc(formatPageSetupLabel(pageSetup))}</output>
+    </p>`;
+  // Help's Margins tab lists six distances, and the order is the order here: Top, Header, then the
+  // sides, then Bottom and Footer (:33101-33125). The two band distances use the same unit and the
+  // same 0-60 mm range as the edges, because Help measures them the same way - from the paper edge.
+  const pageSetupMarginField = (name: string, label: string, value: number, attribute = "") => `<label class="cp-dialog-row"><span>${esc(label)}</span>
+        <input type="number" name="${name}" min="${PAGE_SETUP_MARGIN_LIMITS.min}" max="${PAGE_SETUP_MARGIN_LIMITS.max}" step="1" value="${value}"${attribute}>
+      </label>`;
+  const pageSetupMarginFields = [
+    pageSetupMarginField("pageSetupMarginTop", t(locale, "Top", "بالا"), pageSetup.margins.top),
+    pageSetupMarginField("pageSetupHeaderOffsetMm", t(locale, "Header", "سرنویس"), pageSetupBandOf(pageSetup, "header").offsetMm, ` data-page-setup-band-offset="header" aria-label="${esc(t(locale, "Header (mm from the paper edge)", "سرنویس (میلی‌متر از لبهٔ کاغذ)"))}"`),
+    pageSetupMarginField("pageSetupMarginLeft", t(locale, "Left", "چپ"), pageSetup.margins.left),
+    pageSetupMarginField("pageSetupMarginRight", t(locale, "Right", "راست"), pageSetup.margins.right),
+    pageSetupMarginField("pageSetupMarginBottom", t(locale, "Bottom", "پایین"), pageSetup.margins.bottom),
+    pageSetupMarginField("pageSetupFooterOffsetMm", t(locale, "Footer", "پاورقی"), pageSetupBandOf(pageSetup, "footer").offsetMm, ` data-page-setup-band-offset="footer" aria-label="${esc(t(locale, "Footer (mm from the paper edge)", "پاورقی (میلی‌متر از لبهٔ کاغذ)"))}"`),
+  ].join("");
+  const pageSetupSampleBands = PAGE_SETUP_BANDS.map((kind) => {
+    const band = pageSetupBandOf(pageSetup, kind);
+    const label = esc(t(locale, kind === "header" ? "Header" : "Footer", kind === "header" ? "سرنویس" : "پاورقی"));
+    const box = pageSetupSampleBandBox(kind, band, pageSetup, pageSetupPaper);
+    const text = box ? label + (band.subjects.some((subject) => subject !== "none") ? ` · ${esc(band.subjects.filter((subject) => subject !== "none").map((subject) => t(locale, PAGE_SETUP_SUBJECT_LABELS[subject][0], PAGE_SETUP_SUBJECT_LABELS[subject][1])).join(" · "))}` : "") : label;
+    return `<div class="cp-page-sample-band cp-page-sample-band-${kind}" data-page-setup-sample-band="${kind}"${pageSetupSampleBandAttributes(box)}>${text}</div>`;
+  }).join("");
+  const pageSetupMarginsPanel = `<fieldset class="cp-dialog-group">
       <legend>${esc(t(locale, "Margins (mm)", "حاشیه‌ها (میلی‌متر)"))}</legend>
-      ${([
-        { edge: "Top", label: t(locale, "Top", "بالا"), value: pageSetup.margins.top },
-        { edge: "Right", label: t(locale, "Right", "راست"), value: pageSetup.margins.right },
-        { edge: "Bottom", label: t(locale, "Bottom", "پایین"), value: pageSetup.margins.bottom },
-        { edge: "Left", label: t(locale, "Left", "چپ"), value: pageSetup.margins.left },
-      ]).map((field) => `<label class="cp-dialog-row"><span>${esc(field.label)}</span>
-        <input type="number" name="pageSetupMargin${field.edge}" min="0" max="60" step="1" value="${field.value}">
-      </label>`).join("")}
-      <p class="cp-dialog-note">${esc(t(locale, "Applies to the printed page through the browser's own print dialog. Help's header and footer tabs are not offered because a browser does not print author-defined page margins.", "روی کاغذ چاپ‌شده از همان دیالوگ چاپ مرورگر اعمال می‌شود. سرصفحه و پاصفحهٔ Help ارائه نمی‌شود چون مرورگر حاشیهٔ نویسه‌ای را چاپ نمی‌کند."))}</p>
+      ${pageSetupMarginFields}
+      <p class="cp-dialog-note">${esc(t(locale, "Top and Bottom are measured to the printed content; Header and Footer are measured from the edge of the paper, as Help separates them.", "بالا و پایین تا محتوای چاپ‌شده سنجیده می‌شوند؛ سرنویس و پاورقی از لبهٔ کاغذ، آن‌طور که راهنما این دو را جدا می‌کند."))}</p>
+      <p class="cp-dialog-note">${esc(t(locale, "Applies to the printed page through the browser's own print dialog.", "روی کاغذ چاپ‌شده از همان دیالوگ چاپ مرورگر اعمال می‌شود."))}</p>
+    </fieldset>
+    <fieldset class="cp-dialog-group">
+      <legend>${esc(t(locale, "Sample", "نمونه"))}</legend>
+      <div class="cp-page-sample" data-page-setup-sample role="img" aria-label="${esc(t(locale, "How the selected margins appear on the printed page", "حاشیه‌های انتخاب‌شده روی صفحهٔ چاپ‌شده"))}" style="--cp-page-sample-ratio:${pageSetupPaper.widthMm}/${pageSetupPaper.heightMm};">
+        <div class="cp-page-sample-text" data-page-setup-sample-text style="top:${pageSampleInset(pageSetup.margins.top, pageSetupPaper.heightMm)}%;right:${pageSampleInset(pageSetup.margins.right, pageSetupPaper.widthMm)}%;bottom:${pageSampleInset(pageSetup.margins.bottom, pageSetupPaper.heightMm)}%;left:${pageSampleInset(pageSetup.margins.left, pageSetupPaper.widthMm)}%;"></div>
+        ${pageSetupSampleBands}
+      </div>
+      <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Printed area", "سطح چاپ"))}</span>
+        <output data-page-setup-sample-label>${pageSampleLabel(pageSetup)}</output>
+      </p>
     </fieldset>`;
+  // Help `:33753`: "Options tab - Page Setup dialog box (not available for Reports)". The surface
+  // being printed decides whether the fifth tab exists at all, and a stored tab of "options" on a
+  // Report surface falls back to the Page tab rather than opening on a panel that is not there.
+  const pageSetupTabs: readonly PageSetupTab[] = optionsInput.pageSetupSurface === "report"
+    ? PAGE_SETUP_TABS.filter((tab) => tab !== "options")
+    : PAGE_SETUP_TABS;
+  const pageSetupBody = `<input type="hidden" name="pageSetupTab" value="${pageSetupTab}" data-page-setup-tab-field>
+    <div class="cp-dialog-tabs" role="tablist" aria-label="${esc(t(locale, "Page Setup tabs", "زبانه‌های تنظیم صفحه"))}">
+      ${pageSetupTabs.map((tab) => `<button type="button" role="tab" class="cp-dialog-tab${tab === pageSetupTab ? " is-active" : ""}" data-page-setup-tab="${tab}" aria-selected="${tab === pageSetupTab ? "true" : "false"}">${esc(t(locale, PAGE_SETUP_TAB_LABELS[tab][0], PAGE_SETUP_TAB_LABELS[tab][1]))}</button>`).join("")}
+    </div>
+    <div data-page-setup-panel="page"${pageSetupTab === "page" ? "" : ' hidden'}>${pageSetupPagePanel}</div>
+    <div data-page-setup-panel="margins"${pageSetupTab === "margins" ? "" : ' hidden'}>${pageSetupMarginsPanel}</div>
+    <div data-page-setup-panel="header"${pageSetupTab === "header" ? "" : ' hidden'}>${pageSetupBandPanel(locale, "header", pageSetup)}</div>
+    <div data-page-setup-panel="footer"${pageSetupTab === "footer" ? "" : ' hidden'}>${pageSetupBandPanel(locale, "footer", pageSetup)}</div>
+    ${pageSetupTabs.includes("options") ? `<div data-page-setup-panel="options"${pageSetupTab === "options" ? "" : ' hidden'}>${pageSetupOptionsPanel(locale, pageSetup, optionsInput.activityTopLayout ?? null, optionsInput.activityBottomLayout ?? "none")}</div>` : ""}`;
 
   return [
     shell(locale, "filters", t(locale, "Filters", "فیلترها"), filterEditor(optionsInput), true, filterFooter(locale, optionsInput.presentation.filters)),
@@ -2332,7 +3476,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     shell(locale, "bars", t(locale, "Bar Styles", "سبک میله‌ها"), bars),
     shell(locale, "font-row", t(locale, "Table Font and Row", "قلم و ردیف جدول"), fontRow),
     shell(locale, "user-preferences", t(locale, "User Preferences", "ترجیحات کاربر"), preferences, true),
-    shell(locale, "page-setup", t(locale, "Page Setup", "تنظیم صفحه"), pageSetupBody, true),
+    shell(locale, "page-setup", t(locale, "Page Setup", "تنظیم صفحه"), pageSetupBody, true, pageSetupFooter(locale)),
     scheduleCheckDialogMarkup(optionsInput),
     reportWizardDialogMarkup(optionsInput),
     reportGroupsDialogMarkup(optionsInput),
@@ -2340,6 +3484,10 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     levelResourcesDialogMarkup(optionsInput),
     summarizeDialogMarkup(optionsInput),
     publishAnnouncementDialogMarkup(optionsInput),
+    publishActivityLayoutsDialogMarkup(optionsInput),
+    publishTrackingLayoutsDialogMarkup(optionsInput),
+    selectPortfolioDialogMarkup(optionsInput),
+    chartBoxTemplateDialogMarkup(optionsInput),
   ].join("");
 }
 
@@ -2543,6 +3691,14 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
     for (const key of wbsKeys.filter((key) => /^wbs\.color\.\d+$/.test(key))) {
       levelColors[Number(key.slice("wbs.color.".length))] = data.get(key);
     }
+    // The Chart Font & Colors fieldset only documents which types are in the box, not the order
+    // (pages.txt:29798-29802), while Chart Box Template does (pages.txt:29786). So ticking a box
+    // here keeps the order the dedicated dialog established and adds a new type at the end.
+    const chartBoxTicks = WBS_CHART_BOX_FIELDS.filter((field) => data.get(`wbs.chartField.${field}`) === "on");
+    const chartBoxTickOrder = [
+      ...presentation.wbs.chartBoxTemplate.filter((field) => chartBoxTicks.includes(field)),
+      ...chartBoxTicks.filter((field) => !presentation.wbs.chartBoxTemplate.includes(field)),
+    ];
     presentation.wbs = normalizeWbs({
       ...(levelColors.length ? { levelColors } : {}),
       fontFamily: data.get("wbs.fontFamily"),
@@ -2563,10 +3719,54 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
       chartBoxColor: data.get("wbs.chartBoxColor"),
       // The same rule for the chart box template: the marker says the fieldset
       // was submitted, so an unticked information type is removed rather ignored.
-      chartBoxTemplate: data.has("wbsChartFields")
-        ? WBS_CHART_BOX_FIELDS.filter((field) => data.get(`wbs.chartField.${field}`) === "on")
-        : undefined,
+      chartBoxTemplate: data.has("wbsChartFields") ? chartBoxTickOrder : undefined,
     }, presentation.wbs);
+    presentationChanged = true;
+  }
+
+  // View > Chart Box Template (Help v26 pages.txt:29783-29795) edits the same stored
+  // presentation, but as an ordered list of sized elements rather than a set of ticks: the
+  // rows arrive in the order the dialog shows them, and Add / Delete / Shift Up / Shift Down
+  // are re-applied here because a submit re-renders the whole shell.
+  if (data.has("chartBoxEditor")) {
+    const fields = data.getAll("chartBoxField").map(String).filter((field): field is WbsChartBoxField =>
+      (WBS_CHART_BOX_FIELDS as readonly string[]).includes(field),
+    );
+    const widths = data.getAll("chartBoxWidth").map(String);
+    const heights = data.getAll("chartBoxHeight").map(String);
+    const sizes = cloneChartBoxSizes(presentation.wbs.chartBoxSizes);
+    // Each row is read by the name the dialog gives it (chartBoxWidth-code), so a size can only land
+    // on the element it was typed for; the positional list is the fallback for a form that still
+    // posts the shared name, and the two cannot disagree because the dialog is the only producer.
+    fields.forEach((field, index) => {
+      const width = data.get(`chartBoxWidth-${field}`) ?? widths[index];
+      const height = data.get(`chartBoxHeight-${field}`) ?? heights[index];
+      sizes[field] = { width: Number(width), height: Number(height) };
+    });
+    const knownField = (value: string): WbsChartBoxField | null =>
+      ((WBS_CHART_BOX_FIELDS as readonly string[]).includes(value) ? (value as WbsChartBoxField) : null);
+    const selected = knownField(String(data.get("chartBoxSelected") ?? ""));
+    const action = String(data.get("chartBoxAction") ?? "");
+    let next = fields;
+    if (action === "add") {
+      const pick = knownField(String(data.get("chartBoxAddField") ?? ""));
+      if (pick && !next.includes(pick)) next = [...next, pick];
+    } else if (action === "delete") {
+      // The box never goes empty: a chart with no data element is not a layout CUBI can
+      // paint, and the dialog says so on the disabled button rather than silently.
+      next = fields.length > 1 && selected ? fields.filter((field) => field !== selected) : fields;
+    } else if (action === "shift-up" || action === "shift-down") {
+      const from = selected ? fields.indexOf(selected) : -1;
+      const to = action === "shift-up" ? from - 1 : from + 1;
+      if (from >= 0 && to >= 0 && to < fields.length) {
+        next = [...fields];
+        [next[from], next[to]] = [next[to], next[from]];
+      }
+    }
+    presentation.wbs = normalizeWbs(
+      { ...presentation.wbs, chartBoxTemplate: next, chartBoxSizes: sizes },
+      presentation.wbs,
+    );
     presentationChanged = true;
   }
 
@@ -2579,6 +3779,7 @@ export function readLayoutPatch(form: HTMLFormElement | FormData, previous?: Wor
       levelColors: [...DEFAULT_PRESENTATION.wbs.levelColors],
       labels: { ...DEFAULT_PRESENTATION.wbs.labels },
       chartBoxTemplate: [...DEFAULT_PRESENTATION.wbs.chartBoxTemplate],
+      chartBoxSizes: cloneChartBoxSizes(DEFAULT_PRESENTATION.wbs.chartBoxSizes),
     };
     presentationChanged = true;
   }

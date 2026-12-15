@@ -1,0 +1,158 @@
+POLL_1 RUNS=12 STILL_RUNNING=5
+=== poll 1 at 2026-12-13T10:22:21Z for 339d51ad5 ===
+Vercel Preview Comments :: completed :: success :: 2026-12-13T10:22:23Z
+test (3.13) :: in_progress :: - :: running
+test (3.12) :: in_progress :: - :: running
+test (3.11) :: in_progress :: - :: running
+postgres :: in_progress :: - :: running
+typecheck (apps/web) :: completed :: success :: 2026-12-13T10:22:25Z
+typecheck (apps/client-sync) :: completed :: success :: 2026-12-13T10:21:49Z
+typecheck (apps/mobile) :: completed :: success :: 2026-12-13T10:21:43Z
+typecheck (apps/desktop) :: completed :: success :: 2026-12-13T10:21:40Z
+web :: in_progress :: - :: running
+--- statuses ---
+combined=success contexts=Vercel – cubi-web-preview
+--- individual contexts ---
+Vercel – cubi-web-preview :: pending :: Vercel is deploying your app
+Vercel – cubi-web-preview :: success :: Deployment has completed
+POLL_2 RUNS=12 STILL_RUNNING=4
+=== poll 2 at 2026-12-13T10:24:15Z for 339d51ad5 ===
+Vercel Preview Comments :: completed :: success :: 2026-12-13T10:22:23Z
+test (3.13) :: in_progress :: - :: running
+test (3.12) :: in_progress :: - :: running
+test (3.11) :: in_progress :: - :: running
+postgres :: completed :: success :: 2026-12-13T10:23:02Z
+typecheck (apps/web) :: completed :: success :: 2026-12-13T10:22:25Z
+typecheck (apps/client-sync) :: completed :: success :: 2026-12-13T10:21:49Z
+typecheck (apps/mobile) :: completed :: success :: 2026-12-13T10:21:43Z
+typecheck (apps/desktop) :: completed :: success :: 2026-12-13T10:21:40Z
+web :: in_progress :: - :: running
+--- statuses ---
+combined=success contexts=Vercel – cubi-web-preview
+--- individual contexts ---
+Vercel – cubi-web-preview :: pending :: Vercel is deploying your app
+Vercel – cubi-web-preview :: success :: Deployment has completed
+POLL_3 RUNS=12 STILL_RUNNING=3
+=== poll 3 at 2026-12-13T10:26:32Z for 339d51ad5 ===
+Vercel Preview Comments :: completed :: success :: 2026-12-13T10:22:23Z
+test (3.13) :: in_progress :: - :: running
+test (3.12) :: in_progress :: - :: running
+test (3.11) :: in_progress :: - :: running
+postgres :: completed :: success :: 2026-12-13T10:23:02Z
+typecheck (apps/web) :: completed :: success :: 2026-12-13T10:22:25Z
+typecheck (apps/client-sync) :: completed :: success :: 2026-12-13T10:21:49Z
+typecheck (apps/mobile) :: completed :: success :: 2026-12-13T10:21:43Z
+typecheck (apps/desktop) :: completed :: success :: 2026-12-13T10:21:40Z
+web :: completed :: success :: 2026-12-13T10:25:28Z
+--- statuses ---
+combined=success contexts=Vercel – cubi-web-preview
+--- individual contexts ---
+Vercel – cubi-web-preview :: pending :: Vercel is deploying your app
+Vercel – cubi-web-preview :: success :: Deployment has completed
+POLL_4 RUNS=12 STILL_RUNNING=3
+=== poll 4 at 2026-12-13T10:28:45Z for 339d51ad5 ===
+Vercel Preview Comments :: completed :: success :: 2026-12-13T10:22:23Z
+test (3.13) :: in_progress :: - :: running
+test (3.12) :: in_progress :: - :: running
+test (3.11) :: in_progress :: - :: running
+postgres :: completed :: success :: 2026-12-13T10:23:02Z
+typecheck (apps/web) :: completed :: success :: 2026-12-13T10:22:25Z
+typecheck (apps/client-sync) :: completed :: success :: 2026-12-13T10:21:49Z
+typecheck (apps/mobile) :: completed :: success :: 2026-12-13T10:21:43Z
+typecheck (apps/desktop) :: completed :: success :: 2026-12-13T10:21:40Z
+web :: completed :: success :: 2026-12-13T10:25:28Z
+--- statuses ---
+combined=success contexts=Vercel – cubi-web-preview
+--- individual contexts ---
+Vercel – cubi-web-preview :: pending :: Vercel is deploying your app
+Vercel – cubi-web-preview :: success :: Deployment has completed
+POLL_5 RUNS=12 STILL_RUNNING=1
+=== poll 5 at 2026-12-13T10:31:22Z for 339d51ad5 ===
+Vercel Preview Comments :: completed :: success :: 2026-12-13T10:22:23Z
+test (3.13) :: completed :: success :: 2026-12-13T10:29:33Z
+test (3.12) :: in_progress :: - :: running
+test (3.11) :: completed :: success :: 2026-12-13T10:29:45Z
+postgres :: completed :: success :: 2026-12-13T10:23:02Z
+typecheck (apps/web) :: completed :: success :: 2026-12-13T10:22:25Z
+typecheck (apps/client-sync) :: completed :: success :: 2026-12-13T10:21:49Z
+typecheck (apps/mobile) :: completed :: success :: 2026-12-13T10:21:43Z
+typecheck (apps/desktop) :: completed :: success :: 2026-12-13T10:21:40Z
+web :: completed :: success :: 2026-12-13T10:25:28Z
+--- statuses ---
+combined=success contexts=Vercel – cubi-web-preview
+--- individual contexts ---
+Vercel – cubi-web-preview :: pending :: Vercel is deploying your app
+Vercel – cubi-web-preview :: success :: Deployment has completed
+POLL_6 RUNS=12 STILL_RUNNING=1
+=== poll 6 at 2026-12-13T10:33:25Z for 339d51ad5 ===
+Vercel Preview Comments :: completed :: success :: 2026-12-13T10:22:23Z
+test (3.13) :: completed :: success :: 2026-12-13T10:29:33Z
+test (3.12) :: in_progress :: - :: running
+test (3.11) :: completed :: success :: 2026-12-13T10:29:45Z
+postgres :: completed :: success :: 2026-12-13T10:23:02Z
+typecheck (apps/web) :: completed :: success :: 2026-12-13T10:22:25Z
+typecheck (apps/client-sync) :: completed :: success :: 2026-12-13T10:21:49Z
+typecheck (apps/mobile) :: completed :: success :: 2026-12-13T10:21:43Z
+typecheck (apps/desktop) :: completed :: success :: 2026-12-13T10:21:40Z
+web :: completed :: success :: 2026-12-13T10:25:28Z
+--- statuses ---
+combined=success contexts=Vercel – cubi-web-preview
+--- individual contexts ---
+Vercel – cubi-web-preview :: pending :: Vercel is deploying your app
+Vercel – cubi-web-preview :: success :: Deployment has completed
+POLL_7 RUNS=12 STILL_RUNNING=1
+=== poll 7 at 2026-12-13T10:35:03Z for 339d51ad5 ===
+Vercel Preview Comments :: completed :: success :: 2026-12-13T10:22:23Z
+test (3.13) :: completed :: success :: 2026-12-13T10:29:33Z
+test (3.12) :: in_progress :: - :: running
+test (3.11) :: completed :: success :: 2026-12-13T10:29:45Z
+postgres :: completed :: success :: 2026-12-13T10:23:02Z
+typecheck (apps/web) :: completed :: success :: 2026-12-13T10:22:25Z
+typecheck (apps/client-sync) :: completed :: success :: 2026-12-13T10:21:49Z
+typecheck (apps/mobile) :: completed :: success :: 2026-12-13T10:21:43Z
+typecheck (apps/desktop) :: completed :: success :: 2026-12-13T10:21:40Z
+web :: completed :: success :: 2026-12-13T10:25:28Z
+--- statuses ---
+combined=success contexts=Vercel – cubi-web-preview
+--- individual contexts ---
+Vercel – cubi-web-preview :: pending :: Vercel is deploying your app
+Vercel – cubi-web-preview :: success :: Deployment has completed
+POLL_8 RUNS=2 STILL_RUNNING=0
+=== poll 8 at 2026-12-13T10:36:48Z for 339d51ad5 ===
+Get "https://api.github.com/repos/consttruction-pm/consttruction-pm-platform/commits/339d51ad5/check-runs?per_page=100": net/http: TLS handshake timeout
+--- statuses ---
+combined=success contexts=Vercel – cubi-web-preview
+--- individual contexts ---
+Vercel – cubi-web-preview :: pending :: Vercel is deploying your app
+Vercel – cubi-web-preview :: success :: Deployment has completed
+POLL_9 RUNS=12 STILL_RUNNING=0
+=== poll 9 at 2026-12-13T10:38:48Z for 339d51ad5 ===
+Vercel Preview Comments :: completed :: success :: 2026-12-13T10:22:23Z
+test (3.13) :: completed :: success :: 2026-12-13T10:29:33Z
+test (3.12) :: completed :: success :: 2026-12-13T10:36:59Z
+test (3.11) :: completed :: success :: 2026-12-13T10:29:45Z
+postgres :: completed :: success :: 2026-12-13T10:23:02Z
+typecheck (apps/web) :: completed :: success :: 2026-12-13T10:22:25Z
+typecheck (apps/client-sync) :: completed :: success :: 2026-12-13T10:21:49Z
+typecheck (apps/mobile) :: completed :: success :: 2026-12-13T10:21:43Z
+typecheck (apps/desktop) :: completed :: success :: 2026-12-13T10:21:40Z
+web :: completed :: success :: 2026-12-13T10:25:28Z
+--- statuses ---
+combined=success contexts=Vercel – cubi-web-preview
+--- individual contexts ---
+Vercel – cubi-web-preview :: pending :: Vercel is deploying your app
+Vercel – cubi-web-preview :: success :: Deployment has completed
+SETTLED_AFTER_POLL=9
+=== summary for 339d51ad5 ===
+Vercel Preview Comments :: completed :: success :: 2026-12-13T10:22:23Z
+Vercel – cubi-web-preview :: success :: Deployment has completed
+postgres :: completed :: success :: 2026-12-13T10:23:02Z
+test (3.11) :: completed :: success :: 2026-12-13T10:29:45Z
+test (3.12) :: completed :: success :: 2026-12-13T10:36:59Z
+test (3.13) :: completed :: success :: 2026-12-13T10:29:33Z
+typecheck (apps/client-sync) :: completed :: success :: 2026-12-13T10:21:49Z
+typecheck (apps/desktop) :: completed :: success :: 2026-12-13T10:21:40Z
+typecheck (apps/mobile) :: completed :: success :: 2026-12-13T10:21:43Z
+typecheck (apps/web) :: completed :: success :: 2026-12-13T10:22:25Z
+web :: completed :: success :: 2026-12-13T10:25:28Z
+WATCH_DONE_SHA=339d51ad5

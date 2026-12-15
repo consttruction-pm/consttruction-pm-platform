@@ -16,9 +16,9 @@ What the documented dialog demands of this service:
   baseline the apply *would* name. Refusals are identical, because a preview that
   accepted an option the merge rejects would mislead (DEC-010).
 
-* **Selection** (p.21, p.113). Check boxes exist "for activity rows", the default is
-  that every changed activity is marked, and ``Select All``/``Clear All`` move the
-  whole set. Selection is therefore a set of activity ids; a row that is not
+* **Selection** (p.21-22, p.113). Check boxes exist "for activity rows" (p.21) and
+  the default marks every changed activity (p.22 of 61, corpus 15508-15509 under the
+  `Page 22 of 61` footer at 15554), while ``Select All``/``Clear All`` move the whole set. Selection is therefore a set of activity ids; a row that is not
   activity-banded (the Project band, a WBS element, a milestone) has nothing to mark
   and is reported under ``not_applied`` with the reason instead of being merged
   silently (DEC-005).
@@ -29,23 +29,31 @@ What the documented dialog demands of this service:
   exclusive-open half cannot be observed here; that gap is disclosed rather than
   guessed around (DEC-006).
 * **Atomicity.** A merge is one operation on many records, so every write runs inside
-  one ``TransactionManager`` transaction and a failure rolls the source back and
-  journals the attempt as ``failed`` — the Help's own failure answer is "the merge
-  process failed" plus a log (p.25), not a half-applied project (DEC-008).
-* **Prior to merging** (p.22, p.113). ``Create a copy of the source project as a
-  baseline`` creates a baseline *in the source project* named after the project with
-  ``- Bx`` appended, ``x`` incremented, through the real
-  :class:`~construction_pm.p6_baseline_capture_api.P6BaselineCaptureAPI`. The
-  ``.xer`` half is refused, not faked (DEC-004).
-* **After merging** (p.22, p.113-114). ``Keep reflection`` is the supported outcome.
+  one ``TransactionManager`` transaction and a failure rolls the source back and journals the
+  attempt as ``failed`` — the Help's own failure answer is "a message that the merge process
+  failed" plus a log (p.25, corpus 15694-15695), not a half-applied project (DEC-008).
+* **Prior to merging** (p.22, corpus 15534-15536; p.113, corpus 33881). ``Create a copy of the
+  source project as a baseline`` creates a baseline *in the source project* named after the
+  project with ``- Bx`` appended, ``x`` incremented, through the real
+  :class:`~construction_pm.p6_baseline_capture_api.P6BaselineCaptureAPI`. The ``.xer`` half is
+  refused, not faked (DEC-004).
+* **After merging** (pp.22-23, corpus 15540-15577; p.113-114, “Keep reflection (x): Mark this
+  radio button to keep the reflection in the database after merging it with the source project.”).
+  ``Keep reflection`` is the supported outcome.
   ``Delete reflection`` and ``Replace reflection`` both need a project delete that
-  ``src/construction_pm`` does not have, so they are refused (DEC-003).
-* **What a merge does not do** (p.113, p.22, p.25). Activities, WBS elements and the
+  ``src/construction_pm`` does not have, so they are refused (DEC-003). p.23 adds the
+  advice the product has to give rather than keep in a payload: "We suggest opening and
+  scheduling the source project after merging changes into it" (corpus 15576-15577,
+  sheet footer `Page 23 of 61` at 15610), which is the first ``next_actions`` entry and
+  reaches the operator through the register notice.
+* **What a merge does not do** (p.113, p.22, p.23, p.25). Activities, WBS elements and the
   other listed elements are *not* deleted from the source when they are missing from
   the reflection — "you will have to manually delete them from the source project" —
   Risks are not merged, and a Duplicate Record is not resolved automatically. Those
   rows come back in ``manual_deletion_required`` / ``not_applied``.
-* **Identity changes** (p.21 note). A changed Activity ID yields a *new* record in the
+* **Identity changes** (p.21 note: “Changes you make to the following fields in a reflection
+  project will result in new entries being added to the source project when you merge a
+  reflection into the source project”). A changed Activity ID yields a *new* record in the
   source rather than an update. That falls out of the difference contract for free:
   :mod:`scenario_diff` matches copied ids, so a renamed id is one Added row plus one
   Not in Reflection row, and the merge creates the id the reflection holds while the
@@ -111,8 +119,17 @@ from .wbs_master_repository import WBSMasterRepository
 
 MERGE_SERVICE_VERSION = "scenario-merge.v1"
 
-# The menu-state read (G57535-02 printed pp.24-25 of 61). Its own contract version keeps a
-# register that understands one shape from a server that answers another.
+# The ids behind the post-merge instructions a merge answer carries. The interface
+# localizes from these ids and never from the English sentence they pair with, because
+# the sentence is what the journal stores and the operator may read another language
+# (DEC-008's rule for codes, DEC-014's rule for one vocabulary per surface). Order and
+# length are pinned against the sentences by tests/test_scenario_merge.py.
+OPEN_AND_SCHEDULE_SOURCE_ACTION = "open_and_schedule_source"
+DELETE_LISTED_RECORDS_ACTION = "delete_listed_records_manually"
+
+# The menu-state read (G57535-02 printed pp.24-25 of 61, corpus 15651-15687). Its own
+# contract version keeps a register that understands one shape from a server that answers
+# another.
 MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1"
 
 # "Q. What happens if the merge fails? A. The system responds with a message that the
@@ -121,8 +138,9 @@ MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1"
 # name is the Help's, verbatim, because an operator is told to look for that file.
 MERGE_FAILURE_LOG_NAME = "prmReflectionMerge.log"
 
-# p.25's hide rules for the *Merge Reflection into Source Project* entry. They are menu
-# reasons, not HTTP refusals, so they never enter ``_STATUS_BY_CODE``.
+# p.25's hide rules, from “Why don't I see the Merge Reflection into Source Project menu
+# option when I right click on a reflection project?”. They are menu reasons, not HTTP
+# refusals, so they never enter ``_STATUS_BY_CODE``.
 MENU_MERGE_HIDDEN_NOT_REFLECTION = "MENU_MERGE_HIDDEN_NOT_REFLECTION"
 MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF = "MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF"
 MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE = "MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE"
@@ -365,8 +383,8 @@ class ScenarioMergeService:
         reflection = self._readable(session_id, reflection_project_id, now=moment)
         record = self._scenarios.get(reflection.tenant_id, reflection.project_id)
         if record is None:
-            # p.24: the menu is hidden unless the project carries a source link and a
-            # what-if status. The link is the observable half of that test.
+            # p.25 at 15673-15680: the merge menu is hidden unless the project carries
+            # a source link and a what-if status. The link is the observable half of that test.
             raise ScenarioError("SCENARIO_NOT_A_REFLECTION", reflection.project_id)
         if record.status != SCENARIO_OPEN:
             # A second merge is refused rather than silently re-run: the caller has to
@@ -397,9 +415,9 @@ class ScenarioMergeService:
             source_auth=source_auth, reflection_auth=reflection_auth, actor=actor,
             source=source, reflection=reflection, tenant_id=record.tenant_id,
         )
-        # The source may not be checked out at all (p.21 "nor can it be checked out",
-        # p.25 "The source project has been checked out"), which is stricter than the
-        # write-ownership rule the P6 boundaries apply.
+        # The source may not be checked out at all (p.21 at 15469-15470 "nor can it be
+        # checked out", p.25 at 15684 "The source project has been checked out"), which
+        # is stricter than the write-ownership rule the P6 boundaries apply.
         self._require_free_of_checkout(
             actor=actor, source_scope=source_scope, reflection_scope=reflection_scope,
             record=record, tenant_id=record.tenant_id,
@@ -490,8 +508,8 @@ class ScenarioMergeService:
     ) -> dict[str, Any]:
         """Every merge attempt recorded for one reflection, oldest first.
 
-        Reading the journal is the equivalent of the Help's "review the merge log":
-        it shows what a merge applied and what it left for the user to do by hand.
+        Reading the journal replaces the log the sheet gives for a failed merge:
+        "notifying of log file's location" (p.25, corpus 15694-15695), per attempt.
         """
 
         moment = self._now(now)
@@ -512,10 +530,13 @@ class ScenarioMergeService:
     def menu_state(
         self, session_id: str, project_id: str, *, now: datetime | None = None
     ) -> dict[str, Any]:
-        """Answer the Projects register's right-click for one row (G57535-02 pp.24-25).
+        """Answer the Projects register's right-click for one row
+        (G57535-02 pp.24-25, corpus 15651-15687).
 
-        p.25 lists five reasons the *Merge Reflection into Source Project* entry is
-        hidden and three it is disabled. The hidden half is state the row already
+        p.25 lists five reasons the *Merge Reflection into Source Project* entry is hidden
+        (“Why don't I see the Merge Reflection into Source Project menu option when I right
+        click on a reflection project?”) and three it is disabled (“Why is the Merge
+        Reflection into Source Project disabled?”). The hidden half is state the row already
         carries; the disabled half is authority the client must never derive for itself,
         so each blocker below is the *same* predicate the merge applies to this session
         (:meth:`_superuser_missing`, :meth:`_checkout_holders`, the link's own status)
@@ -566,7 +587,7 @@ class ScenarioMergeService:
             try:
                 source = self._readable(session_id, record.source_project_id, now=moment)
             except ScenarioError as exc:
-                # p.24 says deleting the source removes the link, so a link whose source
+                # p.24 at 15648-15649 says deleting the source removes the link, so a link
                 # no longer answers is a real row state and is named, not swallowed.
                 blockers.append(
                     {"code": exc.code or "PROJECT_NOT_FOUND", "on": ["source"], "detail": {}}
@@ -621,8 +642,8 @@ class ScenarioMergeService:
                     )
 
         # "The Create Reflection menu option is disabled when you do not have access to
-        # create projects within the EPS node" (p.24). CUBI's create authority is the
-        # account rule the lifecycle applies to a reflection create
+        # create projects within the EPS node" (p.24 at 15657-15658). CUBI's create
+        # authority is the account rule the lifecycle applies to a reflection create
         # (``ProjectLifecycleService.create_project``), so the menu reads that predicate;
         # the node-scoped half is listed under ``divergences``.
         creation = AuthorizationContext(
@@ -666,12 +687,12 @@ class ScenarioMergeService:
             "divergences": [
                 {
                     "code": "MENU_HIDE_GROUP_BAND_NODE",
-                    "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",
+                    "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",  # corpus 15653-15674
                     "note": "DEC-011: the Projects register has no group band node to select.",
                 },
                 {
                     "code": "MENU_HIDE_MULTI_PROJECT_SELECTION",
-                    "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",
+                    "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",  # corpus 15654-15675
                     "note": "DEC-011: the register selects one row (data-project-selected), so the case never arises.",
                 },
                 {
@@ -975,10 +996,10 @@ class ScenarioMergeService:
             if not detail.get("shown", True) and detail["field"] in names
         ]
         if hidden:
-            # p.25: "Scheduling related date fields are not shown in the preview but
-            # may be updated upon merging changes." They are applied because the value
-            # they hold in the reflection is the value the user edited, and the journal
-            # lists them so the grid's silence is not the merge's silence.
+            # p.25 at 15698-15699: "Scheduling related date fields are not shown in the
+            # preview but may be updated upon merging changes." They are applied because
+            # the value they hold in the reflection is the value the user edited, and the
+            # journal lists them so the grid's silence is not the merge's silence.
             plan.scheduling_fields.extend(f"{activity_id}.{name}" for name in hidden)
 
     def _plan_relationship(
@@ -1063,8 +1084,9 @@ class ScenarioMergeService:
             )
         )
         if selection is None:
-            # p.21: "By default, if there are any activities with changes, all activity
-            # check boxes will be marked."
+            # p.22 of 61: "By default, if there are any activities with changes, all
+            # activity check boxes will be marked" (corpus 15508-15509, sheet footer
+            # `Page 22 of 61` at 15554).
             if not mergeable:
                 raise ScenarioError("SCENARIO_SELECTION_EMPTY").with_detail(
                     reason="no change in this difference set is merge-selectable",
@@ -1218,7 +1240,9 @@ class ScenarioMergeService:
         """The dialog's *Prior to merging* box, validated the same way in both passes.
 
         Returns ``(requested, name_override, currency_override)``. Help p.22 gives the box
-        and the derived name but no currency field, while the platform's capture boundary
+        and the derived name — “Mark the Create a copy of the source project as a baseline if
+        you would like to create a baseline in the source project with the name of the project
+        with - Bx appended to it” — but no currency field, while the platform's capture boundary
         takes its currency from the project's own cost rows; the override exists so the
         caller can state what that boundary's own Baselines page lets it state (DEC-012),
         never so a merge could guess a currency the project does not hold.
@@ -1624,6 +1648,7 @@ class ScenarioMergeService:
             "coverage": dict(difference["result"].get("coverage") or {}),
             "warnings": list(warnings),
             "next_actions": self._next_actions(plan),
+            "next_action_keys": self._next_action_keys(plan),
             "atomic": True,
         }
 
@@ -1989,9 +2014,17 @@ class ScenarioMergeService:
 
     @staticmethod
     def _next_actions(plan: MergePlan) -> list[str]:
+        """What the operator is told to do once the merge is applied.
+
+        p.23 of 61, the first Note under "Merge the changes": "We suggest opening and
+        scheduling the source project after merging changes into it" (corpus
+        15576-15577, sheet footer `Page 23 of 61` at 15610). The citation read p.22
+        until SC-18 measured it: p.22's body is the After-merging check boxes
+        (15540-15547, footer at 15554) and never mentions scheduling.
+        """
         actions = [
             "Open and schedule the source project after merging changes "
-            "(G57535-02 p.22)."
+            "(G57535-02 p.23)."
         ]
         if plan.manual_deletions:
             actions.append(
@@ -1999,6 +2032,18 @@ class ScenarioMergeService:
                 "leaves them in place (G57535-02 p.113)."
             )
         return actions
+
+    @staticmethod
+    def _next_action_keys(plan: MergePlan) -> list[str]:
+        """The ids of :meth:`_next_actions`, same order, same length.
+
+        The sentences are English because they are journalled; the ids are what lets
+        the interface answer in the reader's language (DEC-008).
+        """
+        keys = [OPEN_AND_SCHEDULE_SOURCE_ACTION]
+        if plan.manual_deletions:
+            keys.append(DELETE_LISTED_RECORDS_ACTION)
+        return keys
 
     def _response(
         self,
@@ -2076,6 +2121,7 @@ class ScenarioMergeService:
             "coverage": dict(difference["result"].get("coverage") or {}),
             "warnings": warnings,
             "next_actions": self._next_actions(plan),
+            "next_action_keys": self._next_action_keys(plan),
             # "atomic" describes the apply this response reports: a preview states what
             # one transaction would do, an applied response states what it did.
             "atomic": True,
@@ -2093,13 +2139,15 @@ class ScenarioMergeService:
         (G57535-02 printed p.112-113; CMP-01 §29 asks the same disclosure in the report).
 
         Three of the four statuses p.113 of 187 names describe a whole record rather than a
-        field -- *Added*, *Not in Reflection*, *Duplicate Record* -- and ``scenario_diff``
+        field -- *Added* (“Added: Indicates the field and its corresponding value is present in
+        the reflection, but not in the source project”), *Not in Reflection*, *Duplicate
+        Record* -- and ``scenario_diff``
         gives those rows no field details at all, so the field loop alone could never show
         them: the dialog would only ever speak Updated fields while the plan created, deleted
         and refused records the user could not see. Such a row gets one line for the record
         itself, with the status, the checkbox the plan can honour and the refusal sentence
-        beside it. A row that *does* carry details and hides them all -- p.24 scheduling
-        dates, DEC-009 -- stays out of the grid, which is what that ruling asks for.
+        beside it. A row that *does* carry details and hides them all -- the scheduling
+        dates of p.25 at 15698-15699, DEC-009 -- stays out of the grid, which is what that ruling asks for.
         """
 
         reasons: dict[tuple[str, str], str] = {}
@@ -2212,8 +2260,8 @@ def _record_detail(row: Mapping[str, Any]) -> dict[str, Any]:
     differences -- the record itself is the change -- so the before/after columns carry the
     record's own title on the side it exists: after merging for an addition, before merging
     for a record the reflection no longer has, and on both sides for a duplicate, which is
-    precisely the state Help p.24 says a merge leaves to the user. The Merge column comes from
-    the row's own ``merge_selectable``, so a duplicate stays unmarkable (DEC-005).
+    precisely the state Help p.25 at 15689-15691 says a merge leaves to the user. The Merge
+    column comes from the row's own ``merge_selectable``, so a duplicate stays unmarkable (DEC-005).
     """
 
     title = str(row.get("title") or row.get("entity_id") or "")

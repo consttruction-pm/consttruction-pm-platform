@@ -46,10 +46,22 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // glyph the open-layout row uses; its child rows resolve by prefix below.
   "file.recent": "folder",
   "file.open-layout": "folder",
+  // Help v26's File > Select Project Portfolio opens a chooser over a set of projects,
+  // the same container gesture as the other File rows that reach a project collection.
+  "file.select-portfolio": "folder",
   "file.save-layout": "save",
   "file.save-layout-as": "saveAs",
   "file.settings": "project",
   "file.interchange": "export",
+  // Help v26 pages.txt:2832 "Check In — Starts the Check In wizard. Use the Check In wizard to
+  // check in open projects you currently have checked out." and pages.txt:2849 "Check Out — Starts
+  // the Check Out wizard. Use the Check Out wizard to check out any open project."; pages.txt:4033
+  // puts both rows on the Action toolbar. Check-out locks the local copy (pages.txt:27169 "Once a
+  // project is checked out, it can no longer be modified until it has been checked" back in), so it
+  // carries the padlock the write fence reports; check-in gives the lease back, so it carries the
+  // open one. Both glyphs already exist in workspace-icons — no symbol was invented for this row.
+  "file.check-out": "lock",
+  "file.check-in": "unlock",
   "file.print": "print",
   // Help p.66 File > Page Setup uses the print glyph too: the dialog decides what
   // the Print rows put on paper.
@@ -89,6 +101,8 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "view.timescale": "clock",
   "view.bars": "bars",
   "view.font-row": "font",
+  // View > Chart Box Template (Help v26 pages.txt:2119, dialog at :29783-29795).
+  "view.chart-box": "chartBox",
   "view.preferences": "settings",
   "view.line-numbers": "lineNumbers",
   "view.title-bar": "table",
@@ -112,6 +126,9 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "view.bottom-usage-spreadsheet": "activity",
   "view.bottom-usage-profile": "activity",
   "view.bottom-none": "close",
+  // Help Ch.9's register edits the pair of Layout windows (Top and Bottom), so it carries the
+  // split-panel glyph the shell already uses for that pair rather than a new path.
+  "view.tracking-layouts": "panels",
   "view.calendar": "calendar",
   "view.close-window": "close",
   "view.windows": "workspace",

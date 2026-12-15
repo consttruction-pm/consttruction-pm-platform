@@ -68,6 +68,9 @@ def _dto(item: ActivityMaster) -> dict[str, Any]:
             "duration_unit": item.duration_unit.value,
             "duration_type": item.duration_type.value,
             "cost_account_id": item.cost_account_id,
+            # RES-006: the activity's own primary resource reference, carried beside
+            # the assignment set rather than derived from it.
+            "primary_resource_id": item.primary_resource_id,
             "actual_start": _optional_iso(item.actual_start),
             "actual_finish": _optional_iso(item.actual_finish),
             "remaining_duration": item.remaining_duration,
@@ -76,6 +79,10 @@ def _dto(item: ActivityMaster) -> dict[str, Any]:
             "percent_complete_type": item.percent_complete_type.value,
             "expected_finish": _optional_iso(item.expected_finish),
             "planned_finish": _optional_iso(item.planned_finish),
+            # Read back so the Status tab shows what is stored rather than an empty box: these are the
+            # two whole days P6 records for an interruption of progress (printed p.4 of 68).
+            "suspend_date": _optional_iso(item.suspend_date),
+            "resume_date": _optional_iso(item.resume_date),
             "leveling_priority": item.leveling_priority.value,
             "original_duration": item.original_duration,
             "wbs_id": item.wbs_id,

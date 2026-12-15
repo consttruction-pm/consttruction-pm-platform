@@ -1,0 +1,48 @@
+DOC-002 — scope of main's advance past the fifth combined tree
+ran_utc=2026-12-14T14:20:21Z
+fifth_combined_tree=e072134bc full=e072134bc9558d5a178d0bf963f5d49f89ab78b5
+main_merged_in_the_fifth_tree=14f229382
+origin_main=de97d2fff de97d2fff64da1355dbe495136f2a2757a585aa3
+unit_delta_measured_from=4866aa29781c6abc0e7c3445c235ec54db457c4e (the base the fifth merge used, per its attribution transcript)
+
+advance files (10):
+  apps/web/e2e/gantt-completed-actual-dates.mjs
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/README.md
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-CUBI-REF-003-full.png
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-control-final.json
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-control2.json
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-final.json
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-witness.json
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-witness2.json
+  src/construction_pm/scheduling/calendar_exception_overlay.py
+  tests/scheduling/test_calendar_exception_overlay_cache.py
+
+intersection with this unit's own delta: empty
+files the advance changes under src/: 1
+files under tests/: 1
+files under apps/web/src/ (client inputs of the build and the page witness): 0
+files under apps/web/e2e/ (read by no gate leg, per the tsconfig/npm-script evidence in the carry transcript): 1
+the matrix: 0
+
+predicted landing tree (git merge-tree --write-tree e072134bc origin/main) = 9826612b5f193c8447aa41f22c8cc7442dc83822 merge_tree_exit=0
+conflicts: []
+src_fifth=1dc1c6f3c50d81710d1d9e47b1f9cc5ea92041e7
+src_predicted=c1a9c48ac13da5706987d0b870d6484fd1741f85
+tests_fifth=95477b4552b3da2105e2652cc0d7414e5d689a63
+tests_predicted=a831dbc05b7c302e5455d679e4c3c935b169111c
+apps_web_src_fifth=38344110d6e75f92dc8c3be0219b8a5a45f6f19c
+apps_web_src_predicted=38344110d6e75f92dc8c3be0219b8a5a45f6f19c
+
+src_changed_files_between_fifth_and_predicted=1
+tests_changed_files_between_fifth_and_predicted=1
+apps_changed_files_between_fifth_and_predicted=1
+
+unit files changed between the fifth tree and the predicted landing tree (must be 0 for the figures
+to belong to the landing at all):
+  (end of list)
+
+reading: no file this unit moves is moved by the advance, but src/ and tests/ do change, so the
+local legs measured on e072134bc are not restamped onto the newer tip. What covers the combination is
+hosted CI, which .github/workflows/ci.yml and client-typecheck.yml trigger on pull_request into main
+(so the run is against the merge of this head with current main), recorded in §4.8 on the pushed
+head, plus the landing proof in §4.9 after the squash.

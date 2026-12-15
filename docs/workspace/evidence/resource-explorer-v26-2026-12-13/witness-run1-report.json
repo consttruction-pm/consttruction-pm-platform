@@ -1,0 +1,23 @@
+{
+  "contract": "resource-explorer.v1",
+  "baseUrl": "http://127.0.0.1:4299",
+  "projectId": "preview-rps-01",
+  "gitHead": "e43291ceeafdb231e1f2a361329e14af1038bfcf",
+  "testedCodeSha": "e43291ceeafdb231e1f2a361329e14af1038bfcf",
+  "capturedAt": "2026-12-13T09:27:44.384Z",
+  "scenarios": [
+    {
+      "id": "S0",
+      "name": "the explorer's facts are seeded through the resource and assignment forms",
+      "status": "fail",
+      "at": "2026-12-13T09:28:45.998Z",
+      "error": "Error: ASSERTION_FAILED: resource R-E2E-CIVIL is not offered by the dictionary selector: \n    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:98:25)\n    at seedAssignment (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:479:3)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:616:22\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:109:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:605:5)"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "apiCalls": [],
+  "counts": {}
+}

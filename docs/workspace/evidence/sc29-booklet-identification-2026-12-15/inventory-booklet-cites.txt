@@ -1,0 +1,48 @@
+booklet register derived from corpus bytes
+  administration-v26       ids in text G57530-01    | footer series [1, 2, 3, 4, 5, 7, 9, 21, 25]
+                           max footer page  25 | \f chunks   84 | lines 4401
+  engineering-v26          ids in text G57535-02    | footer series [3, 5, 6, 16, 18, 28, 31, 48, 49, 61, 66, 68, 79, 93, 187]
+                           max footer page 187 | \f chunks  815 | lines 43090
+  licensing-v26            ids in text G57533-01    | footer series [1, 11]
+                           max footer page  11 | \f chunks   16 | lines 703
+  reporting-guide-v26      ids in text G57532-01    | footer series [1, 42]
+                           max footer page  42 | \f chunks   47 | lines 2309
+  user-guide-v26           ids in text G57529-01    | footer series [1, 3, 4, 6, 10, 15, 22, 37, 41, 50, 54]
+                           max footer page  54 | \f chunks  266 | lines 14138
+  visualizer-help-v26      ids in text G57536-01    | footer series [1, 2, 12, 19, 38]
+                           max footer page  38 | \f chunks   77 | lines 4011
+id -> slug: {'G57530-01': ['administration-v26'], 'G57535-02': ['engineering-v26'], 'G57533-01': ['licensing-v26'], 'G57532-01': ['reporting-guide-v26'], 'G57529-01': ['user-guide-v26'], 'G57536-01': ['visualizer-help-v26']}
+ids naming more than one corpus: none
+
+shipped rule: 34 files | 509 rows | 76 skipped mentions
+rows by the document their own line names: engineering-named 83 | cross-document 2 | no id on the line 424
+
+=== cross-document rows, read against the document they name (2)
+  src/construction_pm/scenario_api.py                  administration-v26     pdf-position 1 rows
+  tests/test_scenario_service.py                       administration-v26     pdf-position 1 rows
+
+  src/construction_pm/scenario_api.py               :347    p.68- p | names G57530-01 -> administration-v26 | pdf-positionchunks<=84 | verdict-under-shipped-rule NO-QUOTE
+  tests/test_scenario_service.py                    :839    p.68- p | names G57530-01 -> administration-v26 | pdf-positionchunks<=84 | verdict-under-shipped-rule NO-QUOTE
+
+=== rows citing a range (shipped rule): 38 total, 37 in code
+ranges that name exactly one engineering booklet by their page pair: 14 | more than one: 23 | neither: 0
+   p.19-20 -> candidate series [93, 66, 68, 61, 48, 31, 49, 187, 28, 79]  (11 rows)
+   p.21-22 -> candidate series [93, 66, 68, 61, 48, 31, 49, 187, 28, 79]  (9 rows)
+   p.20-21 -> candidate series [93, 66, 68, 61, 48, 31, 49, 187, 28, 79]  (2 rows)
+   p.19-21 -> candidate series [93, 66, 68, 61, 48, 31, 49, 187, 28, 79]  (1 rows)
+ranges whose only candidate is the 187-page region: 14
+rows whose cited page exceeds the 61-page booklet: 14
+
+=== controls
+  unregistered id G99999-99 known to the register: False (must be False)
+  G57530-01    p.43    -> pdf-position  ok (expect pdf-position, series [])
+  G57530-01    p.7     -> footer        ok (expect footer, series [7, 9, 21, 25])
+  G57530-01    p.900   -> unresolvable  ok (expect unresolvable, series [])
+  G57535-02    p.112   -> footer        ok (expect footer, series [187])
+  G57535-02    p.815   -> pdf-position  ok (expect pdf-position, series [])
+  G57535-02    p.9000  -> unresolvable  ok (expect unresolvable, series [])
+  G57536-01    p.30    -> footer        ok (expect footer, series [38])
+  G57536-01    p.40    -> pdf-position  ok (expect pdf-position, series [])
+  mapping is not vacuous: administration ids never resolve to engineering: True
+
+VERDICT PASS

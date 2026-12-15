@@ -1,4 +1,9 @@
-"""Tests for global_change.preview, global_change.execute, and change.history.read AI Action tools."""
+"""Tests for global_change.preview, global_change.execute, and change.history.read AI Action tools.
+
+They run the tools through :func:`build_ai_action_tools`, which is how the
+assistant reaches them, so every call uses the runtime convention: a payload, a
+proposal bound to the authenticated context, an idempotency key and that context.
+"""
 
 from __future__ import annotations
 
@@ -13,12 +18,17 @@ from construction_pm.activity_master_repository import (
     ActivityMaster,
     SQLiteActivityMasterRepository,
 )
+from construction_pm.ai_action_boundary import AIActionProposal
 from construction_pm.ai_action_global_change_tools import (
     GlobalChangeExecuteDependencies,
     GlobalChangeReadDependencies,
     build_change_history_read_tool,
     build_global_change_execute_tool,
     build_global_change_preview_tool,
+)
+from construction_pm.ai_action_runtime import (
+    AIActionRuntimeContext,
+    AIActionRuntimeError,
 )
 from construction_pm.ai_action_tool_registry import build_ai_action_tools
 from construction_pm.application.authorization import (
@@ -165,6 +175,44 @@ def _get_attr(tool, attr: str):
     return tool[attr] if isinstance(tool, dict) else getattr(tool, attr)
 
 
+@pytest.fixture
+def context() -> AIActionRuntimeContext:
+    return AIActionRuntimeContext(
+        subject_id=USER_ID,
+        tenant_id=TENANT_ID,
+        project_id=PROJECT_ID,
+        project_revision_id=str(REVISION),
+        roles=frozenset({"planner"}),
+    )
+
+
+def _proposal(tool, context: AIActionRuntimeContext) -> AIActionProposal:
+    return AIActionProposal(
+        tenant_id=context.tenant_id,
+        project_id=context.project_id,
+        proposal_id="proposal-1",
+        tool_name=tool.tool_name,
+        action=tool.action,
+        requires_human_approval=tool.requires_human_approval,
+        requested_by=context.subject_id,
+        project_revision_id=context.project_revision_id,
+        resource_domain=tool.resource_domain,
+    )
+
+
+def _call(tool, context: AIActionRuntimeContext, payload=None):
+    """Validate then execute, exactly as the assistant path does."""
+
+    validated = dict(tool.validate_payload(dict(payload or {})))
+    return tool.execute(validated, _proposal(tool, context), "idem-1", context)
+
+
+def _refused(tool, payload, verdict: str) -> None:
+    with pytest.raises(AIActionRuntimeError) as raised:
+        tool.validate_payload(dict(payload))
+    assert verdict in str(raised.value)
+
+
 class TestGlobalChangePreviewTool:
     def test_tool_is_registered(self, env):
         tools = _build_tools(env)
@@ -176,38 +224,31 @@ class TestGlobalChangePreviewTool:
         tool = _find_tool(tools, "global_change.preview")
         assert _get_attr(tool, "requires_human_approval") is False
 
-    def test_preview_returns_token_and_rows(self, env, scope, auth_context):
+    def test_preview_returns_token_and_rows(self, env, context):
         tools = _build_tools(env)
         tool = _find_tool(tools, "global_change.preview")
-        result = _get_attr(tool, "execute")(
-            scope=scope,
-            auth_context=auth_context,
-            payload={"plan": make_plan()},
-        )
+        result = _call(tool, context, {"plan": make_plan()})
         assert result["kind"] == "global_change_preview"
         assert result["preview_token"]
         assert result["matched_count"] == 5
         assert result["affected_count"] == 5
         assert len(result["rows"]) == 5
 
-    def test_preview_validates_payload(self, env, scope, auth_context):
+    def test_preview_validates_payload(self, env):
         tools = _build_tools(env)
         tool = _find_tool(tools, "global_change.preview")
-        error, _ = _get_attr(tool, "validate_payload")(None)
-        assert error == "payload_required"
-        error, _ = _get_attr(tool, "validate_payload")({})
-        assert error == "plan_required"
-        error, _ = _get_attr(tool, "validate_payload")({"plan": "not_a_dict"})
-        assert error == "plan_must_be_object"
+        _refused(tool, {}, "plan_required")
+        _refused(tool, {"plan": "not_a_dict"}, "plan_must_be_object")
+        _refused(tool, {"plan": {"subject": "activities"}}, "contract_version_required")
 
-    def test_preview_no_match_raises(self, env, scope, auth_context):
+    def test_preview_no_match_raises(self, env, context):
         tools = _build_tools(env)
         tool = _find_tool(tools, "global_change.preview")
         with pytest.raises(GlobalChangeError, match="GLOBAL_CHANGE_NO_MATCHES"):
-            _get_attr(tool, "execute")(
-                scope=scope,
-                auth_context=auth_context,
-                payload={
+            _call(
+                tool,
+                context,
+                {
                     "plan": make_plan(
                         filter={
                             "match": "all",
@@ -231,44 +272,33 @@ class TestGlobalChangeExecuteTool:
         tool = _find_tool(tools, "global_change.execute")
         assert _get_attr(tool, "requires_human_approval") is True
 
-    def test_execute_applies_preview(self, env, scope, auth_context):
+    def test_execute_applies_preview(self, env, context):
         tools = _build_tools(env)
         preview_tool = _find_tool(tools, "global_change.preview")
         execute_tool = _find_tool(tools, "global_change.execute")
 
-        preview_result = _get_attr(preview_tool, "execute")(
-            scope=scope,
-            auth_context=auth_context,
-            payload={"plan": make_plan()},
-        )
-        token = preview_result["preview_token"]
+        token = _call(preview_tool, context, {"plan": make_plan()})["preview_token"]
 
-        result = _get_attr(execute_tool, "execute")(
-            scope=scope,
-            auth_context=auth_context,
-            payload={"preview_token": token},
-        )
+        result = _call(execute_tool, context, {"preview_token": token})
         assert result["status"] == "applied"
         assert result["affected_count"] == 5
         assert len(result["entries"]) == 5
 
+    def test_execute_is_a_write_that_needs_approval(self, env):
+        tool = _find_tool(_build_tools(env), "global_change.execute")
+        assert tool.action == "write"
+        assert tool.requires_human_approval is True
+
     def test_execute_validates_payload(self, env):
         tools = _build_tools(env)
         tool = _find_tool(tools, "global_change.execute")
-        error, _ = _get_attr(tool, "validate_payload")(None)
-        assert error == "payload_required"
-        error, _ = _get_attr(tool, "validate_payload")({})
-        assert error == "preview_token_required"
+        _refused(tool, {}, "preview_token_required")
 
-    def test_execute_rejects_unknown_token(self, env, scope, auth_context):
+    def test_execute_rejects_unknown_token(self, env, context):
         tools = _build_tools(env)
         execute_tool = _find_tool(tools, "global_change.execute")
         with pytest.raises(GlobalChangeError, match="GLOBAL_CHANGE_PREVIEW_UNKNOWN"):
-            _get_attr(execute_tool, "execute")(
-                scope=scope,
-                auth_context=auth_context,
-                payload={"preview_token": "nonexistent-token"},
-            )
+            _call(execute_tool, context, {"preview_token": "nonexistent-token"})
 
 
 class TestChangeHistoryReadTool:
@@ -282,67 +312,38 @@ class TestChangeHistoryReadTool:
         tool = _find_tool(tools, "change.history.read")
         assert _get_attr(tool, "requires_human_approval") is False
 
-    def test_history_empty_initially(self, env, scope, auth_context):
+    def test_history_empty_initially(self, env, context):
         tools = _build_tools(env)
         tool = _find_tool(tools, "change.history.read")
-        result = _get_attr(tool, "execute")(
-            scope=scope,
-            auth_context=auth_context,
-            payload=None,
-        )
+        result = _call(tool, context)
         assert result["kind"] == "global_change_run_list"
         assert result["count"] == 0
         assert result["runs"] == []
 
-    def test_history_shows_applied_run(self, env, scope, auth_context):
+    def test_history_shows_applied_run(self, env, context):
         tools = _build_tools(env)
         preview_tool = _find_tool(tools, "global_change.preview")
         execute_tool = _find_tool(tools, "global_change.execute")
         history_tool = _find_tool(tools, "change.history.read")
 
-        preview_result = _get_attr(preview_tool, "execute")(
-            scope=scope,
-            auth_context=auth_context,
-            payload={"plan": make_plan()},
-        )
-        _get_attr(execute_tool, "execute")(
-            scope=scope,
-            auth_context=auth_context,
-            payload={"preview_token": preview_result["preview_token"]},
-        )
+        token = _call(preview_tool, context, {"plan": make_plan()})["preview_token"]
+        _call(execute_tool, context, {"preview_token": token})
 
-        result = _get_attr(history_tool, "execute")(
-            scope=scope,
-            auth_context=auth_context,
-            payload=None,
-        )
+        result = _call(history_tool, context)
         assert result["count"] == 1
         assert result["runs"][0]["status"] == "applied"
         assert result["runs"][0]["affected_count"] == 5
 
-    def test_history_read_single_run(self, env, scope, auth_context):
+    def test_history_read_single_run(self, env, context):
         tools = _build_tools(env)
         preview_tool = _find_tool(tools, "global_change.preview")
         execute_tool = _find_tool(tools, "global_change.execute")
         history_tool = _find_tool(tools, "change.history.read")
 
-        preview_result = _get_attr(preview_tool, "execute")(
-            scope=scope,
-            auth_context=auth_context,
-            payload={"plan": make_plan()},
-        )
-        execute_result = _get_attr(execute_tool, "execute")(
-            scope=scope,
-            auth_context=auth_context,
-            payload={"preview_token": preview_result["preview_token"]},
-        )
-        run_id = execute_result["run_id"]
+        token = _call(preview_tool, context, {"plan": make_plan()})["preview_token"]
+        run_id = _call(execute_tool, context, {"preview_token": token})["run_id"]
 
-        result = _get_attr(history_tool, "execute")(
-            scope=scope,
-            auth_context=auth_context,
-            payload={"run_id": run_id},
-        )
+        result = _call(history_tool, context, {"run_id": run_id})
         assert result["run_id"] == run_id
         assert result["kind"] == "global_change_run"
         assert "plan" in result
@@ -351,11 +352,7 @@ class TestChangeHistoryReadTool:
     def test_history_validates_payload(self, env):
         tools = _build_tools(env)
         tool = _find_tool(tools, "change.history.read")
-        error, _ = _get_attr(tool, "validate_payload")({"run_id": 123})
-        assert error == "run_id_must_be_string"
-        error, _ = _get_attr(tool, "validate_payload")({"limit": "bad"})
-        assert error == "limit_must_be_integer"
-        error, _ = _get_attr(tool, "validate_payload")({"limit": 0})
-        assert error == "limit_out_of_range"
-        error, _ = _get_attr(tool, "validate_payload")({"limit": 201})
-        assert error == "limit_out_of_range"
+        _refused(tool, {"run_id": 123}, "run_id_must_be_string")
+        _refused(tool, {"limit": "bad"}, "limit_must_be_integer")
+        _refused(tool, {"limit": 0}, "limit_out_of_range")
+        _refused(tool, {"limit": 201}, "limit_out_of_range")

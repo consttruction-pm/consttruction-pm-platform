@@ -538,6 +538,9 @@ def test_the_module_catalogue_and_the_gate_agree_on_keys() -> None:
         ("/api/projects", True),
         ("/api/projects/p1/p6/activities", True),
         ("/api/projects/p1/administration/users", True),
+        # The Issue Navigator aggregates across projects, so it lives outside the
+        # /api/projects/{id} prefix — and still inside the Engineering environment.
+        ("/api/p6/issue-navigator", True),
         ("/api/shared-projects", True),
         ("/api/organization/forms", True),
         ("/api/audit", True),

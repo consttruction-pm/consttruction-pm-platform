@@ -1,0 +1,12 @@
+DOC-002 docs-only scope proof — code head under test: 64ea5dcb1
+ran_utc=2026-12-14T07:54:15Z
+command=git diff --name-only 64ea5dcb1..HEAD (from the branch tip after the docs commits)
+
+files_outside_docs=0
+files_in_docs=38
+
+read: 0 files outside docs/ means the trees under src/ and apps/ are byte-identical to
+the head §4.1 and §4.3 measured, so the gate and witness figures apply unchanged to what merges.
+subtree oids as further proof (must match the 64ea5dcb1 lines in doc002-mergegate-64ea5dcb1-hunk-attribution.txt):
+src_HEAD=9d1d7b4660e3daf599f4d73c71f479cde2157196 apps_HEAD=74a5150cd64c625e5a62f243bf56cb8c709a0449
+src_64ea5dcb1=9d1d7b4660e3daf599f4d73c71f479cde2157196 apps_64ea5dcb1=74a5150cd64c625e5a62f243bf56cb8c709a0449

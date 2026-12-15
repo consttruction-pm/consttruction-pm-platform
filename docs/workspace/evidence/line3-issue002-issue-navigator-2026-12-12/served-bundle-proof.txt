@@ -1,0 +1,4 @@
+APP_HTML_SCRIPT_SRC=/dist/main.bundle.js (apps/web/app.html:29)
+PATH=/dist/main.bundle.js HTTP=200 BYTES=5274130 SHA256=e205d65ebd7112eb186b121c8613be7d1c686dc3a7a1aa3c37769856f7068b58
+PATH=/dist/web/src/main.bundle.js HTTP=200 BYTES=5274130 SHA256=e205d65ebd7112eb186b121c8613be7d1c686dc3a7a1aa3c37769856f7068b58
+DISK_PATH=apps/web/dist/web/src/main.bundle.js BYTES=5274130 SHA256=e205d65ebd7112eb186b121c8613be7d1c686dc3a7a1aa3c37769856f7068b58

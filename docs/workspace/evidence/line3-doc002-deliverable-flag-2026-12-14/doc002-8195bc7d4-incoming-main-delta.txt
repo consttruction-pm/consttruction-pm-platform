@@ -1,0 +1,5 @@
+DOC-002 merged-in main delta suites — head 8195bc7d4 vs origin/main 20822fcde
+CMD=python -m pytest -q -p no:cacheprovider 
+started_utc=2026-12-14T17:24:35Z
+INCOMING_EXIT=skipped (no merged-in python test delta)
+ended_utc=2026-12-14T17:24:37Z

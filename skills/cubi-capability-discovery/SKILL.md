@@ -1,3 +1,8 @@
+---
+name: cubi-capability-discovery
+description: Discover which CUBI Engineering and Enterprise capabilities exist and what their real status is. Use when the user asks what CUBI can do, whether a feature is implemented, which MCP tools Qoder may call, or asks for a capability status, evidence, or gap list before any write.
+---
+
 # CUBI Capability Discovery
 
 Use this skill to discover what CUBI Engineering and Enterprise capabilities are available, their status, and how to access them.
@@ -8,6 +13,13 @@ Use this skill to discover what CUBI Engineering and Enterprise capabilities are
 - When the user wants to know if a specific feature is implemented
 - When the user needs to understand the current state of CUBI modules
 - Before attempting any operation to verify the capability is LIVE_VERIFIED or WIRED_*
+
+## Safety rules that outrank a status claim
+
+Open [rules/safety-and-authorization.md](${QODER_PLUGIN_ROOT}/rules/safety-and-authorization.md)
+before proposing any write: the plugin host does not load `rules/` on its own. Never
+report a PARTIAL, PLANNED or BLOCKED capability as live, never substitute a fixture for
+missing data, and never route around a refusal.
 
 ## Capability status model
 

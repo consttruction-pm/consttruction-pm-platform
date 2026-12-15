@@ -115,6 +115,21 @@ def build_global_change_preview_tool(
         "requires_human_approval": False,
         "validate_payload": validate_payload,
         "execute": execute,
+        "description": (
+            "Evaluate a global change plan against the project's activities and "
+            "return the before/after rows it would write, plus the single-use "
+            "preview token that global_change.execute needs. Nothing is written: "
+            "the plan is matched, arithmetic is run, and the result is a "
+            "proposal the user approves. Needs the project read permission."
+        ),
+        "input_schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["plan"],
+            "properties": {
+                "plan": {"type": "object", "additionalProperties": True},
+            },
+        },
     }
 
 
@@ -163,11 +178,27 @@ def build_global_change_execute_tool(
 
     return {
         "tool_name": "global_change.execute",
-        "action": "execute",
+        "action": "write",
         "resource_domain": "global_change",
         "requires_human_approval": True,
         "validate_payload": validate_payload,
         "execute": execute,
+        "description": (
+            "Apply a global change that global_change.preview already evaluated, "
+            "identified by its single-use preview token. An unknown, expired or "
+            "already-consumed token is refused, so nothing can be written that "
+            "was not previewed first. Needs the project write permission and "
+            "explicit human approval."
+        ),
+        "input_schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["preview_token"],
+            "properties": {
+                "preview_token": {"type": "string", "minLength": 1},
+                "idempotency_key": {"type": "string", "minLength": 1},
+            },
+        },
     }
 
 
@@ -244,6 +275,21 @@ def build_change_history_read_tool(
         "requires_human_approval": False,
         "validate_payload": validate_payload,
         "execute": execute,
+        "description": (
+            "Read the audit trail of applied global changes: a list of recent "
+            "runs, or one run with its full before/after entries when run_id is "
+            "given. Reports only runs the project actually has. Needs the "
+            "project read permission."
+        ),
+        "input_schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": [],
+            "properties": {
+                "run_id": {"type": "string", "minLength": 1},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 200},
+            },
+        },
     }
 
 

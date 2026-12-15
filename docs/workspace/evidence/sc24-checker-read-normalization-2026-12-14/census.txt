@@ -1,0 +1,59 @@
+root C:/Users/SAAM FF/Documents/GitHub/cubi-line2-sc24
+scanned files 34 | cites 505 | markdown code-span mentions skipped 30
+  NO-QUOTE       218
+  NOT-IN-CORPUS  148
+  AGREE          58
+  ANCHOR-AGREE   45
+  GROUP          25
+  DISAGREE       11
+
+GROUP           src/construction_pm/scenario_merge.py:47 cites p.22 | you will have to manually delete them from the source projec | hits l33870:p113/187 | owner src/construction_pm/scenario_merge.py:47 p.113
+GROUP           src/construction_pm/scenario_merge.py:47 cites p.23 | you will have to manually delete them from the source projec | hits l33870:p113/187 | owner src/construction_pm/scenario_merge.py:47 p.113
+GROUP           src/construction_pm/scenario_merge.py:47 cites p.25 | you will have to manually delete them from the source projec | hits l33870:p113/187 | owner src/construction_pm/scenario_merge.py:47 p.113
+GROUP           src/construction_pm/scenario_merge.py:2010 cites p.22 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner src/construction_pm/scenario_merge.py:2008 p.23
+GROUP           src/construction_pm/scenario_merge.py:2011 cites p.22 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner src/construction_pm/scenario_merge.py:2008 p.23
+GROUP           tests/test_scenario_merge.py:433 cites p.25 | You will also need superuser access to the source project | hits l15467:p21/61 | owner tests/test_scenario_merge.py:433 p.21
+GROUP           tests/test_scenario_merge.py:891 cites p.22 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner tests/test_scenario_merge.py:886 p.23
+GROUP           tests/test_scenario_merge.py:891 cites p.22 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner tests/test_scenario_merge.py:886 p.23
+GROUP           tests/test_scenario_merge.py:1279 cites p.21 | You do not have super user privileges to both the source pro | hits l15687:p25/61 | owner tests/test_scenario_merge.py:1279 p.25
+GROUP           apps/web/src/scenario-difference-report.ts:8 cites p.20 | Display: Reflection Differences: Displays a menu that permit | hits l33859:p113/187 | owner apps/web/src/scenario-difference-report.ts:6 p.113
+GROUP           apps/web/src/scenario-merge-dialog.ts:384 cites p.113 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner apps/web/src/scenario-merge-dialog.ts:382 p.23
+GROUP           apps/web/e2e/projects-scenario-e2e.mjs:1056 cites p.113 hint/of 187 | Q. What happens when there are duplicate records for resourc | hits l15689:p25/61 | owner apps/web/e2e/projects-scenario-e2e.mjs:1054 p.25
+GROUP           apps/web/e2e/projects-scenario-e2e.mjs:1554 cites p.20 | copy, select all, find, find next, print preview, expand all | hits l33860:p113/187 | owner apps/web/e2e/projects-scenario-e2e.mjs:1552 p.113
+GROUP           apps/web/e2e/projects-scenario-e2e.mjs:1732 cites p.114 | as you would like the information to be displayed in the pri | hits l15438:p20/61 | owner apps/web/e2e/projects-scenario-e2e.mjs:1731 p.20
+GROUP           docs/audit/fix-log-scenario.md:453 cites p.24 | need superuser access to the source project | hits l15468:p21/61 | owner docs/audit/fix-log-scenario.md:454 p.21
+GROUP           docs/audit/fix-log-scenario.md:455 cites p.25 | need superuser access to the source project | hits l15468:p21/61 | owner docs/audit/fix-log-scenario.md:454 p.21
+GROUP           docs/audit/fix-log-scenario.md:702 cites p.113 hint/of 187 | Printing a reflection difference report | hits l573:p1/3, l15431:p20/61, l41518:p48/79 | owner docs/audit/fix-log-scenario.md:702 p.20
+DISAGREE        docs/audit/fix-log-scenario.md:974 cites p.24 | The source project has been checked out | hits l15684:p25/61
+DISAGREE        docs/audit/fix-log-scenario.md:974 cites p.24 | The source project has been checked out | hits l15684:p25/61
+DISAGREE        docs/audit/fix-log-scenario.md:1048 cites p.22 | Mark the Keep reflection checkbox if you want to keep a reco | hits l15563:p23/61
+DISAGREE        docs/audit/fix-log-scenario.md:1048 cites p.22 | Mark the Keep reflection checkbox if you want to keep a reco | hits l15563:p23/61
+GROUP           docs/audit/fix-log-scenario.md:1082 cites p.24 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner docs/audit/fix-log-scenario.md:1085 p.23
+GROUP           docs/audit/fix-log-scenario.md:1082 cites p.25 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner docs/audit/fix-log-scenario.md:1085 p.23
+GROUP           docs/audit/fix-log-scenario.md:1085 cites p.22 | We suggest opening and scheduling the source project after m | hits l15576:p23/61 | owner docs/audit/fix-log-scenario.md:1085 p.23
+DISAGREE        docs/audit/fix-log-scenario.md:1245 cites p.21 | By default, if there are any activities with changes, all ac | hits l15508:p22/61
+DISAGREE        docs/audit/fix-log-scenario.md:1245 cites p.20 | By default, if there are any activities with changes, all ac | hits l15508:p22/61
+DISAGREE        docs/audit/fix-log-scenario.md:1246 cites p.19 | By default, if there are any activities with changes, all ac | hits l15508:p22/61
+DISAGREE        docs/audit/fix-log-scenario.md:1246 cites p.24 | By default, if there are any activities with changes, all ac | hits l15508:p22/61
+DISAGREE        docs/audit/fix-log-scenario.md:1246 cites p.25 | By default, if there are any activities with changes, all ac | hits l15508:p22/61
+GROUP           docs/audit/fix-log-scenario.md:1252 cites p.22 | check boxes appear in the Merge column for activity rows | hits l15493:p21/61 | owner docs/audit/fix-log-scenario.md:1252 p.21
+DISAGREE        docs/audit/fix-log-scenario.md:1257 cites p.20 | A reflection is a copy of a project | hits l15355:p19/61
+DISAGREE        docs/audit/fix-log-scenario.md:1258 cites p.19-20 | Since all check boxes are selected by default | hits l33857:p113/187
+GROUP           docs/audit/fix-log-scenario.md:1272 cites p.112 | if there are any changes to merge | hits l15435:p20/61, l15486:p21/61 | owner docs/audit/fix-log-scenario.md:1274 p.20
+GROUP           docs/audit/fix-log-scenario.md:1273 cites p.113 | if there are any changes to merge | hits l15435:p20/61, l15486:p21/61 | owner docs/audit/fix-log-scenario.md:1274 p.20
+GROUP           docs/audit/fix-log-scenario.md:1273 cites p.25 | if there are any changes to merge | hits l15435:p20/61, l15486:p21/61 | owner docs/audit/fix-log-scenario.md:1274 p.20
+GROUP           docs/audit/fix-log-scenario.md:1300 cites p.112 | Select All: Marks all check boxes | hits l33855:p113/187 | owner docs/audit/fix-log-scenario.md:1300 p.113
+
+=== 1. rows differing from the SC-22 tree under the same normalized rule ===
+rows that differ between the two trees under one rule: 0
+
+=== 2. rows differing between raw and normalized reads of this tree ===
+rows whose verdict changes under CRLF->LF normalization: 0
+
+=== 3. count delta against SC-22's committed census.txt artifact ===
+  AGREE          baseline  59 -> now  58 (-1)
+  ANCHOR-AGREE   baseline  34 -> now  45 (+11)
+  DISAGREE       baseline  11 -> now  11 (+0)
+  GROUP          baseline  25 -> now  25 (+0)
+  NO-QUOTE       baseline 217 -> now 218 (+1)
+  NOT-IN-CORPUS  baseline 148 -> now 148 (+0)

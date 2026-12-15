@@ -1,0 +1,65 @@
+blind code rows 268
+buckets: {'no-title': 212, 'title-on-claimed-page': 28, 'title-elsewhere': 26, 'title-not-printed': 2}
+
+per file (title-on-claimed-page / title-elsewhere / title-not-printed / no-title)
+   src/construction_pm/scenario_merge.py                 1 /  9 /  2 / 38
+   tests/test_scenario_merge.py                          1 /  4 /  0 / 26
+   tests/test_scenario_http_routes.py                    4 /  1 /  0 / 17
+   apps/web/src/scenario-merge-dialog.ts                 1 /  1 /  0 / 17
+   apps/web/e2e/projects-scenario-e2e.mjs                1 /  3 /  0 / 14
+   tests/test_scenario_diff.py                           2 /  2 /  0 / 13
+   src/construction_pm/scenario_diff.py                  2 /  2 /  0 / 11
+   apps/web/src/scenario-api.ts                          6 /  1 /  0 /  8
+   apps/web/src/scenario-difference-report.ts            0 /  0 /  0 / 15
+   src/construction_pm/http/scenario_routes.py           7 /  0 /  0 /  7
+   apps/web/src/scenario-merge-dialog.test.ts            0 /  0 /  0 / 14
+   tests/test_scenario_identity_fields.py                0 /  0 /  0 /  8
+   apps/web/src/scenario-difference-report.test.ts       0 /  1 /  0 /  6
+   apps/web/e2e/projects-scenario-menu-state-e2e.mjs     1 /  1 /  0 /  4
+   tests/test_scenario_source_links.py                   0 /  0 /  0 /  4
+   src/construction_pm/scenario_api.py                   1 /  0 /  0 /  2
+   tests/test_scenario_service.py                        0 /  1 /  0 /  2
+   apps/web/src/scenario-api.test.ts                     1 /  0 /  0 /  2
+   tests/e2e_baseline_inactivation_witness.py            0 /  0 /  0 /  2
+   tests/test_scenario_merge_concurrency.py              0 /  0 /  0 /  1
+   apps/web/e2e/activities-v26-scenarios.mjs             0 /  0 /  0 /  1
+
+=== rows whose title the sheet prints on the page the row claims (quotable now)
+   src/construction_pm/scenario_api.py:588 p.19-20 NO-QUOTE names=['Create Reflection']
+      sheet p.19 of 61 line 15399: •    The Create Reflection context menu will only be available when selecting a project
+   src/construction_pm/scenario_diff.py:6 p.20-21 NO-QUOTE names=['Preview Changes to Project', 'Preview Changes to Project dialog box']
+      sheet p.20 of 61 line 15482: Preview changes to be merged
+   src/construction_pm/scenario_diff.py:128 p.25-25 NO-QUOTE names=['Activity']
+      sheet p.25 of 28 line 38932: Task dependent activity
+   src/construction_pm/scenario_merge.py:52 p.21-21 NOT-IN-CORPUS names=['Activity', 'Identity changes']
+      sheet p.21 of 28 line 38761: generated if the Schedule Variance (the difference between the activity's earned value and the
+   src/construction_pm/http/scenario_routes.py:4 p.19-20 NO-QUOTE names=['Copy Baselines', 'Create Reflection']
+      sheet p.19 of 61 line 15399: •    The Create Reflection context menu will only be available when selecting a project
+   src/construction_pm/http/scenario_routes.py:6 p.21-22 NO-QUOTE names=['Copy Baselines', 'Merge Reflection into Source Project']
+      sheet p.21 of 61 line 15534: 1.    Mark the Create a copy of the source project as a baseline if you would like to create a
+   src/construction_pm/http/scenario_routes.py:7 p.112-114 NO-QUOTE names=['Merge Reflection into Source Project', 'Preview Changes to Project']
+      sheet p.112 of 187 line 33845: Preview Changes to Project dialog box
+   src/construction_pm/http/scenario_routes.py:11 p.24-24 NO-QUOTE names=['Source Project']
+      sheet p.24 of 61 line 15671: Q. Why don't I see the Merge Reflection into Source Project menu option when I right
+   src/construction_pm/http/scenario_routes.py:43 p.19-20 NO-QUOTE names=['Copy Baselines']
+      sheet p.19 of 61 line 15422: displaying the Copy Baselines dialog box. For any baselines you want to copy, mark
+   src/construction_pm/http/scenario_routes.py:206 p.19-20 NOT-IN-CORPUS names=['Source Project']
+      sheet p.19 of 61 line 15433: report that lists the differences between the reflection and the source project.
+   src/construction_pm/http/scenario_routes.py:295 p.19-20 NOT-IN-CORPUS names=['Create Reflection']
+      sheet p.19 of 61 line 15399: •    The Create Reflection context menu will only be available when selecting a project
+   tests/test_scenario_diff.py:10 p.20-21 NO-QUOTE names=['Preview Changes to Project', 'Preview Changes to Project dialog box']
+      sheet p.20 of 61 line 15482: Preview changes to be merged
+   tests/test_scenario_diff.py:914 p.20-20 NO-QUOTE names=['Preview Changes to Project']
+      sheet p.20 of 61 line 15487: to merge, the system responds by displaying the Preview Changes to Project dialog box.
+   tests/test_scenario_http_routes.py:4 p.21-22 NO-QUOTE names=['Merge Reflection into Source Project', 'Source Project']
+      sheet p.21 of 61 line 15534: 1.    Mark the Create a copy of the source project as a baseline if you would like to create a
+   tests/test_scenario_http_routes.py:5 p.112-114 NO-QUOTE names=['Merge Reflection into Source Project', 'Source Project']
+      sheet p.112 of 187 line 33863: in the source project.
+   tests/test_scenario_http_routes.py:12 p.19-20 NO-QUOTE names=['Create Reflection']
+      sheet p.19 of 61 line 15399: •    The Create Reflection context menu will only be available when selecting a project
+   tests/test_scenario_http_routes.py:388 p.19-20 NO-QUOTE names=['Create Reflection']
+      sheet p.19 of 61 line 15399: •    The Create Reflection context menu will only be available when selecting a project
+   tests/test_scenario_merge.py:7 p.112-114 NO-QUOTE names=['Preview Changes to Project']
+      sheet p.112 of 187 line 33845: Preview Changes to Project dialog box
+
+VERDICT PASS pricing | quotable now 28 | page to investigate 26 | title absent from sheet 2 | needs a human 212 | of 268 rows

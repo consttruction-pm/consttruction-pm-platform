@@ -114,6 +114,7 @@ const mergeResponse = {
   after_merging: { requested: "keep", applied: "keep" },
   warnings: [],
   next_actions: ["Open and schedule the source project after merging changes."],
+  next_action_keys: ["open_and_schedule_source"],
 };
 
 function ok(data: unknown): ApiResult<unknown> {
@@ -326,9 +327,55 @@ test("the apply answer without the preview-only would_create field parses", asyn
   assert.equal(result.data.baseline.requested, false);
 });
 
+test("post-merge instruction ids parse, and a payload without them still parses", async () => {
+  // SC-18 adds `next_action_keys` to the v1 answer (G57535-02 printed p.23 of 61). It is
+  // additive: the client localizes from the ids and falls back to the sentence the service
+  // paired with them, so a missing list means "no ids yet" instead of a refused contract --
+  // while a list that is present and is not a list is still a shape the client will not
+  // guess past.
+  const withKeys = new FakeTransport();
+  withKeys.responses.push(ok({ ...mergeResponse, contract_version: SCENARIO_MERGE_CONTRACT_VERSION }));
+
+  const parsed = await new ScenarioClient(withKeys).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.deepEqual(parsed.data.next_action_keys, ["open_and_schedule_source"]);
+  assert.deepEqual(parsed.data.next_actions, [
+    "Open and schedule the source project after merging changes.",
+  ]);
+
+  const before = { ...mergeResponse, contract_version: SCENARIO_MERGE_CONTRACT_VERSION } as {
+    next_action_keys?: unknown;
+  };
+  delete before.next_action_keys;
+  const legacy = new FakeTransport();
+  legacy.responses.push(ok(before));
+
+  const legacyResult = await new ScenarioClient(legacy).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(legacyResult.ok, true);
+  if (!legacyResult.ok) return;
+  assert.deepEqual(legacyResult.data.next_action_keys, []);
+
+  const malformed = new FakeTransport();
+  malformed.responses.push(ok({
+    ...mergeResponse,
+    contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+    next_action_keys: "open_and_schedule_source",
+  }));
+
+  const refused = await new ScenarioClient(malformed).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(refused.ok, false);
+  if (refused.ok) return;
+  assert.equal(refused.error.code, "INVALID_SCENARIO_RESPONSE");
+});
+
+
 /**
- * One register row as the service answers for it (Help v26 pp.24-25, SC-12): the merge entry
- * visible but disabled, with the same code the write refuses with.
+ * One register row as the service answers for it (Help v26 pp.24-25, corpus 15656-15687, SC-12):
+ * the merge entry visible but disabled, with the same code the write refuses with.
  */
 const menuState = {
   contract_version: "cubi-scenario-menu-state.v1",
@@ -393,8 +440,10 @@ test("the menu-state read is checked against its contract before a menu is paint
 
 /**
  * One page of register rows as the service answers them (Help v26 p.24, SC-13): the
- * Source Project field is a read-only label of the source's Project ID, so the batch has
- * to arrive whole or not at all.
+ * sheet answers “Can I have multiple reflections pointing to the same source project?”
+ * with yes, so several rows can name one source, and the Source Project field is a
+ * read-only label of the source's Project ID, so the batch has to arrive whole or not at
+ * all.
  */
 const sourceLinks = {
   contract_version: "cubi-scenario-source-links.v1",

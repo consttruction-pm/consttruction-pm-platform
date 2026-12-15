@@ -46,7 +46,10 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "assignments.create": "ENG-WS-RESOURCE-USAGE",
 
   // Editing.
-  "edit.dissolve": "ENG-WS-WBS",
+  // CB-32: Dissolve is Help's activity command whose effect is relationship surgery
+  // (pages.txt:2920-2926, 11283-11300), so its help target is the Relationships surface
+  // beside edit.link/edit.unlink rather than the WBS page the retired reading pointed at.
+  "edit.dissolve": "ENG-WS-RELATIONSHIPS",
   "edit.fill-down": "ENG-WS-ACTIVITY-TABLE",
   "edit.link": "ENG-WS-RELATIONSHIPS",
   "edit.unlink": "ENG-WS-RELATIONSHIPS",
@@ -144,6 +147,9 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "print.print-setup": "ENG-WS-REPORTS",
   "file.print-setup": "ENG-WS-REPORTS",
   "publish.pdf": "ENG-WS-REPORTS",
+  // Help v26 File > Select Project Portfolio (Alt-F, L, pages.txt:2062) is the portfolio
+  // picker; its evidence row is the Portfolios surface, which is where Help's own topic lives.
+  "file.select-portfolio": "ENG-WS-PORTFOLIOS",
 
   // Administration and enterprise.
   "admin.calendar": "ENG-WS-CALENDARS",
@@ -155,7 +161,10 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   "admin.permissions": "ENG-WS-ADMIN",
   "admin.settings": "ENG-WS-ADMIN",
   "enterprise.audit": "ENG-WS-ADMIN",
-  "enterprise.currencies": "ENG-WS-EXPENSES",
+  // CB-34: "enterprise.currencies" mapped here is gone with the invented rail row it served.
+  // Help v26 puts Currencies under Admin (pages.txt:30247-30249, :4148, Alt-A, C at :2204), and
+  // admin.currencies above carries that row; an Enterprise-scoped currency command is not a
+  // Help command, so no map entry replaces the removed "enterprise.currencies".
   "enterprise.security": "ENG-WS-ADMIN",
   "enterprise.udfs": "ENG-WS-UDF",
   "enterprise.users": "ENG-WS-ADMIN",
@@ -182,14 +191,14 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   // a desktop application, so the row states the divergence instead of citing a
   // page that does not describe it.
   "file.exit": "File > Exit is listed on Help's hot-key page, not a command topic; CUBI's Exit leaves the browser module for the product home",
-  "edit.find": "Find is CUBI's activity search; no traceability topic names it",
-  "edit.find-next": "Find Next repeats CUBI's activity search over the filtered rows; no traceability topic names it",
+  "edit.find": "Help v26 lists Edit > Find / Ctrl+F with the active-window sentence on printed pp.30 and 63 (pages.txt:3011-3015, 5056-5060), but the traceability set carries no command topic for it",
+  "edit.find-next": "Help v26 lists Edit > Find Next / F3 on printed pp.30 and 63 (pages.txt:3026-3029, 5070-5073) as repeating the criteria from the Find dialog box; the traceability set carries no command topic for it",
   "edit.cut": "P6 Professional Help records no Cut Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
   "edit.copy": "P6 Professional Help records no Copy Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
   "edit.paste": "P6 Professional Help records no Paste Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
   "edit.delete": "P6 Professional Help records no Delete Activity topic in the traceability set; the command is contracted by CUBI's activity-operations API",
-  "find.find": "Find is CUBI's activity search; no traceability topic names it",
-  "find.next": "Find Next is CUBI's activity search; no traceability topic names it",
+  "find.find": "Help v26 prints the Find Toolbar's Find row with the window column All on printed p.30 (pages.txt:3011-3015); the traceability set carries no command topic for it",
+  "find.next": "Help v26 prints the Find Toolbar's Find Next row with the window column All on printed p.30 (pages.txt:3026-3029); the traceability set carries no command topic for it",
   "forms.open": "CUBI forms catalogue; not a P6 Professional command",
   "help.about": "CUBI About dialog; not a P6 Professional window",
   "help.context": "CUBI's F1 entry point; the topic it opens comes from the active window's traceability row",
@@ -200,6 +209,16 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   "nav.backup": "CUBI backup surface; P6 Professional Help documents no matching page",
   "prefs.user": "CUBI user preferences; no P6 Professional topic",
   "project.close": "Window close is browser chrome, not a P6 Professional command",
+  // Help v26 documents both wizards in detail — the File-menu rows at pages.txt:2832 ("Starts the
+  // Check In wizard. Use the Check In wizard to check in open projects you currently have checked
+  // out.") and :2849 ("Starts the Check Out wizard. Use the Check Out wizard to check out any open
+  // project."), the Action-toolbar rows at :4062 and :4066, and the step-by-step procedure in Ch.13
+  // (printed pp.1-4) — but the traceability set carries no command topic row for the exchange and no
+  // Oracle Help URL for it has been verified, so these rows state the corpus basis instead of citing
+  // ENG-WS-EXCHANGE, which is the Import/export page. The behaviour is contracted by the served
+  // p6-remote-exchange.v1 routes and witnessed in tests/test_remote_exchange_production_composition.py.
+  "project.check-in": "Help v26 File > Check In (pages.txt:2832, Ch.13 printed pp.1-4) but the traceability set records no command topic row for it; the wizard runs on the served p6-remote-exchange.v1 routes",
+  "project.check-out": "Help v26 File > Check Out (pages.txt:2849, Ch.13 printed pp.1-4) but the traceability set records no command topic row for it; the wizard runs on the served p6-remote-exchange.v1 routes",
   "project.close-all": "Close All clears the browser-local project tabs and returns to the project register; the traceability set records no command topic for it",
   // Help p.68 lists Project > Set Default Project as a toolbar row and records no
   // command topic for it, so the row states the divergence instead of citing a
@@ -226,6 +245,13 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   "tools.project-checker": "Help Ch.11 'Project Checker' (printed Page 29-31 of 31, pages.txt indices 452-454) with the dialog fields in Ch.14 'Project Checker Dialog Box' (printed Page 116 of 187, index 637); access follows Ch.11's SQLite sentence — any user — and POST /run changes no project row, so the route requires only the project read",
   "tools.apply-actuals": "Help Ch.6 'Apply actuals' (printed Page 16-17 of 61) with the dialog fields in Ch.14 (printed Page 12 of 187); the option that authorizes the write is Admin > Project 'Apply Actuals' (G57530-01, chunk 489)",
   "workspace.refresh": "CUBI data refresh; P6 Professional Help documents no matching command",
+  // Help v26 Ch.9 writes the procedure ("Choose Enterprise, Tracking, then choose View, Layout,
+  // Open", printed "Page 3 of 10", with the Display Options route on the same page) and the
+  // chapter's Save As, Export and Import rows work inside that dialog. The traceability set has no
+  // command topic row for it — ENG-WS-TRACKING is the Tracking window's row, not this register's —
+  // so the shell states the divergence instead of citing a page about another surface. The
+  // register's contract is the served p6-tracking-layout.v1 routes.
+  "view.tracking-layouts": "Help Ch.8 (printed p.2) names View > Layout > Open for the tracking-layout register but the traceability set records no command topic for it; the register runs on the served p6-tracking-layout.v1 routes",
 });
 
 const TOPIC_BY_ROW = new Map(HELP_REGISTRY.map((entry) => [entry.id, entry.help]));

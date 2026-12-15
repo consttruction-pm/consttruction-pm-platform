@@ -21,6 +21,7 @@ from typing import Mapping
 from construction_pm.activity_master_repository import (
     ActivityMaster,
     SQLiteActivityMasterRepository,
+    persisted_activity_count,
 )
 from construction_pm.ai_action_activity_tools import (
     SQLiteAIActionExecutionIdempotencyStore,
@@ -37,6 +38,19 @@ from construction_pm.ai_action_read_tools import (
     ResourceLevelingReadDependencies,
     WBSReadDependencies,
 )
+from construction_pm.ai_action_scenario_tools import (
+    ScenarioSimulationDependencies,
+)
+from construction_pm.field_operations import (
+    FieldOperationService,
+    SQLiteFieldOperationRepository,
+)
+from construction_pm.change_claim_api import ChangeClaimAPI
+from construction_pm.change_claims import (
+    ChangeClaimService,
+    SQLiteChangeClaimRepository,
+)
+from construction_pm.field_operations_api import FieldOperationAPI
 from construction_pm.ai_action_data_date_tools import (
     DataDateReadDependencies,
     DataDateUpdateDependencies,
@@ -50,9 +64,15 @@ from construction_pm.ai_action_global_change_tools import (
     GlobalChangeReadDependencies,
 )
 from construction_pm.ai_action_management_report_tools import ManagementReportDependencies
+from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
-from construction_pm.ai_action_runtime import AIActionProposal, AIActionRuntime, SQLiteAIActionRuntimeStore
+from construction_pm.ai_action_runtime import (
+    AIActionProposal,
+    AIActionRuntime,
+    AIActionToolDefinition,
+    SQLiteAIActionRuntimeStore,
+)
 from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrator
 from construction_pm.application.authorization import (
     AuthorizationContext,
@@ -411,6 +431,7 @@ from construction_pm.p6_user_defined_field_values_repository import (
     P6UserDefinedFieldValueApplicationService,
     SQLiteP6UserDefinedFieldValueRepository,
 )
+from construction_pm.p6_workspace_presentation import ACTIVITY_PRESENTATION_FIELD_IDS
 from construction_pm.project_schedule_settings_repository import (
     ProjectScheduleSettings,
     SQLiteProjectScheduleSettingsRepository,
@@ -629,7 +650,12 @@ class PreviewRepositories:
         rate_service = P6ResourceRateApplicationService(rates, transaction_manager)
         settings = SQLiteProjectScheduleSettingsRepository(connection)
         fields = SQLiteP6FieldRegistryRepository(connection)
-        field_service = P6FieldRegistryApplicationService(fields, transaction_manager)
+        layouts = SQLiteP6LayoutRepository(connection)
+        field_service = P6FieldRegistryApplicationService(
+            fields,
+            transaction_manager,
+            presentation_initializer=lambda scope: backfill_curated_fields(fields, scope),
+        )
         formula_definitions = SQLiteP6FormulaDefinitionRepository(connection)
         formula_definition_service = P6FormulaDefinitionApplicationService(
             formula_definitions, transaction_manager
@@ -647,7 +673,6 @@ class PreviewRepositories:
         mapping_service = P6MappingRegistryApplicationService(
             mappings, transaction_manager
         )
-        layouts = SQLiteP6LayoutRepository(connection)
         codes = SQLiteP6CodeRepository(connection)
         code_service = P6CodeApplicationService(codes, transaction_manager)
         code_assignments = SQLiteP6CodeAssignmentRepository(connection)
@@ -881,6 +906,33 @@ def seed_presentation(repositories: PreviewRepositories, scope: BackendScope) ->
             },
         )
     )
+
+
+def backfill_curated_fields(fields, scope: BackendScope) -> None:
+    """Add the curated fields a project was seeded without; never rewrite its layout.
+
+    The preview seeds the catalogue only when a project is created, so a database written
+    before an id joined ``CURATED_FIELD_IDS`` serves a registry that lacks it, and the
+    Columns dialog can offer no such column -- the field is persisted and served in the
+    read model, yet unreachable from the table. Production avoids that by passing
+    ``ensure_project_presentation`` as the service's ``presentation_initializer``; this is
+    the same idea scoped to the catalogue, so an existing demo project gains only what it
+    is missing and its persisted column order stays untouched.
+
+    The presentation set joins the curated set here rather than being seeded through
+    ``ensure_project_presentation`` itself: RES-006's Primary Resource pair lives in
+    ``ACTIVITY_PRESENTATION_FIELD_IDS``, and taking the whole initializer would also
+    install the default layout over a demo project's saved column order, which is exactly
+    what this function exists to avoid.
+    """
+
+    seeded = {entry.field.field_id for entry in fields.list_fields(scope, REGISTRY_VERSION)}
+    wanted = tuple(dict.fromkeys((*CURATED_FIELD_IDS, *ACTIVITY_PRESENTATION_FIELD_IDS)))
+    missing = tuple(field_id for field_id in wanted if field_id not in seeded)
+    if missing:
+        fields.ensure_catalog(
+            scope, REGISTRY_VERSION, tuple(get_field(field_id) for field_id in missing)
+        )
 
 
 PREVIEW_INTERCHANGE_FORMAT = P6MappingFormat.PRIMAVERA_XML
@@ -1674,6 +1726,10 @@ class PreviewWorkspaceReadProvider:
     formula_column_service: object | None = None
     wbs_repository: object | None = None
     relationship_repository: object | None = None
+    # RES-006: the resource register behind the preview store, so the workspace read can
+    # resolve an activity's Primary Resource id to its name instead of reporting the id
+    # under a name column.
+    resource_repository: object | None = None
 
     def read(
         self,
@@ -1701,6 +1757,7 @@ class PreviewWorkspaceReadProvider:
                 schedule_facts_provider=self.schedule_facts_provider,
                 wbs_repository=self.wbs_repository,  # type: ignore[arg-type]
                 relationship_repository=self.relationship_repository,  # type: ignore[arg-type]
+                resource_repository=self.resource_repository,  # type: ignore[arg-type]
             )
             return provider.read(scope, auth_context=auth_context)
         provider = PersistedWorkspaceReadProvider(
@@ -1710,6 +1767,7 @@ class PreviewWorkspaceReadProvider:
             formula_column_service=self.formula_column_service,  # type: ignore[arg-type]
             schedule_facts_provider=self.schedule_facts_provider,
             wbs_by_activity=self.store.wbs_for(scope.tenant_id, scope.project_id),
+            resource_repository=self.resource_repository,  # type: ignore[arg-type]
         )
         return provider.read(scope, auth_context=auth_context)
 
@@ -1759,6 +1817,9 @@ class PreviewRuntime:
     ai_assistant_enabled: bool = False
     ai_actions_enabled: bool = False
     ai_tool_names: tuple[str, ...] = ()
+    # The definitions the composition actually handed the runtime, not a copy of
+    # the factory list: a tool built but never registered is invisible here too.
+    ai_action_tools: tuple[AIActionToolDefinition, ...] = ()
     # The scenario services are carried so a caller (test or UI probe) reaches the same
     # objects the mounted routes call, never a second instance over the same store.
     scenario_service: object | None = None
@@ -1956,6 +2017,12 @@ def open_preview_runtime(
         calendar_registry_factory=lambda: build_calendar_registry(connection),
         calculation_context_repository=repositories.contexts,
         leveling_input_resolver=resource_leveling_input_resolver,
+        # SCH-006: the Preview store is the one place a count can be compared against
+        # the rows the browser is about to show, so the stored half of the chain is
+        # measured here too rather than left unreported.
+        stored_activity_counter=lambda scope: persisted_activity_count(
+            repositories.activities, scope
+        ),
     )
     facts_provider = PublishedScheduleFactsProvider(repositories.snapshots, query_provider)
     legacy_workspace_provider = PreviewWorkspaceReadProvider(
@@ -1965,6 +2032,7 @@ def open_preview_runtime(
         formula_column_service=repositories.formula_column_service,
         schedule_facts_provider=facts_provider,
         store=store,
+        resource_repository=repositories.resources,
     )
     workspace_service = WorkspaceControlRoomReadService(
         legacy_workspace_provider, policy
@@ -1978,6 +2046,7 @@ def open_preview_runtime(
         store=store,
         wbs_repository=repositories.wbs,
         relationship_repository=repositories.relationships,
+        resource_repository=repositories.resources,
     )
     workspace_v2_service = WorkspaceControlRoomReadService(
         canonical_workspace_provider, policy
@@ -2150,6 +2219,34 @@ def open_preview_runtime(
         policy,
     )
 
+    # Built before the AI block because the report tools wrap this instance: two
+    # ReportAPI objects over the same repositories would give the assistant and the
+    # Reports window separate in-memory state for the same register.
+    report_service = ReportApplicationService(
+        repositories.reports,
+        AuthoritativeReportDataset(
+            repositories.activities,
+            repositories.resources,
+            repositories.risks,
+        ),
+        policy,
+        repositories.transaction_manager,
+    )
+    report_api = ReportAPI(
+        report_service,
+        schedules=ReportScheduleService(
+            repositories.report_schedules,
+            repositories.reports,
+            policy,
+            repositories.transaction_manager,
+        ),
+        organizations=ReportOrganizationService(
+            repositories.report_organizations,
+            repositories.reports,
+            policy,
+            repositories.transaction_manager,
+        ),
+    )
     ai_assistant_enabled = os.environ.get("CUBI_AI_ENABLED", "").strip().lower() in {
         "1", "true", "yes",
     }
@@ -2167,6 +2264,65 @@ def open_preview_runtime(
     ).strip().lower() in {"1", "true", "yes"}
     ai_action_runtime = None
     ai_tool_names: tuple[str, ...] = ()
+    ai_action_tools: tuple[AIActionToolDefinition, ...] = ()
+    # The same append-only central audit register production uses, on the
+    # preview's SQLite connection. Project, activity and baseline writes record
+    # here and the Administration "Audit History" tab reads it back. Built at
+    # function scope because the scenario services below and the AI action tools
+    # both record through it, and the scenario routes run whether or not the
+    # assistant is enabled.
+    central_audit_store = SQLiteCentralAuditStore(connection)
+    central_audit_api = CentralAuditAPI(central_audit_store, policy)
+    central_audit_recorder = CentralAuditRecorder(central_audit_store)
+    from construction_pm.scenario_api import ScenarioService
+    from construction_pm.scenario_diff import ScenarioDifferenceService
+    from construction_pm.scenario_merge import ScenarioMergeService
+    from construction_pm.scenario_repository import SQLiteScenarioRepository
+
+    scenario_store = SQLiteScenarioRepository(connection)
+    scenario_service = ScenarioService(
+        lifecycle=lifecycle_api,
+        scenarios=scenario_store,
+        wbs=repositories.wbs,
+        activities=repositories.activities,
+        relationships=repositories.relationships,
+        baselines=repositories.baselines,
+        baseline_activities=repositories.baseline_activities,
+        baseline_role_assignments=repositories.baseline_assignments,
+        clock=PreviewClock().now,
+        audit=central_audit_recorder,
+    )
+    scenario_differences = ScenarioDifferenceService(
+        scenarios=scenario_store,
+        lifecycle=lifecycle_api,
+        wbs=repositories.wbs,
+        activities=repositories.activities,
+        relationships=repositories.relationships,
+        clock=PreviewClock().now,
+        audit=central_audit_recorder,
+    )
+    change_claim_repository = SQLiteChangeClaimRepository(connection)
+    change_claim_api = ChangeClaimAPI(
+        service=ChangeClaimService(change_claim_repository),
+        repository=change_claim_repository,
+        authorization=policy,
+    )
+    field_operation_repository = SQLiteFieldOperationRepository(connection)
+    field_operations_api = FieldOperationAPI(
+        service=FieldOperationService(field_operation_repository),
+        repository=field_operation_repository,
+        authorization=policy,
+    )
+    calendar_assignment_api = P6CalendarAssignmentAPI(
+        assignment_repository=repositories.calendar_assignments,
+        calendar_repository=repositories.calendars,
+        snapshot_repository=repositories.calendar_snapshots,
+        activity_repository=repositories.activities,
+        authorization_policy=policy,
+        # The AI runtime owns the execution transaction; the
+        # assignment repository commits only on its own.
+        transaction_manager=None,
+    )
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2236,22 +2392,34 @@ def open_preview_runtime(
                         resource_repository=repositories.resources,
                         authorization_policy=policy,
                     ),
-                    calendar_assignment=P6CalendarAssignmentAPI(
-                        assignment_repository=repositories.calendar_assignments,
-                        calendar_repository=repositories.calendars,
-                        snapshot_repository=repositories.calendar_snapshots,
-                        activity_repository=repositories.activities,
-                        authorization_policy=policy,
-                        # The AI runtime owns the execution transaction; the
-                        # assignment repository commits only on its own.
-                        transaction_manager=None,
-                    ),
+                    calendar_assignment=calendar_assignment_api,
                     earned_value_read=EarnedValueReadDependencies(
                         earned_value_read_api=earned_value_read_api,
                         baseline_repository=repositories.baselines,
                         baseline_activity_repository=repositories.baseline_activities,
                     ),
                     schedule_facts=facts_provider,
+                    field_operations=field_operations_api,
+                    change_claims=change_claim_api,
+                    scenario_simulation=ScenarioSimulationDependencies(
+                        scenario_service=scenario_service,
+                        difference=scenario_differences,
+                        lifecycle=lifecycle_api,
+                        publication_api=snapshot_api,
+                        schedule_facts_provider=facts_provider,
+                        activity_api=activity_api,
+                        calendar_api=P6CalendarAPI(
+                            repositories.calendars,
+                            repositories.calendar_snapshots,
+                            repositories.calendar_exceptions,
+                            policy,
+                            work_hours_repository=repositories.calendar_work_hours,
+                            transaction_manager=repositories.transaction_manager,
+                        ),
+                        settings_repository=repositories.settings,
+                        relationship_api=relationship_api,
+                        calendar_assignment=calendar_assignment_api,
+                    ),
                     baseline_variance=BaselineVarianceReadDependencies(
                         baseline_update_api=baseline_update_api,
                         baseline_repository=repositories.baselines,
@@ -2311,6 +2479,13 @@ def open_preview_runtime(
                         baseline_activity_repository=repositories.baseline_activities,
                         baseline_update_api=baseline_update_api,
                     ),
+                    # The same ReportAPI the Reports window serves, so an assistant
+                    # run and a window run read one register and store one snapshot.
+                    report_intelligence=ReportToolDependencies(
+                        report_api=report_api,
+                        authorization_policy=policy,
+                        project_access=project_access,
+                    ),
                 ),
                 project_plan_tool,
             ),
@@ -2321,12 +2496,32 @@ def open_preview_runtime(
             ),
         )
         ai_tool_names = tuple(ai_action_runtime.tools)
+        ai_action_tools = tuple(ai_action_runtime.tools.values())
 
     issue_api = P6IssueAPI(repositories.issues, policy, repositories.transaction_manager)
 
     def _threshold_issue_writer(issue, *, context, occurred_at):
         issue_api.create(issue, auth_context=context, occurred_at=occurred_at)
         return issue.issue_id
+
+    def _threshold_issue_deleter(tenant_id, project_id, issue_id, *, context, occurred_at):
+        # The cascade runs inside the threshold delete's own PROJECT_WRITE check
+        # (threshold_application._authorize_write), the same permission the issue
+        # delete verb enforces. The register matches on tenant + project + issue
+        # id — the scope's project_revision only labels reads — so the stored
+        # record is resolved first and deleted at its own record revision.
+        scope = BackendScope(tenant_id, project_id, 0)
+        current = repositories.issues.get(scope, issue_id)
+        if current is None:
+            return False
+        repositories.issues.delete(
+            scope,
+            issue_id,
+            expected_revision=current.record_revision,
+            actor_id=context.user_id,
+            occurred_at=occurred_at,
+        )
+        return True
 
     threshold_api = ThresholdAPI(
         ThresholdApplicationService(
@@ -2337,37 +2532,13 @@ def open_preview_runtime(
                 repositories.issues, repositories.cost, repositories.budget
             ),
             _threshold_issue_writer,
+            _threshold_issue_deleter,
         )
     )
     risk_api = RiskAPI(
         RiskApplicationService(
             repositories.risks, policy, repositories.transaction_manager
         )
-    )
-    report_service = ReportApplicationService(
-        repositories.reports,
-        AuthoritativeReportDataset(
-            repositories.activities,
-            repositories.resources,
-            repositories.risks,
-        ),
-        policy,
-        repositories.transaction_manager,
-    )
-    report_api = ReportAPI(
-        report_service,
-        schedules=ReportScheduleService(
-            repositories.report_schedules,
-            repositories.reports,
-            policy,
-            repositories.transaction_manager,
-        ),
-        organizations=ReportOrganizationService(
-            repositories.report_organizations,
-            repositories.reports,
-            policy,
-            repositories.transaction_manager,
-        ),
     )
     preview_security_profiles = SecurityProfileService(repositories.security_profiles)
     administration_api = AdministrationAPI(
@@ -2423,14 +2594,47 @@ def open_preview_runtime(
             assignment_service=repositories.resource_assignment_service,
             expense_service=repositories.expense_service,
             transaction_manager=repositories.transaction_manager,
+            calendar_api=P6CalendarAPI(
+                repositories.calendars,
+                repositories.calendar_snapshots,
+                repositories.calendar_exceptions,
+                policy,
+                work_hours_repository=repositories.calendar_work_hours,
+                transaction_manager=repositories.transaction_manager,
+            ),
+            relationship_api=P6RelationshipAPI(
+                repositories.relationships,
+                policy,
+                repositories.activities,
+                checkout_lease=checkout_lease,
+            ),
+            constraint_api=P6ConstraintAPI(
+                repositories.constraints,
+                policy,
+                repositories.activities,
+                checkout_lease=checkout_lease,
+            ),
+            # The workbook's code sheets write through the same canonical code
+            # services that /p6/codes and /p6/code-assignments use, so an import
+            # cannot bypass the immutability or count rules of a code dictionary.
+            code_api=P6CodeAPI(
+                repositories.code_service, policy, data_limits=data_limits_policy
+            ),
+            code_assignment_api=P6CodeAssignmentAPI(
+                repositories.code_assignment_service, policy
+            ),
+            # The workbook's UDF sheets write through the same canonical UDF
+            # services that /p6/udfs and /p6/udf-values use, so an import
+            # cannot bypass the definition immutability or typed value rules.
+            udf_definition_service=repositories.udf_service,
+            udf_value_service=repositories.udf_value_service,
+            # The workbook's baseline and role sheets write through the same
+            # canonical services that the baseline and role APIs use.
+            baseline_api=baseline_api,
+            baseline_activity_repository=repositories.baseline_activities,
+            role_repository=repositories.roles,
         )
     )
-    # The same append-only central audit register production uses, on the
-    # preview's SQLite connection. Project, activity and baseline writes record
-    # here and the Administration "Audit History" tab reads it back.
-    central_audit_store = SQLiteCentralAuditStore(connection)
-    central_audit_api = CentralAuditAPI(central_audit_store, policy)
-    central_audit_recorder = CentralAuditRecorder(central_audit_store)
     backup_api = BackupAPI(
         BackupService(
             repositories.backup,
@@ -2513,6 +2717,12 @@ def open_preview_runtime(
         wbs_master_repository=repositories.wbs,
         tracking_resource_assignment_repository=repositories.resource_assignments,
         tracking_resource_repository=repositories.resources,
+        # The Resource Explorer pane also reads the time-phased assignment values
+        # and the role dictionary (Help Ch. 8, printed pp. 13/16/17 of 31).
+        tracking_resource_period_repository=repositories.resource_periods,
+        tracking_role_repository=repositories.roles,
+        tracking_role_dictionary_repository=repositories.role_dictionary,
+        tracking_resource_security=resource_security,
         workspace_read_v2_service=workspace_v2_service,
         relationship_master_repository=repositories.relationships,
         constraint_master_repository=repositories.constraints,
@@ -2816,33 +3026,6 @@ def open_preview_runtime(
     # scenario services unimportable in that order, so the composition seam — the only
     # place they are used — takes them lazily, the way ``_date_based_mode`` does.
     from construction_pm.http.scenario_routes import ScenarioHttpMiddleware
-    from construction_pm.scenario_api import ScenarioService
-    from construction_pm.scenario_diff import ScenarioDifferenceService
-    from construction_pm.scenario_merge import ScenarioMergeService
-    from construction_pm.scenario_repository import SQLiteScenarioRepository
-
-    scenario_store = SQLiteScenarioRepository(connection)
-    scenario_service = ScenarioService(
-        lifecycle=lifecycle_api,
-        scenarios=scenario_store,
-        wbs=repositories.wbs,
-        activities=repositories.activities,
-        relationships=repositories.relationships,
-        baselines=repositories.baselines,
-        baseline_activities=repositories.baseline_activities,
-        baseline_role_assignments=repositories.baseline_assignments,
-        clock=PreviewClock().now,
-        audit=central_audit_recorder,
-    )
-    scenario_differences = ScenarioDifferenceService(
-        scenarios=scenario_store,
-        lifecycle=lifecycle_api,
-        wbs=repositories.wbs,
-        activities=repositories.activities,
-        relationships=repositories.relationships,
-        clock=PreviewClock().now,
-        audit=central_audit_recorder,
-    )
     scenario_merge = ScenarioMergeService(
         lifecycle=lifecycle_api,
         scenarios=scenario_store,
@@ -2878,6 +3061,7 @@ def open_preview_runtime(
         ai_assistant_enabled=ai_assistant_enabled,
         ai_actions_enabled=ai_actions_enabled,
         ai_tool_names=ai_tool_names,
+        ai_action_tools=ai_action_tools,
         scenario_service=scenario_service,
         scenario_differences=scenario_differences,
         scenario_merge=scenario_merge,

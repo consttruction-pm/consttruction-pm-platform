@@ -1,32 +1,43 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import type { ScenarioMergeResponse } from "./scenario-api.js";
+import { ScenarioClient } from "./scenario-api.js";
 import {
   afterMergingUnavailableReason,
   carriesCheckBox,
   alreadyMergedReason,
   canMerge,
+  displayMenuItems,
   emptySelectionReason,
   failureLogNotice,
   clearAllActivities,
   createScenarioMergeDraft,
+  EMPTY_DISPLAY_STATE,
   markedActivities,
   mergeFailedReason,
   mergeTransactionUnavailableReason,
   mergeRequest,
   menuEntryReason,
+  mountScenarioMergeDialog,
   nothingToMergeReason,
+  postMergeInstructions,
+  postMergeNotice,
   readonlyReason,
   refusalNotice,
+  renderDisplayMenu,
+  scenarioDialogLabels,
   selectableActivities,
   selectAllActivities,
   sourceCheckedOutReason,
+  statusWriteDeniedReason,
   setAfterMerging,
   setBaselineCopy,
   setBaselineCurrency,
   setGroupBy,
   toggleActivityMark,
   xerBackupReason,
+  type ScenarioDisplayState,
 } from "./scenario-merge-dialog.js";
 
 function gridRow(overrides: Partial<ScenarioMergeResponse["grid"][number]> = {}): ScenarioMergeResponse["grid"][number] {
@@ -87,6 +98,7 @@ function response(grid: ScenarioMergeResponse["grid"], runId = "run-1"): Scenari
     after_merging: { requested: "keep", applied: "keep" },
     warnings: [],
     next_actions: [],
+    next_action_keys: [],
   };
 }
 
@@ -99,7 +111,7 @@ const grid = [
   gridRow({ activity_id: "", entity_id: "E-9", field: "calendar_id", merge_selectable: false, marked: false, will_apply: false, status: "Not in Reflection" }),
 ];
 
-test("p.21 default: every mergeable activity check box is marked", () => {
+test("p.22 default: every mergeable activity check box is marked", () => {
   const draft = createScenarioMergeDraft(response(grid));
 
   assert.equal(draft.group_by, "activity");
@@ -228,6 +240,45 @@ test("a refused merge reads as a sentence, with the stable code in front of it (
   assert.match(nothingToMergeReason("fa"), /تغییری ندارد/);
 });
 
+test("p.88's Note reads as the grant refusal it is, in both locales (G57535-02 p.88 of 93)", () => {
+  // The route answers the denied what-if mark with 403 SCENARIO_STATUS_WRITE_DENIED and
+  // keeps the 500 SCENARIO_STATUS_WRITE_FAILED for a storage failure, so the interface has
+  // to carry the same difference: the reflection exists, the access right is missing, and
+  // no merge can run from this session. A code this table names must never fall back to
+  // the server's English reason, because every other locale would then read English.
+  const denial = {
+    code: "SCENARIO_STATUS_WRITE_DENIED",
+    details: { reflection_project_id: "CUBI-SRC-R1", access_rights_required: true },
+  };
+  const en = refusalNotice("en", denial);
+  const fa = refusalNotice("fa", denial);
+
+  assert.match(en, /^SCENARIO_STATUS_WRITE_DENIED: /);
+  assert.match(en, /could not be marked What-If/);
+  assert.match(en, /requires the appropriate access rights/);
+  assert.match(fa, /^SCENARIO_STATUS_WRITE_DENIED: /);
+  assert.match(fa, /نتوانست وضعیت فرضی بگیرد/);
+  assert.match(fa, /به دسترسی مناسب نیاز دارد/);
+  // One vocabulary for the dialog and the menu entry, because both answer one rule
+  // (DEC-014), and the two locales are genuinely different sentences.
+  assert.equal(
+    menuEntryReason("en", "SCENARIO_STATUS_WRITE_DENIED"),
+    statusWriteDeniedReason("en"),
+  );
+  assert.equal(
+    menuEntryReason("fa", "SCENARIO_STATUS_WRITE_DENIED"),
+    statusWriteDeniedReason("fa"),
+  );
+  assert.notEqual(statusWriteDeniedReason("en"), statusWriteDeniedReason("fa"));
+  // The write failure stays the service's own sentence: this unit splits the two, it does
+  // not rename either.
+  const failure = refusalNotice("en", {
+    code: "SCENARIO_STATUS_WRITE_FAILED",
+    details: { reason: "database is locked" },
+  });
+  assert.equal(failure, "SCENARIO_STATUS_WRITE_FAILED: database is locked");
+});
+
 test("an unnamed code keeps the server's own reason, and a reasonless one keeps the code", () => {
   // The notice must never invent a reason for a code this line does not own, and it must
   // never drop the one the service sent. SCENARIO_SELECTION_EMPTY carries a detail
@@ -293,6 +344,106 @@ test("subject-area grouping gives every activity in the group its own box", () =
   assert.deepEqual([...boxed].sort(), ["A-1", "A-2", "A-4"]);
 });
 
+// SC-23: the sheet's Subject Area correspondence note is an invariant of the mark state itself,
+// whatever the grouping shows (corpus 15510-15513).
+test("p.22's correspondence: a mark made under one grouping carries to the other (corpus 15510-15513)", () => {
+  // Help prints under the Subject Area grouping: "Marking or clearing an activity check box in the
+  // Activity grouping has a corresponding affect in the Subject Area grouping even though the check
+  // boxes are not available." (corpus 15510-15513, sheet footer `Page 22 of 61` at 15554; the
+  // "affect" typo is Help's own.) The clause has two halves. The availability half is DEC-020
+  // (DOCUMENTED DIVERGENCE, BLOCKED on the owner's ruling): Help leaves the check boxes unavailable
+  // outside the Activity grouping, while the pin above gives every activity in the group its own
+  // box under both groupings. The correspondence half is what this pin asserts: the mark lives on
+  // the activity, never on the grouping, so a clear under one grouping reads identically under the
+  // other the moment the order switches.
+  const grouped = setGroupBy(createScenarioMergeDraft(response(grid)), "subject_area");
+
+  // Marking under the Subject Area grouping carries back to the Activity grouping.
+  const clearedInSubjectArea = toggleActivityMark(response(grid), grouped, "A-1");
+  assert.deepEqual(markedActivities(response(grid), clearedInSubjectArea), ["A-2"]);
+  assert.deepEqual(
+    markedActivities(response(grid), setGroupBy(clearedInSubjectArea, "activity")),
+    ["A-2"],
+  );
+
+  // And the other direction: a mark made under the Activity grouping survives the switch.
+  const backInActivity = setGroupBy(clearedInSubjectArea, "activity");
+  const remarked = toggleActivityMark(response(grid), backInActivity, "A-1");
+  assert.deepEqual(
+    markedActivities(response(grid), setGroupBy(remarked, "subject_area")),
+    ["A-1", "A-2"],
+  );
+
+  // Clearing under one grouping clears the other: one state, two orders.
+  const clearedEverywhere = clearAllActivities(setGroupBy(remarked, "subject_area"));
+  assert.deepEqual(markedActivities(response(grid), setGroupBy(clearedEverywhere, "activity")), []);
+});
+
+// SC-11: the p.113 Display menu is the same seven commands in the reference's order, and the
+// ones that cannot act say why instead of doing nothing.
+const ui = scenarioDialogLabels("en");
+const shown: ScenarioDisplayState = {
+  ...EMPTY_DISPLAY_STATE,
+  hasRows: true,
+  hasSelectable: true,
+  visibleRows: 4,
+};
+
+test("Display menu carries p.113's seven operations in the reference order", () => {
+  assert.deepEqual(
+    displayMenuItems(ui, shown).map((item) => item.command),
+    ["copy", "select-all", "find", "find-next", "print-preview", "expand-all", "collapse-all"],
+  );
+  assert.deepEqual(
+    displayMenuItems(ui, shown).filter((item) => !item.enabled).map((item) => item.command),
+    ["find-next", "expand-all"],
+    "with nothing collapsed and no search running, only those two are idle",
+  );
+});
+
+test("an idle Display item states its reason in the interface language", () => {
+  const reasons = Object.fromEntries(
+    displayMenuItems(ui, shown).map((item) => [item.command, item.reason]),
+  );
+  assert.equal(reasons["find-next"], ui.searchFirst);
+  assert.equal(reasons["expand-all"], ui.alreadyExpanded);
+
+  const persian = scenarioDialogLabels("fa");
+  const searched = displayMenuItems(persian, {
+    ...shown,
+    collapsed: new Set(["A-1"]),
+    findNeedle: "nothing",
+    findings: [],
+  });
+  const found = Object.fromEntries(searched.map((item) => [item.command, item.reason]));
+  assert.equal(found["find-next"], "هیچ مورد دیده‌شدنی مطابق نیست.");
+  assert.equal(found["collapse-all"], "", "collapse-all acts while any node is open");
+});
+
+test("an empty grid and a fully collapsed grid refuse copy and print", () => {
+  const empty = displayMenuItems(ui, { ...shown, hasRows: false, visibleRows: 0 });
+  const byName = Object.fromEntries(empty.map((item) => [item.command, item]));
+  assert.equal(byName["print-preview"].enabled, false);
+  assert.equal(byName["print-preview"].reason, ui.nothingToPrint);
+  assert.equal(byName["copy"].reason, ui.copyEmpty);
+
+  const collapsed = displayMenuItems(ui, { ...shown, visibleRows: 0, collapsed: new Set(["A-1", "A-2"]) });
+  const collapsedByName = Object.fromEntries(collapsed.map((item) => [item.command, item]));
+  assert.equal(collapsedByName["copy"].enabled, false);
+  assert.equal(collapsedByName["collapse-all"].reason, ui.alreadyCollapsed);
+  assert.equal(collapsedByName["expand-all"].enabled, true);
+});
+
+test("the menu markup is a menu, and each item names its command and reason", () => {
+  const markup = renderDisplayMenu(ui, { ...shown, menuOpen: true, menuAnchor: { x: 12, y: 30 } });
+  assert.ok(markup.includes('role="menu"'));
+  assert.ok(markup.includes('data-scenario-display-item="print-preview"'));
+  assert.ok(markup.includes("position:absolute;left:12px;top:30px"), "the right-click path anchors to the pointer");
+  assert.ok(markup.includes('data-scenario-display-item="expand-all" disabled title="Every node is already expanded."'));
+  assert.equal(renderDisplayMenu(ui, { ...shown, menuOpen: false }), "");
+});
+
+
 test("a failed merge notice names the location of prmReflectionMerge.log (p.25)", () => {
   const details = {
     failure_log: {
@@ -342,7 +493,7 @@ test("a failed merge notice names the location of prmReflectionMerge.log (p.25)"
   assert.equal(failureLogNotice("en", undefined), "");
 });
 
-test("the register's disabled scenario entries carry the service's own reason (pp.24-25)", () => {
+test("the register's disabled scenario entries carry the service's own reason (pp.24-25)", () => { // corpus 15656-15687
   // Every code menu_state can report has a sentence in both interface languages, so a
   // disabled item is never a silent one.
   for (const code of [
@@ -364,4 +515,318 @@ test("the register's disabled scenario entries carry the service's own reason (p
   assert.match(menuEntryReason("fa", "SCENARIO_SOURCE_CHECKED_OUT"), /وارسی/);
   // An unknown code is reported as itself rather than dressed up in an invented sentence.
   assert.equal(menuEntryReason("en", "SCENARIO_SOMETHING_NEW"), "");
+});
+
+test("a merged reflection is answered in words, and p.23's advice is in them (G57535-02 p.23 of 61)", () => {
+  // Help prints the advice under "Merge the changes": "We suggest opening and scheduling the
+  // source project after merging changes into it" (corpus 15576-15577, sheet footer `Page 23
+  // of 61` at 15610). Before SC-18 the sentence lived only in the payload and the journal:
+  // the dialog closed on a success and nothing else read `next_actions`, so the operator got
+  // neither a confirmation nor the advice. The wording here is the client's; whether an
+  // instruction applies stays the service's decision, carried by its ids (DEC-008, DEC-014).
+  const applied = {
+    ...response(grid, "run-2"),
+    next_actions: ["Open and schedule the source project after merging changes (G57535-02 p.23)."],
+    next_action_keys: ["open_and_schedule_source"],
+  };
+  const en = postMergeNotice("en", applied);
+  const fa = postMergeNotice("fa", applied);
+
+  assert.match(en, /^Merge applied: 1 record operations written to preview-rps-01\./);
+  assert.match(en, /opening and scheduling the source project after merging changes/);
+  assert.match(fa, /^ادغام اعمال شد: /);
+  assert.match(fa, /پس از ادغام تغییرات در پروژهٔ مبدأ/);
+  assert.notEqual(en, fa);
+  // The notice is the applied answer plus the instruction lines, in the service's order.
+  assert.ok(en.endsWith(postMergeInstructions("en", applied).join(" ")), en);
+  assert.deepEqual(postMergeInstructions("en", applied), [
+    "We suggest opening and scheduling the source project after merging changes into it.",
+  ]);
+
+  // Both instructions, when the merge left records behind.
+  const withDeletions = {
+    ...response(grid, "run-3"),
+    next_actions: [
+      "Open and schedule the source project after merging changes (G57535-02 p.23).",
+      "Delete the listed records from the source project manually; a merge leaves them in place (G57535-02 p.113).",
+    ],
+    next_action_keys: ["open_and_schedule_source", "delete_listed_records_manually"],
+  };
+  const persianLines = postMergeInstructions("fa", withDeletions);
+  assert.equal(persianLines.length, 2, persianLines.join(" | "));
+  assert.match(persianLines[1], /به‌صورت دستی از پروژهٔ مبدأ حذف کنید/);
+
+  // An id this table has not caught up with keeps the service's own sentence: an instruction
+  // the product decided to give is never dropped because a localization is missing.
+  const unknown = {
+    ...response(grid, "run-4"),
+    next_actions: ["Do the thing a newer service invented (G57535-02 p.99)."],
+    next_action_keys: ["invented_by_a_newer_service"],
+  };
+  assert.deepEqual(postMergeInstructions("en", unknown), [
+    "Do the thing a newer service invented (G57535-02 p.99).",
+  ]);
+
+  // And a payload that predates the ids is read from its sentences wholesale, so the advice
+  // survives in both directions of a version skew.
+  const legacy = {
+    ...response(grid, "run-5"),
+    next_actions: ["Open and schedule the source project after merging changes (G57535-02 p.23)."],
+    next_action_keys: [],
+  };
+  assert.deepEqual(postMergeInstructions("en", legacy), [
+    "Open and schedule the source project after merging changes (G57535-02 p.23).",
+  ]);
+});
+
+// SC-23: the sheet's Cancel clause — "click Cancel and no changes will be made to the source project"
+// (corpus 15570-15571). The guarantee is about writes, so the pin runs the real ScenarioClient
+// over a recording transport and reads the call list.
+
+class FakeTransport implements ApiTransport {
+  calls: Array<{ method: string; path: string; request?: unknown }> = [];
+  responses: ApiResult<unknown>[] = [];
+  async get<T>(path: string, context: ProjectContext): Promise<ApiResult<T>> {
+    this.calls.push({ method: "GET", path });
+    return this.next<T>();
+  }
+  async post<I, O>(path: string, request: I, context: ProjectContext, idempotencyKey?: string): Promise<ApiResult<O>> {
+    this.calls.push({ method: "POST", path, request });
+    return this.next<O>();
+  }
+  private next<T>(): ApiResult<T> {
+    const item = this.responses.shift();
+    if (!item) throw new Error("TEST_RESPONSE_MISSING");
+    return item as ApiResult<T>;
+  }
+}
+
+type FakeEl = {
+  tag: string;
+  dataset: Record<string, string>;
+  textContent: string;
+  removed: boolean;
+  remove: () => void;
+  closest: (selector: string) => FakeEl | null;
+};
+
+type FakeDialog = {
+  className: string;
+  dataset: Record<string, string>;
+  innerHTML: string;
+  open: boolean;
+  removed: boolean;
+  setAttribute: (name: string, value: string) => void;
+  addEventListener: (type: string, listener: (event: unknown) => void) => void;
+  fire: (type: string, target: FakeEl | null) => void;
+  querySelector: (selector: string) => FakeEl | null;
+  querySelectorAll: (selector: string) => FakeEl[];
+  close: () => void;
+  remove: () => void;
+  showModal: () => void;
+  contains: (node: unknown) => boolean;
+};
+
+const camelize = (name: string): string =>
+  name.replace(/-([a-z0-9])/g, (_match, letter: string) => letter.toUpperCase());
+
+/** The data-attribute selectors the dialog's click chain and lookups actually use. */
+function dataSelector(selector: string): { key: string; value?: string } | null {
+  const match = /^\[data-([a-z-]+)(?:=(['"])(.*?)\2)?\]$/.exec(selector);
+  if (!match) return null;
+  return { key: camelize(match[1]), value: match[3] };
+}
+
+function makeFakeEl(tag: string, dataset: Record<string, string>): FakeEl {
+  const el: FakeEl = {
+    tag,
+    dataset,
+    textContent: "",
+    removed: false,
+    remove: () => {
+      el.removed = true;
+    },
+    closest: (selector) => {
+      const want = dataSelector(selector);
+      if (!want) return null;
+      if (!Object.prototype.hasOwnProperty.call(el.dataset, want.key)) return null;
+      if (want.value !== undefined && el.dataset[want.key] !== want.value) return null;
+      return el;
+    },
+  };
+  return el;
+}
+
+/**
+ * Enough DOM to mount the modal dialog: the markup is parsed into elements carrying their
+ * data-attribute identity (the cache-by-signature shape of mountHost() in
+ * workspace-remote-exchange.test.ts), and the dialog's own listeners fire on demand.
+ */
+function mountDialogHarness(): {
+  dialog: FakeDialog;
+  html: () => string;
+  documentListeners: { added: string[]; removed: string[] };
+  restore: () => void;
+} {
+  const documentListeners = { added: [] as string[], removed: [] as string[] };
+  const listeners = new Map<string, (event: unknown) => void>();
+  const parse = (): FakeEl[] => {
+    const elements: FakeEl[] = [];
+    const tagRe = /<([a-z0-9]+)\b([^>]*)>/gi;
+    let tag: RegExpExecArray | null;
+    while ((tag = tagRe.exec(dialog.innerHTML))) {
+      const attrs = tag[2] ?? "";
+      const dataset: Record<string, string> = {};
+      const attrRe = /(?:^|\s)(data-[a-z-]+)(?:="([^"]*)")?/gi;
+      let attr: RegExpExecArray | null;
+      while ((attr = attrRe.exec(attrs))) dataset[camelize(attr[1].slice(5))] = attr[2] ?? "";
+      if (Object.keys(dataset).length) elements.push(makeFakeEl(tag[1].toLowerCase(), dataset));
+    }
+    return elements;
+  };
+  const select = (selector: string): FakeEl[] => {
+    const want = dataSelector(selector);
+    if (!want) return [];
+    return parse().filter(
+      (el) =>
+        Object.prototype.hasOwnProperty.call(el.dataset, want.key) &&
+        (want.value === undefined || el.dataset[want.key] === want.value),
+    );
+  };
+  const dialog: FakeDialog = {
+    className: "",
+    dataset: {},
+    innerHTML: "",
+    open: false,
+    removed: false,
+    setAttribute: () => undefined,
+    addEventListener: (type, listener) => listeners.set(type, listener),
+    fire: (type, target) => listeners.get(type)?.({ target }),
+    querySelector: (selector) => select(selector)[0] ?? null,
+    querySelectorAll: (selector) => select(selector),
+    close: () => {
+      dialog.open = false;
+      listeners.get("close")?.({ target: null });
+    },
+    remove: () => {
+      dialog.removed = true;
+    },
+    showModal: () => {
+      dialog.open = true;
+    },
+    contains: () => true,
+  };
+  const fakeDocument = {
+    querySelectorAll: () => [],
+    createElement: (tag: string): unknown => {
+      if (tag === "dialog") return dialog;
+      throw new Error(`TEST_UNEXPECTED_CREATE_${tag.toUpperCase()}`);
+    },
+    body: { append: () => undefined },
+    addEventListener: (type: string) => documentListeners.added.push(type),
+    removeEventListener: (type: string) => documentListeners.removed.push(type),
+  };
+  const globals = globalThis as { document?: unknown };
+  const previous = globals.document;
+  globals.document = fakeDocument;
+  return {
+    dialog,
+    html: () => dialog.innerHTML,
+    documentListeners,
+    restore: () => {
+      globals.document = previous;
+    },
+  };
+}
+
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+const drain = async (rounds = 6): Promise<void> => {
+  for (let index = 0; index < rounds; index += 1) await settle();
+};
+
+test("p.23's Cancel clause closes the dialog without a single write (corpus 15570-15571)", () => {
+  // Help prints under "Merge the changes": "If for whatever reason, you decide not to merge the
+  // changes in the Reflection into the Source project, click Cancel and no changes will be made
+  // to the source project." (corpus 15570-15571, sheet footer `Page 23 of 61` at 15610.) The
+  // clause names the control ("click Cancel") and promises no write follows, so the pin is a
+  // write detector: the real ScenarioClient over a recording transport must see zero calls after
+  // the footer's Cancel button is clicked — one call is the bug this sentence forbids.
+  const transport = new FakeTransport();
+  const harness = mountDialogHarness();
+  try {
+    const closed: string[] = [];
+    mountScenarioMergeDialog({
+      response: response(grid),
+      locale: "en",
+      canWrite: true,
+      client: new ScenarioClient(transport),
+      context: { tenant_id: "tenant-1", project_id: "preview-rps-01", revision: 7 },
+      onClosed: () => closed.push("closed"),
+    });
+    // The footer carries Help's own label, and the label is the thing the clause tells the
+    // operator to click.
+    assert.ok(
+      harness.html().includes('data-scenario-action="cancel" data-scenario-cancel>Cancel</button>'),
+      "the footer's cancel button is labelled Cancel",
+    );
+
+    const cancel = harness.dialog.querySelector('[data-scenario-action="cancel"]');
+    assert.ok(cancel, "the rendered dialog exposes the cancel button");
+    harness.dialog.fire("click", cancel);
+
+    assert.equal(harness.dialog.removed, true, "Cancel takes the dialog off the screen");
+    assert.deepEqual(closed, ["closed"], "onClosed fires exactly once");
+    assert.deepEqual(transport.calls, [], "Cancel performs no request at all");
+  } finally {
+    harness.restore();
+  }
+
+  // The Persian footer carries its own label; the clause's control is localized, not renamed.
+  const persian = mountDialogHarness();
+  try {
+    mountScenarioMergeDialog({
+      response: response(grid),
+      locale: "fa",
+      canWrite: true,
+      client: new ScenarioClient(transport),
+      context: { tenant_id: "tenant-1", project_id: "preview-rps-01", revision: 7 },
+    });
+    assert.ok(
+      persian.html().includes('data-scenario-action="cancel" data-scenario-cancel>لغو</button>'),
+      "the Persian footer labels the same control",
+    );
+  } finally {
+    persian.restore();
+  }
+});
+
+test("the merge control proves the write detector can go red", async () => {
+  // The negative above is only worth its zero because this control turns the detector red: the
+  // same mount, the same harness, a click on the primary button, and the recording transport
+  // must see the one POST the merge is. Without it a detector that cannot observe writes would
+  // pass the Cancel pin forever.
+  const transport = new FakeTransport();
+  transport.responses.push({ ok: true, data: response(grid, "run-2") });
+  const harness = mountDialogHarness();
+  try {
+    const merged: number[] = [];
+    mountScenarioMergeDialog({
+      response: response(grid),
+      locale: "en",
+      canWrite: true,
+      client: new ScenarioClient(transport),
+      context: { tenant_id: "tenant-1", project_id: "preview-rps-01", revision: 7 },
+      onMerged: () => merged.push(1),
+    });
+    const mergeButton = harness.dialog.querySelector('[data-scenario-action="merge"]');
+    assert.ok(mergeButton, "the rendered dialog exposes the merge button");
+    harness.dialog.fire("click", mergeButton);
+    await drain();
+    assert.equal(merged.length, 1, "a successful merge answers through onMerged");
+  } finally {
+    harness.restore();
+  }
+  assert.equal(transport.calls.length, 1, "a merge click is exactly one request");
+  assert.equal(transport.calls[0]?.method, "POST");
+  assert.equal(transport.calls[0]?.path, "/api/projects/preview-rps-01-R1/scenario/merge");
 });

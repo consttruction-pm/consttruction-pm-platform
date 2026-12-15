@@ -7,6 +7,9 @@
   `origin/main` at `3260d2bf9`), then `80a9ccf4c` (branch + `origin/main` at `2d42e8728`), then `1f73c44a2`
   (branch + `origin/main` at `62b219836`, the tree proposed for merge); the earliest pass sits on `8c3c84d58`
   (`origin/main` `ccc4eb078`)
+- Merged: squash-merge of PR #2330 as `5ddc866c4`, `2026-12-09T14:06:14Z`. The green that carried it is the
+  round-5 run on `d2804ec1b`; `main`'s sixth advance (`8dba61e25`) is recorded below as ungated by this unit
+  and covered by the next unit's baseline, not claimed here
 - Generated on 2026-12-09 on a 2-core / 4-thread host, suites run one at a time
 - Owner policy applied: the CI gates (lint/type-check/tests/witnesses) ran in this environment; GitHub carries the commit and the PR; merge follows local green
 - Scope: **Engineering module only**. Enterprise roles are declared, not implemented.
@@ -412,6 +415,21 @@ on:
 7. the suites ran slower than in round 4 (the same 14 suites took roughly three times as long) because
    another line was executing on this 2-core host at the same time. No suite was stopped, deselected or
    retried; the counts are unchanged.
+
+The merge, and the one thing it does not claim. PR #2330 was squash-merged at **`2026-12-09T14:06:14Z`** as
+**`5ddc866c4`** (`gh pr view 2330 --json state,mergedAt,mergeCommit`: `MERGED`), i.e. this unit's nine files
+applied onto `main` at **`8dba61e25`** — `main`'s sixth advance ("feat(ai): let the assistant answer read-only
+project questions", 10 files, +980/−67) landed in the nine minutes between round 5 closing (`13:56:44Z`) and
+the merge, so it sat inside **no** gate run of this unit. Recording it rather than smoothing it over: that
+advance edits `deployment/production_runtime.py` and `preview/runtime.py`, the same two composition-wiring
+files round 4's merge also carried, and it touches no apply-actuals module and none of line 2's seven
+frozen blobs. What covers it is the next unit's baseline, taken on the merged main:
+`update-progress-baseline-main-5ddc866c4.txt`, started `14:08:55Z` at head `5ddc866c4` — **17 suites measured,
+15 green on the first pass**, the other two being exit-4 "no such file" guesses in section 3 that section 3b
+corrects to two real suites (`test_activity_progress_history.py` 9, `test_progress_production_composition.py`
+6), so **389 tests, 0 failures**; CUBI-003 **identical on all seven** against this main; and
+`test_ai_action_tool_registry.py` now reporting **6** tests where round 4 reported 5, which is the widening the
+sixth advance made to main's own suite rather than anything this line changed.
 
 The earlier combined pass, kept for the record — `8c3c84d58`, branch + `origin/main` `ccc4eb078`, 14 commits
 main had added — `apply-actuals-combined-tree.txt`, finished `2026-12-09T07:30:29Z`, every section green:

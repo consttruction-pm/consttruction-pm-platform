@@ -40,6 +40,13 @@ import {
   type ConstraintTypeValue,
 } from "./workspace-constraints.js";
 import { loadRisks, type RiskRecord } from "./workspace-risks.js";
+import {
+  SUSPEND_RESUME_ERROR_CODES,
+  loadSuspendResume,
+  saveSuspendResume,
+  suspendResumeBlockReason,
+  type SuspendResumeRecord,
+} from "./workspace-progress.js";
 import { loadDocuments, type DocumentRecord } from "./workspace-documents.js";
 import type { WorkspaceDocument } from "./workspace-document.js";
 import { fetchP6ActivityUdfs, fetchP6ActivityUdfValues, saveP6ActivityUdfValue } from "./p6-udf-http.js";
@@ -341,6 +348,8 @@ export type ActivityDetailsData = {
   history?: ActivityDetailsLoadState<ActivityProgressHistoryEvent>;
   /** Persisted scheduling constraints, filtered to this activity. */
   constraints?: ActivityDetailsLoadState<ConstraintRecord>;
+  /** The stored suspend/resume days and revision, read from the activity master record. */
+  suspendResume?: ActivityDetailsLoadState<SuspendResumeRecord>;
   /** Project document register, filtered to this activity's links. */
   documents?: ActivityDetailsLoadState<DocumentRecord>;
   /** User-defined code values assigned to this activity, from the code dictionary. */
@@ -795,6 +804,89 @@ function storedConstraintsMarkup(
     </form>`;
 }
 
+/** Help's stable codes, said in the reader's language. The server rejects an invalid pair with the
+ * same code, so a bypassed browser still gets a sentence rather than a bare identifier. */
+const SUSPEND_RESUME_MESSAGES: Record<string, { en: string; fa: string }> = {
+  [SUSPEND_RESUME_ERROR_CODES.resumeWithoutSuspend]: {
+    en: "Enter a suspend date before a resume date.",
+    fa: "پیش از تاریخ ازسرگیری باید تاریخ توقف را وارد کنید.",
+  },
+  [SUSPEND_RESUME_ERROR_CODES.actualStartRequired]: {
+    en: "The activity must have an actual start date before you can enter a suspend date.",
+    fa: "فعالیت باید پیش از وارد کردن تاریخ توقف، تاریخ شروع واقعی داشته باشد.",
+  },
+  [SUSPEND_RESUME_ERROR_CODES.notAfterActualStart]: {
+    en: "The suspend date must be later than the actual start date.",
+    fa: "تاریخ توقف باید بعد از تاریخ شروع واقعی باشد.",
+  },
+  [SUSPEND_RESUME_ERROR_CODES.notAfterSuspend]: {
+    en: "The resume date must be later than the suspend date.",
+    fa: "تاریخ ازسرگیری باید بعد از تاریخ توقف باشد.",
+  },
+  [SUSPEND_RESUME_ERROR_CODES.notBeforeActualFinish]: {
+    en: "The resume date must be earlier than the actual finish date.",
+    fa: "تاریخ ازسرگیری باید پیش از تاریخ پایان واقعی باشد.",
+  },
+  [SUSPEND_RESUME_ERROR_CODES.activityTypeNotAllowed]: {
+    en: "Only Task Dependent and Resource Dependent activities can be suspended.",
+    fa: "فقط فعالیت‌های وابسته به تکلیف و وابسته به منبع می‌توانند متوقف شوند.",
+  },
+};
+
+function suspendResumeFailureText(locale: string, code: string): string {
+  const known = SUSPEND_RESUME_MESSAGES[code];
+  return known ? t(locale, known.en, known.fa) : code;
+}
+
+function suspendResumeMarkup(
+  locale: string,
+  state: ActivityDetailsLoadState<SuspendResumeRecord>,
+  canWrite: boolean,
+  fallback: { suspend: string; resume: string },
+): string {
+  const record = state.status === "loaded" ? state.records[0] ?? null : null;
+  const suspendValue = record ? record.suspendDate ?? "" : fallback.suspend;
+  const resumeValue = record ? record.resumeDate ?? "" : fallback.resume;
+  const notice = loadNotice(
+    locale,
+    state,
+    t(locale, "Suspend and resume dates have not been read for this activity yet.", "تاریخ‌های توقف و ازسرگیری برای این فعالیت هنوز خوانده نشده‌اند."),
+  );
+  const rows = `<div class="cp-detail-grid">
+    ${field(locale, t(locale, "Suspend", "توقف"), suspendValue)}
+    ${field(locale, t(locale, "Resume", "ازسرگیری"), resumeValue)}
+  </div>`;
+  if (!canWrite) return `${notice ?? ""}${rows}`;
+  if (!record) {
+    return `${notice ?? ""}${rows}${disabledControl(
+      locale,
+      t(locale, "Suspend / resume", "توقف / ازسرگیری"),
+      t(locale, "The stored dates must be read before they can be edited.", "پیش از ویرایش باید تاریخ‌های ذخیره‌شده خوانده شوند."),
+    )}`;
+  }
+  const blocked = suspendResumeBlockReason(record, { suspendDate: suspendValue, resumeDate: resumeValue });
+  const blockedNote = blocked
+    ? `<p class="cp-detail-hint">${esc(t(locale, SUSPEND_RESUME_MESSAGES[blocked]?.en ?? blocked, SUSPEND_RESUME_MESSAGES[blocked]?.fa ?? blocked))}</p>`
+    : "";
+  return `${notice ?? ""}${rows}
+    <form class="cp-detail-form" data-details-form="suspend-resume" novalidate>
+      <div class="cp-detail-form-grid">
+        <label class="cp-detail-form-field" for="detail-form-suspend-resume-suspend"><span>${esc(t(locale, "Suspend date", "تاریخ توقف"))}</span><input id="detail-form-suspend-resume-suspend" name="suspendDate" type="date" value="${esc(suspendValue)}"></label>
+        <label class="cp-detail-form-field" for="detail-form-suspend-resume-resume"><span>${esc(t(locale, "Resume date", "تاریخ ازسرگیری"))}</span><input id="detail-form-suspend-resume-resume" name="resumeDate" type="date" value="${esc(resumeValue)}"></label>
+      </div>
+      <div class="cp-detail-form-actions">
+        <button type="submit" class="cp-detail-action">${esc(t(locale, "Save suspend / resume", "ذخیرهٔ توقف / ازسرگیری"))}</button>
+        <span class="cp-detail-form-message" data-details-form-message role="status"></span>
+      </div>
+    </form>
+    ${blockedNote}
+    <p class="cp-detail-hint">${esc(t(
+      locale,
+      "P6 suspends and resumes the activity at the beginning of the specified day. A resume date needs a suspend date, so clearing the suspend date means clearing the resume date with it.",
+      "پی‌سیکس فعالیت را از آغاز همان روزِ مشخص‌شده متوقف و ازسرگیری می‌کند. تاریخ ازسرگیری به تاریخ توقف نیاز دارد، پس با پاک کردن تاریخ توقف باید تاریخ ازسرگیری هم پاک شود.",
+    ))}</p>`;
+}
+
 function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput): string {
   const { locale, selectedActivityId, activities, relationships, projectName, dataDate, state } = input;
   const activity = activities.find((row) => row.id === selectedActivityId) ?? null;
@@ -831,6 +923,7 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
       const started = item("started") || (item("actual_start") ? t(locale, "Yes", "بله") : "");
       const finished = item("finished") || (item("actual_finish") ? t(locale, "Yes", "بله") : "");
       const constraintsState = loadStateOf(input.data?.constraints);
+      const suspendState = loadStateOf(input.data?.suspendResume);
       const storedConstraints = constraintsState.records
         .filter((constraint) => constraint.activityId === activity?.id)
         .sort((left, right) => left.constraintType.localeCompare(right.constraintType));
@@ -856,9 +949,13 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
           ${field(locale, t(locale, "Percent Complete", "درصد پیشرفت"), item("percent_complete", "progress", "duration_percent_complete"))}
           ${field(locale, t(locale, "Physical % Complete", "درصد پیشرفت فیزیکی"), item("physical_percent_complete"))}
           ${field(locale, t(locale, "Units % Complete", "درصد پیشرفت واحدها"), item("units_percent_complete"))}
-          ${field(locale, t(locale, "Suspend", "توقف"), item("suspend_date", "suspend"))}
-          ${field(locale, t(locale, "Resume", "ازسرگیری"), item("resume_date", "resume"))}
-        </div>`)}
+        </div>
+        ${suspendResumeMarkup(
+          locale,
+          suspendState,
+          input.canWrite === true && activity !== null,
+          { suspend: item("suspend_date", "suspend"), resume: item("resume_date", "resume") },
+        )}`)}
         ${section(t(locale, "Constraints", "محدودیت‌ها"), `${constraintsNotice ?? storedConstraintsMarkup(locale, storedConstraints, input.canWrite === true && activity !== null)}`)}
         ${section(t(locale, "Units and Costs", "واحدها و هزینه‌ها"), `<div class="cp-detail-grid">
           ${field(locale, t(locale, "Budgeted or Planned", "بودجه‌ای یا برنامه‌ای"), item("budgeted_units", "planned_units", "budgeted_labor_units"))}
@@ -1937,7 +2034,7 @@ async function readDetailsData(input: ActivityDetailsInput, activityId: string):
   // row can carry a display code as well, so both are offered to the join.
   const row = input.activities.find((item) => item.id === activityId) ?? null;
   const codeOwners = [activityId, row?.code ?? ""].filter((id) => id.trim() !== "");
-  const [assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints, codes, codeDictionary] = await Promise.all([
+  const [assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints, codes, codeDictionary, suspendResume] = await Promise.all([
     loadAssignments(transport, context).then(resultState),
     loadExpenses(transport, context, { activityId }).then(resultState),
     loadIssues(transport, context).then(resultState),
@@ -1960,8 +2057,16 @@ async function readDetailsData(input: ActivityDetailsInput, activityId: string):
     input.canWrite
       ? loadCodeDictionary(transport, context).then(resultState)
       : Promise.resolve({ status: "idle", records: [], errorCode: null } as ActivityDetailsLoadState<P6CodeDefinitionRecord>),
+    // Read for every role: the two stored days are Status-tab facts the pane displays even when the
+    // visitor cannot edit them, and the revision they come with is what a later PATCH must send.
+    loadSuspendResume(transport, context, activityId).then(
+      (result): ActivityDetailsLoadState<SuspendResumeRecord> =>
+        result.ok
+          ? { status: "loaded", records: [result.data], errorCode: null }
+          : failedDetailsState(result.error.code),
+    ),
   ]);
-  return { assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints, codes, codeDictionary };
+  return { assignments, expenses, issues, risks, steps, udfs, udfValues, history, documents, constraints, codes, codeDictionary, suspendResume };
 }
 
 function detailsDataKey(input: ActivityDetailsInput): string | null {
@@ -2010,6 +2115,7 @@ async function loadDetailsInto(host: HTMLElement, key: string, activityId: strin
         history: loadingDetailsState(),
         documents: loadingDetailsState(),
         constraints: loadingDetailsState(),
+        suspendResume: loadingDetailsState(),
       },
     },
   });
@@ -2244,6 +2350,35 @@ export function enhanceActivityDetails(
           constraintDate: value("constraintDate"),
         });
         await finish(saved.ok ? null : saved.error.code);
+        return;
+      }
+      if (kind === "suspend-resume") {
+        const record = (input.data?.suspendResume?.records ?? [])[0] ?? null;
+        if (!record) {
+          await finish("SUSPEND_RESUME_RECORD_UNREAD");
+          return;
+        }
+        const entered = { suspendDate: value("suspendDate"), resumeDate: value("resumeDate") };
+        // Help's constraints are checked here first so the reader gets the sentence rather than a
+        // code, and the same request still goes to the server, which is the authority on them.
+        const blocked = suspendResumeBlockReason(record, entered);
+        if (blocked) {
+          message(form, suspendResumeFailureText(locale, blocked), true);
+          if (submit) submit.disabled = false;
+          return;
+        }
+        const saved = await saveSuspendResume(transport, context, record, entered);
+        if (!saved.ok) {
+          const known = SUSPEND_RESUME_MESSAGES[saved.error.code];
+          if (known) {
+            message(form, t(locale, known.en, known.fa), true);
+            if (submit) submit.disabled = false;
+            return;
+          }
+          await finish(saved.error.code);
+          return;
+        }
+        await finish(null);
         return;
       }
       if (kind === "resources") {

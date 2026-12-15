@@ -1,0 +1,21 @@
+corpus: docs/reference/help/engineering-v26/pages.txt
+pages found: 758
+clauses checked: 15, misses: 0
+OK    p.30 of 93  Find opens the dialog  "Opens the Find dialog box."
+OK    p.30 of 93  Find scope sentence  "In this dialog box, you can search for a value you specify in the active window"
+OK    p.30 of 93  Find window column  "All Find Toolbar"
+OK    p.30 of 93  Find Next sentence  "Finds the next occurrence"
+OK    p.30 of 93  Find Next criteria clause  "of the search criteria you previously entered in the Find dialog box"
+OK    p.30 of 93  multi-view Tip  "you must select an object in the area of the window in which you want to conduct the search"
+OK    p.30 of 93  Replace sentence  "Replaces text found in"
+OK    p.30 of 93  Replace clause  "search results with new text you specify"
+OK    p.63 of 93  hot-key Find row  "Opens the Find dialog box. Ctrl+F Edit > Find"
+OK    p.63 of 93  hot-key Find Next row  "Finds the next occurrence F3 Edit > Find Next of the search criteria you previously entered in the Find dialog box"
+OK    p.63 of 93  hot-key Replace row  "Replaces text found in Ctrl+R Edit > Replace"
+OK    p.14 of 93  Edit-menu Find chord  "Alt-E, F Find"
+OK    p.14 of 93  Edit-menu Find Next chord  "Alt-E, N Find Next"
+OK    p.113 of 187  Reflection Differences find pair  "operations: copy, select all, find, find next, print preview. expand all, and collapse all."
+OK    "global search" occurrences in the corpus: 0
+note  user-guide-v26 line 3011: ""
+note  administration-v26 line 3011: "manager."
+SUMMARY-QUOTES-OK

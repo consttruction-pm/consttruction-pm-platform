@@ -1,0 +1,56 @@
+
+[01] شاهد پروژهٔ دوم را از مسیر رسمی می‌سازد و در هر دو پروژه مسئله ذخیره می‌کند
+  captured issue-navigator-v26\01-two-projects-open.png
+  PASS 01. شاهد پروژهٔ دوم را از مسیر رسمی می‌سازد و در هر دو پروژه مسئله ذخیره می‌کند
+
+[02] Tools, Issue Navigator یک پنجره باز می‌کند که مسئله‌های هر دو پروژه را فهرست می‌کند
+  captured issue-navigator-v26\02-navigator-two-projects.png
+  PASS 02. Tools, Issue Navigator یک پنجره باز می‌کند که مسئله‌های هر دو پروژه را فهرست می‌کند
+
+[03] فهرست پیش‌فرض مسئلهٔ حل‌شده را نشان نمی‌دهد و Display Options آن را ظاهر می‌کند
+  captured issue-navigator-v26\03-display-resolved-and-closed.png
+  PASS 03. فهرست پیش‌فرض مسئلهٔ حل‌شده را نشان نمی‌دهد و Display Options آن را ظاهر می‌کند
+
+[04] پالایه‌های پنجره همان واژه‌نامهٔ دفترچه را کار می‌کنند و پیوسته‌اند
+  captured issue-navigator-v26\04-navigator-filters.png
+  PASS 04. پالایه‌های پنجره همان واژه‌نامهٔ دفترچه را کار می‌کنند و پیوسته‌اند
+
+[05] سوییچ «فقط همین پروژه» دامنهٔ خواندن را به یک پروژه کم می‌کند
+  captured issue-navigator-v26\05-current-project-only.png
+  PASS 05. سوییچ «فقط همین پروژه» دامنهٔ خواندن را به یک پروژه کم می‌کند
+
+[06] دکمه‌های مقصد فقط برای ردیفی فعال‌اند که پیوندش را خودِ مسئله دارد
+  captured issue-navigator-v26\06-armed-row-commands.png
+  PASS 06. دکمه‌های مقصد فقط برای ردیفی فعال‌اند که پیوندش را خودِ مسئله دارد
+
+[07] پرش به Activities همان فعالیت را در پنجرهٔ فعالیت‌ها انتخاب و متمرکز می‌کند
+  captured issue-navigator-v26\07-jump-to-activities.png
+  PASS 07. پرش به Activities همان فعالیت را در پنجرهٔ فعالیت‌ها انتخاب و متمرکز می‌کند
+
+[08] پرش به WBS گرهٔ متصل همان مسئله را در پنجرهٔ ساختار شکست انتخاب می‌کند
+  captured issue-navigator-v26\08-jump-to-wbs.png
+  PASS 08. پرش به WBS گرهٔ متصل همان مسئله را در پنجرهٔ ساختار شکست انتخاب می‌کند
+
+[09] پرش از پروژه‌ای دیگر همان پروژه را باز می‌کند و روی خودِ مسئله می‌نشیند
+  after the switch: {"activeMenu":"issues","hosts":1,"mounted":1,"rows":[],"status":null}
+  2.5s later: {"hosts":1,"mounted":1,"rows":[]}
+  captured issue-navigator-v26\09-cross-project-jump-lands.png
+  PASS 09. پرش از پروژه‌ای دیگر همان پروژه را باز می‌کند و روی خودِ مسئله می‌نشیند
+
+[10] میان‌بر Alt+T سپس I همان پنجره را باز می‌کند و بستن هیچ قابی باقی نمی‌گذارد
+  captured issue-navigator-v26\10-accelerator-open.png
+  PASS 10. میان‌بر Alt+T سپس I همان پنجره را باز می‌کند و بستن هیچ قابی باقی نمی‌گذارد
+
+[11] پنجره در 1280×720 بدون سرریز از قاب مرورگر چیدمان می‌شود
+  captured issue-navigator-v26\11-navigator-1280x720.png
+  PASS 11. پنجره در 1280×720 بدون سرریز از قاب مرورگر چیدمان می‌شود
+
+[12] خواندن تجمیعی دقیقاً همان پروژه‌های فهرستِ خودِ نشست را اسکن می‌کند
+  PASS 12. خواندن تجمیعی دقیقاً همان پروژه‌های فهرستِ خودِ نشست را اسکن می‌کند
+
+[13] یک بازبین هم پنجره را باز می‌کند؛ مسیر خواندن فقط‌خواندنی است
+  captured issue-navigator-v26\13-viewer-navigator.png
+  PASS 13. یک بازبین هم پنجره را باز می‌کند؛ مسیر خواندن فقط‌خواندنی است
+
+Scenarios: 13 passed, 0 failed
+HEAD=e017a97d0 BROWSER_EXIT=0

@@ -1,0 +1,36 @@
+pad   0  records 2  sentence True
+        open (2, 13) close (2, 114) 'Scheduling related date fields are not shown in the preview but may be'
+        open (3, 7) close (3, 73) 'a second string literal so the stray closer has somewhere to land'
+pad  10  records 2  sentence True
+        open (2, 23) close (2, 124) 'Scheduling related date fields are not shown in the preview but may be'
+        open (3, 7) close (3, 73) 'a second string literal so the stray closer has somewhere to land'
+pad  20  records 2  sentence False
+        open (1, 48) close (2, 33) 'p.25 xxxxxxxxxxxxxxxxxxxx says'
+        open (3, 7) close (3, 73) 'a second string literal so the stray closer has somewhere to land'
+pad  25  records 2  sentence False
+        open (1, 48) close (2, 38) 'p.25 xxxxxxxxxxxxxxxxxxxxxxxxx says'
+        open (3, 7) close (3, 73) 'a second string literal so the stray closer has somewhere to land'
+pad  30  records 2  sentence False
+        open (1, 48) close (2, 43) 'p.25 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx says'
+        open (3, 7) close (3, 73) 'a second string literal so the stray closer has somewhere to land'
+pad  45  records 2  sentence False
+        open (1, 48) close (2, 58) 'p.25 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx says'
+        open (3, 7) close (3, 73) 'a second string literal so the stray closer has somewhere to land'
+pad  60  records 2  sentence False
+        open (1, 48) close (2, 73) 'p.25 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx says'
+        open (3, 7) close (3, 73) 'a second string literal so the stray closer has somewhere to land'
+pad  90  records 2  sentence False
+        open (1, 48) close (2, 103) 'p.25 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+        open (3, 7) close (3, 73) 'a second string literal so the stray closer has somewhere to land'
+pad 105  records 2  sentence False
+        open (1, 48) close (2, 118) 'p.25 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+        open (3, 7) close (3, 73) 'a second string literal so the stray closer has somewhere to land'
+pad 140  records 2  sentence False
+        open (1, 48) close (2, 153) 'p.25 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+        open (3, 7) close (3, 73) 'a second string literal so the stray closer has somewhere to land'
+pad 200  records 2  sentence False
+        open (1, 48) close (2, 213) 'p.25 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+        open (3, 7) close (3, 73) 'a second string literal so the stray closer has somewhere to land'
+pad 230  records 2  sentence True
+        open (2, 243) close (2, 344) 'Scheduling related date fields are not shown in the preview but may be'
+        open (3, 7) close (3, 73) 'a second string literal so the stray closer has somewhere to land'

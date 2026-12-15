@@ -28,7 +28,10 @@ from pathlib import Path
 from typing import Any, Iterator, Mapping
 from urllib.parse import parse_qs, quote, urlsplit, urlunsplit
 
-from ..activity_master_repository import PostgresActivityMasterRepository
+from ..activity_master_repository import (
+    PostgresActivityMasterRepository,
+    persisted_activity_count,
+)
 from ..activity_progress_history import PostgresActivityProgressHistoryRepository
 from ..ai_action_activity_tools import (
     AIActionExecutionIdempotencyStore,
@@ -87,6 +90,24 @@ from ..p6_persisted_resource_leveling_resolver import (
     build_persisted_resource_leveling_input_resolver,
 )
 from ..form_builder_api import FormBuilderAPI
+from ..ai_action_form_tools import FormToolDependencies
+from ..ai_action_report_intelligence_tools import ReportToolDependencies
+from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
+from ..field_operations import (
+    FieldOperationService,
+    SQLiteFieldOperationRepository,
+)
+from ..change_claim_api import ChangeClaimAPI
+from ..change_claims import ChangeClaimService, SQLiteChangeClaimRepository
+from ..field_operations_api import FieldOperationAPI
+from ..ai_gateway_persistence import PostgresAIGatewayStore
+from ..gateway_engineering_authorization import EngineeringGatewayAuthorizer
+from ..qoder_capability_registration import (
+    register_qoder_agent_capabilities,
+    register_tools_as_capabilities,
+)
+from ..qoder_agent_bridge import QODER_AGENT_TOOL_NAMES, build_qoder_agent_tools
+from ..qoder_cloud_agents import client_from_environment
 from ..free_user_forms import SqlFreeUserFormStore
 from ..project_collaboration import (
     IdentityAccountDirectory,
@@ -127,6 +148,7 @@ from ..p6_activity_master_api import P6ActivityMasterAPI
 from ..p6_wbs_master_api import P6WBSMasterAPI
 from ..p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
 from ..p6_relationship_api import P6RelationshipAPI
+from ..p6_constraint_api import P6ConstraintAPI
 from ..p6_baseline_activity_api import P6BaselineActivityAPI
 from ..p6_baseline_activity_repository import PostgresP6BaselineActivityRepository
 from ..p6_baseline_api import P6BaselineAPI
@@ -172,6 +194,8 @@ from ..backend_p0.models import BackendScope
 from ..backend_p0.workspace_read import WorkspaceControlRoomReadService
 from ..backend_p0.workspace_read_provider import PersistedWorkspaceReadProvider
 from ..http.production_composition import build_project_lifecycle_wsgi_app
+from ..oauth_authorization import OAuthAuthorizationService
+from ..oauth_store import PostgresOAuthStore
 from ..identity_session import (
     IdentityService,
     IdentitySessionRepository,
@@ -1146,16 +1170,19 @@ class ProductionRuntime:
         resource_rate_service = P6ResourceRateApplicationService(
             resource_rate_repository, transaction_manager
         )
+        # G57530-01 §9 pp. 58/79: the Users dialog's resource grant. One object
+        # backs every surface that reports it, so the resource register and the
+        # Resource Explorer read cannot name different security modes.
+        resource_security = resource_security_from_connection(
+            connection, dialect="postgres"
+        )
         resource_api = P6ResourceAPI(
             resource_repository,
             policy,
             calendar_master_repository,
             id_lengths=id_lengths_policy,
             data_limits=data_limits_policy,
-            # G57530-01 §9 pp. 58/79: the Users dialog's resource grant.
-            resource_security=resource_security_from_connection(
-                connection, dialect="postgres"
-            ),
+            resource_security=resource_security,
         )
         resource_read_api = P6ResourceReadAPI(
             resource_assignment_service,
@@ -1258,6 +1285,12 @@ class ProductionRuntime:
             calendar_registry_factory=calendar_registry_factory,
             calculation_context_repository=calculation_context_repository,
             leveling_input_resolver=resource_leveling_input_resolver,
+            # SCH-006's stored half, measured by COUNT over the same predicate the
+            # snapshot composer reads. One aggregate per answered query; the
+            # calculation itself still reads only the immutable snapshot.
+            stored_activity_counter=lambda scope: persisted_activity_count(
+                activity_repository, scope
+            ),
         )
         # One newest-snapshot projection shared by the workspace read, baseline
         # capture and the assistant's read tools, so no consumer re-resolves the
@@ -1369,6 +1402,9 @@ class ProductionRuntime:
             schedule_facts_provider=published_schedule_facts,
             wbs_repository=wbs_repository,
             relationship_repository=relationship_repository,
+            # RES-006: resolves an activity's stored Primary Resource id to its register
+            # name for the workspace grid (see PersistedWorkspaceReadProvider).
+            resource_repository=resource_repository,
         )
         workspace_read_service = WorkspaceControlRoomReadService(
             workspace_provider, policy
@@ -1495,13 +1531,98 @@ class ProductionRuntime:
             store=global_change_store,
             revisions=PostgresActivityMasterProjectRevisionSource(connection),
         )
+        # The form surface is composed before the AI tools because a form tool is
+        # the same FormBuilderAPI the window calls: no second form service, and no
+        # tool that reaches the store around the authorization policy.
+        form_repository = PostgresFormBuilderRepository(connection, initialize=False)
+        form_builder_api = FormBuilderAPI(
+            form_repository,
+            policy,
+            clock=lambda: datetime.now(timezone.utc),
+            free_form_store=free_form_store,
+        )
+
+        # The report register, its immutable run snapshots and its schedules
+        # are durable rows. The dataset builder reads the same activity,
+        # resource and risk repositories the rest of this graph writes, so a
+        # report is a stored query over Shared Core facts, not a second engine.
+        #
+        # ``connection`` is the request-scoped proxy, so no store may run DDL
+        # here: composition happens while ``get_runtime()`` builds the WSGI app,
+        # outside any request, where every statement raises
+        # ``REQUEST_CONNECTION_MISSING``. Report groups and batches get their
+        # tables from migration step 43 instead.
+        #
+        # This sits above the AI tools because ``report_intelligence`` wraps this
+        # same API: a second ReportAPI over the same stores would give the
+        # assistant and the Reports window two registers with one set of rows.
+        risk_store = PostgresRiskStore(connection)
+        report_store = PostgresReportStore(connection)
+        report_schedule_store = PostgresReportScheduleStore(connection)
+        report_organization_store = PostgresReportOrganizationStore(connection)
+        report_api = ReportAPI(
+            ReportApplicationService(
+                report_store,
+                AuthoritativeReportDataset(
+                    activity_repository, resource_repository, risk_store
+                ),
+                policy,
+                transaction_manager,
+            ),
+            schedules=ReportScheduleService(
+                report_schedule_store,
+                report_store,
+                policy,
+                transaction_manager,
+            ),
+            organizations=ReportOrganizationService(
+                report_organization_store,
+                report_store,
+                policy,
+                transaction_manager,
+            ),
+        )
+
+        # The reverse direction exists only when the deployment holds a Qoder
+        # credential in its secret store. With no credential there is no client,
+        # no tool, and no contract: the capability is absent rather than stubbed.
+        qoder_agent_client = client_from_environment(os.environ)
+        qoder_agent_tools = (
+            ()
+            if qoder_agent_client is None
+            else build_qoder_agent_tools(qoder_agent_client)
+        )
+
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
             permission_adapter=ai_permission_adapter,
             audit_sink=ai_action_store,
             tools=build_ai_action_tools(
+                change_claims=ChangeClaimAPI(
+                    service=ChangeClaimService(SQLiteChangeClaimRepository(connection)),
+                    repository=SQLiteChangeClaimRepository(connection),
+                    authorization=policy,
+                ),
+                field_operations=FieldOperationAPI(
+                    service=FieldOperationService(SQLiteFieldOperationRepository(connection)),
+                    repository=SQLiteFieldOperationRepository(connection),
+                    authorization=policy,
+                ),
                 idempotency_store=ai_idempotency_store,
                 transaction_manager=transaction_manager,
+                # Workstream A's twenty tools are operational here, not preview-only:
+                # the same ids, the same FormBuilderAPI and the same project
+                # membership the native assistant and the MCP connector read.
+                form_tools=FormToolDependencies(
+                    form_api=form_builder_api,
+                    authorization_policy=policy,
+                    project_access=project_access,
+                ),
+                report_intelligence=ReportToolDependencies(
+                    report_api=report_api,
+                    authorization_policy=policy,
+                    project_access=project_access,
+                ),
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,
@@ -1603,14 +1724,48 @@ class ProductionRuntime:
                     baseline_activity_repository=baseline_activity_repository,
                     baseline_update_api=p6_baseline_update_api,
                 ),
-            ),
+            )
+            + qoder_agent_tools,
             clock=lambda: datetime.now(timezone.utc),
             transaction_manager=transaction_manager,
             approval_policy=AIActionApprovalPolicy(
                 allow_self_approval=not _env_flag("CUBI_AI_REQUIRE_DISTINCT_APPROVER")
             ),
         )
-        risk_store = PostgresRiskStore(connection)
+
+        # The MCP connector and the native assistant read one tool set through one
+        # Gateway: the contracts come from the same AIActionRuntime definitions, the
+        # permission decision is the Engineering authorizer over the same membership
+        # rows, and the audit trail is the ``ai_gateway_audit_event`` table that
+        # migration step 45 creates. A second registry, an allow-all authorizer or an
+        # in-memory sink would make the connector a parallel access path, which is
+        # exactly what the mission forbids.
+        capability_registry = CapabilityRegistry()
+        register_tools_as_capabilities(
+            capability_registry,
+            tuple(
+                tool
+                for tool in ai_action_runtime.tools.values()
+                if tool.tool_name not in QODER_AGENT_TOOL_NAMES
+            ),
+        )
+        # The reverse direction is registered separately so it stays internal-only:
+        # a Qoder connector must not be able to ask CUBI to drive a Qoder agent.
+        register_qoder_agent_capabilities(
+            capability_registry, client=qoder_agent_client
+        )
+        gateway_store = PostgresAIGatewayStore(connection)
+        mcp_gateway = UniversalCapabilityGateway(
+            capability_registry,
+            authorizer=EngineeringGatewayAuthorizer(
+                policy=policy, grants=project_access
+            ),
+            audit_sink=gateway_store,
+            # Side-effect contracts are refused without a durable journal, so a write
+            # tool would be discoverable and uninvokable. The journal is the same
+            # ``ai_gateway_*`` family step 45 creates, not a second store.
+            invocation_journal=gateway_store,
+        )
         risk_api = RiskAPI(
             RiskApplicationService(risk_store, policy, transaction_manager)
         )
@@ -1634,44 +1789,35 @@ class ProductionRuntime:
                 assignment_service=resource_assignment_service,
                 expense_service=expense_service,
                 transaction_manager=transaction_manager,
+                calendar_api=P6CalendarAPI(
+                    calendar_master_repository,
+                    calendar_snapshot_repository,
+                    calendar_exception_repository,
+                    policy,
+                    work_hours_repository=calendar_work_hours_repository,
+                    transaction_manager=transaction_manager,
+                ),
+                relationship_api=P6RelationshipAPI(
+                    relationship_repository,
+                    policy,
+                    activity_repository,
+                    checkout_lease=checkout_lease,
+                ),
+                constraint_api=P6ConstraintAPI(
+                    constraint_repository,
+                    policy,
+                    activity_repository,
+                    checkout_lease=checkout_lease,
+                ),
+                code_api=p6_code_api,
+                code_assignment_api=p6_code_assignment_api,
+                udf_definition_service=udf_service,
+                udf_value_service=udf_value_service,
+                baseline_api=p6_baseline_api,
+                baseline_activity_repository=baseline_activity_repository,
+                role_repository=role_repository,
             )
         )
-        # The report register, its immutable run snapshots and its schedules
-        # are durable rows. The dataset builder reads the same activity,
-        # resource and risk repositories the rest of the surface writes, so a
-        # report is a stored query over Shared Core facts, not a second engine.
-        #
-        # ``connection`` is the request-scoped proxy, so no store may run DDL
-        # here: composition happens while ``get_runtime()`` builds the WSGI app,
-        # outside any request, where every statement raises
-        # ``REQUEST_CONNECTION_MISSING``. Report groups and batches get their
-        # tables from migration step 43 instead.
-        report_store = PostgresReportStore(connection)
-        report_schedule_store = PostgresReportScheduleStore(connection)
-        report_organization_store = PostgresReportOrganizationStore(connection)
-        report_api = ReportAPI(
-            ReportApplicationService(
-                report_store,
-                AuthoritativeReportDataset(
-                    activity_repository, resource_repository, risk_store
-                ),
-                policy,
-                transaction_manager,
-            ),
-            schedules=ReportScheduleService(
-                report_schedule_store,
-                report_store,
-                policy,
-                transaction_manager,
-            ),
-            organizations=ReportOrganizationService(
-                report_organization_store,
-                report_store,
-                policy,
-                transaction_manager,
-            ),
-        )
-
         # Project Administration (preferences, dictionary, audit and the
         # permission matrix) is a product surface. Without this kwarg the admin
         # branch stays disabled and every /administration route answers
@@ -1771,6 +1917,22 @@ class ProductionRuntime:
             issue_api.create(issue, auth_context=context, occurred_at=occurred_at)
             return issue.issue_id
 
+        def _threshold_issue_deleter(tenant_id, project_id, issue_id, *, context, occurred_at):
+            # Same cascade as the preview runtime: inside the threshold delete's
+            # PROJECT_WRITE check, resolve then delete at the record's revision.
+            scope = BackendScope(tenant_id, project_id, 0)
+            current = issue_repository.get(scope, issue_id)
+            if current is None:
+                return False
+            issue_repository.delete(
+                scope,
+                issue_id,
+                expected_revision=current.record_revision,
+                actor_id=context.user_id,
+                occurred_at=occurred_at,
+            )
+            return True
+
         threshold_api = ThresholdAPI(
             ThresholdApplicationService(
                 threshold_store,
@@ -1782,6 +1944,7 @@ class ProductionRuntime:
                 # preview-only store.
                 ProjectMetricReader(issue_repository, cost_store, budget_store),
                 _threshold_issue_writer,
+                _threshold_issue_deleter,
             )
         )
         # Calendar masters, snapshots, work hours and exceptions are durable,
@@ -1805,12 +1968,15 @@ class ProductionRuntime:
             calendar_work_hours_repository,
             policy,
         )
-        form_repository = PostgresFormBuilderRepository(connection, initialize=False)
-        form_builder_api = FormBuilderAPI(
-            form_repository,
-            policy,
-            clock=lambda: datetime.now(timezone.utc),
-            free_form_store=free_form_store,
+        # §9: CUBI is the identity and authorization authority for the Qoder
+        # connection. The grant relations come from migration step 49, never from
+        # this composition (a DDL call here breaks boot on the request proxy). The
+        # issuer is the deployment's own public origin, which is why the metadata
+        # document has to be served at that origin's root rather than under /api.
+        oauth_service = OAuthAuthorizationService(
+            PostgresOAuthStore(connection),
+            self.identity,
+            issuer=self.settings.public_origin,
         )
         self.api_app = build_project_lifecycle_wsgi_app(
             lifecycle_api=lifecycle_api,
@@ -1892,6 +2058,21 @@ class ProductionRuntime:
             p6_resource_api=resource_api,
             resource_read_api=resource_read_api,
             resource_write_api=resource_write_api,
+            # The Resource Explorer pane (Help G57535-02 Ch. 8, printed pp. 12,
+            # 16 and 17 of 31) is composed by the builder itself from these
+            # stores (production_composition.py:970-989), so the deployment does
+            # not pass an explorer API. What it must pass is the tracking data:
+            # without them resource_explorer_api stays None, the router guard in
+            # project_lifecycle_routes.py:4400 skips the branch, and the deployed
+            # app answers ROUTE_NOT_FOUND for /p6/tracking/resource-explorer while
+            # the same build serves the tracking page. Same Postgres repositories
+            # the Resources and Roles windows already read.
+            tracking_resource_repository=resource_repository,
+            tracking_resource_assignment_repository=resource_assignment_repository,
+            tracking_resource_period_repository=resource_period_repository,
+            tracking_role_repository=role_repository,
+            tracking_role_dictionary_repository=role_dictionary_repository,
+            tracking_resource_security=resource_security,
             p6_resource_spread_api=P6ResourceSpreadAPI(
                 resource_spread_service, policy
             ),
@@ -1989,6 +2170,16 @@ class ProductionRuntime:
             scheduling_execution_mode="inline",
             scheduling_worker_token=self.settings.scheduling_worker_token,
             ai_action_runtime=ai_action_runtime,
+            # The authorization server family mounts additively beside the lifecycle
+            # router and answers only /api/oauth/* and the RFC 8414 metadata path.
+            identity_service=self.identity,
+            oauth_service=oauth_service,
+            # Qoder Cloud Agents can only sync a Streamable-HTTP connector authorized
+            # with the user's own account, so the hosted MCP surface belongs beside the
+            # OAuth families that authorize it - not beside the stdio connector, which
+            # the desktop plugin launches and Cloud cannot see.
+            mcp_gateway=mcp_gateway,
+            mcp_project_access=project_access,
             environment={},
             operational_endpoints=False,
         )
@@ -2039,6 +2230,7 @@ class ProductionRuntime:
             secure_cookies=self.settings.secure_cookies,
             ip_secret=self.settings.session_secret,
             readiness=self._readiness,
+            oauth_enabled=True,
         )
 
     def _initialize(self) -> None:

@@ -1,0 +1,29 @@
+﻿PASS login-as-admin :: {"status": 303}
+PASS project-listed :: {"project_id": "preview-rps-01", "count": 5}
+PASS wbs-anchor-available :: {"wbs_id": "WBS-RPS-ROOT", "count": 7}
+PASS create-activity-with-actual-start :: {"status": 201, "activity_id": "PRO004M005419", "error": null}
+PASS create-activity-without-actual-start :: {"status": 201, "activity_id": "PRO004N005419"}
+PASS create-level-of-effort-activity :: {"status": 201, "activity_id": "PRO004L005419"}
+PASS dto-carries-the-pair-when-nothing-is-set :: {"status": 200, "suspend_date": null, "resume_date": null}
+PASS plan-serves-a-baseline-actual-duration :: {"status": 200, "writes": false, "actual_duration_days": 45}
+PASS suspend-before-actual-start-refused :: {"status": 400, "code": "SUSPEND_DATE_REQUIRES_ACTUAL_START"}
+PASS suspend-on-level-of-effort-refused :: {"status": 400, "code": "SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT"}
+PASS refusal-stored-nothing :: {"suspend_date": null}
+PASS resume-without-suspend-refused :: {"status": 400, "code": "RESUME_DATE_WITHOUT_SUSPEND_DATE"}
+PASS suspend_on_the_actual_start_day_refused :: {"status": 400, "code": "SUSPEND_DATE_NOT_AFTER_ACTUAL_START"}
+PASS malformed-suspend-date-refused :: {"status": 400, "code": "INVALID_SUSPEND_DATE"}
+PASS suspend-date-persists-under-revision-control :: {"status": 200, "suspend_date": "2026-11-10", "revision": 2, "error": null}
+PASS resume-date-persists-beside-the-suspend-date :: {"status": 200, "suspend_date": "2026-11-10", "resume_date": "2026-11-11", "revision": 3, "error": null}
+PASS stale-revision-refused :: {"status": 409, "code": "REVISION_CONFLICT"}
+PASS resume_on_the_suspend_day_refused :: {"status": 400, "code": "RESUME_DATE_NOT_AFTER_SUSPEND_DATE"}
+PASS refusals-left-the-pair-and-revision-alone :: {"suspend_date": "2026-11-10", "resume_date": "2026-11-11", "revision": 3}
+PASS suspended-day-counts-as-nonworktime :: {"status": 200, "baseline": 45, "suspended": 44, "formula": "remaining_is_duration_minus_actual_duration", "progress_basis": "BASIS_ELAPSED_WORKING_DAYS"}
+PASS absent-keys-preserve-the-pair :: {"status": 200, "suspend_date": "2026-11-10", "resume_date": "2026-11-11", "revision": 4}
+PASS read-model-carries-both-date-cells :: {"status": 200, "suspend": "2026-11-10", "resume": "2026-11-11"}
+PASS curated-catalogue-offers-both-columns :: {"status": 200, "offered": 22, "keys": ["computed", "data_type", "display_name", "disposition", "field_id", "filterable", "nullable", "orderable"]}
+PASS clearing-by-null-removes-both-dates :: {"status": 200, "suspend_date": null, "resume_date": null, "revision": 5, "error": null}
+PASS schedule-answer-returns-to-baseline-after-clear :: {"baseline": 45, "after_clear": 45}
+PASS read-model-drops-cleared-cells :: {"status": 200, "suspend": null, "resume": null}
+
+26/26 steps passed; wrote pro004-served.json
+SERVED_EXIT=0

@@ -2,8 +2,12 @@
  * HTTP client for the scenario (Reflection) service — Line 2.
  *
  * The routes mirror the Help G57535-02 journey: Create Reflection (printed
- * p.19-20 of 61) and the *Preview Changes to Project* dialog (p.21-22 of 61 and
- * p.112-114 of 187). Every response is shape-checked before it reaches a caller,
+ * p.19-20 of 61, “In the context menu, click Create Reflection.”) and the *Preview Changes
+ * to Project* dialog (p.21-22 of 61, “If there are any changes to merge, the system responds
+ * by displaying the Preview Changes to Project dialog box.”, and p.112-114 of 187, “Use the
+ * Preview Changes to Project dialog box to choose which changes made to a reflection should
+ * be merged into the source project.”). Every response is shape-checked before it reaches a
+ * caller,
  * the same discipline the AI action client applies to its contract.
  *
  * The server is the authority: unsupported dialog boxes (.xer backup, delete /
@@ -65,7 +69,9 @@ export type ScenarioReflectionList = Readonly<{
   reflections: readonly ScenarioRecord[];
 }>;
 
-/** One grid line of the *Preview Changes to Project* dialog (p.112-113). */
+/** One grid line of the *Preview Changes to Project* dialog (p.112-113, “Field:
+ *  Identifies the fields that have changed in the reflection. Value before merging:
+ *  Identifies data that populates this field in the source project.”). */
 export type ScenarioMergeGridRow = Readonly<{
   domain: string;
   subject_area: string;
@@ -114,6 +120,7 @@ export type ScenarioMergeResponse = Readonly<{
   after_merging: Readonly<{ requested: string; applied: string }>;
   warnings: readonly string[];
   next_actions: readonly string[];
+  next_action_keys: readonly string[];
 }>;
 
 export type ScenarioMergeJournalEntry = Readonly<{
@@ -138,11 +145,11 @@ export type ScenarioMergeHistory = Readonly<{
 }>;
 
 /**
- * The Projects register's right-click answer for one row (pp.24-25 of 61). The codes are
- * menu reasons, never HTTP statuses: `hidden_reason` names the row shape p.25 hides the
+ * The Projects register's right-click answer for one row (pp.24-25 of 61, corpus 15651-15687).
+ * The codes are menu reasons, never HTTP statuses: `hidden_reason` names the row shape p.25 hides the
  * merge entry for, `blockers` carry the service's own refusal codes for the rules a
- * client must not evaluate for itself, and `divergences` state the pp.24-25 clauses this
- * product cannot observe instead of dropping them.
+ * client must not evaluate for itself, and `divergences` state the clauses this product
+ * cannot observe (pp.24-25, corpus 15653-15675) instead of dropping them.
  */
 export const SCENARIO_MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1" as const;
 
@@ -181,7 +188,9 @@ export type ScenarioMenuState = Readonly<{
 export const SCENARIO_SOURCE_LINKS_CONTRACT_VERSION = "cubi-scenario-source-links.v1" as const;
 
 /**
- * One register row's Source Project answer (Help G57535-02 p.24).
+ * One register row's Source Project answer (Help G57535-02 p.24, “The system responds by
+ * displaying the name of the Project ID in the Source Project field of reflection projects.
+ * Note that this field is read-only.”).
  *
  * The field shows the source's Project ID and is read-only, so this carries only what
  * the repository stores for the link — the same row :meth:`require_reflection` reads when
@@ -401,6 +410,10 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
   const baselineWould = parseBoolean(value.baseline.would_create) ?? false;
   if (baselineRequested === null || baselineCreated === null) return null;
   if (!Array.isArray(value.scheduling_fields_applied) || !Array.isArray(value.warnings) || !Array.isArray(value.next_actions)) return null;
+  // `next_action_keys` is additive to the v1 answer, so its absence is an older payload
+  // rather than a broken one: the interface then reads the English sentence it pairs
+  // with. A value that is present and not a list is still a contract failure.
+  if (value.next_action_keys !== undefined && !Array.isArray(value.next_action_keys)) return null;
   return Object.freeze({
     contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
     kind: "scenario_merge",
@@ -426,6 +439,9 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
     }),
     warnings: Object.freeze([...value.warnings as string[]]),
     next_actions: Object.freeze([...value.next_actions as string[]]),
+    next_action_keys: Object.freeze(
+      Array.isArray(value.next_action_keys) ? [...value.next_action_keys as string[]] : [],
+    ),
   });
 }
 
@@ -648,8 +664,8 @@ export class ScenarioClient {
   }
 
   /**
-   * pp.24-25: the row's own menu answer. The register reads it instead of judging authority
-   * itself, so a greyed-out entry and a refused merge always say the same thing.
+   * pp.24-25 (corpus 15656-15687): the row's own menu answer. The register reads it instead
+   * of judging authority itself, so a greyed-out entry and a refused merge always say the same thing.
    */
   async getMenuState(context: ProjectContext, projectId: string): Promise<ApiResult<ScenarioMenuState>> {
     const result = await this.transport.get<unknown>(
@@ -662,7 +678,10 @@ export class ScenarioClient {
   }
 
   /**
-   * p.24: the Source Project field for a page of register rows, in one read.
+   * p.24: the Source Project field for a page of register rows, in one read — the sheet
+   * adds the column with “In the General section of the Available Options column, select
+   * Source Project and click to move the Source Project field into the Selected Options
+   * column.”, and the field it then prints is read-only.
    *
    * The register renders many rows at once, so the column is asked for as a batch instead
    * of one request per row. An empty page of rows is answered locally: there is nothing

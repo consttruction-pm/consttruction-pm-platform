@@ -25,6 +25,8 @@ from construction_pm.ai_gateway import (
     GatewayPrincipal,
     UniversalCapabilityGateway,
 )
+from construction_pm.identity_session import IdentityService, SQLiteIdentityStore
+from construction_pm.mcp_authentication import MCPAuthenticator
 from construction_pm.mcp_server import (
     INTERNAL_ERROR,
     METHOD_NOT_FOUND,
@@ -43,9 +45,11 @@ class _RecordingAuthorizer:
     def __init__(self, allow: bool = True) -> None:
         self.allow = allow
         self.calls: list[tuple[str, str]] = []
+        self.principals: list[GatewayPrincipal] = []
 
     def allowed(self, principal: GatewayPrincipal, contract: CapabilityContract) -> bool:
         self.calls.append((principal.subject_id, contract.capability_id))
+        self.principals.append(principal)
         return self.allow
 
 
@@ -129,15 +133,57 @@ def _notification(method: str, params: dict | None = None) -> dict:
     return _request(method, params, id=None)
 
 
+def _make_authenticator():
+    """Real CUBI identity backed MCP authenticator with one registered user."""
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    store = SQLiteIdentityStore(conn)
+    store.initialize()
+    service = IdentityService(store, csrf_secret="x" * 64)
+    authenticator = MCPAuthenticator(service)
+    service.register("testuser", "TestPassword123")
+    login = authenticator.login(username="testuser", password="TestPassword123")
+    return authenticator, login["token"]
+
+
+_AUTHENTICATOR, _TOKEN = _make_authenticator()
+
+
+def _auth_request(method: str, params: dict | None = None, *, id: int | str | None = 1) -> dict:
+    """Request carrying a valid CUBI session token."""
+    merged = dict(params or {})
+    merged["_cubi_token"] = _TOKEN
+    return _request(method, merged, id=id)
+
+
 @pytest.fixture()
 def config():
-    return MCPServerConfig(
-        tenant_id="tenant-1",
-        subject_id="user-1",
-        project_id="project-1",
-        revision_id="1",
-        roles=("project_manager",),
-    )
+    # Deployment scope only. Identity has no place in the configuration: every
+    # principal comes from the resolved session token.
+    return MCPServerConfig(project_id="project-1", revision_id="1")
+
+
+@pytest.fixture()
+def auth_token():
+    """Create a real CUBI identity session and return its MCP token."""
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    store = SQLiteIdentityStore(conn)
+    store.initialize()
+    service = IdentityService(store, csrf_secret="x" * 64)
+    authenticator = MCPAuthenticator(service)
+    service.register("testuser", "TestPassword123")
+    login = authenticator.login(username="testuser", password="TestPassword123")
+    return login["token"], authenticator
+
+
+def _auth_params(params: dict | None, token: str) -> dict:
+    """Attach the CUBI session token to request params."""
+    merged = dict(params or {})
+    merged["_cubi_token"] = token
+    return merged
 
 
 class TestMCPProtocolHandshake:
@@ -145,7 +191,7 @@ class TestMCPProtocolHandshake:
 
     def test_initialize_returns_protocol_version(self, config):
         gateway, _, _ = _make_gateway()
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
 
         result = server.handle_request(_request("initialize", {
             "protocolVersion": MCP_PROTOCOL_VERSION,
@@ -158,7 +204,7 @@ class TestMCPProtocolHandshake:
 
     def test_initialized_notification_returns_no_response(self, config):
         gateway, _, _ = _make_gateway()
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
 
         server.handle_request(_request("initialize", {}))
         response = server.handle_request(_notification("initialized"))
@@ -167,7 +213,7 @@ class TestMCPProtocolHandshake:
 
     def test_ping_returns_empty_result(self, config):
         gateway, _, _ = _make_gateway()
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
 
         result = server.handle_request(_request("ping"))
         assert result["result"] == {}
@@ -179,10 +225,10 @@ class TestMCPToolDiscovery:
     def test_tools_list_returns_gateway_capabilities(self, config):
         contract = _make_contract(capability_id="evm-summary")
         gateway, _, _ = _make_gateway(contracts=[contract])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/list"))
+        result = server.handle_request(_auth_request("tools/list"))
 
         tools = result["result"]["tools"]
         assert len(tools) == 1
@@ -197,10 +243,10 @@ class TestMCPToolDiscovery:
             _make_contract(capability_id="project-comparison"),
         ]
         gateway, _, _ = _make_gateway(contracts=contracts)
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/list"))
+        result = server.handle_request(_auth_request("tools/list"))
 
         tools = result["result"]["tools"]
         assert len(tools) == 3
@@ -211,9 +257,9 @@ class TestMCPToolDiscovery:
 
     def test_tools_list_requires_initialization(self, config):
         gateway, _, _ = _make_gateway(contracts=[_make_contract()])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
 
-        result = server.handle_request(_request("tools/list"))
+        result = server.handle_request(_auth_request("tools/list"))
 
         assert "error" in result
         assert result["error"]["code"] == INTERNAL_ERROR
@@ -228,10 +274,10 @@ class TestMCPToolDiscovery:
             supported_hosts=("internal",),
         )
         gateway, _, _ = _make_gateway(contracts=[qoder_contract, internal_contract])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/list"))
+        result = server.handle_request(_auth_request("tools/list"))
 
         tools = result["result"]["tools"]
         names = {t["name"] for t in tools}
@@ -245,10 +291,10 @@ class TestMCPToolInvocation:
     def test_tools_call_invokes_through_gateway(self, config):
         contract = _make_contract(capability_id="evm-summary")
         gateway, auth, audit = _make_gateway(contracts=[contract])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/call", {
+        result = server.handle_request(_auth_request("tools/call", {
             "name": "evm-summary",
             "arguments": {"baseline_id": "BL-001"},
         }))
@@ -262,10 +308,10 @@ class TestMCPToolInvocation:
     def test_tools_call_records_audit_events(self, config):
         contract = _make_contract(capability_id="evm-summary")
         gateway, _, audit = _make_gateway(contracts=[contract])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        server.handle_request(_request("tools/call", {
+        server.handle_request(_auth_request("tools/call", {
             "name": "evm-summary",
             "arguments": {},
         }))
@@ -275,10 +321,10 @@ class TestMCPToolInvocation:
 
     def test_tools_call_returns_error_for_unknown_tool(self, config):
         gateway, _, _ = _make_gateway()
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/call", {
+        result = server.handle_request(_auth_request("tools/call", {
             "name": "nonexistent-tool",
             "arguments": {},
         }))
@@ -287,9 +333,9 @@ class TestMCPToolInvocation:
 
     def test_tools_call_requires_initialization(self, config):
         gateway, _, _ = _make_gateway(contracts=[_make_contract()])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
 
-        result = server.handle_request(_request("tools/call", {
+        result = server.handle_request(_auth_request("tools/call", {
             "name": "evm-summary",
             "arguments": {},
         }))
@@ -298,10 +344,10 @@ class TestMCPToolInvocation:
 
     def test_tools_call_missing_name_returns_error(self, config):
         gateway, _, _ = _make_gateway()
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/call", {
+        result = server.handle_request(_auth_request("tools/call", {
             "arguments": {},
         }))
 
@@ -315,10 +361,10 @@ class TestMCPAuthorization:
         contract = _make_contract(capability_id="evm-summary")
         authorizer = _RecordingAuthorizer(allow=False)
         gateway, _, _ = _make_gateway(contracts=[contract], authorizer=authorizer)
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        result = server.handle_request(_request("tools/call", {
+        result = server.handle_request(_auth_request("tools/call", {
             "name": "evm-summary",
             "arguments": {},
         }))
@@ -330,16 +376,24 @@ class TestMCPAuthorization:
         contract = _make_contract(capability_id="evm-summary")
         authorizer = _RecordingAuthorizer(allow=True)
         gateway, _, _ = _make_gateway(contracts=[contract], authorizer=authorizer)
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
-        server.handle_request(_request("tools/call", {
+        server.handle_request(_auth_request("tools/call", {
             "name": "evm-summary",
             "arguments": {},
         }))
 
+        identity = _AUTHENTICATOR.resolve(_TOKEN)
         assert len(authorizer.calls) > 0
-        assert authorizer.calls[0][0] == "user-1"
+        assert authorizer.calls[0][0] == identity.user_id
+        # The principal the Gateway authorizes is the session's own identity: the
+        # stored account type and the deployment project scope, never a value a
+        # model could put in the tool arguments.
+        principal = authorizer.principals[0]
+        assert principal.tenant_id == identity.tenant_id
+        assert principal.account_type == identity.account_type
+        assert principal.project_id == config.project_id
 
 
 class TestMCPMethodNotFound:
@@ -347,7 +401,7 @@ class TestMCPMethodNotFound:
 
     def test_unknown_method_returns_error(self, config):
         gateway, _, _ = _make_gateway()
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         server.handle_request(_request("initialize", {}))
 
         result = server.handle_request(_request("unknown/method"))
@@ -412,16 +466,16 @@ class TestMCPReconnect:
     def test_shutdown_and_reinitialize(self, config):
         contract = _make_contract(capability_id="evm-summary")
         gateway, _, _ = _make_gateway(contracts=[contract])
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
 
         server.handle_request(_request("initialize", {}))
-        result1 = server.handle_request(_request("tools/list"))
+        result1 = server.handle_request(_auth_request("tools/list"))
         assert len(result1["result"]["tools"]) == 1
 
         server.handle_request(_request("shutdown"))
 
         server.handle_request(_request("initialize", {}))
-        result2 = server.handle_request(_request("tools/list"))
+        result2 = server.handle_request(_auth_request("tools/list"))
         assert len(result2["result"]["tools"]) == 1
 
     def test_gateway_survives_multiple_sessions(self, config):
@@ -429,9 +483,9 @@ class TestMCPReconnect:
         gateway, _, audit = _make_gateway(contracts=[contract])
 
         for i in range(3):
-            server = MCPServer(gateway=gateway, config=config)
+            server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
             server.handle_request(_request("initialize", {}))
-            result = server.handle_request(_request("tools/call", {
+            result = server.handle_request(_auth_request("tools/call", {
                 "name": "evm-summary",
                 "arguments": {},
             }))
@@ -451,14 +505,14 @@ class TestMCPEndToEnd:
         messages = [
             _request("initialize", {"protocolVersion": MCP_PROTOCOL_VERSION}),
             _notification("initialized"),
-            _request("tools/list"),
-            _request("tools/call", {"name": "project-comparison", "arguments": {"baseline_id": "BL-001"}}),
+            _auth_request("tools/list"),
+            _auth_request("tools/call", {"name": "project-comparison", "arguments": {"baseline_id": "BL-001"}}),
         ]
         for msg in messages:
             _write_message(buf, msg)
 
         buf.seek(0)
-        server = MCPServer(gateway=gateway, config=config)
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
         responses = []
         while True:
             req = _read_message(buf)
@@ -479,3 +533,118 @@ class TestMCPEndToEnd:
 
         event_types = [e["event_type"] for e in audit.events]
         assert any("succeeded" in et or "started" in et for et in event_types)
+
+
+class _StubProjectAccess:
+    """Project-access resolver that answers only for listed membership rows."""
+
+    def __init__(self, rows: set[tuple[str, str]] = frozenset()) -> None:
+        self.rows = rows
+        self.queries: list[tuple[str, str, str]] = []
+
+    def grant_for(self, tenant_id: str, project_id: str, user_id: str):
+        self.queries.append((tenant_id, project_id, user_id))
+        return object() if (project_id, user_id) in self.rows else None
+
+
+class TestMCPProjectScope:
+    """Project scope is decided by the server from a membership row, never by the caller."""
+
+    def test_select_without_membership_is_refused(self, config):
+        gateway, authorizer, _ = _make_gateway(contracts=[_make_contract()])
+        access = _StubProjectAccess()
+        server = MCPServer(
+            gateway=gateway, config=config, authenticator=_AUTHENTICATOR, project_access=access
+        )
+        server.handle_request(_request("initialize", {}))
+        identity = _AUTHENTICATOR.resolve(_TOKEN)
+
+        result = server.handle_request(
+            _auth_request("cubi/project_select", {"project_id": "project-stranger"})
+        )
+
+        assert result["error"]["message"] == "MCP_PROJECT_NOT_AUTHORIZED"
+        # The refusal came from reading the membership row, not from a claim in the
+        # request: the resolver was asked about this user and this project.
+        assert access.queries == [(identity.tenant_id, "project-stranger", identity.user_id)]
+        assert authorizer.principals == []
+
+    def test_selected_project_replaces_the_deployment_default(self, config):
+        gateway, authorizer, _ = _make_gateway(contracts=[_make_contract()])
+        identity = _AUTHENTICATOR.resolve(_TOKEN)
+        access = _StubProjectAccess({("project-selected", identity.user_id)})
+        server = MCPServer(
+            gateway=gateway, config=config, authenticator=_AUTHENTICATOR, project_access=access
+        )
+        server.handle_request(_request("initialize", {}))
+
+        selected = server.handle_request(
+            _auth_request("cubi/project_select", {"project_id": "project-selected", "revision_id": "7"})
+        )
+        assert selected["result"]["selected"] is True
+        assert selected["result"]["project_id"] == "project-selected"
+        assert selected["result"]["account_type"] == identity.account_type
+
+        server.handle_request(_auth_request("tools/call", {"name": "evm-summary", "arguments": {}}))
+
+        assert authorizer.principals[0].project_id == "project-selected"
+        assert authorizer.principals[0].revision_id == "7"
+
+    def test_status_reports_where_the_scope_came_from(self, config):
+        gateway, _, _ = _make_gateway(contracts=[_make_contract()])
+        identity = _AUTHENTICATOR.resolve(_TOKEN)
+        server = MCPServer(
+            gateway=gateway,
+            config=config,
+            authenticator=_AUTHENTICATOR,
+            project_access=_StubProjectAccess({("project-selected", identity.user_id)}),
+        )
+        server.handle_request(_request("initialize", {}))
+
+        default = server.handle_request(_auth_request("auth/status"))
+        assert default["result"]["scope_source"] == "deployment_default"
+        assert default["result"]["project_id"] == "project-1"
+
+        server.handle_request(_auth_request("cubi/project_select", {"project_id": "project-selected"}))
+        selected = server.handle_request(_auth_request("auth/status"))
+        assert selected["result"]["scope_source"] == "selected"
+        assert selected["result"]["project_id"] == "project-selected"
+
+    def test_select_requires_authentication(self, config):
+        gateway, _, _ = _make_gateway(contracts=[_make_contract()])
+        server = MCPServer(
+            gateway=gateway, config=config, authenticator=_AUTHENTICATOR,
+            project_access=_StubProjectAccess(),
+        )
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(_request("cubi/project_select", {"project_id": "project-1"}))
+
+        assert "error" in result
+        assert server._project_scope == {}
+
+    def test_select_without_a_resolver_is_refused_not_allowed(self, config):
+        gateway, _, _ = _make_gateway(contracts=[_make_contract()])
+        server = MCPServer(gateway=gateway, config=config, authenticator=_AUTHENTICATOR)
+        server.handle_request(_request("initialize", {}))
+
+        result = server.handle_request(
+            _auth_request("cubi/project_select", {"project_id": "project-1"})
+        )
+
+        assert result["error"]["message"] == "MCP_PROJECT_ACCESS_NOT_CONFIGURED"
+
+    def test_logout_drops_the_pinned_scope(self, config):
+        gateway, _, _ = _make_gateway(contracts=[_make_contract()])
+        identity = _AUTHENTICATOR.resolve(_TOKEN)
+        server = MCPServer(
+            gateway=gateway, config=config, authenticator=_AUTHENTICATOR,
+            project_access=_StubProjectAccess({("project-selected", identity.user_id)}),
+        )
+        server.handle_request(_request("initialize", {}))
+        server.handle_request(_auth_request("cubi/project_select", {"project_id": "project-selected"}))
+        assert server._project_scope != {}
+
+        server.handle_request(_auth_request("auth/logout"))
+
+        assert server._project_scope == {}

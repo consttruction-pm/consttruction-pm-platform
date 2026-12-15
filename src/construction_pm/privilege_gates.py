@@ -122,6 +122,10 @@ MODULE_V26_PAGE = 480
 # is signed in as and to sign out.
 ENGINEERING_PATH_PREFIXES: tuple[str, ...] = (
     "/api/projects/",
+    # Cross-project reads that belong to the /p6 namespace but not to one project id —
+    # today the Issue Navigator. They sit inside the environment just like the
+    # /api/projects/{id}/p6/... registers they aggregate.
+    "/api/p6/",
     "/api/shared-projects",
     "/api/organization",
     "/api/audit",
@@ -288,6 +292,11 @@ _V26_PAGES: dict[str, int] = {
     # actuals to activities in a project", read out of the same committed chunk, right
     # below the Level Resources box (footer "Page 35 of 49").
     "project.apply_actuals": 489,
+    # "Edit Future Periods option … enter, modify, and delete future period assignment
+    # values in the Planned Units and Remaining (Early) Units fields of the Resource
+    # Usage Spreadsheet using P6 Professional", read out of the same committed chunk
+    # alongside "Add/Edit Activities Except Relationships" (footer "Page 38 of 49").
+    "project.edit_future_periods": 492,
 }
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -390,6 +399,20 @@ GATE_RULES: tuple[_Rule, ...] = (
         ("DELETE",),
         "global.delete_resources",
         "DELETE /api/projects/<id>/p6/resources[...]",
+    ),
+    # The Resource Usage Spreadsheet's future buckets (G57535-02 PDF pp. 226-249,
+    # printed pp. 32-34 and 51-55 of 68). The 'Edit Future Periods' box is quoted at
+    # PDF p. 492 as "enter, modify, and delete future period assignment values in
+    # the Planned Units and Remaining (Early) Units fields of the Resource Usage
+    # Spreadsheet", and the chapter repeats the requirement twice ("You must have
+    # the 'Edit Future Periods' project privilege to enter or edit future
+    # period data manually", PDF p. 247). All three verbs land on this one route family:
+    # POST writes a bucket, PUT/PATCH edits it, DELETE removes it.
+    _rule(
+        "resource-assignment-periods",
+        WRITE_METHODS,
+        "project.edit_future_periods",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/resource-assignment-periods[...]",
     ),
     _rule(
         "roles",
@@ -494,6 +517,18 @@ GATE_RULES: tuple[_Rule, ...] = (
         "global.edit_global_tracking_layouts",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/tracking-layouts[/…]",
     ),
+    # Help v26 Ch.13 gives the remote-project exchange no box of its own, and G57530-01 has none
+    # either, so Finish is gated by the box that owns the rows it moves: the project's own details
+    # for a check-out, and the activity boxes for a check-in. A *replace* check-in costs Delete
+    # Activities because p.3 says that option exists "to delete the existing project and replace it
+    # with the project checked in from the XML file" -- the same reasoning that gives the activity
+    # journal its own delete box above.
+    _rule(
+        "remote-exchange",
+        WRITE_METHODS,
+        "project.edit_project_details_except_costs",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/remote-exchange[/…]",
+    ),
     # "Level Resources option … determines whether the profile will enable users to
     # level resources" (G57530-01 p.69, committed inside G57535-02 Ch.12 at p.489).
     # The leveling log has no client-facing write -- rows come from the evaluation seam
@@ -526,6 +561,17 @@ GATE_RULES: tuple[_Rule, ...] = (
         WRITE_METHODS,
         "project.apply_actuals",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/apply-actuals[/…]",
+    ),
+    # PRO-001: Tools > Update Progress is the other place the data date moves, and it writes
+    # the same activity rows G57530-01 describes ("apply actuals to activities in a project").
+    # The reference product's Admin > Project matrix names no separate "Update Progress" box,
+    # so no privilege is invented here: both POSTs answer to the box that owns bulk actuals,
+    # and the dialog's reads stay on the ordinary project read.
+    _rule(
+        "update-progress",
+        WRITE_METHODS,
+        "project.apply_actuals",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/update-progress[/…]",
     ),
 )
 
@@ -600,6 +646,18 @@ def route_privilege(
             # operation decides which box applies.
             if _operation_is_delete(body):
                 key = "project.delete_activities"
+        if namespace == "remote-exchange":
+            # The wizard carries four procedures under one namespace, and Ch.13 gives them no box of
+            # their own, so the direction and the option decide which box is spent. A check-out only
+            # reads the project and takes its lease; a check-in rewrites activities, and the replace
+            # option deletes rows the file does not carry.
+            direction = _exchange_direction(body)
+            if direction == "check-in":
+                key = (
+                    "project.delete_activities"
+                    if _exchange_replaces(body)
+                    else "project.add_edit_activities_except_relationships"
+                )
         if namespace == "global-change-definitions":
             # A specification the caller keeps to themselves is exercised by the run
             # box (p.491) alone; one published to everybody is what the global box is
@@ -620,6 +678,39 @@ def route_privilege(
             help_page=PRIVILEGE_BY_KEY[key].page, v26_page=_V26_PAGES[key],
         )
     return None
+
+
+def _exchange_direction(body: bytes) -> str:
+    """``"check-out"`` or ``"check-in"`` for a remote-exchange document, else ``""``.
+
+    Reads one field and nothing else, like the two helpers beside it: a body this gate cannot parse
+    is not a request to move project data, and the wizard refuses it for its own reasons.
+    """
+
+    procedure = _exchange_field(body, "procedure")
+    if "check-out" in procedure:
+        return "check-out"
+    if "check-in" in procedure:
+        return "check-in"
+    return ""
+
+
+def _exchange_replaces(body: bytes) -> bool:
+    """Whether the check-in document asks for p.3's "Replace Existing Project" rule."""
+
+    return _exchange_field(body, "import_action") in {"replace-existing", "replace existing"}
+
+
+def _exchange_field(body: bytes, field: str) -> str:
+    if not body:
+        return ""
+    try:
+        payload = json.loads(body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, ValueError):
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    return str(payload.get(field) or "").strip().lower()
 
 
 def _requests_all_users(body: bytes) -> bool:

@@ -1,0 +1,29 @@
+DOC-002 merged-matrix structural check
+ran_utc=2026-12-14T23:18:20+00:00
+head=686cb6d93
+source=git show 686cb6d93:docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md (the committed blob, not the working tree)
+method=cells split on unescaped pipes outside inline code spans; every row of a table must
+match its header's cell count, backticks must be even per row, and the rows both sides insert
+near the same base line must be present exactly once. Rows already malformed on origin/main are
+reported and attributed, not repaired: they belong to other units (blame-scoped corrections).
+
+table_start_line=12 rows=10 cells=2 mismatched_rows=0
+table_start_line=29 rows=106 cells=6 mismatched_rows=0
+table_start_line=138 rows=110 cells=4 mismatched_rows=2
+table_start_line=287 rows=18 cells=2 mismatched_rows=0
+table_start_line=331 rows=10 cells=3 mismatched_rows=0
+tables_scanned=5 file_lines=429
+DOC-002 status row_count=1
+TRK-003 status row_count=1
+DOC-002 history row_count=1
+TRK-003_history_row_count=1
+provenance rev=origin/main short=a402c4f77 structure_problems=2 keys=['2026-11-12 / ACT-009 (bar styles)', '2026-11-14 / SCH-004 (Schedule Check and diagnostics)']
+provenance rev=da113bea2 short=da113bea2 structure_problems=2 keys=['2026-11-12 / ACT-009 (bar styles)', '2026-11-14 / SCH-004 (Schedule Check and diagnostics)']
+pre_existing_keys=['2026-11-12 / ACT-009 (bar styles)', '2026-11-14 / SCH-004 (Schedule Check and diagnostics)']
+problems_on_this_head=2 introduced_by_this_merge_or_this_unit=0
+
+PROBLEMS (this head):
+  CELL_COUNT_MISMATCH line 162 [2026-11-14 / SCH-004 (Schedule Check and diagnostics)]: 9 cells, table header says 4
+  CELL_COUNT_MISMATCH line 208 [2026-11-12 / ACT-009 (bar styles)]: 5 cells, table header says 4
+
+INTRODUCED HERE: none

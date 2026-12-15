@@ -1,0 +1,29 @@
+checker: $LOCALAPPDATA/cubi-gates/check-merge-amr.py — static SQL/column/placeholder consistency over activity_master_repository.py
+run at HEAD=768b46e42 on 2026-12-13T10:04Z; controls are the two parents and the pre-work base, extracted with git show
+=== pre-work base 4223ae865 ===
+CHECKER_EXIT=1
+AttributeError: 'NoneType' object has no attribute 'group'
+=== RES-006 branch tip (before the merge) 83d5013eb ===
+CHECKER_EXIT=1
+RESULT=FAILED
+  FAIL: found 0 INSERT statements, expected 2; the checker cannot be trusted on a partial view
+  FAIL: found 0 row-scoped UPDATE statements, expected 2
+  FAIL: CREATE TABLE fragment 0 is missing ['suspend_date TEXT', 'resume_date TEXT']
+  FAIL: CREATE TABLE fragment 1 is missing ['suspend_date TEXT', 'resume_date TEXT']
+  FAIL: suspend_date is not in the SQLite migration tuple
+  FAIL: suspend_date has no Postgres ALTER statement
+  FAIL: resume_date is not in the SQLite migration tuple
+=== origin/main after PRO-004 69da22944 ===
+CHECKER_EXIT=1
+AttributeError: 'NoneType' object has no attribute 'group'
+=== merged combined tree 768b46e42 ===
+CHECKER_EXIT=0
+  MIGRATION primary_resource_id sqlite_loop=True pg_alter=True
+  MIGRATION suspend_date sqlite_loop=True pg_alter=True
+  MIGRATION resume_date sqlite_loop=True pg_alter=True
+DATACLASS_FIELDS_OK=True
+HELPER=_decode_suspend_date(row[ index=22
+HELPER=_decode_resume_date(row[ index=23
+PRIMARY_ROW_INDEX=24
+POSITIONAL_BOUNDARY_LITERALS=['0', '5', '9'] STALE=[]
+RESULT=OK

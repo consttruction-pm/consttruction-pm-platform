@@ -1101,7 +1101,7 @@ class FormBuilderAPI:
             requested = f"{base}-draft-{suffix}"
         draft = build_assistant_draft(
             prompt,
-            locale,
+            locale=locale,
             project_name=project_id,
             project_id=project_id,
             requested_template_id=requested,

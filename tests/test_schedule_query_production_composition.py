@@ -579,3 +579,225 @@ def test_production_composition_refuses_process_mode_without_an_explicit_runner(
             scheduling_execution_mode="process",
         )
     assert str(error.value) == "SCHEDULING_PROCESS_MODE_REQUIRES_RUNNER"
+# ---------------------------------------------------------------------------
+# SCH-006: the stored population served with the numbers it is compared to
+
+
+def _post_schedule_query(app, body: bytes):
+    status_line: list[str] = []
+    result: list[bytes] = []
+
+    def start_response(status: str, headers: list[tuple[str, str]]) -> None:
+        status_line.append(status)
+
+    environ = {
+        "REQUEST_METHOD": "POST",
+        "PATH_INFO": "/api/v1/schedule/query",
+        "HTTP_COOKIE": "cp_session=s1",
+        "CONTENT_LENGTH": str(len(body)),
+        "wsgi.input": BytesIO(body),
+    }
+    result.extend(app(environ, start_response))
+    return status_line[0], json.loads(b"".join(result))
+
+
+def _stored_population_fixture(conn, stored_ids, snapshot_ids, now, activities=None):
+    """One composed app over an Activity Master holding ``stored_ids``."""
+    from construction_pm.activity_master_repository import (
+        ActivityMaster,
+        SQLiteActivityMasterRepository,
+    )
+    from construction_pm.scheduling.time_duration import DurationUnit
+
+    snapshot_repo = SQLiteScheduleInputSnapshotRepository(conn)
+    context_repo = SQLiteCalculationContextRepository(conn)
+    activities = activities or SQLiteActivityMasterRepository(conn)
+    for activity_id in stored_ids:
+        activities.save(
+            ActivityMaster(
+                BackendScope("T-1", "P-1", 9),
+                activity_id,
+                Decimal("2"),
+                DurationUnit.WORKING_DAY,
+                date(2026, 9, 21),
+                0,
+                None,
+            )
+        )
+    source = AuthoritativeScheduleInput(
+        snapshot_id="S-STORED",
+        tenant_id="T-1",
+        project_id="P-1",
+        project_revision=9,
+        mode=AuthoritativeScheduleMode.DATE_BASED,
+        project_calendar=CalendarReference("CAL-1", "1"),
+        activities=tuple(Activity(item, 2) for item in snapshot_ids),
+        relationships=(),
+        activity_calendar_assignments=(),
+        project_start=date(2026, 9, 21),
+    )
+    context = CalculationContext(
+        project_id="P-1",
+        project_version=9,
+        calendar_id="CAL-1",
+        calendar_version="1",
+        rules_version="rules-1",
+        engine_version="engine-1",
+        timezone="UTC",
+        calculation_timestamp=now.isoformat(),
+        input_snapshot_id="S-STORED",
+        tenant_id="T-1",
+        actor_id="authoritative-actor",
+    )
+    snapshot_repo.save(build_snapshot(source, context, now))
+    context_repo.save(build_persisted_context(BackendScope("T-1", "P-1", 9), context))
+    registry = CalendarResolverRegistry(
+        day_resolvers={"CAL-1@1": WorkingTimeResolver(WorkingCalendar())}
+    )
+    app = build_project_lifecycle_wsgi_app(
+        lifecycle_api=_lifecycle_api(now),
+        snapshot_repository=snapshot_repo,
+        calendar_registry_factory=lambda: registry,
+        calculation_context_repository=context_repo,
+        authorization_policy=default_project_policy(),
+        clock=type("Clock", (), {"now": lambda self: now})(),
+        activity_master_repository=activities,
+    )
+    payload = {
+        "contract_version": "schedule-query.v1",
+        "query_id": "Q-STORED",
+        "scope": {"tenant_id": "T-1", "project_id": "P-1", "project_revision": 9},
+        "requested_by": "u1",
+        "query_text": "show schedule",
+        "kind": "fact",
+        "language": "en",
+        "constraints": {"snapshot_id": "S-STORED"},
+    }
+    return _post_schedule_query(app, json.dumps(payload).encode())
+
+
+def test_served_answer_states_the_stored_population_next_to_the_count_it_counted():
+    """Matrix §5's comparison, in one served document.
+
+    Four persisted activities, a snapshot that carried those four, a calculation that
+    produced those four and a projection that returned them: the document has to say so
+    with four equal numbers and name where the stored one came from. Before SCH-006 the
+    persisted number existed only as a list of rows, and the served answer named one
+    count with no population attached to it.
+    """
+    stored_ids = tuple("A-%d" % index for index in range(1, 5))
+    status, payload = _stored_population_fixture(
+        sqlite3.connect(":memory:"), stored_ids, stored_ids, datetime(2026, 9, 30, tzinfo=timezone.utc)
+    )
+    document = payload["data"]["schedule_completeness"]
+
+    assert status == "200 OK"
+    assert document["counts"]["stored"] == 4
+    assert document["counts"]["snapshot"] == 4
+    assert document["counts"]["output"] == 4
+    assert document["counts"]["returned_facts"] == 4
+    assert document["stored_count_source"] == "activity_master_count"
+    assert document["equality"] == {
+        "stored_equals_snapshot": True,
+        "snapshot_equals_output": True,
+        "output_equals_facts": True,
+    }
+    assert document["excluded"] == []
+    assert document["unnamed_stored_shortfall"] == 0
+    assert document["consistent"] is True
+    # The count the rest of the answer is divided by is the same number.
+    assert document["activity_count"] == payload["data"]["activity_count"] == 4
+
+
+def test_served_answer_names_a_stored_table_that_outgrew_the_snapshot():
+    """Growth after an immutable snapshot is reported, not hidden and not refused.
+
+    The stored side is a mutable table; the snapshot is not. A read must not fail
+    because someone added an activity, and it must not pretend the two populations are
+    the same size either.
+    """
+    status, payload = _stored_population_fixture(
+        sqlite3.connect(":memory:"),
+        tuple("A-%d" % index for index in range(1, 5)),
+        ("A-1", "A-2"),
+        datetime(2026, 9, 30, tzinfo=timezone.utc),
+    )
+    document = payload["data"]["schedule_completeness"]
+
+    assert status == "200 OK"
+    assert document["counts"]["stored"] == 4
+    assert document["counts"]["snapshot"] == 2
+    assert document["equality"]["stored_equals_snapshot"] is False
+    assert document["unnamed_stored_shortfall"] == 2
+    assert document["consistent"] is False
+    # Nothing was lost by the calculation, so the answer itself stays servable.
+    assert document["unexplained_activity_ids"] == []
+    assert document["counts"]["output"] == 2
+
+
+def test_served_answer_without_an_activity_master_leaves_the_stored_side_unmeasured():
+    """A missing repository is a stated gap, never a zero that makes the chain agree."""
+    now = datetime(2026, 9, 30, tzinfo=timezone.utc)
+    conn = sqlite3.connect(":memory:")
+    snapshot_repo = SQLiteScheduleInputSnapshotRepository(conn)
+    context_repo = SQLiteCalculationContextRepository(conn)
+    source = AuthoritativeScheduleInput(
+        snapshot_id="S-STORED",
+        tenant_id="T-1",
+        project_id="P-1",
+        project_revision=9,
+        mode=AuthoritativeScheduleMode.DATE_BASED,
+        project_calendar=CalendarReference("CAL-1", "1"),
+        activities=(Activity("A-1", 2),),
+        relationships=(),
+        activity_calendar_assignments=(),
+        project_start=date(2026, 9, 21),
+    )
+    context = CalculationContext(
+        project_id="P-1",
+        project_version=9,
+        calendar_id="CAL-1",
+        calendar_version="1",
+        rules_version="rules-1",
+        engine_version="engine-1",
+        timezone="UTC",
+        calculation_timestamp=now.isoformat(),
+        input_snapshot_id="S-STORED",
+        tenant_id="T-1",
+        actor_id="authoritative-actor",
+    )
+    snapshot_repo.save(build_snapshot(source, context, now))
+    context_repo.save(build_persisted_context(BackendScope("T-1", "P-1", 9), context))
+    registry = CalendarResolverRegistry(
+        day_resolvers={"CAL-1@1": WorkingTimeResolver(WorkingCalendar())}
+    )
+    app = build_project_lifecycle_wsgi_app(
+        lifecycle_api=_lifecycle_api(now),
+        snapshot_repository=snapshot_repo,
+        calendar_registry_factory=lambda: registry,
+        calculation_context_repository=context_repo,
+        authorization_policy=default_project_policy(),
+        clock=type("Clock", (), {"now": lambda self: now})(),
+        # deliberately not passed: no Activity Master in this composition
+    )
+    payload = json.dumps(
+        {
+            "contract_version": "schedule-query.v1",
+            "query_id": "Q-STORED",
+            "scope": {"tenant_id": "T-1", "project_id": "P-1", "project_revision": 9},
+            "requested_by": "u1",
+            "query_text": "show schedule",
+            "kind": "fact",
+            "language": "en",
+            "constraints": {"snapshot_id": "S-STORED"},
+        }
+    ).encode()
+
+    status, served = _post_schedule_query(app, payload)
+    document = served["data"]["schedule_completeness"]
+
+    assert status == "200 OK"
+    assert document["counts"]["stored"] is None
+    assert document["stored_count_source"] == "not_supplied"
+    assert document["equality"]["stored_equals_snapshot"] is None
+    assert document["consistent"] is True

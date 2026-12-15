@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
- * Browser E2E for the Projects register's pp.24-25 menu state (SC-12, DEC-014).
+ * Browser E2E for the Projects register's pp.24-25 (corpus 15651-15687) menu state (SC-12, DEC-014).
  *
  * G57535-02 printed p.25 of 61 lists five reasons the *Merge Reflection into Source
- * Project* entry is hidden and three it is disabled. SC-12 makes the register *ask the
+ * Project* entry is hidden — “Why don't I see the Merge Reflection into Source Project menu
+ * option when I right click on a reflection project?” — and three it is disabled. SC-12
+ * makes the register *ask the
  * merge service* instead of judging for itself, so this probe's subject is the agreement
  * between three doors that must never disagree: the row's context menu, the
  * ``GET /api/projects/{id}/scenario/menu-state`` answer, and the merge route the entry
@@ -86,13 +88,28 @@ async function scenario(id, name, body) {
 }
 
 const registerState = `(() => {
-  const rows = [...document.querySelectorAll("[data-project-row]")].map((row) => ({
-    id: row.dataset.projectRow,
-    cells: [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").trim()),
-    sharedBadge: Boolean(row.querySelector(".cp-project-shared-badge")),
-  }));
+  // The register's columns come from the header list in workspace-view.ts:4073, and
+  // that order has already moved once: SC-13's Source Project column (p.24 of 61, “select
+  // Source Project and click to move the Source Project field into the Selected Options
+  // column”) went in at index 2 and pushed Status from 6 to 7, so a hard cell index read the
+  // Primary Calendar code instead. The status line is located by its header, so the next
+  // insertion fails loudly with the header list rather than asserting the wrong column.
+  const firstRow = document.querySelector("[data-project-row]");
+  const headers = firstRow
+    ? [...(((firstRow.closest("table") || { querySelectorAll: () => [] }).querySelectorAll("thead th")))].map((th) => (th.textContent || "").trim())
+    : [];
+  const statusIndex = headers.findIndex((header) => header === "Status" || header === "\u0648\u0636\u0639\u06cc\u062a");
+  const rows = [...document.querySelectorAll("[data-project-row]")].map((row) => {
+    const cells = [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").trim());
+    return {
+      id: row.dataset.projectRow,
+      cells: cells,
+      status: statusIndex >= 0 ? cells[statusIndex] : null,
+      sharedBadge: Boolean(row.querySelector(".cp-project-shared-badge")),
+    };
+  });
   const notice = document.querySelector("[data-scenario-operation-notice]");
-  return { rows, notice: notice ? { state: notice.dataset.state, text: (notice.textContent || "").trim() } : null };
+  return { rows, headers, statusIndex, notice: notice ? { state: notice.dataset.state, text: (notice.textContent || "").trim() } : null };
 })()`;
 
 const projectMenu = `(() => {
@@ -329,7 +346,7 @@ async function main() {
         `create entry: ${JSON.stringify(payload.create_reflection)}`);
       const divergenceCodes = (payload.divergences ?? []).map((entry) => entry.code);
       for (const code of ["MENU_HIDE_GROUP_BAND_NODE", "MENU_HIDE_MULTI_PROJECT_SELECTION", "MENU_CREATE_EPS_NODE_SCOPE", "MENU_DISABLE_EXCLUSIVE_OPEN"]) {
-        assert(divergenceCodes.includes(code), `pp.24-25 divergence ${code} not stated: ${JSON.stringify(divergenceCodes)}`);
+        assert(divergenceCodes.includes(code), `pp.24-25 divergence ${code} not stated: ${JSON.stringify(divergenceCodes)}`); // corpus 15653-15685
       }
       const repeat = await readMenuState(page, SOURCE);
       assert(JSON.stringify(repeat.payload) === JSON.stringify(payload), "two menu reads of one row answered differently");
@@ -357,7 +374,8 @@ async function main() {
       const row = after.rows.find((entry) => !seeded.rows.some((old) => old.id === entry.id));
       assert(row, `no new register row after the create: ${JSON.stringify(after.rows.map((entry) => entry.id))}`);
       reflectionId = row.id;
-      assert((row.cells[6] ?? "").includes("What-If"), `new row status cell: ${row.cells[6]}`);
+      assert(after.statusIndex >= 0, `the register exposes no Status header to find the cell in: ${JSON.stringify(after.headers)}`);
+      assert((row.status ?? "").includes("What-If"), `new row status cell: ${row.status}`);
 
       const answer = await readMenuState(page, reflectionId);
       assert(answer.status === 200, `menu-state for the reflection: ${answer.status} ${JSON.stringify(answer.payload)}`);
@@ -572,9 +590,10 @@ async function main() {
       assert(sharedRow?.sharedBadge, `the staged shared row is missing or unbadged: ${JSON.stringify(reloaded.rows.map((row) => row.id))}`);
 
       const answer = await readMenuState(page, SHARED_PROJECT);
-      // pp.24-25's hide/disable rules cannot invent an entry the register would not otherwise
-      // show: either the service refuses the row outright, or it answers with a create it
-      // does not enable. Anything else would widen the menu beyond the read-only rule.
+      // pp.24-25 (corpus 15652-15687) hide/disable rules cannot invent an entry the register
+      // would not otherwise show: either the service refuses the row outright, or it answers
+      // with a create it does not enable. Anything else would widen the menu beyond the
+      // read-only rule.
       const widened = answer.status === 200
         && answer.payload.create_reflection?.enabled === true
         && answer.payload.merge_reflection?.visible !== false;

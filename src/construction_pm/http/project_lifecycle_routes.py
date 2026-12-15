@@ -196,6 +196,11 @@ from ..tracking_read_model import (
     TrackingReadModelError,
     TrackingRequest,
 )
+from ..resource_explorer import (
+    ResourceExplorerAPI,
+    ResourceExplorerError,
+    ResourceExplorerRequest,
+)
 from ..document_persistence import DocumentRecord
 from ..budget_api import BudgetAPI
 from ..cost_api import CostAPI
@@ -321,6 +326,12 @@ from ..p6_resource_rate_write_api import (
     P6_RESOURCE_RATE_WRITE_API_VERSION,
 )
 from ..resources.max_units_time import ResourceCapacityBasis
+# RES-007: the interval default and the typed-cell refusal live in the same module the
+# write API converts through, so a route cannot accept a cell the grid grays.
+from ..resources.future_periods import (
+    DEFAULT_TIME_DISTRIBUTED_INTERVAL,
+    FuturePeriodError,
+)
 from ..p6_resource_write_api import P6ResourceWriteAPI, P6_RESOURCE_WRITE_API_VERSION
 from ..p6_resource_assignment_repository import (
     P6ResourceAssignment,
@@ -343,6 +354,17 @@ from ..p6_layout_definition_repository import (
     PersistedP6Layout,
     P6LayoutPersistenceError,
     layout_column_from_mapping,
+)
+# File > Select Project Portfolio (Help v26 pages.txt:2062, ENG-KEY-K013): the picker's rows and
+# the session's current choice. See ``portfolio_selection_persistence`` for why the portfolios are
+# derived and only the choice is stored.
+from ..portfolio_selection_persistence import (
+    ALL_PORTFOLIO_KEY,
+    PortfolioSelectionError,
+    derive_portfolios,
+    filter_projects,
+    is_known_portfolio,
+    portfolio_payload,
 )
 
 
@@ -470,6 +492,7 @@ class ProjectLifecycleHttpRoutes:
         p6_activity_step_api: P6ActivityStepReadAPI | None = None,
         document_api: DocumentAPI | None = None,
         tracking_read_api: TrackingReadAPI | None = None,
+        resource_explorer_api: ResourceExplorerAPI | None = None,
         budget_api: BudgetAPI | None = None,
         cost_api: CostAPI | None = None,
         threshold_api: ThresholdAPI | None = None,
@@ -513,6 +536,7 @@ class ProjectLifecycleHttpRoutes:
         ai_assistant_orchestrator: AIAssistantTurnOrchestrator | None = None,
         form_builder_api: object | None = None,
         project_summary_store: object | None = None,
+        portfolio_store: object | None = None,
     ) -> None:
         self._api = api
         self._clock = clock or UtcClock()
@@ -544,6 +568,7 @@ class ProjectLifecycleHttpRoutes:
         self._p6_activity_step_api = p6_activity_step_api
         self._document_api = document_api
         self._tracking_read_api = tracking_read_api
+        self._resource_explorer_api = resource_explorer_api
         self._budget_api = budget_api
         self._cost_api = cost_api
         self._threshold_api = threshold_api
@@ -595,6 +620,11 @@ class ProjectLifecycleHttpRoutes:
             if form_builder_api is not None
             else None
         )
+        # File > Select Project Portfolio (ENG-KEY-K013). ``None`` is a composed answer, not a
+        # missing one: the picker still lists the portfolios its project register implies, it
+        # reports ``persisted=false``, and setting one is refused instead of remembered in a way
+        # the next request forgets. See ``portfolio_selection_persistence``.
+        self._portfolio_store = portfolio_store
 
     def _check_module_gate(
         self,
@@ -1087,6 +1117,126 @@ class ProjectLifecycleHttpRoutes:
             },
         )
 
+    # The navigator reads one tenant's whole project set at once, so it needs the bound a
+    # single-project register never carried: the number of projects a session can open is
+    # not limited anywhere else. A cut is reported as ``truncated``, never hidden.
+    NAVIGATOR_DEFAULT_LIMIT = 200
+    NAVIGATOR_MAX_LIMIT = 1_000
+
+    @classmethod
+    def _navigator_limit(cls, raw: str | None) -> int:
+        """Clamp the ``?limit=`` query to the aggregated read bound.
+
+        A value the client cannot mean (blank, not a number, zero, negative) falls back to
+        the default rather than refusing the window: the limit is a display bound, not a
+        guard against misuse, and Help gives the navigator no error state for it.
+        """
+
+        if raw is None or raw.strip() == "":
+            return cls.NAVIGATOR_DEFAULT_LIMIT
+        try:
+            value = int(raw, 10)
+        except (TypeError, ValueError):
+            return cls.NAVIGATOR_DEFAULT_LIMIT
+        if value < 1:
+            return cls.NAVIGATOR_DEFAULT_LIMIT
+        return min(cls.NAVIGATOR_MAX_LIMIT, value)
+
+    def _handle_issue_navigator_route(
+        self,
+        query: str,
+        *,
+        session_id: str,
+        now: datetime,
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Tools, Issue Navigator: one authorised read over the visible projects.
+
+        Help's task starts "Choose Tools, Issue Navigator" (Chapter 6, pages.txt:16700-16701 on the
+        page footed `Page 43 of 61`) and its window "Lists open issues (and associated details)"
+        (pages.txt:32776-32789, footed `Page 92 of 187`); the
+        matrix criterion for this row asks for issues from multiple projects in one list.
+        So the navigator is not a second register with its own rules — it is the same
+        ``P6IssueAPI`` read, run once over every project the session can see. The target
+        set is deliberately ``GET /api/projects`` narrowed by the session's portfolio
+        choice: the projects the shell already lists are the projects the window scans, and
+        a project the navigator could not reach answers as its own ``skipped`` row instead
+        of failing the read or vanishing.
+
+        Shared reference projects are not filtered out by name here: the scan set is exactly
+        this session's own project list narrowed by its portfolio choice, which is what the
+        shell already shows. What keeps the window single-tenant is the read itself —
+        ``P6IssueAPI.navigator`` refuses a target set that spans tenants rather than joining
+        across them, and the preview runtime lists every project under one tenant.
+        """
+
+        if self._p6_issue_api is None:
+            return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+        params = parse_qs(query, keep_blank_values=True)
+
+        def filter_value(name: str) -> str | None:
+            raw = params.get(name, (None,))[-1]
+            if raw is None:
+                return None
+            trimmed = raw.strip()
+            if trimmed == "":
+                # An empty query field is the client clearing its filter, not a value the
+                # store should reject as INVALID_<NAME>_FILTER.
+                return None
+            return trimmed
+
+        listing = self._api.list_projects(session_id, now=now)
+        visible = {
+            project.project_id: project
+            for project in self._portfolio_visible(session_id, listing.projects)
+        }
+        session = self._api.get_session(session_id, now=now)
+        requested = [value.strip() for value in params.get("project", ()) if value.strip()]
+        targets: list[tuple[BackendScope, AuthorizationContext]] = []
+        skipped: list[dict[str, Any]] = []
+        for project_id in requested or list(visible):
+            if project_id not in visible:
+                # Asking for a project this session's own list does not show is a refusal
+                # about that row; the rest of the window still answers.
+                skipped.append({"project_id": project_id, "error": "PROJECT_NOT_VISIBLE"})
+                continue
+            try:
+                context = self._api.open_project(session_id, project_id, now=now).context
+            except ProjectLifecycleError as exc:
+                skipped.append(
+                    {
+                        "project_id": project_id,
+                        "error": _stable_error_code(
+                            exc, "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED"
+                        ),
+                    }
+                )
+                continue
+            targets.append(
+                (
+                    BackendScope(context.tenant_id, context.project_id, context.revision),
+                    context.authorization_context(session.roles),
+                )
+            )
+        try:
+            payload = self._p6_issue_api.navigator(
+                targets,
+                state=filter_value("state") or "open",
+                status=filter_value("status"),
+                priority=filter_value("priority"),
+                owner=filter_value("owner"),
+                issue_type=filter_value("issue_type"),
+                search=filter_value("search"),
+                limit=self._navigator_limit(params.get("limit", (None,))[-1]),
+            )
+        except AuthorizationError as exc:
+            return self._error(
+                403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied"
+            )
+        except P6IssuePersistenceError as exc:
+            return self._error(400, str(exc), "error.request.invalid")
+        payload["skipped"] = [*skipped, *payload["skipped"]]
+        return self._json(200, payload)
+
     def handle(
         self,
         method: str,
@@ -1271,14 +1421,36 @@ class ProjectLifecycleHttpRoutes:
                     )
             if method == "GET" and path == "/api/projects":
                 response = self._api.list_projects(session_id, now=now)
+                # Help's portfolio is a filter on this list, not a different database: "Only
+                # projects in the selected portfolio are available in the Open Project table"
+                # (pages.txt:33562). The session's current choice narrows the rows the account may
+                # already read; with no store, or with the default key, every readable project
+                # answers exactly as it did before this row existed.
+                visible = self._portfolio_visible(session_id, response.projects)
                 return self._json(200, {
-                    "projects": [asdict(project) for project in response.projects]
+                    "projects": [asdict(project) for project in visible]
                 })
+            if path == "/api/session/portfolio" and method in ("GET", "PUT", "POST"):
+                # PUT is the canonical write for a session preference; POST answers the same
+                # write because the client transport guarantees post() and only optionally
+                # put(). Both verbs set one value, so neither can half-apply.
+                return self._handle_session_portfolio(
+                    "PUT" if method in ("PUT", "POST") else method,
+                    session_id,
+                    now=now,
+                    body=body,
+                )
             if method == "GET" and path == "/api/shared-projects":
                 response = self._api.list_shared_reference_projects(session_id, now=now)
                 return self._json(200, {
                     "projects": [asdict(project) for project in response.projects]
                 })
+            if method == "GET" and urlsplit(path).path == "/api/p6/issue-navigator":
+                # The window is a top-level command because Help opens it from Tools, not
+                # from a project; the project each row belongs to travels with the row.
+                return self._handle_issue_navigator_route(
+                    urlsplit(path).query, session_id=session_id, now=now
+                )
             if method == "GET" and path.startswith("/api/projects/") and path.count("/") == 3:
                 project_id = path[len("/api/projects/"):]
                 if not project_id:
@@ -3455,6 +3627,64 @@ class ProjectLifecycleHttpRoutes:
                             scope, cost_account_id, auth_context=auth
                         ) is None:
                             raise ValueError("P6_ACTIVITY_COST_ACCOUNT_NOT_FOUND")
+                    # RES-006: Ch. 5 printed pages 25-26 of 68 (PDF 219-220) set the
+                    # Primary Resource on the activity's own General tab, and Ch. 14
+                    # printed page 153 of 187 (PDF 674) offers
+                    # every resource of the organization in the dialog — so the value is
+                    # an activity-level reference resolved against the resource register,
+                    # never a fact derived from the assignment set. The PATCH rule is the
+                    # cost-account one: an omitted key preserves what is stored, an empty
+                    # string clears it, and an id the register does not have is refused.
+                    raw_primary_resource = payload.get(
+                        "primary_resource_id",
+                        existing.primary_resource_id if existing is not None else None,
+                    )
+                    if raw_primary_resource is not None:
+                        if not isinstance(raw_primary_resource, str):
+                            raise ValueError("INVALID_PRIMARY_RESOURCE_ID")
+                        raw_primary_resource = raw_primary_resource.strip() or None
+                    primary_resource_id = raw_primary_resource
+                    if primary_resource_id is not None:
+                        if len(primary_resource_id) > 120:
+                            raise ValueError("INVALID_PRIMARY_RESOURCE_ID")
+                        if self._p6_resource_api is None:
+                            raise ValueError("P6_RESOURCE_MASTER_UNAVAILABLE")
+                        if (
+                            self._p6_resource_api.get(
+                                context.tenant_id,
+                                context.project_id,
+                                context.revision,
+                                primary_resource_id,
+                                auth_context=auth,
+                            )
+                            is None
+                        ):
+                            raise ValueError(
+                                "P6_ACTIVITY_PRIMARY_RESOURCE_NOT_FOUND"
+                            )
+                    suspend_date = parse_activity_date(
+                        "suspend_date",
+                        existing.suspend_date if existing is not None else None,
+                    )
+                    resume_date = parse_activity_date(
+                        "resume_date",
+                        existing.resume_date if existing is not None else None,
+                    )
+                    # Resolved before the constructor so the Help Note about which
+                    # activity types may carry suspend/resume dates can be stated here
+                    # with its own code, instead of surfacing as a persistence failure.
+                    activity_type = P6ActivityType.from_p6_value(
+                        payload.get(
+                            "activity_type",
+                            existing.activity_type.value if existing is not None
+                            else P6ActivityType.TASK_DEPENDENT.value,
+                        )
+                    )
+                    if (suspend_date is not None or resume_date is not None) and activity_type not in (
+                        P6ActivityType.TASK_DEPENDENT,
+                        P6ActivityType.RESOURCE_DEPENDENT,
+                    ):
+                        raise ValueError("SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT")
                     return ActivityMaster(
                         scope=scope,
                         activity_id=activity_id,
@@ -3489,13 +3719,7 @@ class ProjectLifecycleHttpRoutes:
                                 else P6ActivityDurationType.FIXED_DURATION_UNITS.value,
                             )
                         ),
-                        activity_type=P6ActivityType.from_p6_value(
-                            payload.get(
-                                "activity_type",
-                                existing.activity_type.value if existing is not None
-                                else P6ActivityType.TASK_DEPENDENT.value,
-                            )
-                        ),
+                        activity_type=activity_type,
                         status=P6ActivityStatus.from_p6_value(
                             payload.get(
                                 "status",
@@ -3528,6 +3752,16 @@ class ProjectLifecycleHttpRoutes:
                             "wbs_id", existing.wbs_id if existing is not None else None
                         ),
                         cost_account_id=cost_account_id,
+                        primary_resource_id=primary_resource_id,
+                        # Help's Activity Details Status tab (printed p.16 of 61) and the field
+                        # dictionary (printed p.4 of 68) make these two the way P6 records an
+                        # interruption of progress. Both keep this route's existing date semantics --
+                        # an omitted key preserves the stored value and an explicit null clears it --
+                        # and the ordering, actual-start and activity-type constraints are enforced
+                        # once, in ActivityMaster.validate, reaching the client as the released
+                        # SUSPEND_DATE_* / RESUME_DATE_* codes, so a refusal answers 400 untouched.
+                        suspend_date=suspend_date,
+                        resume_date=resume_date,
                     )
 
                 try:
@@ -4331,6 +4565,66 @@ class ProjectLifecycleHttpRoutes:
                             return self._error(400, code, "error.request.invalid")
                         return self._json(200, payload)
 
+            if self._resource_explorer_api is not None:
+                # The Resource Explorer pane of the Tracking Bottom Layout (Help Ch. 8,
+                # printed p. 12 of 31). It is a separate read from /tracking/read
+                # because it needs no published schedule: the window lists resource
+                # and role elements from the dictionaries and the persisted
+                # assignments, which exist before the first run.
+                split = urlsplit(path)
+                if split.path.startswith("/api/projects/") and split.path.endswith(
+                    "/tracking/resource-explorer"
+                ):
+                    explorer_project_id = split.path[
+                        len("/api/projects/"):-len("/tracking/resource-explorer")
+                    ].strip("/")
+                    if explorer_project_id and "/" not in explorer_project_id:
+                        if method != "GET":
+                            return self._error(
+                                400,
+                                "RESOURCE_EXPLORER_METHOD_NOT_ALLOWED",
+                                "error.request.invalid",
+                            )
+                        try:
+                            context = self._api.open_project(
+                                session_id, explorer_project_id, now=now
+                            ).context
+                        except ProjectLifecycleError as exc:
+                            if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                                return self._error(
+                                    403,
+                                    _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                                    "error.authorization.denied",
+                                )
+                            raise
+                        session = self._api.get_session(session_id, now=now)
+                        auth = context.authorization_context(session.roles)
+                        query = {
+                            key: values[-1]
+                            for key, values in parse_qs(
+                                split.query, keep_blank_values=True
+                            ).items()
+                        }
+                        try:
+                            payload = self._resource_explorer_api.read(
+                                BackendScope(
+                                    context.tenant_id,
+                                    context.project_id,
+                                    context.revision,
+                                ),
+                                auth_context=auth,
+                                request=ResourceExplorerRequest.from_query(query),
+                            )
+                        except ResourceExplorerError as exc:
+                            return self._error(400, exc.code, "error.request.invalid")
+                        except AuthorizationError as exc:
+                            return self._error(
+                                403,
+                                _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                                "error.authorization.denied",
+                            )
+                        return self._json(200, payload)
+
             if self._document_api is not None:
                 split = urlsplit(path)
                 if split.path.startswith("/api/projects/"):
@@ -4356,6 +4650,28 @@ class ProjectLifecycleHttpRoutes:
                                 split.query, keep_blank_values=True
                             ).items()
                         }
+
+                        def _document_deliverable_filter(raw):
+                            # Help's Deliverable checkbox is a flag, so the register's
+                            # filter is tri-state: an absent parameter is "no filter",
+                            # not "show only non-deliverables".
+                            if raw in (None, ""):
+                                return None
+                            if raw is True or raw == "true":
+                                return True
+                            if raw is False or raw == "false":
+                                return False
+                            raise ValueError("INVALID_DOCUMENT_DELIVERABLE_FILTER")
+
+                        def _document_deliverable_field(payload):
+                            # A JSON boolean only: "yes"/1/"true" would silently turn a
+                            # record into a deliverable, and Help gives the checkbox no
+                            # third state. Absent means unchecked, exactly as an absent
+                            # linked_entity_refs means no links.
+                            value = payload.get("deliverable", False)
+                            if not isinstance(value, bool):
+                                raise ValueError("INVALID_DOCUMENT_DELIVERABLE_FLAG")
+                            return value
 
                         def _document_reply(result: dict[str, object]):
                             code = str(result.get("code", "DOCUMENT_REQUEST_INVALID"))
@@ -4524,6 +4840,9 @@ class ProjectLifecycleHttpRoutes:
                                     resource_type=query.get("resource_type"),
                                     status=query.get("status"),
                                     search=query.get("search"),
+                                    deliverable=_document_deliverable_filter(
+                                        query.get("deliverable")
+                                    ),
                                     limit=(
                                         int(limit_raw)
                                         if limit_raw not in {None, ""}
@@ -4546,6 +4865,7 @@ class ProjectLifecycleHttpRoutes:
                                     linked_entity_refs=tuple(
                                         payload.get("linked_entity_refs") or ()
                                     ),
+                                    deliverable=_document_deliverable_field(payload),
                                 )
                                 result = self._document_api.create(
                                     record,
@@ -4770,6 +5090,7 @@ class ProjectLifecycleHttpRoutes:
                                     linked_entity_refs=tuple(
                                         payload.get("linked_entity_refs") or ()
                                     ),
+                                    deliverable=_document_deliverable_field(payload),
                                 )
                                 expected = payload.get("expected_revision")
                                 if isinstance(expected, bool):
@@ -4807,6 +5128,7 @@ class ProjectLifecycleHttpRoutes:
                                     linked_entity_refs=tuple(
                                         current.get("linked_entity_refs") or ()
                                     ),
+                                    deliverable=bool(current.get("deliverable", False)),
                                 )
                                 expected = payload.get("expected_revision")
                                 if isinstance(expected, bool):
@@ -7513,6 +7835,62 @@ class ProjectLifecycleHttpRoutes:
                                     "X-Content-SHA256": str(result["content_sha256"]),
                                 }
                                 return (200, headers, base64.b64decode(encoded))
+                            if method == "GET" and parts == ["workbook"]:
+                                project = asdict(
+                                    self._api.get_project(
+                                        session_id, exchange_project_id, now=now
+                                    )
+                                )
+                                result = self._exchange_api.export_workbook(
+                                    scope=scope,
+                                    context=auth,
+                                    generated_at=now,
+                                    project=project,
+                                )
+                                if "category" in result:
+                                    return _exchange_reply(result)
+                                encoded = result.pop("content_base64", None)
+                                if encoded is None:
+                                    return self._json(200, result)
+                                headers = {
+                                    "Content-Type": str(result["content_type"]),
+                                    "Content-Disposition": content_disposition(
+                                        f"{exchange_project_id}-exchange.xlsx"
+                                    ),
+                                    "X-Content-SHA256": str(result["content_sha256"]),
+                                }
+                                return (200, headers, base64.b64decode(encoded))
+                            if method == "POST" and parts == ["workbook", "preview"]:
+                                return _exchange_reply(
+                                    self._exchange_api.preview_workbook(
+                                        scope=scope,
+                                        content=str(payload.get("content", "")),
+                                        context=auth,
+                                        occurred_at=now,
+                                        wbs_root_policy=str(
+                                            payload.get("wbs_root_policy") or "reject"
+                                        ),
+                                    )
+                                )
+                            if method == "POST" and parts == ["workbook"]:
+                                result = self._exchange_api.apply_workbook(
+                                    scope=scope,
+                                    content=str(payload.get("content", "")),
+                                    idempotency_key=str(
+                                        payload.get("idempotency_key", "")
+                                    ),
+                                    context=auth,
+                                    occurred_at=now,
+                                    wbs_root_policy=str(
+                                        payload.get("wbs_root_policy") or "reject"
+                                    ),
+                                )
+                                if (
+                                    "category" not in result
+                                    and result.get("valid") is False
+                                ):
+                                    return self._json(400, result)
+                                return _exchange_reply(result)
                             if method == "POST" and parts == ["import", "preview"]:
                                 return _exchange_reply(
                                     self._exchange_api.preview_import(
@@ -7523,6 +7901,9 @@ class ProjectLifecycleHttpRoutes:
                                         occurred_at=now,
                                         import_format=str(
                                             payload.get("format") or "csv"
+                                        ),
+                                        root_policy=str(
+                                            payload.get("wbs_root_policy") or "reject"
                                         ),
                                     )
                                 )
@@ -7538,6 +7919,9 @@ class ProjectLifecycleHttpRoutes:
                                     occurred_at=now,
                                     import_format=str(
                                         payload.get("format") or "csv"
+                                    ),
+                                    root_policy=str(
+                                        payload.get("wbs_root_policy") or "reject"
                                     ),
                                 )
                                 if (
@@ -8638,6 +9022,19 @@ class ProjectLifecycleHttpRoutes:
                     result = self._p6_resource_write_api.save_assignment_period(value, auth_context=auth)
                 except (TypeError, ValueError, ArithmeticError): return self._error(400, "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
                 return self._json(200, result)
+            # RES-007: the spreadsheet's own verbs on one bucket. The plain POST above stays
+            # the reference-file shape; typing, editing and deleting a planned cell are the
+            # three actions the 'Edit Future Periods' box names (PDF p. 492) and go here.
+            if (
+                method in {"POST", "PUT", "PATCH", "DELETE"}
+                and path.startswith("/api/projects/")
+                and "/p6/resource-assignment-periods/" in path
+            ):
+                handled = self._handle_future_bucket_route(
+                    method, path, session_id=session_id, now=now, body=body
+                )
+                if handled is not None:
+                    return handled
             if method == "GET" and path.startswith("/api/projects/") and path.endswith("/p6/resource-spreads"):
                 if self._p6_resource_spread_api is None:
                     return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
@@ -9624,6 +10021,7 @@ class ProjectLifecycleHttpRoutes:
                     project_id=context.project_id,
                     project_revision_id=str(context.revision),
                     roles=session.roles,
+                    session_id=session.session_id,
                 )
                 if expected_revision != context.revision:
                     self._ai_action_runtime.record_request_event(
@@ -9734,6 +10132,7 @@ class ProjectLifecycleHttpRoutes:
                         project_id=context.project_id,
                         project_revision_id=str(context.revision),
                         roles=session.roles,
+                        session_id=session.session_id,
                     )
                     if read_operation == "list":
                         records = self._ai_action_runtime.list_proposals(runtime_context)
@@ -9805,6 +10204,7 @@ class ProjectLifecycleHttpRoutes:
                     project_id=context.project_id,
                     project_revision_id=str(context.revision),
                     roles=session.roles,
+                    session_id=session.session_id,
                 )
                 if expected_revision != context.revision:
                     self._ai_action_runtime.record_request_event(
@@ -10182,6 +10582,102 @@ class ProjectLifecycleHttpRoutes:
             )
         except TypeError:
             return self._error(500, "INTERNAL_ERROR", "error.internal")
+
+    # ------------------------------------------------------------------
+    # ENG-KEY-K013: File > Select Project Portfolio (Alt-F, L)
+    #
+    # Help describes the portfolio as a filter over the projects the account can already
+    # open ("Only projects in the selected portfolio are available in the Open Project
+    # table", pages.txt:33562; the procedure is pages.txt:6750-6759), and CUBI has no
+    # per-portfolio grant model - the authoring side is settled as MENU_ABSENT_BY_PRODUCT_
+    # DECISION on K071 - so this family stores one session preference and invents no
+    # privilege page. The read rides the ordinary project read it narrows.
+    # ------------------------------------------------------------------
+
+    def _portfolio_key(self, session_id: str) -> str:
+        """The session's current portfolio, defaulting to Help's unfiltered row."""
+
+        if self._portfolio_store is None:
+            return ALL_PORTFOLIO_KEY
+        try:
+            key = self._portfolio_store.get(session_id=session_id)
+        except PortfolioSelectionError:
+            return ALL_PORTFOLIO_KEY
+        return str(key or ALL_PORTFOLIO_KEY)
+
+    def _portfolio_visible(self, session_id: str, projects: object) -> list[object]:
+        """``projects`` narrowed by the session's choice.
+
+        A stored key that no longer names a real bucket - the domain was renamed or the
+        last project in it deleted - answers as :data:`ALL_PORTFOLIO_KEY`, which is exactly
+        what ``GET /api/session/portfolio`` reports as ``current``. The list and the
+        picker can therefore never disagree about what is being shown.
+        """
+
+        listed = list(projects or ())
+        key = self._portfolio_key(session_id)
+        if key == ALL_PORTFOLIO_KEY:
+            return listed
+        if not is_known_portfolio(derive_portfolios(listed), key):
+            return listed
+        return list(filter_projects(listed, key))
+
+    def _handle_session_portfolio(
+        self,
+        method: str,
+        session_id: str,
+        *,
+        now: datetime,
+        body: bytes,
+    ) -> tuple[int, dict[str, object], bytes]:
+        listing = self._api.list_projects(session_id, now=now)
+        projects = list(listing.projects)
+        if method == "GET":
+            return self._json(
+                200,
+                portfolio_payload(
+                    projects=projects,
+                    current_key=self._portfolio_key(session_id),
+                    persisted=self._portfolio_store is not None,
+                ),
+            )
+        if self._portfolio_store is None:
+            # Refusing beats remembering the choice only inside this worker: a picker that
+            # narrows the list for one request and forgets it on the next is worse than an
+            # unavailable one, and the client says so instead of showing a stale filter.
+            return self._error(
+                503, "PORTFOLIO_STORE_UNAVAILABLE", "error.portfolio.unavailable"
+            )
+        try:
+            payload = json.loads(body.decode("utf-8")) if body else {}
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return self._error(400, "PORTFOLIO_REQUEST_INVALID", "error.request.invalid")
+        requested = payload.get("portfolio_key") if isinstance(payload, dict) else None
+        if not isinstance(requested, str) or not requested.strip():
+            return self._error(400, "PORTFOLIO_REQUEST_INVALID", "error.request.invalid")
+        key = requested.strip()
+        options = derive_portfolios(projects)
+        if not is_known_portfolio(options, key):
+            # Only a portfolio this session can actually open is storable, so the write
+            # cannot park the session on an empty project list.
+            return self._error(
+                400,
+                "PORTFOLIO_KEY_UNKNOWN",
+                "error.portfolio.unknown",
+                {"portfolio_key": key, "known": [option.key for option in options]},
+            )
+        try:
+            stored = self._portfolio_store.set(
+                session_id=session_id, portfolio_key=key, now=now
+            )
+        except PortfolioSelectionError as exc:
+            return self._error(400, str(exc), "error.request.invalid")
+        return self._json(
+            200,
+            portfolio_payload(
+                projects=projects, current_key=str(stored), persisted=True
+            ),
+        )
 
     # The owner-facing project-collaboration contract. One membership row is the
     # whole answer to "who is on this project and at which level", so this family
@@ -11009,6 +11505,153 @@ class ProjectLifecycleHttpRoutes:
         ):
             return cls._error(409, code, "error.p6.evm.conflict")
         return cls._error(400, code, "error.p6.evm.invalid")
+
+    @classmethod
+    def _future_bucket_error(
+        cls, exc: FuturePeriodError
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Map a typed-cell refusal to the status the grid's behaviour implies.
+
+        PDF p. 248: with an interval of Week the finer buckets "are not editable", which is
+        a state of the user preference rather than a malformed cell, so it answers 409. A
+        cell this vocabulary cannot read is a bad request and reports its own code, which
+        is the same code the client-side graying function refuses.
+        """
+
+        code = exc.code
+        if code in {"BUCKET_INTERVAL_NOT_EDITABLE", "BUCKET_FIELD_NOT_EDITABLE"}:
+            return cls._error(409, code, "error.p6.future_bucket.not_editable")
+        return cls._error(400, code, "error.p6.future_bucket.invalid")
+
+    def _handle_future_bucket_route(
+        self,
+        method: str,
+        path: str,
+        *,
+        session_id: str,
+        now: datetime,
+        body: bytes,
+    ) -> tuple[int, dict[str, str], bytes] | None:
+        """Enter, modify, spread or delete one future-period bucket (RES-007).
+
+        The route family mirrors the verbs the 'Edit Future Periods' box grants (PDF p.
+        492: "enter, modify, and delete future period assignment values in the Planned
+        Units and Remaining (Early) Units fields of the Resource Usage Spreadsheet") plus
+        the even spread of an entered total (PDF p. 247):
+
+        * ``POST   .../p6/resource-assignment-periods/plan`` - type one bucket;
+        * ``POST   .../p6/resource-assignment-periods/spread`` - spread a total over buckets;
+        * ``PUT`` / ``PATCH .../p6/resource-assignment-periods/<assignment>/<period>`` -
+          re-type the bucket the user edited;
+        * ``DELETE .../p6/resource-assignment-periods/<assignment>/<period>`` - remove it.
+
+        No arithmetic happens here. Conversion to the assignment's own Unit/Time, the
+        interval refusal, the Planned/Remaining mirror and the *Manual* curve stamp all
+        live behind :meth:`P6ResourceWriteAPI.plan_future_bucket`, so a posted cell cannot
+        talk around the rule that grays it in the grid. The Calculations-tab link option
+        and the activity's not-started state arrive on the request rather than being read
+        from a project record: persisting that option is audit decision D6.
+        """
+
+        marker = "/p6/resource-assignment-periods/"
+        if method not in {"POST", "PUT", "PATCH", "DELETE"}:
+            return None
+        prefix, suffix = path.split(marker, 1)
+        project_id = prefix[len("/api/projects/"):]
+        parts = [item for item in suffix.rstrip("/").split("/") if item]
+        if method == "POST":
+            if parts not in (["plan"], ["spread"]):
+                return None
+        elif len(parts) != 2:
+            return None
+        if self._p6_resource_write_api is None:
+            return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
+        if not project_id or "/" in project_id:
+            return self._error(400, "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
+        try:
+            context = self._api.open_project(session_id, project_id, now=now).context
+        except ProjectLifecycleError as exc:
+            if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                return self._error(
+                    403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied"
+                )
+            raise
+        session = self._api.get_session(session_id, now=now)
+        auth = context.authorization_context(session.roles)
+        try:
+            payload = json.loads(body.decode("utf-8") or "{}")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return self._error(400, "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
+        if not isinstance(payload, dict):
+            return self._error(400, "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
+        scope = BackendScope(context.tenant_id, context.project_id, context.revision)
+        timescale = str(payload.get("timescale") or "day")
+        interval = str(payload.get("interval") or DEFAULT_TIME_DISTRIBUTED_INTERVAL)
+        try:
+            if method == "DELETE":
+                # PDF p. 492's "delete": the repository protects a bucket a reference file
+                # wrote, so this leg cannot erase provenance.
+                result = self._p6_resource_write_api.delete_future_bucket(
+                    scope=scope,
+                    assignment_id=parts[0],
+                    period_start=parts[1],
+                    auth_context=auth,
+                )
+            elif parts == ["spread"]:
+                result = self._p6_resource_write_api.spread_future_buckets(
+                    scope=scope,
+                    assignment_id=str(payload.get("assignment_id") or ""),
+                    total_units=payload.get("total_units"),
+                    period_starts=tuple(
+                        str(item) for item in payload.get("period_starts") or ()
+                    ),
+                    planned_cost=payload.get("planned_cost"),
+                    timescale=timescale,
+                    interval=interval,
+                    auth_context=auth,
+                )
+            else:
+                typed = method in {"PUT", "PATCH"}
+                result = self._p6_resource_write_api.plan_future_bucket(
+                    scope=scope,
+                    assignment_id=parts[0] if typed else str(payload.get("assignment_id") or ""),
+                    period_start=parts[1] if typed else str(payload.get("period_start") or ""),
+                    # ``units`` is the legacy name of the same planned series on the plain
+                    # POST above; a cell typed in neither is refused, never invented.
+                    planned_units=payload.get(
+                        "planned_units", payload.get("units")
+                    ),
+                    planned_cost=payload.get("planned_cost"),
+                    remaining_units=payload.get("remaining_units"),
+                    remaining_cost=payload.get("remaining_cost"),
+                    timescale=timescale,
+                    interval=interval,
+                    link_planned_and_at_completion=bool(
+                        payload.get("link_planned_and_at_completion", False)
+                    ),
+                    not_started=bool(payload.get("not_started", False)),
+                    auth_context=auth,
+                )
+        except FuturePeriodError as exc:
+            return self._future_bucket_error(exc)
+        except ValueError as exc:
+            code = str(exc)
+            if code == "IMMUTABLE_RESOURCE_ASSIGNMENT_PERIOD_VALUE":
+                return self._error(
+                    409, code, "error.resource_assignment.immutable_conflict"
+                )
+            if code == "RESOURCE_ASSIGNMENT_WRITE_SERVICE_NOT_CONFIGURED":
+                return self._error(503, code, "error.resource_assignment.unavailable")
+            if code in {"RESOURCE_ASSIGNMENT_NOT_FOUND", "RESOURCE_NOT_FOUND"}:
+                return self._error(
+                    404, code, "error.p6.resource_assignment_period.not_found"
+                )
+            if code == "REVISION_CONFLICT":
+                return self._error(409, code, "error.resource_assignment.revision_conflict")
+            return self._error(400, "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
+        except (TypeError, ArithmeticError):
+            return self._error(400, "P6_RESOURCE_REQUEST_INVALID", "error.request.invalid")
+        return self._json(200, result)
 
     def _handle_baseline_capture_route(
         self,

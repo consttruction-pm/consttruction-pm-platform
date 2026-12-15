@@ -1,0 +1,33 @@
+DOC-002 — scope of the witness-harness commit e36a3d7d8 against e84ca1e32 (the tree legs 1..5c measured)
+ran_utc=2026-12-14T14:56:41Z
+head=e36a3d7d8 full=e36a3d7d8e871316c61d3a4fe7cef2b829aadb48
+parent=e84ca1e327f6d5bf2c96c3e5f3160108e6a56962
+commit_parents_are_one=2
+
+files the commit changes (1):
+  apps/web/e2e/documents-v26.mjs
+
+  src IDENTICAL c1a9c48ac13da5706987d0b870d6484fd1741f85
+  tests IDENTICAL a831dbc05b7c302e5455d679e4c3c935b169111c
+  apps/web/src IDENTICAL 38344110d6e75f92dc8c3be0219b8a5a45f6f19c
+  apps/web/styles.css IDENTICAL 0208c060a0499fa08dc4b2274b192e726faadc06
+  apps/web/public/styles.css IDENTICAL 0208c060a0499fa08dc4b2274b192e726faadc06
+  apps/web/package.json IDENTICAL 950de36f7b0a85a82eaf0574d4ccdc450e21d12d
+  apps/web/tsconfig.json IDENTICAL fe4ca0c15aef0c8fa54daa103e267eaced45c30f
+  apps/web/tsconfig.test.json IDENTICAL 374bda79195b07d0698c41bcbfe91ba608690eeb
+  apps/web/tsconfig.build.json IDENTICAL 0d05945279151e26bbd9886f42c4936128f0d730
+  apps/web/e2e/documents-v26.mjs CHANGED cba751177558d4250a9f5622d25e001272023a87 -> 234e7e4671e66d227a9c20ff4153cfffbd772640
+  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md IDENTICAL e4b7097d5b7c81451c1b7c3e15d792b1d52cc03e
+
+python files in the commit (inputs of the compile sweep): 0
+files under apps/web/src (inputs of typecheck, build and npm test): 0
+files under apps/web/e2e (read by the two test:e2e scripts and audit:responsive only): 1
+
+npm scripts that name e2e on this head:
+  11:    "test:e2e:preview": "npm run build && node e2e/preview-e2e.mjs",
+  12:    "test:e2e:forms": "npm run build && node e2e/form-builder-e2e.mjs",
+  19:    "audit:responsive": "node e2e/public-site-responsive.mjs"
+
+reading: the commit moves one file, and it is the one area no gate leg parses. The witnesses run
+here because the harness itself changed, and their transcripts are stamped e36a3d7d8; legs 1..5c keep
+their e84ca1e32 transcripts, which describe the same src/ and tests/ bytes.

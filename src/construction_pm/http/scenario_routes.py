@@ -1,14 +1,20 @@
 """WSGI boundary for the reflection dialogs.
 
 Help G57535-02 gives the reflection its two dialogs one journey: *Create Reflection*
-in the Projects view context menu (printed p.19-20 of 61, with the Copy Baselines
-dialog when the source holds baselines) and *Merge Reflection into Source Project*,
-which opens the *Preview Changes to Project* dialog (printed p.21-22 of 61 and
-p.112-114 of 187). This module serves both under ``/api/projects/{id}/scenario*``:
+in the Projects view context menu (printed p.19-20 of 61, where “Otherwise, the system
+responds by displaying the Copy Baselines dialog box.” is the sheet's answer for a source
+that holds baselines) and *Merge Reflection into Source Project*, which opens the *Preview
+Changes to Project* dialog (printed p.112-114 of 187, “Use the Preview Changes to Project
+dialog box to choose which changes made to a reflection should be merged into the source
+project.”, and p.21-22 of 61, “If there are any changes to merge, the system responds by
+displaying the Preview Changes to Project dialog box.”). This module serves both under
+``/api/projects/{id}/scenario*``:
 the create/list routes for the source project, and the grid, the apply and the merge
 log for the reflection. The one route that is not about a single project —
 ``/api/scenario/source-links``, the Projects register's Source Project column
-(printed p.24 of 61) — sits under ``/api/scenario`` because a page of rows has no
+(printed p.24 of 61, “The system responds by displaying the name of the Project ID in the
+Source Project field of reflection projects. Note that this field is read-only.”) — sits under
+``/api/scenario`` because a page of rows has no
 one project id to hang a path on. Both shapes share this module's session
 resolution, so neither can be reached without the cookie.
 
@@ -73,6 +79,9 @@ _STATUS_BY_CODE = {
     "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED": 403,
     "SCENARIO_SUPERUSER_REQUIRED": 403,
     "SCENARIO_MERGE_WRITE_DENIED": 403,
+    # p.88's Note refused the what-if mark: a grant problem the session can ask an
+    # administrator to fix, not a storage failure (SCENARIO_STATUS_WRITE_FAILED, 500).
+    "SCENARIO_STATUS_WRITE_DENIED": 403,
     # The create refuses a shared reference source by the data's nature, not by a
     # missing grant: no role on that project unlocks it (DEC-013).
     "SCENARIO_SHARED_REFERENCE_READ_ONLY": 403,
@@ -200,10 +209,12 @@ class ScenarioHttpMiddleware:
             return _json(200, reflection)
 
         if tail == ["reflections"]:
-            # p.19-20: the source-scoped half of the journey. The list feeds the
-            # Projects view's Source Project column and the dialog's "reflection (x)"
-            # label (the FAQ allows several reflections per source); the create is
-            # the Create Reflection context menu, including its Copy Baselines answer.
+            # p.19-20: “If the project does not contain any baselines, the system responds
+            # by creating a reflection.” The list feeds the Projects view's Source Project
+            # column and the dialog's "reflection (x)" label (the FAQ allows several
+            # reflections per source, “Can I have multiple reflections pointing to the same
+            # source project?”); the create is the Create Reflection context menu, including
+            # its Copy Baselines answer.
             if method == "GET":
                 return _json(
                     200,

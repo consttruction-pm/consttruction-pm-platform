@@ -180,6 +180,63 @@ export type WbsBandLabels = {
 export const WBS_CHART_BOX_FIELDS = ["code", "name", "activities", "sequence", "revision"] as const;
 export type WbsChartBoxField = (typeof WBS_CHART_BOX_FIELDS)[number];
 
+/**
+ * Help v26, "Chart Box Template dialog box" (engineering-v26/pages.txt:29786-29795,
+ * PDF p.555 / printed p.34 of 187) gives every element in the box a Field Name, a
+ * Width and a Height, states that "Total Width: The total width of all data elements
+ * included in the box", and offers Add / Delete / Shift Up / Shift Down over the list.
+ * So the box is an ordered list of sized elements, not a set of ticks: the size a row
+ * carries is what the chart paints, and the order the rows are shifted into is what
+ * "Sample Box: Shows the data elements selected for the box, in the order in which
+ * they will appear in the box" promises the user.
+ */
+export type WbsChartBoxSize = { width: number; height: number };
+
+/** The dialog accepts a size in CSS pixels per element; these are the honest bounds. */
+export const CHART_BOX_WIDTH_LIMITS = { min: 40, max: 400 } as const;
+export const CHART_BOX_HEIGHT_LIMITS = { min: 10, max: 60 } as const;
+
+/**
+ * Starting sizes per element, taken from what the chart paints today: the code line is
+ * short, the name line is the widest, and the count/sequence/revision lines are small
+ * text at the band's own line height.
+ */
+export const DEFAULT_CHART_BOX_SIZES: Record<WbsChartBoxField, WbsChartBoxSize> = {
+  code: { width: 92, height: 14 },
+  name: { width: 184, height: 16 },
+  activities: { width: 104, height: 14 },
+  sequence: { width: 80, height: 14 },
+  revision: { width: 72, height: 14 },
+};
+
+export function cloneChartBoxSizes(sizes: Record<WbsChartBoxField, WbsChartBoxSize>): Record<WbsChartBoxField, WbsChartBoxSize> {
+  return Object.fromEntries(
+    WBS_CHART_BOX_FIELDS.map((field) => [field, { ...sizes[field] }]),
+  ) as Record<WbsChartBoxField, WbsChartBoxSize>;
+}
+
+/** Help's "Total Width" row: the sum of the Width column over the elements in the box. */
+export function chartBoxTotalWidth(
+  template: readonly WbsChartBoxField[],
+  sizes: Record<WbsChartBoxField, WbsChartBoxSize>,
+): number {
+  return template.reduce((total, field) => total + (sizes[field]?.width ?? 0), 0);
+}
+
+/**
+ * The width a painted box needs for its widest element. Help's Total Width is the sum of the
+ * Width column (pages.txt:29791) and is what the dialog reports, while CUBI stacks the elements
+ * one under another inside the box — so the box is as wide as its widest line, not as wide as
+ * their sum. Keeping the two numbers apart is what stops the preview from inventing a layout the
+ * chart never draws.
+ */
+export function chartBoxBoxWidth(
+  template: readonly WbsChartBoxField[],
+  sizes: Record<WbsChartBoxField, WbsChartBoxSize>,
+): number {
+  return template.reduce((widest, field) => Math.max(widest, sizes[field]?.width ?? 0), 0);
+}
+
 export type WbsPresentation = {
   /** One colour per WBS depth, level 1 first. The last entry applies to deeper levels. */
   levelColors: string[];
@@ -199,6 +256,8 @@ export type WbsPresentation = {
   chartBoxColor: string;
   /** Chart View > Chart Box Template: the information types drawn in a box, in order. */
   chartBoxTemplate: WbsChartBoxField[];
+  /** Help's Width/Height column, one entry per information type. */
+  chartBoxSizes: Record<WbsChartBoxField, WbsChartBoxSize>;
 };
 
 export type ChromeVisibility = {
@@ -375,6 +434,7 @@ const DEFAULT_WBS: WbsPresentation = {
   chartBackColor: "#ffffff",
   chartBoxColor: "#ffffff",
   chartBoxTemplate: [...WBS_CHART_BOX_FIELDS].filter((field) => field !== "activities"),
+  chartBoxSizes: cloneChartBoxSizes(DEFAULT_CHART_BOX_SIZES),
 };
 
 const DEFAULT_TIMESCALE: GanttTimescale = {
@@ -455,6 +515,7 @@ export const DEFAULT_PRESENTATION: WorkspacePresentation = {
     levelColors: [...DEFAULT_WBS_LEVEL_COLORS],
     labels: { ...DEFAULT_WBS.labels },
     chartBoxTemplate: [...DEFAULT_WBS.chartBoxTemplate],
+    chartBoxSizes: cloneChartBoxSizes(DEFAULT_WBS.chartBoxSizes),
   },
   formats: {
     ...DEFAULT_FORMATS,
@@ -617,22 +678,44 @@ export function normalizeWbs(value: unknown, fallback: WbsPresentation = DEFAULT
     chartBackColor: color(input.chartBackColor, fallback.chartBackColor),
     chartBoxColor: color(input.chartBoxColor, fallback.chartBoxColor),
     chartBoxTemplate: normalizeChartBoxTemplate(input.chartBoxTemplate, fallback.chartBoxTemplate),
+    chartBoxSizes: normalizeChartBoxSizes(input.chartBoxSizes, fallback.chartBoxSizes),
   };
 }
 
 /**
- * The template keeps the vocabulary order so two layouts that tick the same
- * information types draw the same box, whatever order they were saved in. An
- * empty selection falls back to the default field list: a chart with no content
- * is never a valid layout.
+ * Help's Chart Box Template dialog stores an ordered list: "Sample Box: Shows the data
+ * elements selected for the box, in the order in which they will appear in the box"
+ * (engineering-v26/pages.txt:29786) and Shift Up / Shift Down move a row inside that
+ * order (pages.txt:29794-29795). The saved order is therefore the rendering contract, so
+ * this keeps it as written and only drops unknown or repeated entries, keeping the first
+ * mention of a field. An empty selection still falls back to the default field list: a
+ * chart box with no content is never a valid layout.
  */
 function normalizeChartBoxTemplate(value: unknown, fallback: readonly WbsChartBoxField[]): WbsChartBoxField[] {
   const source = Array.isArray(value) ? value.filter((item): item is WbsChartBoxField =>
     WBS_CHART_BOX_FIELDS.includes(item as WbsChartBoxField),
   ) : [];
-  const unique = WBS_CHART_BOX_FIELDS.filter((field) => source.includes(field));
-  if (unique.length) return unique;
-  return WBS_CHART_BOX_FIELDS.filter((field) => fallback.includes(field));
+  const seen = new Set<WbsChartBoxField>();
+  const ordered = source.filter((field) => (seen.has(field) ? false : (seen.add(field), true)));
+  if (ordered.length) return ordered;
+  return fallback.filter((field) => WBS_CHART_BOX_FIELDS.includes(field));
+}
+
+/** Width/Height per element, clamped to the range the dialog accepts. */
+function normalizeChartBoxSizes(
+  value: unknown,
+  fallback: Record<WbsChartBoxField, WbsChartBoxSize>,
+): Record<WbsChartBoxField, WbsChartBoxSize> {
+  const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  return cloneChartBoxSizes(
+    Object.fromEntries(WBS_CHART_BOX_FIELDS.map((field) => {
+      const size = input[field] && typeof input[field] === "object" ? input[field] as Record<string, unknown> : {};
+      return [field, {
+        width: clampInteger(size.width, CHART_BOX_WIDTH_LIMITS.min, CHART_BOX_WIDTH_LIMITS.max, fallback[field].width),
+        height: clampInteger(size.height, CHART_BOX_HEIGHT_LIMITS.min, CHART_BOX_HEIGHT_LIMITS.max, fallback[field].height),
+      }];
+    })) as Record<WbsChartBoxField, WbsChartBoxSize>,
+  );
 }
 
 /** Colour for a zero-based WBS depth; deeper levels reuse the last colour. */

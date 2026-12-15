@@ -3,10 +3,13 @@
 These cases run on the real SQLite stack (the same repositories the preview runtime
 wires), with the merge expressed the way the dialog expresses it — marked activity
 bands, a Prior-to-merging baseline, an After-merging outcome. Every assertion is
-anchored in Help G57535-02: printed p.21-22 of 61 (the procedure and its notes),
-printed p.112-114 of 187 (the Preview Changes to Project dialog reference) and printed
-p.25 of 61 (the reflection FAQ). Where the Help cannot be honoured at all the test
-asserts the *refusal*, never a substitute behaviour.
+anchored in Help G57535-02: printed p.21-22 of 61, “If there are any changes to merge, the
+system responds by displaying the Preview Changes to Project dialog box.” (the procedure and
+its notes); printed p.25 of 61, “Why is the Merge Reflection into Source Project disabled?”
+(the reflection FAQ); and printed p.112-114 of 187, “Use the Preview Changes to Project dialog
+box to choose which changes made to a reflection should be merged into the source project.”
+(the dialog reference). Where the Help cannot be honoured at all the test asserts the
+*refusal*, never a substitute behaviour.
 """
 
 from __future__ import annotations
@@ -267,12 +270,13 @@ def _added_activity(stack: Harness, reflection_id: str, activity_id: str, **chan
     )
 
 
-# ------------------------------------------------------------- selection (p.20-21)
+# ------------------------------------------------------------- selection (p.21-22)
 
 
 def test_a_default_merge_applies_every_changed_activity(stack: Harness) -> None:
-    """p.21: "if there are any activities with changes, all activity check boxes will
-    be marked", and Merge Changes writes them into the source project."""
+    """p.22 of 61: "By default, if there are any activities with changes, all activity
+    check boxes will be marked" (corpus 15508-15509, sheet footer `Page 22 of 61`
+    at 15554), and Merge Changes writes them into the source project."""
 
     session_id, reflection_id = _edited(stack)
     result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
@@ -881,6 +885,66 @@ def test_the_xer_backup_and_reflection_removal_options_are_refused(stack: Harnes
     assert _activity(stack, SOURCE, "A100").duration_value == Decimal("10")
 
 
+def test_the_post_merge_instruction_cites_printed_p23_and_carries_a_key(stack: Harness) -> None:
+    """G57535-02 printed p.23 of 61, the first Note under "Merge the changes".
+
+    "We suggest opening and scheduling the source project after merging changes into
+    it" (corpus 15576-15577, sheet footer `Page 23 of 61` at 15610). Two things are
+    pinned because the interface needs both: the sentence names the page it comes from
+    -- it cited p.22 until this was measured, and p.22's body is the After-merging
+    check boxes (15540-15547, footer at 15554) -- and it arrives beside a stable id,
+    so a Persian operator reads the advice instead of the journalled English.
+    """
+
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+
+    preview = service.merge(session_id, reflection_id, dry_run=True, now=stack.clock())
+    applied = service.merge(
+        session_id, reflection_id, run_id=preview["run_id"], now=stack.clock()
+    )
+
+    assert preview["next_action_keys"] == ["open_and_schedule_source"], preview
+    assert applied["next_action_keys"] == ["open_and_schedule_source"], applied
+    for label, result in (("preview", preview), ("apply", applied)):
+        sentences = result["next_actions"]
+        keys = result["next_action_keys"]
+        assert len(sentences) == len(keys), (label, sentences, keys)
+        assert sentences[0].startswith("Open and schedule the source project"), (label, sentences)
+        assert "G57535-02 p.23" in sentences[0], (label, sentences)
+        assert all("p.22" not in note for note in sentences), (label, sentences)
+
+    # The journal row keeps the same pair, so the merge log and the answer the operator
+    # was shown cannot drift apart afterwards.
+    logged = service.merge_history(session_id, reflection_id, now=stack.clock())["merges"][0]
+    assert logged["detail"]["next_action_keys"] == applied["next_action_keys"], logged
+    assert logged["detail"]["next_actions"] == applied["next_actions"], logged
+
+
+def test_a_manual_deletion_extends_the_instruction_pair_in_order(stack: Harness) -> None:
+    """The second instruction joins both lists together, or neither.
+
+    p.113's "you will have to manually delete them from the source project" is only an
+    instruction when a merge actually left a record behind. Whether one applies is the
+    service's decision; the interface reads the ids it sends (DEC-014), so the order and
+    the membership of the two lists are the contract.
+    """
+
+    session_id, reflection_id = _edited(stack)
+    _delete_activity(stack, reflection_id, "A110")
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    assert [item["entity_id"] for item in result["manual_deletion_required"]] == ["A110"], result
+    assert result["next_action_keys"] == [
+        "open_and_schedule_source",
+        "delete_listed_records_manually",
+    ], result
+    assert len(result["next_actions"]) == 2, result
+    assert "manually" in result["next_actions"][1], result
+    assert "p.113" in result["next_actions"][1], result
+
+
 def test_a_successful_merge_keeps_the_reflection_and_journals_the_choice(
     stack: Harness,
 ) -> None:
@@ -1039,9 +1103,11 @@ def test_the_journal_reports_what_the_difference_run_did_not_look_at(stack: Harn
 
 
 def test_an_added_activity_gets_a_grid_line_of_its_own(stack: Harness) -> None:
-    """p.113: the Status column can say *Added*. An added activity carries no field
-    differences, so the record itself has to be the line -- and it has to offer the box the
-    plan will honour, because ``mergeRequest`` sends exactly the ids the grid offered."""
+    """p.113: the Status column can say *Added* — “Added: Indicates the field and its
+    corresponding value is present in the reflection, but not in the source project.” An
+    added activity carries no field differences, so the record itself has to be the line --
+    and it has to offer the box the plan will honour, because ``mergeRequest`` sends exactly
+    the ids the grid offered."""
 
     session_id, reflection_id = _edited(stack)
     _added_activity(stack, reflection_id, "A900")
@@ -1134,7 +1200,7 @@ def test_a_row_with_only_hidden_fields_still_has_no_grid_line(stack: Harness) ->
     assert result["scheduling_fields_applied"], result
 
 
-# --------------------------------------------- pp.24-25: the row's right-click
+# ------------------------------------- pp.24-25 (corpus 15651-15687): the row's right-click
 
 
 def _blocker_codes(state: dict) -> list[str]:
@@ -1144,10 +1210,11 @@ def _blocker_codes(state: dict) -> list[str]:
 def test_menu_state_hides_the_merge_entry_for_the_row_shapes_p25_names(
     stack: Harness,
 ) -> None:
-    """p.25 hides *Merge Reflection into Source Project* for a project with no source
-    value, for a source value without a what-if status, and for a what-if status without
-    a source value. Each row shape is answered with its own reason, because a menu that
-    simply shortens itself leaves the operator guessing."""
+    """p.25 hides *Merge Reflection into Source Project* — “Why don't I see the Merge
+    Reflection into Source Project menu option when I right click on a reflection project?” —
+    for a project with no source value, for a source value without a what-if status, and for
+    a what-if status without a source value. Each row shape is answered with its own reason,
+    because a menu that simply shortens itself leaves the operator guessing."""
 
     session_id, reflection_id = _plain_reflection(stack)
     service = _merge_service(stack)
@@ -1264,9 +1331,9 @@ def test_menu_state_disables_the_merge_entry_for_the_authority_rules_p25_names(
 def test_menu_state_names_the_help_rules_this_product_cannot_observe(
     stack: Harness,
 ) -> None:
-    """pp.24-25's band-node, multi-selection and EPS-node halves have no CUBI state to read.
-    They are returned as divergence records citing the clause and the DEC entry, so the
-    clause is visibly accounted for rather than quietly dropped."""
+    """The pp.24-25 (corpus 15653-15675) band-node, multi-selection and EPS-node halves have no
+    CUBI state to read. They are returned as divergence records citing the clause and the DEC
+    entry, so the clause is visibly accounted for rather than quietly dropped."""
 
     session_id, reflection_id = _plain_reflection(stack)
     state = _merge_service(stack).menu_state(session_id, reflection_id, now=stack.clock())
@@ -1284,8 +1351,8 @@ def test_menu_state_names_the_help_rules_this_product_cannot_observe(
     clauses = {item["code"]: item["clause"] for item in state["divergences"]}
     assert clauses["MENU_CREATE_EPS_NODE_SCOPE"].startswith("G57535-02 p.24:")
     assert clauses["MENU_DISABLE_EXCLUSIVE_OPEN"].startswith("G57535-02 p.25:")
-    assert clauses["MENU_HIDE_GROUP_BAND_NODE"].startswith("G57535-02 pp.24-25:")
-    assert clauses["MENU_HIDE_MULTI_PROJECT_SELECTION"].startswith("G57535-02 pp.24-25:")
+    assert clauses["MENU_HIDE_GROUP_BAND_NODE"].startswith("G57535-02 pp.24-25:")  # corpus 15653-15674
+    assert clauses["MENU_HIDE_MULTI_PROJECT_SELECTION"].startswith("G57535-02 pp.24-25:")  # corpus 15654-15675
 
 
 def test_a_failed_merge_writes_prmreflectionmerge_log_and_names_its_location(

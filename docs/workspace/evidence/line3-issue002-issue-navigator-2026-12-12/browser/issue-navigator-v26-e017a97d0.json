@@ -1,0 +1,490 @@
+{
+  "contract": "cubi-issue-navigator-v26.v1",
+  "baseUrl": "http://127.0.0.1:4191",
+  "gitHead": "e017a97d05a3a04089babc8eff9a1fce681a2402",
+  "testedCodeSha": "e017a97d0",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-13T19:23:00.065Z",
+  "projects": [
+    "preview-rps-01",
+    "E2E-NAV-MXM8E1EY"
+  ],
+  "issues": {
+    "linkedIssue": "NAV-LINKED-MXM8E1EY",
+    "resolvedIssue": "NAV-DONE-MXM8E1EY",
+    "foreignIssue": "NAV-OTHER-MXM8E1EY"
+  },
+  "seed": {
+    "activityId": "A100",
+    "wbsId": "WBS-RPS-ROOT"
+  },
+  "scenarios": [
+    {
+      "created": 201,
+      "seed": {
+        "activityId": "A100",
+        "wbsId": "WBS-RPS-ROOT"
+      },
+      "listed": [
+        "CUBI-REF-003",
+        "E2E-NAV-MXM8E1EY",
+        "CUBI-REF-002",
+        "preview-rps-01",
+        "WITNESS-NAV-192242",
+        "CUBI-REF-001",
+        "preview-nse-02"
+      ],
+      "id": "01",
+      "name": "شاهد پروژهٔ دوم را از مسیر رسمی می‌سازد و در هر دو پروژه مسئله ذخیره می‌کند",
+      "status": "pass",
+      "at": "2026-12-13T19:23:40.884Z"
+    },
+    {
+      "rows": [
+        "CUBI-REF-001/CUBI-REF-001-ISS-001",
+        "CUBI-REF-001/CUBI-REF-001-ISS-002",
+        "CUBI-REF-001/CUBI-REF-001-ISS-003",
+        "CUBI-REF-001/CUBI-REF-001-ISS-004",
+        "CUBI-REF-001/CUBI-REF-001-ISS-005",
+        "CUBI-REF-001/CUBI-REF-001-ISS-006",
+        "CUBI-REF-001/CUBI-REF-001-ISS-007",
+        "CUBI-REF-001/CUBI-REF-001-ISS-008",
+        "CUBI-REF-002/CUBI-REF-002-ISS-001",
+        "CUBI-REF-002/CUBI-REF-002-ISS-002",
+        "CUBI-REF-002/CUBI-REF-002-ISS-003",
+        "CUBI-REF-002/CUBI-REF-002-ISS-004",
+        "CUBI-REF-002/CUBI-REF-002-ISS-005",
+        "CUBI-REF-002/CUBI-REF-002-ISS-006",
+        "CUBI-REF-002/CUBI-REF-002-ISS-007",
+        "CUBI-REF-002/CUBI-REF-002-ISS-008",
+        "CUBI-REF-003/CUBI-REF-003-ISS-001",
+        "CUBI-REF-003/CUBI-REF-003-ISS-002",
+        "CUBI-REF-003/CUBI-REF-003-ISS-003",
+        "CUBI-REF-003/CUBI-REF-003-ISS-004",
+        "CUBI-REF-003/CUBI-REF-003-ISS-005",
+        "CUBI-REF-003/CUBI-REF-003-ISS-006",
+        "CUBI-REF-003/CUBI-REF-003-ISS-007",
+        "CUBI-REF-003/CUBI-REF-003-ISS-008",
+        "E2E-NAV-MXM8E1EY/NAV-OTHER-MXM8E1EY",
+        "WITNESS-NAV-192242/NAV-S-OTHER-192242",
+        "preview-rps-01/NAV-LINKED-MXM8E1EY",
+        "preview-rps-01/NAV-S-LINKED-192242"
+      ],
+      "projectCells": [
+        "South Caspian Petrochemical Complex Expansion",
+        "South Caspian Petrochemical Complex Expansion",
+        "South Caspian Petrochemical Complex Expansion",
+        "South Caspian Petrochemical Complex Expansion",
+        "South Caspian Petrochemical Complex Expansion",
+        "South Caspian Petrochemical Complex Expansion",
+        "South Caspian Petrochemical Complex Expansion",
+        "South Caspian Petrochemical Complex Expansion",
+        "Regional Water Treatment & Transmission Program",
+        "Regional Water Treatment & Transmission Program",
+        "Regional Water Treatment & Transmission Program",
+        "Regional Water Treatment & Transmission Program",
+        "Regional Water Treatment & Transmission Program",
+        "Regional Water Treatment & Transmission Program",
+        "Regional Water Treatment & Transmission Program",
+        "Regional Water Treatment & Transmission Program",
+        "Advanced Materials Manufacturing Facility",
+        "Advanced Materials Manufacturing Facility",
+        "Advanced Materials Manufacturing Facility",
+        "Advanced Materials Manufacturing Facility",
+        "Advanced Materials Manufacturing Facility",
+        "Advanced Materials Manufacturing Facility",
+        "Advanced Materials Manufacturing Facility",
+        "Advanced Materials Manufacturing Facility",
+        "Navigator Second Project",
+        "Served Witness Second Project",
+        "Riverside Pump Station Upgrade",
+        "Riverside Pump Station Upgrade"
+      ],
+      "summary": "28 open issues · 7 projects scanned",
+      "read": "http://127.0.0.1:4191/api/p6/issue-navigator",
+      "id": "02",
+      "name": "Tools, Issue Navigator یک پنجره باز می‌کند که مسئله‌های هر دو پروژه را فهرست می‌کند",
+      "status": "pass",
+      "at": "2026-12-13T19:23:42.249Z"
+    },
+    {
+      "defaultRows": [
+        "CUBI-REF-001-ISS-001",
+        "CUBI-REF-001-ISS-002",
+        "CUBI-REF-001-ISS-003",
+        "CUBI-REF-001-ISS-004",
+        "CUBI-REF-001-ISS-005",
+        "CUBI-REF-001-ISS-006",
+        "CUBI-REF-001-ISS-007",
+        "CUBI-REF-001-ISS-008",
+        "CUBI-REF-002-ISS-001",
+        "CUBI-REF-002-ISS-002",
+        "CUBI-REF-002-ISS-003",
+        "CUBI-REF-002-ISS-004",
+        "CUBI-REF-002-ISS-005",
+        "CUBI-REF-002-ISS-006",
+        "CUBI-REF-002-ISS-007",
+        "CUBI-REF-002-ISS-008",
+        "CUBI-REF-003-ISS-001",
+        "CUBI-REF-003-ISS-002",
+        "CUBI-REF-003-ISS-003",
+        "CUBI-REF-003-ISS-004",
+        "CUBI-REF-003-ISS-005",
+        "CUBI-REF-003-ISS-006",
+        "CUBI-REF-003-ISS-007",
+        "CUBI-REF-003-ISS-008",
+        "NAV-OTHER-MXM8E1EY",
+        "NAV-S-OTHER-192242",
+        "NAV-LINKED-MXM8E1EY",
+        "NAV-S-LINKED-192242"
+      ],
+      "allRows": [
+        "CUBI-REF-001-ISS-001",
+        "CUBI-REF-001-ISS-002",
+        "CUBI-REF-001-ISS-003",
+        "CUBI-REF-001-ISS-004",
+        "CUBI-REF-001-ISS-005",
+        "CUBI-REF-001-ISS-006",
+        "CUBI-REF-001-ISS-007",
+        "CUBI-REF-001-ISS-008",
+        "CUBI-REF-002-ISS-001",
+        "CUBI-REF-002-ISS-002",
+        "CUBI-REF-002-ISS-003",
+        "CUBI-REF-002-ISS-004",
+        "CUBI-REF-002-ISS-005",
+        "CUBI-REF-002-ISS-006",
+        "CUBI-REF-002-ISS-007",
+        "CUBI-REF-002-ISS-008",
+        "CUBI-REF-003-ISS-001",
+        "CUBI-REF-003-ISS-002",
+        "CUBI-REF-003-ISS-003",
+        "CUBI-REF-003-ISS-004",
+        "CUBI-REF-003-ISS-005",
+        "CUBI-REF-003-ISS-006",
+        "CUBI-REF-003-ISS-007",
+        "CUBI-REF-003-ISS-008",
+        "NAV-OTHER-MXM8E1EY",
+        "NAV-S-OTHER-192242",
+        "NAV-DONE-MXM8E1EY",
+        "NAV-LINKED-MXM8E1EY",
+        "NAV-S-DONE-192242",
+        "NAV-S-LINKED-192242"
+      ],
+      "read": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all",
+      "summary": "30 issues · 7 projects scanned",
+      "id": "03",
+      "name": "فهرست پیش‌فرض مسئلهٔ حل‌شده را نشان نمی‌دهد و Display Options آن را ظاهر می‌کند",
+      "status": "pass",
+      "at": "2026-12-13T19:23:43.282Z"
+    },
+    {
+      "statusRead": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all&status=resolved",
+      "searchRead": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all&search=NAV-OTHER-MXM8E1EY",
+      "ownerRead": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all&owner=Navigator+Owner+C",
+      "placeholder": "ID, title, description or owner",
+      "id": "04",
+      "name": "پالایه‌های پنجره همان واژه‌نامهٔ دفترچه را کار می‌کنند و پیوسته‌اند",
+      "status": "pass",
+      "at": "2026-12-13T19:23:49.638Z"
+    },
+    {
+      "scopedSummary": [
+        "CUBI-REF-001",
+        "CUBI-REF-001",
+        "CUBI-REF-001",
+        "CUBI-REF-001",
+        "CUBI-REF-001",
+        "CUBI-REF-001",
+        "CUBI-REF-001",
+        "CUBI-REF-001",
+        "CUBI-REF-002",
+        "CUBI-REF-002",
+        "CUBI-REF-002",
+        "CUBI-REF-002",
+        "CUBI-REF-002",
+        "CUBI-REF-002",
+        "CUBI-REF-002",
+        "CUBI-REF-002",
+        "CUBI-REF-003",
+        "CUBI-REF-003",
+        "CUBI-REF-003",
+        "CUBI-REF-003",
+        "CUBI-REF-003",
+        "CUBI-REF-003",
+        "CUBI-REF-003",
+        "CUBI-REF-003",
+        "E2E-NAV-MXM8E1EY",
+        "WITNESS-NAV-192242",
+        "preview-rps-01",
+        "preview-rps-01",
+        "preview-rps-01",
+        "preview-rps-01"
+      ],
+      "read": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all&project=preview-rps-01",
+      "id": "05",
+      "name": "سوییچ «فقط همین پروژه» دامنهٔ خواندن را به یک پروژه کم می‌کند",
+      "status": "pass",
+      "at": "2026-12-13T19:23:51.387Z"
+    },
+    {
+      "armed": {
+        "issues": {
+          "present": true,
+          "disabled": false,
+          "title": "Open this issue in its issues view"
+        },
+        "activities": {
+          "present": true,
+          "disabled": true,
+          "title": "The selected issue has no link for this view."
+        },
+        "wbs": {
+          "present": true,
+          "disabled": true,
+          "title": "The selected issue has no link for this view."
+        }
+      },
+      "id": "06",
+      "name": "دکمه‌های مقصد فقط برای ردیفی فعال‌اند که پیوندش را خودِ مسئله دارد",
+      "status": "pass",
+      "at": "2026-12-13T19:23:52.680Z"
+    },
+    {
+      "activeMenu": "schedule",
+      "selected": "A100",
+      "focused": true,
+      "count": 1,
+      "id": "07",
+      "name": "پرش به Activities همان فعالیت را در پنجرهٔ فعالیت‌ها انتخاب و متمرکز می‌کند",
+      "status": "pass",
+      "at": "2026-12-13T19:23:55.426Z"
+    },
+    {
+      "activeMenu": "wbs",
+      "selected": "WBS-RPS-ROOT",
+      "count": 4,
+      "id": "08",
+      "name": "پرش به WBS گرهٔ متصل همان مسئله را در پنجرهٔ ساختار شکست انتخاب می‌کند",
+      "status": "pass",
+      "at": "2026-12-13T19:24:00.211Z"
+    },
+    {
+      "activeMenu": "issues",
+      "activeTab": "E2E-NAV-MXM8E1EY",
+      "selected": true,
+      "caption": "NAV-OTHER-MXM8E1EY",
+      "rowCount": 1,
+      "status": "pass",
+      "id": "09",
+      "name": "پرش از پروژه‌ای دیگر همان پروژه را باز می‌کند و روی خودِ مسئله می‌نشیند",
+      "at": "2026-12-13T19:24:12.265Z"
+    },
+    {
+      "rows": 28,
+      "heading": "Issue Navigator",
+      "projects": [
+        "CUBI-REF-001",
+        "CUBI-REF-002",
+        "CUBI-REF-003",
+        "E2E-NAV-MXM8E1EY",
+        "WITNESS-NAV-192242",
+        "preview-rps-01"
+      ],
+      "id": "10",
+      "name": "میان‌بر Alt+T سپس I همان پنجره را باز می‌کند و بستن هیچ قابی باقی نمی‌گذارد",
+      "status": "pass",
+      "at": "2026-12-13T19:24:16.013Z"
+    },
+    {
+      "x": 360,
+      "y": 72.140625,
+      "width": 560,
+      "height": 575.703125,
+      "id": "11",
+      "name": "پنجره در 1280×720 بدون سرریز از قاب مرورگر چیدمان می‌شود",
+      "status": "pass",
+      "at": "2026-12-13T19:24:20.913Z"
+    },
+    {
+      "listed": [
+        "CUBI-REF-003",
+        "E2E-NAV-MXM8E1EY",
+        "CUBI-REF-002",
+        "preview-rps-01",
+        "WITNESS-NAV-192242",
+        "CUBI-REF-001",
+        "preview-nse-02"
+      ],
+      "scanned": 7,
+      "rows": 30,
+      "skipped": [
+        {
+          "project_id": "NAVIGATOR-NOT-A-PROJECT",
+          "error": "PROJECT_NOT_VISIBLE"
+        }
+      ],
+      "badCode": "INVALID_STATUS_FILTER",
+      "truncated": {
+        "count": 1,
+        "flag": true,
+        "limit": 1
+      },
+      "id": "12",
+      "name": "خواندن تجمیعی دقیقاً همان پروژه‌های فهرستِ خودِ نشست را اسکن می‌کند",
+      "status": "pass",
+      "at": "2026-12-13T19:24:23.650Z"
+    },
+    {
+      "visible": [
+        "CUBI-REF-003",
+        "E2E-NAV-MXM8E1EY",
+        "CUBI-REF-002",
+        "preview-rps-01",
+        "WITNESS-NAV-192242",
+        "CUBI-REF-001",
+        "preview-nse-02"
+      ],
+      "scanned": 7,
+      "rows": 28,
+      "controls": [
+        "input:toggle-all-state",
+        "select:change-scope",
+        "select",
+        "select",
+        "select",
+        "input",
+        "input",
+        "button:reload",
+        "button",
+        "button",
+        "button",
+        "button:close-dialog"
+      ],
+      "id": "13",
+      "name": "یک بازبین هم پنجره را باز می‌کند؛ مسیر خواندن فقط‌خواندنی است",
+      "status": "pass",
+      "at": "2026-12-13T19:24:39.645Z"
+    }
+  ],
+  "screenshots": [
+    "01-two-projects-open.png",
+    "02-navigator-two-projects.png",
+    "03-display-resolved-and-closed.png",
+    "04-navigator-filters.png",
+    "05-current-project-only.png",
+    "06-armed-row-commands.png",
+    "07-jump-to-activities.png",
+    "08-jump-to-wbs.png",
+    "09-cross-project-jump-lands.png",
+    "10-accelerator-open.png",
+    "11-navigator-1280x720.png",
+    "13-viewer-navigator.png"
+  ],
+  "navigatorRequests": [
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all&status=resolved",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all&search=NAV-OTHER-MXM8E1EY",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all&search=NAVNOTE-MXM8E1EY",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all&owner=Navigator+Owner+C",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all&priority=critical",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all&project=preview-rps-01",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?project=NAVIGATOR-NOT-A-PROJECT",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?status=done",
+      "status": 400
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all&limit=1",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator?state=all",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4191/api/p6/issue-navigator",
+      "status": 200
+    }
+  ],
+  "dialogs": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-13T19:24:39.645Z"
+}

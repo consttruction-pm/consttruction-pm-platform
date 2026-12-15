@@ -1,0 +1,21 @@
+poll 17:47:42 incomplete=8 8
+poll 17:48:53 incomplete=4 8
+poll 17:50:09 incomplete=4 8
+poll 17:51:14 incomplete=3 8
+poll 17:52:17 incomplete=3 8
+poll 17:53:19 incomplete=3 8
+poll 17:54:27 incomplete=3 8
+poll 17:55:31 incomplete=3 8
+poll 17:56:37 incomplete=2 8
+poll 17:57:44 incomplete=2 8
+poll 17:58:52 incomplete=1 8
+poll 18:00:05 incomplete=0 8
+typecheck (apps/web)               completed success
+typecheck (apps/mobile)            completed success
+typecheck (apps/client-sync)       completed success
+typecheck (apps/desktop)           completed success
+test (3.12)                        completed success
+test (3.11)                        completed success
+test (3.13)                        completed success
+web                                completed success
+ALL-DONE 18:00:07
