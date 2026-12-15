@@ -254,6 +254,32 @@ reads.
   dashboards stay refused because the actual report pipeline does not render
   them, which the boundary explicitly allows.
 
+### `log_field_event` — `field.log_event`
+
+- Canonical services: `FieldOperationAPI` over `FieldOperationService` and the
+  new durable `SQLiteFieldOperationRepository` (the in-memory repository proved
+  the contract; this one persists the same records and the same append-only
+  idempotency/audit trail); code paths
+  `src/construction_pm/ai_action_field_tools.py`,
+  `src/construction_pm/field_operations.py`, `src/construction_pm/field_operations_api.py`.
+- Status: `WIRED_WRITE` in both the preview and production compositions. The
+  named event kinds map onto the service's real enum (equipment breakdown →
+  `issue`, safety observation → `safety`, NCR → `quality`, daily report →
+  `daily_log`, plus `observation`, `inspection`, `punch`, `photo`); any other
+  kind is refused with the supported list. The event type, the project scope,
+  the timezone-aware date and a non-empty evidence payload are validated before
+  a proposal exists; the write waits for human approval and the stored record is
+  read back in the same execution.
+- Tests: `tests/test_ai_action_field_tools.py` — **4 passed** (registry contract
+  and the supported kind list, the four refusals, the SQLite
+  persist/read-back/idempotency round trip, and the full assistant journey
+  propose → approval → execution → read-back with a fresh-connection durability
+  check). Focused AI-line regression **359 passed, 44 skipped, 0 failed**;
+  adjacent registry/contracts/field-service suites **37 passed**.
+- Remaining gap: the field-assurance workflow layer (templates, inspection
+  execution) is not exposed as tools yet; the event payload is free-form
+  evidence and per-type schemas are a future refinement, not a refusal today.
+
 **Blockers and next dependency:** conversational turns need the provider key
 (`CUBI_AI_ENABLED`) — the deterministic command path runs every tool without
 it. Production/MCP wiring of the scenario service is #1989's integration.
