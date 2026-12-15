@@ -2267,44 +2267,55 @@ with the same cause and owner named.
   appear (`f5OpenSeen`, `f5OpenIndex`) - turning an assumption into a measured F5 claim - drains again, and only
   then snapshots. Run 12 passed with `focusAttempts` 1 / `focusMs` 2 ms / `f5OpenIndex` 3, so neither repair was
   a way to talk a red assertion into green.
-- **Browser witness run 12 - the final head** (`docs/workspace/evidence/activity-shortcuts-v26-2026-12-15/`,
+- **Browser witness run 13 - the final head, clean tree** (`docs/workspace/evidence/activity-shortcuts-v26-2026-12-15/`,
   contract `cubi-activity-shortcuts-v26.v1`, `gitHead` = `testedCodeSha` =
-  `a8972a85168861dd73a0b2bdbe3f9b7228597400`, captured 2026-12-15T06:11:12.613Z, 9 scenarios / 9 pass / 0 fail,
-  0 exceptions, 0 console errors, 0 API failures, 8 frames): 01 lists 28 rows with 7 unavailable each carrying a
-  reason and 14 carrying a Help topic; 02 narrows to 1 row and clearing restores 28; **02b** - the CB-35
-  assertion - clicked the app's own `toolbar.refresh` control while "save" was typed and the rebuilt dialogue
-  still held the query (`rowsBeforeRepaint` 28 -> `rowsAfterRepaint` 1, `hiddenAfterRepaint` 27,
-  `caretRestored` 4, `repaintAfterMs` 1619, `attempts` 1), then Close-and-reopen retired it (`reopenedRows` 28,
-  `reopenedHidden` 0); 03 Ctrl+A selects 14 activities and Ctrl+S appends a layout revision; 04 F5 re-read
-  settles (`f5SettledMs` 918, `f5Writes` 4, `f5OpenSeen` true) and Insert focuses `activity_id` among 14
-  activities having issued no write; 03 Ctrl+A selects 14 activities and Ctrl+S appends layout revision 31→32;
-  05 a captured chord (`Ctrl+Alt+K`, `reboundAttempts` 1) survives reload and Reset restores `—`; 06 a duplicate
-  and an unusable chord are refused and never stored; 07 fa/RTL 1280x720 and en/LTR 1920x1080 both render all
-  28 rows; 08 is the run-wide cleanliness assertion.
-- **Gates on the final head `a8972a851`** (main `c4c69644c` merged in, so #2471's CB-34 landing is inside the
-  measured tree; the branch tip before that merge was `ed2127bd4`): `npm test` exit 0 - `tsc -p
-  tsconfig.test.json` clean (0 `error TS` lines), `tsx --test src/*.test.ts` **2271 tests / 2271 pass / 0 fail**
-  (190 s), `node --test preview-server.test.mjs` 16 / 16 / 0 (0.8 s), `node --test
-  e2e/harness-selectors.test.mjs` 2 / 2 / 0 (3.1 s). Free physical memory read 1 140 MB when the gate started;
-  the run is recorded with that number rather than withheld for a tidier one. `scan-shortcut-catalogue.mjs
-  --check` reports "CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.", `build-help-coverage-matrix.mjs
-  --check` reports "coverage ledger matches its inputs: 974 Help topics.", `build-toolbar-parity.mjs --check`
-  reports "toolbar parity matches the register: 139 Help rows, 139 verdicts." No `.py` file is in the diff, so
-  the Python suites carry from main `c4c69644c` under the file-intersection rule.
-- **Bundle gate on the final tree** (build at 09:30:29+03:30, five minutes after the merge commit, then content
-  read from disk *and* from the served document): `dist/web/src/main.bundle.js` 5 467 935 bytes, sha256 prefix
-  `952ab384b1565119be20c773`, byte-identical to what `127.0.0.1:4235/dist/web/src/main.bundle.js` serves;
-  `clearShortcutSearch` 2/2, `recordShortcutSearch` 2/2, `shortcutSearchByHost` 6/6 (disk/served), and CB-34's
-  removal is still in that same bundle (`id: "enterprise.currencies"` 0 occurrences on disk).
+  `b20b1b475f4810bb83fc51e7b73ebfe5da642634`, captured 2026-12-15T06:51:34.927Z with `git status --porcelain`
+  empty, 9 scenarios / 9 pass / 0 fail, 0 exceptions, 0 console errors, 0 API failures, 8 frames, and 5
+  page-issued writes in the whole run - four project-open and one activity layout save): 01 lists 28 rows with 7
+  unavailable each carrying a reason and 14 carrying a Help topic; 02 narrows to 1 row and clearing restores 28;
+  **02b** - the CB-35 assertion - clicked the app's own `toolbar.refresh` control while "save" was typed and the
+  rebuilt dialogue still held the query (`rowsBeforeRepaint` 28 -> `rowsAfterRepaint` 1, `hiddenAfterRepaint` 27,
+  `caretRestored` 4, `repaintAfterMs` 8310, `attempts` 1), then Close-and-reopen retired it (`reopenedRows` 28,
+  `reopenedHidden` 0); 03 Ctrl+A selects 14 activities and Ctrl+S appends layout revision 32->33; 04 F5 re-read
+  settles (`f5SettledMs` 841, `f5Writes` 3, `f5OpenSeen` true, `f5OpenIndex` 3) and Insert focuses `activity_id`
+  among 14 activities having issued no write (`focusAttempts` 1, `focusMs` 52); 05 a captured chord
+  (`Ctrl+Alt+K`, `reboundAttempts` 1) survives reload and Reset restores `—`; 06 a duplicate and an unusable
+  chord are refused and never stored; 07 fa/RTL 1280x720 and en/LTR 1920x1080 both render all 28 rows; 08 is the
+  run-wide cleanliness assertion. `repaintAfterMs` is printed because it varies a lot between runs on this host
+  (1 619 ms on run 12, 8 310 ms here): it is the drain plus the 250 ms x 20 replace poll, both of which are
+  bounded well above what the run used, so a slow number is host load, not a looser assertion.
+- **Gates on the final head `b20b1b475`** (main `0b5f12e86` merged in, i.e. #2469's SC-30 landing is inside the
+  measured tree on top of #2471's CB-34 landing): `npm test` - `tsc -p tsconfig.test.json` clean (0 `error TS`
+  lines), `tsx --test src/*.test.ts` **2271 tests / 2271 pass / 0 fail** (154 s), `node --test
+  preview-server.test.mjs` 16 / 16 / 0 (1.8 s), `node --test e2e/harness-selectors.test.mjs` 2 / 2 / 0 (2.8 s).
+  The web total stays 2271 because SC-30 rewrote assertions inside existing scenario tests rather than adding
+  `test(` blocks - checked by diffing the two scenario test files across the merge. Free physical memory read
+  1 186 MB when the gate started and 1 159 MB when the witness did; both are reported with those numbers
+  instead of being withheld for a tidier one. `scan-shortcut-catalogue.mjs --check` reports "CHECK OK: 26
+  shortcut rows match DESKTOP_SHORTCUTS.", `build-help-coverage-matrix.mjs --check` reports "coverage ledger
+  matches its inputs: 974 Help topics.", `build-toolbar-parity.mjs --check` reports "toolbar parity matches the
+  register: 139 Help rows, 139 verdicts." - all three re-run *after* the register row below was rewritten, so
+  the totals are the tree's own and not the pre-edit ones.
+- **What carries, and by what proof**: this branch touches no `.py` file, and `src/construction_pm` is tree
+  object `57ac29dcc51b14e85edce4dedb366dc0894f5def` and `tests` is `21023c9e75dde627efa606052471c5c7c8f9bea3` on
+  both `b20b1b475` and main `0b5f12e86`. The Python matrix therefore carries from main by object identity rather
+  than by re-running it here. The web matrix could not carry (main changed `apps/web/src/scenario-api.ts`,
+  `scenario-merge-dialog.ts` and two test files) so it was re-run, and the witness was re-run on the merged tree
+  rather than argued across it.
+- **Bundle gate on the final tree** (build finished 2026-12-15T06:43:53Z, seven minutes before the witness
+  launched, then content read from disk *and* from the served document): `dist/web/src/main.bundle.js`
+  5 468 189 bytes, sha256 prefix `9413ab9fe60054107ab3d3d3`, byte-identical to what
+  `127.0.0.1:4235/dist/web/src/main.bundle.js` serves; `clearShortcutSearch` 2/2, `recordShortcutSearch` 2/2,
+  `shortcutSearchByHost` 6/6 (disk/served), and CB-34's removal is still in that same bundle
+  (`id: "enterprise.currencies"` 0 on disk and 0 served, `id: "admin.currencies"` 1/1).
   `apps/web/public/styles.css` 544 028 bytes, sha256 prefix `87835a4ab53ef21dbb7f399f`, byte-identical to the
-  served `/styles.css` - the hash moved from the run-8 value because main's #2459 RTL work is now inside the
-  tree, which is why the gate compares bytes rather than trusting an mtime.
-- **Which head the witness actually ran against, stated instead of glossed**: the artifact records
-  `gitHead` = `testedCodeSha` = `a8972a851`, the merge commit that was checked out while the two scenario-04
-  repairs above were still uncommitted. The product code is identical between that head and the branch tip:
-  `apps/web/src` is tree object `5d9349276ed0d9eb3dfa9946bc3438c8048ce449` on both, and `git diff --name-only`
-  between them returns only `apps/web/e2e/`, `docs/` and the evidence directory - nothing the browser loads.
-  So the run measured the code this branch ships, and the instrument that measured it is committed beside it.
+  served `/styles.css` - the bundle grew 254 bytes and its hash moved because main's SC-30 web work is now
+  inside the tree, which is exactly why the gate compares bytes rather than trusting an mtime.
+- **Provenance, tightened rather than explained away**: run 12 had been measured on `a8972a851` with the two
+  scenario-04 repairs still uncommitted, which forced an `apps/web/src` tree-identity argument (`5d9349276e…` on
+  both sides) to show the run measured the shipped code. That argument is no longer needed: the branch merged
+  main again, `npm run build` re-ran against it, and run 13 measured `b20b1b475` with an empty
+  `git status --porcelain`, so `gitHead`, `testedCodeSha` and the PR head are one commit.
 - **Register row refreshed instead of left drifting**: `activity-shortcuts-v26` in
   `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` still described the 2026-12-02 spec re-run at head
   `c6a2098` (`passed` 1, `scenarios` "1+1-2", evidence "spec re-run (isolated runtime)"), so anyone reading the
