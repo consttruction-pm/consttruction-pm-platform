@@ -370,6 +370,23 @@ async function openDictionaryWindow(page, commandId, name) {
 }
 
 /**
+ * The press census the report carries. A green run where every window opened on the
+ * first press is a different statement from a green run that needed a retry, and the
+ * reader cannot tell them apart unless the artifact says so - the retry loop above is
+ * otherwise invisible on success. `clicks` is what the capture-phase sensor saw reach
+ * the document for that press, so `clicks: 0, windowOpen: false` names a press that
+ * never landed on the row rather than a product refusal.
+ */
+function attemptCensus(opened) {
+  return opened.attempts.map((attempt) => ({
+    attempt: attempt.attempt,
+    clicks: attempt.clicks.length,
+    windowOpen: attempt.windowOpen,
+    openDialogs: attempt.openDialogs,
+  }));
+}
+
+/**
  * Type into a field with real key events, falling back to a value set only if the
  * keystroke path did not produce the text - and recording which one was used, so the
  * evidence never claims a typed entry it did not make. The field is emptied first
@@ -567,7 +584,7 @@ async function main() {
       }
       assert(state.buttons.length === 2 && state.buttons.every((button) => !button.disabled), `create controls are not usable: ${JSON.stringify(state.buttons)}`);
       await capture(page, "02-resource-codes-opened");
-      return { serverAreaRows: seeded.map((code) => code.id), domRows: state.rows.map((row) => row.id), empty: state.empty, press: opened.geo };
+      return { serverAreaRows: seeded.map((code) => code.id), domRows: state.rows.map((row) => row.id), empty: state.empty, openAttempts: attemptCensus(opened) };
     });
 
     await scenario("03", "typing a code and pressing Add stores a RESOURCE-area row the server then answers", async () => {
@@ -607,7 +624,7 @@ async function main() {
       await page.reload("#cp-activity-grid tbody tr[data-activity-id]", "workspace after reload");
       await sleep(1200);
       await pinWorkspaceLanguage(page, "en");
-      await openDictionaryWindow(page, "dict.resource-codes", RES);
+      const opened = await openDictionaryWindow(page, "dict.resource-codes", RES);
       const state = await dialogState(page, RES);
       assert(state.open, "the window did not reopen after the reload");
       assert(state.rows.some((row) => row.id === RES_CODE), `after reload the window lists ${JSON.stringify(state.rows?.map((row) => row.id))}`);
@@ -618,12 +635,12 @@ async function main() {
       const server = await serverCodes(page);
       assert((server.codes ?? []).some((code) => code.id === RES_CODE), "the project service lost the row across the reload");
       await capture(page, "04-resource-code-after-reload");
-      return { domRows: state.rows.map((row) => row.id), serverRows: (server.codes ?? []).map((code) => code.id) };
+      return { domRows: state.rows.map((row) => row.id), serverRows: (server.codes ?? []).map((code) => code.id), openAttempts: attemptCensus(opened) };
     });
 
     await scenario("05", "Project Codes lists its own area only and stores its own row", async () => {
       await closeDictionaryWindow(page, RES);
-      await openDictionaryWindow(page, "dict.project-codes", PRJ);
+      const opened = await openDictionaryWindow(page, "dict.project-codes", PRJ);
       const state = await dialogState(page, PRJ);
       assert(state.area === "PROJECT", `hidden area is ${JSON.stringify(state.area)}`);
       assert(!state.rows.some((row) => row.id === RES_CODE), `the project window lists the resource row: ${JSON.stringify(state.rows.map((row) => row.id))}`);
@@ -649,12 +666,12 @@ async function main() {
       const newWrites = dictionaryWrites(apiWrites.slice(writesBefore));
       assert(newWrites.length === 1, `project create issued ${JSON.stringify(newWrites)}`);
       await capture(page, "05-project-code-stored");
-      return { domRows: after.rows.map((row) => row.id), stored, activityRows: activityAfter, writes: newWrites };
+      return { domRows: after.rows.map((row) => row.id), stored, activityRows: activityAfter, writes: newWrites, openAttempts: attemptCensus(opened) };
     });
 
     await scenario("06", "the other window's id is refused across areas without a request", async () => {
       await closeDictionaryWindow(page, PRJ);
-      await openDictionaryWindow(page, "dict.resource-codes", RES);
+      const opened = await openDictionaryWindow(page, "dict.resource-codes", RES);
       const writesBefore = apiWrites.length;
       await typeInto(page, resDialog, "codeId", PRJ_CODE);
       await typeInto(page, resDialog, "name", "Second attempt");
@@ -671,7 +688,7 @@ async function main() {
       const stillAlone = (server.codes ?? []).filter((code) => code.id === PRJ_CODE);
       assert(stillAlone.length === 1 && /^project$/i.test(stillAlone[0].area), `the duplicate changed the stored row: ${JSON.stringify(stillAlone)}`);
       await capture(page, "06-cross-area-refusal");
-      return { refusal: state.refusal, fields: state.fields, writes: dictionaryWrites(apiWrites.slice(writesBefore)), kept: stillAlone };
+      return { refusal: state.refusal, fields: state.fields, writes: dictionaryWrites(apiWrites.slice(writesBefore)), kept: stillAlone, openAttempts: attemptCensus(opened) };
     });
 
     await scenario("07", "a same-area duplicate and a case-only value pair are refused by name", async () => {
@@ -740,7 +757,7 @@ async function main() {
       const resource = faCensus.buttons.find((row) => row.id === "dict.resource-codes");
       assert(resource && !resource.disabled, `fa rail greyed the row again: ${JSON.stringify(resource)}`);
       assert(/کدهای منابع/.test(resource.label + " " + resource.title), `fa row label is ${JSON.stringify(resource)}`);
-      await openDictionaryWindow(page, "dict.resource-codes", RES);
+      const opened = await openDictionaryWindow(page, "dict.resource-codes", RES);
       const state = await dialogState(page, RES);
       assert(state.open, "the fa window did not open");
       assert(state.locale === "fa", `dialog locale attribute is ${JSON.stringify(state.locale)}`);
@@ -751,7 +768,7 @@ async function main() {
       assert(!state.denialText, "the fa window carries an unavailability sentence");
       assert(faCensus.lang === "fa", `document lang is ${JSON.stringify(faCensus.lang)}`);
       await capture(page, "10-resource-codes-fa-rtl");
-      return { heading: state.heading, rows: state.rows.map((row) => row.id), lang: faCensus.lang, direction: faCensus.direction, notice: state.notice.slice(0, 80) };
+      return { heading: state.heading, rows: state.rows.map((row) => row.id), lang: faCensus.lang, direction: faCensus.direction, notice: state.notice.slice(0, 80), openAttempts: attemptCensus(opened) };
     });
 
     await scenario("11", "the run leaves no exception, console error or 5xx, and writes only the two creates", async () => {
