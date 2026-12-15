@@ -1874,3 +1874,79 @@ range form (`p.19-20`, `p.21-22`, `p.112-114`) that the shipped rule already saw
 and other booklets and belong to the booklet-identification unit, not here. And it does not teach the rule which
 booklet a `G#####-##` id names; the 19th site is precisely the evidence that it should, and that rule change is the
 next unit's scope.
+
+### SC-29 — a `G#####-##` id names a sheet, and a bare page number has two readings (tooling, 2026-12-15)
+
+**The question SC-28 left open.** Its 19th site, `tests/e2e_baseline_inactivation_witness.py:11`, reads
+`G57530-01 §5 pp.43-51`, and the measurement that closed that unit showed the Administration corpus printing no footer
+above 25. From the shipped rule's point of view that is a citation to a page that does not exist, so SC-28 recorded two
+owner options: extend the extraction, or rewrite the witness line. Both were priced against a false premise — that
+`pp.43-51` was meant as a footer range. It is not. `docs/reference/help/administration-v26/pages.txt` is one PDF
+extracted with `pdftotext -layout`, 84 chunks separated by `\f`, whose embedded booklets restart `Page N of M` every few
+pages; a bare number in an audit row can therefore be a **printed footer page** or a **position in the file**, and the
+Administration guide is cited the second way because its footers stop at 25 while its chapters run to 84.
+
+**What the committed bytes say (`register-docs.txt`, `census-booklets.txt`).** Six corpora, each naming exactly one
+Oracle document id in its own running foot: `G57530-01` = administration-v26, 84 PDF pages, footer series
+[1, 2, 3, 4, 5, 7, 9, 21, 25], largest printed page 25; `G57535-02` = engineering-v26, 815 pages, 15 series
+[3, 5, 6, 16, 18, 28, 31, 48, 49, 61, 66, 68, 79, 93, 187]; `G57533-01` = licensing-v26, 16; `G57532-01` =
+reporting-guide-v26, 47; `G57529-01` = user-guide-v26, 266; `G57536-01` = visualizer-help-v26, 77 with series reaching
+38. The derived page counts equal the counts `docs/workspace/reference/v26-source-register.md` declares for the five
+documents that row-set covers; licensing is indexed from its bytes and is absent from that table, which the test says
+out loud instead of leaving the loop looking complete.
+
+**The 19th site resolves, and it resolves to a span the guide's own bookmarks state.** `tools/help_booklets.py check
+"G57530-01 §5 pp.43-51"` returns administration-v26, both endpoints `pdf-position`, chapter 5 span `(43, 51)` taken
+from `outline.json` depth-0 entries, and `section_matches True`. The planted rejections prove the check bites: the same
+claim written `pp.44-52` or `pp.42-44` is still inside the file but no longer inside the chapter, and returns False;
+`pp.43-50` returns True because quoting part of a chapter is normal and the tool is not a style judge. `page 68` of the
+same document prints `Add Projects`, which the Engineering page 68 does not — the address is real, it just belongs to
+another document. So neither of SC-28's two options is needed for this row, and this unit edits nothing in that witness
+file: the citation was correct, the judge had no way to ask which sheet it meant.
+
+**The identification rule and the plural-cite population (`inventory-booklet-cites.txt`).** Of the in-scope code files,
+37 lines cite a page range. Fourteen start above page 61 — the length of the scenario booklet — and those fourteen are
+exactly the fourteen whose endpoints only the 187-page reference region prints; the two sets are equal, and the test
+asserts the equality rather than the count. The remaining 23 ranges are ambiguous by the sheet's own evidence (`p.19-20`
+is printed by four booklets), and `pair_booklet` returns None for them: a rule that picked one would convert an unread
+citation into a confidently wrong one. The same probe classifies the two readings for every cited page with eight
+planted controls, including `G57530-01 p.900` (unresolvable), `G57535-02 p.815` (pdf-position), `G57536-01 p.40`
+(pdf-position) and an unregistered `G99999-99` that the register must not know.
+
+**What scoping alone does not buy (`measure-booklet-rule.txt`, VERDICT PASS).** Replacing only the checker's hint
+function with the inferred booklet — explicit `of NNN` still wins, inference fills a gap, ambiguity refuses — scopes
+92 previously unscoped rows across 509, with the row population unchanged (509 → 509, matched by file, range and
+occurrence order) and the planted duplicated sentence moving `AMBIGUOUS` → `DISAGREE` as hint goes None → 187. It moves
+**zero** verdicts in the tree, and code-scope blind citations stay 268 → 268. That negative result is the reason this
+unit ships knowledge and a gate rather than a checker change: what the remaining blind rows lack is a quotation, not a
+booklet, and rewriting the calibrated rule to re-scope rows that then fail for the same reason would trade a measured
+baseline for an unmeasured one.
+
+**The gate (`pytest-help-booklet-register.txt`: 26 passed, 43.57 s).** `tests/test_help_booklet_register.py` pins the
+six-way id mapping, the derived page counts against the source register, both readings including the cases the audit
+needs, chapter spans with their planted rejections, the unique-versus-ambiguous refusal, and the two facts the fix-log
+rests on: that the fourteen beyond-61 ranges and the fourteen 187-only ranges are the same rows, and that the register
+and SC-22's checker count the same population — 34 files, 509 citations, 81 skipped code-span mentions — asserted
+against the checker's own `scan()` on this tree rather than against a quoted number, so the parity holds whatever the
+census happens to be today. Selection parity is checked both
+ways with a planted scratch tree, the untouched-checker claim is `git hash-object` against `HEAD:` with a planted byte
+proving the comparison can fail, and `--doc G57530-01` is driven through the real `tools/help_pdf_lookup.py`, which
+also gained the UTF-8 stdout reconfiguration its page printer needed to survive an RTL sheet at all.
+
+**Scoping citations by what the file declares.** 85 in-scope lines carry a document id; 415 more cite a page and name
+no document, and they inherit the id their own file prints most often rather than the Engineering default. That is what
+makes `tests/e2e_baseline_inactivation_witness.py:12` and `:189` — `§8 p.61`, no id on the line, `G57530-01` declared on
+line 11 — administration cites whose chapter 8 span is `(58, 78)`, instead of broken Engineering cites against a span of
+`(372, 402)`. The guard is tested in both directions: a synthetic line with no document claim is placed for its page but
+its section is left unjudged, which is the correct handling for `src/construction_pm/scenario_merge.py:2130`, whose
+`CMP-01 §29` names an internal register section and not a Help chapter at all.
+
+**Alignment and limits.** The branch carries main at `055cb5e43` (#2461 CB-32, #2446 DOC-002, #2463, #2464 exchange
+workbook); main's delta put 7 new in-scope e2e files into the selection and the shipped census still reads 509 rows with
+76 skipped mentions on the tree before this row and 81 after it, citations staying 509 throughout — the three added
+mentions are this row's own backticked tokens, including the two `p.NNN` forms above 400 that the shipped range filter
+drops from judging but still counts as skipped, which is what the parity test now measures on every run. This unit changes no behaviour, no
+expectation and no committed checker: `tools/help_booklets.py`, one wiring change and one stdout fix in
+`tools/help_pdf_lookup.py`, a test, and this row. It does not close the 268 blind citations, does not re-open SC-28's
+merged anchors, and does not extend any corpus extraction — the administration guide's footers stop at 25 and that stays
+line 3's business, not a defect this register hides.
