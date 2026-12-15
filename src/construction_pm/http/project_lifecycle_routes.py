@@ -10021,6 +10021,7 @@ class ProjectLifecycleHttpRoutes:
                     project_id=context.project_id,
                     project_revision_id=str(context.revision),
                     roles=session.roles,
+                    session_id=session.session_id,
                 )
                 if expected_revision != context.revision:
                     self._ai_action_runtime.record_request_event(
@@ -10131,6 +10132,7 @@ class ProjectLifecycleHttpRoutes:
                         project_id=context.project_id,
                         project_revision_id=str(context.revision),
                         roles=session.roles,
+                        session_id=session.session_id,
                     )
                     if read_operation == "list":
                         records = self._ai_action_runtime.list_proposals(runtime_context)
@@ -10202,6 +10204,7 @@ class ProjectLifecycleHttpRoutes:
                     project_id=context.project_id,
                     project_revision_id=str(context.revision),
                     roles=session.roles,
+                    session_id=session.session_id,
                 )
                 if expected_revision != context.revision:
                     self._ai_action_runtime.record_request_event(

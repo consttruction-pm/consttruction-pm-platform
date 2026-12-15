@@ -36,6 +36,11 @@ class AIActionRuntimeContext:
     # Engineering policy treats "" as a pre-column session and falls back to the
     # role tokens; a value supplied by the model would be a forgeable grant.
     account_type: str = ""
+    # The session handle the server boundary holds, for the services that
+    # authorize through a lifecycle session (the scenario/reflection flow).
+    # Optional because MCP-capability contexts carry no session and such a
+    # context must abstain from session-bound tools instead of borrowing one.
+    session_id: str | None = None
 
     def validate(self) -> None:
         for name, value in (
@@ -50,6 +55,11 @@ class AIActionRuntimeContext:
             not isinstance(role, str) or not role.strip() for role in self.roles
         ):
             raise AIActionRuntimeError("AI_ACTION_CONTEXT_ROLES_INVALID")
+        session_id = getattr(self, "session_id", None)
+        if session_id is not None and (
+            not isinstance(session_id, str) or not session_id.strip()
+        ):
+            raise AIActionRuntimeError("AI_ACTION_CONTEXT_SESSION_ID_INVALID")
 
 
 PayloadValidator = Callable[[Mapping[str, object]], Mapping[str, object]]

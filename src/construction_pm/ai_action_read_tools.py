@@ -13,10 +13,11 @@ question the data cannot answer never becomes an executed record with an
 uncertain outcome.
 """
 
+import json
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Mapping
+from typing import TYPE_CHECKING, Mapping
 
 from .ai_action_activity_tools import AIActionExecutionIdempotencyStore
 from .ai_action_boundary import AIActionProposal
@@ -29,6 +30,9 @@ from .application.authorization import AuthorizationContext
 from .backend_p0.authoritative_schedule_facts import PublishedScheduleFactsProvider
 from .backend_p0.models import BackendScope
 from .p6_baseline_activity_repository import P6BaselineActivityRepository
+
+if TYPE_CHECKING:
+    from .ai_action_tool_registry import ResourceAssignmentDependencies
 from .p6_baseline_repository import P6BaselineRepository
 from .p6_baseline_update_api import P6BaselineUpdateAPI
 from .p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
@@ -74,6 +78,12 @@ class ResourceLevelingReadDependencies:
     """Everything the resource leveling read tool needs beyond the shared store."""
 
     leveling_log_service: LevelingLogService
+
+
+def _require_text(value: object, code: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise AIActionRuntimeError(code)
+    return value.strip()
 
 
 def _revision(context: AIActionRuntimeContext) -> int:
@@ -812,12 +822,653 @@ def build_resource_leveling_tool(
     )
 
 
+@dataclass(frozen=True)
+class ScheduleHealthReadDependencies:
+    """Optional read models beside the mandatory published-schedule facts.
+
+    A section is reported only from the service that owns it. A bag left empty
+    makes the section report ``unavailable`` with its reason instead of a
+    guessed value: a KPI the composition cannot source is never invented here.
+    """
+
+    earned_value_read: EarnedValueReadDependencies | None = None
+    baseline_variance: BaselineVarianceReadDependencies | None = None
+    resource_capacity_read: ResourceCapacityReadDependencies | None = None
+    resource_leveling_read: ResourceLevelingReadDependencies | None = None
+
+
+def build_analyze_schedule_health_tool(
+    *,
+    schedule_facts_provider: PublishedScheduleFactsProvider,
+    schedule_health: ScheduleHealthReadDependencies,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Build the read tool that summarizes a project's schedule health.
+
+    The schedule facts, the variance comparison, the earned-value measurement
+    and the resource evidence are read from the same canonical services the
+    dedicated tools use; this tool only selects, counts and carries their
+    provenance (snapshot, calculation run, data date, baseline). Sections whose
+    source facts are absent report an explicit insufficient-data reason, per the
+    capability's acceptance boundary.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    snapshot_connection = getattr(
+        schedule_facts_provider.snapshot_repository, "connection", None
+    )
+    idempotency_connection = getattr(idempotency_store, "connection", None)
+    if (
+        connection is None
+        or snapshot_connection is not connection
+        or idempotency_connection is not connection
+    ):
+        raise AIActionRuntimeError(
+            "AI_ACTION_SCHEDULE_HEALTH_TOOL_TRANSACTION_CONNECTION_MISMATCH"
+        )
+    for name, service_connection in (
+        (
+            "earned_value",
+            getattr(
+                getattr(schedule_health.earned_value_read, "baseline_repository", None),
+                "connection",
+                None,
+            )
+            if schedule_health.earned_value_read is not None
+            else None,
+        ),
+        (
+            "baseline_variance",
+            getattr(
+                getattr(schedule_health.baseline_variance, "baseline_repository", None),
+                "connection",
+                None,
+            )
+            if schedule_health.baseline_variance is not None
+            else None,
+        ),
+        (
+            "resource_capacity",
+            getattr(
+                getattr(
+                    getattr(
+                        getattr(
+                            schedule_health.resource_capacity_read,
+                            "capacity_read_api",
+                            None,
+                        ),
+                        "service",
+                        None,
+                    ),
+                    "repository",
+                    None,
+                ),
+                "connection",
+                None,
+            )
+            if schedule_health.resource_capacity_read is not None
+            else None,
+        ),
+        (
+            "resource_leveling",
+            getattr(
+                getattr(
+                    getattr(
+                        schedule_health.resource_leveling_read,
+                        "leveling_log_service",
+                        None,
+                    ),
+                    "_store",
+                    None,
+                ),
+                "connection",
+                None,
+            )
+            if schedule_health.resource_leveling_read is not None
+            else None,
+        ),
+    ):
+        if service_connection is not None and service_connection is not connection:
+            raise AIActionRuntimeError(
+                f"AI_ACTION_SCHEDULE_HEALTH_TOOL_{name.upper()}_CONNECTION_MISMATCH"
+            )
+
+    optional_keys = ("baseline_id", "currency", "data_date")
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        if not isinstance(payload, Mapping) or set(payload) - set(optional_keys):
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_HEALTH_PAYLOAD_INVALID")
+        present = [key for key in optional_keys if key in payload]
+        if present and len(present) != len(optional_keys):
+            # baseline_id, currency and data date are one measurement request:
+            # a half-populated one cannot produce a KPI, so it is refused here
+            # rather than silently downgraded to a partial measurement.
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_HEALTH_PAYLOAD_INVALID")
+        if not present:
+            return {}
+        validated: dict[str, object] = {}
+        for key in optional_keys:
+            value = payload[key]
+            if not isinstance(value, str) or not value.strip():
+                raise AIActionRuntimeError(f"AI_ACTION_SCHEDULE_HEALTH_{key.upper()}_INVALID")
+            validated[key] = value.strip()
+        _data_date(validated["data_date"])
+        return validated
+
+    def validate_scope(
+        payload: Mapping[str, object], context: AIActionRuntimeContext
+    ) -> None:
+        revision = _revision(context)
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        if schedule_facts_provider.latest_snapshot_id(scope) is None:
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_SNAPSHOT_MISSING")
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        revision = _revision(context)
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_HEALTH_TOOL_SCOPE_MISMATCH")
+
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        auth = AuthorizationContext(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            user_id=context.subject_id,
+            roles=context.roles,
+        )
+        snapshot_id = schedule_facts_provider.latest_snapshot_id(scope)
+        if snapshot_id is None:
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_SNAPSHOT_MISSING")
+        data = schedule_facts_provider(scope, auth)
+        if not isinstance(data, Mapping):
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_FACTS_UNAVAILABLE")
+        activities = data.get("activities")
+        if not isinstance(activities, Mapping):
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_FACTS_UNAVAILABLE")
+
+        critical = [
+            (activity_id, facts)
+            for activity_id, facts in activities.items()
+            if isinstance(facts, Mapping) and facts.get("critical") is True
+        ]
+        critical.sort(key=lambda item: (str(item[1].get("early_start")), str(item[0])))
+        floats = [
+            facts["total_float"]
+            for facts in activities.values()
+            if isinstance(facts, Mapping) and isinstance(facts.get("total_float"), (int, float))
+        ]
+        schedule: dict[str, object] = {
+            "status": "available",
+            "activity_count": data.get("activity_count", len(activities)),
+            "critical_activity_count": len(critical),
+            "critical_path_activity_ids": [
+                activity_id for activity_id, _facts in critical
+            ],
+            "project_finish": data.get("project_finish"),
+        }
+        if floats:
+            schedule["total_float_min"] = min(floats)
+            schedule["total_float_max"] = max(floats)
+
+        provenance = {
+            "snapshot_id": snapshot_id,
+            "calculation_run_identity": data.get("calculation_run_identity"),
+            "data_date": payload.get("data_date") or data.get("data_date"),
+            "baseline_id": payload.get("baseline_id"),
+            "engine": "shared-scheduling-core",
+        }
+
+        variance: dict[str, object]
+        earned_value: dict[str, object]
+        baseline_id = payload.get("baseline_id")
+        if schedule_health.baseline_variance is not None and baseline_id is not None:
+            comparison = schedule_health.baseline_variance.baseline_update_api.compare(
+                scope,
+                str(baseline_id),
+                expected_revision=revision,
+                auth_context=auth,
+            )
+            counts = comparison.get("counts") if isinstance(comparison, Mapping) else None
+            variance = {
+                "status": "available",
+                "baseline_id": str(baseline_id),
+                "variance_convention": (
+                    comparison.get("variance_convention")
+                    if isinstance(comparison, Mapping)
+                    else None
+                ),
+                "counts": _convert_decimals(counts) if counts is not None else None,
+            }
+        elif schedule_health.baseline_variance is None:
+            variance = {
+                "status": "unavailable",
+                "reason": "AI_ACTION_SCHEDULE_HEALTH_VARIANCE_SERVICE_NOT_COMPOSED",
+            }
+        else:
+            variance = {
+                "status": "insufficient_data",
+                "reason": "AI_ACTION_SCHEDULE_HEALTH_BASELINE_REQUIRED",
+            }
+
+        if schedule_health.earned_value_read is not None and baseline_id is not None:
+            measurement = schedule_health.earned_value_read.earned_value_read_api.get(
+                scope,
+                str(baseline_id),
+                data_date=_data_date(provenance["data_date"]),
+                currency=str(payload["currency"]),
+                auth_context=auth,
+            )
+            earned_value = {
+                "status": "available",
+                "baseline_id": str(baseline_id),
+                "measurement": _convert_decimals(measurement),
+            }
+        elif schedule_health.earned_value_read is None:
+            earned_value = {
+                "status": "unavailable",
+                "reason": "AI_ACTION_SCHEDULE_HEALTH_EVM_SERVICE_NOT_COMPOSED",
+            }
+        else:
+            earned_value = {
+                "status": "insufficient_data",
+                "reason": "AI_ACTION_SCHEDULE_HEALTH_BASELINE_REQUIRED",
+            }
+
+        resources: dict[str, object] = {}
+        if schedule_health.resource_capacity_read is not None:
+            segments = schedule_health.resource_capacity_read.capacity_read_api.list_segments(
+                scope, resource_id=None, auth_context=auth
+            )
+            resources["capacity_segment_count"] = len(segments)
+        if schedule_health.resource_leveling_read is not None:
+            logs_response = schedule_health.resource_leveling_read.leveling_log_service.list_logs(
+                tenant_id=scope.tenant_id,
+                project_id=scope.project_id,
+                actor_user_id=context.subject_id,
+            )
+            entries = logs_response.get("logs") if isinstance(logs_response, Mapping) else []
+            latest = entries[-1] if entries else None
+            resources["latest_leveling_log"] = (
+                json.loads(json.dumps(latest, default=str)) if latest is not None else None
+            )
+        if not resources:
+            resources = {
+                "status": "unavailable",
+                "reason": "AI_ACTION_SCHEDULE_HEALTH_RESOURCE_SERVICE_NOT_COMPOSED",
+            }
+        else:
+            resources = {"status": "available", **resources}
+
+        return {
+            "contract_version": "ai-schedule-health.v1",
+            "kind": "schedule_health",
+            "scope": {
+                "tenant_id": scope.tenant_id,
+                "project_id": scope.project_id,
+                "project_revision": scope.project_revision,
+            },
+            "provenance": provenance,
+            "schedule": schedule,
+            "variance": variance,
+            "earned_value": earned_value,
+            "resources": resources,
+        }
+
+    return AIActionToolDefinition(
+        tool_name="schedule.health_summary",
+        action="read",
+        resource_domain="schedule",
+        requires_human_approval=False,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Summarize the health of the project's latest published schedule "
+            "calculation: activity and critical-path counts with the driving "
+            "chain ids, float range, project finish, baseline variance counts, "
+            "available SPI/CPI and resource evidence. Every section carries its "
+            "source (snapshot, calculation run, data date, baseline); a section "
+            "whose facts are absent reports an explicit insufficient-data "
+            "reason. Pass baseline_id, currency and data date together for the "
+            "baseline sections."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "baseline_id": {"type": "string", "minLength": 1},
+                "currency": {"type": "string", "minLength": 1},
+                "data_date": {"type": "string", "minLength": 10, "maxLength": 10},
+            },
+        },
+    )
+
+
+def build_check_resource_availability_tool(
+    *,
+    resource_capacity_read: ResourceCapacityReadDependencies,
+    resource_assignment: ResourceAssignmentDependencies,
+    schedule_facts_provider: PublishedScheduleFactsProvider,
+    resource_leveling_read: ResourceLevelingReadDependencies | None = None,
+    idempotency_store: AIActionExecutionIdempotencyStore,
+    transaction_manager: object,
+) -> AIActionToolDefinition:
+    """Build the read tool that reports availability over a requested period.
+
+    Capacity is read from the canonical capacity API (Max Units/Time segments)
+    and demand from the canonical assignment records, each anchored to the
+    activity's authoritative dates from the Shared Core facts. Overallocation
+    is flagged only where both sides carry comparable units-per-time semantics;
+    where the stored rows do not carry them, the tool says so instead of
+    inventing a spread. No leveling runs here: the leveling engine's own log
+    reports conflicts when the deployment composes it.
+    """
+    connection = getattr(transaction_manager, "connection", None)
+    capacity_connection = getattr(
+        getattr(getattr(resource_capacity_read.capacity_read_api, "service", None), "repository", None),
+        "connection",
+        None,
+    )
+    assignment_connection = getattr(
+        getattr(resource_assignment, "assignment_repository", None), "connection", None
+    )
+    snapshot_connection = getattr(
+        schedule_facts_provider.snapshot_repository, "connection", None
+    )
+    idempotency_connection = getattr(idempotency_store, "connection", None)
+    if (
+        connection is None
+        or capacity_connection is not connection
+        or assignment_connection is not connection
+        or snapshot_connection is not connection
+        or idempotency_connection is not connection
+    ):
+        raise AIActionRuntimeError(
+            "AI_ACTION_AVAILABILITY_TOOL_TRANSACTION_CONNECTION_MISMATCH"
+        )
+
+    def validate_payload(payload: Mapping[str, object]) -> Mapping[str, object]:
+        if not isinstance(payload, Mapping):
+            raise AIActionRuntimeError("AI_ACTION_AVAILABILITY_PAYLOAD_INVALID")
+        if set(payload) - {"resource_id", "start_date", "end_date"}:
+            raise AIActionRuntimeError("AI_ACTION_AVAILABILITY_PAYLOAD_INVALID")
+        validated: dict[str, object] = {}
+        resource_id = payload.get("resource_id")
+        if resource_id is not None:
+            validated["resource_id"] = _require_text(
+                resource_id, "AI_ACTION_AVAILABILITY_RESOURCE_INVALID"
+            )
+        start = _require_text(payload.get("start_date"), "AI_ACTION_AVAILABILITY_DATE_INVALID")
+        end = _require_text(payload.get("end_date"), "AI_ACTION_AVAILABILITY_DATE_INVALID")
+        try:
+            start_date = date.fromisoformat(start)
+            end_date = date.fromisoformat(end)
+        except ValueError as exc:
+            raise AIActionRuntimeError("AI_ACTION_AVAILABILITY_DATE_INVALID") from exc
+        if end_date < start_date or (end_date - start_date).days > 3650:
+            raise AIActionRuntimeError("AI_ACTION_AVAILABILITY_WINDOW_INVALID")
+        validated["start_date"] = start_date.isoformat()
+        validated["end_date"] = end_date.isoformat()
+        return validated
+
+    def validate_scope(
+        payload: Mapping[str, object], context: AIActionRuntimeContext
+    ) -> None:
+        revision = _revision(context)
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        if schedule_facts_provider.latest_snapshot_id(scope) is None:
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_SNAPSHOT_MISSING")
+
+    def execute(
+        payload: Mapping[str, object],
+        proposal: AIActionProposal,
+        idempotency_key: str,
+        context: AIActionRuntimeContext,
+    ) -> Mapping[str, object]:
+        revision = _revision(context)
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError("AI_ACTION_AVAILABILITY_TOOL_SCOPE_MISMATCH")
+        scope = BackendScope(context.tenant_id, context.project_id, revision)
+        auth = AuthorizationContext(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            user_id=context.subject_id,
+            roles=context.roles,
+        )
+        start_date = date.fromisoformat(str(payload["start_date"]))
+        end_date = date.fromisoformat(str(payload["end_date"]))
+        snapshot_id = schedule_facts_provider.latest_snapshot_id(scope)
+        if snapshot_id is None:
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_SNAPSHOT_MISSING")
+        facts = schedule_facts_provider(scope, auth)
+        if not isinstance(facts, Mapping):
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_FACTS_UNAVAILABLE")
+        activities = facts.get("activities")
+        if not isinstance(activities, Mapping):
+            raise AIActionRuntimeError("AI_ACTION_SCHEDULE_FACTS_UNAVAILABLE")
+
+        def activity_window(activity_id: str) -> tuple[date | None, date | None]:
+            entry = activities.get(activity_id)
+            if not isinstance(entry, Mapping):
+                return None, None
+            raw_start = entry.get("start") or entry.get("early_start")
+            raw_finish = entry.get("finish") or entry.get("early_finish")
+            try:
+                window_start = None if raw_start is None else date.fromisoformat(str(raw_start)[:10])
+                window_finish = None if raw_finish is None else date.fromisoformat(str(raw_finish)[:10])
+            except ValueError:
+                return None, None
+            return window_start, window_finish
+
+        requested = payload.get("resource_id")
+        segments = resource_capacity_read.capacity_read_api.list_segments(
+            scope, str(requested) if requested else None, auth_context=auth
+        )
+        assignments = resource_assignment.assignment_repository.list(scope)
+        resource_ids: list[str] = []
+        if requested:
+            resource_ids.append(str(requested))
+        else:
+            seen: set[str] = set()
+            for segment in segments:
+                resource_id = str(segment["capacity"]["resource_id"])
+                if resource_id not in seen:
+                    seen.add(resource_id)
+                    resource_ids.append(resource_id)
+            for assignment in assignments:
+                if assignment.resource_id not in seen:
+                    seen.add(assignment.resource_id)
+                    resource_ids.append(assignment.resource_id)
+
+        resources: list[dict[str, object]] = []
+        for resource_id in resource_ids:
+            resource_segments = [
+                segment["capacity"]
+                for segment in segments
+                if str(segment["capacity"]["resource_id"]) == resource_id
+            ]
+            overlapping_segments = [
+                segment
+                for segment in resource_segments
+                if (
+                    date.fromisoformat(str(segment["effective_from"])[:10]) <= end_date
+                    and (
+                        segment["effective_to"] is None
+                        or date.fromisoformat(str(segment["effective_to"])[:10]) >= start_date
+                    )
+                )
+            ]
+            assigned_rows: list[dict[str, object]] = []
+            for assignment in assignments:
+                if assignment.resource_id != resource_id:
+                    continue
+                window_start, window_finish = activity_window(assignment.activity_id)
+                if window_start is None or window_finish is None:
+                    continue
+                if window_finish < start_date or window_start > end_date:
+                    continue
+                assigned_rows.append({
+                    "assignment_id": assignment.assignment_id,
+                    "activity_id": assignment.activity_id,
+                    "activity_start": window_start.isoformat(),
+                    "activity_finish": window_finish.isoformat(),
+                    "units": None if assignment.units is None else str(assignment.units),
+                    "actual_units": None if assignment.actual_units is None else str(assignment.actual_units),
+                    "remaining_units": None if assignment.remaining_units is None else str(assignment.remaining_units),
+                    "units_per_time": None if assignment.units_per_time is None else str(assignment.units_per_time),
+                    "units_per_time_period": assignment.units_per_time_period,
+                })
+            comparable = [
+                row for row in assigned_rows
+                if row["units_per_time"] is not None and row["units_per_time_period"]
+            ]
+            comparable_periods = {str(row["units_per_time_period"]) for row in comparable}
+            segment_periods = {str(segment["unit_basis"]) for segment in overlapping_segments}
+            availability: dict[str, object]
+            if not overlapping_segments:
+                availability = {
+                    "status": "insufficient_data",
+                    "reason": "RESOURCE_CAPACITY_SEGMENT_OUTSIDE_WINDOW",
+                }
+            elif not comparable:
+                availability = {
+                    "status": "insufficient_data",
+                    "reason": "RESOURCE_UNITS_PER_TIME_MISSING",
+                }
+            elif not comparable_periods <= segment_periods:
+                availability = {
+                    "status": "insufficient_data",
+                    "reason": "RESOURCE_UNITS_PERIOD_MISMATCH",
+                    "assignment_periods": sorted(comparable_periods),
+                    "capacity_periods": sorted(segment_periods),
+                }
+            else:
+                assigned_units_per_time = sum(
+                    Decimal(str(row["units_per_time"])) for row in comparable
+                )
+                period = sorted(comparable_periods)[0]
+                capacities = [
+                    Decimal(str(segment["max_units"]))
+                    for segment in overlapping_segments
+                    if str(segment["unit_basis"]) == period
+                ]
+                capacity_units_per_time = max(capacities) if capacities else None
+                availability = {
+                    "status": "available",
+                    "period": period,
+                    "assigned_units_per_time": str(assigned_units_per_time),
+                    "capacity_units_per_time": (
+                        None if capacity_units_per_time is None else str(capacity_units_per_time)
+                    ),
+                    "overallocated": (
+                        None if capacity_units_per_time is None
+                        else assigned_units_per_time > capacity_units_per_time
+                    ),
+                }
+            entry: dict[str, object] = {
+                "resource_id": resource_id,
+                # Decimals in the capacity DTO are not JSON-persistable; the
+                # runtime refuses a result it cannot store, so they travel as
+                # strings exactly like the EVM tool reports them.
+                "capacity_segments_in_window": [
+                    _convert_decimals(segment) for segment in overlapping_segments
+                ],
+                "assigned_rows_in_window": assigned_rows,
+                "assigned_row_count": len(assigned_rows),
+                "availability": availability,
+            }
+            if resource_leveling_read is not None:
+                logs_response = resource_leveling_read.leveling_log_service.list_logs(
+                    tenant_id=scope.tenant_id,
+                    project_id=scope.project_id,
+                    actor_user_id=context.subject_id,
+                )
+                entries = logs_response.get("logs") if isinstance(logs_response, Mapping) else []
+                entry["latest_leveling_log"] = (
+                    json.loads(json.dumps(entries[-1], default=str)) if entries else None
+                )
+            else:
+                entry["latest_leveling_log"] = {
+                    "status": "unavailable",
+                    "reason": "AI_ACTION_AVAILABILITY_LEVELING_SERVICE_NOT_COMPOSED",
+                }
+            resources.append(entry)
+
+        return {
+            "contract_version": "ai-resource-availability.v1",
+            "kind": "resource_availability",
+            "scope": {
+                "tenant_id": scope.tenant_id,
+                "project_id": scope.project_id,
+                "project_revision": scope.project_revision,
+            },
+            "window": {
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+            },
+            "resource_count": len(resources),
+            "resources": resources,
+            "provenance": {
+                "snapshot_id": snapshot_id,
+                "calculation_run_identity": facts.get("calculation_run_identity"),
+                "capacity_source": "p6-resource-capacity-read-api",
+                "demand_source": "p6-resource-assignment",
+                "dates_source": "shared-scheduling-core",
+            },
+        }
+
+    return AIActionToolDefinition(
+        tool_name="resource.check_availability",
+        action="read",
+        resource_domain="resource",
+        requires_human_approval=False,
+        validate_payload=validate_payload,
+        validate_scope=validate_scope,
+        execute=execute,
+        description=(
+            "Report resource availability over a requested period: canonical "
+            "Max Units/Time capacity segments covering the window beside the "
+            "canonical assignments whose activities fall in it, on the Shared "
+            "Core dates. Overallocation is flagged only where both sides carry "
+            "comparable units-per-time semantics; missing or mismatched units "
+            "report an explicit insufficient-data reason. Nothing is re-leveled."
+        ),
+        input_schema={
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["start_date", "end_date"],
+            "properties": {
+                "resource_id": {"type": "string", "minLength": 1},
+                "start_date": {"type": "string", "minLength": 10, "maxLength": 10},
+                "end_date": {"type": "string", "minLength": 10, "maxLength": 10},
+            },
+        },
+    )
+
+
 __all__ = [
     "BaselineVarianceReadDependencies",
     "EarnedValueReadDependencies",
     "ResourceCapacityReadDependencies",
     "ResourceLevelingReadDependencies",
+    "ScheduleHealthReadDependencies",
     "WBSReadDependencies",
+    "build_analyze_schedule_health_tool",
+    "build_check_resource_availability_tool",
     "build_baseline_variance_tool",
     "build_evm_summary_tool",
     "build_resource_capacity_tool",
