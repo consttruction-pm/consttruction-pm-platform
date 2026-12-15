@@ -11,7 +11,11 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8", newline="\n")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-ROOT = Path("C:/Users/SAAM FF/Documents/GitHub/cubi-line2-sc32")
+# The tree under test is wherever this checkout lives, not the lane the unit was written in: measured on a merged
+# worktree, a hardcoded lane path imports that lane's `construction_pm`, and the checkout guard in the test module
+# (which is the point of it) then refuses the run. argv wins; the evidence folder's own depth is the fallback.
+ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[5]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 
 from construction_pm.scenario_merge import (  # noqa: E402

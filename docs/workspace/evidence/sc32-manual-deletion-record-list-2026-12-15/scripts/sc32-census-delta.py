@@ -18,7 +18,9 @@ import sys
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-ROOT = Path("C:/Users/SAAM FF/Documents/GitHub/cubi-line2-sc32")
+# Same rule as the other instruments here: measure the checkout argv points at, falling back to this file's own repo
+# root, so the delta is read off the merged tree rather than off the authoring lane.
+ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[5]
 BASE = "ad586ae9a"
 PARK = Path("C:/Users/SAAM FF/AppData/Local/cubi-gates/sc32-plan/park")
 

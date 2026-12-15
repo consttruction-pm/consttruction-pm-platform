@@ -8,7 +8,9 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
-const ROOT = "C:/Users/SAAM FF/Documents/GitHub/cubi-line2-sc32";
+// Measure the checkout we are pointed at (argv[2]), else this file's own repo root: run from a merged scratch
+// worktree, a hardcoded lane path would prove the assertions against the lane's client file, not this tree's.
+const ROOT = process.argv[2] || path.resolve(__dirname, "..", "..", "..", "..", "..");
 const E2E = path.join(ROOT, "apps/web/e2e/projects-scenario-e2e.mjs");
 const DIALOG = path.join(ROOT, "apps/web/src/scenario-merge-dialog.ts");
 

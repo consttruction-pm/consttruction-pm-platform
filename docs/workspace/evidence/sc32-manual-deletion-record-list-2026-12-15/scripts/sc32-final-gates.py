@@ -24,7 +24,11 @@ HERE = Path(__file__).resolve().parent
 PY = Path(sys.executable)
 NODE = "node"
 
-EXPECT = {"rows": 517, "blind": 307, "AGREE": 102, "ANCHOR-AGREE": 84, "GROUP": 24,
+# Census expectations for the tree this branch carries. The unit's own reading was 517 rows / 102 AGREE / 307 blind
+# against `ad586ae9a`; SC-31 then landed on main with the ten citations SC-18w had brought to the probe paired, and
+# carrying main in adds exactly those ten rows as AGREE and no blind row at all. Re-measured on the merged tree, and
+# still an exact pin: rows, blind and every verdict count must match what the committed checker prints.
+EXPECT = {"rows": 527, "blind": 307, "AGREE": 112, "ANCHOR-AGREE": 84, "GROUP": 24,
           "NO-QUOTE": 172, "NOT-IN-CORPUS": 135, "files": 40, "fixlog_rows": 152, "fixlog_blind": 84}
 
 results: list[tuple[str, bool, str]] = []
@@ -66,18 +70,24 @@ comp = run([str(PY), "-m", "py_compile", "src/construction_pm/scenario_merge.py"
             "tests/test_scenario_manual_deletion_kinds.py"])
 leg("python compile sweep", comp.returncode == 0, comp.stderr[:200])
 
-# 4. The pins' negative controls.
-ctl = run([str(PY), str(HERE / "sc32-controls.py")])
-leg("controls over the pins", ctl.returncode == 0 and "failed 0" in ctl.stdout, ctl.stdout.strip().splitlines()[-1])
+def last(out: str) -> str:
+    """A leg's own closing line, or the reason it printed nothing — never a traceback where a verdict belongs."""
+    lines = [l for l in (out or "").strip().splitlines() if l.strip()]
+    return lines[-1] if lines else "no stdout"
+
+
+# 4. The pins' negative controls, measured on this tree.
+ctl = run([str(PY), str(HERE / "sc32-controls.py"), str(ROOT)])
+leg("controls over the pins", ctl.returncode == 0 and "failed 0" in ctl.stdout,
+    last(ctl.stdout) if "failed 0" in (ctl.stdout or "") else last(ctl.stdout) + " | " + last(ctl.stderr))
 
 # 5. The static legs over the new probe lines.
-stt = run([NODE, str(HERE / "sc32-e2e-static.cjs")])
-leg("static e2e checks", stt.returncode == 0 and "failed 0" in stt.stdout, stt.stdout.strip().splitlines()[-1])
+stt = run([NODE, str(HERE / "sc32-e2e-static.cjs"), str(ROOT)])
+leg("static e2e checks", stt.returncode == 0 and "failed 0" in stt.stdout, last(stt.stdout))
 
 # 6. Line endings and stray NULs in whatever is still uncommitted.
-hyg = run([str(PY), str(HERE / "sc32-bytescan.py")])
-tail = hyg.stdout.strip().splitlines()[-1] if hyg.stdout.strip() else "no output"
-leg("working-tree hygiene", hyg.returncode == 0, tail)
+hyg = run([str(PY), str(HERE / "sc32-bytescan.py"), str(ROOT)])
+leg("working-tree hygiene", hyg.returncode == 0, last(hyg.stdout))
 
 # 7. The census, against the base recorded for this unit.
 cen = run([str(PY), str(ROOT / "docs/workspace/evidence/sc30-blind-cite-quotations-2026-12-15/scripts/sc30-tree-census.py"), str(ROOT)])

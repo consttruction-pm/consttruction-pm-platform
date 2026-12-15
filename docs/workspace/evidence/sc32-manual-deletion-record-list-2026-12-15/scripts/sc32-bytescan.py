@@ -12,7 +12,9 @@ import sys
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-ROOT = Path("C:/Users/SAAM FF/Documents/GitHub/cubi-line2-sc32")
+# Run against the checkout being measured (argv, else this file's own repo root), so a merged scratch worktree
+# reports its own hygiene rather than the lane the unit was authored in.
+ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[5]
 
 out = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True,
                      encoding="utf-8", check=True).stdout
