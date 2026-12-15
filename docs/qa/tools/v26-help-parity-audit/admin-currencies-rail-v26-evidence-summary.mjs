@@ -1,0 +1,142 @@
+// Generate the CB-34 currencies-rail evidence summary.md straight from the witness artifact, so every number
+// in the committed document is one the harness wrote (same discipline as
+// shortcut-search-v26-evidence-summary.mjs and page-setup-v26-evidence-summary.mjs).
+// Args: <artifact.json> <frames-dir> <out.md>
+// Contract cubi-admin-currencies-rail-v26.v1. The file refuses to render a run that was not clean: a failed or
+// missing scenario, an exception, a console error, an API failure, a frame the directory lacks, or an artifact
+// whose gitHead and testedCodeSha disagree. It also re-derives the two claims the unit is built on rather than
+// repeating them: the server row list must equal the row list the rail table rendered, and no node, button or
+// write may carry the retired id anywhere in the artifact.
+import fs from "node:fs";
+import path from "node:path";
+import { createHash } from "node:crypto";
+
+const [artifactPath, framesDir, outPath] = process.argv.slice(2);
+if (!artifactPath || !framesDir || !outPath) {
+  console.error("usage: node docs/qa/tools/v26-help-parity-audit/admin-currencies-rail-v26-evidence-summary.mjs <artifact.json> <frames dir> <out.md>");
+  process.exit(2);
+}
+
+const art = JSON.parse(fs.readFileSync(artifactPath, "utf8"));
+const len = (list) => (Array.isArray(list) ? list.length : 0);
+const fail = (msg) => { console.error(`REFUSED: ${msg}`); process.exit(1); };
+const RETIRED = "enterprise.currencies";
+const KEEP = "admin.currencies";
+const PROJECT_WRITE = /\/activities|\/global-change|\/layout-revisions|\/dissolve|\/workbook/;
+
+if (art.contract !== "cubi-admin-currencies-rail-v26.v1") fail(`unexpected contract ${art.contract}`);
+if (!Array.isArray(art.scenarios) || art.scenarios.length !== 6) fail(`scenarios must be an array of 6, got ${JSON.stringify(art.scenarios?.length)}`);
+if (art.passed !== 6 || art.failed !== 0) fail(`passed=${art.passed} failed=${art.failed}`);
+for (const s of art.scenarios) if (s.status !== "pass") fail(`scenario ${s.id} is ${s.status}: ${s.error ?? ""}`);
+if (len(art.exceptions) || len(art.consoleErrors) || len(art.apiFailures)) {
+  fail(`unclean run: exceptions=${len(art.exceptions)} consoleErrors=${len(art.consoleErrors)} apiFailures=${len(art.apiFailures)}`);
+}
+if (!art.gitHead || art.gitHead !== art.testedCodeSha) fail(`gitHead ${art.gitHead} != testedCodeSha ${art.testedCodeSha}`);
+if (len(art.screenshots) < 4) fail(`only ${len(art.screenshots)} frames listed for a 6-scenario run`);
+if (!art.screenshots.some((f) => String(f).startsWith("02-"))) fail("the rail click-through frame is not in the artifact");
+const missing = art.screenshots.map((f) => path.basename(String(f))).filter((f) => !fs.existsSync(path.join(framesDir, f)));
+if (missing.length) fail(`frames absent from ${framesDir}: ${missing.join(", ")}`);
+
+const byId = Object.fromEntries(art.scenarios.map((s) => [s.id, s]));
+for (const id of ["01", "02", "03", "04", "05", "06"]) if (!byId[id]) fail(`scenario ${id} is absent from the artifact`);
+
+// The claims this unit exists for, re-derived from the artifact fields.
+const one = byId["01"];
+if (one.currenciesRow?.id !== KEEP) fail(`scenario 01 kept row is ${one.currenciesRow?.id}, not ${KEEP}`);
+if (one.currenciesRow?.disabled !== false) fail("scenario 01 kept row is disabled");
+if (one.retiredNodes !== 0) fail(`scenario 01 found ${one.retiredNodes} nodes carrying the retired id`);
+if (one.denialNodes !== 0) fail(`scenario 01 found ${one.denialNodes} surviving denial strings`);
+const two = byId["02"];
+if (two.adminTab !== "currencies") fail(`scenario 02 tab is ${two.adminTab}`);
+if (!Array.isArray(two.rows) || two.rows.length < 1) fail("scenario 02 rendered no currency rows");
+const three = byId["03"];
+if (three.endpointStatus !== 200) fail(`scenario 03 endpoint status ${three.endpointStatus}`);
+if (JSON.stringify(three.serverRows) !== JSON.stringify(three.domRows)) {
+  fail(`scenario 03 server ${JSON.stringify(three.serverRows)} != rail table ${JSON.stringify(three.domRows)}`);
+}
+if (three.serverBase !== two.baseRow) fail(`scenario 03 base ${three.serverBase} != rail base ${two.baseRow}`);
+const four = byId["04"];
+if (four.afterButtonIds?.includes(RETIRED)) fail("scenario 04 rendered the stale id after the reload");
+if (four.retiredNodes !== 0 && four.afterCurrencies?.length !== 1) fail(`scenario 04 census after reload is ${JSON.stringify(four.afterCurrencies)}`);
+if (len(four.reloadWrites) !== 0) fail(`scenario 04 issued requests: ${JSON.stringify(four.reloadWrites)}`);
+const five = byId["05"];
+if (five.label !== "ارزها") fail(`scenario 05 fa label is ${JSON.stringify(five.label)}`);
+if (five.retiredNodes !== 0) fail(`scenario 05 found ${five.retiredNodes} retired-id nodes in fa`);
+const six = byId["06"];
+const writes = art.interactionWrites ?? [];
+// Derived here rather than copied from scenario 06's own counters, so a harness that stopped classifying its
+// writes cannot certify itself: the renderer applies the same patterns to the raw request list.
+const projectWrites = writes.filter((w) => PROJECT_WRITE.test(w.url));
+const dictionaryWrites = writes.filter((w) => /\/administration\/currencies/.test(w.url));
+if (projectWrites.length) fail(`a project-data write was recorded: ${JSON.stringify(projectWrites)}`);
+if (dictionaryWrites.length) fail(`the currency dictionary was written by the witness: ${JSON.stringify(dictionaryWrites)}`);
+if (six.writeCount !== writes.length) fail(`scenario 06 counted ${six.writeCount} writes, the artifact lists ${writes.length}`);
+// Nothing in the artifact may quote the retired id beyond the one field that names it on purpose
+// (scenario 04 records the id it planted).
+const rawExceptRetired = JSON.stringify(art).split(RETIRED).length - 1;
+if (rawExceptRetired !== 1) fail(`the retired id appears ${rawExceptRetired} times in the artifact, expected 1 (the planted preference id)`);
+
+const cell = (value) => (typeof value === "object" && value !== null ? JSON.stringify(value) : String(value ?? "—"));
+const row = (id, extra) => {
+  const s = byId[id];
+  const keys = extra ?? Object.keys(s).filter((k) => !["id", "name", "status", "at"].includes(k));
+  return `| ${id} | ${s.name} | ${keys.map((k) => `\`${k}\` ${cell(s[k])}`).join("<br>")} |`;
+};
+
+const frames = art.screenshots.map((f) => {
+  const name = path.basename(String(f));
+  const file = path.join(framesDir, name);
+  return { name, bytes: fs.statSync(file).size, sha: createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, 16) };
+});
+const shaCount = new Map();
+for (const f of frames) shaCount.set(f.sha, (shaCount.get(f.sha) ?? 0) + 1);
+const dupes = frames.filter((f) => (shaCount.get(f.sha) ?? 0) > 1).map((f) => f.name);
+
+const lines = [
+  "# CB-34 — Administrator rail Currencies row: functional witness",
+  "",
+  `- Contract: \`${art.contract}\``,
+  `- Measured tree: \`gitHead\` = \`testedCodeSha\` = \`${art.gitHead}\`.`,
+  `- Captured: ${art.capturedAt}; preview ${art.baseUrl}; scenarios ${art.passed} pass / ${art.failed} fail; exceptions ${len(art.exceptions)}; console errors ${len(art.consoleErrors)}; API failures ${len(art.apiFailures)}.`,
+  `- \`evidenceCommitSha\` was ${cell(art.evidenceCommitSha)} at capture time, as it must be: the commit that holds this directory does not exist while the run is being measured.`,
+  `- Requests the page issued during the run (${writes.length}), from \`interactionWrites\`:`,
+  "",
+  ...[...new Set(writes.map((w) => `\`${w.method} ${String(w.url).replace(art.baseUrl, "")}\``))].map((u)  => `  - ${u}`),
+  "",
+  "## Scenarios, with the fields the harness wrote",
+  "",
+  "| id | what it scores | measured |",
+  "| --- | --- | --- |",
+  row("01", ["buttonCount", "currenciesRow", "retiredNodes", "denialNodes"]),
+  row("02", ["heading", "adminTab", "rows", "baseRow", "editControls", "clickWrites"]),
+  row("03", ["endpointStatus", "contractVersion", "serverRows", "domRows", "serverBase"]),
+  row("04", ["preferenceKey", "beforeIds", "afterButtonIds", "afterCurrencies", "storedIdsAfterLoad", "reloadWrites"]),
+  row("05", ["label", "direction", "buttonCount", "retiredNodes"]),
+  row("06", ["writeCount", "writes"]),
+  "",
+  "## What the numbers settle",
+  "",
+  `- The rail renders one Currencies row and it is \`${KEEP}\` (enabled, visible, \`retiredNodes\` ${one.retiredNodes}, \`denialNodes\` ${one.denialNodes}); the family keeps ${one.buttonCount} rows.`,
+  `- Pressing it selected the \`currencies\` tab of the Administration window over ${two.rows.length} stored rows (${two.rows.join(", ")}), base \`${cell(two.baseRow)}\`, no \`[data-admin-currency-error]\`.`,
+  `- The same ids came back from \`GET /api/projects/preview-rps-01/administration/currencies\` at status ${three.endpointStatus} with contract \`${cell(three.contractVersion)}\`, in the same order - which is the runtime form of \"the currency dictionary has a server contract\", the claim the removed row made the opposite of.`,
+  `- A stored preference that still names \`${RETIRED}\` (planted first in the family) came back after a reload as ${four.afterButtonIds.length} rows with no trace of it, and the check issued ${len(four.reloadWrites)} requests: localStorage is the only store (apps/web/src/workspace-preferences.ts has no server mirror).`,
+  `- fa/RTL rendered the same single enabled row as \"${five.label}\" across ${five.buttonCount} rail rows, \`direction\` ${cell(five.direction)}.`,
+  `- The run wrote ${writes.length} request(s) total, ${projectWrites.length} to a project-data path and ${dictionaryWrites.length} to the dictionary itself.`,
+  "",
+  "## Frames",
+  "",
+  "| file | bytes | sha256 (first 16) |",
+  "| --- | --- | --- |",
+  ...frames.map((f) => `| ${f.name} | ${f.bytes} | ${f.sha} |`),
+  "",
+  dupes.length
+    ? `Duplicate-frame disclosure: ${dupes.join(", ")} share a hash, so those pages did not change between captures; the assertions above are read from the DOM, not from the frames.`
+    : "No two frames share a hash, so every capture is a distinct page state.",
+  "",
+  `\`${RETIRED}\` occurs ${rawExceptRetired} time in the raw artifact: the \`planted\` field of scenario 04, which records the id the test wrote into a stored preference. No rail node, button id or request carries it.`,
+  "",
+];
+
+fs.writeFileSync(outPath, lines.join("\n"), "utf8");
+console.log(`wrote ${outPath}`);
+console.log(`scenarios ${art.passed}/${art.scenarios.length}, frames ${frames.length}, writes ${writes.length}, retired nodes 01/05 ${one.retiredNodes}/${five.retiredNodes}`);

@@ -2058,3 +2058,61 @@ fill-down, and this unit does not duplicate it. K023 stays BLOCKED / `BLOCKED_WR
 PR lands and the engine's lag rule reaches `pages.txt:11328-11331`; the toolbar and topic rows stay GAP
 with the same cause and owner named.
 
+## CB-34 — the Administrator rail rendered "Currencies" twice and the greyed copy denied a shipped dictionary (2026-12-14)
+
+- **Expected from Help**: chapter 2 has one currency command. The Action Toolbar table lists `Currencies` as
+  "Opens the Currencies dialog box. Use the Currencies dialog box to set up the currencies you want to use for
+  costs." with availability "Administrator Toolbar (P6 Professional Only)" (pages.txt:3971-3975), its menu path
+  is "Admin > Currencies" (:4148-4151), its chord is Alt-A, C (:2204), and the dialog is documented at
+  :30247-30262 with the General (:31785) and Appearance (:28650) tabs and the "Add/Edit/Delete Currencies"
+  option (:26249). No Enterprise-scoped currency command appears anywhere in the file.
+- **BEFORE**: `apps/web/src/workspace-toolbar-registry.ts` carried two rows in the *same* `administrator`
+  family - `admin.currencies` and `enterprise.currencies`, both labelled "Currencies" / "ارزها", both
+  default-visible - so the rail drew the label twice: once live, once permanently greyed on
+  `disabledReason: always(R.currencies)` reading "CUBI reads currencies from stored expenses and baselines; a
+  currency dictionary has no server contract". The greyed row's nominal target was `run("admin.language")`, and
+  `COMMAND_HELP_ROWS` sent it to `ENG-WS-EXPENSES`, so its Help link answered an Expenses question.
+- **Root cause**: the row predates the currency dictionary and was never re-checked against it. The store ships -
+  `src/construction_pm/administration_api.py:462-582` (create/update/delete/set-view, gated by
+  `CURRENCY_WRITE_PRIVILEGE` at :69, `_currency_dto` at :103), served at
+  `src/construction_pm/http/project_lifecycle_routes.py:7344` (GET currencies) and `:7371` (create), and covered
+  by `tests/test_admin_currencies_v26.py` (17 tests) - and `toolbar-verdicts.tsv` line 13 has been MATCH on
+  `admin.currencies` since PR #2280. That row's note had already escalated the duplicate ("the legacy
+  enterprise.currencies rail entry still carries a stale disabledReason … reported to that line's owner"); this
+  unit is that owner settling it.
+- **Fix**: the invented command, its `R.currencies` reason and its help mapping are removed; `admin.currencies`
+  is untouched. The registry comments carry the Help lines and the shipped-store citation
+  (`workspace-toolbar-registry.ts:148-150`, `:329-339`) and `workspace-command-help.ts:164-167` records why no
+  map entry replaces the removed id. Nothing documented was dropped: Help's currency command is still on the
+  rail, still enabled, and still opens the Administration tab (`main.ts:3185-3200`,
+  `workspace-administration.ts:43`).
+- **AFTER (measured)**: `extract-cubi-commands.mjs` reports 124 commands / 23 families where it reported 125;
+  `cubi-command-register.tsv` is 147 rows (was 148) with 51 carrying a disabled reason (was 52), and
+  `always(R.` appears 7 times in the registry (was 8). `workspace-toolbar-rails.test.ts` asserts the rendered
+  markup contains exactly one `data-tool-command-id` ending in `currencies`, that it is `admin.currencies`, that
+  it is not `data-tool-disabled="true"`, and that no `enterprise.currencies` button exists.
+- **Preference degradation was unasserted behaviour**: a stored toolbar layout naming the retired id must not
+  lose the family. `normalizeToolbarConfig` drops unknown ids (`workspace-toolbar-config.ts:104-105`) and re-adds
+  current commands (`:132-139`), which is why no migration is needed, but nothing proved it. The new test "a
+  stored preference naming a retired command degrades without losing the family" feeds an `administrator` family
+  whose buttons and separator reference `enterprise.currencies` and asserts the id and its separator are dropped,
+  `admin.currencies` survives, and the result equals the registry's set (sorted - normalisation preserves stored
+  order, so an ordered `deepEqual` compares the wrong thing).
+- **Registers**: `toolbar-verdicts.tsv` line 13's note now states the removal with its Help lines and the register
+  delta instead of an open escalation. `build-toolbar-parity.mjs` regenerated `help-toolbar-parity.tsv` with
+  exactly one changed row - that note - and unchanged statuses (MATCH 80, PARTIAL 23, GAP 20, ENTERPRISE_SCOPE 7,
+  DOCUMENTED_DIVERGENCE 5, P6_DESKTOP_ONLY 4 across 139 rows). Guards pass after the change: toolbar parity
+  "139 Help rows, 139 verdicts", coverage "974 Help topics", shortcut catalogue "CHECK OK: 26 shortcut rows".
+- **Drift this unit also settled in the parity document**: `CUBI_V26_TOOLBAR_PARITY_2026-12-02.md` still carried
+  the totals last rebuilt on `7ed076c13`. Seven verdict rows had moved since (Find Replace, Print Page Setup,
+  Project Set Default, Tools Check Schedule, Global Change, Apply Actuals, Top Layout Chart Box Template), so its
+  Totals and per-toolbar tables and its §3 "125 commands / 54 reasons / 9 `always(...)`" tally are recounted from
+  the generated ledger rather than recalled - 124 / 51 / 7 - and the §10 GAP table loses the currency row for the
+  reason above. The 2026-12-05 currency checklist's §7 DOM observation is deliberately *not* rewritten: it records
+  what was seen on that date, and editing a witness to match new code destroys it.
+- **Gates on this tree**: `npm test` exit 0 - `tsc -p tsconfig.test.json` clean, `tsx --test src/*.test.ts`
+  2260 tests / 2260 pass / 0 fail, `node --test preview-server.test.mjs` 16 tests / 16 pass / 0 fail. The seven
+  suites this unit touches were also run disjointly first: 260 tests, 260 pass, 0 fail. No `.py` file is in
+  the diff, so the Python suite carries from the base under the file-intersection rule. The browser witness stays
+  RAM-gated with the schedule-check one (free physical memory 808 MB against this line's 1 500 MB floor).
+

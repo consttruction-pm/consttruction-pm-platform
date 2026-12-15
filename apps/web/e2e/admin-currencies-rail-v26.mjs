@@ -1,0 +1,466 @@
+#!/usr/bin/env node
+/**
+ * Browser E2E for CB-34 - the Administrator rail's single Currencies row.
+ *
+ * Help v26 documents one currency command: the Action Toolbar row "Currencies"
+ * available on the Administrator Toolbar (docs/reference/help/engineering-v26/pages.txt:3971-3975),
+ * the menu path "Admin > Currencies" (:4148-4151), the chord Alt-A, C (:2204) and the
+ * Currencies dialog box with its currency table (:30247-30262). Before CB-34 the
+ * Administrator family rendered that row twice: the shipped `admin.currencies` and an
+ * invented `enterprise.currencies` permanently greyed on the reason "a currency
+ * dictionary has no server contract", which the runtime disproves. This witness reads
+ * the live rail, presses the row it keeps, and compares the table against the server.
+ *
+ * Proves against the real preview runtime that:
+ *   - the Administrator rail exposes exactly one Currencies row, enabled, bound to
+ *     `admin.currencies`, with no reason node, and no node anywhere carries the retired id;
+ *   - pressing that rail row opens the Administration surface on the currencies tab with
+ *     the real table (the same command the Admin menu row and the chord dispatch);
+ *   - the rendered rows are the ones GET /administration/currencies answers, so the
+ *     removed "no server contract" claim could not have been true;
+ *   - a stored toolbar preference that still names the retired id degrades silently: the
+ *     family keeps its commands, the retired id renders nowhere, and no request is issued;
+ *   - fa/RTL renders the same single row ("ارزها"), still enabled;
+ *   - the run issues no exception, console error or 5xx, and no project-data write.
+ *
+ * Usage:
+ *   CUBI_PREVIEW_URL=http://127.0.0.1:4235 \
+ *   CUBI_TESTED_CODE_SHA=<sha> \
+ *   node e2e/admin-currencies-rail-v26.mjs
+ */
+
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
+
+const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4235";
+const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-15";
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
+const outDir = join(artifactsDir, "admin-currencies-rail-v26");
+const evidenceDir = join(
+  artifactsDir,
+  "..",
+  "..",
+  "..",
+  "..",
+  "docs",
+  "workspace",
+  "evidence",
+  `admin-currencies-rail-v26-${evidenceDate}`,
+);
+mkdirSync(outDir, { recursive: true });
+mkdirSync(evidenceDir, { recursive: true });
+
+const PROJECT = "preview-rps-01";
+const FAMILY = "administrator";
+const KEEP_ID = "admin.currencies";
+const RETIRED_ID = "enterprise.currencies";
+const PREF_PREFIX = "cubi:workspace-toolbars:v2";
+/** Phrases the removed denial used; none may survive anywhere in the live rail. */
+const DENIAL = /no server contract|has no stored contract|no stored contract yet/i;
+
+const exceptions = [];
+const consoleErrors = [];
+const apiFailures = [];
+const apiWrites = [];
+const scenarios = [];
+const screenshots = [];
+
+const log = (message) => process.stdout.write(`${message}\n`);
+
+function assert(condition, message) {
+  if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+}
+
+function record(id, name, status, details = {}) {
+  scenarios.push({ ...details, id, name, status, at: new Date().toISOString() });
+  log(`  ${status.toUpperCase()} ${id}. ${name}`);
+}
+
+async function scenario(id, name, body) {
+  log(`[${id}] ${name}`);
+  try {
+    const details = await body();
+    record(id, name, "pass", details ?? {});
+  } catch (error) {
+    record(id, name, "fail", { error: error instanceof Error ? error.message : String(error) });
+    throw error;
+  }
+}
+
+async function capture(page, name) {
+  const file = `admin-currencies-rail-v26/${name}.png`;
+  await page.screenshot(file);
+  copyFileSync(join(artifactsDir, file), join(evidenceDir, `${name}.png`));
+  screenshots.push(`${name}.png`);
+  return file;
+}
+
+async function setViewport(page, width, height) {
+  await page.cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  await sleep(400);
+}
+
+/**
+ * The Administrator rail as the browser renders it.
+ *
+ * Labels come from `aria-label` because the shipped family style is "icon", where
+ * renderButton emits no `.cp-tool-label` span (apps/web/src/workspace-toolbar-view.ts:105),
+ * so a label read only from the text node would be empty for every row.
+ */
+async function railCensus(page) {
+  return page.evaluate(`(() => {
+    const text = (node) => (node?.textContent ?? "").replace(/\\s+/g, " ").trim();
+    const family = document.querySelector('[data-tool-family="${FAMILY}"]');
+    const buttons = [...(family?.querySelectorAll("[data-tool-rail-button]") ?? [])].map((button) => {
+      const id = button.dataset.toolCommandId ?? "";
+      return {
+        id,
+        label: (button.getAttribute("aria-label") ?? "").trim(),
+        textLabel: text(button.querySelector(".cp-tool-label")),
+        command: button.dataset.desktopCommand ?? null,
+        window: button.dataset.desktopWindow ?? null,
+        disabled: button.dataset.toolDisabled === "true" || button.getAttribute("aria-disabled") === "true",
+        title: button.getAttribute("title") ?? "",
+        reason: text(document.querySelector("#cp-tool-reason-${FAMILY}-" + CSS.escape(id))),
+        visible: button.getClientRects().length > 0,
+      };
+    });
+    const currencyRows = buttons.filter((row) => /^currencies$/i.test(row.label) || row.label.includes("ارز"));
+    const retired = [...document.querySelectorAll(
+      '[data-tool-command-id="${RETIRED_ID}"], [data-desktop-command="${RETIRED_ID}"], [data-desktop-item="${RETIRED_ID}"]',
+    )].map((node) => node.tagName + " " + JSON.stringify(node.dataset ?? {}));
+    const denialNodes = [...document.querySelectorAll("[data-tool-rail-button], .cp-tool-menu, [data-desktop-dialog]")]
+      .filter((node) => DENIAL.test(node.textContent ?? "") || DENIAL.test(node.getAttribute("title") ?? ""))
+      .map((node) => node.tagName + " " + (node.textContent ?? "").trim().slice(0, 90));
+    return {
+      familyRendered: Boolean(family),
+      buttons,
+      buttonIds: buttons.map((row) => row.id),
+      currencyRows,
+      retired,
+      denialNodes,
+      direction: document.querySelector("[data-desktop-shell]")?.getAttribute("dir") ?? null,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  })()`);
+}
+
+/** The Administration surface as rendered, read from the DOM rather than client state. */
+async function administrationState(page) {
+  return page.evaluate(`(() => {
+    const text = (node) => (node?.textContent ?? "").replace(/\\s+/g, " ").trim();
+    const page = document.querySelector("[data-administration-page]");
+    const body = page?.querySelector("[data-admin-body]");
+    const activeTab = [...document.querySelectorAll("[data-window-tab]")]
+      .filter((tab) => tab.getAttribute("aria-selected") === "true")
+      .map((tab) => tab.dataset.windowTab ?? "");
+    const closeControl = document.querySelector('[data-window-close="administration"]');
+    return {
+      rendered: Boolean(page),
+      adminTab: body?.dataset.adminActiveTab ?? null,
+      tabs: [...(page?.querySelectorAll("[data-administration-tab]") ?? [])].map((tab) => text(tab) || tab.dataset.administrationTab),
+      activeWindowTabs: activeTab,
+      closeControl: closeControl ? text(closeControl) || closeControl.getAttribute("aria-label") : null,
+      heading: text(page?.querySelector(":scope > .cp-register-toolbar strong")),
+      currencyError: text(page?.querySelector("[data-admin-currency-error]")),
+      currencyRows: [...(page?.querySelectorAll("[data-admin-currency-row]") ?? [])].map((row) => ({
+        id: row.dataset.currency ?? "",
+        base: row.dataset.base === "1",
+        cells: [...row.querySelectorAll("td")].map((cell) => text(cell)),
+      })),
+      editControls: page?.querySelectorAll("[data-admin-currency-edit]").length ?? 0,
+    };
+  })()`);
+}
+
+async function clickRailRow(page, selector) {
+  await page.evaluate(`(() => {
+    const element = document.querySelector(${JSON.stringify(selector)});
+    element?.scrollIntoView({ block: "center", inline: "nearest" });
+    return true;
+  })()`);
+  await sleep(250);
+  await page.realClick(selector);
+}
+
+async function main() {
+  const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
+  if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
+
+  const chrome = await launchChrome();
+  const page = new Page(chrome.cdp);
+  await page.initialize();
+  page.cdp.on("Runtime.exceptionThrown", (params) => {
+    exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
+  });
+  page.cdp.on("Runtime.consoleAPICalled", (params) => {
+    if (params.type !== "error") return;
+    consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+  });
+  page.cdp.on("Network.responseReceived", (params) => {
+    const url = params.response?.url ?? "";
+    if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
+  });
+  page.cdp.on("Network.requestWillBeSent", (params) => {
+    if (params.request.method === "GET" || params.request.method === "OPTIONS") return;
+    if (!params.request.url.includes("/api/")) return;
+    apiWrites.push({ method: params.request.method, url: params.request.url });
+  });
+
+  const report = {
+    contract: "cubi-admin-currencies-rail-v26.v1",
+    baseUrl,
+    gitHead: gitHead(),
+    testedCodeSha,
+    evidenceCommitSha,
+    capturedAt: new Date().toISOString(),
+    helpTopics: [
+      "docs/reference/help/engineering-v26/pages.txt:3971-3975 (Action Toolbar - Administrator)",
+      "docs/reference/help/engineering-v26/pages.txt:4148-4151 (Admin > Currencies)",
+      "docs/reference/help/engineering-v26/pages.txt:2204 (Alt-A, C)",
+      "docs/reference/help/engineering-v26/pages.txt:30247-30262 (Currencies dialog box)",
+    ],
+    scenarios,
+    screenshots,
+    exceptions,
+    consoleErrors,
+    apiFailures,
+    interactionWrites: apiWrites,
+  };
+
+  function writeReport() {
+    report.scenarios = scenarios;
+    report.passed = scenarios.filter((entry) => entry.status === "pass").length;
+    report.failed = scenarios.filter((entry) => entry.status === "fail").length;
+    const json = JSON.stringify(report, null, 2);
+    writeFileSync(join(outDir, "admin-currencies-rail-v26.json"), json);
+    writeFileSync(join(evidenceDir, "admin-currencies-rail-v26.json"), json);
+  }
+
+  try {
+    await setViewport(page, 1440, 900);
+    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
+    await sleep(700);
+    const hasPersonas = await page.evaluate('Boolean(document.querySelector(".persona"))');
+    if (!hasPersonas) {
+      await page.evaluate('fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)', { awaitPromise: true });
+      await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
+    }
+    // The rail row is adminOnly (workspace-toolbar-registry.ts:378), so the witness runs as
+    // the Administrator persona rather than the Planner used by the shortcut catalogue.
+    const adminClicked = await page.evaluate(`(() => {
+      const button = [...document.querySelectorAll('button[name="role"][value="admin"]')][0]
+        ?? [...document.querySelectorAll("form button")].find((item) => /^admin/i.test((item.textContent || "").trim()));
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    assert(adminClicked, "Administrator login control is missing");
+    await page.waitForSelector(`[data-project-id="${PROJECT}"]`, "project selection");
+    await page.click(`[data-project-id="${PROJECT}"]`);
+    await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
+    await sleep(1500);
+    await pinWorkspaceLanguage(page, "en");
+
+    let census = null;
+
+    await scenario("01", "the Administrator rail keeps exactly one enabled Currencies row bound to the shipped command", async () => {
+      census = await railCensus(page);
+      assert(census.familyRendered, `the ${FAMILY} family is not rendered on the rail`);
+      assert(census.buttons.length >= 4, `${FAMILY} rail has ${census.buttons.length} rows`);
+      assert(census.currencyRows.length === 1, `rail renders ${census.currencyRows.length} Currencies rows: ${JSON.stringify(census.currencyRows)}`);
+      const row = census.currencyRows[0];
+      assert(row.id === KEEP_ID, `the Currencies row is ${row.id}, not ${KEEP_ID}`);
+      assert(row.command === KEEP_ID, `${KEEP_ID} carries data-desktop-command ${JSON.stringify(row.command)}`);
+      assert(!row.disabled, `${KEEP_ID} renders disabled: reason ${JSON.stringify(row.reason)} title ${JSON.stringify(row.title)}`);
+      assert(!row.reason, `${KEEP_ID} still states a denial reason: ${row.reason}`);
+      assert(!DENIAL.test(row.title), `${KEEP_ID} tooltip denies a shipped dictionary: ${row.title}`);
+      assert(row.visible, `${KEEP_ID} has no client rect`);
+      assert(census.retired.length === 0, `the retired id renders in ${census.retired.length} nodes: ${JSON.stringify(census.retired)}`);
+      assert(census.denialNodes.length === 0, `a currency denial survives: ${JSON.stringify(census.denialNodes)}`);
+      assert(census.overflow <= 0, `the rail overflows the viewport by ${census.overflow}px`);
+      await capture(page, "01-administrator-rail-en");
+      return {
+        buttonCount: census.buttons.length,
+        buttonIds: census.buttonIds,
+        currenciesRow: row,
+        retiredNodes: census.retired.length,
+        denialNodes: census.denialNodes.length,
+      };
+    });
+
+    let adminState = null;
+    let writesBeforeClick = 0;
+
+    await scenario("02", "pressing that rail row opens Help's Currencies table in the Administration window", async () => {
+      writesBeforeClick = apiWrites.length;
+      await clickRailRow(page, `[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]`);
+      await page.waitFor(
+        `document.querySelector('[data-administration-page] [data-admin-body]')?.dataset.adminActiveTab === "currencies"`,
+        "administration window on the currencies tab",
+      );
+      adminState = await administrationState(page);
+      assert(adminState.rendered, "the Administration page never rendered");
+      assert(adminState.adminTab === "currencies", `landed on ${adminState.adminTab} instead of the currency table`);
+      assert(adminState.activeWindowTabs.includes("administration"), `active window tabs: ${JSON.stringify(adminState.activeWindowTabs)}`);
+      assert(!adminState.currencyError, `currency table reported ${adminState.currencyError}`);
+      assert(adminState.currencyRows.length >= 1, `currency table rows ${JSON.stringify(adminState.currencyRows)}`);
+      assert(adminState.currencyRows.filter((row) => row.base).length === 1, `base currency flagged on ${JSON.stringify(adminState.currencyRows.map((row) => row.id))}`);
+      assert(adminState.closeControl, "the administration window exposes no close control");
+      await capture(page, "02-currencies-table-from-rail");
+      return {
+        heading: adminState.heading,
+        adminTab: adminState.adminTab,
+        tabs: adminState.tabs,
+        rows: adminState.currencyRows.map((row) => row.id),
+        baseRow: adminState.currencyRows.find((row) => row.base)?.id ?? null,
+        editControls: adminState.editControls,
+        clickWrites: apiWrites.slice(writesBeforeClick),
+      };
+    });
+
+    await scenario("03", "the rail table is the dictionary GET /administration/currencies answers", async () => {
+      const source = await page.evaluate(`(async () => {
+        const response = await fetch(${JSON.stringify(`/api/projects/${PROJECT}/administration/currencies`)}, { credentials: "same-origin" });
+        const body = await response.json().catch(() => null);
+        return {
+          status: response.status,
+          contract: body?.contract_version ?? null,
+          rows: Array.isArray(body?.currencies)
+            ? body.currencies.map((row) => ({ id: row.currency_id ?? "", base: row.is_base === true }))
+            : null,
+        };
+      })()`);
+      assert(source.status === 200, `currency endpoint answered ${source.status}`);
+      assert(Array.isArray(source.rows) && source.rows.length >= 1, `currency endpoint rows ${JSON.stringify(source)}`);
+      const domRows = adminState.currencyRows.map((row) => row.id);
+      const apiRows = source.rows.map((row) => row.id);
+      assert(JSON.stringify(domRows) === JSON.stringify(apiRows), `rail table ${JSON.stringify(domRows)} != server ${JSON.stringify(apiRows)}`);
+      assert(
+        source.rows.find((row) => row.base)?.id === adminState.currencyRows.find((row) => row.base)?.id,
+        `base currency disagrees: server ${JSON.stringify(source.rows.find((row) => row.base))} dom ${JSON.stringify(adminState.currencyRows.find((row) => row.base))}`,
+      );
+      return {
+        endpointStatus: source.status,
+        contractVersion: source.contract,
+        serverRows: apiRows,
+        domRows,
+        serverBase: source.rows.find((row) => row.base)?.id ?? null,
+      };
+    });
+
+    await scenario("04", "a stored preference naming the retired id degrades without losing the family", async () => {
+      const seeded = await page.evaluate(`(() => {
+        const keys = Object.keys(localStorage).filter((key) => key.startsWith(${JSON.stringify(PREF_PREFIX)}));
+        if (keys.length !== 1) return { keys, ok: false, reason: "expected exactly one toolbar preference key" };
+        const key = keys[0];
+        const raw = localStorage.getItem(key);
+        const doc = raw ? JSON.parse(raw) : null;
+        if (!doc || typeof doc !== "object" || !doc.workspaces) return { keys, ok: false, reason: "no stored toolbar document" };
+        const workspace = doc.workspaces["project:${PROJECT}"];
+        if (!workspace || !Array.isArray(workspace.families)) return { keys, ok: false, reason: "no stored workspace for ${PROJECT}" };
+        const family = workspace.families.find((item) => item.id === "${FAMILY}");
+        if (!family || !Array.isArray(family.buttons)) return { keys, ok: false, reason: "no stored ${FAMILY} family" };
+        const before = family.buttons.map((button) => button.id);
+        // The retired id is planted first so a preference that still honoured it would put a
+        // second Currencies row at the head of the family instead of dropping it.
+        family.buttons = [{ id: "${RETIRED_ID}", visible: true }, ...family.buttons];
+        localStorage.setItem(key, JSON.stringify(doc));
+        return { keys, ok: true, key, before, planted: "${RETIRED_ID}", stored: JSON.parse(localStorage.getItem(key)).workspaces["project:${PROJECT}"].families.find((f) => f.id === "${FAMILY}").buttons.map((b) => b.id) };
+      })()`);
+      assert(seeded.ok, `cannot seed the toolbar preference: ${seeded.reason} keys ${JSON.stringify(seeded.keys)}`);
+      assert(seeded.stored.includes(RETIRED_ID), "the planted id is not in the stored document after the write");
+      const writesBeforeReload = apiWrites.length;
+      await page.reload(`[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]`, "rail after the reload");
+      await sleep(900);
+      const after = await railCensus(page);
+      assert(after.currencyRows.length === 1, `after the stale preference the rail has ${after.currencyRows.length} Currencies rows`);
+      assert(after.currencyRows[0].id === KEEP_ID, `the surviving row after the stale preference is ${after.currencyRows[0].id}`);
+      assert(!after.buttonIds.includes(RETIRED_ID), `the stale id rendered: ${JSON.stringify(after.buttonIds)}`);
+      assert(after.retired.length === 0, `the stale id renders in ${after.retired.length} nodes`);
+      assert(after.buttons.length >= census.buttons.length, `the family lost rows: ${after.buttons.length} after vs ${census.buttons.length} before`);
+      const cleaned = await page.evaluate(`(() => {
+        const key = Object.keys(localStorage).find((item) => item.startsWith(${JSON.stringify(PREF_PREFIX)}));
+        const doc = JSON.parse(localStorage.getItem(key));
+        const family = doc.workspaces["project:${PROJECT}"].families.find((item) => item.id === "${FAMILY}");
+        return { stored: family.buttons.map((button) => button.id) };
+      })()`);
+      await capture(page, "04-stale-preference-rail-en");
+      return {
+        preferenceKey: seeded.key,
+        beforeIds: seeded.before,
+        planted: seeded.planted,
+        afterButtonIds: after.buttonIds,
+        afterCurrencies: after.currencyRows,
+        storedIdsAfterLoad: cleaned.stored,
+        reloadWrites: apiWrites.slice(writesBeforeReload),
+      };
+    });
+
+    await scenario("05", "fa/RTL renders the same single enabled Currencies row", async () => {
+      await pinWorkspaceLanguage(page, "fa");
+      await sleep(700);
+      const fa = await railCensus(page);
+      assert(fa.familyRendered, `the ${FAMILY} family is missing in fa`);
+      assert(fa.currencyRows.length === 1, `fa rail has ${fa.currencyRows.length} Currencies rows: ${JSON.stringify(fa.currencyRows.map((row) => row.label))}`);
+      assert(fa.currencyRows[0].label === "ارزها", `fa label is ${JSON.stringify(fa.currencyRows[0].label)}`);
+      assert(fa.currencyRows[0].id === KEEP_ID, `fa row id is ${fa.currencyRows[0].id}`);
+      assert(!fa.currencyRows[0].disabled, "the fa row is greyed while the dictionary is served");
+      assert(fa.retired.length === 0, `the retired id renders in fa: ${JSON.stringify(fa.retired)}`);
+      assert(fa.denialNodes.length === 0, `a currency denial survives in fa: ${JSON.stringify(fa.denialNodes)}`);
+      assert(fa.overflow <= 0, `fa rail overflows by ${fa.overflow}px`);
+      await capture(page, "05-administrator-rail-fa");
+      await pinWorkspaceLanguage(page, "en");
+      await sleep(500);
+      return {
+        label: fa.currencyRows[0].label,
+        direction: fa.direction,
+        buttonCount: fa.buttons.length,
+        retiredNodes: fa.retired.length,
+      };
+    });
+
+    await scenario("06", "the run issues no exception, console error, 5xx or project-data write", async () => {
+      const projectWrites = apiWrites.filter((entry) => /\/activities|\/global-change|\/layout-revisions|\/dissolve|\/workbook/.test(entry.url));
+      const unexpected = apiWrites.filter((entry) => /\/administration\/currencies/.test(entry.url));
+      assert(exceptions.length === 0, `exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);
+      assert(consoleErrors.length === 0, `console errors: ${JSON.stringify(consoleErrors.slice(0, 3))}`);
+      assert(apiFailures.length === 0, `api failures: ${JSON.stringify(apiFailures.slice(0, 3))}`);
+      assert(projectWrites.length === 0, `project-data writes: ${JSON.stringify(projectWrites)}`);
+      assert(unexpected.length === 0, `the currency dictionary was written by this witness: ${JSON.stringify(unexpected)}`);
+      return { writes: apiWrites, writeCount: apiWrites.length };
+    });
+
+    report.status = "passed";
+  } catch (error) {
+    report.status = "failed";
+    report.failure = { message: error instanceof Error ? error.message : String(error), stack: error instanceof Error ? error.stack : null };
+    log(`\nFAIL ${report.failure.message}`);
+    try {
+      await capture(page, "99-failure");
+    } catch {}
+  } finally {
+    writeReport();
+    // The exit code follows the recorded scenario results, not the last log line: an earlier
+    // run of this family of harnesses wrote "all passed" and still exited non-zero on a late
+    // rejection, so the handler below records that rejection instead of hiding it.
+    process.exitCode = report.failed || report.status === "failed" ? 1 : 0;
+    log(`\nAdmin currencies rail suite: ${scenarios.filter((s) => s.status === "pass").length}/${scenarios.length} passed`);
+    log(`Evidence: ${join(evidenceDir, "admin-currencies-rail-v26.json")}`);
+    try { page?.cdp?.close(); chrome?.cdp?.close(); await chrome?.stop?.(); }
+    catch (cleanupError) { log(`cleanup: ${cleanupError && cleanupError.message ? cleanupError.message : cleanupError}`); }
+  }
+}
+
+process.on("unhandledRejection", (reason) => {
+  log(`LATE_REJECTION: ${reason instanceof Error ? reason.stack ?? reason.message : String(reason)}`);
+  process.exitCode = 1;
+});
+
+main().catch((error) => {
+  log(`\nE2E FAILED: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+  process.exitCode = 1;
+});

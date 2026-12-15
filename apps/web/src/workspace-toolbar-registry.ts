@@ -145,7 +145,9 @@ const R = {
   // capability actually lives. A blanket "not available yet" is only allowed when no
   // shipped surface provides the behaviour, so each reason below names the surface or
   // the missing server contract the audit found.
-  currencies: reason("CUBI reads currencies from stored expenses and baselines; a currency dictionary has no server contract", "CUBI ارزها را از هزینه‌ها و مبناهای ذخیره‌شده می‌خواند؛ واژه‌نامهٔ ارز قرارداد سمت سرور ندارد"),
+  // CB-34: this reason went out with the row that used it. The currency dictionary is
+  // served (administration_api.py:462-582, project_lifecycle_routes.py:7344 and :7371,
+  // tests/test_admin_currencies_v26.py), so no rail row may claim otherwise.
   resourceCodes: reason("Activity codes are served by the project code dictionary; a resource code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد منابع هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
   projectCodes: reason("Activity codes are served by the project code dictionary; a project-level code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد سطح پروژه هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
   // CB-15: report generation itself is served (`p6-report-api.v1` stores
@@ -324,7 +326,17 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // command; editing a profile stays a platform-policy change and is reported by the
   // menu row, not by a dead toolbar button.
   cmd("enterprise.security", { en: "Security Profiles", fa: "پروفایل‌های امنیتی" }, "lock", ["administrator"], run("admin.permissions"), { adminOnly: true, tooltip: { en: "Open the role and permission matrix", fa: "بازکردن ماتریس نقش و دسترسی" } }),
-  cmd("enterprise.currencies", { en: "Currencies", fa: "ارزها" }, "money", ["administrator"], run("admin.language"), { disabledReason: always(R.currencies), adminOnly: true }),
+  // CB-34: Help v26 documents exactly one Currencies command - "choose Admin,
+  // Currencies" (pages.txt:30247-30249, dialog box topic; :4148 the Action Toolbar row;
+  // Alt-A, C at :2204) - and admin.currencies below is that command, already a MATCH row
+  // (help-toolbar-parity.tsv line 13). This family previously carried a second, invented
+  // "enterprise.currencies" row that was permanently greyed on the reason "a currency
+  // dictionary has no server contract". The reason was false: administration_api.py:462-582
+  // stores the dictionary with G57530-01 §6's fields, project_lifecycle_routes.py:7344 and
+  // :7371 serve the read and the write, and tests/test_admin_currencies_v26.py proves the
+  // contract (17 tests). Its nominal target was also the wrong command (run("admin.language")).
+  // Removing the row deletes a lie, not a capability: nothing in Help, the parity ledger or a
+  // stored preference depends on an id that no surface ever dispatched.
   // Help's "Audit History" answers "what changed in this project". CUBI ships that
   // answer as the Administration window's Audit tab, which reads the project trail
   // from GET /api/projects/<id>/audit (apps/web/src/workspace-administration.ts
